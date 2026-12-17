@@ -1,0 +1,103 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { APP_ONLY, CookieJar, installRuntime, MemoryStorage, mayRequest, resolveTarget } from '../runtime';
+
+const ID = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
+const OTHER = '01a240ba-49b1-7b35-aa51-8d1cce39a2ff';
+const at = (path: string) => new URL(path, 'http://localhost:4321');
+
+describe('MCP runtime (plan MCP server, M1)', () => {
+  const original = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = original;
+  });
+
+  it('lets reads and the assistant\'s own writes pass (D6)', () => {
+    expect(mayRequest('GET', at(`/api/campaigns/${ID}/inventory`))).toBe(true);
+    expect(mayRequest('post', at('/api/auth/login'))).toBe(true);
+    expect(mayRequest('POST', at('/api/auth/mfa/challenge'))).toBe(true);
+    expect(mayRequest('PUT', at(`/api/campaigns/${ID}/content/${OTHER}`), JSON.stringify({ kind: 'plan_entry', visibility: 'gm' }))).toBe(true);
+    expect(mayRequest('PUT', at(`/api/campaigns/${ID}/journal?x=1`))).toBe(true);
+    expect(mayRequest('POST', at(`/api/campaigns/${ID}/planning-live`))).toBe(true);
+    expect(mayRequest('POST', at('/api/characters'))).toBe(true);
+    expect(mayRequest('PUT', at(`/api/characters/${OTHER}/sections/story`))).toBe(true);
+  });
+
+  it('refuses every write that stays in the app (D6)', () => {
+    const appOnly: [string, string][] = [
+      ['DELETE', `/api/campaigns/${ID}/content/${OTHER}`],
+      ['DELETE', `/api/campaigns/${ID}/journal`],
+      ['POST', `/api/campaigns/${ID}/quest-status`],
+      ['POST', `/api/campaigns/${ID}/inventory`],
+      ['POST', `/api/campaigns/${ID}/trades`],
+      ['POST', `/api/campaigns/${ID}/invites`],
+      ['POST', `/api/campaigns/${ID}/roster`],
+      ['POST', `/api/campaigns/${ID}/assistant`],
+      ['POST', `/api/campaigns/${ID}/keys`],
+      ['POST', `/api/campaigns/${ID}/sessions`],
+      ['POST', `/api/campaigns/${ID}/encounters`],
+      ['PATCH', `/api/campaigns/${ID}/settings`],
+      ['POST', `/api/characters/${OTHER}/approve`],
+      ['PATCH', `/api/characters/${OTHER}`],
+      ['DELETE', `/api/characters/${OTHER}`],
+      ['POST', '/api/campaigns/create'],
+      ['POST', '/api/invites/redeem'],
+      ['POST', '/api/user/password'],
+      ['POST', '/api/admin/users/ban'],
+      ['PUT', `/api/campaigns/${ID}/content/not-an-id`],
+      ['PUT', `/api/characters/${OTHER}/sections/../approve`],
+    ];
+    for (const [method, path] of appOnly) expect(mayRequest(method, at(path)), `${method} ${path}`).toBe(false);
+  });
+
+  it('stores campaign content only of the assistant\'s kinds', () => {
+    const put = (body: unknown) => mayRequest('PUT', at(`/api/campaigns/${ID}/content/${OTHER}`), body);
+    for (const kind of ['world', 'journal', 'plan_folder', 'plan_entry', 'quest', 'quest_secret', 'quest_veil', 'text_fragment', 'wiki', 'calendar', 'encounter']) expect(put(JSON.stringify({ kind })), kind).toBe(true);
+    for (const kind of ['shop', 'shop_secret', 'ruleset', 'class', 'item', 'party', 'item_conditions', 'world_secret', 'quest_settings']) expect(put(JSON.stringify({ kind })), kind).toBe(false);
+    expect(put(undefined)).toBe(false);
+    expect(put('not json')).toBe(false);
+    expect(put(JSON.stringify({ kind: 1 }))).toBe(false);
+    expect(put(new Blob(['{"kind":"world"}']))).toBe(false);
+  });
+
+  it('answers refused writes itself, without a request to the server', async () => {
+    const native = vi.fn(async () => new Response('{}'));
+    installRuntime(at('/'), native);
+    const refused = await fetch(`/api/campaigns/${ID}/quest-status`, { method: 'POST', body: '{}' });
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toEqual({ success: false, error: APP_ONLY });
+    expect(native).not.toHaveBeenCalled();
+    await fetch(`/api/campaigns/${ID}/content/${OTHER}`, { method: 'PUT', body: JSON.stringify({ kind: 'journal' }) });
+    await fetch(`/api/campaigns/${ID}/content/${OTHER}`, { method: 'PUT', body: JSON.stringify({ kind: 'shop' }) });
+    await fetch(new Request(at(`/api/characters/${OTHER}`), { method: 'DELETE' }));
+    expect(native).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps, replaces and deletes cookies from Set-Cookie headers', () => {
+    const jar = new CookieJar();
+    const headers = new Headers();
+    headers.append('set-cookie', 'sb-auth=abc; Path=/; HttpOnly');
+    headers.append('set-cookie', 'preferred_locale=de; Path=/');
+    jar.take(headers);
+    expect(jar.header()).toBe('sb-auth=abc; preferred_locale=de');
+    const next = new Headers();
+    next.append('set-cookie', 'sb-auth=def; Path=/');
+    next.append('set-cookie', 'preferred_locale=; Max-Age=0');
+    jar.take(next);
+    expect(jar.header()).toBe('sb-auth=def');
+  });
+
+  it('resolves relative paths against the server and refuses other origins', () => {
+    const base = new URL('http://localhost:4321');
+    expect(resolveTarget('/api/campaigns', base).href).toBe('http://localhost:4321/api/campaigns');
+    expect(() => resolveTarget('https://example.org/api', base)).toThrow();
+  });
+
+  it('stores like the Web Storage interface', () => {
+    const storage = new MemoryStorage();
+    storage.setItem('a', '1');
+    expect(storage.getItem('a')).toBe('1');
+    expect(storage.key(0)).toBe('a');
+    storage.removeItem('a');
+    expect(storage.length).toBe(0);
+  });
+});

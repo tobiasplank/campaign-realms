@@ -35,9 +35,6 @@ export function rollDetail(entry: RollEntry, labels: RollLabels): string {
   return `${formatMessage(labels.detail, { dice, modifier }).trim()}${mode}`;
 }
 
-/** A formula in the reader's notation (`2W6+3` in German) */
-export const localDice = (formula: string, labels: RollLabels) => formula.replace(/(\d*)d(\d+)/g, `$1${labels.dieSymbol}$2`);
-
 export function announce(entry: RollEntry, labels: RollLabels, note?: string): void {
   const natural = entry.natural === 'critical' ? ` · ${labels.critical}` : entry.natural === 'fumble' ? ` · ${labels.fumble}` : '';
   const message = `${formatMessage(labels.result, { label: entry.label, total: entry.total })} (${rollDetail(entry, labels)})${natural}${note ? ` · ${note}` : ''}`;

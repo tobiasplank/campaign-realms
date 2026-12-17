@@ -21,6 +21,8 @@ describe('quick notes (phase N)', () => {
   it('keeps a valid marker and rejects others', () => {
     const base = { v: 1, title: 'Notes', text: '- a', sessionId: null };
     expect(parseJournalPrivate({ ...base, quick: 'day:2026-12-12' })?.quick).toBe('day:2026-12-12');
+    expect(parseJournalPrivate({ ...base, ai: true })?.ai).toBe(true);
+    expect(parseJournalPrivate({ ...base, ai: null })).toBeNull();
     expect(parseJournalPrivate({ ...base, quick: `session:${SESSION}` })?.quick).toBe(`session:${SESSION}`);
     expect(parseJournalPrivate({ ...base, quick: 'anything' })).toBeNull();
     expect(parseJournalPrivate(base)?.quick).toBeUndefined();

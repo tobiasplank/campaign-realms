@@ -14,6 +14,7 @@ import CampaignStreams from '../../../components/campaign/streams/CampaignStream
 import CampaignCharacters from '../../../components/campaign/workspace/CampaignCharacters';
 import CampaignNpcs from '../../../components/campaign/workspace/CampaignNpcs';
 import CampaignDashboard from '../../../components/campaign/dashboard/CampaignDashboard';
+import AssistantConsent from '../../../components/campaign/assistant/AssistantConsent';
 import { loadCampaignCharacterLists, loadCampaignPlayers } from '../../../lib/characters/server';
 import { toAssetProxyUrl } from '../../../lib/assets';
 import { campaignPath, isPublicId } from '../../../lib/campaign/invites';
@@ -127,6 +128,9 @@ const [{ own: ownCharacters, ownApprovals, others: otherCharacters }, { members,
 
     <!-- Campaign keys: created, checked and handed on in the browser -->
     {!isAdmin && <CampaignKeyStatus client:only="react" lang={locale} userId={currentUser.id} campaignId={campaignId} campaignPublicId={campaign.public_id} />}
+
+    <!-- Assistant: asks for the member's agreement while it is switched on (plan 20261215_plan_claude_mcp_server.md, M0) -->
+    {!isAdmin && <AssistantConsent client:only="react" lang={locale} userId={currentUser.id} campaignId={campaignId} members={members.map((member) => ({ id: member.id, name: member.name }))} />}
 
     <!-- Dashboard: what needs the member and what changed since the last visit -->
     {!isAdmin && (

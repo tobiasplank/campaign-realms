@@ -12,6 +12,8 @@ import Icon from '../base/Icon';
 import SearchField from '../base/SearchField';
 import SelectField from '../base/SelectField';
 import { WorldBreadcrumb } from '../world/WorldPicker';
+import AiTag from '../campaign/assistant/AiTag';
+import type { Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import { descendantIds, parseWorldRef, type WorldGraph } from '../../lib/world';
 import { campCounts, campOf, LOOT_MODES, type LootMode, type PreparedParticipant } from '../../lib/encounters/prepared';
@@ -27,7 +29,7 @@ type Sort = 'changed' | 'name' | 'played';
 
 interface EncounterListProps {
   dictionary: TranslationDictionary;
-  lang: string;
+  lang: Locale;
   prepared: OpenEncounter[];
   graph: WorldGraph | null;
   nameOf: (participant: Pick<PreparedParticipant, 'source' | 'ref' | 'label'>) => string;
@@ -191,7 +193,10 @@ export default function EncounterList(props: EncounterListProps) {
               <li key={item.id} id={`prepared-${item.id}`} className="space-y-3 rounded-lg border border-line-subtle bg-surface p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 space-y-1">
-                    <h3 className="font-serif text-lg font-semibold text-heading">{payload.name}</h3>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-serif text-lg font-semibold text-heading">{payload.name}</h3>
+                      <AiTag lang={props.lang} marked={payload.ai} />
+                    </div>
                     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted">
                       {location && (
                         <span className="inline-flex items-center gap-1">

@@ -101,7 +101,7 @@ export function scrubText(value: string, max: number, quotes = true): string {
  * or a name. A test checks that this list covers the pages.
  */
 export const ROUTE_WORDS: ReadonlySet<string> = new Set([
-  'admin', 'campaigns', 'catalog', 'characters', 'check-email', 'checkpoints', 'codex', 'conform', 'content',
+  'admin', 'assistant', 'campaigns', 'catalog', 'characters', 'check-email', 'checkpoints', 'codex', 'conform', 'content',
   'dashboard', 'distribute', 'edit', 'encounters', 'forgot', 'imprint', 'join', 'journal', 'level-up', 'login',
   'logs', 'maintenance', 'mfa', 'new', 'npcs', 'onboarding', 'planning', 'players', 'premade', 'privacy', 'quests',
   'register', 'reset', 'review', 'settings', 'sheet', 'shops', 'statblock', 'unlock', 'vault', 'welcome', 'world',

@@ -19,7 +19,8 @@ import type { CastChoice, CastOption, CastingStats, SpellbookEntry } from '../..
 import type { FreeCast } from '../../../lib/rules/srd521/types';
 import { SPELL_LEVELS, type PlayResource } from '../../../lib/play/state';
 import { formatMessage } from '../../../lib/ui/format';
-import { localDice, type Roller } from '../../play/useRoller';
+import type { Roller } from '../../play/useRoller';
+import { localDice } from '../../../lib/play/dice';
 import type { RulesLabels } from '../labels';
 import { InfoMarker } from './InfoDot';
 import SearchAlias from './SearchAlias';

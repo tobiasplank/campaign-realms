@@ -12,6 +12,13 @@ describe('encounter payload', () => {
     expect(parseEncounterPayload(payload)).toEqual(payload);
   });
 
+  it('reads the assistant mark and keeps payloads without it (D5)', () => {
+    const plain = { v: 1, name: 'Wolves', participants: [goblins] };
+    expect(parseEncounterPayload({ ...plain, ai: true })).toEqual({ ...plain, ai: true });
+    expect(parseEncounterPayload(plain)).toEqual(plain);
+    expect(parseEncounterPayload({ ...plain, ai: false })).toBeNull();
+  });
+
   it('rejects bad sources, counts, duplicates and unknown fields', () => {
     expect(parseEncounterPayload({ v: 1, name: 'x', participants: [{ ...goblins, ref: 'Not A Slug' }] })).toBeNull();
     expect(parseEncounterPayload({ v: 1, name: 'x', participants: [{ ...bram, count: 2 }] })).toBeNull();

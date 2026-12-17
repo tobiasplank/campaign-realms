@@ -28,9 +28,13 @@ import { actionEvents, damageRoll, type SpellAction } from '../../lib/encounters
 import type { OutgoingEvent } from '../../lib/encounters/client';
 import { ACTION_COSTS, actionKind, parseDamage, type AttackMode, type AttackOption, type AttackOutcome } from '../../lib/encounters/events';
 import type { AttackRecord, Combatant, EncounterState } from '../../lib/encounters/state';
+import { ENCOUNTER_SIDES, type EncounterSide } from '../../lib/encounters/prepared';
 import type { OwnPlay } from './CharacterLink';
 
 const LOG_SIZE = 12;
+
+/** Filters of the action log (G6): everything, one side's actions, or what still waits */
+type LogFilter = 'all' | 'open' | EncounterSide;
 
 /** Opposing sides: the players' side against the enemies; neutral against everyone */
 const opposes = (actor: Combatant, other: Combatant) =>
@@ -48,6 +52,8 @@ interface ActionPanelProps {
   canAttackWith: (item: Combatant) => boolean;
   /** Weapon attacks of player characters from their sheets, by character id */
   pcAttacks: ReadonlyMap<string, AttackOption[]>;
+  /** Attacks per Attack action of player characters (Extra Attack, G4), by character id */
+  pcAttackCount: ReadonlyMap<string, number>;
   /** Spells of player characters from their sheets, by character id */
   pcSpells: ReadonlyMap<string, SpellAction[]>;
   /** Play states of the reader's own characters (spell slots) */
@@ -74,7 +80,7 @@ export interface ReactionPreset {
   target?: string;
 }
 
-export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks, pcSpells, ownPlay, portraits, busy, onSend, preset, sheetParts }: ActionPanelProps) {
+export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks, pcAttackCount, pcSpells, ownPlay, portraits, busy, onSend, preset, sheetParts }: ActionPanelProps) {
   const t = dictionary.encounters.attack;
   const economy = t.economy;
   const play = dictionary.characters.play;
@@ -88,7 +94,8 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   const [chosenTargets, setChosenTargets] = useState<string[] | null>(null);
   const [mode, setMode] = useState<AttackMode>('normal');
   const [castIndex, setCastIndex] = useState('0');
-  const [queue, setQueue] = useState<{ steps: string[]; step: number } | null>(null);
+  /** Several attacks in a row: a stat block's Multiattack (fixed steps) or the Attack action of Extra Attack (`free`: any weapon per step) */
+  const [queue, setQueue] = useState<{ steps: string[]; step: number; free?: true } | null>(null);
   const [customName, setCustomName] = useState('');
   const [customHit, setCustomHit] = useState(3);
   const [customDamage, setCustomDamage] = useState('1d6');
@@ -136,7 +143,11 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   const castLevel = spell ? (spell.entry.level === 0 ? 0 : (cast?.level ?? spell.entry.level)) : 0;
   const customFormula = customDamage.trim() === '' ? null : customDamage.trim();
   const customValid = customName.trim() !== '' && (customFormula === null || parseDamage(customFormula) !== null);
-  const queued = queue ? options.find((item) => item.name === queue.steps[queue.step]) : undefined;
+  const queued = queue && !queue.free ? options.find((item) => item.name === queue.steps[queue.step]) : undefined;
+  const attackCount = actor.characterId ? (pcAttackCount.get(actor.characterId) ?? 1) : 1;
+  const firstAttack = options.findIndex((item) => actionKind(item) === 'attack');
+  /** Weapons stay open to choose during the Attack action of Extra Attack */
+  const lockedBy = (item: AttackOption) => !!queue && !(queue.free && actionKind(item) === 'attack');
   const option: AttackOption | null = queued
     ? queued
     : choice.from === 'option'
@@ -164,7 +175,20 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   const opponents = pool.filter((item) => opposes(actor, item));
 
   const signed = (value: number) => (value >= 0 ? `+${value}` : String(value));
-  const summary = (item: AttackOption): string => (item.cost ? `${economy[item.cost]} · ${values(item)}` : values(item));
+  const masteryName = (item: AttackOption) => (item.mastery ? dictionary.contentWizard.vocabulary.masteries[item.mastery] : null);
+  const summary = (item: AttackOption): string => {
+    const name = masteryName(item);
+    return [item.cost ? economy[item.cost] : null, values(item), name ? formatMessage(t.mastery, { name }) : null].filter(Boolean).join(' · ');
+  };
+  const masteryTexts = dictionary.characters.info.weapon.masteryTexts;
+  /** The attacker's hint when the weapon's mastery comes into play: on a hit, Graze on a miss */
+  const masteryNote = (record: AttackRecord): string | undefined => {
+    const used = record.kind === 'attack' ? options.find((item) => item.name === record.name && item.mastery) : undefined;
+    if (!used?.mastery) return undefined;
+    const landed = record.outcome === 'hit' || record.outcome === 'half';
+    const applies = used.mastery === 'graze' ? record.outcome === 'miss' : landed;
+    return applies ? formatMessage(t.masteryApplies, { name: masteryName(used) ?? '', text: masteryTexts[used.mastery] }) : undefined;
+  };
   const values = (item: AttackOption): string => {
     const kindOf = actionKind(item);
     if (kindOf === 'attack') return item.damage ? `${signed(item.toHit)} · ${item.damage}` : signed(item.toHit);
@@ -195,7 +219,9 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     // The owner's browser spends the slot as on the sheet
     if (spell && cast && ownState) ownState.update(castWith(ownState.state, ownState.limits, cast));
     const more = !!queue && queue.step + 1 < queue.steps.length;
-    if (queue) setQueue(more ? { ...queue, step: queue.step + 1 } : null);
+    // The Attack action remembers which weapon each attack used
+    const steps = queue?.free ? queue.steps.map((name, index) => (index === queue.step ? option.name : name)) : queue?.steps;
+    if (queue && steps) setQueue(more ? { ...queue, steps, step: queue.step + 1 } : null);
     // Multiattack stays on its target for the next step; otherwise the rolls show
     if (!more) setTab('rolls');
   };
@@ -224,8 +250,8 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     return item.ranged ? 'ranged-weapon' : 'slot-weapon';
   };
   /** A large action card like the sheet's tiles: symbol, name and its values */
-  const actionCard = (key: string, icon: IconName, label: string, detail: string | null, pressed: boolean, onClick: () => void, disabled = false) => (
-    <button key={key} type="button" className="realm-action-card" aria-pressed={pressed} disabled={disabled || !!queue} onClick={onClick}>
+  const actionCard = (key: string, icon: IconName, label: string, detail: string | null, pressed: boolean, onClick: () => void, disabled = false, locked = !!queue) => (
+    <button key={key} type="button" className="realm-action-card" aria-pressed={pressed} disabled={disabled || locked} onClick={onClick}>
       <span className="realm-action-card__icon">
         <Icon name={icon} />
       </span>
@@ -237,7 +263,8 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   );
   const pick = (next: Choice) => {
     setChoice(next);
-    setChosenTargets(null);
+    // During the Attack action the target stays for the next attack
+    if (!queue?.free) setChosenTargets(null);
     setCastIndex('0');
     // Custom attacks fill their fields here first
     if (next.from !== 'custom') setTab('target');
@@ -245,7 +272,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   /** What the actor rolled this turn (reactions included) */
   const rolled = state.attacks.filter((record) => record.pid === actor.pid && record.seq > state.turnSeq);
   const nameOf = (pid: string) => state.combatants.find((item) => item.pid === pid)?.name ?? '';
-  const chosenLabel = queued ? queued.name : choice.from === 'spell' && spell ? spell.name : choice.from === 'option' ? (options[choice.index]?.name ?? null) : customName.trim() || t.custom;
+  const chosenLabel = queued ? queued.name : queue?.free && option ? option.name : choice.from === 'spell' && spell ? spell.name : choice.from === 'option' ? (options[choice.index]?.name ?? null) : customName.trim() || t.custom;
   const tabs: TabItem<PanelTab>[] = [
     { id: 'actions', label: t.tabs.actions, icon: 'swords' },
     ...(spells.length > 0 ? [{ id: 'spells' as const, label: t.tabs.spells, icon: 'book-open' as const }] : []),
@@ -285,8 +312,19 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
         {options.length > 0 && (
           <div className="grid gap-2 @md:grid-cols-2 @3xl:grid-cols-3" role="group" aria-label={t.actions}>
             {options.map((item, index) =>
-              actionCard(`o${index}`, iconOf(item), item.name, spent(item) ? t.spentUse : summary(item), !queue && choice.from === 'option' && choice.index === index, () => pick({ from: 'option', index }), spent(item)),
+              actionCard(`o${index}`, iconOf(item), item.name, spent(item) ? t.spentUse : summary(item), (!queue || !!queue.free) && choice.from === 'option' && choice.index === index, () => pick({ from: 'option', index }), spent(item), lockedBy(item)),
             )}
+            {attackCount > 1 &&
+              firstAttack >= 0 &&
+              actionCard('attack-action', 'swords', formatMessage(t.attackAction, { count: attackCount }), t.attackActionDetail, !!queue?.free, () => {
+                // Starts with the chosen weapon (or the first one); each attack keeps the target unless it changes
+                const chosen = choice.from === 'option' ? options[choice.index] : undefined;
+                const index = chosen && actionKind(chosen) === 'attack' ? options.indexOf(chosen) : firstAttack;
+                setChoice({ from: 'option', index });
+                setChosenTargets(targets.length > 0 ? [targets[0]] : null);
+                setQueue({ steps: Array.from({ length: attackCount }, () => options[index].name), step: 0, free: true });
+                setTab('target');
+              }, busy)}
             {actor.multi.length > 1 &&
               actionCard('multi', 'swords', formatMessage(t.multiattack, { count: actor.multi.length }), actor.multi.join(', '), !!queue, () => {
                 // Each step attacks one target; it stays for the next step
@@ -332,11 +370,11 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
       )}
       {queue && (
         <div className="flex flex-wrap items-center gap-2 rounded-md border border-line-accent bg-surface px-3 py-2 text-xs">
-          <span className="font-semibold text-fg">{formatMessage(t.multiStep, { step: queue.step + 1, count: queue.steps.length })}</span>
+          <span className="font-semibold text-fg">{formatMessage(queue.free ? t.attackStep : t.multiStep, { step: queue.step + 1, count: queue.steps.length })}</span>
           <ol className="flex flex-wrap gap-1.5">
             {queue.steps.map((name, index) => (
               <li key={index} className={index === queue.step ? 'font-semibold text-accent' : index < queue.step ? 'text-fg-faint line-through' : 'text-fg-muted'}>
-                {name}
+                {!queue.free || index < queue.step ? name : index === queue.step ? (option?.name ?? name) : formatMessage(t.attackNumber, { number: index + 1 })}
               </li>
             ))}
           </ol>
@@ -346,6 +384,12 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
         </div>
       )}
 
+
+      {option?.mastery && (
+        <p className="rounded-md border border-line-subtle bg-surface px-3 py-2 text-xs text-fg-secondary">
+          {formatMessage(t.masteryRule, { name: masteryName(option) ?? '', text: masteryTexts[option.mastery] })}
+        </p>
+      )}
 
       {spell && spell.entry.level > 0 && casts.length > 0 && (
         <SelectField label={t.castWith} value={String(Math.min(Number(castIndex), casts.length - 1))} options={casts.map((entry, index) => ({ value: String(index), label: castLabel(entry) }))} onChange={setCastIndex} className="max-w-sm" />
@@ -395,7 +439,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
         ) : (
           <ul className="grid gap-2 @md:grid-cols-2" aria-live="polite">
             {rolled.map((record) => (
-              <ActionResult key={`${record.seq}:${record.target}`} record={record} dictionary={dictionary} nameOf={nameOf} busy={busy} onDamage={rollDamage} />
+              <ActionResult key={`${record.seq}:${record.target}`} record={record} dictionary={dictionary} nameOf={nameOf} busy={busy} onDamage={rollDamage} note={masteryNote(record)} />
             ))}
           </ul>
         )}
@@ -474,12 +518,31 @@ interface AttackLogProps {
 /** The recent actions, collapsed by default */
 export function AttackLog({ dictionary, state, isDm, busy, onResolve, open = false }: AttackLogProps) {
   const t = dictionary.encounters.attack;
-  const recent = state.attacks.slice(-LOG_SIZE).reverse();
-  if (recent.length === 0) return null;
+  const [filter, setFilter] = useState<LogFilter>('all');
+  if (state.attacks.length === 0) return null;
+  const sideOf = (pid: string) => state.combatants.find((item) => item.pid === pid)?.side;
+  // Only the sides that acted, and "Open" only while something waits
+  const sides = ENCOUNTER_SIDES.filter((side) => state.attacks.some((record) => sideOf(record.pid) === side));
+  const waiting = state.attacks.some((record) => record.outcome === 'pending');
+  const shown: LogFilter = filter === 'open' ? (waiting ? 'open' : 'all') : filter === 'all' || sides.includes(filter) ? filter : 'all';
+  const matches = (record: AttackRecord) => shown === 'all' || (shown === 'open' ? record.outcome === 'pending' : sideOf(record.pid) === shown);
+  const recent = state.attacks.filter(matches).slice(-LOG_SIZE).reverse();
   const name = (pid: string) => state.combatants.find((item) => item.pid === pid)?.name ?? dictionary.cockpitChat.encounter.someone;
+  const filterChip = (value: LogFilter, label: string) => (
+    <button key={value} type="button" className="realm-filter-chip" aria-pressed={shown === value} onClick={() => setFilter(value)}>
+      {label}
+    </button>
+  );
   return (
     <details className="group rounded-lg border border-line-subtle bg-surface" open={open}>
       <summary className="cursor-pointer px-3 py-2 text-2xs font-semibold uppercase tracking-wider text-fg-muted">{formatMessage(t.logCount, { count: state.attacks.length })}</summary>
+      {(sides.length > 1 || waiting) && (
+        <div className="flex flex-wrap gap-1.5 px-3 pb-2" role="group" aria-label={t.logFilter}>
+          {filterChip('all', t.logAll)}
+          {sides.length > 1 && sides.map((side) => filterChip(side, dictionary.encounters.sides[side]))}
+          {waiting && filterChip('open', t.logOpen)}
+        </div>
+      )}
       <ol className="space-y-1.5 px-3 pb-3">
         {recent.map((record) => (
           <li key={`${record.seq}:${record.target}`} className="flex flex-wrap items-center gap-2 rounded-lg border border-line-subtle bg-surface px-3 py-1.5 text-xs">

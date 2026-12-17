@@ -16,6 +16,8 @@ import type { CharacterBuild } from '../rules/srd521/types';
 import { ensureCampaignKeys } from './keys';
 import { isObject, UUID } from '../validate';
 import { fetchWire } from '../api/client';
+import type { TranslationDictionary } from '../../i18n/en';
+import { formatMessage } from '../ui/format';
 import { arr, bool, int, looseObject, nullable, obj, oneOf, record, str, type Parser } from '../api/wire';
 
 export const LOG_SEVERITIES = ['error', 'warning', 'info'] as const;
@@ -91,6 +93,10 @@ export const LOG_EVENTS = [
   'shop.declined',
   'shop.undone',
   'shop.moved',
+  'assistant.enabled',
+  'assistant.disabled',
+  'assistant.consented',
+  'assistant.withdrawn',
 ] as const;
 export type LogEvent = (typeof LOG_EVENTS)[number];
 
@@ -433,4 +439,29 @@ export async function enrichLog(campaignId: string, logId: string, identity: Ide
 
 export async function setLogNotifyLevel(campaignId: string, level: LogNotifyLevel): Promise<void> {
   await call(`/api/campaigns/${campaignId}/logs/notify`, { method: 'PUT', body: JSON.stringify({ level }) }, looseObject({}));
+}
+
+/** Names an entry's sentence needs; missing maps read as unknown */
+export interface LogNames {
+  /** Members by user id, as the log page answers them */
+  people: Readonly<Record<string, string>>;
+  /** Player characters and the NPCs the reader knows */
+  characters: ReadonlyMap<string, string>;
+  wikiTitles?: ReadonlyMap<string, string> | null;
+  questTitles?: ReadonlyMap<string, string> | null;
+  shopNames?: ReadonlyMap<string, string> | null;
+  encounterTitles?: ReadonlyMap<string, string> | null;
+}
+
+/** The sentence of an entry as the log shows it (also read by the assistant) */
+export function logText(entry: Pick<LogEntry, 'event' | 'actorId' | 'subjectUserId' | 'characterId' | 'contentId' | 'encounterId' | 'details'>, t: TranslationDictionary['campaignLogs'], names: LogNames): string {
+  return formatMessage(t.events[entry.event], {
+    actor: (entry.actorId && names.people[entry.actorId]) || t.someone,
+    member: (entry.subjectUserId && names.people[entry.subjectUserId]) || t.someone,
+    character: (entry.characterId && names.characters.get(entry.characterId)) || entry.details?.character || t.unknownCharacter,
+    entry: (entry.contentId && names.wikiTitles?.get(entry.contentId)) || t.unknownEntry,
+    quest: (entry.contentId && names.questTitles?.get(entry.contentId)) || t.unknownQuest,
+    shop: (entry.contentId && names.shopNames?.get(entry.contentId)) || t.unknownShop,
+    encounter: (entry.encounterId && names.encounterTitles?.get(entry.encounterId)) || t.unknownEncounter,
+  });
 }

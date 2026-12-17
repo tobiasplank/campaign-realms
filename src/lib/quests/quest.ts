@@ -16,6 +16,7 @@ import { isAudienceKey } from '../wiki/doc';
 import { parseVeilHints, type VeilHints } from '../textFragments/fragment';
 import { STANDARD_CURRENCY, coinKey } from '../campaign/currency';
 import { isObject, UUID } from '../validate';
+import { readAiMark } from '../campaignContent/aiMark';
 
 export const QUEST_VERSION = 1;
 
@@ -131,6 +132,8 @@ export interface QuestPayload {
   veils?: VeilHints;
   /** Advance: paid when the quest is accepted */
   advance?: QuestReward;
+  /** Created through the assistant (`aiMark.ts`) */
+  ai?: true;
 }
 
 /** Reward parts already handed out: 'advance', objective ids, 'final' */
@@ -248,7 +251,7 @@ function parseDate(value: unknown): GameDate | null | undefined {
   return { year: year as number, month: month as number, day: day as number };
 }
 
-const QUEST_KEYS = ['v', 'title', 'summary', 'text', 'status', 'origin', 'contractors', 'involved', 'objectives', 'reward', 'deadline', 'audience', 'kind', 'category', 'share', 'veil', 'veils', 'advance'];
+const QUEST_KEYS = ['v', 'title', 'summary', 'text', 'status', 'origin', 'contractors', 'involved', 'objectives', 'reward', 'deadline', 'audience', 'kind', 'category', 'share', 'veil', 'veils', 'advance', 'ai'];
 
 export function parseQuest(value: unknown): QuestPayload | null {
   if (!isObject(value) || value.v !== QUEST_VERSION || !hasOnly(value, QUEST_KEYS)) return null;
@@ -283,7 +286,8 @@ export function parseQuest(value: unknown): QuestPayload | null {
   const veils = value.veils === undefined ? undefined : parseVeilHints(value.veils);
   if (value.veils !== undefined && !veils) return null;
   const advance = value.advance === undefined ? undefined : parseReward(value.advance);
-  if (advance === null) return null;
+  const mark = readAiMark(value.ai);
+  if (advance === null || !mark) return null;
   return {
     v: QUEST_VERSION,
     title,
@@ -303,6 +307,7 @@ export function parseQuest(value: unknown): QuestPayload | null {
     ...(veil ? { veil } : {}),
     ...(veils && Object.keys(veils).length > 0 ? { veils } : {}),
     ...(advance && hasReward(advance) ? { advance } : {}),
+    ...mark,
   };
 }
 

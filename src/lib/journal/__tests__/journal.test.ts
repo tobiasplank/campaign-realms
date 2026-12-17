@@ -36,10 +36,13 @@ describe('journal payloads', () => {
   it('accepts valid entries and trims texts', () => {
     expect(parseJournalEntry({ ...entry(), title: '  Bridge  ' })?.title).toBe('Bridge');
     expect(parseJournalEntry(entry({ author: { kind: 'character', characterId: CHARACTER }, sessionId: SESSION }))).not.toBeNull();
+    expect(parseJournalEntry({ ...entry(), ai: true })?.ai).toBe(true);
+    expect(parseJournalEntry(entry())).not.toHaveProperty('ai');
   });
 
   it('rejects unknown fields, missing titles and oversized texts', () => {
     expect(parseJournalEntry({ ...entry(), extra: true })).toBeNull();
+    expect(parseJournalEntry({ ...entry(), ai: 1 })).toBeNull();
     expect(parseJournalEntry(entry({ title: '' }))).toBeNull();
     expect(parseJournalEntry(entry({ text: 'x'.repeat(20001) }))).toBeNull();
     expect(parseJournalEntry({ ...entry(), author: { kind: 'character', characterId: 'nope' } })).toBeNull();

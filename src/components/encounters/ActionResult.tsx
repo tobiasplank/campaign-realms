@@ -20,9 +20,11 @@ interface ActionResultProps {
   /** The attacker's owner rolls the damage of a hit as its own step (G4) */
   onDamage?: (record: AttackRecord) => void;
   busy?: boolean;
+  /** A hint for the attacker under the result (Weapon Mastery, G4) */
+  note?: string;
 }
 
-export default function ActionResult({ record, dictionary, nameOf, onDamage, busy = false }: ActionResultProps) {
+export default function ActionResult({ record, dictionary, nameOf, onDamage, busy = false, note }: ActionResultProps) {
   const t = dictionary.encounters.attack;
   const play = dictionary.characters.play;
   const title = formatMessage(t.card.title, { actor: nameOf(record.pid), action: record.name, target: nameOf(record.target) });
@@ -70,6 +72,7 @@ export default function ActionResult({ record, dictionary, nameOf, onDamage, bus
           {t.damageLater.roll}
         </Button>
       )}
+      {note && <p className="text-xs text-fg-secondary">{note}</p>}
     </li>
   );
 }

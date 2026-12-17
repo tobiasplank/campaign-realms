@@ -29,6 +29,11 @@ describe('world nodes', () => {
     expect(parseWorldNode(valid)?.title).toBe('Thornwick');
     expect(parseWorldNode({ ...valid, parentId: id(1), wikiId: id(2) })?.wikiId).toBe(id(2));
   });
+  it('keeps the assistant mark and still reads nodes without it', () => {
+    expect(parseWorldNode({ ...valid, ai: true })?.ai).toBe(true);
+    expect(parseWorldNode(valid)).not.toHaveProperty('ai');
+    expect(parseWorldNode({ ...valid, ai: false })).toBeNull();
+  });
   it('rejects unknown types, keys and bad ids', () => {
     expect(parseWorldNode({ ...valid, type: 'item' })).toBeNull();
     expect(parseWorldNode({ ...valid, extra: 1 })).toBeNull();

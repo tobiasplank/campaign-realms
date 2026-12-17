@@ -24,8 +24,6 @@ const FLUSH_MS = 60;
 /** Peers that sent nothing for this long are gone (awareness renews every 15 s) */
 const PEER_TIMEOUT_MS = 35_000;
 const REMOTE = Symbol('remote');
-/** Client id of seeded items; identical seeds merge */
-export const SEED_CLIENT_ID = 1;
 
 export type LiveStatus = 'connecting' | 'live' | 'offline';
 /** 'pending' until the document came from a peer ('synced') or is to be filled from the stored text ('seed') */

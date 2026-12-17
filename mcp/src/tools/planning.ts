@@ -1,0 +1,211 @@
+/**
+ * Planning tools for DM roles (plan 20261215_plan_claude_mcp_server.md,
+ * focus of 2026-12-15): the DM's preparation, secrets and scene plans go
+ * into planning folders and entries (always `gm`). Texts come as Markdown
+ * and are converted with `markdownToDoc`, then checked by `parsePlanEntry`
+ * and saved through `savePlanEntry` like the planning page does.
+ */
+import type { Tool, ToolResult } from '../protocol';
+import { CAMPAIGN_PROPERTY, campaignArg, choice, InputError, only, optionalId, text } from '../input';
+import type { PlainObject } from '../../../src/lib/validate';
+import type { OpenCampaign } from '../session';
+import { isPlanDate, parsePlanEntry, parsePlanFolder, PLAN_ENTRY_TYPES, PLAN_LIMITS, type PlanEntryPayload, type PlanFolderPayload } from '../../../src/lib/planning/entry';
+import { ensureHeadingIds, PLAN_DOC_LIMITS } from '../../../src/lib/planning/doc';
+import { loadPlanning, savePlanEntry, savePlanFolder, type OpenPlanFolder } from '../../../src/lib/planning/store';
+import { appendMarkdown, docToMarkdown, markdownToDoc } from '../../../src/lib/textImport/markdown';
+import { explain, requireDm, requireModule, type ToolContext } from './context';
+import { appendWhileLive, LiveBusyError, LiveUnavailableError } from '../planLive';
+
+const fail = (message: string): ToolResult => ({ text: message, isError: true });
+
+/** Next sort value after the existing ones */
+export const nextSort = (sorts: readonly number[]): number => (sorts.length ? Math.max(...sorts) + 1 : 0);
+
+export const PLAN_ARG_KEYS = ['folderId', 'folderTitle', 'plannedDate', 'type', 'title', 'text', 'placeId'] as const;
+
+export const PLAN_PROPERTIES = {
+  folderId: { type: 'string' },
+  folderTitle: { type: 'string', maxLength: PLAN_LIMITS.title },
+  plannedDate: { type: 'string', description: 'YYYY-MM-DD, only with folderTitle for a new session folder.' },
+  type: { type: 'string', enum: [...PLAN_ENTRY_TYPES] },
+  title: { type: 'string', maxLength: PLAN_LIMITS.title },
+  text: { type: 'string', description: 'Markdown.' },
+  placeId: { type: 'string', description: 'World register node the entry is about.' },
+} as const;
+
+export interface PlanArgs {
+  folderId: string | null;
+  folderTitle: string;
+  plannedDate: string;
+  type: PlanEntryPayload['type'];
+  title: string;
+  markdown: string;
+  placeId: string | null;
+}
+
+export function parsePlanArgs(input: PlainObject): PlanArgs {
+  const args: PlanArgs = {
+    folderId: optionalId(input, 'folderId'),
+    folderTitle: text(input, 'folderTitle', PLAN_LIMITS.title, false),
+    plannedDate: text(input, 'plannedDate', 10, false),
+    type: choice(input, 'type', PLAN_ENTRY_TYPES),
+    title: text(input, 'title', PLAN_LIMITS.title),
+    markdown: text(input, 'text', PLAN_DOC_LIMITS.text),
+    placeId: optionalId(input, 'placeId'),
+  };
+  if (!args.folderId && !args.folderTitle) throw new InputError('Give folderId or folderTitle.');
+  if (args.plannedDate && !isPlanDate(args.plannedDate)) throw new InputError('plannedDate must be YYYY-MM-DD.');
+  return args;
+}
+
+/** Saves a new entry, creating its folder by title when missing (DM roles and module checked) */
+export async function writePlanEntry(open: OpenCampaign, args: PlanArgs): Promise<{ id: string; folderId: string; folderTitle: string }> {
+  const { folders, entries } = await loadPlanning(open.summary.id, open.keys, open.identity);
+  let folder: OpenPlanFolder | undefined = args.folderId
+    ? folders.find((item) => item.id === args.folderId)
+    : folders.find((item) => item.payload.title.toLowerCase() === args.folderTitle.toLowerCase());
+  if (args.folderId && !folder) throw new Error('No planning folder with this id. Use plan_list.');
+  if (!folder) {
+    const payload = parsePlanFolder({ v: 1, title: args.folderTitle, plannedDate: args.plannedDate || null, sort: nextSort(folders.map((item) => item.payload.sort)) } satisfies PlanFolderPayload);
+    if (!payload) throw new Error('The folder does not fit the planning format.');
+    folder = await savePlanFolder(open.summary.id, payload, null, open.keys, open.identity);
+  }
+  const target = folder;
+  const draft: PlanEntryPayload = {
+    v: 1,
+    folderId: target.id,
+    sort: nextSort(entries.filter((entry) => entry.payload.folderId === target.id).map((entry) => entry.payload.sort)),
+    type: args.type,
+    title: args.title,
+    doc: markdownToDoc(args.markdown),
+    done: [],
+    played: false,
+    encounterId: null,
+    placeId: args.placeId,
+    ai: true,
+  };
+  const payload = parsePlanEntry(draft);
+  if (!payload) throw new Error('The entry does not fit the planning format (too long or unsupported formatting).');
+  const saved = await savePlanEntry(open.summary.id, payload, null, open.keys, open.identity);
+  return { id: saved.id, folderId: target.id, folderTitle: target.payload.title };
+}
+
+export function planningTools({ session }: ToolContext): Tool[] {
+  return [
+    {
+      name: 'plan_list',
+      title: 'List planning',
+      description: 'DM roles: lists planning folders (sessions with a date, or collections such as "Ideas") and their entries with id, type and title.',
+      inputSchema: { type: 'object', properties: { ...CAMPAIGN_PROPERTY }, required: ['campaign'], additionalProperties: false },
+      readOnly: true,
+      async call(input) {
+        only(input, ['campaign']);
+        const publicId = campaignArg(input);
+        try {
+          const open = await session.open(publicId);
+          requireDm(open);
+          requireModule(open, 'planning');
+          const { folders, entries } = await loadPlanning(open.summary.id, open.keys, open.identity);
+          const lines = folders
+            .sort((a, b) => (a.payload.plannedDate ?? '9999').localeCompare(b.payload.plannedDate ?? '9999') || a.payload.sort - b.payload.sort)
+            .flatMap((folder) => [
+              `- folder ${folder.id}: "${folder.payload.title}"${folder.payload.plannedDate ? ` (${folder.payload.plannedDate})` : ''}`,
+              ...entries
+                .filter((entry) => entry.payload.folderId === folder.id)
+                .sort((a, b) => a.payload.sort - b.payload.sort)
+                .map((entry) => `  - entry ${entry.id} [${entry.payload.type}] "${entry.payload.title}"`),
+            ]);
+          return { text: lines.length ? lines.join('\n') : 'No planning yet.', structured: { folders: folders.map((folder) => ({ id: folder.id, ...folder.payload })), entries: entries.map((entry) => ({ id: entry.id, folderId: entry.payload.folderId, type: entry.payload.type, title: entry.payload.title })) } };
+        } catch (err) {
+          return fail(explain(err));
+        }
+      },
+    },
+    {
+      name: 'plan_read',
+      title: 'Read a planning entry',
+      description: 'DM roles: returns the title, type and text of one planning entry.',
+      inputSchema: { type: 'object', properties: { ...CAMPAIGN_PROPERTY, id: { type: 'string' } }, required: ['campaign', 'id'], additionalProperties: false },
+      readOnly: true,
+      async call(input) {
+        only(input, ['campaign', 'id']);
+        const publicId = campaignArg(input);
+        const id = optionalId(input, 'id');
+        try {
+          const open = await session.open(publicId);
+          requireDm(open);
+          requireModule(open, 'planning');
+          const entry = (await loadPlanning(open.summary.id, open.keys, open.identity)).entries.find((item) => item.id === id);
+          if (!entry) return fail('No planning entry with this id.');
+          return { text: `# ${entry.payload.title} [${entry.payload.type}]\n\n${docToMarkdown(entry.payload.doc)}` };
+        } catch (err) {
+          return fail(explain(err));
+        }
+      },
+    },
+    {
+      name: 'plan_write',
+      title: 'Write a planning entry',
+      description: `DM roles: creates a planning entry (only DM roles ever read it) in a folder. Give folderId of an existing folder, or folderTitle to use or create a folder of that name (with plannedDate YYYY-MM-DD for a session, without for a collection such as "Ideas"). Types: ${PLAN_ENTRY_TYPES.join(', ')}. text is Markdown (headings, lists, bold, italic, links).`,
+      inputSchema: { type: 'object', properties: { ...CAMPAIGN_PROPERTY, ...PLAN_PROPERTIES }, required: ['campaign', 'type', 'title', 'text'], additionalProperties: false },
+      async call(input) {
+        only(input, ['campaign', ...PLAN_ARG_KEYS]);
+        const publicId = campaignArg(input);
+        const args = parsePlanArgs(input);
+        try {
+          const open = await session.open(publicId);
+          requireDm(open);
+          requireModule(open, 'planning');
+          const saved = await writePlanEntry(open, args);
+          return { text: `Saved planning entry ${saved.id} in folder "${saved.folderTitle}".`, structured: { id: saved.id, folderId: saved.folderId } };
+        } catch (err) {
+          return fail(explain(err));
+        }
+      },
+    },
+    {
+      name: 'plan_append',
+      title: 'Extend a planning entry',
+      description: 'DM roles: appends Markdown to the end of a planning entry. Use it to extend the DM\'s notes without rewriting them. When the entry is open in a browser, the addition appears there at once and the next save there keeps it.',
+      inputSchema: { type: 'object', properties: { ...CAMPAIGN_PROPERTY, id: { type: 'string' }, text: { type: 'string', description: 'Markdown.' } }, required: ['campaign', 'id', 'text'], additionalProperties: false },
+      async call(input) {
+        only(input, ['campaign', 'id', 'text']);
+        const publicId = campaignArg(input);
+        const id = optionalId(input, 'id');
+        const markdown = text(input, 'text', PLAN_DOC_LIMITS.text);
+        try {
+          const open = await session.open(publicId);
+          requireDm(open);
+          requireModule(open, 'planning');
+          const entry = (await loadPlanning(open.summary.id, open.keys, open.identity)).entries.find((item) => item.id === id);
+          if (!entry) return fail('No planning entry with this id.');
+          const parsed = parsePlanEntry({ ...entry.payload, doc: appendMarkdown(entry.payload.doc, markdown), ai: true });
+          if (!parsed) return fail('The entry would get too long or the formatting is not supported.');
+          // Heading ids are fixed before the live write, so the open editors and the stored entry get the same ones
+          const payload = { ...parsed, doc: ensureHeadingIds(parsed.doc) };
+          const added = markdownToDoc(markdown).content.length;
+          const dm = open.keys.keys.dm;
+          if (!dm) return fail('The DM key of this campaign is not available on this device.');
+          const live = await appendWhileLive({
+            campaignId: open.summary.id,
+            entryId: entry.id,
+            dm,
+            stored: entry.payload.doc,
+            blocks: payload.doc.content.slice(payload.doc.content.length - added),
+            store: async () => {
+              await savePlanEntry(open.summary.id, payload, entry, open.keys, open.identity);
+            },
+          });
+          return {
+            text: live === 'appended' ? `Extended planning entry ${entry.id}; the editors who have it open see the addition now.` : `Extended planning entry ${entry.id}.`,
+            structured: { id: entry.id, live: live === 'appended' },
+          };
+        } catch (err) {
+          if (err instanceof LiveBusyError) return fail('This entry is open in a browser right now and its text could not be shared. Nothing was saved; ask the user to save or close the entry there, then try again.');
+          if (err instanceof LiveUnavailableError) return fail('Could not check whether this entry is open in a browser, so nothing was saved (an open editor could save over the addition). Try again in a moment.');
+          return fail(explain(err));
+        }
+      },
+    },
+  ];
+}

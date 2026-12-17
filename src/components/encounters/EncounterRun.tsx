@@ -30,6 +30,8 @@ import { playerView, unveilEvent } from '../../lib/encounters/conceal';
 import ActionResult from './ActionResult';
 import TurnSheetParts from './TurnSheetParts';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
+import { attacksPerAction } from '../../lib/play/attacks';
+import { TurnNoteEditor, TurnNoteReminder } from './TurnNote';
 import { formatMeasure } from '../../lib/ui/units';
 import type { OwnPlay } from './CharacterLink';
 import { damageRoll, type SpellAction } from '../../lib/encounters/actions';
@@ -107,6 +109,8 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
   const full = useMemo(() => deriveState(loaded.events, loaded.authority), [loaded]);
   /** Players don't see opponents hidden until their first turn (G7); turns still follow the full order */
   const state = useMemo(() => (isDm ? full : playerView(full)), [full, isDm]);
+  /** Attacks per Attack action of the characters whose sheets the reader holds (Extra Attack, G4) */
+  const attackCounts = useMemo(() => new Map([...pcSheets].map(([id, derived]) => [id, attacksPerAction(derived.sheet)])), [pcSheets]);
   const next = nextTurn(full);
   const [busy, setBusy] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -448,7 +452,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
       item.gaveUp ? t.gaveUp : null,
     ].filter((value): value is string => value !== null);
     return (
-      <li key={item.pid} className="flex items-center gap-3 rounded-lg border border-line-subtle bg-surface-sunken px-3 py-2">
+      <li key={item.pid} className="flex items-start gap-3 rounded-lg border border-line-subtle bg-surface-sunken px-3 py-2">
         <CombatantAvatar combatant={item} portraits={portraits} size="md" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-fg">{item.name}</p>
@@ -458,6 +462,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
               {andList.format([...item.conditions.map((condition) => conditionNames[condition]), ...(item.concentrating ? [dictionary.encounters.run.track.concentrating] : [])])}
             </p>
           )}
+          {item.characterId && ownPlay.has(item.characterId) && !item.pc?.dead && <TurnNoteEditor dictionary={dictionary} play={ownPlay.get(item.characterId)!} />}
         </div>
       </li>
     );
@@ -890,6 +895,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
           <div className="flex flex-wrap items-center gap-3 rounded-lg border-2 border-line-accent bg-surface-hover px-3 py-3">
             {row(current, false, true, myTurn && current.characterId ? turnStats(current, current.characterId) : null)}
           </div>
+          {myTurn && current.characterId && ownPlay.has(current.characterId) && <TurnNoteReminder dictionary={dictionary} play={ownPlay.get(current.characterId)!} />}
           {turnLines.length > 0 && (
             <ul className="grid gap-2 sm:grid-cols-2" aria-label={t.thisTurn} aria-live="polite">
               {turnLines.map((record) => (
@@ -945,6 +951,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
           isDm={isDm}
           canAttackWith={(item) => isDm || mine(item)}
           pcAttacks={pcAttacks}
+          pcAttackCount={attackCounts}
           pcSpells={pcSpells}
           ownPlay={ownPlay}
           portraits={portraits}

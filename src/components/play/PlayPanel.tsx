@@ -47,7 +47,8 @@ import type { CounterRecharge } from '../../lib/srd/schema';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import type { RulesLabels } from '../character/labels';
-import { localDice, type Roller } from './useRoller';
+import type { Roller } from './useRoller';
+import { localDice } from '../../lib/play/dice';
 
 export type PlayLabels = TranslationDictionary['characters']['play'];
 

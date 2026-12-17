@@ -11,6 +11,7 @@ import { uuidV7 } from '../crypto/campaignContent';
 import { keyTrust } from '../crypto/keyTrust';
 import { deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import { saveWithRetry } from '../campaignContent/library';
+import { keepAiMark } from '../campaignContent/aiMark';
 import { fetchUnlockRecipients, type UnlockRecipientsResponse } from '../campaignContent/unlocks';
 import type { ContentRecord } from '../campaignContent/wire';
 import type { CampaignContentVisibility } from '../../types/database.types';
@@ -184,7 +185,7 @@ export async function saveWikiEntry(input: SaveWikiInput, recipients: WikiRecipi
   const extras = splitWikiExtras(input.payload, stored, () => uuidV7(), reserved);
   const fragments = [...text.fragments, ...extras.fragments];
 
-  const payload: WikiPayload = { ...input.payload, doc: text.main, links: { ...input.payload.links } };
+  const payload: WikiPayload = keepAiMark({ ...input.payload, doc: text.main, links: { ...input.payload.links } }, previous?.stored);
   if (extras.relations.length > 0) payload.links.relations = extras.relations;
   else delete payload.links.relations;
   if (extras.gallery.length > 0) payload.gallery = extras.gallery;

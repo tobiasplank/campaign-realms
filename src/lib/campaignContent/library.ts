@@ -94,20 +94,26 @@ export async function loadCampaignLibrary(campaignId: string, keys: CampaignKeys
   return library;
 }
 
-/** The server accepts one change per row and second (trigger protect_campaign_content) */
-const ROW_CHANGE_INTERVAL_MS = 1100;
+/**
+ * Waits before each new try after a 429: the server accepts one change per
+ * row and second (trigger protect_campaign_content), so the first wait
+ * suffices for a single row; bulk work that meets the limit of new rows per
+ * minute (limit_campaign_content_inserts) waits until the minute passed.
+ */
+const RATE_LIMIT_WAITS_MS = [1100, 5000, 20_000, 40_000] as const;
 
 /**
- * Runs a save; when the same row was changed less than a second ago (429),
- * waits a moment and tries once more.
+ * Runs a save; after a rate limit (429) it waits and tries again, up to
+ * `RATE_LIMIT_WAITS_MS.length` more times.
  */
 export async function saveWithRetry<T>(save: () => Promise<T>, wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms))): Promise<T> {
-  try {
-    return await save();
-  } catch (err) {
-    if (!(err instanceof ContentRequestError) || err.status !== 429) throw err;
-    await wait(ROW_CHANGE_INTERVAL_MS);
-    return save();
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await save();
+    } catch (err) {
+      if (!(err instanceof ContentRequestError) || err.status !== 429 || attempt >= RATE_LIMIT_WAITS_MS.length) throw err;
+      await wait(RATE_LIMIT_WAITS_MS[attempt]);
+    }
   }
 }
 

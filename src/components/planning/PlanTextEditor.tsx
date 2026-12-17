@@ -6,90 +6,23 @@
  * working. The document is checked with `parsePlanDoc` before it is stored.
  */
 import { useMemo, useRef, useState } from 'react';
-import { Extension, Mark, getSchema, mergeAttributes, type AnyExtension } from '@tiptap/core';
 import Collaboration from '@tiptap/extension-collaboration';
 import CollaborationCaret from '@tiptap/extension-collaboration-caret';
-import { prosemirrorJSONToYXmlFragment } from '@tiptap/y-tiptap';
-import * as Y from 'yjs';
+import type * as Y from 'yjs';
 import type { Awareness } from 'y-protocols/awareness';
-import { Placeholder } from '@tiptap/extensions';
-import { Plugin } from '@tiptap/pm/state';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
 import Button from '../base/Button';
 import Icon, { type IconName } from '../base/Icon';
 import SearchField from '../base/SearchField';
 import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
 import { safeHref } from '../../lib/wiki/doc';
-import { newHeadingId, parsePlanDoc, planHeadings, type PlanDoc } from '../../lib/planning/doc';
+import { parsePlanDoc, planHeadings, type PlanDoc } from '../../lib/planning/doc';
+import { HEADINGS, LIVE_FIELD, planExtensions, seedDoc } from '../../lib/planning/liveText';
 import type { OpenPlanEntry } from '../../lib/planning/store';
-import { SEED_CLIENT_ID, type LiveStart } from './usePlanLive';
+import type { LiveStart } from './usePlanLive';
 
 type Labels = TranslationDictionary['planning']['editor'];
-
-/** Stable ids on headings; new and duplicated headings get a fresh one */
-const HeadingIds = Extension.create({
-  name: 'headingIds',
-  addGlobalAttributes() {
-    return [
-      {
-        types: ['heading'],
-        attributes: {
-          id: {
-            default: null,
-            parseHTML: (element) => element.getAttribute('data-section'),
-            renderHTML: (attributes) => (attributes.id ? { 'data-section': attributes.id } : {}),
-          },
-        },
-      },
-    ];
-  },
-  addProseMirrorPlugins() {
-    return [
-      new Plugin({
-        appendTransaction: (transactions, _old, state) => {
-          if (!transactions.some((transaction) => transaction.docChanged)) return null;
-          const used = new Set<string>();
-          const tr = state.tr;
-          let changed = false;
-          state.doc.descendants((node, pos) => {
-            if (node.type.name !== 'heading') return;
-            let id = node.attrs.id as string | null;
-            if (!id || used.has(id)) {
-              do id = newHeadingId();
-              while (used.has(id));
-              tr.setNodeMarkup(pos, undefined, { ...node.attrs, id });
-              changed = true;
-            }
-            used.add(id);
-          });
-          return changed ? tr : null;
-        },
-      }),
-    ];
-  },
-});
-
-/** A link to another entry or one of its sections: `{ type: 'planLink', attrs: { entry, heading } }` */
-const PlanLink = Mark.create({
-  name: 'planLink',
-  inclusive: false,
-  addAttributes() {
-    return {
-      entry: { default: null, parseHTML: (element) => element.getAttribute('data-plan-entry'), renderHTML: (attributes) => ({ 'data-plan-entry': attributes.entry }) },
-      heading: { default: null, parseHTML: (element) => element.getAttribute('data-plan-heading'), renderHTML: (attributes) => (attributes.heading ? { 'data-plan-heading': attributes.heading } : {}) },
-    };
-  },
-  parseHTML() {
-    return [{ tag: 'span[data-plan-entry]' }];
-  },
-  renderHTML({ HTMLAttributes }) {
-    return ['span', mergeAttributes(HTMLAttributes, { class: 'realm-wiki-link' }), 0];
-  },
-});
-
-const HEADINGS = [1, 2, 3, 4] as const;
 
 /** TipTap's JSON keeps `id: null` on headings and `heading: null` on links; the parser wants them absent */
 function cleanJson(value: unknown): unknown {
@@ -106,39 +39,6 @@ export interface PlanTextLive {
   start: Exclude<LiveStart, 'pending'>;
   /** Name and color slot at this editor's caret */
   user: { name: string; slot: number };
-}
-
-const FIELD = 'default';
-
-/** Extensions shared by the editor and the seed schema */
-function baseExtensions(placeholder: string, live: boolean): AnyExtension[] {
-  return [
-    StarterKit.configure({
-      heading: { levels: [...HEADINGS] },
-      code: false,
-      codeBlock: false,
-      // Collaboration brings its own undo, which only undoes one's own changes
-      ...(live ? { undoRedo: false as const } : {}),
-      link: { openOnClick: false, autolink: true, protocols: ['http', 'https', 'mailto'], isAllowedUri: (url) => safeHref(url) !== null },
-    }),
-    HeadingIds,
-    PlanLink,
-    Placeholder.configure({ placeholder }),
-  ];
-}
-
-/**
- * Fills an empty shared document from the stored text. The items get a
- * fixed client id, so two editors seeding the same revision at once create
- * the same items, which Yjs merges.
- */
-export function seedDoc(doc: Y.Doc, initial: PlanDoc, placeholder: string) {
-  if (doc.getXmlFragment(FIELD).length > 0) return;
-  const seed = new Y.Doc();
-  seed.clientID = SEED_CLIENT_ID;
-  prosemirrorJSONToYXmlFragment(getSchema(baseExtensions(placeholder, true)), initial, seed.getXmlFragment(FIELD));
-  Y.applyUpdate(doc, Y.encodeStateAsUpdate(seed));
-  seed.destroy();
 }
 
 /** Caret of another editor: name label and color slot (--realm-collab-<slot>) */
@@ -242,17 +142,17 @@ export default function PlanTextEditor({ initial, live, onChange, entries, selfI
   const [doc, setDoc] = useState(initial);
   // The shared document is filled once, before the editor binds to it
   useState(() => {
-    if (live?.start === 'seed') seedDoc(live.doc, initial, placeholder);
+    if (live?.start === 'seed') seedDoc(live.doc, initial);
     return true;
   });
 
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
-      ...baseExtensions(placeholder, Boolean(live)),
+      ...planExtensions(placeholder, Boolean(live)),
       ...(live
         ? [
-            Collaboration.configure({ document: live.doc, field: FIELD }),
+            Collaboration.configure({ document: live.doc, field: LIVE_FIELD }),
             CollaborationCaret.configure({ provider: { awareness: live.awareness }, user: live.user, render: renderCaret, selectionRender: renderSelection }),
           ]
         : []),

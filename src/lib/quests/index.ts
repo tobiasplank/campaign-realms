@@ -11,6 +11,7 @@ import { ensureCampaignKeys, type CampaignKeys } from '../campaign/keys';
 import { campaignPath } from '../campaign/invites';
 import { uuidV7 } from '../crypto/campaignContent';
 import { deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { keepAiMark } from '../campaignContent/aiMark';
 import { saveWithRetry } from '../campaignContent/library';
 import type { ContentRecord } from '../campaignContent/wire';
 import type { CampaignContentVisibility } from '../../types/database.types';
@@ -162,7 +163,7 @@ export async function saveQuest(input: SaveQuestInput, recipients: QuestRecipien
   const { campaignId, previous } = input;
   const id = previous?.id ?? input.id;
   const { share, released } = questStorage(input.visibility, input.payload.status);
-  const payload: QuestPayload = { ...input.payload };
+  const payload: QuestPayload = keepAiMark({ ...input.payload }, previous?.payload);
   if (share) payload.share = share;
   else delete payload.share;
   if (share !== 'selected') {

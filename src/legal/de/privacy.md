@@ -76,6 +76,16 @@ Fehlerberichte enthalten ausschließlich technische Angaben: Fehlercode und Fehl
 
 Feedback und Fehlerberichte löschen wir, sobald sie bearbeitet sind.
 
+<span id="assistant"></span>
+
+### Assistent (eigene KI-Agenten)
+
+Wer eine Kampagne besitzt, kann für sie einen Assistenten einschalten. Mitglieder können dann einen KI-Agenten ihrer Wahl an die Kampagne anbinden, zum Beispiel Claude von Anthropic oder einen anderen Agenten, der das Model Context Protocol (MCP) spricht. Er hilft beim Schreiben, etwa um zusammenzufassen, auszuformulieren, Notizen zu erweitern, Charakterbögen anzulegen oder vorhandene Dokumente in die Kampagne zu übernehmen. Die Verbindung ist ein Programm, das auf dem Gerät des Mitglieds läuft, das ihn nutzt. CampaignRealms bietet selbst keinen KI-Dienst an, hat keinen Vertrag mit KI-Anbietern und überträgt ihnen selbst keine Daten.
+
+Nutzt ein Mitglied ihn, liest das Programm die Kampagneninhalte, die dieses Mitglied auch in der App lesen kann, entschlüsselt sie auf dessen Gerät und schickt die Teile, die eine Anfrage braucht, an den KI-Dienst, den dieses Mitglied gewählt hat und bei dem die Antwort entsteht. Darunter können Inhalte anderer Mitglieder sein, etwa Tagebucheinträge der Gruppe oder Kommentare. Unsere Server sehen dabei keinen Klartext; Rollen und Sichtbarkeit der Kampagne gelten unverändert.
+
+Deshalb arbeitet der Assistent für eine Kampagne erst, wenn alle Mitglieder zugestimmt haben. Wir speichern, wer welcher Fassung des Textes wann zugestimmt hat, und zeigen es den Mitgliedern der Kampagne. Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Du kannst sie jederzeit auf dem Kampagnen-Dashboard zurücknehmen; ab dann arbeitet der Assistent für die ganze Kampagne nicht mehr. Frühere Anfragen bleiben vom Widerruf unberührt. Das Mitglied, das den Assistenten nutzt, wählt den KI-Dienst und überträgt die Daten in eigenem Namen; der Dienst verarbeitet sie nach seinen eigenen Bedingungen und seiner eigenen Datenschutzerklärung. Zustimmungen speichern wir, solange das Mitglied zur Kampagne gehört und der Assistent eingeschaltet ist.
+
 ### Cookies und lokale Speicherung
 
 Wir verwenden ausschließlich Cookies und Speichertechniken des Browsers, die für die Bereitstellung des Dienstes unbedingt erforderlich sind (§ 25 Abs. 2 Nr. 2 TDDDG). Eine Einwilligung ist hierfür nicht erforderlich.
