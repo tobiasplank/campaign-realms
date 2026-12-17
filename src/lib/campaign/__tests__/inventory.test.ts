@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyInventoryChanges, changeAllowed, conditionMoveAllowed, parseInventoryChange, toStoredChange, type InventoryChange } from '../inventory';
+import { applyInventoryChanges, changeAllowed, conditionMoveAllowed, giftsToBook, parseInventoryChange, toStoredChange, type InventoryChange } from '../inventory';
 import { countingChanges, entryValid, openTrades, type OpenedEntry } from '../inventoryStore';
 import { defaultCurrencyBook } from '../currency';
 import { defaultConditionSettings } from '../../items/conditions';
@@ -40,6 +40,36 @@ describe('parseInventoryChange', () => {
     expect(parseInventoryChange(change(ID_A, { 'srd:gp': 0 }, []))).toBeNull();
     expect(parseInventoryChange({ ...change(ID_A, { 'srd:gp': 1 }, []), extra: 1 })).toBeNull();
     expect(parseInventoryChange(change(ID_A, { 'srd:gp': 1 }, [{ name: 'x', quantity: 1 }], 'exchange'))).toBeNull();
+  });
+});
+
+describe('gift entries (phase M6)', () => {
+  const gift = { key: 'feat.test-purse.gift.purse', level: 3 };
+  const booked = (coins: InventoryChange['coins'], extra: Record<string, unknown> = {}) => ({ ...change(ID_A, coins, []), kind: 'gift', gift, ...extra });
+
+  it('accepts a gift with its key and level, and lets owners book only gains', () => {
+    const parsed = parseInventoryChange(booked({ 'srd:gp': 10 }));
+    expect(parsed?.gift).toEqual(gift);
+    expect(parsed && changeAllowed(parsed, 'owner', book)).toBe(true);
+    const taking = parseInventoryChange(booked({ 'srd:gp': -10 }));
+    expect(taking && changeAllowed(taking, 'owner', book)).toBe(false);
+  });
+
+  it('books owed gifts with coins or items once; a declined one again only when the build owes something else', () => {
+    const owed = { ...gift, coins: { 'srd:gp': 10 }, items: [] };
+    const xpOnly = { ...gift, level: 4, coins: {}, items: [] };
+    expect(giftsToBook([owed, xpOnly], [])).toEqual([owed]);
+    expect(giftsToBook([owed], [{ ...gift, line: { coins: { 'srd:gp': 10 }, items: [] }, declined: false }])).toEqual([]);
+    expect(giftsToBook([owed], [{ ...gift, line: { coins: { 'srd:gp': 10 }, items: [] }, declined: true }])).toEqual([]);
+    expect(giftsToBook([owed], [{ ...gift, line: { coins: { 'srd:gp': 50 }, items: [] }, declined: true }])).toEqual([owed]);
+  });
+
+  it('rejects gifts without a reference, with unknown keys, levels out of range or on other kinds', () => {
+    expect(parseInventoryChange(booked({ 'srd:gp': 10 }, { gift: undefined }))).toBeNull();
+    expect(parseInventoryChange(booked({ 'srd:gp': 10 }, { gift: { ...gift, extra: 1 } }))).toBeNull();
+    expect(parseInventoryChange(booked({ 'srd:gp': 10 }, { gift: { ...gift, level: 21 } }))).toBeNull();
+    expect(parseInventoryChange(booked({ 'srd:gp': 10 }, { gift: { ...gift, key: 'bad key' } }))).toBeNull();
+    expect(parseInventoryChange(booked({ 'srd:gp': 10 }, { kind: 'use' }))).toBeNull();
   });
 });
 

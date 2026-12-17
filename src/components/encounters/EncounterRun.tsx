@@ -14,42 +14,58 @@ import NumberStepper from '../base/NumberStepper';
 import SelectField from '../base/SelectField';
 import Tag from '../base/Tag';
 import type { TranslationDictionary } from '../../i18n/en';
+import type { Locale } from '../../i18n';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import EncounterLobby from './EncounterLobby';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { appendEvents, endEncounter, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { applyHpChange, attackOutcome, healthOf, HEALTH_STATES, manualInitiative, outcomeAmount, rollD6, rollInitiative, saveOutcome, type AttackOption, type AttackOutcome, type CombatantImage, type EncounterResult, type HealthState, type HpChange } from '../../lib/encounters/events';
-import { AttackLog, AttackPanel, ResultChips, type ReactionPreset } from './EncounterAttacks';
+import { AttackPanel, ResultChips, type ReactionPreset } from './EncounterAttacks';
+import FightLog, { logCount } from './FightLog';
 import ReactionPrompt from './ReactionPrompt';
 import ActionMenu from '../base/ActionMenu';
 import InitiativeTrack from './InitiativeTrack';
-import { scrollBehavior } from '../../lib/ui/motion';
 import { lastRecordSeq, reactionTriggers } from '../../lib/encounters/reactions';
 import { playerView, unveilEvent } from '../../lib/encounters/conceal';
 import ActionResult from './ActionResult';
+import RerollOffers from './RerollOffers';
 import TurnSheetParts from './TurnSheetParts';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
 import { attacksPerAction } from '../../lib/play/attacks';
+import { TurnNoteEditor, TurnNoteReminder } from './TurnNote';
 import { formatMeasure } from '../../lib/ui/units';
-import type { OwnPlay } from './CharacterLink';
-import { damageRoll, type SpellAction } from '../../lib/encounters/actions';
+import type { OwnPlay, PlayBlock } from './CharacterLink';
+import { damageRoll, trayRollEvent, type SpellAction } from '../../lib/encounters/actions';
+import type { FeatureAction } from '../../lib/encounters/features';
 import type { Ability } from '../../lib/srd/schema';
 import CombatantStatus from './CombatantStatus';
 import CombatantAvatar from './CombatantAvatar';
 import type { PortraitRef } from '../../lib/rules/srd521/parse';
 import CombatantResources, { resourceName } from './CombatantResources';
 import { rollD20 } from '../../lib/play/dice';
+import ConcentrationBack from './ConcentrationBack';
 import HpControl from './HpControl';
+import { UpNextSignalToggle, useUpNext } from './UpNext';
+import PcChanges from './PcChanges';
 import { decidedResult, deriveState, nextTurn, pursuitExhaustion, type AttackRecord, type Combatant, type EncounterState } from '../../lib/encounters/state';
 import Alert from '../base/Alert';
+import DetailDrawer from '../base/DetailDrawer';
+import ProgressBar from '../base/ProgressBar';
+import EncounterStage from './EncounterStage';
+import { parseSheetAct, SHEET_ACT_MAX, sheetActTarget } from '../../lib/encounters/sheetAct';
+import { sheetWeaponName } from '../../lib/encounters/npcCombat';
+import { takeHandoff } from '../../lib/ui/handoff';
+import RollLogButton from '../play/RollLogButton';
+import GroupHp from './GroupHp';
+import Checkbox from '../base/Checkbox';
 import { PursuitPanel, PursuitStart } from './EncounterPursuit';
 import type { ChaseValues, PursuitQuarry, PursuitSettings } from '../../lib/encounters/pursuit';
 
 interface EncounterRunProps {
   dictionary: TranslationDictionary;
   /** Page language, for lists in running text */
-  lang: string;
+  lang: Locale;
   campaignId: string;
   userId: string;
   isDm: boolean;
@@ -72,14 +88,20 @@ interface EncounterRunProps {
   pcSheets: ReadonlyMap<string, DerivedSheet>;
   /** Seconds players have to answer a reaction prompt, 0 for none (module options, G5) */
   reactionSeconds: number;
+  /** DM roles may roll hidden (module option, S3); players are told while it is on */
+  hiddenRolls: boolean;
   /** Save bonuses of player characters from their sheets (phase P6d, E5) */
   pcSaves: ReadonlyMap<string, Record<Ability, number>>;
   /** Spells of player characters from their sheets (phase E5) */
   pcSpells: ReadonlyMap<string, SpellAction[]>;
+  /** Class features with a Bonus Action or Reaction, by character id (S2) */
+  pcFeatures: ReadonlyMap<string, FeatureAction[]>;
   /** Pursuit values of the reader's own characters (phase E6) */
   pcChase: ReadonlyMap<string, ChaseValues>;
   /** Play states of the reader's own characters: spells spend their slots */
   ownPlay: ReadonlyMap<string, OwnPlay>;
+  /** Own characters whose play state can't be written here, with the reason (S0, B4) */
+  blockedPlay: ReadonlyMap<string, PlayBlock>;
   /** Card portraits of player characters (G1) */
   portraits: ReadonlyMap<string, PortraitRef>;
   /** DM roles: finds the picture of a monster or NPC again after it was hidden (G1) */
@@ -102,7 +124,7 @@ function storedMod(characterId: string): number {
   }
 }
 
-export default function EncounterRun({ dictionary, lang, campaignId, userId, isDm, keys, initiativeMods, pcAttacks, pcArmor, pcSpeed, pcSheets, reactionSeconds, pcSaves, pcSpells, pcChase, ownPlay, portraits, pictureFor, loaded, onChanged, addPanel, onLoot, countXp }: EncounterRunProps) {
+export default function EncounterRun({ dictionary, lang, campaignId, userId, isDm, keys, initiativeMods, pcAttacks, pcArmor, pcSpeed, pcSheets, reactionSeconds, hiddenRolls, pcSaves, pcSpells, pcFeatures, pcChase, ownPlay, blockedPlay, portraits, pictureFor, loaded, onChanged, addPanel, onLoot, countXp }: EncounterRunProps) {
   const t = dictionary.encounters.run;
   const sides = dictionary.encounters.sides;
   const full = useMemo(() => deriveState(loaded.events, loaded.authority), [loaded]);
@@ -122,12 +144,14 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
   const [dismissed, setDismissed] = useState<EncounterResult | null>(null);
   /** DM roles: the pursuit start form, with who flees */
   const [pursuing, setPursuing] = useState<PursuitQuarry | null>(null);
-  /** Players: the action panel opened outside their turn for a reaction (G2) */
-  const [reacting, setReacting] = useState(false);
-  /** Players: what a reaction prompt chose for the panel (G5) */
+  /** Players: what a reaction prompt chose for the panel (G5); outside their turn the panel shows their Reactions (S2) */
   const [reactionPreset, setReactionPreset] = useState<ReactionPreset | undefined>(undefined);
   /** Players: reaction prompts answered or dismissed, and when each one first showed */
   const [answered, setAnswered] = useState<ReadonlySet<string>>(new Set());
+  /** Combatant whose full controls are open in the drawer (S1) */
+  const [detail, setDetail] = useState<string | null>(null);
+  /** DM roles: combatants chosen for damage or healing at once (S1 quick input) */
+  const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
   const reactionsSince = useRef(lastRecordSeq(state));
   const promptSeen = useRef(new Map<string, number>());
   const [now, setNow] = useState(() => Date.now());
@@ -147,9 +171,29 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
 
   // A reaction ends with the turn it was taken in
   useEffect(() => {
-    setReacting(false);
     setReactionPreset(undefined);
   }, [state.turn]);
+
+  // The character's sheet chose a weapon or spell for the fight (S2): the panel opens with it
+  const sheetReady = state.combatants.filter((item) => item.kind === 'pc' && mine(item) && !!item.characterId && pcSheets.has(item.characterId) && pcSpells.has(item.characterId) && (ownPlay.has(item.characterId) || blockedPlay.has(item.characterId)));
+  const sheetReadyKey = sheetReady.map((item) => item.pid).join(' ');
+  useEffect(() => {
+    for (const item of sheetReady) {
+      const characterId = item.characterId!;
+      const act = parseSheetAct(takeHandoff(sheetActTarget(characterId), SHEET_ACT_MAX));
+      if (!act) continue;
+      const key = `sheet:${act.kind}:${act.ref}:${Date.now()}`;
+      if (act.kind === 'attack') {
+        const derived = pcSheets.get(characterId)!;
+        setReactionPreset({ key, actor: item.pid, attack: sheetWeaponName(act.ref, derived.content, lang, dictionary.characters.play.unarmedStrike) });
+      } else {
+        const spell = pcSpells.get(characterId)?.find((entry) => entry.entry.ref === act.ref);
+        if (spell) setReactionPreset({ key, actor: item.pid, spell: spell.name });
+      }
+      return;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the handoff is taken once, when the reader's characters and their sheets are there
+  }, [sheetReadyKey]);
 
   // Reaction prompts (G5): attacks and saves against own characters since the reader came
   const triggers = isDm || reactionSeconds === 0 ? [] : reactionTriggers(state, mine, reactionsSince.current);
@@ -366,6 +410,17 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
   }, [isDm, busy, state.combatants]);
 
   /** Player characters: the owner's browser books the change into the sheet (P6b) */
+  /** Damage or healing for every chosen combatant in one go; combatants without tracked values are left out */
+  const changeGroupHp = (change: 'damage' | 'heal', amount: number) => {
+    const events = state.combatants
+      .filter((item) => picked?.has(item.pid))
+      .flatMap((item): OutgoingEvent[] => {
+        if (item.kind === 'pc') return [{ scope: 'all', event: { t: 'pchp', pid: item.pid, change, amount } }];
+        const next = applyHpChange(item.hp, change, amount);
+        return next ? [{ scope: 'gm', event: { t: 'hp', pid: item.pid, change, amount } }, ...followHp(item, next)] : [];
+      });
+    if (events.length > 0) void send('hp:group', events);
+  };
   const changePcHp = (item: Combatant, change: HpChange, amount: number) => {
     if (change === 'max') return;
     void send(`hp:${item.pid}`, [{ scope: 'all', event: { t: 'pchp', pid: item.pid, change, amount } }]);
@@ -417,7 +472,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
     const play = item.characterId ? ownPlay.get(item.characterId) : undefined;
     if (item.kind !== 'pc' || !play) return item.kind === 'pc' ? (state.pursuit?.exhaustion[item.pid] ?? 0) : pursuitExhaustion(state, item);
     const booked = play.state.encounter?.id === loaded.encounter.id ? play.state.encounter.seq : 0;
-    const pending = state.pcEffects.filter((effect) => effect.pid === item.pid && effect.change === 'exhaustion' && effect.seq > booked).length;
+    const pending = state.pcEffects.filter((effect) => effect.pid === item.pid && effect.change === 'exhaustion' && effect.rev > booked).length;
     return (play.state.exhaustion ?? 0) + pending;
   };
   const startPursuit = (settings: PursuitSettings) =>
@@ -428,15 +483,22 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
   const showDecided = decided !== null && decided !== dismissed && !state.pursuit;
   /** Corrections show when DM roles open them (in the lobby too: ties, values, the order list) */
   const correcting = isDm && corrections;
-  /** DM roles see combatants, the turn and the log side by side where there is room (G6) */
-  const columns = isDm && !lobby && !chasing;
+  /** The running fight is a stage: combatants and the log beside the turn (S1); the lobby and pursuits keep one column */
+  const stage = !lobby && !chasing;
   const ownInFight = state.combatants.filter((item) => item.kind === 'pc' && mine(item));
+  // The log beside the turn (and under a pursuit); "Mine" are DM-run creatures for DM roles
+  const fightLog = (
+    <FightLog dictionary={dictionary} state={state} isDm={isDm} busy={busy !== null} portraits={portraits} mine={(item) => (isDm ? !item.characterId : mine(item))} onResolve={(record, outcome) => void resolve(record, outcome)} />
+  );
 
   /** Results of this turn against a combatant */
   const results = (item: Combatant) => state.attacks.filter((record) => record.target === item.pid && record.seq > state.turnSeq);
   const nameOf = (pid: string) => state.combatants.find((item) => item.pid === pid)?.name ?? dictionary.cockpitChat.encounter.someone;
   /** Players: one of their characters is on turn (G2) */
   const myTurn = !isDm && !!current && mine(current) && !chasing && !lobby;
+  // "You're next" from the full order: an opponent hidden from players still takes its turn (S7)
+  const upNextText = useUpNext(full, (item) => !isDm && mine(item), dictionary);
+  const fightsHere = !isDm && state.combatants.some(mine);
   /** Phones: "End turn" waits at the bottom of the screen instead of the header (G8) */
   const turnBar = !lobby && !chasing && !state.ended && !!state.turn && !!next && (isDm || myTurn);
   /** Players outside their turn: their own characters at a glance (G8) */
@@ -451,16 +513,17 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
       item.gaveUp ? t.gaveUp : null,
     ].filter((value): value is string => value !== null);
     return (
-      <li key={item.pid} className="flex items-center gap-3 rounded-lg border border-line-subtle bg-surface-sunken px-3 py-2">
+      <li key={item.pid} className="flex items-start gap-3 rounded-lg border border-line-subtle bg-surface-sunken px-3 py-2">
         <CombatantAvatar combatant={item} portraits={portraits} size="md" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-fg">{item.name}</p>
           <p className="text-xs text-fg-secondary">{values.join(' · ')}</p>
-          {(item.conditions.length > 0 || item.concentrating) && (
+          {(item.conditions.length > 0 || item.concentrating || item.dodging) && (
             <p className="text-xs text-warning">
-              {andList.format([...item.conditions.map((condition) => conditionNames[condition]), ...(item.concentrating ? [dictionary.encounters.run.track.concentrating] : [])])}
+              {andList.format([...item.conditions.map((condition) => conditionNames[condition]), ...(item.concentrating ? [dictionary.encounters.run.track.concentrating] : []), ...(item.dodging ? [dictionary.encounters.run.track.dodging] : [])])}
             </p>
           )}
+          {item.characterId && ownPlay.has(item.characterId) && !item.pc?.dead && <TurnNoteEditor dictionary={dictionary} play={ownPlay.get(item.characterId)!} />}
         </div>
       </li>
     );
@@ -680,15 +743,22 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
                 <CombatantResources item={item} dictionary={dictionary} busy={busy !== null} onUse={(key, delta) => void send(`use:${item.pid}`, [{ scope: 'gm', event: { t: 'use', pid: item.pid, key, delta } }])} />
               </div>
             ) : (
-              <HpControl
-                name={item.name}
-                hp={item.pc ? { hp: item.pc.hp, hpMax: item.pc.hpMax, temp: item.pc.temp } : null}
-                pc={{ pending: item.pendingHp, dying: item.pc?.dying ?? false, dead: item.pc?.dead ?? false }}
-                busy={busy !== null}
-                dictionary={dictionary}
-                full={correcting}
-                onChange={(change, amount) => changePcHp(item, change, amount)}
-              />
+              <div className="flex flex-col gap-2">
+                <HpControl
+                  name={item.name}
+                  hp={item.pc ? { hp: item.pc.hp, hpMax: item.pc.hpMax, temp: item.pc.temp } : null}
+                  pc={{ pending: item.pendingHp, dying: item.pc?.dying ?? false, dead: item.pc?.dead ?? false }}
+                  busy={busy !== null}
+                  dictionary={dictionary}
+                  full={correcting}
+                  onChange={(change, amount) => changePcHp(item, change, amount)}
+                  onRevive={(hp, lower) => void send(`hp:${item.pid}`, [{ scope: 'all', event: { t: 'pchp', pid: item.pid, change: 'revive', amount: hp, ...(lower ? { lower: true as const } : {}) } }])}
+                  onSet={(hp) => void send(`hp:${item.pid}`, [{ scope: 'all', event: { t: 'pcset', pid: item.pid, hp } }])}
+                />
+                {(correcting || item.pc?.dying || item.pc?.dead) && (
+                  <PcChanges pid={item.pid} effects={state.pcEffects} busy={busy !== null} dictionary={dictionary} onTakeBack={(event) => void send(`undo:${item.pid}`, [{ scope: 'all', event: { t: 'pcundo', event } }])} />
+                )}
+              </div>
             )}
           </div>
         )}
@@ -696,8 +766,63 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
     );
   };
 
-  return (
-    <section className="space-y-4 rounded-xl border border-line-accent bg-surface p-5" aria-labelledby="running-encounter">
+  /** Combatants beside the turn as short rows; a row opens its full controls in the drawer (S1) */
+  const togglePick = (pid: string, on: boolean) =>
+    setPicked((previous) => {
+      const next = new Set(previous ?? []);
+      if (on) next.add(pid);
+      else next.delete(pid);
+      return next;
+    });
+  const sideRows = (
+    <div className="space-y-2">
+    {isDm && (
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Button size="sm" variant="ghost" icon="list-checks" aria-pressed={picked !== null} onClick={() => setPicked((previous) => (previous ? null : new Set()))}>
+          {dictionary.encounters.stage.pickSeveral}
+        </Button>
+      </div>
+    )}
+    {isDm && picked && <GroupHp count={picked.size} busy={busy !== null} dictionary={dictionary} onApply={changeGroupHp} />}
+    <ol className="space-y-1.5" aria-label={t.order}>
+      {state.combatants.map((item) => {
+        const active = item.pid === state.turn;
+        const hp = item.pc ? { hp: item.pc.hp, hpMax: item.pc.hpMax } : isDm && item.hp ? item.hp : null;
+        const health = item.pc ? (item.pc.dead ? t.dead : item.pc.dying ? t.dying : null) : isDm ? null : t.health[item.health];
+        const marks = [...item.conditions.map((condition) => conditionNames[condition]), ...(item.concentrating ? [dictionary.encounters.run.track.concentrating] : []), ...(item.dodging ? [dictionary.encounters.run.track.dodging] : [])];
+        return (
+          <li key={item.pid} id={`combatant-${item.pid}`} className={`flex flex-wrap items-center rounded-lg border ${active ? 'border-line-accent bg-surface-hover' : 'border-line-subtle bg-surface'}`}>
+            {picked && <Checkbox className="pl-2" checked={picked.has(item.pid)} onChange={(on) => togglePick(item.pid, on)} label={formatMessage(dictionary.encounters.stage.pick, { name: item.name })} hideLabel />}
+            <button type="button" className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left" aria-current={active ? 'true' : undefined} aria-haspopup="dialog" onClick={() => setDetail(item.pid)}>
+              <span className="w-7 shrink-0 text-center font-mono text-sm font-bold text-gold">{item.initiative ?? '–'}</span>
+              <CombatantAvatar combatant={item} portraits={portraits} size="sm" />
+              <span className="min-w-0 flex-1 space-y-0.5">
+                <span className="flex items-center gap-1 text-sm font-semibold text-fg">
+                  {active && <Icon name="chevron-right" className="text-accent" />}
+                  <span className="truncate">{item.name}</span>
+                  {isDm && item.hidden && <Icon name="eye-off" label={t.hiddenFromPlayers} className="text-fg-muted" />}
+                </span>
+                {hp && <ProgressBar value={hp.hp} max={hp.hpMax} label={formatMessage(t.hpValue, { hp: hp.hp, hpMax: hp.hpMax })} aside={`${hp.hp}/${hp.hpMax}`} />}
+                {(health || marks.length > 0 || item.gaveUp) && (
+                  <span className="block truncate text-2xs text-warning">{[health, item.gaveUp ? t.gaveUp : null, marks.length > 0 ? andList.format(marks) : null].filter(Boolean).join(' · ')}</span>
+                )}
+              </span>
+            </button>
+            {isDm && results(item).length > 0 && (
+              <div className="basis-full px-2 pb-2">
+                <ResultChips dictionary={dictionary} records={results(item)} isDm={isDm} busy={busy !== null} name={nameOf} onResolve={(record, outcome) => void resolve(record, outcome)} />
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+    </div>
+  );
+  const detailItem = detail ? state.combatants.find((item) => item.pid === detail) : undefined;
+
+  const card = (
+    <section className="space-y-4 rounded-xl border border-line-accent bg-surface p-3 sm:p-5" aria-labelledby="running-encounter">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <h2 id="running-encounter" className="flex items-center gap-2 font-serif text-xl font-semibold text-heading">
@@ -709,6 +834,18 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
             {current && !chasing && ` · ${formatMessage(t.turnOf, { name: current.name })}`}
           </p>
           {loaded.unreadable > 0 && <p className="text-2xs text-warning">{formatMessage(t.unreadable, { count: loaded.unreadable })}</p>}
+          {hiddenRolls && (
+            <p className="flex items-center gap-1 text-2xs text-fg-muted">
+              <Icon name="eye-off" />
+              {t.hiddenRollsOn}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {fightsHere && <UpNextSignalToggle dictionary={dictionary} />}
+            <p className="text-sm font-semibold text-accent" aria-live="polite">
+              {upNextText}
+            </p>
+          </div>
         </div>
         {isDm ? (
           <div className="flex flex-wrap gap-2">
@@ -773,6 +910,15 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
           </div>
         )}
       </div>
+
+      {isDm && (
+        <ConcentrationBack
+          state={state}
+          busy={busy !== null}
+          dictionary={dictionary}
+          onCondition={(pid, condition, on) => void send(`cond:${pid}`, [{ scope: 'all', event: { t: 'cond', pid, condition, on } }])}
+        />
+      )}
 
       {showDecided && (
         <Alert tone={decided === 'victory' ? 'success' : 'warning'}>
@@ -841,7 +987,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
           state={state}
           next={next?.pid ?? null}
           portraits={portraits}
-          onSelect={(item) => document.getElementById(`combatant-${item.pid}`)?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() })}
+          onSelect={(item) => setDetail(item.pid)}
         />
       )}
 
@@ -860,7 +1006,6 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
             onChoose={(spell) => {
               answer(trigger.key);
               setReactionPreset({ key: trigger.key, actor: trigger.target, ...(spell ? { spell, target: trigger.actor } : {}) });
-              setReacting(true);
             }}
             onDismiss={() => answer(trigger.key)}
           />
@@ -872,18 +1017,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
         </ul>
       )}
 
-      {/* DM roles on wide screens (G6): combatants, the turn and the log side by side */}
-      <div className="@container">
-      <div
-        className={
-          !columns
-            ? 'space-y-4'
-            : state.attacks.length > 0
-              ? 'grid gap-4 @5xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)_minmax(0,20rem)] @5xl:items-start'
-              : 'grid gap-4 @5xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] @5xl:items-start'
-        }
-      >
-      <div className="min-w-0 space-y-4 empty:hidden">
+      <div className="space-y-4">
 
       {!lobby && !chasing && current && !state.ended && (
         <section className="space-y-2" aria-labelledby="now-acting">
@@ -893,6 +1027,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
           <div className="flex flex-wrap items-center gap-3 rounded-lg border-2 border-line-accent bg-surface-hover px-3 py-3">
             {row(current, false, true, myTurn && current.characterId ? turnStats(current, current.characterId) : null)}
           </div>
+          {myTurn && current.characterId && ownPlay.has(current.characterId) && <TurnNoteReminder dictionary={dictionary} play={ownPlay.get(current.characterId)!} />}
           {turnLines.length > 0 && (
             <ul className="grid gap-2 sm:grid-cols-2" aria-label={t.thisTurn} aria-live="polite">
               {turnLines.map((record) => (
@@ -923,26 +1058,25 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
         </section>
       )}
 
-      {!isDm && !myTurn && !state.ended && !lobby && !chasing && ownInFight.length > 0 && state.combatants.length > 1 && (
-        <div>
-          <Button
-            size="sm"
-            variant="secondary"
-            icon="zap"
-            aria-expanded={reacting}
-            onClick={() => {
-              setReactionPreset(undefined);
-              setReacting((open) => !open);
-            }}
-          >
-            {reacting ? t.reactionClose : t.reaction}
-          </Button>
-        </div>
+      {!isDm && !state.ended && !lobby && !chasing && ownInFight.length > 0 && (
+        <RerollOffers
+          dictionary={dictionary}
+          lang={lang}
+          records={state.attacks}
+          combatants={state.combatants}
+          mine={mine}
+          pcSheets={pcSheets}
+          ownPlay={ownPlay}
+          busy={busy !== null}
+          onSend={(event) => send('reroll', [{ scope: 'all', event }])}
+        />
       )}
-      {!state.ended && !lobby && !chasing && state.combatants.length > 1 && (isDm || myTurn || reacting) && (
+
+      {!state.ended && !lobby && !chasing && state.combatants.length > 1 && (isDm || myTurn || ownInFight.length > 0) && (
         <AttackPanel
-          key={reacting ? (reactionPreset?.key ?? 'reaction') : 'panel'}
-          preset={reacting ? reactionPreset : undefined}
+          key={reactionPreset?.key ?? (myTurn || isDm ? 'panel' : 'reaction')}
+          preset={reactionPreset}
+          reactionMode={!isDm && !myTurn}
           dictionary={dictionary}
           state={state}
           isDm={isDm}
@@ -950,7 +1084,9 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
           pcAttacks={pcAttacks}
           pcAttackCount={attackCounts}
           pcSpells={pcSpells}
+          pcFeatures={pcFeatures}
           ownPlay={ownPlay}
+          blockedPlay={blockedPlay}
           portraits={portraits}
           busy={busy !== null}
           onSend={(events) => send('attack', events)}
@@ -962,12 +1098,16 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
         />
       )}
       </div>
-      <div className="min-w-0 empty:hidden @5xl:order-last">
-        {!lobby && <AttackLog dictionary={dictionary} state={state} isDm={isDm} busy={busy !== null} open={columns} onResolve={(record, outcome) => void resolve(record, outcome)} />}
-      </div>
 
-      <div className="min-w-0 empty:hidden @5xl:order-first">
-      {lobby && !correcting ? null : state.combatants.length === 0 ? (
+      {chasing && logCount(state) > 0 && (
+        <details className="rounded-lg border border-line-subtle bg-surface">
+          <summary className="cursor-pointer px-3 py-2 text-2xs font-semibold uppercase tracking-wider text-fg-muted">{formatMessage(dictionary.encounters.attack.logCount, { count: logCount(state) })}</summary>
+          <div className="px-3 pb-3">{fightLog}</div>
+        </details>
+      )}
+
+      {/* The lobby and pursuits keep the list in the card; the running fight shows it beside the turn */}
+      {stage || (lobby && !correcting) ? null : state.combatants.length === 0 ? (
         <p className="text-sm text-fg-muted">{t.empty}</p>
       ) : (
         <ol className="space-y-1.5" aria-label={t.order}>
@@ -986,9 +1126,6 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
           })}
         </ol>
       )}
-      </div>
-      </div>
-      </div>
 
       {turnBar && (
         <div className="realm-turn-bar">
@@ -998,5 +1135,56 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
         </div>
       )}
     </section>
+  );
+
+  // The dice tray (S3): free rolls go to the fight as well, a player's as the own character
+  const rollActor = isDm ? undefined : current && mine(current) ? current.pid : ownInFight[0]?.pid;
+  const tray = !state.ended && (
+    <RollLogButton
+      userId={userId}
+      lang={lang}
+      dictionary={dictionary}
+      hiddenRolls={isDm && hiddenRolls}
+      onRoll={(entry, hidden) => {
+        const event = trayRollEvent(entry, hidden ? undefined : rollActor);
+        if (!event) {
+          showToast(dictionary.characters.rolls.notSent, 'warning');
+          return;
+        }
+        void send('roll', [hidden ? { scope: 'gm', event } : { scope: 'all', event }]);
+      }}
+    />
+  );
+
+  if (!stage)
+    return (
+      <>
+        {card}
+        {tray}
+      </>
+    );
+  return (
+    <>
+      {tray}
+      <EncounterStage
+        combatants={{ title: t.order, icon: 'users', content: sideRows }}
+        log={{
+          title: formatMessage(dictionary.encounters.attack.logCount, { count: logCount(state) }),
+          icon: 'scroll-text',
+          content:
+            logCount(state) > 0 ? (
+              fightLog
+            ) : (
+              <p className="text-xs text-fg-muted">{dictionary.encounters.stage.noActions}</p>
+            ),
+        }}
+        labels={{ show: dictionary.encounters.stage.showPanel, hide: dictionary.encounters.stage.hidePanel, close: dictionary.ui.close }}
+      >
+        {card}
+      </EncounterStage>
+      <DetailDrawer open={!!detailItem} title={detailItem?.name ?? ''} subtitle={detailItem ? sides[detailItem.side] : undefined} onClose={() => setDetail(null)} closeLabel={dictionary.ui.close}>
+        {detailItem && <div className="flex flex-wrap items-center gap-3">{row(detailItem, false)}</div>}
+      </DetailDrawer>
+    </>
   );
 }

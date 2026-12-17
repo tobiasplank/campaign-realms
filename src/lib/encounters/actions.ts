@@ -8,16 +8,17 @@
 import { clip } from '../validate';
 import { creatureAttack } from '../play/companions';
 import { TOGGLE_CONDITIONS, type ToggleCondition } from '../play/conditions';
-import { castingStats, spellbookEntries, type CastingStats, type SpellbookEntry } from '../play/spellbook';
+import { castingStats, spellbookEntries, type CastingStats, type ItemSpellGrant, type SpellbookEntry } from '../play/spellbook';
 import type { RulesContent } from '../rules/srd521/content';
 import { spellAt, spellFacts } from '../rules/srd521/spellFacts';
 import type { CharacterSheet } from '../rules/srd521/types';
 import { localize, type LocalizedText } from '../srd/content';
-import { ABILITIES, type Ability } from '../srd/schema';
-import { actionKind, ATTACK_NAME_MAX, ATTACK_OPTIONS_MAX, MULTIATTACK_MAX, parseDamage, type AttackEvent, type AttackMode, type AttackOption, type ExtraCost, type PublicEvent, type RolledDice } from './events';
+import { ABILITIES, type Ability, type SpellFactsData } from '../srd/schema';
+import { actionKind, ATTACK_NAME_MAX, ATTACK_OPTIONS_MAX, MULTIATTACK_MAX, parseDamage, parseRolledDice, ROLL_LABEL_MAX, type AttackEvent, type RollEvent, type AttackMode, type AttackOption, type ExtraCost, type PublicEvent, type RolledDice } from './events';
 import type { AttackRecord } from './state';
 import type { OutgoingEvent } from './client';
 import { cryptoRng, rollD20, rollFormula, type Rng } from '../play/dice';
+import type { RollEntry } from '../play/rollLog';
 
 const MINUS = /[−–]/g;
 const ABILITY_NAMES: Record<string, Ability> = { strength: 'str', dexterity: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', charisma: 'cha' };
@@ -151,6 +152,8 @@ export interface SpellAction {
   concentration: boolean;
   /** The action at a slot level (cantrips: the character level counts) */
   at: (castLevel: number) => AttackOption;
+  /** Names of the items the spell is cast from (S2), by item reference */
+  itemNames: ReadonlyMap<string, string>;
 }
 
 /** What casting a spell uses of the turn, from its English casting time (G5); undefined: an action or longer */
@@ -162,8 +165,18 @@ export function castingCost(text: string | undefined): ExtraCost | undefined {
 const HALF_DAMAGE = /half as much damage|Success:\*{0,2}\s*Half damage/i;
 
 /** The action a spell is at a slot level */
-export function spellAction(text: string | undefined, level: number, castLevel: number, characterLevel: number, stats: CastingStats | null, proficiency: number, name: string, concentration: boolean): AttackOption {
-  const facts = spellFacts(text);
+export function spellAction(
+  text: string | undefined,
+  level: number,
+  castLevel: number,
+  characterLevel: number,
+  stats: CastingStats | null,
+  proficiency: number,
+  name: string,
+  concentration: boolean,
+  stored?: SpellFactsData,
+): AttackOption {
+  const facts = spellFacts(text, stored);
   const at = spellAt(facts, level, castLevel, characterLevel);
   const damage = at.damage.length > 0 ? at.damage.map((entry) => entry.dice.replace(/\s+/g, '')).join('+') : null;
   const valid = damage && parseDamage(damage) ? damage : null;
@@ -175,7 +188,7 @@ export function spellAction(text: string | undefined, level: number, castLevel: 
       ...base,
       toHit: 0,
       damage: valid,
-      save: { ability: facts.save, dc: Math.max(1, Math.min(40, stats?.saveDc ?? 10)), half: valid !== null && HALF_DAMAGE.test(text ?? '') },
+      save: { ability: facts.save, dc: Math.max(1, Math.min(40, stats?.saveDc ?? 10)), half: valid !== null && (facts.half ?? HALF_DAMAGE.test(text ?? '')) },
       ...(condition ? { condition } : {}),
     };
   }
@@ -189,13 +202,13 @@ export function spellAction(text: string | undefined, level: number, castLevel: 
 }
 
 /**
- * Castable spells of a sheet (class, feat and species spells; spells only in
- * a Wizard's spellbook are left out). Item spells need the carried items
- * and are cast on the sheet.
+ * Castable spells of a sheet (class, feat and species spells, and spells of
+ * the items in `grants`, S2; spells only in a Wizard's spellbook are left
+ * out). Item charges are cast like on the sheet (`castOptions`).
  */
-export function sheetSpellActions(sheet: CharacterSheet, content: RulesContent, locale: string): SpellAction[] {
+export function sheetSpellActions(sheet: CharacterSheet, content: RulesContent, locale: string, grants: readonly ItemSpellGrant[] = []): SpellAction[] {
   const stats = castingStats(sheet);
-  return spellbookEntries(sheet, content)
+  return spellbookEntries(sheet, content, grants)
     .filter((entry) => !entry.bookOnly)
     .flatMap((entry): SpellAction[] => {
       const spell = content.get('spell', entry.ref);
@@ -205,8 +218,9 @@ export function sheetSpellActions(sheet: CharacterSheet, content: RulesContent, 
       const name = localize(spell.name, locale);
       const concentration = spell.data.concentration === true;
       const cost = castingCost(spell.data.castingTime?.en);
-      const at = (castLevel: number) => spellAction(text, entry.level, castLevel, sheet.level, own, sheet.proficiencyBonus, name, concentration);
-      return [{ entry, name, concentration, at: cost ? (castLevel) => ({ ...at(castLevel), cost }) : at }];
+      const at = (castLevel: number) => spellAction(text, entry.level, castLevel, sheet.level, own, sheet.proficiencyBonus, name, concentration, spell.data.facts);
+      const itemNames = new Map(entry.sources.flatMap((source) => (source.kind === 'item' ? [[source.ref, localize(content.get('item', source.ref)?.name ?? {}, locale)] as const] : [])));
+      return [{ entry, name, concentration, itemNames, at: cost ? (castLevel) => ({ ...at(castLevel), cost }) : at }];
     })
     .sort((a, b) => a.entry.level - b.entry.level || a.name.localeCompare(b.name, locale));
 }
@@ -231,9 +245,9 @@ export const isCriticalHit = (natural: number): boolean => natural === 20;
  * the damage waits for the hit and is rolled as its own step (G4, player
  * characters), with `damageRoll`.
  */
-export function rollAttack(attacker: string, target: string, option: AttackOption, mode: AttackMode, extra: { level?: number; conc?: true; cost?: ExtraCost } = {}, rng: Rng = cryptoRng, later = false): AttackEvent {
+export function rollAttack(attacker: string, target: string, option: AttackOption, mode: AttackMode, extra: { level?: number; conc?: true; cost?: ExtraCost; more?: true } = {}, rng: Rng = cryptoRng, later = false): AttackEvent {
   const d20 = rollD20(option.toHit, mode, rng);
-  const base = { t: 'attack' as const, pid: attacker, target, name: option.name, mode, dice: d20.rolls, mod: option.toHit };
+  const base = { t: 'attack' as const, pid: attacker, target, name: option.name, mode, dice: d20.rolls, mod: option.toHit, ...(option.ranged ? { ranged: true as const } : {}) };
   if (later && option.damage) return { ...base, damage: null, later: option.damage, ...extra };
   return { ...base, damage: option.damage ? rolled(option.damage, isCriticalHit(d20.natural), rng) : null, ...extra };
 }
@@ -254,7 +268,7 @@ export function actionEvents(actor: string, option: AttackOption, targets: reado
   const spent = cost ? { cost } : {};
   const extra = { ...(level ? { level } : {}), ...(option.concentration ? { conc: true as const } : {}), ...spent };
   const kind = actionKind(option);
-  if (kind === 'attack') return targets.map((target, index) => ({ scope: 'all' as const, event: rollAttack(actor, target, option, mode, index === 0 ? extra : { ...(level ? { level } : {}), ...spent }, rng, later) }));
+  if (kind === 'attack') return targets.map((target, index) => ({ scope: 'all' as const, event: rollAttack(actor, target, option, mode, index === 0 ? extra : { ...(level ? { level } : {}), ...spent, more: true }, rng, later) }));
   if (kind === 'save' && option.save) {
     return [
       {
@@ -277,4 +291,15 @@ export function actionEvents(actor: string, option: AttackOption, targets: reado
   const heal = option.heal ? rolled(option.heal, false, rng) : null;
   const damage = !heal && option.damage ? rolled(option.damage, false, rng) : null;
   return [{ scope: 'all', event: { t: 'effect', pid: actor, targets: heal || damage ? [...targets] : [], name: option.name, ...(heal ? { heal } : {}), ...(damage ? { damage } : {}), ...extra } }];
+}
+
+/**
+ * A free roll of the device's dice tray as the fight's roll event (S3), with
+ * the same dice the device log keeps; null when it doesn't fit an event (a
+ * scaled roll, a formula the encounter can't read)
+ */
+export function trayRollEvent(entry: Pick<RollEntry, 'label' | 'formula' | 'dice' | 'modifier'>, pid?: string): RollEvent | null {
+  const roll = parseRolledDice({ formula: entry.formula, dice: entry.dice, mod: entry.modifier });
+  const label = clip(entry.label, ROLL_LABEL_MAX);
+  return roll && label ? { t: 'roll', label, roll, ...(pid !== undefined ? { pid } : {}) } : null;
 }

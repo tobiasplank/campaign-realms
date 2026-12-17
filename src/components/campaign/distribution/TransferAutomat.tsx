@@ -1,11 +1,15 @@
 /**
  * Checks deposits, gifts and trades of members (audit WP-05c): confirms
  * those whose givers hold what they give, declines the others and leaves
- * those it can't check for a DM role (distribution log). Mounted on every
- * campaign page of DM roles; renders nothing (`useDmAutomat`).
+ * those it can't check for a DM role (distribution log). Gifts of homebrew
+ * grants are checked the same way, and their experience points go into the
+ * advancement ledger (phase M6, `processXpGifts`) when sheets are approved.
+ * Mounted on every campaign page of DM roles; renders nothing (`useDmAutomat`).
  */
 import { getTranslations, type Locale } from '../../../i18n';
 import { processTransferChecks } from '../../../lib/campaign/transferChecks';
+import { processXpGifts } from '../../../lib/campaign/xpGifts';
+import { uuidV7 } from '../../../lib/crypto/campaignContent';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import { useDmAutomat } from '../workspace/useDmAutomat';
@@ -17,6 +21,7 @@ interface TransferAutomatProps {
 }
 
 const LIVE_TABLES = ['campaign_inventory_entries'] as const;
+const GIFT_TABLES = ['character_approvals'] as const;
 
 export default function TransferAutomat({ lang, userId, campaignId }: TransferAutomatProps) {
   const t = getTranslations(lang).distributionHistory.checks;
@@ -26,6 +31,17 @@ export default function TransferAutomat({ lang, userId, campaignId }: TransferAu
         if (result.declined > 0) showToast(formatMessage(t.autoDeclined, { count: result.declined }), 'warning');
       })
       .catch((err: unknown) => console.error('[inventory] Checking transfers failed:', err)),
+  );
+  // Sheets change level or gifts only with a new approval; no minute timer, it opens every sheet
+  useDmAutomat(
+    userId,
+    campaignId,
+    GIFT_TABLES,
+    (keys, identity) =>
+      processXpGifts(campaignId, keys, identity, { lang, newId: () => uuidV7(), now: () => new Date().toISOString() })
+        .then(() => undefined)
+        .catch((err: unknown) => console.error('[advancement] Booking XP gifts failed:', err)),
+    { everyMinute: false },
   );
   return null;
 }

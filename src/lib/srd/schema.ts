@@ -276,11 +276,43 @@ export interface GrantOption {
 }
 
 /**
- * Mechanical building blocks of features, traits and feats. Fixed grants
- * apply directly; `choice` grants become choices the player makes in the
- * character wizard.
+ * A number a grant gives (plan 20261215_plan_homebrew_mechanics_and_reserve.md,
+ * A2): fixed, the Proficiency Bonus, a multiple of the character level or an
+ * ability modifier (at least `minimum`, default 1)
  */
-export type Grant =
+export type Amount = number | 'proficiency' | { perLevel: number } | { ability: Ability; minimum?: number };
+
+/** Character levels a grant applies at (A1); both ends included */
+export interface LevelScope {
+  from?: number;
+  to?: number;
+}
+
+/** Senses with a range in feet (Darkvision also has the species field) */
+export const SENSES = ['darkvision', 'blindsight', 'tremorsense', 'truesight'] as const;
+export type Sense = (typeof SENSES)[number];
+
+/** What a `roll-mode` grant changes: all ability checks, checks of skills, saves (of abilities or against conditions), attack rolls, Initiative */
+export const ROLL_TARGETS = ['check', 'skill', 'save', 'attack', 'initiative'] as const;
+export type RollTarget = (typeof ROLL_TARGETS)[number];
+export const ROLL_MODE_KINDS = ['advantage', 'disadvantage'] as const;
+export type RollModeKind = (typeof ROLL_MODE_KINDS)[number];
+
+/** Rests that give temporary hit points: `long` after a Long Rest, `short` after any rest */
+export const TEMP_HP_RESTS = ['short', 'long'] as const;
+/** Rolls a re-roll grant covers (plan M9) */
+export const REROLL_ROLLS = ['attack', 'check', 'save', 'damage'] as const;
+export type RerollRoll = (typeof REROLL_ROLLS)[number];
+/** Whose roll: the character's own, or one made against it (an attack on it) */
+export const REROLL_WHOSE = ['own', 'against'] as const;
+/** Which result stands: the new one, the better one, or the roller's choice */
+export const REROLL_KEEPS = ['new', 'better', 'choose'] as const;
+
+/**
+ * Grants without a choice; `at` limits them to character levels (homebrew
+ * feats that give something from a level on). SRD content never sets it.
+ */
+type FixedGrant = (
   | {
       type: 'proficiency';
       skills?: readonly Skill[];
@@ -289,32 +321,13 @@ export type Grant =
       weapons?: readonly WeaponCategory[];
       languages?: readonly string[];
     }
-  | {
-      type: 'choice';
-      key: string;
-      choose: ChoiceKind;
-      count: number;
-      /** Count comes from a class counter (Weapon Mastery column) */
-      countFromCounter?: string;
-      from?: readonly string[];
-      featCategory?: FeatCategory;
-      spellList?: string;
-      spellListFromVariant?: boolean;
-      spellLevel?: number;
-      /** Spell choices: the picked spells are always prepared and cast this often per Long Rest without a spell slot (Magic Initiate) */
-      freeCasts?: number;
-      /** weapon-mastery: only melee weapons, only proficient weapons */
-      weaponRange?: 'melee' | 'ranged';
-      proficientOnly?: boolean;
-      options?: readonly GrantOption[];
-      /** ability-increase: points one ability may receive and the score limit */
-      perAbility?: number;
-      maximum?: number;
-    }
   /** Base AC 10 + Dex + the listed abilities while not wearing armor */
   | { type: 'unarmored-defense'; abilities: readonly Ability[]; allowShield: boolean }
-  /** Extra hit points per character level (Dwarven Toughness) */
-  | { type: 'hit-points'; perLevel: number }
+  /**
+   * Extra hit points: `perLevel` per character level (Dwarven Toughness),
+   * or an `amount` (homebrew); exactly one of the two
+   */
+  | { type: 'hit-points'; perLevel?: number; amount?: Amount }
   /** Add the Proficiency Bonus to Initiative (Alert) */
   | { type: 'initiative-proficiency' }
   | { type: 'resistance'; damageTypes: readonly DamageType[] }
@@ -342,7 +355,80 @@ export type Grant =
    * Companion, Dragon Companion, a species cantrip), with spell slots or the
    * free casts
    */
-  | { type: 'cast-spells'; spells: readonly FeatureSpell[] };
+  | { type: 'cast-spells'; spells: readonly FeatureSpell[] }
+  /** A counter of uses the entry's features spend, regained on rests like class counters */
+  | { type: 'uses'; key: string; name: LocalizedText; amount: Amount; recharge: CounterRecharge }
+  /** Advantage or Disadvantage on rolls; `skills` for skill checks, `abilities` or `against` (conditions) for saves */
+  | {
+      type: 'roll-mode';
+      mode: RollModeKind;
+      on: RollTarget;
+      skills?: readonly Skill[];
+      abilities?: readonly Ability[];
+      against?: readonly Condition[];
+    }
+  | { type: 'save-proficiency'; abilities: readonly Ability[] }
+  | { type: 'sense'; sense: Sense; range: number }
+  /**
+   * Temporary hit points the character gains after a rest (`rest`) or by
+   * spending one use of a `uses` grant of the same list (`use`, its key);
+   * exactly one of the two
+   */
+  | { type: 'temp-hit-points'; amount: Amount; rest?: (typeof TEMP_HP_RESTS)[number]; use?: string }
+  /** A drawback that has no mechanic of its own, shown as a marked line on the sheet */
+  | { type: 'drawback'; text: LocalizedText }
+  /** A save DC of the entry's features: 8 + Proficiency Bonus + the ability's modifier, shown under its name */
+  | { type: 'save-dc'; name: LocalizedText; ability: Ability }
+  /** Extra damage the character may add (a smite, a sneak strike): dice, type, when it applies, once per turn or not */
+  | { type: 'extra-damage'; name: LocalizedText; dice: string; damageType: DamageType; when?: LocalizedText; oncePerTurn?: boolean }
+  /**
+   * Coins, items or experience points the character receives (plan
+   * 20261215_plan_homebrew_mechanics_and_reserve.md, A4, phase M6): once at
+   * the first level of `at` (default level 1), or with `each` at every level
+   * of it. Never applied by the engine: the owner's browser books what is
+   * owed (`owedGifts`) and a DM browser confirms it against the build.
+   */
+  | { type: 'gift'; key: string; name: LocalizedText; each?: boolean; coins?: Readonly<Record<string, number>>; items?: readonly { ref: string; quantity: number }[]; xp?: number }
+  /** Extra spell slots of a level, regained on a Long Rest like the class slots */
+  | { type: 'spell-slots'; level: number; count: number }
+  /**
+   * Re-rolls of a homebrew feature (plan M9): by spending one use of a
+   * `uses` grant of the same list (`use`, its key), the character re-rolls
+   * one of its own rolls, or makes a creature re-roll an attack against it
+   */
+  | { type: 'reroll'; name: LocalizedText; rolls: readonly RerollRoll[]; whose: (typeof REROLL_WHOSE)[number]; use: string; keep: (typeof REROLL_KEEPS)[number] }
+) & { at?: LevelScope };
+
+/**
+ * Mechanical building blocks of features, traits and feats. Fixed grants
+ * apply directly; `choice` grants become choices the player makes in the
+ * character wizard.
+ */
+export type Grant = FixedGrant | ChoiceGrant;
+
+/** A choice the player makes in the character wizard */
+export interface ChoiceGrant {
+  type: 'choice';
+  key: string;
+  choose: ChoiceKind;
+  count: number;
+  /** Count comes from a class counter (Weapon Mastery column) */
+  countFromCounter?: string;
+  from?: readonly string[];
+  featCategory?: FeatCategory;
+  spellList?: string;
+  spellListFromVariant?: boolean;
+  spellLevel?: number;
+  /** Spell choices: the picked spells are always prepared and cast this often per Long Rest without a spell slot (Magic Initiate) */
+  freeCasts?: number;
+  /** weapon-mastery: only melee weapons, only proficient weapons */
+  weaponRange?: 'melee' | 'ranged';
+  proficientOnly?: boolean;
+  options?: readonly GrantOption[];
+  /** ability-increase: points one ability may receive and the score limit */
+  perAbility?: number;
+  maximum?: number;
+}
 
 /**
  * Casts without a spell slot per Long Rest: a number, the Proficiency Bonus,
@@ -553,6 +639,8 @@ export interface SpeciesOption {
   speed?: number;
   /** Spells by character level: `{ level: 1, spell: 'dancing-lights' }` */
   spells?: readonly FeatureSpell[];
+  /** Homebrew mechanics of the option (plan 20261215_plan_homebrew_mechanics_and_reserve.md, D) */
+  grants?: readonly Grant[];
 }
 
 export interface SpeciesData {
@@ -565,16 +653,31 @@ export interface SpeciesData {
   traits: readonly Feature[];
   /** Trait key -> options to choose from */
   options?: Readonly<Record<string, readonly SpeciesOption[]>>;
+  /** Traits whose option the character may change after a Long Rest (keys of `options`) */
+  restOptions?: readonly string[];
   /** Spellcasting ability can be chosen from these for trait spells */
   spellcastingAbilities?: readonly Ability[];
 }
 
+/**
+ * A background's feat choice (plan 20261215_plan_homebrew_mechanics_and_reserve.md, C):
+ * the listed feats and, with a category, every feat of it
+ */
+export interface BackgroundFeatChoice {
+  feats?: readonly string[];
+  category?: FeatCategory;
+}
+
 export interface BackgroundData {
   abilityScores: readonly Ability[];
-  feat: { feat: string; variant?: string };
+  /** A fixed feat; campaign backgrounds may offer a choice instead (exactly one of the two) */
+  feat?: { feat: string; variant?: string };
+  featChoice?: BackgroundFeatChoice;
   skills: readonly Skill[];
   tools: ToolProficiencies;
   startingEquipment: readonly EquipmentOption[];
+  /** Homebrew mechanics of campaign backgrounds (plan 20261215_plan_homebrew_mechanics_and_reserve.md, M3 open point) */
+  grants?: readonly Grant[];
 }
 
 export interface FeatData {
@@ -596,6 +699,8 @@ export interface LanguageData {
   roll?: readonly [number, number];
   /** Dialects that understand each other (Primordial) */
   dialects?: readonly LocalizedText[];
+  /** How it is written (campaign languages, plan M7) */
+  script?: LocalizedText;
 }
 
 /** Paper doll slots of the inventory tab (src/lib/play/equipment.ts) */
@@ -734,6 +839,28 @@ export interface SpellData {
    * none (Mending's power is fixed in src/lib/items/care.ts)
    */
   repair?: SpellRepair;
+  /**
+   * Numbers of a campaign spell's card (plan 20261215_plan_homebrew_mechanics_and_reserve.md,
+   * E): preferred over the facts read from the English rules text, so spells
+   * written in other languages get numbers too
+   */
+  facts?: SpellFactsData;
+}
+
+/** Dice of stored spell facts: `2d6` (count required) */
+export const SPELL_DICE = /^[1-9][0-9]?d(4|6|8|10|12|20)$/;
+
+export interface SpellFactsData {
+  attack?: 'melee' | 'ranged';
+  /** `half`: half damage on a successful save */
+  save?: { ability: Ability; half: boolean };
+  /** One or two damage parts */
+  damage?: readonly { dice: string; type: DamageType }[];
+  /** Healing dice, plus the spellcasting ability modifier */
+  heal?: { dice: string; modifier: boolean };
+  conditions?: readonly Condition[];
+  /** More dice per spell slot level above the spell's level */
+  higher?: { dice: string; target: 'damage' | 'healing' };
 }
 
 /** How far a spell repairs an item */
@@ -889,6 +1016,14 @@ const oneOf = <T extends string>(list: readonly T[], value: unknown): value is T
 /** `1d6`, `2d6`, `d6` (a die without count, e.g. Bardic Inspiration) or a flat `1` */
 const DICE = /^([1-9][0-9]?)?d(4|6|8|10|12|20)$|^1$/;
 
+/** Limits of a gift grant: coins per kind, items per line, lines, experience points */
+export const GIFT_LIMITS = { coins: 100_000, quantity: 100, lines: 10, xp: 400_000 } as const;
+/** `<currency id>:<coin id>`, as in the campaign's currency book */
+const COIN_KEY = /^[a-z0-9-]{1,40}:[a-z0-9-]{1,40}$/;
+
+/** Dice of an extra damage grant: `2d6`, `d8` (no flat number) */
+export const isDamageDice = (value: unknown): value is string => typeof value === 'string' && value !== '1' && DICE.test(value);
+
 class Checker {
   readonly problems: Problems = [];
   private readonly languages: readonly string[];
@@ -968,10 +1103,46 @@ class Checker {
     if (Array.isArray(value)) {
       const keys = value.filter((g) => isObject(g) && g.type === 'choice').map((g) => (g as Unknown).key);
       if (new Set(keys).size !== keys.length) this.fail(path, 'duplicate choice keys');
+      // Uses are spent by key: keys are unique, and what spends one names a counter of the same list
+      const uses = value.filter((g) => isObject(g) && g.type === 'uses').map((g) => (g as Unknown).key);
+      if (new Set(uses).size !== uses.length) this.fail(path, 'duplicate uses keys');
+      // Gifts are booked by key and level
+      const gifts = value.filter((g) => isObject(g) && g.type === 'gift').map((g) => (g as Unknown).key);
+      if (new Set(gifts).size !== gifts.length) this.fail(path, 'duplicate gift keys');
+      value.forEach((g, index) => {
+        if (isObject(g) && (g.type === 'temp-hit-points' || g.type === 'reroll') && g.use !== undefined && !uses.includes(g.use)) this.fail(`${path}[${index}].use`, 'no uses grant with this key');
+      });
     }
   }
 
+  /** Rejects keys a grant type doesn't know (`at` is allowed on every grant but choices) */
+  private keys(p: string, g: Unknown, known: readonly string[]) {
+    for (const key of Object.keys(g)) if (key !== 'type' && !known.includes(key) && !(key === 'at' && g.type !== 'choice')) this.fail(`${p}.${key}`, 'unknown key');
+  }
+
+  amount(path: string, value: unknown) {
+    if (value === 'proficiency' || isInt(value, 1, 100)) return;
+    if (isObject(value) && Object.keys(value).length === 1 && value.perLevel !== undefined) return this.int(`${path}.perLevel`, value.perLevel, 1, 10);
+    if (isObject(value) && value.ability !== undefined) {
+      this.oneOf(`${path}.ability`, ABILITIES, value.ability);
+      if (value.minimum !== undefined) this.int(`${path}.minimum`, value.minimum, 0, 10);
+      if (Object.keys(value).some((key) => key !== 'ability' && key !== 'minimum')) this.fail(path, 'unknown key');
+      return;
+    }
+    this.fail(path, 'not an amount');
+  }
+
+  levelScope(path: string, value: unknown) {
+    if (value === undefined) return;
+    if (!isObject(value) || Object.keys(value).length === 0 || Object.keys(value).some((key) => key !== 'from' && key !== 'to')) return this.fail(path, 'not a level scope');
+    if (value.from !== undefined) this.int(`${path}.from`, value.from, 1, 20);
+    if (value.to !== undefined) this.int(`${path}.to`, value.to, 1, 20);
+    if (isInt(value.from, 1, 20) && isInt(value.to, 1, 20) && value.from > value.to) this.fail(path, 'from after to');
+  }
+
   private grant(p: string, g: Unknown, depth: number) {
+    if (g.type !== 'choice') this.levelScope(`${p}.at`, g.at);
+    else if (g.at !== undefined) this.fail(`${p}.at`, 'choices have no level scope');
     switch (g.type) {
       case 'proficiency':
         if (g.skills !== undefined) this.listOf(`${p}.skills`, SKILLS, g.skills, { min: 1 });
@@ -1030,7 +1201,103 @@ class Checker {
         if (typeof g.allowShield !== 'boolean') this.fail(`${p}.allowShield`, 'not a boolean');
         return;
       case 'hit-points':
-        this.int(`${p}.perLevel`, g.perLevel, 1, 10);
+        if ((g.perLevel === undefined) === (g.amount === undefined)) return this.fail(p, 'needs perLevel or amount');
+        if (g.perLevel !== undefined) this.int(`${p}.perLevel`, g.perLevel, 1, 10);
+        else this.amount(`${p}.amount`, g.amount);
+        return;
+      case 'uses':
+        this.keys(p, g, ['key', 'name', 'amount', 'recharge']);
+        this.slug(`${p}.key`, g.key);
+        this.text(`${p}.name`, g.name);
+        this.amount(`${p}.amount`, g.amount);
+        this.oneOf(`${p}.recharge`, COUNTER_RECHARGES, g.recharge);
+        return;
+      case 'roll-mode':
+        this.keys(p, g, ['mode', 'on', 'skills', 'abilities', 'against']);
+        this.oneOf(`${p}.mode`, ROLL_MODE_KINDS, g.mode);
+        this.oneOf(`${p}.on`, ROLL_TARGETS, g.on);
+        if (g.on === 'skill') this.listOf(`${p}.skills`, SKILLS, g.skills, { min: 1 });
+        else if (g.skills !== undefined) this.fail(`${p}.skills`, 'only for skill checks');
+        if (g.on === 'save') {
+          if (g.abilities !== undefined) this.listOf(`${p}.abilities`, ABILITIES, g.abilities, { min: 1 });
+          if (g.against !== undefined) this.listOf(`${p}.against`, CONDITIONS, g.against, { min: 1 });
+          if ((g.abilities === undefined) === (g.against === undefined)) this.fail(p, 'saves need abilities or conditions');
+        } else if (g.abilities !== undefined || g.against !== undefined) this.fail(`${p}.abilities`, 'only for saves');
+        return;
+      case 'save-proficiency':
+        this.keys(p, g, ['abilities']);
+        this.listOf(`${p}.abilities`, ABILITIES, g.abilities, { min: 1 });
+        return;
+      case 'sense':
+        this.keys(p, g, ['sense', 'range']);
+        this.oneOf(`${p}.sense`, SENSES, g.sense);
+        this.int(`${p}.range`, g.range, 5, 300);
+        if (isInt(g.range, 5, 300) && g.range % 5 !== 0) this.fail(`${p}.range`, 'not a multiple of 5 feet');
+        return;
+      case 'temp-hit-points':
+        this.keys(p, g, ['amount', 'rest', 'use']);
+        this.amount(`${p}.amount`, g.amount);
+        if ((g.rest === undefined) === (g.use === undefined)) return this.fail(p, 'needs rest or use');
+        if (g.rest !== undefined) this.oneOf(`${p}.rest`, TEMP_HP_RESTS, g.rest);
+        else this.slug(`${p}.use`, g.use);
+        return;
+      case 'reroll':
+        this.keys(p, g, ['name', 'rolls', 'whose', 'use', 'keep']);
+        this.text(`${p}.name`, g.name);
+        this.listOf(`${p}.rolls`, REROLL_ROLLS, g.rolls, { min: 1 });
+        this.oneOf(`${p}.whose`, REROLL_WHOSE, g.whose);
+        this.oneOf(`${p}.keep`, REROLL_KEEPS, g.keep);
+        this.slug(`${p}.use`, g.use);
+        // Others' rolls against the character: attacks only
+        if (g.whose === 'against' && Array.isArray(g.rolls) && g.rolls.some((roll) => roll !== 'attack')) this.fail(`${p}.rolls`, 'rolls against the character are attacks');
+        return;
+      case 'drawback':
+        this.keys(p, g, ['text']);
+        this.text(`${p}.text`, g.text);
+        return;
+      case 'extra-damage':
+        this.keys(p, g, ['name', 'dice', 'damageType', 'when', 'oncePerTurn']);
+        this.text(`${p}.name`, g.name);
+        if (!isDamageDice(g.dice)) this.fail(`${p}.dice`, 'not dice');
+        this.oneOf(`${p}.damageType`, DAMAGE_TYPES, g.damageType);
+        this.optionalText(`${p}.when`, g.when);
+        if (g.oncePerTurn !== undefined && typeof g.oncePerTurn !== 'boolean') this.fail(`${p}.oncePerTurn`, 'not a boolean');
+        return;
+      case 'gift': {
+        this.keys(p, g, ['key', 'name', 'each', 'coins', 'items', 'xp']);
+        this.slug(`${p}.key`, g.key);
+        this.text(`${p}.name`, g.name);
+        if (g.each !== undefined && typeof g.each !== 'boolean') this.fail(`${p}.each`, 'not a boolean');
+        if (g.coins === undefined && g.items === undefined && g.xp === undefined) this.fail(p, 'gives nothing');
+        if (g.coins !== undefined) {
+          const coins = isObject(g.coins) ? Object.entries(g.coins) : [];
+          if (coins.length === 0 || coins.length > GIFT_LIMITS.lines) this.fail(`${p}.coins`, 'not a coin list');
+          for (const [key, count] of coins) {
+            if (!COIN_KEY.test(key)) this.fail(`${p}.coins`, 'not a coin key');
+            this.int(`${p}.coins.${key}`, count, 1, GIFT_LIMITS.coins);
+          }
+        }
+        if (g.items !== undefined) {
+          this.array(`${p}.items`, g.items, (ip, item) =>
+            this.object(ip, item, (line) => {
+              if (!hasOnly(line, ['ref', 'quantity'])) this.fail(ip, 'unknown keys');
+              this.ref(`${ip}.ref`, line.ref);
+              this.int(`${ip}.quantity`, line.quantity, 1, GIFT_LIMITS.quantity);
+            }), { min: 1 });
+          if (Array.isArray(g.items) && g.items.length > GIFT_LIMITS.lines) this.fail(`${p}.items`, 'too many lines');
+        }
+        if (g.xp !== undefined) this.int(`${p}.xp`, g.xp, 1, GIFT_LIMITS.xp);
+        return;
+      }
+      case 'spell-slots':
+        this.keys(p, g, ['level', 'count']);
+        this.int(`${p}.level`, g.level, 1, 9);
+        this.int(`${p}.count`, g.count, 1, 4);
+        return;
+      case 'save-dc':
+        this.keys(p, g, ['name', 'ability']);
+        this.text(`${p}.name`, g.name);
+        this.oneOf(`${p}.ability`, ABILITIES, g.ability);
         return;
       case 'resistance':
         this.listOf(`${p}.damageTypes`, DAMAGE_TYPES, g.damageTypes, { min: 1 });
@@ -1071,6 +1338,47 @@ class Checker {
       this.slug(`${path}.spell`, e.spell);
       if (e.free !== undefined) this.freeCasts(`${path}.free`, e.free);
       if (e.restSwap !== undefined) this.ref(`${path}.restSwap`, e.restSwap);
+    });
+  }
+
+  spellFacts(path: string, value: unknown) {
+    this.object(path, value, (f) => {
+      if (!hasOnly(f, ['attack', 'save', 'damage', 'heal', 'conditions', 'higher']) || Object.keys(f).length === 0) this.fail(path, 'unknown or no keys');
+      if (f.attack !== undefined) this.oneOf(`${path}.attack`, ['melee', 'ranged'] as const, f.attack);
+      if (f.save !== undefined) {
+        this.object(`${path}.save`, f.save, (save) => {
+          if (!hasOnly(save, ['ability', 'half'])) this.fail(`${path}.save`, 'unknown keys');
+          this.oneOf(`${path}.save.ability`, ABILITIES, save.ability);
+          if (typeof save.half !== 'boolean') this.fail(`${path}.save.half`, 'not a boolean');
+        });
+      }
+      const dice = (p: string, v: unknown) => {
+        if (typeof v !== 'string' || !SPELL_DICE.test(v)) this.fail(p, 'not dice');
+      };
+      if (f.damage !== undefined) {
+        this.array(`${path}.damage`, f.damage, (p, part) =>
+          this.object(p, part, (entry) => {
+            if (!hasOnly(entry, ['dice', 'type'])) this.fail(p, 'unknown keys');
+            dice(`${p}.dice`, entry.dice);
+            this.oneOf(`${p}.type`, DAMAGE_TYPES, entry.type);
+          }), { min: 1 });
+        if (Array.isArray(f.damage) && f.damage.length > 2) this.fail(`${path}.damage`, 'more than two parts');
+      }
+      if (f.heal !== undefined) {
+        this.object(`${path}.heal`, f.heal, (heal) => {
+          if (!hasOnly(heal, ['dice', 'modifier'])) this.fail(`${path}.heal`, 'unknown keys');
+          dice(`${path}.heal.dice`, heal.dice);
+          if (typeof heal.modifier !== 'boolean') this.fail(`${path}.heal.modifier`, 'not a boolean');
+        });
+      }
+      if (f.conditions !== undefined) this.listOf(`${path}.conditions`, CONDITIONS, f.conditions, { min: 1 });
+      if (f.higher !== undefined) {
+        this.object(`${path}.higher`, f.higher, (higher) => {
+          if (!hasOnly(higher, ['dice', 'target'])) this.fail(`${path}.higher`, 'unknown keys');
+          dice(`${path}.higher.dice`, higher.dice);
+          this.oneOf(`${path}.higher.target`, ['damage', 'healing'] as const, higher.target);
+        });
+      }
     });
   }
 
@@ -1343,6 +1651,7 @@ function checkSpecies(c: Checker, d: Unknown) {
               if (option.spells !== undefined) {
                 c.array(`${p}.spells`, option.spells, (sp, s) => c.featureSpell(sp, s));
               }
+              if (option.grants !== undefined) c.grants(`${p}.grants`, option.grants);
             }),
           { min: 2 },
         );
@@ -1351,17 +1660,39 @@ function checkSpecies(c: Checker, d: Unknown) {
     });
   }
   if (d.spellcastingAbilities !== undefined) c.listOf('spellcastingAbilities', ABILITIES, d.spellcastingAbilities, { min: 1 });
+  if (d.restOptions !== undefined) {
+    const optionKeys = isObject(d.options) ? Object.keys(d.options) : [];
+    c.array('restOptions', d.restOptions, (p, trait) => {
+      if (typeof trait !== 'string' || !optionKeys.includes(trait)) c.fail(p, 'not a trait with options');
+    }, { min: 1 });
+    if (Array.isArray(d.restOptions) && new Set(d.restOptions).size !== d.restOptions.length) c.fail('restOptions', 'duplicate entries');
+  }
 }
 
 function checkBackground(c: Checker, d: Unknown) {
   c.listOf('abilityScores', ABILITIES, d.abilityScores, { min: 3 });
-  c.object('feat', d.feat, (f) => {
-    c.ref('feat.feat', f.feat);
-    if (f.variant !== undefined) c.slug('feat.variant', f.variant);
-  });
+  if ((d.feat === undefined) === (d.featChoice === undefined)) c.fail('feat', 'needs a fixed feat or a feat choice');
+  if (d.feat !== undefined) {
+    c.object('feat', d.feat, (f) => {
+      c.ref('feat.feat', f.feat);
+      if (f.variant !== undefined) c.slug('feat.variant', f.variant);
+    });
+  }
+  if (d.featChoice !== undefined) {
+    c.object('featChoice', d.featChoice, (f) => {
+      if (Object.keys(f).some((key) => key !== 'feats' && key !== 'category')) c.fail('featChoice', 'unknown key');
+      if (f.feats === undefined && f.category === undefined) c.fail('featChoice', 'needs feats or a category');
+      if (f.feats !== undefined) {
+        c.array('featChoice.feats', f.feats, (path, ref) => c.ref(path, ref), { min: 1 });
+        if (Array.isArray(f.feats) && new Set(f.feats).size !== f.feats.length) c.fail('featChoice.feats', 'duplicate entries');
+      }
+      if (f.category !== undefined) c.oneOf('featChoice.category', FEAT_CATEGORIES, f.category);
+    });
+  }
   c.listOf('skills', SKILLS, d.skills, { min: 1 });
   c.tools('tools', d.tools);
   c.equipment('startingEquipment', d.startingEquipment);
+  if (d.grants !== undefined) c.grants('grants', d.grants);
 }
 
 function checkFeat(c: Checker, d: Unknown) {
@@ -1393,6 +1724,7 @@ function checkFeat(c: Checker, d: Unknown) {
 }
 
 function checkLanguage(c: Checker, d: Unknown) {
+  if (!hasOnly(d, ['rarity', 'roll', 'dialects', 'script'])) c.fail('', 'unknown keys');
   c.oneOf('rarity', ['standard', 'rare'], d.rarity);
   if (d.roll !== undefined) {
     if (!Array.isArray(d.roll) || d.roll.length !== 2 || !isInt(d.roll[0], 1, 12) || !isInt(d.roll[1], d.roll[0], 12)) {
@@ -1400,6 +1732,7 @@ function checkLanguage(c: Checker, d: Unknown) {
     }
   }
   if (d.dialects !== undefined) c.array('dialects', d.dialects, (p, t) => c.text(p, t), { min: 1 });
+  if (d.script !== undefined) c.text('script', d.script);
 }
 
 function checkSpell(c: Checker, d: Unknown) {
@@ -1420,6 +1753,7 @@ function checkSpell(c: Checker, d: Unknown) {
   const material = Array.isArray(d.components) && d.components.includes('M');
   if (material) c.text('material', d.material);
   else if (d.material !== undefined) c.fail('material', 'only with the M component');
+  if (d.facts !== undefined) c.spellFacts('facts', d.facts);
   if (d.repair !== undefined) {
     c.object('repair', d.repair, (r) => {
       if (!hasOnly(r, ['stages', 'aboveDefault', 'broken'])) c.fail('repair', 'unknown keys');
@@ -1718,6 +2052,7 @@ export function referencedSlugs(kind: ContentKind, data: unknown): [ContentKind,
     tools(data.tools);
   }
   if (kind === 'background' && isObject(data.feat)) refs.push(['feat', String(data.feat.feat)]);
+  if (kind === 'background' && isObject(data.featChoice) && Array.isArray(data.featChoice.feats)) for (const feat of data.featChoice.feats) refs.push(['feat', String(feat)]);
   if (kind === 'species' && isObject(data.options)) {
     for (const list of Object.values(data.options)) {
       if (!Array.isArray(list)) continue;

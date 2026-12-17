@@ -1,9 +1,13 @@
 /**
  * Ability scores (SRD "Generate Your Ability Scores"): standard array, point
  * buy, 4d6 drop lowest or scores typed in (characters brought along), then the background increases (+2/+1 or +1/+1/+1).
- * The class suggestion is applied when a method is chosen.
+ * The class suggestion is applied when a method is chosen. The increases
+ * are a choice card of their own above the score table (S5), marked open
+ * while the rules engine reports them open; both carry anchors the
+ * checklist and "Next" jump to.
  */
 import Button from '../../base/Button';
+import Tag from '../../base/Tag';
 import SegmentedControl from '../../base/SegmentedControl';
 import NumberStepper from '../../base/NumberStepper';
 import OptionCard from '../../base/OptionCard';
@@ -23,6 +27,7 @@ import {
 } from '../../../lib/rules/srd521/abilities';
 import { ABILITY_METHODS, type AbilityMethod, type AbilityScores, type CharacterBuild } from '../../../lib/rules/srd521/types';
 import type { StepProps } from './types';
+import { ABILITY_METHOD_ANCHOR, BACKGROUND_INCREASES_ANCHOR } from '../../../lib/characters/wizardChecklist';
 import { useRollStream } from '../../play/RollStream';
 
 const DEFAULT_SUGGESTION: AbilityScores = { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 };
@@ -64,7 +69,13 @@ export default function StepAbilities({
   labels,
   t: tw,
   methods = ABILITY_METHODS,
-}: StepProps & { /** Methods the campaign allows (all outside a campaign) */ methods?: readonly AbilityMethod[] }) {
+  open,
+}: StepProps & {
+  /** Methods the campaign allows (all outside a campaign) */
+  methods?: readonly AbilityMethod[];
+  /** Which parts the rules engine still reports open (from the wizard's checklist) */
+  open: { method: boolean; increases: boolean };
+}) {
   const t = tw.abilitiesStep;
   const build = data.build;
   const suggestion = (resolved.classEntry?.data.standardArray as AbilityScores | undefined) ?? DEFAULT_SUGGESTION;
@@ -118,8 +129,11 @@ export default function StepAbilities({
       <WizardStepHeader title={t.title} description={t.text} />
 
       {/* Methods as explained cards instead of bare labels (feedback 3.1). */}
-      <div className="space-y-3">
-        <span id="ability-method-label" className="block text-xs font-semibold text-fg-secondary">{t.method}</span>
+      <div id={ABILITY_METHOD_ANCHOR} data-open-choice={open.method ? 'true' : undefined} className="space-y-3 scroll-mt-24">
+        <span id="ability-method-label" className="flex items-center gap-2 text-xs font-semibold text-fg-secondary">
+          {t.method}
+          {open.method && <Tag variant="warning">{t.open}</Tag>}
+        </span>
         <div role="radiogroup" aria-labelledby="ability-method-label" className={`grid gap-3 ${methods.length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
           {methods.map((value) => (
             <OptionCard
@@ -133,6 +147,60 @@ export default function StepAbilities({
           ))}
         </div>
       </div>
+
+      <section
+        id={BACKGROUND_INCREASES_ANCHOR}
+        data-open-choice={open.increases ? 'true' : undefined}
+        aria-labelledby="background-increases-title"
+        className={`space-y-3 rounded-xl border p-4 scroll-mt-24 ${open.increases ? 'border-warning-line bg-warning-surface' : 'border-line-subtle bg-surface'}`}
+      >
+        <h3 id="background-increases-title" className="flex flex-wrap items-center gap-2 font-serif font-bold text-heading">
+          {t.bonusTitle}
+          {open.increases && <Tag variant="warning">{t.open}</Tag>}
+        </h3>
+        {allowed.length === 0 ? (
+          <p className="text-xs text-fg-muted">{t.noBackground}</p>
+        ) : (
+          <>
+            <p className="text-xs text-fg-muted">
+              {formatMessage(t.bonusText, { abilities: allowed.map(labels.ability).join(', ') })}
+            </p>
+            <SegmentedControl
+              label={t.bonusTitle}
+              value={Object.keys(bonus).length === 0 ? null : bonusMode}
+              onChange={(mode) =>
+                mode === 'even' ? setBonus(Object.fromEntries(allowed.map((ability) => [ability, 1]))) : setSplit(allowed[0], allowed[1])
+              }
+              options={[
+                { value: 'split' as const, label: t.bonusModes.split },
+                ...(allowed.length >= 3 ? [{ value: 'even' as const, label: t.bonusModes.even }] : []),
+              ]}
+            />
+            {bonusMode === 'split' && Object.keys(bonus).length > 0 && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <span className="block text-xs font-semibold text-fg-secondary">{t.plusTwo}</span>
+                  <SegmentedControl
+                    label={t.plusTwo}
+                    value={plusTwo}
+                    onChange={(value) => setSplit(value, value === plusOne ? plusTwo : plusOne)}
+                    options={abilityOptions}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <span className="block text-xs font-semibold text-fg-secondary">{t.plusOne}</span>
+                  <SegmentedControl
+                    label={t.plusOne}
+                    value={plusOne}
+                    onChange={(value) => setSplit(value === plusTwo ? plusOne : plusTwo, value)}
+                    options={abilityOptions}
+                  />
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </section>
 
       {method === 'rolled' && abilities?.rolls && (
         <div className="flex flex-wrap items-center gap-3">
@@ -206,6 +274,7 @@ export default function StepAbilities({
                   />
                 )}
                 <span className="text-xs text-fg-muted">
+                  {bonus[ability] ? <span className="mr-2 font-semibold text-accent">{formatMessage(t.increased, { value: bonus[ability] })}</span> : null}
                   {t.final} <span className="font-mono font-semibold text-fg">{final}</span> ({labels.modifier(abilityModifier(final))})
                 </span>
               </div>
@@ -214,51 +283,6 @@ export default function StepAbilities({
         </div>
       )}
 
-      <div className="space-y-3 pt-4 border-t border-line-subtle">
-        <h3 className="font-serif font-bold text-heading">{t.bonusTitle}</h3>
-        {allowed.length === 0 ? (
-          <p className="text-xs text-fg-muted">{t.noBackground}</p>
-        ) : (
-          <>
-            <p className="text-xs text-fg-muted">
-              {formatMessage(t.bonusText, { abilities: allowed.map(labels.ability).join(', ') })}
-            </p>
-            <SegmentedControl
-              label={t.bonusTitle}
-              value={Object.keys(bonus).length === 0 ? null : bonusMode}
-              onChange={(mode) =>
-                mode === 'even' ? setBonus(Object.fromEntries(allowed.map((ability) => [ability, 1]))) : setSplit(allowed[0], allowed[1])
-              }
-              options={[
-                { value: 'split' as const, label: t.bonusModes.split },
-                ...(allowed.length >= 3 ? [{ value: 'even' as const, label: t.bonusModes.even }] : []),
-              ]}
-            />
-            {bonusMode === 'split' && Object.keys(bonus).length > 0 && (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <span className="block text-xs font-semibold text-fg-secondary">{t.plusTwo}</span>
-                  <SegmentedControl
-                    label={t.plusTwo}
-                    value={plusTwo}
-                    onChange={(value) => setSplit(value, value === plusOne ? plusTwo : plusOne)}
-                    options={abilityOptions}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <span className="block text-xs font-semibold text-fg-secondary">{t.plusOne}</span>
-                  <SegmentedControl
-                    label={t.plusOne}
-                    value={plusOne}
-                    onChange={(value) => setSplit(value === plusTwo ? plusOne : plusTwo, value)}
-                    options={abilityOptions}
-                  />
-                </div>
-              </div>
-            )}
-          </>
-        )}
-      </div>
     </div>
   );
 }

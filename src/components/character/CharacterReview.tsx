@@ -265,6 +265,8 @@ function Review({
   const baseline = useRef<CharacterPlayState | null>(null);
   const shownRevision = useRef(0);
   const [external, setExternal] = useState<CharacterPlayState | null>(null);
+  // Changes sent that the owner's device hasn't stored yet (S4: "waiting for the player's device")
+  const [waiting, setWaiting] = useState(false);
   useEffect(() => {
     if (!stateOpened) return;
     if (baseline.current === null) {
@@ -273,6 +275,7 @@ function Review({
     } else if (stateOpened.handle.revision > shownRevision.current) {
       // The owner stored a newer play state (applied a request or played on)
       shownRevision.current = stateOpened.handle.revision;
+      setWaiting(false);
       // Changes are measured against the owner's state from now on, so applying it sends nothing and a change made right after still goes out
       baseline.current = stateOpened.value;
       setExternal(stateOpened.value);
@@ -286,6 +289,7 @@ function Review({
       const { patch, merge } = playPatch(before, value);
       if (Object.keys(patch).length === 0 && Object.keys(merge).length === 0) return handle;
       await sendPlayRequest(stateKey.key, record.id, stateKey.keyVersion, { kind: 'change', patch, ...(Object.keys(merge).length > 0 ? { merge } : {}), at: Date.now() });
+      setWaiting(true);
       return handle;
     },
     [stateKey, record.id],
@@ -536,6 +540,12 @@ function Review({
             <Icon name="info" className="shrink-0 mt-0.5" />
             {formatMessage(dictionary.characters.play.requests.dmNote, { name: ownerName })}
           </p>
+          {waiting && (
+            <p className="flex items-start gap-2 text-xs text-warning" role="status">
+              <Icon name="hourglass" className="shrink-0 mt-0.5" />
+              {formatMessage(dictionary.characters.play.requests.waitingDevice, { name: ownerName })}
+            </p>
+          )}
           <PlayableSheet
             session={session}
             opened={{ sheet: sheetValue, story, state: stateOpened ? { value: stateOpened.value, handle: stateOpened.handle } : null, stateDamaged: false }}
@@ -584,6 +594,7 @@ function Review({
 
   return stateOpened && derived ? (
     <PlaySession
+      lang={lang}
       keyVersion={stateOpened.handle.keyVersion}
       writable
       store={dmStore}

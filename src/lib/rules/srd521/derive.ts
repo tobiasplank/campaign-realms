@@ -12,6 +12,11 @@ import { hitDicePool, maxHitPoints } from './hitPoints.ts';
 import { collectProficiencies, deriveAbilities, deriveSkills, proficiencyBonus, untrainedCheckBonus } from './proficiency.ts';
 import { spellcastingClasses } from './spellcasting.ts';
 import { freeCasts, spellGroups } from './featureSpells.ts';
+import { traitEffects, type TraitEffects } from './grantEffects.ts';
+
+/** Whether homebrew traits add anything the sheet shows beyond the common fields */
+const hasTraits = (traits: TraitEffects) =>
+  traits.uses.length + traits.rollModes.length + traits.drawbacks.length + traits.useTempHp.length + traits.saveDcs.length + traits.spellSlots.length + traits.extraDamage.length + traits.rerolls.length + Object.keys(traits.senses).length > 0 || traits.restTempHp.short + traits.restTempHp.long > 0;
 import type { AbilityScores, CharacterBuild, CharacterSheet, InventoryEntry, SheetConditions, Speeds } from './types.ts';
 
 /** What a campaign adds to a sheet: the carried items and the item conditions in force */
@@ -43,7 +48,9 @@ export function deriveFromResolved(resolved: ResolvedBuild, content: RulesConten
   const species = resolved.species?.data;
 
   let speed = species?.speed ?? 0;
-  let darkvision = species?.darkvision ?? 0;
+  const amounts = { level: build.level, proficiencyBonus: bonus, scores };
+  const traits = traitEffects(resolved, amounts);
+  let darkvision = Math.max(species?.darkvision ?? 0, traits.darkvision);
   const resistances = new Set<string>();
   for (const option of resolved.speciesOptions) {
     if (option.speed !== undefined) speed = option.speed;
@@ -77,7 +84,7 @@ export function deriveFromResolved(resolved: ResolvedBuild, content: RulesConten
         : null;
 
   const dex = abilityModifier(scores.dex);
-  const casting = spellcastingClasses(resolved, content, scores, bonus);
+  const casting = spellcastingClasses(resolved, content, scores, bonus, traits.spellSlots);
   return {
     level: build.level,
     classes: resolved.classes.map((cls) => ({ ref: cls.entry.ref, level: cls.level, subclass: cls.subclass?.ref ?? null })),
@@ -89,7 +96,7 @@ export function deriveFromResolved(resolved: ResolvedBuild, content: RulesConten
     passiveInvestigation: 10 + skills.investigation.bonus,
     initiative: dex + (proficiencies.initiative ? bonus : untrainedCheckBonus(proficiencies, bonus)),
     hitPoints: {
-      max: maxHitPoints(resolved, abilities.con.modifier),
+      max: maxHitPoints(resolved, abilities.con.modifier, amounts),
       hitDie: resolved.classEntry?.data.hitDie ?? 0,
       hitDice: build.level,
       dice: hitDicePool(resolved),
@@ -119,5 +126,6 @@ export function deriveFromResolved(resolved: ResolvedBuild, content: RulesConten
     ...(context.carried ? { carried: [...context.carried] } : {}),
     ...(context.worn ? { worn: context.worn } : {}),
     ...(conditions ? { itemConditions: conditions } : {}),
+    ...(hasTraits(traits) ? { traits: { uses: traits.uses, rollModes: traits.rollModes, senses: traits.senses, restTempHp: traits.restTempHp, useTempHp: traits.useTempHp, drawbacks: traits.drawbacks, saveDcs: traits.saveDcs, spellSlots: traits.spellSlots, extraDamage: traits.extraDamage, rerolls: traits.rerolls } } : {}),
   };
 }

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import monsters from '../../../data/srd/5.2.1/monsters.json';
-import { castingCost, creatureSave, multiattackOf, savesOf, spellAction, statBlockActions } from '../actions';
+import { castingCost, creatureSave, multiattackOf, savesOf, sheetSpellActions, spellAction, statBlockActions } from '../actions';
+import { createRulesContent } from '../../rules/srd521/content';
+import { loadSrdSources, makeBuild, ref } from '../../rules/srd521/__tests__/fixtures';
+import { deriveCharacterSheet } from '../../rules/srd521/derive';
+import { itemSpellGrants } from '../../play/spellbook';
 
 type Monster = { slug: string; data: Record<string, unknown> };
 const all = monsters as unknown as Monster[];
@@ -65,5 +69,26 @@ describe('action costs (G5)', () => {
     expect(castingCost('Action')).toBeUndefined();
     expect(castingCost('1 minute')).toBeUndefined();
     expect(castingCost(undefined)).toBeUndefined();
+  });
+});
+
+describe('item spells in a fight (S2)', () => {
+  const staff = {
+    kind: 'item' as const,
+    ref: 'campaign:01a25000-0000-7000-8000-000000000002@1',
+    name: { en: 'Staff of Embers', de: 'Glutstab' },
+    description: { en: '' },
+    data: { cost: 100, weight: 4, use: { category: 'focus' as const, slots: ['mainHand' as const] }, charges: { max: 10, recharge: 'long' as const }, spells: [{ spell: 'fireball', charges: 3 }] },
+  };
+  const itemContent = createRulesContent([...loadSrdSources(), staff]);
+  const fighter = deriveCharacterSheet(makeBuild({ level: 3, class: ref('class', 'fighter') }), itemContent);
+
+  it('offers the spells of held items with their item names, and none without the item in hand', () => {
+    const carried = [{ item: staff.ref, quantity: 1 }];
+    const sheet = { ...fighter, carried };
+    expect(sheetSpellActions(sheet, itemContent, 'de', itemSpellGrants(carried, {}, itemContent))).toEqual([]);
+    const spells = sheetSpellActions(sheet, itemContent, 'de', itemSpellGrants(carried, { mainHand: { ref: staff.ref } }, itemContent));
+    expect(spells.map((spell) => spell.entry.ref)).toEqual([ref('spell', 'fireball')]);
+    expect(spells[0].itemNames.get(staff.ref)).toBe('Glutstab');
   });
 });

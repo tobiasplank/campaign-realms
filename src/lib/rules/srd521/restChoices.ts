@@ -2,7 +2,8 @@
  * Choices the rules let a character change whenever it finishes a Long Rest
  * (SRD 5.2.1): prepared spells of Clerics, Druids and Wizards (any), of
  * Paladins and Rangers (one), one Wizard cantrip, Weapon Mastery, the land
- * of the Circle of the Land, the High Elf cantrip. After a Short Rest:
+ * of the Circle of the Land, the High Elf cantrip, and the option of a
+ * homebrew species trait marked `restOptions`. After a Short Rest:
  * one prepared Wizard spell from level 5 (Memorize Spell).
  *
  * Such a change needs no DM approval: it is stored in the play state as an
@@ -87,6 +88,8 @@ function restSwapRules(resolved: ResolvedBuild, rest: RestKind): Map<string, num
     add(cls.prefix, cls.entry.data.restSwaps, cls.level);
     add(subclassFeaturePrefix(cls.prefix), cls.subclass?.data.restSwaps, cls.level);
   }
+  // Homebrew species traits whose option changes after a Long Rest (plan 20261215_plan_homebrew_mechanics_and_reserve.md, D)
+  if (rest === 'long') for (const trait of resolved.species?.data.restOptions ?? []) rules.set(`species.option.${trait}`, 1);
   return rules;
 }
 

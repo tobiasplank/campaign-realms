@@ -39,7 +39,7 @@ export default function CombatantStatus({ item, dictionary, editable, rolls, bus
   const saves = item.pc?.deathSaves;
   const owed = item.concChecks[0];
   const free = TOGGLE_CONDITIONS.filter((condition) => !item.conditions.includes(condition));
-  const hasStatus = item.conditions.length > 0 || item.concentrating || dying;
+  const hasStatus = item.conditions.length > 0 || item.concentrating || item.dodging || dying;
   if (!hasStatus && !editable) return null;
 
   return (
@@ -55,6 +55,7 @@ export default function CombatantStatus({ item, dictionary, editable, rolls, bus
         </Tag>
       ))}
       {item.concentrating && <Tag variant="primary">{t.concentrating}</Tag>}
+      {item.dodging && <Tag variant="primary">{t.dodging}</Tag>}
       {dying && saves && <Tag variant="danger">{formatMessage(t.deathSaves, { successes: saves.successes, failures: saves.failures })}</Tag>}
 
       {rolls && owed !== undefined && (

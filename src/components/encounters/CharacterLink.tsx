@@ -10,7 +10,7 @@ import { openOwnSection, storeSection, type SectionHandle } from '../../lib/char
 import type { CharacterRecord } from '../../lib/characters/wire';
 import type { Identity } from '../../lib/crypto/identity';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
-import { emptyPlayState, normalizePlayState, playLimits, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
+import { emptyPlayState, normalizePlayState, parsePlayState, playLimits, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
 import { usePlayState, type PlayStateWriter } from '../play/usePlayState';
 import { useEncounterLink } from './useEncounterLink';
 
@@ -21,8 +21,11 @@ interface CharacterLinkProps {
   identity: Identity;
   dictionary: TranslationDictionary;
   /** Reports the play state, so spells in the encounter spend slots like on the sheet (phase E5) */
-  onPlay?: (characterId: string, play: OwnPlay | null) => void;
+  onPlay?: (characterId: string, play: OwnPlay | null, blocked?: PlayBlock) => void;
 }
+
+/** Why a linked character's play state can't be written here (S0, B4): its section is damaged or waits for re-encryption */
+export type PlayBlock = 'damaged' | 'rekey';
 
 /** A linked character's play state and how to change it */
 export interface OwnPlay {
@@ -67,20 +70,23 @@ function Linked({ campaignId, record, derived, identity, dictionary, opened, onP
     limits,
     enabled: writable,
     store,
+    channel: `character:${record.id}`,
+    parse: parsePlayState,
   });
+  // Only the page that stores this character books the fight (S2: one writer per browser)
   useEncounterLink({
     link: { campaignId, characterId: record.id, identity },
     state: play.state,
     update: play.update,
     limits,
-    enabled: writable,
+    enabled: writable && play.leader,
     bookedText: dictionary.encounters.run.booked,
   });
   const { state, update } = play;
   useEffect(() => {
     if (!onPlay) return;
-    onPlay(record.id, writable ? { state, limits, update } : null);
-  }, [onPlay, record.id, writable, state, limits, update]);
+    onPlay(record.id, writable ? { state, limits, update } : null, writable ? undefined : opened.damaged ? 'damaged' : 'rekey');
+  }, [onPlay, record.id, writable, opened.damaged, state, limits, update]);
   useEffect(() => () => onPlay?.(record.id, null), [onPlay, record.id]);
   return null;
 }

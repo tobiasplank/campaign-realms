@@ -11,6 +11,8 @@
  *   (`AdvancementRequest`). With the campaign rule playerAdvancement
  *   'trusted' they count right away until a DM client folds them into the
  *   ledger; with 'propose' they count once a DM accepts them.
+ * - XP gifts of homebrew grants (phase M6) are added by a DM client once per
+ *   character, gift and level (`gifts`, `addXpGift`).
  */
 import type { CampaignCharacterRules } from './rules';
 import { earnedLevel, xpForLevel } from '../rules/srd521/advancement';
@@ -28,6 +30,8 @@ export const ADVANCEMENT_LIMITS = {
   /** Highest XP total and the largest single award */
   xp: 1_000_000,
   characters: 200,
+  /** Booked XP gifts per character */
+  gifts: 400,
 } as const;
 
 export type AdvancementKind = 'xp' | 'level';
@@ -60,6 +64,8 @@ export interface AdvancementLedger {
   log: LedgerEntry[];
   /** Requests accepted, rejected or folded in */
   handled: string[];
+  /** XP gifts of homebrew grants booked per character (`<key>@<level>`, phase M6); optional, older ledgers lack it */
+  gifts?: Record<string, string[]>;
 }
 
 /** A player's entry for their own character */
@@ -98,7 +104,9 @@ export type LedgerParse = { ok: true; value: AdvancementLedger } | { ok: false; 
 export function parseAdvancementLedger(value: unknown): LedgerParse {
   if (!isObject(value) || value.v !== LEDGER_VERSION) return { ok: false, problems: ['v: unsupported'] };
   const keys = Object.keys(value);
-  if (keys.length !== 4 || !['v', 'characters', 'log', 'handled'].every((key) => keys.includes(key))) return { ok: false, problems: ['fields'] };
+  if (!hasOnly(value, ['v', 'characters', 'log', 'handled', 'gifts']) || !['v', 'characters', 'log', 'handled'].every((key) => keys.includes(key))) return { ok: false, problems: ['fields'] };
+  const gifts = value.gifts === undefined ? undefined : parseGiftBookings(value.gifts);
+  if (gifts === null) return { ok: false, problems: ['gifts'] };
   const { characters, log, handled } = value;
   if (!isObject(characters) || Object.keys(characters).length > ADVANCEMENT_LIMITS.characters) return { ok: false, problems: ['characters'] };
   const standings: Record<string, CharacterStanding> = {};
@@ -114,7 +122,32 @@ export function parseAdvancementLedger(value: unknown): LedgerParse {
   if (!Array.isArray(handled) || handled.length > ADVANCEMENT_LIMITS.handled || !handled.every((id) => typeof id === 'string' && UUID.test(id))) {
     return { ok: false, problems: ['handled'] };
   }
-  return { ok: true, value: { v: LEDGER_VERSION, characters: standings, log: entries as LedgerEntry[], handled: [...handled] } };
+  return { ok: true, value: { v: LEDGER_VERSION, characters: standings, log: entries as LedgerEntry[], handled: [...handled], ...(gifts ? { gifts } : {}) } };
+}
+
+const GIFT_ID = /^[a-z0-9:@._-]{1,300}@([1-9]|1[0-9]|20)$/i;
+
+function parseGiftBookings(value: unknown): Record<string, string[]> | null {
+  if (!isObject(value) || Object.keys(value).length > ADVANCEMENT_LIMITS.characters) return null;
+  const result: Record<string, string[]> = {};
+  for (const [id, list] of Object.entries(value)) {
+    if (!UUID.test(id) || !Array.isArray(list) || list.length > ADVANCEMENT_LIMITS.gifts) return null;
+    if (!list.every((entry) => typeof entry === 'string' && GIFT_ID.test(entry))) return null;
+    result[id] = [...new Set(list as string[])];
+  }
+  return result;
+}
+
+/**
+ * Adds an XP gift of a homebrew grant (phase M6) as an XP entry, once per
+ * character and `giftId`; a gift already booked changes nothing, so a retry
+ * after another DM client saved first can't count it twice.
+ */
+export function addXpGift(ledger: AdvancementLedger, characterId: string, giftId: string, entry: LedgerEntry, startXp: StartXp = noStart): AdvancementLedger {
+  const booked = ledger.gifts?.[characterId] ?? [];
+  if (booked.includes(giftId) || booked.length >= ADVANCEMENT_LIMITS.gifts) return ledger;
+  const next = addLedgerEntry(ledger, entry, startXp);
+  return { ...next, gifts: { ...(ledger.gifts ?? {}), [characterId]: [...booked, giftId] } };
 }
 
 export function parseAdvancementRequest(value: unknown): AdvancementRequest | null {
@@ -160,6 +193,7 @@ export function addLedgerEntry(ledger: AdvancementLedger, entry: LedgerEntry, st
     characters,
     log: [...ledger.log, entry].slice(-ADVANCEMENT_LIMITS.log),
     handled: remember(ledger.handled, entry.request),
+    ...(ledger.gifts ? { gifts: ledger.gifts } : {}),
   };
 }
 

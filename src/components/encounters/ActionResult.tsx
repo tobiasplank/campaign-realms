@@ -67,6 +67,11 @@ export default function ActionResult({ record, dictionary, nameOf, onDamage, bus
         {landed && record.applied > 0 && <span className="font-semibold text-danger">{formatMessage(t.card.damage, { amount: record.applied })}</span>}
         {record.later && record.outcome === 'pending' && <span className="text-2xs text-fg-muted">{t.damageLater.waiting}</span>}
       </span>
+      {record.rerolls?.map((entry) => (
+        <span key={entry.pid} className="text-2xs text-fg-muted">
+          {formatMessage(t.reroll.done, { name: nameOf(entry.pid), old: entry.old, die: entry.die, kept: entry.keep === 'new' ? entry.die : entry.old })}
+        </span>
+      ))}
       {record.later && landed && onDamage && (
         <Button variant="primary" size="sm" icon="dices" className="justify-self-start" disabled={busy} onClick={() => onDamage(record)}>
           {t.damageLater.roll}

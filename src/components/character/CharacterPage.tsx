@@ -19,7 +19,6 @@ import { CharacterHeader, OwnerActions } from './CharacterHeader';
 import CoreStats from './sheet/CoreStats';
 import { PortraitImage } from './wizard/StepDetails';
 import RekeyNotice from './RekeyNotice';
-import HandoverDialog from './HandoverDialog';
 import { CampaignApproval } from './CampaignSharing';
 import { createRulesLabels } from './labels';
 import { getTranslations, type Locale } from '../../i18n';
@@ -56,6 +55,7 @@ import type { ContentSource, RulesContent } from '../../lib/rules/srd521/content
 import CampaignRulesGate from './CampaignRulesGate';
 import ProposalPanel from './ProposalPanel';
 import { useCampaignSheet } from './useCampaignSheet';
+import { useGiftBooking } from './useGiftBooking';
 import { queueToast, showToast } from '../../lib/ui/toast';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import type { CharacterSheetSection } from '../../lib/rules/srd521/parse';
@@ -154,9 +154,6 @@ function View({
 
   // Outside its campaign a character levels up freely
   const inCampaign = campaign !== null && record.campaignId === campaign.id;
-  // DM roles hand their own characters of the campaign to players or park them in reserve
-  const canHandOver = inCampaign && campaign?.ownerIsDm === true && !record.rekeyRequired && record.status === 'complete';
-  const [handingOver, setHandingOver] = useState(false);
   const advancementRules = useMemo(
     () => (inCampaign && campaign ? { advancement: campaign.advancement, playerAdvancement: campaign.playerAdvancement } : { advancement: 'free' as const, playerAdvancement: 'none' as const }),
     [inCampaign, campaign],
@@ -164,6 +161,21 @@ function View({
   // Gold and items DM roles gave or took in the campaign (inventory ledger)
   const inventory = useInventoryLedger(inCampaign && !record.rekeyRequired ? record.campaignId : null, record.id, identity, lang, 'owner', campaign?.ownerIsDm === true);
   const sheet = useCampaignSheet(opened?.sheet?.build ?? null, content, inventory);
+  // Gifts of homebrew grants the approved build owes go into the ledger (phase M6)
+  const giftTarget = useMemo(
+    () => (inCampaign && campaign ? { characterId: record.id, campaignId: campaign.id, ruleset: record.ruleset, ownerId: identity.userId, approvals } : null),
+    [inCampaign, campaign, record.id, record.ruleset, identity.userId, approvals],
+  );
+  useGiftBooking({
+    inventory,
+    build: opened?.sheet?.build ?? null,
+    content,
+    sheetPlaintext: opened?.sheetPlaintext ?? null,
+    target: giftTarget,
+    ownerIsDm: campaign?.ownerIsDm === true,
+    lang,
+    texts: t.gifts,
+  });
   const advancementState = useAdvancement({
     campaignId: inCampaign && record.status === 'complete' && !record.rekeyRequired ? record.campaignId : null,
     characterId: record.id,
@@ -372,7 +384,6 @@ function View({
             checkpointsHref={characterCheckpointsPath(record.publicId)}
             onDuplicate={() => void duplicate()}
             onDelete={remove}
-            onHandOver={canHandOver ? () => setHandingOver(true) : undefined}
             busy={busy}
             damaged={opened.damaged}
           />
@@ -412,17 +423,6 @@ function View({
         </Alert>
       )}
       <RekeyNotice record={liveRecord} identity={identity} labels={t.campaign} handoverLabels={t.handover} />
-      {canHandOver && campaign && (
-        <HandoverDialog
-          open={handingOver}
-          onClose={() => setHandingOver(false)}
-          record={liveRecord}
-          identity={identity}
-          campaignId={campaign.id}
-          afterHandoverHref={`${campaignPath(campaign.publicId)}/players`}
-          dictionary={dictionary}
-        />
-      )}
       {record.campaignId && !record.rekeyRequired && (
         <ProposalPanel
           characterId={record.id}
@@ -487,6 +487,7 @@ function View({
     <RollStreamProvider campaignId={requestLink?.campaignId ?? null} identity={identity} characterName={name} labels={dictionary.rollStream}>
     <RepairLinkContext.Provider value={repairLink}>
     <PlaySession
+      lang={lang}
       keyVersion={record.keyVersion}
       writable={!record.rekeyRequired}
       store={storeState}
@@ -499,6 +500,8 @@ function View({
       dropOwnXp={inCampaign}
       encounterLink={inCampaign && record.campaignId ? { campaignId: record.campaignId, characterId: record.id, identity } : null}
       requestLink={requestLink}
+      channel={`character:${record.id}`}
+      fightHref={inCampaign && campaign ? `${campaignPath(campaign.publicId)}/fight` : null}
     >
       {body}
     </PlaySession>

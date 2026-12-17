@@ -69,9 +69,11 @@ interface EncounterSummaryProps {
   /** This browser opened the distribution for this encounter before */
   distributed?: boolean;
   busy?: boolean;
+  /** A fight of the history (S1b): no loot line */
+  past?: boolean;
 }
 
-export default function EncounterSummary({ dictionary, lang, state, endedAt, portraits, onClose, onDistribute, distributed = false, busy = false }: EncounterSummaryProps) {
+export default function EncounterSummary({ dictionary, lang, state, endedAt, portraits, onClose, onDistribute, distributed = false, busy = false, past = false }: EncounterSummaryProps) {
   const t = dictionary.encounters.run.summary;
   const summary = useMemo(() => summarize(state), [state]);
   const number = useMemo(() => new Intl.NumberFormat(lang), [lang]);
@@ -146,6 +148,7 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
         {opponents(t.remaining, summary.remaining)}
       </div>
 
+      {!past && (
       <footer className="flex flex-wrap items-center gap-3 border-t border-line-subtle pt-4">
         <p className="flex min-w-0 flex-1 items-center gap-2 text-xs text-fg-muted">
           <Icon name="package" />
@@ -162,6 +165,7 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
             </Button>
           ))}
       </footer>
+      )}
     </section>
   );
 }

@@ -12,7 +12,7 @@ const reportLabel = Astro.locals.user ? t('reports.reportBug') : undefined;
 const notices = Object.fromEntries(Object.keys(NOTICES).map((key) => [key, t(`auth.confirm.${key}`)]));
 ---
 
-<section class="realm-toaster" data-toaster data-notices={JSON.stringify(notices)} data-report-label={reportLabel} data-undo-label={t('toast.undo')} data-undone-label={t('toast.undone')} data-undo-failed-label={t('toast.undoFailed')} aria-label={t('toast.region')} aria-live="polite">
+<section class="realm-toaster" data-toaster data-notices={JSON.stringify(notices)} data-report-label={reportLabel} data-undo-label={t('toast.undo')} data-undone-label={t('toast.undone')} data-undo-failed-label={t('toast.undoFailed')} data-new-build-label={t('toast.newBuild')} data-reload-label={t('toast.reload')} aria-label={t('toast.region')} aria-live="polite">
   <template data-toast-template>
     <div class="realm-alert realm-toast" data-tone="info" role="status">
       <span class="realm-alert__icon" data-alert-icon="success"><Icon name="check-circle" /></span>
@@ -21,6 +21,7 @@ const notices = Object.fromEntries(Object.keys(NOTICES).map((key) => [key, t(`au
       <span class="realm-alert__icon" data-alert-icon="info"><Icon name="info" /></span>
       <span class="realm-alert__message" data-alert-message></span>
       <button type="button" class="realm-toast__action" data-toast-undo hidden></button>
+      <button type="button" class="realm-toast__action" data-toast-action hidden></button>
       <button type="button" class="realm-toast__action" data-toast-report hidden></button>
       <button type="button" class="realm-toast__close" data-toast-close aria-label={t('toast.dismiss')}>
         <Icon name="close" />
@@ -30,7 +31,8 @@ const notices = Object.fromEntries(Object.keys(NOTICES).map((key) => [key, t(`au
 </section>
 
 <script>
-  import { initToaster, showToast } from '../../lib/ui/toast';
+  import { initToaster, showLastingToast, showToast } from '../../lib/ui/toast';
+  import { NEW_BUILD_EVENT } from '../../lib/realtime/client';
   import { isNotice, NOTICES } from '../../lib/ui/notice';
 
   const root = document.querySelector<HTMLElement>('[data-toaster]');
@@ -39,6 +41,14 @@ const notices = Object.fromEntries(Object.keys(NOTICES).map((key) => [key, t(`au
     template.remove();
     initToaster(root, template);
     showUrlNotice(root);
+    offerReload(root);
+  }
+
+  /** A deploy happened while this page was open (S0b): offer a reload, never force one */
+  function offerReload(element: HTMLElement) {
+    const { newBuildLabel, reloadLabel } = element.dataset;
+    if (!newBuildLabel || !reloadLabel) return;
+    window.addEventListener(NEW_BUILD_EVENT, () => showLastingToast(newBuildLabel, { label: reloadLabel, run: () => window.location.reload() }));
   }
 
   /** Turns ?notice=<key> into a toast once and drops it from the URL */

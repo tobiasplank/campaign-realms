@@ -20,7 +20,7 @@ export const searchId = {
   check: (ability: Ability) => `check:${ability}`,
   save: (ability: Ability) => `save:${ability}`,
   skill: (skill: Skill) => `skill:${skill}`,
-  sense: (key: 'perception' | 'insight' | 'investigation' | 'darkvision') => `sense:${key}`,
+  sense: (key: 'perception' | 'insight' | 'investigation' | 'darkvision' | 'blindsight' | 'tremorsense' | 'truesight') => `sense:${key}`,
   resistances: 'defense:resistances',
   vulnerabilities: 'weakness:vulnerabilities',
   attack: (ref: string) => `attack:${ref}`,

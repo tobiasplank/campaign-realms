@@ -26,14 +26,16 @@ import {
   type Feature,
   type Grant,
   type ItemGroup,
+  type LanguageData,
   type Size,
   type Skill,
   type SpeciesData,
+  type SpeciesOption,
   type SubclassData,
   type ToolProficiencies,
   type WeaponCategory,
 } from '../srd/schema';
-import type { FeatCategory } from '../srd/content';
+import { localize, type FeatCategory } from '../srd/content';
 import { textIn, wrap } from './drafts';
 
 // ---------------------------------------------------------------------------
@@ -82,7 +84,30 @@ export interface FeatureForm {
   text: string;
   /** Mechanics of template or stored features, kept unchanged */
   grants?: readonly Grant[];
+  /** Species traits only: options the player chooses from (plan 20261215_plan_homebrew_mechanics_and_reserve.md, D) */
+  choice?: TraitChoiceForm;
 }
+
+/** Options of a species trait; `rest`: the player may change the option after a Long Rest */
+export interface TraitChoiceForm {
+  options: SpeciesOptionForm[];
+  rest: boolean;
+}
+
+export interface SpeciesOptionForm {
+  /** Stable key; empty for new options until saved */
+  key: string;
+  name: string;
+  text: string;
+  grants: readonly Grant[];
+  /** Fields of template options the form doesn't edit (spells, damage type, ...), kept unchanged */
+  kept: Omit<SpeciesOption, 'key' | 'name' | 'description' | 'grants'>;
+}
+
+export const blankSpeciesOption = (): SpeciesOptionForm => ({ key: '', name: '', text: '', grants: [], kept: {} });
+
+/** A trait choice needs at least two named options */
+export const MIN_TRAIT_OPTIONS = 2;
 
 export const blankFeature = (level = 1): FeatureForm => ({ key: '', levels: [level], name: '', text: '' });
 
@@ -99,8 +124,8 @@ export function slugify(value: string): string {
     .replace(/-+$/g, '');
 }
 
-/** Features with keys: stored keys stay, new features get a unique key from their name */
-export function withKeys(features: readonly FeatureForm[]): FeatureForm[] {
+/** Features (or options) with keys: stored keys stay, new ones get a unique key from their name */
+export function withKeys<T extends { key: string; name: string }>(features: readonly T[]): T[] {
   const used = new Set(features.map((feature) => feature.key).filter(Boolean));
   return features.map((feature, index) => {
     if (feature.key) return feature;
@@ -467,7 +492,7 @@ export interface SpeciesForm {
   speed: number;
   darkvision: number | null;
   traits: FeatureForm[];
-  kept: Pick<SpeciesData, 'options' | 'spellcastingAbilities'>;
+  kept: Pick<SpeciesData, 'spellcastingAbilities'>;
 }
 
 export const blankSpecies = (): SpeciesForm => ({
@@ -486,15 +511,44 @@ export const speciesFromData = (data: SpeciesData, lang: string): SpeciesForm =>
   height: textIn(data.height, lang),
   speed: data.speed,
   darkvision: data.darkvision ?? null,
-  traits: data.traits.map((trait) => featureFromData(trait, lang)),
-  kept: { ...(data.options ? { options: data.options } : {}), ...(data.spellcastingAbilities ? { spellcastingAbilities: data.spellcastingAbilities } : {}) },
+  traits: data.traits.map((trait) => {
+    const options = data.options?.[trait.key];
+    return {
+      ...featureFromData(trait, lang),
+      ...(options ? { choice: { options: options.map((option) => speciesOptionFromData(option, lang)), rest: (data.restOptions ?? []).includes(trait.key) } } : {}),
+    };
+  }),
+  kept: data.spellcastingAbilities ? { spellcastingAbilities: data.spellcastingAbilities } : {},
 });
+
+function speciesOptionFromData(option: SpeciesOption, lang: string): SpeciesOptionForm {
+  const { key, name, description, grants, ...kept } = option;
+  return { key, name: textIn(name, lang), text: description ? textIn(description, lang) : '', grants: grants ?? [], kept };
+}
+
+/** Options with a name, with keys; blank options are left out */
+function speciesOptionsToData(options: readonly SpeciesOptionForm[], lang: string): SpeciesOption[] {
+  return withKeys(options.filter((option) => option.name.trim())).map((option) => ({
+    key: option.key,
+    name: wrap(option.name, lang),
+    ...(option.text.trim() ? { description: wrap(option.text, lang) } : {}),
+    ...option.kept,
+    ...(option.grants.length > 0 ? { grants: option.grants } : {}),
+  }));
+}
 
 export function speciesToData(form: SpeciesForm, lang: string): SpeciesData {
   const traits = featuresToData(form.traits, lang);
-  const keys = new Set(traits.map((trait) => trait.key));
-  // Options stay only while their trait exists
-  const options = form.kept.options ? Object.fromEntries(Object.entries(form.kept.options).filter(([key]) => keys.has(key))) : {};
+  // The same filter and keys as featuresToData, so the forms line up with the stored traits
+  const forms = withKeys(form.traits.filter((feature) => feature.name.trim() || feature.text.trim()));
+  const options: Record<string, SpeciesOption[]> = {};
+  const restOptions: string[] = [];
+  forms.forEach((trait, index) => {
+    const list = trait.choice ? speciesOptionsToData(trait.choice.options, lang) : [];
+    if (list.length < MIN_TRAIT_OPTIONS) return;
+    options[traits[index].key] = list;
+    if (trait.choice?.rest) restOptions.push(traits[index].key);
+  });
   return {
     creatureType: form.creatureType,
     sizes: [...form.sizes],
@@ -503,6 +557,7 @@ export function speciesToData(form: SpeciesForm, lang: string): SpeciesData {
     ...(form.darkvision !== null ? { darkvision: form.darkvision } : {}),
     traits,
     ...(Object.keys(options).length > 0 ? { options } : {}),
+    ...(restOptions.length > 0 ? { restOptions } : {}),
     ...(form.kept.spellcastingAbilities ? { spellcastingAbilities: form.kept.spellcastingAbilities } : {}),
   };
 }
@@ -513,38 +568,55 @@ export function speciesToData(form: SpeciesForm, lang: string): SpeciesData {
 
 export interface BackgroundForm {
   abilityScores: Ability[];
+  /** A fixed feat, or a choice among listed feats and every feat of a category */
+  featMode: 'fixed' | 'choice';
   /** Slug of an SRD origin feat or reference of a campaign feat */
   feat: string;
   featVariant: string | null;
+  choiceFeats: string[];
+  choiceCategory: FeatCategory | null;
   skills: Skill[];
   tools: ToolsForm;
   equipment: EquipmentOptionForm[];
+  /** Homebrew mechanics (grant editor) */
+  grants: Grant[];
 }
 
 export const blankBackground = (): BackgroundForm => ({
   abilityScores: ['str', 'dex', 'con'],
+  featMode: 'fixed',
   feat: 'alert',
   featVariant: null,
+  choiceFeats: [],
+  choiceCategory: null,
   skills: [],
   tools: blankTools(),
   equipment: goldOption(50),
+  grants: [],
 });
 
 export const backgroundFromData = (data: BackgroundData): BackgroundForm => ({
   abilityScores: [...data.abilityScores],
-  feat: data.feat.feat,
-  featVariant: data.feat.variant ?? null,
+  featMode: data.featChoice ? 'choice' : 'fixed',
+  feat: data.feat?.feat ?? 'alert',
+  featVariant: data.feat?.variant ?? null,
+  choiceFeats: [...(data.featChoice?.feats ?? [])],
+  choiceCategory: data.featChoice?.category ?? null,
   skills: [...data.skills],
   tools: toolsFromData(data.tools),
   equipment: equipmentFromData(data.startingEquipment),
+  grants: [...(data.grants ?? [])],
 });
 
 export const backgroundToData = (form: BackgroundForm): BackgroundData => ({
   abilityScores: [...form.abilityScores],
-  feat: { feat: form.feat, ...(form.featVariant ? { variant: form.featVariant } : {}) },
+  ...(form.featMode === 'choice'
+    ? { featChoice: { ...(form.choiceFeats.length > 0 ? { feats: [...form.choiceFeats] } : {}), ...(form.choiceCategory ? { category: form.choiceCategory } : {}) } }
+    : { feat: { feat: form.feat, ...(form.featVariant ? { variant: form.featVariant } : {}) } }),
   skills: [...form.skills],
   tools: toolsToData(form.tools),
   startingEquipment: equipmentToData(form.equipment, form.tools),
+  ...(form.grants.length > 0 ? { grants: [...form.grants] } : {}),
 });
 
 // ---------------------------------------------------------------------------
@@ -601,5 +673,47 @@ export function featToData(form: FeatForm, lang: string): FeatData {
     benefits: featuresToData(form.benefits, lang),
     ...(form.kept.grants ? { grants: form.kept.grants } : {}),
     ...(form.kept.levelUpSwaps ? { levelUpSwaps: form.kept.levelUpSwaps } : {}),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Languages (plan 20261215_plan_homebrew_mechanics_and_reserve.md, phase M7)
+// ---------------------------------------------------------------------------
+
+/** Most dialects a language lists */
+export const MAX_DIALECTS = 12;
+
+export interface LanguageForm {
+  rarity: LanguageData['rarity'];
+  /** Dialects in the form's language, one per entry */
+  dialects: string[];
+  /** How it is written; empty: no script given */
+  script: string;
+  /** Data the form doesn't edit (the 1d12 range of SRD templates, texts in other languages) */
+  kept: Pick<LanguageData, 'roll' | 'dialects' | 'script'>;
+}
+
+export const blankLanguage = (): LanguageForm => ({ rarity: 'standard', dialects: [], script: '', kept: {} });
+
+export const languageFromData = (data: LanguageData, lang: string): LanguageForm => ({
+  rarity: data.rarity,
+  dialects: (data.dialects ?? []).map((dialect) => localize(dialect, lang, ['en'])),
+  script: data.script ? localize(data.script, lang, ['en']) : '',
+  kept: { ...(data.roll ? { roll: data.roll } : {}), ...(data.dialects ? { dialects: data.dialects } : {}), ...(data.script ? { script: data.script } : {}) },
+});
+
+export function languageToData(form: LanguageForm, lang: string): LanguageData {
+  // Dialects keep their other languages by position, as long as the list keeps its order
+  const dialects = form.dialects
+    .map((name) => name.trim())
+    .filter((name) => name.length > 0)
+    .slice(0, MAX_DIALECTS)
+    .map((name, index) => ({ ...(form.kept.dialects?.[index] ?? {}), [lang]: name }));
+  const script = form.script.trim();
+  return {
+    rarity: form.rarity,
+    ...(form.kept.roll ? { roll: form.kept.roll } : {}),
+    ...(dialects.length > 0 ? { dialects } : {}),
+    ...(script ? { script: { ...(form.kept.script ?? {}), [lang]: script } } : {}),
   };
 }

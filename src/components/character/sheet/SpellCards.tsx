@@ -29,16 +29,18 @@ import { formatMeasure } from '../../../lib/ui/units';
 import { castAnnouncement } from '../../../lib/campaign/rollStream';
 import { showRollToast } from '../../../lib/ui/toast';
 import { useRollStream } from '../../play/RollStream';
+import { useSheetFight } from '../../play/SheetFight';
 
 type Labels = TranslationDictionary['characters']['spellbook'];
 
-/** Facts of a spell from its English text (cached per reference) */
+/** Facts of a spell from its stored facts or its English text (cached per reference, which names the revision) */
 const factsCache = new Map<string, SpellFacts>();
 export function factsOf(content: RulesContent, ref: string): SpellFacts {
   const cached = factsCache.get(ref);
   if (cached) return cached;
-  const description = content.get('spell', ref)?.description;
-  const facts = spellFacts(description?.en ?? Object.values(description ?? {})[0]);
+  const spell = content.get('spell', ref);
+  const description = spell?.description;
+  const facts = spellFacts(description?.en ?? Object.values(description ?? {})[0], spell?.data.facts);
   factsCache.set(ref, facts);
   return facts;
 }
@@ -119,6 +121,8 @@ export function SpellCard({ entry, content, labels, dictionary, locale, characte
   const [cast, setCast] = useState<{ level: number; attack?: { total: number; critical: boolean } } | null>(null);
   // In a campaign every cast shows in the dice stream, also cantrips without dice
   const stream = useRollStream();
+  // While the character fights, the fight's panel casts (S2)
+  const fight = useSheetFight();
   if (!spell) return null;
   const data = spell.data;
   const name = labels.entry('spell', entry.ref);
@@ -259,7 +263,14 @@ export function SpellCard({ entry, content, labels, dictionary, locale, characte
         </div>
       </dl>
       {notes.length > 0 && <p className="text-2xs text-fg-muted">{notes.join(' · ')}</p>}
-      {(castable || cantripRoll || extraActions) && (
+      {fight && (castable || entry.level === 0) ? (
+        <div className="realm-cover__keep flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="secondary" icon="wand" disabled={castable && !main?.usable} title={play.inFightHint} onClick={() => fight.act({ kind: 'spell', ref: entry.ref })}>
+            {play.inFight}
+          </Button>
+          {extraActions}
+        </div>
+      ) : (castable || cantripRoll || extraActions) && (
         <div className="realm-cover__keep flex flex-wrap items-center gap-2">
           {castable &&
             (main ? (

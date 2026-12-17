@@ -6,6 +6,7 @@ import type { APIContext } from 'astro';
 import { resolveLocale, type Locale, translate } from '../../i18n';
 import { json } from '../http';
 import { logApiError } from '../api/errors';
+import { allPages, idChunks } from '../api/paging';
 import { createSupabaseServerClient } from '../supabase';
 import { limitErrorResponse } from '../storage/media';
 import { loadPeople, UUID } from '../characters/server';
@@ -61,6 +62,24 @@ export function contentWriteError(error: { code?: string | null; message?: strin
 const CONTENT_COLUMNS =
   'id, campaign_id, kind, visibility, key_version, revision, iv, ciphertext, signature, author_id, creator_id, rekey_required, created_at, updated_at';
 
+/** Key grants of the given content rows that RLS shows the caller */
+async function loadGrants(supabase: ServerClient, campaignId: string, ids: readonly string[]) {
+  const parts = await Promise.all(
+    idChunks(ids).map((chunk) =>
+      allPages('campaign-content', (from, to) =>
+        supabase
+          .from('campaign_content_key_grants')
+          .select('id, content_id, key_version, recipient_kind, recipient_id, campaign_key_version, wrapped_key')
+          .eq('campaign_id', campaignId)
+          .in('content_id', chunk)
+          .order('id')
+          .range(from, to),
+      ),
+    ),
+  );
+  return parts.some((part) => part === null) ? null : parts.flatMap((part) => part ?? []);
+}
+
 /**
  * Content of a campaign the caller may read (RLS), newest first, with the
  * grants of the current key version RLS shows the caller and the authors'
@@ -71,30 +90,27 @@ export async function loadCampaignContent(
   campaignId: string,
   options: { kinds?: readonly CampaignContentKind[]; id?: string } = {},
 ): Promise<ContentRecord[] | null> {
-  let query = supabase.from('campaign_content').select(CONTENT_COLUMNS).eq('campaign_id', campaignId).order('updated_at', { ascending: false });
-  if (options.kinds?.length) query = query.in('kind', [...options.kinds]);
-  if (options.id) query = query.eq('id', options.id);
-  const { data: rows, error } = await query;
-  if (error) {
-    logApiError('campaign-content', 'Load failed', error);
-    return null;
-  }
-  if (!rows?.length) return [];
+  const rows = await allPages('campaign-content', (from, to) => {
+    let query = supabase.from('campaign_content').select(CONTENT_COLUMNS).eq('campaign_id', campaignId);
+    if (options.kinds?.length) query = query.in('kind', [...options.kinds]);
+    if (options.id) query = query.eq('id', options.id);
+    return query.order('updated_at', { ascending: false }).order('id').range(from, to);
+  });
+  if (!rows) return null;
+  if (!rows.length) return [];
 
   const ids = rows.map((row) => row.id);
-  const [{ data: grantRows }, people] = await Promise.all([
-    supabase
-      .from('campaign_content_key_grants')
-      .select('id, content_id, key_version, recipient_kind, recipient_id, campaign_key_version, wrapped_key')
-      .in('content_id', ids),
+  const [grantRows, people] = await Promise.all([
+    loadGrants(supabase, campaignId, ids),
     loadPeople(
       supabase,
       rows.flatMap((row) => (row.author_id ? [row.author_id] : [])),
     ),
   ]);
+  if (!grantRows) return null;
 
   const grantsByContent = new Map<string, ContentGrant[]>();
-  for (const row of grantRows ?? []) {
+  for (const row of grantRows) {
     const grant = rowToGrant(row);
     if (!grant) continue;
     const list = grantsByContent.get(row.content_id) ?? [];

@@ -268,6 +268,13 @@ export const POST: APIRoute = async (context) => {
     return json({ success: true, ids: data ? [data] : [] });
   }
 
+  if ('gift' in input) {
+    if (Object.keys(input).length !== 1 || !isCharacterEntry(input.gift)) return errorResponse('invalidRequest', 400, locale);
+    const { data, error } = await supabase.rpc('record_own_inventory_gift', { p_campaign_id: campaignId, p_entry: toJson(input.gift) });
+    if (error) return rpcError(error, locale, 'Booking a gift');
+    return json({ success: true, ids: data ? [data] : [] });
+  }
+
   if ('undo' in input) {
     if (Object.keys(input).length !== 1 || !isUuid(input.undo)) return errorResponse('invalidRequest', 400, locale);
     const { error } = await supabase.rpc('undo_own_inventory_entry', { p_campaign_id: campaignId, p_entry_id: input.undo });

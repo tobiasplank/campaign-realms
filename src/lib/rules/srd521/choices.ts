@@ -43,12 +43,14 @@ import type { LocalizedText } from '../../srd/content.ts';
 import {
   ABILITIES,
   SKILLS,
+  type BackgroundFeatChoice,
   type ClassData,
   type ClassLevel,
   type ClassOption,
   type ClassOptionList,
   type EquipmentOption,
   type Grant,
+  type LevelScope,
   type ItemGroup,
   type SpeciesOption,
 } from '../../srd/schema.ts';
@@ -57,6 +59,13 @@ import { classSlotPrefix, initialClassLevel, multiclassesOf, subclassFeaturePref
 import type { CharacterBuild, ChoiceSlot, ContentEntry, DerivedFeature } from './types.ts';
 
 /** A fixed grant that applies to the character */
+/** A gift grant of the build with its booking key (`<slot prefix>.<gift key>`, unique per character) */
+export interface ActiveGift {
+  grant: Extract<Grant, { type: 'gift' }>;
+  ref: string;
+  key: string;
+}
+
 export interface ActiveGrant {
   grant: Grant;
   /** Reference of the class, species, background or feat */
@@ -119,11 +128,16 @@ export interface ResolvedBuild {
   picks: Map<string, string[]>;
   grants: ActiveGrant[];
   feats: ActiveFeat[];
+  /** Gift grants at any level (the engine never applies them; see gifts.ts) */
+  gifts: ActiveGift[];
   classOptions: ActiveClassOption[];
   features: DerivedFeature[];
   /** Chosen starting equipment options */
   equipment: { source: 'class' | 'background'; option: EquipmentOption }[];
 }
+
+/** Whether a grant's level scope includes the character level; no scope: always */
+export const inScope = (at: LevelScope | undefined, level: number): boolean => !at || ((at.from ?? 1) <= level && level <= (at.to ?? 20));
 
 /** Maximum nesting of picked options and feats; the content schema allows depth 3 */
 const MAX_DEPTH = 4;
@@ -150,8 +164,15 @@ export function standardLanguageRefs(content: RulesContent): string[] {
     .map((language) => language.ref);
 }
 
-function resolveList(content: RulesContent, kind: 'item' | 'language', values: readonly string[]): string[] {
+function resolveList(content: RulesContent, kind: 'item' | 'language' | 'feat', values: readonly string[]): string[] {
   return values.map((value) => content.resolve(kind, value)).filter((ref): ref is string => ref !== null);
+}
+
+/** Feats a background's feat choice offers: the listed ones the character may use, then every feat of the category */
+export function backgroundFeatOptions(content: RulesContent, choice: BackgroundFeatChoice): string[] {
+  const listed = resolveList(content, 'feat', choice.feats ?? []).filter((ref) => content.get('feat', ref) !== null);
+  const category = choice.category ? content.list('feat').filter((feat) => feat.category === choice.category).map((feat) => feat.ref) : [];
+  return [...new Set([...listed, ...category])];
 }
 
 class Resolver {
@@ -159,6 +180,7 @@ class Resolver {
   readonly picks = new Map<string, string[]>();
   readonly grants: ActiveGrant[] = [];
   readonly feats: ActiveFeat[] = [];
+  readonly gifts: ActiveGift[] = [];
   private readonly build: CharacterBuild;
   private readonly content: RulesContent;
   private readonly counters: Readonly<Record<string, number | string>>;
@@ -204,7 +226,14 @@ class Resolver {
   grantList(grants: readonly Grant[] | undefined, prefix: string, ctx: GrantContext, depth: number): void {
     if (!grants || depth > MAX_DEPTH) return;
     for (const grant of grants) {
+      // Gifts count for every level they name, also below or above the current one
+      if (grant.type === 'gift') {
+        this.gifts.push({ grant, ref: ctx.ref, key: `${prefix}.${grant.key}` });
+        continue;
+      }
       if (grant.type !== 'choice') {
+        // Homebrew grants limited to character levels (plan 20261215_plan_homebrew_mechanics_and_reserve.md, A1)
+        if (!inScope(grant.at, this.build.level)) continue;
         this.grants.push({ grant, ref: ctx.ref, ...(ctx.level !== undefined ? { level: ctx.level } : {}) });
         continue;
       }
@@ -420,10 +449,15 @@ export function resolveBuild(stored: CharacterBuild, content: RulesContent): Res
     const toolPicks = resolver.tools('background', data.tools.choices);
     const option = resolver.equipment('background', data.startingEquipment, toolPicks[0]);
     if (option) equipment.push({ source: 'background', option });
-    const featRef = content.resolve('feat', data.feat.feat);
+    const featRef = data.feat ? content.resolve('feat', data.feat.feat) : null;
     if (featRef) {
-      resolver.feat(featRef, data.feat.variant ?? null, 'background', `background.feat.${refKey(featRef)}`, 'background', 1);
+      resolver.feat(featRef, data.feat?.variant ?? null, 'background', `background.feat.${refKey(featRef)}`, 'background', 1);
     }
+    if (data.featChoice) {
+      const [pick] = resolver.slot({ id: 'background.feat', kind: 'feat', count: 1, options: backgroundFeatOptions(content, data.featChoice), source: 'background', label: background.name });
+      if (pick) resolver.feat(pick, null, 'background', `background.feat.${refKey(pick)}`, 'background', 1);
+    }
+    resolver.grantList(data.grants, 'background.grants', { ref: background.ref, source: 'background', label: background.name }, 0);
   }
 
   for (const cls of classes) resolveClass(resolver, content, cls, features, equipment, classOptions);
@@ -446,7 +480,10 @@ export function resolveBuild(stored: CharacterBuild, content: RulesContent): Res
         ...(label ? { label } : {}),
       });
       const picked = options.find((option) => option.key === key);
-      if (picked) speciesOptions.push(picked);
+      if (picked) {
+        speciesOptions.push(picked);
+        resolver.grantList(picked.grants, `species.option.${trait}.${picked.key}`, { ref: species.ref, source: 'species', label: picked.name }, 1);
+      }
     }
     if (data.spellcastingAbilities && data.spellcastingAbilities.length > 0) {
       resolver.slot({
@@ -460,7 +497,8 @@ export function resolveBuild(stored: CharacterBuild, content: RulesContent): Res
     }
     for (const trait of data.traits) {
       if (trait.level > build.level) continue;
-      features.push({ source: 'species', ref: species.ref, key: trait.key, level: trait.level });
+      const option = resolver.picks.get(`species.option.${trait.key}`)?.[0];
+      features.push({ source: 'species', ref: species.ref, key: trait.key, level: trait.level, ...(option ? { option } : {}) });
       resolver.grantList(trait.grants, `species.trait.${trait.key}`, { ref: species.ref, source: 'species', label: trait.name }, 1);
     }
   }
@@ -487,6 +525,7 @@ export function resolveBuild(stored: CharacterBuild, content: RulesContent): Res
     picks: resolver.picks,
     grants: resolver.grants,
     feats: resolver.feats,
+    gifts: resolver.gifts,
     classOptions,
     features,
     equipment,

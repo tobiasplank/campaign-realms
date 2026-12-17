@@ -8,7 +8,8 @@
  */
 import type { WornArmor } from '../../play/equipment.ts';
 import type { ContentKind, LocalizedText } from '../../srd/content.ts';
-import type { Ability, ChoiceKind, ContentDataByKind, Size, Skill, SpeedMode } from '../../srd/schema.ts';
+import type { Ability, ChoiceKind, DamageType, ContentDataByKind, RerollRoll, Sense, Size, Skill, SpeedMode } from '../../srd/schema.ts';
+import type { GrantUse, TraitRollMode } from './grantEffects.ts';
 import type { ConditionStage } from '../../items/conditions.ts';
 
 export const BUILD_VERSION = 1;
@@ -181,6 +182,8 @@ export interface DerivedFeature {
   ref: string;
   key: string;
   level: number;
+  /** Species traits with options: key of the picked option */
+  option?: string;
 }
 
 export interface SpellcastingInfo {
@@ -319,4 +322,25 @@ export interface CharacterSheet {
   worn?: WornArmor;
   /** Item conditions in force for this sheet (phase L house rule) */
   itemConditions?: SheetConditions;
+  /** What homebrew traits add (grantEffects.ts); absent when they add nothing */
+  traits?: SheetTraits;
+}
+
+/** Effects of homebrew grants on the sheet (plan 20261215_plan_homebrew_mechanics_and_reserve.md, A) */
+export interface SheetTraits {
+  uses: GrantUse[];
+  rollModes: TraitRollMode[];
+  senses: Partial<Record<Exclude<Sense, 'darkvision'>, number>>;
+  restTempHp: { short: number; long: number };
+  /** Temporary hit points by spending one use (play state key of the use) */
+  useTempHp: { use: string; amount: number }[];
+  drawbacks: LocalizedText[];
+  /** Save DCs of homebrew features (optional: sheets stored before M4 lack it) */
+  saveDcs?: { name: LocalizedText; ability: Ability; dc: number }[];
+  /** Extra spell slots of homebrew grants by level (index 0 = level 1); in the casting classes' slots too */
+  spellSlots?: number[];
+  /** Extra damage of homebrew grants, rolled on its own in the Actions tab */
+  extraDamage?: { name: LocalizedText; dice: string; damageType: DamageType; when?: LocalizedText; oncePerTurn?: boolean }[];
+  /** Re-rolls of homebrew grants (plan M9), each spending one use */
+  rerolls?: { name: LocalizedText; rolls: readonly RerollRoll[]; whose: 'own' | 'against'; use: string; keep: 'new' | 'better' | 'choose' }[];
 }

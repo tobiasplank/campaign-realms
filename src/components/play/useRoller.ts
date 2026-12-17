@@ -16,11 +16,14 @@ import { useCallback, useMemo, useState } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
 import { combinedMode, rollAdjustment, type ActiveCondition, type RollAdjustment } from '../../lib/play/conditions';
 import { cryptoRng, parseDice, rollD20, rollFormula, type RollMode } from '../../lib/play/dice';
-import type { Ability, Condition } from '../../lib/srd/schema';
+import type { Ability, Condition, Skill } from '../../lib/srd/schema';
+import type { TraitRollMode } from '../../lib/rules/srd521/grantEffects';
 import { pushRoll, type RollEntry, type RollKind } from '../../lib/play/rollLog';
 import type { RollFollowUp } from '../../lib/play/requests';
 import { formatMessage } from '../../lib/ui/format';
-import { showRollToast } from '../../lib/ui/toast';
+import { showActionToast, showRollToast } from '../../lib/ui/toast';
+import { keptDie, rerollRollOf, type RerollChoice } from '../../lib/play/rerolls';
+import type { RerollRoll } from '../../lib/srd/schema';
 import { sheetRollAnnouncement } from '../../lib/campaign/rollStream';
 import { useRollStream } from './RollStream';
 
@@ -35,17 +38,33 @@ export function rollDetail(entry: RollEntry, labels: RollLabels): string {
   return `${formatMessage(labels.detail, { dice, modifier }).trim()}${mode}`;
 }
 
-export function announce(entry: RollEntry, labels: RollLabels, note?: string): void {
+export function announce(entry: RollEntry, labels: RollLabels, note?: string, action?: { label: string; run: () => void }): void {
   const natural = entry.natural === 'critical' ? ` · ${labels.critical}` : entry.natural === 'fumble' ? ` · ${labels.fumble}` : '';
   const message = `${formatMessage(labels.result, { label: entry.label, total: entry.total })} (${rollDetail(entry, labels)})${natural}${note ? ` · ${note}` : ''}`;
-  showRollToast(message, entry.natural === 'fumble' ? 'warning' : 'success');
+  const tone = entry.natural === 'fumble' ? 'warning' : 'success';
+  if (action) showActionToast(message, action, tone);
+  else showRollToast(message, tone);
+}
+
+/**
+ * Homebrew re-rolls of the character's own d20 rolls (M9): the toast of a
+ * fitting roll offers the first trait with uses left. On the sheet a
+ * `choose` trait keeps the better die, the pick a player makes for an own roll.
+ */
+export interface SheetRerolls {
+  choices: (roll: RerollRoll) => RerollChoice[];
+  /** Spends the trait's use; false when none is left */
+  spend: (choice: RerollChoice) => boolean;
+  /** The trait's name in the reader's language */
+  name: (choice: RerollChoice) => string;
 }
 
 export interface Roller {
   mode: RollMode;
   setMode: (mode: RollMode) => void;
   /** Null when the roll fails automatically (a condition) and nothing is rolled */
-  d20: (kind: RollKind, label: string, modifier: number, ability?: Ability) => RollEntry | null;
+  /** `skill`: the skill of a skill check (homebrew traits may give Advantage on it) */
+  d20: (kind: RollKind, label: string, modifier: number, ability?: Ability, skill?: Skill) => RollEntry | null;
   /** Rolls dice or a fixed amount (`3` for an unarmed strike); null for an invalid formula */
   /** `percent`: share of the total that counts (worn weapons, phase L); rounded down, at least 1 */
   /** `then`: what the owner's browser does with the result when the roll is asked of them (`heal`: heals by the total) */
@@ -62,9 +81,11 @@ export interface Roller {
 export interface RollConditions {
   active: readonly ActiveCondition[];
   exhaustion: number;
+  /** Advantage and Disadvantage from homebrew traits (the sheet's `traits.rollModes`) */
+  rollModes?: readonly TraitRollMode[];
 }
 
-export function useRoller(userId: string, source: string, dictionary: TranslationDictionary, conditions?: RollConditions): Roller {
+export function useRoller(userId: string, source: string, dictionary: TranslationDictionary, conditions?: RollConditions, rerolls?: SheetRerolls): Roller {
   const labels = dictionary.characters.rolls;
   const play = dictionary.characters.play;
   const texts = dictionary.characters.conditions;
@@ -73,11 +94,11 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
   const stream = useRollStream();
 
   const d20 = useCallback(
-    (kind: RollKind, label: string, base: number, ability?: Ability) => {
+    (kind: RollKind, label: string, base: number, ability?: Ability, skill?: Skill) => {
       const adjustment: RollAdjustment = conditions
-        ? rollAdjustment(conditions.active, conditions.exhaustion, kind, ability)
+        ? rollAdjustment(conditions.active, conditions.exhaustion, kind, ability, conditions.rollModes, skill)
         : { modifier: 0, advantage: [], disadvantage: [], autoFail: [] };
-      const names = (list: Condition[]) => list.map((condition) => conditionNames[condition]).join(', ');
+      const names = (list: Condition[], trait?: true) => [...list.map((condition) => conditionNames[condition]), ...(trait ? [play.traitReason] : [])].join(', ');
       if (adjustment.autoFail.length > 0) {
         showRollToast(formatMessage(texts.autoFail, { label, reasons: names(adjustment.autoFail) }), 'warning');
         setMode('normal');
@@ -86,8 +107,8 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
       const rollMode = combinedMode(mode, adjustment);
       const modifier = base + adjustment.modifier;
       const note = [
-        adjustment.advantage.length > 0 ? formatMessage(play.advantageFrom, { reasons: names(adjustment.advantage) }) : null,
-        adjustment.disadvantage.length > 0 ? formatMessage(play.disadvantageFrom, { reasons: names(adjustment.disadvantage) }) : null,
+        adjustment.advantage.length > 0 || adjustment.traitAdvantage ? formatMessage(play.advantageFrom, { reasons: names(adjustment.advantage, adjustment.traitAdvantage) }) : null,
+        adjustment.disadvantage.length > 0 || adjustment.traitDisadvantage ? formatMessage(play.disadvantageFrom, { reasons: names(adjustment.disadvantage, adjustment.traitDisadvantage) }) : null,
         adjustment.modifier !== 0 ? formatMessage(texts.exhaustionNote, { value: adjustment.modifier }) : null,
       ]
         .filter(Boolean)
@@ -104,12 +125,39 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
         total: result.total,
         ...(result.natural === 20 ? { natural: 'critical' as const } : result.natural === 1 ? { natural: 'fumble' as const } : {}),
       });
-      announce(entry, labels, note || undefined);
+      const roll = rerollRollOf(kind);
+      const choice = roll && rerolls ? rerolls.choices(roll)[0] : undefined;
+      const reroll =
+        choice && rerolls
+          ? {
+              label: formatMessage(labels.reroll, { trait: rerolls.name(choice), left: choice.left }),
+              run: () => {
+                if (!rerolls.spend(choice)) return;
+                const die = cryptoRng(20);
+                const old = result.natural;
+                const kept = keptDie(choice.trait.keep === 'choose' ? 'better' : choice.trait.keep, 'own', old, die) === 'new' ? die : old;
+                const again = pushRoll(userId, {
+                  kind,
+                  source,
+                  label: formatMessage(labels.rerolled, { label }),
+                  formula: entry.formula,
+                  mode: 'normal',
+                  dice: [kept],
+                  modifier,
+                  total: kept + modifier,
+                  ...(kept === 20 ? { natural: 'critical' as const } : kept === 1 ? { natural: 'fumble' as const } : {}),
+                });
+                announce(again, labels, formatMessage(labels.rerollNote, { old, die, kept }));
+                stream?.(sheetRollAnnouncement(again));
+              },
+            }
+          : undefined;
+      announce(entry, labels, note || undefined, reroll);
       stream?.(sheetRollAnnouncement(entry));
       setMode('normal');
       return entry;
     },
-    [mode, userId, source, labels, conditions, conditionNames, texts, play, stream],
+    [mode, userId, source, labels, conditions, conditionNames, texts, play, stream, rerolls],
   );
 
   const formula = useCallback(
@@ -137,11 +185,37 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
       } else {
         return null;
       }
-      announce(entry, labels);
+      // A damage roll may be re-rolled whole by a homebrew trait (M9); the higher total counts unless the trait keeps the new one
+      const choice = kind === 'damage' && parsed && rerolls ? rerolls.choices('damage')[0] : undefined;
+      const reroll =
+        choice && parsed && rerolls
+          ? {
+              label: formatMessage(labels.reroll, { trait: rerolls.name(choice), left: choice.left }),
+              run: () => {
+                if (!rerolls.spend(choice)) return;
+                const fresh = rollFormula(parsed, cryptoRng, options.critical ?? false);
+                const total = scaled(fresh.total);
+                const kept = keptDie(choice.trait.keep === 'choose' ? 'better' : choice.trait.keep, 'own', entry.total, total) === 'new' ? total : entry.total;
+                const again = pushRoll(userId, {
+                  kind,
+                  source,
+                  label: formatMessage(labels.rerolled, { label }),
+                  formula: entry.formula,
+                  mode: 'normal',
+                  dice: kept === total ? fresh.dice.map((die) => die.value) : entry.dice,
+                  modifier: entry.modifier,
+                  total: kept,
+                });
+                announce(again, labels, formatMessage(labels.rerollDamageNote, { old: entry.total, total, kept }));
+                stream?.(sheetRollAnnouncement(again));
+              },
+            }
+          : undefined;
+      announce(entry, labels, undefined, reroll);
       stream?.(sheetRollAnnouncement(entry));
       return entry;
     },
-    [userId, source, labels, stream],
+    [userId, source, labels, stream, rerolls],
   );
 
   return useMemo(() => ({ mode, setMode, d20, formula }), [mode, d20, formula]);

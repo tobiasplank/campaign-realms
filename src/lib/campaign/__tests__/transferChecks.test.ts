@@ -2,12 +2,15 @@
  * Transfers checked by a DM browser (audit WP-05c): a waiting transfer
  * counts for nobody, a confirmed one counts in full, and the DM browser
  * declines forged deposits, gifts and trades whose givers lack what they give.
+ * Gifts of homebrew grants (phase M6) count once and only as the approved
+ * build owes them.
  */
 import { describe, expect, it } from 'vitest';
 import type { Holdings, InventoryChange, TransferLine } from '../inventory';
 import { countingChanges, type OpenedEntry } from '../inventoryStore';
 import type { InventoryCheckState, StoredInventoryEntry } from '../inventoryWire';
 import { defaultCurrencyBook } from '../currency';
+import type { OwedGift } from '../../rules/srd521/gifts';
 import { giversOf, judgeTransfer, waitingTransfers, type VerdictContext } from '../transferChecks';
 
 const book = defaultCurrencyBook();
@@ -66,8 +69,8 @@ function trade(gold: number): OpenedEntry[] {
 
 const holdings = (gold: number, rope = 0): Holdings => ({ coins: gold ? { 'srd:gp': gold } : {}, items: rope ? [{ ref: 'srd:item:rope', quantity: rope }] : [] });
 
-function context(all: OpenedEntry[], held: Record<string, Holdings | null>): VerdictContext {
-  return { all, book, conditions: null, holdings: (id) => held[id] ?? null, isDm: (userId) => userId === DM };
+function context(all: OpenedEntry[], held: Record<string, Holdings | null>, gifts: Record<string, OwedGift[] | null> = {}): VerdictContext {
+  return { all, book, conditions: null, holdings: (id) => held[id] ?? null, isDm: (userId) => userId === DM, gifts: (id) => gifts[id] ?? null };
 }
 
 describe('counting waiting and checked transfers', () => {
@@ -137,5 +140,54 @@ describe('judgeTransfer', () => {
   it('lists only applied transfers that wait', () => {
     const withdrawn = deposit(5).map((item) => ({ ...item, entry: { ...item.entry, status: 'withdrawn' as const } }));
     expect(waitingTransfers([...withdrawn, ...deposit(5, 'confirmed')])).toEqual([]);
+  });
+});
+
+describe('gifts of homebrew grants', () => {
+  const KEY = 'feat.test-purse.gift.purse';
+  // An invented feat gift: 10 gold pieces and a rope at level 3
+  const owed: OwedGift = { key: KEY, level: 3, name: { en: 'Purse' }, coins: { 'srd:gp': 10 }, items: [{ ref: 'srd:item:rope', quantity: 1 }], xp: 0 };
+  const booking = (gold: number, distributionId: string, extra: Partial<StoredInventoryEntry> = {}, level = 3) =>
+    opened({ characterId: ALICE }, { kind: 'gift', coins: { 'srd:gp': gold }, items: [{ ref: 'srd:item:rope', quantity: 1 }], gift: { key: KEY, level } }, { distributionId, ...extra });
+  const D1 = '01a25100-0000-7000-8000-0000000000e1';
+  const D2 = '01a25100-0000-7000-8000-0000000000e2';
+
+  it('confirms a gift the approved build owes', () => {
+    const entries = [booking(10, D1)];
+    const [transfer] = waitingTransfers(entries);
+    expect(giversOf(transfer)).toEqual([]);
+    expect(judgeTransfer(transfer, context(entries, {}, { [ALICE]: [owed] }))).toBe('confirm');
+  });
+
+  it('declines a gift with more coins than owed, or for a level not owed', () => {
+    const more = [booking(50, D1)];
+    expect(judgeTransfer(waitingTransfers(more)[0], context(more, {}, { [ALICE]: [owed] }))).toBe('decline');
+    const level = [booking(10, D1, {}, 4)];
+    expect(judgeTransfer(waitingTransfers(level)[0], context(level, {}, { [ALICE]: [owed] }))).toBe('decline');
+  });
+
+  it('waits while the build is not approved', () => {
+    const entries = [booking(10, D1)];
+    expect(judgeTransfer(waitingTransfers(entries)[0], context(entries, {}, { [ALICE]: null }))).toBe('unchecked');
+  });
+
+  it('declines a second booking of the same gift, also after the first was confirmed', () => {
+    const first = booking(10, D1, { checkState: 'confirmed' });
+    const second = booking(10, D2);
+    const entries = [first, second];
+    const [transfer] = waitingTransfers(entries);
+    expect(transfer.distributionId).toBe(D2);
+    expect(judgeTransfer(transfer, context(entries, {}, { [ALICE]: [owed] }))).toBe('decline');
+    expect(countingChanges(entries, ALICE, book, null)).toHaveLength(1);
+  });
+
+  it('lets a new booking count when the earlier one was declined', () => {
+    const entries = [booking(50, D1, { checkState: 'declined', status: 'declined' }), booking(10, D2)];
+    expect(judgeTransfer(waitingTransfers(entries)[0], context(entries, {}, { [ALICE]: [owed] }))).toBe('confirm');
+  });
+
+  it('counts a waiting gift for nobody and a confirmed one in full', () => {
+    expect(countingChanges([booking(10, D1)], ALICE, book, null)).toEqual([]);
+    expect(countingChanges([booking(10, D1, { checkState: 'confirmed' })], ALICE, book, null).map((change) => change.coins)).toEqual([{ 'srd:gp': 10 }]);
   });
 });

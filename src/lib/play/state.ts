@@ -23,12 +23,20 @@ import { parseEquipped, stowFuel, type Equipped } from './equipment';
 import { parsePacks, type Packs } from './packs';
 import { parseLiquids, parseSustenance, type Sustenance } from './sustenance';
 import { addSummon, parseSummons, renameSummon, SUMMON_LIMITS, type Summon, type SummonSpell } from './summons';
-import { isObject } from '../validate';
+import { clip, hasOnly, isObject } from '../validate';
+import { parseEncounterTrack, type EncounterTrack } from './encounterTrack';
 
 export const PLAY_STATE_VERSION = 1;
 export const SPELL_LEVELS = 9;
 
 export const PLAY_LIMITS = { hitPoints: 9999 } as const;
+
+/** The running encounter booked into a play state: last event and, from S4 on, the hit point track */
+export interface EncounterMarker {
+  id: string;
+  seq: number;
+  track?: EncounterTrack;
+}
 
 export interface CharacterPlayState {
   version: typeof PLAY_STATE_VERSION;
@@ -62,6 +70,8 @@ export interface CharacterPlayState {
   exhaustion?: number;
   /** The player's own notes during play: no DM approval, only the owner reads them; absent when empty */
   notes?: string;
+  /** A note for the character's next turn in a fight ("plan ahead"); shown when the turn starts, absent when empty */
+  turnNote?: string;
   /** Play state per companion id (companions in the sheet and summons); absent when every one is untouched */
   companions?: Record<string, CompanionPlay>;
   /** Creatures the character's spells summoned (Find Familiar, Animate Dead); absent when none */
@@ -78,7 +88,7 @@ export interface CharacterPlayState {
    * The last event of a running encounter booked into this state (phase
    * P6b), so each change by a DM counts once. Absent outside encounters.
    */
-  encounter?: { id: string; seq: number };
+  encounter?: EncounterMarker;
   /**
    * Automatic wear of the item condition house rule (phase L2): uses counted
    * since the item line last lost a stage, by line key (`<ref>|<stage>`).
@@ -114,6 +124,8 @@ export const WEAR_LIMITS = { lines: 200, uses: 10_000 } as const;
 
 /** Longest play notes, as long as the notes of the sheet */
 export const PLAY_NOTES_MAX = 20_000;
+/** Longest note for the next turn */
+export const TURN_NOTE_MAX = 500;
 
 /**
  * The play state without the player's own XP: in a campaign only the DM's
@@ -162,11 +174,16 @@ export interface PlayLimits {
   uses: PlayResource[];
   /** Casts without a spell slot (from the sheet); own resources are in `uses` too */
   freeCasts: FreeCast[];
+  /** Temporary hit points homebrew traits give after a Long Rest (`long`) or any rest (`short`) */
+  restTempHp?: { short: number; long: number };
+  /** Temporary hit points homebrew traits give for one use (key of `uses`) */
+  useTempHp?: { use: string; amount: number }[];
 }
 
 export function playLimits(sheet: CharacterSheet, content: RulesContent): PlayLimits {
   const casting = sheet.spellcastingClasses;
-  const slots = casting.find((info) => info.spellSlots.length > 0)?.spellSlots ?? [];
+  // Extra slots of homebrew grants are part of the casting classes' slots; without such a class they stand alone
+  const slots = casting.find((info) => info.spellSlots.length > 0)?.spellSlots ?? sheet.traits?.spellSlots ?? [];
   const uses: PlayResource[] = [];
   for (const cls of sheet.classes) {
     for (const counter of content.get('class', cls.ref)?.data.counters ?? []) {
@@ -181,6 +198,8 @@ export function playLimits(sheet: CharacterSheet, content: RulesContent): PlayLi
     const spell = content.get('spell', cast.spell);
     if (spell) uses.push({ key: cast.key, name: spell.name, max: cast.max, recharge: 'long' });
   }
+  // Limited uses of homebrew feats, backgrounds and species
+  for (const use of sheet.traits?.uses ?? []) if (!uses.some((entry) => entry.key === use.key)) uses.push(use);
   // Charges of carried magic items (Staff, Wand), regained on rests like counters
   uses.push(...itemChargeResources(sheet.carried ?? sheet.equipment.items, content).filter((resource) => !uses.some((use) => use.key === resource.key)));
   return {
@@ -191,6 +210,8 @@ export function playLimits(sheet: CharacterSheet, content: RulesContent): PlayLi
     hitDice: sheet.hitPoints.dice,
     uses,
     freeCasts: sheet.freeCasts ?? [],
+    ...(sheet.traits && sheet.traits.restTempHp.short + sheet.traits.restTempHp.long > 0 ? { restTempHp: sheet.traits.restTempHp } : {}),
+    ...(sheet.traits && sheet.traits.useTempHp.length > 0 ? { useTempHp: sheet.traits.useTempHp } : {}),
   };
 }
 
@@ -267,6 +288,41 @@ export function heal(state: CharacterPlayState, limits: PlayLimits, amount: numb
   const next = { ...state, damage: Math.max(0, state.damage - value) };
   return isDying(state, limits) ? resetDeathSaves(next) : next;
 }
+
+/**
+ * Corrects a death that should not have happened (plan
+ * 20261215_plan_session_one_feedback.md, S0, B1): by the rules a dead
+ * character regains no hit points, so healing leaves it dead; this DM
+ * correction clears the death saves and sets the hit points (at least 1).
+ * Exhaustion 6 is lowered to 5 only on request (`lowerExhaustion`).
+ */
+export function correctDeath(state: CharacterPlayState, limits: PlayLimits, hp: number, lowerExhaustion = false): CharacterPlayState {
+  const value = clamp(Math.round(hp), 1, limits.maxHp);
+  const next = { ...state, damage: limits.maxHp - value, deathSaves: { successes: 0, failures: 0 } };
+  return lowerExhaustion && (state.exhaustion ?? 0) >= EXHAUSTION_MAX ? setExhaustion(next, EXHAUSTION_MAX - 1) : next;
+}
+
+/**
+ * Hit points a DM role sets in a fight (S4): absolute values that win over
+ * the owner's. Above 0 hit points the death saves reset unless given, so a
+ * character dead of three failures lives again; Exhaustion 6 is lowered to 5
+ * only on request (`lower`). Temporary hit points change only when given.
+ */
+export function setHitPointsByDm(
+  state: CharacterPlayState,
+  limits: PlayLimits,
+  set: { hp: number; temp?: number; deathSaves?: { successes: number; failures: number }; lower?: boolean },
+): CharacterPlayState {
+  const hp = clamp(set.hp, 0, limits.maxHp);
+  let next: CharacterPlayState = { ...state, damage: limits.maxHp - hp };
+  if (set.temp !== undefined) next = setTempHp(next, set.temp);
+  if (set.deathSaves) next = setDeathSaves(next, set.deathSaves.successes, set.deathSaves.failures);
+  else if (hp > 0) next = resetDeathSaves(next);
+  return set.lower && (state.exhaustion ?? 0) >= EXHAUSTION_MAX ? setExhaustion(next, EXHAUSTION_MAX - 1) : next;
+}
+
+/** Death by Exhaustion 6 (the death saves alone don't explain it) */
+export const deadOfExhaustion = (state: CharacterPlayState) => (state.exhaustion ?? 0) >= EXHAUSTION_MAX;
 
 /**
  * Sets the current hit points directly (editing the pill). Above 0 a dying
@@ -353,6 +409,19 @@ export function spendHitDice(
   return { state: heal({ ...state, spentHitDice: spentHitDiceByDie }, limits, healed), healed };
 }
 
+/**
+ * Spends one use of a homebrew trait for its temporary hit points. Null when
+ * no use is left, the character already has as many temporary hit points or
+ * more (they don't stack), the trait gives none for this use or the
+ * character is dead.
+ */
+export function spendUseForTempHp(state: CharacterPlayState, limits: PlayLimits, key: string): CharacterPlayState | null {
+  const use = limits.uses.find((entry) => entry.key === key);
+  const gain = limits.useTempHp?.find((entry) => entry.use === key)?.amount ?? 0;
+  if (!use || gain <= state.tempHp || spentUses(state, key) >= use.max || isDead(state)) return null;
+  return setTempHp(setSpentUses(state, limits, key, spentUses(state, key) + 1), gain);
+}
+
 /** Short rest: Pact Magic slots, `short` uses all, `short-one` uses one back */
 export function shortRest(state: CharacterPlayState, limits: PlayLimits): CharacterPlayState {
   const uses: Record<string, number> = {};
@@ -361,16 +430,21 @@ export function shortRest(state: CharacterPlayState, limits: PlayLimits): Charac
     const left = use.recharge === 'short' ? 0 : use.recharge === 'short-one' ? Math.max(0, spent - 1) : spent;
     if (left > 0) uses[use.key] = left;
   }
-  return repairsAfter({ ...state, spentPact: 0, spentUses: uses }, 'short');
+  const rested = repairsAfter({ ...state, spentPact: 0, spentUses: uses }, 'short');
+  // Temporary hit points don't stack: the trait's amount counts when it is higher
+  const gain = limits.restTempHp?.short ?? 0;
+  return gain > rested.tempHp && !isDead(state) ? setTempHp(rested, gain) : rested;
 }
 
 /**
  * Long rest: all hit points, all spent hit dice, all slots and uses.
- * Temporary hit points end. A dead character doesn't rest.
+ * Temporary hit points end, unless a homebrew trait gives some after the
+ * rest. A dead character doesn't rest.
  */
 export function longRest(state: CharacterPlayState, limits: PlayLimits): CharacterPlayState {
   if (isDead(state)) return state;
-  return compact({
+  const gain = Math.max(limits.restTempHp?.long ?? 0, limits.restTempHp?.short ?? 0);
+  const rested = compact({
     ...repairsAfter(state, 'long'),
     damage: 0,
     tempHp: 0,
@@ -384,6 +458,7 @@ export function longRest(state: CharacterPlayState, limits: PlayLimits): Charact
     ...exhaustionField((state.exhaustion ?? 0) - 1),
     companions: companionsField(Object.fromEntries(Object.entries(state.companions ?? {}).map(([id, play]) => [id, restCompanion(play)]))),
   });
+  return gain > 0 ? setTempHp(rested, gain) : rested;
 }
 
 // ---------------------------------------------------------------------------
@@ -395,7 +470,7 @@ const exhaustionField = (level: number) => (level > 0 ? { exhaustion: Math.min(l
 /** Drops optional fields that are undefined, so the stored JSON stays minimal */
 function compact(state: CharacterPlayState): CharacterPlayState {
   const result = { ...state };
-  for (const key of ['conditions', 'exhaustion', 'notes', 'xp', 'companions', 'summons', 'restChoices', 'favoriteSpells'] as const) if (result[key] === undefined) delete result[key];
+  for (const key of ['conditions', 'exhaustion', 'notes', 'turnNote', 'xp', 'companions', 'summons', 'restChoices', 'favoriteSpells'] as const) if (result[key] === undefined) delete result[key];
   return result;
 }
 
@@ -507,18 +582,24 @@ export function setPlayNotes(state: CharacterPlayState, notes: string): Characte
   return compact({ ...state, notes: value.trim() ? value : undefined });
 }
 
+/** Sets or clears the note for the next turn (plan homebrew mechanics, H) */
+export function setTurnNote(state: CharacterPlayState, note: string): CharacterPlayState {
+  const value = clip(note, TURN_NOTE_MAX);
+  return compact({ ...state, turnNote: value ? value : undefined });
+}
+
 // ---------------------------------------------------------------------------
 // Parser for the decrypted section
 // ---------------------------------------------------------------------------
 
 const isCount = (value: unknown, max: number): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= max;
 // Class counters and own resources (`favored-enemy`), and item charges (`item:<item reference>`)
-const COUNT_KEY = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*|item:[a-z0-9:@._-]{1,200})$/i;
+const COUNT_KEY = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*|(?:item|grant):[a-z0-9:@._-]{1,200})$/i;
 /**
  * `tempMax` came later; states stored before it are still read. `trackers`
  * (the player's own counters) were removed; stored ones are dropped.
  */
-const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'notes', 'companions', 'summons', 'restChoices', 'favoriteSpells', 'encounter', 'wear', 'repairs', 'equipped', 'packs', 'sustenance', 'liquids', 'stowedFuel'];
+const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'notes', 'turnNote', 'companions', 'summons', 'restChoices', 'favoriteSpells', 'encounter', 'wear', 'repairs', 'equipped', 'packs', 'sustenance', 'liquids', 'stowedFuel'];
 /** Highest Experience Point total a play state keeps */
 export const PLAY_XP_MAX = 1_000_000;
 const STATE_KEYS = ['version', 'damage', 'tempHp', 'deathSaves', 'spentSlots', 'spentPact', 'spentHitDice', 'spentUses', 'inspiration'];
@@ -568,6 +649,8 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
   }
   if (exhaustion !== undefined && (!isCount(exhaustion, EXHAUSTION_MAX) || exhaustion === 0)) return null;
   if (notes !== undefined && (typeof notes !== 'string' || notes.length > PLAY_NOTES_MAX)) return null;
+  const turnNote = value.turnNote;
+  if (turnNote !== undefined && (typeof turnNote !== 'string' || turnNote.trim() === '' || turnNote.length > TURN_NOTE_MAX)) return null;
   let companions: Record<string, CompanionPlay> | undefined;
   if (value.companions !== undefined) {
     const entries = isObject(value.companions) ? Object.entries(value.companions) : null;
@@ -639,6 +722,7 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     ...(conditions !== undefined ? { conditions: TOGGLE_CONDITIONS.filter((condition) => (conditions as unknown[]).includes(condition)) } : {}),
     ...(exhaustion !== undefined ? { exhaustion: exhaustion as number } : {}),
     ...(notes !== undefined ? { notes: notes as string } : {}),
+    ...(typeof turnNote === 'string' ? { turnNote } : {}),
     ...(companions ? { companions } : {}),
     ...(summons ? { summons } : {}),
     ...(restChoices ? { restChoices } : {}),
@@ -711,8 +795,13 @@ function repairsAfter(state: CharacterPlayState, rest: 'short' | 'long'): Charac
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** The last booked encounter event (`encounter` of play states), or null when malformed */
-export function parseEncounterMarker(value: unknown): { id: string; seq: number } | null {
-  if (!isObject(value) || !hasExactKeys(value, ['id', 'seq']) || typeof value.id !== 'string' || !UUID_PATTERN.test(value.id) || !isCount(value.seq, 1_000_000)) return null;
-  return { id: value.id, seq: value.seq as number };
+/**
+ * The last booked encounter event (`encounter` of play states) and, from S4
+ * on, the hit point track of the fight; null when malformed
+ */
+export function parseEncounterMarker(value: unknown): EncounterMarker | null {
+  if (!isObject(value) || !hasOnly(value, ['id', 'seq', 'track']) || typeof value.id !== 'string' || !UUID_PATTERN.test(value.id) || !isCount(value.seq, 1_000_000)) return null;
+  if (value.track === undefined) return { id: value.id, seq: value.seq as number };
+  const track = parseEncounterTrack(value.track);
+  return track ? { id: value.id, seq: value.seq as number, track } : null;
 }

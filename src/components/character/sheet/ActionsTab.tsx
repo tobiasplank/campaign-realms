@@ -5,6 +5,7 @@
  * rules summary in the detail drawer.
  */
 import { useCallback, useState } from 'react';
+import Button from '../../base/Button';
 import DetailDrawer from '../../base/DetailDrawer';
 import RulesText from '../../base/RulesText';
 import { formatMessage } from '../../../lib/ui/format';
@@ -15,12 +16,13 @@ import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { setEquipped, spentUses, type CharacterPlayState, type PlayLimits, type PlayResource } from '../../../lib/play/state';
 import { assumedEquipped, wornFromLines } from '../../../lib/play/equipment';
 import { ClassResources, rechargeLabel } from '../../play/PlayPanel';
+import { localDice } from '../../../lib/play/dice';
 import type { Roller } from '../../play/useRoller';
 import WeaponCards from './WeaponCards';
 import { featureDescription, type RulesLabels } from '../labels';
 import SearchAlias from './SearchAlias';
 import { searchId, useSearchFilter, useSearchModule } from './searchContext';
-import { STANDARD_ACTIONS, type StandardAction } from './standardActions';
+import { STANDARD_ACTIONS, type StandardAction } from '../../../lib/play/standardActions';
 import { compareLabels } from '../../../lib/ui/collate';
 
 interface ActionsTabProps {
@@ -31,7 +33,7 @@ interface ActionsTabProps {
   roller?: Roller;
   /** Play state for class uses (complete characters only) */
   play?: { state: CharacterPlayState; limits: PlayLimits; onChange: (next: CharacterPlayState) => void };
-  /** False in an encounter's turn view (G2): the encounter's action cards attack there, the rest of the tab stays the sheet's */
+  /** False in an encounter's turn view (G2, S2): the encounter's panel attacks and takes the standard actions there, the rest of the tab stays the sheet's */
   attacks?: boolean;
 }
 
@@ -82,7 +84,34 @@ export default function ActionsTab({ sheet, content, labels, dictionary, roller,
         </section>
       )}
 
-      {actions.length > 0 && (
+      {(sheet.traits?.extraDamage ?? []).length > 0 && shows('attacks') && (
+        <section>
+          <h3 className={heading}>{t.extraDamage}</h3>
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {(sheet.traits?.extraDamage ?? []).map((damage, index) => {
+              const name = labels.text(damage.name);
+              const type = dictionary.contentWizard.vocabulary.damageTypes[damage.damageType];
+              return (
+                <li key={`${name}.${index}`} className="realm-tile flex flex-wrap items-center gap-3 p-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-fg">{name}</p>
+                    <p className="text-xs text-fg-secondary">{formatMessage(t.extraDamageDice, { dice: localDice(damage.dice, dictionary.characters.rolls), type })}</p>
+                    {damage.when && <p className="text-2xs text-fg-muted">{labels.text(damage.when)}</p>}
+                    {damage.oncePerTurn && <p className="text-2xs text-fg-muted">{t.extraDamageOnce}</p>}
+                  </div>
+                  {roller && (
+                    <Button type="button" size="sm" variant="secondary" icon="dices" onClick={() => roller.formula('damage', formatMessage(dictionary.characters.play.damageLabel, { weapon: name }), damage.dice)}>
+                      {t.extraDamageRoll}
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      {attacks && actions.length > 0 && (
       <section>
         <h3 className="font-serif font-bold text-heading">{t.standardActions}</h3>
         <p className="text-2xs text-fg-muted mb-2">{t.standardActionsHint}</p>

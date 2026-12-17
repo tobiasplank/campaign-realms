@@ -20,12 +20,12 @@ import {
   PACT_SLOTS,
   parseLevels,
   slugify,
+  blankSpeciesOption,
   speciesFromData,
   speciesToData,
   subclassFromData,
   subclassToData,
-  withKeys,
-} from '../optionDrafts';
+  withKeys, blankLanguage, languageFromData, languageToData } from '../optionDrafts';
 
 const load = <T,>(table: string): { slug: string; category?: FeatCategory; name: LocalizedText; data: T }[] =>
   JSON.parse(readFileSync(new URL(`../../../data/srd/5.2.1/${table}.json`, import.meta.url), 'utf8'));
@@ -95,7 +95,36 @@ describe('blank option forms', () => {
     expect(validateContentData('subclass', subclassToData({ ...blankSubclass(), classRef: 'campaign:0193a1b2-0000-7000-8000-0000000000c1@2', features: [{ ...named, levels: [3] }] }, 'de'), ['de'])).toEqual([]);
     expect(validateContentData('species', speciesToData({ ...blankSpecies(), height: 'etwa 1,5 m', traits: [named] }, 'de'), ['de'])).toEqual([]);
     expect(validateContentData('background', backgroundToData({ ...blankBackground(), skills: ['stealth', 'insight'] }), ['de'])).toEqual([]);
+    // A feat choice replaces the fixed feat and keeps its lists
+    const choice = backgroundToData({ ...blankBackground(), skills: ['stealth'], featMode: 'choice', choiceFeats: ['alert', 'magic-initiate'], choiceCategory: 'general' });
+    expect(choice.feat).toBeUndefined();
+    expect(choice.featChoice).toEqual({ feats: ['alert', 'magic-initiate'], category: 'general' });
+    expect(validateContentData('background', choice, ['de'])).toEqual([]);
+    expect(backgroundToData(backgroundFromData(choice))).toEqual(choice);
+    expect(backgroundToData({ ...backgroundFromData(choice), featMode: 'fixed' }).featChoice).toBeUndefined();
+    // Mechanics of a background keep through the form; an empty list leaves no key
+    const withGrants = backgroundToData({ ...blankBackground(), skills: ['stealth'], grants: [{ type: 'drawback', text: { de: 'Test-Nachteil' } }] });
+    expect(validateContentData('background', withGrants, ['de'])).toEqual([]);
+    expect(backgroundToData(backgroundFromData(withGrants))).toEqual(withGrants);
+    expect('grants' in backgroundToData(blankBackground())).toBe(false);
     expect(validateContentData('feat', featToData({ ...blankFeat(), benefits: [named] }, 'de'), ['de'])).toEqual([]);
+  });
+
+  it('stores trait options with mechanics and the Long Rest change', () => {
+    const named = { key: '', levels: [1], name: 'Testlaune', text: 'Testtext.' };
+    const option = (name: string) => ({ ...blankSpeciesOption(), name, text: `${name} text`, grants: [{ type: 'save-dc' as const, name: { de: 'Test DC' }, ability: 'cha' as const }] });
+    const trait = { ...named, choice: { options: [option('Test spring'), option('Test winter'), blankSpeciesOption()], rest: true } };
+    const data = speciesToData({ ...blankSpecies(), height: 'etwa 1,5 m', traits: [trait] }, 'de');
+    const key = data.traits[0].key;
+    // Blank options are left out, new options get keys from their names
+    expect(data.options?.[key]?.map((entry) => entry.key)).toEqual(['test-spring', 'test-winter']);
+    expect(data.restOptions).toEqual([key]);
+    expect(validateContentData('species', data, ['de'])).toEqual([]);
+    expect(speciesToData(speciesFromData(data, 'de'), 'de')).toEqual(data);
+    // A choice with fewer than two named options stores nothing
+    const single = speciesToData({ ...blankSpecies(), height: 'x', traits: [{ ...trait, choice: { options: [option('Test spring')], rest: true } }] }, 'de');
+    expect(single.options).toBeUndefined();
+    expect(single.restOptions).toBeUndefined();
   });
 
   it('drops species options and class option lists whose trait or feature was removed', () => {
@@ -183,5 +212,19 @@ describe('rest swap rules', () => {
   it('refuse a second rule for the same slot and rest', () => {
     expect(validateContentData('class', { ...wizard, restSwaps: [{ slot: 'spells' }, { slot: 'spells', count: 1 }] }, ['en']).join()).toMatch(/same slot and rest/);
     expect(validateContentData('class', { ...wizard, restSwaps: [{ slot: 'spells' }, { slot: 'spells', rest: 'short' }] }, ['en'])).toEqual([]);
+  });
+});
+
+describe('language drafts (plan M7)', () => {
+  it('keeps texts in other languages, the 1d12 range and drops blank dialects', () => {
+    // An invented language
+    const data = { rarity: 'rare' as const, roll: [3, 4] as const, dialects: [{ en: 'Reef', de: 'Riff' }], script: { en: 'Shell notches', de: 'Muschelkerben' } };
+    const form = languageFromData(data, 'de');
+    expect(form).toMatchObject({ rarity: 'rare', dialects: ['Riff'], script: 'Muschelkerben' });
+    const back = languageToData({ ...form, dialects: ['Riffland', ' '], script: 'Kerben' }, 'de');
+    expect(back).toEqual({ rarity: 'rare', roll: [3, 4], dialects: [{ en: 'Reef', de: 'Riffland' }], script: { en: 'Shell notches', de: 'Kerben' } });
+    expect(validateContentData('language', back)).toEqual([]);
+    expect(languageToData(blankLanguage(), 'en')).toEqual({ rarity: 'standard' });
+    expect(validateContentData('language', { rarity: 'standard', speakers: 'x' }).length).toBeGreaterThan(0);
   });
 });

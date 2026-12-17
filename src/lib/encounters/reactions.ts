@@ -25,7 +25,7 @@ export interface ReactionTrigger {
  * The newest attack or save action per own character that came after `since`
  * (the last record when the reader opened the fight, so a reload asks
  * nothing again), from someone else, while the character still has its
- * Reaction and stands in the fight.
+ * Reaction and stands in the fight (not dying or dead: S4, a revived one is asked again).
  */
 export function reactionTriggers(state: EncounterState, own: (item: Combatant) => boolean, since: number): ReactionTrigger[] {
   if (state.ended) return [];
@@ -36,7 +36,7 @@ export function reactionTriggers(state: EncounterState, own: (item: Combatant) =
     const target = byPid.get(record.target);
     const actor = byPid.get(record.pid);
     if (!target || !actor || !own(target) || own(actor)) continue;
-    if (target.health === 'defeated' || target.gaveUp || target.spent.includes('reaction')) continue;
+    if (target.health === 'defeated' || target.pc?.dying || target.pc?.dead || target.gaveUp || target.spent.includes('reaction')) continue;
     const previous = newest.get(target.pid);
     if (previous && previous.seq >= record.seq) continue;
     newest.set(target.pid, { key: `${record.seq}:${target.pid}`, seq: record.seq, target: target.pid, actor: actor.pid, name: record.name, kind: record.kind });

@@ -52,10 +52,10 @@ export class EncounterError extends Error {
   }
 }
 
-const url = (campaignId: string) => `/api/campaigns/${campaignId}/encounters`;
+const url = (campaignId: string, query = '') => `/api/campaigns/${campaignId}/encounters${query}`;
 
-const request = <T>(campaignId: string, init: RequestInit | undefined, parser: Parser<T>): Promise<T> =>
-  fetchWire(url(campaignId), init, parser, (status, message) => new EncounterError(status, message ?? 'request failed'), { requireSuccess: true });
+const request = <T>(campaignId: string, init: RequestInit | undefined, parser: Parser<T>, query = ''): Promise<T> =>
+  fetchWire(url(campaignId, query), init, parser, (status, message) => new EncounterError(status, message ?? 'request failed'), { requireSuccess: true });
 
 const done = looseObject({});
 
@@ -69,8 +69,25 @@ const parseLoaded = looseObject({
   owners: record(str),
 });
 
-export async function loadRunningEncounter(campaignId: string, identity: Identity): Promise<LoadedEncounter> {
-  const body = await request(campaignId, undefined, parseLoaded);
+/** An ended fight of the history: ids and times are plaintext, its report is campaign content (S1b) */
+export interface PastFight {
+  id: string;
+  startedAt: string;
+  endedAt: string;
+}
+
+/** The campaign's ended fights, newest first */
+export async function loadPastFights(campaignId: string): Promise<PastFight[]> {
+  return (await request(campaignId, undefined, looseObject({ fights: arr(obj({ id: str, startedAt: str, endedAt: str })) }), '?history=1')).fights;
+}
+
+/** One ended fight with the events still stored, to write its report afterwards (S1b) */
+export function loadEndedEncounter(campaignId: string, encounterId: string, identity: Identity): Promise<LoadedEncounter> {
+  return loadRunningEncounter(campaignId, identity, encounterId);
+}
+
+export async function loadRunningEncounter(campaignId: string, identity: Identity, encounterId?: string): Promise<LoadedEncounter> {
+  const body = await request(campaignId, undefined, parseLoaded, encounterId ? `?encounter=${encodeURIComponent(encounterId)}` : '');
   const authority: Authority = { dmIds: new Set(body.dmIds), owners: new Map(Object.entries(body.owners)) };
   if (!body.encounter && !body.ended) return { encounter: null, ended: null, events: [], authority, unreadable: 0 };
   const keys = await ensureCampaignKeys(campaignId, identity);

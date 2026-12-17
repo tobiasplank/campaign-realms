@@ -14,7 +14,10 @@ import Tabs, { tabPanelProps, type TabItem } from '../base/Tabs';
 import ActionResult from './ActionResult';
 import { resultText } from './resultText';
 import TargetPicker from './TargetPicker';
+import { ACT_ICONS } from './logSymbols';
+import { actionTargets, lastTargetOf } from '../../lib/encounters/targets';
 import type { PortraitRef } from '../../lib/rules/srd521/parse';
+import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Icon, { type IconName } from '../base/Icon';
 import NumberStepper from '../base/NumberStepper';
@@ -24,17 +27,16 @@ import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
 import { castOptions, castWith, type CastOption } from '../../lib/play/spellbook';
+import { setSpentUses, spentUses } from '../../lib/play/state';
+import { CUNNING_ACTS, type FeatureAction } from '../../lib/encounters/features';
 import { actionEvents, damageRoll, type SpellAction } from '../../lib/encounters/actions';
 import type { OutgoingEvent } from '../../lib/encounters/client';
-import { ACTION_COSTS, actionKind, parseDamage, type AttackMode, type AttackOption, type AttackOutcome } from '../../lib/encounters/events';
+import { ACTION_COSTS, actionKind, parseDamage, type ActionCost, type AttackMode, type AttackOption, type AttackOutcome } from '../../lib/encounters/events';
 import type { AttackRecord, Combatant, EncounterState } from '../../lib/encounters/state';
-import { ENCOUNTER_SIDES, type EncounterSide } from '../../lib/encounters/prepared';
-import type { OwnPlay } from './CharacterLink';
-
-const LOG_SIZE = 12;
-
-/** Filters of the action log (G6): everything, one side's actions, or what still waits */
-type LogFilter = 'all' | 'open' | EncounterSide;
+import { ACT_ACTIONS, ACT_TARGETED, type ActAction } from '../../lib/play/standardActions';
+import { clip } from '../../lib/validate';
+import { ATTACK_NAME_MAX } from '../../lib/encounters/events';
+import type { OwnPlay, PlayBlock } from './CharacterLink';
 
 /** Opposing sides: the players' side against the enemies; neutral against everyone */
 const opposes = (actor: Combatant, other: Combatant) =>
@@ -42,7 +44,11 @@ const opposes = (actor: Combatant, other: Combatant) =>
     ? actor.pid !== other.pid
     : (actor.side === 'enemies') !== (other.side === 'enemies');
 
-type Choice = { from: 'option' | 'spell'; index: number } | { from: 'custom' };
+/** `reaction`: a melee attack taken as an Opportunity Attack (S2); `act`: a standard action that names a creature (Help) */
+type Choice = { from: 'option'; index: number; reaction?: true } | { from: 'spell'; index: number } | { from: 'feature'; index: number } | { from: 'custom' } | { from: 'act'; action: ActAction };
+
+/** What an option uses of the turn when taken on the own turn */
+const costOf = (item: AttackOption): ActionCost => item.cost ?? 'action';
 
 interface ActionPanelProps {
   dictionary: TranslationDictionary;
@@ -56,8 +62,12 @@ interface ActionPanelProps {
   pcAttackCount: ReadonlyMap<string, number>;
   /** Spells of player characters from their sheets, by character id */
   pcSpells: ReadonlyMap<string, SpellAction[]>;
+  /** Class features with a Bonus Action or Reaction, by character id (S2) */
+  pcFeatures: ReadonlyMap<string, FeatureAction[]>;
   /** Play states of the reader's own characters (spell slots) */
   ownPlay: ReadonlyMap<string, OwnPlay>;
+  /** Own characters whose play state can't be written here, with the reason (S0, B4) */
+  blockedPlay: ReadonlyMap<string, PlayBlock>;
   /** Card portraits of player characters (G1) */
   portraits: ReadonlyMap<string, PortraitRef>;
   busy: boolean;
@@ -67,20 +77,24 @@ interface ActionPanelProps {
   preset?: ReactionPreset;
   /** The acting character's sheet parts (limited uses, standard actions), shown in the Actions tab (G2) */
   sheetParts?: ReactNode;
+  /** Players outside their turn: the panel offers their Reactions first (S2) */
+  reactionMode?: boolean;
 }
 
 /** The panel's tabs (G2): pick an action or a spell, then the target, then read the rolls */
 type PanelTab = 'actions' | 'spells' | 'target' | 'rolls';
 
-/** What a reaction prompt opens the panel with */
+/** What a reaction prompt or the character's sheet (S2) opens the panel with */
 export interface ReactionPreset {
   key: string;
   actor: string;
   spell?: string;
+  /** Name of a weapon's attack option (the sheet's weapon cards) */
+  attack?: string;
   target?: string;
 }
 
-export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks, pcAttackCount, pcSpells, ownPlay, portraits, busy, onSend, preset, sheetParts }: ActionPanelProps) {
+export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks, pcAttackCount, pcSpells, pcFeatures, ownPlay, blockedPlay, portraits, busy, onSend, preset, sheetParts, reactionMode = false }: ActionPanelProps) {
   const t = dictionary.encounters.attack;
   const economy = t.economy;
   const play = dictionary.characters.play;
@@ -100,6 +114,9 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   const [customHit, setCustomHit] = useState(3);
   const [customDamage, setCustomDamage] = useState('1d6');
   const [tab, setTab] = useState<PanelTab>('actions');
+  /** Outside the turn: every action shown as a readied one (Ready), not only the Reactions */
+  const [readied, setReadied] = useState(false);
+  const sheetTexts = dictionary.characters.sheet.actions;
 
   // Follow the turn while the reader hasn't picked someone else
   useEffect(() => {
@@ -114,8 +131,10 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   const actor = state.combatants.find((item) => item.pid === actorPid);
   const options = useMemo(() => (actor ? (actor.characterId ? (pcAttacks.get(actor.characterId) ?? []) : actor.attacks) : []), [actor, pcAttacks]);
   const ownState = actor?.characterId ? ownPlay.get(actor.characterId) : undefined;
-  // Spells are cast by the owner, whose browser spends the slot
-  const spells = useMemo(() => (actor?.characterId && ownState ? (pcSpells.get(actor.characterId) ?? []) : []), [actor, ownState, pcSpells]);
+  // Spells always show; levelled ones are cast by the owner, whose browser spends the slot (S0, B4)
+  const spells = useMemo(() => (actor?.characterId ? (pcSpells.get(actor.characterId) ?? []) : []), [actor, pcSpells]);
+  const features = useMemo(() => (actor?.characterId ? (pcFeatures.get(actor.characterId) ?? []) : []), [actor, pcFeatures]);
+  const blocked = actor?.characterId && !ownState ? (blockedPlay.get(actor.characterId) ?? 'owner') : null;
 
   useEffect(() => {
     setQueue(null);
@@ -129,7 +148,29 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
       setTab('target');
       return;
     }
-    setChoice(options.length > 0 ? { from: 'option', index: 0 } : spells.length > 0 ? { from: 'spell', index: 0 } : { from: 'custom' });
+    // The sheet chose a weapon: its attack opens on the target tab
+    const attackIndex = wanted?.actor === actorPid && wanted.attack !== undefined ? options.findIndex((item) => item.name === wanted.attack && item.cost === undefined) : -1;
+    if (attackIndex >= 0) {
+      setChoice({ from: 'option', index: attackIndex, ...(reactionMode && !options[attackIndex]?.ranged ? { reaction: true as const } : {}) });
+      setChosenTargets(null);
+      setTab('target');
+      return;
+    }
+    const reactionIndex = options.findIndex((item) => item.cost === 'reaction');
+    const meleeIndex = options.findIndex((item) => actionKind(item) === 'attack' && !item.ranged);
+    setChoice(
+      reactionMode
+        ? reactionIndex >= 0
+          ? { from: 'option', index: reactionIndex }
+          : meleeIndex >= 0
+            ? { from: 'option', index: meleeIndex, reaction: true }
+            : { from: 'custom' }
+        : options.length > 0
+          ? { from: 'option', index: 0 }
+          : spells.length > 0
+            ? { from: 'spell', index: 0 }
+            : { from: 'custom' },
+    );
     setChosenTargets(null);
     setTab(options.length > 0 || spells.length === 0 ? 'actions' : 'spells');
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset only when the actor or its lists change in size; a slot spent on a cast keeps the choice
@@ -148,12 +189,20 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   const firstAttack = options.findIndex((item) => actionKind(item) === 'attack');
   /** Weapons stay open to choose during the Attack action of Extra Attack */
   const lockedBy = (item: AttackOption) => !!queue && !(queue.free && actionKind(item) === 'attack');
+  const acting = choice.from === 'act' ? choice.action : null;
+  const chosenOption = choice.from === 'option' ? options[choice.index] : undefined;
+  const opportunity = choice.from === 'option' && choice.reaction === true;
+  const feature = choice.from === 'feature' ? features[choice.index] : undefined;
   const option: AttackOption | null = queued
     ? queued
-    : choice.from === 'option'
-      ? (options[choice.index] ?? null)
+    : feature
+      ? (feature.option ?? null)
+      : chosenOption
+      ? opportunity
+        ? { ...chosenOption, name: clip(formatMessage(t.opportunityName, { weapon: chosenOption.name }), ATTACK_NAME_MAX), cost: 'reaction' }
+        : chosenOption
       : choice.from === 'spell'
-        ? spell && (spell.entry.level === 0 || cast)
+        ? spell && (spell.entry.level === 0 || (cast && ownState))
           ? spell.at(castLevel)
           : null
         : customValid
@@ -161,24 +210,25 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
           : null;
   const kind = option ? actionKind(option) : 'attack';
   const heals = !!option?.heal;
-  const needsTargets = kind !== 'effect' || heals || !!option?.damage;
+  // Features on the user alone and Second Wind need no target (S2)
+  const selfOnly = feature?.kind === 'self' || feature?.kind === 'heal-self';
+  const needsTargets = !selfOnly && (acting !== null || feature?.kind === 'target' || kind !== 'effect' || heals || !!option?.damage);
 
-  // Default targets: one opponent; healing goes to the actor
+  // No target is chosen for the actor: every target is picked on purpose (S0, B3)
   const others = state.combatants.filter((item) => item.pid !== actor.pid);
-  const pool = heals ? state.combatants : kind === 'effect' && !option?.damage ? state.combatants : others;
-  const fallback = heals ? [actor.pid] : (() => {
-    const foe = others.find((item) => opposes(actor, item) && item.health !== 'defeated') ?? others[0];
-    return foe ? [foe.pid] : [];
-  })();
-  const targets = (chosenTargets ?? fallback).filter((pid) => pool.some((item) => item.pid === pid));
+  const pool = acting || feature?.kind === 'target' ? others : heals ? state.combatants : kind === 'effect' && !option?.damage ? state.combatants : others;
+  const poolPids = pool.map((item) => item.pid);
+  const targets = actionTargets(chosenTargets, poolPids);
+  const lastTarget = lastTargetOf(state, actor.pid, poolPids);
   const toggleTarget = (pid: string) => setChosenTargets(targets.includes(pid) ? targets.filter((other) => other !== pid) : [...targets, pid]);
   const opponents = pool.filter((item) => opposes(actor, item));
 
   const signed = (value: number) => (value >= 0 ? `+${value}` : String(value));
   const masteryName = (item: AttackOption) => (item.mastery ? dictionary.contentWizard.vocabulary.masteries[item.mastery] : null);
-  const summary = (item: AttackOption): string => {
+  /** `withCost` false on the cards, whose section already names the cost (S2) */
+  const summary = (item: AttackOption, withCost = true): string => {
     const name = masteryName(item);
-    return [item.cost ? economy[item.cost] : null, values(item), name ? formatMessage(t.mastery, { name }) : null].filter(Boolean).join(' · ');
+    return [withCost && item.cost ? economy[item.cost] : null, values(item), name ? formatMessage(t.mastery, { name }) : null].filter(Boolean).join(' · ');
   };
   const masteryTexts = dictionary.characters.info.weapon.masteryTexts;
   /** The attacker's hint when the weapon's mastery comes into play: on a hit, Graze on a miss */
@@ -201,23 +251,46 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   };
   const castLabel = (entry: CastOption): string => {
     const left = 'left' in entry ? formatMessage(card.optionLeft, { left: entry.left }) : null;
-    const label = entry.kind === 'slot' ? formatMessage(card.optionSlot, { level: entry.level }) : entry.kind === 'pact' ? formatMessage(card.optionPact, { level: entry.level }) : card.optionFree;
+    const item = (ref: string) => spell?.itemNames.get(ref) ?? '';
+    const label =
+      entry.kind === 'slot'
+        ? formatMessage(card.optionSlot, { level: entry.level })
+        : entry.kind === 'pact'
+          ? formatMessage(card.optionPact, { level: entry.level })
+          : entry.kind === 'at-will'
+            ? formatMessage(card.optionAtWill, { item: item(entry.item) })
+            : entry.kind === 'item'
+              ? formatMessage(card.optionItem, { item: item(entry.item), cost: entry.cost })
+              : card.optionFree;
     return left ? `${label} · ${left}` : label;
   };
 
+  /** A standard action (S2): sent at once, or after the target for Help */
+  const takeAction = async (action: ActAction, target?: string, cost?: 'bonus') => {
+    const stored = await onSend([{ scope: 'all', event: { t: 'act', pid: actor.pid, action, ...(target ? { target } : {}), ...(cost ? { cost } : {}) } }]);
+    if (stored && target) setChoice(options.length > 0 ? { from: 'option', index: 0 } : { from: 'custom' });
+    if (stored) setTab('rolls');
+  };
+
   const act = async () => {
+    if (acting) {
+      if (targets.length === 1) await takeAction(acting, targets[0]);
+      return;
+    }
     if (!option || (needsTargets && targets.length === 0)) return;
     const limited = resourceOf(option);
     // Outside the own turn an action is a Reaction (G5)
     const cost = option.cost ?? (actor.pid === state.turn ? undefined : 'reaction');
-    // Player characters roll the damage of an attack as its own step once it hit (G4)
-    const events = actionEvents(actor.pid, option, needsTargets ? targets : [], kind === 'attack' ? mode : 'normal', spell && castLevel > 0 ? castLevel : undefined, undefined, cost, !!actor.characterId);
+    // Everyone rolls the damage of an attack as its own step once it hit (G4; S2 for DM-run creatures)
+    const events = actionEvents(actor.pid, option, feature?.kind === 'heal-self' ? [actor.pid] : needsTargets ? targets : [], kind === 'attack' ? mode : 'normal', spell && castLevel > 0 ? castLevel : undefined, undefined, cost, true);
     // A limited stat block action (Recharge, X/Day) spends its use with it
     if (limited) events.push({ scope: 'gm', event: { t: 'use', pid: actor.pid, key: limited.key, delta: 1 } });
     const stored = await onSend(events);
     if (!stored) return;
     // The owner's browser spends the slot as on the sheet
     if (spell && cast && ownState) ownState.update(castWith(ownState.state, ownState.limits, cast));
+    // A feature with limited uses spends one in the owner's play state, as on the sheet
+    if (feature?.use && ownState) ownState.update(setSpentUses(ownState.state, ownState.limits, feature.use, spentUses(ownState.state, feature.use) + 1));
     const more = !!queue && queue.step + 1 < queue.steps.length;
     // The Attack action remembers which weapon each attack used
     const steps = queue?.free ? queue.steps.map((name, index) => (index === queue.step ? option.name : name)) : queue?.steps;
@@ -272,12 +345,41 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   /** What the actor rolled this turn (reactions included) */
   const rolled = state.attacks.filter((record) => record.pid === actor.pid && record.seq > state.turnSeq);
   const nameOf = (pid: string) => state.combatants.find((item) => item.pid === pid)?.name ?? '';
-  const chosenLabel = queued ? queued.name : queue?.free && option ? option.name : choice.from === 'spell' && spell ? spell.name : choice.from === 'option' ? (options[choice.index]?.name ?? null) : customName.trim() || t.custom;
+  const chosenLabel = acting ? sheetTexts[acting].name : feature ? feature.name : queued ? queued.name : queue?.free && option ? option.name : choice.from === 'spell' && spell ? spell.name : choice.from === 'option' ? (option?.name ?? null) : customName.trim() || t.custom;
+  /** Standard actions the actor took this turn (S2) */
+  const actsThisTurn = state.acts.filter((record) => record.pid === actor.pid && record.seq > state.turnSeq);
+  const reactionOnly = reactionMode && !readied;
+  const indexed = options.map((item, index) => ({ item, index }));
+  const optionCard = (item: AttackOption, index: number) =>
+    actionCard(`o${index}`, iconOf(item), item.name, spent(item) ? t.spentUse : summary(item, false), (!queue || !!queue.free) && choice.from === 'option' && choice.index === index && !opportunity, () => pick({ from: 'option', index }), spent(item), lockedBy(item));
+  /** Uses left of a feature's counter; null without a counter or a play state */
+  const usesLeft = (entry: FeatureAction): number | null => {
+    if (!entry.use || !ownState) return null;
+    const max = ownState.limits.uses.find((use) => use.key === entry.use)?.max ?? 0;
+    return Math.max(0, max - spentUses(ownState.state, entry.use));
+  };
+  const featureCards = (cost: 'bonus' | 'reaction') =>
+    features.flatMap((entry, index) => {
+      if (entry.cost !== cost || entry.kind === 'acts' || !entry.option) return [];
+      const left = usesLeft(entry);
+      // A counted use needs the owner's play state (S0, B4)
+      const locked = !!entry.use && !ownState;
+      const detail = locked ? t.castBlocked.short : left === 0 ? t.spentUse : [values(entry.option), left !== null ? formatMessage(t.featureUsesLeft, { left }) : null].filter(Boolean).join(' · ');
+      return [actionCard(`f${index}`, entry.kind === 'attack' ? 'swords' : entry.option.heal ? 'heart' : 'sparkles', entry.name, detail, !queue && choice.from === 'feature' && choice.index === index, () => pick({ from: 'feature', index }), locked || left === 0)];
+    });
+  /** Cards grouped by what they use of the turn (S2); empty groups stay out */
+  const costSection = (cost: ActionCost, cards: ReactNode[]) =>
+    cards.length === 0 ? null : (
+      <section key={cost} className="space-y-1.5" aria-label={economy[cost]}>
+        <h4 className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">{economy[cost]}</h4>
+        <div className="grid gap-2 @md:grid-cols-2 @3xl:grid-cols-3">{cards}</div>
+      </section>
+    );
   const tabs: TabItem<PanelTab>[] = [
     { id: 'actions', label: t.tabs.actions, icon: 'swords' },
     ...(spells.length > 0 ? [{ id: 'spells' as const, label: t.tabs.spells, icon: 'book-open' as const }] : []),
     { id: 'target', label: t.tabs.target, icon: 'crosshair' },
-    { id: 'rolls', label: t.tabs.rolls, icon: 'dices', ...(rolled.length > 0 ? { count: rolled.length } : {}) },
+    { id: 'rolls', label: t.tabs.rolls, icon: 'dices', ...(rolled.length + actsThisTurn.length > 0 ? { count: rolled.length + actsThisTurn.length } : {}) },
   ];
   const shown: PanelTab = tab === 'spells' && spells.length === 0 ? 'actions' : tab;
   const prefix = `action-panel-${actor.pid}`;
@@ -308,34 +410,83 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
       <Tabs tabs={tabs} value={shown} onChange={setTab} label={t.tabs.label} idPrefix={prefix} className="realm-tabs--fill" />
 
       <div {...tabPanelProps(prefix, 'actions', shown === 'actions')} className="space-y-4">
-      <div className="space-y-2">
-        {options.length > 0 && (
-          <div className="grid gap-2 @md:grid-cols-2 @3xl:grid-cols-3" role="group" aria-label={t.actions}>
-            {options.map((item, index) =>
-              actionCard(`o${index}`, iconOf(item), item.name, spent(item) ? t.spentUse : summary(item), (!queue || !!queue.free) && choice.from === 'option' && choice.index === index, () => pick({ from: 'option', index }), spent(item), lockedBy(item)),
-            )}
-            {attackCount > 1 &&
-              firstAttack >= 0 &&
-              actionCard('attack-action', 'swords', formatMessage(t.attackAction, { count: attackCount }), t.attackActionDetail, !!queue?.free, () => {
-                // Starts with the chosen weapon (or the first one); each attack keeps the target unless it changes
-                const chosen = choice.from === 'option' ? options[choice.index] : undefined;
-                const index = chosen && actionKind(chosen) === 'attack' ? options.indexOf(chosen) : firstAttack;
-                setChoice({ from: 'option', index });
-                setChosenTargets(targets.length > 0 ? [targets[0]] : null);
-                setQueue({ steps: Array.from({ length: attackCount }, () => options[index].name), step: 0, free: true });
-                setTab('target');
-              }, busy)}
-            {actor.multi.length > 1 &&
-              actionCard('multi', 'swords', formatMessage(t.multiattack, { count: actor.multi.length }), actor.multi.join(', '), !!queue, () => {
-                // Each step attacks one target; it stays for the next step
-                setChosenTargets(targets.length > 0 ? [targets[0]] : null);
-                setQueue({ steps: actor.multi, step: 0 });
-                setTab('target');
-              }, busy)}
-          </div>
+        {reactionOnly && <p className="text-xs text-fg-secondary">{t.reactionModeHint}</p>}
+        {!reactionOnly &&
+          costSection('action', [
+            ...indexed.filter(({ item }) => costOf(item) === 'action').map(({ item, index }) => optionCard(item, index)),
+            ...(attackCount > 1 && firstAttack >= 0
+              ? [
+                  actionCard('attack-action', 'swords', formatMessage(t.attackAction, { count: attackCount }), t.attackActionDetail, !!queue?.free, () => {
+                    // Starts with the chosen weapon (or the first one); each attack keeps the target unless it changes
+                    const chosen = choice.from === 'option' ? options[choice.index] : undefined;
+                    const index = chosen && actionKind(chosen) === 'attack' ? options.indexOf(chosen) : firstAttack;
+                    setChoice({ from: 'option', index });
+                    setChosenTargets(targets.length > 0 ? [targets[0]] : null);
+                    setQueue({ steps: Array.from({ length: attackCount }, () => options[index].name), step: 0, free: true });
+                    setTab('target');
+                  }, busy),
+                ]
+              : []),
+            ...(actor.multi.length > 1
+              ? [
+                  actionCard('multi', 'swords', formatMessage(t.multiattack, { count: actor.multi.length }), actor.multi.join(', '), !!queue, () => {
+                    // Each step attacks one target; it stays for the next step
+                    setChosenTargets(targets.length > 0 ? [targets[0]] : null);
+                    setQueue({ steps: actor.multi, step: 0 });
+                    setTab('target');
+                  }, busy),
+                ]
+              : []),
+          ])}
+        {!reactionOnly &&
+          costSection(
+            'bonus',
+            [
+              ...indexed.filter(({ item }) => costOf(item) === 'bonus').map(({ item, index }) => optionCard(item, index)),
+              ...featureCards('bonus'),
+              ...features
+                .filter((entry) => entry.kind === 'acts')
+                .flatMap(() =>
+                  CUNNING_ACTS.map((action) =>
+                    actionCard(`cunning-${action}`, ACT_ICONS[action], sheetTexts[action].name, economy.bonus, false, () => void takeAction(action, undefined, 'bonus'), busy || !!queue),
+                  ),
+                ),
+            ],
+          )}
+        {costSection('reaction', [
+          ...indexed.filter(({ item }) => costOf(item) === 'reaction').map(({ item, index }) => optionCard(item, index)),
+          ...featureCards('reaction'),
+          ...indexed
+            .filter(({ item }) => actionKind(item) === 'attack' && !item.ranged && costOf(item) === 'action')
+            .map(({ item, index }) =>
+              actionCard(`oa${index}`, 'slot-weapon', formatMessage(t.opportunityName, { weapon: item.name }), summary(item, false), !queue && choice.from === 'option' && choice.index === index && opportunity, () => pick({ from: 'option', index, reaction: true }), spent(item)),
+            ),
+        ])}
+        {!reactionOnly && !queue && (
+          <section className="space-y-1.5" aria-label={t.standardActions}>
+            <h4 className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">{t.standardActions}</h4>
+            <div className="flex flex-wrap gap-1.5">
+              {ACT_ACTIONS.map((action) => (
+                <Button
+                  key={action}
+                  size="sm"
+                  variant="secondary"
+                  icon={ACT_ICONS[action]}
+                  aria-pressed={acting === action}
+                  title={sheetTexts[action].summary}
+                  disabled={busy}
+                  onClick={() => (ACT_TARGETED.includes(action) ? pick({ from: 'act', action }) : void takeAction(action))}
+                >
+                  {sheetTexts[action].name}
+                </Button>
+              ))}
+            </div>
+          </section>
         )}
-        <div className="flex flex-wrap items-center gap-1.5">{chip('custom', t.custom, !queue && choice.from === 'custom', () => pick({ from: 'custom' }))}</div>
-      </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {chip('custom', t.custom, !queue && choice.from === 'custom', () => pick({ from: 'custom' }))}
+          {reactionMode && chip('readied', t.readied, readied, () => setReadied(!readied))}
+        </div>
       {choice.from === 'custom' && !queue && (
         <div className="grid items-end gap-3 sm:grid-cols-3">
           <TextField label={t.customName} value={customName} onChange={setCustomName} maxLength={80} />
@@ -346,18 +497,22 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
           </Button>
         </div>
       )}
-      {sheetParts}
+      {!reactionMode && sheetParts}
       </div>
 
-      <div {...tabPanelProps(prefix, 'spells', shown === 'spells')}>
-        {spells.length > 0 && (
-          <div className="grid gap-2 @md:grid-cols-2 @3xl:grid-cols-3" role="group" aria-label={t.spells}>
-            {spells.map((item, index) => {
-              const none = item.entry.level > 0 && ownState !== undefined && castOptions(item.entry, ownState.state, ownState.limits).length === 0;
+      <div {...tabPanelProps(prefix, 'spells', shown === 'spells')} className="space-y-3">
+        {blocked && spells.some((item) => item.entry.level > 0) && <Alert tone="warning">{t.castBlocked[blocked]}</Alert>}
+        {(reactionOnly ? (['reaction'] as const) : ACTION_COSTS).map((cost) =>
+          costSection(
+            cost,
+            spells.flatMap((item, index) => {
+              if (costOf(item.at(item.entry.level)) !== cost) return [];
+              const locked = item.entry.level > 0 && !ownState;
+              const none = item.entry.level > 0 && !!ownState && castOptions(item.entry, ownState.state, ownState.limits).length === 0;
               const label = item.entry.level === 0 ? item.name : formatMessage(t.spellLevel, { name: item.name, level: item.entry.level });
-              return actionCard(`s${index}`, 'wand', label, none ? t.noSlots : summary(item.at(item.entry.level)), !queue && choice.from === 'spell' && choice.index === index, () => pick({ from: 'spell', index }), none);
-            })}
-          </div>
+              return [actionCard(`s${index}`, 'wand', label, locked ? t.castBlocked.short : none ? t.noSlots : summary(item.at(item.entry.level), false), !queue && choice.from === 'spell' && choice.index === index, () => pick({ from: 'spell', index }), locked || none)];
+            }),
+          ),
         )}
       </div>
 
@@ -404,6 +559,11 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
                 {t.allOpponents}
               </Button>
             )}
+            {lastTarget && !targets.includes(lastTarget) && (
+              <Button size="sm" variant="ghost" icon="history" onClick={() => setChosenTargets([...targets, lastTarget])}>
+                {formatMessage(t.lastTarget, { name: nameOf(lastTarget) })}
+              </Button>
+            )}
             {targets.length > 0 && (
               <Button size="sm" variant="ghost" onClick={() => setChosenTargets([])}>
                 {t.clearTargets}
@@ -415,7 +575,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
       )}
 
       <div className="flex flex-wrap items-center gap-3">
-        {kind === 'attack' && (
+        {kind === 'attack' && !acting && (
           <SegmentedControl
             options={[
               { value: 'normal' as const, label: play.normal },
@@ -427,15 +587,32 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
             label={t.mode}
           />
         )}
-        <Button variant="primary" icon={heals ? 'heart' : spell ? 'wand' : 'swords'} disabled={!option || (needsTargets && targets.length === 0) || busy || (!!option && spent(option))} onClick={() => void act()}>
-          {kind === 'attack' ? (targets.length > 1 ? formatMessage(t.rollEach, { count: targets.length }) : t.roll) : spell ? t.cast : t.use}
-        </Button>
+        {needsTargets && targets.length === 0 && <span className="text-xs text-fg-muted">{t.chooseTarget}</span>}
+        {acting ? (
+          <Button variant="primary" icon={ACT_ICONS[acting]} disabled={targets.length !== 1 || busy} onClick={() => void act()}>
+            {t.takeAction}
+          </Button>
+        ) : (
+          <Button variant="primary" icon={heals ? 'heart' : spell ? 'wand' : 'swords'} disabled={!option || (needsTargets && targets.length === 0) || busy || (!!option && spent(option))} onClick={() => void act()}>
+            {kind === 'attack' ? (targets.length > 1 ? formatMessage(t.rollEach, { count: targets.length }) : t.roll) : spell ? t.cast : t.use}
+          </Button>
+        )}
       </div>
       </div>
 
       <div {...tabPanelProps(prefix, 'rolls', shown === 'rolls')}>
+        {actsThisTurn.length > 0 && (
+          <ul className="mb-2 flex flex-wrap gap-1.5">
+            {actsThisTurn.map((record) => (
+              <li key={record.seq} className="realm-economy-chip">
+                <Icon name={ACT_ICONS[record.action]} />
+                {record.target ? formatMessage(t.actLineTarget, { name: actor.name, action: sheetTexts[record.action].name, target: nameOf(record.target) }) : formatMessage(t.actLine, { name: actor.name, action: sheetTexts[record.action].name })}
+              </li>
+            ))}
+          </ul>
+        )}
         {rolled.length === 0 ? (
-          <p className="text-sm text-fg-muted">{t.tabs.noRolls}</p>
+          actsThisTurn.length === 0 && <p className="text-sm text-fg-muted">{t.tabs.noRolls}</p>
         ) : (
           <ul className="grid gap-2 @md:grid-cols-2" aria-live="polite">
             {rolled.map((record) => (
@@ -502,91 +679,4 @@ export function ResultChips({ dictionary, records, isDm, busy, name, onResolve }
       })}
     </ul>
   );
-}
-
-interface AttackLogProps {
-  dictionary: TranslationDictionary;
-  state: EncounterState;
-  isDm: boolean;
-  busy: boolean;
-  /** DM roles: sets or replaces an outcome */
-  onResolve: (record: AttackRecord, outcome: AttackOutcome) => void;
-  /** Starts open (the DM's log column, G6) */
-  open?: boolean;
-}
-
-/** The recent actions, collapsed by default */
-export function AttackLog({ dictionary, state, isDm, busy, onResolve, open = false }: AttackLogProps) {
-  const t = dictionary.encounters.attack;
-  const [filter, setFilter] = useState<LogFilter>('all');
-  if (state.attacks.length === 0) return null;
-  const sideOf = (pid: string) => state.combatants.find((item) => item.pid === pid)?.side;
-  // Only the sides that acted, and "Open" only while something waits
-  const sides = ENCOUNTER_SIDES.filter((side) => state.attacks.some((record) => sideOf(record.pid) === side));
-  const waiting = state.attacks.some((record) => record.outcome === 'pending');
-  const shown: LogFilter = filter === 'open' ? (waiting ? 'open' : 'all') : filter === 'all' || sides.includes(filter) ? filter : 'all';
-  const matches = (record: AttackRecord) => shown === 'all' || (shown === 'open' ? record.outcome === 'pending' : sideOf(record.pid) === shown);
-  const recent = state.attacks.filter(matches).slice(-LOG_SIZE).reverse();
-  const name = (pid: string) => state.combatants.find((item) => item.pid === pid)?.name ?? dictionary.cockpitChat.encounter.someone;
-  const filterChip = (value: LogFilter, label: string) => (
-    <button key={value} type="button" className="realm-filter-chip" aria-pressed={shown === value} onClick={() => setFilter(value)}>
-      {label}
-    </button>
-  );
-  return (
-    <details className="group rounded-lg border border-line-subtle bg-surface" open={open}>
-      <summary className="cursor-pointer px-3 py-2 text-2xs font-semibold uppercase tracking-wider text-fg-muted">{formatMessage(t.logCount, { count: state.attacks.length })}</summary>
-      {(sides.length > 1 || waiting) && (
-        <div className="flex flex-wrap gap-1.5 px-3 pb-2" role="group" aria-label={t.logFilter}>
-          {filterChip('all', t.logAll)}
-          {sides.length > 1 && sides.map((side) => filterChip(side, dictionary.encounters.sides[side]))}
-          {waiting && filterChip('open', t.logOpen)}
-        </div>
-      )}
-      <ol className="space-y-1.5 px-3 pb-3">
-        {recent.map((record) => (
-          <li key={`${record.seq}:${record.target}`} className="flex flex-wrap items-center gap-2 rounded-lg border border-line-subtle bg-surface px-3 py-1.5 text-xs">
-            <span className="min-w-0 flex-1 text-fg-secondary">{attackLine(record, name, dictionary)}</span>
-            {isDm && record.kind === 'attack' && (
-              <span className="flex flex-wrap gap-1">
-                {(['hit', 'miss', 'half', 'none', 'void'] as const).map((outcome) => (
-                  <Button
-                    key={outcome}
-                    size="sm"
-                    variant={record.outcome === outcome ? 'primary' : 'ghost'}
-                    aria-pressed={outcome === 'void' ? undefined : record.outcome === outcome}
-                    disabled={busy || record.outcome === outcome || (outcome === 'half' && record.damage === 0)}
-                    onClick={() => onResolve(record, outcome)}
-                  >
-                    {outcome === 'void' ? t.undo : t.outcomes[outcome]}
-                  </Button>
-                ))}
-              </span>
-            )}
-            {isDm && record.kind === 'effect' && record.outcome === 'pending' && (
-              <span className="flex flex-wrap gap-1">
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => onResolve(record, 'hit')}>
-                  {t.applyEffect}
-                </Button>
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => onResolve(record, 'none')}>
-                  {t.outcomes.none}
-                </Button>
-              </span>
-            )}
-          </li>
-        ))}
-      </ol>
-    </details>
-  );
-}
-
-/** One line per action, for the log */
-export function attackLine(record: AttackRecord, name: (pid: string) => string, dictionary: TranslationDictionary): string {
-  const t = dictionary.encounters.attack;
-  if (record.kind !== 'attack') return formatMessage(t.lineAction, { actor: name(record.pid), target: name(record.target), action: record.name, result: resultText(record, dictionary) });
-  const head = formatMessage(record.critical ? t.lineCritical : t.line, { attacker: name(record.pid), target: name(record.target), attack: record.name, total: record.total });
-  if (record.outcome === 'pending') return formatMessage(t.lineWith, { line: head, result: t.pending });
-  if (record.outcome === 'void') return formatMessage(t.lineWith, { line: head, result: t.result.void });
-  const result = record.outcome === 'miss' || record.outcome === 'none' ? t.outcomes[record.outcome] : formatMessage(t.withDamage, { outcome: t.outcomes[record.outcome], amount: record.applied });
-  return formatMessage(t.lineWith, { line: head, result });
 }

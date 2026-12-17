@@ -1473,7 +1473,8 @@
   left: 0;
   display: flex;
   flex-direction: column;
-  max-height: 85vh;
+  /* dvh: on phones vh counts the browser bar's room too (S8) */
+  max-height: 85dvh;
   border-top: 1px solid var(--realm-border-accent);
   border-radius: 1rem 1rem 0 0;
   /* Opaque: the page is not dimmed behind it, so nothing may show through */
@@ -1931,7 +1932,7 @@
 /* Settings: the wide tabbed window (SettingsModal.astro) */
 .realm-dialog--xl {
   width: min(100% - 1.5rem, 56rem);
-  max-height: min(100% - 1.5rem, 88vh);
+  max-height: min(100% - 1.5rem, 88dvh);
 }
 
 .realm-cover-shade {
@@ -2754,6 +2755,38 @@ button.realm-save-pill:hover {
 
 .realm-roll-log-anchor {
   bottom: calc(1.25rem + var(--realm-bottom-inset));
+  transition: left 250ms;
+}
+
+/* Pages outside the workspace that show the dice hexagon (dashboard, character
+   pages): on phones the page ends above it, so the footer isn't covered (S8) */
+@media (max-width: 39.99rem) {
+  body:has(.realm-roll-log-anchor):not(.realm-workspace) {
+    padding-bottom: 5rem;
+  }
+}
+
+/* Campaign pages (S3): the dice hexagon sits at the bottom left beside the
+   ribbon's foot and follows its width; on phones see the rules below */
+.realm-workspace:has(.realm-ribbon) .realm-roll-log-anchor {
+  left: calc(14.5rem + 1.25rem);
+}
+
+.realm-workspace:has(.realm-ribbon[data-collapsed="true"]) .realm-roll-log-anchor {
+  left: calc(4rem + 1.25rem);
+}
+
+/* Phones: the hexagon sits left of the floating ribbon island, which moves right */
+@media (max-width: 39.99rem) {
+  .realm-workspace:has(.realm-ribbon) .realm-roll-log-anchor,
+  .realm-workspace:has(.realm-ribbon[data-collapsed="true"]) .realm-roll-log-anchor {
+    left: 0.75rem;
+    bottom: 0.5rem;
+  }
+
+  .realm-workspace:has(.realm-roll-log-anchor) .realm-ribbon {
+    left: 4.75rem;
+  }
 }
 
 .chat-msg[hidden] {
@@ -4940,6 +4973,52 @@ textarea.realm-input {
   }
 }
 
+/* Stage of a running fight (S1): the turn in a middle of fixed width, the
+   combatants left and the log right in the free room; EncounterStage measures
+   the stage and only adds --wide when both fit (STAGE_WIDE_MIN) */
+.realm-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.realm-stage--wide {
+  display: grid;
+  grid-template-columns: minmax(16rem, 1fr) minmax(0, 46rem) minmax(16rem, 1fr);
+  align-items: start;
+}
+
+.realm-stage__main {
+  min-width: 0;
+}
+
+.realm-stage__side {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+  max-width: 24rem;
+  max-height: calc(100dvh - 7rem);
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--realm-border-subtle);
+  border-radius: 0.75rem;
+  background: var(--realm-bg-card);
+}
+
+/* Both panels lean against the middle, so the free room stays at the edges */
+.realm-stage__side[data-side='combatants'] {
+  justify-self: end;
+}
+
+.realm-stage__scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 /* Initiative track (G6): the turn order as pictures across a running fight;
    the acting combatant large and framed, the next one marked */
 .realm-initiative-track {
@@ -5141,6 +5220,12 @@ textarea.realm-input {
   color: var(--realm-text-primary);
   font-size: 1.125rem;
   font-weight: 700;
+}
+
+.realm-die--small {
+  min-width: 1.75rem;
+  height: 1.75rem;
+  font-size: 0.875rem;
 }
 
 .realm-die[data-dropped='true'] {

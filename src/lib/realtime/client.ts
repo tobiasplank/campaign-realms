@@ -4,7 +4,7 @@
  * after a reconnect they get a `resync` call, because signals sent while the
  * connection was down are lost.
  */
-import { parseChangeSignal, type ChangeSignal, type RealtimeTable } from './signal';
+import { ownBuild, parseBuildSignal, parseChangeSignal, type ChangeSignal, type RealtimeTable } from './signal';
 
 export interface RealtimeListener {
   tables: readonly RealtimeTable[];
@@ -21,6 +21,12 @@ const connections = new Map<string, Connection>();
 
 /** Window event fired when the membership of a watched campaign ended. */
 export const REVOKED_EVENT = 'realm:campaign-revoked';
+
+/** Window event fired once per new server build (S0b); the Toaster offers a reload */
+export const NEW_BUILD_EVENT = 'realm:new-build';
+
+/** Server build already announced on this page, so several streams tell it once */
+let announcedBuild: string | null = null;
 
 function urlFor(campaignId: string | null): string {
   return campaignId ? `/api/events?campaign=${encodeURIComponent(campaignId)}` : '/api/events';
@@ -46,6 +52,17 @@ function open(key: string, campaignId: string | null): Connection {
     for (const listener of connection.listeners) {
       if (listener.tables.includes(signal.table)) listener.onChange(signal);
     }
+  });
+  source.addEventListener('build', (event) => {
+    let served: string | null;
+    try {
+      served = parseBuildSignal(JSON.parse((event as MessageEvent<string>).data));
+    } catch {
+      return;
+    }
+    if (!served || served === ownBuild() || served === announcedBuild) return;
+    announcedBuild = served;
+    window.dispatchEvent(new CustomEvent(NEW_BUILD_EVENT));
   });
   source.addEventListener('revoked', () => {
     window.dispatchEvent(new CustomEvent(REVOKED_EVENT, { detail: { campaign: campaignId } }));

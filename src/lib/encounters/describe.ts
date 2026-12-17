@@ -22,6 +22,7 @@ export function describeEncounter(
   outcomes: Record<string, string>,
   conditions: Record<string, string> = {},
   abilities: Record<string, string> = {},
+  actions: Record<string, { name: string }> = {},
 ): EventLine[] {
   const derived = deriveState(events, authority);
   const accepted = new Set(derived.accepted);
@@ -41,7 +42,7 @@ export function describeEncounter(
       concealed.delete(event.pid);
       names.set(event.pid, event.name);
     }
-    const text = 'pid' in event && concealed.has(event.pid) ? null : line(event, entry.seq);
+    const text = 'pid' in event && event.pid !== undefined && concealed.has(event.pid) ? null : line(event, entry.seq);
     if (text) lines.push({ seq: entry.seq, createdAt: entry.createdAt, text });
   }
   return lines;
@@ -75,7 +76,13 @@ export function describeEncounter(
       case 'hide':
         return formatMessage(t.hide, { name: name(event.pid) });
       case 'pchp':
-        return formatMessage(event.change === 'damage' ? t.pcDamage : event.change === 'heal' ? t.pcHeal : t.pcTemp, { name: name(event.pid), amount: event.amount });
+        return formatMessage(event.change === 'damage' ? t.pcDamage : event.change === 'heal' ? t.pcHeal : event.change === 'revive' ? t.pcRevive : t.pcTemp, { name: name(event.pid), amount: event.amount });
+      case 'pcset':
+        return formatMessage(t.pcSet, { name: name(event.pid), amount: event.hp });
+      case 'pcundo': {
+        const effect = derived.pcEffects.find((item) => item.seq === event.event && !item.attack);
+        return effect ? formatMessage(t.pcUndo, { name: name(effect.pid) }) : null;
+      }
       case 'attack': {
         const record = attacks.get(seq);
         return record ? formatMessage(record.critical ? t.attackCritical : t.attack, { attacker: name(event.pid), target: name(event.target), attack: event.name, total: record.total }) : null;
@@ -88,6 +95,16 @@ export function describeEncounter(
       }
       case 'effect':
         return event.targets.length > 0 ? formatMessage(t.effect, { actor: name(event.pid), action: event.name, targets: event.targets.map(name).join(', ') }) : formatMessage(t.effectAlone, { actor: name(event.pid), action: event.name });
+      case 'act': {
+        const action = actions[event.action]?.name ?? event.action;
+        return event.target ? formatMessage(t.actHelp, { name: name(event.pid), action, target: name(event.target) }) : formatMessage(t.act, { name: name(event.pid), action });
+      }
+      case 'roll': {
+        const record = derived.rolls.find((item) => item.seq === seq);
+        const values = { label: event.label, total: rolledTotal(event.roll) };
+        if (event.pid !== undefined) return formatMessage(t.roll, { name: name(event.pid), ...values });
+        return formatMessage(record?.byDm ? t.rollDm : t.rollSomeone, values);
+      }
       case 'giveup':
         return formatMessage(event.on ? t.gaveUp : t.fightsOn, { name: name(event.pid) });
       case 'resolve': {
@@ -101,6 +118,10 @@ export function describeEncounter(
       case 'dmg': {
         const record = recordOf(event.attack, event.target);
         return record ? formatMessage(t.damageRolled, { attacker: name(record.pid), target: name(record.target), amount: rolledTotal(event.damage) }) : null;
+      }
+      case 'reroll': {
+        const entry = recordOf(event.attack, event.target)?.rerolls?.find((item) => item.pid === event.pid);
+        return entry ? formatMessage(t.reroll, { name: name(event.pid), old: entry.old, die: entry.die, kept: entry.keep === 'new' ? entry.die : entry.old }) : null;
       }
       case 'cond':
         return formatMessage(event.on ? t.conditionOn : t.conditionOff, { name: name(event.pid), condition: conditions[event.condition] ?? event.condition });

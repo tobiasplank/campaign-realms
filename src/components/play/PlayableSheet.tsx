@@ -26,14 +26,19 @@ import { sheetContextOf } from '../../lib/items/carried';
 import { resolveBuild } from '../../lib/rules/srd521/choices';
 import { restSwapSlots, withRestChoices } from '../../lib/rules/srd521/restChoices';
 import type { RestKind } from '../../lib/srd/schema';
-import { emptyPlayState, heal, isDead, isDying, keepCompanions, normalizePlayState, playLimits, setCondition, setExhaustion, withoutOwnXp, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
+import { emptyPlayState, heal, isDead, isDying, keepCompanions, normalizePlayState, parsePlayState, playLimits, setCondition, setExhaustion, withoutOwnXp, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
+import { localize } from '../../lib/srd/content';
+import { rerollChoices, spendReroll } from '../../lib/play/rerolls';
 import { activeConditions, speedWithConditions } from '../../lib/play/conditions';
 import PlayPanel, { RollModeSwitch } from './PlayPanel';
 import RestChoicesPanel from './RestChoicesPanel';
 import ConditionsBar from './ConditionsBar';
 import { usePlayState, type PlayStateStore, type PlayStateWriter } from './usePlayState';
 import { useEncounterLink, type EncounterLinkTarget } from '../encounters/useEncounterLink';
-import { useRoller, type Roller, type RollConditions } from './useRoller';
+import { SheetFightContext, type SheetFight } from './SheetFight';
+import { encodeSheetAct, SHEET_ACT_MAX, sheetActTarget } from '../../lib/encounters/sheetAct';
+import { storeHandoff } from '../../lib/ui/handoff';
+import { useRoller, type Roller, type RollConditions, type SheetRerolls } from './useRoller';
 import { useOwnerPlayRequests, type PlayRequestLink } from './usePlayRequests';
 import RollAskDialog from './RollAskDialog';
 import type { RollAsk } from '../../lib/play/requests';
@@ -57,6 +62,8 @@ export interface PlaySessionValue {
   limits: PlayLimits;
   roller: Roller;
   conditions: RollConditions;
+  /** No Dungeon Master above the reader here (DM roles, NPC pages, characters outside a campaign): it may correct a death (S0, B1) */
+  correctsDeath: boolean;
 }
 
 /**
@@ -78,8 +85,17 @@ export function PlaySession({
   requestLink = null,
   askRoll,
   external,
+  lang,
+  channel,
+  fightHref = null,
   children,
 }: {
+  /** The campaign's fight page: while the character fights, its cards act there (S2) */
+  fightHref?: string | null;
+  /** The owner's page: shares the play state with the browser's other pages of the character (`character:<id>`, S2) */
+  channel?: string;
+  /** The page's language (names of re-roll traits) */
+  lang: Locale;
   /** The owner in a campaign: applies what DM roles changed and shows the rolls they ask for */
   requestLink?: PlayRequestLink | null;
   /** DM roles at a player's sheet: rolls become requests to the player instead of being rolled */
@@ -114,15 +130,50 @@ export function PlaySession({
     // A damaged section can't be replaced (its key grant stays); a pending rekey changes the key version
     enabled: !opened.stateDamaged && writable,
     store,
+    ...(channel ? { channel, parse: parsePlayState } : {}),
   });
-  const { state, update } = play;
-  useEncounterLink({ link: encounterLink, state, update, limits, enabled: !opened.stateDamaged && writable, bookedText: dictionary.encounters.run.booked });
+  const { state, update, leader } = play;
+  // Automatic bookings run on the one page that stores (S2)
+  const fighting = useEncounterLink({ link: encounterLink, state, update, limits, enabled: !opened.stateDamaged && writable && leader, bookedText: dictionary.encounters.run.booked });
+  const characterId = encounterLink?.characterId ?? null;
+  const fight = useMemo<SheetFight | null>(
+    () =>
+      fighting && fightHref && characterId
+        ? {
+            act: (act) => {
+              storeHandoff(sheetActTarget(characterId), encodeSheetAct(act), SHEET_ACT_MAX);
+              window.location.assign(fightHref);
+            },
+          }
+        : null,
+    [fighting, fightHref, characterId],
+  );
   const zeroHp = isDying(state, limits);
   const conditions = useMemo(
-    () => ({ active: activeConditions(state.conditions ?? [], state.exhaustion ?? 0, zeroHp), exhaustion: state.exhaustion ?? 0 }),
-    [state.conditions, state.exhaustion, zeroHp],
+    () => ({
+      active: activeConditions(state.conditions ?? [], state.exhaustion ?? 0, zeroHp),
+      exhaustion: state.exhaustion ?? 0,
+      ...(sheet.traits ? { rollModes: sheet.traits.rollModes } : {}),
+    }),
+    [state.conditions, state.exhaustion, zeroHp, sheet.traits],
   );
-  const ownRoller = useRoller(userId, name, dictionary, conditions);
+  // Re-rolls spend from the play state as it is when the toast's button is pressed (M9)
+  const latest = useRef({ state, update });
+  latest.current = { state, update };
+  const rerolls = useMemo<SheetRerolls | undefined>(() => {
+    const traits = sheet.traits?.rerolls ?? [];
+    if (traits.length === 0 || opened.stateDamaged || !writable) return undefined;
+    return {
+      choices: (roll) => rerollChoices(traits, latest.current.state, limits, roll, 'own'),
+      spend: (choice) => {
+        const next = spendReroll(latest.current.state, limits, choice.trait);
+        if (next) latest.current.update(next);
+        return !!next;
+      },
+      name: (choice) => localize(choice.trait.name, lang, ['en']),
+    };
+  }, [sheet.traits, limits, lang, opened.stateDamaged, writable]);
+  const ownRoller = useRoller(userId, name, dictionary, conditions, rerolls);
   // DM roles never roll for a player: each roll goes to the player as a request
   const roller = useMemo<Roller>(
     () =>
@@ -156,16 +207,16 @@ export function PlaySession({
     stateKey,
     state,
     update,
-    enabled: !opened.stateDamaged && writable,
+    enabled: !opened.stateDamaged && writable && leader,
     changedText: dictionary.characters.play.requests.changed,
   });
   // In a campaign the play state is stored right away, so DM roles can see the sheet at the table
   const stored = useRef(false);
   useEffect(() => {
-    if (stored.current || !requestLink || opened.state || opened.stateDamaged || !writable) return;
+    if (stored.current || !requestLink || opened.state || opened.stateDamaged || !writable || !leader) return;
     stored.current = true;
     update(state);
-  }, [requestLink, opened.state, opened.stateDamaged, writable, update, state]);
+  }, [requestLink, opened.state, opened.stateDamaged, writable, leader, update, state]);
   useEffect(() => {
     if (external) update(external);
   }, [external, update]);
@@ -190,10 +241,10 @@ export function PlaySession({
     return { short: resolved ? restSwapSlots(resolved, content, 'short').length > 0 : false, long: resolved ? restSwapSlots(resolved, content, 'long').length > 0 : false };
   }, [build, content]);
   return (
-    <>
-      {children({ play, sheet: playSheet, restSwaps, limits, roller, conditions })}
+    <SheetFightContext.Provider value={fight}>
+      {children({ play, sheet: playSheet, restSwaps, limits, roller, conditions, correctsDeath: !requestLink })}
       {requestLink && <RollAskDialog asks={requests.asks} roller={ownRoller} onDone={requests.dismiss} onHeal={(amount) => update(heal(state, limits, amount))} dictionary={dictionary} />}
-    </>
+    </SheetFightContext.Provider>
   );
 }
 
@@ -285,6 +336,7 @@ export function PlayableSheet({
         className="max-w-full xl:shrink-0"
         onLongRest={restSwaps.long ? () => openRest('long') : undefined}
         onShortRest={restSwaps.short ? () => openRest('short') : undefined}
+        correctsDeath={session.correctsDeath}
         stats={<CoreStats sheet={sheet} labels={labels} dictionary={dictionary} roller={roller} speed={speed} />}
       />
       <ConditionsBar

@@ -14,6 +14,7 @@ import SegmentRing from './SegmentRing';
 import { useCallback, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
+import CorrectDeath from './CorrectDeath';
 import Icon from '../base/Icon';
 import NumberStepper from '../base/NumberStepper';
 import SegmentedControl from '../base/SegmentedControl';
@@ -38,6 +39,7 @@ import {
   spendHitDice,
   spentHitDice,
   spentUses,
+  spendUseForTempHp,
   type CharacterPlayState,
   type PlayLimits,
   type PlayResource,
@@ -65,6 +67,8 @@ interface PlayPanelProps {
   onLongRest?: () => void;
   /** Called after a short rest (Memorize Spell) */
   onShortRest?: () => void;
+  /** The reader may correct a death (no Dungeon Master above them; S0, B1) */
+  correctsDeath?: boolean;
 }
 
 const PIP_LIMIT = 10;
@@ -480,7 +484,7 @@ function ShortRestPanel({
   );
 }
 
-export default function PlayPanel({ state, limits, onChange, roller, dictionary, stats, className, onLongRest, onShortRest }: PlayPanelProps) {
+export default function PlayPanel({ state, limits, onChange, roller, dictionary, stats, className, onLongRest, onShortRest, correctsDeath = false }: PlayPanelProps) {
   const t = dictionary.characters.play;
   const [amount, setAmount] = useState('');
   const [critical, setCritical] = useState(false);
@@ -591,6 +595,7 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
           {stats && <div className="flex flex-wrap items-stretch gap-2">{stats}</div>}
         </div>
         {dying && !dead && <Toggle checked={critical} onChange={setCritical} label={t.critical} size="sm" />}
+        {dead && <CorrectDeath state={state} limits={limits} onChange={onChange} corrects={correctsDeath} dictionary={dictionary} />}
       </div>
 
       {dying && (
@@ -674,13 +679,15 @@ export function ClassResources({
 }) {
   const t = dictionary.characters.play;
   const uses = visible ? limits.uses.filter((use) => visible(use.key)) : limits.uses;
+  // Homebrew traits that give temporary hit points for a use (plan 20261215_plan_homebrew_mechanics_and_reserve.md, M3)
+  const tempHpFor = (key: string) => limits.useTempHp?.find((entry) => entry.use === key)?.amount ?? 0;
   if (uses.length === 0) return null;
   return (
     <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {uses.map((use) => {
         const name = labels.text(use.name) || use.key;
         return (
-          <li key={use.key} className="realm-tile realm-info-scope flex items-center gap-3 p-3">
+          <li key={use.key} className="realm-tile realm-info-scope flex flex-wrap items-center gap-3 p-3">
             <span className="min-w-0 flex-1 text-xs">
               <span className="inline-flex items-center text-fg font-semibold">
                 {onDetails && <InfoDot label={formatMessage(dictionary.characters.info.details, { name })} onClick={() => onDetails(use)} className="realm-info-dot--inline" />}
@@ -689,6 +696,21 @@ export function ClassResources({
               {note?.(use.key)}
               <span className="block text-2xs text-fg-muted">{rechargeLabel(use.recharge, t)}</span>
             </span>
+            {tempHpFor(use.key) > 0 && (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                icon="heart"
+                disabled={spendUseForTempHp(state, limits, use.key) === null}
+                onClick={() => {
+                  const next = spendUseForTempHp(state, limits, use.key);
+                  if (next) onChange(next);
+                }}
+              >
+                {formatMessage(t.spendUseForTempHp, { amount: tempHpFor(use.key) })}
+              </Button>
+            )}
             <SegmentRing name={name} count={use.max} spent={spentUses(state, use.key)} onSpent={(spent) => onChange(setSpentUses(state, limits, use.key, spent))} t={t} />
           </li>
         );
