@@ -14,6 +14,7 @@ const VARIANT = '0193a1b2-0000-7000-8000-0000000000b2';
 const HIDDEN = '0193a1b2-0000-7000-8000-0000000000b3';
 const FEAT = '0193a1b2-0000-7000-8000-0000000000b4';
 const CHARACTER = '0193a1b2-0000-7000-8000-0000000000c1';
+const LANGUAGE = '0193a1b2-0000-7000-8000-0000000000b5';
 
 const payload = (name: string, data: Record<string, unknown>, lineageId = '0193a1b2-0000-7000-8000-0000000000f1'): EntryPayload => ({
   v: 1,
@@ -28,12 +29,15 @@ const rows: OpenEntry[] = [
   { id: VARIANT, kind: 'species', visibility: 'party', updatedAt: '', payload: payload('Mensch der Küste', { ...srdData('species', 'human'), speed: 35 }, 'srd:species:human') },
   { id: HIDDEN, kind: 'feat', visibility: 'gm', updatedAt: '', payload: payload('Geheimtalent', { ...srdData('feat', 'alert'), category: 'origin' }) },
   { id: FEAT, kind: 'feat', visibility: 'party', updatedAt: '', payload: payload('Seebeine', { ...srdData('feat', 'alert'), category: 'origin' }) },
+  // An invented language of the campaign's world (plan M7)
+  { id: LANGUAGE, kind: 'language', visibility: 'party', updatedAt: '', payload: payload('Riffzunge', { rarity: 'standard', script: { de: 'Muschelkerben' } }) },
 ];
 const revisions = new Map([
   [SUBCLASS, 2],
   [VARIANT, 1],
   [HIDDEN, 1],
   [FEAT, 1],
+  [LANGUAGE, 1],
 ]);
 
 const manifest = (patch: Partial<RulesetManifest>): RulesetManifest => ({ ...emptyRulesetManifest(), ...patch });
@@ -72,6 +76,17 @@ describe('characterContentSources', () => {
     expect(content.rejected).toEqual([]);
   });
 
+  it('offers unlocked campaign languages among the standard languages, and SRD languages can be removed', () => {
+    const locked = build(manifest({}));
+    expect(locked.get('language', `campaign:${LANGUAGE}@1`)).toBeNull();
+    const content = build(manifest({ characterOptions: { [LANGUAGE]: { scope: 'all' } }, excluded: ['srd:language:dwarvish'] }));
+    expect(content.get('language', `campaign:${LANGUAGE}@1`)?.name).toEqual({ de: 'Riffzunge' });
+    expect(content.get('language', 'dwarvish')).toBeNull();
+    const slot = resolveBuild(makeBuild(), content).slots.find((entry) => entry.id === 'languages');
+    expect(slot?.options).toContain(`campaign:${LANGUAGE}@1`);
+    expect(slot?.options).not.toContain('srd:language:dwarvish');
+  });
+
   it('applies rules for single characters only to them', () => {
     const value = manifest({ characterOptions: { [FEAT]: { scope: { parties: [], characters: [CHARACTER] } } } });
     expect(build(value).get('feat', `campaign:${FEAT}@1`)).not.toBeNull();
@@ -100,6 +115,8 @@ describe('unlocking', () => {
     expect(contentDependencies({ kind: 'subclass', payload: payload('x', { class: `campaign:${SUBCLASS}@3` }) })).toEqual([SUBCLASS]);
     expect(contentDependencies({ kind: 'subclass', payload: payload('x', { class: 'fighter' }) })).toEqual([]);
     expect(contentDependencies({ kind: 'background', payload: payload('x', { feat: { feat: `campaign:${FEAT}@1` } }) })).toEqual([FEAT]);
+    // A feat choice unlocks every listed campaign feat
+    expect(contentDependencies({ kind: 'background', payload: payload('x', { featChoice: { feats: ['alert', `campaign:${FEAT}@1`], category: 'general' } }) })).toEqual([FEAT]);
     const gear = {
       feat: { feat: 'alert' },
       tools: { fixed: ['thieves-tools', `campaign:${HIDDEN}@2`], choices: [] },

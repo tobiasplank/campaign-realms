@@ -20,6 +20,7 @@ import {
   sameLine,
   sumLines,
   toStoredChange,
+  type GiftRef,
   type Holdings,
   type CountedChange,
   type InventoryChange,
@@ -195,6 +196,28 @@ export const openTrades = (entries: readonly OpenedEntry[], characterId: string,
 export const openOffers = (entries: readonly OpenedEntry[], characterId: string, book: CurrencyBook): OpenedEntry[] =>
   openTrades(entries, characterId, book).filter((opened) => !opened.change.offers);
 
+/** Bookings of the same gift of the same character that weren't declined, the first one written first */
+export function giftBookings(characterId: string, gift: GiftRef, all: readonly OpenedEntry[]): OpenedEntry[] {
+  return all
+    .filter(
+      ({ entry, change }) =>
+        entry.characterId === characterId &&
+        entry.status === 'applied' &&
+        entry.checkState !== 'declined' &&
+        change.kind === 'gift' &&
+        change.gift?.key === gift.key &&
+        change.gift.level === gift.level,
+    )
+    .sort((a, b) => a.entry.createdAt.localeCompare(b.entry.createdAt) || a.entry.id.localeCompare(b.entry.id));
+}
+
+function firstGiftBooking(opened: OpenedEntry, all: readonly OpenedEntry[]): boolean {
+  const { entry, change } = opened;
+  if (!entry.characterId || !change.gift) return false;
+  const first = giftBookings(entry.characterId, change.gift, [...all.filter((other) => other.entry.id !== entry.id), opened])[0];
+  return first?.entry.id === entry.id;
+}
+
 /**
  * Whether an opened entry may count once applied: allowed for its author, and
  * matching its storage side. With `conditions` (the campaign's item condition
@@ -204,6 +227,8 @@ export function entryValid(opened: OpenedEntry, all: readonly OpenedEntry[], boo
   const { entry, change } = opened;
   if (!changeAllowed(change, entry.authorRole, book)) return false;
   if (conditions !== undefined && change.kind === 'condition' && entry.authorRole !== 'dm' && !conditionMoveAllowed(change, conditions, entry.decidedBy !== null)) return false;
+  // A gift counts once per key and level: only the first booking that wasn't declined (phase M6)
+  if (change.kind === 'gift' && change.gift) return firstGiftBooking(opened, all);
   // Both sides of a trade list the same lines and come from the same author (when the reader sees both)
   if (change.kind === 'trade') {
     const other = tradeSideOf(opened, all);
@@ -337,6 +362,20 @@ export async function recordOwnUse(campaignId: string, keys: CampaignKeys, ident
   const body: InventoryWrite = { use: entry };
   const result = await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, looseObject({}, { ids: arr(str) }));
   return result.ids?.[0] ?? null;
+}
+
+/**
+ * The owner books a gift of a homebrew grant (phase M6): coins and items
+ * the approved build owes for a level. It waits until a DM browser checked
+ * it (`processTransferChecks`).
+ */
+export async function recordOwnGift(campaignId: string, keys: CampaignKeys, identity: Identity, draft: ChangeDraft & { gift: GiftRef }): Promise<void> {
+  if (!draft.characterId) throw new InventoryError(400, 'invalid-change');
+  const recipients: Recipients = { members: {}, owners: { [draft.characterId]: { id: identity.userId, publicKeys: identity.publicKeys } } };
+  const entry = await sealDraft(campaignId, keys, identity, recipients, { ...draft, kind: 'gift' });
+  if (!('characterId' in entry)) throw new InventoryError(400, 'invalid-change');
+  const body: InventoryWrite = { gift: entry };
+  await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, looseObject({}, { ids: arr(str) }));
 }
 
 /**

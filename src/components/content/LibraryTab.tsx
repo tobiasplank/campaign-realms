@@ -50,6 +50,7 @@ const CREATE_ICONS: Record<WizardKind, IconName> = {
   species: 'trees',
   background: 'scroll-text',
   feat: 'sparkles',
+  language: 'languages',
 };
 
 /** Wizard kind that edits a library kind (monsters are campaign creatures) */

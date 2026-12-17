@@ -106,6 +106,13 @@ export type PublicEvent =
   | { t: 'resolve'; attack: number; target?: string; outcome: AttackOutcome; amount: number; override?: true }
   /** The damage of an attack rolled after its hit (G4); dice doubled on a Critical Hit */
   | { t: 'dmg'; attack: number; target: string; damage: RolledDice }
+  /**
+   * A homebrew re-roll (plan 20261215_plan_homebrew_mechanics_and_reserve.md,
+   * M9): `pid` uses its trait on the attack's d20 (its own attack, or an
+   * attack against it) or on its own save (`target` is the saver); `die` is
+   * the new d20, `keep` the one that counts by the trait's rule
+   */
+  | RerollEvent
   /** A condition on or off (phase P6d); for player characters it is booked into the sheet */
   | { t: 'cond'; pid: string; condition: ToggleCondition; on: boolean }
   /** Concentration starts or ends */
@@ -127,6 +134,16 @@ export type PublicEvent =
   /** `result`: how the fight ended, when the DM chose it (phase E4) */
   /** `xp`: Experience Points of the defeated opponents, computed by the ending DM's browser for the end screen (plan G7) */
   | { t: 'end'; result?: EncounterResult; xp?: number };
+
+export const REROLL_KEEPS_IN_EVENTS = ['new', 'old'] as const;
+export interface RerollEvent {
+  t: 'reroll';
+  attack: number;
+  target: string;
+  pid: string;
+  die: number;
+  keep: (typeof REROLL_KEEPS_IN_EVENTS)[number];
+}
 
 export interface MoveEvent {
   t: 'move';
@@ -912,6 +929,10 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
       const damage = parseRolled(value.damage) ?? parseRolled(value.damage, 2);
       return damage ? { t: 'dmg', attack: value.attack, target: value.target, damage } : null;
     }
+    case 'reroll':
+      if (!only(value, ['t', 'attack', 'target', 'pid', 'die', 'keep']) || !isInt(value.attack, 1, 1_000_000) || !isPid(value.target) || !isPid(value.pid) || !isInt(value.die, 1, 20)) return null;
+      if (!(REROLL_KEEPS_IN_EVENTS as readonly unknown[]).includes(value.keep)) return null;
+      return { t: 'reroll', attack: value.attack, target: value.target, pid: value.pid, die: value.die, keep: value.keep as RerollEvent['keep'] };
     case 'chase':
       return only(value, ['t', 'quarry', 'lead', 'strainFrom']) && (PURSUIT_QUARRIES as readonly unknown[]).includes(value.quarry) && isLead(value.lead) && isStrainFrom(value.strainFrom)
         ? { t: 'chase', quarry: value.quarry as PursuitQuarry, lead: value.lead, strainFrom: value.strainFrom }

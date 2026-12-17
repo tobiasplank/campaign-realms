@@ -16,6 +16,8 @@ export interface ToastDetail {
   durationMs: number;
   /** Takes the action back (button "Undo"); only for live toasts, never queued */
   undo?: () => void | Promise<void>;
+  /** Another action with its own (translated) label, e.g. a re-roll (M9); runs once and closes the toast */
+  action?: { label: string; run: () => void };
 }
 
 export const TOAST_EVENT = 'realm:toast';
@@ -52,6 +54,12 @@ const UNDO_DURATION = 10_000;
 export function showUndoToast(message: string, undo: () => void | Promise<void>, tone: AlertTone = 'success'): void {
   if (typeof window === 'undefined' || !message) return;
   window.dispatchEvent(new CustomEvent<ToastDetail>(TOAST_EVENT, { detail: { ...detailFor(message, tone, UNDO_DURATION), undo } }));
+}
+
+/** Feedback with one follow-up action (button `label`); the toast stays as long as an undo toast */
+export function showActionToast(message: string, action: { label: string; run: () => void }, tone: AlertTone = 'success'): void {
+  if (typeof window === 'undefined' || !message) return;
+  window.dispatchEvent(new CustomEvent<ToastDetail>(TOAST_EVENT, { detail: { ...detailFor(message, tone, UNDO_DURATION), action } }));
 }
 
 /** Shows the toast on the next page load (e.g. after a redirect). */
@@ -101,7 +109,7 @@ export function initToaster(root: HTMLElement, template: HTMLTemplateElement): v
     else window.setTimeout(() => toast.remove(), 200);
   };
 
-  const render = ({ message, tone, durationMs, undo }: ToastDetail) => {
+  const render = ({ message, tone, durationMs, undo, action }: ToastDetail) => {
     const fragment = template.content.cloneNode(true) as DocumentFragment;
     const toast = fragment.firstElementChild as HTMLElement | null;
     if (!toast) return;
@@ -138,6 +146,16 @@ export function initToaster(root: HTMLElement, template: HTMLTemplateElement): v
           remove(toast);
           showToast(root.dataset.undoFailedLabel ?? '', 'danger');
         }
+      });
+    }
+
+    const actionButton = toast.querySelector<HTMLButtonElement>('[data-toast-action]');
+    if (actionButton && action) {
+      actionButton.hidden = false;
+      actionButton.textContent = action.label;
+      actionButton.addEventListener('click', () => {
+        remove(toast);
+        action.run();
       });
     }
 

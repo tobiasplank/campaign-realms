@@ -85,6 +85,7 @@ export type InventoryWrite =
   | { exchange: CharacterEntryWrite }
   /** The owner uses up consumables of their own character */
   | { use: CharacterEntryWrite }
+  | { gift: CharacterEntryWrite }
   /** The owner takes back an own entry of the last minutes (undo from the toast) */
   | { undo: string }
   /** Between a party storage and member characters */

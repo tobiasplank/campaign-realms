@@ -468,7 +468,7 @@ export function StepBackground(props: StepProps) {
       <WizardStepHeader title={t.originStep.title} description={t.originStep.text} />
       <div role="radiogroup" aria-label={t.originStep.title} className="grid gap-3 sm:grid-cols-2">
         {content.list('background').map((entry) => {
-          const feat = labels.entry('feat', content.resolve('feat', entry.data.feat.feat));
+          const feat = labels.backgroundFeat(entry.data);
           const skills = entry.data.skills.map(labels.skill).join(', ');
           const tools = entry.data.tools.fixed.map((tool) => labels.entry('item', content.resolve('item', tool))).join(', ');
           return (
@@ -478,7 +478,7 @@ export function StepBackground(props: StepProps) {
                 checked={data.build.background === entry.ref}
                 onSelect={() => select(entry.ref)}
                 hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
-                description={formatMessage(t.originStep.feat, { feat })}
+                description={feat}
               >
                 <span className="block text-2xs text-fg-faint">
                   {formatMessage(t.originStep.abilities, { abilities: entry.data.abilityScores.map(labels.abilityShort).join(', ') })}

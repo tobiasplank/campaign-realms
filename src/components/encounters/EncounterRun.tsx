@@ -28,6 +28,7 @@ import { scrollBehavior } from '../../lib/ui/motion';
 import { lastRecordSeq, reactionTriggers } from '../../lib/encounters/reactions';
 import { playerView, unveilEvent } from '../../lib/encounters/conceal';
 import ActionResult from './ActionResult';
+import RerollOffers from './RerollOffers';
 import TurnSheetParts from './TurnSheetParts';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
 import { attacksPerAction } from '../../lib/play/attacks';
@@ -924,6 +925,20 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
             </div>
           ))}
         </section>
+      )}
+
+      {!isDm && !state.ended && !lobby && !chasing && ownInFight.length > 0 && (
+        <RerollOffers
+          dictionary={dictionary}
+          lang={lang}
+          records={state.attacks}
+          combatants={state.combatants}
+          mine={mine}
+          pcSheets={pcSheets}
+          ownPlay={ownPlay}
+          busy={busy !== null}
+          onSend={(event) => send('reroll', [{ scope: 'all', event }])}
+        />
       )}
 
       {!isDm && !myTurn && !state.ended && !lobby && !chasing && ownInFight.length > 0 && state.combatants.length > 1 && (

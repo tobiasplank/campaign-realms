@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addLedgerEntry,
+  addXpGift,
   advancementWaiting,
   emptyLedger,
   entryForRequest,
@@ -145,5 +146,27 @@ describe('advancementWaiting', () => {
     const trusted = { advancement: 'xp', playerAdvancement: 'trusted' } as const;
     expect(advancementWaiting(emptyLedger(), hero, 1, [request(1, { amount: 100 })], trusted)).toBe(false);
     expect(advancementWaiting(emptyLedger(), hero, 1, [request(1, { amount: 300 })], trusted)).toBe(true);
+  });
+});
+
+describe('XP gifts (phase M6)', () => {
+  const gift = 'feat.test-tome.gift.gift@3';
+
+  it('adds a gift once per character and level, also on a retry', () => {
+    const once = addXpGift(emptyLedger(), hero, gift, entry({ amount: 50 }), () => 900);
+    expect(once.characters[hero].xp).toBe(950);
+    expect(once.gifts).toEqual({ [hero]: [gift] });
+    expect(addXpGift(once, hero, gift, entry({ id: id(101), amount: 50 }))).toBe(once);
+    // Other entries keep the booked gifts
+    expect(addLedgerEntry(once, entry({ id: id(102), amount: 10 })).gifts).toEqual({ [hero]: [gift] });
+  });
+
+  it('parses ledgers with and without booked gifts and rejects bad ones', () => {
+    const stored = addXpGift(emptyLedger(), hero, gift, entry({ amount: 50 }));
+    expect(parseAdvancementLedger(JSON.parse(JSON.stringify(stored)))).toEqual({ ok: true, value: stored });
+    expect(parseAdvancementLedger(emptyLedger()).ok).toBe(true);
+    expect(parseAdvancementLedger({ ...stored, gifts: { [hero]: ['no level'] } }).ok).toBe(false);
+    expect(parseAdvancementLedger({ ...stored, gifts: { 'not-a-uuid': [gift] } }).ok).toBe(false);
+    expect(parseAdvancementLedger({ ...stored, extra: 1 }).ok).toBe(false);
   });
 });

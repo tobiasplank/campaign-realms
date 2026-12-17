@@ -228,24 +228,45 @@ export default function CharacterCards({ lang, userId, records: initialRecords, 
       .catch((err) => console.error('[characters] Reloading characters failed:', err));
   }, { throttleMs: 1500 });
   const byId = new Map(campaigns.map((campaign) => [campaign.id, campaign]));
+  // Characters a DM role parked in reserve are grouped by campaign, so they don't read as their own characters
+  const reserveCampaigns = [...new Set(records.flatMap((record) => (record.reserveCampaignId ? [record.reserveCampaignId] : [])))];
+  const reserveHeading = (campaignId: string) => {
+    const title = byId.get(campaignId)?.title;
+    return title ? formatMessage(dictionary.characters.handover.reserveOf, { campaign: title }) : dictionary.characters.handover.reserveGroup;
+  };
+  const grid = (list: CharacterRecord[], identity: Identity) => (
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      {list.map((record) => (
+        <CharacterCard
+          key={record.id}
+          record={record}
+          identity={identity}
+          campaign={record.campaignId ? (byId.get(record.campaignId) ?? null) : null}
+          campaigns={campaigns}
+          dictionary={dictionary}
+          onMessage={setMessage}
+        />
+      ))}
+    </div>
+  );
   return (
     <IdentityGate userId={userId} labels={dictionary.identity} compact>
       {(identity) => (
         <div className="space-y-4">
           {message && <Alert tone={message.tone}>{message.text}</Alert>}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {records.map((record) => (
-              <CharacterCard
-                key={record.id}
-                record={record}
-                identity={identity}
-                campaign={record.campaignId ? (byId.get(record.campaignId) ?? null) : null}
-                campaigns={campaigns}
-                dictionary={dictionary}
-                onMessage={setMessage}
-              />
-            ))}
-          </div>
+          {grid(records.filter((record) => !record.reserveCampaignId), identity)}
+          {reserveCampaigns.map((campaignId) => (
+            <section key={campaignId} className="space-y-3">
+              <h2 className="flex items-center gap-2 font-serif text-lg font-bold text-heading">
+                <Icon name="reserve" className="text-gold" />
+                {reserveHeading(campaignId)}
+              </h2>
+              {grid(
+                records.filter((record) => record.reserveCampaignId === campaignId),
+                identity,
+              )}
+            </section>
+          ))}
         </div>
       )}
     </IdentityGate>

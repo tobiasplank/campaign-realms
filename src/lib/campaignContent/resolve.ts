@@ -13,11 +13,11 @@ import type { CampaignContentKind, CampaignContentVisibility } from '../../types
 import type { EntryPayload, RulesetManifest } from './payload';
 
 /** Kinds of the effective content: SRD kinds (creatures count as monsters) and commoners */
-export const LIBRARY_KINDS = ['class', 'subclass', 'species', 'background', 'feat', 'spell', 'item', 'monster', 'commoner'] as const;
+export const LIBRARY_KINDS = ['class', 'subclass', 'species', 'background', 'feat', 'spell', 'item', 'language', 'monster', 'commoner'] as const;
 export type LibraryKind = (typeof LIBRARY_KINDS)[number];
 
 /** Kinds of SRD entries a campaign can remove or override */
-export const SRD_LIBRARY_KINDS = ['class', 'subclass', 'species', 'background', 'feat', 'spell', 'item', 'monster'] as const satisfies readonly (LibraryKind &
+export const SRD_LIBRARY_KINDS = ['class', 'subclass', 'species', 'background', 'feat', 'spell', 'item', 'language', 'monster'] as const satisfies readonly (LibraryKind &
   ContentKind)[];
 export type SrdLibraryKind = (typeof SRD_LIBRARY_KINDS)[number];
 

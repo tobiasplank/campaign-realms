@@ -59,7 +59,8 @@ interface ComboProps {
   dictionary: TranslationDictionary;
 }
 
-function Combo({ label, options, value, onChange, max, choices, dictionary }: ComboProps) {
+/** An item or group picker with the wizard's search texts */
+export function Combo({ label, options, value, onChange, max, choices, dictionary }: ComboProps) {
   const t = dictionary.contentWizard.creature;
   return (
     <ComboboxField

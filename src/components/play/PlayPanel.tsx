@@ -38,6 +38,7 @@ import {
   spendHitDice,
   spentHitDice,
   spentUses,
+  spendUseForTempHp,
   type CharacterPlayState,
   type PlayLimits,
   type PlayResource,
@@ -674,13 +675,15 @@ export function ClassResources({
 }) {
   const t = dictionary.characters.play;
   const uses = visible ? limits.uses.filter((use) => visible(use.key)) : limits.uses;
+  // Homebrew traits that give temporary hit points for a use (plan 20261215_plan_homebrew_mechanics_and_reserve.md, M3)
+  const tempHpFor = (key: string) => limits.useTempHp?.find((entry) => entry.use === key)?.amount ?? 0;
   if (uses.length === 0) return null;
   return (
     <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {uses.map((use) => {
         const name = labels.text(use.name) || use.key;
         return (
-          <li key={use.key} className="realm-tile realm-info-scope flex items-center gap-3 p-3">
+          <li key={use.key} className="realm-tile realm-info-scope flex flex-wrap items-center gap-3 p-3">
             <span className="min-w-0 flex-1 text-xs">
               <span className="inline-flex items-center text-fg font-semibold">
                 {onDetails && <InfoDot label={formatMessage(dictionary.characters.info.details, { name })} onClick={() => onDetails(use)} className="realm-info-dot--inline" />}
@@ -689,6 +692,21 @@ export function ClassResources({
               {note?.(use.key)}
               <span className="block text-2xs text-fg-muted">{rechargeLabel(use.recharge, t)}</span>
             </span>
+            {tempHpFor(use.key) > 0 && (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                icon="heart"
+                disabled={spendUseForTempHp(state, limits, use.key) === null}
+                onClick={() => {
+                  const next = spendUseForTempHp(state, limits, use.key);
+                  if (next) onChange(next);
+                }}
+              >
+                {formatMessage(t.spendUseForTempHp, { amount: tempHpFor(use.key) })}
+              </Button>
+            )}
             <SegmentRing name={name} count={use.max} spent={spentUses(state, use.key)} onSpent={(spent) => onChange(setSpentUses(state, limits, use.key, spent))} t={t} />
           </li>
         );

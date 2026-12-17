@@ -21,57 +21,28 @@ import {
   gearProblem,
   HIT_DICE,
   incompleteFeature,
+  MAX_DIALECTS,
   parseLevels,
   type BackgroundForm,
   type ClassForm,
   type FeatForm,
   type FeatureForm,
+  type LanguageForm,
   type SpeciesForm,
   type SubclassForm,
   type SlotTable,
 } from '../../../lib/campaignContent/optionDrafts';
 import { gearProblemText, ToolProficiencyFields, type GearChoices } from './GearFields';
 import { compareLabels } from '../../../lib/ui/collate';
+import CheckboxGroup from './CheckboxGroup';
+import GrantEditor, { type GiftChoices } from './GrantEditor';
+import { grantProblem, traitChoiceProblem } from '../../../lib/campaignContent/grantDrafts';
+import TraitChoiceFields from './TraitChoiceFields';
 
 interface FieldsProps<T> {
   form: T;
   onChange: (patch: Partial<T>) => void;
   dictionary: TranslationDictionary;
-}
-
-/** Checkboxes for a subset of a fixed list */
-function CheckboxGroup<T extends string>({
-  legend,
-  hint,
-  values,
-  options,
-  onChange,
-  columns = 3,
-}: {
-  legend: string;
-  hint?: string;
-  values: readonly T[];
-  options: readonly { value: T; label: string }[];
-  onChange: (values: T[]) => void;
-  columns?: 2 | 3;
-}) {
-  const order = options.map((option) => option.value);
-  return (
-    <fieldset className="space-y-2">
-      <legend className="text-sm font-medium text-fg">{legend}</legend>
-      {hint && <p className="text-2xs text-fg-faint">{hint}</p>}
-      <div className={`grid gap-2 grid-cols-2 ${columns === 3 ? 'sm:grid-cols-3' : ''}`}>
-        {options.map((option) => (
-          <Checkbox
-            key={option.value}
-            checked={values.includes(option.value)}
-            label={option.label}
-            onChange={(on) => onChange(order.filter((value) => (value === option.value ? on : values.includes(value))))}
-          />
-        ))}
-      </div>
-    </fieldset>
-  );
 }
 
 /** Text field for a list of levels ("4, 8, 12"); keeps the typed text until it is valid */
@@ -114,10 +85,16 @@ interface FeatureListProps {
   features: FeatureForm[];
   onChange: (features: FeatureForm[]) => void;
   levelMode: LevelMode;
+  /** Language of the form: shows the mechanics editor (homebrew feats and species, plan M3) */
+  grantLang?: string;
+  /** Species traits: each trait may offer options to choose from (plan M4) */
+  traitOptions?: boolean;
+  /** The campaign's coins and items, for gifts (plan M6) */
+  gifts?: GiftChoices;
   dictionary: TranslationDictionary;
 }
 
-export function FeatureListFields({ features, onChange, levelMode, dictionary }: FeatureListProps) {
+export function FeatureListFields({ features, onChange, levelMode, grantLang, traitOptions, gifts, dictionary }: FeatureListProps) {
   const t = dictionary.contentWizard.features;
   const set = (index: number, patch: Partial<FeatureForm>) => onChange(features.map((feature, at) => (at === index ? { ...feature, ...patch } : feature)));
   const move = (index: number, by: number) => {
@@ -129,7 +106,7 @@ export function FeatureListFields({ features, onChange, levelMode, dictionary }:
   const firstLevel = levelMode.type === 'select' ? (levelMode.levels[0] ?? 1) : 1;
   return (
     <div className="space-y-4">
-      <p className="text-2xs text-fg-faint">{t.newHint}</p>
+      <p className="text-2xs text-fg-faint">{grantLang ? t.newHintMechanics : t.newHint}</p>
       {features.length === 0 && <p className="text-xs text-fg-muted">{t.empty}</p>}
       <ol className="space-y-3">
         {features.map((feature, index) => (
@@ -152,7 +129,19 @@ export function FeatureListFields({ features, onChange, levelMode, dictionary }:
               )}
             </div>
             <TextField label={t.text} value={feature.text} onChange={(text) => set(index, { text })} rows={5} maxLength={20000} hint={index === 0 ? dictionary.contentWizard.fields.descriptionHint : undefined} />
-            {feature.grants && feature.grants.length > 0 && (
+            {grantLang && (
+              <GrantEditor
+                grants={feature.grants ?? []}
+                onChange={(grants) => set(index, { grants: grants.length > 0 ? grants : undefined })}
+                lang={grantLang}
+                dictionary={dictionary}
+                gifts={gifts}
+              />
+            )}
+            {grantLang && traitOptions && (
+              <TraitChoiceFields choice={feature.choice} onChange={(choice) => set(index, { choice })} lang={grantLang} dictionary={dictionary} gifts={gifts} />
+            )}
+            {!grantLang && feature.grants && feature.grants.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
                 <Tag variant="gold">{t.mechanics}</Tag>
                 <span className="text-2xs text-fg-muted">{t.mechanicsHint}</span>
@@ -177,6 +166,18 @@ export function FeatureListFields({ features, onChange, levelMode, dictionary }:
       </Button>
     </div>
   );
+}
+
+/** Problems of the mechanics of a feature list, translated; null when they can be saved */
+export function featureGrantProblem(features: readonly FeatureForm[], lang: string, dictionary: TranslationDictionary): string | null {
+  for (const feature of features) {
+    const problem = grantProblem(feature.grants ?? [], lang);
+    if (problem) return dictionary.contentWizard.grants.problems[problem];
+    const options = traitChoiceProblem(feature.choice, lang);
+    if (options === 'optionNames') return dictionary.contentWizard.traitOptions.names;
+    if (options) return dictionary.contentWizard.grants.problems[options];
+  }
+  return null;
 }
 
 /** Problems of a feature list, translated; null when it can be saved */
@@ -398,7 +399,6 @@ export function SpeciesFields({ form, onChange, dictionary }: FieldsProps<Specie
         <NumberField label={t.darkvision} value={form.darkvision} min={0} max={300} optional onChange={(darkvision) => onChange({ darkvision })} />
       </div>
       <CheckboxGroup legend={t.sizes} values={form.sizes} options={SIZES.map((value) => ({ value, label: dictionary.rules.sizes[value] }))} onChange={(sizes) => onChange({ sizes })} />
-      {form.kept.options && <Alert tone="info">{t.keptOptions}</Alert>}
     </div>
   );
 }
@@ -420,9 +420,21 @@ export interface FeatChoice {
   variants: readonly { key: string; label: string }[] | null;
 }
 
-export function BackgroundFields({ form, onChange, dictionary, feats }: FieldsProps<BackgroundForm> & { feats: readonly FeatChoice[] }) {
+export function BackgroundFields({ form, onChange, dictionary, feats, choiceFeats, choice = true }: FieldsProps<BackgroundForm> & {
+  feats: readonly FeatChoice[];
+  /** Every feat a choice may list (any category) */
+  choiceFeats?: readonly FeatChoice[];
+  /** SRD backgrounds keep a fixed feat */
+  choice?: boolean;
+}) {
   const t = dictionary.contentWizard.background;
-  const feat = feats.find((choice) => choice.value === form.feat);
+  const feat = feats.find((entry) => entry.value === form.feat);
+  // Listed feats the lists no longer offer (removed from the campaign) stay visible so they can be taken off
+  const offered = choiceFeats ?? feats;
+  const listable = [
+    ...[...offered].sort((a, b) => compareLabels(a.label, b.label)),
+    ...form.choiceFeats.filter((ref) => !offered.some((entry) => entry.value === ref)).map((ref) => ({ value: ref, label: t.unavailableFeat })),
+  ];
   return (
     <div className="space-y-5">
       <CheckboxGroup<Ability>
@@ -432,22 +444,45 @@ export function BackgroundFields({ form, onChange, dictionary, feats }: FieldsPr
         options={abilityOptions(dictionary)}
         onChange={(abilityScores) => onChange({ abilityScores })}
       />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <SelectField
-          label={t.feat}
-          value={form.feat}
-          options={feats.some((choice) => choice.value === form.feat) ? feats : [{ value: form.feat, label: form.feat }, ...feats]}
-          onChange={(value) => onChange({ feat: value, featVariant: null })}
+      {choice && (
+        <SegmentedControl<BackgroundForm['featMode']>
+          label={t.featMode}
+          value={form.featMode}
+          options={[
+            { value: 'fixed', label: t.featModes.fixed },
+            { value: 'choice', label: t.featModes.choice },
+          ]}
+          onChange={(featMode) => onChange({ featMode })}
         />
-        {feat?.variants && feat.variants.length > 0 && (
+      )}
+      {form.featMode === 'fixed' || !choice ? (
+        <div className="grid gap-4 sm:grid-cols-2">
           <SelectField
-            label={t.featVariant}
-            value={form.featVariant ?? ''}
-            options={[{ value: '', label: '' }, ...feat.variants.map((variant) => ({ value: variant.key, label: variant.label }))]}
-            onChange={(value) => onChange({ featVariant: value || null })}
+            label={t.feat}
+            value={form.feat}
+            options={feats.some((entry) => entry.value === form.feat) ? feats : [{ value: form.feat, label: form.feat }, ...feats]}
+            onChange={(value) => onChange({ feat: value, featVariant: null })}
           />
-        )}
-      </div>
+          {feat?.variants && feat.variants.length > 0 && (
+            <SelectField
+              label={t.featVariant}
+              value={form.featVariant ?? ''}
+              options={[{ value: '', label: '' }, ...feat.variants.map((variant) => ({ value: variant.key, label: variant.label }))]}
+              onChange={(value) => onChange({ featVariant: value || null })}
+            />
+          )}
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <CheckboxGroup legend={t.choiceFeats} hint={t.choiceFeatsHint} values={form.choiceFeats} options={listable} onChange={(choiceFeats) => onChange({ choiceFeats })} />
+          <SelectField
+            label={t.choiceCategory}
+            value={form.choiceCategory ?? ''}
+            options={[{ value: '', label: t.noCategory }, ...FEAT_CATEGORIES.map((category) => ({ value: category, label: dictionary.contentWizard.feat.categories[category] }))]}
+            onChange={(value) => onChange({ choiceCategory: FEAT_CATEGORIES.find((category) => category === value) ?? null })}
+          />
+        </div>
+      )}
       <CheckboxGroup legend={t.skills} values={form.skills} options={skillOptions(dictionary)} onChange={(skills) => onChange({ skills })} />
     </div>
   );
@@ -457,7 +492,8 @@ export function backgroundProblem(form: BackgroundForm, dictionary: TranslationD
   const t = dictionary.contentWizard.background;
   if (form.abilityScores.length !== 3) return t.abilityScoresInvalid;
   if (form.skills.length === 0) return t.skillsRequired;
-  const feat = feats.find((choice) => choice.value === form.feat);
+  if (form.featMode === 'choice') return form.choiceFeats.length === 0 && !form.choiceCategory ? t.choiceEmpty : null;
+  const feat = feats.find((entry) => entry.value === form.feat);
   if (feat?.variants && feat.variants.length > 0 && !feat.variants.some((variant) => variant.key === form.featVariant)) return t.featVariantRequired;
   return null;
 }
@@ -485,6 +521,51 @@ export function FeatFields({ form, onChange, dictionary }: FieldsProps<FeatForm>
         <NumberField label={t.prerequisiteScore} value={form.prerequisiteScore} min={1} max={30} optional onChange={(prerequisiteScore) => onChange({ prerequisiteScore })} />
       )}
       {(form.kept.grants || form.kept.variants) && <Alert tone="info">{t.keptMechanics}</Alert>}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Languages (plan M7)
+// ---------------------------------------------------------------------------
+
+export function LanguageFields({ form, onChange, dictionary }: FieldsProps<LanguageForm>) {
+  const t = dictionary.contentWizard.language;
+  const setDialect = (index: number, name: string) => onChange({ dialects: form.dialects.map((dialect, at) => (at === index ? name : dialect)) });
+  return (
+    <div className="space-y-5">
+      <SelectField
+        label={t.rarity}
+        value={form.rarity}
+        options={(['standard', 'rare'] as const).map((value) => ({ value, label: t.rarities[value] }))}
+        onChange={(rarity) => onChange({ rarity })}
+        hint={t.rarityHint}
+      />
+      <TextField label={t.script} hint={t.scriptHint} value={form.script} maxLength={500} onChange={(script) => onChange({ script })} />
+      <fieldset className="space-y-3">
+        <legend className="text-sm font-medium text-fg">{t.dialects}</legend>
+        <p className="text-2xs text-fg-faint">{t.dialectsHint}</p>
+        {form.dialects.map((dialect, index) => (
+          <div key={index} className="flex flex-wrap items-end gap-2">
+            <div className="min-w-0 flex-1">
+              <TextField label={formatMessage(t.dialect, { number: index + 1 })} value={dialect} maxLength={120} onChange={(name) => setDialect(index, name)} />
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              icon="trash"
+              aria-label={formatMessage(t.removeDialect, { number: index + 1 })}
+              onClick={() => onChange({ dialects: form.dialects.filter((_, at) => at !== index) })}
+            />
+          </div>
+        ))}
+        {form.dialects.length < MAX_DIALECTS && (
+          <Button type="button" size="sm" variant="secondary" icon="plus" onClick={() => onChange({ dialects: [...form.dialects, ''] })}>
+            {t.addDialect}
+          </Button>
+        )}
+      </fieldset>
     </div>
   );
 }

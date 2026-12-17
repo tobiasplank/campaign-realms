@@ -114,6 +114,7 @@ const INDEX_TABLES = [
   ['feat', 'feats', ', category'],
   ['spell', 'spells', ', level, school'],
   ['item', 'items', ', category'],
+  ['language', 'languages', ''],
   ['monster', 'monsters', ', challenge_rating'],
 ] as const satisfies readonly (readonly [SrdLibraryKind, string, string])[];
 

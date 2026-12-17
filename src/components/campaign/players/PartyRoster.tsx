@@ -14,6 +14,7 @@ import Icon from '../../base/Icon';
 import SelectField from '../../base/SelectField';
 import Tag from '../../base/Tag';
 import ActionMenu, { type ActionMenuItem } from '../../base/ActionMenu';
+import HandoverDialog, { changeReserve } from '../../character/HandoverDialog';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
@@ -76,6 +77,8 @@ interface PartyRosterProps {
   sources: ContentSource[];
   /** Which parties to show; new parties get this cast */
   cast: PartyCast;
+  /** Reloads the characters after a handover or a reserve change */
+  onChanged: () => void;
   dictionary: TranslationDictionary;
 }
 
@@ -118,6 +121,8 @@ export default function PartyRoster(props: PartyRosterProps) {
   const [busy, setBusy] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<Confirmation | null>(null);
   /** Open inline panel: party form, add characters, assign parties */
+  const [handingOver, setHandingOver] = useState<string | null>(null);
+  const h = dictionary.characters.handover;
   const [panel, setPanel] = useState<{ kind: 'create' } | { kind: 'edit' | 'add'; partyId: string } | { kind: 'assign'; characterId: string } | null>(null);
 
   const byId = new Map(records.map((record) => [record.id, record]));
@@ -222,6 +227,11 @@ export default function PartyRoster(props: PartyRosterProps) {
       );
       // Leaving the campaign needs the owner's grants handled; the character page does that
       if (record && !mine) items.push({ id: 'remove', label: t.removeFromCampaign, icon: 'log-out', tone: 'danger', href: campaignCharacterPath(props.campaignPublicId, record.publicId) });
+      // DM roles hand their own characters to players or park them in reserve
+      if (record && record.owner.id === props.userId && record.status === 'complete' && !record.handoverPending) {
+        items.push({ id: 'handover', label: h.menuHandOver, icon: 'user-check', onSelect: () => setHandingOver(record.id) });
+        items.push({ id: 'reserve', label: record.reserve ? h.menuUnreserve : h.menuReserve, icon: 'reserve', onSelect: () => void changeReserve(record.id, campaignId, !record.reserve, h, props.onChanged) });
+      }
     }
 
     return (
@@ -241,7 +251,7 @@ export default function PartyRoster(props: PartyRosterProps) {
                   // A hidden NPC shows nothing beyond being one
                   npc?.name ? (npc.controllerId ? formatMessage(t.playedBy, { player: props.memberNames.get(npc.controllerId) || t.unknownPlayer }) : dictionary.npcs.withDm) : null,
                 ]
-              : [card?.classLabel, card ? formatMessage(dictionary.characters.card.level, { level: card.level }) : null, record ? formatMessage(t.playedBy, { player: props.memberNames.get(record.owner.id) || t.unknownPlayer }) : null]
+              : [card?.classLabel, card ? formatMessage(dictionary.characters.card.level, { level: card.level }) : null, record ? (record.reserve ? h.reserveTag : formatMessage(t.playedBy, { player: props.memberNames.get(record.owner.id) || t.unknownPlayer })) : null]
             )
               .filter(Boolean)
               .join(' · ')}
@@ -429,6 +439,7 @@ export default function PartyRoster(props: PartyRosterProps) {
       {!parties.ready && !parties.failed && <Icon name="loader" className="animate-spin text-accent" />}
       {parties.ready && shown.length === 0 && <p className="text-sm text-fg-muted">{isDm ? t.noPartiesDm : p.noParties}</p>}
       {shown.length > 0 && <ul className="grid gap-4 xl:grid-cols-2">{shown.map(partyCard)}</ul>}
+      <HandoverDialog characterId={handingOver} onClose={() => setHandingOver(null)} identity={props.identity} campaignId={campaignId} onDone={props.onChanged} dictionary={dictionary} />
     </section>
   );
 }

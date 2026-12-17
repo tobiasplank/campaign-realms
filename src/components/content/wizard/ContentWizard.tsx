@@ -15,6 +15,7 @@
  * - Nothing is saved before the last step; payloads are checked with the
  *   strict parser first.
  */
+import { grantProblem } from '../../../lib/campaignContent/grantDrafts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
@@ -42,6 +43,8 @@ import {
   ClassSpellcastingFields,
   FeatFields,
   FeatureListFields,
+  LanguageFields,
+  featureGrantProblem,
   featureProblem,
   SpeciesFields,
   speciesProblem,
@@ -51,6 +54,7 @@ import {
 } from './OptionFields';
 import TemplatePicker, { fetchSrdTemplate, type SrdTemplate } from './TemplatePicker';
 import { gearChoices, gearProblemText, StartingEquipmentFields, ToolProficiencyFields } from './GearFields';
+import GrantEditor, { type GiftChoices } from './GrantEditor';
 import { blankDraft, draftData, isStashedDraftData, textOf, withData, type ContentDraft } from './draft';
 import { clearEditTarget, getEditTarget, setEditTarget, stashDraft, takeStashedDraft, type StashedDraft } from './handoff';
 import { statBlockChoices } from './statBlockRefs';
@@ -59,6 +63,9 @@ import { getTranslations, type Locale } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
+import { activeCoins, coinKey, defaultCurrencyBook, type CurrencyBook } from '../../../lib/campaign/currency';
+import { loadCurrencyBook } from '../../../lib/campaign/currencyStore';
+import { coinName, currencyName } from '../../campaign/currency/labels';
 import { loadConditionSettings } from '../../../lib/items/conditionStore';
 import { activeStages } from '../../../lib/items/conditions';
 import type { Identity } from '../../../lib/crypto/identity';
@@ -135,6 +142,8 @@ interface Session {
   resumeStep?: string;
   /** The campaign plays with item conditions (house rule): spells may carry a repair power */
   itemConditions: boolean;
+  /** The campaign's currencies, for gifts of feats and species (plan M6) */
+  currencyBook: CurrencyBook;
 }
 
 const KIND_ICONS: Record<WizardKind, IconName> = {
@@ -147,6 +156,7 @@ const KIND_ICONS: Record<WizardKind, IconName> = {
   species: 'trees',
   background: 'scroll-text',
   feat: 'sparkles',
+  language: 'languages',
 };
 
 /** Draft from an SRD template: name, description and the kind's form */
@@ -199,11 +209,14 @@ function withCreatedGear(stash: StashedDraft<ContentDraft>, ref: string | null, 
 
 async function openStored(props: ContentWizardProps, identity: Identity): Promise<LoadState> {
   const keys = await ensureCampaignKeys(props.campaignId, identity);
-  const [library, itemConditions] = await Promise.all([
+  const [library, itemConditions, currencyBook] = await Promise.all([
     loadCampaignLibrary(props.campaignId, keys, identity),
     loadConditionSettings(props.campaignId, keys, identity)
       .then((loaded) => activeStages(loaded.settings).length > 0)
       .catch(() => false),
+    loadCurrencyBook(props.campaignId, keys, identity)
+      .then((loaded) => loaded.book)
+      .catch(() => defaultCurrencyBook()),
   ]);
   const namesIn = (lang: string) => statBlockChoices(props.srd, props.srdLanguages, library, lang).names;
 
@@ -222,7 +235,7 @@ async function openStored(props: ContentWizardProps, identity: Identity): Promis
         console.error('[content] Loading the template failed:', err);
       }
     }
-    return { kind: 'ready', session: { kind, lang: props.lang, keys, library, itemConditions, stored: null, initial } };
+    return { kind: 'ready', session: { kind, lang: props.lang, keys, library, itemConditions, currencyBook, stored: null, initial } };
   }
 
   const id = getEditTarget(props.campaignId);
@@ -251,7 +264,7 @@ async function openStored(props: ContentWizardProps, identity: Identity): Promis
     };
     return {
       kind: 'ready',
-      session: { kind, lang, keys, library, itemConditions, stored: { lineageId: profile.payload.lineageId, main: profile.handle, gm: gm?.handle ?? null }, initial },
+      session: { kind, lang, keys, library, itemConditions, currencyBook, stored: { lineageId: profile.payload.lineageId, main: profile.handle, gm: gm?.handle ?? null }, initial },
     };
   }
 
@@ -262,7 +275,7 @@ async function openStored(props: ContentWizardProps, identity: Identity): Promis
     description: textOf(row.payload.description, lang),
     visibility: row.visibility,
   };
-  return { kind: 'ready', session: { kind, lang, keys, library, itemConditions, stored: { lineageId: row.payload.lineageId, main: row.handle, gm: null }, initial } };
+  return { kind: 'ready', session: { kind, lang, keys, library, itemConditions, currencyBook, stored: { lineageId: row.payload.lineageId, main: row.handle, gm: null }, initial } };
 }
 
 // ---------------------------------------------------------------------------
@@ -348,7 +361,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   };
   /** Changes one kind's form */
   const setForm =
-    <K extends 'creature' | 'commoner' | 'spell' | 'item' | 'class' | 'subclass' | 'species' | 'background' | 'feat'>(key: K) =>
+    <K extends 'creature' | 'commoner' | 'spell' | 'item' | 'class' | 'subclass' | 'species' | 'background' | 'feat' | 'language'>(key: K) =>
     (patch: Partial<ContentDraft[K]>) => {
       setNotice(null);
       setData((current) => ({ ...current, [key]: { ...current[key], ...patch } }));
@@ -428,18 +441,20 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   const subclassClass = useEntryData(library, 'class', kind === 'subclass' ? data.subclass.classRef || null : null);
   const subclassLevels = subclassClass ? subclassClass.subclassFeatureLevels : null;
 
-  const featChoices: FeatChoice[] = useMemo(
+  // Every feat of the campaign; fixed background feats are origin feats, a feat choice may list any
+  const allFeats: (FeatChoice & { origin: boolean })[] = useMemo(
     () => [
       ...srdOf('feat')
-        .filter((entry) => entry.facts.category === 'origin' && !excluded.has(srdKey('feat', entry.slug)))
-        .map((entry) => ({ value: entry.slug, label: name(entry), variants: null })),
+        .filter((entry) => !excluded.has(srdKey('feat', entry.slug)))
+        .map((entry) => ({ value: entry.slug, label: name(entry), variants: null, origin: entry.facts.category === 'origin' })),
       ...library.entries
-        .filter((entry) => entry.kind === 'feat' && !parseContentRef(entry.payload.lineageId) && parseContentData('feat', entry.payload.data)?.category === 'origin')
-        .map((entry) => ({ value: campaignRef(entry.handle), label: name(entry.payload), variants: null })),
+        .filter((entry) => entry.kind === 'feat' && !parseContentRef(entry.payload.lineageId))
+        .map((entry) => ({ value: campaignRef(entry.handle), label: name(entry.payload), variants: null, origin: parseContentData('feat', entry.payload.data)?.category === 'origin' })),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- labels only depend on the language; srdOf follows props.srd
     [props.srd, library, excluded, lang],
   );
+  const featChoices = useMemo(() => allFeats.filter((feat) => feat.origin), [allFeats]);
   const backgroundFeat = useEntryData(library, 'feat', kind === 'background' ? data.background.feat || null : null);
   const featsWithVariants: FeatChoice[] = featChoices.map((choice) =>
     choice.value === data.background.feat && backgroundFeat?.variants
@@ -607,6 +622,22 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   };
 
   const gear = useMemo(() => gearChoices(props.srd, library, refs), [props.srd, library, refs]);
+  const currencies = dictionary.currencies;
+  const gifts = useMemo<GiftChoices>(
+    () => ({
+      ...gear,
+      coins: session.currencyBook.currencies.flatMap((currency) =>
+        activeCoins(currency).map((coin) => ({
+          key: coinKey(currency.id, coin.id),
+          label:
+            session.currencyBook.currencies.length > 1
+              ? formatMessage(dictionary.contentWizard.grants.giftCoin, { coin: coinName(currency, coin, currencies), currency: currencyName(currency, currencies) })
+              : coinName(currency, coin, currencies),
+        })),
+      ),
+    }),
+    [gear, session.currencyBook, currencies, dictionary],
+  );
 
   const equipmentFields = (form: { tools: ToolsForm; equipment: EquipmentOptionForm[] }, onChange: (patch: { tools?: ToolsForm; equipment?: EquipmentOptionForm[] }) => void, withTools: boolean) => (
     <div className="space-y-6">
@@ -790,8 +821,8 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
       step(
         'traits',
         t.steps.traits,
-        <FeatureListFields features={data.species.traits} onChange={(traits) => setSpecies({ traits })} levelMode={{ type: 'single' }} dictionary={dictionary} />,
-        (draft) => featureProblem(draft.species.traits, dictionary),
+        <FeatureListFields features={data.species.traits} onChange={(traits) => setSpecies({ traits })} levelMode={{ type: 'single' }} grantLang={lang} traitOptions gifts={gifts} dictionary={dictionary} />,
+        (draft) => featureProblem(draft.species.traits, dictionary) ?? featureGrantProblem(draft.species.traits, lang, dictionary),
       ),
     );
   }
@@ -799,10 +830,14 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   if (kind === 'background') {
     const setBackground = setForm('background');
     steps.push(
-      basicsStep(<BackgroundFields form={data.background} onChange={setBackground} dictionary={dictionary} feats={featsWithVariants} />, (draft) =>
+      basicsStep(<BackgroundFields form={data.background} onChange={setBackground} dictionary={dictionary} feats={featsWithVariants} choiceFeats={allFeats} />, (draft) =>
         backgroundProblem(draft.background, dictionary, featsWithVariants),
       ),
       step('equipment', t.steps.toolsEquipment, equipmentFields(data.background, setBackground, true), (draft) => equipmentProblem(draft.background)),
+      step('grants', t.steps.grants, <GrantEditor grants={data.background.grants} onChange={(grants) => setBackground({ grants })} lang={lang} dictionary={dictionary} gifts={gifts} />, (draft) => {
+        const problem = grantProblem(draft.background.grants, lang);
+        return problem ? dictionary.contentWizard.grants.problems[problem] : null;
+      }),
     );
   }
 
@@ -813,10 +848,15 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
       step(
         'benefits',
         t.steps.benefits,
-        <FeatureListFields features={data.feat.benefits} onChange={(benefits) => setFeat({ benefits })} levelMode={{ type: 'none' }} dictionary={dictionary} />,
-        (draft) => featureProblem(draft.feat.benefits, dictionary),
+        <FeatureListFields features={data.feat.benefits} onChange={(benefits) => setFeat({ benefits })} levelMode={{ type: 'none' }} grantLang={lang} gifts={gifts} dictionary={dictionary} />,
+        (draft) => featureProblem(draft.feat.benefits, dictionary) ?? featureGrantProblem(draft.feat.benefits, lang, dictionary),
       ),
     );
+  }
+
+  if (kind === 'language') {
+    const setLanguage = setForm('language');
+    steps.push(basicsStep(<LanguageFields form={data.language} onChange={setLanguage} dictionary={dictionary} />));
   }
 
   // -------------------------------------------------------------------------
