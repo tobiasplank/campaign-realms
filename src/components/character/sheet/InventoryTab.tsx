@@ -30,6 +30,7 @@ import { averageOfDice } from '../../../lib/campaignContent/drafts';
 import { applyInventoryChanges, copperToCoins, type HeldItem, type TransferLine } from '../../../lib/campaign/inventory';
 import { useItemCareContext } from '../useItemCare';
 import RepairDrawer from './RepairDrawer';
+import ConditionSetPanel from './ConditionSetPanel';
 import { defaultCurrencyBook } from '../../../lib/campaign/currency';
 import CoinPurse, { ExchangeForm } from '../../campaign/currency/CoinPurse';
 import { itemsText } from '../../campaign/distribution/shared';
@@ -835,6 +836,15 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
                 </div>
               );
             })()}
+            {ledger?.dmChange &&
+              withStages &&
+              (() => {
+                const from = detail?.condition ?? defaultCondition;
+                const held = items.filter((entry) => 'ref' in entry && entry.ref === detailRef && (entry.condition ?? defaultCondition) === from).reduce((sum, entry) => sum + entry.quantity, 0);
+                return from && held > 0 ? (
+                  <ConditionSetPanel key={`${detailRef}|${from}`} itemRef={detailRef} itemName={labels.entry('item', detailRef)} from={from} held={held} stages={stages} ledger={ledger} dictionary={dictionary} onDone={close} />
+                ) : null;
+              })()}
             {equipment && attunedOf(detailRef) !== null && <AttunementPanel itemRef={detailRef} attuned={equipment.attuned} onAttune={equipment.onAttune} dictionary={dictionary} />}
             {labels.text(item.description) && <RulesText text={labels.text(item.description)} />}
           </div>
