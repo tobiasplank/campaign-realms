@@ -85,6 +85,12 @@ export interface CharacterPlayState {
   /** Spells the player marked as favorites in the spellbook (refs); absent when none */
   favoriteSpells?: string[];
   /**
+   * Magic items the character is attuned to (refs, at most `ATTUNEMENT_MAX`);
+   * items that require Attunement work only while listed (plan
+   * 20261217_plan_srd_magic_items.md, M2). Absent when none.
+   */
+  attuned?: string[];
+  /**
    * The last event of a running encounter booked into this state (phase
    * P6b), so each change by a DM counts once. Absent outside encounters.
    */
@@ -480,7 +486,7 @@ const exhaustionField = (level: number) => (level > 0 ? { exhaustion: Math.min(l
 /** Drops optional fields that are undefined, so the stored JSON stays minimal */
 function compact(state: CharacterPlayState): CharacterPlayState {
   const result = { ...state };
-  for (const key of ['conditions', 'exhaustion', 'notes', 'turnNote', 'xp', 'companions', 'summons', 'restChoices', 'favoriteSpells'] as const) if (result[key] === undefined) delete result[key];
+  for (const key of ['conditions', 'exhaustion', 'notes', 'turnNote', 'xp', 'companions', 'summons', 'restChoices', 'favoriteSpells', 'attuned'] as const) if (result[key] === undefined) delete result[key];
   return result;
 }
 
@@ -572,6 +578,19 @@ export function setFavoriteSpell(state: CharacterPlayState, ref: string, favorit
   return compact({ ...state, favoriteSpells: next.length > 0 ? next : undefined });
 }
 
+// Attunement (SRD 5.2.1 "Attunement"): at most three magic items at a time
+
+export const ATTUNEMENT_MAX = 3;
+
+/** The state attuned to an item or not; a fourth item is refused (the state stays) */
+export function setAttuned(state: CharacterPlayState, ref: string, attuned: boolean): CharacterPlayState {
+  if (!FAVORITE_REF.test(ref)) return state;
+  const current = state.attuned ?? [];
+  if (attuned && (current.includes(ref) || current.length >= ATTUNEMENT_MAX)) return state;
+  const next = attuned ? [...current, ref] : current.filter((value) => value !== ref);
+  return compact({ ...state, attuned: next.length > 0 ? next : undefined });
+}
+
 /** The state without any Long Rest overrides */
 export const resetRestChoices = (state: CharacterPlayState): CharacterPlayState => compact({ ...state, restChoices: undefined });
 
@@ -609,7 +628,7 @@ const COUNT_KEY = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*|(?:item|grant):[a-z0-9:@._-]{1,2
  * `tempMax` came later; states stored before it are still read. `trackers`
  * (the player's own counters) were removed; stored ones are dropped.
  */
-const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'notes', 'turnNote', 'companions', 'summons', 'restChoices', 'favoriteSpells', 'encounter', 'wear', 'repairs', 'equipped', 'packs', 'sustenance', 'liquids', 'stowedFuel'];
+const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'notes', 'turnNote', 'companions', 'summons', 'restChoices', 'favoriteSpells', 'attuned', 'encounter', 'wear', 'repairs', 'equipped', 'packs', 'sustenance', 'liquids', 'stowedFuel'];
 /** Highest Experience Point total a play state keeps */
 export const PLAY_XP_MAX = 1_000_000;
 const STATE_KEYS = ['version', 'damage', 'tempHp', 'deathSaves', 'spentSlots', 'spentPact', 'spentHitDice', 'spentUses', 'inspiration'];
@@ -691,6 +710,13 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     if (!list.every((ref) => typeof ref === 'string' && FAVORITE_REF.test(ref)) || new Set(list).size !== list.length) return null;
     favoriteSpells = list as string[];
   }
+  let attuned: string[] | undefined;
+  if (value.attuned !== undefined) {
+    const list = value.attuned;
+    if (!Array.isArray(list) || list.length === 0 || list.length > ATTUNEMENT_MAX) return null;
+    if (!list.every((ref) => typeof ref === 'string' && FAVORITE_REF.test(ref)) || new Set(list).size !== list.length) return null;
+    attuned = list as string[];
+  }
   const encounter = value.encounter === undefined ? undefined : parseEncounterMarker(value.encounter);
   if (encounter === null) return null;
   let wear: Record<string, number> | undefined;
@@ -737,6 +763,7 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     ...(summons ? { summons } : {}),
     ...(restChoices ? { restChoices } : {}),
     ...(favoriteSpells ? { favoriteSpells } : {}),
+    ...(attuned ? { attuned } : {}),
     ...(encounter ? { encounter } : {}),
     ...(wear ? { wear } : {}),
     ...(repairs ? { repairs } : {}),

@@ -14,7 +14,7 @@ import type { SrdName } from '../../../lib/srd/load';
 import type { CreatureForm, WizardKind } from '../../../lib/campaignContent/drafts';
 import type { ContentDraft } from './draft';
 import { CreatureAbilityFields, CreatureSectionFields, CreatureTypeFields, CreatureVitalsFields } from './CreatureFields';
-import { ItemBasicsFields, ItemPropertiesFields, SpellBasicsFields, SpellMechanicsFields } from './SpellItemFields';
+import { ItemBasicsFields, itemBaseOptions, ItemPropertiesFields, SpellBasicsFields, SpellMechanicsFields } from './SpellItemFields';
 import {
   BackgroundFields,
   ClassCoreFields,
@@ -89,6 +89,7 @@ export default function SrdMechanicsFields({ kind, draft, onChange, lang, dictio
   const gear = useMemo(() => gearChoices(srd, null, refs), [srd, refs]);
   const classChoices: ClassChoice[] = useMemo(() => namedChoices(srd, 'class', lang), [srd, lang]);
   const spellOptions = useMemo(() => namedChoices(srd, 'spell', lang), [srd, lang]);
+  const itemBases = useMemo(() => itemBaseOptions(srd, lang), [srd, lang]);
   const subclassClass = useSrdData('class', kind === 'subclass' ? draft.subclass.classRef || null : null);
   const backgroundFeat = useSrdData('feat', kind === 'background' ? draft.background.feat || null : null);
   const featChoices: FeatChoice[] = srd
@@ -134,7 +135,7 @@ export default function SrdMechanicsFields({ kind, draft, onChange, lang, dictio
       return (
         <div className="space-y-4">
           <Section title={t.steps.basics}>
-            <ItemBasicsFields form={draft.item} onChange={set('item')} dictionary={dictionary} spells={spellOptions} />
+            <ItemBasicsFields form={draft.item} onChange={set('item')} dictionary={dictionary} spells={spellOptions} bases={itemBases} lang={lang} />
           </Section>
           {draft.item.itemKind !== 'gear' && (
             <Section title={t.steps.properties}>

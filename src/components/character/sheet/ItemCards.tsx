@@ -37,6 +37,8 @@ export interface ItemCard extends CardFacts {
   durability?: { left: number; total: number } | null;
   /** Condition ring (item condition house rule); null without conditions or wear */
   level?: ReturnType<typeof conditionLevel>;
+  /** Requires Attunement: whether the character is attuned to it (null: no Attunement needed or not tracked) */
+  attuned?: boolean | null;
   /** Matching search alias of the sheet search (SearchAlias) */
   alias?: React.ReactNode;
 }
@@ -148,6 +150,13 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
                   )}
                 </p>
                 {card.amount && <p className="text-2xs text-fg-faint">{card.amount}</p>}
+                {card.attuned === true && (
+                  <p className="flex items-center gap-1 text-2xs text-accent">
+                    <Icon name="sparkles" />
+                    {t.attunement.attuned}
+                  </p>
+                )}
+                {card.attuned === false && <p className="text-2xs text-warning">{t.attunement.notAttuned}</p>}
                 {card.durability && (
                   <p className={`text-2xs ${card.durability.left <= card.durability.total / 5 ? 'text-warning' : 'text-fg-faint'}`}>
                     {formatMessage(t.durabilityText, { left: card.durability.left, total: card.durability.total })}

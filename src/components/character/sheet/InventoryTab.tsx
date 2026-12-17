@@ -24,6 +24,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
+import { ATTUNEMENT_MAX } from '../../../lib/play/state';
 import { applyInventoryChanges, copperToCoins, type HeldItem, type TransferLine } from '../../../lib/campaign/inventory';
 import { useItemCareContext } from '../useItemCare';
 import RepairDrawer from './RepairDrawer';
@@ -83,6 +84,9 @@ interface InventoryTabProps {
     onLife: (patch: { sustenance?: Sustenance; liquids?: Record<string, number>; exhaustion?: number; equipped?: Equipped; packs?: Packs; fuel?: { ref: string; hours: number } }) => void;
     /** Remembers the play state now; the returned function puts it back (undo from the toast) */
     snapshot: () => () => void;
+    /** Magic items the character is attuned to (`setAttuned`) */
+    attuned: readonly string[];
+    onAttune: (ref: string, attuned: boolean) => void;
   };
   roller?: Roller;
   /** Companions that can carry a pack */
@@ -251,6 +255,9 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     return parts.join(' · ');
   };
 
+  // Attunement is tracked only where the sheet is played; null for items that need none
+  const attunedOf = (ref: string): boolean | null => (equipment && content.get('item', ref)?.data.magic?.attunement ? equipment.attuned.includes(ref) : null);
+
   const cards = items.flatMap((entry): ItemCard[] => {
     if (!('ref' in entry)) {
       return [
@@ -289,6 +296,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         // Damaged items (below the default stage) always offer it: the drawer says what is missing
         canRepair: !!care && !!entry.condition && needsRepair(entry.ref, entry.condition),
         durability: care?.durability(entry.ref, entry.condition) ?? null,
+        attuned: attunedOf(entry.ref),
         alias: index !== undefined ? <SearchAlias id={searchId.item(index)} /> : undefined,
       },
     ];
@@ -806,6 +814,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
                 </div>
               );
             })()}
+            {equipment && attunedOf(detailRef) !== null && <AttunementPanel itemRef={detailRef} attuned={equipment.attuned} onAttune={equipment.onAttune} dictionary={dictionary} />}
             {labels.text(item.description) && <RulesText text={labels.text(item.description)} />}
           </div>
         )}
@@ -914,5 +923,23 @@ function ConsumablesDialog({
         )}
       </div>
     </Dialog>
+  );
+}
+
+/** Attunement of one magic item in its details: count, the switch and the SRD hint */
+function AttunementPanel({ itemRef, attuned, onAttune, dictionary }: { itemRef: string; attuned: readonly string[]; onAttune: (ref: string, attuned: boolean) => void; dictionary: TranslationDictionary }) {
+  const t = dictionary.characters.equipment.attunement;
+  const on = attuned.includes(itemRef);
+  const full = !on && attuned.length >= ATTUNEMENT_MAX;
+  return (
+    <section className="realm-tile space-y-2 p-3" aria-label={t.heading}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-fg-secondary">{formatMessage(t.count, { count: attuned.length, max: ATTUNEMENT_MAX })}</p>
+        <Button size="sm" variant={on ? 'ghost' : 'secondary'} icon="sparkles" disabled={full} aria-pressed={on} onClick={() => onAttune(itemRef, !on)}>
+          {on ? t.end : t.attune}
+        </Button>
+      </div>
+      <p className={`text-2xs ${full ? 'text-warning' : 'text-fg-muted'}`}>{full ? t.full : t.hint}</p>
+    </section>
   );
 }

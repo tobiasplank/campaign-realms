@@ -146,7 +146,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
 
   // Spells, their sources and the casting values
   const carried = sheet.carried ?? sheet.equipment.items;
-  const grants = useMemo(() => itemSpellGrants(carried, play?.state.equipped, content), [carried, play?.state.equipped, content]);
+  const grants = useMemo(() => itemSpellGrants(carried, play?.state.equipped, content, play ? (play.state.attuned ?? []) : undefined), [carried, play, content]);
   const entries = useMemo(() => spellbookEntries(sheet, content, grants), [sheet, content, grants]);
   const stats = useMemo(() => castingStats(sheet, content, grants), [sheet, content, grants]);
   const distinct = distinctStats(stats);

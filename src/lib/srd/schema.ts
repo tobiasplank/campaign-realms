@@ -798,10 +798,15 @@ export interface ItemData {
    */
   base?: string;
   /**
-   * Magic bonus while held or worn: `weapon` to attack and damage rolls made
-   * with it, `armorClass` to the Armor Class of the worn armor or Shield
+   * Magic bonus while held or worn (and attuned, when it requires
+   * Attunement): `weapon` to attack and damage rolls made with it (a magic
+   * weapon without weapon data keeps it for a variant with a base),
+   * `armorClass` to Armor Class (`unarmored`: only without armor and
+   * Shield, Bracers of Defense), `saves` to saving throws, `spellAttack` and
+   * `spellDc` to the wearer's spell attacks and save DC, `unarmoredBase` as
+   * base Armor Class without armor (Robe of the Archmagi: 15 + Dexterity)
    */
-  bonus?: { weapon?: number; armorClass?: number };
+  bonus?: { weapon?: number; armorClass?: number; unarmored?: boolean; saves?: number; spellAttack?: number; spellDc?: number; unarmoredBase?: number };
   /** Contents of packs */
   contents?: readonly { item: string; quantity: number }[];
   /** Ammunition: amount per purchase and storage item */
@@ -1902,12 +1907,13 @@ function checkItem(c: Checker, d: Unknown) {
   }
   if (d.bonus !== undefined) {
     c.object('bonus', d.bonus, (b) => {
-      if (!hasOnly(b, ['weapon', 'armorClass']) || (b.weapon === undefined && b.armorClass === undefined)) c.fail('bonus', 'unknown or no keys');
-      if (b.weapon !== undefined) {
-        c.int('bonus.weapon', b.weapon, 1, 5);
-        if (d.weapon === undefined) c.fail('bonus.weapon', 'only with weapon data');
-      }
-      if (b.armorClass !== undefined) c.int('bonus.armorClass', b.armorClass, 1, 5);
+      const amounts = ['weapon', 'armorClass', 'saves', 'spellAttack', 'spellDc'] as const;
+      if (!hasOnly(b, [...amounts, 'unarmored', 'unarmoredBase']) || (amounts.every((key) => b[key] === undefined) && b.unarmoredBase === undefined)) c.fail('bonus', 'unknown or no keys');
+      for (const key of amounts) if (b[key] !== undefined) c.int(`bonus.${key}`, b[key], 1, 5);
+      // A magic weapon of several possible kinds (Weapon, +1) keeps its bonus for variants with a base
+      if (b.weapon !== undefined && d.weapon === undefined && !(isObject(d.magic) && d.magic.kind === 'weapon')) c.fail('bonus.weapon', 'only with weapon data or for magic weapons');
+      if (b.unarmored !== undefined && (b.unarmored !== true || b.armorClass === undefined)) c.fail('bonus.unarmored', 'only true, with armorClass');
+      if (b.unarmoredBase !== undefined) c.int('bonus.unarmoredBase', b.unarmoredBase, 11, 20);
     });
   }
   if (d.contents !== undefined) {

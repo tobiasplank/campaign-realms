@@ -24,6 +24,7 @@
  * Fighting styles and feats are not included.
  */
 import type { RulesContent } from '../rules/srd521/content';
+import { magicWorks } from '../items/magic';
 import type { CharacterSheet } from '../rules/srd521/types';
 import type { DamageType, WeaponMastery } from '../srd/schema';
 import { srdRef } from '../srd/content';
@@ -91,7 +92,8 @@ export function weaponAttacks(sheet: CharacterSheet, content: RulesContent): Wea
     const finesse = weapon.properties.includes('finesse');
     const modifier = finesse ? Math.max(str, dex) : weapon.range === 'ranged' ? dex : str;
     const isProficient = proficient.has(item.ref);
-    const magic = item.data.bonus?.weapon ?? 0;
+    // A weapon that requires Attunement adds its bonus only while attuned
+    const magic = magicWorks(item, item.ref, sheet.attuned) ? (item.data.bonus?.weapon ?? 0) : 0;
     const base = item.data.base ? content.resolve('item', item.data.base) : null;
     const mastered = sheet.weaponMasteries.includes(item.ref) || (base !== null && sheet.weaponMasteries.includes(base));
     attacks.push({

@@ -14,6 +14,8 @@ import {
   creatureToMonster,
   itemFromData,
   itemToData,
+  itemTakesWeaponBonus,
+  withItemBase,
   commonerFromData,
   commonerGmData,
   commonerProfileData,
@@ -204,6 +206,20 @@ describe('spell and item forms', () => {
     expect(data).toEqual({ cost: 250, magic: { rarity: 'rare', attunement: true, attunementNote: { en: 'by a Wizard' } } });
     expect(validateContentData('item', data, ['en'])).toEqual([]);
     expect(validateContentData('item', { magic: { rarity: 'rare', attunement: false, attunementNote: { en: 'x' } } }, ['en'])).not.toEqual([]);
+  });
+});
+
+describe('magic item bases', () => {
+  const longsword = only(items.find((entry) => entry.slug === 'longsword')!.data, 'en');
+
+  it('takes the weapon data and weight of the chosen base and stores its slug', () => {
+    const form = withItemBase({ ...blankItem(), magic: true, rarity: 'rare' as const, magicKind: 'weapon' as const, bonusWeapon: 2 }, 'longsword', longsword, 'en');
+    expect(itemTakesWeaponBonus(form)).toBe(true);
+    const data = itemToData(form, 'en');
+    expect(data).toMatchObject({ base: 'longsword', weapon: longsword.weapon, weight: longsword.weight, bonus: { weapon: 2 } });
+    expect(validateContentData('item', data, ['en'])).toEqual([]);
+    // No base: the slug goes, the weapon data stays to edit by hand
+    expect(itemToData(withItemBase(form, null, null, 'en'), 'en')).not.toHaveProperty('base');
   });
 });
 

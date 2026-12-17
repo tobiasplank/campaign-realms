@@ -59,8 +59,21 @@ describe('magic item mechanics (plan 20261217_plan_srd_magic_items.md, M2)', () 
     expect(parseContentData('item', { weapon, bonus: { weapon: 0 }, magic })).toBeNull();
     expect(parseContentData('item', { weapon, bonus: { weapon: 6 }, magic })).toBeNull();
     expect(parseContentData('item', { weapon, bonus: {}, magic })).toBeNull();
-    expect(parseContentData('item', { weapon, bonus: { weapon: 1, saves: 1 }, magic })).toBeNull();
+    expect(parseContentData('item', { weapon, bonus: { weapon: 1, initiative: 1 }, magic })).toBeNull();
     expect(parseContentData('item', { bonus: { weapon: 1 }, magic })).toBeNull();
+  });
+
+  it('accepts saving throw, spell and unarmored bonuses and rejects them out of range', () => {
+    const robe = { bonus: { unarmoredBase: 15, spellAttack: 2, spellDc: 2 }, magic };
+    expect(parseContentData('item', robe)).toEqual(robe);
+    const bracers = { bonus: { armorClass: 2, unarmored: true, saves: 1 }, magic };
+    expect(parseContentData('item', bracers)).toEqual(bracers);
+    expect(parseContentData('item', { bonus: { unarmored: true }, magic })).toBeNull();
+    expect(parseContentData('item', { bonus: { armorClass: 2, unarmored: false }, magic })).toBeNull();
+    expect(parseContentData('item', { bonus: { unarmoredBase: 10 }, magic })).toBeNull();
+    expect(parseContentData('item', { bonus: { unarmoredBase: 21 }, magic })).toBeNull();
+    expect(parseContentData('item', { bonus: { saves: 6 }, magic })).toBeNull();
+    expect(parseContentData('item', { bonus: { spellDc: 0 }, magic })).toBeNull();
   });
 
   it('checks the sheet use of an item', () => {

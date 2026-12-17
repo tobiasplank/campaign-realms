@@ -23,7 +23,7 @@ import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterStorySection } from '../../../lib/rules/srd521/parse';
 import type { CharacterReferences } from '../../../lib/rules/srd521/references';
 import type { CharacterBuild, CharacterSheet } from '../../../lib/rules/srd521/types';
-import { heal, playLimits, setEquipped, setExhaustion, setLiquids, setPacks, setStowedFuel, setSustenance, setPlayNotes, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
+import { heal, playLimits, setEquipped, setExhaustion, setLiquids, setPacks, setStowedFuel, setAttuned, setSustenance, setPlayNotes, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
 import { searchSheet } from '../../../lib/sheetSearch/search';
 import { formatMessage } from '../../../lib/ui/format';
 import type { Roller } from '../../play/useRoller';
@@ -119,7 +119,7 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
   const [summonRequest, setSummonRequest] = useState<{ spell: SummonSpell; id: number } | null>(null);
   const hasCompanions = companions.length > 0 || companionEdit !== undefined || companionAction !== undefined || summonSpells.length > 0 || summons.length > 0;
   // Magic items that cast spells open the spellbook for characters without spellcasting too
-  const itemSpells = useMemo(() => itemSpellGrants(sheet.carried ?? sheet.equipment.items, play?.state.equipped, content).length > 0, [sheet, play?.state.equipped, content]);
+  const itemSpells = useMemo(() => itemSpellGrants(sheet.carried ?? sheet.equipment.items, play?.state.equipped, content, play ? (play.state.attuned ?? []) : undefined).length > 0, [sheet, play, content]);
   const available = useMemo(
     () => SHEET_TABS.filter((tab) => (tab !== 'spells' || hasSpells(sheet) || itemSpells) && (tab !== 'companions' || hasCompanions) && !hiddenTabs?.includes(tab)),
     [sheet, hasCompanions, itemSpells, hiddenTabs],
@@ -306,6 +306,8 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
                             const before = play.state;
                             return () => play.onChange(before);
                           },
+                          attuned: play.state.attuned ?? [],
+                          onAttune: (ref, attuned) => play.onChange(setAttuned(play.state, ref, attuned)),
                         }
                       : undefined
                   }

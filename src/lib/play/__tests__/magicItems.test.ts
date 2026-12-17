@@ -15,11 +15,13 @@ import { parseDice } from '../dice';
 import { wornArmor } from '../equipment';
 import { itemChargesKey } from '../itemCharges';
 import { castChoices, castingStats, itemSpellGrants, spellbookEntries, statsFor } from '../spellbook';
-import { emptyPlayState, longRest, playLimits } from '../state';
+import { magicWorks } from '../../items/magic';
+import { ATTUNEMENT_MAX, emptyPlayState, longRest, parsePlayState, playLimits, setAttuned } from '../state';
 
 const premades = JSON.parse(readFileSync(new URL('../../../data/premade/characters.json', import.meta.url), 'utf8')) as PremadeRow[];
 // Human Fighter: Strength 17, Dexterity 14, Defense, Weapon Mastery with Greatsword, Longbow and Javelin
 const fighter = parsePremade(premades.find((row) => row.slug === 'human-fighter')!)!.build;
+const wizard = parsePremade(premades.find((row) => row.slug === 'elf-wizard')!)!.build;
 const item = (slug: string) => `srd:item:${slug}`;
 const carrying = (...slugs: string[]) => slugs.map((slug) => ({ item: item(slug), quantity: 1 }));
 
@@ -126,5 +128,100 @@ describe('spells and charges of magic items', () => {
     expect(longRest(spent, limits, { [itemChargesKey(wand)]: 3 }).spentUses).toEqual({ [itemChargesKey(wand)]: 3 });
     expect(longRest(spent, limits, { [itemChargesKey(wand)]: 10 }).spentUses).toEqual({});
     expect(parseDice('1d3')).not.toBeNull();
+  });
+});
+
+describe('attunement', () => {
+  const ring = item('ring-of-protection');
+  const others = ['wand-of-fireballs', 'cloak-of-protection', 'sun-blade'].map(item);
+
+  it('attunes to at most three items', () => {
+    let state = emptyPlayState();
+    for (const ref of others) state = setAttuned(state, ref, true);
+    expect(state.attuned).toEqual(others);
+    expect(ATTUNEMENT_MAX).toBe(3);
+    // A fourth is refused; ending one makes room
+    expect(setAttuned(state, ring, true)).toBe(state);
+    const freed = setAttuned(setAttuned(state, others[0], false), ring, true);
+    expect(freed.attuned).toEqual([...others.slice(1), ring]);
+    expect(setAttuned(setAttuned(emptyPlayState(), ring, true), ring, false).attuned).toBeUndefined();
+  });
+
+  it('reads only up to three distinct item refs', () => {
+    expect(parsePlayState({ ...emptyPlayState(), attuned: [ring] })?.attuned).toEqual([ring]);
+    expect(parsePlayState({ ...emptyPlayState(), attuned: [ring, ring] })).toBeNull();
+    expect(parsePlayState({ ...emptyPlayState(), attuned: [...others, ring] })).toBeNull();
+    expect(parsePlayState({ ...emptyPlayState(), attuned: ['<script>'] })).toBeNull();
+    expect(parsePlayState({ ...emptyPlayState(), attuned: [] })).toBeNull();
+  });
+
+  it('lets items that require Attunement work only while attuned', () => {
+    const data = srd.get('item', ring);
+    expect(magicWorks(data, ring, undefined)).toBe(true);
+    expect(magicWorks(data, ring, [])).toBe(false);
+    expect(magicWorks(data, ring, [ring])).toBe(true);
+    // No Attunement needed
+    expect(magicWorks(srd.get('item', item('shield-2')), item('shield-2'), [])).toBe(true);
+  });
+
+  it('adds the weapon bonus only while attuned', () => {
+    const sunBlade = (attuned: string[]) => weaponAttacks(deriveCharacterSheet(fighter, srd, { carried: carrying('sun-blade'), attuned }), srd).find((entry) => entry.ref === item('sun-blade'));
+    expect(sunBlade([])?.attackBonus).toBe(5);
+    expect(sunBlade([item('sun-blade')])?.attackBonus).toBe(7);
+  });
+
+  it('casts the spells of an item only while attuned', () => {
+    const wand = item('wand-of-fireballs');
+    const sheet = deriveCharacterSheet(fighter, srd, { carried: carrying('wand-of-fireballs') });
+    expect(itemSpellGrants(sheet.carried ?? [], { mainHand: { ref: wand } }, srd, [])).toEqual([]);
+    expect(itemSpellGrants(sheet.carried ?? [], { mainHand: { ref: wand } }, srd, [wand]).length).toBeGreaterThan(0);
+  });
+});
+
+describe('saving throw, spell and unarmored bonuses', () => {
+  const ring = item('ring-of-protection');
+  const get = (ref: string) => srd.get('item', ref);
+
+  it('adds the Ring of Protection to Armor Class and every saving throw while worn and attuned', () => {
+    const worn = wornArmor({ chest: { ref: item('chain-mail') }, ringLeft: { ref: ring } }, get);
+    const without = deriveCharacterSheet(fighter, srd, { carried: carrying('chain-mail', 'ring-of-protection'), worn, attuned: [] });
+    const withRing = deriveCharacterSheet(fighter, srd, { carried: carrying('chain-mail', 'ring-of-protection'), worn, attuned: [ring] });
+    expect(withRing.armorClass.value).toBe(without.armorClass.value + 1);
+    for (const ability of ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const) expect(withRing.abilities[ability].save).toBe(without.abilities[ability].save + 1);
+  });
+
+  it('counts a Stone of Good Luck carried, without a slot', () => {
+    const stone = item('stone-of-good-luck-luckstone');
+    const plain = deriveCharacterSheet(fighter, srd, { carried: carrying('chain-mail'), attuned: [] });
+    const lucky = deriveCharacterSheet(fighter, srd, { carried: carrying('chain-mail', 'stone-of-good-luck-luckstone'), attuned: [stone] });
+    expect(lucky.abilities.wis.save).toBe(plain.abilities.wis.save + 1);
+  });
+
+  it('adds Bracers of Defense only without armor and Shield', () => {
+    const bracers = item('bracers-of-defense');
+    const attuned = [bracers];
+    const bare = deriveCharacterSheet(wizard, srd, { carried: carrying('bracers-of-defense'), worn: wornArmor({ wrists: { ref: bracers } }, get), attuned });
+    const dex = bare.abilities.dex.modifier;
+    expect(bare.armorClass.value).toBe(10 + dex + 2);
+    const armored = deriveCharacterSheet(fighter, srd, { carried: carrying('chain-mail', 'bracers-of-defense'), worn: wornArmor({ chest: { ref: item('chain-mail') }, wrists: { ref: bracers } }, get), attuned });
+    const noBracers = deriveCharacterSheet(fighter, srd, { carried: carrying('chain-mail'), worn: wornArmor({ chest: { ref: item('chain-mail') } }, get), attuned });
+    expect(armored.armorClass.value).toBe(noBracers.armorClass.value);
+  });
+
+  it('gives the Robe of the Archmagi a base Armor Class of 15 and +2 to spell attacks and the save DC', () => {
+    const robe = item('robe-of-the-archmagi');
+    const plain = deriveCharacterSheet(wizard, srd, { attuned: [] });
+    const robed = deriveCharacterSheet(wizard, srd, { carried: carrying('robe-of-the-archmagi'), worn: wornArmor({ cloak: { ref: robe } }, get), attuned: [robe] });
+    expect(robed.armorClass.value).toBe(15 + robed.abilities.dex.modifier);
+    expect(robed.spellcasting?.saveDc).toBe((plain.spellcasting?.saveDc ?? 0) + 2);
+    expect(robed.spellcasting?.attackBonus).toBe((plain.spellcasting?.attackBonus ?? 0) + 2);
+  });
+
+  it('adds the Wand of the War Mage to spell attacks while held', () => {
+    const wand = item('wand-of-the-war-mage-2');
+    const plain = deriveCharacterSheet(wizard, srd, { attuned: [wand] });
+    const held = deriveCharacterSheet(wizard, srd, { carried: carrying('wand-of-the-war-mage-2'), worn: wornArmor({ mainHand: { ref: wand } }, get), attuned: [wand] });
+    expect(held.spellcasting?.attackBonus).toBe((plain.spellcasting?.attackBonus ?? 0) + 2);
+    expect(held.spellcasting?.saveDc).toBe(plain.spellcasting?.saveDc);
   });
 });

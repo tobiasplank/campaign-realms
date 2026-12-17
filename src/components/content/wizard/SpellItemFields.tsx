@@ -26,7 +26,13 @@ import {
   type WeaponProperty,
 } from '../../../lib/srd/schema';
 import { AMMUNITION_SLUGS, averageOfDice, ITEM_FORM_KINDS, ITEM_USE_KINDS,
-  ITEM_LIGHT_FUELS, spellFactsProblem, type ItemForm, type SpellForm } from '../../../lib/campaignContent/drafts';
+  ITEM_LIGHT_FUELS, itemTakesWeaponBonus, spellFactsProblem, withItemBase, type ItemForm, type SpellForm } from '../../../lib/campaignContent/drafts';
+import { fetchSrdEntry } from '../../../lib/srd/client';
+import { parseContentData } from '../../../lib/srd/schema';
+import { showToast } from '../../../lib/ui/toast';
+import { compareLabels } from '../../../lib/ui/collate';
+import { localize } from '../../../lib/srd/content';
+import type { SrdIndexEntry } from '../../../lib/campaignContent/resolve';
 import { CONSUME_VERBS, COUNTER_RECHARGES, ITEM_SLOTS, MATERIAL_GRADES, isRegain, type ItemSlot } from '../../../lib/srd/schema';
 import ComboboxField, { type ComboboxOption } from '../../base/ComboboxField';
 import { MATERIAL_POINTS } from '../../../lib/items/materials';
@@ -160,7 +166,7 @@ interface ItemFieldsProps {
   dictionary: TranslationDictionary;
 }
 
-export function ItemBasicsFields({ form, onChange, dictionary, spells = [] }: ItemFieldsProps & { spells?: readonly ComboboxOption[] }) {
+export function ItemBasicsFields({ form, onChange, dictionary, spells = [], bases = [], lang = 'en' }: ItemFieldsProps & { spells?: readonly ComboboxOption[]; bases?: readonly ItemBaseOption[]; lang?: string }) {
   const t = dictionary.contentWizard.item;
   const vocabulary = dictionary.contentWizard.vocabulary;
   return (
@@ -184,16 +190,79 @@ export function ItemBasicsFields({ form, onChange, dictionary, spells = [] }: It
           {form.attunement && (
             <TextField label={t.attunementNote} value={form.attunementNote} onChange={(attunementNote) => onChange({ attunementNote })} hint={t.attunementNoteHint} maxLength={200} />
           )}
+          {/* Here, not in the properties: "Weapon, +2" starts as gear until its base gives it weapon data */}
+          <ItemBaseField form={form} onChange={onChange} dictionary={dictionary} bases={bases} lang={lang} />
           <div className="grid gap-4 sm:grid-cols-2">
-            {form.itemKind === 'weapon' && (
+            {itemTakesWeaponBonus(form) && (
               <NumberField label={t.bonusWeapon} hint={t.bonusWeaponHint} value={form.bonusWeapon || null} min={1} max={5} optional onChange={(bonus) => onChange({ bonusWeapon: bonus ?? 0 })} />
             )}
             <NumberField label={t.bonusArmorClass} hint={t.bonusArmorClassHint} value={form.bonusArmorClass || null} min={1} max={5} optional onChange={(bonus) => onChange({ bonusArmorClass: bonus ?? 0 })} />
+            {form.bonusArmorClass > 0 && <Checkbox className="sm:col-span-2" checked={form.bonusUnarmored} onChange={(bonusUnarmored) => onChange({ bonusUnarmored })} label={t.bonusUnarmored} />}
+            <NumberField label={t.bonusSaves} value={form.bonusSaves || null} min={1} max={5} optional onChange={(bonus) => onChange({ bonusSaves: bonus ?? 0 })} />
+            <NumberField label={t.unarmoredBase} hint={t.unarmoredBaseHint} value={form.unarmoredBase || null} min={11} max={20} optional onChange={(value) => onChange({ unarmoredBase: value ?? 0 })} />
+            <NumberField label={t.bonusSpellAttack} value={form.bonusSpellAttack || null} min={1} max={5} optional onChange={(bonus) => onChange({ bonusSpellAttack: bonus ?? 0 })} />
+            <NumberField label={t.bonusSpellDc} value={form.bonusSpellDc || null} min={1} max={5} optional onChange={(bonus) => onChange({ bonusSpellDc: bonus ?? 0 })} />
           </div>
           <ItemSpellFields form={form} onChange={onChange} dictionary={dictionary} spells={spells} />
         </div>
       )}
     </div>
+  );
+}
+
+/** An SRD weapon or armor a magic item can be built on (`category` of the SRD index) */
+export interface ItemBaseOption {
+  value: string;
+  label: string;
+  category: 'weapon' | 'armor';
+}
+
+/** SRD weapons and armor a magic item can be built on (plan 20261217_plan_srd_magic_items.md, M2) */
+export function itemBaseOptions(srd: readonly SrdIndexEntry[], lang: string, skip: (slug: string) => boolean = () => false): ItemBaseOption[] {
+  return srd
+    .flatMap((entry): ItemBaseOption[] => {
+      const category = entry.facts.category;
+      return entry.kind === 'item' && (category === 'weapon' || category === 'armor') && !skip(entry.slug) ? [{ value: entry.slug, label: localize(entry.name, lang), category }] : [];
+    })
+    .sort((a, b) => compareLabels(a.label, b.label, lang));
+}
+
+/**
+ * The mundane weapon or armor of a magic item (plan
+ * 20261217_plan_srd_magic_items.md, M2): choosing one takes its values, so a
+ * "Weapon, +2" or an Elven Chain becomes a Longsword +2 or a Chain Shirt.
+ */
+function ItemBaseField({ form, onChange, dictionary, bases, lang }: ItemFieldsProps & { bases: readonly ItemBaseOption[]; lang: string }) {
+  const t = dictionary.contentWizard.item;
+  // "Weapon, +2" has no weapon data of its own: its magic kind says what the base is
+  const category = itemTakesWeaponBonus(form) ? 'weapon' : form.itemKind === 'armor' || form.magicKind === 'armor' ? 'armor' : null;
+  const options = bases.filter((option) => option.category === category);
+  if (options.length === 0) return null;
+  const choose = (slug: string) => {
+    if (!slug) {
+      onChange({ kept: withItemBase(form, null, null, lang).kept });
+      return;
+    }
+    fetchSrdEntry('item', slug)
+      .then((entry) => {
+        const data = parseContentData('item', entry.data);
+        if (!data) throw new Error('invalid base item data');
+        const next = withItemBase(form, slug, data, lang);
+        onChange({ itemKind: next.itemKind, weapon: next.weapon, armor: next.armor, weight: next.weight, kept: next.kept });
+      })
+      .catch((err: unknown) => {
+        console.error('[content] Loading the base item failed:', err);
+        showToast(t.baseFailed, 'danger');
+      });
+  };
+  return (
+    <SelectField
+      label={t.base}
+      hint={t.baseHint}
+      value={form.kept.base ?? ''}
+      options={[{ value: '', label: t.baseNone }, ...options.map(({ value, label }) => ({ value, label }))]}
+      onChange={choose}
+    />
   );
 }
 

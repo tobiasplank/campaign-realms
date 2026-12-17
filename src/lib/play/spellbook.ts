@@ -11,6 +11,7 @@ import { setSpentUses, type CharacterPlayState, type PlayLimits } from './state.
 import { castWithSlot, slotChoices, type SlotOption } from './spellSlots.ts';
 import type { Equipped } from './equipment.ts';
 import { itemUse } from '../items/use.ts';
+import { magicWorks } from '../items/magic.ts';
 import { itemChargesKey } from './itemCharges.ts';
 import { hasOnly, isInt, isObject, isText } from '../validate.ts';
 
@@ -66,9 +67,10 @@ export interface ItemSpellGrant {
 
 /**
  * Spells of the character's items: an item with a slot only while worn or
- * held (paper doll), an item without one while carried.
+ * held (paper doll), an item without one while carried; an item that
+ * requires Attunement only while attuned (`attuned` absent: not tracked).
  */
-export function itemSpellGrants(carried: readonly { item: string; quantity: number }[], equipped: Equipped | undefined, content: RulesContent): ItemSpellGrant[] {
+export function itemSpellGrants(carried: readonly { item: string; quantity: number }[], equipped: Equipped | undefined, content: RulesContent, attuned?: readonly string[]): ItemSpellGrant[] {
   const worn = new Set(Object.values(equipped ?? {}).flatMap((entry) => (entry ? [entry.ref] : [])));
   const grants: ItemSpellGrant[] = [];
   const seen = new Set<string>();
@@ -77,7 +79,7 @@ export function itemSpellGrants(carried: readonly { item: string; quantity: numb
     seen.add(line.item);
     const item = content.get('item', line.item);
     const spells = item?.data.spells;
-    if (!item || !spells?.length) continue;
+    if (!item || !spells?.length || !magicWorks(item, line.item, attuned)) continue;
     const needsSlot = (itemUse({ ref: line.item, data: item.data }).slots?.length ?? 0) > 0;
     if (needsSlot && !worn.has(line.item)) continue;
     for (const entry of spells) {

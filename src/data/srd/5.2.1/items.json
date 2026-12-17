@@ -4518,6 +4518,9 @@
           "en": "Armor (Any Light, Medium, or Heavy)",
           "de": "Rüstung (beliebige leichte, mittelschwere oder schwere Rüstung)"
         }
+      },
+      "bonus": {
+        "armorClass": 1
       }
     }
   },
@@ -4542,6 +4545,9 @@
           "en": "Armor (Any Light, Medium, or Heavy)",
           "de": "Rüstung (beliebige leichte, mittelschwere oder schwere Rüstung)"
         }
+      },
+      "bonus": {
+        "armorClass": 2
       }
     }
   },
@@ -4566,6 +4572,9 @@
           "en": "Armor (Any Light, Medium, or Heavy)",
           "de": "Rüstung (beliebige leichte, mittelschwere oder schwere Rüstung)"
         }
+      },
+      "bonus": {
+        "armorClass": 3
       }
     }
   },
@@ -5052,6 +5061,9 @@
           "en": "Weapon (Battleaxe, Greataxe, or Halberd)",
           "de": "Waffe (Hellebarde, Streitaxt oder Zweihandaxt)"
         }
+      },
+      "bonus": {
+        "weapon": 1
       }
     }
   },
@@ -5286,6 +5298,10 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "bonus": {
+        "armorClass": 2,
+        "unarmored": true
       },
       "use": {
         "category": "gear",
@@ -5672,7 +5688,8 @@
         }
       },
       "bonus": {
-        "armorClass": 1
+        "armorClass": 1,
+        "saves": 1
       },
       "use": {
         "category": "gear",
@@ -6048,6 +6065,9 @@
           "en": "Weapon (Any Melee Weapon)",
           "de": "Waffe (beliebige Nahkampfwaffe)"
         }
+      },
+      "bonus": {
+        "weapon": 3
       }
     }
   },
@@ -6072,6 +6092,9 @@
           "en": "Armor (Any Light, Medium, or Heavy)",
           "de": "Rüstung (beliebige leichte, mittelschwere oder schwere Rüstung)"
         }
+      },
+      "bonus": {
+        "armorClass": 1
       }
     }
   },
@@ -6207,6 +6230,9 @@
           "en": "Weapon (Any Simple or Martial)",
           "de": "Waffe (beliebige einfache Waffe oder Kriegswaffe)"
         }
+      },
+      "bonus": {
+        "weapon": 1
       }
     }
   },
@@ -6321,6 +6347,9 @@
           "en": "Armor (Half Plate Armor or Plate Armor)",
           "de": "Rüstung (Plattenpanzer oder Ritterrüstung)"
         }
+      },
+      "bonus": {
+        "armorClass": 2
       }
     }
   },
@@ -6493,6 +6522,9 @@
           "en": "Armor (Chain Mail or Chain Shirt)",
           "de": "Rüstung (Kettenhemd oder Kettenpanzer)"
         }
+      },
+      "bonus": {
+        "armorClass": 1
       }
     }
   },
@@ -6517,6 +6549,9 @@
           "en": "Weapon (Longbow or Shortbow)",
           "de": "Waffe (Kurzbogen oder Langbogen)"
         }
+      },
+      "bonus": {
+        "weapon": 1
       }
     }
   },
@@ -7187,6 +7222,9 @@
           "en": "Weapon (Any Simple or Martial)",
           "de": "Waffe (beliebige einfache Waffe oder Kriegswaffe)"
         }
+      },
+      "bonus": {
+        "weapon": 1
       }
     }
   },
@@ -7366,6 +7404,9 @@
           "en": "Weapon (Maul or Warhammer)",
           "de": "Waffe (Kriegshammer oder Zweihandhammer)"
         }
+      },
+      "bonus": {
+        "weapon": 1
       }
     }
   },
@@ -7661,6 +7702,9 @@
           "en": "Weapon (Any Simple or Martial)",
           "de": "Waffe (beliebige einfache Waffe oder Kriegswaffe)"
         }
+      },
+      "bonus": {
+        "weapon": 3
       }
     }
   },
@@ -8457,6 +8501,10 @@
           "en": "Weapon (Glaive, Greatsword, Longsword, Rapier, Scimitar, Sickle, or Shortsword)",
           "de": "Waffe (Glefe, Krummsäbel, Kurzschwert, Langschwert, Rapier, Sichel oder Zweihandschwert)"
         }
+      },
+      "bonus": {
+        "weapon": 1,
+        "saves": 1
       }
     }
   },
@@ -8950,6 +8998,9 @@
           "en": "Weapon (Any Simple or Martial)",
           "de": "Waffe (beliebige einfache Waffe oder Kriegswaffe)"
         }
+      },
+      "bonus": {
+        "weapon": 2
       }
     }
   },
@@ -10434,7 +10485,8 @@
         }
       },
       "bonus": {
-        "armorClass": 1
+        "armorClass": 1,
+        "saves": 1
       },
       "use": {
         "category": "gear",
@@ -10930,6 +10982,9 @@
           "de": "Wundersamer Gegenstand"
         }
       },
+      "bonus": {
+        "saves": 1
+      },
       "use": {
         "category": "gear",
         "slots": [
@@ -10963,6 +11018,11 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "bonus": {
+        "unarmoredBase": 15,
+        "spellAttack": 2,
+        "spellDc": 2
       },
       "use": {
         "category": "gear",
@@ -11298,6 +11358,9 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "bonus": {
+        "armorClass": 1
       },
       "use": {
         "category": "gear",
@@ -12138,7 +12201,10 @@
       "base": "quarterstaff",
       "weight": 4,
       "bonus": {
-        "weapon": 2
+        "weapon": 2,
+        "armorClass": 2,
+        "saves": 2,
+        "spellAttack": 2
       },
       "spells": [
         {
@@ -12644,6 +12710,9 @@
           "en": "Wondrous Item",
           "de": "Wundersamer Gegenstand"
         }
+      },
+      "bonus": {
+        "saves": 1
       }
     }
   },
@@ -13073,6 +13142,9 @@
           "en": "Weapon (Glaive, Greatsword, Longsword, or Scimitar)",
           "de": "Waffe (Glefe, Krummsäbel, Langschwert oder Zweihandschwert)"
         }
+      },
+      "bonus": {
+        "weapon": 3
       }
     }
   },
@@ -13551,6 +13623,9 @@
           "de": "Zauberstab"
         }
       },
+      "bonus": {
+        "spellAttack": 1
+      },
       "use": {
         "category": "focus",
         "slots": [
@@ -13586,6 +13661,9 @@
           "de": "Zauberstab"
         }
       },
+      "bonus": {
+        "spellAttack": 2
+      },
       "use": {
         "category": "focus",
         "slots": [
@@ -13620,6 +13698,9 @@
           "en": "Wand",
           "de": "Zauberstab"
         }
+      },
+      "bonus": {
+        "spellAttack": 3
       },
       "use": {
         "category": "focus",
@@ -13729,6 +13810,9 @@
           "en": "Weapon (Any Simple or Martial)",
           "de": "Waffe (beliebige einfache Waffe oder Kriegswaffe)"
         }
+      },
+      "bonus": {
+        "weapon": 1
       }
     }
   },
@@ -13753,6 +13837,9 @@
           "en": "Weapon (Any Simple or Martial)",
           "de": "Waffe (beliebige einfache Waffe oder Kriegswaffe)"
         }
+      },
+      "bonus": {
+        "weapon": 2
       }
     }
   },
@@ -13777,6 +13864,9 @@
           "en": "Weapon (Any Simple or Martial)",
           "de": "Waffe (beliebige einfache Waffe oder Kriegswaffe)"
         }
+      },
+      "bonus": {
+        "weapon": 3
       }
     }
   },

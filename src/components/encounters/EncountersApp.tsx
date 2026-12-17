@@ -153,7 +153,8 @@ function useSheetCombat(sheets: ReadonlyMap<string, DerivedSheet>, dictionary: T
   const spells = useMemo(() => {
     const result = new Map<string, SpellAction[]>();
     for (const [id, { sheet, content }] of sheets) {
-      const grants = itemSpellGrants(sheet.carried ?? sheet.equipment.items, ownPlay.get(id)?.state.equipped, content);
+      const state = ownPlay.get(id)?.state;
+      const grants = itemSpellGrants(sheet.carried ?? sheet.equipment.items, state?.equipped, content, state ? (state.attuned ?? []) : undefined);
       result.set(id, sheetSpellActions(sheet, content, lang, grants));
     }
     return result;

@@ -546,6 +546,14 @@ export interface ItemForm {
   /** Magic bonus (0: none): to attack and damage rolls of a magic weapon, to Armor Class while worn (plan 20261217_plan_srd_magic_items.md, M2) */
   bonusWeapon: number;
   bonusArmorClass: number;
+  /** The Armor Class bonus counts only without armor and Shield (Bracers of Defense) */
+  bonusUnarmored: boolean;
+  /** Bonus to saving throws, spell attack rolls and spell save DC (0: none) */
+  bonusSaves: number;
+  bonusSpellAttack: number;
+  bonusSpellDc: number;
+  /** Base Armor Class without armor (Robe of the Archmagi: 15; 0: none) */
+  unarmoredBase: number;
   /** Edition of an SRD 5.1 item, kept so a variant still names it */
   edition?: SrdEdition;
   /** Item condition house rule (phase L): uses per stage (null: default by category), never wears, repair material */
@@ -622,6 +630,11 @@ export const blankItem = (): ItemForm => ({
   attunementNote: '',
   bonusWeapon: 0,
   bonusArmorClass: 0,
+  bonusUnarmored: false,
+  bonusSaves: 0,
+  bonusSpellAttack: 0,
+  bonusSpellDc: 0,
+  unarmoredBase: 0,
   durabilityUses: null,
   indestructible: false,
   material: 'auto',
@@ -720,8 +733,39 @@ export function itemFromData(data: ItemData, lang: string): ItemForm {
     if (data.magic.type) form.magicType = data.magic.type;
     form.bonusWeapon = data.bonus?.weapon ?? 0;
     form.bonusArmorClass = data.bonus?.armorClass ?? 0;
+    form.bonusUnarmored = data.bonus?.unarmored === true;
+    form.bonusSaves = data.bonus?.saves ?? 0;
+    form.bonusSpellAttack = data.bonus?.spellAttack ?? 0;
+    form.bonusSpellDc = data.bonus?.spellDc ?? 0;
+    form.unarmoredBase = data.bonus?.unarmoredBase ?? 0;
   }
   return form;
+}
+
+/**
+ * A magic weapon or armor on a mundane base (plan
+ * 20261217_plan_srd_magic_items.md, M2): takes the base's weapon or armor
+ * data and, when the form has none, its weight; `base` names it. Without a
+ * base (`slug` null) the values stay and only the link goes.
+ */
+/** A weapon bonus fits weapons and magic weapons still without a base (Weapon, +1) */
+export const itemTakesWeaponBonus = (form: Pick<ItemForm, 'itemKind' | 'magicKind'>): boolean => form.itemKind === 'weapon' || form.magicKind === 'weapon';
+
+export function withItemBase(form: ItemForm, slug: string | null, data: ItemData | null, lang: string): ItemForm {
+  if (!slug || !data || (!data.weapon && !data.armor)) {
+    const kept = { ...form.kept };
+    delete kept.base;
+    return { ...form, kept };
+  }
+  const from = itemFromData(data, lang);
+  return {
+    ...form,
+    itemKind: data.weapon ? 'weapon' : 'armor',
+    weapon: data.weapon ? from.weapon : form.weapon,
+    armor: data.armor ? from.armor : form.armor,
+    weight: form.weight ?? from.weight,
+    kept: { ...form.kept, base: slug },
+  };
 }
 
 export function itemToData(form: ItemForm, lang: string): ItemData {
@@ -801,9 +845,15 @@ export function itemToData(form: ItemForm, lang: string): ItemData {
       ...(form.magicKind ? { kind: form.magicKind } : {}),
       ...(form.magicType ? { type: form.magicType } : {}),
     };
-    const weaponBonus = form.itemKind === 'weapon' && form.bonusWeapon > 0 ? { weapon: form.bonusWeapon } : {};
-    const armorBonus = form.bonusArmorClass > 0 ? { armorClass: form.bonusArmorClass } : {};
-    if (Object.keys(weaponBonus).length + Object.keys(armorBonus).length > 0) data.bonus = { ...weaponBonus, ...armorBonus };
+    const bonus = {
+      ...(itemTakesWeaponBonus(form) && form.bonusWeapon > 0 ? { weapon: form.bonusWeapon } : {}),
+      ...(form.bonusArmorClass > 0 ? { armorClass: form.bonusArmorClass, ...(form.bonusUnarmored ? { unarmored: true } : {}) } : {}),
+      ...(form.bonusSaves > 0 ? { saves: form.bonusSaves } : {}),
+      ...(form.bonusSpellAttack > 0 ? { spellAttack: form.bonusSpellAttack } : {}),
+      ...(form.bonusSpellDc > 0 ? { spellDc: form.bonusSpellDc } : {}),
+      ...(form.unarmoredBase > 0 ? { unarmoredBase: form.unarmoredBase } : {}),
+    };
+    if (Object.keys(bonus).length > 0) data.bonus = bonus;
     const regain = form.chargesRegain.replace(/\s+/g, '');
     if (form.chargesMax !== null && form.chargesMax > 0) data.charges = { max: form.chargesMax, recharge: form.chargesRecharge, ...(regain ? { regain } : {}) };
     const spells = form.itemSpells.filter((entry) => entry.spell);
