@@ -18,8 +18,15 @@ describe('MCP runtime (plan MCP server, M1)', () => {
     expect(mayRequest('PUT', at(`/api/campaigns/${ID}/content/${OTHER}`), JSON.stringify({ kind: 'plan_entry', visibility: 'gm' }))).toBe(true);
     expect(mayRequest('PUT', at(`/api/campaigns/${ID}/journal?x=1`))).toBe(true);
     expect(mayRequest('POST', at(`/api/campaigns/${ID}/planning-live`))).toBe(true);
-    expect(mayRequest('POST', at('/api/characters'))).toBe(true);
+    expect(mayRequest('POST', at('/api/characters'), '{}')).toBe(true);
     expect(mayRequest('PUT', at(`/api/characters/${OTHER}/sections/story`))).toBe(true);
+  });
+
+  it('creates characters only as own drafts, never in a campaign reserve', () => {
+    expect(mayRequest('POST', at('/api/characters'), '{}')).toBe(true);
+    expect(mayRequest('POST', at('/api/characters'), JSON.stringify({ reserveCampaignId: ID }))).toBe(false);
+    expect(mayRequest('POST', at('/api/characters'))).toBe(false);
+    expect(mayRequest('POST', at('/api/characters'), 'not json')).toBe(false);
   });
 
   it('refuses every write that stays in the app (D6)', () => {
@@ -37,6 +44,8 @@ describe('MCP runtime (plan MCP server, M1)', () => {
       ['POST', `/api/campaigns/${ID}/encounters`],
       ['PATCH', `/api/campaigns/${ID}/settings`],
       ['POST', `/api/characters/${OTHER}/approve`],
+      ['POST', `/api/characters/${OTHER}/handover`],
+      ['POST', `/api/characters/${OTHER}/reserve`],
       ['PATCH', `/api/characters/${OTHER}`],
       ['DELETE', `/api/characters/${OTHER}`],
       ['POST', '/api/campaigns/create'],
