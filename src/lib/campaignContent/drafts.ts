@@ -543,6 +543,8 @@ export interface ItemForm {
   /** SRD magic item category and type words, kept unchanged when a variant of an SRD item is edited */
   magicKind?: MagicItemKind;
   magicType?: LocalizedText;
+  /** Edition of an SRD 5.1 item, kept so a variant still names it */
+  edition?: SrdEdition;
   /** Item condition house rule (phase L): uses per stage (null: default by category), never wears, repair material */
   durabilityUses: number | null;
   indestructible: boolean;
@@ -635,6 +637,7 @@ export function itemFromData(data: ItemData, lang: string): ItemForm {
   form.itemKind = data.weapon ? 'weapon' : data.armor ? 'armor' : 'gear';
   form.costGp = data.cost !== undefined ? data.cost / 100 : null;
   form.weight = data.weight ?? null;
+  if (data.edition) form.edition = data.edition;
   form.kept = {
     ...(data.groups ? { groups: [...data.groups] } : {}),
     ...(data.tool ? { tool: { ...data.tool } } : {}),
@@ -701,6 +704,7 @@ export function itemFromData(data: ItemData, lang: string): ItemForm {
 
 export function itemToData(form: ItemForm, lang: string): ItemData {
   const data: { -readonly [K in keyof ItemData]: ItemData[K] } = {};
+  if (form.edition) data.edition = form.edition;
   if (form.costGp !== null) data.cost = Math.round(form.costGp * 100);
   if (form.weight !== null) data.weight = form.weight;
   if (form.kept.groups) data.groups = form.kept.groups;

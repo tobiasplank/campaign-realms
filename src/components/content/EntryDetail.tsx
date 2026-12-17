@@ -91,8 +91,8 @@ export default function EntryDetail({ entry, payload, gmPayload, locale, diction
   const text = (value: LocalizedText) => localize(value, locale, ['en']);
   // The stat block needs complete data; SRD rows and parsed payloads both pass this check
   // Campaign variants of SRD entries are adapted SRD text (audit WP-07, F-A1-10)
-  // SRD 5.1 species name their edition, as SRD 5.1 stat blocks do (plan 20261217_plan_srd_magic_items.md, M4)
-  const edition = entry.kind === 'species' ? parseContentData('species', content.data)?.edition : undefined;
+  // SRD 5.1 species and items name their edition, as SRD 5.1 stat blocks do (plan 20261217_plan_srd_magic_items.md, M3 and M4)
+  const edition = entry.kind === 'species' ? parseContentData('species', content.data)?.edition : entry.kind === 'item' ? parseContentData('item', content.data)?.edition : undefined;
   const notice =
     !payload && entry.source === 'srd' ? (
       <SrdNotice dictionary={dictionary} modified={content.modified} edition={edition} />

@@ -45,12 +45,13 @@ export default function SrdNotice({ dictionary, modified, variant, taken, credit
 
 /**
  * The one notice under a character sheet; a second line names the SRD 5.1
- * when the species comes from it (Half-Elf, Half-Orc; plan
- * 20261217_plan_srd_magic_items.md, M4)
+ * when the species or a held item comes from it (Half-Elf, Half-Orc,
+ * Restorative Ointment; plan 20261217_plan_srd_magic_items.md, M3 and M4)
  */
 export function SheetSrdNotice({ dictionary, sheet, content, className = '' }: { dictionary: TranslationDictionary; sheet: CharacterSheet; content: RulesContent; className?: string }) {
   const species = sheet.features.find((feature) => feature.source === 'species')?.ref;
-  const edition = species ? content.get('species', species)?.data.edition : undefined;
+  const items = sheet.carried ?? sheet.equipment.items;
+  const edition = (species ? content.get('species', species)?.data.edition : undefined) ?? items.map((line) => content.get('item', line.item)?.data.edition).find(Boolean);
   return (
     <div className={`space-y-1 ${className}`}>
       <SrdNotice dictionary={dictionary} />

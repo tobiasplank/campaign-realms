@@ -758,6 +758,8 @@ export interface ItemUse {
 }
 
 export interface ItemData {
+  /** Set only on SRD 5.1 items (slug `srd51-*`); absent means SRD 5.2.1 or campaign content */
+  edition?: SrdEdition;
   /** How it is used on the sheet; SRD items use the table in src/lib/items/use.ts */
   use?: ItemUse;
   /** Price in copper pieces */
@@ -1784,6 +1786,7 @@ function checkSpell(c: Checker, d: Unknown) {
 }
 
 function checkItem(c: Checker, d: Unknown) {
+  if (d.edition !== undefined) c.oneOf('edition', SRD_EDITIONS, d.edition);
   if (d.cost !== undefined) c.int('cost', d.cost, 0, 100_000_000);
   if (d.weight !== undefined && !isNumber(d.weight, 0, 10_000)) c.fail('weight', 'not a weight');
   if (d.groups !== undefined) c.listOf('groups', ITEM_GROUPS, d.groups, { min: 1 });

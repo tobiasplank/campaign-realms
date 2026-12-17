@@ -14,7 +14,8 @@
  * Every description is taken verbatim from the PDFs (only line breaks,
  * hyphenation and emphasis are normalized; repairs of the extraction are
  * listed in the sources). Exception: the SRD 5.1 creatures in
- * sources/monsters51.mjs and species in sources/species51.mjs (English from
+ * sources/monsters51.mjs, species in sources/species51.mjs and magic items in
+ * sources/magicitems51.mjs (English from
  * the SRD 5.1, German our own translation; `edition: '5.1'`). The build fails if a heading or
  * run-in paragraph cannot be found in either language.
  */
@@ -41,6 +42,7 @@ import { parseSpellTables, spellTableMarkdown } from './lib/spelltable.mjs';
 import { parseTable, tableMarkdown } from './lib/tables.mjs';
 import { MONSTERS_51 } from './sources/monsters51.mjs';
 import { SPECIES_51 } from './sources/species51.mjs';
+import { MAGIC_ITEMS_51 } from './sources/magicitems51.mjs';
 import { MAGIC_ITEMS } from './sources/magicitems.mjs';
 import { MAGIC_ITEM_TABLES } from './sources/magicitemtables.mjs';
 import { autoTableConfig, joinSplitTables, magicTableMarkdown, parseMagicItems, splitFooter } from './lib/magicitems.mjs';
@@ -562,7 +564,7 @@ function buildItems() {
     return { slug: source.slug, category: source.category, name: source.name, description, data: source.data };
   });
   const magic = buildMagicItems(mundane);
-  return [...mundane, ...magic];
+  return [...mundane, ...magic, ...MAGIC_ITEMS_51];
 }
 
 // ---------------------------------------------------------------------------

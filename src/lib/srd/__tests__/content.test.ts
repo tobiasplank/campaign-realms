@@ -155,10 +155,12 @@ describe('content data schema', () => {
     expect(validateContentData('item', [])).toEqual(['data: not an object']);
   });
 
-  it('accepts the SRD 5.1 edition on species and rejects other editions', () => {
+  it('accepts the SRD 5.1 edition on species and items and rejects other editions', () => {
     const species = { creatureType: 'humanoid', sizes: ['medium'], height: { en: 'tall' }, speed: 30, traits: [] };
     expect(validateContentData('species', { ...species, edition: '5.1' })).toEqual([]);
     expect(validateContentData('species', { ...species, edition: '3.5' }).length).toBeGreaterThan(0);
+    expect(validateContentData('item', { edition: '5.1', cost: 40000 })).toEqual([]);
+    expect(validateContentData('item', { edition: '5.2.1' }).length).toBeGreaterThan(0);
   });
 
   it('accepts the category and type words of SRD magic items and rejects unknown ones', () => {

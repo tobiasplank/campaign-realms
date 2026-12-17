@@ -11845,5 +11845,31 @@
         }
       }
     }
+  },
+  {
+    "slug": "srd51-restorative-ointment",
+    "category": "magic_item",
+    "name": {
+      "en": "Restorative Ointment",
+      "de": "Wiederherstellende Salbe"
+    },
+    "description": {
+      "en": "This glass jar, 3 inches in diameter, contains 1d4 + 1 doses of a thick mixture that smells faintly of aloe. The jar and its contents weigh 1/2 pound.\n\nAs an action, one dose of the ointment can be swallowed or applied to the skin. The creature that receives it regains 2d8 + 2 hit points, ceases to be poisoned, and is cured of any disease.",
+      "de": "Dieser Glastiegel mit einem Durchmesser von 7,5 Zentimetern enthält 1W4+1 Dosen einer dickflüssigen Mischung, die schwach nach Aloe riecht. Tiegel und Inhalt wiegen 250 Gramm.\n\nAls Aktion kann eine Dosis der Salbe geschluckt oder auf die Haut aufgetragen werden. Die Kreatur, die sie erhält, erhält 2W8+2 Trefferpunkte zurück, ist nicht mehr vergiftet und wird von jeder Krankheit geheilt."
+    },
+    "data": {
+      "edition": "5.1",
+      "cost": 40000,
+      "weight": 0.5,
+      "magic": {
+        "rarity": "uncommon",
+        "attunement": false,
+        "kind": "wondrous",
+        "type": {
+          "en": "Wondrous Item",
+          "de": "Wundersamer Gegenstand"
+        }
+      }
+    }
   }
 ]
