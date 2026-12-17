@@ -1,0 +1,91 @@
+/**
+ * Session readiness (plan documentation/20261215_plan_session_one_feedback.md,
+ * phase S7): per player whether a character is in the campaign, complete,
+ * approved and playable, and whether the player is online. Computed in the
+ * browser from what the reader already loads (character records, the open
+ * approvals of the dashboard, the presence heartbeat); every issue maps to a
+ * fix text in `campaignDashboard.readiness.fix`.
+ */
+import type { CampaignRole } from '../../types/database.types';
+
+/** Character issues, in the order a player would fix them */
+export const CHARACTER_ISSUES = ['draft', 'handover', 'approval', 'play-state'] as const;
+export type CharacterIssue = (typeof CHARACTER_ISSUES)[number];
+
+/** Presence heartbeat interval of the workspace layout, plus a margin for a late beat */
+export const ONLINE_WINDOW_MS = 6 * 60 * 1000;
+
+export interface ReadinessMember {
+  id: string;
+  role: CampaignRole;
+}
+
+export interface ReadinessRecord {
+  id: string;
+  status: 'draft' | 'complete';
+  owner: { id: string };
+  reserve?: true;
+  handoverPending?: true;
+  /** Sections the reader can open; DM roles see `state` only once the owner shared it */
+  sections: { state?: unknown };
+}
+
+export interface ReadinessInput {
+  members: readonly ReadinessMember[];
+  records: readonly ReadinessRecord[];
+  /** Characters whose current sheet has no approval */
+  unapproved: ReadonlySet<string>;
+  /** DM roles: last heartbeat per member; null for players (they read only their own row) */
+  presence: ReadonlyMap<string, string> | null;
+  /** Whether the reader sees other members' shared sections (DM roles) */
+  dmView: boolean;
+  now: number;
+}
+
+export interface CharacterReadiness {
+  id: string;
+  issues: CharacterIssue[];
+}
+
+export interface PlayerReadiness {
+  userId: string;
+  /** The character to show: a ready one first, otherwise the one with the fewest issues */
+  character: CharacterReadiness | null;
+  /** null when unknown (players' own line) */
+  online: boolean | null;
+  /** Last heartbeat, when known */
+  lastSeen: string | null;
+  ready: boolean;
+}
+
+/** Issues of one character in the reader's view */
+export function characterIssues(record: ReadinessRecord, unapproved: ReadonlySet<string>, dmView: boolean): CharacterIssue[] {
+  if (record.status !== 'complete') return ['draft'];
+  const issues: CharacterIssue[] = [];
+  if (record.handoverPending) issues.push('handover');
+  if (unapproved.has(record.id)) issues.push('approval');
+  // The owner's sheet shares the play state with the DM key on its first open
+  if (dmView && record.sections.state === undefined) issues.push('play-state');
+  return issues;
+}
+
+export function isOnline(seenAt: string | undefined, now: number): boolean {
+  if (!seenAt) return false;
+  const at = Date.parse(seenAt);
+  return Number.isFinite(at) && now - at <= ONLINE_WINDOW_MS;
+}
+
+/** One line per player (role `player`; DM roles and guests don't need a character), in member order */
+export function sessionReadiness(input: ReadinessInput): PlayerReadiness[] {
+  return input.members
+    .filter((member) => member.role === 'player')
+    .map((member) => {
+      const characters = input.records
+        .filter((record) => record.owner.id === member.id && !record.reserve)
+        .map((record) => ({ id: record.id, issues: characterIssues(record, input.unapproved, input.dmView) }));
+      const character = characters.reduce<CharacterReadiness | null>((best, item) => (!best || item.issues.length < best.issues.length ? item : best), null);
+      const lastSeen = input.presence?.get(member.id) ?? null;
+      const online = input.presence ? isOnline(lastSeen ?? undefined, input.now) : null;
+      return { userId: member.id, character, online, lastSeen, ready: character !== null && character.issues.length === 0 && online !== false };
+    });
+}

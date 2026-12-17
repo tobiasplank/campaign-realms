@@ -8,10 +8,6 @@ import { scrollBehavior } from './motion';
 const FLASH_MS = 1600;
 const MAX_FRAMES = 60;
 
-export function slotAnchorId(slotId: string): string {
-  return `choice-${slotId.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
-}
-
 export function flashElement(element: Element): void {
   element.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
   element.removeAttribute('data-flash');

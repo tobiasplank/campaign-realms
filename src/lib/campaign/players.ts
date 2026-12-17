@@ -40,11 +40,13 @@ export interface CampaignAttention {
  * Completed player characters of the campaign whose current sheet revision
  * has no approval. Characters of DM roles (owner, co-owner, DM) need no
  * approval, so they never count; that covers the viewer's own characters
- * when the viewer is a DM role.
+ * when the viewer is a DM role. With `ownerId` only that member's characters
+ * (a player's own readiness line, S7).
  */
-export async function listUnapprovedCharacters(supabase: ServerClient, campaignId: string): Promise<AttentionCharacter[]> {
+export async function listUnapprovedCharacters(supabase: ServerClient, campaignId: string, ownerId?: string): Promise<AttentionCharacter[]> {
+  const characterQuery = supabase.from('characters').select('id, public_id, key_version, owner_id').eq('campaign_id', campaignId).eq('kind', 'pc').eq('status', 'complete');
   const [{ data: rows }, { data: members }] = await Promise.all([
-    supabase.from('characters').select('id, public_id, key_version, owner_id').eq('campaign_id', campaignId).eq('kind', 'pc').eq('status', 'complete'),
+    ownerId ? characterQuery.eq('owner_id', ownerId) : characterQuery,
     supabase.from('campaign_members').select('user_id, role').eq('campaign_id', campaignId),
   ]);
   const dms = new Set((members ?? []).filter((member) => isCampaignDm(toCampaignRole(member.role))).map((member) => member.user_id));

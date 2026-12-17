@@ -272,7 +272,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
           ) : graph.nodes.length === 0 ? (
             <p className="text-sm text-fg-muted">{props.isDm ? t.emptyDm : t.empty}</p>
           ) : (
-            <ul className="max-h-[70vh] overflow-y-auto">
+            <ul className="max-h-[70dvh] overflow-y-auto">
               {query.trim() ? results.map((item) => row(item, item.payload.title, 0)) : renderTree(tree, 0)}
             </ul>
           )}
