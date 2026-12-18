@@ -15,16 +15,18 @@ import SegmentedControl from '../base/SegmentedControl';
 import UnlockEditor, { useUnlockTargets } from './UnlockEditor';
 import EntryDetail from './EntryDetail';
 import HistoryPanel from './HistoryPanel';
+import AiTag from '../campaign/assistant/AiTag';
 import { setEditTarget } from './wizard/handoff';
 import { formatChallengeRating } from './StatBlock';
 import { searchable, type ContentWorkspace } from './workspace';
 import { formatMessage } from '../../lib/ui/format';
 import { localize } from '../../lib/srd/content';
-import { deleteCampaignContent } from '../../lib/campaignContent/client';
+import { deleteCampaignContent, saveCampaignContent } from '../../lib/campaignContent/client';
+import { keepAiMark } from '../../lib/campaignContent/aiMark';
 import { WIZARD_KINDS, type WizardKind } from '../../lib/campaignContent/drafts';
 import { contentDependencies, isCharacterOptionKind, setCharacterOption } from '../../lib/campaignContent/characterContent';
 import { reconcileUnlocks } from '../../lib/campaignContent/unlocks';
-import { loadCampaignLibrary } from '../../lib/campaignContent/library';
+import { loadCampaignLibrary, saveWithRetry } from '../../lib/campaignContent/library';
 import { showToast } from '../../lib/ui/toast';
 import type { CharacterOptionRule } from '../../lib/campaignContent/payload';
 import { excludeSrdEntries, forgetContent, LIBRARY_KINDS, type LibraryKind, type ResolvedEntry, type ResolvedSource } from '../../lib/campaignContent/resolve';
@@ -127,6 +129,21 @@ export default function LibraryTab({ workspace, entries }: LibraryTabProps) {
       }
     });
 
+  // DM roles take back the assistant's mark once they made the entry their own; the unlock stays as it is
+  const removeAi = async (contentId: string) => {
+    const row = library.entries.find((candidate) => candidate.id === contentId);
+    if (!row) return false;
+    const payload = keepAiMark({ ...row.payload, ai: false }, null);
+    const handle = await saveWithRetry(() =>
+      saveCampaignContent({ campaignId: workspace.campaignId, kind: row.kind, visibility: row.handle.visibility, payload, previous: row.handle }, workspace.keys, workspace.identity),
+    );
+    workspace.setLibrary((current) => ({
+      ...current,
+      entries: current.entries.map((candidate) => (candidate.id === contentId ? { ...candidate, payload, handle, updatedAt: new Date().toISOString() } : candidate)),
+    }));
+  };
+  const aiOf = (entry: ResolvedEntry) => (entry.contentId ? library.entries.find((row) => row.id === entry.contentId)?.payload.ai : undefined);
+
   const unlocked = library.ruleset.manifest.characterOptions;
   const targets = useUnlockTargets(workspace.campaignId, workspace.keys, workspace.identity, locale, dictionary.characters.card.unnamed);
   // Unlocking also unlocks the campaign content the entry needs with the same rule;
@@ -163,6 +180,7 @@ export default function LibraryTab({ workspace, entries }: LibraryTabProps) {
     const slug = entry.source === 'srd' ? entry.srdKey?.split(':')[2] : undefined;
     return (
       <div className="space-y-4">
+        {entry.contentId && payload?.ai && <AiTag lang={locale} marked={payload.ai} onRemove={() => removeAi(entry.contentId as string)} />}
         <EntryDetail entry={entry} payload={payload} gmPayload={gmPayload} locale={locale} dictionary={dictionary} library={library} />
         {entry.source === 'campaign' && entry.contentId && isCharacterOptionKind(entry.kind) && (
           <div className="border-t border-line-subtle pt-3">
@@ -341,6 +359,7 @@ export default function LibraryTab({ workspace, entries }: LibraryTabProps) {
                   <Tag>{t.kindTags[entry.kind]}</Tag>
                   <Tag variant={SOURCE_VARIANT[entry.source]}>{t.sourceTags[entry.source]}</Tag>
                   {entry.visibility && <Tag>{t.visibility[entry.visibility]}</Tag>}
+                  <AiTag lang={locale} marked={aiOf(entry)} />
                   {entry.source === 'campaign' && entry.contentId && Object.hasOwn(unlocked, entry.contentId) && <Tag variant="success">{t.unlockedTag}</Tag>}
                   <Icon name="chevron-right" className="text-fg-muted" />
                 </button>

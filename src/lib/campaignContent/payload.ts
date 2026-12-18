@@ -40,6 +40,7 @@ import { parseCharacterBuild } from '../rules/srd521/parse';
 import type { Json } from '../../types/supabase.generated';
 import type { CampaignContentKind } from '../../types/database.types';
 import { isObject } from '../validate';
+import { readAiMark, type AiMarked } from './aiMark';
 import { parseEncounterReport, type EncounterReport } from '../encounters/report';
 
 export const PAYLOAD_VERSION = 1;
@@ -65,6 +66,8 @@ export interface EntryPayload {
   name: LocalizedText;
   description: LocalizedText;
   data: Record<string, unknown>;
+  /** The assistant drafted it (plan MCP server, homebrew drafts) */
+  ai?: AiMarked['ai'];
 }
 
 export interface NotePayload {
@@ -172,8 +175,10 @@ function text(problems: string[], path: string, value: unknown, maxChars: number
 
 function parseEntry(kind: EntryKind, value: Unknown): ParseResult<EntryPayload> {
   const problems: string[] = [];
-  if (!hasExactly(value, ['v', 'lineageId', 'name', 'description', 'data'])) problems.push('payload: unexpected fields');
+  if (!hasExactly(value, ['v', 'lineageId', 'name', 'description', 'data'], ['ai'])) problems.push('payload: unexpected fields');
   if (!isLineageId(value.lineageId)) problems.push('lineageId: invalid');
+  const mark = readAiMark(value.ai);
+  if (!mark) problems.push('ai: invalid');
   // A variant keeps the lineage of its SRD entry, which must be of the same kind
   const lineage = parseContentRef(value.lineageId);
   if (lineage?.source === 'srd' && lineage.kind !== schemaKindOf(kind)) problems.push('lineageId: SRD entry of another kind');
@@ -186,8 +191,8 @@ function parseEntry(kind: EntryKind, value: Unknown): ParseResult<EntryPayload> 
   else problems.push(...(schemaKind ? validateContentData(schemaKind, value.data, languages) : validateCommonerData(value.data, languages)));
   // Commoner class levels use the strict build parser of player characters
   if (!schemaKind && isObject(value.data) && value.data.build !== undefined && !parseCharacterBuild(value.data.build)) problems.push('data.build: invalid');
-  if (problems.length > 0 || !name || !description) return { ok: false, problems };
-  return { ok: true, value: { v: PAYLOAD_VERSION, lineageId: value.lineageId as string, name, description, data: value.data as Unknown } };
+  if (problems.length > 0 || !name || !description || !mark) return { ok: false, problems };
+  return { ok: true, value: { v: PAYLOAD_VERSION, lineageId: value.lineageId as string, name, description, data: value.data as Unknown, ...mark } };
 }
 
 function parseNote(value: Unknown, party = false): ParseResult<NotePayload> {

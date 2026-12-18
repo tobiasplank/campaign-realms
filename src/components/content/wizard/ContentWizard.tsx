@@ -17,6 +17,7 @@
  */
 import { grantProblem } from '../../../lib/campaignContent/grantDrafts';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { keepAiMark, type AiStage } from '../../../lib/campaignContent/aiMark';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Checkbox from '../../base/Checkbox';
@@ -129,6 +130,8 @@ interface Stored {
   main: ContentHandle | null;
   /** The DM part of a commoner */
   gm: ContentHandle | null;
+  /** The assistant's mark of the stored entry, kept on edits (plan MCP server) */
+  ai?: AiStage;
 }
 
 interface Session {
@@ -275,7 +278,7 @@ async function openStored(props: ContentWizardProps, identity: Identity): Promis
     description: textOf(row.payload.description, lang),
     visibility: row.visibility,
   };
-  return { kind: 'ready', session: { kind, lang, keys, library, itemConditions, currencyBook, stored: { lineageId: row.payload.lineageId, main: row.handle, gm: null }, initial } };
+  return { kind: 'ready', session: { kind, lang, keys, library, itemConditions, currencyBook, stored: { lineageId: row.payload.lineageId, main: row.handle, gm: null, ...(row.payload.ai ? { ai: row.payload.ai } : {}) }, initial } };
 }
 
 // ---------------------------------------------------------------------------
@@ -874,7 +877,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
       main = entryPayload(lineageId, data.name, data.description, commonerProfileData(data.commoner, lang), lang);
       gm = entryPayload(lineageId, data.name, data.commoner.gmNotes, commonerGmData(data.commoner, profileId, lang), lang);
     } else {
-      main = entryPayload(lineageId, data.name, data.description, draftData(kind, data, lang), lang);
+      main = keepAiMark(entryPayload(lineageId, data.name, data.description, draftData(kind, data, lang), lang), stored.current);
     }
     const problems = [main, ...(gm ? [gm] : [])].flatMap((payload) => {
       const result = parseContentPayload(kind, payload);
@@ -919,7 +922,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
         ),
       );
       // A retry after a later failure updates the stored rows instead of creating new ones
-      stored.current = { lineageId, main, gm: current?.gm ?? null };
+      stored.current = { lineageId, main, gm: current?.gm ?? null, ...(payloads.main.ai ? { ai: payloads.main.ai } : {}) };
 
       if (payloads.gm) {
         const previousGm = current?.gm ?? null;
@@ -927,7 +930,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
         const gm = await saveWithRetry(() =>
           saveCampaignContent({ campaignId: props.campaignId, kind, visibility: 'gm', payload: gmPayload, ...(previousGm ? { previous: previousGm } : {}) }, keys, identity),
         );
-        stored.current = { lineageId, main, gm };
+        stored.current = { ...stored.current, gm };
       }
 
       // Campaign content the entry needs (origin feat, class, items) follows its unlock;
