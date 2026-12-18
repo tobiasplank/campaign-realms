@@ -6,7 +6,8 @@
  * players unseen. Saving goes through the quests' own `saveQuest`.
  */
 import type { Tool, ToolResult } from '../protocol';
-import { CAMPAIGN_PROPERTY, campaignArg, choice, count, InputError, only, optionalId, text, textList } from '../input';
+import { AI_PROPERTY, aiArg, CAMPAIGN_PROPERTY, campaignArg, choice, count, InputError, only, optionalId, text, textList } from '../input';
+import type { AiStage } from '../../../src/lib/campaignContent/aiMark';
 import { isUuid, type PlainObject } from '../../../src/lib/validate';
 import type { OpenCampaign } from '../session';
 import { emptyReward, parseQuest, QUEST_LIMITS, type QuestInvolved, type QuestObjective, type QuestPayload } from '../../../src/lib/quests/quest';
@@ -56,7 +57,7 @@ function worldIds(list: readonly string[], key: string): string[] {
   return [...new Set(ids)];
 }
 
-export const QUEST_ARG_KEYS = ['title', 'summary', 'text', 'originId', 'originText', 'involvedIds', 'rivalIds', 'objectives', 'hiddenObjectives', 'rewardXp', 'rewardText', 'kind', 'category', 'dmNotes'] as const;
+export const QUEST_ARG_KEYS = ['title', 'summary', 'text', 'originId', 'originText', 'involvedIds', 'rivalIds', 'objectives', 'hiddenObjectives', 'rewardXp', 'rewardText', 'kind', 'category', 'dmNotes', 'ai'] as const;
 
 export const QUEST_PROPERTIES = {
   title: { type: 'string', maxLength: QUEST_LIMITS.title },
@@ -73,6 +74,7 @@ export const QUEST_PROPERTIES = {
   kind: { type: 'string', enum: ['party', 'single'], description: 'party: for an adventuring party (default); single: for one character.' },
   category: { type: 'string', enum: ['main', 'side'], description: 'Main or side quest (default main).' },
   dmNotes: { type: 'string', maxLength: QUEST_LIMITS.notes, description: 'Secrets, background and plans only DM roles read.' },
+  ...AI_PROPERTY,
 } as const;
 
 export interface QuestArgs {
@@ -90,6 +92,8 @@ export interface QuestArgs {
   kind: 'party' | 'single';
   category: 'main' | 'side';
   notes: string;
+  /** Undefined: the caller's default stage */
+  ai?: AiStage;
 }
 
 export function parseQuestArgs(input: PlainObject): QuestArgs {
@@ -108,13 +112,14 @@ export function parseQuestArgs(input: PlainObject): QuestArgs {
     kind: choice(input, 'kind', ['party', 'single'] as const, 'party'),
     category: choice(input, 'category', ['main', 'side'] as const, 'main'),
     notes: text(input, 'dmNotes', QUEST_LIMITS.notes, false),
+    ...(input.ai !== undefined ? { ai: aiArg(input) } : {}),
   };
   if (args.supporters.length + args.rivals.length > QUEST_LIMITS.involved) throw new InputError(`At most ${QUEST_LIMITS.involved} involved entries.`);
   return args;
 }
 
 /** Saves a new quest draft (DM roles and module checked); world ids must be in `nodes` */
-export async function createQuestDraft(open: OpenCampaign, nodes: readonly WorldNode[], args: QuestArgs): Promise<string> {
+export async function createQuestDraft(open: OpenCampaign, nodes: readonly WorldNode[], args: QuestArgs, stage: AiStage = 'generated'): Promise<string> {
   if (args.originId && !nodes.some((node) => node.id === args.originId)) throw new Error('originId is not in the world register. Use world_list or world_create.');
   const helping = involvedOf(args.supporters, nodes, 'support');
   const against = involvedOf(args.rivals, nodes, 'rival');
@@ -133,7 +138,7 @@ export async function createQuestDraft(open: OpenCampaign, nodes: readonly World
     deadline: null,
     kind: args.kind,
     category: args.category,
-    ai: true,
+    ai: args.ai ?? stage,
   };
   const payload = parseQuest(draft);
   if (!payload) throw new Error('The quest does not fit the quest format.');

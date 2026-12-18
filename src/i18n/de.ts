@@ -2730,8 +2730,20 @@ export const de: TranslationDictionary = {
       expired: "Dieser Link gilt nicht mehr. Bitte den Assistenten um einen neuen.",
     },
     title: "Assistent für diese Kampagne",
-    tag: "KI",
-    tagHint: "Mit einem KI-Assistenten erstellt oder ergänzt",
+    tags: {
+      generated: "KI",
+      assisted: "KI-unterstützt",
+      translated: "KI-übersetzt",
+    },
+    tagHints: {
+      generated: "Von einem KI-Assistenten geschrieben",
+      assisted: "Eigener Text eines Mitglieds, mit einem KI-Assistenten formuliert, ergänzt oder importiert",
+      translated: "Eigener Text eines Mitglieds, von einem KI-Assistenten übersetzt",
+    },
+    removeTag: "KI-Markierung entfernen",
+    removeTagConfirm: "Wirklich entfernen?",
+    tagRemoved: "KI-Markierung entfernt.",
+    removeTagFailed: "Die KI-Markierung konnte nicht entfernt werden.",
     setupLink: "Assistenten auf deinem Gerät einrichten",
     setup: {
       pageTitle: "Assistent einrichten",

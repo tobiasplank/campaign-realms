@@ -9,7 +9,8 @@
  * texts keep `@[world:<id>]` mentions as they are.
  */
 import type { Tool, ToolResult } from '../protocol';
-import { CAMPAIGN_PROPERTY, campaignArg, choice, only, optionalId, text } from '../input';
+import { AI_PROPERTY, aiArg, CAMPAIGN_PROPERTY, campaignArg, choice, only, optionalId, text } from '../input';
+import { nextAiStage, type AiStage } from '../../../src/lib/campaignContent/aiMark';
 import { JOURNAL_LIMITS, QUICK_NOTE_MAX, parseJournalEntry, parseJournalPrivate, type JournalEntryPayload, type JournalPrivatePayload } from '../../../src/lib/journal/entry';
 import { addQuickNote, fetchJournalState, JournalError, loadPartyJournal, openPrivateEntries, savePartyEntry, savePrivateEntry, type OpenJournalEntry, type OpenPrivateEntry, type QuickNotesTitles } from '../../../src/lib/journal/store';
 import { loadTranslations, type Locale } from '../../../src/i18n';
@@ -62,7 +63,7 @@ export async function quickTitles(lang: Locale): Promise<QuickNotesTitles> {
   };
 }
 
-export const JOURNAL_ARG_KEYS = ['scope', 'title', 'text', 'inGameDate', 'placeId'] as const;
+export const JOURNAL_ARG_KEYS = ['scope', 'title', 'text', 'inGameDate', 'placeId', 'ai'] as const;
 
 export const JOURNAL_PROPERTIES = {
   scope: { type: 'string', enum: ['party', 'private'] },
@@ -70,6 +71,7 @@ export const JOURNAL_PROPERTIES = {
   text: { type: 'string', maxLength: JOURNAL_LIMITS.text },
   inGameDate: { type: 'string', maxLength: JOURNAL_LIMITS.inGameDate, description: 'In-game date or time as free text (party entries).' },
   placeId: { type: 'string', description: 'World register node where it happened (party entries).' },
+  ...AI_PROPERTY,
 } as const;
 
 export interface JournalArgs {
@@ -80,6 +82,8 @@ export interface JournalArgs {
   placeId: string | null;
   /** A played session (session_list); only journal_write takes it, imports don't */
   sessionId: string | null;
+  /** Undefined: the caller's default stage */
+  ai?: AiStage;
 }
 
 /** journal_write takes a session as well; import items don't, since their plan is checked before anything is written */
@@ -93,19 +97,21 @@ export function parseJournalArgs(input: PlainObject): JournalArgs {
     inGameDate: text(input, 'inGameDate', JOURNAL_LIMITS.inGameDate, false),
     placeId: optionalId(input, 'placeId'),
     sessionId: optionalId(input, 'sessionId'),
+    ...(input.ai !== undefined ? { ai: aiArg(input) } : {}),
   };
 }
 
 /** Saves a new party or private entry (journal module checked); returns its id */
-export async function writeJournalEntry(open: OpenCampaign, args: JournalArgs): Promise<string> {
+export async function writeJournalEntry(open: OpenCampaign, args: JournalArgs, stage: AiStage = 'generated'): Promise<string> {
   const { scope, title, text: body, inGameDate, placeId, sessionId } = args;
+  const ai = args.ai ?? stage;
   if (sessionId && !(await fetchJournalState(open.summary.id)).sessions.some((played) => played.id === sessionId)) throw new Error('sessionId is not a session of this campaign. Use session_list.');
   if (scope === 'private') {
-    const payload = parseJournalPrivate({ v: 1, title, text: body, sessionId, ai: true } satisfies JournalPrivatePayload);
+    const payload = parseJournalPrivate({ v: 1, title, text: body, sessionId, ai } satisfies JournalPrivatePayload);
     if (!payload) throw new Error('The entry does not fit the journal format.');
     return (await savePrivateEntry(open.summary.id, payload, null, open.identity)).id;
   }
-  const draft: JournalEntryPayload = { v: 1, type: 'entry', title, text: body, author: { kind: 'player' }, sessionId, inGameDate, assignedUserId: null, assignedCharacterId: null, ...(placeId ? { placeId } : {}), ai: true };
+  const draft: JournalEntryPayload = { v: 1, type: 'entry', title, text: body, author: { kind: 'player' }, sessionId, inGameDate, assignedUserId: null, assignedCharacterId: null, ...(placeId ? { placeId } : {}), ai };
   const payload = parseJournalEntry(draft);
   if (!payload) throw new Error('The entry does not fit the journal format.');
   return (await savePartyEntry(open.summary.id, payload, null, open.keys, open.identity)).id;
@@ -125,13 +131,13 @@ export function sessionLines(sessions: readonly JournalSessionRow[], party: read
 }
 
 /** A new report, or the stored one extended; null when the text would pass the limit */
-export function reportPayload(previous: JournalEntryPayload | null, sessionId: string, args: { title: string; text: string; inGameDate: string }): JournalEntryPayload | null {
+export function reportPayload(previous: JournalEntryPayload | null, sessionId: string, args: { title: string; text: string; inGameDate: string; ai?: AiStage }): JournalEntryPayload | null {
   if (previous) {
     const next = appended(previous.text, args.text);
     if (next === null) return null;
-    return { ...previous, text: next, ...(args.title && !previous.title ? { title: args.title } : {}), ...(args.inGameDate && !previous.inGameDate ? { inGameDate: args.inGameDate } : {}), ai: true };
+    return { ...previous, text: next, ...(args.title && !previous.title ? { title: args.title } : {}), ...(args.inGameDate && !previous.inGameDate ? { inGameDate: args.inGameDate } : {}), ai: nextAiStage(previous, args.ai ?? 'assisted') };
   }
-  return parseJournalEntry({ v: 1, type: 'session', title: args.title, text: args.text, author: { kind: 'player' }, sessionId, inGameDate: args.inGameDate, assignedUserId: null, assignedCharacterId: null, ai: true });
+  return parseJournalEntry({ v: 1, type: 'session', title: args.title, text: args.text, author: { kind: 'player' }, sessionId, inGameDate: args.inGameDate, assignedUserId: null, assignedCharacterId: null, ai: args.ai ?? 'generated' });
 }
 
 export function journalTools({ session }: ToolContext): Tool[] {
@@ -206,19 +212,20 @@ export function journalTools({ session }: ToolContext): Tool[] {
       description: 'Adds a short note as a bullet point to the member\'s private quick notes, like the notes box in the session cockpit: the entry of the running session, otherwise the one of today (created when missing). Only the member reads it. For longer texts use journal_write.',
       inputSchema: {
         type: 'object',
-        properties: { ...CAMPAIGN_PROPERTY, text: { type: 'string', maxLength: QUICK_NOTE_MAX, description: 'One note; line breaks become spaces. Mentions as @[world:<id>] or @[character:<id>].' }, language: { type: 'string', enum: ['en', 'de'], description: 'Language of the member, for the title of a new entry. Default en.' } },
+        properties: { ...CAMPAIGN_PROPERTY, text: { type: 'string', maxLength: QUICK_NOTE_MAX, description: 'One note; line breaks become spaces. Mentions as @[world:<id>] or @[character:<id>].' }, language: { type: 'string', enum: ['en', 'de'], description: 'Language of the member, for the title of a new entry. Default en.' }, ...AI_PROPERTY },
         required: ['campaign', 'text'],
         additionalProperties: false,
       },
       async call(input) {
-        only(input, ['campaign', 'text', 'language']);
+        only(input, ['campaign', 'text', 'language', 'ai']);
         const publicId = campaignArg(input);
         const note = text(input, 'text', QUICK_NOTE_MAX);
         const lang: Locale = choice(input, 'language', ['en', 'de'] as const, 'en');
+        const stage = aiArg(input) ?? 'generated';
         try {
           const open = await session.open(publicId);
           requireModule(open, 'journal');
-          const state = await addQuickNote(open.summary.id, note, open.identity, await quickTitles(lang), { ai: true });
+          const state = await addQuickNote(open.summary.id, note, open.identity, await quickTitles(lang), { ai: stage });
           const entry = state.entry;
           return { text: `Added the note to the private entry ${entry?.id ?? ''} "${entry?.payload.title ?? ''}".`, structured: { id: entry?.id ?? null } };
         } catch (err) {
@@ -233,15 +240,16 @@ export function journalTools({ session }: ToolContext): Tool[] {
       description: 'Appends text to an existing journal entry (a party entry the user may edit, or an own private entry), separated by a blank line. Use it to extend notes without rewriting them.',
       inputSchema: {
         type: 'object',
-        properties: { ...CAMPAIGN_PROPERTY, id: { type: 'string' }, text: { type: 'string', maxLength: JOURNAL_LIMITS.text } },
+        properties: { ...CAMPAIGN_PROPERTY, id: { type: 'string' }, text: { type: 'string', maxLength: JOURNAL_LIMITS.text }, ...AI_PROPERTY },
         required: ['campaign', 'id', 'text'],
         additionalProperties: false,
       },
       async call(input) {
-        only(input, ['campaign', 'id', 'text']);
+        only(input, ['campaign', 'id', 'text', 'ai']);
         const publicId = campaignArg(input);
         const id = optionalId(input, 'id');
         const addition = text(input, 'text', JOURNAL_LIMITS.text);
+        const stage = aiArg(input) ?? 'assisted';
         try {
           const open = await session.open(publicId);
           requireModule(open, 'journal');
@@ -250,14 +258,14 @@ export function journalTools({ session }: ToolContext): Tool[] {
           if (shared) {
             const next = appended(shared.payload.text, addition);
             if (next === null) return fail(`The entry would exceed ${JOURNAL_LIMITS.text} characters; write a new entry instead.`);
-            await savePartyEntry(open.summary.id, { ...shared.payload, text: next, ai: true }, shared, open.keys, open.identity);
+            await savePartyEntry(open.summary.id, { ...shared.payload, text: next, ai: nextAiStage(shared.payload, stage) }, shared, open.keys, open.identity);
             return { text: `Extended party entry ${shared.id}.`, structured: { id: shared.id } };
           }
           const mine = own.find((entry) => entry.id === id);
           if (!mine) return fail('No journal entry with this id that the user can read.');
           const next = appended(mine.payload.text, addition);
           if (next === null) return fail(`The entry would exceed ${JOURNAL_LIMITS.text} characters; write a new entry instead.`);
-          await savePrivateEntry(open.summary.id, { ...mine.payload, text: next, ai: true }, mine, open.identity);
+          await savePrivateEntry(open.summary.id, { ...mine.payload, text: next, ai: nextAiStage(mine.payload, stage) }, mine, open.identity);
           return { text: `Extended private entry ${mine.id}.`, structured: { id: mine.id } };
         } catch (err) {
           return fail(explain(err));
@@ -289,15 +297,15 @@ export function journalTools({ session }: ToolContext): Tool[] {
       description: 'DM roles: writes the report of a played session (every member reads it in the journal under that session). When the session has a report already, the text is appended to it. Summarize from chat_read, the journal and the user\'s notes; mention world nodes as @[world:<id>] and characters as @[character:<id>]. Keep DM secrets out: players read it.',
       inputSchema: {
         type: 'object',
-        properties: { ...CAMPAIGN_PROPERTY, sessionId: { type: 'string', description: 'From session_list.' }, title: { type: 'string', maxLength: JOURNAL_LIMITS.title, description: 'Optional; the journal shows the session date.' }, text: { type: 'string', maxLength: JOURNAL_LIMITS.text }, inGameDate: JOURNAL_PROPERTIES.inGameDate },
+        properties: { ...CAMPAIGN_PROPERTY, sessionId: { type: 'string', description: 'From session_list.' }, title: { type: 'string', maxLength: JOURNAL_LIMITS.title, description: 'Optional; the journal shows the session date.' }, text: { type: 'string', maxLength: JOURNAL_LIMITS.text }, inGameDate: JOURNAL_PROPERTIES.inGameDate, ...AI_PROPERTY },
         required: ['campaign', 'sessionId', 'text'],
         additionalProperties: false,
       },
       async call(input) {
-        only(input, ['campaign', 'sessionId', 'title', 'text', 'inGameDate']);
+        only(input, ['campaign', 'sessionId', 'title', 'text', 'inGameDate', 'ai']);
         const publicId = campaignArg(input);
         const sessionId = optionalId(input, 'sessionId');
-        const args = { title: text(input, 'title', JOURNAL_LIMITS.title, false), text: text(input, 'text', JOURNAL_LIMITS.text), inGameDate: text(input, 'inGameDate', JOURNAL_LIMITS.inGameDate, false) };
+        const args = { title: text(input, 'title', JOURNAL_LIMITS.title, false), text: text(input, 'text', JOURNAL_LIMITS.text), inGameDate: text(input, 'inGameDate', JOURNAL_LIMITS.inGameDate, false), ...(input.ai !== undefined ? { ai: aiArg(input) } : {}) };
         try {
           const open = await session.open(publicId);
           requireDm(open);

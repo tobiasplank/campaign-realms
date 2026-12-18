@@ -2728,8 +2728,20 @@ export const en = {
       expired: "This link is no longer valid. Ask the assistant for a new one.",
     },
     title: "Assistant for this campaign",
-    tag: "AI",
-    tagHint: "Created or extended with an AI assistant",
+    tags: {
+      generated: "AI",
+      assisted: "AI-assisted",
+      translated: "AI-translated",
+    },
+    tagHints: {
+      generated: "Written by an AI assistant",
+      assisted: "A member's own text, worded, extended or imported with an AI assistant",
+      translated: "A member's own text, translated by an AI assistant",
+    },
+    removeTag: "Remove AI tag",
+    removeTagConfirm: "Really remove?",
+    tagRemoved: "AI tag removed.",
+    removeTagFailed: "The AI tag could not be removed.",
     setupLink: "Set up the assistant on your device",
     setup: {
       pageTitle: "Assistant setup",

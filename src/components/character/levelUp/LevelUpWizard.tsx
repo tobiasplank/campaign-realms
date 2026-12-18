@@ -482,7 +482,7 @@ function Editor({
         <DetailDrawer open title={featureName(detail, content, labels)} onClose={() => setDetail(null)} closeLabel={dictionary.ui.close}>
           <div className="space-y-4">
             <RulesText text={featureDescription(detail, content, labels)} />
-            <EntryNotice dictionary={dictionary} entry={{ ref: content.resolve(detail.source, detail.ref) ?? detail.ref, modified: content.get(detail.source, detail.ref)?.modified }} />
+            <EntryNotice dictionary={dictionary} entry={{ ref: content.resolve(detail.source, detail.ref) ?? detail.ref, modified: content.get(detail.source, detail.ref)?.modified, ai: content.get(detail.source, detail.ref)?.ai }} />
           </div>
         </DetailDrawer>
       )}

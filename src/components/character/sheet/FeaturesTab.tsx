@@ -8,6 +8,8 @@
 import { useCallback, useState } from 'react';
 import DetailDrawer from '../../base/DetailDrawer';
 import RulesText from '../../base/RulesText';
+import { AiStageTag } from '../../campaign/assistant/AiTag';
+import type { AiStage } from '../../../lib/campaignContent/aiMark';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterSheet, DerivedFeature } from '../../../lib/rules/srd521/types';
@@ -32,6 +34,8 @@ interface Entry {
   /** Where it comes from (class and level, species, feat) */
   source?: string;
   gold?: boolean;
+  /** Campaign content the assistant worked on: the tag shows with its text */
+  ai?: AiStage;
 }
 
 /** The first words of a rules text, without its Markdown marks */
@@ -96,7 +100,10 @@ export default function FeaturesTab({ sheet, content, labels, dictionary }: Feat
   const speciesTraits = sheet.features.filter((feature) => feature.source === 'species').map(toEntry).filter(shown);
   // Feat benefits are part of the feat's own text
   const feats = sheet.feats
-    .map((ref): Entry => ({ key: searchId.feat(ref), name: labels.entry('feat', ref), description: labels.text(content.get('feat', ref)?.description), source: t.featSource, gold: true }))
+    .map((ref): Entry => {
+      const feat = content.get('feat', ref);
+      return { key: searchId.feat(ref), name: labels.entry('feat', ref), description: labels.text(feat?.description), source: t.featSource, gold: true, ...(feat?.ai ? { ai: feat.ai } : {}) };
+    })
     .filter(shown);
 
   const detailsLabel = (name: string) => formatMessage(dictionary.characters.info.details, { name });
@@ -123,7 +130,12 @@ export default function FeaturesTab({ sheet, content, labels, dictionary }: Feat
         </section>
       )}
       <DetailDrawer open={detail !== null} title={detail?.name ?? ''} onClose={close} closeLabel={dictionary.ui.close}>
-        {detail && <RulesText text={detail.description} />}
+        {detail && (
+          <div className="space-y-3">
+            <AiStageTag labels={dictionary.assistant} marked={detail.ai} />
+            <RulesText text={detail.description} />
+          </div>
+        )}
       </DetailDrawer>
     </div>
   );

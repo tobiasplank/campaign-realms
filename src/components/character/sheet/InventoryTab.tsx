@@ -16,6 +16,7 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import ActionMenu from '../../base/ActionMenu';
 import Button from '../../base/Button';
 import DetailDrawer from '../../base/DetailDrawer';
+import { AiStageTag } from '../../campaign/assistant/AiTag';
 import Dialog from '../../base/Dialog';
 import Icon from '../../base/Icon';
 import RulesText from '../../base/RulesText';
@@ -803,6 +804,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
       >
         {item && detailRef && (
           <div className="space-y-4">
+            <AiStageTag labels={dictionary.assistant} marked={item.ai} />
             <dl className="realm-item-facts">
               {itemFacts(detailRef, detail?.condition, item).map(([label, value]) => (
                 <div key={label}>

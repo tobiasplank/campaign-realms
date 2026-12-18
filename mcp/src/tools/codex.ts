@@ -6,7 +6,8 @@
  * world register node, the way the codex page links them.
  */
 import type { Tool, ToolResult } from '../protocol';
-import { CAMPAIGN_PROPERTY, campaignArg, choice, InputError, only, optionalId, text } from '../input';
+import { AI_PROPERTY, aiArg, CAMPAIGN_PROPERTY, campaignArg, choice, InputError, only, optionalId, text } from '../input';
+import { nextAiStage, type AiStage } from '../../../src/lib/campaignContent/aiMark';
 import type { PlainObject } from '../../../src/lib/validate';
 import { cleanWikiPayload, newWikiPayload, WIKI_LIMITS, WIKI_TYPES, type WikiType } from '../../../src/lib/wiki/entry';
 import { parseWikiDoc, WIKI_DOC_LIMITS, type WikiDoc } from '../../../src/lib/wiki/doc';
@@ -31,7 +32,7 @@ async function openCodex(session: ToolContext['session'], publicId: string): Pro
   return open;
 }
 
-export const CODEX_ARG_KEYS = ['title', 'type', 'summary', 'text', 'visibility', 'worldId'] as const;
+export const CODEX_ARG_KEYS = ['title', 'type', 'summary', 'text', 'visibility', 'worldId', 'ai'] as const;
 
 export const CODEX_PROPERTIES = {
   title: { type: 'string', maxLength: WIKI_LIMITS.title },
@@ -40,6 +41,7 @@ export const CODEX_PROPERTIES = {
   text: { type: 'string', maxLength: WIKI_DOC_LIMITS.text, description: 'Article text in Markdown.' },
   visibility: { type: 'string', enum: ['gm', 'party'], description: 'Default gm.' },
   worldId: { type: 'string', description: 'World register node this article describes.' },
+  ...AI_PROPERTY,
 } as const;
 
 export interface CodexArgs {
@@ -49,6 +51,8 @@ export interface CodexArgs {
   doc: WikiDoc;
   visibility: 'gm' | 'party';
   worldId: string | null;
+  /** Undefined: the caller's default stage */
+  ai?: AiStage;
 }
 
 export function parseCodexArgs(input: PlainObject): CodexArgs {
@@ -61,6 +65,7 @@ export function parseCodexArgs(input: PlainObject): CodexArgs {
     doc,
     visibility: choice(input, 'visibility', ['gm', 'party'] as const, 'gm'),
     worldId: optionalId(input, 'worldId'),
+    ...(input.ai !== undefined ? { ai: aiArg(input) } : {}),
   };
 }
 
@@ -68,13 +73,13 @@ export function parseCodexArgs(input: PlainObject): CodexArgs {
  * Saves a new article (DM roles and module checked) and links it to its
  * world node, which must be in `nodes` and not linked yet. Returns its id.
  */
-export async function writeCodexArticle(open: OpenCampaign, nodes: WorldNode[], args: CodexArgs): Promise<string> {
+export async function writeCodexArticle(open: OpenCampaign, nodes: WorldNode[], args: CodexArgs, stage: AiStage = 'generated'): Promise<string> {
   const node = args.worldId ? nodes.find((entry) => entry.id === args.worldId) : undefined;
   if (args.worldId && !node) throw new Error('worldId is not in the world register. Use world_list.');
   if (node?.payload.wikiId) throw new Error(`The world node is already linked to codex article ${node.payload.wikiId}; extend that one with codex_append.`);
   const wiki = await loadWiki(open.summary.id, open.keys, open.identity);
   const id = uuidV7();
-  const payload = cleanWikiPayload({ ...newWikiPayload(id, args.title), type: args.type, ...(args.summary ? { summary: args.summary } : {}), doc: args.doc, ai: true }, id);
+  const payload = cleanWikiPayload({ ...newWikiPayload(id, args.title), type: args.type, ...(args.summary ? { summary: args.summary } : {}), doc: args.doc, ai: args.ai ?? stage }, id);
   const recipients = await fetchWikiRecipients(open.summary.id, open.identity);
   await saveWikiEntry({ campaignId: open.summary.id, payload, visibility: args.visibility, previous: null, id, reserved: wiki.fragmentIds }, recipients, open.keys, open.identity);
   if (node) {
@@ -156,15 +161,16 @@ export function codexTools({ session }: ToolContext): Tool[] {
       description: 'Appends Markdown to the end of a codex article (DM roles). Secret passages and everything else in the article stay as they are.',
       inputSchema: {
         type: 'object',
-        properties: { ...CAMPAIGN_PROPERTY, id: { type: 'string' }, text: { type: 'string', maxLength: WIKI_DOC_LIMITS.text } },
+        properties: { ...CAMPAIGN_PROPERTY, id: { type: 'string' }, text: { type: 'string', maxLength: WIKI_DOC_LIMITS.text }, ...AI_PROPERTY },
         required: ['campaign', 'id', 'text'],
         additionalProperties: false,
       },
       async call(input) {
-        only(input, ['campaign', 'id', 'text']);
+        only(input, ['campaign', 'id', 'text', 'ai']);
         const publicId = campaignArg(input);
         const id = optionalId(input, 'id');
         const markdown = text(input, 'text', WIKI_DOC_LIMITS.text);
+        const stage = aiArg(input) ?? 'assisted';
         try {
           const open = await openCodex(session, publicId);
           const wiki = await loadWiki(open.summary.id, open.keys, open.identity);
@@ -175,7 +181,7 @@ export function codexTools({ session }: ToolContext): Tool[] {
           if (!doc) return fail('The article would get too long or the formatting is not supported.');
           const recipients = await fetchWikiRecipients(open.summary.id, open.identity);
           const visibility = item.visibility === 'party' || item.visibility === 'selected' ? item.visibility : 'gm';
-          await saveWikiEntry({ campaignId: open.summary.id, payload: { ...item.payload, doc, ai: true }, visibility, previous: item, id: item.id, reserved: wiki.fragmentIds }, recipients, open.keys, open.identity);
+          await saveWikiEntry({ campaignId: open.summary.id, payload: { ...item.payload, doc, ai: nextAiStage(item.payload, stage) }, visibility, previous: item, id: item.id, reserved: wiki.fragmentIds }, recipients, open.keys, open.identity);
           return { text: `Extended codex article ${item.id}.`, structured: { id: item.id } };
         } catch (err) {
           return fail(explain(err));

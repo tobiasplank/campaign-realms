@@ -19,6 +19,10 @@ import { JOURNAL_ARG_KEYS, JOURNAL_PROPERTIES, parseJournalArgs, writeJournalEnt
 import { parsePlanArgs, PLAN_ARG_KEYS, PLAN_PROPERTIES, writePlanEntry } from './planning';
 import { createQuestDraft, parseQuestArgs, QUEST_ARG_KEYS, QUEST_PROPERTIES } from './quests';
 import { CODEX_ARG_KEYS, CODEX_PROPERTIES, parseCodexArgs, writeCodexArticle } from './codex';
+import type { AiStage } from '../../../src/lib/campaignContent/aiMark';
+
+/** Imported items come from the member's own document: `assisted` unless an item names its stage */
+const IMPORTED: AiStage = 'assisted';
 import { explain, requireDm, requireModule, type ToolContext } from './context';
 
 const fail = (message: string): ToolResult => ({ text: message, isError: true });
@@ -189,7 +193,7 @@ export function importTools({ session, budget }: ToolContext): Tool[] {
           for (const at of order) {
             const item = world[at];
             const { item: resolved } = resolveKeys(item.raw, ids);
-            const { node, created } = await createWorldEntry(open, nodes, parseWorldArgs(resolved));
+            const { node, created } = await createWorldEntry(open, nodes, parseWorldArgs(resolved), IMPORTED);
             ids.set(item.key, node.id);
             report.push(`world ${item.key}: ${created ? 'created' : 'reused'} ${node.id} "${node.payload.title}"`);
           }
@@ -201,10 +205,10 @@ export function importTools({ session, budget }: ToolContext): Tool[] {
               const where = `${section}[${at}]`;
               try {
                 const { item } = resolveKeys(raw, ids);
-                if (section === 'journal') report.push(`${where}: journal entry ${await writeJournalEntry(open, parseJournalArgs(item))}`);
-                else if (section === 'planning') report.push(`${where}: planning entry ${(await writePlanEntry(open, parsePlanArgs(item))).id}`);
-                else if (section === 'quests') report.push(`${where}: quest draft ${await createQuestDraft(open, stored, parseQuestArgs(item))}`);
-                else report.push(`${where}: codex article ${await writeCodexArticle(open, stored, parseCodexArgs(item))}`);
+                if (section === 'journal') report.push(`${where}: journal entry ${await writeJournalEntry(open, parseJournalArgs(item), IMPORTED)}`);
+                else if (section === 'planning') report.push(`${where}: planning entry ${(await writePlanEntry(open, parsePlanArgs(item), IMPORTED)).id}`);
+                else if (section === 'quests') report.push(`${where}: quest draft ${await createQuestDraft(open, stored, parseQuestArgs(item), IMPORTED)}`);
+                else report.push(`${where}: codex article ${await writeCodexArticle(open, stored, parseCodexArgs(item), IMPORTED)}`);
               } catch (err) {
                 failed.push(`${where}: ${explain(err)}`);
               }

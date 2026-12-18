@@ -14,7 +14,8 @@ describe('encounter payload', () => {
 
   it('reads the assistant mark and keeps payloads without it (D5)', () => {
     const plain = { v: 1, name: 'Wolves', participants: [goblins] };
-    expect(parseEncounterPayload({ ...plain, ai: true })).toEqual({ ...plain, ai: true });
+    expect(parseEncounterPayload({ ...plain, ai: true })).toEqual({ ...plain, ai: 'generated' });
+    expect(parseEncounterPayload({ ...plain, ai: 'assisted' })).toEqual({ ...plain, ai: 'assisted' });
     expect(parseEncounterPayload(plain)).toEqual(plain);
     expect(parseEncounterPayload({ ...plain, ai: false })).toBeNull();
   });

@@ -12,7 +12,8 @@
  * `savePreparedEncounter`; loot and difficulty are set in the app's wizard.
  */
 import type { Tool, ToolResult } from '../protocol';
-import { CAMPAIGN_PROPERTY, campaignArg, choice, count, InputError, only, optionalId, text, textList } from '../input';
+import { AI_PROPERTY, aiArg, CAMPAIGN_PROPERTY, campaignArg, choice, count, InputError, only, optionalId, text, textList } from '../input';
+import type { AiStage } from '../../../src/lib/campaignContent/aiMark';
 import { loadTranslations, type Locale } from '../../../src/i18n';
 import type { TranslationDictionary } from '../../../src/i18n/en';
 import { isCampaignDm } from '../../../src/lib/rbac';
@@ -98,9 +99,10 @@ export interface PrepareArgs {
   placeId: string | null;
   tags: string[];
   opponents: OpponentArg[];
+  ai: AiStage;
 }
 
-const PREPARE_KEYS = ['name', 'description', 'dmNotes', 'placeId', 'tags', 'opponents'] as const;
+const PREPARE_KEYS = ['name', 'description', 'dmNotes', 'placeId', 'tags', 'opponents', 'ai'] as const;
 
 export function parsePrepareArgs(input: PlainObject): PrepareArgs {
   const raw = input.opponents ?? [];
@@ -120,6 +122,7 @@ export function parsePrepareArgs(input: PlainObject): PrepareArgs {
     placeId: optionalId(input, 'placeId'),
     tags: textList(input, 'tags', ENCOUNTER_TAGS_MAX, ENCOUNTER_TAG_MAX),
     opponents,
+    ai: aiArg(input) ?? 'generated',
   };
 }
 
@@ -151,7 +154,7 @@ export function preparedPayload(args: PrepareArgs, participants: PreparedPartici
     ...(args.placeId ? { location: `world:${args.placeId}` } : {}),
     ...(args.tags.length ? { tags: args.tags } : {}),
     participants,
-    ai: true,
+    ai: args.ai,
   });
   if (!payload) throw new InputError('The encounter does not fit the limits of the app (names, texts, tags or opponents).');
   return payload;
@@ -187,6 +190,7 @@ export function encounterTools({ session, origin }: ToolContext): Tool[] {
               additionalProperties: false,
             },
           },
+          ...AI_PROPERTY,
         },
         required: ['campaign', 'name'],
         additionalProperties: false,

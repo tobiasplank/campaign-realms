@@ -76,6 +76,15 @@ describe('characterContentSources', () => {
     expect(content.rejected).toEqual([]);
   });
 
+  it('carries the assistant\'s mark of unlocked content, so readers see the AI tag only with the content', () => {
+    const marked = rows.map((row) => (row.id === FEAT ? { ...row, payload: { ...row.payload, ai: 'assisted' as const } } : row));
+    const locked = createRulesContent(characterContentSources(sources, manifest({}), marked, revisions, { characterId: CHARACTER }));
+    expect(locked.get('feat', `campaign:${FEAT}@1`)).toBeNull();
+    const content = createRulesContent(characterContentSources(sources, manifest({ characterOptions: { [FEAT]: { scope: 'all' }, [SUBCLASS]: { scope: 'all' } } }), marked, revisions, { characterId: CHARACTER }));
+    expect(content.get('feat', `campaign:${FEAT}@1`)?.ai).toBe('assisted');
+    expect(content.get('subclass', `campaign:${SUBCLASS}@2`)?.ai).toBeUndefined();
+  });
+
   it('offers unlocked campaign languages among the standard languages, and SRD languages can be removed', () => {
     const locked = build(manifest({}));
     expect(locked.get('language', `campaign:${LANGUAGE}@1`)).toBeNull();

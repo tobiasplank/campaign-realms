@@ -32,6 +32,8 @@ interface CodexEntryProps {
   moved?: number;
   /** DM roles, and players with write rights for this entry */
   canEdit: boolean;
+  /** DM roles: stores the article without its AI mark */
+  onRemoveAi?: () => Promise<void>;
   /** The comment section below the text */
   comments?: ReactNode;
   /** Opens the live original of encyclopedia entries */
@@ -63,7 +65,7 @@ function LinkList({ items, navigate, detail }: { items: WikiItem[]; navigate: Co
   );
 }
 
-export default function CodexEntry({ t, lang, graph, isDm, code, navigate, openHref, secretView, moved = 0, canEdit, comments, origin }: CodexEntryProps) {
+export default function CodexEntry({ t, lang, graph, isDm, code, navigate, openHref, secretView, moved = 0, canEdit, comments, origin, onRemoveAi }: CodexEntryProps) {
   const item = graph.byCode.get(code);
   const back = (
     <Button variant="ghost" size="sm" icon="arrow-left" onClick={() => navigate({ page: 'home', view: 'list' })}>
@@ -135,7 +137,7 @@ export default function CodexEntry({ t, lang, graph, isDm, code, navigate, openH
           ) : (
             item.visibility === 'gm' && <Tag variant="gold">{t.gmOnly}</Tag>
           )}
-          <AiTag lang={lang} marked={payload.ai} />
+          <AiTag lang={lang} marked={payload.ai} onRemove={onRemoveAi} />
           <span className="text-2xs">{formatMessage(t.entry.updated, { date: updated })}</span>
         </p>
         {payload.summary && <p className="max-w-3xl text-base text-fg-secondary">{payload.summary}</p>}

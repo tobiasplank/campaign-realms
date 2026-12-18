@@ -54,6 +54,7 @@ function toSource(row: OpenEntry, kind: CharacterOptionKind, original?: ContentS
     name: row.payload.name,
     description: row.payload.description,
     ...(category ? { category } : {}),
+    ...(row.payload.ai ? { ai: row.payload.ai } : {}),
     data,
   };
 }

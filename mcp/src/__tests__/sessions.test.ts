@@ -22,9 +22,11 @@ describe('session reports (plan MCP server, notes)', () => {
   });
 
   it('writes a new marked report or extends the stored one', () => {
-    expect(reportPayload(null, S1, { title: '', text: 'The party reached the mill.', inGameDate: '3rd moon' })).toEqual({ v: 1, type: 'session', title: '', text: 'The party reached the mill.', author: { kind: 'player' }, sessionId: S1, inGameDate: '3rd moon', assignedUserId: null, assignedCharacterId: null, ai: true });
+    expect(reportPayload(null, S1, { title: '', text: 'The party reached the mill.', inGameDate: '3rd moon' })).toEqual({ v: 1, type: 'session', title: '', text: 'The party reached the mill.', author: { kind: 'player' }, sessionId: S1, inGameDate: '3rd moon', assignedUserId: null, assignedCharacterId: null, ai: 'generated' });
     const stored: JournalEntryPayload = { ...base, type: 'session', title: 'Night one', text: 'Start.' };
-    expect(reportPayload(stored, S1, { title: 'Other', text: 'End.', inGameDate: '' })).toEqual({ ...stored, text: 'Start.\n\nEnd.', ai: true });
+    // Extending a member's report marks it assisted; a report the assistant wrote stays generated
+    expect(reportPayload(stored, S1, { title: 'Other', text: 'End.', inGameDate: '' })).toEqual({ ...stored, text: 'Start.\n\nEnd.', ai: 'assisted' });
+    expect(reportPayload({ ...stored, ai: 'generated' }, S1, { title: '', text: 'End.', inGameDate: '' })?.ai).toBe('generated');
     expect(reportPayload({ ...stored, text: 'x'.repeat(20000) }, S1, { title: '', text: 'More.', inGameDate: '' })).toBeNull();
   });
 });

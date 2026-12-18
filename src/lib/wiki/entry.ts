@@ -13,7 +13,7 @@
 import { cleanVeilHint, emptyWikiDoc, isAudienceKey, parseWikiDoc, type WikiDoc, type WikiVeil } from './doc';
 import { parseWikiImage, WIKI_IMAGE_LIMITS, type WikiImage } from './images';
 import { isObject, UUID } from '../validate';
-import { readAiMark } from '../campaignContent/aiMark';
+import { readAiMark, type AiMarked } from '../campaignContent/aiMark';
 
 export const WIKI_PAYLOAD_VERSION = 1;
 
@@ -157,7 +157,7 @@ export interface WikiPayload {
   /** Encyclopedia entries: the original shown live (phase E) */
   source?: WikiOriginRef;
   /** Created through the assistant (`aiMark.ts`) */
-  ai?: true;
+  ai?: AiMarked['ai'];
 }
 
 const isId = (value: unknown): value is string => typeof value === 'string' && UUID.test(value);
@@ -333,7 +333,7 @@ export function cleanWikiPayload(payload: WikiPayload, selfId: string): WikiPayl
   }
   if (relations.length > 0) result.links.relations = relations.slice(0, WIKI_LIMITS.relations);
   if (payload.audience && payload.audience !== 'gm') result.audience = payload.audience;
-  if (payload.ai) result.ai = true;
+  if (payload.ai) result.ai = payload.ai;
   const gallery = (payload.gallery ?? []).slice(0, WIKI_IMAGE_LIMITS.gallery).map((slot) => {
     if (slot.kind !== 'image') return slot;
     const alt = slot.image.alt?.trim().slice(0, WIKI_IMAGE_LIMITS.alt);

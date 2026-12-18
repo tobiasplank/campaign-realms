@@ -8,7 +8,7 @@
  * the codex.
  */
 import { isObject, UUID } from '../validate';
-import { readAiMark } from '../campaignContent/aiMark';
+import { readAiMark, type AiMarked } from '../campaignContent/aiMark';
 
 export const WORLD_NODE_VERSION = 1;
 
@@ -30,7 +30,7 @@ export interface WorldNodePayload {
   /** Linked wiki entry (campaign_content of kind 'wiki'), optional */
   wikiId: string | null;
   /** Created through the assistant (`aiMark.ts`) */
-  ai?: true;
+  ai?: AiMarked['ai'];
 }
 
 const KEYS = ['v', 'title', 'type', 'parentId', 'summary', 'wikiId', 'ai'];

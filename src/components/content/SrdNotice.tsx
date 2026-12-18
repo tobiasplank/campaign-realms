@@ -10,6 +10,8 @@ import { formatMessage } from '../../lib/ui/format';
 import type { SrdEdition } from '../../lib/srd/schema';
 import type { RulesContent } from '../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../lib/rules/srd521/types';
+import type { AiStage } from '../../lib/campaignContent/aiMark';
+import { AiStageTag } from '../campaign/assistant/AiTag';
 
 /** Where the full attribution statement lives (heading id in src/legal/<locale>/imprint.md) */
 export const SRD_LICENSE_HREF = '/imprint#srd-license';
@@ -60,8 +62,12 @@ export function SheetSrdNotice({ dictionary, sheet, content, className = '' }: {
   );
 }
 
-/** The notice under the text of a rules entry, when it comes from the SRD (campaign content carries none) */
-export function EntryNotice({ dictionary, entry, className }: { dictionary: TranslationDictionary; entry: { ref: string; modified?: true }; className?: string }) {
-  if (!entry.ref.startsWith('srd:')) return null;
+/**
+ * The notice under the text of a rules entry, when it comes from the SRD;
+ * campaign content carries none, but the AI tag when the assistant worked on
+ * it (seen only by readers who see the content)
+ */
+export function EntryNotice({ dictionary, entry, className }: { dictionary: TranslationDictionary; entry: { ref: string; modified?: true; ai?: AiStage }; className?: string }) {
+  if (!entry.ref.startsWith('srd:')) return entry.ai ? <p className={className}><AiStageTag labels={dictionary.assistant} marked={entry.ai} /></p> : null;
   return <SrdNotice dictionary={dictionary} modified={entry.modified} className={className} />;
 }

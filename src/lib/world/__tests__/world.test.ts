@@ -32,7 +32,7 @@ describe('world nodes', () => {
     expect(parseWorldNode({ ...valid, type: 'street', parentId: id(1) })?.type).toBe('street');
   });
   it('keeps the assistant mark and still reads nodes without it', () => {
-    expect(parseWorldNode({ ...valid, ai: true })?.ai).toBe(true);
+    expect(parseWorldNode({ ...valid, ai: true })?.ai).toBe('generated');
     expect(parseWorldNode(valid)).not.toHaveProperty('ai');
     expect(parseWorldNode({ ...valid, ai: false })).toBeNull();
   });

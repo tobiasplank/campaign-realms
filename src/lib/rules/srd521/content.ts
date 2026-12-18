@@ -15,6 +15,7 @@
 import { isSlug, parseContentRef, srdRef, type ContentKind, type LocalizedText } from '../../srd/content.ts';
 import { validateContentData } from '../../srd/schema.ts';
 import type { CharacterBuild, ContentEntry } from './types.ts';
+import type { AiStage } from '../../campaignContent/aiMark.ts';
 
 /** Input for the index: an SRD row (slug) or campaign content (full reference) */
 export interface ContentSource {
@@ -31,6 +32,8 @@ export interface ContentSource {
   lineageId?: string;
   /** SRD entries a platform admin changed: shown with the adaptation note (audit WP-07) */
   modified?: true;
+  /** Campaign content the assistant worked on: readers see the AI tag with the content (plan MCP server) */
+  ai?: AiStage;
   data: unknown;
 }
 
@@ -86,6 +89,7 @@ export function createRulesContent(sources: Iterable<ContentSource>): RulesConte
       ...(source.requiresApproval ? { requiresApproval: true } : {}),
       ...(source.lineageId ? { lineageId: source.lineageId } : {}),
       ...(source.modified ? { modified: true } : {}),
+      ...(source.ai ? { ai: source.ai } : {}),
       data: source.data,
     } as ContentEntry;
     byRef.set(ref, entry);

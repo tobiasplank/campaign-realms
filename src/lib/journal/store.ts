@@ -10,7 +10,7 @@ import { uuidV7 } from '../crypto/campaignContent';
 import { localStorageRevisionStore } from '../crypto/revisionGuard';
 import { deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import { saveWithRetry } from '../campaignContent/library';
-import { keepAiMark, type AiMarked } from '../campaignContent/aiMark';
+import { keepAiMark, nextAiStage, type AiStage } from '../campaignContent/aiMark';
 import type { ContentRecord } from '../campaignContent/wire';
 import type { JournalSessionRow, PrivateJournalRow } from '../../pages/api/campaigns/[id]/journal';
 import { fetchWire, type ErrorFactory } from '../api/client';
@@ -278,7 +278,7 @@ export async function loadQuickNotes(campaignId: string, identity: Identity, tit
 
 /** Adds one note as a bullet to the current quick-notes entry (created on the first note) */
 /** `mark` carries the assistant's AI mark when it adds the note (plan 20261215_plan_claude_mcp_server.md, D5) */
-export async function addQuickNote(campaignId: string, note: string, identity: Identity, titles: QuickNotesTitles, mark: AiMarked = {}): Promise<QuickNotesState> {
+export async function addQuickNote(campaignId: string, note: string, identity: Identity, titles: QuickNotesTitles, mark: { ai?: AiStage } = {}): Promise<QuickNotesState> {
   if (!note.trim()) throw new JournalError(400, 'invalid');
   for (let attempt = 0; ; attempt++) {
     const now = new Date();
@@ -288,7 +288,7 @@ export async function addQuickNote(campaignId: string, note: string, identity: I
     if (text.length > JOURNAL_LIMITS.text) throw new JournalError(413, 'full');
     const session = state.sessionId ? journal.sessions.find((entry) => entry.id === state.sessionId) : undefined;
     const payload: JournalPrivatePayload = previous
-      ? { ...previous.payload, text, ...mark }
+      ? { ...previous.payload, text, ...(mark.ai ? { ai: nextAiStage(previous.payload, mark.ai) } : {}) }
       : { v: 1, title: session ? titles.session(session.startedAt) : titles.day(now), text, sessionId: state.sessionId, quick: state.key, ...mark };
     try {
       const saved = await savePrivateEntry(campaignId, payload, previous, identity);

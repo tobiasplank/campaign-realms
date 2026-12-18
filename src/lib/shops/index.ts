@@ -14,6 +14,7 @@
  * - Undo writes a counter entry of a DM role (the exact coins and items of
  *   the request, inverted) and restores stock and cash.
  */
+import { keepAiMark } from '../campaignContent/aiMark';
 import type { Identity } from '../crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../campaign/keys';
 import { campaignPath } from '../campaign/invites';
@@ -105,7 +106,7 @@ export async function saveShop(input: SaveShopInput, recipients: ShopRecipients,
   const id = previous?.id ?? input.id;
   // Reasons of price adjustments are DM notes: only the secret row keeps them
   const split = splitAdjustmentNotes(input.payload.adjustments);
-  const payload: ShopPayload = { ...input.payload, adjustments: split.adjustments };
+  const payload: ShopPayload = keepAiMark({ ...input.payload, adjustments: split.adjustments }, previous?.payload);
   if (input.visibility !== 'selected') delete payload.audience;
   let visibility: CampaignContentVisibility = input.visibility;
   let shopRecipients: ReturnType<typeof audiencePlan>['recipients'] | undefined;

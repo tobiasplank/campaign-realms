@@ -15,6 +15,7 @@
 import Icon from '../../base/Icon';
 import { useCallback, useState } from 'react';
 import DetailDrawer from '../../base/DetailDrawer';
+import { AiStageTag } from '../../campaign/assistant/AiTag';
 import RulesText from '../../base/RulesText';
 import { InfoMarker } from './InfoDot';
 import Button from '../../base/Button';
@@ -274,6 +275,7 @@ function WeaponDetails({ attack, sheet, content, labels, dictionary }: { attack:
   ];
   return (
     <div className="space-y-4">
+      <AiStageTag labels={dictionary.assistant} marked={item?.ai} />
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
         {rows.map(([term, value]) => (
           <div key={term} className="contents">

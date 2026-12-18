@@ -23,6 +23,8 @@ import { formatPurse } from '../campaign/currency/labels';
 import ShopEditor, { type ShopDraft } from './ShopEditor';
 import ShopCart from './ShopCart';
 import ShopDecisions from './ShopDecisions';
+import AiTag from '../campaign/assistant/AiTag';
+import { keepAiMark } from '../../lib/campaignContent/aiMark';
 import { getTranslations, type Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
@@ -47,7 +49,7 @@ import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { itemInfoOf, plunderShop, type ItemInfo } from '../../lib/shops/order';
 import type { RepairRecord, ShopCategory, ShopEvent } from '../../lib/shops/shop';
-import { deleteShop, fetchShopRecipients, loadShops, previewUndo, restockFromBase, saveShop, undoShopTrade, type OpenShop, type ShopRecipients, type UndoPreview } from '../../lib/shops';
+import { deleteShop, fetchShopRecipients, loadShops, previewUndo, restockFromBase, saveShop, undoShopTrade, updateShop, type OpenShop, type ShopRecipients, type UndoPreview } from '../../lib/shops';
 
 interface ShopsAppProps {
   lang: Locale;
@@ -246,6 +248,13 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
     }
   };
 
+  // Members who may edit the shop take back the assistant's mark once they made it their own
+  const removeAi = async (shop: OpenShop) => {
+    if (!context) return false;
+    await updateShop(props.campaignId, shop.id, (payload, secret) => ({ shop: keepAiMark({ ...payload, ai: false }, null), secret }), context.keys, identity);
+    await reload();
+  };
+
   const restock = async (shop: OpenShop) => {
     if (!context) return;
     if (!shop.secret?.payload.baseStock?.length) {
@@ -356,6 +365,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
                       </span>
                       {!shop.payload.open && <Tag variant="warning">{t.closed}</Tag>}
                       {isDm && shop.visibility === 'gm' && <Tag variant="neutral">{t.hidden}</Tag>}
+                      <AiTag lang={props.lang} marked={shop.payload.ai} />
                     </span>
                   </button>
                 </li>
@@ -370,7 +380,10 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
           <article className="space-y-5 rounded-lg border border-line-subtle bg-surface p-5">
             <header className="space-y-2">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <h2 className="font-serif text-xl font-bold text-heading">{current.payload.name}</h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-serif text-xl font-bold text-heading">{current.payload.name}</h2>
+                  <AiTag lang={props.lang} marked={current.payload.ai} onRemove={isDm ? () => removeAi(current) : undefined} />
+                </div>
                 {isDm && (
                   <div className="flex flex-wrap gap-2">
                     <Button variant="secondary" size="sm" icon="pencil" onClick={() => setEditing({ shop: current })} disabled={busy}>

@@ -16,7 +16,7 @@ import { isAudienceKey } from '../wiki/doc';
 import { parseVeilHints, type VeilHints } from '../textFragments/fragment';
 import { STANDARD_CURRENCY, coinKey } from '../campaign/currency';
 import { isObject, UUID } from '../validate';
-import { readAiMark } from '../campaignContent/aiMark';
+import { readAiMark, type AiMarked } from '../campaignContent/aiMark';
 
 export const QUEST_VERSION = 1;
 
@@ -133,7 +133,7 @@ export interface QuestPayload {
   /** Advance: paid when the quest is accepted */
   advance?: QuestReward;
   /** Created through the assistant (`aiMark.ts`) */
-  ai?: true;
+  ai?: AiMarked['ai'];
 }
 
 /** Reward parts already handed out: 'advance', objective ids, 'final' */

@@ -15,7 +15,7 @@ import Icon, { type IconName } from '../base/Icon';
 import SearchField from '../base/SearchField';
 import SelectField from '../base/SelectField';
 import Tag from '../base/Tag';
-import AiTag from '../campaign/assistant/AiTag';
+import AiTag, { AiRemoveButton } from '../campaign/assistant/AiTag';
 import TextField from '../base/TextField';
 import IdentityGate from '../identity/IdentityGate';
 import WorldPicker, { WorldLink } from '../world/WorldPicker';
@@ -481,6 +481,16 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
                         {state.total > 0 && <span className="shrink-0 text-2xs text-fg-faint">{formatMessage(t.progress, { done: state.done, total: state.total })}</span>}
                       </button>
                       <div className="flex flex-wrap items-center gap-1">
+                        <AiRemoveButton
+                          lang={props.lang}
+                          marked={entry.payload.ai}
+                          onRemove={async () => {
+                            const current = loadRef.current?.entries.find((item) => item.id === entry.id);
+                            if (!current || !keys) return;
+                            await savePlanEntry(props.campaignId, { ...current.payload, ai: false }, current, keys, identity);
+                            await reload();
+                          }}
+                        />
                         <Checkbox checked={entry.payload.played} onChange={(played) => void updateEntry(entry.id, (payload) => ({ ...payload, played }))} label={t.played} />
                         <Button size="sm" variant="ghost" icon="arrow-up" disabled={index === 0} aria-label={t.moveUp} onClick={() => {
                           const sort = moveSort(entries, entry.id, -1);
