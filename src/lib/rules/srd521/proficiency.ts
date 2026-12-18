@@ -70,6 +70,8 @@ export function deriveAbilities(
   scores: AbilityScores,
   proficiencies: Proficiencies,
   bonus: number,
+  /** Bonus of magic items to every saving throw (Ring of Protection) */
+  saveBonus = 0,
 ): Record<Ability, DerivedAbility> {
   const result = {} as Record<Ability, DerivedAbility>;
   for (const ability of ABILITIES) {
@@ -80,7 +82,7 @@ export function deriveAbilities(
       bonus: scores[ability] - base[ability],
       score: scores[ability],
       modifier,
-      save: modifier + (saveProficient ? bonus : 0),
+      save: modifier + (saveProficient ? bonus : 0) + saveBonus,
       saveProficient,
     };
   }

@@ -283,6 +283,8 @@ export interface CharacterSheet {
     shieldCondition?: string;
     /** Armor Class lost to their conditions */
     conditionLoss?: number;
+    /** Armor Class the conditions of armor and Shield add (item condition house rule: excellent stages) */
+    conditionBonus?: number;
   };
   /** Walking Speed (the same as `speeds.walk`) */
   speed: number;
@@ -320,6 +322,8 @@ export interface CharacterSheet {
   carried?: InventoryEntry[];
   /** Armor and Shield put on in the paper doll (play state); absent: the best combination counts */
   worn?: WornArmor;
+  /** Magic items the character is attuned to (play state); absent: not tracked, every item works */
+  attuned?: string[];
   /** Item conditions in force for this sheet (phase L house rule) */
   itemConditions?: SheetConditions;
   /** What homebrew traits add (grantEffects.ts); absent when they add nothing */

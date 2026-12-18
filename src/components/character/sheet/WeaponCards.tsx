@@ -211,6 +211,7 @@ function WeaponCard({
               {formatMessage(conditionTexts.damageReduced, { percent: attack.damagePercent, stage: stage ?? '' })}
             </p>
           )}
+          {attack.conditionBonus && !attack.unusable && <p className="text-2xs text-accent">{formatMessage(conditionTexts.damageRaised, { bonus: attack.conditionBonus, stage: stage ?? '' })}</p>}
           {durability && <p className="text-2xs text-fg-faint">{formatMessage(dictionary.characters.equipment.durabilityText, durability)}</p>}
           {ammoName && ammoLeft !== null && (
             <p className={`text-2xs ${ammoLeft === 0 ? 'text-danger' : 'text-fg-faint'}`}>{formatMessage(play.ammoLeft, { ammo: ammoName, count: ammoLeft })}</p>

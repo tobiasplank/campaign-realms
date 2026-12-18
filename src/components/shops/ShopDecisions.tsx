@@ -3,14 +3,18 @@
  * automat leaves haggled orders alone because the roll comes from the
  * customer's browser, and orders whose holdings it can't check (no derivable
  * sheet). The DM checks them and books (after the same checks as the
- * automat) or declines.
+ * automat) or declines. At a smith whose outcome a DM role decides (Q3),
+ * the DM chooses the stage each repair reaches.
  */
 import { useCallback, useEffect, useState } from 'react';
 import Button from '../base/Button';
+import SelectField from '../base/SelectField';
 import Tag from '../base/Tag';
 import type { Identity } from '../../lib/crypto/identity';
 import { decideShopOrder, loadDecisionRequests, type DecisionRequest, type OpenShop } from '../../lib/shops';
-import type { TradeLine } from '../../lib/shops/shop';
+import type { RepairRecord, TradeLine } from '../../lib/shops/shop';
+import { repairTargets } from '../../lib/shops/order';
+import { defaultStage } from '../../lib/items/conditions';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
@@ -35,6 +39,8 @@ export default function ShopDecisions(props: ShopDecisionsProps) {
   const { shop, t, context } = props;
   const [requests, setRequests] = useState<DecisionRequest[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
+  // Chosen results by order and repair line
+  const [results, setResults] = useState<Record<string, string[]>>({});
 
   const load = useCallback(async () => {
     try {
@@ -56,10 +62,16 @@ export default function ShopDecisions(props: ShopDecisionsProps) {
     return `${line.quantity} x ${name}${stage ? ` (${stage})` : ''}`;
   };
 
+  const fallback = defaultStage(context.stages);
+  const stageText = (id: string | undefined) => stageLabel(context, props.dictionary, id ?? fallback?.id) ?? '';
+  // The smith may also fail: the stage the item came in at is a choice too
+  const choices = (line: RepairRecord) => [...repairTargets(shop.payload, context.infoOf(line.ref), context.stages, line.from).map((stage) => stage.id), line.from ?? fallback?.id ?? ''];
+  const chosen = (request: DecisionRequest) => (request.priced?.repaired ?? []).map((line, index) => results[request.distributionId]?.[index] ?? line.target);
+
   const decide = async (request: DecisionRequest, approve: boolean) => {
     setBusy(request.distributionId);
     try {
-      const outcome = await decideShopOrder(props.campaignId, context.keys, props.identity, request.distributionId, approve);
+      const outcome = await decideShopOrder(props.campaignId, context.keys, props.identity, request.distributionId, approve, request.decidesRepairs ? chosen(request) : []);
       showToast(outcome === null ? t.decisions.gone : outcome === 'booked' ? t.decisions.booked : t.decisions.declined, outcome === 'booked' ? 'success' : 'info');
       await Promise.all([load(), props.onChanged()]);
     } catch (err) {
@@ -92,6 +104,29 @@ export default function ShopDecisions(props: ShopDecisionsProps) {
               <>
                 {request.priced.bought.length > 0 && <p className="text-xs text-fg-secondary">{formatMessage(t.journalBought, { items: request.priced.bought.map(lineText).join(', ') })}</p>}
                 {request.priced.sold.length > 0 && <p className="text-xs text-fg-secondary">{formatMessage(t.journalSold, { items: request.priced.sold.map(lineText).join(', ') })}</p>}
+                {request.priced.repaired.length > 0 && (
+                  <p className="text-xs text-fg-secondary">
+                    {formatMessage(t.journalRepaired, {
+                      items: request.priced.repaired.map((line) => formatMessage(t.repairAsked, { count: line.quantity, item: context.itemLabel(line.ref), from: stageText(line.from), target: stageText(line.target) })).join(', '),
+                    })}
+                  </p>
+                )}
+                {request.decidesRepairs &&
+                  request.priced.repaired.map((line, index) => (
+                    <SelectField
+                      key={`${line.ref}@${line.from ?? ''}`}
+                      label={formatMessage(t.decisions.result, { item: context.itemLabel(line.ref) })}
+                      value={chosen(request)[index]}
+                      onChange={(value) =>
+                        setResults((current) => {
+                          const next = [...chosen(request)];
+                          next[index] = value;
+                          return { ...current, [request.distributionId]: next };
+                        })
+                      }
+                      options={choices(line).map((id) => ({ value: id, label: stageText(id) }))}
+                    />
+                  ))}
                 <p className="text-xs text-fg">
                   {request.priced.total >= 0 ? formatMessage(t.journalPaid, { amount: price(request.priced.total) }) : formatMessage(t.journalReceived, { amount: price(-request.priced.total) })}
                 </p>

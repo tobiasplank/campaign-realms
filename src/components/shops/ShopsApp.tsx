@@ -37,7 +37,7 @@ import { characterContentSources } from '../../lib/campaignContent/characterCont
 import { ContentRequestError } from '../../lib/campaignContent/client';
 import type { CampaignCharacterRecord, CharacterRecord } from '../../lib/characters/wire';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
-import { activeStages, stageName, type ConditionSettings, type ConditionStage } from '../../lib/items/conditions';
+import { activeStages, defaultStage, stageName, type ConditionSettings, type ConditionStage } from '../../lib/items/conditions';
 import { defaultConditionOf } from '../../lib/items/carried';
 import { loadConditionSettings } from '../../lib/items/conditionStore';
 import { createRulesContent, type ContentSource, type RulesContent } from '../../lib/rules/srd521/content';
@@ -46,7 +46,7 @@ import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { itemInfoOf, plunderShop, type ItemInfo } from '../../lib/shops/order';
-import type { ShopCategory, ShopEvent } from '../../lib/shops/shop';
+import type { RepairRecord, ShopCategory, ShopEvent } from '../../lib/shops/shop';
 import { deleteShop, fetchShopRecipients, loadShops, previewUndo, restockFromBase, saveShop, undoShopTrade, type OpenShop, type ShopRecipients, type UndoPreview } from '../../lib/shops';
 
 interface ShopsAppProps {
@@ -154,15 +154,15 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
       const labels = createRulesLabels(dictionary, props.lang, content);
       // Campaign items by id, so a newer revision still prices the same line
       const campaignInfo = new Map<string, ItemInfo>();
-      for (const entry of campaign?.library.entries ?? []) if (entry.kind === 'item') campaignInfo.set(`campaign:${entry.id}`, itemInfoOf(entry.payload.data));
+      for (const entry of campaign?.library.entries ?? []) if (entry.kind === 'item') campaignInfo.set(`campaign:${entry.id}`, itemInfoOf(entry.payload.data, `campaign:${entry.id}`));
       const infoOf = (ref: string): ItemInfo | null => {
         if (ref.startsWith('campaign:')) return campaignInfo.get(ref.split('@')[0]) ?? null;
         const item = srd.get('item', ref);
-        return item ? itemInfoOf(item.data) : null;
+        return item ? itemInfoOf(item.data, ref) : null;
       };
       const items = content
         .list('item')
-        .map((entry) => ({ ref: entry.ref, label: labels.entry('item', entry.ref), info: infoOf(entry.ref) ?? itemInfoOf(entry.data) }))
+        .map((entry) => ({ ref: entry.ref, label: labels.entry('item', entry.ref), info: infoOf(entry.ref) ?? itemInfoOf(entry.data, entry.ref) }))
         .sort((a, b) => a.label.localeCompare(b.label, props.lang));
       if (!active) return;
       setContext({
@@ -410,6 +410,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
                 )}
               </div>
               <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-secondary">
+                {current.payload.type && <span className="font-medium text-fg">{t.types[current.payload.type]}</span>}
                 {current.payload.worldId ? (
                   <WorldLink graph={graph} id={current.payload.worldId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} />
                 ) : (
@@ -492,6 +493,14 @@ function ShopJournal(props: JournalProps) {
     const stage = stageLabel(context, dictionary, line.condition);
     return `${line.quantity} x ${line.stockId ? (shop.payload.stock.find((entry) => entry.id === line.stockId)?.name ?? context.itemLabel(line.ref)) : context.itemLabel(line.ref)}${stage ? ` (${stage})` : ''}`;
   };
+  const fallback = defaultStage(context.stages);
+  const stageText = (id: string | undefined) => stageLabel(context, dictionary, id ?? fallback?.id) ?? '';
+  const repairText = (line: RepairRecord) => {
+    const text = line.to
+      ? formatMessage(t.repairLine, { count: line.quantity, item: context.itemLabel(line.ref), from: stageText(line.from), to: stageText(line.to) })
+      : formatMessage(t.repairAsked, { count: line.quantity, item: context.itemLabel(line.ref), from: stageText(line.from), target: stageText(line.target) });
+    return line.roll ? `${text} (${formatMessage(t.repairRoll, { total: line.roll.total, dc: line.roll.dc })})` : text;
+  };
 
   const startUndo = async (event: ShopEvent) => {
     setUndoing({ event, preview: null, loading: true });
@@ -546,6 +555,8 @@ function ShopJournal(props: JournalProps) {
               </div>
               {event.bought.length > 0 && <p className="text-xs text-fg-secondary">{formatMessage(t.journalBought, { items: event.bought.map(lineText).join(', ') })}</p>}
               {event.sold.length > 0 && <p className="text-xs text-fg-secondary">{formatMessage(t.journalSold, { items: event.sold.map(lineText).join(', ') })}</p>}
+              {event.repaired && <p className="text-xs text-fg-secondary">{formatMessage(t.journalRepaired, { items: event.repaired.map(repairText).join(', ') })}</p>}
+              {event.status === 'booked' && event.returnId && !event.returned && <p className="text-2xs text-warning">{t.repairPending}</p>}
               <p className="text-xs text-fg">{event.total >= 0 ? formatMessage(t.journalPaid, { amount: price(event.total) }) : formatMessage(t.journalReceived, { amount: price(-event.total) })}</p>
               {event.reason && <p className="text-2xs text-danger">{t.reasons[event.reason]}</p>}
               {event.status === 'booked' && undoing?.event.id !== event.id && (

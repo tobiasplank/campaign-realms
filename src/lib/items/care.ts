@@ -8,7 +8,7 @@ import type { CharacterSheet } from '../rules/srd521/types';
 import { NICK_DC, REPAIR_TOOLS, materialOf, repairCost, repairDc, toolCheckBonus } from '../rules/srd521/repair';
 import type { ItemChange } from '../campaign/inventory';
 import { chooseMaterial, gradeFor, type HeldMaterial, type MaterialChoice } from './materials';
-import { betterStage, defaultStage, stageOf, type ConditionStage, type RepairRules } from './conditions';
+import { betterStage, defaultStage, isCraftedStage, stageOf, type ConditionStage, type RepairRules } from './conditions';
 
 /** The SRD spell that mends items (Mending cantrip) */
 export const MENDING = 'srd:spell:mending';
@@ -134,14 +134,15 @@ export function lineDurability(stages: readonly ConditionStage[], condition: str
 
 /**
  * The stage a repair spell leads to: up by its stages, not above the
- * default stage unless the spell may; null when it can't raise the item
+ * default stage unless the spell may, and never into crafted quality; null when it can't raise the item
  * (broken items only with a spell that repairs them).
  */
 export function spellTarget(stages: readonly ConditionStage[], current: ConditionStage, power: SpellRepair): ConditionStage | null {
   const fallback = defaultStage(stages);
   const index = stages.indexOf(current);
   if (!fallback || index < 0 || (current.unusable && !power.broken)) return null;
-  const cap = power.aboveDefault ? 0 : stages.indexOf(fallback);
+  const crafted = stages.findIndex((stage) => !isCraftedStage(stage));
+  const cap = power.aboveDefault ? Math.max(0, crafted) : stages.indexOf(fallback);
   const to = Math.max(cap, index - power.stages);
   return to < index ? stages[to] : null;
 }

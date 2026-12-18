@@ -6545,6 +6545,13 @@ button.realm-spellbook__stat {
   animation: realm-drawer-in 180ms ease-out;
 }
 
+/* Options of a combobox (ComboboxField): opaque, the card under it is translucent */
+.realm-listbox {
+  border: 1px solid var(--realm-dropdown-border);
+  background: linear-gradient(var(--realm-dropdown-bg), var(--realm-dropdown-bg)), var(--realm-bg-canvas);
+  box-shadow: var(--realm-dropdown-shadow);
+}
+
 /* Wide screens: the page moves aside, so the bar covers none of the spells */
 @media (min-width: 1024px) {
   :root[data-side-panel] body {

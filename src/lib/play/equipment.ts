@@ -74,6 +74,10 @@ export const consumeOf = (item: ItemLike) => itemUse(item).consume ?? null;
 export const isConsumable = (item: ItemLike): boolean => consumeOf(item) !== null;
 /** Healing dice of a consumable (Potion of Healing: 2d4 + 2) */
 export const healingOf = (item: ItemLike): string | null => consumeOf(item)?.heal ?? null;
+/** Doses one item holds when it holds several (Restorative Ointment: 1d4 + 1); null: used up at once */
+export const dosesOf = (item: ItemLike): string | null => consumeOf(item)?.doses ?? null;
+/** Conditions a use ends (Restorative Ointment: Poisoned) */
+export const curesOf = (item: ItemLike) => consumeOf(item)?.cures ?? [];
 
 /** Whether `fuel` can refill the light source worn in `slot` */
 export function canRefuel(equipped: Equipped, slot: EquipmentSlot, fuel: ItemLike, itemOf: (ref: string) => ItemLike): boolean {
@@ -216,18 +220,22 @@ export function parseEquipped(value: unknown): Equipped | null {
   return result;
 }
 
-/** What Armor Class counts as worn: the body armor and the Shield in hand */
+/** What Armor Class counts as worn: the body armor, the Shield in hand and the other worn items */
 export interface WornArmor {
   armor: WornItem | null;
   shield: WornItem | null;
+  /** References of the items in the other slots, for their Armor Class bonus (Ring of Protection; plan 20261217_plan_srd_magic_items.md, M2) */
+  others?: readonly string[];
 }
 
 export function wornArmor(equipped: Equipped, itemOf: (ref: string) => ItemLike): WornArmor {
   const off = equipped.offHand;
-  return {
-    armor: equipped.chest ?? null,
-    shield: off && itemOf(off.ref)?.data.armor?.training === 'shield' ? off : null,
-  };
+  const shield = off && itemOf(off.ref)?.data.armor?.training === 'shield' ? off : null;
+  const others = EQUIPMENT_SLOTS.flatMap((slot) => {
+    const item = equipped[slot];
+    return item && slot !== 'chest' && item !== shield ? [item.ref] : [];
+  });
+  return { armor: equipped.chest ?? null, shield, ...(others.length > 0 ? { others } : {}) };
 }
 
 /** How many of a worn line the character carries (`lines`: the carried items) */

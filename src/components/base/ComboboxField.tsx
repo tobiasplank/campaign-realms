@@ -3,7 +3,9 @@
  * damage types, conditions, languages or gear of a stat block. Selected
  * values show as removable chips; typing filters the list (SearchField).
  * With `create`, a value that is not in the list can be created elsewhere
- * (the content wizard with a return to this one).
+ * (the content wizard with a return to this one). With `single`, it picks
+ * one value from a long list (an item of about 500): the field shows the
+ * chosen name, focus opens the list and a pick replaces the value.
  */
 import { useId, useMemo, useRef, useState } from 'react';
 import Icon from './Icon';
@@ -25,13 +27,16 @@ interface ComboboxFieldProps {
   searchLabel: string;
   placeholder?: string;
   clearLabel: string;
-  /** Accessible label of a chip's remove button; `{name}` is replaced */
-  removeLabel: string;
+  /** Accessible label of a chip's remove button; `{name}` is replaced (not used with `single`) */
+  removeLabel?: string;
   noMatches: string;
   hint?: string;
   max?: number;
   /** "Create '{name}'" below the matches; gets the typed text */
   create?: { label: string; onCreate: (query: string) => void };
+  /** One value: no chips, the input shows the chosen name and a pick replaces it */
+  single?: boolean;
+  className?: string;
 }
 
 /** Case and accent insensitive form for filtering */
@@ -55,6 +60,8 @@ export default function ComboboxField({
   hint,
   max,
   create,
+  single = false,
+  className,
 }: ComboboxFieldProps) {
   const id = useId();
   const listId = `${id}-list`;
@@ -66,16 +73,17 @@ export default function ComboboxField({
   const selected = useMemo(() => new Set(value), [value]);
   const matches = useMemo(() => {
     const folded = fold(query.trim());
-    return options.filter((option) => !selected.has(option.value) && (!folded || fold(option.label).includes(folded))).slice(0, 50);
-  }, [options, selected, query]);
-  const full = max !== undefined && value.length >= max;
+    return options.filter((option) => (single || !selected.has(option.value)) && (!folded || fold(option.label).includes(folded))).slice(0, 50);
+  }, [options, selected, query, single]);
+  const full = !single && max !== undefined && value.length >= max;
   const canCreate = Boolean(create && query.trim());
   const count = matches.length + (canCreate ? 1 : 0);
   const expanded = open && !full && (count > 0 || query.trim() !== '');
 
   const labelFor = (entry: string) => options.find((option) => option.value === entry)?.label ?? labelOf?.(entry) ?? entry;
   const add = (entry: string) => {
-    onChange([...value, entry]);
+    onChange(single ? [entry] : [...value, entry]);
+    if (single) setOpen(false);
     setQuery('');
     setActive(0);
   };
@@ -85,9 +93,9 @@ export default function ComboboxField({
   };
 
   return (
-    <fieldset className="space-y-2">
+    <fieldset className={`space-y-2${className ? ` ${className}` : ''}`}>
       <legend className="text-sm font-medium text-fg">{label}</legend>
-      {value.length > 0 && (
+      {!single && value.length > 0 && (
         <ul className="flex flex-wrap gap-2">
           {value.map((entry) => {
             const name = labelFor(entry);
@@ -97,7 +105,7 @@ export default function ComboboxField({
                 <button
                   type="button"
                   className="realm-chip__remove"
-                  aria-label={removeLabel.replace('{name}', name)}
+                  aria-label={(removeLabel ?? '{name}').replace('{name}', name)}
                   onClick={() => onChange(value.filter((other) => other !== entry))}
                 >
                   <Icon name="close" />
@@ -112,8 +120,9 @@ export default function ComboboxField({
           <SearchField
             label={searchLabel}
             hideLabel
-            value={query}
-            placeholder={placeholder}
+            // Single: the chosen name rests in the field; while typing it is the placeholder
+            value={single && !open ? (value[0] ? labelFor(value[0]) : '') : query}
+            placeholder={single && value[0] ? labelFor(value[0]) : placeholder}
             clearLabel={clearLabel}
             onChange={(next) => {
               setQuery(next);
@@ -123,6 +132,7 @@ export default function ComboboxField({
             combobox={{ listId, expanded, activeId: expanded && count > 0 ? `${id}-option-${active}` : undefined }}
             onFocus={() => {
               if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
+              if (single && !open) setQuery('');
               setOpen(true);
             }}
             // Clicks on an option land after the blur
@@ -147,7 +157,7 @@ export default function ComboboxField({
             }}
           />
           {expanded && (
-            <ul id={listId} role="listbox" aria-label={label} className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-xl border border-line bg-surface py-1 shadow-lg">
+            <ul id={listId} role="listbox" aria-label={label} className="realm-listbox absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-xl py-1">
               {matches.map((option, index) => (
                 // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events -- the input drives the options with arrow keys and Enter (aria-activedescendant)
                 <li

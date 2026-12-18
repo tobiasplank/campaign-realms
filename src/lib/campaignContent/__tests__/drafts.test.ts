@@ -14,6 +14,8 @@ import {
   creatureToMonster,
   itemFromData,
   itemToData,
+  itemTakesWeaponBonus,
+  withItemBase,
   commonerFromData,
   commonerGmData,
   commonerProfileData,
@@ -207,7 +209,29 @@ describe('spell and item forms', () => {
   });
 });
 
+describe('magic item bases', () => {
+  const longsword = only(items.find((entry) => entry.slug === 'longsword')!.data, 'en');
+
+  it('takes the weapon data and weight of the chosen base and stores its slug', () => {
+    const form = withItemBase({ ...blankItem(), magic: true, rarity: 'rare' as const, magicKind: 'weapon' as const, bonusWeapon: 2 }, 'longsword', longsword, 'en');
+    expect(itemTakesWeaponBonus(form)).toBe(true);
+    const data = itemToData(form, 'en');
+    expect(data).toMatchObject({ base: 'longsword', weapon: longsword.weapon, weight: longsword.weight, bonus: { weapon: 2 } });
+    expect(validateContentData('item', data, ['en'])).toEqual([]);
+    // No base: the slug goes, the weapon data stays to edit by hand
+    expect(itemToData(withItemBase(form, null, null, 'en'), 'en')).not.toHaveProperty('base');
+  });
+});
+
 describe('custom item rules', () => {
+  it('stores doses and cured conditions of consumables', () => {
+    const form = { ...blankItem(), useKind: 'consume' as const, useVerb: 'apply' as const, useHeal: '2d8+2', useDoses: '1d4 + 1', useCures: ['poisoned' as const] };
+    const data = itemToData(form, 'en');
+    expect(data.use?.consume).toEqual({ verb: 'apply', heal: '2d8+2', doses: '1d4+1', cures: ['poisoned'] });
+    expect(validateContentData('item', data, ['en'])).toEqual([]);
+    expect(itemFromData(data, 'en')).toMatchObject({ useDoses: '1d4+1', useCures: ['poisoned'] });
+  });
+
   it('writes light sources, water vessels, liquids and lengths and reads them back', () => {
     const lantern = { ...blankItem(), weight: 2, costGp: 5, useKind: 'light' as const, useLightHours: 6, useLightFuel: 'oil' as const };
     const lanternData = itemToData(lantern, 'en');

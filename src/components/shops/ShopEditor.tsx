@@ -1,7 +1,8 @@
 /**
  * Shop editor (phase H, DM roles): name, location, merchant, visibility,
  * price factor, buyback, haggling, discounts and surcharges, stock, the
- * merchant's cash and DM notes. Prices are entered in gold and stored in
+ * merchant's cash and DM notes, and the kind of shop with what it buys
+ * (Q2, plan 20261217_plan_item_quality_and_shop_services) and its smith (Q3). Prices are entered in gold and stored in
  * copper. Campaign items in the stock keep their name, category and price
  * as stocked, so customers who can't open the item see the same price.
  */
@@ -11,6 +12,7 @@ import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
 import NumberField from '../base/NumberField';
 import SegmentedControl from '../base/SegmentedControl';
+import ComboboxField from '../base/ComboboxField';
 import SelectField from '../base/SelectField';
 import TextField from '../base/TextField';
 import AudiencePicker from '../codex/AudiencePicker';
@@ -19,9 +21,10 @@ import type { ShopContext } from './ShopsApp';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
-import { stageName } from '../../lib/items/conditions';
+import { defaultStage, stageName } from '../../lib/items/conditions';
+import Tag from '../base/Tag';
 import type { WorldGraph } from '../../lib/world';
-import { DEFAULT_BUYBACK, DEFAULT_HAGGLE_DC, DEFAULT_SHOP_FACTOR, SHOP_CATEGORIES, SHOP_LIMITS, type AdjustmentTarget, type ShopCategory, type ShopPayload, type StockLine, type BaseStockLine, baseStockKey } from '../../lib/shops/shop';
+import { DEFAULT_BUYBACK, DEFAULT_HAGGLE_DC, DEFAULT_SHOP_FACTOR, DEFAULT_SMITH, REPAIRABLE_CATEGORIES, SERVICE_CATEGORIES, SMITH_MODES, type SmithMode, type SmithSettings, SHOP_CATEGORIES, SHOP_LIMITS, SHOP_TYPES, withTypeServices, type ServiceCategory, type ShopServices, type ShopType, type AdjustmentTarget, type ShopCategory, type ShopPayload, type StockLine, type BaseStockLine, baseStockKey } from '../../lib/shops/shop';
 import type { OpenShop, ShopVisibility } from '../../lib/shops';
 
 export interface ShopDraft {
@@ -99,6 +102,21 @@ export default function ShopEditor(props: ShopEditorProps) {
   const [factor, setFactor] = useState<number | null>(start?.factor ?? DEFAULT_SHOP_FACTOR);
   const [buyback, setBuyback] = useState<number | null>(start?.buyback ?? DEFAULT_BUYBACK);
   const [haggleOn, setHaggleOn] = useState(start?.haggle.enabled ?? false);
+  // New shops start as a general store; shops saved before Q2 keep buying everything until a kind is set
+  const [kind, setKind] = useState<ShopType | ''>(shop ? (start?.type ?? '') : 'general');
+  const [services, setServices] = useState<ShopServices | null>(shop ? (start?.services ?? null) : withTypeServices('general'));
+  const chooseKind = (next: ShopType | '') => {
+    setKind(next);
+    setServices(next ? withTypeServices(next) : null);
+  };
+  const toggleService = (list: 'buys' | 'repairs', category: ServiceCategory, on: boolean) =>
+    setServices((current) => {
+      const base = current ?? { buys: [...SERVICE_CATEGORIES], repairs: [] };
+      return { ...base, [list]: SERVICE_CATEGORIES.filter((entry) => (entry === category ? on : base[list].includes(entry))) };
+    });
+  // The smith (Q3): the best stage starts at the campaign's default stage
+  const [smith, setSmith] = useState<SmithSettings>(() => start?.smith ?? { ...DEFAULT_SMITH, best: defaultStage(context.stages)?.id ?? DEFAULT_SMITH.best });
+  const repairs = services?.repairs ?? [];
   const [dc, setDc] = useState<number | null>(start?.haggle.dc ?? DEFAULT_HAGGLE_DC);
   const secret = shop?.secret?.payload;
   const [adjustments, setAdjustments] = useState<AdjustmentRow[]>(() =>
@@ -131,11 +149,14 @@ export default function ShopEditor(props: ShopEditorProps) {
   const [error, setError] = useState<string | null>(null);
 
   const worldCreate = useMemo(() => ({ campaignId: props.campaignId, keys: context.keys, identity: props.identity, onCreated: props.reloadGraph }), [props.campaignId, context.keys, props.identity, props.reloadGraph]);
-  const itemOptions = useMemo(() => [{ value: '', label: f.pickItem }, ...context.items.map((item) => ({ value: item.ref, label: item.label }))], [context.items, f.pickItem]);
+  const itemOptions = useMemo(() => context.items.map((item) => ({ value: item.ref, label: item.label })), [context.items]);
+  // About 500 items: a searchable pick instead of a select
+  const itemPick = (label: string, ref: string, onPick: (ref: string) => void) => (
+    <ComboboxField single label={label} searchLabel={label} placeholder={f.pickItem} options={itemOptions} value={ref ? [ref] : []} onChange={(refs) => onPick(refs[0] ?? '')} clearLabel={dictionary.ui.clearSearch} noMatches={dictionary.ui.noMatches} />
+  );
   const stageOptions = useMemo(() => [{ value: '', label: f.noCondition }, ...context.stages.map((stage) => ({ value: stage.id, label: stageName(stage, dictionary.itemConditions.stages) }))], [context.stages, dictionary, f.noCondition]);
   const valueOptions = (kind: TargetKind) => {
     if (kind === 'category') return SHOP_CATEGORIES.map((category) => ({ value: category, label: t.categories[category] }));
-    if (kind === 'item') return itemOptions;
     const list = kind === 'party' ? context.parties : context.characters;
     return [{ value: '', label: f.pickWho }, ...list.map((entry) => ({ value: entry.id, label: entry.name }))];
   };
@@ -191,6 +212,9 @@ export default function ShopEditor(props: ShopEditorProps) {
         })),
       haggle: { enabled: haggleOn, dc: dc ?? DEFAULT_HAGGLE_DC },
       stock: lines,
+      ...(kind ? { type: kind } : {}),
+      ...(services ? { services } : {}),
+      ...(repairs.length > 0 ? { smith } : {}),
       ...(visibility === 'selected' ? { audience } : {}),
     };
     setError(null);
@@ -211,6 +235,56 @@ export default function ShopEditor(props: ShopEditorProps) {
         {!merchantId && <TextField label={f.merchantName} value={merchantName} onChange={setMerchantName} maxLength={SHOP_LIMITS.merchant} hint={f.merchantNameHint} />}
         <Checkbox label={f.open} description={f.openHint} checked={open} onChange={setOpen} />
       </Fieldset>
+
+      <Fieldset legend={f.kind} hint={f.kindHint}>
+        <SelectField label={f.kind} value={kind} onChange={(value: ShopType | '') => chooseKind(value)} options={[{ value: '', label: f.kindNone }, ...SHOP_TYPES.map((type) => ({ value: type, label: t.types[type] }))]} />
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-fg-secondary">{f.buys}</p>
+          <p className="text-2xs text-fg-muted">{f.buysHint}</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {SERVICE_CATEGORIES.map((category) => (
+              <Checkbox key={category} label={t.services[category]} checked={(services?.buys ?? SERVICE_CATEGORIES).includes(category)} onChange={(on) => toggleService('buys', category, on)} />
+            ))}
+          </div>
+        </div>
+      </Fieldset>
+
+      <fieldset className="space-y-3 rounded-lg border border-line-subtle bg-surface p-4">
+        <legend className="flex items-center gap-2 px-1 text-sm font-semibold text-heading">
+          {f.smith}
+          <Tag variant="gold">{dictionary.ui.houseRule}</Tag>
+        </legend>
+        {context.stages.length === 0 ? (
+          <p className="text-2xs text-fg-muted">{f.smithOff}</p>
+        ) : (
+          <>
+            <p className="text-2xs text-fg-muted">{f.smithHint}</p>
+            <div className="space-y-2">
+              <p className="text-xs font-medium text-fg-secondary">{f.repairs}</p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {REPAIRABLE_CATEGORIES.map((category) => (
+                  <Checkbox key={category} label={t.services[category]} checked={repairs.includes(category)} onChange={(on) => toggleService('repairs', category, on)} />
+                ))}
+              </div>
+            </div>
+            {repairs.length > 0 && (
+              <>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <SelectField label={f.smithBest} value={smith.best} onChange={(best) => setSmith((current) => ({ ...current, best }))} options={context.stages.filter((stage) => !stage.unusable).map((stage) => ({ value: stage.id, label: stageName(stage, dictionary.itemConditions.stages) }))} />
+                  <NumberField label={f.smithPercent} value={smith.percent} onChange={(percent) => setSmith((current) => ({ ...current, percent: percent ?? 0 }))} min={SHOP_LIMITS.smithPercent.min} max={SHOP_LIMITS.smithPercent.max} hint={f.smithPercentHint} />
+                </div>
+                <SegmentedControl<SmithMode>
+                  label={f.smithMode}
+                  value={smith.mode}
+                  onChange={(mode) => setSmith((current) => ({ ...current, mode }))}
+                  options={SMITH_MODES.map((mode) => ({ value: mode, label: f.smithModes[mode] }))}
+                />
+                {smith.mode === 'rolled' && <NumberField label={f.smithBonus} value={smith.bonus} onChange={(bonus) => setSmith((current) => ({ ...current, bonus: bonus ?? 0 }))} min={SHOP_LIMITS.smithBonus.min} max={SHOP_LIMITS.smithBonus.max} />}
+              </>
+            )}
+          </>
+        )}
+      </fieldset>
 
       <Fieldset legend={f.visibility}>
         <SegmentedControl
@@ -247,7 +321,7 @@ export default function ShopEditor(props: ShopEditorProps) {
                   onChange={(kind: TargetKind) => update({ kind, value: kind === 'category' ? SHOP_CATEGORIES[0] : '' })}
                   options={(['category', 'item', 'party', 'character'] as const).map((kind) => ({ value: kind, label: f.targets[kind] }))}
                 />
-                <SelectField label={f.targetValue} value={row.value} onChange={(value) => update({ value })} options={valueOptions(row.kind)} />
+                {row.kind === 'item' ? itemPick(f.targetValue, row.value, (value) => update({ value })) : <SelectField label={f.targetValue} value={row.value} onChange={(value) => update({ value })} options={valueOptions(row.kind)} />}
                 <NumberField label={f.percent} value={row.percent} onChange={(percent) => update({ percent })} min={SHOP_LIMITS.adjustment.min} max={SHOP_LIMITS.adjustment.max} />
                 <TextField label={f.note} value={row.note} onChange={(note) => update({ note })} maxLength={SHOP_LIMITS.note} />
                 <Button type="button" variant="ghost" icon="trash" aria-label={f.remove} onClick={() => setAdjustments((list) => list.filter((entry) => entry.id !== row.id))} />
@@ -267,7 +341,7 @@ export default function ShopEditor(props: ShopEditorProps) {
           const update = (change: Partial<StockRow>) => setStock((list) => list.map((entry) => (entry.id === row.id ? { ...entry, ...change } : entry)));
           return (
             <div key={row.id} className="grid gap-2 rounded-md border border-line-subtle bg-surface-sunken p-3 sm:grid-cols-[minmax(0,1fr)_9rem_auto_6rem_6rem_7rem_auto] sm:items-end">
-              <SelectField label={f.item} value={row.ref} onChange={(ref) => update({ ref })} options={itemOptions} />
+              {itemPick(f.item, row.ref, (ref) => update({ ref }))}
               {context.stages.length > 0 ? <SelectField label={f.condition} value={row.condition} onChange={(condition) => update({ condition })} options={stageOptions} /> : <span />}
               <Checkbox label={t.unlimited} checked={row.unlimited} onChange={(unlimited) => update({ unlimited })} className="sm:pb-2" />
               <NumberField label={f.quantity} value={row.unlimited ? null : row.quantity} onChange={(quantity) => update({ quantity })} min={0} max={SHOP_LIMITS.quantity} disabled={row.unlimited} optional />

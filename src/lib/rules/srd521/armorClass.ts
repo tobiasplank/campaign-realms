@@ -10,8 +10,9 @@ import { abilityModifier } from './abilities.ts';
 import type { ResolvedBuild } from './choices.ts';
 import type { RulesContent } from './content.ts';
 import type { AbilityScores, CharacterSheet, InventoryEntry, SheetConditions } from './types.ts';
-import { armorContribution, stageOf } from '../../items/conditions.ts';
+import { armorContribution, itemTier, stageOf } from '../../items/conditions.ts';
 import type { WornArmor, WornItem } from '../../play/equipment.ts';
+import { magicWorks } from '../../items/magic.ts';
 
 export const SHIELD_BONUS = 2;
 
@@ -23,6 +24,7 @@ export function armorClass(
   armorTraining: ReadonlySet<string>,
   conditions: SheetConditions | null = null,
   worn: WornArmor | null = null,
+  attuned?: readonly string[],
 ): CharacterSheet['armorClass'] {
   const dex = abilityModifier(scores.dex);
   const stages = conditions?.stages ?? [];
@@ -42,10 +44,23 @@ export function armorClass(
     (worn
       ? lines.filter(({ entry, item }) => item.data.armor?.training === 'shield' && isWorn(worn.shield, entry.item, entry.condition))
       : lines.filter(({ item }) => item.data.armor?.training === 'shield' && armorTraining.has('shield'))
-    ).sort((a, b) => armorContribution(SHIELD_BONUS, b.stage) - armorContribution(SHIELD_BONUS, a.stage))[0] ?? null;
-  const shieldBonus = shield ? armorContribution(SHIELD_BONUS, shield.stage) : 0;
+    ).sort((a, b) => armorContribution(SHIELD_BONUS, b.stage, itemTier(b.item)) - armorContribution(SHIELD_BONUS, a.stage, itemTier(a.item)))[0] ?? null;
+  // Magic bonuses (plan 20261217_plan_srd_magic_items.md, M2): a Shield +1 adds to its own share,
+  // armor +1 to the armor's value, worn items such as a Ring of Protection to every value, Bracers
+  // of Defense only without armor and Shield; items that require Attunement only while attuned
+  const bonusOf = (ref: string) => {
+    const item = content.get('item', ref);
+    return magicWorks(item, ref, attuned) ? item?.data.bonus : undefined;
+  };
+  const magicOf = (ref: string) => bonusOf(ref)?.armorClass ?? 0;
+  const shieldBonus = shield ? armorContribution(SHIELD_BONUS, shield.stage, itemTier(shield.item)) + magicOf(shield.item.ref) : 0;
+  const others = (worn?.others ?? []).filter((ref) => !content.get('item', ref)?.data.armor);
+  const wornBonus = others.reduce((sum, ref) => sum + (bonusOf(ref)?.unarmored ? 0 : magicOf(ref)), 0);
+  const unarmoredBonus = others.reduce((sum, ref) => sum + (bonusOf(ref)?.unarmored ? magicOf(ref) : 0), 0);
+  // A base Armor Class without armor (Robe of the Archmagi: 15 + Dexterity)
+  const unarmoredBase = Math.max(0, ...others.map((ref) => bonusOf(ref)?.unarmoredBase ?? 0));
 
-  let armorBonus = 0;
+  let armorBonus = wornBonus;
   const unarmored: { abilities: readonly Ability[]; allowShield: boolean }[] = [];
   for (const { grant } of resolved.grants) {
     if (grant.type === 'armor-class') armorBonus += grant.requiresArmor ? 0 : grant.bonus;
@@ -57,12 +72,15 @@ export function armorClass(
   );
 
   type Candidate = CharacterSheet['armorClass'];
+  // What the conditions of armor and Shield take away or, with stage bonuses, add
+  const conditionNet = (loss: number) => (loss > 0 ? { conditionLoss: loss } : loss < 0 ? { conditionBonus: -loss } : {});
   const candidates: Candidate[] = [];
   const withShield = (value: number, allow: boolean, armorRef: string | null, ud: boolean, armorStage: { id: string } | null = null, armorLoss = 0) => {
     const armorPart = armorStage ? { armorCondition: armorStage.id } : {};
-    candidates.push({ value: value + armorBonus, armor: armorRef, shield: null, unarmoredDefense: ud, ...armorPart, ...(armorLoss > 0 ? { conditionLoss: armorLoss } : {}) });
+    const bare = armorRef === null ? unarmoredBonus : 0;
+    candidates.push({ value: value + armorBonus + bare, armor: armorRef, shield: null, unarmoredDefense: ud, ...armorPart, ...conditionNet(armorLoss) });
     if (shield && allow) {
-      const loss = armorLoss + SHIELD_BONUS - shieldBonus;
+      const loss = armorLoss + SHIELD_BONUS - armorContribution(SHIELD_BONUS, shield.stage, itemTier(shield.item));
       candidates.push({
         value: value + armorBonus + shieldBonus,
         armor: armorRef,
@@ -70,11 +88,12 @@ export function armorClass(
         unarmoredDefense: ud,
         ...armorPart,
         ...(shield.stage ? { shieldCondition: shield.stage.id } : {}),
-        ...(loss > 0 ? { conditionLoss: loss } : {}),
+        ...conditionNet(loss),
       });
     }
   };
   withShield(10 + dex, true, null, false);
+  if (unarmoredBase > 0) withShield(unarmoredBase + dex, true, null, false);
   for (const grant of unarmored) {
     const value = 10 + dex + grant.abilities.reduce((sum, ability) => sum + abilityModifier(scores[ability]), 0);
     withShield(value, grant.allowShield, null, true);
@@ -84,8 +103,8 @@ export function armorClass(
     const dexPart = armor.dexterity === 'full' ? dex : armor.dexterity === 'max2' ? Math.min(dex, 2) : 0;
     // The condition lowers the armor's share over 10 (plan section 13)
     const share = Math.max(0, armor.baseArmorClass - 10);
-    const kept = armorContribution(share, stage);
-    withShield(10 + kept + dexPart + wornArmorBonus, true, item.ref, false, stage, share - kept);
+    const kept = armorContribution(share, stage, itemTier(item));
+    withShield(10 + kept + dexPart + wornArmorBonus + magicOf(item.ref), true, item.ref, false, stage, share - kept);
   }
   // What is worn decides: its armor (or none) and a Shield only when one is in hand
   const allowed = worn

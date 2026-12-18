@@ -60,6 +60,8 @@ interface PlayPanelProps {
   onChange: (next: CharacterPlayState) => void;
   roller: Roller;
   dictionary: TranslationDictionary;
+  /** Names of item charges rolled back at the Long Rest */
+  labels: RulesLabels;
   /** Core values next to the hit points (armor class, initiative, ...) */
   stats?: ReactNode;
   className?: string;
@@ -484,7 +486,7 @@ function ShortRestPanel({
   );
 }
 
-export default function PlayPanel({ state, limits, onChange, roller, dictionary, stats, className, onLongRest, onShortRest, correctsDeath = false }: PlayPanelProps) {
+export default function PlayPanel({ state, limits, onChange, roller, dictionary, labels, stats, className, onLongRest, onShortRest, correctsDeath = false }: PlayPanelProps) {
   const t = dictionary.characters.play;
   const [amount, setAmount] = useState('');
   const [critical, setCritical] = useState(false);
@@ -531,7 +533,15 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
             {t.shortRest}
           </Button>
           <ConfirmButton variant="secondary" size="sm" icon="bed" confirmLabel={t.longRestConfirm} disabled={dead} onConfirm={async () => {
-            onChange(longRest(state, limits));
+            // Item charges that come back by a roll ("1d6 + 1 daily at dawn") are rolled now; asked rolls
+            // can't come back here, so then they all come back
+            const regained: Record<string, number> = {};
+            for (const use of roller.asks ? [] : limits.uses) {
+              if (!use.regain || spentUses(state, use.key) === 0) continue;
+              const entry = roller.formula('counter', formatMessage(t.chargesRegained, { item: labels.text(use.name) || use.key }), use.regain);
+              if (entry) regained[use.key] = entry.total;
+            }
+            onChange(longRest(state, limits, regained));
             setResting(false);
             showToast(t.longRestDone);
             onLongRest?.();

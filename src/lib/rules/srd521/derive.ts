@@ -13,6 +13,7 @@ import { collectProficiencies, deriveAbilities, deriveSkills, proficiencyBonus, 
 import { spellcastingClasses } from './spellcasting.ts';
 import { freeCasts, spellGroups } from './featureSpells.ts';
 import { traitEffects, type TraitEffects } from './grantEffects.ts';
+import { activeMagicItems, magicBonus } from '../../items/magic.ts';
 
 /** Whether homebrew traits add anything the sheet shows beyond the common fields */
 const hasTraits = (traits: TraitEffects) =>
@@ -25,6 +26,8 @@ export interface SheetContext {
   conditions?: SheetConditions | null;
   /** Armor and Shield the player put on (paper doll); absent: the best combination */
   worn?: WornArmor;
+  /** Magic items the character is attuned to (play state); absent: not tracked, every item works */
+  attuned?: readonly string[];
 }
 import type { WornArmor } from '../../play/equipment.ts';
 import { SIZES, SPEED_MODES, type Size, type SpeedMode } from '../../srd/schema.ts';
@@ -40,11 +43,16 @@ export function deriveFromResolved(resolved: ResolvedBuild, content: RulesConten
   const base = (build.abilities?.base ?? finalAbilityScores({ ...build, backgroundBonus: {} })) as AbilityScores;
   const scores = resolvedAbilityScores(resolved);
   const proficiencies = collectProficiencies(resolved, content);
-  const abilities = deriveAbilities(base, scores, proficiencies, bonus);
+  // Worn and attuned magic items (plan 20261217_plan_srd_magic_items.md, M2): saves, spell attacks and DCs
+  const magic = activeMagicItems(context.worn, context.carried ?? [], content, context.attuned);
+  const saveBonus = magicBonus(magic, 'saves');
+  const spellAttack = magicBonus(magic, 'spellAttack');
+  const spellDc = magicBonus(magic, 'spellDc');
+  const abilities = deriveAbilities(base, scores, proficiencies, bonus, saveBonus);
   const skills = deriveSkills(resolved, scores, proficiencies, bonus);
   const equipment = startingEquipment(resolved, content);
   const conditions = context.conditions && context.conditions.stages.length > 0 ? context.conditions : null;
-  const ac = armorClass(resolved, content, scores, context.carried ?? equipment.items, proficiencies.armor, conditions, context.worn ?? null);
+  const ac = armorClass(resolved, content, scores, context.carried ?? equipment.items, proficiencies.armor, conditions, context.worn ?? null, context.attuned);
   const species = resolved.species?.data;
 
   let speed = species?.speed ?? 0;
@@ -84,7 +92,7 @@ export function deriveFromResolved(resolved: ResolvedBuild, content: RulesConten
         : null;
 
   const dex = abilityModifier(scores.dex);
-  const casting = spellcastingClasses(resolved, content, scores, bonus, traits.spellSlots);
+  const casting = spellcastingClasses(resolved, content, scores, bonus, traits.spellSlots).map((info) => ({ ...info, saveDc: info.saveDc + spellDc, attackBonus: info.attackBonus + spellAttack }));
   return {
     level: build.level,
     classes: resolved.classes.map((cls) => ({ ref: cls.entry.ref, level: cls.level, subclass: cls.subclass?.ref ?? null })),
@@ -120,11 +128,16 @@ export function deriveFromResolved(resolved: ResolvedBuild, content: RulesConten
     weaponMasteries: proficiencies.weaponMasteries,
     spellcasting: casting[0] ?? null,
     spellcastingClasses: casting,
-    spellGroups: spellGroups(resolved, content, scores, bonus),
+    spellGroups: spellGroups(resolved, content, scores, bonus).map((group) => ({
+      ...group,
+      saveDc: group.saveDc === null ? null : group.saveDc + spellDc,
+      attackBonus: group.attackBonus === null ? null : group.attackBonus + spellAttack,
+    })),
     freeCasts: freeCasts(resolved, content, bonus),
     equipment: { items: equipment.items, coins: equipment.coins },
     ...(context.carried ? { carried: [...context.carried] } : {}),
     ...(context.worn ? { worn: context.worn } : {}),
+    ...(context.attuned ? { attuned: [...context.attuned] } : {}),
     ...(conditions ? { itemConditions: conditions } : {}),
     ...(hasTraits(traits) ? { traits: { uses: traits.uses, rollModes: traits.rollModes, senses: traits.senses, restTempHp: traits.restTempHp, useTempHp: traits.useTempHp, drawbacks: traits.drawbacks, saveDcs: traits.saveDcs, spellSlots: traits.spellSlots, extraDamage: traits.extraDamage, rerolls: traits.rerolls } } : {}),
   };

@@ -653,6 +653,78 @@ function magicTypeOf(typeLine, context) {
   return { kind, rarity, base, attunement: /Requires Attunement/.test(typeLine) };
 }
 
+const HANDS = ['mainHand', 'offHand'];
+/** Slots of worn Wondrous Items by the start of their slug (plan 20261217_plan_srd_magic_items.md, M2) */
+const WONDROUS_SLOTS = /** @type {[RegExp, string[]][]} */ ([
+  [/^(circlet|hat|headband|helm|goggles|eyes|ioun-stone)-/, ['head']],
+  [/^(amulet|necklace|periapt|medallion|brooch|scarab)-/, ['neck']],
+  [/^(cloak|cape|mantle|robe|wings)-/, ['cloak']],
+  [/^(gauntlets|gloves)-/, ['hands']],
+  [/^bracers-/, ['wrists']],
+  [/^belt-/, ['belt']],
+  [/^(boots|slippers|winged-boots)/, ['feet']],
+]);
+/** Wondrous Items used otherwise: containers, a light, things used up */
+const WONDROUS_USE = /** @type {Record<string, Record<string, unknown>>} */ ({
+  'bag-of-holding': { category: 'container', container: { capacity: 500 } },
+  'handy-haversack': { category: 'container', container: { capacity: 120 } },
+  'lantern-of-revealing': { category: 'light', slots: [...HANDS, 'belt'], light: { hours: 6, fuel: 'srd:item:oil' } },
+  'bead-of-force': { category: 'consumable', consume: { verb: 'throw' }, slots: HANDS },
+  'bead-of-nourishment': { category: 'consumable', consume: { verb: 'eat' }, nourish: { food: 1 } },
+});
+
+/**
+ * How a magic item is used on the sheet when it isn't a weapon or armor:
+ * rings on the fingers, staffs, wands and rods in the hands, potions drunk,
+ * oils applied, ammunition spent by attacks, worn Wondrous Items by name.
+ * @param {string} slug
+ * @param {string} kind
+ * @returns {Record<string, unknown> | undefined}
+ */
+function magicUse(slug, kind) {
+  if (kind === 'ring') return { category: 'gear', slots: ['ringLeft', 'ringRight'] };
+  if (kind === 'staff' || kind === 'wand' || kind === 'rod') return { category: 'focus', slots: HANDS };
+  if (kind === 'potion') return { category: 'consumable', consume: { verb: slug.startsWith('oil-of-') ? 'apply' : 'drink' } };
+  if (slug.startsWith('ammunition')) return { category: 'ammunition' };
+  if (kind !== 'wondrous') return undefined;
+  if (WONDROUS_USE[slug]) return WONDROUS_USE[slug];
+  if (slug.startsWith('dust-of-')) return { category: 'consumable', consume: { verb: 'scatter' } };
+  const slots = WONDROUS_SLOTS.find(([pattern]) => pattern.test(slug))?.[1];
+  return slots ? { category: 'gear', slots } : undefined;
+}
+
+/**
+ * Mechanics of a magic item: weapon or armor data of its mundane base (the
+ * one the type line names or `base` of the source), changed by the source's
+ * weapon patch, then the bonus and the sheet use.
+ * @param {import('./sources/magicitems.mjs').Mechanics} mechanics
+ * @param {{ slug: string, data: Record<string, unknown> } | undefined} typeBase
+ * @param {{ slug: string, data: Record<string, unknown> }[]} mundane
+ * @param {string} slug
+ * @param {string} kind
+ * @param {string} context
+ */
+function magicMechanics(mechanics, typeBase, mundane, slug, kind, context) {
+  const base = mechanics.base ? mundane.find((item) => item.slug === mechanics.base) : typeBase;
+  if (mechanics.base && !base) throw new Error(`${context}: unknown base ${mechanics.base}`);
+  /** @type {Record<string, unknown>} */
+  const data = {};
+  if (base?.data.weapon) data.weapon = { .../** @type {object} */ (base.data.weapon), ...(mechanics.weapon ?? {}) };
+  else if (mechanics.weapon) throw new Error(`${context}: weapon patch without a weapon base`);
+  if (base?.data.armor) data.armor = base.data.armor;
+  if (base && !data.weapon && !data.armor) throw new Error(`${context}: base ${base.slug} is no weapon or armor`);
+  if (base) data.base = base.slug;
+  // It weighs what its base weighs (a Shield +2 is a Shield)
+  if (typeof base?.data.weight === 'number') data.weight = base.data.weight;
+  if (mechanics.bonus) data.bonus = mechanics.bonus;
+  const use = mechanics.use ?? (base ? undefined : magicUse(slug, kind));
+  if (use) data.use = use;
+  if (mechanics.spells) data.spells = mechanics.spells;
+  if (mechanics.charges) data.charges = mechanics.charges;
+  if (mechanics.spellSaveDc) data.spellSaveDc = mechanics.spellSaveDc;
+  return data;
+}
+
 /**
  * @param {{ slug: string, name: Text, data: Record<string, unknown> }[]} mundane
  */
@@ -689,7 +761,7 @@ function buildMagicItems(mundane) {
     };
     if (!attunementNote.en !== !attunementNote.de) throw new Error(`${context}: attunement note in one language only`);
     const base = type.base ? mundaneByName.get(type.base) : undefined;
-    /** @type {{ slug: string, name: Text, rarity: string | undefined, gear?: string, value?: number }[]} */
+    /** @type {{ slug: string, name: Text, rarity: string | undefined, gear?: string, value?: number, data?: import('./sources/magicitems.mjs').Mechanics }[]} */
     const variants = source.variants ?? [{ slug: slugify(source.en), name: t(source.en, source.de), rarity: type.rarity }];
     for (const variant of variants) {
       if (!variant.rarity) throw new Error(`${context}: no rarity`);
@@ -713,7 +785,11 @@ function buildMagicItems(mundane) {
         category: 'magic_item',
         name: variant.name,
         description,
-        data: { ...(value !== null ? { cost: gp(value) + baseCost } : {}), magic },
+        data: {
+          ...(value !== null ? { cost: gp(value) + baseCost } : {}),
+          magic,
+          ...magicMechanics({ ...source.data, ...variant.data }, base, mundane, variant.slug, type.kind, context),
+        },
       });
     }
   }

@@ -221,5 +221,7 @@ describe('repairs of small nicks and Mending', () => {
     expect(repairOptions({ ...input, sheet: base, spells: strong, condition: 'broken' }).find((option) => option.method === 'spell')).toMatchObject({ spell: 'campaign:restore@1', target: { id: 'good' } });
     const [above] = repairOptions({ ...input, sheet: base, spells: strong, condition: 'good' }).filter((option) => option.method === 'spell');
     expect(above).toMatchObject({ target: { id: 'excellent' }, aboveDefault: true });
+    // Crafted quality (worth more than the full price) is a smith's work, never a spell's
+    expect(repairOptions({ ...input, sheet: base, spells: strong, condition: 'excellent' }).filter((option) => option.method === 'spell')).toEqual([]);
   });
 });

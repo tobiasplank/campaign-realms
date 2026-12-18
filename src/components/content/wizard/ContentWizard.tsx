@@ -32,7 +32,7 @@ import StatBlock, { formatChallengeRating } from '../StatBlock';
 import { useCommonerBuild } from './commonerBuild';
 import { createEmptyBuild } from '../../../lib/rules/srd521/index';
 import { CreatureAbilityFields, creatureProblem, CreatureSectionFields, CreatureTypeFields, CreatureVitalsFields } from './CreatureFields';
-import { ItemBasicsFields, itemProblem, ItemPropertiesFields, SpellBasicsFields, SpellMechanicsFields, spellProblem } from './SpellItemFields';
+import { ItemBasicsFields, itemBaseOptions, itemProblem, ItemPropertiesFields, SpellBasicsFields, SpellMechanicsFields, spellProblem } from './SpellItemFields';
 import {
   BackgroundFields,
   backgroundProblem,
@@ -428,6 +428,9 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
     [props.srd, library, excluded, lang],
   );
 
+  // SRD weapons and armor a magic item can be built on
+  const itemBases = useMemo(() => itemBaseOptions(props.srd, lang, (slug) => excluded.has(srdKey('item', slug))), [props.srd, lang, excluded]);
+
   const classChoices: ClassChoice[] = useMemo(
     () => [
       ...srdClasses.filter((entry) => !excluded.has(srdKey('class', entry.slug))).map((entry) => ({ value: entry.slug, label: name(entry) })),
@@ -769,7 +772,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
 
   if (kind === 'item') {
     const setItem = setForm('item');
-    steps.push(basicsStep(<ItemBasicsFields form={data.item} onChange={setItem} dictionary={dictionary} spells={spellOptions} />));
+    steps.push(basicsStep(<ItemBasicsFields form={data.item} onChange={setItem} dictionary={dictionary} spells={spellOptions} bases={itemBases} lang={lang} />));
     if (data.item.itemKind !== 'gear') {
       steps.push(step('properties', t.steps.properties, <ItemPropertiesFields form={data.item} onChange={setItem} dictionary={dictionary} />, (draft) => itemProblem(draft.item, dictionary)));
     }

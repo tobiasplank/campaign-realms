@@ -180,6 +180,9 @@ export const CONDITIONS = [
   'unconscious',
 ] as const;
 export type Condition = (typeof CONDITIONS)[number];
+/** Conditions a consumable can end (`use.consume.cures`) */
+export type CurableCondition = Exclude<Condition, 'exhaustion'>;
+export const CURABLE_CONDITIONS = CONDITIONS.filter((condition): condition is CurableCondition => condition !== 'exhaustion');
 
 export const CREATURE_TYPES = [
   'aberration',
@@ -742,7 +745,11 @@ export interface ItemUse {
   /** Slots it can be worn in or held */
   slots?: readonly ItemSlot[];
   /** Used up when eaten, drunk, applied, thrown or scattered; `heal` rolls and heals */
-  consume?: { verb: ConsumeVerb; heal?: string };
+  /**
+   * `doses`: one item holds several (dice rolled when the first is used,
+   * Restorative Ointment 1d4 + 1); `cures`: conditions a use ends
+   */
+  consume?: { verb: ConsumeVerb; heal?: string; doses?: string; cures?: CurableCondition[] };
   /** A light source: hours of light, and the item it burns (refilled by dropping it on the slot) */
   light?: { hours: number; fuel?: string };
   /** Fuel for these items (Oil for lamps and lanterns) */
@@ -790,6 +797,23 @@ export interface ItemData {
     stealthDisadvantage: boolean;
   };
   tool?: { ability: Ability };
+  /**
+   * The mundane weapon or armor a magic item is (SRD slug or campaign
+   * reference): its `weapon` / `armor` data are copied into the item, and
+   * Weapon Mastery chosen for the base counts for the item (plan
+   * 20261217_plan_srd_magic_items.md, M2)
+   */
+  base?: string;
+  /**
+   * Magic bonus while held or worn (and attuned, when it requires
+   * Attunement): `weapon` to attack and damage rolls made with it (a magic
+   * weapon without weapon data keeps it for a variant with a base),
+   * `armorClass` to Armor Class (`unarmored`: only without armor and
+   * Shield, Bracers of Defense), `saves` to saving throws, `spellAttack` and
+   * `spellDc` to the wearer's spell attacks and save DC, `unarmoredBase` as
+   * base Armor Class without armor (Robe of the Archmagi: 15 + Dexterity)
+   */
+  bonus?: { weapon?: number; armorClass?: number; unarmored?: boolean; saves?: number; spellAttack?: number; spellDc?: number; unarmoredBase?: number };
   /** Contents of packs */
   contents?: readonly { item: string; quantity: number }[];
   /** Ammunition: amount per purchase and storage item */
@@ -812,8 +836,14 @@ export interface ItemData {
    * spell level it casts at (default the spell's own level).
    */
   spells?: readonly ItemSpell[];
-  /** Charges, regained on a rest (Staff, Wand) */
-  charges?: { max: number; recharge: CounterRecharge };
+  /** Save DC of the spells cast from it (Wand of Fireballs: 15); absent: the user's own (plan 20261217_plan_srd_magic_items.md, M2) */
+  spellSaveDc?: number;
+  /**
+   * Charges, regained on a rest (Staff, Wand); `regain` rolls how many come
+   * back ("1d6+1", "1"), all of them without it. SRD items regain theirs
+   * "daily at dawn", which the sheet counts at the Long Rest.
+   */
+  charges?: { max: number; recharge: CounterRecharge; regain?: string };
   /** Magic items: SRD 5.2.1 "Magic Items A–Z" (plan 20261217_plan_srd_magic_items.md) and campaign homebrew */
   magic?: {
     rarity: ItemRarity;
@@ -1785,6 +1815,59 @@ function checkSpell(c: Checker, d: Unknown) {
   }
 }
 
+/** Healing of a consumable: `2d4+2`, `10d4+20` */
+const HEAL_DICE = /^([1-9][0-9]?)d(4|6|8|10|12|20)([+-][1-9][0-9]{0,2})?$/;
+/** Charges an item regains: dice with a modifier (`1d6+1`, `1d3`) or a number (`1`) */
+export const isRegain = (value: unknown): value is string => typeof value === 'string' && /^([1-9][0-9]?d(3|4|6|8|10|12|20)([+-][1-9][0-9]?)?|[1-9][0-9]?)$/.test(value);
+
+/** The sheet use of an item (`ItemUse`): known keys only, slots without repeats, sane amounts */
+function checkItemUse(c: Checker, value: unknown) {
+  c.object('use', value, (u) => {
+    if (!hasOnly(u, ['category', 'slots', 'consume', 'light', 'fuelFor', 'container', 'nourish', 'liquid', 'length'])) c.fail('use', 'unknown keys');
+    if (u.category !== undefined) c.oneOf('use.category', ITEM_USE_CATEGORIES, u.category);
+    if (u.slots !== undefined) c.listOf('use.slots', ITEM_SLOTS, u.slots, { min: 1 });
+    if (u.consume !== undefined) {
+      c.object('use.consume', u.consume, (k) => {
+        if (!hasOnly(k, ['verb', 'heal', 'doses', 'cures'])) c.fail('use.consume', 'unknown keys');
+        if (k.doses !== undefined && (typeof k.doses !== 'string' || !HEAL_DICE.test(k.doses))) c.fail('use.consume.doses', 'not dice');
+        // Exhaustion has levels: a use doesn't simply end it
+        if (k.cures !== undefined) c.listOf('use.consume.cures', CURABLE_CONDITIONS, k.cures, { min: 1 });
+        c.oneOf('use.consume.verb', CONSUME_VERBS, k.verb);
+        if (k.heal !== undefined && (typeof k.heal !== 'string' || !HEAL_DICE.test(k.heal))) c.fail('use.consume.heal', 'not dice');
+      });
+    }
+    if (u.light !== undefined) {
+      c.object('use.light', u.light, (l) => {
+        if (!hasOnly(l, ['hours', 'fuel'])) c.fail('use.light', 'unknown keys');
+        if (!isNumber(l.hours, 0.1, 10_000)) c.fail('use.light.hours', 'not hours');
+        if (l.fuel !== undefined && !parseContentRef(l.fuel)) c.fail('use.light.fuel', 'not an item reference');
+      });
+    }
+    if (u.fuelFor !== undefined) c.array('use.fuelFor', u.fuelFor, (p, e) => (parseContentRef(e) ? undefined : c.fail(p, 'not an item reference')), { min: 1 });
+    if (u.container !== undefined) {
+      c.object('use.container', u.container, (k) => {
+        if (!hasOnly(k, ['capacity'])) c.fail('use.container', 'unknown keys');
+        if (!isNumber(k.capacity, 0.1, 100_000)) c.fail('use.container.capacity', 'not a weight');
+      });
+    }
+    if (u.nourish !== undefined) {
+      c.object('use.nourish', u.nourish, (n) => {
+        if (!hasOnly(n, ['food', 'water']) || (n.food === undefined && n.water === undefined)) c.fail('use.nourish', 'unknown or no keys');
+        if (n.food !== undefined && !isNumber(n.food, 0.01, 100)) c.fail('use.nourish.food', 'not an amount');
+        if (n.water !== undefined && !isNumber(n.water, 0.01, 100)) c.fail('use.nourish.water', 'not an amount');
+      });
+    }
+    if (u.liquid !== undefined) {
+      c.object('use.liquid', u.liquid, (l) => {
+        if (!hasOnly(l, ['capacity', 'contains']) || (l.capacity === undefined && l.contains === undefined)) c.fail('use.liquid', 'unknown or no keys');
+        if (l.capacity !== undefined && !isNumber(l.capacity, 0.01, 100_000)) c.fail('use.liquid.capacity', 'not pints');
+        if (l.contains !== undefined && !isNumber(l.contains, 0.01, 100_000)) c.fail('use.liquid.contains', 'not pints');
+      });
+    }
+    if (u.length !== undefined && !isNumber(u.length, 0.1, 10_000)) c.fail('use.length', 'not a length');
+  });
+}
+
 function checkItem(c: Checker, d: Unknown) {
   if (d.edition !== undefined) c.oneOf('edition', SRD_EDITIONS, d.edition);
   if (d.cost !== undefined) c.int('cost', d.cost, 0, 100_000_000);
@@ -1827,6 +1910,22 @@ function checkItem(c: Checker, d: Unknown) {
     });
   }
   if (d.tool !== undefined) c.object('tool', d.tool, (t) => c.oneOf('tool.ability', ABILITIES, t.ability));
+  if (d.use !== undefined) checkItemUse(c, d.use);
+  if (d.base !== undefined) {
+    c.ref('base', d.base);
+    if (d.weapon === undefined && d.armor === undefined) c.fail('base', 'only with weapon or armor data');
+  }
+  if (d.bonus !== undefined) {
+    c.object('bonus', d.bonus, (b) => {
+      const amounts = ['weapon', 'armorClass', 'saves', 'spellAttack', 'spellDc'] as const;
+      if (!hasOnly(b, [...amounts, 'unarmored', 'unarmoredBase']) || (amounts.every((key) => b[key] === undefined) && b.unarmoredBase === undefined)) c.fail('bonus', 'unknown or no keys');
+      for (const key of amounts) if (b[key] !== undefined) c.int(`bonus.${key}`, b[key], 1, 5);
+      // A magic weapon of several possible kinds (Weapon, +1) keeps its bonus for variants with a base
+      if (b.weapon !== undefined && d.weapon === undefined && !(isObject(d.magic) && d.magic.kind === 'weapon')) c.fail('bonus.weapon', 'only with weapon data or for magic weapons');
+      if (b.unarmored !== undefined && (b.unarmored !== true || b.armorClass === undefined)) c.fail('bonus.unarmored', 'only true, with armorClass');
+      if (b.unarmoredBase !== undefined) c.int('bonus.unarmoredBase', b.unarmoredBase, 11, 20);
+    });
+  }
   if (d.contents !== undefined) {
     c.array(
       'contents',
@@ -1865,6 +1964,7 @@ function checkItem(c: Checker, d: Unknown) {
       d.spells,
       (p, e) =>
         c.object(p, e, (entry) => {
+          if (!hasOnly(entry, ['spell', 'atWill', 'charges', 'level'])) c.fail(p, 'unknown keys');
           c.ref(`${p}.spell`, entry.spell);
           if (entry.atWill !== undefined && typeof entry.atWill !== 'boolean') c.fail(`${p}.atWill`, 'not a boolean');
           if (entry.charges !== undefined) c.int(`${p}.charges`, entry.charges, 1, 100);
@@ -1873,10 +1973,16 @@ function checkItem(c: Checker, d: Unknown) {
       { min: 1 },
     );
   }
+  if (d.spellSaveDc !== undefined) {
+    c.int('spellSaveDc', d.spellSaveDc, 8, 30);
+    if (d.spells === undefined) c.fail('spellSaveDc', 'only with spells');
+  }
   if (d.charges !== undefined) {
     c.object('charges', d.charges, (h) => {
+      if (!hasOnly(h, ['max', 'recharge', 'regain'])) c.fail('charges', 'unknown keys');
       c.int('charges.max', h.max, 1, 100);
       c.oneOf('charges.recharge', COUNTER_RECHARGES, h.recharge);
+      if (h.regain !== undefined && !isRegain(h.regain)) c.fail('charges.regain', 'not dice or a number');
     });
   }
   if (d.magic !== undefined) {

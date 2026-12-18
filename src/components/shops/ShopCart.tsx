@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import SelectField from '../base/SelectField';
+import Tag from '../base/Tag';
 import { useRoller } from '../play/useRoller';
 import { formatPurse } from '../campaign/currency/labels';
 import { priceLabel, stageLabel, type ShopContext, type ShopLabels } from './ShopsApp';
@@ -24,8 +25,10 @@ import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { InventoryError } from '../../lib/campaign/inventoryStore';
-import { buyPrice, haggleKey, haggleShift, lineTotal, priceOrder, sellPrice, type Customer, type ShopOrder } from '../../lib/shops/order';
+import { buyPrice, haggleKey, haggleShift, lineTotal, priceOrder, repairPrice, repairTargets, sellPrice, type Customer, type ShopOrder } from '../../lib/shops/order';
+import { defaultStage } from '../../lib/items/conditions';
 import { openRequestsOf, requestShopTrade, type OpenShop } from '../../lib/shops';
+import { shopServices } from '../../lib/shops/shop';
 
 interface ShopCartProps {
   shop: OpenShop;
@@ -70,6 +73,9 @@ export default function ShopCart(props: ShopCartProps) {
   const [buy, setBuy] = useState<Record<string, number>>({});
   const [sell, setSell] = useState<Record<string, { ref: string; condition?: string; quantity: number }>>({});
   const [haggle, setHaggle] = useState<Record<string, number>>({});
+  // Repairs (Q3): the chosen target per held line, and the lines handed over
+  const [repairPick, setRepairPick] = useState<Record<string, string>>({});
+  const [repair, setRepair] = useState<Record<string, { ref: string; condition?: string; target: string; quantity: number }>>({});
   const [tried, setTried] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const roller = useRoller(props.userId, 'shop', dictionary);
@@ -111,6 +117,8 @@ export default function ShopCart(props: ShopCartProps) {
   useEffect(() => {
     setBuy({});
     setSell({});
+    setRepair({});
+    setRepairPick({});
     setHaggle({});
     setTried(characterId ? readTried(shop.id, characterId) : []);
   }, [characterId, shop.id]);
@@ -122,13 +130,14 @@ export default function ShopCart(props: ShopCartProps) {
         .filter(([, quantity]) => quantity > 0)
         .map(([stockId, quantity]) => ({ stockId, quantity })),
       sell: Object.values(sell).filter((line) => line.quantity > 0),
+      ...(Object.values(repair).some((line) => line.quantity > 0) ? { repair: Object.values(repair).filter((line) => line.quantity > 0) } : {}),
       haggle: Object.fromEntries(
         Object.entries(haggle).filter(([key]) => (key.startsWith('buy:') ? (buy[key.slice(4)] ?? 0) > 0 : (sell[key.slice(5)]?.quantity ?? 0) > 0)),
       ),
     }),
-    [buy, sell, haggle],
+    [buy, sell, repair, haggle],
   );
-  const empty = order.buy.length === 0 && order.sell.length === 0;
+  const empty = order.buy.length === 0 && order.sell.length === 0 && !order.repair;
   const priced = useMemo(() => (empty ? null : priceOrder(payload, order, context.infoOf, who, context.stages)), [empty, payload, order, context, who]);
   const payment: Purse | null = useMemo(() => {
     if (!priced || !customer) return null;
@@ -168,6 +177,7 @@ export default function ShopCart(props: ShopCartProps) {
       showToast(t.sent);
       setBuy({});
       setSell({});
+      setRepair({});
       setRun((count) => count + 1);
     } catch (err) {
       console.error('[shops] Sending the request failed:', err);
@@ -203,6 +213,18 @@ export default function ShopCart(props: ShopCartProps) {
         </Button>
       )
     ) : null;
+
+  // Sold and repaired pieces leave together, so both count against what the character holds
+  const handedOver = (ref: string, condition?: string) => (sell[sellKey(ref, condition)]?.quantity ?? 0) + (repair[sellKey(ref, condition)]?.quantity ?? 0);
+  const overdrawn = (customer?.holdings.items ?? []).some((item) => 'ref' in item && handedOver(item.ref, item.condition) > held(item.ref, item.condition));
+  const fallbackStage = defaultStage(context.stages);
+  const stageText = (id: string | undefined) => stageLabel(context, dictionary, id) ?? stageLabel(context, dictionary, fallbackStage?.id) ?? '';
+  const smith = payload.smith;
+  const repairable = (customer?.holdings.items ?? []).flatMap((item) => {
+    if (!('ref' in item)) return [];
+    const targets = repairTargets(payload, context.infoOf(item.ref), context.stages, item.condition);
+    return targets.length === 0 ? [] : [{ ref: item.ref, condition: item.condition, quantity: item.quantity, targets }];
+  });
 
   const sellable = (customer?.holdings.items ?? []).flatMap((item) => {
     if (!('ref' in item)) return [];
@@ -261,7 +283,10 @@ export default function ShopCart(props: ShopCartProps) {
           <h3 id="shop-sell" className="text-xs font-semibold uppercase tracking-wider text-fg-muted">
             {t.sellHeading}
           </h3>
-          {payload.buyback === 0 ? (
+          {payload.buyback > 0 && payload.services && (
+            <p className="text-xs text-fg-secondary">{formatMessage(t.buys, { list: new Intl.ListFormat(props.lang, { type: 'conjunction' }).format(shopServices(payload).buys.map((category) => t.services[category])) })}</p>
+          )}
+          {payload.buyback === 0 || (payload.services && payload.services.buys.length === 0) ? (
             <p className="text-sm text-fg-muted">{t.notBuying}</p>
           ) : sellable.length === 0 ? (
             <p className="text-sm text-fg-muted">{t.sellEmpty}</p>
@@ -295,6 +320,59 @@ export default function ShopCart(props: ShopCartProps) {
               })}
             </ul>
           )}
+        </section>
+      )}
+
+      {trading && payload.open && smith && context.stages.length > 0 && shopServices(payload).repairs.length > 0 && (
+        <section className="space-y-2" aria-labelledby="shop-repair">
+          <h3 id="shop-repair" className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-fg-muted">
+            {t.repairHeading}
+            <Tag variant="gold">{dictionary.ui.houseRule}</Tag>
+          </h3>
+          <p className="text-xs text-fg-secondary">
+            {formatMessage(t.repairModes[smith.mode], { bonus: smith.bonus, default: stageText(fallbackStage?.id) })} {formatMessage(t.repairBest, { stage: stageText(smith.best) })}
+          </p>
+          {repairable.length === 0 ? (
+            <p className="text-sm text-fg-muted">{t.repairEmpty}</p>
+          ) : (
+            <ul className="divide-y divide-line-subtle rounded-md border border-line-subtle">
+              {repairable.map((item) => {
+                const key = sellKey(item.ref, item.condition);
+                const target = repairPick[key] && item.targets.some((stage) => stage.id === repairPick[key]) ? repairPick[key] : item.targets[item.targets.length - 1].id;
+                const unit = repairPrice(payload, item.ref, item.condition, target, context.infoOf(item.ref), who, context.stages);
+                const inCart = repair[key]?.quantity ?? 0;
+                const name = label(item.ref);
+                return (
+                  <li key={key} className="flex flex-wrap items-end gap-3 px-3 py-2 text-sm">
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-fg">
+                        {name}
+                        <span className="text-fg-muted"> ({stageText(item.condition)})</span>
+                      </span>
+                      <span className="block text-2xs text-fg-muted">{formatMessage(t.youHave, { count: item.quantity })}</span>
+                    </span>
+                    <SelectField
+                      label={formatMessage(t.repairTarget, { item: name })}
+                      value={target}
+                      onChange={(value) => setRepairPick((current) => ({ ...current, [key]: value }))}
+                      options={item.targets.map((stage) => ({ value: stage.id, label: stageText(stage.id) }))}
+                    />
+                    <span className="pb-2 text-sm font-medium text-heading">{unit === null ? t.notForSale : price(unit)}</span>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon="wrench"
+                      disabled={unit === null || handedOver(item.ref, item.condition) >= item.quantity}
+                      onClick={() => setRepair((current) => ({ ...current, [key]: { ref: item.ref, ...(item.condition ? { condition: item.condition } : {}), target, quantity: (current[key]?.target === target ? inCart : 0) + 1 } }))}
+                    >
+                      {t.repairAdd}
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <p className="text-2xs text-fg-muted">{t.repairHint}</p>
         </section>
       )}
 
@@ -346,19 +424,35 @@ export default function ShopCart(props: ShopCartProps) {
                 </li>
               );
             })}
+            {priced.repaired.map((line) => {
+              const key = sellKey(line.ref, line.from);
+              return (
+                <li key={`repair:${key}`} className="flex flex-wrap items-center gap-2 text-sm">
+                  <span className="min-w-0 flex-1 text-fg">{formatMessage(t.cartRepair, { count: line.quantity, item: label(line.ref), from: stageText(line.from), to: stageText(line.target) })}</span>
+                  <span className="font-medium text-heading">{price(lineTotal(line))}</span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon="minus"
+                    aria-label={t.remove}
+                    onClick={() => setRepair((current) => ({ ...current, [key]: { ...current[key], quantity: Math.max(0, (current[key]?.quantity ?? 0) - 1) } }))}
+                  />
+                </li>
+              );
+            })}
           </ul>
           <p className="text-sm font-semibold text-heading">
             {priced.total > 0 ? formatMessage(t.youPay, { amount: price(priced.total) }) : priced.total < 0 ? formatMessage(t.youGet, { amount: price(-priced.total) }) : t.even}
           </p>
           {priced.problems.length > 0 && <Alert tone="warning">{priced.problems.map((problem) => t.reasons[problem]).join(' ')}</Alert>}
           {payment === null && <Alert tone="warning">{t.cantAfford}</Alert>}
-          {priced.sold.some((line) => held(line.ref, line.condition) < line.quantity) && <Alert tone="warning">{t.notEnoughItems}</Alert>}
+          {overdrawn && <Alert tone="warning">{t.notEnoughItems}</Alert>}
           <div className="flex flex-wrap items-center gap-3">
             <Button
               variant="primary"
               icon="check"
               busy={busy}
-              disabled={payment === null || priced.problems.length > 0 || customer?.request !== null || priced.sold.some((line) => held(line.ref, line.condition) < line.quantity)}
+              disabled={payment === null || priced.problems.length > 0 || customer?.request !== null || overdrawn}
               onClick={() => void send()}
             >
               {t.send}

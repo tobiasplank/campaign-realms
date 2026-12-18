@@ -85,6 +85,12 @@ export interface CharacterPlayState {
   /** Spells the player marked as favorites in the spellbook (refs); absent when none */
   favoriteSpells?: string[];
   /**
+   * Magic items the character is attuned to (refs, at most `ATTUNEMENT_MAX`);
+   * items that require Attunement work only while listed (plan
+   * 20261217_plan_srd_magic_items.md, M2). Absent when none.
+   */
+  attuned?: string[];
+  /**
    * The last event of a running encounter booked into this state (phase
    * P6b), so each change by a DM counts once. Absent outside encounters.
    */
@@ -114,6 +120,11 @@ export interface CharacterPlayState {
   liquids?: Record<string, number>;
   /** Hours of fuel in light sources that are not in a slot, by item (stowFuel); absent: empty */
   stowedFuel?: Record<string, number>;
+  /**
+   * Doses left in the opened item of a kind that holds several (Restorative
+   * Ointment: 1d4 + 1), by item; absent: none opened (`useDose`)
+   */
+  doses?: Record<string, number>;
 }
 
 /** Line key of the wear counter and repair attempts: `<ref>|<stage>` */
@@ -162,6 +173,8 @@ export interface PlayResource {
   name: LocalizedText;
   max: number;
   recharge: CounterRecharge;
+  /** Item charges: how many come back at the Long Rest ("1d6+1"; all without it) */
+  regain?: string;
 }
 
 export interface PlayLimits {
@@ -439,9 +452,11 @@ export function shortRest(state: CharacterPlayState, limits: PlayLimits): Charac
 /**
  * Long rest: all hit points, all spent hit dice, all slots and uses.
  * Temporary hit points end, unless a homebrew trait gives some after the
- * rest. A dead character doesn't rest.
+ * rest. A dead character doesn't rest. Item charges with a `regain` come
+ * back by the amount rolled for them (`regained`, rolled by the caller);
+ * without a roll they all come back.
  */
-export function longRest(state: CharacterPlayState, limits: PlayLimits): CharacterPlayState {
+export function longRest(state: CharacterPlayState, limits: PlayLimits, regained: Readonly<Record<string, number>> = {}): CharacterPlayState {
   if (isDead(state)) return state;
   const gain = Math.max(limits.restTempHp?.long ?? 0, limits.restTempHp?.short ?? 0);
   const rested = compact({
@@ -453,7 +468,13 @@ export function longRest(state: CharacterPlayState, limits: PlayLimits): Charact
     spentSlots: limits.slots.map(() => 0),
     spentPact: 0,
     spentHitDice: {},
-    spentUses: {},
+    spentUses: Object.fromEntries(
+      limits.uses.flatMap((use) => {
+        const rolled = use.regain ? regained[use.key] : undefined;
+        const left = rolled === undefined ? 0 : Math.max(0, spentUses(state, use.key) - rolled);
+        return left > 0 ? [[use.key, left]] : [];
+      }),
+    ),
     // A Long Rest removes one Exhaustion level
     ...exhaustionField((state.exhaustion ?? 0) - 1),
     companions: companionsField(Object.fromEntries(Object.entries(state.companions ?? {}).map(([id, play]) => [id, restCompanion(play)]))),
@@ -470,7 +491,7 @@ const exhaustionField = (level: number) => (level > 0 ? { exhaustion: Math.min(l
 /** Drops optional fields that are undefined, so the stored JSON stays minimal */
 function compact(state: CharacterPlayState): CharacterPlayState {
   const result = { ...state };
-  for (const key of ['conditions', 'exhaustion', 'notes', 'turnNote', 'xp', 'companions', 'summons', 'restChoices', 'favoriteSpells'] as const) if (result[key] === undefined) delete result[key];
+  for (const key of ['conditions', 'exhaustion', 'notes', 'turnNote', 'xp', 'companions', 'summons', 'restChoices', 'favoriteSpells', 'attuned', 'doses'] as const) if (result[key] === undefined) delete result[key];
   return result;
 }
 
@@ -562,6 +583,19 @@ export function setFavoriteSpell(state: CharacterPlayState, ref: string, favorit
   return compact({ ...state, favoriteSpells: next.length > 0 ? next : undefined });
 }
 
+// Attunement (SRD 5.2.1 "Attunement"): at most three magic items at a time
+
+export const ATTUNEMENT_MAX = 3;
+
+/** The state attuned to an item or not; a fourth item is refused (the state stays) */
+export function setAttuned(state: CharacterPlayState, ref: string, attuned: boolean): CharacterPlayState {
+  if (!FAVORITE_REF.test(ref)) return state;
+  const current = state.attuned ?? [];
+  if (attuned && (current.includes(ref) || current.length >= ATTUNEMENT_MAX)) return state;
+  const next = attuned ? [...current, ref] : current.filter((value) => value !== ref);
+  return compact({ ...state, attuned: next.length > 0 ? next : undefined });
+}
+
 /** The state without any Long Rest overrides */
 export const resetRestChoices = (state: CharacterPlayState): CharacterPlayState => compact({ ...state, restChoices: undefined });
 
@@ -599,7 +633,7 @@ const COUNT_KEY = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*|(?:item|grant):[a-z0-9:@._-]{1,2
  * `tempMax` came later; states stored before it are still read. `trackers`
  * (the player's own counters) were removed; stored ones are dropped.
  */
-const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'notes', 'turnNote', 'companions', 'summons', 'restChoices', 'favoriteSpells', 'encounter', 'wear', 'repairs', 'equipped', 'packs', 'sustenance', 'liquids', 'stowedFuel'];
+const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'notes', 'turnNote', 'companions', 'summons', 'restChoices', 'favoriteSpells', 'attuned', 'encounter', 'wear', 'repairs', 'equipped', 'packs', 'sustenance', 'liquids', 'stowedFuel', 'doses'];
 /** Highest Experience Point total a play state keeps */
 export const PLAY_XP_MAX = 1_000_000;
 const STATE_KEYS = ['version', 'damage', 'tempHp', 'deathSaves', 'spentSlots', 'spentPact', 'spentHitDice', 'spentUses', 'inspiration'];
@@ -681,6 +715,13 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     if (!list.every((ref) => typeof ref === 'string' && FAVORITE_REF.test(ref)) || new Set(list).size !== list.length) return null;
     favoriteSpells = list as string[];
   }
+  let attuned: string[] | undefined;
+  if (value.attuned !== undefined) {
+    const list = value.attuned;
+    if (!Array.isArray(list) || list.length === 0 || list.length > ATTUNEMENT_MAX) return null;
+    if (!list.every((ref) => typeof ref === 'string' && FAVORITE_REF.test(ref)) || new Set(list).size !== list.length) return null;
+    attuned = list as string[];
+  }
   const encounter = value.encounter === undefined ? undefined : parseEncounterMarker(value.encounter);
   if (encounter === null) return null;
   let wear: Record<string, number> | undefined;
@@ -707,6 +748,8 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
   if (liquids === null) return null;
   const stowedFuel = value.stowedFuel === undefined ? undefined : parseLiquids(value.stowedFuel);
   if (stowedFuel === null || (stowedFuel && Object.values(stowedFuel).some((hours) => hours > 24))) return null;
+  const doses = value.doses === undefined ? undefined : parseDoses(value.doses);
+  if (doses === null) return null;
   return {
     version: PLAY_STATE_VERSION,
     damage,
@@ -727,6 +770,7 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     ...(summons ? { summons } : {}),
     ...(restChoices ? { restChoices } : {}),
     ...(favoriteSpells ? { favoriteSpells } : {}),
+    ...(attuned ? { attuned } : {}),
     ...(encounter ? { encounter } : {}),
     ...(wear ? { wear } : {}),
     ...(repairs ? { repairs } : {}),
@@ -735,7 +779,21 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     ...(sustenance ? { sustenance } : {}),
     ...(liquids ? { liquids } : {}),
     ...(stowedFuel ? { stowedFuel } : {}),
+    ...(doses ? { doses } : {}),
   };
+}
+
+/** Doses by item ref: 1 to `DOSES_MAX` each, at most 50 items */
+function parseDoses(value: unknown): Record<string, number> | null {
+  if (!isObject(value)) return null;
+  const entries = Object.entries(value);
+  if (entries.length === 0 || entries.length > 50) return null;
+  const doses: Record<string, number> = {};
+  for (const [ref, left] of entries) {
+    if (!FAVORITE_REF.test(ref) || typeof left !== 'number' || !Number.isInteger(left) || left < 1 || left > DOSES_MAX) return null;
+    doses[ref] = left;
+  }
+  return doses;
 }
 
 /** Sets food and water of the day */
@@ -756,6 +814,28 @@ export function setEquipped(state: CharacterPlayState, equipped: Equipped): Char
 
 /** Sets the hours of fuel in a light source that is not in a slot */
 export const setStowedFuel = (state: CharacterPlayState, ref: string, hours: number): CharacterPlayState => ({ ...state, stowedFuel: { ...(state.stowedFuel ?? {}), [ref]: Math.round(Math.max(0, Math.min(24, hours)) * 100) / 100 } });
+
+/** Most doses one item may hold (Restorative Ointment: 1d4 + 1, at most 5) */
+export const DOSES_MAX = 20;
+
+/**
+ * One dose of an item that holds several: the opened one has `opened` doses
+ * left (play state `doses`), a fresh one starts with `fresh` (rolled from
+ * `use.consume.doses`). `usedUp`: that was its last dose, so the item itself
+ * is used up now (an inventory entry of kind `use`).
+ */
+export function nextDose(opened: number | undefined, fresh: number): { left: number; usedUp: boolean } {
+  const left = (opened ?? clamp(Math.round(fresh), 1, DOSES_MAX)) - 1;
+  return { left: Math.max(0, left), usedUp: left <= 0 };
+}
+
+/** Sets the doses left in the opened item; 0 removes it (none opened) */
+export function setDoses(state: CharacterPlayState, ref: string, left: number): CharacterPlayState {
+  const doses = { ...(state.doses ?? {}) };
+  if (left > 0) doses[ref] = clamp(left, 1, DOSES_MAX);
+  else delete doses[ref];
+  return compact({ ...state, doses: Object.keys(doses).length > 0 ? doses : undefined });
+}
 
 /** Counts uses of an item line; returns the state and whether the line lost a stage (counter starts over) */
 export function addWear(state: CharacterPlayState, key: string, points: number, durability: number): { state: CharacterPlayState; worn: boolean } {

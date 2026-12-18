@@ -231,11 +231,11 @@ export function PlaySession({
     [state.equipped, sheet, content],
   );
   const playSheet = useMemo(() => {
-    if (!build || (!state.restChoices && !worn)) return sheet;
+    if (!build) return sheet;
     const effective = state.restChoices ? withRestChoices(build, state.restChoices, content) : build;
-    if (effective === build && !worn) return sheet;
-    return deriveCharacterSheet(effective, content, { ...sheetContextOf(sheet), ...(worn ? { worn } : {}) });
-  }, [build, state.restChoices, content, sheet, worn]);
+    // Items that require Attunement work only while attuned (play state)
+    return deriveCharacterSheet(effective, content, { ...sheetContextOf(sheet), ...(worn ? { worn } : {}), attuned: state.attuned ?? [] });
+  }, [build, state.restChoices, state.attuned, content, sheet, worn]);
   const restSwaps = useMemo(() => {
     const resolved = build ? resolveBuild(build, content) : null;
     return { short: resolved ? restSwapSlots(resolved, content, 'short').length > 0 : false, long: resolved ? restSwapSlots(resolved, content, 'long').length > 0 : false };
@@ -305,7 +305,7 @@ export function PlayableSheet({
   const spendSpell = useCallback(
     (spell: string, way?: CastWay): boolean => {
       const current = latestPlay.current;
-      const grants = itemSpellGrants(sheet.carried ?? sheet.equipment.items, current.state.equipped, content);
+      const grants = itemSpellGrants(sheet.carried ?? sheet.equipment.items, current.state.equipped, content, current.state.attuned ?? []);
       const entry = spellbookEntries(sheet, content, grants).find((candidate) => candidate.ref === spell);
       if (!entry) return false;
       if (entry.level === 0) return true;
@@ -333,6 +333,7 @@ export function PlayableSheet({
         onChange={play.update}
         roller={roller}
         dictionary={dictionary}
+        labels={labels}
         className="max-w-full xl:shrink-0"
         onLongRest={restSwaps.long ? () => openRest('long') : undefined}
         onShortRest={restSwaps.short ? () => openRest('short') : undefined}

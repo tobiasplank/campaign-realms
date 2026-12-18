@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { STANDARD_STAGES } from '../../items/conditions';
+import { STANDARD_STAGES, STANDARD_WEAR } from '../../items/conditions';
 import { changeAllowed, parseInventoryChange } from '../../campaign/inventory';
 import { defaultCurrencyBook } from '../../campaign/currency';
 import { needsDmDecision } from '../index';
-import { addJournalEvent, emptyShop, emptyShopSecret, parseShop, parseShopSecret, SHOP_LIMITS, splitAdjustmentNotes, type ShopEvent, type ShopPayload } from '../shop';
+import { srd } from '../../rules/srd521/__tests__/fixtures';
+import { addJournalEvent, emptyShop, emptyShopSecret, parseShop, parseShopSecret, SHOP_LIMITS, SHOP_TYPE_SERVICES, shopServices, splitAdjustmentNotes, withTypeServices, type ShopEvent, type ShopPayload } from '../shop';
 import {
   restockShop,
   bookCash,
@@ -18,6 +19,13 @@ import {
   parseShopOrder,
   priceOrder,
   sellPrice,
+  serviceCategory,
+  itemInfoOf,
+  repairDcFor,
+  repairPrice,
+  repairTargets,
+  rolledRepair,
+  smithOutcome,
   type ItemInfo,
   type ShopOrder,
 } from '../order';
@@ -136,6 +144,146 @@ describe('prices', () => {
     expect(haggleShift(40, 15)).toBe(-20);
     expect(haggleShift(12, 15)).toBe(0);
     expect(haggleShift(10, 15)).toBe(10);
+  });
+});
+
+describe('shop types (Q2)', () => {
+  const info = (ref: string) => itemInfoOf(srd.get('item', ref)!.data, ref);
+
+  it('parses kind and services; old shops buy everything and repair nothing', () => {
+    const smithy = shop({ type: 'smithy', services: withTypeServices('smithy') });
+    expect(parseShop(smithy)).toEqual(smithy);
+    // Stored in the fixed order
+    expect(parseShop({ ...smithy, services: { buys: ['tool', 'weapon'], repairs: [] } })?.services?.buys).toEqual(['weapon', 'tool']);
+    expect(parseShop({ ...smithy, type: 'bakery' })).toBeNull();
+    expect(parseShop({ ...smithy, services: { buys: ['weapon', 'weapon'], repairs: [] } })).toBeNull();
+    expect(parseShop({ ...smithy, services: { buys: ['spaceships'], repairs: [] } })).toBeNull();
+    expect(parseShop({ ...smithy, services: { buys: [] } })).toBeNull();
+    // Food and potions can't be repaired
+    expect(parseShop({ ...smithy, services: { buys: [], repairs: ['food'] } })).toBeNull();
+    expect(parseShop({ ...smithy, services: { buys: [], repairs: [], sells: [] } })).toBeNull();
+    const { type: _type, services: _services, ...old } = smithy;
+    expect(shopServices(parseShop(old)!)).toEqual({ buys: ['weapon', 'armor', 'tool', 'clothing', 'food', 'alchemy', 'magic', 'gear'], repairs: [] });
+    expect(emptyShop('New')).toMatchObject({ type: 'general', services: SHOP_TYPE_SERVICES.general });
+    expect(SHOP_TYPE_SERVICES.grocer.repairs).toEqual([]);
+  });
+
+  it('sorts items into service categories', () => {
+    const of = (slug: string) => serviceCategory(`srd:item:${slug}`, srd.get('item', `srd:item:${slug}`)!.data);
+    expect(of('longsword')).toBe('weapon');
+    expect(of('chain-mail')).toBe('armor');
+    expect(of('smiths-tools')).toBe('tool');
+    expect(of('fine-clothes')).toBe('clothing');
+    expect(of('rations')).toBe('food');
+    expect(of('potion-of-healing')).toBe('alchemy');
+    expect(of('alchemists-fire')).toBe('alchemy');
+    expect(of('potion-of-giant-strength-hill')).toBe('alchemy');
+    expect(of('sun-blade')).toBe('magic');
+    expect(of('ring-of-protection')).toBe('magic');
+    expect(of('rope')).toBe('gear');
+  });
+
+  it('lets merchants buy only their kinds of goods', () => {
+    const grocer = shop({ type: 'grocer', services: withTypeServices('grocer') });
+    expect(sellPrice(grocer, 'srd:item:longsword', undefined, info('srd:item:longsword'), customer, [])).toBeNull();
+    expect(sellPrice(grocer, 'srd:item:rations', undefined, info('srd:item:rations'), customer, [])).toBeGreaterThan(0);
+    const priced = priceOrder(grocer, { buy: [], sell: [{ ref: 'srd:item:longsword', quantity: 1 }], haggle: {} }, info, customer, []);
+    expect(priced.problems).toEqual(['not-buying']);
+    // Purchases from the stock are the DM's choice and stay possible
+    expect(buyPrice(grocer, grocer.stock[0], info('srd:item:longsword'), customer, [])).toBe(1500);
+  });
+
+  it('prices lines without a stage at the default stage, as the inventory counts them', () => {
+    const payload = shop();
+    const good = STANDARD_STAGES.find((entry) => entry.id === 'good')!;
+    expect(buyPrice(payload, payload.stock[0], infoOf('srd:item:longsword'), customer, STANDARD_STAGES)).toBe(Math.round(1500 * (good.value / 100)));
+    expect(sellPrice(payload, 'srd:item:longsword', undefined, infoOf('srd:item:longsword'), customer, STANDARD_STAGES)).toBe(Math.floor(750 * (good.value / 100)));
+    // Conditions off: the list price
+    expect(buyPrice(payload, payload.stock[0], infoOf('srd:item:longsword'), customer, [])).toBe(1500);
+  });
+});
+
+describe('repairs at the smith (Q3)', () => {
+  const smithy = (change: Partial<ShopPayload> = {}) => shop({ type: 'smithy', services: withTypeServices('smithy'), smith: { best: 'masterwork', mode: 'fixed', percent: 10, bonus: 5 }, ...change });
+  const sword: ItemInfo = { cost: 1500, category: 'weapon', service: 'weapon' };
+  const stages = STANDARD_STAGES;
+
+  it('parses the smith and repair records strictly', () => {
+    const payload = smithy();
+    expect(parseShop(payload)).toEqual(payload);
+    expect(parseShop({ ...payload, smith: { ...payload.smith, mode: 'magic' } })).toBeNull();
+    expect(parseShop({ ...payload, smith: { ...payload.smith, percent: 500 } })).toBeNull();
+    expect(parseShop({ ...payload, smith: { ...payload.smith, extra: 1 } })).toBeNull();
+    const event: ShopEvent = {
+      id: LINE,
+      at: '2026-12-17T10:00:00.000Z',
+      characterId: CHARACTER,
+      status: 'booked',
+      bought: [],
+      sold: [],
+      total: 150,
+      repaired: [{ ref: 'srd:item:longsword', from: 'worn', target: 'good', quantity: 1, price: 150, to: 'good', roll: { d20: 12, total: 17, dc: 10 } }],
+      returnId: LINE2,
+      returned: true,
+    };
+    const secret = { ...emptyShopSecret(SHOP), journal: [event] };
+    expect(parseShopSecret(secret)).toEqual(secret);
+    expect(parseShopSecret({ ...secret, journal: [{ ...event, repaired: [{ ...event.repaired![0], roll: { d20: 21, total: 1, dc: 1 } }] }] })).toBeNull();
+    expect(parseShopSecret({ ...secret, journal: [{ ...event, returnId: 'nope' }] })).toBeNull();
+  });
+
+  it('offers the stages up to the best of the smith, only for its kinds of goods', () => {
+    const payload = smithy();
+    expect(repairTargets(payload, sword, stages, 'broken').map((stage) => stage.id)).toEqual(['masterwork', 'excellent', 'good', 'worn', 'badly-worn']);
+    expect(repairTargets(payload, sword, stages, 'masterwork')).toEqual([]);
+    expect(repairTargets(payload, { ...sword, service: 'food' }, stages, 'worn')).toEqual([]);
+    expect(repairTargets({ ...payload, smith: undefined }, sword, stages, 'worn')).toEqual([]);
+    // Lines without a stage are at the default stage
+    expect(repairTargets(payload, sword, stages, undefined).map((stage) => stage.id)).toEqual(['masterwork', 'excellent']);
+  });
+
+  it('prices worn stages by the percent and quality by the worth it adds', () => {
+    const payload = smithy();
+    // Worn to Good: one stage x 10 % of 1500
+    expect(repairPrice(payload, 'srd:item:longsword', 'worn', 'good', sword, customer, stages)).toBe(150);
+    // Broken to Good: three stages
+    expect(repairPrice(payload, 'srd:item:longsword', 'broken', 'good', sword, customer, stages)).toBe(450);
+    // Good to Masterwork: 150 % - 90 % of the price
+    expect(repairPrice(payload, 'srd:item:longsword', undefined, 'masterwork', sword, customer, stages)).toBe(900);
+    // Worn to Excellent: one stage mended plus 10 % added worth
+    expect(repairPrice(payload, 'srd:item:longsword', 'worn', 'excellent', sword, customer, stages)).toBe(300);
+    expect(repairPrice(payload, 'srd:item:longsword', 'worn', 'flawless', sword, customer, stages)).toBeNull();
+    expect(repairPrice(smithy({ factor: 200 }), 'srd:item:longsword', 'worn', 'good', sword, customer, stages)).toBe(300);
+  });
+
+  it('prices an order with repairs and hands the items over', () => {
+    const payload = smithy();
+    const order: ShopOrder = { buy: [], sell: [], repair: [{ ref: 'srd:item:longsword', condition: 'worn', target: 'good', quantity: 2 }], haggle: {} };
+    expect(parseShopOrder(order)).toEqual(order);
+    expect(parseShopOrder({ ...order, repair: [{ ...order.repair![0], extra: 1 }] })).toBeNull();
+    expect(parseShopOrder({ ...order, repair: [order.repair![0], order.repair![0]] })).toBeNull();
+    const priced = priceOrder(payload, order, () => sword, customer, stages);
+    expect(priced).toMatchObject({ total: 300, problems: [], repaired: [{ ref: 'srd:item:longsword', from: 'worn', target: 'good', quantity: 2, price: 150 }] });
+    expect(orderItems(priced)).toEqual([{ ref: 'srd:item:longsword', condition: 'worn', quantity: -2 }]);
+    const grocer = priceOrder(shop({ type: 'grocer', services: withTypeServices('grocer') }), order, () => sword, customer, stages);
+    expect(grocer.problems).toEqual(['not-repairing']);
+  });
+
+  it('rolls the check of the smith: DC 10 to mend, 5 more per stage above the default', () => {
+    expect(repairDcFor(stages, 'good')).toBe(10);
+    expect(repairDcFor(stages, 'excellent')).toBe(15);
+    expect(repairDcFor(stages, 'flawless')).toBe(25);
+    const smith = { bonus: 5 };
+    expect(rolledRepair(stages, 'broken', 'good', smith, 5)).toEqual({ to: 'good', roll: { d20: 5, total: 10, dc: 10 } });
+    // Missed by less than 5: one stage short
+    expect(rolledRepair(stages, 'broken', 'good', smith, 2).to).toBe('worn');
+    // Missed by 5 or more: two stages short
+    expect(rolledRepair(stages, undefined, 'masterwork', smith, 1).to).toBe('good');
+    // Never worse than it came in
+    expect(rolledRepair(stages, 'worn', 'good', smith, 1).to).toBe('worn');
+    expect(smithOutcome(stages, { from: 'worn', target: 'good' }, { best: 'good', mode: 'fixed', percent: 10, bonus: 0 }, () => 1)).toEqual({ to: 'good' });
+    expect(smithOutcome(stages, { from: 'worn', target: 'good' }, { best: 'good', mode: 'dm', percent: 10, bonus: 0 }, () => 1)).toBeNull();
+    expect(smithOutcome(STANDARD_WEAR, { from: 'broken', target: 'good' }, { best: 'good', mode: 'rolled', percent: 10, bonus: 0 }, () => 20)?.to).toBe('good');
   });
 });
 
@@ -265,5 +413,13 @@ describe('shop requests a DM decides (audit WP-05)', () => {
     const request = (haggle: Record<string, number>) => ({ change: { shop: { id: SHOP, order: { buy: [{ stockId: LINE, quantity: 1 }], sell: [], haggle } } } }) as never;
     expect(needsDmDecision(request({}))).toBe(false);
     expect(needsDmDecision(request({ [`buy:${LINE}`]: 18 }))).toBe(true);
+  });
+
+  it('leaves repairs to a DM role only at a smith whose outcome the DM decides', () => {
+    const request = { change: { shop: { id: SHOP, order: { buy: [], sell: [], repair: [{ ref: 'srd:item:mace', condition: 'worn', target: 'good', quantity: 1 }], haggle: {} } } } } as never;
+    const smith = (mode: 'fixed' | 'rolled' | 'dm') => ({ smith: { best: 'good', mode, percent: 10, bonus: 0 } });
+    expect(needsDmDecision(request, smith('fixed'))).toBe(false);
+    expect(needsDmDecision(request, smith('rolled'))).toBe(false);
+    expect(needsDmDecision(request, smith('dm'))).toBe(true);
   });
 });

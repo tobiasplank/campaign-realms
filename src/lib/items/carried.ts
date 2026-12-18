@@ -36,15 +36,20 @@ export function campaignSheetContext(equipment: CharacterSheet['equipment'], sou
 
 /** The context a sheet was derived with, to derive a variant of it (rest choices) */
 export function sheetContextOf(sheet: CharacterSheet): SheetContext {
-  return { ...(sheet.carried ? { carried: sheet.carried } : {}), ...(sheet.itemConditions ? { conditions: sheet.itemConditions } : {}), ...(sheet.worn ? { worn: sheet.worn } : {}) };
+  return {
+    ...(sheet.carried ? { carried: sheet.carried } : {}),
+    ...(sheet.itemConditions ? { conditions: sheet.itemConditions } : {}),
+    ...(sheet.worn ? { worn: sheet.worn } : {}),
+    ...(sheet.attuned ? { attuned: sheet.attuned } : {}),
+  };
 }
 
 /** What a campaign sheet of play adds to the approved build: the ledger and the play state */
 export interface PlaySheetInput {
   /** Changes of the inventory ledger; absent when the reader can't read it */
   ledger?: CarriedSource | null;
-  /** Worn items and rest choices from the play state */
-  play?: Pick<CharacterPlayState, 'equipped' | 'restChoices'> | null;
+  /** Worn items, attunement and rest choices from the play state */
+  play?: Pick<CharacterPlayState, 'equipped' | 'restChoices' | 'attuned'> | null;
 }
 
 /**
@@ -59,7 +64,8 @@ export function campaignPlaySheet(build: CharacterBuild, content: RulesContent, 
   const sheet = input.ledger ? deriveCharacterSheet(build, content, campaignSheetContext(base.equipment, input.ledger)) : base;
   const play = input.play;
   const worn = play ? wornFromState(play.equipped, sheet.carried ?? sheet.equipment.items, !!sheet.itemConditions, (ref) => content.get('item', ref)) : null;
-  if (!play?.restChoices && !worn) return sheet;
-  const effective = play?.restChoices ? withRestChoices(build, play.restChoices, content) : build;
-  return deriveCharacterSheet(effective, content, { ...sheetContextOf(sheet), ...(worn ? { worn } : {}) });
+  if (!play) return sheet;
+  const effective = play.restChoices ? withRestChoices(build, play.restChoices, content) : build;
+  // With a play state attunement is tracked: items that require it work only while attuned
+  return deriveCharacterSheet(effective, content, { ...sheetContextOf(sheet), ...(worn ? { worn } : {}), attuned: play.attuned ?? [] });
 }
