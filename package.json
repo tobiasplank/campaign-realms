@@ -20,6 +20,7 @@
     "lint": "eslint . --max-warnings 0 --report-unused-disable-directives-severity error",
     "test": "vitest run",
     "mcp:build": "vite build -c mcp/vite.config.ts",
+    "mcp:e2e": "pnpm mcp:build && node scripts/mcp-e2e.mjs",
     "assistant:pack": "pnpm mcp:build && node scripts/pack-assistant.mjs"
   },
   "dependencies": {
