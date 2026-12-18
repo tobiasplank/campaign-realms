@@ -18,6 +18,7 @@ import Button from '../../base/Button';
 import SplitButton from '../../base/SplitButton';
 import Icon from '../../base/Icon';
 import DetailDrawer from '../../base/DetailDrawer';
+import { AiStageTag } from '../../campaign/assistant/AiTag';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterBuild, CharacterSheet } from '../../../lib/rules/srd521/types';
@@ -567,6 +568,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
       >
         {detailSpell && (
           <div className="space-y-5">
+            <AiStageTag labels={dictionary.assistant} marked={detailSpell.ai} />
             {detailEntry && <SpellSources entry={detailEntry} stats={stats} labels={labels} dictionary={dictionary} itemName={itemName} />}
             {detailEntry && <HigherLevels entry={detailEntry} content={content} dictionary={dictionary} locale={lang} characterLevel={sheet.level} abilityModifier={modifierOf(statsOf(detailEntry))} />}
             <SpellDetails spell={detailSpell} labels={labels} dictionary={dictionary} />

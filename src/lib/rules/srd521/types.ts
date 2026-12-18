@@ -11,6 +11,7 @@ import type { ContentKind, LocalizedText } from '../../srd/content.ts';
 import type { Ability, ChoiceKind, DamageType, ContentDataByKind, RerollRoll, Sense, Size, Skill, SpeedMode } from '../../srd/schema.ts';
 import type { GrantUse, TraitRollMode } from './grantEffects.ts';
 import type { ConditionStage } from '../../items/conditions.ts';
+import type { AiStage } from '../../campaignContent/aiMark.ts';
 
 export const BUILD_VERSION = 1;
 
@@ -99,6 +100,8 @@ export interface ContentEntry<K extends ContentKind = ContentKind> {
   lineageId?: string;
   /** SRD entries a platform admin changed (audit WP-07) */
   modified?: true;
+  /** Campaign content the assistant worked on (plan MCP server) */
+  ai?: AiStage;
   data: K extends keyof ContentDataByKind ? ContentDataByKind[K] : never;
 }
 

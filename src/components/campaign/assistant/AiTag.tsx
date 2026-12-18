@@ -10,6 +10,7 @@ import { useState } from 'react';
 import Tag from '../../base/Tag';
 import ConfirmButton from '../../base/ConfirmButton';
 import { getTranslations, type Locale } from '../../../i18n';
+import type { TranslationDictionary } from '../../../i18n/en';
 import type { AiMarked } from '../../../lib/campaignContent/aiMark';
 import { showToast } from '../../../lib/ui/toast';
 
@@ -20,15 +21,20 @@ interface AiTagProps {
   onRemove?: () => Promise<boolean | void>;
 }
 
-export default function AiTag({ lang, marked, onRemove }: AiTagProps) {
+/** The tag alone, for views that hold the dictionary (rules content of characters) */
+export function AiStageTag({ labels, marked }: { labels: TranslationDictionary['assistant']; marked: AiMarked['ai'] }) {
   if (!marked) return null;
-  const t = getTranslations(lang).assistant;
-  const tag = (
-    <Tag title={t.tagHints[marked]}>
-      <span aria-hidden="true">{t.tags[marked]}</span>
-      <span className="sr-only">{t.tagHints[marked]}</span>
+  return (
+    <Tag title={labels.tagHints[marked]}>
+      <span aria-hidden="true">{labels.tags[marked]}</span>
+      <span className="sr-only">{labels.tagHints[marked]}</span>
     </Tag>
   );
+}
+
+export default function AiTag({ lang, marked, onRemove }: AiTagProps) {
+  if (!marked) return null;
+  const tag = <AiStageTag labels={getTranslations(lang).assistant} marked={marked} />;
   if (!onRemove) return tag;
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
