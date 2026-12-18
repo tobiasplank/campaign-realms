@@ -113,7 +113,7 @@ const baseName = (name: string) => name.replace(/\s*\([^)]*\)\s*/g, ' ').trim().
 /** What the entries of a stat block section use of the turn (G5) */
 const SECTION_COSTS: Record<string, ExtraCost | undefined> = { actions: undefined, bonusActions: 'bonus', reactions: 'reaction' };
 
-/** Actions of a stat block: attack rolls and save actions among its actions, bonus actions and reactions */
+/** Actions of a stat block: attack rolls and save actions among its actions, bonus actions and reactions, and every other reaction as an effect */
 export function statBlockActions(data: Record<string, unknown>, locale: string): AttackOption[] {
   const sections = data.sections as Sections | undefined;
   const legacy = data.edition === '5.1';
@@ -131,6 +131,8 @@ export function statBlockActions(data: Record<string, unknown>, locale: string):
       }
       const save = creatureSave(text, legacy);
       if (save) options.push({ name, ...save, ...extra });
+      // Reactions without a roll (Parry, Protective Magic): an effect the DM role uses when prompted; its outcome stays the DM's correction
+      else if (cost === 'reaction') options.push({ name, toHit: 0, damage: null, effect: true, ...extra });
     }
   }
   return options.slice(0, ATTACK_OPTIONS_MAX);

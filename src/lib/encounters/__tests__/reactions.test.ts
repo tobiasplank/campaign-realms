@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DmEvent, EncounterEvent, PublicEvent } from '../events';
-import { lastRecordSeq, reactionTriggers } from '../reactions';
+import { dmReactionTriggers, lastRecordSeq, reactionTriggers } from '../reactions';
 import { deriveState, type Combatant } from '../state';
 
 const DM = 'dm-user';
@@ -57,5 +57,20 @@ describe('reaction prompts (G5)', () => {
     ended.push(ev(slash('b1', 'bram')));
     ended.push(ev({ t: 'end' }));
     expect(reactionTriggers(deriveState(ended, authority), own, 0)).toEqual([]);
+  });
+
+  it('asks DM roles for creatures with a stat block Reaction when a player character attacks them', () => {
+    const parry = { name: 'Parry', toHit: 0, damage: null, effect: true as const, cost: 'reaction' as const };
+    const list = fight();
+    list.push(ev({ t: 'stats', entries: [{ pid: 'b1', ac: 12, hpMax: 11, initMod: 1, attacks: [{ name: 'Scimitar', toHit: 3, damage: '1d6+1' }, parry] }] }, DM, 'gm'));
+    list.push(ev({ t: 'turn', pid: 'bram', round: 1 }));
+    list.push(ev(slash('bram', 'b1'), PLAYER));
+    expect(dmReactionTriggers(deriveState(list, authority), 0)).toEqual([{ key: '7:b1', seq: 7, target: 'b1', actor: 'bram', name: 'Scimitar', kind: 'attack' }]);
+    // Without a Reaction in the stat block nothing is asked
+    const plain = fight();
+    plain.push(ev({ t: 'stats', entries: [{ pid: 'b1', ac: 12, hpMax: 11, initMod: 1, attacks: [{ name: 'Scimitar', toHit: 3, damage: '1d6+1' }] }] }, DM, 'gm'));
+    plain.push(ev({ t: 'turn', pid: 'bram', round: 1 }));
+    plain.push(ev(slash('bram', 'b1'), PLAYER));
+    expect(dmReactionTriggers(deriveState(plain, authority), 0)).toEqual([]);
   });
 });

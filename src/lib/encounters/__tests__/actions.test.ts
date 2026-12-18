@@ -48,7 +48,8 @@ describe('stat block actions', () => {
     const [bite] = statBlockActions(bySlug('srd51-poisonous-snake'), 'en');
     expect(bite).toMatchObject({ name: 'Bite', toHit: 5 });
     expect(bite.save).toBeUndefined();
-    expect(statBlockActions(bySlug('srd51-shrieker'), 'en')).toEqual([]);
+    // Its only entry is a reaction without a roll: an effect for the DM's reaction prompt
+    expect(statBlockActions(bySlug('srd51-shrieker'), 'en')).toEqual([{ name: 'Shriek', toHit: 0, damage: null, effect: true, cost: 'reaction' }]);
     expect(creatureSave('The target must succeed on a DC 15 Wisdom saving throw or be magically charmed for 1 day.', true)).toEqual({
       toHit: 0,
       damage: null,
@@ -130,5 +131,13 @@ describe('item spells in a fight (S2)', () => {
     const spells = sheetSpellActions(sheet, itemContent, 'de', itemSpellGrants(carried, { mainHand: { ref: staff.ref } }, itemContent));
     expect(spells.map((spell) => spell.entry.ref)).toEqual([ref('spell', 'fireball')]);
     expect(spells[0].itemNames.get(staff.ref)).toBe('Glutstab');
+  });
+});
+
+describe('stat block reactions without a roll (G5)', () => {
+  it('offers Parry as a reaction effect besides the attacks', () => {
+    const knight = statBlockActions(bySlug('knight'), 'en');
+    expect(knight.find((item) => item.name === 'Parry')).toEqual({ name: 'Parry', toHit: 0, damage: null, effect: true, cost: 'reaction' });
+    expect(knight.filter((item) => item.cost === undefined).map((item) => item.name)).toEqual(['Greatsword', 'Heavy Crossbow']);
   });
 });

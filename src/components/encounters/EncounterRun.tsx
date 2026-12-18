@@ -26,7 +26,7 @@ import FightLog, { logCount } from './FightLog';
 import ReactionPrompt from './ReactionPrompt';
 import ActionMenu from '../base/ActionMenu';
 import InitiativeTrack from './InitiativeTrack';
-import { lastRecordSeq, reactionTriggers } from '../../lib/encounters/reactions';
+import { dmReactionTriggers, lastRecordSeq, reactionTriggers } from '../../lib/encounters/reactions';
 import { playerView, unveilEvent } from '../../lib/encounters/conceal';
 import ActionResult from './ActionResult';
 import RerollOffers from './RerollOffers';
@@ -195,8 +195,8 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the handoff is taken once, when the reader's characters and their sheets are there
   }, [sheetReadyKey]);
 
-  // Reaction prompts (G5): attacks and saves against own characters since the reader came
-  const triggers = isDm || reactionSeconds === 0 ? [] : reactionTriggers(state, mine, reactionsSince.current);
+  // Reaction prompts (G5): attacks and saves against own characters since the reader came; DM roles for creatures with a stat block Reaction
+  const triggers = reactionSeconds === 0 ? [] : isDm ? dmReactionTriggers(state, reactionsSince.current) : reactionTriggers(state, mine, reactionsSince.current);
   const triggerKeys = triggers.map((item) => item.key).join(' ');
   useEffect(() => {
     const at = Date.now();
@@ -218,6 +218,13 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
   /** Reaction spells of a character (casting time "Reaction") */
   const reactionSpells = (item: Combatant | undefined): string[] =>
     item?.characterId ? (pcSpells.get(item.characterId) ?? []).filter((spell) => spell.at(spell.entry.level).cost === 'reaction').map((spell) => spell.name) : [];
+
+  /** Class features a character uses as its Reaction when attacked (Uncanny Dodge, Deflect Attacks) */
+  const reactionFeatures = (item: Combatant | undefined): { key: string; name: string }[] =>
+    item?.characterId ? (pcFeatures.get(item.characterId) ?? []).filter((feature) => feature.cost === 'reaction').map(({ key, name }) => ({ key, name })) : [];
+  /** A DM-run creature's Reactions from its stat block (Parry), keyed by their name */
+  const statBlockReactions = (item: Combatant | undefined): { key: string; name: string }[] =>
+    item && !item.characterId ? item.attacks.filter((option) => option.cost === 'reaction').map(({ name }) => ({ key: name, name })) : [];
 
   /** Appends events; resolves to whether they were stored */
   const send = async (label: string, events: OutgoingEvent[]): Promise<boolean> => {
@@ -1008,10 +1015,17 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
             targetName={nameOf(trigger.target)}
             actorName={nameOf(trigger.actor)}
             spells={reactionSpells(state.combatants.find((item) => item.pid === trigger.target))}
+            features={trigger.kind !== 'attack' ? [] : isDm ? statBlockReactions(state.combatants.find((item) => item.pid === trigger.target)) : reactionFeatures(state.combatants.find((item) => item.pid === trigger.target))}
             secondsLeft={left}
-            onChoose={(spell) => {
+            onChoose={(chosen) => {
               answer(trigger.key);
-              setReactionPreset({ key: trigger.key, actor: trigger.target, ...(spell ? { spell, target: trigger.actor } : {}) });
+              if (chosen && isDm && 'feature' in chosen) {
+                // Stat block Reactions: effects like Parry act on the creature itself, attacks aim at the attacker
+                const option = state.combatants.find((item) => item.pid === trigger.target)?.attacks.find((item) => item.name === chosen.feature);
+                setReactionPreset({ key: trigger.key, actor: trigger.target, attack: chosen.feature, ...(option?.effect ? {} : { target: trigger.actor }) });
+                return;
+              }
+              setReactionPreset({ key: trigger.key, actor: trigger.target, ...(chosen ? { ...chosen, target: trigger.actor } : {}) });
             }}
             onDismiss={() => answer(trigger.key)}
           />
@@ -1091,6 +1105,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
           pcAttackCount={attackCounts}
           pcSpells={pcSpells}
           pcFeatures={pcFeatures}
+          pcSpeed={pcSpeed}
           ownPlay={ownPlay}
           blockedPlay={blockedPlay}
           portraits={portraits}

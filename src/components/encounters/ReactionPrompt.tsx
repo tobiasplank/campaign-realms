@@ -17,12 +17,14 @@ interface ReactionPromptProps {
   actorName: string;
   /** Names of the reaction spells the character can cast */
   spells: readonly string[];
+  /** Class features the character can use as its Reaction (attacks only) */
+  features: readonly { key: string; name: string }[];
   secondsLeft: number;
-  onChoose: (spell?: string) => void;
+  onChoose: (choice?: { spell: string } | { feature: string }) => void;
   onDismiss: () => void;
 }
 
-export default function ReactionPrompt({ dictionary, trigger, targetName, actorName, spells, secondsLeft, onChoose, onDismiss }: ReactionPromptProps) {
+export default function ReactionPrompt({ dictionary, trigger, targetName, actorName, spells, features, secondsLeft, onChoose, onDismiss }: ReactionPromptProps) {
   const t = dictionary.encounters.run.reactPrompt;
   const what = formatMessage(trigger.kind === 'save' ? t.saving : t.attacked, { target: targetName, actor: actorName, action: trigger.name });
   return (
@@ -38,11 +40,16 @@ export default function ReactionPrompt({ dictionary, trigger, targetName, actorN
       </div>
       <div className="flex flex-wrap gap-2">
         {spells.map((name) => (
-          <Button key={name} size="sm" icon="wand" onClick={() => onChoose(name)}>
+          <Button key={name} size="sm" icon="wand" onClick={() => onChoose({ spell: name })}>
             {formatMessage(t.cast, { name })}
           </Button>
         ))}
-        <Button size="sm" variant={spells.length > 0 ? 'secondary' : 'primary'} icon="zap" onClick={() => onChoose()}>
+        {features.map((feature) => (
+          <Button key={feature.key} size="sm" icon="shield" onClick={() => onChoose({ feature: feature.key })}>
+            {formatMessage(t.use, { name: feature.name })}
+          </Button>
+        ))}
+        <Button size="sm" variant={spells.length + features.length > 0 ? 'secondary' : 'primary'} icon="zap" onClick={() => onChoose()}>
           {t.other}
         </Button>
         <Button size="sm" variant="ghost" onClick={onDismiss}>

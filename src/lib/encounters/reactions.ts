@@ -3,7 +3,9 @@
  * own character is attacked or has to save, its player is asked whether it
  * reacts. The prompt lasts the campaign's reaction time (module options);
  * without an answer the character doesn't react. Nothing is stored: the
- * prompt is a reading of the derived state.
+ * prompt is a reading of the derived state. DM roles are asked the same way
+ * for the creatures they run whose stat block has a Reaction (Parry), when a
+ * player character attacks them (`dmReactionTriggers`).
  */
 import type { Combatant, EncounterState } from './state';
 
@@ -27,7 +29,7 @@ export interface ReactionTrigger {
  * nothing again), from someone else, while the character still has its
  * Reaction and stands in the fight (not dying or dead: S4, a revived one is asked again).
  */
-export function reactionTriggers(state: EncounterState, own: (item: Combatant) => boolean, since: number): ReactionTrigger[] {
+export function reactionTriggers(state: EncounterState, own: (item: Combatant) => boolean, since: number, from: (item: Combatant) => boolean = (item) => !own(item)): ReactionTrigger[] {
   if (state.ended) return [];
   const byPid = new Map(state.combatants.map((item) => [item.pid, item]));
   const newest = new Map<string, ReactionTrigger>();
@@ -35,7 +37,7 @@ export function reactionTriggers(state: EncounterState, own: (item: Combatant) =
     if (record.seq <= since || record.outcome === 'void' || (record.kind !== 'attack' && record.kind !== 'save')) continue;
     const target = byPid.get(record.target);
     const actor = byPid.get(record.pid);
-    if (!target || !actor || !own(target) || own(actor)) continue;
+    if (!target || !actor || !own(target) || !from(actor)) continue;
     if (target.health === 'defeated' || target.pc?.dying || target.pc?.dead || target.gaveUp || target.spent.includes('reaction')) continue;
     const previous = newest.get(target.pid);
     if (previous && previous.seq >= record.seq) continue;
@@ -43,6 +45,13 @@ export function reactionTriggers(state: EncounterState, own: (item: Combatant) =
   }
   return [...newest.values()].sort((a, b) => a.seq - b.seq);
 }
+
+/** Creatures the DM roles run that have a Reaction in their stat block */
+const reactsByStatBlock = (item: Combatant): boolean => !item.characterId && item.attacks.some((option) => option.cost === 'reaction');
+
+/** DM prompts: attacks of player characters on creatures with a stat block Reaction (saves have none to answer) */
+export const dmReactionTriggers = (state: EncounterState, since: number): ReactionTrigger[] =>
+  reactionTriggers(state, reactsByStatBlock, since, (item) => !!item.characterId).filter((item) => item.kind === 'attack');
 
 /** The last record the reader has seen, the start for `reactionTriggers` */
 export const lastRecordSeq = (state: EncounterState): number => state.attacks.reduce((max, record) => Math.max(max, record.seq), 0);

@@ -39,6 +39,8 @@ import { ACT_ACTIONS, ACT_TARGETED, type ActAction } from '../../lib/play/standa
 import { clip } from '../../lib/validate';
 import { ATTACK_NAME_MAX } from '../../lib/encounters/events';
 import type { OwnPlay, PlayBlock } from './CharacterLink';
+import { turnMovement } from '../../lib/encounters/movement';
+import { formatMeasure } from '../../lib/ui/units';
 
 /** Opposing sides: the players' side against the enemies; neutral against everyone */
 const opposes = (actor: Combatant, other: Combatant) =>
@@ -67,6 +69,8 @@ interface ActionPanelProps {
   /** Class features with a Bonus Action or Reaction, by character id (S2) */
   pcFeatures: ReadonlyMap<string, FeatureAction[]>;
   /** Play states of the reader's own characters (spell slots) */
+  /** Speed of each player character's sheet, for the movement chip */
+  pcSpeed: ReadonlyMap<string, number>;
   ownPlay: ReadonlyMap<string, OwnPlay>;
   /** Own characters whose play state can't be written here, with the reason (S0, B4) */
   blockedPlay: ReadonlyMap<string, PlayBlock>;
@@ -91,12 +95,14 @@ export interface ReactionPreset {
   key: string;
   actor: string;
   spell?: string;
+  /** Key of a class feature (a reaction prompt chose Uncanny Dodge, Deflect Attacks, ...) */
+  feature?: string;
   /** Name of a weapon's attack option (the sheet's weapon cards) */
   attack?: string;
   target?: string;
 }
 
-export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks, pcAttackCount, pcSpells, pcFeatures, ownPlay, blockedPlay, portraits, busy, onSend, preset, sheetParts, reactionMode = false }: ActionPanelProps) {
+export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks, pcAttackCount, pcSpells, pcFeatures, pcSpeed, ownPlay, blockedPlay, portraits, busy, onSend, preset, sheetParts, reactionMode = false }: ActionPanelProps) {
   const t = dictionary.encounters.attack;
   const economy = t.economy;
   const play = dictionary.characters.play;
@@ -125,6 +131,9 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     if (preferred && !actors.some((item) => item.pid === actorPid)) setActorPid(preferred.pid);
   }, [preferred, actors, actorPid]);
   useEffect(() => {
+    // A preset (reaction prompt, the sheet) names its own actor, also outside its turn (DM roles reacting with a creature)
+    const wanted = presetRef.current;
+    if (wanted && actors.some((item) => item.pid === wanted.actor)) return;
     if (state.turn && actors.some((item) => item.pid === state.turn)) setActorPid(state.turn);
     setTab('actions');
     // eslint-disable-next-line react-hooks/exhaustive-deps -- follow the turn only; a manual choice stays until the next turn
@@ -150,8 +159,16 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
       setTab('target');
       return;
     }
-    // The sheet chose a weapon: its attack opens on the target tab
-    const attackIndex = wanted?.actor === actorPid && wanted.attack !== undefined ? options.findIndex((item) => item.name === wanted.attack && item.cost === undefined) : -1;
+    // A reaction prompt chose a class feature (Uncanny Dodge): it opens on the target tab as a picked card does
+    const featureIndex = wanted?.actor === actorPid && wanted.feature !== undefined ? features.findIndex((item) => item.key === wanted.feature) : -1;
+    if (featureIndex >= 0) {
+      setChoice({ from: 'feature', index: featureIndex });
+      setChosenTargets(wanted?.target ? [wanted.target] : null);
+      setTab('target');
+      return;
+    }
+    // The sheet chose a weapon (or a DM prompt a stat block Reaction): its attack opens on the target tab
+    const attackIndex = wanted?.actor === actorPid && wanted.attack !== undefined ? options.findIndex((item) => item.name === wanted.attack && (item.cost === undefined || item.cost === 'reaction')) : -1;
     if (attackIndex >= 0) {
       setChoice({ from: 'option', index: attackIndex, ...(reactionMode && !options[attackIndex]?.ranged ? { reaction: true as const } : {}) });
       setChosenTargets(null);
@@ -176,7 +193,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     setChosenTargets(null);
     setTab(options.length > 0 || spells.length === 0 ? 'actions' : 'spells');
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset only when the actor or its lists change in size; a slot spent on a cast keeps the choice
-  }, [actorPid, options.length, spells.length]);
+  }, [actorPid, options.length, spells.length, features.length]);
 
   if (actors.length === 0 || !actor || !choice) return null;
 
@@ -406,6 +423,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     showToast(formatMessage(t.takenBack, { action: lastName }), 'success');
   };
   const prefix = `action-panel-${actor.pid}`;
+  const movement = actor.characterId ? turnMovement(state, actor, pcSpeed.get(actor.characterId), ownState?.state.exhaustion ?? 0) : null;
 
   return (
     <div className="@container space-y-3 rounded-lg border border-line-subtle bg-surface-sunken p-3" role="group" aria-label={t.title}>
@@ -423,6 +441,13 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
                 </li>
               );
             })}
+            {movement !== null && (
+              <li className="realm-economy-chip">
+                <Icon name="footprints" />
+                <span className="sr-only">{formatMessage(economy.movementLeft, { distance: formatMeasure(movement, 'foot') })}</span>
+                <span aria-hidden="true">{formatMeasure(movement, 'foot')}</span>
+              </li>
+            )}
           </ul>
         </div>
         {actors.length > 1 && (
