@@ -55,6 +55,14 @@ describe('the fight log (S3)', () => {
     ]);
   });
 
+  it('shows effects without a target, such as a stat block Parry, until they are taken back', () => {
+    const list = fight();
+    list.push(ev({ t: 'effect', pid: 'b1', targets: [], name: 'Parry', cost: 'reaction' }));
+    const actions = logActions(deriveState(list, authority));
+    expect(actions.map((action) => [action.pid, action.name, action.symbol, action.records.length])).toEqual([['b1', 'Parry', 'effect', 0]]);
+    expect(deriveState(list, authority).combatants.find((item) => item.pid === 'b1')?.spent).toEqual(['reaction']);
+  });
+
   it('groups by turn, newest first, with the round and the turn combatant', () => {
     const list = fight();
     send(list, actionEvents('bram', { name: 'Fire Bolt', toHit: 5, damage: '1d10' }, ['b1'], 'normal', 1, fixed), PLAYER);

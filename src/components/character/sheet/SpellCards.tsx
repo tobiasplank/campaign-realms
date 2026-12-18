@@ -177,6 +177,7 @@ export function SpellCard({ entry, content, labels, dictionary, locale, characte
   // DM roles asking a player to roll don't cast for them
   const cantripCast = entry.level === 0 && !!roller && !roller.asks;
   const cantripRoll = entry.level === 0 && !!roller;
+  // Damage or healing follow a cast, cantrips included, so the dice stream shows the cast first; a DM asking for a save cantrip's damage asks for it alone
 
   // Arrow menu: every way to cast with what its level changes
   const menu: ActionMenuItem[] = (choices ?? []).map(({ option, usable }, index) => {
@@ -297,7 +298,7 @@ export function SpellCard({ entry, content, labels, dictionary, locale, characte
             </Button>
           )}
           {extraActions}
-          {roller && dice && (entry.level === 0 ? !facts.attack || cast !== null : cast !== null) && (
+          {roller && dice && (cast !== null || (entry.level === 0 && !cantripCast && !facts.attack)) && (
             <Button size="sm" variant={critical ? 'primary' : 'secondary'} icon={shown.heal && shown.damage.length === 0 ? 'heart' : 'swords'} onClick={rollEffect}>
               {formatMessage(shown.damage.length > 0 ? (critical ? t.card.rollCritical : t.card.rollDamage) : t.card.rollHealing, { dice })}
             </Button>

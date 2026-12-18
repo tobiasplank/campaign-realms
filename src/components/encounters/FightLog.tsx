@@ -38,7 +38,7 @@ interface FightLogProps {
 }
 
 /** Number of actions in the log, for its heading */
-export const logCount = (state: Pick<EncounterState, 'attacks' | 'acts' | 'rolls'>) => logActions(state).length;
+export const logCount = (state: Pick<EncounterState, 'attacks' | 'acts' | 'rolls' | 'selfEffects'>) => logActions(state).length;
 
 export default function FightLog({ dictionary, state, isDm, busy, onResolve, mine, portraits = NO_PORTRAITS }: FightLogProps) {
   const t = dictionary.encounters.attack;

@@ -19,7 +19,7 @@ export interface LogAction {
   name: string;
   kind: AttackRecord['kind'] | 'act' | 'roll';
   symbol: LogSymbol;
-  /** One per target; empty for standard actions */
+  /** One per target; empty for standard actions and effects without a target */
   records: AttackRecord[];
   act?: ActRecord;
   roll?: RollRecord;
@@ -46,7 +46,7 @@ function symbolOf(record: AttackRecord): LogSymbol {
 }
 
 /** The actions of the fight in the order they happened */
-export function logActions(state: Pick<EncounterState, 'attacks' | 'acts' | 'rolls'>): LogAction[] {
+export function logActions(state: Pick<EncounterState, 'attacks' | 'acts' | 'rolls'> & Partial<Pick<EncounterState, 'selfEffects'>>): LogAction[] {
   const actions: LogAction[] = [];
   for (const record of [...state.attacks].sort((a, b) => a.seq - b.seq)) {
     const last = actions.at(-1);
@@ -54,6 +54,7 @@ export function logActions(state: Pick<EncounterState, 'attacks' | 'acts' | 'rol
     if (sameAction) last.records.push(record);
     else actions.push({ seq: record.seq, pid: record.pid, name: record.name, kind: record.kind, symbol: symbolOf(record), records: [record] });
   }
+  for (const effect of state.selfEffects ?? []) actions.push({ seq: effect.seq, pid: effect.pid, name: effect.name, kind: 'effect', symbol: 'effect', records: [] });
   for (const act of state.acts) actions.push({ seq: act.seq, pid: act.pid, name: act.action, kind: 'act', symbol: act.action, records: [], act });
   for (const roll of state.rolls) actions.push({ seq: roll.seq, pid: roll.pid ?? '', name: roll.label, kind: 'roll', symbol: 'roll', records: [], roll });
   return actions.sort((a, b) => a.seq - b.seq);
@@ -85,7 +86,7 @@ export function logMatches(action: LogAction, filter: LogFilter, reader: LogRead
  * happened in (newest turn first). Actions before the first turn form a group
  * without a turn.
  */
-export function fightLog(state: Pick<EncounterState, 'attacks' | 'acts' | 'rolls' | 'turns'>, filter: LogFilter, reader: LogReader, limit: number): LogTurn[] {
+export function fightLog(state: Pick<EncounterState, 'attacks' | 'acts' | 'rolls' | 'turns'> & Partial<Pick<EncounterState, 'selfEffects'>>, filter: LogFilter, reader: LogReader, limit: number): LogTurn[] {
   const shown = logActions(state)
     .filter((action) => logMatches(action, filter, reader))
     .slice(-limit);

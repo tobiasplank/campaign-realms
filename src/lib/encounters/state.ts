@@ -166,6 +166,13 @@ export interface AttackRecord {
   withdrawn?: true;
 }
 
+/** An effect without a target (G5: a creature's Parry, a spell that only starts concentration), for the log */
+export interface SelfEffectRecord {
+  seq: number;
+  pid: string;
+  name: string;
+}
+
 /** An action a combatant took (S1): what its author may take back */
 export interface ActionMark {
   /** First event of the action */
@@ -296,6 +303,8 @@ export interface EncounterState {
   attacks: AttackRecord[];
   /** Standard actions other than Attack and Magic (S2) */
   acts: ActRecord[];
+  /** Effects without a target (G5) */
+  selfEffects: SelfEffectRecord[];
   /** Every turn's start, in order (S3) */
   turns: TurnMark[];
   /** Free rolls from the dice tray, hidden ones for DM roles only (S3) */
@@ -321,7 +330,7 @@ export interface Authority {
 /** Conditions that end concentration (they include Incapacitated) */
 const INCAPACITATING = new Set<ToggleCondition>(['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious']);
 
-export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], turns: [], rolls: [], actionMarks: [], pcEffects: [], conditionMarks: [], npcEffects: [], pursuit: null });
+export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], selfEffects: [], turns: [], rolls: [], actionMarks: [], pcEffects: [], conditionMarks: [], npcEffects: [], pursuit: null });
 
 const byInitiative = (a: Combatant, b: Combatant): number => {
   if (a.initiative === null || b.initiative === null) return a.initiative === null ? (b.initiative === null ? a.joined - b.joined : 1) : -1;
@@ -729,6 +738,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
       }
       case 'effect': {
         const amount = rolledTotal(event.heal ?? event.damage);
+        if (event.targets.length === 0) state.selfEffects.push({ seq: entry.seq, pid: event.pid, name: event.name });
         for (const target of event.targets) {
           if (!find(target)) continue;
           const record: AttackRecord = {
@@ -962,6 +972,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
       if (target && gave && given && target.conditions.includes(gave)) setCondition(target, gave, false, seq);
     }
     state.acts = state.acts.filter((record) => !mark.events.includes(record.seq));
+    state.selfEffects = state.selfEffects.filter((record) => !mark.events.includes(record.seq));
     const item = find(mark.pid);
     if (!item) return;
     const since = state.turns.findLast((turn) => turn.pid === item.pid)?.seq ?? 0;
