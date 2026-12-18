@@ -100,7 +100,7 @@ const CONTENT_PUT = new RegExp(`^/api/campaigns/${ID}/content/${ID}$`);
  * rules content and its manifest, parties and everything else stay in the
  * app, even where the member's rights would allow them.
  */
-export const ASSISTANT_CONTENT_KINDS: ReadonlySet<string> = new Set(['world', 'journal', 'plan_folder', 'plan_entry', 'quest', 'quest_secret', 'quest_veil', 'text_fragment', 'wiki', 'calendar', 'encounter']);
+export const ASSISTANT_CONTENT_KINDS: ReadonlySet<string> = new Set(['world', 'journal', 'plan_folder', 'plan_entry', 'quest', 'quest_secret', 'quest_veil', 'text_fragment', 'wiki', 'calendar', 'encounter', 'shop', 'shop_secret']);
 
 export const ASSISTANT_WRITES: readonly { method: string; path: RegExp }[] = [
   { method: 'POST', path: /^\/api\/auth\/login$/ },

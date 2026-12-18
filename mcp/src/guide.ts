@@ -29,7 +29,7 @@ export const GUIDE = `# CampaignRealms for the assistant
 - **Quests** (module quests, DM roles write): tasks with status (draft, offered, active, completed, failed, abandoned), who gave them (a world node), objectives, rewards and DM notes (hidden). New quests are drafts that only DM roles see until they are released.
 - **Encyclopedia / codex** (module codex): longer articles about lore, history, deities, peoples, items. Places and persons get a register entry; a long description of one can be a codex article linked to it.
 - **Characters**: player characters belong to their player; a member creates their own. DM roles can create characters for players and NPCs.
-- **Encounters, shops, calendar**: fights, merchants and the in-game calendar. The assistant may prepare an encounter when the user asks, never act in one.
+- **Encounters, shops, calendar**: fights, merchants and the in-game calendar. The assistant may prepare an encounter when the user asks, never act in one. It may set up shops (module shops, DM roles) with their goods; trading, cash, orders and price adjustments stay in the app.
 
 ## Tools per module
 - World register: world_list, world_create.
@@ -38,6 +38,7 @@ export const GUIDE = `# CampaignRealms for the assistant
 - Quests: quest_list, quest_read, quest_create (always a draft; public part in summary, text and objectives, secrets in dmNotes and hiddenObjectives).
 - Codex: codex_list, codex_read, codex_write (Markdown, optionally linked to a world node), codex_append.
 - Campaign overview: campaign_roster (members, characters as @[character:<id>]), calendar_get (in-game date for journal entries), calendar_advance (DM roles: move the date by days or months or set it, e.g. after a session report says how much time passed), shop_list, encounter_list (DM roles).
+- Shops (DM roles): shop_create (name, description, place and merchant from world_list, kind, goods from the SRD by name or the campaign's own items; hidden from players until a DM shows it in the app), shop_stock_add (more goods, optionally the default stock), shop_restock (fill up to the default stock). Goods only from the SRD or the user's own items.
 - Encounters (DM roles): encounter_prepare (name, the description players read, DM notes, place, tags and opponents from the SRD or the campaign's creatures; only stored, the DM sets loot and difficulty and runs it in the app). Only SRD monsters or the user's own creatures, never monsters from other books.
 - Campaign log: log_read (who changed what and when, as the log page shows it; filters by severity and category).
 - Chat and rolls: chat_read (latest messages and rolls in time order, optionally since a date). Use it to summarize a session into a journal entry or session report; the assistant never posts in the chat or rolls for the member.

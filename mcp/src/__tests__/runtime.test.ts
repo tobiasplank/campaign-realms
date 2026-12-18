@@ -60,8 +60,8 @@ describe('MCP runtime (plan MCP server, M1)', () => {
 
   it('stores campaign content only of the assistant\'s kinds', () => {
     const put = (body: unknown) => mayRequest('PUT', at(`/api/campaigns/${ID}/content/${OTHER}`), body);
-    for (const kind of ['world', 'journal', 'plan_folder', 'plan_entry', 'quest', 'quest_secret', 'quest_veil', 'text_fragment', 'wiki', 'calendar', 'encounter']) expect(put(JSON.stringify({ kind })), kind).toBe(true);
-    for (const kind of ['shop', 'shop_secret', 'ruleset', 'class', 'item', 'party', 'item_conditions', 'world_secret', 'quest_settings']) expect(put(JSON.stringify({ kind })), kind).toBe(false);
+    for (const kind of ['world', 'journal', 'plan_folder', 'plan_entry', 'quest', 'quest_secret', 'quest_veil', 'text_fragment', 'wiki', 'calendar', 'encounter', 'shop', 'shop_secret']) expect(put(JSON.stringify({ kind })), kind).toBe(true);
+    for (const kind of ['ruleset', 'class', 'item', 'party', 'item_conditions', 'world_secret', 'quest_settings']) expect(put(JSON.stringify({ kind })), kind).toBe(false);
     expect(put(undefined)).toBe(false);
     expect(put('not json')).toBe(false);
     expect(put(JSON.stringify({ kind: 1 }))).toBe(false);
@@ -76,7 +76,7 @@ describe('MCP runtime (plan MCP server, M1)', () => {
     expect(await refused.json()).toEqual({ success: false, error: APP_ONLY });
     expect(native).not.toHaveBeenCalled();
     await fetch(`/api/campaigns/${ID}/content/${OTHER}`, { method: 'PUT', body: JSON.stringify({ kind: 'journal' }) });
-    await fetch(`/api/campaigns/${ID}/content/${OTHER}`, { method: 'PUT', body: JSON.stringify({ kind: 'shop' }) });
+    await fetch(`/api/campaigns/${ID}/content/${OTHER}`, { method: 'PUT', body: JSON.stringify({ kind: 'ruleset' }) });
     await fetch(new Request(at(`/api/characters/${OTHER}`), { method: 'DELETE' }));
     expect(native).toHaveBeenCalledTimes(1);
   });

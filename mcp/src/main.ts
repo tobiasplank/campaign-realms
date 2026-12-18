@@ -19,6 +19,7 @@ import { importTools } from './tools/importPlan';
 import { overviewTools } from './tools/overview';
 import { journalTools } from './tools/journal';
 import { planningTools } from './tools/planning';
+import { shopTools } from './tools/shops';
 import { questTools } from './tools/quests';
 import { worldTools } from './tools/world';
 import { encounterTools } from './tools/encounter';
@@ -84,7 +85,7 @@ const guarded = (tool: Tool): Tool =>
 // Keys leave memory after an hour without tool calls, also when no call comes
 setInterval(() => session.expireIdle(), 60_000).unref();
 
-const tools = [...coreTools(context), ...worldTools(context), ...journalTools(context), ...planningTools(context), ...questTools(context), ...codexTools(context), ...characterTools(context), ...sheetTools(context), ...importTools(context), ...overviewTools(context), ...encounterTools(context), ...srdTools(context), ...streamTools(context), ...logTools(context)].map(guarded).map(noticed);
+const tools = [...coreTools(context), ...worldTools(context), ...journalTools(context), ...planningTools(context), ...questTools(context), ...shopTools(context), ...codexTools(context), ...characterTools(context), ...sheetTools(context), ...importTools(context), ...overviewTools(context), ...encounterTools(context), ...srdTools(context), ...streamTools(context), ...logTools(context)].map(guarded).map(noticed);
 
 const server: ServerDefinition = {
   name: 'campaign-realms',

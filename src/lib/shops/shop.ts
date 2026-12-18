@@ -17,6 +17,7 @@
  * - The secret row (always 'gm') holds the merchant's cash, DM notes and the
  *   shop journal: every booked, declined and undone trade.
  */
+import { readAiMark, type AiMarked } from '../campaignContent/aiMark';
 import { isAudienceKey } from '../wiki/doc';
 import { isObject, UUID } from '../validate';
 
@@ -165,6 +166,8 @@ export interface ShopPayload {
   smith?: SmithSettings;
   /** Readers when the row is 'selected' (wiki audience key) */
   audience?: string;
+  /** The assistant created or stocked it (D5) */
+  ai?: AiMarked['ai'];
 }
 
 export const TRADE_STATUSES = ['booked', 'declined', 'undone'] as const;
@@ -325,7 +328,7 @@ function parseStock(value: unknown): StockLine[] | null {
   return result;
 }
 
-const SHOP_KEYS = ['v', 'name', 'description', 'worldId', 'merchant', 'open', 'factor', 'buyback', 'adjustments', 'haggle', 'stock', 'type', 'services', 'smith', 'audience'];
+const SHOP_KEYS = ['v', 'name', 'description', 'worldId', 'merchant', 'open', 'factor', 'buyback', 'adjustments', 'haggle', 'stock', 'type', 'services', 'smith', 'audience', 'ai'];
 
 const isShopType = (value: unknown): value is ShopType => SHOP_TYPES.some((type) => type === value);
 const isServiceCategory = (value: unknown): value is ServiceCategory => SERVICE_CATEGORIES.some((category) => category === value);
@@ -369,7 +372,8 @@ export function parseShop(value: unknown): ShopPayload | null {
   if (value.type !== undefined && !isShopType(value.type)) return null;
   const services = value.services === undefined ? undefined : parseServices(value.services);
   const smith = value.smith === undefined ? undefined : parseSmith(value.smith);
-  if (services === null || smith === null) return null;
+  const mark = readAiMark(value.ai);
+  if (services === null || smith === null || !mark) return null;
   return {
     v: SHOP_VERSION,
     name,
@@ -386,6 +390,7 @@ export function parseShop(value: unknown): ShopPayload | null {
     ...(services ? { services } : {}),
     ...(smith ? { smith } : {}),
     ...(value.audience !== undefined ? { audience: value.audience as string } : {}),
+    ...mark,
   };
 }
 
