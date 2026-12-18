@@ -22,7 +22,7 @@ import { audienceLabel } from '../../lib/wiki/audience';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { buildWikiGraph } from '../../lib/wiki/graph';
-import { loadWiki, type OpenWikiItem } from '../../lib/wiki/store';
+import { fetchWikiRecipients, loadWiki, saveWikiEntry, type OpenWikiItem } from '../../lib/wiki/store';
 import type { AudienceOptions } from './AudiencePicker';
 import CodexEditor from './CodexEditor';
 import CodexTextEdit from './CodexTextEdit';
@@ -227,6 +227,17 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
         code={route.code}
         moved={shown?.moved.length ?? 0}
         canEdit={props.isDm || (shown ? editors.editable.includes(shown.id) : false)}
+        onRemoveAi={
+          props.isDm && keys && shown
+            ? async () => {
+                // DM roles read every secret passage, so the article is stored again as it is, without the mark
+                const recipients = await fetchWikiRecipients(props.campaignId, identity);
+                const visibility = shown.visibility === 'party' || shown.visibility === 'selected' ? shown.visibility : 'gm';
+                await saveWikiEntry({ campaignId: props.campaignId, payload: { ...shown.payload, ai: false }, visibility, previous: shown, id: shown.id, reserved: fragmentIds }, recipients, keys, identity);
+                await reload();
+              }
+            : undefined
+        }
         comments={
           shown && (
             <WikiComments

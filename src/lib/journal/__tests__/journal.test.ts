@@ -36,7 +36,7 @@ describe('journal payloads', () => {
   it('accepts valid entries and trims texts', () => {
     expect(parseJournalEntry({ ...entry(), title: '  Bridge  ' })?.title).toBe('Bridge');
     expect(parseJournalEntry(entry({ author: { kind: 'character', characterId: CHARACTER }, sessionId: SESSION }))).not.toBeNull();
-    expect(parseJournalEntry({ ...entry(), ai: true })?.ai).toBe(true);
+    expect(parseJournalEntry({ ...entry(), ai: true })?.ai).toBe('generated');
     expect(parseJournalEntry(entry())).not.toHaveProperty('ai');
   });
 

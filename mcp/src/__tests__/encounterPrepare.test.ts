@@ -14,7 +14,9 @@ const monsters = [
 describe('encounter_prepare (plan MCP server, encounters only prepared)', () => {
   it('reads the arguments with defaults and limits', () => {
     const args = parsePrepareArgs({ name: ' Ambush ', opponents: [{ monster: 'Wolf' }, { monster: 'goblin-warrior', count: 3, side: 'neutral', label: 'Scouts' }] });
-    expect(args).toEqual({ name: 'Ambush', description: '', dmNotes: '', placeId: null, tags: [], opponents: [{ monster: 'Wolf', count: 1, side: 'enemies' }, { monster: 'goblin-warrior', count: 3, side: 'neutral', label: 'Scouts' }] });
+    expect(args).toEqual({ name: 'Ambush', description: '', dmNotes: '', placeId: null, tags: [], opponents: [{ monster: 'Wolf', count: 1, side: 'enemies' }, { monster: 'goblin-warrior', count: 3, side: 'neutral', label: 'Scouts' }], ai: 'generated' });
+    expect(parsePrepareArgs({ name: 'x', ai: 'translated' }).ai).toBe('translated');
+    expect(() => parsePrepareArgs({ name: 'x', ai: 'mostly' })).toThrow(InputError);
     expect(() => parsePrepareArgs({ name: 'x', opponents: [{ monster: 'Wolf', count: 0 }] })).toThrow(InputError);
     expect(() => parsePrepareArgs({ name: 'x', opponents: [{ monster: 'Wolf', count: 21 }] })).toThrow(InputError);
     expect(() => parsePrepareArgs({ name: 'x', opponents: [{ monster: 'Wolf', side: 'players' }] })).toThrow(InputError);
@@ -33,7 +35,7 @@ describe('encounter_prepare (plan MCP server, encounters only prepared)', () => 
   it('builds a marked payload the app reads, with the place as world reference', () => {
     const args = parsePrepareArgs({ name: 'Ambush', description: 'Howls in the fog.', dmNotes: 'They flee at half.', placeId: PLACE, tags: ['Chapter 1'] });
     const participants = [opponentParticipant({ monster: 'wolf', count: 3, side: 'enemies' }, monsters, new Set(), 'k1')];
-    expect(preparedPayload(args, participants, nodes)).toEqual({ v: 1, name: 'Ambush', description: 'Howls in the fog.', dmNotes: 'They flee at half.', location: `world:${PLACE}`, tags: ['Chapter 1'], participants, ai: true });
+    expect(preparedPayload(args, participants, nodes)).toEqual({ v: 1, name: 'Ambush', description: 'Howls in the fog.', dmNotes: 'They flee at half.', location: `world:${PLACE}`, tags: ['Chapter 1'], participants, ai: 'generated' });
     expect(() => preparedPayload({ ...args, placeId: CREATURE }, participants, nodes)).toThrow(InputError);
   });
 });

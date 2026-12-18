@@ -5,6 +5,7 @@
  * rejected, texts are bounded, choices must be in their list.
  */
 import { hasOnly, isObject, isUuid, type PlainObject } from '../../src/lib/validate';
+import { AI_STAGES, type AiStage } from '../../src/lib/campaignContent/aiMark';
 
 export class InputError extends Error {}
 
@@ -77,3 +78,16 @@ export function count(input: PlainObject, key: string, max: number): number {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > max) throw new InputError(`"${key}" must be a whole number from 0 to ${max}.`);
   return value;
 }
+
+/** The AI mark's stage (D5, stages of 2026-12-18): how much of the text is the assistant's */
+export const AI_PROPERTY = {
+  ai: {
+    type: 'string',
+    enum: [...AI_STAGES],
+    description:
+      "How much of the text is yours, shown to every reader as the AI tag: generated (you wrote it), assisted (the user's own text that you worded, summarized, extended or imported), translated (the user's own text in another language). Default: generated for new content you write, assisted for additions and imports.",
+  },
+} as const;
+
+/** The stage the arguments name, undefined when they name none (the caller picks the default) */
+export const aiArg = (input: PlainObject): AiStage | undefined => (input.ai === undefined ? undefined : choice(input, 'ai', AI_STAGES));

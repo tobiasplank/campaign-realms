@@ -592,6 +592,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
             busy={busy || (isDm && !recipients)}
             canDistribute={props.distributeHref !== null}
             onEdit={() => setEditing({ quest: current })}
+            onRemoveAi={() => patch(current, { payload: { ai: false } })}
             onPatch={(change) => void patch(current, change)}
             onComplete={() => void complete(current)}
             onDelete={() => void remove(current)}
@@ -631,6 +632,8 @@ interface DetailsProps {
   busy: boolean;
   canDistribute: boolean;
   onEdit: () => void;
+  /** DM roles: stores the quest without its AI mark */
+  onRemoveAi: () => Promise<boolean>;
   onPatch: (change: { payload?: Partial<QuestPayload>; hiddenObjectives?: QuestObjective[] }) => void;
   onComplete: () => void;
   onDelete: () => void;
@@ -713,7 +716,7 @@ function QuestDetails(props: DetailsProps) {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="font-serif text-xl font-bold text-heading">{payload.title}</h2>
-            <AiTag lang={props.lang} marked={payload.ai} />
+            <AiTag lang={props.lang} marked={payload.ai} onRemove={isDm ? props.onRemoveAi : undefined} />
           </div>
           {isDm && (
             <div className="flex flex-wrap gap-2">

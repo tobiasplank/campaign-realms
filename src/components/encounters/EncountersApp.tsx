@@ -843,6 +843,12 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
       onNew={() => setEditing({ id: null })}
       onEdit={(id) => setEditing({ id })}
       onDelete={remove}
+      onRemoveAi={async (id) => {
+        const stored = prepared?.find((item) => item.id === id);
+        if (!stored || !keys) return;
+        await savePreparedEncounter(props.campaignId, { ...stored.payload, ai: false }, stored, keys, identity);
+        reload();
+      }}
       onStartOpen={(id) => setStarting(starting === id ? null : id)}
       onStart={(item, surprised) => void start(item.payload, surprised, item.id)}
     />

@@ -5,7 +5,7 @@
  */
 import { HEADING_ID, parsePlanDoc, planHeadings, planLinks, type PlanDoc } from './doc';
 import { isObject, UUID } from '../validate';
-import { readAiMark } from '../campaignContent/aiMark';
+import { readAiMark, type AiMarked } from '../campaignContent/aiMark';
 
 export const PLAN_VERSION = 1;
 export const PLAN_LIMITS = { title: 200, done: 500 } as const;
@@ -37,7 +37,7 @@ export interface PlanEntryPayload {
   /** World register node (`world` content) */
   placeId: string | null;
   /** Created through the assistant (`aiMark.ts`) */
-  ai?: true;
+  ai?: AiMarked['ai'];
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

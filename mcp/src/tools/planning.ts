@@ -6,7 +6,8 @@
  * and saved through `savePlanEntry` like the planning page does.
  */
 import type { Tool, ToolResult } from '../protocol';
-import { CAMPAIGN_PROPERTY, campaignArg, choice, InputError, only, optionalId, text } from '../input';
+import { AI_PROPERTY, aiArg, CAMPAIGN_PROPERTY, campaignArg, choice, InputError, only, optionalId, text } from '../input';
+import { nextAiStage, type AiStage } from '../../../src/lib/campaignContent/aiMark';
 import type { PlainObject } from '../../../src/lib/validate';
 import type { OpenCampaign } from '../session';
 import { isPlanDate, parsePlanEntry, parsePlanFolder, PLAN_ENTRY_TYPES, PLAN_LIMITS, type PlanEntryPayload, type PlanFolderPayload } from '../../../src/lib/planning/entry';
@@ -21,7 +22,7 @@ const fail = (message: string): ToolResult => ({ text: message, isError: true })
 /** Next sort value after the existing ones */
 export const nextSort = (sorts: readonly number[]): number => (sorts.length ? Math.max(...sorts) + 1 : 0);
 
-export const PLAN_ARG_KEYS = ['folderId', 'folderTitle', 'plannedDate', 'type', 'title', 'text', 'placeId'] as const;
+export const PLAN_ARG_KEYS = ['folderId', 'folderTitle', 'plannedDate', 'type', 'title', 'text', 'placeId', 'ai'] as const;
 
 export const PLAN_PROPERTIES = {
   folderId: { type: 'string' },
@@ -31,6 +32,7 @@ export const PLAN_PROPERTIES = {
   title: { type: 'string', maxLength: PLAN_LIMITS.title },
   text: { type: 'string', description: 'Markdown.' },
   placeId: { type: 'string', description: 'World register node the entry is about.' },
+  ...AI_PROPERTY,
 } as const;
 
 export interface PlanArgs {
@@ -41,6 +43,8 @@ export interface PlanArgs {
   title: string;
   markdown: string;
   placeId: string | null;
+  /** Undefined: the caller's default stage */
+  ai?: AiStage;
 }
 
 export function parsePlanArgs(input: PlainObject): PlanArgs {
@@ -52,6 +56,7 @@ export function parsePlanArgs(input: PlainObject): PlanArgs {
     title: text(input, 'title', PLAN_LIMITS.title),
     markdown: text(input, 'text', PLAN_DOC_LIMITS.text),
     placeId: optionalId(input, 'placeId'),
+    ...(input.ai !== undefined ? { ai: aiArg(input) } : {}),
   };
   if (!args.folderId && !args.folderTitle) throw new InputError('Give folderId or folderTitle.');
   if (args.plannedDate && !isPlanDate(args.plannedDate)) throw new InputError('plannedDate must be YYYY-MM-DD.');
@@ -59,7 +64,7 @@ export function parsePlanArgs(input: PlainObject): PlanArgs {
 }
 
 /** Saves a new entry, creating its folder by title when missing (DM roles and module checked) */
-export async function writePlanEntry(open: OpenCampaign, args: PlanArgs): Promise<{ id: string; folderId: string; folderTitle: string }> {
+export async function writePlanEntry(open: OpenCampaign, args: PlanArgs, stage: AiStage = 'generated'): Promise<{ id: string; folderId: string; folderTitle: string }> {
   const { folders, entries } = await loadPlanning(open.summary.id, open.keys, open.identity);
   let folder: OpenPlanFolder | undefined = args.folderId
     ? folders.find((item) => item.id === args.folderId)
@@ -82,7 +87,7 @@ export async function writePlanEntry(open: OpenCampaign, args: PlanArgs): Promis
     played: false,
     encounterId: null,
     placeId: args.placeId,
-    ai: true,
+    ai: args.ai ?? stage,
   };
   const payload = parsePlanEntry(draft);
   if (!payload) throw new Error('The entry does not fit the planning format (too long or unsupported formatting).');
@@ -167,19 +172,20 @@ export function planningTools({ session }: ToolContext): Tool[] {
       name: 'plan_append',
       title: 'Extend a planning entry',
       description: 'DM roles: appends Markdown to the end of a planning entry. Use it to extend the DM\'s notes without rewriting them. When the entry is open in a browser, the addition appears there at once and the next save there keeps it.',
-      inputSchema: { type: 'object', properties: { ...CAMPAIGN_PROPERTY, id: { type: 'string' }, text: { type: 'string', description: 'Markdown.' } }, required: ['campaign', 'id', 'text'], additionalProperties: false },
+      inputSchema: { type: 'object', properties: { ...CAMPAIGN_PROPERTY, id: { type: 'string' }, text: { type: 'string', description: 'Markdown.' }, ...AI_PROPERTY }, required: ['campaign', 'id', 'text'], additionalProperties: false },
       async call(input) {
-        only(input, ['campaign', 'id', 'text']);
+        only(input, ['campaign', 'id', 'text', 'ai']);
         const publicId = campaignArg(input);
         const id = optionalId(input, 'id');
         const markdown = text(input, 'text', PLAN_DOC_LIMITS.text);
+        const stage = aiArg(input) ?? 'assisted';
         try {
           const open = await session.open(publicId);
           requireDm(open);
           requireModule(open, 'planning');
           const entry = (await loadPlanning(open.summary.id, open.keys, open.identity)).entries.find((item) => item.id === id);
           if (!entry) return fail('No planning entry with this id.');
-          const parsed = parsePlanEntry({ ...entry.payload, doc: appendMarkdown(entry.payload.doc, markdown), ai: true });
+          const parsed = parsePlanEntry({ ...entry.payload, doc: appendMarkdown(entry.payload.doc, markdown), ai: nextAiStage(entry.payload, stage) });
           if (!parsed) return fail('The entry would get too long or the formatting is not supported.');
           // Heading ids are fixed before the live write, so the open editors and the stored entry get the same ones
           const payload = { ...parsed, doc: ensureHeadingIds(parsed.doc) };

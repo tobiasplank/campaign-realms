@@ -15,7 +15,7 @@
 import type { Json } from '../../types/database.types';
 import { parseVeilHints, type VeilHints } from '../textFragments/fragment';
 import { isObject, UUID } from '../validate';
-import { readAiMark } from '../campaignContent/aiMark';
+import { readAiMark, type AiMarked } from '../campaignContent/aiMark';
 
 export const JOURNAL_LIMITS = { title: 200, text: 20000, comment: 2000, inGameDate: 100 } as const;
 
@@ -44,7 +44,7 @@ export interface JournalEntryPayload {
   /** Hints of veiled secret passages by fragment id (phase J3, src/lib/textFragments) */
   veils?: VeilHints;
   /** Created through the assistant (`aiMark.ts`) */
-  ai?: true;
+  ai?: AiMarked['ai'];
 }
 
 export interface JournalCommentPayload {
@@ -64,7 +64,7 @@ export interface JournalPrivatePayload {
    */
   quick?: string;
   /** Created through the assistant (`aiMark.ts`) */
-  ai?: true;
+  ai?: AiMarked['ai'];
 }
 
 export const QUICK_NOTE_MAX = 1000;

@@ -6,7 +6,8 @@
  * function the world page uses.
  */
 import type { Tool } from '../protocol';
-import { CAMPAIGN_PROPERTY, campaignArg, choice, flag, only, optionalId, text } from '../input';
+import { AI_PROPERTY, aiArg, CAMPAIGN_PROPERTY, campaignArg, choice, flag, only, optionalId, text } from '../input';
+import type { AiStage } from '../../../src/lib/campaignContent/aiMark';
 import { loadWorldNodes, matchesKind, saveWorldNode, type WorldKind, type WorldNode } from '../../../src/lib/world';
 import { WORLD_LIMITS, WORLD_TYPES, type WorldType } from '../../../src/lib/world/node';
 import type { PlainObject } from '../../../src/lib/validate';
@@ -40,7 +41,7 @@ export function describeNodes(nodes: readonly WorldNode[]): string {
     .join('\n');
 }
 
-export const WORLD_ARG_KEYS = ['title', 'type', 'parentId', 'summary', 'visibility', 'allowDuplicate'] as const;
+export const WORLD_ARG_KEYS = ['title', 'type', 'parentId', 'summary', 'visibility', 'allowDuplicate', 'ai'] as const;
 
 export const WORLD_PROPERTIES = {
   title: { type: 'string', maxLength: WORLD_LIMITS.title },
@@ -49,6 +50,7 @@ export const WORLD_PROPERTIES = {
   summary: { type: 'string', maxLength: WORLD_LIMITS.summary, description: 'Short description, plain text.' },
   visibility: { type: 'string', enum: ['gm', 'party'], description: 'gm: DM roles only (unknown to the players); party: every member. Default gm.' },
   allowDuplicate: { type: 'boolean' },
+  ...AI_PROPERTY,
 } as const;
 
 export interface WorldArgs {
@@ -58,6 +60,8 @@ export interface WorldArgs {
   summary: string;
   visibility: 'gm' | 'party';
   allowDuplicate: boolean;
+  /** Undefined: the caller's default stage */
+  ai?: AiStage;
 }
 
 /** The arguments of a new node; the caller has rejected unknown keys */
@@ -69,6 +73,7 @@ export function parseWorldArgs(input: PlainObject): WorldArgs {
     summary: text(input, 'summary', WORLD_LIMITS.summary, false),
     visibility: choice(input, 'visibility', ['gm', 'party'] as const, 'gm'),
     allowDuplicate: flag(input, 'allowDuplicate'),
+    ...(input.ai !== undefined ? { ai: aiArg(input) } : {}),
   };
 }
 
@@ -76,13 +81,14 @@ export function parseWorldArgs(input: PlainObject): WorldArgs {
  * Creates a node unless one of the same name and kind exists (DM roles have
  * been checked). A new node is added to `nodes`, so later calls see it.
  */
-export async function createWorldEntry(open: OpenCampaign, nodes: WorldNode[], args: WorldArgs): Promise<{ node: WorldNode; created: boolean }> {
+export async function createWorldEntry(open: OpenCampaign, nodes: WorldNode[], args: WorldArgs, stage: AiStage = 'generated'): Promise<{ node: WorldNode; created: boolean }> {
   if (args.parentId && !nodes.some((node) => node.id === args.parentId)) throw new Error('The parent id is not in the world register. Use world_list.');
   const existing = args.allowDuplicate ? null : findDuplicate(nodes, args.title, args.type);
   if (existing) return { node: existing, created: false };
   const { title, type, parentId, summary, visibility } = args;
-  const id = await saveWorldNode({ campaignId: open.summary.id, title, type, parentId, summary, visibility, ai: true }, null, open.keys, open.identity);
-  const node: WorldNode = { id, visibility, updatedAt: new Date().toISOString(), payload: { v: 1, title, type, parentId, summary, wikiId: null, ai: true } };
+  const ai = args.ai ?? stage;
+  const id = await saveWorldNode({ campaignId: open.summary.id, title, type, parentId, summary, visibility, ai }, null, open.keys, open.identity);
+  const node: WorldNode = { id, visibility, updatedAt: new Date().toISOString(), payload: { v: 1, title, type, parentId, summary, wikiId: null, ai } };
   nodes.push(node);
   return { node, created: true };
 }

@@ -56,6 +56,8 @@ interface EncounterListProps {
   onNew: () => void;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
+  /** Stores the encounter without its AI mark */
+  onRemoveAi: (id: string) => Promise<void>;
   onStartOpen: (id: string) => void;
   onStart: (item: OpenEncounter, surprised: Surprise) => void;
 }
@@ -203,7 +205,7 @@ export default function EncounterList(props: EncounterListProps) {
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="font-serif text-lg font-semibold text-heading">{payload.name}</h3>
-                      <AiTag lang={props.lang} marked={payload.ai} />
+                      <AiTag lang={props.lang} marked={payload.ai} onRemove={() => props.onRemoveAi(item.id)} />
                     </div>
                     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted">
                       {location && (

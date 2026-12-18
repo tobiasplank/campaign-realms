@@ -323,6 +323,15 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
               mentionedIn={mentionsOf(`world:${node.id}`, mentionSources, (source) => source.texts)}
               onSelect={setSelected}
               onEdit={() => setEditing({ mode: 'edit', node })}
+              onRemoveAi={
+                props.isDm && keys
+                  ? async () => {
+                      const { title, type, parentId, summary, wikiId } = node.payload;
+                      await saveWorldNode({ campaignId: props.campaignId, title, type, parentId, summary, wikiId, visibility: node.visibility === 'party' ? 'party' : 'gm', ai: false }, node, keys, identity);
+                      await world.reload();
+                    }
+                  : undefined
+              }
               onAddInside={() => setEditing({ mode: 'new', parentId: node.id })}
               onDelete={async () => {
                 try {
@@ -369,6 +378,8 @@ function NodeDetails(props: {
   onEdit: () => void;
   onAddInside: () => void;
   onDelete: () => Promise<void>;
+  /** DM roles: stores the node without its AI mark */
+  onRemoveAi?: () => Promise<void>;
 }) {
   const { node, dictionary } = props;
   const t = dictionary.world.page;
@@ -380,7 +391,7 @@ function NodeDetails(props: {
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="font-serif text-xl font-bold text-heading">{node.payload.title}</h2>
           {node.visibility !== 'party' && <Tag variant="gold">{t.gmOnly}</Tag>}
-          <AiTag lang={props.lang} marked={node.payload.ai} />
+          <AiTag lang={props.lang} marked={node.payload.ai} onRemove={props.onRemoveAi} />
         </div>
         <p className="text-xs text-fg-secondary">
           {dictionary.codex.types[node.payload.type]}
