@@ -1,12 +1,14 @@
 ---
 /**
  * ModuleHeader: head of a campaign area page (players, log, codex, quests …).
- * The area's ribbon icon in an octagon emblem, its name and a short intro,
+ * The area's ribbon icon in an octagon emblem, its name (styled like the
+ * dashboard's section titles) and a short intro,
  * closed by an ornamental rule. The campaign's title is not repeated here:
  * the navbar already shows it.
  *
  * Slot: links or actions below the intro (e.g. "Past fights").
  */
+import Heading from '../../base/Heading.astro';
 import Icon from '../../base/Icon.astro';
 import { RIBBON_AREA_ICONS, type RibbonArea } from '../../../lib/campaign/modules';
 
@@ -25,7 +27,9 @@ const { area, title, intro } = Astro.props;
       <Icon name={RIBBON_AREA_ICONS[area]} size="1.375rem" />
     </span>
     <div class="min-w-0 space-y-1.5">
-      <h1 class="realm-module-header__title">{title}</h1>
+      <Heading tagName="h1" tagSize="h3" variant="emerald" class="!mb-0 wrap-anywhere">
+        {title}
+      </Heading>
       {intro && <p class="max-w-3xl text-sm text-fg-secondary">{intro}</p>}
       <slot />
     </div>
