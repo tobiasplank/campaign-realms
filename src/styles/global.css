@@ -2515,16 +2515,38 @@ button.realm-save-pill:hover {
 .realm-module-header__rule {
   position: relative;
   height: 1px;
-  background: linear-gradient(90deg, transparent, var(--realm-border-gold) 50%, transparent);
+  /* Reaches past the content column into the page padding (px-4 / sm:px-6 / lg:px-8) */
+  margin-inline: -1rem;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--color-gold) 55%, transparent) 25%,
+    var(--color-gold) 50%,
+    color-mix(in srgb, var(--color-gold) 55%, transparent) 75%,
+    transparent
+  );
+}
+
+@media (min-width: 40rem) {
+  .realm-module-header__rule {
+    margin-inline: -1.5rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .realm-module-header__rule {
+    margin-inline: -2rem;
+  }
 }
 
 .realm-module-header__rule-gem {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 0.4375rem;
-  height: 0.4375rem;
+  width: 0.5rem;
+  height: 0.5rem;
   background: var(--color-gold);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--color-gold) 60%, transparent);
   transform: translate(-50%, -50%) rotate(45deg);
 }
 
