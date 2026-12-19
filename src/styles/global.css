@@ -100,9 +100,11 @@
     /* Backgrounds & Surfaces */
     --realm-bg-canvas: #090d10;
     --realm-bg-canvas-end: #0c1218;
-    --realm-bg-card: rgba(15, 23, 34, 0.75);
-    --realm-bg-card-hover: rgba(22, 33, 49, 0.85);
-    --realm-bg-card-interactive: rgba(20, 30, 44, 0.8);
+    /* Cards are (nearly) opaque in every theme: text on them must not compete with
+       the page background shining through. Translucency is for overlays only. */
+    --realm-bg-card: rgba(15, 23, 34, 0.96);
+    --realm-bg-card-hover: rgba(22, 33, 49, 0.98);
+    --realm-bg-card-interactive: rgba(20, 30, 44, 0.97);
     --realm-bg-card-hero: linear-gradient(
       135deg,
       rgba(15, 23, 34, 0.95) 0%,
@@ -432,9 +434,9 @@
 
     --realm-bg-canvas: #0b0906;
     --realm-bg-canvas-end: #120e0a;
-    --realm-bg-card: rgba(24, 18, 12, 0.82);
-    --realm-bg-card-hover: rgba(34, 26, 18, 0.9);
-    --realm-bg-card-interactive: rgba(30, 22, 15, 0.85);
+    --realm-bg-card: rgba(24, 18, 12, 0.96);
+    --realm-bg-card-hover: rgba(34, 26, 18, 0.98);
+    --realm-bg-card-interactive: rgba(30, 22, 15, 0.97);
     --realm-bg-card-hero: linear-gradient(
       135deg,
       rgba(24, 18, 12, 0.95) 0%,
@@ -529,9 +531,9 @@
 
     --realm-bg-canvas: #060911;
     --realm-bg-canvas-end: #0a0f1d;
-    --realm-bg-card: rgba(13, 20, 36, 0.8);
-    --realm-bg-card-hover: rgba(19, 30, 54, 0.9);
-    --realm-bg-card-interactive: rgba(16, 25, 45, 0.85);
+    --realm-bg-card: rgba(13, 20, 36, 0.96);
+    --realm-bg-card-hover: rgba(19, 30, 54, 0.98);
+    --realm-bg-card-interactive: rgba(16, 25, 45, 0.97);
     --realm-bg-card-hero: linear-gradient(
       135deg,
       rgba(13, 20, 36, 0.95) 0%,
@@ -627,9 +629,9 @@
 
     --realm-bg-canvas: #0b0910;
     --realm-bg-canvas-end: #120e1a;
-    --realm-bg-card: rgba(22, 17, 32, 0.82);
-    --realm-bg-card-hover: rgba(31, 24, 45, 0.9);
-    --realm-bg-card-interactive: rgba(27, 21, 39, 0.85);
+    --realm-bg-card: rgba(22, 17, 32, 0.96);
+    --realm-bg-card-hover: rgba(31, 24, 45, 0.98);
+    --realm-bg-card-interactive: rgba(27, 21, 39, 0.97);
     --realm-bg-card-hero: linear-gradient(
       135deg,
       rgba(22, 17, 32, 0.95) 0%,
@@ -750,7 +752,7 @@
 
     --realm-bg-canvas: color-mix(in oklab, var(--realm-forest-mist) 18%, #f6f2e9);
     --realm-bg-canvas-end: color-mix(in oklab, var(--realm-forest-mist) 26%, #ede7da);
-    --realm-bg-card: color-mix(in srgb, color-mix(in oklab, var(--realm-forest-mist) 10%, #fffdf8) 92%, transparent);
+    --realm-bg-card: color-mix(in srgb, color-mix(in oklab, var(--realm-forest-mist) 10%, #fffdf8) 98%, transparent);
     --realm-bg-card-hover: color-mix(in oklab, var(--realm-forest-mist) 32%, #fffdf8);
     --realm-bg-card-interactive: color-mix(in oklab, var(--realm-forest-mist) 16%, #fffdf8);
     --realm-bg-card-hero: linear-gradient(135deg, #fffdf8 0%, color-mix(in oklab, var(--realm-forest-mist) 20%, #fffdf8) 60%, color-mix(in oklab, var(--realm-gold-light) 30%, #fffdf8) 100%);
@@ -2469,6 +2471,75 @@ button.realm-save-pill:hover {
 }
 
 /* ==========================================================================
+   Module header (src/components/campaign/workspace/ModuleHeader.astro)
+   Octagon emblem with the area's icon, the name in the heading face and a
+   gold rule fading out from a small gem.
+   ========================================================================== */
+.realm-module-header {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.realm-module-header__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.realm-module-header__emblem {
+  --realm-emblem-clip: polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%);
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  background: var(--realm-border-gold);
+  color: var(--color-gold);
+  clip-path: var(--realm-emblem-clip);
+}
+
+.realm-module-header__emblem::before {
+  content: '';
+  position: absolute;
+  inset: 1.5px;
+  z-index: -1;
+  background: radial-gradient(circle at 50% 30%, var(--color-surface-hover), var(--color-surface-sunken));
+  clip-path: var(--realm-emblem-clip);
+}
+
+.realm-module-header__title {
+  font-family: var(--font-serif);
+  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 1.875rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  color: var(--color-heading);
+  overflow-wrap: anywhere;
+}
+
+/* Starts under the emblem and fades out to the right */
+.realm-module-header__rule {
+  position: relative;
+  height: 1px;
+  margin-left: 1.5rem;
+  background: linear-gradient(90deg, var(--realm-border-gold), transparent 85%);
+}
+
+.realm-module-header__rule-gem {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  background: var(--color-gold);
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+/* ==========================================================================
    Session sidebar (src/components/campaign/workspace/DmWidgetSidebar.astro)
    ========================================================================== */
 .realm-sidebar {
@@ -2493,12 +2564,60 @@ button.realm-save-pill:hover {
   display: none;
 }
 
-.realm-sidebar__toggle-icon {
-  transition: transform 200ms;
+/* Desktop: the head's button closes the panel; collapsed, the head gives way to the rail */
+.realm-sidebar__toggle-icon--phone,
+.realm-sidebar__rail {
+  display: none;
 }
 
-.realm-sidebar[data-collapsed="true"] .realm-sidebar__toggle-icon {
-  transform: rotate(180deg);
+.realm-sidebar[data-collapsed="true"] .realm-sidebar__head {
+  display: none;
+}
+
+/* Collapsed rail: one handle over the whole height, icon, the cockpit's name running down, dice */
+.realm-sidebar[data-collapsed="true"] .realm-sidebar__rail {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.875rem;
+  width: 100%;
+  padding: 0.875rem 0;
+  border: none;
+  background: transparent;
+  color: var(--realm-text-muted);
+  cursor: pointer;
+  transition: color 150ms, background-color 150ms;
+}
+
+.realm-sidebar__rail:hover,
+.realm-sidebar__rail:focus-visible {
+  color: var(--realm-text-primary);
+  background: var(--color-surface-hover);
+}
+
+.realm-sidebar__rail:focus-visible {
+  outline: 2px solid var(--color-line-strong);
+  outline-offset: -2px;
+}
+
+.realm-sidebar__rail-icon {
+  flex-shrink: 0;
+  font-size: 1rem;
+}
+
+.realm-sidebar__rail-icon--accent {
+  color: var(--color-accent);
+}
+
+.realm-sidebar__rail-label {
+  writing-mode: vertical-rl;
+  font-family: var(--font-serif);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
 /* Phone-only parts: menu button of the island, its group divider, the cockpit
@@ -2697,9 +2816,18 @@ button.realm-save-pill:hover {
     display: revert-layer;
   }
 
-  .realm-sidebar__toggle-icon,
-  .realm-sidebar[data-collapsed="true"] .realm-sidebar__toggle-icon {
-    transform: none;
+  /* Phones: the panel is an overlay with its head always shown; its button closes it (x) */
+  .realm-sidebar[data-collapsed="true"] .realm-sidebar__head {
+    display: flex;
+  }
+
+  .realm-sidebar__toggle-icon--panel,
+  .realm-sidebar[data-collapsed="true"] .realm-sidebar__rail {
+    display: none;
+  }
+
+  .realm-sidebar__toggle-icon--phone {
+    display: inline-flex;
   }
 
   /* Hexagon: the outer shape is the frame (focus ring when focused), ::before the face */

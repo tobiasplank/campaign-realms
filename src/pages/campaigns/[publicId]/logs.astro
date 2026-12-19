@@ -6,6 +6,7 @@
  * Details and character names are decrypted in the browser.
  */
 import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
+import ModuleHeader from '../../../components/campaign/workspace/ModuleHeader.astro';
 import CampaignLog from '../../../components/campaign/logs/CampaignLog';
 import { memberPage } from '../../../lib/campaignContent/pages';
 import { loadCampaignPlayers } from '../../../lib/characters/server';
@@ -25,11 +26,7 @@ const encounters = (page.workspace.modules || DEFAULT_CAMPAIGN_MODULES).encounte
 
 <CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('campaignLogs.pageTitle')}`} current="logs">
   <div class="space-y-6">
-    <header class="space-y-2">
-      <p class="text-2xs font-semibold uppercase tracking-wider text-gold">{campaign.title}</p>
-      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('campaignLogs.heading')}</h1>
-      <p class="max-w-3xl text-sm text-fg-secondary">{t(isDm ? 'campaignLogs.intro' : 'campaignLogs.introPlayer')}</p>
-    </header>
+    <ModuleHeader area="logs" title={t('campaignLogs.heading')} intro={t(isDm ? 'campaignLogs.intro' : 'campaignLogs.introPlayer')} />
     <CampaignLog
       client:only="react"
       lang={locale}

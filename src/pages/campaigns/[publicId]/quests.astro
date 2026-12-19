@@ -5,6 +5,7 @@
  * available when the quests module is on.
  */
 import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
+import ModuleHeader from '../../../components/campaign/workspace/ModuleHeader.astro';
 import QuestsApp from '../../../components/quests/QuestsApp';
 import { memberPage } from '../../../lib/campaignContent/pages';
 import { campaignPath } from '../../../lib/campaign/invites';
@@ -27,11 +28,7 @@ const [{ records }, sources] = await Promise.all([loadCampaignPlayers(page.supab
 
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('quests.pageTitle')} current="quests" width="wide">
   <div class="space-y-6">
-    <header class="space-y-2">
-      <p class="text-2xs font-semibold uppercase tracking-wider text-gold">{campaign.title}</p>
-      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('quests.title')}</h1>
-      <p class="max-w-3xl text-sm text-fg-secondary">{t('quests.intro')}</p>
-    </header>
+    <ModuleHeader area="quests" title={t('quests.title')} intro={t('quests.intro')} />
     <QuestsApp
       client:only="react"
       lang={locale}

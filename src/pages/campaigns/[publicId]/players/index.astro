@@ -7,6 +7,7 @@
  * the browser.
  */
 import CampaignAreaLayout from '../../../../layouts/CampaignAreaLayout.astro';
+import ModuleHeader from '../../../../components/campaign/workspace/ModuleHeader.astro';
 import PlayerManagement from '../../../../components/campaign/players/PlayerManagement';
 import { memberPage } from '../../../../lib/campaignContent/pages';
 import { isCampaignDm } from '../../../../lib/rbac';
@@ -24,11 +25,7 @@ const [{ members, records }, sources] = await Promise.all([loadCampaignPlayers(p
 
 <CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('players.pageTitle')}`} current="players" width="wide">
   <div class="space-y-6">
-    <header class="space-y-2">
-      <p class="text-2xs font-semibold uppercase tracking-wider text-gold">{campaign.title}</p>
-      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('players.heading')}</h1>
-      <p class="max-w-3xl text-sm text-fg-secondary">{t(isDm ? 'players.intro' : 'players.introPlayer')}</p>
-    </header>
+    <ModuleHeader area="players" title={t('players.heading')} intro={t(isDm ? 'players.intro' : 'players.introPlayer')} />
     <PlayerManagement
       client:only="react"
       lang={locale}

@@ -5,6 +5,7 @@
  * shared with them. Only available when the codex module is on.
  */
 import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
+import ModuleHeader from '../../../components/campaign/workspace/ModuleHeader.astro';
 import CodexApp from '../../../components/codex/CodexApp';
 import { memberPage } from '../../../lib/campaignContent/pages';
 import { campaignPath } from '../../../lib/campaign/invites';
@@ -26,11 +27,7 @@ const { records } = await loadCampaignPlayers(page.supabase, campaign.id);
 
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('codex.pageTitle')} current="codex">
   <div class="space-y-6">
-    <header class="space-y-2">
-      <p class="text-2xs font-semibold uppercase tracking-wider text-gold">{campaign.title}</p>
-      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('codex.title')}</h1>
-      <p class="max-w-3xl text-sm text-fg-secondary">{t('codex.intro')}</p>
-    </header>
+    <ModuleHeader area="codex" title={t('codex.title')} intro={t('codex.intro')} />
     <CodexApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} isDm={isDm} records={records} />
   </div>
 </CampaignAreaLayout>

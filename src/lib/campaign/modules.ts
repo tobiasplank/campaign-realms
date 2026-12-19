@@ -11,6 +11,22 @@ export type CampaignModuleId = keyof CampaignModules;
 /** Fixed campaign areas the ribbon links to (not modules) */
 export type RibbonArea = 'overview' | 'players' | 'logs' | 'codex' | 'encounters' | 'journal' | 'world' | 'planning' | 'quests' | 'shops' | 'content' | 'settings';
 
+/** Icon of each ribbon area; the module header of the area page shows the same one */
+export const RIBBON_AREA_ICONS: Record<RibbonArea, IconName> = {
+  overview: 'layout-dashboard',
+  players: 'users',
+  logs: 'scroll-text',
+  codex: 'book-open',
+  encounters: 'swords',
+  journal: 'notebook',
+  world: 'globe',
+  planning: 'list-checks',
+  quests: 'scroll-text',
+  shops: 'store',
+  content: 'book-open',
+  settings: 'settings',
+};
+
 export const DEFAULT_CAMPAIGN_MODULES: CampaignModules = {
   battlemaps: true,
   audio: true,

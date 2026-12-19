@@ -6,6 +6,7 @@
  * Only available when the shops module is on.
  */
 import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
+import ModuleHeader from '../../../components/campaign/workspace/ModuleHeader.astro';
 import ShopsApp from '../../../components/shops/ShopsApp';
 import { memberPage } from '../../../lib/campaignContent/pages';
 import { campaignPath } from '../../../lib/campaign/invites';
@@ -33,11 +34,7 @@ const ownRecords = own.filter((record) => record.campaignId === campaign.id && r
 
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('shops.pageTitle')} current="shops" width="wide">
   <div class="space-y-6">
-    <header class="space-y-2">
-      <p class="text-2xs font-semibold uppercase tracking-wider text-gold">{campaign.title}</p>
-      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('shops.title')}</h1>
-      <p class="max-w-3xl text-sm text-fg-secondary">{t(isDm ? 'shops.intro' : 'shops.introPlayer')}</p>
-    </header>
+    <ModuleHeader area="shops" title={t('shops.title')} intro={t(isDm ? 'shops.intro' : 'shops.introPlayer')} />
     <ShopsApp
       client:only="react"
       lang={locale}

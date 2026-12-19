@@ -12,7 +12,7 @@ export const de: TranslationDictionary = {
     register: "Registrieren",
     dashboard: "Dashboard",
     adminConsole: "Admin-Konsole",
-    campaignRole: "Kampagnen-Rolle",
+    campaignRole: "Kampagnenrolle",
     logout: "Abmelden",
   },
   footer: {

@@ -76,10 +76,11 @@ const roleText = campaignRole ? t(roleNameKey(campaignRole)) : null;
     <p class="text-sm font-serif font-bold text-fg truncate">{displayName}</p>
     {username && username !== displayName && <p class="text-xs text-fg-muted font-mono truncate">@{username}</p>}
 
+    <!-- Label above the chip: side by side, a long label (de: "Kampagnenrolle") pushed the chip out of the narrow menu -->
     {campaignRole && roleText && (
-      <div class="mt-2 pt-2 border-t border-line-subtle flex items-center justify-between gap-2">
+      <div class="mt-2 pt-2 border-t border-line-subtle flex flex-col items-start gap-1.5">
         <span class="text-2xs uppercase tracking-wider font-semibold text-fg-muted">{t('nav.campaignRole')}</span>
-        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-2xs font-medium bg-gold/10 text-gold border border-line-gold">
+        <span class="inline-flex max-w-full items-center gap-1 px-2 py-0.5 rounded-full text-2xs font-medium whitespace-nowrap bg-gold/10 text-gold border border-line-gold">
           <Icon name={CAMPAIGN_ROLE_ICONS[campaignRole]} />
           <span>{roleText}</span>
         </span>

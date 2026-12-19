@@ -1,0 +1,36 @@
+---
+/**
+ * ModuleHeader: head of a campaign area page (players, log, codex, quests …).
+ * The area's ribbon icon in an octagon emblem, its name and a short intro,
+ * closed by an ornamental rule. The campaign's title is not repeated here:
+ * the navbar already shows it.
+ *
+ * Slot: links or actions below the intro (e.g. "Past fights").
+ */
+import Icon from '../../base/Icon.astro';
+import { RIBBON_AREA_ICONS, type RibbonArea } from '../../../lib/campaign/modules';
+
+interface Props {
+  area: RibbonArea;
+  title: string;
+  intro?: string;
+}
+
+const { area, title, intro } = Astro.props;
+---
+
+<header class="realm-module-header">
+  <div class="realm-module-header__row">
+    <span class="realm-module-header__emblem" aria-hidden="true">
+      <Icon name={RIBBON_AREA_ICONS[area]} size="1.375rem" />
+    </span>
+    <div class="min-w-0 space-y-1.5">
+      <h1 class="realm-module-header__title">{title}</h1>
+      {intro && <p class="max-w-3xl text-sm text-fg-secondary">{intro}</p>}
+      <slot />
+    </div>
+  </div>
+  <div class="realm-module-header__rule" aria-hidden="true">
+    <span class="realm-module-header__rule-gem"></span>
+  </div>
+</header>

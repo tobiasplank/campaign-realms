@@ -77,9 +77,25 @@ const notesLabels = {
       data-label-expand={tr('expand')}
       class="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center text-fg-muted hover:text-fg hover:bg-surface-hover transition-colors"
     >
-      <Icon name="chevron-right" class="realm-sidebar__toggle-icon" />
+      <Icon name="panel-right-close" class="realm-sidebar__toggle-icon realm-sidebar__toggle-icon--panel" />
+      <Icon name="close" class="realm-sidebar__toggle-icon realm-sidebar__toggle-icon--phone" />
     </button>
   </div>
+
+  <!-- Collapsed (desktop): the whole rail is the handle, with the cockpit's name running down it -->
+  <button
+    id="dm-sidebar-rail"
+    type="button"
+    class="realm-sidebar__rail"
+    title={tr('expand')}
+    aria-label={tr('expand')}
+    aria-controls="dm-workspace-sidebar"
+    aria-expanded="false"
+  >
+    <Icon name="panel-right-open" class="realm-sidebar__rail-icon" />
+    <span class="realm-sidebar__rail-label">{tr('title')}</span>
+    <Icon name="dices" class="realm-sidebar__rail-icon realm-sidebar__rail-icon--accent" />
+  </button>
 
   <div class="realm-sidebar__content flex-1 flex flex-col overflow-y-auto">
     <!-- Planning folder of the running session (phase P, DM roles) -->
@@ -152,6 +168,7 @@ const notesLabels = {
   const sidebar = document.getElementById('dm-workspace-sidebar');
   const toggleBtn = document.getElementById('dm-sidebar-toggle');
   const fab = document.getElementById('dm-sidebar-fab');
+  const rail = document.getElementById('dm-sidebar-rail');
   const phone = window.matchMedia('(max-width: 39.99rem)');
 
   // 1. Collapse / expand (styled through data-collapsed, see .realm-sidebar in global.css)
@@ -191,9 +208,18 @@ const notesLabels = {
     };
     toggleBtn.addEventListener('click', () => {
       if (phone.matches) setMobileOpen(sidebar.dataset.mobileOpen !== 'true');
-      else setCollapsed(sidebar.dataset.collapsed !== 'true');
+      else {
+        const collapsing = sidebar.dataset.collapsed !== 'true';
+        setCollapsed(collapsing);
+        // The head (and this button) hides while collapsed: keep the focus on the rail that replaces it
+        if (collapsing) rail?.focus();
+      }
     });
     fab?.addEventListener('click', () => setMobileOpen(sidebar.dataset.mobileOpen !== 'true'));
+    rail?.addEventListener('click', () => {
+      setCollapsed(false);
+      toggleBtn.focus();
+    });
     // Phones show one view of the panel at a time (data-view, see .realm-cockpit-views)
     const switches = [...sidebar.querySelectorAll<HTMLButtonElement>('[data-cockpit-switch]')];
     const setView = (view: string) => {

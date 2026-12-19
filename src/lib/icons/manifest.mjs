@@ -90,6 +90,9 @@ export const ICON_MANIFEST = {
   'chevron-right': 'lucide:chevron-right',
   'chevron-down': 'lucide:chevron-down',
   'chevron-up': 'lucide:chevron-up',
+  // Collapse and expand of the session cockpit (side panel)
+  'panel-right-open': 'lucide:panel-right-open',
+  'panel-right-close': 'lucide:panel-right-close',
   'arrow-up': 'lucide:arrow-up',
   'arrow-down': 'lucide:arrow-down',
   'level-up': 'lucide:circle-arrow-up',
