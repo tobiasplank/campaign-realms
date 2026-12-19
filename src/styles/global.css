@@ -2473,7 +2473,7 @@ button.realm-save-pill:hover {
 /* ==========================================================================
    Module header (src/components/campaign/workspace/ModuleHeader.astro)
    Octagon emblem with the area's icon, the name in the heading face and a
-   gold rule fading out from a small gem.
+   gold rule fading out to both sides from a small gem in its middle.
    ========================================================================== */
 .realm-module-header {
   display: flex;
@@ -2521,18 +2521,17 @@ button.realm-save-pill:hover {
   overflow-wrap: anywhere;
 }
 
-/* Starts under the emblem and fades out to the right */
+/* Gem in the middle, the line fading out from it to both sides */
 .realm-module-header__rule {
   position: relative;
   height: 1px;
-  margin-left: 1.5rem;
-  background: linear-gradient(90deg, var(--realm-border-gold), transparent 85%);
+  background: linear-gradient(90deg, transparent, var(--realm-border-gold) 50%, transparent);
 }
 
 .realm-module-header__rule-gem {
   position: absolute;
   top: 50%;
-  left: 0;
+  left: 50%;
   width: 0.4375rem;
   height: 0.4375rem;
   background: var(--color-gold);
