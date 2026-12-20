@@ -7580,8 +7580,17 @@ body {
 }
 
 /* Theme texture on small elements: over their own background color */
-:root:not([data-frame="schlicht"]) :is(.realm-capsule, .realm-item-card, .realm-doll-slot, .realm-pack) {
+:root:not([data-frame="schlicht"]) :is(.realm-capsule, .realm-item-card, .realm-doll-slot, .realm-pack, .realm-tile:not(.realm-ruled-columns), .realm-save-pill, .realm-weapon-card, .realm-spell-card) {
   background-image: var(--realm-texture);
+}
+
+/* Layers of their own stay on top of the texture */
+:root:not([data-frame="schlicht"]) .realm-save-pill--proficient {
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--color-gold) 9%, transparent), transparent 60%), var(--realm-texture);
+}
+
+:root:not([data-frame="schlicht"]) .realm-medal__ring {
+  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--color-accent) 8%, transparent), transparent 70%), var(--realm-texture), var(--realm-bg-sunken);
 }
 
 :root:not([data-frame="schlicht"]) .realm-item-card:not([data-rarity='mundane']) {
