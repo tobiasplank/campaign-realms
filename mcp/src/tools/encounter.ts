@@ -20,6 +20,7 @@ import { isCampaignDm } from '../../../src/lib/rbac';
 import { loadRunningEncounter, type LoadedEncounter } from '../../../src/lib/encounters/client';
 import { playerView } from '../../../src/lib/encounters/conceal';
 import { describeEncounter } from '../../../src/lib/encounters/describe';
+import { formatMessage } from '../../../src/lib/ui/format';
 import { deriveState, type Combatant, type EncounterState } from '../../../src/lib/encounters/state';
 import { ENCOUNTER_DESCRIPTION_MAX, ENCOUNTER_NAME_MAX, ENCOUNTER_NOTES_MAX, ENCOUNTER_PARTICIPANTS_MAX, ENCOUNTER_TAG_MAX, ENCOUNTER_TAGS_MAX, PARTICIPANT_COUNT_MAX, PARTICIPANT_LABEL_MAX, parseEncounterPayload, participantKey, type EncounterPayload, type PreparedParticipant } from '../../../src/lib/encounters/prepared';
 import { savePreparedEncounter } from '../../../src/lib/encounters/sources';
@@ -78,7 +79,7 @@ function render(loaded: LoadedEncounter, dm: boolean, dictionary: TranslationDic
   const state = dm ? full : playerView(full);
   if (!loaded.encounter && loaded.ended) return endedText(state, loaded.ended.endedAt);
   const words: StateWords = { health: dictionary.encounters.run.health, conditions: dictionary.contentWizard.vocabulary.conditions };
-  const lines = describeEncounter(loaded.events, loaded.authority, dictionary.cockpitChat.encounter, words.health, dictionary.encounters.attack.outcomes, words.conditions, dictionary.rules.abilities).map((line) => line.text);
+  const lines = describeEncounter(loaded.events, loaded.authority, dictionary.cockpitChat.encounter, words.health, dictionary.encounters.attack.outcomes, words.conditions, dictionary.rules.abilities).map((line) => (line.kind === 'round' ? `${formatMessage(dictionary.cockpitChat.encounter.roundDivider, { round: line.round ?? 0 })}: ${line.text}` : line.text));
   return encounterStateText(state, lines.slice(-recent), dm, words);
 }
 

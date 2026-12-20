@@ -5458,6 +5458,7 @@ export const en = {
     emptyRolls: "No rolls yet. Rolls on character sheets and cast spells appear here.",
     emptyEncounter: "No encounter events yet.",
     encounter: {
+      roundDivider: "Round {round}",
       someone: "someone",
       start: "The encounter \"{title}\" begins.",
       join: "Joining: {names}.",
@@ -5466,7 +5467,7 @@ export const en = {
       init: "{name} rolls initiative {value}.",
       inits: "Initiative: {list}.",
       order: "The DM changed the turn order.",
-      turn: "Round {round}: {name}'s turn.",
+      turnOnly: "It's {name}'s turn.",
       health: "{name}: {state}.",
       reveal: "{name}: AC {ac}, HP {hp}/{hpMax}.",
       hide: "The values of {name} are hidden again.",
@@ -5518,6 +5519,10 @@ export const en = {
     sendFailed: "The roll counts, but it could not be shared in the campaign's dice stream.",
     byline: "{player} for {character}",
     unnamedCharacter: "a new character",
+    diceLabel: "Dice {dice}, dropped {dropped}",
+    scoresLabel: "Ability scores",
+    showDice: "Show the dice",
+    hideDice: "Hide the dice",
     occasions: {
       "ability-scores": "Ability scores",
       "starting-hit-points": "Hit points up to level {level}",

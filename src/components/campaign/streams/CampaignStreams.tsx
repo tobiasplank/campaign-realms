@@ -11,7 +11,8 @@ import { getTranslations, type Locale } from '../../../i18n';
 import { formatMessage } from '../../../lib/ui/format';
 import { useCampaignStreams } from '../cockpit/useCampaignStreams';
 import { openCockpit, type CockpitTab } from '../../../lib/ui/cockpit';
-import { rollLine } from './rollLine';
+import RollEntry from './RollEntry';
+import EncounterLineItem from './EncounterLineItem';
 
 interface CampaignStreamsProps {
   lang: Locale;
@@ -43,8 +44,7 @@ export default function CampaignStreams({ lang, userId, campaignId, encounters }
   const dictionary = getTranslations(lang);
   const t = dictionary.campaignStreams;
   const c = dictionary.cockpitChat;
-  const rollT = dictionary.rollStream;
-  const { identity, chat, rolls, encounterLines, failed } = useCampaignStreams(campaignId, userId, encounters, dictionary);
+  const { identity, chat, rolls, encounterLines, encounterCombatants, failed } = useCampaignStreams(campaignId, userId, encounters, dictionary);
   const time = new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit' });
 
   if (!identity) return null;
@@ -75,28 +75,17 @@ export default function CampaignStreams({ lang, userId, campaignId, encounters }
             ))}
           </StreamCard>
           <StreamCard title={t.rolls} icon="dices" tab="roll" seeAll={t.seeAll} seeAllLabel={seeAll(t.rolls)} empty={state(rolls, c.emptyRolls)}>
-            {(rolls ?? []).map((roll) => {
-              const line = rollLine(roll, dictionary);
-              return (
-                <li key={roll.id} className="space-y-0.5">
-                  <p className="flex items-baseline justify-between gap-2 text-2xs">
-                    <span className="truncate font-semibold text-fg-secondary">{formatMessage(rollT.byline, { player: roll.senderName || c.someone, character: roll.characterName || rollT.unnamedCharacter })}</span>
-                    {stamp(roll.createdAt)}
-                  </p>
-                  <p className="flex items-baseline justify-between gap-2 text-xs">
-                    <span className="min-w-0 text-fg-muted">{line.detail ? `${line.title} · ${line.detail}` : line.title}</span>
-                    {line.result !== null && <span className="shrink-0 font-semibold text-gold">{line.result}</span>}
-                  </p>
-                </li>
-              );
-            })}
+            {(rolls ?? []).map((roll) => (
+              <li key={roll.id}>
+                <RollEntry roll={roll} dictionary={dictionary} time={time} someone={c.someone} />
+              </li>
+            ))}
           </StreamCard>
           {encounters && (
             <StreamCard title={t.encounter} icon="swords" tab="encounter" seeAll={t.seeAll} seeAllLabel={seeAll(t.encounter)} empty={state(encounterLines, c.emptyEncounter)}>
               {[...encounterLines].reverse().map((line) => (
-                <li key={line.seq} className="flex items-baseline justify-between gap-2 text-xs">
-                  <span className="min-w-0 break-words text-fg-secondary">{line.text}</span>
-                  {stamp(line.createdAt)}
+                <li key={line.seq}>
+                  <EncounterLineItem line={line} combatants={encounterCombatants} time={time} roundLabel={c.encounter.roundDivider} />
                 </li>
               ))}
             </StreamCard>

@@ -5460,6 +5460,7 @@ export const de: TranslationDictionary = {
     emptyRolls: "Noch keine Würfe. Würfe auf Charakterbögen und gewirkte Zauber erscheinen hier.",
     emptyEncounter: "Noch keine Encounter-Ereignisse.",
     encounter: {
+      roundDivider: "Runde {round}",
       someone: "jemand",
       start: "Die Begegnung „{title}“ beginnt.",
       join: "Kommen dazu: {names}.",
@@ -5468,7 +5469,7 @@ export const de: TranslationDictionary = {
       init: "{name} würfelt Initiative {value}.",
       inits: "Initiative: {list}.",
       order: "Die Spielleitung hat die Reihenfolge geändert.",
-      turn: "Runde {round}: {name} ist am Zug.",
+      turnOnly: "{name} ist am Zug.",
       health: "{name}: {state}.",
       reveal: "{name}: RK {ac}, TP {hp}/{hpMax}.",
       hide: "Die Werte von {name} sind wieder verborgen.",
@@ -5520,6 +5521,10 @@ export const de: TranslationDictionary = {
     sendFailed: "Der Wurf zählt, konnte aber nicht im Würfel-Stream der Kampagne geteilt werden.",
     byline: "{player} für {character}",
     unnamedCharacter: "einen neuen Charakter",
+    diceLabel: "Würfel {dice}, gestrichen {dropped}",
+    scoresLabel: "Attributswerte",
+    showDice: "Einzelwürfe zeigen",
+    hideDice: "Einzelwürfe ausblenden",
     occasions: {
       "ability-scores": "Attributswerte",
       "starting-hit-points": "Trefferpunkte bis Stufe {level}",

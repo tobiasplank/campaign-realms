@@ -38,7 +38,7 @@ export interface LogTurn {
 export const LOG_FILTERS = ['all', 'mine', 'hp', 'open', 'hidden'] as const;
 export type LogFilter = (typeof LOG_FILTERS)[number];
 
-function symbolOf(record: AttackRecord): LogSymbol {
+export function symbolOf(record: AttackRecord): LogSymbol {
   if (record.kind === 'effect') return record.heals ? 'heal' : 'effect';
   if (record.kind === 'save') return record.condition ? 'condition' : 'save';
   if (record.level !== undefined) return 'spell';

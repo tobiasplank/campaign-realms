@@ -7,11 +7,28 @@ import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../ui/format';
 import { rolledTotal, type EncounterEvent, type PublicEvent } from './events';
 import { deriveState, type Authority } from './state';
+import { symbolOf, type LogSymbol } from './fightLog';
+
+/** The symbol of a line: an action's log symbol or a step of the fight */
+export type LineSymbol = LogSymbol | 'start' | 'end' | 'join' | 'leave' | 'initiative' | 'turn' | 'damage' | 'concentration' | 'death' | 'chase' | 'info';
+
+/** How a line's number reads: damage, healing, a critical hit, a miss, a success or a failure */
+export type LineTone = 'damage' | 'heal' | 'critical' | 'miss' | 'success' | 'failure' | 'neutral';
 
 export interface EventLine {
   seq: number;
   createdAt: string;
   text: string;
+  /** `round`: a new round starts (a divider); `milestone`: start, end, joins; `action`: everything else */
+  kind: 'round' | 'milestone' | 'action';
+  symbol: LineSymbol;
+  /** Who acts and whom it targets (pids), for their pictures */
+  actor?: string;
+  target?: string;
+  /** The number that matters, set apart from the text */
+  badge?: { value: string; tone: LineTone };
+  /** Round of a `round` line */
+  round?: number;
 }
 
 export function describeEncounter(
@@ -34,6 +51,7 @@ export function describeEncounter(
   // Opponents hidden until their first turn (G7) stay out of the lines until they are unveiled
   const concealed = new Set<string>();
   const lines: EventLine[] = [];
+  let shownRound = 0;
   for (const entry of [...events].sort((a, b) => a.seq - b.seq)) {
     if (entry.scope !== 'all' || !accepted.has(entry.seq)) continue;
     const event = entry.event as PublicEvent;
@@ -43,9 +61,95 @@ export function describeEncounter(
       names.set(event.pid, event.name);
     }
     const text = 'pid' in event && event.pid !== undefined && concealed.has(event.pid) ? null : line(event, entry.seq);
-    if (text) lines.push({ seq: entry.seq, createdAt: entry.createdAt, text });
+    if (text) lines.push({ seq: entry.seq, createdAt: entry.createdAt, text, ...meta(event, entry.seq) });
   }
   return lines;
+
+  /** Symbol, people and number of a line, beside its text */
+  function meta(event: PublicEvent, seq: number): Omit<EventLine, 'seq' | 'createdAt' | 'text'> {
+    const action = (symbol: LineSymbol, actor?: string, target?: string, badge?: EventLine['badge']) => ({ kind: 'action' as const, symbol, ...(actor !== undefined ? { actor } : {}), ...(target !== undefined ? { target } : {}), ...(badge ? { badge } : {}) });
+    const saveTotal = (item: { mode?: string; dice: number[]; mod: number }) => (item.mode === 'advantage' ? Math.max(...item.dice) : item.mode === 'disadvantage' ? Math.min(...item.dice) : item.dice[0]) + item.mod;
+    switch (event.t) {
+      case 'start':
+        return { kind: 'milestone', symbol: 'start' };
+      case 'end':
+        return { kind: 'milestone', symbol: 'end' };
+      case 'join':
+      case 'unveil':
+        return { kind: 'milestone', symbol: 'join' };
+      case 'leave':
+        return action('leave', event.pid);
+      case 'turn': {
+        // A divider only where a new round starts; other turns are plain lines
+        const fresh = event.round !== shownRound;
+        shownRound = event.round;
+        return fresh ? { kind: 'round', symbol: 'turn', actor: event.pid, round: event.round } : action('turn', event.pid);
+      }
+      case 'init':
+        return action('initiative', event.pid, undefined, { value: String(event.value), tone: 'neutral' });
+      case 'inits':
+      case 'order':
+        return action('initiative');
+      case 'health':
+        return action(event.state === 'defeated' ? 'death' : 'info', event.pid);
+      case 'reveal':
+      case 'hide':
+        return action('info', event.pid);
+      case 'pchp':
+        return action(event.change === 'damage' ? 'damage' : 'heal', event.pid, undefined, { value: event.change === 'damage' ? `−${event.amount}` : `+${event.amount}`, tone: event.change === 'damage' ? 'damage' : 'heal' });
+      case 'pcset':
+        return action('heal', event.pid, undefined, { value: String(event.hp), tone: 'neutral' });
+      case 'pcundo':
+        return action('info');
+      case 'attack': {
+        const record = attacks.get(seq);
+        return action(record ? symbolOf(record) : 'melee', event.pid, event.target, record ? { value: String(record.total), tone: record.critical ? 'critical' : 'neutral' } : undefined);
+      }
+      case 'saveact':
+        return action('save', event.pid, event.targets.length === 1 ? event.targets[0] : undefined);
+      case 'save':
+        return action('save', event.pid, undefined, { value: String(saveTotal(event)), tone: 'neutral' });
+      case 'effect':
+        return action(event.heal ? 'heal' : 'effect', event.pid, event.targets.length === 1 ? event.targets[0] : undefined);
+      case 'act':
+        return action(event.action, event.pid, event.target);
+      case 'roll':
+        return action('roll', event.pid, undefined, { value: String(rolledTotal(event.roll)), tone: 'neutral' });
+      case 'giveup':
+        return action('info', event.pid);
+      case 'resolve': {
+        const record = recordOf(event.attack, event.target);
+        if (!record) return action('info');
+        const none = event.outcome === 'miss' || event.outcome === 'none';
+        const healing = record.kind === 'effect' && record.heals;
+        return action(none ? 'info' : healing ? 'heal' : 'damage', record.pid, record.target, none ? { value: outcomes[event.outcome] ?? event.outcome, tone: 'miss' } : { value: healing ? `+${event.amount}` : `−${event.amount}`, tone: healing ? 'heal' : 'damage' });
+      }
+      case 'dmg': {
+        const record = recordOf(event.attack, event.target);
+        return action('damage', record?.pid, record?.target, { value: String(rolledTotal(event.damage)), tone: 'damage' });
+      }
+      case 'reroll':
+        return action('roll', event.pid);
+      case 'cond':
+        return action('condition', event.pid);
+      case 'conc':
+        return action('concentration', event.pid);
+      case 'concsave': {
+        const total = saveTotal(event);
+        return action('concentration', event.pid, undefined, { value: String(total), tone: total >= event.dc ? 'success' : 'failure' });
+      }
+      case 'deathsave':
+        return action('death', event.pid, undefined, { value: String(event.die), tone: event.die >= 10 ? 'success' : 'failure' });
+      case 'chase':
+      case 'chaseround':
+      case 'chaseoff':
+        return action('chase');
+      case 'move':
+        return action('chase', event.pid, undefined, { value: String(event.dice[0] + event.mod), tone: 'neutral' });
+      default:
+        return action('info');
+    }
+  }
 
   function line(event: PublicEvent, seq: number): string | null {
     switch (event.t) {
@@ -68,7 +172,7 @@ export function describeEncounter(
       case 'order':
         return t.order;
       case 'turn':
-        return formatMessage(t.turn, { round: event.round, name: name(event.pid) });
+        return formatMessage(t.turnOnly, { name: name(event.pid) });
       case 'health':
         return formatMessage(t.health, { name: name(event.pid), state: health[event.state] ?? event.state });
       case 'reveal':

@@ -77,8 +77,10 @@ describe('opponents hidden until their first turn (G7)', () => {
     expect(before.join(' ')).not.toContain('Wolf');
     expect(before).toContain('Joining: Bram, Guard.');
     expect(before).toContain('Initiative: Guard 3.');
-    const after = describeEncounter([...events, ev({ t: 'unveil', pid: 'w1', name: 'Wolf 1' }), ev({ t: 'turn', pid: 'w1', round: 1 })], authority, t, {}, {}).map((line) => line.text);
+    const lines = describeEncounter([...events, ev({ t: 'unveil', pid: 'w1', name: 'Wolf 1' }), ev({ t: 'turn', pid: 'w1', round: 1 })], authority, t, {}, {});
+    const after = lines.map((line) => line.text);
     expect(after).toContain('Wolf 1 shows up.');
-    expect(after.some((line) => line.includes('Wolf 1') && line.includes('Round 1'))).toBe(true);
+    // The first turn of a round is the round's divider
+    expect(lines.some((line) => line.kind === 'round' && line.round === 1 && line.actor === 'w1' && line.text.includes('Wolf 1'))).toBe(true);
   });
 });

@@ -11,6 +11,7 @@ import { loadChat, type ChatEntry } from '../../../lib/campaign/chat';
 import { loadRolls, type StreamRoll } from '../../../lib/campaign/rollStream';
 import { describeEncounter, type EventLine } from '../../../lib/encounters/describe';
 import { loadRunningEncounter, type LoadedEncounter } from '../../../lib/encounters/client';
+import { deriveState, type Combatant } from '../../../lib/encounters/state';
 import { onIdentityUnlocked } from '../../../lib/realtime/events';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 
@@ -23,6 +24,8 @@ export interface CampaignStreams {
   chat: ChatEntry[] | null;
   rolls: StreamRoll[] | null;
   encounterLines: EventLine[];
+  /** Combatants of the running encounter by pid, for the lines' pictures */
+  encounterCombatants: ReadonlyMap<string, Combatant>;
   failed: boolean;
   reload: () => void;
 }
@@ -81,5 +84,7 @@ export function useCampaignStreams(campaignId: string, userId: string, encounter
     [encounter, t.encounter, dictionary.encounters.run.health, dictionary.encounters.attack.outcomes, dictionary.contentWizard.vocabulary.conditions, dictionary.rules.abilities, dictionary.characters.sheet.actions],
   );
 
-  return { identity, chat, rolls, encounterLines, failed, reload };
+  const encounterCombatants = useMemo(() => new Map(encounter?.encounter ? deriveState(encounter.events, encounter.authority).combatants.map((item) => [item.pid, item] as const) : []), [encounter]);
+
+  return { identity, chat, rolls, encounterLines, encounterCombatants, failed, reload };
 }

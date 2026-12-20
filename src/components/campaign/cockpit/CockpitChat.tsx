@@ -12,9 +12,9 @@ import { getTranslations, type Locale } from '../../../i18n';
 import { CHAT_TEXT_MAX, sendChatMessage, type ChatEntry } from '../../../lib/campaign/chat';
 import type { StreamRoll } from '../../../lib/campaign/rollStream';
 import type { EventLine } from '../../../lib/encounters/describe';
-import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
-import { rollLine } from '../streams/rollLine';
+import RollEntry from '../streams/RollEntry';
+import EncounterLineItem from '../streams/EncounterLineItem';
 import { useCampaignStreams } from './useCampaignStreams';
 import { OPEN_COCKPIT_EVENT, cockpitTabOf, type CockpitTab } from '../../../lib/ui/cockpit';
 
@@ -34,8 +34,7 @@ type StreamItem =
 export default function CockpitChat({ lang, userId, campaignId, encounters }: CockpitChatProps) {
   const dictionary = getTranslations(lang);
   const t = dictionary.cockpitChat;
-  const rollT = dictionary.rollStream;
-  const { identity, chat, rolls, encounterLines, failed, reload } = useCampaignStreams(campaignId, userId, encounters, dictionary);
+  const { identity, chat, rolls, encounterLines, encounterCombatants, failed, reload } = useCampaignStreams(campaignId, userId, encounters, dictionary);
   const [tab, setTab] = useState<CockpitTab>('all');
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
@@ -107,12 +106,8 @@ export default function CockpitChat({ lang, userId, campaignId, encounters }: Co
             {shown.length === 0 && <li className="text-2xs text-fg-muted">{empty}</li>}
             {shown.map((item) =>
               item.kind === 'encounter' ? (
-                <li key={item.id} className="flex items-baseline gap-1.5 rounded-lg border border-line-subtle bg-surface-sunken px-2.5 py-1.5 text-xs">
-                  <Icon name="swords" className="shrink-0 self-center text-gold" />
-                  <span className="min-w-0 flex-1 break-words text-fg-secondary">{item.line.text}</span>
-                  <time className="shrink-0 text-2xs text-fg-faint" dateTime={item.at}>
-                    {time.format(new Date(item.at))}
-                  </time>
+                <li key={item.id}>
+                  <EncounterLineItem line={item.line} combatants={encounterCombatants} time={time} roundLabel={t.encounter.roundDivider} />
                 </li>
               ) : item.kind === 'chat' ? (
                 <li key={item.id} className={`rounded-lg border px-2.5 py-1.5 ${item.chat.senderId === userId ? 'border-line-accent bg-surface-hover' : 'border-line-subtle bg-surface'}`}>
@@ -125,25 +120,8 @@ export default function CockpitChat({ lang, userId, campaignId, encounters }: Co
                   <p className="whitespace-pre-wrap break-words text-xs text-fg">{item.chat.text}</p>
                 </li>
               ) : (
-                <li key={item.id} className="rounded-lg border border-line-subtle bg-surface-sunken px-2.5 py-1.5">
-                  <p className="flex items-baseline justify-between gap-2 text-2xs">
-                    <span className="flex min-w-0 items-center gap-1 truncate font-semibold text-fg-secondary">
-                      <Icon name="dices" className="shrink-0 text-accent" />
-                      <span className="truncate">{formatMessage(rollT.byline, { player: item.roll.senderName || t.someone, character: item.roll.characterName || rollT.unnamedCharacter })}</span>
-                    </span>
-                    <time className="shrink-0 text-fg-faint" dateTime={item.at}>
-                      {time.format(new Date(item.at))}
-                    </time>
-                  </p>
-                  {(() => {
-                    const line = rollLine(item.roll, dictionary);
-                    return (
-                      <p className="flex items-baseline justify-between gap-2 text-xs">
-                        <span className="text-fg-muted">{line.detail ? `${line.title} · ${line.detail}` : line.title}</span>
-                        {line.result !== null && <span className="shrink-0 font-semibold text-gold">{line.result}</span>}
-                      </p>
-                    );
-                  })()}
+                <li key={item.id}>
+                  <RollEntry roll={item.roll} dictionary={dictionary} time={time} someone={t.someone} />
                 </li>
               ),
             )}
