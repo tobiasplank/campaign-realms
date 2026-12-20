@@ -473,7 +473,7 @@ function View({
               />
             </>
           ) : (
-            <section className="p-5 rounded-xl border border-line bg-surface">
+            <section className="p-5 rounded-xl border border-line realm-surface">
               <p className="text-sm text-fg-muted">{dictionary.characterWizard.preview.empty}</p>
             </section>
           )}

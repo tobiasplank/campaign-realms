@@ -15,9 +15,11 @@ import OptionCard from '../base/OptionCard.astro';
 import SegmentedControl from '../base/SegmentedControl.astro';
 import {
   BODY_FONT_OPTIONS,
+  FRAME_OPTIONS,
   HEADING_FONT_OPTIONS,
   THEME_OPTIONS,
   THEME_SWATCH_TOKENS,
+  frameFor,
   resolveAppearance,
 } from '../../lib/appearance';
 import { messagesAttribute } from '../../lib/ui/pageMessages';
@@ -35,6 +37,8 @@ const ambientOptions = [
   { value: 'subtle', title: tr('glowSubtle'), description: tr('glowSubtleDesc') },
   { value: 'none', title: tr('glowDisabled'), description: tr('glowDisabledDesc') },
 ];
+
+const activeFrame = frameFor(appearance.theme, appearance.frames);
 
 const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, tr(theme.i18nKey)]));
 ---
@@ -111,6 +115,35 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
     </div>
   </Card>
 
+  <!-- 1b. Frame set of the active theme, each option with a live preview -->
+  <Card variant="default" shape="rounded" padding="md">
+    <div class="space-y-4">
+      <div>
+        <Heading tagName="h4" tagSize="h5" variant="gold" class="!mb-0.5">{tr('framesHeading')}</Heading>
+        <p class="text-xs text-fg-muted font-sans">{tr('framesDescription')}</p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" data-choice-group="frame">
+        {FRAME_OPTIONS.map((frame) => (
+          <OptionCard
+            value={frame.id}
+            title={tr(frame.i18nKey)}
+            description={tr(`${frame.i18nKey}Desc`)}
+            activeLabel={tr('activeBadge')}
+            checked={frame.id === activeFrame}
+          >
+            <span class="block pt-4 pb-3 px-5" data-frame-preview={frame.id} aria-hidden="true">
+              <span class="realm-frame realm-frame--standard block px-10 py-6 text-left">
+                <span class="block font-serif font-bold text-sm text-heading">{tr('framePreviewTitle')}</span>
+                <span class="block h-10"></span>
+              </span>
+            </span>
+          </OptionCard>
+        ))}
+      </div>
+    </div>
+  </Card>
+
   <!-- 2. Color mode -->
   <Card variant="default" shape="rounded" padding="md">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -164,7 +197,7 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
       <!-- Heading font -->
       <div class="space-y-2">
         <div>
-          <span class="text-xs font-serif font-semibold text-fg-secondary">{tr('headingFontLabel')}</span>
+          <span class="text-xs font-sans font-semibold text-fg-secondary">{tr('headingFontLabel')}</span>
           <p class="text-2xs text-fg-muted font-sans">{tr('headingFontDesc')}</p>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" data-choice-group="headingFont">
@@ -186,7 +219,7 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
       <!-- Body font -->
       <div class="pt-4 border-t border-line-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="space-y-0.5">
-          <span class="text-xs font-serif font-semibold text-fg-secondary">{tr('bodyFontLabel')}</span>
+          <span class="text-xs font-sans font-semibold text-fg-secondary">{tr('bodyFontLabel')}</span>
           <p class="text-2xs text-fg-muted font-sans">{tr('bodyFontDesc')}</p>
         </div>
         <SegmentedControl
@@ -218,7 +251,7 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
     <div class="space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="space-y-0.5">
-          <span class="text-xs font-serif font-semibold text-fg-secondary">{tr('densityLabel')}</span>
+          <span class="text-xs font-sans font-semibold text-fg-secondary">{tr('densityLabel')}</span>
           <p class="text-2xs text-fg-muted font-sans">{tr('densityDesc')}</p>
         </div>
         <SegmentedControl
@@ -253,8 +286,11 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
   import {
     APPEARANCE_COOKIE_MAX_AGE,
     APPEARANCE_FIELDS,
+    frameFor,
     normalizeAppearance,
+    withFrame,
     type AppearanceKey,
+    type FrameSet,
     type AppearanceSettings,
   } from '../../lib/appearance';
   import { showToast } from '../../lib/ui/toast';
@@ -281,6 +317,11 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
       const key = group.dataset.choiceGroup as AppearanceKey;
       if (key in state) setChoice(group, String(state[key]));
     });
+
+    // The frame set belongs to the active theme
+    const frameGroup = tab.querySelector<HTMLElement>('[data-choice-group="frame"]');
+    const showFrame = () => frameGroup && setChoice(frameGroup, frameFor(state.theme, state.frames));
+    showFrame();
 
     const messages = parseMessages(tab.dataset.messages) ?? {};
 
@@ -338,12 +379,17 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
         void saveLanguage(value);
         return;
       }
+      if (group === 'frame') {
+        apply('frames', withFrame(state.frames, state.theme, value as FrameSet));
+        return;
+      }
       if (!(group in APPEARANCE_FIELDS)) return;
       const validated = normalizeAppearance({ ...state, [group]: value });
       const key = group as AppearanceKey;
       apply(key, validated[key]);
 
       if (key === 'theme') {
+        showFrame();
         const message = themeChangedTemplate.replace('{theme}', themeLabels[value] ?? value);
         showToast(message);
       }

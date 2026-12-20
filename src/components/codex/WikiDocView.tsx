@@ -189,5 +189,5 @@ export default function WikiDocView(props: WikiDocViewProps) {
     }
   };
 
-  return <div className="realm-wiki-text">{props.doc.content.map(renderBlock)}</div>;
+  return <div className="realm-wiki-text realm-wiki-text--story">{props.doc.content.map(renderBlock)}</div>;
 }

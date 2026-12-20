@@ -575,7 +575,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
           }
         />
         {data.template && (
-          <div className="space-y-2 rounded-xl border border-line-subtle bg-surface p-4">
+          <div className="space-y-2 rounded-xl border border-line-subtle realm-surface p-4">
             <Checkbox
               checked={data.variant}
               onChange={(variant) => update({ variant })}

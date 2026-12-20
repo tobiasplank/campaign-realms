@@ -145,7 +145,7 @@ export default function ImageUploadField({
       </div>
 
       {value.url ? (
-        <div className="rounded-xl p-3 border border-line-accent bg-surface space-y-3">
+        <div className="rounded-xl p-3 border border-line-accent realm-surface space-y-3">
           <div className={`relative w-full rounded-lg overflow-hidden border border-line-subtle bg-surface-sunken ${aspectClass}`}>
             <img src={value.url} alt={labels.previewAlt} className="w-full h-full object-cover" style={cropUses ? cropStyle(value.crops?.[cropUses[0]]) : undefined} />
             {value.stats && (

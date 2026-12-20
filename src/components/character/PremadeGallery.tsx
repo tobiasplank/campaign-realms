@@ -77,7 +77,7 @@ export default function PremadeGallery({ lang, sources, premades, campaign }: Pr
       ) : (
         <ul className="grid gap-4 md:grid-cols-2">
           {entries.map((entry) => (
-            <li key={entry.premade.slug} className="flex flex-col gap-3 p-4 rounded-xl border border-line bg-surface">
+            <li key={entry.premade.slug} className="flex flex-col gap-3 p-4 rounded-xl border border-line realm-surface">
               <div>
                 <h2 className="font-serif font-bold text-lg text-fg">{entry.name}</h2>
                 <p className="text-xs text-fg-muted">{lineOf(entry)}</p>

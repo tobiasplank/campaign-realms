@@ -485,13 +485,13 @@ function Review({
       {(isDm || ownerIsDm || opened.approval) && (
         <div className="grid gap-4 lg:grid-cols-2">
           {ownerIsDm ? (
-            <section className="p-5 rounded-xl border border-line bg-surface space-y-3">
+            <section className="p-5 rounded-xl border border-line realm-surface space-y-3">
               <h2 className="font-serif font-bold text-heading">{dictionary.characters.approval.heading}</h2>
               <NoApprovalNeeded dictionary={dictionary} />
             </section>
           ) : (
             opened.approval && (
-              <section className="p-5 rounded-xl border border-line bg-surface space-y-3">
+              <section className="p-5 rounded-xl border border-line realm-surface space-y-3">
                 <h2 className="font-serif font-bold text-heading">{dictionary.characters.approval.heading}</h2>
                 <ApprovalLine state={opened.approval} dictionary={dictionary} lang={lang} />
                 {opened.approval.kind === 'changed' && (
@@ -511,7 +511,7 @@ function Review({
           )}
 
           {sheetValue && isDm && (
-            <section className="p-5 rounded-xl border border-line bg-surface space-y-3">
+            <section className="p-5 rounded-xl border border-line realm-surface space-y-3">
               <h2 className="font-serif font-bold text-heading">{t.rulesHeading}</h2>
               {needsApproval.length > 0 && (
                 <Alert tone="info">{formatMessage(t.needsApproval, { names: needsApproval.map((entry) => labels.text(entry.name)).join(', ') })}</Alert>
@@ -585,7 +585,7 @@ function Review({
           />
         </div>
       ) : (
-        <section className="p-5 rounded-xl border border-line bg-surface">
+        <section className="p-5 rounded-xl border border-line realm-surface">
           <p className="text-sm text-fg-muted">{t.sheetLocked}</p>
         </section>
       )}

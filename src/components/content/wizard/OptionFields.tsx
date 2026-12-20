@@ -110,7 +110,7 @@ export function FeatureListFields({ features, onChange, levelMode, grantLang, tr
       {features.length === 0 && <p className="text-xs text-fg-muted">{t.empty}</p>}
       <ol className="space-y-3">
         {features.map((feature, index) => (
-          <li key={index} className="space-y-3 rounded-xl border border-line-subtle bg-surface p-3">
+          <li key={index} className="space-y-3 rounded-xl border border-line-subtle realm-surface p-3">
             <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
               <TextField label={t.name} value={feature.name} onChange={(name) => set(index, { name })} maxLength={200} />
               {levelMode.type === 'single' && (

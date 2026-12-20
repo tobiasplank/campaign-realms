@@ -83,6 +83,29 @@ const T = {
   t33: 'reducedMotion()',
   t34: 'aus src/lib/ui/motion.ts.',
 };
+/** Sample texts of the frame and initial sections */
+const F = {
+  frames: 'Rahmen',
+  hero: 'Hero: Kampagne, Charakterkopf, Session-Start, Dialoge',
+  standard: 'Standard: Inseln der Module',
+  list: 'Liste: Inventar, Protokoll',
+  campaign: 'Kampagne',
+  campaignTitle: 'Der Fluch von Eisenfels',
+  campaignMeta: 'Session 12 · heute, 19:30 · 4 Spieler bereit',
+  start: 'Session starten',
+  questTitle: 'Die verstummte Glocke',
+  questText: 'Die Glocke von Halvar schweigt seit drei Nächten. Der Abt bittet die Gruppe, im Glockenturm nach dem Rechten zu sehen.',
+  questReward: 'Belohnung 50 GM',
+  initial: 'Initiale',
+  initialText:
+    'Seit drei Tagen fehlt jede Spur von Gundren. Auf der Triboar-Straße fand die Gruppe nur zwei tote Pferde, schwarze Pfeile mit Goblinfedern und eine leere Kartentasche. Irgendwo hinter den Hügeln wartet die Wellenecho-Höhle, und mit ihr die Schmiede der Zauber.',
+};
+const ITEMS: Array<[IconName, string, string]> = [
+  ['slot-weapon', 'Langschwert', '× 1'],
+  ['flask', 'Heiltrank', '× 3'],
+  ['backpack', 'Seil (15 m)', '× 1'],
+  ['coins', 'Goldmünzen', '× 42'],
+];
 ---
 
 <Layout title="Styleguide" footer={false} settingsModal={false}>
@@ -149,13 +172,51 @@ const T = {
       </div>
     </section>
 
+    <!-- Frames: the level is set by the module, the set comes from data-frame -->
+    <section class="space-y-6">
+      <h2 class="text-xl font-bold">{F.frames}</h2>
+      <p class="text-xs text-fg-muted">{F.hero}</p>
+      <div class="realm-frame realm-frame--hero px-6 py-10 sm:px-10 text-center space-y-3">
+        <p class="text-2xs font-semibold uppercase tracking-[0.18em] text-fg-muted">{F.campaign}</p>
+        <p class="font-serif text-3xl font-bold text-heading">{F.campaignTitle}</p>
+        <p class="text-sm text-fg-secondary">{F.campaignMeta}</p>
+        <div class="pt-2"><button type="button" class="realm-btn realm-btn--primary realm-btn--octagon realm-btn--md"><Icon name="circle-play" /> {F.start}</button></div>
+      </div>
+      <div class="grid gap-10 md:grid-cols-2 pt-4">
+        <div class="space-y-3">
+          <p class="text-xs text-fg-muted">{F.standard}</p>
+          <div class="realm-frame realm-frame--standard p-6 space-y-2">
+            <p class="font-serif text-lg font-bold text-heading">{F.questTitle}</p>
+            <p class="realm-narrative text-fg-secondary">{F.questText}</p>
+            <p class="text-xs text-fg-muted realm-num">{F.questReward}</p>
+          </div>
+        </div>
+        <div class="space-y-3">
+          <p class="text-xs text-fg-muted">{F.list}</p>
+          <ul class="realm-frame realm-frame--list realm-list-rule p-3 text-sm">
+            {ITEMS.map(([icon, name, qty]) => (
+              <li class="flex items-center gap-3 px-3 py-2"><span class="text-accent"><Icon name={icon} /></span><span class="flex-1">{name}</span><span class="realm-num text-fg-muted">{qty}</span></li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Initial -->
+    <section class="space-y-4">
+      <h2 class="text-xl font-bold">{F.initial}</h2>
+      <div class="realm-surface rounded-xl border border-line p-6">
+        <p class="realm-initial realm-narrative text-lg text-fg-secondary">{F.initialText}</p>
+      </div>
+    </section>
+
     <!-- Surfaces -->
     <section class="space-y-4">
       <h2 class="text-xl font-bold">{T.t18}</h2>
       <div class="grid gap-4 md:grid-cols-2">
         <div>
           <p class="text-xs text-fg-muted mb-2">{T.t19}</p>
-          <div class="bg-surface rounded-xl border border-line p-5 space-y-2">
+          <div class="realm-surface rounded-xl border border-line p-5 space-y-2">
             <p class="font-serif text-lg font-bold flex items-center gap-2"><Icon name="area-logs" class="text-gold" /> {T.t20}</p>
             <p class="realm-narrative text-fg-secondary">{T.t21}</p>
           </div>

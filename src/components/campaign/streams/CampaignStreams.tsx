@@ -25,7 +25,7 @@ interface CampaignStreamsProps {
 function StreamCard({ title, icon, tab, seeAll, seeAllLabel, empty, children }: { title: string; icon: IconName; tab: CockpitTab; seeAll: string; seeAllLabel: string; empty: string | null; children: ReactNode }) {
   const id = `stream-${tab}`;
   return (
-    <section className="realm-stream-card flex h-80 min-w-0 flex-col rounded-xl border border-line bg-surface" aria-labelledby={id}>
+    <section className="realm-stream-card flex h-80 min-w-0 flex-col rounded-xl border border-line realm-surface" aria-labelledby={id}>
       <header className="flex items-center justify-between gap-2 border-b border-line-subtle px-4 py-2.5">
         <h3 id={id} className="flex min-w-0 items-center gap-2 font-serif text-sm font-bold text-heading">
           <Icon name={icon} className="shrink-0 text-accent" />

@@ -32,8 +32,8 @@ const dialogId = `campaign-overview-${campaignId}`;
 ---
 
 <div class="@container w-full shrink-0 mb-6">
-  <div class="relative w-full rounded-2xl overflow-hidden border border-line bg-surface shadow-xl">
-    <div class="relative w-full aspect-[8/1] overflow-hidden">
+  <div class="realm-frame realm-frame--hero w-full shadow-xl">
+    <div class="realm-frame__media relative aspect-[8/1]">
       {imageUrl ? (
         <img src={imageUrl} alt="" style={cropFrameStyleAttribute(crop)} class="@xl:brightness-[0.55]" />
       ) : (
@@ -43,7 +43,7 @@ const dialogId = `campaign-overview-${campaignId}`;
     </div>
 
     <!-- Wide: the title sits on the strip (same 8:1 box, laid over it) -->
-    <div class="relative px-5 pt-4 @xl:absolute @xl:inset-x-0 @xl:top-0 @xl:aspect-[8/1] @xl:flex @xl:items-end @xl:px-6 @xl:pt-0 @xl:pb-3 pointer-events-none">
+    <div class="relative px-5 pt-4 @xl:absolute @xl:inset-x-[var(--realm-frame-inset,0px)] @xl:top-[var(--realm-frame-inset,0px)] @xl:aspect-[8/1] @xl:flex @xl:items-end @xl:px-6 @xl:pt-0 @xl:pb-3 pointer-events-none">
       <h2 class="min-w-0 break-words @xl:truncate text-2xl @3xl:text-3xl font-serif font-bold tracking-wide text-heading">{title}</h2>
     </div>
 

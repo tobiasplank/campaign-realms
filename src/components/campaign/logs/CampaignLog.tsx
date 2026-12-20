@@ -196,7 +196,7 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
 
   return (
     <div className="space-y-6">
-      <section aria-label={t.filtersLabel} className="space-y-4 rounded-xl border border-line bg-surface p-4">
+      <section aria-label={t.filtersLabel} className="space-y-4 rounded-xl border border-line realm-surface p-4">
         <div className="grid gap-4 lg:grid-cols-[auto_1fr]">
           <fieldset className="space-y-2">
             <legend className="text-xs font-semibold text-fg-secondary">{t.severityLabel}</legend>

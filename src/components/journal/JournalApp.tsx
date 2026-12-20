@@ -462,7 +462,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
                 {filteredEntries.map((entry) => (
                   <li key={entry.id} id={`journal-entry-${entry.id}`} className="scroll-mt-24">
                     {editing?.kind === 'party' && editing.entry?.id === entry.id ? null : (
-                      <article className="space-y-3 rounded-xl border border-line bg-surface p-5">
+                      <article className="space-y-3 rounded-xl border border-line realm-surface p-5">
                         <header className="space-y-1">
                           <h3 className="font-serif text-lg font-semibold text-heading">{entry.payload.title}</h3>
                           <p className="flex flex-wrap gap-x-3 gap-y-1 text-2xs text-fg-muted">
@@ -536,7 +536,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
                     <li key={entry.id}>{form}</li>
                   ) : (
                     <li key={entry.id}>
-                      <article className="space-y-3 rounded-xl border border-line bg-surface p-5">
+                      <article className="space-y-3 rounded-xl border border-line realm-surface p-5">
                         <header className="space-y-1">
                           {entry.payload.title && <h3 className="font-serif text-lg font-semibold text-heading">{entry.payload.title}</h3>}
                           <p className="flex flex-wrap gap-x-3 gap-y-1 text-2xs text-fg-muted">
@@ -587,7 +587,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
                 const count = entries.filter((entry) => entry.payload.sessionId === session.id).length;
                 const editingReport = editing?.kind === 'report' && editing.sessionId === session.id;
                 return (
-                  <li key={session.id} className="space-y-3 rounded-xl border border-line bg-surface p-5">
+                  <li key={session.id} className="space-y-3 rounded-xl border border-line realm-surface p-5">
                     <header className="flex flex-wrap items-center gap-2">
                       <h3 className="font-serif text-lg font-semibold text-heading">{formatMessage(t.filters.session, { date: dayFormat.format(new Date(session.startedAt)) })}</h3>
                       {!session.endedAt && <Tag variant="success">{t.sessions.running}</Tag>}
@@ -758,7 +758,7 @@ function EntryForm(props: {
 
   return (
     <form
-      className="space-y-4 rounded-xl border border-line-accent bg-surface p-5"
+      className="space-y-4 rounded-xl border border-line-accent realm-surface p-5"
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
@@ -916,7 +916,7 @@ function DmPanel(props: { t: Labels; campaignId: string; state: JournalState; me
   };
 
   return (
-    <section className="grid gap-6 rounded-xl border border-line bg-surface p-5 md:grid-cols-2">
+    <section className="grid gap-6 rounded-xl border border-line realm-surface p-5 md:grid-cols-2">
       <div className="space-y-2">
         <h2 className="font-serif text-lg font-semibold text-heading">{t.settings.title}</h2>
         <p className="text-xs text-fg-secondary">{t.settings.authors}</p>

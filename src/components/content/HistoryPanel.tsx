@@ -84,7 +84,7 @@ export default function HistoryPanel({ campaignId, handle, current, keys, identi
   const valueText = (value: FieldValue | undefined) => fieldText(value) || t.emptyValue;
 
   return (
-    <section className="space-y-3 rounded-xl border border-line-subtle bg-surface p-4" aria-label={t.open}>
+    <section className="space-y-3 rounded-xl border border-line-subtle realm-surface p-4" aria-label={t.open}>
       <p className="text-2xs text-fg-faint">{formatMessage(t.limit, { count: KEPT_REVISIONS })}</p>
       {message && <Alert tone={message.tone}>{message.text}</Alert>}
       {state.kind === 'loading' && (

@@ -28,7 +28,7 @@ export default function CollectionManager({ dictionary, index, changeIndex }: Co
   };
 
   return (
-    <details className="rounded-xl border border-line-subtle bg-surface px-4 py-3">
+    <details className="rounded-xl border border-line-subtle realm-surface px-4 py-3">
       <summary className="cursor-pointer text-sm font-semibold text-heading">
         {t.heading} ({index.collections.length})
       </summary>

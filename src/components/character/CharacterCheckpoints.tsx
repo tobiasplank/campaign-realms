@@ -251,7 +251,7 @@ function Checkpoints({
         ) : (
           <>
             {opened.unreadable && <Alert tone="warning">{t.unreadable}</Alert>}
-            <header className="flex items-center gap-5 p-5 rounded-xl border border-line bg-surface">
+            <header className="flex items-center gap-5 p-5 rounded-xl border border-line realm-surface">
               <PortraitImage portrait={opened.card?.portrait ?? null} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="w-20 h-20 shrink-0" />
               <div className="min-w-0 space-y-1">
                 <h1 className="font-serif text-2xl font-bold text-heading truncate">{name}</h1>
@@ -317,7 +317,7 @@ function Checkpoints({
           <li key={entry.id}>
             <button
               type="button"
-              className="flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-left transition-colors hover:bg-surface-hover"
+              className="flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border border-line realm-surface px-4 py-3 text-left transition-colors hover:bg-surface-hover"
               onClick={() => select(entry.id)}
             >
               <span className="min-w-0 space-y-0.5">

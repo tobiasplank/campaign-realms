@@ -77,7 +77,7 @@ export default function RestChoicesPanel({ rest, build, state, onChange, onClose
   };
 
   return (
-    <section ref={section} className="p-4 rounded-xl border border-line-accent bg-surface space-y-5" aria-labelledby="rest-choices-heading">
+    <section ref={section} className="p-4 rounded-xl border border-line-accent realm-surface space-y-5" aria-labelledby="rest-choices-heading">
       <header className="space-y-1">
         <h2 id="rest-choices-heading" className="font-serif text-lg font-bold text-heading">
           {text.title}

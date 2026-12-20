@@ -11,6 +11,7 @@
     "preview": "NODE_OPTIONS='--require ./scripts/node-compat.cjs' astro preview",
     "astro": "NODE_OPTIONS='--require ./scripts/node-compat.cjs' astro",
     "icons": "node scripts/generate-icons.mjs",
+    "frames": "node scripts/generate-frames.mjs",
     "db:types": "scripts/gen-types.sh",
     "srd:build": "node scripts/srd/build.mjs",
     "srd:check": "node scripts/srd/check.mjs",

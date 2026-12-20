@@ -101,7 +101,7 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
   );
 
   return (
-    <section aria-labelledby="encounter-summary-title" className="realm-encounter-summary space-y-5 rounded-xl border border-line-gold bg-surface p-4 sm:p-6" data-result={summary.result ?? 'none'}>
+    <section aria-labelledby="encounter-summary-title" className="realm-encounter-summary space-y-5 rounded-xl border border-line-gold realm-surface p-4 sm:p-6" data-result={summary.result ?? 'none'}>
       <header className="flex items-start gap-3">
         <span className="realm-encounter-summary__seal" aria-hidden="true">
           <Icon name={icon} />

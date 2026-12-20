@@ -835,7 +835,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
   const detailItem = detail ? state.combatants.find((item) => item.pid === detail) : undefined;
 
   const card = (
-    <section className="space-y-4 rounded-xl border border-line-accent bg-surface p-3 sm:p-5" aria-labelledby="running-encounter">
+    <section className="space-y-4 rounded-xl border border-line-accent realm-surface p-3 sm:p-5" aria-labelledby="running-encounter">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <h2 id="running-encounter" className="flex items-center gap-2 font-serif text-xl font-semibold text-heading">

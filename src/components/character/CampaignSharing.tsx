@@ -146,7 +146,7 @@ export default function CampaignSharing({ record, identity, campaign, beforeChan
   ];
 
   return (
-    <section className="p-5 rounded-xl border border-line bg-surface space-y-4">
+    <section className="p-5 rounded-xl border border-line realm-surface space-y-4">
       <div className="space-y-1">
         <h2 className="flex items-center gap-2 font-serif font-bold text-heading">
           <Icon name="users" className="text-accent" />

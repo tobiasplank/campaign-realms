@@ -40,7 +40,7 @@ export default function RemovedTab({ workspace, removed }: RemovedTabProps) {
   };
 
   if (removed.length === 0) {
-    return <p className="rounded-xl border border-line-subtle bg-surface px-4 py-6 text-center text-sm text-fg-muted">{t.removedEmpty}</p>;
+    return <p className="rounded-xl border border-line-subtle realm-surface px-4 py-6 text-center text-sm text-fg-muted">{t.removedEmpty}</p>;
   }
 
   return (
@@ -59,7 +59,7 @@ export default function RemovedTab({ workspace, removed }: RemovedTabProps) {
         </Button>
       </div>
       {error && <Alert tone="danger">{t.actionFailed}</Alert>}
-      <ul className="divide-y divide-line-subtle overflow-hidden rounded-xl border border-line bg-surface">
+      <ul className="divide-y divide-line-subtle overflow-hidden rounded-xl border border-line realm-surface">
         {sorted.map((entry) => {
           const key = srdKey(entry.kind, entry.slug);
           return (

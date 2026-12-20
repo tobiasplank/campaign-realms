@@ -31,7 +31,7 @@ export function CharacterHeader({
   aside?: ReactNode;
 }) {
   return (
-    <header className="flex flex-col sm:flex-row sm:items-center gap-5 p-5 rounded-xl border border-line bg-surface">
+    <header className="flex flex-col sm:flex-row sm:items-center gap-5 p-5 rounded-xl border border-line realm-surface">
       {portrait}
       <div className="min-w-0 flex-1 space-y-1">
         <h1 className="font-serif text-2xl font-bold text-heading truncate">{name}</h1>

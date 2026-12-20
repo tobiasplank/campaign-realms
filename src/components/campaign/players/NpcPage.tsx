@@ -237,7 +237,7 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
 
       <div {...tabPanelProps(TAB_PREFIX, 'inventory', activeTab === 'inventory')}>
         {activeTab === 'inventory' && (
-          <div className="space-y-4 rounded-xl border border-line bg-surface p-5">
+          <div className="space-y-4 rounded-xl border border-line realm-surface p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-fg-muted max-w-2xl">{isDm ? t.inventoryIntro : t.inventoryIntroPlayer}</p>
               {isDm && (
@@ -325,7 +325,7 @@ function ProfileForm({
 
   return (
     <form
-      className="space-y-4 rounded-xl border border-line bg-surface p-5"
+      className="space-y-4 rounded-xl border border-line realm-surface p-5"
       onSubmit={(event) => {
         event.preventDefault();
         void save();

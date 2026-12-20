@@ -178,7 +178,7 @@ export default function CampaignNpcs({ lang, userId, campaignId, campaignPublicI
   const visible = rows?.slice(0, fit) ?? [];
 
   return (
-    <section ref={panel} className="realm-npc-panel flex h-full flex-col gap-4 rounded-2xl border border-line bg-surface p-5">
+    <section ref={panel} className="realm-npc-panel flex h-full flex-col gap-4 realm-frame realm-frame--standard p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <h3 className="flex items-center gap-2 font-serif font-bold text-heading">

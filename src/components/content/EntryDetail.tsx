@@ -198,7 +198,7 @@ function CommonerDetail({
         </div>
       )}
       {gm && gmSource && (
-        <div className="space-y-3 rounded-xl border border-line-gold bg-surface p-4">
+        <div className="space-y-3 rounded-xl border border-line-gold realm-surface p-4">
           <p className="text-xs font-semibold text-gold">{dictionary.contentWizard.steps.gm}</p>
           {block(t.motives, text(gm.motives))}
           {block(t.secrets, text(gm.secrets))}

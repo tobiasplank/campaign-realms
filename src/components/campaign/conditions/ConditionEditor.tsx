@@ -244,7 +244,7 @@ function Editor({ campaignId, identity, dictionary }: { campaignId: string; iden
 
       {draft.mode !== 'off' && (
         <>
-          <div className="overflow-x-auto rounded-xl border border-line-subtle bg-surface">
+          <div className="overflow-x-auto rounded-xl border border-line-subtle realm-surface">
             <table className="w-full text-sm">
               <caption className="sr-only">{t.tableCaption}</caption>
               <thead className="text-left text-xs text-fg-muted">
@@ -384,7 +384,7 @@ function Editor({ campaignId, identity, dictionary }: { campaignId: string; iden
             hint={t.wearHints[draft.wear]}
             className="max-w-md"
           />
-          <fieldset className="space-y-3 rounded-xl border border-line-subtle bg-surface p-4">
+          <fieldset className="space-y-3 rounded-xl border border-line-subtle realm-surface p-4">
             <legend className="px-1 text-sm font-medium text-fg">{t.repairRules}</legend>
             <Toggle label={t.repairTools} description={t.repairToolsHint} checked={repair.tools} onChange={(tools) => update({ repair: { ...repair, tools } })} />
             <Toggle label={t.repairSpells} description={t.repairSpellsHint} checked={repair.spells} onChange={(spells) => update({ repair: { ...repair, spells } })} />

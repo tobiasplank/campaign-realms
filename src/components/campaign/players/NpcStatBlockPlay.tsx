@@ -145,7 +145,7 @@ export default function NpcStatBlockPlay({ name, sheet, state: opened, stateDama
   const hasSections = MONSTER_SECTIONS.some((section) => (data.sections[section]?.entries.length ?? 0) > 0);
 
   return (
-    <article className="rounded-xl border border-line bg-surface p-5 space-y-5" aria-label={name}>
+    <article className="rounded-xl border border-line realm-surface p-5 space-y-5" aria-label={name}>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="font-serif text-lg font-bold text-heading">{text(sheet.name)}</h2>

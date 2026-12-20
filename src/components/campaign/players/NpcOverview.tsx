@@ -271,7 +271,7 @@ export default function NpcOverview({ campaignId, campaignPublicId, lang, isDm, 
       ) : rows && rows.length === 0 ? (
         <p className="text-sm text-fg-muted">{isDm ? t.empty : t.emptyPlayer}</p>
       ) : !shown || shown.length === 0 ? null : view === 'table' ? (
-        <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+        <div className="overflow-x-auto rounded-xl border border-line realm-surface">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-fg-muted whitespace-nowrap">
@@ -315,7 +315,7 @@ export default function NpcOverview({ campaignId, campaignPublicId, lang, isDm, 
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {shown.map((row) => (
-            <li key={row.record.id} className="rounded-xl border border-line bg-surface p-4 space-y-3">
+            <li key={row.record.id} className="rounded-xl border border-line realm-surface p-4 space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 space-y-0.5">
                   <p className="font-semibold text-fg truncate">{nameLink(row)}</p>
@@ -378,7 +378,7 @@ function CreateForm({
 
   return (
     <form
-      className="space-y-4 rounded-xl border border-line-accent bg-surface p-5"
+      className="space-y-4 rounded-xl border border-line-accent realm-surface p-5"
       onSubmit={(event) => {
         event.preventDefault();
         void submit();

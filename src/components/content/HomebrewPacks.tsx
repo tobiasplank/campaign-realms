@@ -41,7 +41,7 @@ export default function HomebrewPacks({ workspace, onAdded }: { workspace: Conte
         </h2>
         <p className="max-w-3xl text-xs text-fg-muted">{t.intro}</p>
       </div>
-      <div className="flex flex-wrap items-start gap-3 rounded-xl border border-line-subtle bg-surface p-4">
+      <div className="flex flex-wrap items-start gap-3 rounded-xl border border-line-subtle realm-surface p-4">
         <Icon name="wrench" className="mt-0.5 shrink-0 text-gold" />
         <div className="min-w-0 flex-1 space-y-1">
           <p className="font-semibold text-fg">{t.materials}</p>

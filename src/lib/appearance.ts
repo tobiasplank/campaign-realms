@@ -271,6 +271,14 @@ export const HEADING_FONT_OPTIONS: FontOption<HeadingFontSetting>[] = [
   { id: 'inter', familyToken: '--realm-font-family-inter', i18nKey: 'fontInter' },
 ];
 
+export interface FrameOption {
+  id: FrameSet;
+  /** i18n key below settings.appearance, e.g. "frameRanken" */
+  i18nKey: string;
+}
+
+export const FRAME_OPTIONS: FrameOption[] = FRAME_SETS.map((id) => ({ id, i18nKey: `frame${id[0].toUpperCase()}${id.slice(1)}` }));
+
 export const BODY_FONT_OPTIONS: FontOption<BodyFontSetting>[] = [
   { id: 'inter', familyToken: '--realm-font-family-inter', i18nKey: 'fontInter' },
   { id: 'system', familyToken: '--realm-font-family-system', i18nKey: 'fontSystem' },

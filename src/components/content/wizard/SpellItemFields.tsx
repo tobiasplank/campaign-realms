@@ -184,7 +184,7 @@ export function ItemBasicsFields({ form, onChange, dictionary, spells = [], base
       {form.itemKind === 'gear' && <ItemUseFields form={form} onChange={onChange} dictionary={dictionary} />}
       <Toggle checked={form.magic} onChange={(magic) => onChange({ magic })} label={t.magic} />
       {form.magic && (
-        <div className="space-y-4 rounded-xl border border-line-subtle bg-surface p-4">
+        <div className="space-y-4 rounded-xl border border-line-subtle realm-surface p-4">
           <SelectField label={t.rarity} value={form.rarity} options={ITEM_RARITIES.map((rarity) => ({ value: rarity, label: vocabulary.rarities[rarity] }))} onChange={(rarity) => onChange({ rarity })} />
           <Checkbox checked={form.attunement} onChange={(attunement) => onChange({ attunement })} label={t.attunement} />
           {form.attunement && (
@@ -360,7 +360,7 @@ function ItemUseFields({ form, onChange, dictionary }: ItemFieldsProps) {
   const conditions = dictionary.itemConditions;
   const toggleSlot = (slot: ItemSlot, on: boolean) => onChange({ useSlots: on ? ITEM_SLOTS.filter((other) => other === slot || form.useSlots.includes(other)) : form.useSlots.filter((other) => other !== slot) });
   return (
-    <div className="space-y-4 rounded-xl border border-line-subtle bg-surface p-4">
+    <div className="space-y-4 rounded-xl border border-line-subtle realm-surface p-4">
       <SelectField label={t.kind} value={form.useKind} hint={t.kinds[form.useKind].hint} options={ITEM_USE_KINDS.map((kind) => ({ value: kind, label: t.kinds[kind].label }))} onChange={(useKind) => onChange({ useKind })} />
       {form.useKind === 'consume' && (
         <div className="grid gap-4 sm:grid-cols-2">

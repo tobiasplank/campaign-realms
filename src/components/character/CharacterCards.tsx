@@ -123,7 +123,7 @@ function CharacterCard({
   const canAssign = !record.campaignId && !record.rekeyRequired && record.status === 'complete' && state.kind === 'ready';
 
   return (
-    <article className="relative flex flex-col gap-3 p-4 rounded-xl border border-line bg-surface hover:border-line-accent transition-colors">
+    <article className="relative flex flex-col gap-3 p-4 rounded-xl border border-line realm-surface hover:border-line-accent transition-colors">
       <div className="flex items-start gap-3">
         <PortraitImage portrait={card?.portrait ?? null} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="w-14 h-14 shrink-0" />
         <div className="min-w-0 flex-1">

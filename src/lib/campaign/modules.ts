@@ -27,6 +27,25 @@ export const RIBBON_AREA_ICONS: Record<RibbonArea, IconName> = {
   settings: 'settings',
 };
 
+/**
+ * Thematic icon of each area (own icons, src/lib/icons/custom.mjs), shown in
+ * the medallion of the area's module header (plan 20261219, phase 5).
+ */
+export const AREA_EMBLEMS: Record<RibbonArea, IconName> = {
+  overview: 'area-overview',
+  players: 'area-players',
+  logs: 'area-logs',
+  codex: 'area-codex',
+  encounters: 'area-encounters',
+  journal: 'area-journal',
+  world: 'area-world',
+  planning: 'area-planning',
+  quests: 'area-quests',
+  shops: 'area-shops',
+  content: 'area-content',
+  settings: 'area-settings',
+};
+
 export const DEFAULT_CAMPAIGN_MODULES: CampaignModules = {
   battlemaps: true,
   audio: true,

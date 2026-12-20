@@ -125,7 +125,7 @@ export default function NotesTab({ workspace }: { workspace: ContentWorkspace })
 
       {draft && (
         <form
-          className="space-y-4 rounded-xl border border-line-accent bg-surface p-4"
+          className="space-y-4 rounded-xl border border-line-accent realm-surface p-4"
           onSubmit={(event) => {
             event.preventDefault();
             void save();
@@ -164,11 +164,11 @@ export default function NotesTab({ workspace }: { workspace: ContentWorkspace })
       )}
 
       {notes.length === 0 && !draft ? (
-        <p className="rounded-xl border border-line-subtle bg-surface px-4 py-6 text-center text-sm text-fg-muted">{t.empty}</p>
+        <p className="rounded-xl border border-line-subtle realm-surface px-4 py-6 text-center text-sm text-fg-muted">{t.empty}</p>
       ) : (
         <ul className="space-y-3">
           {notes.map((note) => (
-            <li key={note.id} className="space-y-2 rounded-xl border border-line bg-surface p-4">
+            <li key={note.id} className="space-y-2 rounded-xl border border-line realm-surface p-4">
               <div className="flex flex-wrap items-center gap-3">
                 <h3 className="min-w-0 flex-1 font-serif text-base font-semibold text-heading">{text(note.payload.name)}</h3>
                 <Tag variant={note.visibility === 'party' ? 'primary' : 'gold'}>{shared.visibility[note.visibility]}</Tag>

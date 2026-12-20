@@ -173,7 +173,7 @@ export default function CharacterOverview({ characters: all, without, onManageMe
 
   const listOf = (characters: OverviewCharacter[]) =>
     view === 'table' ? (
-        <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+        <div className="overflow-x-auto rounded-xl border border-line realm-surface">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-fg-muted whitespace-nowrap">
@@ -220,7 +220,7 @@ export default function CharacterOverview({ characters: all, without, onManageMe
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {characters.map((character) => (
-            <li key={character.id} className="rounded-xl border border-line bg-surface p-4 space-y-3">
+            <li key={character.id} className="rounded-xl border border-line realm-surface p-4 space-y-3">
               <div className="flex items-start gap-3">
                 <PortraitImage portrait={character.portrait} alt={nameOf(character)} className="w-14 h-14 shrink-0" />
                 <div className="min-w-0 flex-1 space-y-0.5">
@@ -288,7 +288,7 @@ export default function CharacterOverview({ characters: all, without, onManageMe
           {/* Cards, not chips (plan 20261219_plan_ui_feedback_round.md, 1.4): a player without a character is something to act on */}
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {without.map((member) => (
-              <li key={member.id} className="flex items-center gap-3 rounded-xl border border-dashed border-line bg-surface p-3">
+              <li key={member.id} className="flex items-center gap-3 rounded-xl border border-dashed border-line realm-surface p-3">
                 <UserAvatar src={member.avatarUrl} name={member.name || t.unnamedMember} size="md" ring="warning" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-fg">{member.name || t.unnamedMember}</p>

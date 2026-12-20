@@ -132,7 +132,7 @@ async function markLogsRead(campaignId: string, change: { logIds: string[] } | {
 
 function Zone({ icon, title, count, action, children }: { icon: IconName; title: string; count?: number; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-line bg-surface p-5 space-y-4">
+    <section className="realm-frame realm-frame--standard p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="flex items-center gap-2 font-serif font-bold text-heading">
           <Icon name={icon} className="text-accent" />

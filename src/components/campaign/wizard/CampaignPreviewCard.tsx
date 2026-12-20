@@ -20,7 +20,7 @@ export default function CampaignPreviewCard({ data, t, compact = false }: Campai
   const title = data.title.trim() || t.summary.untitledCampaign;
 
   return (
-    <div className="rounded-xl overflow-hidden border border-line bg-surface">
+    <div className="rounded-xl overflow-hidden border border-line realm-surface">
       <div
         className={`relative ${compact ? 'aspect-video' : 'aspect-[8/1]'} w-full overflow-hidden bg-surface-sunken flex items-center justify-center`}
       >

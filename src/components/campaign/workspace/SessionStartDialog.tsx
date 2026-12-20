@@ -248,7 +248,7 @@ export default function SessionStartDialog({ campaignId, lang }: Props) {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="relative w-full max-w-md space-y-5 rounded-2xl border border-line-accent bg-surface p-5 text-fg shadow-2xl outline-none sm:p-6"
+        className="relative w-full max-w-md space-y-5 rounded-2xl border border-line-accent realm-surface p-5 text-fg shadow-2xl outline-none sm:p-6"
       >
         <header className="flex items-start justify-between gap-3">
           <div className="space-y-1">

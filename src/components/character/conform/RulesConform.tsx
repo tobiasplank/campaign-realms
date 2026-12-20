@@ -189,7 +189,7 @@ function ConflictBlock({
 
 function Column({ title, caption, line, rows, side, empty }: { title: string; caption: string; line: string; rows: { label: string; before: string; after: string }[]; side: 'before' | 'after'; empty: string }) {
   return (
-    <section className="p-5 rounded-xl border border-line bg-surface space-y-3 min-w-0" aria-label={title}>
+    <section className="p-5 rounded-xl border border-line realm-surface space-y-3 min-w-0" aria-label={title}>
       <div>
         <h2 className="font-serif font-bold text-heading">{title}</h2>
         <p className="text-2xs text-fg-muted">{caption}</p>
