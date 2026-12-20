@@ -177,7 +177,6 @@ const corners = (body, size, corners, inset = 0) =>
 
 const SURFACE = 'var(--color-surface)';
 const GOLD = 'var(--color-gold)';
-const LIGHT = 'radial-gradient(120% 70% at 50% -10%, var(--realm-surface-light), transparent 60%)';
 
 /**
  * @typedef {object} Level
@@ -192,7 +191,8 @@ const LIGHT = 'radial-gradient(120% 70% at 50% -10%, var(--realm-surface-light),
  * @property {number} [media] Inset of a picture at the top of the surface (`realm-frame__media`), clear of shaped corners
  */
 
-const TEXTURED = `${LIGHT}, var(--realm-texture) ${SURFACE}`;
+/* Large surfaces stay plain (F2 feedback): the theme texture sits only on small elements, see global.css */
+const TEXTURED = SURFACE;
 const VIGNETTE = 'inset 0 0 40px var(--realm-surface-vignette)';
 
 /** Concave corners of radius r, drawn as the surface background @param {number} r */
@@ -281,7 +281,7 @@ const spiegel = (() => {
       border: '0 solid transparent',
       radius: '0',
       media: r >= 20 ? 13 : 9,
-      background: `${LIGHT}, ${concave(r)}`,
+      background: concave(r),
     };
   };
   return {
@@ -303,7 +303,7 @@ const kristall = (() => {
       secondColor: crystalColor,
       border: '1.5px solid transparent',
       radius: '0',
-      background: `${LIGHT} padding-box, ${chamfer(cut)}`,
+      background: chamfer(cut),
     };
   };
   return {
