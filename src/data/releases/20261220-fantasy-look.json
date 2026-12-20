@@ -1,0 +1,22 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "slides": [
+    {
+      "title": { "en": "A new look for your realm", "de": "Ein neues Gesicht für dein Reich" },
+      "body": {
+        "en": "Cards, headers and the character sheet now wear ornamented frames, and every theme brings its own texture. The sign-in pages show a scene, and empty lists greet you with a drawing instead of a blank space.",
+        "de": "Karten, Überschriften und der Charakterbogen tragen jetzt verzierte Rahmen, und jedes Theme bringt seine eigene Textur mit. Die Anmeldeseiten zeigen eine Szene, und leere Listen begrüßen dich mit einer Zeichnung statt mit einer leeren Fläche."
+      },
+      "art": "auth-taverne"
+    },
+    {
+      "title": { "en": "Banners ready to use", "de": "Banner zum Auswählen" },
+      "body": {
+        "en": "When you create a campaign or change its settings, you can pick one of seven banners. Your own upload still works, and the ready-made banners don't count toward the campaign's storage.",
+        "de": "Beim Erstellen einer Kampagne und in ihren Einstellungen kannst du eines von sieben Bannern wählen. Ein eigenes Bild hochladen geht weiterhin, und die fertigen Banner belegen keinen Speicherplatz der Kampagne."
+      },
+      "art": "banner-wald"
+    }
+  ]
+}

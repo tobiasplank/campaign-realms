@@ -26,6 +26,8 @@ declare namespace App {
       hasIdentity?: boolean;
       /** Appearance and language stored in the account (src/lib/preferences.ts) */
       preferences: import('./lib/preferences').UserPreferences;
+      /** Release notes ("What's new") the account hasn't seen yet, before the role filter (src/lib/releases/notes.ts) */
+      unseenReleases: number;
     } | null;
     supabase: SupabaseClient<Database>;
   }

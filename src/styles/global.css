@@ -1951,6 +1951,63 @@
   max-height: min(100% - 1.5rem, 88dvh);
 }
 
+/* "What's new" (WhatsNew.tsx): slide dots with a 24px touch target */
+.realm-whats-new__dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 9999px;
+}
+
+.realm-whats-new__dot::before {
+  content: "";
+  width: 0.625rem;
+  height: 0.625rem;
+  border: 1px solid var(--realm-border-control);
+  border-radius: 9999px;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.realm-whats-new__dot[aria-current="step"]::before {
+  border-color: var(--realm-border-accent-strong);
+  background-color: var(--realm-border-accent-strong);
+  transform: scale(1.2);
+}
+
+.realm-whats-new__dot:focus-visible {
+  outline: none;
+  box-shadow: var(--realm-focus-ring);
+}
+
+.realm-whats-new__media {
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background-color: var(--realm-bg-sunken);
+}
+
+.realm-whats-new__media picture,
+.realm-whats-new__media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.realm-whats-new__media[data-fit="contain"] img {
+  object-fit: contain;
+}
+
+/* Profile menu: marker of unseen notes */
+.realm-unread-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background-color: var(--realm-border-accent-strong);
+}
+
 .realm-cover-shade {
   background: linear-gradient(to top, color-mix(in srgb, var(--realm-bg-canvas) 85%, transparent) 0%, transparent 60%);
 }

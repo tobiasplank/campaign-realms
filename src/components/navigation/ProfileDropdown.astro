@@ -1,7 +1,7 @@
 ---
 /**
- * Account menu in the navbar: profile, settings dialog, admin link for
- * platform admins, sign-out.
+ * Account menu in the navbar: profile, "What's new" (phase 7), settings
+ * dialog, admin link for platform admins, sign-out.
  */
 import Dropdown from '../base/Dropdown.astro';
 import Icon from '../base/Icon.astro';
@@ -33,6 +33,8 @@ const displayName = user.displayName || user.username || t('dashboard.defaultDis
 const username = user.username;
 const avatarUrl = toAssetProxyUrl(user.avatarUrl);
 const isAdmin = Boolean(user.isAdmin);
+/** Unseen "What's new" notes of the signed-in account (middleware count) */
+const unseenReleases = Astro.locals.user?.unseenReleases ?? 0;
 const roleText = campaignRole ? t(roleNameKey(campaignRole)) : null;
 ---
 
@@ -95,6 +97,17 @@ const roleText = campaignRole ? t(roleNameKey(campaignRole)) : null;
   {isAdmin && (
     <MenuItem href="/admin" icon="shield-check" tone="gold" emphasis>{t('nav.adminConsole')}</MenuItem>
   )}
+  <MenuItem icon="sparkles" data-open-whats-new>
+    <span class="inline-flex items-center gap-2">
+      {t('whatsNew.menu')}
+      {unseenReleases > 0 && (
+        <span data-whats-new-dot class="inline-flex items-center">
+          <span class="realm-unread-dot" aria-hidden="true"></span>
+          <span class="sr-only">{t('whatsNew.unread')}</span>
+        </span>
+      )}
+    </span>
+  </MenuItem>
   <MenuItem icon="settings" data-open-settings>{t('dashboard.settingsButton')}</MenuItem>
   <MenuItem icon="message-square" data-open-feedback>{t('reports.feedbackMenu')}</MenuItem>
   <MenuItem icon="bug" data-open-bug-report>{t('reports.reportBug')}</MenuItem>
@@ -108,6 +121,7 @@ const roleText = campaignRole ? t(roleNameKey(campaignRole)) : null;
 
 <script>
   import { clearIdentitySession } from '../../lib/crypto/identitySession';
+  import { WHATS_NEW_OPEN_EVENT, WHATS_NEW_SEEN_EVENT } from '../../lib/releases/wire';
 
   // Logout forgets the unlocked identity of this tab before leaving.
   function setupLogoutCleanup() {
@@ -149,6 +163,9 @@ const roleText = campaignRole ? t(roleNameKey(campaignRole)) : null;
         }),
       );
     open('[data-open-feedback]', 'realm:feedback');
+    open('[data-open-whats-new]', WHATS_NEW_OPEN_EVENT);
+    // Seen notes drop the marker without a reload
+    window.addEventListener(WHATS_NEW_SEEN_EVENT, () => document.querySelectorAll('[data-whats-new-dot]').forEach((dot) => dot.remove()));
     open('[data-open-bug-report]', 'realm:report-bug', { code: 'manual', message: '' });
   }
 

@@ -72,6 +72,21 @@ export const en = {
     onlyFor: "Only for {audience}",
     exportMark: "[Secret passage: {text}]",
   },
+  whatsNew: {
+    title: "What's new",
+    menu: "What's new",
+    unread: "New",
+    close: "Close",
+    skip: "Skip",
+    back: "Back",
+    next: "Next",
+    done: "Let's go",
+    slideLabel: "Slide {n} of {total}",
+    more: "More changes",
+    empty: "No news right now.",
+    loadFailed: "The news could not be loaded.",
+    saveFailed: "Could not remember that you have seen the news.",
+  },
   reports: {
     reportBug: "Report bug",
     feedbackMenu: "Send feedback",
@@ -216,6 +231,9 @@ export const en = {
     },
     language: {
       failed: "The language could not be saved.",
+    },
+    releases: {
+      failed: "Could not remember that you have seen the news.",
     },
   },
   auth: {

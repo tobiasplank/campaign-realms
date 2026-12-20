@@ -1,0 +1,16 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "slides": [
+    {
+      "title": {
+        "en": "Profile pictures",
+        "de": "Profilbilder"
+      },
+      "body": {
+        "en": "Give your account a picture in the settings. It shows in the account menu and in the campaigns you play in, for example when the group gets ready for a session.",
+        "de": "Gib deinem Konto in den Einstellungen ein Bild. Es erscheint im Kontomenü und in deinen Kampagnen, zum Beispiel wenn sich die Gruppe für eine Session bereit macht."
+      }
+    }
+  ]
+}

@@ -9,7 +9,8 @@ export const AUTH_SCENES = ['auth-turm', 'auth-taverne', 'auth-lager', 'auth-tor
 export const BANNER_PRESETS = ['banner-wald', 'banner-kueste', 'banner-gebirge', 'banner-stadt', 'banner-unterreich', 'banner-wueste', 'banner-eis'] as const satisfies readonly ArtId[];
 export type BannerPreset = (typeof BANNER_PRESETS)[number];
 
-const isArtId = (id: string): id is ArtId => Object.hasOwn(ART, id);
+/** True for the id of a default artwork */
+export const isArtId = (id: unknown): id is ArtId => typeof id === 'string' && Object.hasOwn(ART, id);
 
 /** The stable URL of an image (default width, WebP): the one a campaign stores for a preset banner */
 export const artUrl = (id: ArtId): string => `/art/${id}.webp`;

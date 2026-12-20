@@ -74,6 +74,21 @@ export const de: TranslationDictionary = {
     onlyFor: "Nur für {audience}",
     exportMark: "[Geheime Stelle: {text}]",
   },
+  whatsNew: {
+    title: "Was ist neu",
+    menu: "Was ist neu",
+    unread: "Neu",
+    close: "Schließen",
+    skip: "Überspringen",
+    back: "Zurück",
+    next: "Weiter",
+    done: "Los geht’s",
+    slideLabel: "Folie {n} von {total}",
+    more: "Weitere Änderungen",
+    empty: "Gerade gibt es nichts Neues.",
+    loadFailed: "Die Neuigkeiten konnten nicht geladen werden.",
+    saveFailed: "Konnte nicht speichern, dass du die Neuigkeiten gesehen hast.",
+  },
   reports: {
     reportBug: "Fehler melden",
     feedbackMenu: "Feedback geben",
@@ -218,6 +233,9 @@ export const de: TranslationDictionary = {
     },
     language: {
       failed: "Die Sprache konnte nicht gespeichert werden.",
+    },
+    releases: {
+      failed: "Konnte nicht speichern, dass du die Neuigkeiten gesehen hast.",
     },
   },
   auth: {

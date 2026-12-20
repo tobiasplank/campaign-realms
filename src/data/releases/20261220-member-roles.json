@@ -1,0 +1,16 @@
+{
+  "audience": "dm",
+  "highlight": false,
+  "slides": [
+    {
+      "title": {
+        "en": "Change roles in the members tab",
+        "de": "Rollen im Mitglieder-Tab ändern"
+      },
+      "body": {
+        "en": "Owners and co-owners can now change a member's role right in the members tab. A confirmation explains what the change means before it applies.",
+        "de": "Owner und Co-Owner können die Rolle eines Mitglieds jetzt direkt im Mitglieder-Tab ändern. Vorher erklärt eine Bestätigung, was die Änderung bewirkt."
+      }
+    }
+  ]
+}
