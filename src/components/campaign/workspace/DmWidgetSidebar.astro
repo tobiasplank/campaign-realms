@@ -28,9 +28,11 @@ interface Props {
   journalHref?: string;
   /** Planning page (DM roles, planning module): the running session's folder shows here */
   planningHref?: string;
+  /** Quest module (DM roles): where parties and characters are, as a quick action */
+  placesHref?: string;
 }
 
-const { userRole = 'owner', locale = Astro.locals.locale || 'en', collapsedByDefault = false, campaignId, userId, encounters = false, journal = false, planningHref, journalHref } = Astro.props;
+const { userRole = 'owner', locale = Astro.locals.locale || 'en', collapsedByDefault = false, campaignId, userId, encounters = false, journal = false, planningHref, journalHref, placesHref } = Astro.props;
 const isDm = isCampaignDm(userRole);
 const tr = (key: string, params?: Record<string, string | number>) => t(`dmWorkspace.sidebar.${key}`, params);
 
@@ -108,6 +110,16 @@ const notesLabels = {
         planningHref={planningHref}
         labels={{ title: tr('planTitle'), open: tr('planOpen'), played: tr('planPlayed'), failed: tr('planFailed'), empty: tr('planEmpty') }}
       />
+      </div>
+    )}
+
+    <!-- Whereabouts of parties and characters (quest boards and shops by place) -->
+    {isDm && placesHref && (
+      <div class="px-3 pt-3" data-cockpit-view="chat">
+        <a href={placesHref} class="realm-surface flex items-center gap-2 rounded-lg border border-line-subtle px-3 py-2 text-xs font-medium text-fg-secondary transition hover:border-line-gold hover:text-fg">
+          <Icon name="map-pin" class="text-gold" />
+          {tr('places')}
+        </a>
       </div>
     )}
 

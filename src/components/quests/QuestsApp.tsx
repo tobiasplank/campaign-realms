@@ -25,6 +25,10 @@ import { createRulesLabels } from '../character/labels';
 import CoinPurse from '../campaign/currency/CoinPurse';
 import { formatPurse } from '../campaign/currency/labels';
 import QuestEditor, { type QuestDraft } from './QuestEditor';
+import Dialog from '../base/Dialog';
+import QuestHome, { BoardPage, type HomeBoard, type ShopLink, type WhereaboutsLine } from './QuestHome';
+import PlacesManager, { placePath } from './PlacesManager';
+import { paperLabels, questPaperContent, veiledPaperContent, type PaperEntry, type PaperScope } from './QuestBoards';
 import { MentionProvider, MentionText, VeilProvider, useMentionDirectory } from '../mentions/mentions';
 import { Veil } from '../codex/WikiDocView';
 import TextField from '../base/TextField';
@@ -51,7 +55,10 @@ import { storeLootPrefill } from '../../lib/items/loot';
 import { createRulesContent, type ContentSource } from '../../lib/rules/srd521/content';
 import { localize } from '../../lib/srd/content';
 import { formatGameDate } from '../../lib/calendar';
-import { parseWorldRef } from '../../lib/world';
+import { parseWorldRef, worldPath } from '../../lib/world';
+import { EMPTY_WHEREABOUTS, GENERAL_BOARD, placeOfCharacter } from '../../lib/quests/board';
+import { loadPlaces, placeKeys, type Places } from '../../lib/quests/places';
+import { loadShops, type OpenShop } from '../../lib/shops';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
@@ -110,6 +117,8 @@ interface QuestsAppProps {
   distributeHref: string | null;
   /** This page, for mentions of quests */
   questsHref: string;
+  /** The shop page, when the shops module is on */
+  shopsHref: string | null;
 }
 
 type Dictionary = TranslationDictionary;
@@ -134,6 +143,18 @@ export interface QuestContext {
 
 const FILTERS = ['open', 'finished', 'drafts', 'all'] as const;
 type Filter = (typeof FILTERS)[number];
+
+const VIEWS = ['home', 'list', 'chronicle', 'manage', 'board'] as const;
+type View = (typeof VIEWS)[number];
+
+function readView(): { view: View; board: string | null } {
+  if (typeof window === 'undefined') return { view: 'home', board: null };
+  const params = new URLSearchParams(window.location.search);
+  const view = params.get('view');
+  return { view: (VIEWS as readonly string[]).includes(view ?? '') ? (view as View) : 'home', board: params.get('board') };
+}
+
+const SEEN_KEY = (campaignId: string) => `realm-quests-seen:${campaignId}`;
 
 const LIVE_TABLES = ['campaign_content', 'campaign_party_members', 'campaign_party_settings', 'campaign_quest_acceptances'] as const;
 
@@ -180,6 +201,10 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
   const [selected, setSelected] = useState<string | null>(() => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('quest')));
   const [editing, setEditing] = useState<{ quest: OpenQuest | null } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [places, setPlaces] = useState<Places | null>(null);
+  const [shops, setShops] = useState<OpenShop[]>([]);
+  const [route, setRoute] = useState(readView);
+  const [seen, setSeen] = useState<ReadonlySet<string> | null>(null);
   const keys = context?.keys ?? null;
   const { graph, reload: reloadGraph } = useWorldGraph(props.campaignId, keys, identity, props.lang);
   const { calendar } = useCalendar(props.campaignId, keys, identity);
@@ -245,13 +270,17 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
   const reload = useCallback(async () => {
     if (!keys) return;
     try {
-      const [loaded, accepted, parties, people] = await Promise.all([
+      const [loaded, accepted, parties, people, placesLoaded, shopsLoaded] = await Promise.all([
         loadQuestBook(props.campaignId, keys, identity),
         fetchAcceptances(props.campaignId).catch(() => []),
         fetchRoster(props.campaignId).catch(() => EMPTY_ROSTER),
         isDm ? fetchQuestRecipients(props.campaignId, identity).catch(() => null) : Promise.resolve(null),
+        loadPlaces(props.campaignId, keys, identity).catch(() => null),
+        props.shopsHref || isDm ? loadShops(props.campaignId, keys, identity).catch(() => []) : Promise.resolve([]),
       ]);
       setBook(loaded);
+      setPlaces(placesLoaded);
+      setShops(shopsLoaded);
       setAcceptances(accepted);
       setRoster(parties);
       if (people) setRecipients(people);
@@ -260,7 +289,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
       console.error('[quests] Loading the quests failed:', err);
       setFailed(true);
     }
-  }, [keys, props.campaignId, identity, isDm]);
+  }, [keys, props.campaignId, identity, isDm, props.shopsHref]);
 
   useEffect(() => {
     void reload();
@@ -303,8 +332,34 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
       .filter((group) => group.quests.length > 0 || group.veiled.length > 0);
   }, [settings, visible, veiledVisible]);
 
+  useEffect(() => {
+    try {
+      setSeen(new Set(JSON.parse(window.localStorage.getItem(SEEN_KEY(props.campaignId)) ?? '[]') as string[]));
+    } catch {
+      setSeen(new Set());
+    }
+  }, [props.campaignId]);
+
+  const go = (view: View, board: string | null = null) => {
+    setRoute({ view, board });
+    const url = new URL(window.location.href);
+    if (view === 'home') url.searchParams.delete('view');
+    else url.searchParams.set('view', view);
+    if (board) url.searchParams.set('board', board);
+    else url.searchParams.delete('board');
+    url.searchParams.delete('quest');
+    setSelected(null);
+    window.history.replaceState(null, '', url);
+  };
+
   const select = (id: string | null) => {
     setSelected(id);
+    if (id && seen && !seen.has(id)) {
+      const next = new Set(seen);
+      next.add(id);
+      setSeen(next);
+      window.localStorage.setItem(SEEN_KEY(props.campaignId), JSON.stringify([...next].slice(-500)));
+    }
     const url = new URL(window.location.href);
     if (id) url.searchParams.set('quest', id);
     else url.searchParams.delete('quest');
@@ -315,8 +370,13 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     if (!context || !recipients) return;
     setBusy(true);
     try {
+      // Offered on a board shown by place: stored for the characters there
+      const board = places?.boards.find((entry) => entry.id === draft.payload.board);
+      const payload = { ...draft.payload };
+      delete payload.place;
+      if (board && board.payload.show === 'place' && board.payload.worldId && graph && places) payload.place = placeKeys(graph, places.whereabouts, recipients)(board.payload.worldId);
       const id = await saveQuest(
-        { campaignId: props.campaignId, id: previous?.id ?? uuidV7(), payload: draft.payload, visibility: draft.visibility, notes: draft.notes, hiddenObjectives: draft.hiddenObjectives, previous, fragments: draft.fragments },
+        { campaignId: props.campaignId, id: previous?.id ?? uuidV7(), payload, visibility: draft.visibility, notes: draft.notes, hiddenObjectives: draft.hiddenObjectives, previous, fragments: draft.fragments },
         recipients,
         context.keys,
         identity,
@@ -476,6 +536,106 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     }
   };
 
+  // Boards, quest bag and places (plan 20261219_plan_ui_feedback_round, F3.2)
+  const b = t.boards;
+  const labels = useMemo(() => paperLabels(b), [b]);
+  const memberships = useMemo(() => recipients?.memberships ?? context?.memberships ?? [], [recipients, context]);
+  const overview = useMemo(() => {
+    if (!context || !book) return null;
+    const whereabouts = places?.whereabouts ?? EMPTY_WHEREABOUTS;
+    const mine = new Set(ownCharacters.map((character) => character.id));
+    const myParties = new Set(memberships.filter((row) => row.status === 'active' && mine.has(row.characterId)).map((row) => row.partyId));
+    const readerPlaces = isDm
+      ? [...Object.values(whereabouts.parties), ...Object.values(whereabouts.characters)]
+      : [...mine].map((id) => placeOfCharacter(id, whereabouts, memberships)).filter((id): id is string => id !== null);
+    const here = new Set(readerPlaces.flatMap((id) => (graph ? worldPath(graph, id).map((node) => node.id) : [id])));
+    const scope: PaperScope = {
+      dictionary,
+      lang: props.lang,
+      categoryName,
+      graph,
+      calendar: calendar?.payload ?? null,
+      book: context.book,
+      characterNames: characterNameMap,
+      isDm,
+      isNew: (id) => seen !== null && !seen.has(id),
+    };
+    const entry = (quest: OpenQuest): PaperEntry => ({ id: quest.id, content: questPaperContent(quest, scope), label: quest.payload.title, onOpen: () => select(quest.id) });
+    const boardIds = new Set(places?.boards.map((board) => board.id) ?? []);
+    const boardOf = (quest: OpenQuest) => (quest.payload.board === null ? null : quest.payload.board && boardIds.has(quest.payload.board) ? quest.payload.board : GENERAL_BOARD);
+    const accepted = new Map(acceptances.map((row) => [row.questId, row]));
+    const concernsMe = (quest: OpenQuest) => {
+      const acceptance = accepted.get(quest.id);
+      const named = quest.payload.contractors.parties.length > 0 || quest.payload.contractors.characters.length > 0;
+      // Handed over directly: for those it names, or everyone when it names nobody
+      if (quest.payload.board === null && (isDm || !named)) return true;
+      if (isDm) return Boolean(acceptance) || quest.payload.contractors.parties.length > 0 || quest.payload.contractors.characters.length > 0;
+      return (
+        quest.payload.contractors.parties.some((id) => myParties.has(id)) ||
+        quest.payload.contractors.characters.some((id) => mine.has(id)) ||
+        Boolean(acceptance && ((acceptance.partyId && myParties.has(acceptance.partyId)) || (acceptance.characterId && mine.has(acceptance.characterId))))
+      );
+    };
+    const all = book.quests;
+    const bag = all.filter((quest) => (quest.payload.status === 'offered' || quest.payload.status === 'active') && isReleased(quest.payload, quest.visibility) && concernsMe(quest));
+    const inBag = new Set(bag.map((quest) => quest.id));
+    const onBoards = all.filter((quest) => !inBag.has(quest.id) && (quest.payload.status === 'offered' || (isDm && quest.payload.status === 'draft')) && boardOf(quest) !== null);
+    const finished = all.filter((quest) => quest.payload.status === 'completed' || quest.payload.status === 'failed' || quest.payload.status === 'abandoned');
+    const categoryOf = (quest: OpenQuest) => categoryName(questCategoryOf(quest.payload, book.settings));
+    const makeBoard = (id: string, name: string, worldId: string | null, show: HomeBoard['show']): HomeBoard => {
+      const quests = onBoards.filter((quest) => boardOf(quest) === id);
+      const veils = id === GENERAL_BOARD ? book.veiled : [];
+      return {
+        id,
+        name,
+        place: placePath(graph, worldId),
+        show,
+        here: worldId !== null && here.has(worldId),
+        papers: [...quests.map(entry), ...veils.map((veil) => ({ id: veil.id, content: veiledPaperContent(veil, b), label: t.veiledQuest, onOpen: () => select(veil.questId) }))],
+        categories: Object.fromEntries(quests.map((quest) => [quest.id, categoryOf(quest)])),
+        fresh: quests.filter((quest) => quest.payload.status === 'offered' && seen !== null && !seen.has(quest.id)).length,
+      };
+    };
+    const boards = [
+      makeBoard(GENERAL_BOARD, b.general, null, 'always'),
+      ...(places?.boards ?? []).map((board) => makeBoard(board.id, board.payload.name, board.payload.worldId, board.payload.show)),
+    ]
+      .filter((board) => board.id !== GENERAL_BOARD || board.papers.length > 0 || (places?.boards.length ?? 0) === 0)
+      .sort((x, y) => Number(y.here) - Number(x.here) || Number(x.show === 'hidden') - Number(y.show === 'hidden'));
+    // Who is where: the reader's party or character, for DM roles every party
+    const lines: WhereaboutsLine[] = [];
+    const membersOf = (partyId: string) => memberships.filter((row) => row.partyId === partyId && row.status === 'active').map((row) => characterNameMap.get(row.characterId) ?? '?');
+    const placeName = (id: string | null | undefined) => (id ? (graph?.byId.get(id)?.payload.title ?? null) : null);
+    if (isDm) {
+      for (const party of context.parties) lines.push({ id: party.id, name: party.name, members: membersOf(party.id), place: placeName(whereabouts.parties[party.id]) });
+    } else {
+      for (const character of ownCharacters) {
+        const party = memberships.find((row) => row.characterId === character.id && row.status === 'active')?.partyId;
+        if (party && !lines.some((line) => line.id === party)) lines.push({ id: party, name: partyNames.get(party) ?? t.unknown, members: membersOf(party), place: placeName(placeOfCharacter(character.id, whereabouts, memberships)) });
+        else if (!party) lines.push({ id: character.id, name: character.name, members: [character.name], place: placeName(placeOfCharacter(character.id, whereabouts, memberships)) });
+      }
+    }
+    const shopLinks: ShopLink[] = shops
+      .filter((shop) => shop.payload.worldId !== null && here.has(shop.payload.worldId) && (isDm || shop.payload.open))
+      .map((shop) => ({ id: shop.id, name: shop.payload.name, detail: placePath(graph, shop.payload.worldId) ?? '', href: props.shopsHref ? `${props.shopsHref}?shop=${shop.id}` : null }));
+    const firstPlace = placeName(readerPlaces[0]);
+    const offered = boards.reduce((sum, board) => sum + board.papers.length, 0);
+    return {
+      bag: bag.map(entry),
+      bagTitle: lines.length === 1 && !isDm ? formatMessage(b.bagOf, { name: lines[0].name }) : b.bag,
+      boards,
+      finished: finished.map(entry),
+      lines,
+      shops: shopLinks,
+      shopsTitle: firstPlace && new Set(readerPlaces).size === 1 ? formatMessage(b.shopsAt, { place: firstPlace }) : b.shopsNear,
+      summary: isDm
+        ? formatMessage(b.summaryDm, { bag: bag.length, offered: all.filter((quest) => quest.payload.status === 'offered').length, drafts: all.filter((quest) => quest.payload.status === 'draft').length })
+        : formatMessage(b.summary, { bag: bag.length, offered }),
+      noticeCount: (boardId: string) => onBoards.filter((quest) => boardOf(quest) === boardId).length,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- select only writes state and the URL
+  }, [context, book, places, shops, acceptances, memberships, ownCharacters, isDm, graph, calendar, dictionary, props.lang, props.shopsHref, categoryName, characterNameMap, partyNames, seen, b, t]);
+
   if (failed && !quests) return <Alert tone="danger">{t.loadFailed}</Alert>;
   if (!context || !quests) return <p className="text-sm text-fg-muted">{t.loading}</p>;
 
@@ -497,23 +657,128 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
         busy={busy || !recipients}
         onCancel={() => setEditing(null)}
         onSave={(draft) => void save(draft, editing.quest)}
+        boards={(places?.boards ?? []).map((board) => ({ id: board.id, name: board.payload.name }))}
       />
       </MentionProvider>
     );
   }
 
   const filters = FILTERS.filter((value) => isDm || value !== 'drafts');
+  const details = (
+    <>
+      {current ? (
+        <QuestDetails
+          quest={current}
+          t={t}
+          dictionary={dictionary}
+          lang={props.lang}
+          isDm={isDm}
+          context={context}
+          graph={graph}
+          calendar={calendar?.payload ?? null}
+          codexHref={props.codexHref}
+          partyNames={partyNames}
+          characterNames={characterNameMap}
+          busy={busy || (isDm && !recipients)}
+          canDistribute={props.distributeHref !== null}
+          onEdit={() => setEditing({ quest: current })}
+          onRemoveAi={() => patch(current, { payload: { ai: false } })}
+          onPatch={(change) => void patch(current, change)}
+          onComplete={() => void complete(current)}
+          onDelete={() => void remove(current)}
+          categoryName={categoryName}
+          acceptance={acceptances.find((entry) => entry.questId === current.id) ?? null}
+          roster={roster}
+          memberships={recipients?.memberships ?? context.memberships}
+          ownCharacters={ownCharacters}
+          onRelease={() => void release(current)}
+          onAccept={(characterId, partyId) => void accept(current, characterId, partyId)}
+          onWithdraw={(acceptance) => void withdraw(current, acceptance)}
+          onHandOut={(parts) => void handOut(current, parts)}
+        />
+      ) : currentVeil ? (
+        <VeiledDetails entry={currentVeil} t={t} dictionary={dictionary} categoryName={categoryName} />
+      ) : null}
+    </>
+  );
+  const views: View[] = isDm ? ['home', 'list', 'chronicle', 'manage'] : ['home', 'list', 'chronicle'];
+  const shownView = route.view === 'board' ? 'home' : route.view;
+  const openBoard = route.view === 'board' ? overview?.boards.find((board) => board.id === route.board) : undefined;
+  const toolbar = (
+    <div className="mb-5 flex flex-wrap items-center gap-2">
+      <SegmentedControl label={b.viewLabel} value={shownView} onChange={(view) => go(view)} options={views.map((value) => ({ value, label: b.views[value as Exclude<View, 'board'>] }))} />
+      {isDm && (
+        <Button variant="primary" icon="plus" onClick={() => setEditing({ quest: null })} className="ml-auto">
+          {t.create}
+        </Button>
+      )}
+    </div>
+  );
+
+  if (route.view !== 'list') {
+    return (
+      <MentionProvider value={mentions}>
+        {toolbar}
+        {route.view === 'manage' && isDm && places && keys ? (
+          <PlacesManager
+            campaignId={props.campaignId}
+            lang={props.lang}
+            dictionary={dictionary}
+            keys={keys}
+            identity={identity}
+            graph={graph}
+            reloadGraph={reloadGraph}
+            places={places}
+            shops={shops}
+            recipients={recipients}
+            parties={context.parties}
+            characters={context.characters}
+            noticeCount={overview?.noticeCount ?? (() => 0)}
+            onChanged={reload}
+          />
+        ) : route.view === 'chronicle' && overview ? (
+          <BoardPage
+            board={{ id: 'chronicle', name: b.chronicleTitle, place: null, show: 'always', here: false, papers: overview.finished, categories: {}, fresh: 0 }}
+            b={b}
+            labels={labels}
+            hint={overview.finished.length === 0 ? b.chronicleEmpty : b.chronicleHint}
+            onBack={() => go('home')}
+          />
+        ) : openBoard ? (
+          <BoardPage board={openBoard} b={b} labels={labels} onBack={() => go('home')} />
+        ) : overview ? (
+          <QuestHome
+            b={b}
+            labels={labels}
+            isDm={isDm}
+            summary={overview.summary}
+            whereabouts={overview.lines}
+            bagTitle={overview.bagTitle}
+            bag={overview.bag}
+            finished={overview.finished.length}
+            onChronicle={() => go('chronicle')}
+            boards={overview.boards}
+            onOpenBoard={(id) => go('board', id)}
+            shopsTitle={overview.shopsTitle}
+            shops={overview.shops}
+          />
+        ) : (
+          <p className="text-sm text-fg-muted">{t.loading}</p>
+        )}
+        <Dialog open={Boolean(current || currentVeil)} title={current?.payload.title ?? t.veiledQuest} onClose={() => select(null)} closeLabel={dictionary.ui.close} size="lg">
+          {details}
+        </Dialog>
+      </MentionProvider>
+    );
+  }
+
   return (
     <MentionProvider value={mentions}>
+    {toolbar}
     <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
       <section className="space-y-3" aria-label={t.listLabel}>
         <div className="flex flex-wrap items-center gap-2">
           <SearchField value={query} onChange={setQuery} placeholder={t.search} label={t.search} clearLabel={t.clearSearch} hideLabel className="min-w-0 flex-1" />
-          {isDm && (
-            <Button variant="primary" icon="plus" onClick={() => setEditing({ quest: null })}>
-              {t.create}
-            </Button>
-          )}
         </div>
         <SegmentedControl label={t.filterLabel} value={filter} onChange={setFilter} options={filters.map((value) => ({ value, label: t.filters[value] }))} />
         {isDm && (
@@ -576,41 +841,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
       </section>
 
       <section aria-live="polite">
-        {current ? (
-          <QuestDetails
-            quest={current}
-            t={t}
-            dictionary={dictionary}
-            lang={props.lang}
-            isDm={isDm}
-            context={context}
-            graph={graph}
-            calendar={calendar?.payload ?? null}
-            codexHref={props.codexHref}
-            partyNames={partyNames}
-            characterNames={characterNameMap}
-            busy={busy || (isDm && !recipients)}
-            canDistribute={props.distributeHref !== null}
-            onEdit={() => setEditing({ quest: current })}
-            onRemoveAi={() => patch(current, { payload: { ai: false } })}
-            onPatch={(change) => void patch(current, change)}
-            onComplete={() => void complete(current)}
-            onDelete={() => void remove(current)}
-            categoryName={categoryName}
-            acceptance={acceptances.find((entry) => entry.questId === current.id) ?? null}
-            roster={roster}
-            memberships={recipients?.memberships ?? context.memberships}
-            ownCharacters={ownCharacters}
-            onRelease={() => void release(current)}
-            onAccept={(characterId, partyId) => void accept(current, characterId, partyId)}
-            onWithdraw={(acceptance) => void withdraw(current, acceptance)}
-            onHandOut={(parts) => void handOut(current, parts)}
-          />
-        ) : currentVeil ? (
-          <VeiledDetails entry={currentVeil} t={t} dictionary={dictionary} categoryName={categoryName} />
-        ) : (
-          <p className="rounded-lg border border-line-subtle bg-surface p-6 text-sm text-fg-muted">{t.pickHint}</p>
-        )}
+        {current || currentVeil ? details : <p className="rounded-lg border border-line-subtle bg-surface p-6 text-sm text-fg-muted">{t.pickHint}</p>}
       </section>
     </div>
     </MentionProvider>

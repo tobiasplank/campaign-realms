@@ -34,6 +34,30 @@ CampaignRealms is a 5E-compatible tool and is not affiliated with or endorsed by
 - Authors: Juan Pablo del Peral, Huerta Tipográfica (https://github.com/huertatipografica/Alegreya)
 - License: SIL Open Font License 1.1 (https://openfontlicense.org)
 
+### IM Fell English and IM Fell English SC
+
+- Packages: `@fontsource/im-fell-english` 5.3.1, `@fontsource/im-fell-english-sc` 5.3.1
+- Author: Igino Marini (https://iginomarini.com/fell/)
+- License: SIL Open Font License 1.1 (https://openfontlicense.org)
+
+### Pirata One
+
+- Package: `@fontsource/pirata-one` 5.3.1
+- Authors: Rodrigo Fuenzalida, Nicolas Massi
+- License: SIL Open Font License 1.1 (https://openfontlicense.org)
+
+### Homemade Apple
+
+- Package: `@fontsource/homemade-apple` 5.3.1
+- Author: Font Diner
+- License: Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+
+### Caveat
+
+- Package: `@fontsource/caveat` 5.3.1
+- Author: Impallari Type (https://github.com/googlefonts/caveat)
+- License: SIL Open Font License 1.1 (https://openfontlicense.org)
+
 ## Icons
 
 ### Game Icons

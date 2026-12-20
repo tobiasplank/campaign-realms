@@ -17,6 +17,7 @@ import WorldPicker from '../world/WorldPicker';
 import MentionTextEditor from '../mentions/MentionTextEditor';
 import { useSecretPassages } from '../mentions/SecretPassages';
 import RewardFields, { rewardState, toReward, type RewardState } from './RewardFields';
+import PaperFields, { DIRECT, type PaperValue } from './PaperFields';
 import { audienceLabel } from '../../lib/wiki/audience';
 import type { FragmentDraft } from '../../lib/textFragments';
 import type { QuestContext } from './QuestsApp';
@@ -37,6 +38,7 @@ import {
   hasReward,
   questCategoryOf,
   questKindOf,
+  questPaperOf,
   type InvolvedRole,
   type ObjectiveState,
   type QuestKind,
@@ -70,6 +72,8 @@ interface QuestEditorProps {
   busy: boolean;
   onCancel: () => void;
   onSave: (draft: QuestDraft) => void;
+  /** Notice boards the quest can hang on */
+  boards: { id: string; name: string }[];
 }
 
 interface ObjectiveRow extends Omit<QuestObjective, 'reward'> {
@@ -134,6 +138,11 @@ export default function QuestEditor(props: QuestEditorProps) {
   const [advance, setAdvance] = useState<RewardState | null>(() => (start?.advance ? rewardState(start.advance) : null));
   const [deadline, setDeadline] = useState<GameDate | null>(start?.deadline ?? null);
   const [notes, setNotes] = useState(quest?.secret?.payload.notes ?? '');
+  const [paperValue, setPaperValue] = useState<PaperValue>(() => ({
+    paper: questPaperOf(start ?? { category: MAIN_CATEGORY }),
+    image: start?.image ?? null,
+    board: start?.board === null ? DIRECT : start?.board && props.boards.some((board) => board.id === start.board) ? start.board : '',
+  }));
   const [error, setError] = useState<string | null>(null);
   const names = useMemo(() => ({ parties: new Map(context.parties.map((party) => [party.id, party.name])), characters: new Map(context.characters.map((character) => [character.id, character.name])) }), [context]);
   const labelOf = useMemo(() => (key: string) => audienceLabel(key, names, { dmOnly: dictionary.codex.audience.dmOnly, unknown: dictionary.codex.audience.unknown }), [names, dictionary]);
@@ -151,6 +160,8 @@ export default function QuestEditor(props: QuestEditorProps) {
   const toggle = (list: string[], id: string, on: boolean) => (on ? [...new Set([...list, id])] : list.filter((other) => other !== id));
   const itemOptions = useMemo(() => context.items.map((item) => ({ value: item.ref, label: item.label })), [context.items]);
   const stageOptions = useMemo(() => [{ value: '', label: f.noCondition }, ...context.stages.map((stage) => ({ value: stage.id, label: stageName(stage, dictionary.itemConditions.stages) }))], [context.stages, dictionary, f.noCondition]);
+
+  const originLabel = (originId ? props.graph?.byId.get(originId)?.payload.title : undefined) ?? originText.trim();
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
@@ -187,6 +198,9 @@ export default function QuestEditor(props: QuestEditorProps) {
       category,
       ...(Object.keys(hints).length > 0 ? { veils: hints } : {}),
       ...(advanceReward && hasReward(advanceReward) ? { advance: advanceReward } : {}),
+      paper: paperValue.paper,
+      ...(paperValue.image ? { image: paperValue.image } : {}),
+      ...(paperValue.board === DIRECT ? { board: null } : paperValue.board ? { board: paperValue.board } : {}),
     };
     setError(null);
     props.onSave({
@@ -214,6 +228,26 @@ export default function QuestEditor(props: QuestEditorProps) {
           <SelectField label={f.category} value={category} onChange={setCategory} options={props.settings.categories.map((entry) => ({ value: entry.id, label: props.categoryName(entry.id) }))} />
         </div>
         <p className="text-2xs text-fg-muted">{kind === 'party' ? f.kindPartyHint : f.kindSingleHint}</p>
+      </Fieldset>
+
+      <Fieldset legend={dictionary.quests.boards.editor.paper}>
+        <PaperFields
+          dictionary={dictionary}
+          campaignId={props.campaignId}
+          keys={context.keys}
+          identity={props.identity}
+          value={paperValue}
+          onChange={setPaperValue}
+          boards={props.boards}
+          preview={{
+            kicker: [props.categoryName(category), originLabel].filter(Boolean).join(' · '),
+            title: title.trim() || f.title,
+            body: summary.trim(),
+            footLeft: kind === 'single' ? dictionary.quests.boards.forSingle : dictionary.quests.boards.forParty,
+            progress: objectives.length > 0 ? { done: objectives.filter((objective) => objective.state === 'done').length, total: objectives.length } : null,
+            sign: originLabel || null,
+          }}
+        />
       </Fieldset>
 
       <Fieldset legend={f.visibility} hint={f.releaseHint}>

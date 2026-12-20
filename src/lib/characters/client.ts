@@ -369,11 +369,16 @@ const PORTRAIT_BUCKET = 'character-avatars';
 const MAX_PORTRAIT_BYTES = 512 * 1024;
 const MAX_PORTRAIT_EDGE = 1024;
 
-export async function uploadPortrait(webp: Blob): Promise<{ path: string; key: string }> {
+/**
+ * With `campaignId` (DM roles) the file belongs to the campaign, so every
+ * member can fetch it (quest pictures); otherwise to the uploader.
+ */
+export async function uploadPortrait(webp: Blob, campaignId?: string): Promise<{ path: string; key: string }> {
   const key = generateRawAesKey();
   const encrypted = await encryptPortrait(new Uint8Array(await webp.arrayBuffer()), key);
   const form = new FormData();
   form.append('bucket', PORTRAIT_BUCKET);
+  if (campaignId) form.append('campaignId', campaignId);
   form.append('file', new File([encrypted.slice().buffer], 'portrait.bin', { type: 'application/octet-stream' }));
   const { path } = await request('/api/assets/upload', { method: 'POST', body: form }, looseObject({ path: str }));
   return { path, key: bytesToBase64(key) };
@@ -405,12 +410,12 @@ export async function loadPortraitUrl(portrait: { path: string; key: string }): 
 }
 
 /** Downloads, decrypts and re-encrypts a portrait under a new key (duplicates) */
-export async function copyPortrait(portrait: { path: string; key: string }): Promise<{ path: string; key: string } | null> {
+export async function copyPortrait(portrait: { path: string; key: string }, campaignId?: string): Promise<{ path: string; key: string } | null> {
   try {
     const response = await fetch(`/api/assets/${PORTRAIT_BUCKET}/${portrait.path}`);
     if (!response.ok) return null;
     const bytes = await decryptPortrait(new Uint8Array(await response.arrayBuffer()), base64ToBytes(portrait.key));
-    return await uploadPortrait(new Blob([bytes.slice().buffer], { type: 'image/webp' }));
+    return await uploadPortrait(new Blob([bytes.slice().buffer], { type: 'image/webp' }), campaignId);
   } catch {
     return null;
   }

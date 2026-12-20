@@ -19,8 +19,8 @@ import type { ContentRecord } from '../campaignContent/wire';
 import type { CampaignContentVisibility } from '../../types/database.types';
 import { audiencePlan, fetchWikiRecipients, type WikiRecipients } from '../wiki/store';
 import { buildWorldGraph, descendantIds, loadWorldNodes, type WorldGraph } from '../world';
-import { loadShops } from '../shops';
-import { EMPTY_WHEREABOUTS, placeAudience, showStorage, type QuestBoardPayload, type WhereaboutsPayload } from './board';
+import { loadShops, type OpenShop } from '../shops';
+import { EMPTY_WHEREABOUTS, placeAudience, showStorage, type QuestBoardPayload, type ShowRule, type WhereaboutsPayload } from './board';
 import { loadQuestBook, questShare, saveQuest, storedFragments } from './index';
 
 export interface OpenBoard {
@@ -107,6 +107,38 @@ export async function saveBoard(
 
 export async function deleteBoard(campaignId: string, board: OpenBoard): Promise<void> {
   await deleteCampaignContent(campaignId, board.id);
+}
+
+/**
+ * DM roles: changes the show rule of a shop and stores it for its readers:
+ * everyone, DM roles only or the characters at its place.
+ */
+export async function saveShopShow(
+  campaignId: string,
+  shop: OpenShop,
+  show: ShowRule,
+  placeKey: (worldId: string) => string,
+  recipients: WikiRecipients,
+  keys: CampaignKeys,
+  identity: Identity,
+): Promise<void> {
+  const storage = showStorage(show, shop.payload.worldId, placeKey);
+  const { audience: _old, ...rest } = shop.payload;
+  const payload = { ...rest, show, ...(storage.visibility === 'selected' ? { audience: storage.audience } : {}) };
+  let visibility: CampaignContentVisibility = storage.visibility;
+  let shopRecipients: ReturnType<typeof audiencePlan>['recipients'] | undefined;
+  if (storage.visibility === 'selected') {
+    const target = audiencePlan(storage.audience, recipients, shop.record);
+    visibility = target.visibility;
+    if (target.visibility === 'selected') shopRecipients = target.recipients;
+  }
+  await saveWithRetry(() =>
+    saveCampaignContent(
+      { campaignId, kind: 'shop', visibility, payload, previous: shop.handle, rekey: true, ...(shopRecipients ? { recipients: shopRecipients } : {}) },
+      keys,
+      identity,
+    ),
+  );
 }
 
 /** DM roles: stores where parties and characters are */
