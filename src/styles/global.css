@@ -1576,6 +1576,31 @@
   }
 }
 
+/* Running fight on every campaign page (FightPill.tsx, plan 8.1): bottom middle,
+   above the phone island through --realm-bottom-inset, below the toasts */
+.realm-fight-pill {
+  position: fixed;
+  z-index: 45;
+  left: 50%;
+  bottom: calc(1rem + var(--realm-bottom-inset));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: max-content;
+  max-width: min(32rem, calc(100% - 1.5rem));
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
+  border: 1px solid var(--realm-border-accent);
+  border-radius: 9999px;
+  background-color: var(--realm-bg-card);
+  box-shadow: var(--realm-dropdown-shadow);
+}
+
+.realm-fight-pill[data-stress] {
+  border-color: var(--realm-border-accent-strong);
+  box-shadow: 0 0 0 2px var(--realm-border-accent-strong), var(--realm-dropdown-shadow);
+}
+
 /* Toasts (src/components/base/Toaster.astro, showToast in src/lib/ui/toast.ts) */
 .realm-toaster {
   position: fixed;

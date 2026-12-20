@@ -72,6 +72,7 @@ import EncounterSummary, { addEndMark, useEndMarks } from './EncounterSummary';
 import ParticipantPicker from './ParticipantPicker';
 import { useNpcBooking } from './useNpcBooking';
 import FightHistory from './FightHistory';
+import RecentFights from './RecentFights';
 import { useFightHistory, useReportWriter } from './useFightReports';
 
 interface EncountersAppProps {
@@ -112,6 +113,7 @@ const ENCOUNTER_PARAM = 'encounter';
 
 const fightHref = (base: string) => `${base}/fight`;
 const listHref = (base: string) => `${base}/encounters`;
+const historyHref = (base: string) => `${base}/encounters/history`;
 
 function editingFromUrl(): Editing {
   if (typeof window === 'undefined') return null;
@@ -852,6 +854,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
       onStartOpen={(id) => setStarting(starting === id ? null : id)}
       onStart={(item, surprised) => void start(item.payload, surprised, item.id)}
     />
+    <RecentFights dictionary={dictionary} lang={props.lang} campaignId={props.campaignId} keys={keys} identity={identity} portraits={portraits} historyHref={historyHref(props.campaignBase)} />
     </div>
   );
 }
@@ -891,6 +894,7 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
           <EncounterSummary dictionary={dictionary} lang={props.lang} state={finishedState} endedAt={finished.endedAt} portraits={portraits} onClose={() => endMarks.add('closed')} />
         )}
         {props.view === 'fight' ? <NoFight t={t} href={null} /> : <p className="text-sm text-fg-muted">{t.playerWaiting}</p>}
+        {props.view === 'list' && <RecentFights dictionary={dictionary} lang={props.lang} campaignId={props.campaignId} keys={keys} identity={identity} portraits={portraits} historyHref={historyHref(props.campaignBase)} />}
       </div>
     );
   return (

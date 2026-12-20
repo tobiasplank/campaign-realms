@@ -4980,6 +4980,16 @@ export const de: TranslationDictionary = {
       unknownTitle: "Kampf ohne Bericht",
       noReport: "Von diesem Kampf gibt es keinen Bericht: Er endete, bevor es Berichte gab, und seine Ereignisse sind gelöscht, oder die Kampagne behält keine Berichte.",
       loadFailed: "Der Kampfverlauf konnte nicht geladen werden.",
+      recent: "Vergangene Kämpfe",
+      showAll: "Alle anzeigen",
+    },
+    pill: {
+      label: "Laufender Kampf",
+      round: "Runde {round}",
+      turn: "{name} ist am Zug",
+      ownTurn: "Du bist am Zug",
+      ownNext: "Du bist als Nächstes dran",
+      hide: "Auf dieser Seite ausblenden",
     },
     stage: {
       pageTitle: "Kampf",

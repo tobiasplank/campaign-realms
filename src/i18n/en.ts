@@ -4978,6 +4978,16 @@ export const en = {
       unknownTitle: "Fight without a report",
       noReport: "No report was kept of this fight: it ended before reports existed and its events are gone, or the campaign keeps no reports.",
       loadFailed: "The fight history could not be loaded.",
+      recent: "Past fights",
+      showAll: "Show all",
+    },
+    pill: {
+      label: "Running fight",
+      round: "Round {round}",
+      turn: "{name} acts",
+      ownTurn: "Your turn",
+      ownNext: "You're next",
+      hide: "Hide on this page",
     },
     stage: {
       pageTitle: "Fight",
