@@ -10,6 +10,10 @@
  * - The secret row (always 'gm') holds the DM notes and hidden objectives.
  *   Revealing an objective moves it into the quest row.
  * - DM roles set the status; players read it.
+ * - Phase F3: the paper a quest is written on (charter, notice, wanted
+ *   poster, letter, note), an optional picture shown as ink on the paper,
+ *   and the board it hangs on (`board.ts`; missing: the general board, null:
+ *   handed over directly, like a letter).
  */
 import { absoluteDay, isValidDate, type CalendarPayload, type GameDate } from '../calendar';
 import { isAudienceKey } from '../wiki/doc';
@@ -36,6 +40,17 @@ export type QuestKind = (typeof QUEST_KINDS)[number];
 /** Built-in categories: 'main' can't be removed, 'side' can */
 export const MAIN_CATEGORY = 'main';
 export const SIDE_CATEGORY = 'side';
+
+/** The paper a quest is written on (chosen when it is created) */
+export const QUEST_PAPERS = ['charter', 'notice', 'wanted', 'letter', 'note'] as const;
+export type QuestPaper = (typeof QUEST_PAPERS)[number];
+
+/**
+ * Picture of a quest: an uploaded file (encrypted like portraits, its key in
+ * the quest) or the portrait of an NPC; `ink` draws it as ink on the paper
+ * (sepia, multiplied), false keeps the original colors.
+ */
+export type QuestImage = ({ source: 'upload'; path: string; key: string } | { source: 'npc'; npcId: string }) & { ink: boolean };
 
 export const INVOLVED_ROLES = ['support', 'rival'] as const;
 export type InvolvedRole = (typeof INVOLVED_ROLES)[number];
@@ -134,6 +149,17 @@ export interface QuestPayload {
   advance?: QuestReward;
   /** Created through the assistant (`aiMark.ts`) */
   ai?: AiMarked['ai'];
+  /** Paper; missing: a charter for main quests, a notice otherwise (`questPaperOf`) */
+  paper?: QuestPaper;
+  image?: QuestImage;
+  /** Board id (`board.ts`); missing: the general board; null: handed over directly */
+  board?: string | null;
+  /**
+   * Audience key of the characters at the place of its board, set by the DM
+   * browser while the quest is offered on a board shown by place (`places.ts`);
+   * the quest is then stored for exactly them.
+   */
+  place?: string;
 }
 
 /** Reward parts already handed out: 'advance', objective ids, 'final' */
@@ -251,7 +277,24 @@ function parseDate(value: unknown): GameDate | null | undefined {
   return { year: year as number, month: month as number, day: day as number };
 }
 
-const QUEST_KEYS = ['v', 'title', 'summary', 'text', 'status', 'origin', 'contractors', 'involved', 'objectives', 'reward', 'deadline', 'audience', 'kind', 'category', 'share', 'veil', 'veils', 'advance', 'ai'];
+const QUEST_KEYS = ['v', 'title', 'summary', 'text', 'status', 'origin', 'contractors', 'involved', 'objectives', 'reward', 'deadline', 'audience', 'kind', 'category', 'share', 'veil', 'veils', 'advance', 'ai', 'paper', 'image', 'board', 'place'];
+
+/** Paths the asset upload hands out: folders and a file name, no dots at the start */
+const ASSET_PATH = /^[A-Za-z0-9_-][A-Za-z0-9_./-]{0,255}$/;
+const AES_KEY = /^[A-Za-z0-9+/]{43}=$/;
+
+export function parseQuestImage(value: unknown): QuestImage | null {
+  if (!isObject(value) || typeof value.ink !== 'boolean') return null;
+  if (value.source === 'upload' && hasOnly(value, ['source', 'path', 'key', 'ink'])) {
+    if (typeof value.path !== 'string' || !ASSET_PATH.test(value.path) || value.path.includes('..') || typeof value.key !== 'string' || !AES_KEY.test(value.key)) return null;
+    return { source: 'upload', path: value.path, key: value.key, ink: value.ink };
+  }
+  if (value.source === 'npc' && hasOnly(value, ['source', 'npcId', 'ink'])) {
+    if (typeof value.npcId !== 'string' || !UUID.test(value.npcId)) return null;
+    return { source: 'npc', npcId: value.npcId.toLowerCase(), ink: value.ink };
+  }
+  return null;
+}
 
 export function parseQuest(value: unknown): QuestPayload | null {
   if (!isObject(value) || value.v !== QUEST_VERSION || !hasOnly(value, QUEST_KEYS)) return null;
@@ -288,6 +331,11 @@ export function parseQuest(value: unknown): QuestPayload | null {
   const advance = value.advance === undefined ? undefined : parseReward(value.advance);
   const mark = readAiMark(value.ai);
   if (advance === null || !mark) return null;
+  if (value.paper !== undefined && !(QUEST_PAPERS as readonly unknown[]).includes(value.paper)) return null;
+  const image = value.image === undefined ? undefined : parseQuestImage(value.image);
+  if (image === null) return null;
+  if (value.board !== undefined && value.board !== null && (typeof value.board !== 'string' || !UUID.test(value.board))) return null;
+  if (value.place !== undefined && !isAudienceKey(value.place)) return null;
   return {
     v: QUEST_VERSION,
     title,
@@ -308,6 +356,10 @@ export function parseQuest(value: unknown): QuestPayload | null {
     ...(veils && Object.keys(veils).length > 0 ? { veils } : {}),
     ...(advance && hasReward(advance) ? { advance } : {}),
     ...mark,
+    ...(value.paper !== undefined ? { paper: value.paper as QuestPaper } : {}),
+    ...(image ? { image } : {}),
+    ...(value.board !== undefined ? { board: value.board === null ? null : (value.board as string).toLowerCase() } : {}),
+    ...(value.place !== undefined ? { place: value.place as string } : {}),
   };
 }
 
@@ -350,16 +402,21 @@ export function parseQuestSettings(value: unknown): QuestSettingsPayload | null 
   return { v: QUEST_VERSION, categories };
 }
 
+/** The paper of a quest: the chosen one, else a charter for main quests and a notice for the others */
+export const questPaperOf = (quest: Pick<QuestPayload, 'paper' | 'category'>): QuestPaper => quest.paper ?? ((quest.category ?? MAIN_CATEGORY) === MAIN_CATEGORY ? 'charter' : 'notice');
+
 export const questKindOf = (quest: Pick<QuestPayload, 'kind'>): QuestKind => quest.kind ?? 'party';
 export const questCategoryOf = (quest: Pick<QuestPayload, 'category'>, settings: QuestSettingsPayload): string =>
   quest.category && settings.categories.some((category) => category.id === quest.category) ? quest.category : MAIN_CATEGORY;
 
 /**
  * Whether the quest is released: not a draft and stored for its readers. An
- * audience without anyone in it (only its veil is shared) is stored for DM
- * roles but counts as released; older quests stored that way don't.
+ * audience without anyone in it (only its veil is shared), or a place board
+ * nobody is at, is stored for DM roles but counts as released; older quests
+ * stored that way don't.
  */
-export const isReleased = (quest: Pick<QuestPayload, 'status' | 'share'>, visibility: string): boolean => quest.status !== 'draft' && (visibility !== 'gm' || quest.share === 'selected');
+export const isReleased = (quest: Pick<QuestPayload, 'status' | 'share' | 'place'>, visibility: string): boolean =>
+  quest.status !== 'draft' && (visibility !== 'gm' || quest.share === 'selected' || quest.place !== undefined);
 
 /** Reward parts that are earned but not handed out yet */
 export function duePayments(quest: QuestPayload, secret: Pick<QuestSecretPayload, 'paid'> | null, accepted: boolean): { part: PaidPart; reward: QuestReward; objective?: QuestObjective }[] {
