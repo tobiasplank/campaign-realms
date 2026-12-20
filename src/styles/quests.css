@@ -159,6 +159,8 @@ button.realm-qp:focus-visible { outline: 2px solid var(--color-focus, var(--colo
 /* The quest bag: a cloth in the colour of the theme */
 .realm-cloth {
   --c1: #2f6a45; --c2: #143220;
+  /* The cloth stays dark in light mode too, so its gold is fixed (F5 contrast) */
+  --cloth-ink: #ecd68f;
   position: relative; padding: 3.4em 2.6em 2.6em;
   background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%226%22%20height%3D%226%22%3E%3Cpath%20d%3D%22M0%203h6M3%200v6%22%20stroke%3D%22%23000%22%20stroke-opacity%3D%22.13%22%2F%3E%3C%2Fsvg%3E"), radial-gradient(ellipse at 50% 35%, var(--c1), var(--c2));
   clip-path: polygon(0 3%, 3% 0, 30% 2%, 60% 0, 97% 1%, 100% 4%, 99% 50%, 100% 96%, 96% 100%, 60% 98%, 30% 100%, 3% 99%, 0 95%, 1% 50%);
@@ -169,19 +171,19 @@ button.realm-qp:focus-visible { outline: 2px solid var(--color-focus, var(--colo
 :root[data-theme="amethyst-sanctum"] .realm-cloth { --c1: #5a3384; --c2: #24113d; }
 .realm-cloth::before {
   content: ''; position: absolute; inset: 0.9em; z-index: 0; pointer-events: none;
-  border: 2px solid color-mix(in srgb, var(--color-gold) 55%, transparent);
-  outline: 1px dashed color-mix(in srgb, var(--color-gold) 35%, transparent); outline-offset: 0.3em;
+  border: 2px solid color-mix(in srgb, var(--cloth-ink) 55%, transparent);
+  outline: 1px dashed color-mix(in srgb, var(--cloth-ink) 35%, transparent); outline-offset: 0.3em;
 }
 .realm-cloth__fold { position: absolute; top: 0; bottom: 0; width: 4.4em; pointer-events: none; background: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.2), rgba(255, 255, 255, 0.04), transparent); }
 .realm-cloth__label {
   position: relative; z-index: 1; margin: -1.6em 0 1.4em; text-align: center;
   font-family: 'IM Fell English SC', Georgia, serif; font-size: 1em; letter-spacing: 0.1em;
-  color: color-mix(in srgb, var(--color-gold) 85%, white); text-shadow: 0 1px 2px #000;
+  color: var(--cloth-ink); text-shadow: 0 1px 2px #000;
 }
 .realm-cloth__papers { position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 2em 2.4em; }
-.realm-cloth__empty { position: relative; z-index: 1; text-align: center; font-family: 'IM Fell English', Georgia, serif; font-style: italic; color: color-mix(in srgb, var(--color-gold) 80%, white); padding: 1em 0 1.4em; }
+.realm-cloth__empty { position: relative; z-index: 1; text-align: center; font-family: 'IM Fell English', Georgia, serif; font-style: italic; color: var(--cloth-ink); padding: 1em 0 1.4em; }
 .realm-cloth__foot { position: relative; z-index: 1; margin-top: 1.4em; text-align: right; font-size: 0.75em; }
-.realm-cloth__foot a, .realm-cloth__foot button { color: color-mix(in srgb, var(--color-gold) 85%, white); }
+.realm-cloth__foot a, .realm-cloth__foot button { color: var(--cloth-ink); }
 @media (max-width: 640px) {
   .realm-cloth { font-size: 0.62rem; padding: 3.4em 1.2em 2.4em; }
   .realm-cloth__papers { gap: 1.6em 1em; }

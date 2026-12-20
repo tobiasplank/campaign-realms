@@ -7615,7 +7615,10 @@ button.realm-spellbook__stat {
 }
 
 /* Frame ornaments reach past their surfaces; at the page edge they must not
-   widen the page (clip, unlike hidden, keeps sticky elements working) */
+   widen the page (clip, unlike hidden, keeps sticky elements working). Both
+   elements: on body alone the value passes to the viewport, which ignores
+   clip, and phones could still pan sideways (F5) */
+html,
 body {
   overflow-x: clip;
 }
@@ -7842,7 +7845,12 @@ body {
     flex: 1 1 0;
   }
   .realm-vitals__stack > .realm-amount {
-    flex: 0 0 5.25rem;
+    flex: 0 0 6.25rem;
+  }
+  /* "Menge" fits next to the steppers (F5) */
+  .realm-vitals__stack > .realm-amount .realm-input {
+    padding-left: 0.6rem;
+    padding-right: 2.1rem;
   }
   .realm-vitals__col--capsules {
     flex-basis: 100%;
@@ -8194,6 +8202,12 @@ button.realm-medal {
   font-size: 0.9rem;
   font-weight: 700;
   clip-path: polygon(0 0, 100% 0, 88% 50%, 100% 100%, 0 100%, 12% 50%);
+}
+
+/* Light mode darkens the text gold; the banner turns solid with light digits (F5 contrast) */
+:root[data-mode="light"] .realm-medal__banner {
+  background: var(--color-gold);
+  color: #fffaf0;
 }
 
 button.realm-medal:hover .realm-medal__ring {

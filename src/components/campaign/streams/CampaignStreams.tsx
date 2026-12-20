@@ -37,7 +37,8 @@ function StreamCard({ title, icon, tab, seeAll, seeAllLabel, empty, children }: 
           {seeAll}
         </button>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-2.5">{empty ? <p className="text-2xs text-fg-muted">{empty}</p> : <ol className="space-y-2">{children}</ol>}</div>
+      {/* eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex -- it scrolls on its own, so keyboard users must be able to focus it (WCAG 2.1.1) */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-2.5" tabIndex={0} role="region" aria-labelledby={id}>{empty ? <p className="text-2xs text-fg-muted">{empty}</p> : <ol className="space-y-2">{children}</ol>}</div>
     </section>
   );
 }

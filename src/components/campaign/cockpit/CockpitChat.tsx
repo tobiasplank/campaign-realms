@@ -105,7 +105,8 @@ export default function CockpitChat({ lang, userId, campaignId, encounters }: Co
         {identity && failed && <p className="text-2xs text-danger">{t.loadFailed}</p>}
         {identity && !failed && chat === null && <Icon name="loader" className="animate-spin text-accent" />}
         {identity && chat !== null && (
-          <ol ref={list} className="h-full space-y-2 overflow-y-auto pr-1" aria-live="polite" aria-label={t.streamLabel}>
+          // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex -- the stream scrolls on its own, so keyboard users must be able to focus it (WCAG 2.1.1)
+          <ol ref={list} className="h-full space-y-2 overflow-y-auto pr-1" aria-live="polite" aria-label={t.streamLabel} tabIndex={0}>
             {shown.length === 0 && <li className="text-2xs text-fg-muted">{empty}</li>}
             {shown.map((item, index) => [
               days[index] && (

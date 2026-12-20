@@ -7,7 +7,7 @@ import Button from '../base/Button';
 import Icon from '../base/Icon';
 import SearchField from '../base/SearchField';
 import SelectField from '../base/SelectField';
-import Tabs from '../base/Tabs';
+import Tabs, { tabPanelProps } from '../base/Tabs';
 import Tag from '../base/Tag';
 import Toggle from '../base/Toggle';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -267,10 +267,17 @@ export default function CodexHome({ t, dictionary, graph, isDm, view, navigate, 
           onChange={(next) => navigate({ page: 'home', view: next }, true)}
           label={t.views.label}
           compact
+          idPrefix="codex-views"
         />
       )}
       {!searching && view !== 'list' && <p className="text-xs text-fg-muted">{t.viewHints[view]}</p>}
-      <div className="space-y-3">{body}</div>
+      {searching ? (
+        <div className="space-y-3">{body}</div>
+      ) : (
+        <div {...tabPanelProps('codex-views', view, true)} className="space-y-3">
+          {body}
+        </div>
+      )}
     </div>
   );
 }
