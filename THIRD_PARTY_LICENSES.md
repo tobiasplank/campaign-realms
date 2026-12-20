@@ -28,6 +28,12 @@ CampaignRealms is a 5E-compatible tool and is not affiliated with or endorsed by
 - Authors: Georg Duffner, Octavio Pardo (https://github.com/octaviopardo/EBGaramond12)
 - License: SIL Open Font License 1.1 (https://openfontlicense.org)
 
+### Alegreya
+
+- Package: `@fontsource-variable/alegreya` 5.3.1
+- Authors: Juan Pablo del Peral, Huerta Tipográfica (https://github.com/huertatipografica/Alegreya)
+- License: SIL Open Font License 1.1 (https://openfontlicense.org)
+
 ## Icons
 
 ### Game Icons

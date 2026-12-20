@@ -10,6 +10,8 @@
 @theme {
   --font-sans: var(--realm-font-body);
   --font-serif: var(--realm-font-heading);
+  /* Narrative text: quests, wiki, journal, descriptions (font-narrative) */
+  --font-narrative: var(--realm-font-narrative);
 
   /* Type scale: the smallest UI text (badges, captions, hints) is 14px,
      labels and descriptions 15px, body copy 16px. Everything scales with
@@ -74,12 +76,18 @@
     --realm-font-family-garamond: "EB Garamond Variable", ui-serif, Georgia, "Times New Roman", serif;
     --realm-font-family-system: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     --realm-font-family-inter: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --realm-font-family-alegreya: "Alegreya Variable", ui-serif, Georgia, "Times New Roman", serif;
 
-    /* Typography: active roles (switched via data-heading-font / data-body-font) */
-    --realm-font-heading: var(--realm-font-family-serif);
+    /* Typography: three roles. Titles (switched via data-heading-font),
+       narrative text (quests, wiki, journal, descriptions) and the UI
+       (switched via data-body-font). Numbers use the narrative face with
+       lining, tabular figures (.realm-num). */
+    --realm-font-heading: var(--realm-font-family-alegreya);
     /* Wordmark only (BrandLogo), independent of the heading font setting */
     --realm-font-brand: var(--realm-font-family-cinzel);
-    --realm-font-body: var(--realm-font-family-system);
+    --realm-font-body: var(--realm-font-family-inter);
+    --realm-font-narrative: var(--realm-font-family-garamond);
+    --realm-font-numeric: var(--realm-font-family-garamond);
 
     /* Palette: Natural Forest & Moss Greens */
     --realm-forest-deep: #0d2818;
@@ -721,6 +729,10 @@
   /* ==========================================================================
      Typography Choices (user appearance settings)
      ========================================================================== */
+  :root[data-heading-font="serif"] {
+    --realm-font-heading: var(--realm-font-family-serif);
+  }
+
   :root[data-heading-font="cinzel"] {
     --realm-font-heading: var(--realm-font-family-cinzel);
   }
@@ -733,8 +745,8 @@
     --realm-font-heading: var(--realm-font-family-inter);
   }
 
-  :root[data-body-font="inter"] {
-    --realm-font-body: var(--realm-font-family-inter);
+  :root[data-body-font="system"] {
+    --realm-font-body: var(--realm-font-family-system);
   }
 
   /* ==========================================================================
@@ -3033,9 +3045,10 @@ button.realm-save-pill:hover {
   gap: 0.5rem;
   border-radius: 0.75rem;
   border: 1px solid transparent;
-  font-family: var(--realm-font-heading);
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  /* Buttons belong to the interface: the UI face, not the title face */
+  font-family: var(--realm-font-body);
+  font-weight: 600;
+  letter-spacing: 0.01em;
   white-space: nowrap;
   cursor: pointer;
   transition: background 150ms, border-color 150ms, color 150ms, box-shadow 150ms, transform 150ms;
@@ -7080,4 +7093,194 @@ button.realm-spellbook__stat {
 .realm-stream-badge[data-tone='miss'] {
   color: var(--color-fg-muted);
   font-weight: 600;
+}
+
+/* ==========================================================================
+   Fantasy identity foundation (plan 20261219, phase 5 F0): numerals,
+   textured surfaces, dividers and list rules. The frame set on <html>
+   (`data-frame`, from the appearance settings) picks the ornaments;
+   `schlicht` turns them off (flat surface, diamond divider, plain lines).
+   Styleguide: /dev/styleguide (development only).
+   ========================================================================== */
+
+/* Numbers: the narrative face with lining figures of equal width, so
+   columns of values line up (character sheet, prices, rolls). */
+.realm-num {
+  font-family: var(--realm-font-numeric);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* Narrative text: quests, wiki, journal and descriptions */
+.realm-narrative {
+  font-family: var(--realm-font-narrative);
+  font-size: 1.0625em;
+  line-height: 1.6;
+}
+
+:root {
+  --realm-texture: none;
+  /* Inner shadow of islands and the page edge */
+  --realm-surface-vignette: rgba(0, 0, 0, 0.35);
+  --realm-page-vignette: rgba(0, 0, 0, 0.45);
+  /* Light from above on islands */
+  --realm-surface-light: color-mix(in srgb, var(--realm-text-gold) 9%, transparent);
+  /* Divider mark of the `schlicht` set and the fallback: a diamond */
+  --realm-rule-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cpath d='M7 1 13 7 7 13 1 7Z'/%3E%3C/svg%3E");
+  --realm-rule-mark-accent: var(--realm-rule-mark-empty);
+  --realm-rule-mark-width: 14px;
+  --realm-rule-mark-height: 14px;
+  /* An empty mask: marks without an accent layer (mask-image: none would show all of it) */
+  --realm-rule-mark-empty: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E");
+}
+
+:root[data-mode="light"] {
+  --realm-surface-vignette: rgba(94, 70, 31, 0.08);
+  --realm-page-vignette: rgba(94, 70, 31, 0.12);
+}
+
+/* Theme textures (tileable SVG, under 4 % visible): forest wood grain and leaf shadows, gold parchment fibres, midnight star chart, amethyst crystal facets */
+:root, [data-theme-preview="deep-forest"] { --realm-texture: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22260%22%20height%3D%22260%22%3E%3Cfilter%20id%3D%22w%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%220.006%200.09%22%20numOctaves%3D%223%22%20seed%3D%2211%22%20stitchTiles%3D%22stitch%22%2F%3E%3CfeColorMatrix%20values%3D%220%200%200%200%20.6%200%200%200%200%20.85%200%200%200%200%20.65%200%200%200%20.09%200%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%22100%25%22%20height%3D%22100%25%22%20filter%3D%22url(%23w)%22%2F%3E%3Cpath%20d%3D%22M0%200c6-10%2018-12%2024-6-6%208-16%2012-24%206Z%22%20transform%3D%22translate(127.5%20145.8)%20rotate(42)%22%20fill%3D%22%239be2b0%22%20fill-opacity%3D%22.035%22%2F%3E%3Cpath%20d%3D%22M0%200c6-10%2018-12%2024-6-6%208-16%2012-24%206Z%22%20transform%3D%22translate(63.4%20115.2)%20rotate(182)%22%20fill%3D%22%239be2b0%22%20fill-opacity%3D%22.035%22%2F%3E%3Cpath%20d%3D%22M0%200c6-10%2018-12%2024-6-6%208-16%2012-24%206Z%22%20transform%3D%22translate(20.4%20228.5)%20rotate(212)%22%20fill%3D%22%239be2b0%22%20fill-opacity%3D%22.035%22%2F%3E%3Cpath%20d%3D%22M0%200c6-10%2018-12%2024-6-6%208-16%2012-24%206Z%22%20transform%3D%22translate(106.8%2074)%20rotate(281)%22%20fill%3D%22%239be2b0%22%20fill-opacity%3D%22.035%22%2F%3E%3Cpath%20d%3D%22M0%200c6-10%2018-12%2024-6-6%208-16%2012-24%206Z%22%20transform%3D%22translate(170.9%2019.9)%20rotate(179)%22%20fill%3D%22%239be2b0%22%20fill-opacity%3D%22.035%22%2F%3E%3C%2Fsvg%3E"); }
+:root[data-theme="ancient-gold"], [data-theme-preview="ancient-gold"] { --realm-texture: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22240%22%20height%3D%22240%22%3E%3Cfilter%20id%3D%22p%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%220.9%22%20numOctaves%3D%222%22%20seed%3D%225%22%20stitchTiles%3D%22stitch%22%20result%3D%22a%22%2F%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%220.015%22%20numOctaves%3D%222%22%20seed%3D%228%22%20stitchTiles%3D%22stitch%22%20result%3D%22b%22%2F%3E%3CfeBlend%20in%3D%22a%22%20in2%3D%22b%22%20mode%3D%22multiply%22%2F%3E%3CfeColorMatrix%20values%3D%220%200%200%200%201%200%200%200%200%20.85%200%200%200%200%20.55%200%200%200%20.13%200%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%22100%25%22%20height%3D%22100%25%22%20filter%3D%22url(%23p)%22%2F%3E%3C%2Fsvg%3E"); }
+:root[data-theme="midnight-realm"], [data-theme-preview="midnight-realm"] { --realm-texture: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22300%22%20height%3D%22300%22%3E%3Ccircle%20cx%3D%2270.5%22%20cy%3D%22201.6%22%20r%3D%220.4%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.15%22%2F%3E%3Ccircle%20cx%3D%22146.2%22%20cy%3D%2252.9%22%20r%3D%220.3%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.22%22%2F%3E%3Ccircle%20cx%3D%22291%22%20cy%3D%2236.2%22%20r%3D%220.7%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.22%22%2F%3E%3Ccircle%20cx%3D%2256.7%22%20cy%3D%22125.8%22%20r%3D%220.8%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.17%22%2F%3E%3Ccircle%20cx%3D%2284.2%22%20cy%3D%2251.1%22%20r%3D%221.2%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.13%22%2F%3E%3Ccircle%20cx%3D%2269.8%22%20cy%3D%22164.1%22%20r%3D%220.6%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.08%22%2F%3E%3Ccircle%20cx%3D%22231.9%22%20cy%3D%22105.5%22%20r%3D%220.6%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.06%22%2F%3E%3Ccircle%20cx%3D%22277.9%22%20cy%3D%2271.6%22%20r%3D%221.1%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.13%22%2F%3E%3Ccircle%20cx%3D%2270.8%22%20cy%3D%22180.9%22%20r%3D%220.7%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.19%22%2F%3E%3Ccircle%20cx%3D%22195.8%22%20cy%3D%2240.8%22%20r%3D%220.5%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.13%22%2F%3E%3Ccircle%20cx%3D%2227.1%22%20cy%3D%2214.3%22%20r%3D%220.7%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.17%22%2F%3E%3Ccircle%20cx%3D%22194.1%22%20cy%3D%22286.6%22%20r%3D%220.6%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.13%22%2F%3E%3Ccircle%20cx%3D%22148.7%22%20cy%3D%22131.7%22%20r%3D%221.1%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.13%22%2F%3E%3Ccircle%20cx%3D%22131.8%22%20cy%3D%2279.2%22%20r%3D%220.5%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2239.5%22%20cy%3D%2281.1%22%20r%3D%221.0%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.20%22%2F%3E%3Ccircle%20cx%3D%22290.5%22%20cy%3D%22278.1%22%20r%3D%221.1%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%22192.1%22%20cy%3D%22166.4%22%20r%3D%220.3%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.11%22%2F%3E%3Ccircle%20cx%3D%22107.2%22%20cy%3D%2264.5%22%20r%3D%220.7%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.17%22%2F%3E%3Ccircle%20cx%3D%22221.2%22%20cy%3D%2280%22%20r%3D%221.2%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.05%22%2F%3E%3Ccircle%20cx%3D%22107.9%22%20cy%3D%22175.7%22%20r%3D%220.7%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.07%22%2F%3E%3Ccircle%20cx%3D%22297.2%22%20cy%3D%22136.9%22%20r%3D%221.1%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.16%22%2F%3E%3Ccircle%20cx%3D%22140.7%22%20cy%3D%2237.5%22%20r%3D%221.0%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.21%22%2F%3E%3Ccircle%20cx%3D%2279.3%22%20cy%3D%227.3%22%20r%3D%220.4%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%22209.3%22%20cy%3D%22198.1%22%20r%3D%221.1%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.09%22%2F%3E%3Ccircle%20cx%3D%22249.2%22%20cy%3D%2250.6%22%20r%3D%220.3%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.06%22%2F%3E%3Ccircle%20cx%3D%226.3%22%20cy%3D%22161.1%22%20r%3D%221.0%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.20%22%2F%3E%3Ccircle%20cx%3D%2243.7%22%20cy%3D%22148.2%22%20r%3D%220.3%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.10%22%2F%3E%3Ccircle%20cx%3D%22146.5%22%20cy%3D%2219.2%22%20r%3D%220.6%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.09%22%2F%3E%3Ccircle%20cx%3D%2288.8%22%20cy%3D%22237.2%22%20r%3D%220.4%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.08%22%2F%3E%3Ccircle%20cx%3D%220.3%22%20cy%3D%22187.2%22%20r%3D%220.4%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.12%22%2F%3E%3Ccircle%20cx%3D%2232.7%22%20cy%3D%22143.4%22%20r%3D%220.7%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.05%22%2F%3E%3Ccircle%20cx%3D%22226.9%22%20cy%3D%22135.4%22%20r%3D%221.0%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.11%22%2F%3E%3Ccircle%20cx%3D%22279.1%22%20cy%3D%22215.1%22%20r%3D%220.9%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.10%22%2F%3E%3Ccircle%20cx%3D%22107.8%22%20cy%3D%2223.1%22%20r%3D%221.1%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.06%22%2F%3E%3Ccircle%20cx%3D%2220.5%22%20cy%3D%2255.9%22%20r%3D%220.6%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.06%22%2F%3E%3Ccircle%20cx%3D%22180.1%22%20cy%3D%22131.9%22%20r%3D%220.6%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.15%22%2F%3E%3Ccircle%20cx%3D%22271.8%22%20cy%3D%22158.4%22%20r%3D%220.7%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.07%22%2F%3E%3Ccircle%20cx%3D%22269.7%22%20cy%3D%22198.6%22%20r%3D%220.7%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.21%22%2F%3E%3Ccircle%20cx%3D%22203.4%22%20cy%3D%22137.5%22%20r%3D%221.2%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.21%22%2F%3E%3Ccircle%20cx%3D%22124.7%22%20cy%3D%22149.3%22%20r%3D%220.9%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.19%22%2F%3E%3Ccircle%20cx%3D%22274.4%22%20cy%3D%22163.5%22%20r%3D%221.2%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.16%22%2F%3E%3Ccircle%20cx%3D%22248.9%22%20cy%3D%22132.1%22%20r%3D%220.4%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.23%22%2F%3E%3Ccircle%20cx%3D%22166.5%22%20cy%3D%22195.7%22%20r%3D%220.7%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.19%22%2F%3E%3Ccircle%20cx%3D%22234.7%22%20cy%3D%22150.7%22%20r%3D%220.7%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.21%22%2F%3E%3Ccircle%20cx%3D%22216.6%22%20cy%3D%2215.5%22%20r%3D%220.6%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.13%22%2F%3E%3Ccircle%20cx%3D%22297.1%22%20cy%3D%22197.7%22%20r%3D%220.4%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.17%22%2F%3E%3Cpath%20d%3D%22M40%2060%2090%2040%20130%2075%20175%2062M210%20200%20240%20160%20280%20175%22%20stroke%3D%22%23cfe1ff%22%20stroke-opacity%3D%22.06%22%20fill%3D%22none%22%2F%3E%3Ccircle%20cx%3D%22150%22%20cy%3D%22150%22%20r%3D%22140%22%20stroke%3D%22%23cfe1ff%22%20stroke-opacity%3D%22.025%22%20fill%3D%22none%22%2F%3E%3Ccircle%20cx%3D%22150%22%20cy%3D%22150%22%20r%3D%2290%22%20stroke%3D%22%23cfe1ff%22%20stroke-opacity%3D%22.025%22%20fill%3D%22none%22%20stroke-dasharray%3D%222%206%22%2F%3E%3C%2Fsvg%3E"); }
+:root[data-theme="amethyst-sanctum"], [data-theme-preview="amethyst-sanctum"] { --realm-texture: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22220%22%20height%3D%22190%22%3E%3Cpath%20d%3D%22M0%200L110%200L55%2095Z%22%20fill%3D%22%23d9c2ff%22%20fill-opacity%3D%220.012%22%20stroke%3D%22%23d9c2ff%22%20stroke-opacity%3D%22.03%22%2F%3E%3Cpath%20d%3D%22M110%200L220%200L165%2095Z%22%20fill%3D%22%23d9c2ff%22%20fill-opacity%3D%220.028%22%20stroke%3D%22%23d9c2ff%22%20stroke-opacity%3D%22.03%22%2F%3E%3Cpath%20d%3D%22M55%2095L165%2095L110%200Z%22%20fill%3D%22%23d9c2ff%22%20fill-opacity%3D%220.02%22%20stroke%3D%22%23d9c2ff%22%20stroke-opacity%3D%22.03%22%2F%3E%3Cpath%20d%3D%22M0%20190L110%20190L55%2095Z%22%20fill%3D%22%23d9c2ff%22%20fill-opacity%3D%220.03%22%20stroke%3D%22%23d9c2ff%22%20stroke-opacity%3D%22.03%22%2F%3E%3Cpath%20d%3D%22M110%20190L220%20190L165%2095Z%22%20fill%3D%22%23d9c2ff%22%20fill-opacity%3D%220.014%22%20stroke%3D%22%23d9c2ff%22%20stroke-opacity%3D%22.03%22%2F%3E%3Cpath%20d%3D%22M55%2095L165%2095L110%20190Z%22%20fill%3D%22%23d9c2ff%22%20fill-opacity%3D%220.022%22%20stroke%3D%22%23d9c2ff%22%20stroke-opacity%3D%22.03%22%2F%3E%3C%2Fsvg%3E"); }
+
+/* Divider marks per frame set (masks: the gold layer, then the accent layer) */
+:root[data-frame="ranken"] {
+  --realm-rule-mark: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2270%22%20height%3D%2224%22%20viewBox%3D%220%200%2070%2024%22%3E%3Cpath%20d%3D%22M2%2012C14%204%2022%2020%2035%2012S56%204%2068%2012%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.3%22%20fill%3D%22none%22%2F%3E%3Ccircle%20cx%3D%2235%22%20cy%3D%2212%22%20r%3D%222.4%22%2F%3E%3C%2Fsvg%3E");
+  --realm-rule-mark-accent: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2270%22%20height%3D%2224%22%20viewBox%3D%220%200%2070%2024%22%3E%3Cpath%20d%3D%22M0%200c3-5%209-6%2012-3-3%204-8%206-12%203Z%22%20transform%3D%22translate(14%209)%20rotate(-40)%20scale(1)%22%2F%3E%3Cpath%20d%3D%22M0%200c3-5%209-6%2012-3-3%204-8%206-12%203Z%22%20transform%3D%22translate(26%2016)%20rotate(30)%20scale(0.9)%22%2F%3E%3Cpath%20d%3D%22M0%200c3-5%209-6%2012-3-3%204-8%206-12%203Z%22%20transform%3D%22translate(44%208)%20rotate(-30)%20scale(0.9)%22%2F%3E%3Cpath%20d%3D%22M0%200c3-5%209-6%2012-3-3%204-8%206-12%203Z%22%20transform%3D%22translate(55%2014)%20rotate(35)%20scale(1)%22%2F%3E%3C%2Fsvg%3E");
+  --realm-rule-mark-width: 70px;
+  --realm-rule-mark-height: 24px;
+}
+:root[data-frame="gold"] {
+  --realm-rule-mark: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2276%22%20height%3D%2224%22%20viewBox%3D%220%200%2076%2024%22%3E%3Cpath%20d%3D%22M38%2012C30%204%2020%206%2022%2012s8%204%208%200-6-3-5%200M38%2012C46%204%2056%206%2054%2012s-8%204-8%200%206-3%205%200M38%2012C30%2020%2020%2018%2022%2012M38%2012C46%2020%2056%2018%2054%2012%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.2%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M38%206%2042%2012%2038%2018%2034%2012Z%22%2F%3E%3Cpath%20d%3D%22M2%2012H18M58%2012H74%22%20stroke%3D%22%23000%22%20stroke-width%3D%221%22%2F%3E%3C%2Fsvg%3E");
+  --realm-rule-mark-accent: var(--realm-rule-mark-empty);
+  --realm-rule-mark-width: 76px;
+  --realm-rule-mark-height: 24px;
+}
+:root[data-frame="spiegel"] {
+  --realm-rule-mark: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2270%22%20height%3D%2224%22%20viewBox%3D%220%200%2070%2024%22%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2212%22%20r%3D%221.3%22%2F%3E%3Ccircle%20cx%3D%2222%22%20cy%3D%2212%22%20r%3D%221.6%22%2F%3E%3Ccircle%20cx%3D%2256%22%20cy%3D%2212%22%20r%3D%221.3%22%2F%3E%3Ccircle%20cx%3D%2248%22%20cy%3D%2212%22%20r%3D%221.6%22%2F%3E%3Cpath%20d%3D%22M35%202L37.4%209.6%2045%2012%2037.4%2014.4%2035%2022%2032.6%2014.4%2025%2012%2032.6%209.6Z%22%2F%3E%3C%2Fsvg%3E");
+  --realm-rule-mark-accent: var(--realm-rule-mark-empty);
+  --realm-rule-mark-width: 70px;
+  --realm-rule-mark-height: 24px;
+}
+:root[data-frame="kristall"] {
+  --realm-rule-mark: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2260%22%20height%3D%2226%22%20viewBox%3D%220%200%2060%2026%22%3E%3Cpath%20d%3D%22M2%2021H16M44%2021H58%22%20stroke%3D%22%23000%22%20stroke-width%3D%221%22%2F%3E%3C%2Fsvg%3E");
+  --realm-rule-mark-accent: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2260%22%20height%3D%2226%22%20viewBox%3D%220%200%2060%2026%22%3E%3Cg%20fill-opacity%3D%22.55%22%20stroke%3D%22%23000%22%20stroke-width%3D%221%22%3E%3Cpath%20d%3D%22M30%201%2035%208%2033%2022%2027%2022%2025%208Z%22%2F%3E%3Cpath%20d%3D%22M20%208%2024%2011%2024%2020%2020%2020%2018%2012Z%22%2F%3E%3Cpath%20d%3D%22M40%208%2036%2011%2036%2020%2040%2020%2042%2012Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --realm-rule-mark-width: 60px;
+  --realm-rule-mark-height: 26px;
+}
+:root[data-frame="zirkel"] {
+  --realm-rule-mark: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2226%22%20viewBox%3D%220%200%2064%2026%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23000%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2213%22%20r%3D%229%22%20stroke-width%3D%221.2%22%2F%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2213%22%20r%3D%226.2%22%20stroke-width%3D%22.6%22%2F%3E%3Cpath%20d%3D%22M41%2013L43.5%2013%22%20stroke-width%3D%22.9%22%2F%3E%3Cpath%20d%3D%22M38.4%2019.4L40.1%2021.1%22%20stroke-width%3D%22.9%22%2F%3E%3Cpath%20d%3D%22M32%2022L32%2024.5%22%20stroke-width%3D%22.9%22%2F%3E%3Cpath%20d%3D%22M25.6%2019.4L23.9%2021.1%22%20stroke-width%3D%22.9%22%2F%3E%3Cpath%20d%3D%22M23%2013L20.5%2013%22%20stroke-width%3D%22.9%22%2F%3E%3Cpath%20d%3D%22M25.6%206.6L23.9%204.9%22%20stroke-width%3D%22.9%22%2F%3E%3Cpath%20d%3D%22M32%204L32%201.5%22%20stroke-width%3D%22.9%22%2F%3E%3Cpath%20d%3D%22M38.4%206.6L40.1%204.9%22%20stroke-width%3D%22.9%22%2F%3E%3Cpath%20d%3D%22M27.5%2013C29.5%2010%2034.5%2010%2036.5%2013%2034.5%2016%2029.5%2016%2027.5%2013Z%22%20stroke-width%3D%22.9%22%2F%3E%3Cpath%20d%3D%22M2%2013H18M46%2013H62%22%20stroke-width%3D%221%22%2F%3E%3C%2Fg%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2213%22%20r%3D%221.4%22%2F%3E%3C%2Fsvg%3E");
+  --realm-rule-mark-accent: var(--realm-rule-mark-empty);
+  --realm-rule-mark-width: 64px;
+  --realm-rule-mark-height: 26px;
+}
+
+/* The `schlicht` set keeps the diamond (T1) */
+:root[data-frame="schlicht"] {
+  --realm-rule-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cpath d='M7 1 13 7 7 13 1 7Z'/%3E%3C/svg%3E");
+  --realm-rule-mark-accent: var(--realm-rule-mark-empty);
+  --realm-rule-mark-width: 14px;
+  --realm-rule-mark-height: 14px;
+}
+
+/* Page background: the theme texture with a vignette, under the ambient glow */
+:root:not([data-frame="schlicht"]) body {
+  background-image:
+    radial-gradient(at 0% 0%, var(--realm-ambient-glow-1) 0px, transparent 50%),
+    radial-gradient(at 100% 100%, var(--realm-ambient-glow-2) 0px, transparent 50%),
+    radial-gradient(90% 80% at 50% 0%, transparent 40%, var(--realm-page-vignette)),
+    var(--realm-texture);
+}
+
+/* Island surface (F2 + F3): opaque card color, light from above, theme
+   texture and an inner vignette. Text contrast stays that of the card. */
+.realm-surface {
+  background-color: var(--color-surface);
+}
+
+:root:not([data-frame="schlicht"]) .realm-surface {
+  background-image:
+    radial-gradient(120% 70% at 50% -10%, var(--realm-surface-light), transparent 60%),
+    var(--realm-texture);
+  box-shadow: inset 0 0 40px var(--realm-surface-vignette);
+}
+
+/* Divider (T2, T1 for `schlicht`): lines fading outwards, the frame set's
+   mark in the middle. Markup: <div class="realm-rule" role="separator">
+   <span class="realm-rule__mark"></span></div>; with a label (T3) the
+   mark is replaced by <span class="realm-rule__label">Day 3</span>. */
+.realm-rule {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--color-gold);
+}
+
+.realm-rule::before,
+.realm-rule::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, currentColor);
+}
+
+.realm-rule::after {
+  background: linear-gradient(90deg, currentColor, transparent);
+}
+
+.realm-rule__mark {
+  position: relative;
+  flex-shrink: 0;
+  width: var(--realm-rule-mark-width);
+  height: var(--realm-rule-mark-height);
+}
+
+/* Two layers, so marks can be two-colored (leaves, crystals): gold, then accent */
+.realm-rule__mark::before,
+.realm-rule__mark::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: currentColor;
+  mask: var(--realm-rule-mark) center / contain no-repeat;
+}
+
+.realm-rule__mark::after {
+  background-color: var(--color-accent);
+  mask-image: var(--realm-rule-mark-accent);
+}
+
+.realm-rule__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--realm-font-heading);
+  font-weight: 700;
+  font-size: var(--text-xs);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.realm-rule__label::before,
+.realm-rule__label::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  background-color: currentColor;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+/* List rules (L2, L1 for `schlicht`): a gold line between entries that
+   fades to the sides. Put the class on the list; it rules its children. */
+.realm-list-rule > * + * {
+  background-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-gold) 35%, transparent), transparent);
+  background-size: 100% 1px;
+  background-position: top;
+  background-repeat: no-repeat;
+}
+
+:root[data-frame="schlicht"] .realm-list-rule > * + * {
+  background-image: none;
+  border-top: 1px solid var(--color-line-subtle);
 }

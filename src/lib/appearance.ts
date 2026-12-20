@@ -21,7 +21,7 @@ export type ColorModeSetting = (typeof COLOR_MODES)[number];
 export const AMBIENT_GLOWS = ['rich', 'subtle', 'none'] as const;
 export type AmbientGlowSetting = (typeof AMBIENT_GLOWS)[number];
 
-export const HEADING_FONTS = ['serif', 'cinzel', 'garamond', 'inter'] as const;
+export const HEADING_FONTS = ['alegreya', 'serif', 'cinzel', 'garamond', 'inter'] as const;
 export type HeadingFontSetting = (typeof HEADING_FONTS)[number];
 
 export const BODY_FONTS = ['system', 'inter'] as const;
@@ -29,6 +29,50 @@ export type BodyFontSetting = (typeof BODY_FONTS)[number];
 
 export const DENSITIES = ['comfortable', 'compact'] as const;
 export type DensitySetting = (typeof DENSITIES)[number];
+
+/**
+ * Frame sets: the ornaments of hero areas, islands, lists, dividers and
+ * initials (`data-frame` on <html>, global.css reacts). `schlicht` turns
+ * every ornament off. Each theme has a default set; a choice is kept per
+ * theme, so switching back to a theme brings back the set chosen for it.
+ */
+export const FRAME_SETS = ['ranken', 'gold', 'spiegel', 'kristall', 'zirkel', 'schlicht'] as const;
+export type FrameSet = (typeof FRAME_SETS)[number];
+
+export const DEFAULT_FRAMES: Record<RealmTheme, FrameSet> = {
+  'deep-forest': 'ranken',
+  'ancient-gold': 'gold',
+  'midnight-realm': 'spiegel',
+  'amethyst-sanctum': 'kristall',
+};
+
+/** The frame set per theme, stored as `theme:set` pairs for themes off their default */
+export type FrameChoices = Partial<Record<RealmTheme, FrameSet>>;
+
+/** Reads stored frame choices ("midnight-realm:zirkel|deep-forest:schlicht", cookie-safe); invalid pairs are dropped */
+export function parseFrames(raw: string): FrameChoices {
+  const choices: FrameChoices = {};
+  for (const pair of raw.split('|')) {
+    const [theme, set] = pair.split(':');
+    if ((THEMES as readonly string[]).includes(theme) && (FRAME_SETS as readonly string[]).includes(set)) {
+      choices[theme as RealmTheme] = set as FrameSet;
+    }
+  }
+  return choices;
+}
+
+/** The canonical stored form: themes in their fixed order, defaults left out */
+export function serializeFrames(choices: FrameChoices): string {
+  return THEMES.filter((theme) => choices[theme] && choices[theme] !== DEFAULT_FRAMES[theme])
+    .map((theme) => `${theme}:${choices[theme]}`)
+    .join('|');
+}
+
+/** The frame set in force for a theme */
+export const frameFor = (theme: RealmTheme, frames: string): FrameSet => parseFrames(frames)[theme] ?? DEFAULT_FRAMES[theme];
+
+/** Stores `set` for `theme`, keeping the other themes' choices */
+export const withFrame = (frames: string, theme: RealmTheme, set: FrameSet): string => serializeFrames({ ...parseFrames(frames), [theme]: set });
 
 export interface AppearanceSettings {
   theme: RealmTheme;
@@ -38,6 +82,8 @@ export interface AppearanceSettings {
   bodyFont: BodyFontSetting;
   density: DensitySetting;
   reducedMotion: boolean;
+  /** Frame set per theme (`serializeFrames`); the empty string keeps every theme's default */
+  frames: string;
 }
 
 export type AppearanceKey = keyof AppearanceSettings;
@@ -50,10 +96,11 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
   theme: 'deep-forest',
   colorMode: 'system',
   ambientGlow: 'rich',
-  headingFont: 'serif',
-  bodyFont: 'system',
+  headingFont: 'alegreya',
+  bodyFont: 'inter',
   density: 'comfortable',
   reducedMotion: false,
+  frames: '',
 };
 
 /** Cookie / localStorage key and <html> data attribute for each setting. */
@@ -65,6 +112,7 @@ export const APPEARANCE_FIELDS: Record<AppearanceKey, { storageKey: string; attr
   bodyFont: { storageKey: 'realm-body-font', attribute: 'data-body-font' },
   density: { storageKey: 'realm-density', attribute: 'data-density' },
   reducedMotion: { storageKey: 'realm-reduced-motion', attribute: 'data-reduced-motion' },
+  frames: { storageKey: 'realm-frames', attribute: 'data-frames' },
 };
 
 /** Cookie lifetime for persisted appearance choices: one year. */
@@ -80,7 +128,7 @@ const LEGACY_THEMES: Record<string, RealmTheme> = {
   'crimson-dungeon': 'amethyst-sanctum',
 };
 
-const ALLOWED_VALUES: Record<Exclude<AppearanceKey, 'reducedMotion'>, readonly string[]> = {
+const ALLOWED_VALUES: Record<Exclude<AppearanceKey, 'reducedMotion' | 'frames'>, readonly string[]> = {
   theme: THEMES,
   colorMode: COLOR_MODES,
   ambientGlow: AMBIENT_GLOWS,
@@ -96,6 +144,7 @@ function parseValue<K extends AppearanceKey>(key: K, raw: unknown): AppearanceSe
     return undefined;
   }
   if (typeof raw !== 'string') return undefined;
+  if (key === 'frames') return serializeFrames(parseFrames(raw)) as AppearanceSettings[K];
   const value =
     key === 'headingFont'
       ? (LEGACY_HEADING_FONTS[raw] ?? raw)
@@ -104,7 +153,7 @@ function parseValue<K extends AppearanceKey>(key: K, raw: unknown): AppearanceSe
       : key === 'bodyFont' && raw === 'garamond'
         ? 'system'
         : raw;
-  return ALLOWED_VALUES[key as Exclude<AppearanceKey, 'reducedMotion'>].includes(value)
+  return ALLOWED_VALUES[key as Exclude<AppearanceKey, 'reducedMotion' | 'frames'>].includes(value)
     ? (value as AppearanceSettings[K])
     : undefined;
 }
@@ -165,13 +214,17 @@ export function resolveAppearance(cookies: AstroCookies, stored: Partial<Appeara
  */
 export const resolvedMode = (mode: ColorModeSetting, prefersLight = false): 'dark' | 'light' => (mode === 'light' || (mode === 'system' && prefersLight) ? 'light' : 'dark');
 
-/** Data attributes for the <html> element, plus `data-mode` (the resolved color mode global.css reacts to). */
+/**
+ * Data attributes for the <html> element, plus the resolved ones global.css
+ * reacts to: `data-mode` (color mode) and `data-frame` (the theme's frame set).
+ */
 export function appearanceToAttributes(appearance: AppearanceSettings): Record<string, string> {
   const attributes: Record<string, string> = {};
   for (const [key, field] of Object.entries(APPEARANCE_FIELDS) as [AppearanceKey, { attribute: string }][]) {
     attributes[field.attribute] = String(appearance[key]);
   }
   attributes['data-mode'] = resolvedMode(appearance.colorMode);
+  attributes['data-frame'] = frameFor(appearance.theme, appearance.frames);
   return attributes;
 }
 
@@ -211,6 +264,7 @@ export interface FontOption<T extends string> {
 }
 
 export const HEADING_FONT_OPTIONS: FontOption<HeadingFontSetting>[] = [
+  { id: 'alegreya', familyToken: '--realm-font-family-alegreya', i18nKey: 'fontAlegreya' },
   { id: 'serif', familyToken: '--realm-font-family-serif', i18nKey: 'fontSerif' },
   { id: 'garamond', familyToken: '--realm-font-family-garamond', i18nKey: 'fontGaramond' },
   { id: 'cinzel', familyToken: '--realm-font-family-cinzel', i18nKey: 'fontCinzel' },
@@ -218,6 +272,6 @@ export const HEADING_FONT_OPTIONS: FontOption<HeadingFontSetting>[] = [
 ];
 
 export const BODY_FONT_OPTIONS: FontOption<BodyFontSetting>[] = [
-  { id: 'system', familyToken: '--realm-font-family-system', i18nKey: 'fontSystem' },
   { id: 'inter', familyToken: '--realm-font-family-inter', i18nKey: 'fontInter' },
+  { id: 'system', familyToken: '--realm-font-family-system', i18nKey: 'fontSystem' },
 ];

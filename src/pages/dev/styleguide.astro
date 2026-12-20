@@ -1,0 +1,250 @@
+---
+/**
+ * Styleguide (development only): the building blocks of the fantasy identity
+ * (plan 20261219, phase 5) in every theme and frame set, so they can be
+ * checked before modules use them. Theme, frame set and color mode switch
+ * here without saving; `?theme=…&frame=…&mode=…` preselects them (screenshots).
+ * Production answers 404. Texts are fixed German samples, not translated.
+ */
+import Layout from '../../layouts/Layout.astro';
+import Icon from '../../components/base/Icon.astro';
+import OrnamentRule from '../../components/base/OrnamentRule.astro';
+import { FRAME_SETS, THEMES } from '../../lib/appearance';
+import type { IconName } from '../../lib/icons/registry.generated';
+
+if (!import.meta.env.DEV) {
+  return new Response(null, { status: 404 });
+}
+
+const AREAS: Array<[IconName, IconName, string]> = [
+  ['area-overview', 'layout-dashboard', 'Übersicht'],
+  ['area-players', 'users', 'Spieler'],
+  ['area-logs', 'scroll-text', 'Protokoll'],
+  ['area-codex', 'book-open', 'Kodex'],
+  ['area-encounters', 'swords', 'Encounters'],
+  ['area-journal', 'notebook', 'Journal'],
+  ['area-world', 'globe', 'Welt'],
+  ['area-planning', 'list-checks', 'Planung'],
+  ['area-quests', 'scroll-text', 'Quests'],
+  ['area-shops', 'store', 'Läden'],
+  ['area-content', 'book-open', 'Inhalte'],
+  ['area-settings', 'settings', 'Einstellungen'],
+];
+const FRAME_LABELS: Record<(typeof FRAME_SETS)[number], string> = {
+  ranken: 'Ranken',
+  gold: 'Gold',
+  spiegel: 'Spiegel',
+  kristall: 'Kristall',
+  zirkel: 'Zirkel',
+  schlicht: 'Schlicht',
+};
+const QUESTS = ['Gundren Felsensucher finden', 'Die Rotmäntel aus Phandalin vertreiben', 'Die Wellenecho-Höhle erreichen'];
+const PRICES: Array<[string, string]> = [
+  ['Langschwert', '15 GM'],
+  ['Heiltrank', '50 GM'],
+  ['Seil (15 m)', '1 GM'],
+  ['Laterne', '5 GM'],
+];
+/** Sample texts of the page (fixed German, development only) */
+const T = {
+  t0: 'Nur Entwicklung',
+  t1: 'Styleguide',
+  t2: 'Theme',
+  t3: 'Rahmen',
+  t4: 'Modus',
+  t5: 'Dunkel',
+  t6: 'Hell',
+  t7: 'Aktiv:',
+  t8: 'Typografie',
+  t9: 'Titel (Überschrift-Schrift)',
+  t10: 'Der Fluch von Eisenfels',
+  t11: 'Die verstummte Glocke',
+  t12: 'Kapitel 3 · Phandalin',
+  t13: 'Erzähltext (Garamond)',
+  t14: 'Die Glocke von Halvar schweigt seit drei Nächten. Der Abt bittet die Gruppe, im Glockenturm nach dem Rechten zu sehen, bevor die Bauern aus Angst die Felder verlassen.',
+  t15: 'Bedienung (Inter)',
+  t16: 'Tabs, Knöpfe, Formulare und Labels. Würfle Initiative.',
+  t17: 'Zahlen (Versalziffern, feste Breite)',
+  t18: 'Flächen',
+  t19: 'Heute: deckend und flach (bg-surface)',
+  t20: 'Quest-Log',
+  t21: 'Die Gruppe erreicht Phandalin bei Einbruch der Dunkelheit. Im Gasthaus „Steinhügel“ brennt noch Licht.',
+  t22: 'Neu: Textur, Licht und Vignette (realm-surface)',
+  t23: 'Quest-Log',
+  t24: 'Die Gruppe erreicht Phandalin bei Einbruch der Dunkelheit. Im Gasthaus „Steinhügel“ brennt noch Licht.',
+  t25: 'Trenner',
+  t26: 'Trenner des Rahmen-Sets',
+  t27: 'Mit Beschriftung (Tage, Kapitel, Runden)',
+  t28: 'Liste mit Goldhauch',
+  t29: 'Modul-Icons',
+  t30: 'Rechts klein das bisherige Icon. Leiste und Menüs stellen in Schritt F4 um.',
+  t31: 'Bewegung',
+  t32: 'Animationen laufen nur ohne „Bewegung reduzieren“ (Einstellung oder Betriebssystem). In CSS greift die globale Regel in global.css, in Skripten',
+  t33: 'reducedMotion()',
+  t34: 'aus src/lib/ui/motion.ts.',
+};
+---
+
+<Layout title="Styleguide" footer={false} settingsModal={false}>
+  <main class="mx-auto w-full max-w-5xl px-4 py-8 space-y-10" data-styleguide>
+    <header class="space-y-4">
+      <div>
+        <p class="text-2xs font-semibold uppercase tracking-[0.18em] text-fg-muted">{T.t0}</p>
+        <h1 class="text-3xl font-bold">{T.t1}</h1>
+      </div>
+      <div class="flex flex-wrap items-center gap-x-6 gap-y-3 text-xs">
+        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Theme">
+          <span class="text-fg-muted mr-1">{T.t2}</span>
+          {THEMES.map((theme) => <button type="button" class="realm-btn realm-btn--secondary realm-btn--sm" data-sg-theme={theme}>{theme}</button>)}
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Rahmen">
+          <span class="text-fg-muted mr-1">{T.t3}</span>
+          {FRAME_SETS.map((set) => <button type="button" class="realm-btn realm-btn--secondary realm-btn--sm" data-sg-frame={set}>{FRAME_LABELS[set]}</button>)}
+        </div>
+        <div class="flex items-center gap-1.5" role="group" aria-label="Modus">
+          <span class="text-fg-muted mr-1">{T.t4}</span>
+          <button type="button" class="realm-btn realm-btn--secondary realm-btn--sm" data-sg-mode="dark">{T.t5}</button>
+          <button type="button" class="realm-btn realm-btn--secondary realm-btn--sm" data-sg-mode="light">{T.t6}</button>
+        </div>
+      </div>
+      <p class="text-xs text-fg-muted">{T.t7} <span class="realm-num text-fg" data-sg-state></span></p>
+    </header>
+
+    <!-- Typography: three roles and numerals -->
+    <section class="space-y-4">
+      <h2 class="text-xl font-bold">{T.t8}</h2>
+      <div class="grid gap-4 md:grid-cols-2">
+        <div class="realm-surface rounded-xl border border-line p-5 space-y-3">
+          <p class="text-2xs uppercase tracking-wider text-fg-faint">{T.t9}</p>
+          <p class="font-serif text-3xl font-bold text-heading">{T.t10}</p>
+          <p class="font-serif text-xl font-bold text-heading">{T.t11}</p>
+          <p class="font-serif text-lg text-gold">{T.t12}</p>
+        </div>
+        <div class="realm-surface rounded-xl border border-line p-5 space-y-3">
+          <p class="text-2xs uppercase tracking-wider text-fg-faint">{T.t13}</p>
+          <p class="realm-narrative text-fg-secondary">
+            {T.t14}
+          </p>
+          <p class="text-2xs uppercase tracking-wider text-fg-faint pt-2">{T.t15}</p>
+          <p class="text-sm text-fg-secondary">{T.t16}</p>
+        </div>
+      </div>
+      <div class="realm-surface rounded-xl border border-line p-5">
+        <p class="text-2xs uppercase tracking-wider text-fg-faint mb-3">{T.t17}</p>
+        <div class="grid gap-6 sm:grid-cols-[1fr_auto]">
+          <ul class="realm-list-rule text-sm">
+            {PRICES.map(([name, price]) => (
+              <li class="flex justify-between py-2"><span>{name}</span><span class="realm-num text-heading">{price}</span></li>
+            ))}
+          </ul>
+          <div class="flex gap-6 items-end">
+            {[['STÄ', '+1'], ['GES', '+3'], ['RK', '16'], ['TP', '27']].map(([label, value]) => (
+              <div class="text-center">
+                <p class="text-2xs text-fg-muted">{label}</p>
+                <p class="realm-num text-3xl text-heading">{value}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Surfaces -->
+    <section class="space-y-4">
+      <h2 class="text-xl font-bold">{T.t18}</h2>
+      <div class="grid gap-4 md:grid-cols-2">
+        <div>
+          <p class="text-xs text-fg-muted mb-2">{T.t19}</p>
+          <div class="bg-surface rounded-xl border border-line p-5 space-y-2">
+            <p class="font-serif text-lg font-bold flex items-center gap-2"><Icon name="area-logs" class="text-gold" /> {T.t20}</p>
+            <p class="realm-narrative text-fg-secondary">{T.t21}</p>
+          </div>
+        </div>
+        <div>
+          <p class="text-xs text-fg-muted mb-2">{T.t22}</p>
+          <div class="realm-surface rounded-xl border border-line p-5 space-y-2">
+            <p class="font-serif text-lg font-bold flex items-center gap-2"><Icon name="area-logs" class="text-gold" /> {T.t23}</p>
+            <p class="realm-narrative text-fg-secondary">{T.t24}</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dividers and list rules -->
+    <section class="space-y-4">
+      <h2 class="text-xl font-bold">{T.t25}</h2>
+      <div class="realm-surface rounded-xl border border-line p-5 space-y-6">
+        <div>
+          <p class="text-xs text-fg-muted mb-2">{T.t26}</p>
+          <OrnamentRule />
+        </div>
+        <div>
+          <p class="text-xs text-fg-muted mb-2">{T.t27}</p>
+          <OrnamentRule label="Tag 3 · Phandalin" />
+        </div>
+        <div>
+          <p class="text-xs text-fg-muted mb-2">{T.t28}</p>
+          <ul class="realm-list-rule text-sm text-fg-secondary">
+            {QUESTS.map((quest) => <li class="py-2">{quest}</li>)}
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Icons -->
+    <section class="space-y-4">
+      <h2 class="text-xl font-bold">{T.t29}</h2>
+      <div class="realm-surface rounded-xl border border-line p-5">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+          {AREAS.map(([area, before, label]) => (
+            <div class="flex items-center gap-3 rounded-lg border border-line-subtle px-3 py-2">
+              <span class="text-gold"><Icon name={area} size="1.6rem" /></span>
+              <span class="text-sm flex-1">{label}</span>
+              <span class="text-fg-faint" title="Bisher"><Icon name={before} size="1.1rem" /></span>
+            </div>
+          ))}
+        </div>
+        <p class="text-2xs text-fg-muted mt-3">{T.t30}</p>
+      </div>
+    </section>
+
+    <!-- Motion -->
+    <section class="space-y-2">
+      <h2 class="text-xl font-bold">{T.t31}</h2>
+      <p class="text-sm text-fg-secondary">
+        {T.t32} <code class="text-xs">{T.t33}</code> {T.t34}
+      </p>
+    </section>
+  </main>
+</Layout>
+
+<script>
+  // Switches theme, frame set and color mode for this page only (nothing is saved)
+  const root = document.documentElement;
+  const state = document.querySelector<HTMLElement>('[data-sg-state]');
+  const show = () => {
+    if (state) state.textContent = `${root.dataset.theme} · ${root.dataset.frame} · ${root.dataset.mode}`;
+  };
+  const setTheme = (theme: string) => root.setAttribute('data-theme', theme);
+  // The frame set applies to the active theme, like the appearance setting stores it
+  const setFrame = (frame: string) => root.setAttribute('data-frames', `${root.dataset.theme}:${frame}`);
+  const setMode = (mode: string) => {
+    root.setAttribute('data-color-mode', mode);
+    root.setAttribute('data-mode', mode);
+  };
+  const params = new URLSearchParams(location.search);
+  if (params.get('theme')) setTheme(params.get('theme')!);
+  if (params.get('frame')) setFrame(params.get('frame')!);
+  if (params.get('mode')) setMode(params.get('mode')!);
+  document.querySelectorAll<HTMLButtonElement>('[data-sg-theme]').forEach((button) =>
+    button.addEventListener('click', () => setTheme(button.dataset.sgTheme!)),
+  );
+  document.querySelectorAll<HTMLButtonElement>('[data-sg-frame]').forEach((button) =>
+    button.addEventListener('click', () => setFrame(button.dataset.sgFrame!)),
+  );
+  document.querySelectorAll<HTMLButtonElement>('[data-sg-mode]').forEach((button) =>
+    button.addEventListener('click', () => setMode(button.dataset.sgMode!)),
+  );
+  new MutationObserver(show).observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-frame', 'data-mode'] });
+  show();
+</script>
