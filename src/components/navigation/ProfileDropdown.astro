@@ -48,7 +48,7 @@ const roleText = campaignRole ? t(roleNameKey(campaignRole)) : null;
   >
     <span class="w-7 h-7 rounded-full bg-surface-sunken border border-line-subtle flex items-center justify-center text-accent text-sm shadow-inner shrink-0 group-hover:border-line-accent transition-colors overflow-hidden">
       {avatarUrl ? (
-        <img src={avatarUrl} alt={displayName} class="w-full h-full rounded-full object-cover" />
+        <img src={avatarUrl} alt={displayName} data-profile-avatar class="w-full h-full rounded-full object-cover" />
       ) : (
         <Icon name="user" />
       )}

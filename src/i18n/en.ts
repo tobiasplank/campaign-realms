@@ -430,6 +430,18 @@ export const en = {
       vault: "Key vault & recovery",
     },
     account: {
+      avatar: {
+        title: "Profile picture",
+        hint: "Shown to the members of your campaigns next to your name. The middle of the image is cut to a square. Not end-to-end encrypted.",
+        upload: "Upload picture",
+        change: "Change picture",
+        remove: "Remove",
+        uploading: "Uploading…",
+        saved: "Profile picture saved.",
+        removed: "Profile picture removed.",
+        invalid: "This file is not an image the browser can read.",
+        failed: "The profile picture could not be saved.",
+      },
       title: "Account & security",
       subtitle: "Manage your public profile identity, email address, and security factors.",
       profileSectionTitle: "Adventurer profile",

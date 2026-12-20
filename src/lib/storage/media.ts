@@ -9,14 +9,14 @@
 import { type Locale, translate } from '../../i18n';
 import { json } from '../http';
 import type { createSupabaseServiceClient } from '../supabase';
-import { isAllowedAssetBucket, type AllowedAssetBucket } from '../assets';
+import { isAllowedAssetBucket, type AllowedAssetBucket, type USER_AVATAR_BUCKET } from '../assets';
 import { isRateLimitError, parseQuotaError, type QuotaKind } from './quota';
 
 export type ServiceClient = NonNullable<ReturnType<typeof createSupabaseServiceClient>>;
 
 export interface MediaUpload {
   userId: string;
-  bucket: AllowedAssetBucket;
+  bucket: AllowedAssetBucket | typeof USER_AVATAR_BUCKET;
   path: string;
   body: Uint8Array;
   contentType: string;
@@ -57,7 +57,7 @@ export async function uploadMedia(service: ServiceClient, upload: MediaUpload): 
 }
 
 /** Deletes files and releases their quota; missing files are ignored. */
-export async function deleteMedia(service: ServiceClient, bucket: AllowedAssetBucket, paths: string[]): Promise<void> {
+export async function deleteMedia(service: ServiceClient, bucket: AllowedAssetBucket | typeof USER_AVATAR_BUCKET, paths: string[]): Promise<void> {
   if (paths.length === 0) return;
   const { error } = await service.storage.from(bucket).remove(paths);
   if (error) {

@@ -432,6 +432,18 @@ export const de: TranslationDictionary = {
       vault: "Schlüsseltresor & Recovery",
     },
     account: {
+      avatar: {
+        title: "Profilbild",
+        hint: "Die Mitglieder deiner Kampagnen sehen es neben deinem Namen. Aus der Mitte des Bildes wird ein Quadrat geschnitten. Nicht Ende-zu-Ende-verschlüsselt.",
+        upload: "Bild hochladen",
+        change: "Bild ändern",
+        remove: "Entfernen",
+        uploading: "Wird hochgeladen …",
+        saved: "Profilbild gespeichert.",
+        removed: "Profilbild entfernt.",
+        invalid: "Diese Datei ist kein Bild, das der Browser lesen kann.",
+        failed: "Das Profilbild konnte nicht gespeichert werden.",
+      },
       title: "Konto & Sicherheit",
       subtitle: "Verwalte dein öffentliches Profil, deine E-Mail-Adresse und Authentifizierungsfaktoren.",
       profileSectionTitle: "Abenteurer-Profil",

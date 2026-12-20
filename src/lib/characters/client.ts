@@ -453,7 +453,7 @@ export async function duplicateCharacter(
 }
 
 const campaignPlayersWire = looseObject({
-  members: arr(obj({ id: str, name: str, role: narrowed(toCampaignRole) })),
+  members: arr(obj({ id: str, name: str, role: narrowed(toCampaignRole), avatarUrl: nullable(str) })),
   records: arr(campaignCharacterRecordWire),
 });
 
