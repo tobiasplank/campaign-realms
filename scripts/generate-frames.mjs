@@ -139,8 +139,8 @@ function vines(corners) {
 
 /** Gold hero: scrolls reaching out over the corner (96 x 96, card corner at 24 24) */
 const OUTWARD = `<path d="M96 24H38C30 24 24 30 24 38V96" stroke-width="1.6"/><path d="M90 30H40C35 30 30 35 30 40V90" stroke-width=".8" stroke="rgba(0,0,0,.5)"/><path d="M44 24C44 12 34 5 24 7 16 9 15 19 22 20c5 1 7-4 3-6" stroke-width="1.5"/><path d="M24 44C12 44 5 34 7 24 9 16 19 15 20 22c1 5-4 7-6 3" stroke-width="1.5"/><path d="M14 14 5 5" stroke-width="1.3"/><path d="M5 5 1.5 6.5 3 3 6.5 1.5Z" fill="#000"/><path d="M58 24c4-5 10-5 13 0M24 58c-5 4-5 10 0 13" stroke-width="1.1" stroke="rgba(0,0,0,.8)"/><circle cx="38" cy="38" r="2" fill="#000" stroke="none"/>`;
-/** Gold standard: filigree inside the corner (64 x 64) */
-const FILIGREE = `<path d="M1.5 63V14C1.5 7 7 1.5 14 1.5H63" stroke-width="1.6"/><path d="M7.5 56V18C7.5 12 12 7.5 18 7.5H56" stroke-width=".8" stroke="rgba(0,0,0,.55)"/><path d="M15 36c0-12 9-21 21-21" stroke-width="1"/><path d="M20 25c3-6 12-6 13 0 1 4-3 7-6 5-2-1.5-1-4 1.5-3.5" stroke-width="1.3"/><path d="M36 15c4-1 7 1 8 4M15 36c-1 4 1 7 4 8" stroke-width="1"/><circle cx="14" cy="14" r="2.3" fill="#000" stroke="none"/><path d="M44 1.5c2 3.5 6 3.5 8 0M1.5 44c3.5 2 3.5 6 0 8" stroke-width="1.1"/>`;
+/** Gold standard: a double line with a dot and two notches in the corner (64 x 64) */
+const FILIGREE = `<path d="M1.5 63V14C1.5 7 7 1.5 14 1.5H63" stroke-width="1.6"/><path d="M7.5 56V18C7.5 12 12 7.5 18 7.5H56" stroke-width=".8" stroke="rgba(0,0,0,.55)"/><circle cx="14" cy="14" r="2.3" fill="#000" stroke="none"/><path d="M44 1.5c2 3.5 6 3.5 8 0M1.5 44c3.5 2 3.5 6 0 8" stroke-width="1.1"/>`;
 
 /** @param {number} x @param {number} y @param {number} s */
 const STAR = (x, y, s) => `<path transform="translate(${x} ${y}) scale(${s})" d="M0-6 1.3-1.3 6 0 1.3 1.3 0 6-1.3 1.3-6 0-1.3-1.3Z" fill="#000" stroke="none"/>`;
