@@ -106,14 +106,17 @@ export function AbilityGrid({
   const play = dictionary?.characters.play;
   const visible = useSearchFilter();
   return (
-    <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+    <div className="grid grid-cols-3 sm:grid-cols-6 gap-x-2 gap-y-4">
       {ABILITIES.filter((ability) => visible(searchId.check(ability))).map((ability) => {
         const value = sheet.abilities[ability];
+        // Medallion: modifier large in the ring, the score in the ribbon below (phase F2)
         const content = (
           <>
-            <span className="block text-2xs font-bold tracking-wider text-fg-muted">{labels.abilityShort(ability)}</span>
-            <span className="block font-mono text-lg font-semibold text-fg">{labels.modifier(value.modifier)}</span>
-            <span className="block text-2xs text-fg-faint">{value.score}</span>
+            <span className="realm-medal__abbr">{labels.abilityShort(ability)}</span>
+            <span className="realm-medal__ring">
+              <span className="realm-medal__mod realm-num">{labels.modifier(value.modifier)}</span>
+            </span>
+            <span className="realm-medal__banner realm-num">{value.score}</span>
             <SearchAlias id={searchId.check(ability)} />
           </>
         );
@@ -139,14 +142,14 @@ export function AbilityGrid({
               label={formatMessage(play.checkLabel, { ability: labels.ability(ability) })}
               modifier={value.modifier}
               rollLabel={play.roll}
-              className="realm-tile w-full px-2 py-2 text-center"
+              className="realm-medal"
             >
               {content}
             </Rollable>,
           );
         }
         return host(
-          <div key={ability} className="realm-tile px-2 py-2 text-left">
+          <div key={ability} className="realm-medal">
             {content}
           </div>,
         );

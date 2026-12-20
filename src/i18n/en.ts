@@ -3371,6 +3371,7 @@ export const en = {
       initiative: "Initiative",
       speed: "Speed",
       proficiency: "Proficiency",
+      armorClassShort: "AC",
       armorClassDetails: "Armor Class {value}",
       armorClassArmor: "Armor: {name}",
       armorClassShield: "Shield: {name}",
@@ -3971,6 +3972,7 @@ export const en = {
         speed: "Speed is how many feet you can move on your turn. You can split the move before and after your action. Difficult Terrain costs 1 extra foot per foot, and the Dash action gives you your Speed again.",
         speedReduced: "Conditions such as Exhaustion or Grappled change it right now; your normal Speed is {speed}.",
         proficiency: "Your Proficiency Bonus is added to attack rolls with weapons and spells you are proficient with, to ability checks with proficient skills and tools, to saving throws you are proficient in and to the Difficulty Class of your spells. It rises with your level: +2 from 1st, +3 from 5th, +4 from 9th, +5 from 13th and +6 from 17th level.",
+        passive: "Passive Perception is 10 plus your Wisdom (Perception) bonus. The DM compares it with a hidden creature's Dexterity (Stealth) check, or uses it whenever you notice something without actively searching.",
         level: "Level",
       },
       use: {

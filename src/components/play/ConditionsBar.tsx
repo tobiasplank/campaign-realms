@@ -117,7 +117,8 @@ export default function ConditionsBar({ set: setList, onSet, exhaustion: exhaust
         </>
       ) : (
         <>
-          <span className="text-2xs text-fg-muted">{t.heading}</span>
+          {/* The button already says "Conditions"; the heading only introduces chips */}
+          {active.length > 0 && <span className="text-2xs text-fg-muted">{t.heading}</span>}
           {chips}
           {manage}
         </>

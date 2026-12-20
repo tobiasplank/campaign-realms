@@ -1,8 +1,9 @@
 /**
  * The head of a character sheet, shared by the owner's character page and
  * the campaign view of other members' characters (CharacterReview): portrait,
- * name, species / class / level, extra lines (XP bar, draft, played by) and
- * the actions on the right. Owner actions keep their place for everyone:
+ * name, species / class / level, extra lines (XP bar, draft, played by), the
+ * vital values (shield, potion, capsules) and a foot row with the conditions
+ * and the actions. It sits in the hero frame of the chosen frame set. Owner actions keep their place for everyone:
  * whoever may not use them sees them greyed out (`OwnerActions` with
  * `lockedReason`); DM roles get their own actions instead (approve, remove).
  */
@@ -19,29 +20,43 @@ export function CharacterHeader({
   children,
   actions,
   aside,
+  vitals,
+  conditions,
 }: {
   portrait: ReactNode;
   name: string;
   subtitle?: string | null;
   /** Lines below the name (draft tag, XP bar, played by) */
   children?: ReactNode;
-  /** Buttons on the right */
+  /** Buttons at the bottom right */
   actions?: ReactNode;
-  /** Below the buttons (approval state) */
+  /** Next to the buttons (approval state) */
   aside?: ReactNode;
+  /** Shield, potion and capsules on the right of the name (phase F2) */
+  vitals?: ReactNode;
+  /** Conditions row at the bottom left */
+  conditions?: ReactNode;
 }) {
   return (
-    <header className="flex flex-col sm:flex-row sm:items-center gap-5 p-5 rounded-xl border border-line realm-surface">
-      {portrait}
-      <div className="min-w-0 flex-1 space-y-1">
-        <h1 className="font-serif text-2xl font-bold text-heading truncate">{name}</h1>
-        {subtitle && <p className="text-sm text-fg-muted">{subtitle}</p>}
-        {children}
+    <header className="realm-frame realm-frame--hero realm-sheet-head">
+      <div className="realm-sheet-head__main">
+        <div className="flex flex-col items-center sm:flex-row gap-5 min-w-0 flex-1">
+          {portrait}
+          <div className="min-w-[11rem] flex-1 space-y-1 text-center sm:text-left">
+            <h1 className="font-serif text-3xl font-bold text-heading break-words">{name}</h1>
+            {subtitle && <p className="text-fg-secondary">{subtitle}</p>}
+            {children}
+          </div>
+        </div>
+        {vitals && <div className="realm-sheet-head__vitals">{vitals}</div>}
       </div>
-      {(actions || aside) && (
-        <div className="flex flex-col items-stretch gap-3 sm:items-end sm:self-stretch sm:justify-between">
-          {actions && <div className="grid grid-cols-2 gap-2">{actions}</div>}
-          {aside}
+      {(conditions || actions || aside) && (
+        <div className="realm-sheet-head__foot">
+          <div className="min-w-0">{conditions}</div>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {aside}
+            {actions}
+          </div>
         </div>
       )}
     </header>

@@ -3373,6 +3373,7 @@ export const de: TranslationDictionary = {
       initiative: "Initiative",
       speed: "Bewegungsrate",
       proficiency: "Übungsbonus",
+      armorClassShort: "RK",
       armorClassDetails: "Rüstungsklasse {value}",
       armorClassArmor: "Rüstung: {name}",
       armorClassShield: "Schild: {name}",
@@ -3973,6 +3974,7 @@ export const de: TranslationDictionary = {
         speed: "Die Bewegungsrate gibt an, wie viele Meter du dich in deinem Zug bewegen kannst. Du kannst die Bewegung vor und nach deiner Aktion aufteilen. Schwieriges Gelände kostet pro Meter einen Meter extra, und die Aktion Spurten gibt dir deine Bewegungsrate noch einmal.",
         speedReduced: "Zustände wie Erschöpfung oder Gepackt ändern sie gerade; deine normale Bewegungsrate ist {speed}.",
         proficiency: "Dein Übungsbonus wird addiert zu Angriffswürfen mit Waffen und Zaubern, in denen du geübt bist, zu Attributswürfen mit geübten Fertigkeiten und Werkzeugen, zu Rettungswürfen, in denen du geübt bist, und zum Schwierigkeitsgrad deiner Zauber. Er steigt mit deiner Stufe: +2 ab Stufe 1, +3 ab 5, +4 ab 9, +5 ab 13 und +6 ab 17.",
+        passive: "Die Passive Wahrnehmung ist 10 plus dein Bonus auf Weisheit (Wahrnehmung). Die DM-Rolle vergleicht sie mit dem Geschicklichkeitswurf (Heimlichkeit) einer versteckten Kreatur oder nutzt sie, wenn du etwas bemerkst, ohne gezielt danach zu suchen.",
         level: "Stufe",
       },
       use: {
