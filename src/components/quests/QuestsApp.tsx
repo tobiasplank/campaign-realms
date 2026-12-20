@@ -7,6 +7,7 @@
  * The advance, partial rewards and the final reward open the distribution
  * wizard with the contractors.
  */
+import EmptyArt from '../base/EmptyArt';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
@@ -797,7 +798,11 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
         )}
         {managing && settings && <CategoryManager settings={settings} t={t} categoryName={categoryName} busy={busy} onSave={(next) => void saveCategories(next)} onCancel={() => setManaging(false)} />}
         {groups.length === 0 ? (
-          <p className="rounded-lg border border-line-subtle bg-surface p-4 text-sm text-fg-muted">{quests.length === 0 && (book?.veiled.length ?? 0) === 0 ? (isDm ? t.emptyDm : t.empty) : t.noMatches}</p>
+          quests.length === 0 && (book?.veiled.length ?? 0) === 0 ? (
+            <EmptyArt art="leer-quests">{isDm ? t.emptyDm : t.empty}</EmptyArt>
+          ) : (
+            <p className="rounded-lg border border-line-subtle bg-surface p-4 text-sm text-fg-muted">{t.noMatches}</p>
+          )
         ) : (
           groups.map((group) => (
             <div key={group.category.id} className="space-y-2">

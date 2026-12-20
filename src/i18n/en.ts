@@ -219,6 +219,12 @@ export const en = {
     },
   },
   auth: {
+    scenes: {
+      "auth-turm": "“The tower has waited a thousand years. One more night changes nothing.”",
+      "auth-taverne": "“The lights are still on inside. Someone saved you a seat.”",
+      "auth-lager": "“The fire is small, but the stories around it grow large.”",
+      "auth-tor": "“Beyond the gate lies a road no one has walked to its end.”",
+    },
     login: {
       title: "Enter the realm",
       subtitle: "Sign in to manage your campaigns, heroes, and chronicles.",
@@ -1042,6 +1048,17 @@ export const en = {
       languagesIt: "Italian (IT)",
       thumbnail: "Campaign cover image",
       thumbnailHelp: "Compressed to WebP in your browser before upload.",
+      bannerPresets: "Pick a default image",
+      bannerPresetsHint: "Or upload your own image below.",
+      bannerPresetNames: {
+        "banner-wald": "Forest",
+        "banner-kueste": "Coast",
+        "banner-gebirge": "Mountains",
+        "banner-stadt": "City",
+        "banner-unterreich": "Underdark",
+        "banner-wueste": "Desert",
+        "banner-eis": "Ice",
+      },
     },
     modules: {
       title: "Modular campaign features",

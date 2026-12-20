@@ -2,6 +2,7 @@
  * Codex overview: search, the list with filters, and the geography,
  * organization and relations views built from the entries' connections.
  */
+import EmptyArt from '../base/EmptyArt';
 import { useMemo, useState } from 'react';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
@@ -189,7 +190,7 @@ export default function CodexHome({ t, dictionary, graph, isDm, view, navigate, 
 
   let body;
   if (graph.items.length === 0) {
-    body = <p className="rounded-lg border border-dashed border-line px-4 py-8 text-center text-sm text-fg-muted">{isDm ? t.empty : t.emptyPlayer}</p>;
+    body = <EmptyArt art="leer-codex">{isDm ? t.empty : t.emptyPlayer}</EmptyArt>;
   } else if (shown === 'geography') {
     const nodes = wikiTree(graph, 'locatedIn', (item) => PLACE_TYPES.has(item.payload.type));
     body = nodes.length > 0 ? <Tree nodes={nodes} t={t} graph={graph} navigate={navigate} members={false} newIds={newIds} /> : <p className="text-sm text-fg-muted">{t.noGeography}</p>;

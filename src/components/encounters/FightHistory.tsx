@@ -5,6 +5,7 @@
  * whose report is missing (events evicted before a DM browser wrote it, or a
  * campaign that keeps no reports) show their date only.
  */
+import EmptyArt from '../base/EmptyArt';
 import { useMemo, useState } from 'react';
 import Alert from '../base/Alert';
 import Icon from '../base/Icon';
@@ -84,7 +85,7 @@ export default function FightHistory({ dictionary, lang, history, failed, portra
         {dictionary.encounters.stage.toList}
       </a>
       {history.fights.length === 0 ? (
-        <p className="text-sm text-fg-muted">{t.empty}</p>
+        <EmptyArt art="leer-encounter">{t.empty}</EmptyArt>
       ) : (
         <ul className="space-y-2" aria-label={t.title}>
           {history.fights.map((item) => {

@@ -3,6 +3,7 @@
  * role, [DB-6]) and assigns an uploaded cover.
  */
 import type { APIRoute } from 'astro';
+import { artUrl, bannerPresetOf } from '../../../lib/art';
 import { CAMPAIGN_IMAGE_USES, cropsToJson, parseImageCrops } from '../../../lib/images/crop';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
 import { readProfileFlags } from '../../../lib/auth/profileFlags';
@@ -118,7 +119,14 @@ export const POST: APIRoute = async (context) => {
     //    (no external URLs, which would leak visitors' IP addresses).
     const thumbnailRef =
       typeof thumbnail_url === 'string' && thumbnail_url.trim().length > 0 ? parseAssetProxyUrl(thumbnail_url.trim()) : null;
-    const validThumbnail = thumbnailRef?.bucket === 'campaign-thumbnails' && typeof thumbnail_url === 'string' ? thumbnail_url.trim() : null;
+    // or one of the default banners (public/art)
+    const thumbnailPreset = typeof thumbnail_url === 'string' ? bannerPresetOf(thumbnail_url.trim()) : null;
+    const validThumbnail =
+      thumbnailRef?.bucket === 'campaign-thumbnails' && typeof thumbnail_url === 'string'
+        ? thumbnail_url.trim()
+        : thumbnailPreset
+          ? artUrl(thumbnailPreset)
+          : null;
 
     // 6b. Message retention (the database enforces the same ranges)
     const retention = message_retention === undefined ? DEFAULT_MESSAGE_RETENTION : parseMessageRetention(message_retention);

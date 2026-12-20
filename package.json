@@ -12,6 +12,7 @@
     "astro": "NODE_OPTIONS='--require ./scripts/node-compat.cjs' astro",
     "icons": "node scripts/generate-icons.mjs",
     "frames": "node scripts/generate-frames.mjs",
+    "art": "node scripts/build-art.mjs",
     "db:types": "scripts/gen-types.sh",
     "srd:build": "node scripts/srd/build.mjs",
     "srd:check": "node scripts/srd/check.mjs",
@@ -72,6 +73,7 @@
     "eslint-plugin-astro": "3.2.3",
     "eslint-plugin-jsx-a11y-x": "0.2.1",
     "eslint-plugin-react-hooks": "7.1.1",
+    "sharp": "0.35.5",
     "typescript": "^6.0.3",
     "typescript-eslint": "8.75.0",
     "vitest": "^5.1.2"

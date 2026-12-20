@@ -4,6 +4,7 @@
  * the owner.
  */
 import type { APIRoute } from 'astro';
+import { bannerPresetOf } from '../../../../lib/art';
 import { CAMPAIGN_IMAGE_USES, cropsToJson, parseImageCrops } from '../../../../lib/images/crop';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
 import { canManageCampaign } from '../../../../lib/rbac';
@@ -238,7 +239,8 @@ export const PATCH: APIRoute = async (context) => {
       const requested = typeof body.thumbnail_url === 'string' ? body.thumbnail_url.trim() : '';
       const previous = existingCampaign.thumbnail_url ? parseAssetProxyUrl(existingCampaign.thumbnail_url) : null;
       if (requested !== (existingCampaign.thumbnail_url ?? '')) {
-        if (requested) {
+        // A default banner (public/art) needs no upload and no quota
+        if (requested && !bannerPresetOf(requested)) {
           const ref = parseAssetProxyUrl(requested);
           if (!serviceClient || ref?.bucket !== 'campaign-thumbnails') {
             return new Response(

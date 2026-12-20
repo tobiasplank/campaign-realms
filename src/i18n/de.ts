@@ -221,6 +221,12 @@ export const de: TranslationDictionary = {
     },
   },
   auth: {
+    scenes: {
+      "auth-turm": "„Der Turm wartet seit tausend Jahren. Eine Nacht mehr macht nichts.“",
+      "auth-taverne": "„Drinnen brennt noch Licht. Jemand hat einen Platz für dich frei gehalten.“",
+      "auth-lager": "„Das Feuer ist klein, aber die Geschichten daran werden groß.“",
+      "auth-tor": "„Hinter dem Tor beginnt der Weg, den noch keiner zu Ende gegangen ist.“",
+    },
     login: {
       title: "Betrete das Reich",
       subtitle: "Melde dich an, um deine Kampagnen, Helden und Chroniken zu verwalten.",
@@ -1044,6 +1050,17 @@ export const de: TranslationDictionary = {
       languagesIt: "Italienisch (IT)",
       thumbnail: "Kampagnen-Coverbild",
       thumbnailHelp: "Wird vor dem Hochladen in deinem Browser zu WebP komprimiert.",
+      bannerPresets: "Standardbild wählen",
+      bannerPresetsHint: "Oder lade unten ein eigenes Bild hoch.",
+      bannerPresetNames: {
+        "banner-wald": "Wald",
+        "banner-kueste": "Küste",
+        "banner-gebirge": "Gebirge",
+        "banner-stadt": "Stadt",
+        "banner-unterreich": "Unterreich",
+        "banner-wueste": "Wüste",
+        "banner-eis": "Eis",
+      },
     },
     modules: {
       title: "Modulare Kampagnen-Features",

@@ -6,7 +6,9 @@
 import Heading from './Heading.astro';
 import Icon from './Icon.astro';
 import Action, { type ActionConfig } from './Action.astro';
+import Artwork from './Artwork';
 import type { IconName } from '../../lib/icons/registry.generated';
+import type { ArtId } from '../../lib/art';
 
 export type { ActionConfig };
 
@@ -15,6 +17,8 @@ export interface Props {
   description?: string;
   /** Emblem icon; ignored when the "icon" slot is used */
   icon?: IconName;
+  /** A drawing (default artwork "leer-*") in place of the emblem */
+  art?: ArtId;
   variant?: 'default' | 'compact' | 'subtle';
   shape?: 'default' | 'rounded' | 'octagon';
   primaryAction?: ActionConfig;
@@ -26,6 +30,7 @@ const {
   title,
   description,
   icon = 'emblem-map',
+  art,
   variant = 'default',
   shape = 'rounded',
   primaryAction,
@@ -45,25 +50,29 @@ const actionSize = variant === 'compact' ? 'sm' : 'md';
     className,
   ]}
 >
-  <!-- Emblem / Icon Area with Ambient Glow Backdrop -->
-  <div class="relative empty-state__emblem-wrapper mb-5">
-    <div
-      class="absolute -inset-2 rounded-full realm-ambient-glow blur-xl pointer-events-none opacity-80"
-      aria-hidden="true"
-    ></div>
+  {art ? (
+    <Artwork id={art} sizes="16rem" className="empty-state__art mb-3" />
+  ) : (
+    /* Emblem with an ambient glow behind it */
+    <div class="relative empty-state__emblem-wrapper mb-5">
+      <div
+        class="absolute -inset-2 rounded-full realm-ambient-glow blur-xl pointer-events-none opacity-80"
+        aria-hidden="true"
+      ></div>
 
-    <div
-      class:list={[
-        'relative realm-dropdown-trigger flex items-center justify-center shadow-xl realm-text-accent',
-        variant === 'compact' ? 'w-14 h-14 text-3xl' : 'w-20 h-20 text-4xl',
-        shape === 'octagon' ? 'empty-state__emblem-octagon' : shape === 'default' ? 'rounded-xl' : 'rounded-2xl',
-      ]}
-    >
-      <slot name="icon">
-        <Icon name={icon} />
-      </slot>
+      <div
+        class:list={[
+          'relative realm-dropdown-trigger flex items-center justify-center shadow-xl realm-text-accent',
+          variant === 'compact' ? 'w-14 h-14 text-3xl' : 'w-20 h-20 text-4xl',
+          shape === 'octagon' ? 'empty-state__emblem-octagon' : shape === 'default' ? 'rounded-xl' : 'rounded-2xl',
+        ]}
+      >
+        <slot name="icon">
+          <Icon name={icon} />
+        </slot>
+      </div>
     </div>
-  </div>
+  )}
 
   <!-- Heading -->
   <Heading
@@ -128,6 +137,11 @@ const actionSize = variant === 'compact' ? 'sm' : 'md';
   .empty-state--default {
     padding: 3rem 1rem;
     max-width: 32rem;
+  }
+
+  .empty-state :global(.empty-state__art) {
+    width: min(16rem, 80%);
+    aspect-ratio: 4 / 3;
   }
 
   .empty-state--compact {

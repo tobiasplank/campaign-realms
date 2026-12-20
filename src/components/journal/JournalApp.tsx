@@ -4,6 +4,7 @@
  * Everything is decrypted in the browser; DM roles also choose who writes
  * party entries and see how many private entries each member keeps.
  */
+import EmptyArt from '../base/EmptyArt';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
@@ -461,7 +462,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
             </div>
             {editing?.kind === 'party' && !editing.entry && form}
             {filteredEntries.length === 0 ? (
-              <p className="text-sm text-fg-muted">{entries.length === 0 ? t.party.empty : t.party.noMatches}</p>
+              entries.length === 0 ? <EmptyArt art="leer-journal">{t.party.empty}</EmptyArt> : <p className="text-sm text-fg-muted">{t.party.noMatches}</p>
             ) : (
               <ul className="space-y-4">
                 {filteredEntries.map((entry, index) => [
@@ -538,7 +539,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
             </div>
             {editing?.kind === 'private' && !editing.entry && form}
             {filteredPrivate.length === 0 ? (
-              <p className="text-sm text-fg-muted">{privateEntries.length === 0 ? t.private.empty : t.party.noMatches}</p>
+              privateEntries.length === 0 ? <EmptyArt art="leer-journal">{t.private.empty}</EmptyArt> : <p className="text-sm text-fg-muted">{t.party.noMatches}</p>
             ) : (
               <ul className="space-y-4">
                 {filteredPrivate.map((entry, index) => [
