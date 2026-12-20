@@ -5438,21 +5438,70 @@ textarea.realm-input {
   opacity: 0.7;
 }
 
-/* Inventory tab: coins and equipment as two separate panels */
-.realm-inventory-panel {
-  padding: 1rem 1.25rem;
-  border: 1px solid var(--realm-border-subtle);
-  border-radius: 1rem;
-  background: var(--realm-bg-sunken);
+/* Inventory tab (F2): coins, load, equipment, items and containers as framed cards */
+.realm-inventory-card {
+  padding: 1.25rem 1.5rem;
 }
 
-/* Paper doll: five slots on each side of a large portrait */
+@media (max-width: 639px) {
+  .realm-inventory-card {
+    padding: 1rem;
+  }
+}
+
+.realm-doll__aside > .realm-capsule {
+  height: 3.6rem;
+  flex-shrink: 0;
+}
+
+/* Attunement as three diamonds, lit per attuned item */
+.realm-attune-marks {
+  display: flex;
+  gap: 0.35rem;
+  margin-bottom: 0.2rem;
+}
+
+.realm-attune-marks > span {
+  width: 0.7rem;
+  height: 0.7rem;
+  transform: rotate(45deg);
+  border: 1px solid color-mix(in srgb, var(--color-gold) 70%, transparent);
+  background: transparent;
+}
+
+.realm-attune-marks > span[data-on] {
+  background: var(--color-gold);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--color-gold) 60%, transparent);
+}
+
+/* Paper doll (A1): five sockets on each side of a large portrait, the hands below it */
 .realm-doll {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 19rem) minmax(0, 1fr) auto;
-  justify-content: stretch;
-  gap: 0.75rem;
+  grid-template-columns: auto minmax(12rem, 19rem) auto minmax(0, 1fr);
+  justify-content: start;
+  gap: 1rem 1.75rem;
   align-items: stretch;
+}
+
+.realm-doll__center {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.realm-doll__hands {
+  display: flex;
+  justify-content: space-around;
+  gap: 1rem;
+}
+
+.realm-doll__aside {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 12rem;
+  max-width: 17rem;
 }
 
 /* Portrait veil: on hover or focus the portrait disappears under a dark
@@ -5518,6 +5567,20 @@ textarea.realm-input {
   gap: 0.5rem;
 }
 
+/* The sockets bow around the portrait: the top and bottom ones sit closer to it */
+.realm-doll__side--left > .realm-socket:is(:first-child, :last-child) {
+  transform: translateX(0.9rem);
+}
+
+.realm-doll__side--right > .realm-socket:is(:first-child, :last-child) {
+  transform: translateX(-0.9rem);
+}
+
+.realm-doll__portrait {
+  flex: 1;
+  min-height: 24rem;
+}
+
 .realm-doll__portrait {
   position: relative;
   overflow: hidden;
@@ -5578,26 +5641,115 @@ textarea.realm-input {
   height: 100%;
 }
 
+.realm-socket {
+  --realm-rarity: var(--realm-border-default);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  width: 7.25rem;
+}
+
+.realm-socket__label {
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-fg-muted);
+}
+
+.realm-socket__name,
+.realm-socket__note {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.75rem;
+  text-align: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-fg);
+}
+
+.realm-socket__note {
+  font-size: 0.65rem;
+  color: var(--color-fg-muted);
+}
+
+/* The socket: a square setting with a recessed face and a gold edge */
 .realm-doll-slot {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  min-height: 4.25rem;
-  padding: 0.625rem 0.875rem;
-  border: 1px dashed var(--realm-border-default);
-  border-radius: 0.75rem;
-  background: var(--realm-bg-card);
+  justify-content: center;
+  width: 6.6rem;
+  height: 6.6rem;
+  border: 2px solid color-mix(in srgb, var(--color-gold) 22%, var(--realm-border-subtle));
+  border-radius: 1rem;
+  background: radial-gradient(circle at 50% 35%, var(--realm-bg-card), var(--realm-bg-sunken) 75%);
+  box-shadow: inset 0 2px 10px rgb(0 0 0 / 0.45);
   transition: border-color 150ms, background-color 150ms, opacity 150ms, box-shadow 150ms;
+}
+
+.realm-socket__icon {
+  width: 2.25rem;
+  height: 2.25rem;
+  color: var(--color-fg-faint);
+  opacity: 0.6;
 }
 
 .realm-doll-slot:hover,
 .realm-doll-slot:focus-visible {
-  background: var(--realm-bg-card-hover);
+  border-color: var(--realm-border-accent);
 }
 
 .realm-doll-slot[data-filled] {
-  border-style: solid;
-  border-color: var(--realm-border-accent);
+  border-color: var(--realm-rarity);
+  box-shadow:
+    inset 0 2px 10px rgb(0 0 0 / 0.45),
+    0 0 14px color-mix(in srgb, var(--realm-rarity) 30%, transparent);
+}
+
+.realm-doll-slot[data-filled] .realm-socket__icon {
+  width: 3rem;
+  height: 3rem;
+  color: color-mix(in srgb, var(--realm-rarity) 70%, var(--color-heading));
+  opacity: 1;
+}
+
+.realm-doll-slot[data-rarity='mundane'] { --realm-rarity: color-mix(in srgb, var(--color-gold) 55%, var(--realm-border-default)); }
+.realm-doll-slot[data-rarity='common'] { --realm-rarity: var(--realm-rarity-common, var(--realm-rarity-mundane)); }
+.realm-doll-slot[data-rarity='uncommon'] { --realm-rarity: var(--realm-rarity-uncommon); }
+.realm-doll-slot[data-rarity='rare'] { --realm-rarity: var(--realm-rarity-rare); }
+.realm-doll-slot[data-rarity='very-rare'] { --realm-rarity: var(--realm-rarity-very-rare); }
+.realm-doll-slot[data-rarity='legendary'] { --realm-rarity: var(--realm-rarity-legendary); }
+.realm-doll-slot[data-rarity='artifact'] { --realm-rarity: var(--realm-rarity-artifact); }
+
+/* Small slot icon at the bottom left of a filled socket */
+.realm-socket__slot-icon {
+  position: absolute;
+  left: 0.3rem;
+  bottom: 0.3rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 999px;
+  background: var(--realm-bg-canvas);
+  color: var(--color-fg-secondary);
+  font-size: 0.75rem;
+}
+
+/* Attuned: a diamond at the top right */
+.realm-socket__attuned {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  width: 0.7rem;
+  height: 0.7rem;
+  transform: rotate(45deg);
+  border-radius: 0.1rem;
+  background: var(--color-accent);
+  box-shadow: 0 0 6px var(--color-accent);
 }
 
 /* Off hand taken by a weapon held in both hands */
@@ -5625,29 +5777,42 @@ textarea.realm-input {
   border-color: var(--realm-text-gold);
 }
 
-/* Narrow screens: portrait on top, the two columns side by side below it */
-@media (max-width: 48rem) {
+/* Narrow screens: portrait and hands on top, the two socket columns side by side below */
+@media (max-width: 60rem) {
   .realm-doll {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    justify-items: center;
   }
 
-  .realm-needs {
-    grid-column: 1 / -1;
-  }
-
-  .realm-needs__bars {
-    min-height: 8rem;
-  }
-
-  .realm-doll__portrait {
+  .realm-doll__center {
     grid-column: 1 / -1;
     grid-row: 1;
-    justify-self: center;
-    width: 12rem;
+    width: min(100%, 19rem);
   }
 
   .realm-doll__portrait {
-    height: 15rem;
+    min-height: 15rem;
+  }
+
+  .realm-doll__side > .realm-socket {
+    transform: none !important;
+  }
+
+  .realm-doll__aside {
+    grid-column: 1 / -1;
+    width: 100%;
+    max-width: none;
+  }
+}
+
+@media (max-width: 30rem) {
+  .realm-socket {
+    width: 5.5rem;
+  }
+
+  .realm-doll-slot {
+    width: 5rem;
+    height: 5rem;
   }
 }
 
@@ -5705,6 +5870,106 @@ textarea.realm-input {
   color: var(--realm-text-faint);
 }
 
+/* Kind symbol of an item card (B3): a small square tinted by the rarity */
+.realm-item-card__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--realm-rarity) 55%, var(--realm-border-subtle));
+  background: color-mix(in srgb, var(--realm-rarity) 14%, var(--realm-bg-sunken));
+  color: color-mix(in srgb, var(--realm-rarity) 70%, var(--color-fg));
+  font-size: 1.1rem;
+}
+
+/* Packing list (B2): items grouped by kind, one line each */
+.realm-pack-list {
+  display: grid;
+  gap: 1rem 2rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+}
+
+.realm-pack-list__heading {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding-bottom: 0.3rem;
+  margin-bottom: 0.25rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-gold) 35%, var(--realm-border-subtle));
+  font-family: var(--realm-font-heading);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--color-heading);
+}
+
+.realm-pack-list__heading > svg {
+  color: var(--color-gold);
+}
+
+.realm-pack-list__row {
+  --realm-rarity: var(--realm-rarity-mundane);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.4rem 0.3rem 0.5rem;
+  border-left: 2px solid var(--realm-rarity);
+  font-size: 0.85rem;
+}
+
+.realm-pack-list__row + .realm-pack-list__row {
+  border-top: 1px dashed var(--realm-border-subtle);
+}
+
+.realm-pack-list__row[data-rarity='mundane'] {
+  border-left-color: transparent;
+}
+
+.realm-pack-list__row[data-rarity='uncommon'] { --realm-rarity: var(--realm-rarity-uncommon); }
+.realm-pack-list__row[data-rarity='rare'] { --realm-rarity: var(--realm-rarity-rare); }
+.realm-pack-list__row[data-rarity='very-rare'] { --realm-rarity: var(--realm-rarity-very-rare); }
+.realm-pack-list__row[data-rarity='legendary'] { --realm-rarity: var(--realm-rarity-legendary); }
+.realm-pack-list__row[data-rarity='artifact'] { --realm-rarity: var(--realm-rarity-artifact); }
+
+.realm-pack-list__qty {
+  width: 2rem;
+  flex-shrink: 0;
+  color: var(--color-fg-muted);
+  text-align: right;
+}
+
+.realm-pack-list__name {
+  color: var(--color-fg);
+  text-align: left;
+}
+
+.realm-pack-list__name:hover,
+.realm-pack-list__name:focus-visible {
+  color: var(--color-heading);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.realm-pack-list__worn {
+  color: var(--color-accent);
+}
+
+.realm-pack-list__rarity {
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  color: var(--realm-rarity);
+}
+
+.realm-pack-list__amount {
+  flex-shrink: 0;
+  min-width: 3.5rem;
+  font-size: 0.75rem;
+  color: var(--color-fg-faint);
+  text-align: right;
+}
+
 /* Grip switch of Versatile weapons in the attack list (CharacterSheetView.tsx) */
 .realm-grip-switch button {
   padding-block: 0.125rem;
@@ -5712,6 +5977,25 @@ textarea.realm-input {
 }
 
 /* Packs under the paper doll (PacksPanel.tsx): drop targets for item cards */
+/* Fill bar of a container (E1) */
+.realm-pack__fill {
+  height: 0.4rem;
+  border-radius: 999px;
+  background: var(--realm-bg-sunken);
+  overflow: hidden;
+}
+
+.realm-pack__fill > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--color-gold) 60%, transparent), var(--color-gold));
+}
+
+.realm-pack__fill[data-over] > span {
+  background: var(--color-danger);
+}
+
 .realm-pack {
   display: flex;
   flex-direction: column;
@@ -5789,19 +6073,118 @@ textarea.realm-input {
 }
 
 /* Food, water and weight bars beside the paper doll (NeedsBars.tsx); they fill from the bottom */
+/* Load and supplies (NeedsBars.tsx, phase F2): weight bar, loaf and water skin */
 .realm-needs {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 7.5rem;
+  gap: 1.25rem;
 }
 
-.realm-needs__bars {
-  flex: 1;
+.realm-carry__head {
   display: flex;
-  gap: 0.25rem;
-  min-height: 12rem;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.realm-carry__bar {
+  position: relative;
+  height: 0.75rem;
+  margin-top: 0.5rem;
+  overflow: hidden;
+  border-radius: 999px;
+  border: 1px solid var(--realm-border-default);
+  background: var(--realm-bg-sunken);
+}
+
+.realm-carry__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--realm-border-accent), var(--realm-text-accent));
+  transition: width 300ms;
+}
+
+.realm-carry[data-over] .realm-carry__fill {
+  background: linear-gradient(90deg, var(--realm-status-danger-border), var(--realm-status-danger-text));
+}
+
+.realm-carry__scale {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.3rem;
+  font-size: 0.7rem;
+  color: var(--color-fg-muted);
+}
+
+.realm-needs__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1.5rem;
+}
+
+.realm-needs__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.375rem;
+  margin-left: auto;
+}
+
+.realm-need.realm-need--vessel {
+  --realm-vessel: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M6 34C6 19 18 10 32 10S58 19 58 34V50C58 54 55 57 51 57H13C9 57 6 54 6 50Z'/%3E%3C/svg%3E");
+  flex: 0 0 auto;
+  width: 5.5rem;
+  gap: 0.2rem;
+  text-align: center;
+}
+
+.realm-need--skin {
+  --realm-vessel: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M25 3H39V14C50 18 57 28 57 40C57 52 46 61 32 61S7 52 7 40C7 28 14 18 25 14Z'/%3E%3C/svg%3E");
+}
+
+.realm-need--vessel .realm-need__rail {
+  flex: none;
+  height: 4.5rem;
+}
+
+.realm-need--vessel .realm-need__rail::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  background: color-mix(in srgb, var(--color-gold) 75%, transparent);
+  mask: var(--realm-vessel) center / contain no-repeat;
+}
+
+.realm-need--vessel .realm-need__track,
+.realm-need--vessel .realm-need__rail[data-settable]:hover .realm-need__track,
+.realm-need--vessel .realm-need__rail[data-settable]:focus-visible .realm-need__track,
+.realm-need--vessel[data-dragging] .realm-need__track {
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  mask: var(--realm-vessel) center / contain no-repeat;
+}
+
+.realm-need--vessel .realm-need__fill {
+  border-radius: 0;
+}
+
+.realm-need--vessel .realm-need__value {
+  margin-top: 0.3rem;
+  font-family: var(--realm-font-narrative);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-heading);
+}
+
+.realm-need__caption {
+  font-size: 0.7rem;
+  color: var(--color-fg-muted);
+  white-space: nowrap;
 }
 
 .realm-need {
@@ -7848,4 +8231,45 @@ button.realm-medal:focus-visible .realm-medal__ring {
 .realm-spellbook__capsule {
   width: 13rem;
   height: 3.6rem;
+}
+
+/* Coins as stacks in their metal (CoinStacks, phase F2) */
+.realm-coin-stacks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem 1.75rem;
+}
+
+.realm-coin-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  min-width: 3.5rem;
+}
+
+.realm-coin-stack__discs {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  margin-bottom: 0.3rem;
+}
+
+/* The stacks show real metals (C2): gold stays gold even where the theme's gold is silver */
+.realm-coin-stack.realm-coin--gold {
+  color: #d6a842;
+}
+
+.realm-coin-stack__disc {
+  width: 2.6rem;
+  height: 0.7rem;
+  margin-top: -0.32rem;
+  border-radius: 50%;
+  background: linear-gradient(180deg, color-mix(in srgb, currentColor 100%, white 35%), currentColor 45%, color-mix(in srgb, currentColor 65%, black));
+  box-shadow: 0 1px 0 color-mix(in srgb, currentColor 50%, black);
+}
+
+.realm-coin-stack__disc:nth-child(even) {
+  transform: translateX(1.5px);
 }

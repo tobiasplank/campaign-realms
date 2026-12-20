@@ -2918,6 +2918,12 @@ export const de: TranslationDictionary = {
       failed: "Eine Gabe eines Talents, Hintergrunds oder einer Spezies konnte nicht gebucht werden.",
     },
     equipment: {
+      chips: { magic: "Magisch", weapon: "Waffen", armor: "Rüstung", clothing: "Kleidung", focus: "Fokusse", light: "Licht", consumable: "Verbrauchsgüter", container: "Behälter", ammunition: "Munition", tool: "Werkzeug", gear: "Ausrüstung" },
+      view: "Ansicht",
+      views: { cards: "Karten", list: "Liste" },
+      sortAz: "A–Z",
+      itemsHeading: "Gegenstände",
+      carried: "Getragen",
       takeOffHere: "Hier ablegen zum Ablegen",
       change: "Wechseln",
       slotDetails: "{item}: Details anzeigen",
@@ -3050,6 +3056,7 @@ export const de: TranslationDictionary = {
       empty: "Leer",
       takeOff: "Ablegen",
       attunement: {
+        short: "Einstimmung {count} von {max}",
         heading: "Einstimmung",
         count: "Auf {count} von {max} Gegenständen eingestimmt",
         attune: "Einstimmen",
@@ -3077,6 +3084,13 @@ export const de: TranslationDictionary = {
       },
     },
     needs: {
+      heading: "Traglast und Vorräte",
+      ofCapacity: "von {capacity} Traglast",
+      unburdened: "Unbelastet",
+      foodToday: "Essen heute",
+      waterToday: "Wasser heute",
+      eat: "Essen",
+      drink: "Trinken",
       setHint: "Ziehen, klicken oder mit den Pfeiltasten setzen",
       food: "Essen",
       water: "Wasser",
@@ -5555,6 +5569,7 @@ export const de: TranslationDictionary = {
     },
   },
   currencies: {
+    totalValue: "Gesamtwert",
     chooseCurrency: "Währung",
     standardName: "Standardmünzen (SRD)",
     coins: {

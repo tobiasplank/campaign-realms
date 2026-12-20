@@ -1,9 +1,10 @@
 /**
- * Three upright bars beside the paper doll, filling from the bottom: food
- * and water of the day against what the character needs (SRD
- * "Malnutrition", "Dehydration") and the carried weight against the
- * carrying capacity. Below them "End day" applies the SRD consequences and
- * starts the meters over. Food and water are sliders: a click or drag sets
+ * Load and supplies of the inventory tab (phase F2): the carried weight
+ * against the carrying capacity as a labelled bar, and food and water of the
+ * day against what the character needs (SRD "Malnutrition", "Dehydration")
+ * as a loaf and a water skin that fill from the bottom. "Eat" and "Drink"
+ * open the consumables; "End day" applies the SRD consequences and starts
+ * the meters over. Food and water are sliders: a click or drag sets
  * the value at that height, arrow keys move it in steps (5 % of the need;
  * food, a pint of water). On hover they split into 5 % sections with a
  * handle that is dragged from the bottom up.
@@ -29,28 +30,86 @@ interface NeedsBarsProps {
   onEndDay?: () => void;
   onSetFood?: (pounds: number) => void;
   onSetWater?: (gallons: number) => void;
+  /** Opens the consumables to eat or drink something */
+  onUse?: () => void;
 }
 
-export default function NeedsBars({ food, foodNeed, water, waterNeed, weight, capacity, fasting, dictionary, lang, onEndDay, onSetFood, onSetWater }: NeedsBarsProps) {
+export default function NeedsBars({ food, foodNeed, water, waterNeed, weight, capacity, fasting, dictionary, lang, onEndDay, onSetFood, onSetWater, onUse }: NeedsBarsProps) {
   const t = dictionary.characters.needs;
-  const bar = (key: 'food' | 'water' | 'weight', icon: IconName, value: number, max: number, text: (value: number) => string, state: (value: number) => NeedState, set?: (value: number) => void) => (
-    <NeedBar key={key} label={t[key]} hint={t.setHint} icon={icon} value={value} max={max} text={text} state={state} onSet={set} shown={key === 'weight' ? formatUnits(weight, 'pound', lang) : null} />
-  );
   const over = weight > capacity;
+  const load = capacity > 0 ? Math.min(100, (weight / capacity) * 100) : 0;
   return (
     <div className="realm-needs">
-      <div className="realm-needs__bars">
-        {bar('food', 'utensils', food, foodNeed, (eaten) => formatMessage(t.foodText, { eaten: formatMeasure(eaten, 'pound', lang), need: formatMeasure(foodNeed, 'pound', lang) }), (eaten) => needState(eaten, foodNeed), onSetFood)}
-        {bar('water', 'droplet', water, waterNeed, (drunk) => formatMessage(t.waterText, { drunk: formatMeasure(drunk, 'gallon', lang), need: formatMeasure(waterNeed, 'gallon', lang) }), (drunk) => needState(drunk, waterNeed), onSetWater)}
-        {bar('weight', 'weight', weight, capacity, () => formatMessage(t.weightText, { weight: formatMeasure(weight, 'pound', lang), capacity: formatMeasure(capacity, 'pound', lang) }), () => (over ? 'over' : 'ok'))}
+      {/* Carried weight against the carrying capacity, as a labelled bar */}
+      <div className="realm-carry" data-over={over || undefined}>
+        <p className="realm-carry__head">
+          <Icon name="weight" className="text-gold" />
+          <span className="realm-num text-2xl font-bold text-heading">{formatUnits(weight, 'pound', lang)}</span>
+          <span className="text-xs text-fg-muted">{formatMessage(t.ofCapacity, { capacity: formatMeasure(capacity, 'pound', lang) })}</span>
+        </p>
+        <div
+          className="realm-carry__bar"
+          role="meter"
+          aria-label={t.weight}
+          aria-valuemin={0}
+          aria-valuemax={capacity}
+          aria-valuenow={Math.round(weight * 100) / 100}
+          aria-valuetext={formatMessage(t.weightText, { weight: formatMeasure(weight, 'pound', lang), capacity: formatMeasure(capacity, 'pound', lang) })}
+        >
+          <span className="realm-carry__fill" style={{ width: `${load}%` }} />
+        </div>
+        <div className="realm-carry__scale" aria-hidden="true">
+          <span>0</span>
+          <span className={over ? 'text-danger' : undefined}>{over ? t.overloaded : t.unburdened}</span>
+          <span>{formatMeasure(capacity, 'pound', lang)}</span>
+        </div>
       </div>
-      {over && <p className="text-2xs text-danger text-center">{t.overloaded}</p>}
-      {fasting > 0 && <p className="text-2xs text-warning text-center">{formatMessage(t.fasting, { days: fasting })}</p>}
-      {onEndDay && (
-        <Button size="sm" variant="ghost" icon="moon" onClick={onEndDay} title={t.endDayHint}>
-          {t.endDay}
-        </Button>
-      )}
+      <div className="realm-needs__row">
+        <NeedBar
+          shape="loaf"
+          label={t.food}
+          caption={t.foodToday}
+          hint={t.setHint}
+          icon="utensils"
+          value={food}
+          max={foodNeed}
+          text={(eaten) => formatMessage(t.foodText, { eaten: formatMeasure(eaten, 'pound', lang), need: formatMeasure(foodNeed, 'pound', lang) })}
+          state={(eaten) => needState(eaten, foodNeed)}
+          onSet={onSetFood}
+          shown={null}
+        />
+        <NeedBar
+          shape="skin"
+          label={t.water}
+          caption={t.waterToday}
+          hint={t.setHint}
+          icon="droplet"
+          value={water}
+          max={waterNeed}
+          text={(drunk) => formatMessage(t.waterText, { drunk: formatMeasure(drunk, 'gallon', lang), need: formatMeasure(waterNeed, 'gallon', lang) })}
+          state={(drunk) => needState(drunk, waterNeed)}
+          onSet={onSetWater}
+          shown={null}
+        />
+        <div className="realm-needs__actions">
+          {onUse && (
+            <>
+              <Button size="sm" variant="secondary" icon="utensils" onClick={onUse}>
+                {t.eat}
+              </Button>
+              <Button size="sm" variant="secondary" icon="droplet" onClick={onUse}>
+                {t.drink}
+              </Button>
+            </>
+          )}
+          {onEndDay && (
+            <Button size="sm" variant="ghost" icon="moon" onClick={onEndDay} title={t.endDayHint}>
+              {t.endDay}
+            </Button>
+          )}
+        </div>
+      </div>
+      {fasting > 0 && <p className="text-2xs text-warning">{formatMessage(t.fasting, { days: fasting })}</p>}
     </div>
   );
 }
@@ -163,7 +222,13 @@ function NeedBar({
   state,
   onSet,
   shown,
+  shape,
+  caption,
 }: {
+  /** Drawn as a loaf of bread or a water skin that fills from the bottom */
+  shape?: 'loaf' | 'skin';
+  /** Line under the value ("Food today") */
+  caption?: string;
   label: string;
   hint: string;
   icon: IconName;
@@ -178,7 +243,7 @@ function NeedBar({
 }) {
   const { shownValue, percent, dragging, sliderProps: slider } = useFillSlider(value, max, 'vertical', onSet);
   return (
-    <div className="realm-need" data-state={state(shownValue)} data-graded={onSet ? true : undefined} style={onSet ? ({ '--need-level': percent } as CSSProperties) : undefined} data-dragging={dragging || undefined} title={onSet ? `${text(shownValue)} · ${hint}` : text(shownValue)}>
+    <div className={shape ? `realm-need realm-need--vessel realm-need--${shape}` : 'realm-need'} data-state={state(shownValue)} data-graded={onSet ? true : undefined} style={onSet ? ({ '--need-level': percent } as CSSProperties) : undefined} data-dragging={dragging || undefined} title={onSet ? `${text(shownValue)} · ${hint}` : text(shownValue)}>
       <div
         className="realm-need__rail"
         data-settable={onSet ? true : undefined}
@@ -196,8 +261,9 @@ function NeedBar({
         </span>
         {onSet && <span className="realm-need__thumb" style={{ bottom: `${percent}%` }} aria-hidden="true" />}
       </div>
-      <Icon name={icon} className="realm-need__icon" />
-      <span className="realm-need__value">{shown ?? `${Math.round(percent)}%`}</span>
+      {!shape && <Icon name={icon} className="realm-need__icon" />}
+      <span className="realm-need__value">{shown ?? `${Math.round(percent)} %`}</span>
+      {caption && <span className="realm-need__caption">{caption}</span>}
     </div>
   );
 }

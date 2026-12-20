@@ -9,7 +9,7 @@ import Button from '../../base/Button';
 import NumberField from '../../base/NumberField';
 import SelectField from '../../base/SelectField';
 import type { TranslationDictionary } from '../../../i18n/en';
-import { activeCoins, exchangeCoins, splitCoinKey, type CurrencyBook, type Purse } from '../../../lib/campaign/currency';
+import { activeCoins, exchangeCoins, purseValue, splitCoinKey, type CurrencyBook, type Purse } from '../../../lib/campaign/currency';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import CoinIcon from './CoinIcon';
@@ -157,6 +157,61 @@ export function ExchangeForm({
           {t.cancel}
         </Button>
       </div>
+    </div>
+  );
+}
+
+/** Discs of a stack: grows slowly with the count (1 to 7) */
+const discsFor = (count: number) => Math.min(7, Math.max(1, Math.ceil(Math.log2(Math.abs(count) + 1))));
+
+/**
+ * Coins as stacks in their metal (inventory, phase F2, C2): one stack per
+ * coin held, largest first, the count and name below. Empty kinds are left
+ * out. Below the stacks the total value in the main coin of each currency.
+ */
+export function CoinStacks({ purse, book, labels: t, lang, currencyId: only }: Omit<CoinPurseProps, 'onExchange'>) {
+  const lines = purseLines(purse, book).filter((line) => only === undefined || (line.currency?.id ?? '') === only);
+  const currencies = [...new Map(lines.flatMap((line) => (line.currency ? [[line.currency.id, line.currency] as const] : []))).values()];
+  const totals = currencies.map((currency) => {
+    const held: Purse = Object.fromEntries(lines.filter((line) => line.currency?.id === currency.id).map((line) => [line.key, line.count]));
+    // The standard gold piece, else the most valuable coin
+    const main = currency.coins.find((coin) => coin.id === 'gp') ?? [...currency.coins].sort((a, b) => b.value - a.value)[0];
+    if (!main) return null;
+    const value = purseValue(held, currency) / main.value;
+    return { key: currency.id, name: currencies.length > 1 ? currencyName(currency, t) : null, text: `${value.toLocaleString(lang, { maximumFractionDigits: 2, minimumFractionDigits: Number.isInteger(value) ? 0 : 2 })} ${coinAbbr(currency, main, t)}` };
+  });
+  return (
+    <div className="space-y-4">
+      <ul className="realm-coin-stacks">
+        {lines.map((line) => {
+          const name = line.currency && line.coin ? coinName(line.currency, line.coin, t) : t.unknownCoin;
+          const tone = line.coin?.icon.kind === 'set' ? line.coin.icon.tone : 'neutral';
+          return (
+            <li key={line.key} className={`realm-coin-stack realm-coin--${tone}`}>
+              <span className="realm-coin-stack__discs" aria-hidden="true">
+                {Array.from({ length: discsFor(line.count) }, (_, index) => (
+                  <span key={index} className="realm-coin-stack__disc" />
+                ))}
+              </span>
+              <span className="realm-num text-xl font-bold text-heading">{line.count.toLocaleString(lang)}</span>
+              <span className="text-2xs text-fg-muted">{name}</span>
+            </li>
+          );
+        })}
+      </ul>
+      {totals.some(Boolean) && (
+        <dl className="space-y-0.5">
+          {totals.map(
+            (total) =>
+              total && (
+                <div key={total.key}>
+                  <dt className="text-2xs text-fg-muted">{total.name ? `${t.totalValue} · ${total.name}` : t.totalValue}</dt>
+                  <dd className="realm-num text-2xl font-bold text-heading">{total.text}</dd>
+                </div>
+              ),
+          )}
+        </dl>
+      )}
     </div>
   );
 }

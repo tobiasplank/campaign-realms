@@ -1,13 +1,15 @@
 /**
- * Paper doll of the inventory tab: a large portrait in the middle, six
- * slots on each side.
+ * Paper doll of the inventory tab (phase F2, A1): a large portrait in the
+ * middle with five sockets on each side and the hands below it. A filled
+ * socket shows the item large with the rarity on its edge, the slot as a
+ * small icon and a diamond when attuned.
  *
  *   head        |            | amulet
  *   cloak       |            | belt
  *   chest       |  portrait  | ring
  *   gloves      |            | ring
  *   boots       |            | bracers
- *   main hand   |            | off hand
+ *               | main  off  |
  *
  * While an item is dragged, the slots it fits light up (and the portrait
  * for consumables); the others fade. Clicking a slot opens a searchable
@@ -31,6 +33,8 @@ import NumberStepper from '../../base/NumberStepper';
 import type { ItemData } from '../../../lib/srd/schema';
 import { formatMessage } from '../../../lib/ui/format';
 import { compareLabels } from '../../../lib/ui/collate';
+import { cardKind, cardRarity } from '../../../lib/items/cards';
+import { KIND_ICONS } from './itemIcons';
 
 /** Data type of a dragged inventory line */
 export const DRAG_TYPE = 'application/x-realm-item';
@@ -50,8 +54,10 @@ const SLOT_ICONS: Record<EquipmentSlot, IconName> = {
   feet: 'footprints',
 };
 
-const LEFT: EquipmentSlot[] = ['head', 'cloak', 'chest', 'hands', 'feet', 'mainHand'];
-const RIGHT: EquipmentSlot[] = ['neck', 'belt', 'ringLeft', 'ringRight', 'wrists', 'offHand'];
+const LEFT: EquipmentSlot[] = ['head', 'cloak', 'chest', 'hands', 'feet'];
+const RIGHT: EquipmentSlot[] = ['neck', 'belt', 'ringLeft', 'ringRight', 'wrists'];
+/** Below the portrait */
+const HANDS: EquipmentSlot[] = ['mainHand', 'offHand'];
 
 type ItemOf = (ref: string) => { data: ItemData } | null | undefined;
 
@@ -71,8 +77,10 @@ interface PaperDollProps {
   onPortrait: (dropped: WornItem | null) => void;
   /** Fuel (Oil) dropped on the lamp or lantern in a slot */
   onRefuel: (slot: EquipmentSlot, fuel: WornItem) => void;
-  /** Shown right of the slots (food, water and weight bars) */
+  /** Shown right of the slots (Armor Class, Attunement, carried weight) */
   aside?: ReactNode;
+  /** Items the character is attuned to: their sockets show a diamond */
+  attunedRefs?: readonly string[];
   /** A filled slot was clicked: show the item's details (with "Change" and "Take off") */
   onDetails: (slot: EquipmentSlot, item: WornItem) => void;
   /** The slot whose chooser is open (controlled, so the details can open it) */
@@ -87,7 +95,7 @@ interface PaperDollProps {
 export const lineOf = (item: HeldItem): WornItem | null => ('ref' in item ? { ref: item.ref, ...(item.condition ? { condition: item.condition } : {}) } : null);
 const sameLine = (a: WornItem, b: WornItem) => a.ref === b.ref && (a.condition ?? null) === (b.condition ?? null);
 
-export default function PaperDoll({ equipped, onChange, items, itemOf, labelOf, portrait, dictionary, dragging, onDragEnd, onPortrait, onRefuel, aside, onDetails, choosing, onChoose, onDragStart, blocked }: PaperDollProps) {
+export default function PaperDoll({ equipped, onChange, items, itemOf, labelOf, portrait, dictionary, dragging, onDragEnd, onPortrait, onRefuel, aside, attunedRefs, onDetails, choosing, onChoose, onDragStart, blocked }: PaperDollProps) {
   const t = dictionary.characters.equipment;
   const [over, setOver] = useState<EquipmentSlot | 'portrait' | null>(null);
   const setChoosing = onChoose;
@@ -139,11 +147,15 @@ export default function PaperDoll({ equipped, onChange, items, itemOf, labelOf, 
     const fromHere = (dragging as { fromSlot?: EquipmentSlot } | null)?.fromSlot === slot;
     const fits = !!dragging && !fromHere && ((fitsSlot(itemOf(dragging.ref), slot) && !blocked?.(dragging)) || refuels);
     const light = worn ? itemUse(itemOf(worn.ref)).light : undefined;
+    const data = worn ? itemOf(worn.ref)?.data : undefined;
+    const kind = worn ? cardKind(worn.ref, data) : null;
     return (
+      <div key={slot} className="realm-socket">
+      <span className="realm-socket__label" aria-hidden="true">{t.slots[slot]}</span>
       <button
-        key={slot}
         type="button"
-        className="realm-doll-slot"
+        className="realm-doll-slot realm-socket__frame"
+        data-rarity={worn ? cardRarity(data) : undefined}
         data-filled={worn ? true : undefined}
         data-linked={linked || undefined}
         data-fits={dragging && !fromHere ? (fits ? 'yes' : 'no') : undefined}
@@ -174,25 +186,33 @@ export default function PaperDoll({ equipped, onChange, items, itemOf, labelOf, 
           }
         })}
       >
-        <Icon name={SLOT_ICONS[slot]} className={worn ? 'text-accent' : 'text-fg-faint'} />
-        <span className="min-w-0 flex-1 text-left">
-          <span className="block text-2xs text-fg-muted">{t.slots[slot]}</span>
-          <span className={`block truncate text-xs ${worn ? 'text-fg' : 'text-fg-faint'}`}>{worn ? labelOf(worn) : t.empty}</span>
-          {linked && <span className="block text-2xs text-fg-muted">{dictionary.characters.play.inBothHands}</span>}
-          {!linked && light?.fuel && (
-            <span className={`block text-2xs ${worn?.fuel ? 'text-fg-muted' : 'text-warning'}`}>
-              {worn?.fuel ? formatMessage(t.fuel, { hours: worn.fuel }) : formatMessage(t.noFuel, { fuel: labelOf({ ref: light.fuel }) })}
-            </span>
-          )}
+        <Icon name={kind ? KIND_ICONS[kind] : SLOT_ICONS[slot]} className="realm-socket__icon" />
+        {worn && (
+          <span className="realm-socket__slot-icon" aria-hidden="true">
+            <Icon name={SLOT_ICONS[slot]} />
+          </span>
+        )}
+        {worn && attunedRefs?.includes(worn.ref) && <span className="realm-socket__attuned" title={t.attunement.attuned} />}
+        <span className="sr-only">
+          {t.slots[slot]}: {worn ? labelOf(worn) : t.empty}
         </span>
       </button>
+      {worn && <span className="realm-socket__name">{labelOf(worn)}</span>}
+      {linked && <span className="realm-socket__note">{dictionary.characters.play.inBothHands}</span>}
+      {!linked && light?.fuel && (
+        <span className={`realm-socket__note ${worn?.fuel ? '' : 'text-warning'}`}>
+          {worn?.fuel ? formatMessage(t.fuel, { hours: worn.fuel }) : formatMessage(t.noFuel, { fuel: labelOf({ ref: light.fuel }) })}
+        </span>
+      )}
+      </div>
     );
   };
   const consumableFits = !!dragging && isConsumable(itemOf(dragging.ref));
 
   return (
     <section aria-label={t.heading} className="realm-doll">
-      <div className="realm-doll__side">{LEFT.map(slotView)}</div>
+      <div className="realm-doll__side realm-doll__side--left">{LEFT.map(slotView)}</div>
+      <div className="realm-doll__center">
       <button
         type="button"
         className="realm-doll__portrait"
@@ -213,8 +233,10 @@ export default function PaperDoll({ equipped, onChange, items, itemOf, labelOf, 
           {t.useConsumable}
         </span>
       </button>
-      <div className="realm-doll__side">{RIGHT.map(slotView)}</div>
-      {aside}
+      <div className="realm-doll__hands">{HANDS.map(slotView)}</div>
+      </div>
+      <div className="realm-doll__side realm-doll__side--right">{RIGHT.map(slotView)}</div>
+      {aside && <div className="realm-doll__aside">{aside}</div>}
       {choosing && (
         <SlotDialog
           slot={choosing}

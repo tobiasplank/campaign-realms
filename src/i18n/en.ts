@@ -2916,6 +2916,12 @@ export const en = {
       failed: "A gift of a feat, background or species could not be booked.",
     },
     equipment: {
+      chips: { magic: "Magic", weapon: "Weapons", armor: "Armor", clothing: "Clothing", focus: "Foci", light: "Light", consumable: "Consumables", container: "Containers", ammunition: "Ammunition", tool: "Tools", gear: "Gear" },
+      view: "View",
+      views: { cards: "Cards", list: "List" },
+      sortAz: "A–Z",
+      itemsHeading: "Items",
+      carried: "Carried",
       takeOffHere: "Drop here to take it off",
       change: "Change",
       slotDetails: "{item}: show details",
@@ -3048,6 +3054,7 @@ export const en = {
       empty: "Empty",
       takeOff: "Take off",
       attunement: {
+        short: "Attunement {count} of {max}",
         heading: "Attunement",
         count: "Attuned to {count} of {max} items",
         attune: "Attune",
@@ -3075,6 +3082,13 @@ export const en = {
       },
     },
     needs: {
+      heading: "Load and supplies",
+      ofCapacity: "of {capacity} carrying capacity",
+      unburdened: "Unburdened",
+      foodToday: "Food today",
+      waterToday: "Water today",
+      eat: "Eat",
+      drink: "Drink",
       setHint: "Drag, click or use the arrow keys to set",
       food: "Food",
       water: "Water",
@@ -5553,6 +5567,7 @@ export const en = {
     },
   },
   currencies: {
+    totalValue: "Total value",
     chooseCurrency: "Currency",
     standardName: "Standard coins (SRD)",
     coins: {

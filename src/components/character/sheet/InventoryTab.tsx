@@ -33,7 +33,7 @@ import { useItemCareContext } from '../useItemCare';
 import RepairDrawer from './RepairDrawer';
 import ConditionSetPanel from './ConditionSetPanel';
 import { defaultCurrencyBook } from '../../../lib/campaign/currency';
-import CoinPurse, { ExchangeForm } from '../../campaign/currency/CoinPurse';
+import { CoinStacks, ExchangeForm } from '../../campaign/currency/CoinPurse';
 import { itemsText } from '../../campaign/distribution/shared';
 import { currencyName, formatPurse, purseLines } from '../../campaign/currency/labels';
 import Tag from '../../base/Tag';
@@ -60,6 +60,7 @@ import ItemCards, { type ItemCard } from './ItemCards';
 import TradeDialog, { TradeList } from '../trades/TradeDialog';
 import DmInventoryDialog from './DmInventoryDialog';
 import { formatMeasure } from '../../../lib/ui/units';
+import { StatCapsule } from '../../play/Vitals';
 
 interface InventoryTabProps {
   sheet: CharacterSheet;
@@ -495,9 +496,9 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
       {/* Coins and trades side by side on wide screens, stacked on narrow ones */}
       <div className="grid gap-5 lg:grid-cols-2">
         {(hasCoins || ledger) && visible(searchId.coins) && (
-          <div className="realm-inventory-panel space-y-3 lg:only:col-span-2">
+          <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card space-y-4 lg:only:col-span-2">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="font-serif font-bold text-heading mr-1">{t.coins}</h3>
+              <h3 className="font-serif text-lg font-bold text-heading mr-1">{t.coins}</h3>
               {currencies.length > 0 && currentCurrency && (
                 <ActionMenu
                   label={dictionary.currencies.chooseCurrency}
@@ -531,44 +532,54 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
                 onSave={ledger.dmChange}
               />
             )}
-            {hasShownCoins ? <CoinPurse purse={shownCoins} book={book} labels={dictionary.currencies} lang={lang} currencyId={currencyId} /> : <p className="text-xs text-fg-muted">{t.noCoins}</p>}
+            {hasShownCoins ? <CoinStacks purse={shownCoins} book={book} labels={dictionary.currencies} lang={lang} currencyId={currencyId} /> : <p className="text-xs text-fg-muted">{t.noCoins}</p>}
+            {ledger && canTrade && (
+              <div className="flex flex-wrap justify-end gap-2 border-t border-line-subtle pt-3">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon="handshake"
+                  disabled={ledger.partners.length === 0 && ledger.parties.length === 0}
+                  onClick={() => setTrading({ startNew: true })}
+                >
+                  {tr.newTradeOrGift}
+                  {ledger.waitingCount > 0 && (
+                    <span className="realm-trade-pill__count">
+                      {ledger.waitingCount}
+                      <span className="sr-only"> {formatMessage(tr.waitingCount, { count: ledger.waitingCount })}</span>
+                    </span>
+                  )}
+                </Button>
+              </div>
+            )}
+            {ledger && canTrade && <TradeList ledger={guardedLedger ?? ledger} lineText={lineText} dictionary={dictionary} inline onNew={() => setTrading({ startNew: true })} onOpen={(tradeId) => setTrading({ tradeId })} />}
             {exchanging && ledger && <ExchangeForm purse={coins} book={book} t={dictionary.currencies} lang={lang} onExchange={ledger.exchange} onClose={() => setExchanging(false)} />}
           </div>
         )}
-
-        {ledger && canTrade && visible(searchId.coins) && (
-          <div className="realm-inventory-panel space-y-3 lg:only:col-span-2" aria-labelledby="trades-heading">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 id="trades-heading" className="font-serif font-bold text-heading mr-1">
-                {tr.sectionTitle}
-              </h3>
-              {ledger.waitingCount > 0 && (
-                <span className="realm-trade-pill__count">
-                  {ledger.waitingCount}
-                  <span className="sr-only"> {formatMessage(tr.waitingCount, { count: ledger.waitingCount })}</span>
-                </span>
-              )}
-              <Button
-                variant="secondary"
-                size="sm"
-                icon="handshake"
-                className="ml-auto"
-                disabled={ledger.partners.length === 0 && ledger.parties.length === 0}
-                onClick={() => setTrading({ startNew: true })}
-              >
-                {tr.newTradeOrGift}
-              </Button>
-            </div>
-            <TradeList ledger={guardedLedger ?? ledger} lineText={lineText} dictionary={dictionary} inline onNew={() => setTrading({ startNew: true })} onOpen={(tradeId) => setTrading({ tradeId })} />
+        {equipment && (
+          <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card space-y-4 lg:only:col-span-2">
+            <h3 className="font-serif text-lg font-bold text-heading">{dictionary.characters.needs.heading}</h3>
+            <NeedsBars
+              food={equipment.sustenance?.food ?? 0}
+              foodNeed={needs.food}
+              water={equipment.sustenance?.water ?? 0}
+              waterNeed={needs.water}
+              weight={weight}
+              capacity={capacity}
+              fasting={equipment.sustenance?.fasting ?? 0}
+              dictionary={dictionary}
+              lang={lang}
+              onEndDay={roller?.asks ? undefined : finishDay}
+              onUse={() => setUsingOpen(true)}
+              onSetFood={(food) => equipment.onLife({ sustenance: { ...(equipment.sustenance ?? EMPTY_SUSTENANCE), food } })}
+              onSetWater={(water) => equipment.onLife({ sustenance: { ...(equipment.sustenance ?? EMPTY_SUSTENANCE), water } })}
+            />
           </div>
         )}
       </div>
 
-      <div className="realm-inventory-panel space-y-4">
-        <div>
-          <h3 className="font-serif font-bold text-heading">{t.equipment}</h3>
-          {equipment && items.length > 0 && <p className="mt-0.5 text-2xs text-fg-muted">{e.dragHint}</p>}
-        </div>
+      <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card space-y-4">
+        <h3 className="font-serif text-lg font-bold text-heading">{t.equipment}</h3>
         {equipment && (
           <PaperDoll
             blocked={(line) => stages.find((stage) => stage.id === line.condition)?.unusable ?? false}
@@ -602,21 +613,26 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
             choosing={choosing}
             onChoose={setChoosing}
             onDragStart={setDragging}
+            attunedRefs={equipment.attuned}
             aside={
-              <NeedsBars
-                food={equipment.sustenance?.food ?? 0}
-                foodNeed={needs.food}
-                water={equipment.sustenance?.water ?? 0}
-                waterNeed={needs.water}
-                weight={weight}
-                capacity={capacity}
-                fasting={equipment.sustenance?.fasting ?? 0}
-                dictionary={dictionary}
-                lang={lang}
-                onEndDay={roller?.asks ? undefined : finishDay}
-                onSetFood={(food) => equipment.onLife({ sustenance: { ...(equipment.sustenance ?? EMPTY_SUSTENANCE), food } })}
-                onSetWater={(water) => equipment.onLife({ sustenance: { ...(equipment.sustenance ?? EMPTY_SUSTENANCE), water } })}
-              />
+              <>
+                <StatCapsule icon="shield" value={String(sheet.armorClass.value)} label={t.armorClass} />
+                <div className="realm-capsule">
+                  <span className="realm-capsule__icon" aria-hidden="true">
+                    <Icon name="sparkles" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="realm-attune-marks" aria-hidden="true">
+                      {[0, 1, 2].map((index) => (
+                        <span key={index} data-on={index < equipment.attuned.length || undefined} />
+                      ))}
+                    </span>
+                    <span className="realm-capsule__label">{formatMessage(e.attunement.short, { count: equipment.attuned.length, max: 3 })}</span>
+                  </span>
+                </div>
+                <StatCapsule icon="weight" value={formatMeasure(weight, 'pound', lang, 1)} label={e.carried} />
+                {items.length > 0 && <p className="text-2xs text-fg-muted">{e.dragHint}</p>}
+              </>
             }
           />
         )}
@@ -627,6 +643,10 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
           </p>
         )}
         {ledger && ledger.unreadable > 0 && <p className="text-2xs text-warning">{formatMessage(t.campaignInventoryUnreadable, { count: ledger.unreadable })}</p>}
+      </div>
+
+      <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card space-y-4">
+        <h3 className="font-serif text-lg font-bold text-heading">{e.itemsHeading}</h3>
         {items.length === 0 ? (
           <p className="text-xs text-fg-muted">{t.noEquipment}</p>
         ) : (
@@ -670,7 +690,10 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
           />
           </div>
         )}
-        {equipment && (
+      </div>
+
+      {equipment && (
+        <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card">
           <PacksPanel
             containers={containers}
             packs={packs}
@@ -689,7 +712,9 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
             onAssign={(key, companion) => savePacks(assignPack(packs, key, companion))}
             onDetails={(line) => setDetailRef(line.ref, line.condition)}
           />
-        )}
+        </div>
+      )}
+      <div>
         {ledger && ledger.repairRequests.length > 0 && (
           <ul className="mt-3 space-y-2">
             {ledger.repairRequests.map((request) => (
