@@ -4,6 +4,7 @@
  * open points of each sheet, can take a sheet over and assign parties.
  */
 import { Fragment, useState, type ReactNode } from 'react';
+import UserAvatar from '../../base/UserAvatar';
 import Icon from '../../base/Icon';
 import Tag from '../../base/Tag';
 import ActionMenu from '../../base/ActionMenu';
@@ -42,7 +43,9 @@ export interface OverviewCharacter {
 interface Props {
   characters: OverviewCharacter[];
   /** Members without a character in this campaign */
-  without: { id: string; name: string }[];
+  without: { id: string; name: string; avatarUrl: string | null }[];
+  /** Opens the member in the members tab (role change) */
+  onManageMember?: (id: string) => void;
   isDm: boolean;
   campaignId: string;
   campaignPublicId: string;
@@ -70,7 +73,7 @@ export function AdvancementMarker({ label }: { label: string }) {
   );
 }
 
-export default function CharacterOverview({ characters: all, without, isDm, campaignId, campaignPublicId, parties, advancing, partySection, newCharacterHref, userId, identity, onChanged, dictionary }: Props) {
+export default function CharacterOverview({ characters: all, without, onManageMember, isDm, campaignId, campaignPublicId, parties, advancing, partySection, newCharacterHref, userId, identity, onChanged, dictionary }: Props) {
   // With a party section the list below it holds the characters in no party
   const inParty = new Set(parties.memberships.map((membership) => membership.characterId));
   const unparted = partySection ? all.filter((character) => !inParty.has(character.id)) : all;
@@ -282,10 +285,20 @@ export default function CharacterOverview({ characters: all, without, isDm, camp
           <h3 id="players-without" className="text-xs font-semibold uppercase tracking-wider text-fg-faint">
             {t.membersWithout}
           </h3>
-          <ul className="flex flex-wrap gap-2">
+          {/* Cards, not chips (plan 20261219_plan_ui_feedback_round.md, 1.4): a player without a character is something to act on */}
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {without.map((member) => (
-              <li key={member.id} className="rounded-full border border-line-subtle bg-surface px-3 py-1 text-xs text-fg-secondary">
-                {member.name || t.unnamedMember}
+              <li key={member.id} className="flex items-center gap-3 rounded-xl border border-dashed border-line bg-surface p-3">
+                <UserAvatar src={member.avatarUrl} name={member.name || t.unnamedMember} size="md" ring="warning" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-fg">{member.name || t.unnamedMember}</p>
+                  <p className="text-xs text-fg-muted">{t.members.noCharacter}</p>
+                </div>
+                {onManageMember && (
+                  <button type="button" className="realm-details-link shrink-0" onClick={() => onManageMember(member.id)}>
+                    {t.members.showMembers}
+                  </button>
+                )}
               </li>
             ))}
           </ul>
