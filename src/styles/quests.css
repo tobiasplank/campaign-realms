@@ -82,7 +82,7 @@ button.realm-qp:focus-visible { outline: 2px solid var(--color-focus, var(--colo
 }
 .realm-qp__badge--draft { background: #4b4b4b; }
 .realm-qp__for {
-  position: absolute; left: 50%; bottom: -0.7em; z-index: 4; transform: translateX(-50%);
+  position: absolute; right: -0.5em; bottom: -0.7em; z-index: 4;
   padding: 0.1em 0.5em; border-radius: 999px; background: var(--color-accent); color: var(--color-canvas, #111);
   font-family: var(--font-sans); font-size: 0.62em; font-weight: 700; white-space: nowrap;
 }
@@ -109,7 +109,7 @@ button.realm-qp:focus-visible { outline: 2px solid var(--color-focus, var(--colo
 .realm-qp--letter .realm-qp__title { font-family: 'Homemade Apple', cursive; font-size: 0.95em; text-align: left; margin: 0.1em 0 0.5em; line-height: 1.4; }
 .realm-qp--letter .realm-qp__body { font-style: italic; }
 .realm-qp__sign { font-family: 'Homemade Apple', cursive; font-size: 0.8em; text-align: right; margin-top: 0.4em; }
-.realm-qp--letter .realm-qp__seal { left: 50%; margin-left: -1.25em; bottom: -1.1em; width: 2.5em; height: 2.5em; }
+.realm-qp--letter .realm-qp__seal { left: 1.2em; bottom: -1.1em; width: 2.5em; height: 2.5em; }
 .realm-qp--note { --paper: #ddd0a8; --qp-w: 10em; }
 .realm-qp--note .realm-qp__title { font-family: 'Caveat', cursive; font-weight: 600; font-size: 1.45em; text-align: left; }
 .realm-qp--note .realm-qp__body { font-family: 'Caveat', cursive; font-size: 1.08em; line-height: 1.15; }
@@ -193,3 +193,210 @@ button.realm-qp:focus-visible { outline: 2px solid var(--color-focus, var(--colo
 }
 :root[data-reduced-motion="true"] .realm-qp { transition: none; }
 :root[data-reduced-motion="true"] button.realm-qp:hover, :root[data-reduced-motion="true"] button.realm-qp:focus-visible { transform: rotate(var(--qp-r, 0deg)); }
+
+/* ==========================================================================
+   The opened quest as a scroll (QuestScroll.tsx, plan F3.3): the closed
+   scroll appears, the seal pops off, the scroll unrolls. The resting styles
+   are the open scroll; the keyframes only fill backwards, so with reduced
+   motion (animation: none) the scroll is simply open.
+   ========================================================================== */
+.realm-scroll-dialog {
+  --scroll-in: 0.3s;
+  --seal-delay: 0.4s;
+  --seal-time: 0.45s;
+  --unroll-delay: 0.75s;
+  --unroll-time: 0.75s;
+  width: min(100% - 1.5rem, 46rem);
+  max-width: none;
+  max-height: min(100% - 1.5rem, 92dvh);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
+}
+.realm-scroll-dialog[open] { display: flex; flex-direction: column; }
+.realm-scroll-dialog::backdrop {
+  background-color: rgba(4, 6, 10, 0.72);
+  backdrop-filter: blur(3px);
+  animation: realm-scroll-fade var(--scroll-in) ease-out backwards;
+}
+.realm-scroll {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 0.6rem;
+  animation: realm-scroll-in var(--scroll-in) cubic-bezier(0.2, 0.8, 0.3, 1.2) backwards;
+  filter: drop-shadow(0 1.2rem 1.6rem rgba(0, 0, 0, 0.55));
+}
+
+/* Wooden rods with turned knobs */
+.realm-scroll__rod {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  height: 1.15rem;
+  margin: 0 -0.6rem;
+  border-radius: 0.6rem;
+  background:
+    linear-gradient(180deg, rgba(255, 220, 160, 0.35) 0%, transparent 35%, rgba(0, 0, 0, 0.35) 100%),
+    linear-gradient(90deg, #4a2c14, #7a4a22 12%, #8d5a2b 50%, #7a4a22 88%, #4a2c14);
+  box-shadow: 0 0.15rem 0.3rem rgba(0, 0, 0, 0.45);
+}
+.realm-scroll__rod::before,
+.realm-scroll__rod::after {
+  content: '';
+  position: absolute;
+  top: -0.2rem;
+  width: 1.1rem;
+  height: 1.55rem;
+  border-radius: 45%;
+  background: radial-gradient(circle at 35% 30%, #c79a5a, #6b4019 60%, #3a210c);
+}
+.realm-scroll__rod::before { left: -0.75rem; }
+.realm-scroll__rod::after { right: -0.75rem; }
+
+/* The unrolling part: a grid row growing from 0fr keeps the rods in the
+   flow, so the dialog stays centred and both rods move outwards */
+.realm-scroll__roll {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  animation: realm-scroll-unroll var(--unroll-time) cubic-bezier(0.45, 0, 0.2, 1) var(--unroll-delay) backwards;
+}
+.realm-scroll__sheet {
+  /* Ink on parchment for everything inside, Tailwind utilities included */
+  --realm-text-primary: #2b1d0e;
+  --realm-text-secondary: #4a3519;
+  --realm-text-muted: #6a5232;
+  --realm-text-faint: #85704f;
+  --realm-text-heading: #3a220c;
+  --realm-text-accent: #6e2a10;
+  --realm-text-gold: #7a5512;
+  --realm-text-brand: #3a220c;
+  --realm-bg-card: rgba(255, 250, 235, 0.45);
+  --realm-bg-card-hover: rgba(255, 248, 228, 0.75);
+  --realm-bg-sunken: rgba(120, 85, 40, 0.1);
+  --realm-border-default: rgba(90, 60, 25, 0.35);
+  --realm-border-subtle: rgba(90, 60, 25, 0.22);
+  --realm-border-accent: rgba(110, 42, 16, 0.5);
+  --realm-border-accent-strong: rgba(110, 42, 16, 0.75);
+  --realm-border-gold: rgba(122, 85, 18, 0.55);
+  --color-fg: var(--realm-text-primary);
+  --color-fg-secondary: var(--realm-text-secondary);
+  --color-fg-muted: var(--realm-text-muted);
+  --color-fg-faint: var(--realm-text-faint);
+  --color-heading: var(--realm-text-heading);
+  --color-brand: var(--realm-text-brand);
+  --color-accent: var(--realm-text-accent);
+  --color-gold: var(--realm-text-gold);
+  --color-surface: var(--realm-bg-card);
+  --color-surface-hover: var(--realm-bg-card-hover);
+  --color-surface-sunken: var(--realm-bg-sunken);
+  --color-line: var(--realm-border-default);
+  --color-line-subtle: var(--realm-border-subtle);
+  --color-line-accent: var(--realm-border-accent);
+  --color-line-strong: var(--realm-border-accent-strong);
+  --color-line-gold: var(--realm-border-gold);
+  --color-danger: #8e1b22;
+  --color-danger-surface: rgba(142, 27, 34, 0.1);
+  --color-danger-line: rgba(142, 27, 34, 0.55);
+  --color-success: #2f6b3a;
+  --color-success-surface: rgba(47, 107, 58, 0.1);
+  --color-success-line: rgba(47, 107, 58, 0.5);
+  --color-warning: #8a5a00;
+  --color-warning-surface: rgba(138, 90, 0, 0.1);
+  --color-warning-line: rgba(138, 90, 0, 0.5);
+  position: relative;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1.6rem 1.8rem 1.8rem;
+  color: var(--realm-text-primary);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(90, 55, 15, 0.18), transparent 22%),
+    radial-gradient(ellipse at 50% 100%, rgba(90, 55, 15, 0.18), transparent 22%),
+    radial-gradient(ellipse at center, transparent 55%, rgba(110, 70, 25, 0.28) 100%),
+    #eedfb9;
+  box-shadow: inset 0.6rem 0 0.8rem -0.6rem rgba(80, 50, 15, 0.45), inset -0.6rem 0 0.8rem -0.6rem rgba(80, 50, 15, 0.45);
+  font-family: 'IM Fell English', Georgia, serif;
+}
+.realm-scroll__sheet > article { border: 0; background: none; padding: 0; }
+.realm-scroll__sheet h2 { font-family: 'IM Fell English', Georgia, serif; font-size: 1.6rem; }
+.realm-scroll[data-paper='wanted'] .realm-scroll__sheet h2 { font-family: 'Pirata One', serif; font-weight: 400; font-size: 2rem; color: #5a1a10; }
+.realm-scroll[data-paper='letter'] .realm-scroll__sheet h2 { font-family: 'Homemade Apple', cursive; font-weight: 400; font-size: 1.25rem; line-height: 1.6; }
+.realm-scroll[data-paper='note'] .realm-scroll__sheet h2 { font-family: 'Caveat', cursive; font-size: 2rem; }
+.realm-scroll[data-paper='notice'] .realm-scroll__sheet h2,
+.realm-scroll[data-paper='sealed'] .realm-scroll__sheet h2 { font-family: 'IM Fell English SC', Georgia, serif; }
+.realm-scroll__close {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  float: right;
+  margin: -0.6rem -0.8rem 0.4rem 0.6rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 999px;
+  border: 1px solid var(--realm-border-default);
+  background: #f4e8c8;
+  color: var(--realm-text-secondary);
+}
+.realm-scroll__close:hover { color: var(--realm-text-primary); border-color: var(--realm-border-accent-strong); }
+.realm-scroll__close:focus-visible { outline: 2px solid #6e2a10; outline-offset: 2px; }
+.realm-scroll__img {
+  position: relative;
+  margin: 0 auto 1.2rem;
+  max-height: 20rem;
+  aspect-ratio: 4 / 3;
+  border: 1px solid rgba(90, 60, 25, 0.45);
+  overflow: hidden;
+}
+.realm-scroll__img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.realm-scroll[data-paper='wanted'] .realm-scroll__img { aspect-ratio: 5 / 6; max-height: 18rem; margin-inline: auto; border: 3px solid #5d4426; }
+.realm-scroll__img--ink { mix-blend-mode: multiply; }
+.realm-scroll__img--ink img { filter: sepia(0.85) saturate(0.7) contrast(1.05) brightness(1.05); }
+.realm-scroll__img--ink::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 2rem rgba(80, 50, 15, 0.55); }
+
+/* The seal over the closed scroll; gone once it is open */
+.realm-scroll__seal {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 4;
+  width: 3.6rem;
+  height: 3.6rem;
+  margin: -1.8rem 0 0 -1.8rem;
+  pointer-events: none;
+  opacity: 0;
+  animation: realm-scroll-seal var(--seal-time) ease-in var(--seal-delay) backwards;
+}
+.realm-scroll__seal svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0.2rem 0.25rem rgba(0, 0, 0, 0.5)); }
+
+@keyframes realm-scroll-fade { from { opacity: 0; } }
+@keyframes realm-scroll-in { from { opacity: 0; transform: scale(0.7) translateY(1.5rem); } }
+@keyframes realm-scroll-unroll { from { grid-template-rows: minmax(0, 0fr); } }
+@keyframes realm-scroll-seal {
+  0% { opacity: 1; transform: none; }
+  25% { opacity: 1; transform: scale(1.12) rotate(-6deg); }
+  100% { opacity: 0; transform: translate(1.8rem, -4rem) rotate(38deg) scale(0.85); }
+}
+
+@media (max-width: 640px) {
+  .realm-scroll-dialog { --scroll-in: 0.2s; --seal-delay: 0.22s; --seal-time: 0.3s; --unroll-delay: 0.42s; --unroll-time: 0.45s; }
+  .realm-scroll__sheet { padding: 1.2rem 1.1rem 1.4rem; }
+  .realm-scroll__img { max-height: 14rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .realm-scroll-dialog::backdrop, .realm-scroll, .realm-scroll__roll, .realm-scroll__seal { animation: none; }
+}
+:root[data-reduced-motion="true"] .realm-scroll-dialog::backdrop,
+:root[data-reduced-motion="true"] .realm-scroll,
+:root[data-reduced-motion="true"] .realm-scroll__roll,
+:root[data-reduced-motion="true"] .realm-scroll__seal { animation: none; }

@@ -25,7 +25,7 @@ import { createRulesLabels } from '../character/labels';
 import CoinPurse from '../campaign/currency/CoinPurse';
 import { formatPurse } from '../campaign/currency/labels';
 import QuestEditor, { type QuestDraft } from './QuestEditor';
-import Dialog from '../base/Dialog';
+import QuestScroll from './QuestScroll';
 import QuestHome, { BoardPage, type HomeBoard, type ShopLink, type WhereaboutsLine } from './QuestHome';
 import PlacesManager, { placePath } from './PlacesManager';
 import { paperLabels, questPaperContent, veiledPaperContent, type PaperEntry, type PaperScope } from './QuestBoards';
@@ -74,6 +74,7 @@ import {
   isReleased,
   questCategoryOf,
   questKindOf,
+  questPaperOf,
   sumRewards,
   type PaidPart,
   type QuestObjective,
@@ -765,9 +766,17 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
         ) : (
           <p className="text-sm text-fg-muted">{t.loading}</p>
         )}
-        <Dialog open={Boolean(current || currentVeil)} title={current?.payload.title ?? t.veiledQuest} onClose={() => select(null)} closeLabel={dictionary.ui.close} size="lg">
+        <QuestScroll
+          open={Boolean(current || currentVeil)}
+          id={current?.id ?? currentVeil?.questId ?? null}
+          title={current?.payload.title ?? t.veiledQuest}
+          paper={current ? questPaperOf(current.payload) : 'sealed'}
+          image={current?.payload.image}
+          onClose={() => select(null)}
+          closeLabel={dictionary.ui.close}
+        >
           {details}
-        </Dialog>
+        </QuestScroll>
       </MentionProvider>
     );
   }
