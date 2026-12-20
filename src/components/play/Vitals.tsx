@@ -5,7 +5,7 @@
  * they follow the theme tokens; the styles live in global.css (`.realm-shield`,
  * `.realm-potion`, `.realm-capsule`).
  */
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import Icon from '../base/Icon';
 import type { IconName } from '../../lib/icons/registry.generated';
 
@@ -102,11 +102,23 @@ export function HitPointPotion({
   const id = useId().replace(/:/g, '');
   const ratio = max > 0 ? Math.min(1, Math.max(0, hp / max)) : 0;
   const tempRatio = max > 0 ? Math.min(1 - ratio, temp / max) : 0;
-  // Bulb: circle at (50, 74) with radius 38 inside the glass
+  // Bulb: circle at (50, 74) with radius 38 inside the glass. The liquid is
+  // drawn full and shifted down, so a change sinks or rises smoothly (F4).
   const top = 36;
   const height = 76;
-  const liquidY = top + height * (1 - ratio);
-  const tempY = liquidY - height * tempRatio;
+  const drop = height * (1 - ratio);
+  // A change of hit points floats its difference up and sloshes the surface
+  const [seen, setSeen] = useState(hp);
+  const [change, setChange] = useState<{ delta: number; key: number } | null>(null);
+  if (hp !== seen) {
+    setSeen(hp);
+    setChange({ delta: hp - seen, key: (change?.key ?? 0) + 1 });
+  }
+  useEffect(() => {
+    if (!change) return;
+    const timer = window.setTimeout(() => setChange(null), 1600);
+    return () => window.clearTimeout(timer);
+  }, [change]);
   return (
     <div className={`realm-potion${hp === 0 ? ' realm-potion--empty' : ''}`}>
       <svg className="realm-potion__shape" viewBox="0 0 100 120" aria-hidden="true">
@@ -122,14 +134,23 @@ export function HitPointPotion({
         <rect className="realm-potion__neck" x="40" y="12" width="20" height="26" rx="2" />
         <circle className="realm-potion__glass" cx="50" cy="74" r="40" />
         <g clipPath={`url(#${id}-bulb)`}>
-          {tempRatio > 0 && <rect className="realm-potion__temp" x="0" y={tempY} width="100" height={liquidY - tempY + 1} />}
-          <rect className="realm-potion__liquid" x="0" y={liquidY} width="100" height={top + height - liquidY + 2} fill={`url(#${id}-liquid)`} />
-          {ratio > 0 && ratio < 1 && <path className="realm-potion__surface" d={`M0 ${liquidY} Q25 ${liquidY - 2.5} 50 ${liquidY} T100 ${liquidY}`} />}
+          <g className="realm-potion__level" style={{ transform: `translateY(${drop}px)` }}>
+            {tempRatio > 0 && <rect className="realm-potion__temp" x="0" y={top - height * tempRatio} width="100" height={height * tempRatio + 1} />}
+            <rect className="realm-potion__liquid" x="0" y={top} width="100" height={height + 2} fill={`url(#${id}-liquid)`} />
+            {ratio > 0 && ratio < 1 && (
+              <path key={change?.key ?? 0} className={`realm-potion__surface${change ? ' realm-potion__surface--slosh' : ''}`} d={`M-50 ${top} Q-25 ${top - 2.5} 0 ${top} T50 ${top} T100 ${top} T150 ${top}`} />
+            )}
+          </g>
         </g>
         <circle className="realm-potion__rim" cx="50" cy="74" r="40" />
         <path className="realm-potion__shine" d="M26 60 A28 28 0 0 1 40 44" />
         <rect className="realm-potion__cork" x="36" y="4" width="28" height="9" rx="2.5" />
       </svg>
+      {change && (
+        <span key={change.key} className={`realm-potion__delta realm-num ${change.delta < 0 ? 'realm-potion__delta--loss' : 'realm-potion__delta--gain'}`} aria-hidden="true">
+          {change.delta > 0 ? `+${change.delta}` : `−${-change.delta}`}
+        </span>
+      )}
       <span className="realm-potion__text">
         <span className="realm-potion__value realm-num">{value}</span>
         <span className="realm-potion__max realm-num" aria-hidden="true">/ {max}</span>

@@ -7360,6 +7360,57 @@ button.realm-spellbook__stat {
   color: var(--color-danger);
 }
 
+/* A live roll rolls in; a natural 20 lights up in gold (plan F4). Only rolls
+   shown within seconds of being made carry data-fresh (RollEntry.tsx). */
+.realm-roll-entry[data-fresh] {
+  position: relative;
+  animation: realm-entry-in 0.35s ease-out backwards;
+}
+.realm-roll-entry[data-fresh] .realm-roll-result {
+  animation: realm-die-roll 0.75s cubic-bezier(0.2, 0.7, 0.3, 1.25) 0.1s backwards;
+}
+.realm-roll-entry[data-fresh][data-natural='critical'] {
+  animation: realm-entry-in 0.35s ease-out backwards, realm-nat20 1.8s ease-out 0.75s backwards;
+}
+.realm-roll-entry[data-fresh][data-natural='critical']::after {
+  content: '';
+  position: absolute;
+  right: -0.5rem;
+  top: 50%;
+  width: 5.5rem;
+  height: 5.5rem;
+  margin-top: -2.75rem;
+  border-radius: 999px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-gold) 60%, transparent), transparent 65%);
+  pointer-events: none;
+  opacity: 0;
+  animation: realm-nat20-burst 1.4s ease-out 0.7s backwards;
+}
+@keyframes realm-entry-in {
+  from { opacity: 0; transform: translateY(-0.4rem); }
+}
+@keyframes realm-die-roll {
+  0% { opacity: 0; transform: translate(-1.6rem, -1.2rem) rotate(-220deg) scale(0.5); }
+  55% { opacity: 1; transform: rotate(14deg) scale(1.08); }
+  75% { transform: rotate(-5deg) scale(0.97); }
+  100% { transform: none; }
+}
+@keyframes realm-nat20 {
+  0% { box-shadow: 0 0 0 0 transparent; }
+  25% { border-color: var(--color-gold); box-shadow: 0 0 1.4rem 0.2rem color-mix(in srgb, var(--color-gold) 45%, transparent); }
+}
+@keyframes realm-nat20-burst {
+  0% { opacity: 0; transform: scale(0.3); }
+  25% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.6); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .realm-roll-entry[data-fresh], .realm-roll-entry[data-fresh] .realm-roll-result, .realm-roll-entry[data-fresh]::after { animation: none !important; }
+}
+:root[data-reduced-motion="true"] .realm-roll-entry[data-fresh],
+:root[data-reduced-motion="true"] .realm-roll-entry[data-fresh] .realm-roll-result,
+:root[data-reduced-motion="true"] .realm-roll-entry[data-fresh]::after { animation: none !important; }
+
 .realm-score-tile {
   display: flex;
   flex-direction: column;
@@ -7662,6 +7713,10 @@ body {
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
 
+/* Day divider in streams and the journal (T3, plan F4): smaller label */
+.realm-rule--day { padding: 0.35rem 0 0.1rem; }
+.realm-rule--day .realm-rule__label { font-size: var(--text-2xs); letter-spacing: 0.04em; }
+
 /* List rules (L2, L1 for `schlicht`): a gold line between entries that
    fades to the sides. Put the class on the list; it rules its children. */
 .realm-list-rule > * + * {
@@ -7899,6 +7954,48 @@ body {
   stroke: rgb(255 255 255 / 0.28);
   stroke-width: 1.2;
 }
+
+/* Hit points sink or rise smoothly; a change sloshes the surface and floats
+   its difference up (plan F4) */
+.realm-potion__level {
+  transition: transform 0.9s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.realm-potion__surface--slosh {
+  animation: realm-potion-slosh 0.5s linear 3;
+}
+.realm-potion__delta {
+  position: absolute;
+  top: -1.4rem;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  text-align: center;
+  font-weight: 700;
+  font-size: 1.15rem;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
+  pointer-events: none;
+  opacity: 0;
+  animation: realm-potion-delta 1.5s ease-out;
+}
+.realm-potion__delta--loss { color: #ff6b6b; }
+.realm-potion__delta--gain { color: #6ee7a0; }
+@keyframes realm-potion-slosh {
+  to { transform: translateX(-50px); }
+}
+@keyframes realm-potion-delta {
+  0% { opacity: 0; transform: translateY(0.5rem); }
+  15% { opacity: 1; transform: none; }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-1.4rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .realm-potion__level { transition: none; }
+  .realm-potion__surface--slosh, .realm-potion__delta { animation: none !important; }
+  .realm-potion__delta { display: none; }
+}
+:root[data-reduced-motion="true"] .realm-potion__level { transition: none; }
+:root[data-reduced-motion="true"] .realm-potion__surface--slosh { animation: none !important; }
+:root[data-reduced-motion="true"] .realm-potion__delta { display: none; }
 
 .realm-potion__shine {
   fill: none;
@@ -8288,3 +8385,80 @@ button.realm-medal:focus-visible .realm-medal__ring {
 .realm-coin-stack__disc:nth-child(even) {
   transform: translateX(1.5px);
 }
+
+/* ==========================================================================
+   Approved characters carry a wax seal on the portrait; approving presses
+   it on (CharacterReview.tsx, plan F4)
+   ========================================================================== */
+.realm-sealed-portrait {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.realm-sealed-portrait__seal {
+  position: absolute;
+  right: -0.6rem;
+  bottom: -0.6rem;
+  width: 2.4rem;
+  height: 2.4rem;
+  filter: drop-shadow(0 0.15rem 0.2rem rgba(0, 0, 0, 0.5));
+}
+.realm-sealed-portrait__seal svg { width: 100%; height: 100%; display: block; }
+.realm-sealed-portrait__seal--stamp {
+  animation: realm-seal-stamp 0.7s cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+}
+.realm-sealed-portrait__seal--stamp::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid #b3262f;
+  border-radius: 999px;
+  opacity: 0;
+  animation: realm-seal-ripple 0.9s ease-out 0.35s backwards;
+}
+@keyframes realm-seal-stamp {
+  0% { opacity: 0; transform: translateY(-3rem) scale(1.9); }
+  55% { opacity: 1; transform: translateY(0) scale(0.9, 1.08); }
+  75% { transform: scale(1.06, 0.94); }
+  100% { transform: none; }
+}
+@keyframes realm-seal-ripple {
+  0% { opacity: 0.8; transform: scale(1); }
+  100% { opacity: 0; transform: scale(2.3); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .realm-sealed-portrait__seal--stamp, .realm-sealed-portrait__seal--stamp::after { animation: none !important; }
+}
+:root[data-reduced-motion="true"] .realm-sealed-portrait__seal--stamp,
+:root[data-reduced-motion="true"] .realm-sealed-portrait__seal--stamp::after { animation: none !important; }
+
+/* ==========================================================================
+   Rarity shimmer (plan F4): a slow glint runs over rare and rarer items
+   every few seconds (inventory cards, worn items in the doll)
+   ========================================================================== */
+.realm-item-card:is([data-rarity='rare'], [data-rarity='very-rare'], [data-rarity='legendary'], [data-rarity='artifact'])::before,
+.realm-doll-slot:is([data-rarity='rare'], [data-rarity='very-rare'], [data-rarity='legendary'], [data-rarity='artifact'])::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 42%, color-mix(in srgb, var(--realm-rarity) 30%, transparent) 50%, transparent 58%) no-repeat;
+  background-size: 250% 100%;
+  background-position: 160% 0;
+  animation: realm-rarity-shine 7s ease-in-out infinite;
+}
+.realm-item-card[data-rarity='very-rare']::before,
+.realm-doll-slot[data-rarity='very-rare']::before { animation-delay: 1.3s; }
+.realm-item-card:is([data-rarity='legendary'], [data-rarity='artifact'])::before,
+.realm-doll-slot:is([data-rarity='legendary'], [data-rarity='artifact'])::before { animation-duration: 5s; animation-delay: 2.1s; }
+@keyframes realm-rarity-shine {
+  0%, 55% { background-position: 160% 0; }
+  85%, 100% { background-position: -60% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .realm-item-card::before, .realm-doll-slot::before { animation: none !important; display: none; }
+}
+:root[data-reduced-motion="true"] .realm-item-card::before,
+:root[data-reduced-motion="true"] .realm-doll-slot::before { display: none; }

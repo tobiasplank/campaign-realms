@@ -43,6 +43,8 @@ import { ContentRequestError } from '../../lib/campaignContent/client';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
+import { dayBreaks } from '../../lib/ui/dayDividers';
+import OrnamentRule from '../base/OrnamentRule';
 import { showToast } from '../../lib/ui/toast';
 import {
   JOURNAL_AUTHOR_MODES,
@@ -280,6 +282,9 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
     return true;
   });
   const filteredPrivate = privateEntries.filter((entry) => matchesJournalQuery(entry.payload, query));
+  // A divider with the day opens each day of entries (T3, plan F4)
+  const partyDays = dayBreaks(filteredEntries, (entry) => entry.record.createdAt, props.lang);
+  const privateDays = dayBreaks(filteredPrivate, (entry) => entry.createdAt, props.lang);
 
   const removeContent = async (id: string) => {
     try {
@@ -459,7 +464,12 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
               <p className="text-sm text-fg-muted">{entries.length === 0 ? t.party.empty : t.party.noMatches}</p>
             ) : (
               <ul className="space-y-4">
-                {filteredEntries.map((entry) => (
+                {filteredEntries.map((entry, index) => [
+                  partyDays[index] && (
+                    <li key={`day-${entry.id}`}>
+                      <OrnamentRule label={partyDays[index]} />
+                    </li>
+                  ),
                   <li key={entry.id} id={`journal-entry-${entry.id}`} className="scroll-mt-24">
                     {editing?.kind === 'party' && editing.entry?.id === entry.id ? null : (
                       <article className="space-y-3 rounded-xl border border-line realm-surface p-5">
@@ -506,8 +516,8 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
                       </article>
                     )}
                     {editing?.kind === 'party' && editing.entry?.id === entry.id && form}
-                  </li>
-                ))}
+                  </li>,
+                ])}
               </ul>
             )}
           </>
@@ -531,7 +541,12 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
               <p className="text-sm text-fg-muted">{privateEntries.length === 0 ? t.private.empty : t.party.noMatches}</p>
             ) : (
               <ul className="space-y-4">
-                {filteredPrivate.map((entry) =>
+                {filteredPrivate.map((entry, index) => [
+                  privateDays[index] && (
+                    <li key={`day-${entry.id}`}>
+                      <OrnamentRule label={privateDays[index]} />
+                    </li>
+                  ),
                   editing?.kind === 'private' && editing.entry?.id === entry.id ? (
                     <li key={entry.id}>{form}</li>
                   ) : (
@@ -569,7 +584,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
                       </article>
                     </li>
                   ),
-                )}
+                ])}
               </ul>
             )}
           </>

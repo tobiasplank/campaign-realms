@@ -12,6 +12,8 @@ import { formatMessage } from '../../../lib/ui/format';
 import { useCampaignStreams } from '../cockpit/useCampaignStreams';
 import { openCockpit, type CockpitTab } from '../../../lib/ui/cockpit';
 import RollEntry from './RollEntry';
+import OrnamentRule from '../../base/OrnamentRule';
+import { dayBreaks } from '../../../lib/ui/dayDividers';
 import EncounterLineItem from './EncounterLineItem';
 
 interface CampaignStreamsProps {
@@ -47,6 +49,11 @@ export default function CampaignStreams({ lang, userId, campaignId, encounters }
   const { identity, chat, rolls, encounterLines, encounterCombatants, failed } = useCampaignStreams(campaignId, userId, encounters, dictionary);
   const time = new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit' });
 
+  // Newest first; a divider opens each day (T3, plan F4)
+  const chatNewest = [...(chat ?? [])].reverse();
+  const chatDays = dayBreaks(chatNewest, (entry) => entry.createdAt, lang);
+  const rollDays = dayBreaks(rolls ?? [], (roll) => roll.createdAt, lang);
+
   if (!identity) return null;
   const loading = !failed && (chat === null || rolls === null);
   const state = (list: readonly unknown[] | null, empty: string) => (failed ? c.loadFailed : list && list.length === 0 ? empty : null);
@@ -64,22 +71,32 @@ export default function CampaignStreams({ lang, userId, campaignId, encounters }
       ) : (
         <div className={`grid grid-cols-1 gap-4 @3xl:grid-cols-2 ${encounters ? '@6xl:grid-cols-3' : ''}`}>
           <StreamCard title={t.chat} icon="message-square" tab="chat" seeAll={t.seeAll} seeAllLabel={seeAll(t.chat)} empty={state(chat, c.emptyChat)}>
-            {[...(chat ?? [])].reverse().map((entry) => (
+            {chatNewest.map((entry, index) => [
+              chatDays[index] && (
+                <li key={`day-${entry.id}`}>
+                  <OrnamentRule label={chatDays[index]} className="realm-rule--day" />
+                </li>
+              ),
               <li key={entry.id} className="space-y-0.5">
                 <p className="flex items-baseline justify-between gap-2 text-2xs">
                   <span className="truncate font-semibold text-fg-secondary">{entry.senderName || c.someone}</span>
                   {stamp(entry.createdAt)}
                 </p>
                 <p className="whitespace-pre-wrap break-words text-xs text-fg">{entry.text}</p>
-              </li>
-            ))}
+              </li>,
+            ])}
           </StreamCard>
           <StreamCard title={t.rolls} icon="dices" tab="roll" seeAll={t.seeAll} seeAllLabel={seeAll(t.rolls)} empty={state(rolls, c.emptyRolls)}>
-            {(rolls ?? []).map((roll) => (
+            {(rolls ?? []).map((roll, index) => [
+              rollDays[index] && (
+                <li key={`day-${roll.id}`}>
+                  <OrnamentRule label={rollDays[index]} className="realm-rule--day" />
+                </li>
+              ),
               <li key={roll.id}>
                 <RollEntry roll={roll} dictionary={dictionary} time={time} someone={c.someone} />
-              </li>
-            ))}
+              </li>,
+            ])}
           </StreamCard>
           {encounters && (
             <StreamCard title={t.encounter} icon="swords" tab="encounter" seeAll={t.seeAll} seeAllLabel={seeAll(t.encounter)} empty={state(encounterLines, c.emptyEncounter)}>

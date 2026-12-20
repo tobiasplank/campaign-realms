@@ -13,6 +13,8 @@ import { CHAT_TEXT_MAX, sendChatMessage, type ChatEntry } from '../../../lib/cam
 import type { StreamRoll } from '../../../lib/campaign/rollStream';
 import type { EventLine } from '../../../lib/encounters/describe';
 import { showToast } from '../../../lib/ui/toast';
+import OrnamentRule from '../../base/OrnamentRule';
+import { dayBreaks } from '../../../lib/ui/dayDividers';
 import RollEntry from '../streams/RollEntry';
 import EncounterLineItem from '../streams/EncounterLineItem';
 import { useCampaignStreams } from './useCampaignStreams';
@@ -60,6 +62,7 @@ export default function CockpitChat({ lang, userId, campaignId, encounters }: Co
     return merged.sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
   }, [chat, rolls, encounterLines]);
   const shown = items.filter((item) => tab === 'all' || item.kind === tab);
+  const days = dayBreaks(shown, (item) => item.at, lang);
 
   // New messages and tab changes keep the newest message in view
   useLayoutEffect(() => {
@@ -104,7 +107,12 @@ export default function CockpitChat({ lang, userId, campaignId, encounters }: Co
         {identity && chat !== null && (
           <ol ref={list} className="h-full space-y-2 overflow-y-auto pr-1" aria-live="polite" aria-label={t.streamLabel}>
             {shown.length === 0 && <li className="text-2xs text-fg-muted">{empty}</li>}
-            {shown.map((item) =>
+            {shown.map((item, index) => [
+              days[index] && (
+                <li key={`day-${item.id}`}>
+                  <OrnamentRule label={days[index]} className="realm-rule--day" />
+                </li>
+              ),
               item.kind === 'encounter' ? (
                 <li key={item.id}>
                   <EncounterLineItem line={item.line} combatants={encounterCombatants} time={time} roundLabel={t.encounter.roundDivider} />
@@ -124,7 +132,7 @@ export default function CockpitChat({ lang, userId, campaignId, encounters }: Co
                   <RollEntry roll={item.roll} dictionary={dictionary} time={time} someone={t.someone} />
                 </li>
               ),
-            )}
+            ])}
           </ol>
         )}
       </div>

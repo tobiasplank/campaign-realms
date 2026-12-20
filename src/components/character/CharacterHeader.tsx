@@ -40,9 +40,9 @@ export function CharacterHeader({
   return (
     <header className="realm-frame realm-frame--hero realm-sheet-head">
       <div className="realm-sheet-head__main">
-        <div className="flex flex-col items-center sm:flex-row gap-5 min-w-0 flex-1">
+        <div className="flex flex-col items-center sm:flex-row gap-5 flex-1">
           {portrait}
-          <div className="min-w-[11rem] flex-1 space-y-1 text-center sm:text-left">
+          <div className="min-w-[8rem] flex-1 space-y-1 text-center sm:text-left">
             <h1 className="font-serif text-3xl font-bold text-heading break-words">{name}</h1>
             {subtitle && <p className="text-fg-secondary">{subtitle}</p>}
             {children}

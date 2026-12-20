@@ -3,7 +3,9 @@
  * shared by the cockpit chat and the dashboard board: who rolled for whom,
  * what for, the dice (dropped ones struck through) and the result in an
  * octagon badge; natural 20s and 1s stand out. Ability scores show their six
- * totals as tiles, the single dice behind a toggle.
+ * totals as tiles, the single dice behind a toggle. A roll that arrives live
+ * (shown within seconds of being made) rolls in; a natural 20 lights up in
+ * gold (plan F4, CSS in global.css, off with reduced motion).
  */
 import { useState } from 'react';
 import Icon, { type IconName } from '../../base/Icon';
@@ -12,6 +14,9 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import type { StreamRoll } from '../../../lib/campaign/rollStream';
 import { formatMessage } from '../../../lib/ui/format';
 import { rollView, type RollView, type ShownDie } from './rollLine';
+
+/** A roll mounted this soon after it was made counts as live and animates */
+const LIVE_MS = 8000;
 
 const ICONS: Record<RollView['icon'], IconName> = { dices: 'dices', wand: 'wand', 'heart-pulse': 'heart-pulse', abilities: 'layout-grid' };
 
@@ -39,6 +44,8 @@ export default function RollEntry({ roll, dictionary, time, someone }: RollEntry
   const t = dictionary.rollStream;
   const view = rollView(roll, dictionary);
   const [open, setOpen] = useState(false);
+  // Decided once on mount: older rolls (page load, history) stay still
+  const [fresh] = useState(() => Math.abs(Date.now() - Date.parse(roll.createdAt)) < LIVE_MS);
   const player = roll.senderName || someone;
   const diceLabel = (dice: ShownDie[]) =>
     formatMessage(t.diceLabel, {
@@ -53,7 +60,7 @@ export default function RollEntry({ roll, dictionary, time, someone }: RollEntry
     });
 
   return (
-    <div className="realm-roll-entry" data-natural={view.natural ?? undefined}>
+    <div className="realm-roll-entry" data-natural={view.natural ?? undefined} data-fresh={fresh || undefined}>
       <UserAvatar src={null} name={player} size="sm" className="mt-0.5" />
       <div className="min-w-0 flex-1 space-y-1">
         <p className="flex items-baseline justify-between gap-2 text-2xs">
