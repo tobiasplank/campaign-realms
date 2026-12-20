@@ -5,7 +5,9 @@
  * own page with a board or list display.
  */
 import { useEffect, useMemo, useState } from 'react';
+import ActionMenu from '../base/ActionMenu';
 import Button from '../base/Button';
+import { useConfirmation } from '../base/ConfirmBar';
 import Icon from '../base/Icon';
 import SegmentedControl from '../base/SegmentedControl';
 import UserAvatar from '../base/UserAvatar';
@@ -101,10 +103,16 @@ interface HomeProps {
   shops: ShopLink[];
   /** DM roles: buttons above the overview */
   actions?: React.ReactNode;
+  /** DM roles: creates a notice board (there is none until a DM makes one) */
+  onCreateBoard?: () => void;
+  /** DM roles: three-dot menu of each board (edit, delete) */
+  boardActions?: { onEdit: (id: string) => void; onDelete: (id: string) => Promise<void> };
 }
 
 export default function QuestHome(props: HomeProps) {
   const { b, labels } = props;
+  const confirmation = useConfirmation(b.cancel);
+  const boardActions = props.boardActions;
   const [display] = useDisplay();
   return (
     <div>
@@ -152,13 +160,39 @@ export default function QuestHome(props: HomeProps) {
       )}
       {display === 'list' && props.bag.length === 0 && <p className="text-sm text-fg-muted">{b.bagEmpty}</p>}
 
-      <SectionTitle title={b.boardsTitle} hint={props.isDm ? b.boardsHintDm : b.boardsHint} />
+      {/* No board exists or none is in reach: players see no board area at all */}
+      {(props.boards.length > 0 || props.onCreateBoard) && <SectionTitle title={b.boardsTitle} hint={props.isDm ? b.boardsHintDm : b.boardsHint} />}
       {props.boards.length === 0 ? (
-        <p className="text-sm text-fg-muted">{b.noBoards}</p>
+        props.onCreateBoard && (
+          <div className="realm-tile flex flex-wrap items-center justify-between gap-3 p-4">
+            <p className="text-sm text-fg-muted">{b.noBoardsDm}</p>
+            <Button variant="secondary" size="sm" icon="plus" onClick={props.onCreateBoard}>
+              {b.createBoard}
+            </Button>
+          </div>
+        )
       ) : (
         <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {props.boards.map((board) => (
-            <li key={board.id}>
+            <li key={board.id} className="relative space-y-2">
+              {boardActions && (
+                <div className="absolute right-2 top-2 z-10 rounded-full bg-surface">
+                  <ActionMenu
+                    label={formatMessage(b.boardActions, { name: board.name })}
+                    items={[
+                      { id: 'open', label: b.openBoardShort, icon: 'eye', onSelect: () => props.onOpenBoard(board.id) },
+                      { id: 'edit', label: b.editBoard, icon: 'pencil', onSelect: () => boardActions.onEdit(board.id) },
+                      {
+                        id: 'delete',
+                        label: b.deleteBoard,
+                        icon: 'trash',
+                        tone: 'danger',
+                        onSelect: () => confirmation.ask({ key: board.id, text: formatMessage(b.deleteBoardQuestion, { name: board.name }), label: b.deleteBoard, run: () => boardActions.onDelete(board.id) }),
+                      },
+                    ]}
+                  />
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => props.onOpenBoard(board.id)}
@@ -195,6 +229,7 @@ export default function QuestHome(props: HomeProps) {
                   </span>
                 </span>
               </button>
+              {confirmation.bar(board.id)}
             </li>
           ))}
         </ul>

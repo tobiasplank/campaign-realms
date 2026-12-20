@@ -18,6 +18,8 @@ import MentionTextEditor from '../mentions/MentionTextEditor';
 import { useSecretPassages } from '../mentions/SecretPassages';
 import RewardFields, { rewardState, toReward, type RewardState } from './RewardFields';
 import PaperFields, { DIRECT, type PaperValue } from './PaperFields';
+import { BoardDialog } from './BoardForm';
+import type { WhereaboutsPayload } from '../../lib/quests/board';
 import { audienceLabel } from '../../lib/wiki/audience';
 import type { FragmentDraft } from '../../lib/textFragments';
 import type { QuestContext } from './QuestsApp';
@@ -47,7 +49,7 @@ import {
   type QuestSettingsPayload,
   type QuestStatus,
 } from '../../lib/quests/quest';
-import { questShare, type OpenQuest, type QuestVisibility } from '../../lib/quests';
+import { questShare, type OpenQuest, type QuestRecipients, type QuestVisibility } from '../../lib/quests';
 
 export interface QuestDraft {
   payload: QuestPayload;
@@ -74,6 +76,8 @@ interface QuestEditorProps {
   onSave: (draft: QuestDraft) => void;
   /** Notice boards the quest can hang on */
   boards: { id: string; name: string }[];
+  /** Creating a board on the spot; without it the editor offers none */
+  newBoard?: { whereabouts: WhereaboutsPayload; recipients: QuestRecipients | null; onCreated: () => Promise<void> };
 }
 
 interface ObjectiveRow extends Omit<QuestObjective, 'reward'> {
@@ -141,8 +145,11 @@ export default function QuestEditor(props: QuestEditorProps) {
   const [paperValue, setPaperValue] = useState<PaperValue>(() => ({
     paper: questPaperOf(start ?? { category: MAIN_CATEGORY }),
     image: start?.image ?? null,
-    board: start?.board === null ? DIRECT : start?.board && props.boards.some((board) => board.id === start.board) ? start.board : '',
+    // No general board: a quest without one (or whose board is gone) is handed over directly;
+    // a new quest starts on the first board there is
+    board: start ? (start.board && props.boards.some((board) => board.id === start.board) ? start.board : DIRECT) : (props.boards[0]?.id ?? DIRECT),
   }));
+  const [boardDialog, setBoardDialog] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const names = useMemo(() => ({ parties: new Map(context.parties.map((party) => [party.id, party.name])), characters: new Map(context.characters.map((character) => [character.id, character.name])) }), [context]);
   const labelOf = useMemo(() => (key: string) => audienceLabel(key, names, { dmOnly: dictionary.codex.audience.dmOnly, unknown: dictionary.codex.audience.unknown }), [names, dictionary]);
@@ -200,7 +207,7 @@ export default function QuestEditor(props: QuestEditorProps) {
       ...(advanceReward && hasReward(advanceReward) ? { advance: advanceReward } : {}),
       paper: paperValue.paper,
       ...(paperValue.image ? { image: paperValue.image } : {}),
-      ...(paperValue.board === DIRECT ? { board: null } : paperValue.board ? { board: paperValue.board } : {}),
+      board: paperValue.board === DIRECT ? null : paperValue.board,
     };
     setError(null);
     props.onSave({
@@ -213,6 +220,7 @@ export default function QuestEditor(props: QuestEditorProps) {
   };
 
   return (
+    <>
     <form className="space-y-5" onSubmit={submit} noValidate>
       <h2 className="font-serif text-xl font-bold text-heading">{quest ? f.editTitle : f.createTitle}</h2>
       {error && <Alert tone="danger">{error}</Alert>}
@@ -239,6 +247,7 @@ export default function QuestEditor(props: QuestEditorProps) {
           value={paperValue}
           onChange={setPaperValue}
           boards={props.boards}
+          onNewBoard={props.newBoard ? () => setBoardDialog(true) : undefined}
           preview={{
             kicker: [props.categoryName(category), originLabel].filter(Boolean).join(' · '),
             title: title.trim() || f.title,
@@ -388,5 +397,26 @@ export default function QuestEditor(props: QuestEditorProps) {
         </Button>
       </div>
     </form>
+    {props.newBoard && (
+      // Outside the form: Enter in the board's name must not submit the quest
+      <BoardDialog
+        open={boardDialog}
+        campaignId={props.campaignId}
+        dictionary={dictionary}
+        keys={context.keys}
+        identity={props.identity}
+        graph={props.graph}
+        reloadGraph={props.reloadGraph}
+        whereabouts={props.newBoard.whereabouts}
+        recipients={props.newBoard.recipients}
+        onSaved={async (id) => {
+          await props.newBoard?.onCreated();
+          setPaperValue((current) => ({ ...current, board: id }));
+          setBoardDialog(false);
+        }}
+        onCancel={() => setBoardDialog(false)}
+      />
+    )}
+    </>
   );
 }

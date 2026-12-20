@@ -37,7 +37,7 @@ import type { SourceOption } from '../../lib/encounters/sources';
 import { formatMessage } from '../../lib/ui/format';
 import ParticipantBoard from './ParticipantBoard';
 import SlidesEditor from './SlidesEditor';
-import LootStep from './LootStep';
+import LootStep, { LootModeChooser } from './LootStep';
 import { factsKey, opponentGroups, opponentsXp } from '../../lib/encounters/reward';
 import type { LootContext } from './useLootContext';
 import { loadOpponentFacts } from '../../lib/encounters/opponents';
@@ -46,6 +46,7 @@ import { difficultyOf, partyBudget } from '../../lib/encounters/difficulty';
 import type { MonsterData } from '../../lib/srd/schema';
 
 export type Surprise = 'none' | EncounterSide;
+
 
 interface WizardData extends EncounterDraft {
   /** Tags as typed, separated by commas */
@@ -89,7 +90,9 @@ export default function EncounterWizard(props: EncounterWizardProps) {
   const w = t.wizard;
   const [data, setData] = useState<WizardData>(() => {
     const draft = draftOf(props.initial, props.defaultLootMode);
-    return { ...draft, tagsText: draft.tags.join(', '), surprise: mode === 'quick' && !draft.pursuit ? 'players' : 'none' };
+    // Without the loot step, suggestions pay what the opponents carry
+    const lootMode = mode === 'quick' && draft.lootMode === 'semi' ? 'manual' : draft.lootMode;
+    return { ...draft, lootMode, tagsText: draft.tags.join(', '), surprise: mode === 'quick' && !draft.pursuit ? 'players' : 'none' };
   });
   const [dirty, setDirty] = useState(false);
   const update = (patch: Partial<WizardData>) => {
@@ -300,6 +303,14 @@ export default function EncounterWizard(props: EncounterWizardProps) {
                 </p>
               ) : null}
               {reviewDifficulty && <p className="text-xs text-fg-muted">{reviewDifficulty}</p>}
+            </section>
+          )}
+          {mode === 'quick' && !current.pursuit && (
+            <section className="realm-tile space-y-3 p-4" aria-labelledby="review-loot-mode">
+              <h2 id="review-loot-mode" className="font-serif font-bold text-heading">
+                {t.loot.mode}
+              </h2>
+              <LootModeChooser dictionary={dictionary} value={current.lootMode} onChange={(lootMode) => update({ lootMode })} quick />
             </section>
           )}
           {mode === 'quick' && !current.pursuit && (

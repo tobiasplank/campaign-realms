@@ -14,7 +14,7 @@
  */
 import type { Json } from '../../types/database.types';
 import { parseVeilHints, type VeilHints } from '../textFragments/fragment';
-import { isObject, UUID } from '../validate';
+import { isObject, objectWith, UUID } from '../validate';
 import { readAiMark, type AiMarked } from '../campaignContent/aiMark';
 
 export const JOURNAL_LIMITS = { title: 200, text: 20000, comment: 2000, inGameDate: 100 } as const;
@@ -23,6 +23,7 @@ export const JOURNAL_LIMITS = { title: 200, text: 20000, comment: 2000, inGameDa
 export const JOURNAL_AUTHOR_MODES = ['player', 'character', 'both'] as const;
 export type JournalAuthorMode = (typeof JOURNAL_AUTHOR_MODES)[number];
 export const DEFAULT_JOURNAL_AUTHOR_MODE: JournalAuthorMode = 'both';
+const isAuthorMode = (value: unknown): value is JournalAuthorMode => (JOURNAL_AUTHOR_MODES as readonly unknown[]).includes(value);
 
 export type JournalAuthor = { kind: 'player' } | { kind: 'character'; characterId: string };
 
@@ -177,8 +178,21 @@ export interface JournalModuleSettings {
 /** Reads campaigns.module_settings.journal; unknown values fall back to the defaults */
 export function parseJournalSettings(value: Json | null | undefined): JournalModuleSettings {
   const journal = isObject(value) && isObject(value.journal) ? value.journal : {};
-  const authors = (JOURNAL_AUTHOR_MODES as readonly unknown[]).includes(journal.authors) ? (journal.authors as JournalAuthorMode) : DEFAULT_JOURNAL_AUTHOR_MODE;
+  const authors = isAuthorMode(journal.authors) ? journal.authors : DEFAULT_JOURNAL_AUTHOR_MODE;
   return { authors };
+}
+
+/** Journal options of the campaign wizard (sub step under the modules); null on anything unexpected */
+export function parseJournalSettingsInput(value: unknown): JournalModuleSettings | null {
+  const fields = objectWith(value, ['authors']);
+  return fields && isAuthorMode(fields.authors) ? { authors: fields.authors } : null;
+}
+
+/** module_settings with the journal options; other journal values stay */
+export function withJournalSettings(moduleSettings: Json | null | undefined, settings: JournalModuleSettings): { [key: string]: Json | undefined } {
+  const current = isObject(moduleSettings) ? moduleSettings : {};
+  const journal = isObject(current.journal) ? current.journal : {};
+  return { ...current, journal: { ...journal, authors: settings.authors } };
 }
 
 /** Author choices the mode allows for a player with these characters */

@@ -19,6 +19,8 @@ import { DEFAULT_CHARACTER_RULES, parseCharacterRulesInput } from '../../../lib/
 import { resolveLocale, translate } from '../../../i18n';
 import { apiError, logApiError } from '../../../lib/api/errors';
 import { parseUnitChoice, withUnitChoice } from '../../../lib/campaign/units';
+import { DEFAULT_ENCOUNTER_OPTIONS, parseEncounterOptionsInput, withEncounterOptions } from '../../../lib/encounters/settings';
+import { DEFAULT_JOURNAL_AUTHOR_MODE, parseJournalSettingsInput, withJournalSettings } from '../../../lib/journal/entry';
 
 const CREATE_KEYS = [
   'title',
@@ -31,6 +33,8 @@ const CREATE_KEYS = [
   'log_retention',
   'character_rules',
   'units',
+  'encounters',
+  'journal',
 ] as const;
 
 export const POST: APIRoute = async (context) => {
@@ -69,7 +73,7 @@ export const POST: APIRoute = async (context) => {
     const locale = context.locals.locale || resolveLocale(context);
     const body = await readJsonOrNull(context.request);
     if (!isObject(body) || !hasOnly(body, CREATE_KEYS)) return apiError(locale, 'api.invalidRequest', 400);
-    const { title, description, languages, thumbnail_url, thumbnail_crops, modules, message_retention, log_retention, character_rules, units } = body;
+    const { title, description, languages, thumbnail_url, thumbnail_crops, modules, message_retention, log_retention, character_rules, units, encounters, journal } = body;
 
     // 2. Validate title (3 - 60 chars)
     const trimmedTitle = typeof title === 'string' ? title.trim() : '';
@@ -141,6 +145,10 @@ export const POST: APIRoute = async (context) => {
     // 6c. Rules for characters (the database enforces the same shape)
     const unitChoice = units === undefined ? 'language' : parseUnitChoice(units);
     if (!unitChoice) return apiError(locale, 'api.invalidRequest', 400);
+    const encounterOptions = encounters === undefined ? DEFAULT_ENCOUNTER_OPTIONS : parseEncounterOptionsInput(encounters);
+    if (!encounterOptions) return apiError(locale, 'api.invalidRequest', 400);
+    const journalSettings = journal === undefined ? { authors: DEFAULT_JOURNAL_AUTHOR_MODE } : parseJournalSettingsInput(journal);
+    if (!journalSettings) return apiError(locale, 'api.invalidRequest', 400);
     const characterRules = character_rules === undefined ? DEFAULT_CHARACTER_RULES : parseCharacterRulesInput(character_rules);
     if (!characterRules) {
       return new Response(
@@ -168,7 +176,7 @@ export const POST: APIRoute = async (context) => {
       log_retention_days: logRetention.days,
       log_retention_sessions: logRetention.sessions,
       character_rules: { ...characterRules },
-      module_settings: withUnitChoice({}, unitChoice),
+      module_settings: withJournalSettings(withEncounterOptions(withUnitChoice({}, unitChoice), encounterOptions), journalSettings),
       is_suspended: false,
       is_archived: false,
     };

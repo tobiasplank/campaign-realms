@@ -11,11 +11,12 @@ import { toAssetProxyUrl } from '../../../lib/assets';
 import { campaignPath, isPublicId } from '../../../lib/campaign/invites';
 import { toCampaign } from '../../../lib/campaign/campaign';
 import { campaignUnitSystem } from '../../../lib/campaign/units';
+import { parseEncounterSettings } from '../../../lib/encounters/settings';
+import { parseJournalSettings } from '../../../lib/journal/entry';
 import { toCampaignRole, TRANSFER_TARGET_ROLES } from '../../../lib/campaign/roles';
 import type { TransferCandidate } from '../../../components/campaign/wizard/StepTransfer';
 import type { CampaignRole } from '../../../types/database.types';
 import { campaignStorageBreakdown, limitsFor } from '../../../lib/storage/quota';
-import { AssistantSettings } from '../../../components/campaign/assistant/AssistantConsent';
 import { loadCampaignPlayers } from '../../../lib/characters/server';
 const { t } = Astro.locals;
 
@@ -57,6 +58,7 @@ if (!userRole || !canManageCampaign(userRole)) {
 }
 
 const campaign = toCampaign(row);
+const encounterSettings = parseEncounterSettings(row.module_settings);
 
 // Quota overview (plan section 8.6)
 // Breakdown per area (chat & rolls, log, content, other); the function checks membership with the caller's session
@@ -108,6 +110,7 @@ if (isOwner) {
     cancelHref={campaignPath(campaign.public_id)}
     storage={storage}
     transferCandidates={transferCandidates}
+    assistantMembers={players.map((player) => ({ id: player.id, name: player.name }))}
     initialData={{
       title: campaign.title,
       description: campaign.description ?? '',
@@ -126,9 +129,8 @@ if (isOwner) {
       },
       rules: campaign.character_rules,
       units: campaignUnitSystem(row.module_settings) ?? 'language',
+      encounters: { reactionSeconds: encounterSettings.reactionSeconds, history: encounterSettings.history },
+      journal: parseJournalSettings(row.module_settings),
     }}
   />
-  <div class="mt-8">
-    <AssistantSettings client:only="react" lang={locale} userId={currentUser.id} campaignId={campaign.id} members={players.map((player) => ({ id: player.id, name: player.name }))} />
-  </div>
 </CampaignAreaLayout>

@@ -13,6 +13,7 @@ import Button from '../../base/Button';
 import Dialog from '../../base/Dialog';
 import Icon from '../../base/Icon';
 import Toggle from '../../base/Toggle';
+import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import { getTranslations, type Locale } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { changeAssistant, fetchAssistantStatus, type AssistantAction, type AssistantStatus } from '../../../lib/campaign/assistant';
@@ -166,46 +167,51 @@ export default function AssistantConsent({ lang, userId, campaignId, members }: 
   );
 }
 
-/** The switch for owners and co-owners with the list of agreements */
+/**
+ * Step "Assistant (MCP)" of the campaign settings wizard (P8.4, plan
+ * 20261219_plan_ui_feedback_round.md): the switch for owners and co-owners
+ * with the list of agreements. It saves on its own, like the currencies step.
+ */
 export function AssistantSettings({ lang, userId, campaignId, members }: AssistantProps) {
   const labels = getTranslations(lang).assistant;
   const { status, busy, act } = useAssistant(campaignId, labels);
-  if (!status) return null;
-  const agreedIds = new Set(status.members.filter((id) => !status.missing.includes(id)));
+  const agreedIds = new Set(status ? status.members.filter((id) => !status.missing.includes(id)) : []);
   return (
-    <section className="space-y-4 rounded-lg border border-line bg-surface p-4" aria-labelledby="assistant-settings">
-      <h2 id="assistant-settings" className="font-serif text-lg font-semibold text-heading">
-        {labels.settings.heading}
-      </h2>
-      <Toggle
-        checked={status.enabled}
-        disabled={busy || !status.canManage}
-        label={labels.settings.toggle}
-        description={labels.settings.toggleHint}
-        onChange={(checked) => void act(checked ? 'enable' : 'disable', labels.settings.saved)}
-      />
-      {status.enabled && (
-        <div className="space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-fg-muted">{labels.settings.agreements}</h3>
-          <ul className="grid gap-1 text-sm">
-            {status.members.map((id) => {
-              const agreed = agreedIds.has(id);
-              return (
-                <li key={id} className="flex items-center gap-2">
-                  <Icon name={agreed ? 'check' : 'circle'} className={agreed ? 'text-success' : 'text-fg-muted'} />
-                  <span className="min-w-0 flex-1 truncate text-fg">{members.find((member) => member.id === id)?.name || labels.unknownMember}</span>
-                  <span className="text-xs text-fg-muted">{agreed ? labels.settings.agreedState : labels.settings.openState}</span>
-                </li>
-              );
-            })}
-          </ul>
-          <p className="text-xs text-fg-muted">{status.ready ? labels.ready : formatMessage(labels.waiting, { names: namesOf(status.missing, members, labels, lang) })}</p>
-          <a href="/assistant" className="inline-block text-xs font-medium text-accent hover:underline">
-            {labels.setupLink}
-          </a>
-          {status.missing.includes(userId) && <AssistantConsent lang={lang} userId={userId} campaignId={campaignId} members={members} />}
-        </div>
+    <div className="space-y-5">
+      <WizardStepHeader title={labels.settings.heading} description={labels.settings.intro} />
+      {status && (
+        <>
+          <Toggle
+            checked={status.enabled}
+            disabled={busy || !status.canManage}
+            label={labels.settings.toggle}
+            description={labels.settings.toggleHint}
+            onChange={(checked) => void act(checked ? 'enable' : 'disable', labels.settings.saved)}
+          />
+          {status.enabled && (
+            <div className="space-y-2">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-fg-muted">{labels.settings.agreements}</h3>
+              <ul className="grid gap-1 text-sm">
+                {status.members.map((id) => {
+                  const agreed = agreedIds.has(id);
+                  return (
+                    <li key={id} className="flex items-center gap-2">
+                      <Icon name={agreed ? 'check' : 'circle'} className={agreed ? 'text-success' : 'text-fg-muted'} />
+                      <span className="min-w-0 flex-1 truncate text-fg">{members.find((member) => member.id === id)?.name || labels.unknownMember}</span>
+                      <span className="text-xs text-fg-muted">{agreed ? labels.settings.agreedState : labels.settings.openState}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="text-xs text-fg-muted">{status.ready ? labels.ready : formatMessage(labels.waiting, { names: namesOf(status.missing, members, labels, lang) })}</p>
+              <a href="/assistant" className="inline-block text-xs font-medium text-accent hover:underline">
+                {labels.setupLink}
+              </a>
+              {status.missing.includes(userId) && <AssistantConsent lang={lang} userId={userId} campaignId={campaignId} members={members} />}
+            </div>
+          )}
+        </>
       )}
-    </section>
+    </div>
   );
 }

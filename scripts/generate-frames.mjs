@@ -229,14 +229,13 @@ function concaveLines(r, inner) {
  */
 function chamfer(cut) {
   const outline = 'color-mix(in srgb, var(--color-gold) 60%, transparent)';
-  const quadrants = (/** @type {string} */ fill, /** @type {string | number} */ d) => [
-    `linear-gradient(135deg, transparent ${d}px, ${fill} ${d}px) left top / 51% 51% no-repeat`,
-    `linear-gradient(${fill} 0 0) right top / 51% 51% no-repeat`,
-    `linear-gradient(${fill} 0 0) left bottom / 51% 51% no-repeat`,
-    `linear-gradient(315deg, transparent ${d}px, ${fill} ${d}px) right bottom / 51% 51% no-repeat`,
-  ];
-  const surface = quadrants(SURFACE, f(cut / Math.SQRT2 - 0.62)).map((l) => l.replace('no-repeat', 'no-repeat padding-box'));
-  const gold = quadrants(outline, f(cut / Math.SQRT2)).map((l) => l.replace('no-repeat', 'no-repeat border-box'));
+  // One layer per fill: on a 135deg line the stops cut both corners at 45deg
+  // whatever the box's aspect, and nothing overlaps, so translucent surfaces
+  // show no seams (overlapping quadrants doubled the alpha in bands)
+  const cut2 = (/** @type {string} */ fill, /** @type {string | number} */ d) =>
+    `linear-gradient(135deg, transparent ${d}px, ${fill} ${d}px calc(100% - ${d}px), transparent calc(100% - ${d}px)) no-repeat`;
+  const surface = [cut2(SURFACE, f(cut / Math.SQRT2 - 0.62)) + ' padding-box'];
+  const gold = [cut2(outline, f(cut / Math.SQRT2)) + ' border-box'];
   return [...surface, ...gold].join(', ');
 }
 

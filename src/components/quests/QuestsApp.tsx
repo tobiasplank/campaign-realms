@@ -29,6 +29,7 @@ import QuestEditor, { type QuestDraft } from './QuestEditor';
 import QuestScroll from './QuestScroll';
 import QuestHome, { BoardPage, type HomeBoard, type ShopLink, type WhereaboutsLine } from './QuestHome';
 import PlacesManager, { placePath } from './PlacesManager';
+import { BoardDialog, NEW_BOARD, boardDraftOf, type BoardDraft } from './BoardForm';
 import { paperLabels, questPaperContent, veiledPaperContent, type PaperEntry, type PaperScope } from './QuestBoards';
 import { MentionProvider, MentionText, VeilProvider, useMentionDirectory } from '../mentions/mentions';
 import { Veil } from '../codex/WikiDocView';
@@ -57,8 +58,8 @@ import { createRulesContent, type ContentSource } from '../../lib/rules/srd521/c
 import { localize } from '../../lib/srd/content';
 import { formatGameDate } from '../../lib/calendar';
 import { parseWorldRef, worldPath } from '../../lib/world';
-import { EMPTY_WHEREABOUTS, GENERAL_BOARD, placeOfCharacter } from '../../lib/quests/board';
-import { loadPlaces, placeKeys, type Places } from '../../lib/quests/places';
+import { EMPTY_WHEREABOUTS, placeOfCharacter, questBoardOf } from '../../lib/quests/board';
+import { deleteBoard, loadPlaces, placeKeys, type Places } from '../../lib/quests/places';
 import { loadShops, type OpenShop } from '../../lib/shops';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
@@ -204,6 +205,8 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
   const [editing, setEditing] = useState<{ quest: OpenQuest | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [places, setPlaces] = useState<Places | null>(null);
+  /** The board dialog: a new board or a stored one to edit */
+  const [boardDialog, setBoardDialog] = useState<BoardDraft | null>(null);
   const [shops, setShops] = useState<OpenShop[]>([]);
   const [route, setRoute] = useState(readView);
   const [seen, setSeen] = useState<ReadonlySet<string> | null>(null);
@@ -564,13 +567,13 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     };
     const entry = (quest: OpenQuest): PaperEntry => ({ id: quest.id, content: questPaperContent(quest, scope), label: quest.payload.title, onOpen: () => select(quest.id) });
     const boardIds = new Set(places?.boards.map((board) => board.id) ?? []);
-    const boardOf = (quest: OpenQuest) => (quest.payload.board === null ? null : quest.payload.board && boardIds.has(quest.payload.board) ? quest.payload.board : GENERAL_BOARD);
+    const boardOf = (quest: OpenQuest) => questBoardOf(quest.payload.board, boardIds);
     const accepted = new Map(acceptances.map((row) => [row.questId, row]));
     const concernsMe = (quest: OpenQuest) => {
       const acceptance = accepted.get(quest.id);
       const named = quest.payload.contractors.parties.length > 0 || quest.payload.contractors.characters.length > 0;
       // Handed over directly: for those it names, or everyone when it names nobody
-      if (quest.payload.board === null && (isDm || !named)) return true;
+      if (boardOf(quest) === null && (isDm || !named)) return true;
       if (isDm) return Boolean(acceptance) || quest.payload.contractors.parties.length > 0 || quest.payload.contractors.characters.length > 0;
       return (
         quest.payload.contractors.parties.some((id) => myParties.has(id)) ||
@@ -581,12 +584,12 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     const all = book.quests;
     const bag = all.filter((quest) => (quest.payload.status === 'offered' || quest.payload.status === 'active') && isReleased(quest.payload, quest.visibility) && concernsMe(quest));
     const inBag = new Set(bag.map((quest) => quest.id));
-    const onBoards = all.filter((quest) => !inBag.has(quest.id) && (quest.payload.status === 'offered' || (isDm && quest.payload.status === 'draft')) && boardOf(quest) !== null);
+    const onBoards = all.filter((quest) => !inBag.has(quest.id) && (quest.payload.status === 'offered' || (isDm && quest.payload.status === 'draft')) && typeof boardOf(quest) === 'string');
     const finished = all.filter((quest) => quest.payload.status === 'completed' || quest.payload.status === 'failed' || quest.payload.status === 'abandoned');
     const categoryOf = (quest: OpenQuest) => categoryName(questCategoryOf(quest.payload, book.settings));
     const makeBoard = (id: string, name: string, worldId: string | null, show: HomeBoard['show']): HomeBoard => {
       const quests = onBoards.filter((quest) => boardOf(quest) === id);
-      const veils = id === GENERAL_BOARD ? book.veiled : [];
+      const veils = id === veilBoard ? book.veiled : [];
       return {
         id,
         name,
@@ -598,11 +601,12 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
         fresh: quests.filter((quest) => quest.payload.status === 'offered' && seen !== null && !seen.has(quest.id)).length,
       };
     };
-    const boards = [
-      makeBoard(GENERAL_BOARD, b.general, null, 'always'),
-      ...(places?.boards ?? []).map((board) => makeBoard(board.id, board.payload.name, board.payload.worldId, board.payload.show)),
-    ]
-      .filter((board) => board.id !== GENERAL_BOARD || board.papers.length > 0 || (places?.boards.length ?? 0) === 0)
+    // Veiled quests (the reader knows one exists, nothing more) hang on the first board shown,
+    // or lie in the bag while there is none
+    const stored = [...(places?.boards ?? [])].sort((x, y) => Number(x.payload.show === 'hidden') - Number(y.payload.show === 'hidden'));
+    const veilBoard = stored[0]?.id ?? null;
+    const boards = stored
+      .map((board) => makeBoard(board.id, board.payload.name, board.payload.worldId, board.payload.show))
       .sort((x, y) => Number(y.here) - Number(x.here) || Number(x.show === 'hidden') - Number(y.show === 'hidden'));
     // Who is where: the reader's party or character, for DM roles every party
     const lines: WhereaboutsLine[] = [];
@@ -622,8 +626,9 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
       .map((shop) => ({ id: shop.id, name: shop.payload.name, detail: placePath(graph, shop.payload.worldId) ?? '', href: props.shopsHref ? `${props.shopsHref}?shop=${shop.id}` : null }));
     const firstPlace = placeName(readerPlaces[0]);
     const offered = boards.reduce((sum, board) => sum + board.papers.length, 0);
+    const looseVeils = veilBoard === null ? book.veiled.map((veil) => ({ id: veil.id, content: veiledPaperContent(veil, b), label: t.veiledQuest, onOpen: () => select(veil.questId) })) : [];
     return {
-      bag: bag.map(entry),
+      bag: [...bag.map(entry), ...looseVeils],
       bagTitle: lines.length === 1 && !isDm ? formatMessage(b.bagOf, { name: lines[0].name }) : b.bag,
       boards,
       finished: finished.map(entry),
@@ -660,6 +665,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
         onCancel={() => setEditing(null)}
         onSave={(draft) => void save(draft, editing.quest)}
         boards={(places?.boards ?? []).map((board) => ({ id: board.id, name: board.payload.name }))}
+        newBoard={{ whereabouts: places?.whereabouts ?? EMPTY_WHEREABOUTS, recipients, onCreated: reload }}
       />
       </MentionProvider>
     );
@@ -705,6 +711,22 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
   );
   const views: View[] = isDm ? ['home', 'list', 'chronicle', 'manage'] : ['home', 'list', 'chronicle'];
   const shownView = route.view === 'board' ? 'home' : route.view;
+  const editBoard = (id: string) => {
+    const board = places?.boards.find((entry) => entry.id === id);
+    if (board) setBoardDialog(boardDraftOf(board));
+  };
+  const removeBoard = async (id: string) => {
+    const board = places?.boards.find((entry) => entry.id === id);
+    if (!board) return;
+    try {
+      await deleteBoard(props.campaignId, board);
+      showToast(dictionary.quests.boards.boardDeleted);
+      await reload();
+    } catch (err) {
+      console.error('[quests] Deleting a board failed:', err);
+      showToast(dictionary.quests.boards.saveFailed, 'danger');
+    }
+  };
   const openBoard = route.view === 'board' ? overview?.boards.find((board) => board.id === route.board) : undefined;
   const toolbar = (
     <div className="mb-5 flex flex-wrap items-center gap-2">
@@ -761,6 +783,8 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
             onChronicle={() => go('chronicle')}
             boards={overview.boards}
             onOpenBoard={(id) => go('board', id)}
+            onCreateBoard={isDm && keys ? () => setBoardDialog(NEW_BOARD) : undefined}
+            boardActions={isDm && keys ? { onEdit: editBoard, onDelete: removeBoard } : undefined}
             shopsTitle={overview.shopsTitle}
             shops={overview.shops}
           />
@@ -778,6 +802,25 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
         >
           {details}
         </QuestScroll>
+        {isDm && keys && (
+          <BoardDialog
+            open={boardDialog !== null}
+            initial={boardDialog ?? undefined}
+            campaignId={props.campaignId}
+            dictionary={dictionary}
+            keys={keys}
+            identity={identity}
+            graph={graph}
+            reloadGraph={reloadGraph}
+            whereabouts={places?.whereabouts ?? EMPTY_WHEREABOUTS}
+            recipients={recipients}
+            onSaved={async () => {
+              await reload();
+              setBoardDialog(null);
+            }}
+            onCancel={() => setBoardDialog(null)}
+          />
+        )}
       </MentionProvider>
     );
   }

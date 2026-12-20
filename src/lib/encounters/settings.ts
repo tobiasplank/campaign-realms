@@ -1,19 +1,20 @@
 /**
- * Options of the encounters module (phase E6) in campaigns.module_settings:
- * the loot mode new encounters start with and the one used by encounters
- * that don't name one (quick encounters, encounters saved before), and how
- * long players may answer a reaction prompt (G5, plan
- * 20261215_plan_encounter_gui.md), and how many reports of ended fights the
- * campaign keeps (S1b, plan 20261215_plan_session_one_feedback.md; the
- * database prunes older ones, migration encounter_reports), and whether DM
- * roles may roll hidden in a fight (S3; off by default, only owners and
- * co-owners switch it, players are told in the fight while it is on).
+ * Options of the encounters module (phase E6) in campaigns.module_settings.
+ * Since P8.3 (plan 20261219_plan_ui_feedback_round.md) every encounter picks
+ * its loot mode in the wizard; the stored `lootMode` only stays as the mode
+ * of encounters saved before without one. How long players may answer a
+ * reaction prompt (G5, plan 20261215_plan_encounter_gui.md) and how many
+ * reports of ended fights the campaign keeps (S1b, plan
+ * 20261215_plan_session_one_feedback.md; the database prunes older ones,
+ * migration encounter_reports) are campaign settings (settings wizard,
+ * modules step). Whether DM roles roll hidden (S3; off by default, players
+ * are told in the fight while it is on) is switched by DM roles in the fight.
  */
 import type { Json } from '../../types/database.types';
 import { DEFAULT_LOOT_MODE, LOOT_MODES, type LootMode } from './prepared';
-import { isObject } from '../validate';
+import { isObject, objectWith } from '../validate';
 import { fetchWire } from '../api/client';
-import { bool, looseObject, narrowed, obj, oneOf } from '../api/wire';
+import { bool, looseObject } from '../api/wire';
 import { ServerMessageError } from '../ui/serverMessage';
 
 /** Seconds a player has to answer a reaction prompt; 0 turns the prompts off */
@@ -48,11 +49,49 @@ export function parseEncounterSettings(value: Json | null | undefined): Encounte
   };
 }
 
-/** DM roles change the module options */
-export async function saveEncounterSettings(campaignId: string, settings: EncounterModuleSettings): Promise<EncounterModuleSettings> {
-  const init = { method: 'PATCH', body: JSON.stringify(settings) };
-  const body = await fetchWire(`/api/campaigns/${campaignId}/encounter-settings`, init, looseObject({ settings: obj({ lootMode: oneOf(LOOT_MODES), reactionSeconds: narrowed(toReactionSeconds), history: narrowed(toHistoryKeep), hiddenRolls: bool }) }), (_status, message) => new ServerMessageError(message ?? ''), {
+/** The options of the campaign settings wizard */
+export interface EncounterOptions {
+  reactionSeconds: ReactionSeconds;
+  history: HistoryKeep;
+}
+
+export const DEFAULT_ENCOUNTER_OPTIONS: EncounterOptions = { reactionSeconds: DEFAULT_REACTION_SECONDS, history: DEFAULT_HISTORY_KEEP };
+
+/** Reads the options from a request or a draft; null on unknown keys or values */
+export function parseEncounterOptionsInput(value: unknown): EncounterOptions | null {
+  const fields = objectWith(value, ['reactionSeconds', 'history']);
+  if (!fields) return null;
+  const reactionSeconds = toReactionSeconds(fields.reactionSeconds);
+  const history = toHistoryKeep(fields.history);
+  return reactionSeconds === null || history === null ? null : { reactionSeconds, history };
+}
+
+type ModuleSettings = { [key: string]: Json | undefined };
+
+function withEncounters(moduleSettings: Json | null | undefined, change: { [key: string]: Json }): ModuleSettings {
+  const current = isObject(moduleSettings) ? moduleSettings : {};
+  const encounters = isObject(current.encounters) ? current.encounters : {};
+  return { ...current, encounters: { ...encounters, ...change } };
+}
+
+/** module_settings with the wizard's options; the other encounter values stay */
+export const withEncounterOptions = (moduleSettings: Json | null | undefined, options: EncounterOptions): ModuleSettings =>
+  withEncounters(moduleSettings, { reactionSeconds: options.reactionSeconds, history: options.history });
+
+/** module_settings with hidden DM rolls switched; the other encounter values stay */
+export const withHiddenRolls = (moduleSettings: Json | null | undefined, on: boolean): ModuleSettings => withEncounters(moduleSettings, { hiddenRolls: on });
+
+/** DM roles switch hidden rolls during a fight */
+export async function saveHiddenRolls(campaignId: string, on: boolean): Promise<boolean> {
+  const init = { method: 'PATCH', body: JSON.stringify({ hiddenRolls: on }) };
+  const body = await fetchWire(`/api/campaigns/${campaignId}/encounter-settings`, init, looseObject({ hiddenRolls: bool }), (_status, message) => new ServerMessageError(message ?? ''), {
     requireSuccess: true,
   });
-  return body.settings;
+  return body.hiddenRolls;
+}
+
+/** Members read the current value, so an open fight follows a switch */
+export async function loadHiddenRolls(campaignId: string): Promise<boolean> {
+  const body = await fetchWire(`/api/campaigns/${campaignId}/encounter-settings`, {}, looseObject({ hiddenRolls: bool }), (_status, message) => new ServerMessageError(message ?? ''), { requireSuccess: true });
+  return body.hiddenRolls;
 }

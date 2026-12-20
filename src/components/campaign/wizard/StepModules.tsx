@@ -1,5 +1,6 @@
 /**
  * Campaign wizard step: choose the campaign modules (campaigns.modules).
+ * Options of single modules are sub steps below it (StepEncounterOptions).
  */
 import OptionCard from '../../base/OptionCard';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';

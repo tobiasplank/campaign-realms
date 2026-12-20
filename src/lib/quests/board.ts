@@ -13,9 +13,9 @@
  * - "By place" is real protection, not a filter: the DM browser turns the
  *   characters present into an audience key (`placeAudience`) and stores the
  *   row for exactly them, like a wiki entry with an audience.
- * - Quests without a board hang on the general board (`GENERAL_BOARD`),
- *   which every member sees, so quests stored before boards stay where they
- *   were.
+ * - There is no general board of its own (P8 follow-up): a DM who wants
+ *   one creates it. Quests without a board, older ones included, are handed
+ *   over directly (`questBoardOf`).
  */
 import { isObject, UUID } from '../validate';
 import { isAudienceKey, MAX_AUDIENCE_TOKENS } from '../wiki/doc';
@@ -27,8 +27,15 @@ export type ShowRule = (typeof SHOW_RULES)[number];
 
 export const BOARD_LIMITS = { name: 120, places: 500 } as const;
 
-/** Id of the general board every member sees; it isn't stored */
-export const GENERAL_BOARD = 'general';
+/**
+ * Where a quest shows: the id of a board the reader sees, null when it is
+ * handed over directly (no board stored, older quests included), undefined
+ * when it hangs on a board the reader can't see (it stays off the overview).
+ */
+export function questBoardOf(board: string | null | undefined, visibleBoards: ReadonlySet<string>): string | null | undefined {
+  if (board === null || board === undefined) return null;
+  return visibleBoards.has(board) ? board : undefined;
+}
 
 export interface QuestBoardPayload {
   v: 1;

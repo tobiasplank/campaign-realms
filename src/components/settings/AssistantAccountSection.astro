@@ -1,0 +1,19 @@
+---
+/**
+ * AssistantAccountSection: the account's side of the assistant (P8.4, plan
+ * 20261219_plan_ui_feedback_round.md). The assistant signs in on the member's
+ * device and keeps its session in memory, so the account holds no connection
+ * to list; it points to the setup page. Switching it on and agreeing happen
+ * per campaign (settings wizard, dashboard).
+ */
+import Link from '../base/Link.astro';
+import SettingsSection from './SettingsSection.astro';
+const { t } = Astro.locals;
+---
+
+<SettingsSection title={t('settings.assistant.title')} subtitle={t('settings.assistant.subtitle')} icon="brain">
+  <div class="space-y-3">
+    <p class="text-sm text-fg-secondary">{t('settings.assistant.body')}</p>
+    <Link href="/assistant" variant="secondary" size="sm">{t('settings.assistant.link')}</Link>
+  </div>
+</SettingsSection>

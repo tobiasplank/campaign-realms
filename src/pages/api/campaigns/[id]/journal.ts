@@ -3,14 +3,15 @@
  * Party entries and comments are campaign content (kinds 'journal' and
  * 'journal_comment') and go through /api/campaigns/<id>/content.
  *
- * GET     the caller's private entries (ciphertext), the play sessions, the
- *         journal settings and, for DM roles, how many private entries each
- *         member keeps.
+ * GET     the caller's private entries (ciphertext), the play sessions and
+ *         the journal settings.
  * PUT     { id, kind, revision, iv, ciphertext } stores a private entry or
  *         the cockpit notes: revision 1 creates the row, every later
  *         revision replaces the one before.
  * DELETE  ?entry=<id> removes one of the caller's private entries.
- * PATCH   { authors } changes who writes party entries (DM roles).
+ *
+ * Who writes party entries is a campaign setting (settings route, key
+ * 'journal').
  *
  * RLS limits private entries to their author; the database checks the
  * revision chain, size tiers, quotas and the rate limit.
@@ -21,12 +22,8 @@ import { UUID } from '../../../../lib/characters/server';
 import { base64ByteLength, base64ToBytea, byteaToBase64 } from '../../../../lib/characters/wire';
 import { contentRequest } from '../../../../lib/campaignContent/server';
 import { limitErrorResponse } from '../../../../lib/storage/media';
-import { createSupabaseServiceClient } from '../../../../lib/supabase';
-import { isCampaignDm } from '../../../../lib/rbac';
 import { CIPHERTEXT_TIERS } from '../../../../lib/crypto/padding';
-import { JOURNAL_AUTHOR_MODES, parseJournalSettings, type JournalAuthorMode } from '../../../../lib/journal/entry';
-import { toCampaignRole } from '../../../../lib/campaign/roles';
-import type { Json } from '../../../../types/database.types';
+import { parseJournalSettings } from '../../../../lib/journal/entry';
 import { type Locale, translate } from '../../../../i18n';
 
 const MAX_BODY_BYTES = 400_000;
@@ -78,16 +75,9 @@ export const GET: APIRoute = async (context) => {
     entries.push({ id: row.id, kind: row.kind, revision: row.revision, iv, ciphertext, createdAt: row.created_at, updatedAt: row.updated_at });
   }
 
-  let counts: Record<string, number> | null = null;
-  if (isCampaignDm(toCampaignRole(member.role))) {
-    const { data } = await supabase.rpc('journal_private_counts', { p_campaign_id: campaignId });
-    counts = Object.fromEntries((data ?? []).map((row) => [row.user_id, row.entries]));
-  }
-
   return json({
     success: true,
     entries,
-    counts,
     sessions: (sessions ?? []).map((session): JournalSessionRow => ({ id: session.id, startedAt: session.started_at, endedAt: session.ended_at })),
     settings: parseJournalSettings(campaign.module_settings),
   });
@@ -147,34 +137,6 @@ export const DELETE: APIRoute = async (context) => {
   if (error) return writeError(error, locale);
   if (!data?.length) return journalError('notFound', 404, locale);
   return json({ success: true });
-};
-
-export const PATCH: APIRoute = async (context) => {
-  const request = await contentRequest(context);
-  if (request instanceof Response) return request;
-  const { supabase, locale, campaignId, userId } = request;
-
-  const body = await readJsonObject(context.request, ['authors'], 1000);
-  if (!body.ok) return journalError('invalidRequest', body.status, locale);
-  const { authors } = body.value;
-  if (!(JOURNAL_AUTHOR_MODES as readonly unknown[]).includes(authors)) return journalError('invalidRequest', 400, locale);
-
-  const { data: member } = await supabase.from('campaign_members').select('role').eq('campaign_id', campaignId).eq('user_id', userId).maybeSingle();
-  if (!isCampaignDm(toCampaignRole(member?.role))) return journalError('forbidden', 403, locale);
-
-  // Campaign rows are written by the platform; the role check above decides
-  const admin = createSupabaseServiceClient();
-  if (!admin) return journalError('saveFailed', 500, locale);
-  const { data: campaign } = await admin.from('campaigns').select('module_settings').eq('id', campaignId).maybeSingle();
-  if (!campaign) return journalError('notFound', 404, locale);
-  const current = campaign.module_settings && typeof campaign.module_settings === 'object' && !Array.isArray(campaign.module_settings) ? campaign.module_settings : {};
-  const settings: { [key: string]: Json | undefined } = { ...current, journal: { authors: authors as JournalAuthorMode } };
-  const { error } = await admin.from('campaigns').update({ module_settings: settings }).eq('id', campaignId);
-  if (error) {
-    console.error('[journal] Saving the settings failed:', error.code);
-    return journalError('saveFailed', 500, locale);
-  }
-  return json({ success: true, settings: parseJournalSettings(settings) });
 };
 
 function writeError(error: { code?: string | null; message?: string | null; details?: string | null }, locale: Locale): Response {

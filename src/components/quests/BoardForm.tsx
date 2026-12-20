@@ -1,0 +1,103 @@
+/**
+ * Form for a notice board (DM roles): name, place and show rule (plan
+ * 20261219_plan_ui_feedback_round, F3.2). Used by the board management and,
+ * in a dialog, wherever a board is needed on the spot: the empty quest
+ * overview and the quest editor, which goes on with the new board chosen.
+ * There is no general board of its own; a DM who wants one creates it.
+ */
+import { useMemo, useState } from 'react';
+import Button from '../base/Button';
+import Dialog from '../base/Dialog';
+import SegmentedControl from '../base/SegmentedControl';
+import TextField from '../base/TextField';
+import WorldPicker from '../world/WorldPicker';
+import type { TranslationDictionary } from '../../i18n/en';
+import type { Identity } from '../../lib/crypto/identity';
+import type { CampaignKeys } from '../../lib/campaign/keys';
+import type { QuestRecipients } from '../../lib/quests';
+import { BOARD_LIMITS, SHOW_RULES, type ShowRule, type WhereaboutsPayload } from '../../lib/quests/board';
+import { placeKeys, saveBoard, type OpenBoard } from '../../lib/quests/places';
+import type { WorldGraph } from '../../lib/world';
+import { showToast } from '../../lib/ui/toast';
+
+export interface BoardDraft {
+  board: OpenBoard | null;
+  name: string;
+  worldId: string | null;
+  show: ShowRule;
+}
+
+export const NEW_BOARD: BoardDraft = { board: null, name: '', worldId: null, show: 'place' };
+
+/** The form's values for a stored board */
+export const boardDraftOf = (board: OpenBoard): BoardDraft => ({ board, name: board.payload.name, worldId: board.payload.worldId, show: board.payload.show });
+
+export interface BoardFormProps {
+  campaignId: string;
+  dictionary: TranslationDictionary;
+  keys: CampaignKeys;
+  identity: Identity;
+  graph: WorldGraph | null;
+  reloadGraph: () => Promise<void>;
+  whereabouts: WhereaboutsPayload;
+  recipients: QuestRecipients | null;
+  initial: BoardDraft;
+  /** After the board is stored; gets its id */
+  onSaved: (id: string) => Promise<void> | void;
+  onCancel: () => void;
+}
+
+export default function BoardForm(props: BoardFormProps) {
+  const { dictionary, graph, recipients } = props;
+  const b = dictionary.quests.boards;
+  const [draft, setDraft] = useState<BoardDraft>(props.initial);
+  const [busy, setBusy] = useState(false);
+  const worldCreate = useMemo(() => ({ campaignId: props.campaignId, keys: props.keys, identity: props.identity, onCreated: props.reloadGraph }), [props.campaignId, props.keys, props.identity, props.reloadGraph]);
+  // Shown by place, a board is stored for the characters there now
+  const placeKey = useMemo(() => (graph && recipients ? placeKeys(graph, props.whereabouts, recipients) : null), [graph, recipients, props.whereabouts]);
+  const name = draft.name.trim().slice(0, BOARD_LIMITS.name);
+
+  const save = async () => {
+    if (!name || !placeKey || !recipients) return;
+    setBusy(true);
+    try {
+      const id = await saveBoard(props.campaignId, { v: 1, name, worldId: draft.worldId, show: draft.show }, draft.board, placeKey, recipients, props.keys, props.identity);
+      showToast(b.boardSaved);
+      await props.onSaved(id);
+    } catch (err) {
+      console.error('[quests] Saving the board failed:', err);
+      showToast(b.saveFailed, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <TextField label={b.boardName} value={draft.name} onChange={(value) => setDraft({ ...draft, name: value })} maxLength={BOARD_LIMITS.name} required />
+      <WorldPicker label={b.boardPlace} graph={graph} value={draft.worldId} onChange={(worldId) => setDraft({ ...draft, worldId })} kind="place" labels={dictionary.world} types={dictionary.codex.types} create={worldCreate} />
+      <SegmentedControl label={b.colShow} value={draft.show} onChange={(show) => setDraft({ ...draft, show })} options={SHOW_RULES.map((value) => ({ value, label: b.show[value] }))} />
+      <p className="text-2xs text-fg-muted">{b.boardsAndShopsHint}</p>
+      {!recipients && <p className="text-2xs text-fg-muted">{b.noRecipients}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="primary" size="sm" icon="save" onClick={() => void save()} busy={busy} disabled={!name || !placeKey}>
+          {b.saveBoard}
+        </Button>
+        <Button type="button" variant="ghost" size="sm" onClick={props.onCancel} disabled={busy}>
+          {b.cancel}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** The form in a dialog, for creating a board without leaving the page */
+/** A new board, or with `initial` a stored one to edit */
+export function BoardDialog({ open, initial = NEW_BOARD, ...props }: Omit<BoardFormProps, 'initial'> & { open: boolean; initial?: BoardDraft }) {
+  const b = props.dictionary.quests.boards;
+  return (
+    <Dialog open={open} onClose={props.onCancel} title={initial.board ? b.editBoardTitle : b.newBoardTitle} closeLabel={props.dictionary.ui.close}>
+      {open && <BoardForm key={initial.board?.id ?? 'new'} {...props} initial={initial} />}
+    </Dialog>
+  );
+}

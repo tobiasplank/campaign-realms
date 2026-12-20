@@ -11,6 +11,7 @@ import { formatMessage } from '../../lib/ui/format';
 import { docHeadings } from '../../lib/wiki/doc';
 import { ancestors, type WikiGraph, type WikiItem } from '../../lib/wiki/graph';
 import { EntryLink } from './CodexHome';
+import { useEntryMenu, type EntryActions } from './EntryMenu';
 import WikiDocView from './WikiDocView';
 import { getTranslations, type Locale } from '../../i18n';
 import AiTag from '../campaign/assistant/AiTag';
@@ -38,6 +39,8 @@ interface CodexEntryProps {
   comments?: ReactNode;
   /** Opens the live original of encyclopedia entries */
   origin: OriginContext | null;
+  /** Three-dot menu beside the edit button (delete for DM roles) */
+  actions?: EntryActions;
 }
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -65,8 +68,10 @@ function LinkList({ items, navigate, detail }: { items: WikiItem[]; navigate: Co
   );
 }
 
-export default function CodexEntry({ t, lang, graph, isDm, code, navigate, openHref, secretView, moved = 0, canEdit, comments, origin, onRemoveAi }: CodexEntryProps) {
+export default function CodexEntry({ t, lang, graph, isDm, code, navigate, openHref, secretView, moved = 0, canEdit, comments, origin, onRemoveAi, actions }: CodexEntryProps) {
   const item = graph.byCode.get(code);
+  // Delete only: open and edit are on the page already
+  const { menu, bar } = useEntryMenu(item, t, navigate, actions?.onDelete ? { canEdit: () => false, onDelete: actions.onDelete } : undefined, true);
   const back = (
     <Button variant="ghost" size="sm" icon="arrow-left" onClick={() => navigate({ page: 'home', view: 'list' })}>
       {t.entry.back}
@@ -109,12 +114,16 @@ export default function CodexEntry({ t, lang, graph, isDm, code, navigate, openH
     <article className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         {back}
-        {canEdit && (
-          <Button variant="secondary" size="sm" icon="pencil" onClick={() => navigate({ page: 'edit', code: item.code })}>
-            {isDm ? t.entry.edit : t.editors.editText}
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          {canEdit && (
+            <Button variant="secondary" size="sm" icon="pencil" onClick={() => navigate({ page: 'edit', code: item.code })}>
+              {isDm ? t.entry.edit : t.editors.editText}
+            </Button>
+          )}
+          {menu}
+        </div>
       </div>
+      {bar}
 
       <header className="space-y-2">
         {places.length > 0 && (

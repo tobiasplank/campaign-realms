@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GENERAL_BOARD, isHere, parseQuestBoard, parseWhereabouts, placeAudience, placeOfCharacter, showStorage, type WhereaboutsPayload } from '../board';
+import { isHere, questBoardOf, parseQuestBoard, parseWhereabouts, placeAudience, placeOfCharacter, showStorage, type WhereaboutsPayload } from '../board';
 import { isReleased, parseQuest, parseQuestImage, questPaperOf, type QuestPayload } from '../quest';
 import { parseShop } from '../../shops/shop';
 
@@ -64,7 +64,15 @@ describe('who is where', () => {
     expect(isHere(CITY, [CITY, HILL])).toBe(true);
     expect(isHere(FOREST, [CITY, HILL])).toBe(false);
     expect(isHere(null, [CITY])).toBe(false);
-    expect(GENERAL_BOARD).toBe('general');
+  });
+
+  it('hands quests without a board over directly and hides those on boards out of sight', () => {
+    const visible = new Set([CITY]);
+    expect(questBoardOf(CITY, visible)).toBe(CITY);
+    expect(questBoardOf(null, visible)).toBeNull();
+    expect(questBoardOf(undefined, visible)).toBeNull();
+    expect(questBoardOf(FOREST, visible)).toBeUndefined();
+    expect(questBoardOf(CITY, new Set())).toBeUndefined();
   });
 });
 

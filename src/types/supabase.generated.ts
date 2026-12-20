@@ -3104,13 +3104,6 @@ export type Database = {
           wrapped_key: string
         }[]
       }
-      journal_private_counts: {
-        Args: { p_campaign_id: string }
-        Returns: {
-          entries: number
-          user_id: string
-        }[]
-      }
       left_private_journals: {
         Args: Record<PropertyKey, never>
         Returns: {

@@ -12,7 +12,7 @@
  * - DM roles set the status; players read it.
  * - Phase F3: the paper a quest is written on (charter, notice, wanted
  *   poster, letter, note), an optional picture shown as ink on the paper,
- *   and the board it hangs on (`board.ts`; missing: the general board, null:
+ *   and the board it hangs on (`board.ts`; missing or null:
  *   handed over directly, like a letter).
  */
 import { absoluteDay, isValidDate, type CalendarPayload, type GameDate } from '../calendar';
@@ -152,7 +152,7 @@ export interface QuestPayload {
   /** Paper; missing: a charter for main quests, a notice otherwise (`questPaperOf`) */
   paper?: QuestPaper;
   image?: QuestImage;
-  /** Board id (`board.ts`); missing: the general board; null: handed over directly */
+  /** Board id (`board.ts`); missing or null: handed over directly (`questBoardOf`) */
   board?: string | null;
   /**
    * Audience key of the characters at the place of its board, set by the DM

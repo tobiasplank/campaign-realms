@@ -7,6 +7,8 @@ import {
   parseJournalEntry,
   parseJournalPrivate,
   parseJournalSettings,
+  parseJournalSettingsInput,
+  withJournalSettings,
   type JournalEntryPayload,
 } from '../entry';
 import { derivePrivateJournalKey, openPrivateEntry, sealPrivateEntry } from '../privateCrypto';
@@ -73,6 +75,19 @@ describe('journal settings and helpers', () => {
     expect(parseJournalSettings(null).authors).toBe('both');
     expect(parseJournalSettings({ journal: { authors: 'character' } }).authors).toBe('character');
     expect(parseJournalSettings({ journal: { authors: 'dragon' } }).authors).toBe('both');
+  });
+
+  it('reads the wizard options strictly', () => {
+    expect(parseJournalSettingsInput({ authors: 'player' })).toEqual({ authors: 'player' });
+    expect(parseJournalSettingsInput({ authors: 'dragon' })).toBeNull();
+    expect(parseJournalSettingsInput({ authors: 'both', extra: 1 })).toBeNull();
+    expect(parseJournalSettingsInput('both')).toBeNull();
+  });
+
+  it('writes the options and keeps other settings', () => {
+    const next = withJournalSettings({ units: 'metric', journal: { authors: 'both', other: 1 } }, { authors: 'character' });
+    expect(next).toEqual({ units: 'metric', journal: { authors: 'character', other: 1 } });
+    expect(withJournalSettings(null, { authors: 'player' })).toEqual({ journal: { authors: 'player' } });
   });
 
   it('offers authors by mode', () => {

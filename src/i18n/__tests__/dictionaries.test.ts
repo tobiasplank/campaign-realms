@@ -41,7 +41,7 @@ const SHARED_WORDS = new Set(
   `campaignrealms dashboard details problem feedback system google github online audits status administrator banner avatar timer minute journal quests
    navigation int cha charisma religion neutral illusion expertise option name srd version initiative material ritual text monster mod bonus maximum normal
    npc npcs alternative finesse aberration verbal deep forest ancient gold midnight realm amethyst sanctum cinzel eb garamond alegreya inter png jpeg webp max
-   mb h fa optional reserve in ring original trivial temp bank info codex person planet region register quest browser kg
+   mb h fa optional reserve in ring original trivial temp bank info codex wiki person planet region register quest browser kg
    chat encounter encounters streams claude desktop
    owner co dm session sessions
    english deutsch`

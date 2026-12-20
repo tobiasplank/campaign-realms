@@ -16,10 +16,7 @@ import AiTag from '../campaign/assistant/AiTag';
 import type { Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import { descendantIds, parseWorldRef, type WorldGraph } from '../../lib/world';
-import { campCounts, campOf, LOOT_MODES, type LootMode, type PreparedParticipant } from '../../lib/encounters/prepared';
-import { HISTORY_KEEP, REACTION_SECONDS, type HistoryKeep, type ReactionSeconds } from '../../lib/encounters/settings';
-import SegmentedControl from '../base/SegmentedControl';
-import Toggle from '../base/Toggle';
+import { campCounts, campOf, type PreparedParticipant } from '../../lib/encounters/prepared';
 import type { OpenEncounter } from '../../lib/encounters/sources';
 import { formatMessage } from '../../lib/ui/format';
 import type { Surprise } from './EncounterWizard';
@@ -40,17 +37,6 @@ interface EncounterListProps {
   busy: boolean;
   /** A fight runs: nothing else starts until it ended (S1) */
   fightRunning: boolean;
-  /** The campaign's loot mode for new encounters */
-  lootMode: LootMode;
-  onLootMode: (mode: LootMode) => void;
-  /** Seconds players have to answer a reaction prompt (G5) */
-  reactionSeconds: ReactionSeconds;
-  onReactionSeconds: (seconds: ReactionSeconds) => void;
-  history: HistoryKeep;
-  onHistory: (keep: HistoryKeep) => void;
-  /** Hidden DM rolls in a fight (S3); without `onHiddenRolls` (DM roles other than owners) read only */
-  hiddenRolls: boolean;
-  onHiddenRolls?: (on: boolean) => void;
   onQuick: () => void;
   onQuickPursuit: () => void;
   onNew: () => void;
@@ -264,37 +250,6 @@ export default function EncounterList(props: EncounterListProps) {
           })}
         </ul>
       )}
-      <details className="rounded-lg border border-line-subtle bg-surface px-4 py-3">
-        <summary className="cursor-pointer text-sm font-semibold text-fg">{t.settings.title}</summary>
-        <div className="mt-3 space-y-2">
-          <p className="text-sm font-semibold text-fg">{t.settings.lootMode}</p>
-          <SegmentedControl options={LOOT_MODES.map((value) => ({ value, label: t.loot.modes[value] }))} value={props.lootMode} onChange={props.onLootMode} label={t.settings.lootMode} />
-          <p className="text-xs text-fg-muted">{t.settings.lootModeHint}</p>
-        </div>
-        <div className="mt-4 space-y-2">
-          <p className="text-sm font-semibold text-fg">{t.settings.reactionSeconds}</p>
-          <SegmentedControl
-            options={REACTION_SECONDS.map((value) => ({ value, label: value === 0 ? t.settings.reactionOff : formatMessage(t.settings.seconds, { count: value }) }))}
-            value={props.reactionSeconds}
-            onChange={props.onReactionSeconds}
-            label={t.settings.reactionSeconds}
-          />
-          <p className="text-xs text-fg-muted">{t.settings.reactionHint}</p>
-        </div>
-        <div className="mt-4 space-y-2">
-          <p className="text-sm font-semibold text-fg">{t.settings.history}</p>
-          <SegmentedControl
-            options={HISTORY_KEEP.map((value) => ({ value, label: value === 'all' ? t.settings.historyAll : value === 0 ? t.settings.historyNone : formatMessage(t.settings.historyLast, { count: value }) }))}
-            value={props.history}
-            onChange={props.onHistory}
-            label={t.settings.history}
-          />
-          <p className="text-xs text-fg-muted">{t.settings.historyHint}</p>
-        </div>
-        <div className="mt-4">
-          <Toggle checked={props.hiddenRolls} onChange={(on) => props.onHiddenRolls?.(on)} disabled={!props.onHiddenRolls} label={t.settings.hiddenRolls} description={t.settings.hiddenRollsHint} />
-        </div>
-      </details>
     </div>
   );
 }

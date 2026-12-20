@@ -6,10 +6,10 @@
  */
 import { useMemo, useState } from 'react';
 import Button from '../base/Button';
-import ConfirmButton from '../base/ConfirmButton';
+import ActionMenu from '../base/ActionMenu';
+import { useConfirmation } from '../base/ConfirmBar';
 import Icon from '../base/Icon';
 import SegmentedControl from '../base/SegmentedControl';
-import TextField from '../base/TextField';
 import UserAvatar from '../base/UserAvatar';
 import WorldPicker from '../world/WorldPicker';
 import type { NamedOption } from './QuestsApp';
@@ -18,7 +18,8 @@ import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { OpenShop } from '../../lib/shops';
 import type { QuestRecipients } from '../../lib/quests';
-import { BOARD_LIMITS, SHOW_RULES, type ShowRule, type WhereaboutsPayload } from '../../lib/quests/board';
+import { SHOW_RULES, type ShowRule, type WhereaboutsPayload } from '../../lib/quests/board';
+import BoardForm, { NEW_BOARD, boardDraftOf, type BoardDraft } from './BoardForm';
 import { deleteBoard, placeKeys, reconcilePlaces, saveBoard, saveShopShow, saveWhereabouts, type OpenBoard, type Places } from '../../lib/quests/places';
 import { worldPath, type WorldGraph } from '../../lib/world';
 import { formatMessage } from '../../lib/ui/format';
@@ -40,13 +41,6 @@ interface PlacesManagerProps {
   /** Notices per board id */
   noticeCount: (boardId: string) => number;
   onChanged: () => Promise<void>;
-}
-
-interface BoardDraft {
-  board: OpenBoard | null;
-  name: string;
-  worldId: string | null;
-  show: ShowRule;
 }
 
 export function placePath(graph: WorldGraph | null, worldId: string | null): string | null {
@@ -88,6 +82,8 @@ export default function PlacesManager(props: PlacesManagerProps) {
     return names.join(', ');
   };
 
+  const confirmation = useConfirmation(b.cancel);
+
   const run = async (work: () => Promise<void>, done: string) => {
     setBusy(true);
     try {
@@ -107,16 +103,6 @@ export default function PlacesManager(props: PlacesManagerProps) {
       await saveWhereabouts(props.campaignId, whereabouts, props.places.whereaboutsHandle, props.keys, props.identity);
       await reconcilePlaces(props.campaignId, props.keys, props.identity, props.lang);
     }, b.whereaboutsSaved);
-
-  const saveDraft = () => {
-    if (!draft || !placeKey || !recipients) return;
-    const name = draft.name.trim().slice(0, BOARD_LIMITS.name);
-    if (!name) return;
-    void run(async () => {
-      await saveBoard(props.campaignId, { v: 1, name, worldId: draft.worldId, show: draft.show }, draft.board, placeKey, recipients, props.keys, props.identity);
-      setDraft(null);
-    }, b.boardSaved);
-  };
 
   const setShow = (shop: OpenShop, show: ShowRule) => {
     if (!placeKey || !recipients) return;
@@ -247,7 +233,7 @@ export default function PlacesManager(props: PlacesManagerProps) {
             <tbody>
               {rows.map((row) => {
                 const sees = seesLabel(row.show, row.worldId);
-                return (
+                return [
                   <tr key={row.id} className="border-b border-line-subtle align-middle">
                     <td className="py-3 pr-3">
                       <span className="flex items-center gap-3">
@@ -279,37 +265,64 @@ export default function PlacesManager(props: PlacesManagerProps) {
                       <span className="flex flex-wrap items-center gap-2">
                         <span className={`rounded-full px-2 py-0.5 text-2xs font-semibold ${sees === b.seesNobody ? 'text-fg-muted' : 'bg-accent/15 text-accent'}`}>{sees}</span>
                         {row.board && (
-                          <>
-                            <Button variant="ghost" size="sm" icon="pencil" aria-label={`${b.editBoard}: ${row.name}`} onClick={() => setDraft({ board: row.board, name: row.board.payload.name, worldId: row.board.payload.worldId, show: row.board.payload.show })} />
-                            <ConfirmButton variant="ghost" size="sm" icon="trash" confirmLabel={b.confirmDeleteBoard} onConfirm={() => void run(() => deleteBoard(props.campaignId, row.board), b.boardDeleted)} disabled={busy}>
-                              {b.deleteBoard}
-                            </ConfirmButton>
-                          </>
+                          <ActionMenu
+                            label={formatMessage(b.boardActions, { name: row.name })}
+                            busy={busy}
+                            items={[
+                              { id: 'edit', label: b.editBoard, icon: 'pencil', onSelect: () => setDraft(boardDraftOf(row.board)) },
+                              {
+                                id: 'delete',
+                                label: b.deleteBoard,
+                                icon: 'trash',
+                                tone: 'danger',
+                                onSelect: () =>
+                                  confirmation.ask({
+                                    key: row.id,
+                                    text: formatMessage(b.deleteBoardQuestion, { name: row.name }),
+                                    label: b.deleteBoard,
+                                    run: () => run(() => deleteBoard(props.campaignId, row.board), b.boardDeleted),
+                                  }),
+                              },
+                            ]}
+                          />
                         )}
                       </span>
                     </td>
-                  </tr>
-                );
+                  </tr>,
+                  confirmation.bar(row.id) && (
+                    <tr key={`${row.id}-confirm`}>
+                      <td colSpan={4} className="pb-3">
+                        {confirmation.bar(row.id)}
+                      </td>
+                    </tr>
+                  ),
+                ];
               })}
             </tbody>
           </table>
         </div>
         {draft ? (
-          <div className="space-y-3 rounded-lg border border-line-gold bg-surface-sunken p-4">
-            <TextField label={b.boardName} value={draft.name} onChange={(name) => setDraft({ ...draft, name })} maxLength={BOARD_LIMITS.name} required />
-            {picker(b.boardPlace, draft.worldId, (worldId) => setDraft({ ...draft, worldId }))}
-            <SegmentedControl label={b.colShow} value={draft.show} onChange={(show) => setDraft({ ...draft, show })} options={SHOW_RULES.map((value) => ({ value, label: b.show[value] }))} />
-            <div className="flex flex-wrap gap-2">
-              <Button variant="primary" size="sm" icon="save" onClick={saveDraft} busy={busy} disabled={!draft.name.trim() || !recipients}>
-                {b.saveBoard}
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => setDraft(null)}>
-                {b.cancel}
-              </Button>
-            </div>
+          <div className="rounded-lg border border-line-gold bg-surface-sunken p-4">
+            <BoardForm
+              key={draft.board?.id ?? 'new'}
+              campaignId={props.campaignId}
+              dictionary={dictionary}
+              keys={props.keys}
+              identity={props.identity}
+              graph={graph}
+              reloadGraph={props.reloadGraph}
+              whereabouts={props.places.whereabouts}
+              recipients={recipients}
+              initial={draft}
+              onSaved={async () => {
+                setDraft(null);
+                await props.onChanged();
+              }}
+              onCancel={() => setDraft(null)}
+            />
           </div>
         ) : (
-          <Button variant="secondary" size="sm" icon="plus" onClick={() => setDraft({ board: null, name: '', worldId: null, show: 'place' })} disabled={!recipients}>
+          <Button variant="secondary" size="sm" icon="plus" onClick={() => setDraft(NEW_BOARD)} disabled={!recipients}>
             {b.addBoard}
           </Button>
         )}

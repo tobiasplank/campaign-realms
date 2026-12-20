@@ -13,6 +13,7 @@ import Icon from '../base/Icon';
 import NumberStepper from '../base/NumberStepper';
 import SelectField from '../base/SelectField';
 import Tag from '../base/Tag';
+import Toggle from '../base/Toggle';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Locale } from '../../i18n';
 import type { CampaignKeys } from '../../lib/campaign/keys';
@@ -88,8 +89,10 @@ interface EncounterRunProps {
   pcSheets: ReadonlyMap<string, DerivedSheet>;
   /** Seconds players have to answer a reaction prompt, 0 for none (module options, G5) */
   reactionSeconds: number;
-  /** DM roles may roll hidden (module option, S3); players are told while it is on */
+  /** DM roles may roll hidden (S3); players are told while it is on */
   hiddenRolls: boolean;
+  /** DM roles switch hidden rolls during the fight (P8.3) */
+  onHiddenRolls?: (on: boolean) => void;
   /** Save bonuses of player characters from their sheets (phase P6d, E5) */
   pcSaves: ReadonlyMap<string, Record<Ability, number>>;
   /** Spells of player characters from their sheets (phase E5) */
@@ -124,7 +127,7 @@ function storedMod(characterId: string): number {
   }
 }
 
-export default function EncounterRun({ dictionary, lang, campaignId, userId, isDm, keys, initiativeMods, pcAttacks, pcArmor, pcSpeed, pcSheets, reactionSeconds, hiddenRolls, pcSaves, pcSpells, pcFeatures, pcChase, ownPlay, blockedPlay, portraits, pictureFor, loaded, onChanged, addPanel, onLoot, countXp }: EncounterRunProps) {
+export default function EncounterRun({ dictionary, lang, campaignId, userId, isDm, keys, initiativeMods, pcAttacks, pcArmor, pcSpeed, pcSheets, reactionSeconds, hiddenRolls, onHiddenRolls, pcSaves, pcSpells, pcFeatures, pcChase, ownPlay, blockedPlay, portraits, pictureFor, loaded, onChanged, addPanel, onLoot, countXp }: EncounterRunProps) {
   const t = dictionary.encounters.run;
   const sides = dictionary.encounters.sides;
   const full = useMemo(() => deriveState(loaded.events, loaded.authority), [loaded]);
@@ -847,7 +850,8 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
             {current && !chasing && ` · ${formatMessage(t.turnOf, { name: current.name })}`}
           </p>
           {loaded.unreadable > 0 && <p className="text-2xs text-warning">{formatMessage(t.unreadable, { count: loaded.unreadable })}</p>}
-          {hiddenRolls && (
+          {isDm && onHiddenRolls && !state.ended && <Toggle size="sm" checked={hiddenRolls} onChange={onHiddenRolls} label={t.hiddenRolls} description={t.hiddenRollsHint} className="max-w-md" />}
+          {hiddenRolls && !isDm && (
             <p className="flex items-center gap-1 text-2xs text-fg-muted">
               <Icon name="eye-off" />
               {t.hiddenRollsOn}

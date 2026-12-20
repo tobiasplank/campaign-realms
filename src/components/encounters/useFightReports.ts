@@ -10,19 +10,22 @@ import { loadPastFights, type PastFight } from '../../lib/encounters/client';
 import type { EncounterReport } from '../../lib/encounters/report';
 import { loadReports, storeReport } from '../../lib/encounters/reports';
 
+/** The report of this fight was written from this device */
 const MARK_PREFIX = 'realm:encounter-report:';
+/** This fight's events are gone: no report can be built any more */
+const EMPTY_PREFIX = 'realm:encounter-report-empty:';
 
-function marked(encounterId: string): boolean {
+function marked(encounterId: string, prefix = MARK_PREFIX): boolean {
   try {
-    return window.localStorage.getItem(MARK_PREFIX + encounterId) === '1';
+    return window.localStorage.getItem(prefix + encounterId) === '1';
   } catch {
     return false;
   }
 }
 
-function mark(encounterId: string): void {
+function mark(encounterId: string, prefix = MARK_PREFIX): void {
   try {
-    window.localStorage.setItem(MARK_PREFIX + encounterId, '1');
+    window.localStorage.setItem(prefix + encounterId, '1');
   } catch {
     // Storage unavailable: the next page asks the server again, which answers with a conflict
   }
@@ -55,12 +58,14 @@ export function useFightHistory(campaignId: string, keys: CampaignKeys | null, i
       if (!active) return;
       setHistory({ fights, reports });
       if (!backfill) return;
-      const missing = fights.filter((fight) => !reports.has(fight.id) && !marked(fight.id));
+      // A report written here once may have been pruned since (history option): the
+      // server's list decides, only fights without events are skipped for good
+      const missing = fights.filter((fight) => !reports.has(fight.id) && !marked(fight.id, EMPTY_PREFIX));
       if (missing.length === 0) return;
       // One after the other: every report loads the fight's events first
       for (const fight of missing) {
-        await storeReport(campaignId, fight.id, keys, identity);
-        mark(fight.id);
+        const outcome = await storeReport(campaignId, fight.id, keys, identity);
+        mark(fight.id, outcome === 'no-events' ? EMPTY_PREFIX : MARK_PREFIX);
         if (!active) return;
       }
       const filled = await loadReports(campaignId, keys, identity);

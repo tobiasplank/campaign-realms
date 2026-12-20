@@ -21,7 +21,7 @@ import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
 import type { TranslationDictionary } from '../../i18n/en';
 
-/** Board choice: '' the general board, '-' handed over directly, else a board id */
+/** Board choice: '-' handed over directly, else a board id (there is no general board) */
 export const DIRECT = '-';
 
 export interface PaperValue {
@@ -41,6 +41,8 @@ interface PaperFieldsProps {
   value: PaperValue;
   onChange: (value: PaperValue) => void;
   boards: { id: string; name: string }[];
+  /** Opens the dialog for a new board; the editor picks it once stored */
+  onNewBoard?: () => void;
   /** Text of the paper as it stands in the form */
   preview: Omit<PaperContent, 'paper' | 'state' | 'image'>;
 }
@@ -146,12 +148,21 @@ export default function PaperFields(props: PaperFieldsProps) {
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <SelectField
-            label={e.board}
-            value={value.board}
-            onChange={(board) => set({ board })}
-            options={[{ value: '', label: e.generalBoard }, ...props.boards.map((board) => ({ value: board.id, label: board.name })), ...(value.paper === 'letter' || value.board === DIRECT ? [{ value: DIRECT, label: e.direct }] : [])]}
-          />
+          <div className="space-y-2">
+            <SelectField
+              label={e.board}
+              value={value.board}
+              onChange={(board) => set({ board })}
+              options={[...props.boards.map((board) => ({ value: board.id, label: board.name })), { value: DIRECT, label: e.direct }]}
+              hint={value.board === DIRECT ? e.directHint : undefined}
+            />
+            {props.boards.length === 0 && <p className="text-2xs text-fg-muted">{e.noBoardYet}</p>}
+            {props.onNewBoard && (
+              <Button type="button" variant="secondary" size="sm" icon="plus" onClick={props.onNewBoard}>
+                {e.newBoard}
+              </Button>
+            )}
+          </div>
           <div className="space-y-2">
             <p className="text-xs font-medium text-fg-secondary">{e.image}</p>
             {error && <Alert tone="danger">{error}</Alert>}
