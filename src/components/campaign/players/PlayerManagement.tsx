@@ -177,6 +177,7 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
       ownerId: record.owner.id,
       ownerName: memberNames.get(record.owner.id) || record.owner.name,
       portrait: row?.card?.portrait ?? cards.get(record.id)?.portrait ?? null,
+      art: card?.art,
       ...(record.reserve ? { reserve: true as const } : {}),
       ...(record.status === 'complete' && !record.handoverPending ? { handOverable: true as const } : {}),
       ...(props.isDm && row ? { status: row.status, problems: row.problems } : {}),

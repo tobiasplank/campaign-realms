@@ -17,6 +17,8 @@ export interface ToastDetail {
   durationMs: number;
   /** Takes the action back (button "Undo"); only for live toasts, never queued */
   undo?: () => void | Promise<void>;
+  /** Runs once when an undo toast leaves without "Undo" (timer, close, making room): the action becomes final */
+  settle?: () => void;
   /** Another action with its own (translated) label, e.g. a re-roll (M9); runs once and closes the toast */
   action?: { label: string; run: () => void };
 }
@@ -52,9 +54,9 @@ export function showRollToast(message: string, tone: AlertTone = 'success'): voi
 const UNDO_DURATION = 10_000;
 
 /** Feedback for an action that can be taken back: the toast has an "Undo" button running `undo` */
-export function showUndoToast(message: string, undo: () => void | Promise<void>, tone: AlertTone = 'success'): void {
+export function showUndoToast(message: string, undo: () => void | Promise<void>, tone: AlertTone = 'success', settle?: () => void): void {
   if (typeof window === 'undefined' || !message) return;
-  window.dispatchEvent(new CustomEvent<ToastDetail>(TOAST_EVENT, { detail: { ...detailFor(message, tone, UNDO_DURATION), undo } }));
+  window.dispatchEvent(new CustomEvent<ToastDetail>(TOAST_EVENT, { detail: { ...detailFor(message, tone, UNDO_DURATION), undo, ...(settle ? { settle } : {}) } }));
 }
 
 /** Feedback with one follow-up action (button `label`); the toast stays as long as an undo toast */
@@ -109,14 +111,19 @@ export function parseToastQueue(raw: string | null): ToastDetail[] {
 export function initToaster(root: HTMLElement, template: HTMLTemplateElement): void {
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  // Undo toasts whose action becomes final once they leave without "Undo"
+  const settlers = new WeakMap<HTMLElement, () => void>();
   const remove = (toast: HTMLElement) => {
     if (!toast.isConnected || toast.dataset.leaving) return;
     toast.dataset.leaving = 'true';
+    const settle = settlers.get(toast);
+    settlers.delete(toast);
+    settle?.();
     if (prefersReducedMotion) toast.remove();
     else window.setTimeout(() => toast.remove(), 200);
   };
 
-  const render = ({ message, tone, durationMs, undo, action }: ToastDetail) => {
+  const render = ({ message, tone, durationMs, undo, settle, action }: ToastDetail) => {
     const fragment = template.content.cloneNode(true) as DocumentFragment;
     const toast = fragment.firstElementChild as HTMLElement | null;
     if (!toast) return;
@@ -142,8 +149,10 @@ export function initToaster(root: HTMLElement, template: HTMLTemplateElement): v
     if (undoButton && undo && root.dataset.undoLabel) {
       undoButton.hidden = false;
       undoButton.textContent = root.dataset.undoLabel;
+      if (settle) settlers.set(toast, settle);
       undoButton.addEventListener('click', async () => {
         undoButton.disabled = true;
+        settlers.delete(toast);
         try {
           await undo();
           remove(toast);

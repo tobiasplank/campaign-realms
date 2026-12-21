@@ -70,7 +70,7 @@ function SavingThrows({ sheet, labels, dictionary, roller, onDetail }: Omit<Abil
         const inner = (
           <>
             <span className="flex items-center gap-2.5 min-w-0">
-              {/* Marker of the frame set (leaf, diamond, star, crystal, ring); it glows when proficient */}
+              {/* Marker of the frame set (leaf, diamond, star, crystal, ring), shown on proficient saves only */}
               <span className="realm-save-marker" aria-hidden="true" />
               <span className="min-w-0">
                 <span className="block truncate">{labels.ability(ability)}</span>

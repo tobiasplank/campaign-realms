@@ -18,7 +18,7 @@ import { exhaustedSpeed, HIDE_FROM_LEAD, LEAD_MAX, leadChange, speedBonus, strai
 import type { ToggleCondition } from '../play/conditions';
 import type { ActionPaid } from '../play/paid';
 import type { ActAction } from '../play/standardActions';
-import type { Ability } from '../srd/schema';
+import type { Ability, CreatureType } from '../srd/schema';
 import { applyHpChange, outcomeAmount, parseDamage, attackTotal, concentrationDc, damageTotal, isCritical, naturalOf, rolledTotal, type ActionCost, type AttackMode, type AttackOption, type AttackOutcome, type CombatantImage, type CombatantKind, type DmEvent, type EncounterEvent, type ExtraCost, type HealthState, type HitPoints, type PcHitPoints, type PublicEvent, type RolledDice, type ResourceEntry, type Revealed, type RewardPlan, type EncounterResult } from './events';
 
 export interface Combatant {
@@ -68,6 +68,8 @@ export interface Combatant {
   concBack: { at: number; since: number } | null;
   /** Player characters: gave up the fight (phase E4) */
   gaveUp: boolean;
+  /** A player character that wants to flee before the first turn (lobby, plan 20261220 phase 8) */
+  flees: boolean;
   /** DCs of Constitution saves the combatant still owes after damage */
   concChecks: number[];
   /** Order of joining, for ties */
@@ -84,8 +86,10 @@ export interface Combatant {
   spent: ActionCost[];
   /** Took the Dodge action; lasts until its next turn starts (S2) */
   dodging: boolean;
-  /** Hidden from players until its first turn (G7); DM roles know name and picture from the stats */
+  /** Hidden from players until a DM role unveils it (G7); DM roles know name and picture from the stats */
   hidden: boolean;
+  /** Hidden opponents whose kind players may know: the creature type ("Unknown undead") */
+  creatureType: CreatureType | null;
 }
 
 /** A move in a pursuit round (phase E6) */
@@ -490,12 +494,14 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
             concentrating: false,
             concBack: null,
             gaveUp: false,
+            flees: false,
             concChecks: [],
             joined: joined++,
             chase: null,
             image: item.image ?? null,
             spent: [],
             hidden: item.hidden === true,
+            creatureType: item.creatureType ?? null,
             dodging: false,
           });
         }
@@ -505,6 +511,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
         const item = find(event.pid);
         if (item?.hidden) {
           item.hidden = false;
+          item.creatureType = null;
           item.name = event.name;
           item.image = event.image ?? null;
         }
@@ -795,6 +802,12 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
       case 'giveup': {
         const item = find(event.pid);
         if (item?.kind === 'pc') item.gaveUp = event.on;
+        break;
+      }
+      case 'flee': {
+        // Only a wish in the lobby: once the fight or a pursuit runs it no longer counts
+        const item = find(event.pid);
+        if (item?.kind === 'pc' && state.turn === null && !state.pursuit) item.flees = event.on;
         break;
       }
       case 'chase':
@@ -1147,6 +1160,10 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
     if (event.t === 'cond' || event.t === 'conc' || event.t === 'concsave' || event.t === 'deathsave') {
       const item = find(event.pid);
       return !!item?.characterId && authority.owners.get(item.characterId) === authorId;
+    }
+    if (event.t === 'flee') {
+      const item = find(event.pid);
+      return !!item?.characterId && authority.owners.get(item.characterId) === authorId && state.turn === null;
     }
     if (event.t === 'giveup' || event.t === 'move') {
       const item = find(event.pid);

@@ -164,8 +164,8 @@ function Checkpoints({
         if (!value) continue;
         const current = await openOwnSection(record.id, section, record.sections[section], identity);
         if (!current.ok) throw new CharacterApiError(422, 'damaged');
-        // Portraits of older states may be deleted: the current one stays
-        const next = section === 'card' ? { ...(value as SectionValues['card']), portrait: (current.value as SectionValues['card']).portrait } : value;
+        // Portraits of older states may be deleted: the current one stays, and so does the painted one chosen with it
+        const next = section === 'card' ? withCurrentPicture(value as SectionValues['card'], current.value as SectionValues['card']) : value;
         if (JSON.stringify(next) === JSON.stringify(current.value)) continue;
         const saved = await saveSectionWithLog(record.id, section, next as SectionValues[typeof section], current.handle, identity);
         if (section === 'sheet' && saved.logId && record.campaignId && campaignRules) {
@@ -252,7 +252,7 @@ function Checkpoints({
           <>
             {opened.unreadable && <Alert tone="warning">{t.unreadable}</Alert>}
             <header className="flex items-center gap-5 p-5 rounded-xl border border-line realm-surface">
-              <PortraitImage portrait={opened.card?.portrait ?? null} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="w-20 h-20 shrink-0" />
+              <PortraitImage portrait={opened.card?.portrait ?? null} art={opened.card?.art} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="w-20 h-20 shrink-0" />
               <div className="min-w-0 space-y-1">
                 <h1 className="font-serif text-2xl font-bold text-heading truncate">{name}</h1>
                 {opened.card && (
@@ -353,4 +353,10 @@ export default function CharacterCheckpoints({ lang, userId, sources, record, ch
       )}
     </IdentityGate>
   );
+}
+
+/** A restored card keeps the current picture: the own portrait and the painted species portrait */
+function withCurrentPicture(restored: SectionValues['card'], current: SectionValues['card']): SectionValues['card'] {
+  const { art: _art, ...rest } = restored;
+  return { ...rest, portrait: current.portrait, ...(current.art ? { art: current.art } : {}) };
 }

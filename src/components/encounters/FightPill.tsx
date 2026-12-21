@@ -63,7 +63,7 @@ export default function FightPill({ lang, userId, campaignId, fightHref }: Props
   const reload = useCallback(() => setRun((count) => count + 1), []);
   useRealtime(campaignId, TABLES, reload, { enabled: identity !== null, throttleMs: 1000 });
 
-  const pill = useMemo(() => (loaded?.encounter ? fightPill(deriveState(loaded.events, loaded.authority), loaded.authority, userId) : null), [loaded, userId]);
+  const pill = useMemo(() => (loaded?.encounter ? fightPill(deriveState(loaded.events, loaded.authority), loaded.authority, userId, (type) => (type ? dictionary.run.unknownKinds[type] : dictionary.run.unknownCreature)) : null), [loaded, userId, dictionary]);
 
   if (!pill || hidden) return null;
   const hide = () => {

@@ -68,9 +68,10 @@ export default function CoreStats({ sheet, labels, dictionary, roller, speed, po
   };
   const info = dictionary.characters.info;
   const reduced = speed !== undefined && speed !== sheet.speed;
-  // Every value has a small "i" (shown on hover) for its rules; Initiative still rolls on click
-  const host = (key: Detail, name: string, tile: ReactNode) => (
-    <div className="realm-info-host realm-info-host--corner flex">
+  // Every value has a small "i" (shown on hover) for its rules; Initiative still rolls on click.
+  // It sits on the shape's own corner: inside the shield's crest, at the right end inside a capsule.
+  const host = (key: Detail, name: string, tile: ReactNode, shape: 'shield' | 'capsule' = 'capsule') => (
+    <div className={`realm-info-host realm-info-host--${shape} flex`}>
       <InfoDot label={formatMessage(info.details, { name })} onClick={() => setDetail(key)} />
       {tile}
     </div>
@@ -79,7 +80,7 @@ export default function CoreStats({ sheet, labels, dictionary, roller, speed, po
   return (
     <div className="realm-vitals">
       <div className="realm-vitals__col">
-        {host('ac', t.armorClass, <ArmorShield value={ac.value} short={t.armorClassShort} label={t.armorClass} />)}
+        {host('ac', t.armorClass, <ArmorShield value={ac.value} short={t.armorClassShort} label={t.armorClass} />, 'shield')}
         <span className="realm-vitals__caption">{t.armorClass}</span>
       </div>
       {potion}

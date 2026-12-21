@@ -1,10 +1,11 @@
 /**
- * Load and supplies of the inventory tab (phase F2): the carried weight
- * against the carrying capacity as a labelled bar, and food and water of the
- * day against what the character needs (SRD "Malnutrition", "Dehydration")
- * as a loaf and a water skin that fill from the bottom. "Eat" and "Drink"
- * open the consumables; "End day" applies the SRD consequences and starts
- * the meters over. Food and water are sliders: a click or drag sets
+ * Load and supplies of the inventory tab (phase F2, compact since plan
+ * 20261220 4.2): the carried weight against the carrying capacity as a
+ * labelled bar across the card, and at its right food and water of the day
+ * against what the character needs (SRD "Malnutrition", "Dehydration") as a
+ * small loaf and water skin that fill from the bottom. "Eat" and "Drink"
+ * open the consumables; the day ends with the Long Rest (`longRestEndingDay`),
+ * which applies the SRD consequences. Food and water are sliders: a click or drag sets
  * the value at that height, arrow keys move it in steps (5 % of the need;
  * food, a pint of water). On hover they split into 5 % sections with a
  * handle that is dragged from the bottom up.
@@ -26,20 +27,19 @@ interface NeedsBarsProps {
   fasting: number;
   dictionary: TranslationDictionary;
   lang: string;
-  /** Absent where the sheet isn't played */
-  onEndDay?: () => void;
   onSetFood?: (pounds: number) => void;
   onSetWater?: (gallons: number) => void;
   /** Opens the consumables to eat or drink something */
   onUse?: () => void;
 }
 
-export default function NeedsBars({ food, foodNeed, water, waterNeed, weight, capacity, fasting, dictionary, lang, onEndDay, onSetFood, onSetWater, onUse }: NeedsBarsProps) {
+export default function NeedsBars({ food, foodNeed, water, waterNeed, weight, capacity, fasting, dictionary, lang, onSetFood, onSetWater, onUse }: NeedsBarsProps) {
   const t = dictionary.characters.needs;
   const over = weight > capacity;
   const load = capacity > 0 ? Math.min(100, (weight / capacity) * 100) : 0;
   return (
     <div className="realm-needs">
+      <div className="realm-needs__row">
       {/* Carried weight against the carrying capacity, as a labelled bar */}
       <div className="realm-carry" data-over={over || undefined}>
         <p className="realm-carry__head">
@@ -64,7 +64,7 @@ export default function NeedsBars({ food, foodNeed, water, waterNeed, weight, ca
           <span>{formatMeasure(capacity, 'pound', lang)}</span>
         </div>
       </div>
-      <div className="realm-needs__row">
+      <div className="realm-needs__vessels">
         <NeedBar
           shape="loaf"
           label={t.food}
@@ -91,25 +91,20 @@ export default function NeedsBars({ food, foodNeed, water, waterNeed, weight, ca
           onSet={onSetWater}
           shown={null}
         />
+      </div>
+      {onUse && (
         <div className="realm-needs__actions">
-          {onUse && (
-            <>
-              <Button size="sm" variant="secondary" icon="utensils" onClick={onUse}>
-                {t.eat}
-              </Button>
-              <Button size="sm" variant="secondary" icon="droplet" onClick={onUse}>
-                {t.drink}
-              </Button>
-            </>
-          )}
-          {onEndDay && (
-            <Button size="sm" variant="ghost" icon="moon" onClick={onEndDay} title={t.endDayHint}>
-              {t.endDay}
-            </Button>
-          )}
+          <Button size="sm" variant="secondary" icon="utensils" onClick={onUse}>
+            {t.eat}
+          </Button>
+          <Button size="sm" variant="secondary" icon="droplet" onClick={onUse}>
+            {t.drink}
+          </Button>
         </div>
+      )}
       </div>
       {fasting > 0 && <p className="text-2xs text-warning">{formatMessage(t.fasting, { days: fasting })}</p>}
+      {onUse && <p className="text-2xs text-fg-muted">{t.dayHint}</p>}
     </div>
   );
 }

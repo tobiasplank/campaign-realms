@@ -52,7 +52,7 @@ import { assignPack, containersOf, isContainer, packedCount, packItem, packsNow,
 import PacksPanel, { readDragged, type DraggedLine } from './PacksPanel';
 import NeedsBars, { FillSlider } from './NeedsBars';
 import { carriedWeight, carryingCapacity, COINS_PER_POUND, dailyNeeds, itemLength, itemWeight, liquidOf, PINTS_PER_GALLON, POUNDS_PER_PINT, waterIn } from '../../../lib/items/load';
-import { drink, eat, EMPTY_SUSTENANCE, endDay, foodSaveExhaustion, type Sustenance } from '../../../lib/play/sustenance';
+import { drink, eat, EMPTY_SUSTENANCE, type Sustenance } from '../../../lib/play/sustenance';
 import { itemCategory, itemUse } from '../../../lib/items/use';
 import type { InventoryLedgerView as LedgerView } from '../useInventoryLedger';
 import PaperDoll from './PaperDoll';
@@ -402,22 +402,6 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     equipment.onLife({ liquids: rest });
     showUndoToast(formatMessage(e.filledWater, { item: labels.entry('item', ref) }), undoWith(null, restore));
   };
-  // End of the day: SRD consequences of too little water or food, then fresh meters
-  const finishDay = () => {
-    if (!equipment) return;
-    const restore = equipment.snapshot();
-    const result = endDay(equipment.sustenance, needs);
-    let gained = result.exhaustion;
-    if (result.foodSave && roller) {
-      const save = roller.d20('save', dictionary.characters.needs.foodSave, sheet.abilities.con.save);
-      if (save) gained += foodSaveExhaustion(save.total);
-    }
-    equipment.onLife({ sustenance: result.next, ...(gained > 0 ? { exhaustion: equipment.exhaustion + gained } : {}) });
-    const n = dictionary.characters.needs;
-    const notes = [result.thirsty ? n.thirsty : null, result.starving ? n.starving : null].filter(Boolean).join(' ');
-    showUndoToast(gained > 0 ? formatMessage(n.dayEndedExhausted, { levels: gained, notes }) : n.dayEnded, undoWith(null, restore), gained > 0 ? 'warning' : 'success');
-  };
-
   // Oil poured into the lamp or lantern in a slot: one flask fewer, fuel full
   const refuelSlot = async (slot: EquipmentSlot, fuel: WornItem) => {
     if (!equipment) return;
@@ -492,9 +476,9 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   };
 
   return (
-    <section className="space-y-5">
+    <section className="realm-inventory space-y-5">
       {/* Coins and trades side by side on wide screens, stacked on narrow ones */}
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid items-start gap-5 lg:grid-cols-2">
         {(hasCoins || ledger) && visible(searchId.coins) && (
           <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card space-y-4 lg:only:col-span-2">
             <div className="flex flex-wrap items-center gap-2">
@@ -512,26 +496,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
                   {dictionary.currencies.exchange}
                 </Button>
               )}
-              {ledger?.dmChange && (
-                <Button variant="secondary" size="sm" icon="pencil" className="ml-auto" aria-haspopup="dialog" onClick={() => setDmEditing(true)}>
-                  {e.dmEdit.open}
-                </Button>
-              )}
             </div>
-            {ledger?.dmChange && (
-              <DmInventoryDialog
-                open={dmEditing}
-                onClose={() => setDmEditing(false)}
-                coins={coins}
-                book={book}
-                content={content}
-                labels={labels}
-                dictionary={dictionary}
-                lang={lang}
-                defaultCondition={defaultCondition}
-                onSave={ledger.dmChange}
-              />
-            )}
             {hasShownCoins ? <CoinStacks purse={shownCoins} book={book} labels={dictionary.currencies} lang={lang} currencyId={currencyId} /> : <p className="text-xs text-fg-muted">{t.noCoins}</p>}
             {ledger && canTrade && (
               <div className="flex flex-wrap justify-end gap-2 border-t border-line-subtle pt-3">
@@ -569,7 +534,6 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
               fasting={equipment.sustenance?.fasting ?? 0}
               dictionary={dictionary}
               lang={lang}
-              onEndDay={roller?.asks ? undefined : finishDay}
               onUse={() => setUsingOpen(true)}
               onSetFood={(food) => equipment.onLife({ sustenance: { ...(equipment.sustenance ?? EMPTY_SUSTENANCE), food } })}
               onSetWater={(water) => equipment.onLife({ sustenance: { ...(equipment.sustenance ?? EMPTY_SUSTENANCE), water } })}
@@ -578,7 +542,9 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         )}
       </div>
 
-      <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card space-y-4">
+      {/* Equipment and items: beside each other where the tab is wide enough, so items can be dragged onto the slots without scrolling */}
+      <div className="realm-inventory-main">
+      <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card realm-inventory-equipment space-y-4">
         <h3 className="font-serif text-lg font-bold text-heading">{t.equipment}</h3>
         {equipment && (
           <PaperDoll
@@ -646,7 +612,28 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
       </div>
 
       <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card space-y-4">
-        <h3 className="font-serif text-lg font-bold text-heading">{e.itemsHeading}</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-serif text-lg font-bold text-heading">{e.itemsHeading}</h3>
+          {ledger?.dmChange && (
+            <Button variant="secondary" size="sm" icon="pencil" aria-haspopup="dialog" onClick={() => setDmEditing(true)}>
+              {e.dmEdit.open}
+            </Button>
+          )}
+        </div>
+        {ledger?.dmChange && (
+          <DmInventoryDialog
+            open={dmEditing}
+            onClose={() => setDmEditing(false)}
+            coins={coins}
+            book={book}
+            content={content}
+            labels={labels}
+            dictionary={dictionary}
+            lang={lang}
+            defaultCondition={defaultCondition}
+            onSave={ledger.dmChange}
+          />
+        )}
         {items.length === 0 ? (
           <p className="text-xs text-fg-muted">{t.noEquipment}</p>
         ) : (
@@ -690,6 +677,8 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
           />
           </div>
         )}
+      </div>
+
       </div>
 
       {equipment && (

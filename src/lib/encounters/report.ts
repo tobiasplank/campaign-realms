@@ -229,7 +229,9 @@ export function reportState(report: EncounterReport): EncounterState {
       image: fighter.image ?? null,
       spent: [],
       dodging: false,
+      flees: false,
       hidden: false,
+      creatureType: null,
     }),
   );
   const attacks = report.lines.map(

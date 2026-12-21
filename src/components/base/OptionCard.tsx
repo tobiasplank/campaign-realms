@@ -1,7 +1,8 @@
 /**
  * OptionCard: React counterpart of OptionCard.astro (same .realm-option-card styling).
  * role "radio" for single choice (classes, species), "checkbox" for multi-select
- * (campaign modules). The parent provides the matching group role.
+ * (campaign modules). The parent provides the matching group role. `media`
+ * puts a picture (class emblem) in a column left of the texts.
  */
 import type { ReactNode } from 'react';
 import Icon, { type IconName } from './Icon';
@@ -24,6 +25,8 @@ interface OptionCardProps {
   hintTone?: 'muted' | 'warning';
   /** Extra content below the description */
   children?: ReactNode;
+  /** A picture left of the texts, e.g. the class emblem */
+  media?: ReactNode;
 }
 
 export default function OptionCard({
@@ -40,16 +43,10 @@ export default function OptionCard({
   hint,
   hintTone = 'muted',
   children,
+  media,
 }: OptionCardProps) {
-  return (
-    <button
-      type="button"
-      role={role}
-      aria-checked={checked ? 'true' : 'false'}
-      disabled={disabled}
-      onClick={onSelect}
-      className={className ? `realm-option-card group ${className}` : 'realm-option-card group'}
-    >
+  const body = (
+    <>
       <span className="flex items-start justify-between gap-2 w-full">
         <span className="flex items-center gap-2 min-w-0">
           {icon && <Icon name={icon} className="text-accent text-lg" />}
@@ -68,6 +65,28 @@ export default function OptionCard({
           <Icon name={hintTone === 'warning' ? 'warning' : 'info'} />
           {hint}
         </span>
+      )}
+    </>
+  );
+  return (
+    <button
+      type="button"
+      role={role}
+      aria-checked={checked ? 'true' : 'false'}
+      disabled={disabled}
+      onClick={onSelect}
+      className={className ? `realm-option-card group ${className}` : 'realm-option-card group'}
+      data-media={media ? 'true' : undefined}
+    >
+      {media ? (
+        <>
+          <span className="realm-option-card__media" aria-hidden="true">
+            {media}
+          </span>
+          <span className="realm-option-card__body">{body}</span>
+        </>
+      ) : (
+        body
       )}
     </button>
   );

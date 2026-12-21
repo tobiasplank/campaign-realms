@@ -12,9 +12,11 @@ interface Props {
   title: string;
   /** The campaign's unit system on pages of a campaign character */
   units?: UnitSystem;
+  /** Wider page (character wizard: class cards with emblems) */
+  wide?: boolean;
 }
 
-const { title, units } = Astro.props;
+const { title, units, wide = false } = Astro.props;
 const user = Astro.locals.user;
 ---
 
@@ -24,7 +26,7 @@ const user = Astro.locals.user;
       {user && <ProfileDropdown user={user} />}
     </AppNavbar>
 
-    <main class="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+    <main class:list={['flex-1 mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8', wide ? 'realm-wizard-main--wide' : 'max-w-7xl']}>
       <slot />
     </main>
   </div>

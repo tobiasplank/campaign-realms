@@ -200,7 +200,7 @@ export default function CodexHome({ t, dictionary, graph, isDm, view, navigate, 
 
   let body;
   if (graph.items.length === 0) {
-    body = <EmptyArt art="leer-codex">{isDm ? t.empty : t.emptyPlayer}</EmptyArt>;
+    body = <EmptyArt art="empty-wiki">{isDm ? t.empty : t.emptyPlayer}</EmptyArt>;
   } else if (shown === 'geography') {
     const nodes = wikiTree(graph, 'locatedIn', (item) => PLACE_TYPES.has(item.payload.type));
     body = nodes.length > 0 ? <Tree nodes={nodes} t={t} graph={graph} navigate={navigate} members={false} newIds={newIds} /> : <p className="text-sm text-fg-muted">{t.noGeography}</p>;

@@ -5,12 +5,12 @@
  * the history; "Show all" opens the whole history. Reads the reports only,
  * never writes them (the history page fills in missing ones).
  */
+import type { CharacterPicture } from './useCharacterPortraits';
 import { useMemo } from 'react';
 import Icon from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
-import type { PortraitRef } from '../../lib/rules/srd521/parse';
 import { formatMessage } from '../../lib/ui/format';
 import CombatantAvatar from './CombatantAvatar';
 import { useFightHistory } from './useFightReports';
@@ -24,7 +24,7 @@ interface Props {
   campaignId: string;
   keys: CampaignKeys | null;
   identity: Identity;
-  portraits: ReadonlyMap<string, PortraitRef>;
+  portraits: ReadonlyMap<string, CharacterPicture>;
   historyHref: string;
 }
 

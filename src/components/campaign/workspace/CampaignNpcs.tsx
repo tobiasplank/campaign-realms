@@ -79,7 +79,7 @@ function NpcCard({ row, href, dictionary }: { row: NpcRow; href: string; diction
   const name = row.card.name || t.unnamed;
   return (
     <li className="realm-character-card">
-      <PortraitImage portrait={row.card.portrait ?? null} alt={name} className="w-12 h-12 shrink-0" />
+      <PortraitImage portrait={row.card.portrait ?? null} art={row.card.art} alt={name} className="w-12 h-12 shrink-0" />
       <div className="min-w-0 flex-1">
         <a href={href} className="realm-character-card__open block truncate text-sm font-semibold text-heading">
           {name}

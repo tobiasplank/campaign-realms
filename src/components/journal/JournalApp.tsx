@@ -531,7 +531,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
             </div>
             {editing?.kind === 'party' && !editing.entry && form}
             {filteredEntries.length === 0 ? (
-              entries.length === 0 ? <EmptyArt art="leer-journal">{t.party.empty}</EmptyArt> : <p className="text-sm text-fg-muted">{t.party.noMatches}</p>
+              entries.length === 0 ? <EmptyArt art="empty-journal">{t.party.empty}</EmptyArt> : <p className="text-sm text-fg-muted">{t.party.noMatches}</p>
             ) : (
               <ul className="space-y-4">
                 {filteredEntries.map((entry, index) => [
@@ -616,7 +616,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
             </div>
             {editing?.kind === 'private' && !editing.entry && form}
             {filteredPrivate.length === 0 ? (
-              privateEntries.length === 0 ? <EmptyArt art="leer-journal">{t.private.empty}</EmptyArt> : <p className="text-sm text-fg-muted">{t.party.noMatches}</p>
+              privateEntries.length === 0 ? <EmptyArt art="empty-journal">{t.private.empty}</EmptyArt> : <p className="text-sm text-fg-muted">{t.party.noMatches}</p>
             ) : (
               <ul className="space-y-4">
                 {filteredPrivate.map((entry, index) => [

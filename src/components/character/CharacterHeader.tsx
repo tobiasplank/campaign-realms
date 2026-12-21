@@ -64,8 +64,9 @@ export function CharacterHeader({
 }
 
 /**
- * Edit, checkpoints, duplicate and delete. With `lockedReason` every button
- * is greyed out with the reason as its tooltip (another member's character).
+ * Edit, checkpoints, duplicate and delete in one look (secondary, small); only
+ * Delete turns red on hover and focus. With `lockedReason` every button is
+ * greyed out with the reason as its tooltip (another member's character).
  */
 export function OwnerActions({
   dictionary,
@@ -94,17 +95,17 @@ export function OwnerActions({
 }) {
   const t = dictionary.characters.card;
   if (lockedReason) {
-    const locked = (icon: 'pencil' | 'history' | 'files' | 'trash', label: string, variant: 'secondary' | 'ghost') => (
-      <Button variant={variant} size="sm" icon={icon} className="justify-center" disabled title={lockedReason} aria-label={`${label}: ${lockedReason}`}>
+    const locked = (icon: 'pencil' | 'history' | 'files' | 'trash', label: string) => (
+      <Button variant="secondary" size="sm" icon={icon} className="justify-center" disabled title={lockedReason} aria-label={`${label}: ${lockedReason}`}>
         {label}
       </Button>
     );
     return (
       <>
-        {locked('pencil', t.edit, 'secondary')}
-        {locked('history', t.checkpoints, 'ghost')}
-        {locked('files', t.duplicate, 'secondary')}
-        {locked('trash', t.delete, 'ghost')}
+        {locked('pencil', t.edit)}
+        {locked('history', t.checkpoints)}
+        {locked('files', t.duplicate)}
+        {locked('trash', t.delete)}
       </>
     );
   }
@@ -123,7 +124,7 @@ export function OwnerActions({
         </a>
       )}
       {checkpointsHref && (
-        <a className="realm-btn realm-btn--ghost realm-btn--sm justify-center" href={checkpointsHref}>
+        <a className="realm-btn realm-btn--secondary realm-btn--sm justify-center" href={checkpointsHref}>
           <Icon name="history" />
           {t.checkpoints}
         </a>
@@ -134,7 +135,17 @@ export function OwnerActions({
         </Button>
       )}
       {onDelete && (
-        <ConfirmButton variant="ghost" size="sm" icon="trash" className="justify-center" confirmLabel={t.deleteConfirm} busy={busy === 'delete'} disabled={busy !== null} onConfirm={onDelete}>
+        <ConfirmButton
+          variant="secondary"
+          tone="danger-hover"
+          size="sm"
+          icon="trash"
+          className="justify-center"
+          confirmLabel={t.deleteConfirm}
+          busy={busy === 'delete'}
+          disabled={busy !== null}
+          onConfirm={onDelete}
+        >
           {t.delete}
         </ConfirmButton>
       )}

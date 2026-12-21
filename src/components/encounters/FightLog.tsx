@@ -14,7 +14,7 @@ import type { TranslationDictionary } from '../../i18n/en';
 import { naturalOf, type AttackOutcome } from '../../lib/encounters/events';
 import { fightLog, LOG_FILTERS, logActions, type LogAction, type LogFilter } from '../../lib/encounters/fightLog';
 import type { AttackRecord, Combatant, EncounterState } from '../../lib/encounters/state';
-import type { PortraitRef } from '../../lib/rules/srd521/parse';
+import type { CharacterPicture } from './useCharacterPortraits';
 import { formatMessage } from '../../lib/ui/format';
 import CombatantAvatar from './CombatantAvatar';
 import { LOG_ICONS } from './logSymbols';
@@ -23,7 +23,7 @@ import { resultText } from './resultText';
 /** Actions the log shows at most */
 const LOG_SIZE = 20;
 
-const NO_PORTRAITS: ReadonlyMap<string, PortraitRef> = new Map();
+const NO_PORTRAITS: ReadonlyMap<string, CharacterPicture> = new Map();
 
 interface FightLogProps {
   dictionary: TranslationDictionary;
@@ -34,7 +34,7 @@ interface FightLogProps {
   onResolve: (record: AttackRecord, outcome: AttackOutcome) => void;
   /** Combatants the reader plays; without it the "Mine" filter is left out (fight history) */
   mine?: (item: Combatant) => boolean;
-  portraits?: ReadonlyMap<string, PortraitRef>;
+  portraits?: ReadonlyMap<string, CharacterPicture>;
 }
 
 /** Number of actions in the log, for its heading */

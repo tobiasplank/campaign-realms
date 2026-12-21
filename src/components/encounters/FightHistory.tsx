@@ -5,12 +5,12 @@
  * whose report is missing (events evicted before a DM browser wrote it, or a
  * campaign that keeps no reports) show their date only.
  */
+import type { CharacterPicture } from './useCharacterPortraits';
 import EmptyArt from '../base/EmptyArt';
 import { useMemo, useState } from 'react';
 import Alert from '../base/Alert';
 import Icon from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
-import type { PortraitRef } from '../../lib/rules/srd521/parse';
 import { formatMessage } from '../../lib/ui/format';
 import { reportState } from '../../lib/encounters/report';
 import FightLog, { logCount } from './FightLog';
@@ -24,7 +24,7 @@ interface FightHistoryProps {
   lang: string;
   history: History | null;
   failed: boolean;
-  portraits: ReadonlyMap<string, PortraitRef>;
+  portraits: ReadonlyMap<string, CharacterPicture>;
   listHref: string;
 }
 
@@ -85,7 +85,7 @@ export default function FightHistory({ dictionary, lang, history, failed, portra
         {dictionary.encounters.stage.toList}
       </a>
       {history.fights.length === 0 ? (
-        <EmptyArt art="leer-encounter">{t.empty}</EmptyArt>
+        <EmptyArt art="empty-encounters">{t.empty}</EmptyArt>
       ) : (
         <ul className="space-y-2" aria-label={t.title}>
           {history.fights.map((item) => {

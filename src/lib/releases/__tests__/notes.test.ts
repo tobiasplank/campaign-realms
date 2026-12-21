@@ -19,7 +19,7 @@ const note = (id: string, options: Partial<Pick<ReleaseNote, 'audience' | 'highl
 
 describe('parseReleaseNote', () => {
   it('accepts a note with art and one with a picture and its description', () => {
-    expect(parseReleaseNote('20261220-one', raw({ slides: [{ ...slide('A'), art: 'banner-wald' }] }))?.slides[0].art).toBe('banner-wald');
+    expect(parseReleaseNote('20261220-one', raw({ slides: [{ ...slide('A'), art: 'banner-forest' }] }))?.slides[0].art).toBe('banner-forest');
     const withImage = parseReleaseNote('20261220-two', raw({ slides: [{ ...slide('B'), image: '/releases/20261220-two/shot.webp', alt: text('A map') }] }));
     expect(withImage?.slides[0]).toMatchObject({ image: '/releases/20261220-two/shot.webp', alt: { en: 'A map' } });
   });
@@ -43,7 +43,7 @@ describe('parseReleaseNote', () => {
     expect(parseReleaseNote('20261220-one', image('https://example.test/shot.webp'))).toBeNull();
     expect(parseReleaseNote('20261220-one', image('/releases/../secret.webp'))).toBeNull();
     expect(parseReleaseNote('20261220-one', image('/releases/one/shot.webp', {}))).toBeNull();
-    expect(parseReleaseNote('20261220-one', image('/releases/one/shot.webp', { alt: text('A map'), art: 'banner-wald' }))).toBeNull();
+    expect(parseReleaseNote('20261220-one', image('/releases/one/shot.webp', { alt: text('A map'), art: 'banner-forest' }))).toBeNull();
     expect(parseReleaseNote('20261220-one', raw({ slides: [{ ...slide('A'), alt: text('No picture') }] }))).toBeNull();
   });
 });

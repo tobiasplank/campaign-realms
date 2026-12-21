@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isHere, questBoardOf, parseQuestBoard, parseWhereabouts, placeAudience, placeOfCharacter, showStorage, type WhereaboutsPayload } from '../board';
+import { isHere, questBoardOf, parseQuestBoard, placeAudience, showStorage } from '../board';
+import { type WhereaboutsPayload } from '../../world/whereabouts';
 import { isReleased, parseQuest, parseQuestImage, questPaperOf, type QuestPayload } from '../quest';
 import { parseShop } from '../../shops/shop';
 
@@ -27,23 +28,10 @@ describe('quest boards', () => {
     expect(parseQuestBoard({ ...board, extra: 1 })).toBeNull();
     expect(parseQuestBoard({ ...board, audience: 'everyone' })).toBeNull();
   });
-
-  it('parses whereabouts strictly', () => {
-    expect(parseWhereabouts({ v: 1, parties: { [PARTY]: CITY }, characters: { [CORA]: FOREST } })).toEqual({ v: 1, parties: { [PARTY]: CITY }, characters: { [CORA]: FOREST } });
-    expect(parseWhereabouts({ v: 1, parties: { [PARTY]: 'city' }, characters: {} })).toBeNull();
-    expect(parseWhereabouts({ v: 1, parties: {} })).toBeNull();
-  });
 });
 
 describe('who is where', () => {
   const where: WhereaboutsPayload = { v: 1, parties: { [PARTY]: HILL }, characters: { [BRAM]: FOREST, [CORA]: CITY } };
-
-  it('places characters by their own place, else by their party', () => {
-    expect(placeOfCharacter(ANNA, where, memberships)).toBe(HILL);
-    expect(placeOfCharacter(BRAM, where, memberships)).toBe(FOREST);
-    expect(placeOfCharacter(CORA, where, memberships)).toBe(CITY);
-    expect(placeOfCharacter(ANNA, where, [{ ...memberships[0], status: 'left' }])).toBeNull();
-  });
 
   it('lets in the characters at a place or inside it, one by one', () => {
     // The hill lies inside the city: Anna (with the party) and Cora count, Bram split off to the forest

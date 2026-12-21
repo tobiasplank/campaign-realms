@@ -31,7 +31,7 @@ import {
   isDead,
   isDying,
   isStable,
-  longRest,
+  longRestEndingDay,
   PLAY_LIMITS,
   setDeathSaves,
   setSpentUses,
@@ -52,6 +52,7 @@ import { showToast } from '../../lib/ui/toast';
 import type { RulesLabels } from '../character/labels';
 import type { Roller } from './useRoller';
 import { localDice } from '../../lib/play/dice';
+import { endDay } from '../../lib/play/sustenance';
 
 export type PlayLabels = TranslationDictionary['characters']['play'];
 
@@ -77,6 +78,8 @@ interface PlayPanelProps {
   onShortRest?: () => void;
   /** The reader may correct a death (no Dungeon Master above them; S0, B1) */
   correctsDeath?: boolean;
+  /** Food and water a day needs and the Constitution save bonus: the Long Rest ends the day (plan 20261220, 4.3) */
+  dayNeeds?: { food: number; water: number; conSave: number };
 }
 
 const PIP_LIMIT = 10;
@@ -490,7 +493,7 @@ function ShortRestPanel({
   );
 }
 
-export default function PlayPanel({ state, limits, onChange, roller, dictionary, labels, stats, className, onLongRest, onShortRest, correctsDeath = false, variant = 'panel' }: PlayPanelProps) {
+export default function PlayPanel({ state, limits, onChange, roller, dictionary, labels, stats, className, onLongRest, onShortRest, correctsDeath = false, variant = 'panel', dayNeeds }: PlayPanelProps) {
   const t = dictionary.characters.play;
   const [amount, setAmount] = useState('');
   const [critical, setCritical] = useState(false);
@@ -536,9 +539,19 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
         const entry = roller.formula('counter', formatMessage(t.chargesRegained, { item: labels.text(use.name) || use.key }), use.regain);
         if (entry) regained[use.key] = entry.total;
       }
-      onChange(longRest(state, limits, regained));
+      // The rest ends the day: a Constitution save when the day had some food but less than half (asked rolls count as passed)
+      const n = dictionary.characters.needs;
+      let foodSave: number | undefined;
+      if (dayNeeds && state.sustenance && !roller.asks && endDay(state.sustenance, dayNeeds).foodSave) foodSave = roller.d20('save', n.foodSave, dayNeeds.conSave)?.total;
+      const { state: rested, day } = longRestEndingDay(state, limits, dayNeeds ?? null, regained, foodSave);
+      onChange(rested);
       setResting(false);
-      showToast(t.longRestDone);
+      if (!day) showToast(t.longRestDone);
+      else if (day.gained === 0) showToast(n.restNewDay);
+      else {
+        const notes = [day.thirsty ? n.thirsty : null, day.hungry ? n.hungry : null, day.starving ? n.starving : null].filter(Boolean).join(' ');
+        showToast(formatMessage(n.restExhausted, { levels: day.gained, notes }), 'warning');
+      }
       onLongRest?.();
     }}>
       {t.longRest}

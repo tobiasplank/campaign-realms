@@ -18,6 +18,7 @@ import AiTag from '../campaign/assistant/AiTag';
 import TextField from '../base/TextField';
 import IdentityGate from '../identity/IdentityGate';
 import CalendarPanel from '../calendar/CalendarPanel';
+import WhereaboutsEditor from './WhereaboutsEditor';
 import WorldPicker, { WorldBreadcrumb } from './WorldPicker';
 import { useWorldGraph } from './useWorldGraph';
 import { PersonLinkFields, PersonLinkSummary, fightHref, rememberFightLabel, usePersonLinks, type PersonLinkData } from './PersonLinks';
@@ -91,7 +92,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
   const [editing, setEditing] = useState<Editing | null>(null);
   const [wiki, setWiki] = useState<WikiSource[] | null>(null);
   const [importing, setImporting] = useState(false);
-  const [tab, setTab] = useState<'register' | 'calendar'>('register');
+  const [tab, setTab] = useState<'register' | 'calendar' | 'whereabouts'>(() => (props.isDm && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'whereabouts' ? 'whereabouts' : 'register'));
   const world = useWorldGraph(props.campaignId, keys, identity, props.lang);
   const graph = world.graph;
   const links = usePersonLinks(props.campaignId, keys, identity, props.lang, props.isDm);
@@ -241,6 +242,8 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
         tabs={[
           { id: 'register', label: t.tabRegister, icon: 'globe' },
           { id: 'calendar', label: dictionary.calendar.tab, icon: 'calendar' },
+          // DM roles set where parties and characters are (plan 20261220_plan_session_and_sheet_polish.md, phase 6)
+          ...(props.isDm ? [{ id: 'whereabouts' as const, label: dictionary.world.whereabouts.tab, icon: 'map-pin' as const }] : []),
         ]}
         value={tab}
         onChange={setTab}
@@ -250,6 +253,13 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
       <section {...tabPanelProps('world', 'calendar', tab === 'calendar')}>
         {tab === 'calendar' && keys && <CalendarPanel campaignId={props.campaignId} keys={keys} identity={identity} isDm={props.isDm} lang={props.lang} labels={dictionary.calendar} />}
       </section>
+      {props.isDm && (
+        <section {...tabPanelProps('world', 'whereabouts', tab === 'whereabouts')} className="realm-surface rounded-xl border border-line-subtle p-5">
+          {tab === 'whereabouts' && keys && (
+            <WhereaboutsEditor campaignId={props.campaignId} lang={props.lang} dictionary={dictionary} keys={keys} identity={identity} graph={graph} reloadGraph={world.reload} />
+          )}
+        </section>
+      )}
       <section {...tabPanelProps('world', 'register', tab === 'register')} className="space-y-4">
       {props.isDm && (
         <div className="flex flex-wrap items-center gap-2">

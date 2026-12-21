@@ -10,6 +10,7 @@ import Icon from '../../base/Icon.astro';
 import CockpitChat from '../cockpit/CockpitChat';
 import CockpitNotes from '../cockpit/CockpitNotes';
 import CockpitPlan from '../cockpit/CockpitPlan';
+import CockpitWhereabouts from '../cockpit/CockpitWhereabouts';
 import type { CampaignRole } from '../../../types/database.types';
 const { t } = Astro.locals;
 
@@ -29,10 +30,11 @@ interface Props {
   /** Planning page (DM roles, planning module): the running session's folder shows here */
   planningHref?: string;
   /** Quest module (DM roles): where parties and characters are, as a quick action */
-  placesHref?: string;
+  /** DM roles set where parties and characters are (quests and shops by place) */
+  whereabouts?: boolean;
 }
 
-const { userRole = 'owner', locale = Astro.locals.locale || 'en', collapsedByDefault = false, campaignId, userId, encounters = false, journal = false, planningHref, journalHref, placesHref } = Astro.props;
+const { userRole = 'owner', locale = Astro.locals.locale || 'en', collapsedByDefault = false, campaignId, userId, encounters = false, journal = false, planningHref, journalHref, whereabouts = false } = Astro.props;
 const isDm = isCampaignDm(userRole);
 const tr = (key: string, params?: Record<string, string | number>) => t(`dmWorkspace.sidebar.${key}`, params);
 
@@ -77,14 +79,14 @@ const notesLabels = {
       aria-expanded="true"
       data-label-collapse={tr('collapse')}
       data-label-expand={tr('expand')}
-      class="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center text-fg-muted hover:text-fg hover:bg-surface-hover transition-colors"
+      class="realm-sidebar__toggle"
     >
-      <Icon name="panel-right-close" class="realm-sidebar__toggle-icon realm-sidebar__toggle-icon--panel" />
+      <Icon name="chevron-right" size="1.25rem" class="realm-sidebar__toggle-icon realm-sidebar__toggle-icon--panel" />
       <Icon name="close" class="realm-sidebar__toggle-icon realm-sidebar__toggle-icon--phone" />
     </button>
   </div>
 
-  <!-- Collapsed (desktop): the whole rail is the handle, with the cockpit's name running down it -->
+  <!-- Collapsed (desktop): the whole rail is the handle, chevron like the navigation's toggle, the cockpit's name running down it -->
   <button
     id="dm-sidebar-rail"
     type="button"
@@ -94,9 +96,8 @@ const notesLabels = {
     aria-controls="dm-workspace-sidebar"
     aria-expanded="false"
   >
-    <Icon name="panel-right-open" class="realm-sidebar__rail-icon" />
+    <span class="realm-sidebar__rail-toggle"><Icon name="chevron-left" size="1.25rem" /></span>
     <span class="realm-sidebar__rail-label">{tr('title')}</span>
-    <Icon name="dices" class="realm-sidebar__rail-icon realm-sidebar__rail-icon--accent" />
   </button>
 
   <div class="realm-sidebar__content flex-1 flex flex-col overflow-y-auto">
@@ -113,13 +114,10 @@ const notesLabels = {
       </div>
     )}
 
-    <!-- Whereabouts of parties and characters (quest boards and shops by place) -->
-    {isDm && placesHref && (
+    <!-- Whereabouts of parties and characters, set inline (quest boards and shops by place) -->
+    {isDm && whereabouts && userId && campaignId && (
       <div class="px-3 pt-3" data-cockpit-view="chat">
-        <a href={placesHref} class="realm-surface flex items-center gap-2 rounded-lg border border-line-subtle px-3 py-2 text-xs font-medium text-fg-secondary transition hover:border-line-gold hover:text-fg">
-          <Icon name="map-pin" class="text-gold" />
-          {tr('places')}
-        </a>
+        <CockpitWhereabouts client:only="react" userId={userId} campaignId={campaignId} lang={locale} />
       </div>
     )}
 

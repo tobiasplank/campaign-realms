@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildEncounterPayload, campCounts, parseEncounterPayload, participantKey, type PreparedParticipant } from '../prepared';
+import { buildEncounterPayload, campCounts, draftOf, parseEncounterPayload, participantKey, type PreparedParticipant } from '../prepared';
 
 const char = '01a24f67-bae7-77a8-bb61-c224b3b185b8';
 const place = '01a24f67-bae7-77a8-bb61-c224b3b185b9';
@@ -31,14 +31,22 @@ describe('encounter payload', () => {
   });
 
   it('builds a clean payload from the wizard', () => {
-    const base = { description: '', dmNotes: '  ', location: null, tags: [] as string[], slides: [], loot: {}, lootMode: 'auto' as const, xp: null, pursuit: null, hideOpponents: false };
+    const base = { description: '', dmNotes: '  ', location: null, tags: [] as string[], slides: [], loot: {}, lootMode: 'auto' as const, xp: null, pursuit: null, hideOpponents: false, hideKind: false };
     const built = buildEncounterPayload({ ...base, name: '  Docks  ', participants: [{ ...goblins, count: 99, label: '  ' }, { ...bram, count: 3 }] });
     expect(built).toEqual({ v: 1, name: 'Docks', participants: [{ ...goblins, count: 20 }, bram], lootMode: 'auto' });
     expect(buildEncounterPayload({ ...base, name: ' ', participants: [] })).toBeNull();
   });
 
-  it('keeps the switch that hides opponents until their first turn (G7)', () => {
-    const base = { description: '', dmNotes: '', location: null, tags: [] as string[], slides: [], loot: {}, lootMode: 'auto' as const, xp: null, pursuit: null };
+  it('keeps the switch that hides opponents and whether players see their kind (G7, phase 8)', () => {
+    const base = { description: '', dmNotes: '', location: null, tags: [] as string[], slides: [], loot: {}, lootMode: 'auto' as const, xp: null, pursuit: null, hideKind: false };
+    expect(buildEncounterPayload({ ...base, name: 'Woods', participants: [goblins], hideOpponents: true, hideKind: true })).toEqual({ v: 1, name: 'Woods', participants: [goblins], lootMode: 'auto', hideOpponents: true, hideKind: true });
+    expect(buildEncounterPayload({ ...base, name: 'Woods', participants: [goblins], hideOpponents: false, hideKind: true })).not.toHaveProperty('hideKind');
+    expect(parseEncounterPayload({ v: 1, name: 'x', participants: [], hideOpponents: true, hideKind: true })).toMatchObject({ hideKind: true });
+    expect(parseEncounterPayload({ v: 1, name: 'x', participants: [], hideKind: true })).toBeNull();
+    expect(parseEncounterPayload({ v: 1, name: 'x', participants: [], hideOpponents: true, hideKind: false })).toBeNull();
+    // New encounters show the kind, stored ones without the field keep it unknown
+    expect(draftOf(null).hideKind).toBe(true);
+    expect(draftOf({ v: 1, name: 'x', participants: [], hideOpponents: true }).hideKind).toBe(false);
     expect(buildEncounterPayload({ ...base, name: 'Woods', participants: [goblins], hideOpponents: true })).toEqual({ v: 1, name: 'Woods', participants: [goblins], lootMode: 'auto', hideOpponents: true });
     expect(buildEncounterPayload({ ...base, name: 'Woods', participants: [goblins], hideOpponents: false })).not.toHaveProperty('hideOpponents');
     expect(parseEncounterPayload({ v: 1, name: 'x', participants: [], hideOpponents: false })).toBeNull();
@@ -59,6 +67,7 @@ describe('encounter payload', () => {
       xp: null,
       pursuit: null,
       hideOpponents: false,
+      hideKind: false,
     });
     expect(built).toEqual({ v: 1, name: 'Docks', description: 'Fog over the water.', dmNotes: 'Goblins flee at half hit points.', location: `world:${place}`, tags: ['Chapter 2', 'Ambush'], participants: [goblins], lootMode: 'auto' });
   });
@@ -95,6 +104,7 @@ describe('encounter payload', () => {
       lootMode: 'semi',
       pursuit: null,
       hideOpponents: false,
+      hideKind: false,
       xp: 300,
     });
     expect(built).toEqual({
@@ -119,7 +129,7 @@ describe('encounter payload', () => {
 
   it('keeps slides; a slide without text is a comic panel', () => {
     const image = { path: `${char}/${place}.bin`, key: `${'A'.repeat(43)}=`, width: 800, height: 600 };
-    const built = buildEncounterPayload({ name: 'x', description: '', dmNotes: '', location: null, tags: [], slides: [{ image, text: '  The bridge creaks.  ' }, { image, text: '   ' }], participants: [], loot: {}, lootMode: 'auto', xp: null, pursuit: null, hideOpponents: false });
+    const built = buildEncounterPayload({ name: 'x', description: '', dmNotes: '', location: null, tags: [], slides: [{ image, text: '  The bridge creaks.  ' }, { image, text: '   ' }], participants: [], loot: {}, lootMode: 'auto', xp: null, pursuit: null, hideOpponents: false, hideKind: false });
     expect(built?.slides).toEqual([{ image, text: 'The bridge creaks.' }, { image }]);
     expect(parseEncounterPayload({ v: 1, name: 'x', participants: [], slides: [{ image: { ...image, path: '../x' } }] })).toBeNull();
     expect(parseEncounterPayload({ v: 1, name: 'x', participants: [], slides: [] })).toBeNull();

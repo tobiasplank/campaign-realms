@@ -172,7 +172,7 @@ if (campaign.id) {
       </main>
 
       <!-- Right Widget Sidebar -->
-      <DmWidgetSidebar userRole={userRole} locale={locale} collapsedByDefault={sidebarCollapsed} campaignId={campaign.id} userId={user?.id} encounters={modules.encounters} journal={modules.journal} journalHref={modules.journal ? journalHref : undefined} planningHref={modules.planning ? planningHref : undefined} placesHref={modules.quests && questsHref ? `${questsHref}?view=manage` : undefined} />
+      <DmWidgetSidebar userRole={userRole} locale={locale} collapsedByDefault={sidebarCollapsed} campaignId={campaign.id} userId={user?.id} encounters={modules.encounters} journal={modules.journal} journalHref={modules.journal ? journalHref : undefined} planningHref={modules.planning ? planningHref : undefined} whereabouts={modules.quests || modules.shops} />
     </div>
 
     <!-- Account Settings Modal for Profile Dropdown -->

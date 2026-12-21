@@ -18,6 +18,8 @@ interface ConfirmButtonProps {
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
   size?: 'sm' | 'md';
   icon?: IconName;
+  /** Resting look of the variant, red on hover and focus (see Button) */
+  tone?: 'danger-hover';
   busy?: boolean;
   disabled?: boolean;
   timeoutMs?: number;
@@ -33,6 +35,7 @@ export default function ConfirmButton({
   variant = 'ghost',
   size = 'sm',
   icon,
+  tone,
   busy = false,
   disabled = false,
   timeoutMs = 5000,
@@ -74,6 +77,7 @@ export default function ConfirmButton({
       variant={armed ? 'danger' : variant}
       size={size}
       icon={armed ? 'alert-circle' : icon}
+      tone={armed ? undefined : tone}
       busy={busy}
       disabled={disabled}
       className={className}

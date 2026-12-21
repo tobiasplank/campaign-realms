@@ -57,8 +57,6 @@ import { toRulesOptions, type CampaignCharacterRules } from '../../lib/campaign/
 import type { SheetChange } from '../../lib/rules/srd521/diff';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import DetailDrawer from '../base/DetailDrawer';
-import WaxSeal from '../base/WaxSeal';
-import { reducedMotion } from '../../lib/ui/motion';
 import { useCreatureNames } from './sheet/useCreatureNames';
 import AssignCompanion from './AssignCompanion';
 
@@ -222,7 +220,6 @@ function Review({
   const [opened, setOpened] = useState<Opened | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [sealing, setSealing] = useState(false);
   const [message, setMessage] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
 
   useEffect(() => {
@@ -351,9 +348,7 @@ function Review({
     try {
       await approveCharacter(target, { handle: opened.sheet.handle, plaintext: opened.sheet.plaintext }, identity);
       queueToast(t.approvedNow);
-      // The seal presses onto the portrait before the page reloads (plan F4)
-      setSealing(true);
-      window.setTimeout(() => window.location.reload(), reducedMotion() ? 0 : 1400);
+      window.location.reload();
     } catch (err) {
       setMessage({ tone: 'danger', text: err instanceof CharacterApiError && err.status !== 500 ? err.message : t.approveFailed });
       setBusy(false);
@@ -373,14 +368,7 @@ function Review({
   };
 
   const portrait = (
-    <span className="realm-sealed-portrait">
-      <PortraitImage portrait={card?.portrait ?? null} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="w-24 h-24 shrink-0" />
-      {(approved || sealing) && (
-        <span className={`realm-sealed-portrait__seal${sealing ? ' realm-sealed-portrait__seal--stamp' : ''}`} title={t.status.approved}>
-          <WaxSeal />
-        </span>
-      )}
-    </span>
+    <PortraitImage portrait={card?.portrait ?? null} art={card?.art} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="w-24 h-24 shrink-0" />
   );
   // DM roles get their actions in place of the owner's; other members see the owner's greyed out
   const actions = isDm ? (
@@ -572,7 +560,7 @@ function Review({
             inventory={inventory}
             countsWear={false}
             companionAction={assign || undefined}
-            portrait={<PortraitImage portrait={card?.portrait ?? null} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="realm-doll__image" tall />}
+            portrait={<PortraitImage portrait={card?.portrait ?? null} art={card?.art} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="realm-doll__image" tall />}
             head={(parts) => head(session, parts)}
             afterHead={
               <>

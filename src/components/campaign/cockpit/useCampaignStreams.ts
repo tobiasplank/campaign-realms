@@ -80,8 +80,8 @@ export function useCampaignStreams(campaignId: string, userId: string, encounter
   }, [campaignId, identity, run, encounters]);
 
   const encounterLines = useMemo(
-    () => (encounter?.encounter ? describeEncounter(encounter.events, encounter.authority, t.encounter, dictionary.encounters.run.health, dictionary.encounters.attack.outcomes, dictionary.contentWizard.vocabulary.conditions, dictionary.rules.abilities, dictionary.characters.sheet.actions) : []),
-    [encounter, t.encounter, dictionary.encounters.run.health, dictionary.encounters.attack.outcomes, dictionary.contentWizard.vocabulary.conditions, dictionary.rules.abilities, dictionary.characters.sheet.actions],
+    () => (encounter?.encounter ? describeEncounter(encounter.events, encounter.authority, t.encounter, dictionary.encounters.run.health, dictionary.encounters.attack.outcomes, dictionary.contentWizard.vocabulary.conditions, dictionary.rules.abilities, dictionary.characters.sheet.actions, (type) => (type ? dictionary.encounters.run.unknownKinds[type] : dictionary.encounters.run.unknownCreature)) : []),
+    [encounter, t.encounter, dictionary.encounters.run, dictionary.encounters.attack.outcomes, dictionary.contentWizard.vocabulary.conditions, dictionary.rules.abilities, dictionary.characters.sheet.actions],
   );
 
   const encounterCombatants = useMemo(() => new Map(encounter?.encounter ? deriveState(encounter.events, encounter.authority).combatants.map((item) => [item.pid, item] as const) : []), [encounter]);

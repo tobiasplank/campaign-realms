@@ -21,7 +21,7 @@ import { COMPANION_LIMITS, isCompanionId } from '../rules/srd521/companions';
 import { parseRestChoices } from '../rules/srd521/parse';
 import { parseEquipped, stowFuel, type Equipped } from './equipment';
 import { parsePacks, type Packs } from './packs';
-import { parseLiquids, parseSustenance, type Sustenance } from './sustenance';
+import { endDay, foodSaveExhaustion, parseLiquids, parseSustenance, type DayEnd, type Sustenance } from './sustenance';
 import { addSummon, parseSummons, renameSummon, SUMMON_LIMITS, type Summon, type SummonSpell } from './summons';
 import { clip, hasOnly, isObject } from '../validate';
 import { parseEncounterTrack, type EncounterTrack } from './encounterTrack';
@@ -480,6 +480,33 @@ export function longRest(state: CharacterPlayState, limits: PlayLimits, regained
     companions: companionsField(Object.fromEntries(Object.entries(state.companions ?? {}).map(([id, play]) => [id, restCompanion(play)]))),
   });
   return gain > 0 ? setTempHp(rested, gain) : rested;
+}
+
+/** What a Long Rest that ends the day brought (plan 20261220, 4.3) */
+export interface RestDay {
+  state: CharacterPlayState;
+  /** Null when the character doesn't keep track of food and water */
+  day: (DayEnd & { gained: number; hungry: boolean }) | null;
+}
+
+/**
+ * Long Rest that also ends the day (SRD "Malnutrition", "Dehydration"): a
+ * character who keeps track of food and water (`sustenance` set, from the
+ * first meal or drink on) gets the day's consequences, and the meters start
+ * over. `foodSave` is the total of the Constitution save the day called for;
+ * without it (the roll was asked of the player) the save counts as passed.
+ * Exhaustion the day brings can't be removed by this rest (SRD: not until
+ * the creature eats or drinks enough), so the rest's level is kept then.
+ * The campaign calendar is never touched.
+ */
+export function longRestEndingDay(state: CharacterPlayState, limits: PlayLimits, needs: { food: number; water: number } | null, regained: Readonly<Record<string, number>> = {}, foodSave?: number): RestDay {
+  const rested = longRest(state, limits, regained);
+  if (isDead(state) || !needs || !state.sustenance) return { state: rested, day: null };
+  const day = endDay(state.sustenance, needs);
+  const hungry = day.foodSave && foodSave !== undefined && foodSaveExhaustion(foodSave) > 0;
+  const gained = day.exhaustion + (hungry ? 1 : 0);
+  const next = { ...rested, sustenance: day.next };
+  return { state: gained > 0 ? setExhaustion(next, (state.exhaustion ?? 0) + gained) : next, day: { ...day, gained, hungry } };
 }
 
 // ---------------------------------------------------------------------------

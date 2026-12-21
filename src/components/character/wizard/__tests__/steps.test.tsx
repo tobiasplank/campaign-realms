@@ -11,7 +11,10 @@ import { deriveFromResolved } from '../../../../lib/rules/srd521/derive';
 import type { CharacterBuild } from '../../../../lib/rules/srd521/types';
 import { makeBuild, ref, srd } from '../../../../lib/rules/srd521/__tests__/fixtures';
 import RulesText from '../../../base/RulesText';
-import { StepClass, StepClassOptions, StepSpells, StepSubclass } from '../StepContent';
+import { StepClass, StepClassOptions, StepSpecies, StepSpells, StepSubclass } from '../StepContent';
+import { PortraitImage } from '../StepDetails';
+import PortraitGallery from '../PortraitGallery';
+import { artFor } from '../../../../lib/art';
 import { SpellDetails } from '../SpellPicker';
 import type { CharacterDraft, StepProps } from '../types';
 
@@ -94,5 +97,28 @@ describe('wizard steps', () => {
     const html = renderToStaticMarkup(<RulesText text={'**Fett.** <b>roh</b>\n\n- a\n\n- b'} />);
     expect(html).toContain('<strong class="font-semibold text-fg">Fett.</strong> &lt;b&gt;roh&lt;/b&gt;');
     expect(html).toContain('<li>a</li><li>b</li>');
+  });
+
+  it('species step offers the painted portraits and the picture shows them', () => {
+    if (!artFor('species-dwarf')) return;
+    const build = makeBuild({ species: ref('species', 'dwarf') });
+    const draft = props(build);
+    const html = renderToStaticMarkup(<StepSpecies {...{ ...draft, data: { ...draft.data, art: 'species-dwarf-2' } }} />);
+    expect(html).toContain(dictionary.characterWizard.speciesStep.portraitTitle);
+    expect(html).toContain('/art/species-dwarf-2.webp');
+    expect(html).toMatch(/aria-checked="true"[^>]*aria-label="Porträt 2"/);
+    expect(renderToStaticMarkup(<PortraitImage portrait={null} art="species-dwarf-2" alt="Brunhild" />)).toContain('/art/species-dwarf-2.webp');
+    // Unknown or foreign ids show the emblem, never a broken picture
+    expect(renderToStaticMarkup(<PortraitImage portrait={null} art="class-wizard" alt="Brunhild" />)).not.toContain('/art/');
+  });
+
+  it('the portrait gallery groups every painted portrait by species', () => {
+    if (!artFor('species-dwarf')) return;
+    const html = renderToStaticMarkup(
+      <PortraitGallery open onClose={() => undefined} selected="species-elf-2" onSelect={() => undefined} content={srd} labels={labels} t={dictionary.characterWizard.speciesStep} closeLabel="x" />,
+    );
+    expect(html).toContain('Zwerg');
+    expect(html).toContain('/art/species-elf-2.webp');
+    expect(html).toMatch(/aria-checked="true"[^>]*aria-label="Elf, Porträt 2"/);
   });
 });

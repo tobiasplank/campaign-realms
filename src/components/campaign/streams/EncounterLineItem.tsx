@@ -10,10 +10,10 @@ import CombatantAvatar from '../../encounters/CombatantAvatar';
 import { LOG_ICONS } from '../../encounters/logSymbols';
 import type { EventLine, LineSymbol } from '../../../lib/encounters/describe';
 import type { Combatant } from '../../../lib/encounters/state';
-import type { PortraitRef } from '../../../lib/rules/srd521/parse';
+import type { CharacterPicture } from '../../encounters/useCharacterPortraits';
 import { formatMessage } from '../../../lib/ui/format';
 
-const NO_PORTRAITS: ReadonlyMap<string, PortraitRef> = new Map();
+const NO_PORTRAITS: ReadonlyMap<string, CharacterPicture> = new Map();
 
 const LINE_ICONS: Record<Exclude<LineSymbol, keyof typeof LOG_ICONS>, IconName> = {
   start: 'flag',

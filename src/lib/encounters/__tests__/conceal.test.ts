@@ -19,7 +19,7 @@ const launch: JoinedCombatant[] = [
 ];
 const stats: StatsEntry[] = [{ pid: 'w1', ac: 13, hpMax: 11, initMod: 2 }];
 
-describe('opponents hidden until their first turn (G7)', () => {
+describe('hidden opponents (G7, phase 8)', () => {
   it('moves name and picture of opponents into their DM-only stats', () => {
     const hidden = concealOpponents(launch, stats);
     expect(hidden.combatants).toEqual([launch[0], { pid: 'w1', name: '', side: 'enemies', kind: 'monster', hidden: true }, launch[2]]);
@@ -36,6 +36,23 @@ describe('opponents hidden until their first turn (G7)', () => {
     expect(parsePublicEvent({ t: 'join', combatants: [{ pid: 'w1', name: '', side: 'enemies', kind: 'monster' }] })).toBeNull();
     expect(parsePublicEvent({ t: 'unveil', pid: 'w1', name: '' })).toBeNull();
     expect(parsePublicEvent({ t: 'unveil', pid: 'w1', name: 'Wolf', extra: 1 })).toBeNull();
+    // The kind travels only on hidden opponents, with nothing but its own fog picture
+    const hiddenWolf = { pid: 'w1', name: '', side: 'enemies', kind: 'monster', hidden: true };
+    expect(parsePublicEvent({ t: 'join', combatants: [{ ...hiddenWolf, creatureType: 'beast', image: { art: 'monster-beast' } }] })).not.toBeNull();
+    expect(parsePublicEvent({ t: 'join', combatants: [{ ...hiddenWolf, creatureType: 'beast' }] })).not.toBeNull();
+    expect(parsePublicEvent({ t: 'join', combatants: [{ ...hiddenWolf, creatureType: 'beast', image: { art: 'monster-undead' } }] })).toBeNull();
+    expect(parsePublicEvent({ t: 'join', combatants: [{ ...hiddenWolf, image: { art: 'monster-beast' } }] })).toBeNull();
+    expect(parsePublicEvent({ t: 'join', combatants: [{ ...hiddenWolf, creatureType: 'kraken' }] })).toBeNull();
+    expect(parsePublicEvent({ t: 'join', combatants: [{ pid: 'w1', name: 'Wolf', side: 'enemies', kind: 'monster', creatureType: 'beast' }] })).toBeNull();
+  });
+
+  it('shows the kind of hidden opponents when the encounter allows it', () => {
+    const withSource: StatsEntry[] = [{ ...stats[0], source: 'srd:wolf' }];
+    const hidden = concealOpponents(launch, withSource, (source) => (source === 'srd:wolf' ? 'beast' : null));
+    expect(hidden.combatants[1]).toEqual({ pid: 'w1', name: '', side: 'enemies', kind: 'monster', hidden: true, creatureType: 'beast', image: { art: 'monster-beast' } });
+    expect(parsePublicEvent({ t: 'join', combatants: hidden.combatants })).not.toBeNull();
+    // The DM-only entry keeps the real picture
+    expect(hidden.stats[0].image).toEqual({ srd: 'monster/wolf/01a24f67-bae7-77a8-bb61-c224b3b185b0.webp' });
   });
 
   const opening = () => {
@@ -55,6 +72,20 @@ describe('opponents hidden until their first turn (G7)', () => {
     const players = deriveState(opening().filter((entry) => entry.scope === 'all'), authority);
     expect(players.combatants.find((item) => item.pid === 'w1')).toMatchObject({ name: '', hidden: true, image: null });
     expect(playerView(players).combatants.map((item) => item.pid)).toEqual(['bram', 'ally']);
+    // In the fight players see it as unknown
+    expect(playerView(players, (type) => (type ? `Unknown ${type}` : 'Unknown')).combatants.find((item) => item.pid === 'w1')).toMatchObject({ name: 'Unknown', hidden: true });
+  });
+
+  it('numbers several unknown opponents of one kind in join order', () => {
+    const pack: JoinedCombatant[] = ['w1', 'w2', 'z1'].map((pid) => ({ pid, name: pid, side: 'enemies', kind: 'monster' }));
+    const hidden = concealOpponents(pack, [
+      { pid: 'w1', ac: 13, hpMax: 11, initMod: 2, source: 'srd:wolf' },
+      { pid: 'w2', ac: 13, hpMax: 11, initMod: 2, source: 'srd:wolf' },
+      { pid: 'z1', ac: 8, hpMax: 15, initMod: -2, source: 'srd:zombie' },
+    ], (source) => (source === 'srd:wolf' ? 'beast' : 'undead'));
+    const events = [ev({ t: 'start', title: 'Night' }), ev({ t: 'join', combatants: hidden.combatants }), ev({ t: 'inits', rolls: [{ pid: 'w2', value: 18, dice: [16], mod: 2 }, { pid: 'w1', value: 4, dice: [2], mod: 2 }] })];
+    const view = playerView(deriveState(events, authority), (type) => (type === 'beast' ? 'Unknown beast' : 'Unknown undead'));
+    expect(Object.fromEntries(view.combatants.map((item) => [item.pid, item.name]))).toEqual({ w1: 'Unknown beast 1', w2: 'Unknown beast 2', z1: 'Unknown undead' });
   });
 
   it('unveils with what DM roles know; only DM roles unveil', () => {
@@ -82,5 +113,16 @@ describe('opponents hidden until their first turn (G7)', () => {
     expect(after).toContain('Wolf 1 shows up.');
     // The first turn of a round is the round's divider
     expect(lines.some((line) => line.kind === 'round' && line.round === 1 && line.actor === 'w1' && line.text.includes('Wolf 1'))).toBe(true);
+  });
+
+  it('names hidden opponents as unknown in the cockpit lines when asked', () => {
+    const events = opening().filter((entry) => entry.scope === 'all');
+    const t = en.cockpitChat.encounter;
+    const unknown = () => 'Unknown';
+    const before = describeEncounter([...events, ev({ t: 'turn', pid: 'w1', round: 1 })], authority, t, {}, {}, {}, {}, {}, unknown).map((line) => line.text);
+    expect(before).toContain('Joining: Bram, Unknown, Guard.');
+    expect(before.join(' ')).not.toContain('Wolf');
+    const after = describeEncounter([...events, ev({ t: 'unveil', pid: 'w1', name: 'Wolf 1' })], authority, t, {}, {}, {}, {}, {}, unknown).map((line) => line.text);
+    expect(after).toContain('Wolf 1 shows up.');
   });
 });

@@ -110,7 +110,7 @@ function Row({
   const name = card?.name ?? dictionary.characters.card.unnamed;
   return (
     <li className="flex flex-wrap items-center gap-3 py-3">
-      <PortraitImage portrait={card?.portrait ?? null} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="w-10 h-10 shrink-0" />
+      <PortraitImage portrait={card?.portrait ?? null} art={card?.art} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="w-10 h-10 shrink-0" />
       <div className="min-w-0 flex-1">
         <p className="font-semibold text-sm text-fg truncate">{name}</p>
         <p className="text-xs text-fg-muted truncate">

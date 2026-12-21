@@ -10,7 +10,6 @@ import Button from '../base/Button';
 import { useConfirmation } from '../base/ConfirmBar';
 import Icon from '../base/Icon';
 import SegmentedControl from '../base/SegmentedControl';
-import UserAvatar from '../base/UserAvatar';
 import { PaperList, QuestBoard, QuestCloth, type BoardLabels, type PaperEntry } from './QuestBoards';
 import type { PaperLabels } from './QuestPaper';
 import type { ShowRule } from '../../lib/quests/board';
@@ -27,13 +26,6 @@ export interface HomeBoard {
   /** Category of each paper (chips) */
   categories: Record<string, string>;
   fresh: number;
-}
-
-export interface WhereaboutsLine {
-  id: string;
-  name: string;
-  members: string[];
-  place: string | null;
 }
 
 export interface ShopLink {
@@ -92,7 +84,6 @@ interface HomeProps {
   labels: PaperLabels;
   isDm: boolean;
   summary: string;
-  whereabouts: WhereaboutsLine[];
   bagTitle: string;
   bag: PaperEntry[];
   finished: number;
@@ -119,23 +110,6 @@ export default function QuestHome(props: HomeProps) {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-fg-muted">{props.summary}</p>
         <div className="flex flex-wrap items-center gap-2">
-          {props.whereabouts.map((line) => (
-            <div key={line.id} className="realm-surface flex items-center gap-3 rounded-full border border-line-gold py-1.5 pl-2 pr-4">
-              <span className="flex">
-                {line.members.slice(0, 5).map((member, index) => (
-                  <UserAvatar key={`${member}-${index}`} src={null} name={member} size="xs" className={index > 0 ? '-ml-2' : ''} />
-                ))}
-              </span>
-              <span className="text-xs leading-tight">
-                <b className="block font-serif text-sm text-heading">{line.name}</b>
-                <span className="text-fg-muted">{b.staysIn}</span>
-              </span>
-              <span className={`inline-flex items-center gap-1 text-sm font-semibold ${line.place ? 'text-gold' : 'text-fg-muted'}`}>
-                <Icon name="map-pin" />
-                {line.place ?? b.nowhere}
-              </span>
-            </div>
-          ))}
           {props.actions}
         </div>
       </div>

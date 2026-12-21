@@ -29,7 +29,8 @@ import { parsePlanEntry, parsePlanFolder, type PlanEntryPayload, type PlanFolder
 import { parseConditionSettings, type ConditionSettings } from '../items/conditions';
 import { parseWorldSecret, type WorldSecretPayload } from '../world/secret';
 import { parseQuest, parseQuestSecret, parseQuestSettings, parseQuestVeil, type QuestPayload, type QuestSecretPayload, type QuestSettingsPayload, type QuestVeilPayload } from '../quests/quest';
-import { parseQuestBoard, parseWhereabouts, type QuestBoardPayload, type WhereaboutsPayload } from '../quests/board';
+import { parseQuestBoard, type QuestBoardPayload } from '../quests/board';
+import { parseWhereabouts, type WhereaboutsPayload } from '../world/whereabouts';
 import { parseTextFragment, type TextFragmentPayload } from '../textFragments/fragment';
 import { parseShop, parseShopSecret, type ShopPayload, type ShopSecretPayload } from '../shops/shop';
 import { parseJournalComment, parseJournalEntry, type JournalCommentPayload, type JournalEntryPayload } from '../journal/entry';

@@ -7,6 +7,7 @@
  * its row in the order list. On narrow screens the track scrolls the acting
  * combatant into its middle when the turn changes.
  */
+import type { CharacterPicture } from './useCharacterPortraits';
 import { useEffect, useRef } from 'react';
 import Icon from '../base/Icon';
 import CombatantAvatar from './CombatantAvatar';
@@ -14,14 +15,13 @@ import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
 import { scrollBehavior } from '../../lib/ui/motion';
 import type { Combatant, EncounterState } from '../../lib/encounters/state';
-import type { PortraitRef } from '../../lib/rules/srd521/parse';
 
 interface InitiativeTrackProps {
   dictionary: TranslationDictionary;
   lang: string;
   state: EncounterState;
   next: string | null;
-  portraits: ReadonlyMap<string, PortraitRef>;
+  portraits: ReadonlyMap<string, CharacterPicture>;
   onSelect: (item: Combatant) => void;
 }
 

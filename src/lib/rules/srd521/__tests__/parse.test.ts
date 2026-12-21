@@ -93,6 +93,16 @@ describe('section parsers', () => {
     expect(parseCharacterCard({ ...card, portrait: { ...card.portrait, path: 'https://evil.example/p.bin' } })).toBeNull();
     expect(parseCharacterCard({ ...card, portrait: { ...card.portrait, key: 'short' } })).toBeNull();
     expect(parseCharacterCard({ ...card, level: 0 })).toBeNull();
+    // Plan 20261220 phase 8: an optional painted species portrait; cards without one still parse
+    expect(parseCharacterCard({ ...card, art: 'species-dwarf-2' })).toEqual({ ...card, art: 'species-dwarf-2' });
+    expect(parseCharacterCard({ ...card, art: 'species-half-orc' })).toEqual({ ...card, art: 'species-half-orc' });
+    expect(parseCharacterCard({ ...card, art: 'species-half-elf-3' })).toEqual({ ...card, art: 'species-half-elf-3' });
+    expect(parseCharacterCard({ ...card, art: 'class-wizard' })).toBeNull();
+    expect(parseCharacterCard({ ...card, art: 'species-dwarf-4' })).toBeNull();
+    expect(parseCharacterCard({ ...card, art: '/art/species-dwarf.webp' })).toBeNull();
+    expect(parseCharacterCard({ ...card, art: 7 })).toBeNull();
+    expect(parseCharacterCard({ ...card, art: `species-${'a'.repeat(40)}` })).toBeNull();
+    expect(parseCharacterCard({ ...card, extra: true })).toBeNull();
     // Phase F8: the chosen square of the portrait
     const cropped = { ...card, portrait: { ...card.portrait, crop: { x: 0.1, y: 0.2, width: 0.5, height: 0.5 } } };
     expect(parseCharacterCard(clone(cropped))).toEqual(cropped);

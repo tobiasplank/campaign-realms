@@ -10,6 +10,8 @@ import Tag from '../components/base/Tag.astro';
 import Link from '../components/base/Link.astro';
 import BrandLogo from '../components/base/BrandLogo.astro';
 import { getSystemSettings } from '../lib/settings';
+import Artwork from '../components/base/Artwork';
+import { artFor } from '../lib/art';
 const { t } = Astro.locals;
 
 const supabase = Astro.locals.supabase;
@@ -26,8 +28,8 @@ const maintenanceMessage = settings.maintenance_message;
     ></div>
 
     <div class="w-full max-w-lg relative z-10 space-y-6 text-center">
-      <!-- Realm Brand Emblem -->
-      <BrandLogo size="xl" showName={false} pulse />
+      <!-- Realm Brand Emblem, or the painted bridge repair once it exists (plan 20261220 phase 8) -->
+      {artFor('page-maintenance') ? <Artwork id="page-maintenance" sizes="(min-width: 32rem) 32rem, 100vw" className="realm-event-art" brush eager /> : <BrandLogo size="xl" showName={false} pulse />}
 
       <!-- Main Status Card -->
       <Card variant="auth" shape="rounded" padding="xl" class="space-y-6 text-center">

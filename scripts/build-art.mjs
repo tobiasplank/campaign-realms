@@ -1,19 +1,21 @@
 /**
- * Builds the default artwork (phase 6) into public/art/ and writes
- * src/lib/art/manifest.generated.ts. Run with "pnpm art".
+ * Builds the default artwork (phase 6, painted pictures only since plan
+ * 20261220 phase 8) into public/art/ and writes src/lib/art/manifest.generated.ts.
+ * Run with "pnpm art".
  *
- * For every id in CATALOG the painted original art-source/<id>.(png|jpg|jpeg|webp)
- * wins; without one a drawn placeholder (scripts/art/placeholders.mjs) is
- * rendered, if the id has one. Output per id: <id>-<width>.avif and .webp for
- * each width, and <id>.webp at the default width as the stable URL that is
- * stored (campaign banners). Originals stay out of git (art-source/ is ignored).
+ * The slots come from src/lib/art/catalog.mjs. Only ids with a painted original
+ * art-source/<id>.(png|jpg|jpeg|webp) are built; a slot without one has no
+ * picture and the views show none. Output per id: <id>-<width>.avif and .webp
+ * for each width up to the original's width (never enlarged), and <id>.webp at
+ * the default width as the stable URL that is stored (campaign banners).
+ * Originals stay out of git (art-source/ is ignored).
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import { placeholderSvg } from './art/placeholders.mjs';
+import { ART_CATALOG } from '../src/lib/art/catalog.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE = join(root, 'art-source');
@@ -22,27 +24,14 @@ const MANIFEST = join(root, 'src/lib/art/manifest.generated.ts');
 
 /** Aspect, widths and default width per kind (the brief in documentation/20261220_bildbriefing_phase6.md) */
 const KINDS = {
-  scene: { w: 3, h: 2, widths: [800, 1400, 2000], main: 1400 },
+  scene: { w: 3, h: 2, widths: [800, 1400, 2000, 2800], main: 1400 },
   banner: { w: 12, h: 5, widths: [640, 1200, 2000], main: 1200 },
   empty: { w: 4, h: 3, widths: [320, 640], main: 640 },
   square: { w: 1, h: 1, widths: [256, 512], main: 512 },
   event: { w: 16, h: 9, widths: [960, 1600], main: 1600 },
 };
 
-const list = (kind, ids) => ids.map((id) => [id, kind]);
-const CATALOG = new Map([
-  ...list('scene', ['auth-turm', 'auth-taverne', 'auth-lager', 'auth-tor']),
-  ...list('banner', ['wald', 'kueste', 'gebirge', 'stadt', 'unterreich', 'wueste', 'eis'].map((n) => `banner-${n}`)),
-  ...list('empty', ['kampagnen', 'charaktere', 'encounter', 'quests', 'codex', 'journal'].map((n) => `leer-${n}`)),
-  ...list('square', [
-    ...['barbar', 'barde', 'druide', 'hexenmeister', 'kaempfer', 'kleriker', 'magier', 'moench', 'paladin', 'schurke', 'waldlaeufer', 'zauberer'].map((n) => `klasse-${n}`),
-    ...['drachenbluetige', 'elf', 'gnom', 'goliath', 'halbling', 'mensch', 'ork', 'tiefling', 'zwerg'].map((n) => `volk-${n}`),
-    ...Array.from({ length: 16 }, (_, i) => `portrait-${String(i + 1).padStart(2, '0')}`),
-    ...['aberration', 'bestie', 'himmlisches', 'konstrukt', 'drache', 'elementar', 'feenwesen', 'unhold', 'riese', 'humanoide', 'monstrositaet', 'schlick', 'pflanze', 'untoter'].map((n) => `monster-${n}`),
-  ]),
-  ...list('event', ['ereignis-sitzung', 'ereignis-kampf', 'ereignis-sieg', 'ereignis-niederlage', 'ereignis-flucht', 'seite-404', 'seite-wartung']),
-  ...list('empty', ['einladung']),
-]);
+const CATALOG = new Map(ART_CATALOG);
 
 const originals = new Map();
 if (existsSync(SOURCE)) {
@@ -54,42 +43,55 @@ if (existsSync(SOURCE)) {
   }
 }
 
-rmSync(OUT, { recursive: true, force: true });
+// Empty the folder but keep it, so a running dev server keeps serving it (Vite loses a recreated public folder)
 mkdirSync(OUT, { recursive: true });
+for (const file of readdirSync(OUT)) rmSync(join(OUT, file), { recursive: true, force: true });
 
 const manifest = {};
 for (const [id, kindName] of CATALOG) {
+  if (!originals.has(id)) continue;
   const kind = KINDS[kindName];
-  const big = kind.widths[kind.widths.length - 1];
-  const H = Math.round((big * kind.h) / kind.w);
-  let input;
-  const painted = originals.has(id);
-  if (painted) input = readFileSync(originals.get(id));
-  else {
-    const svg = placeholderSvg(id, big, H);
-    if (!svg) continue;
-    input = Buffer.from(svg);
-  }
+  const input = readFileSync(originals.get(id));
+  const { width: sourceWidth = 0, height: sourceHeight = 0 } = await sharp(input).metadata();
+  // The widest crop of the kind's aspect the original holds; never enlarged
+  const fit = Math.min(sourceWidth, Math.floor((sourceHeight * kind.w) / kind.h));
+  const widths = kind.widths.filter((width) => width < fit);
+  if (widths.length === 0 || widths[widths.length - 1] < Math.min(fit, kind.widths[kind.widths.length - 1])) widths.push(Math.min(fit, kind.widths[kind.widths.length - 1]));
+  const main = widths.filter((width) => width <= kind.main).pop() ?? widths[0];
   const hash = createHash('sha256').update(input).digest('hex').slice(0, 8);
-  for (const width of kind.widths) {
+  for (const width of widths) {
     const height = Math.round((width * kind.h) / kind.w);
-    const base = sharp(input, { density: painted ? 72 : 144 }).resize(width, height, { fit: 'cover', position: 'attention' });
+    const base = sharp(input).resize(width, height, { fit: 'cover', position: 'attention' });
     await base.clone().avif({ quality: 55, effort: 4 }).toFile(join(OUT, `${id}-${width}.avif`));
     const webp = await base.clone().webp({ quality: 80 }).toBuffer();
     writeFileSync(join(OUT, `${id}-${width}.webp`), webp);
-    if (width === kind.main) writeFileSync(join(OUT, `${id}.webp`), webp);
+    if (width === main) writeFileSync(join(OUT, `${id}.webp`), webp);
   }
-  manifest[id] = { kind: kindName, widths: kind.widths, ratio: `${kind.w} / ${kind.h}`, painted, v: hash };
-  console.log(`${painted ? 'painted    ' : 'placeholder'} ${id}`);
+  manifest[id] = { kind: kindName, widths, ratio: `${kind.w} / ${kind.h}`, v: hash };
+  console.log(`painted ${id} (${widths.join(', ')})`);
 }
 
 const body = `/* AUTO-GENERATED by scripts/build-art.mjs. Do not edit by hand; run "pnpm art". */
-/** Default artwork in public/art/: per id the kind, the widths, its aspect, whether the painted original is in (or still the drawn placeholder) and a version for cache busting */
-export const ART = {
-${Object.entries(manifest).map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)},`).join('\n')}
+/** Every artwork slot of the catalog (src/lib/art/catalog.mjs) and its kind */
+export const ART_CATALOG = {
+${[...CATALOG].map(([id, kind]) => `  ${JSON.stringify(id)}: ${JSON.stringify(kind)},`).join('\n')}
 } as const;
 
-export type ArtId = keyof typeof ART;
+export type ArtId = keyof typeof ART_CATALOG;
+export type ArtKind = (typeof ART_CATALOG)[ArtId];
+
+export interface ArtImage {
+  kind: ArtKind;
+  widths: readonly number[];
+  ratio: string;
+  /** Version for cache busting */
+  v: string;
+}
+
+/** The slots with a painted picture in public/art/ */
+export const ART: Partial<Record<ArtId, ArtImage>> = {
+${Object.entries(manifest).map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)},`).join('\n')}
+};
 `;
 writeFileSync(MANIFEST, body);
-console.log(`${Object.keys(manifest).length} images, ${originals.size} painted`);
+console.log(`${Object.keys(manifest).length} painted of ${CATALOG.size} slots`);

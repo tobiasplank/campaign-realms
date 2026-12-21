@@ -1,5 +1,6 @@
 /**
- * Loading and saving quest boards and whereabouts, and keeping rows shown
+ * Loading and saving quest boards (with the whereabouts, which the world
+ * module owns: `loadWhereabouts` in src/lib/world), and keeping rows shown
  * "by place" stored for exactly the characters there (plan
  * 20261219_plan_ui_feedback_round, F3).
  *
@@ -18,9 +19,10 @@ import { saveWithRetry } from '../campaignContent/library';
 import type { ContentRecord } from '../campaignContent/wire';
 import type { CampaignContentVisibility } from '../../types/database.types';
 import { audiencePlan, fetchWikiRecipients, type WikiRecipients } from '../wiki/store';
-import { buildWorldGraph, descendantIds, loadWorldNodes, type WorldGraph } from '../world';
+import { buildWorldGraph, descendantIds, loadWhereabouts, loadWorldNodes, type WorldGraph } from '../world';
+import type { WhereaboutsPayload } from '../world/whereabouts';
 import { loadShops, type OpenShop } from '../shops';
-import { EMPTY_WHEREABOUTS, placeAudience, showStorage, type QuestBoardPayload, type ShowRule, type WhereaboutsPayload } from './board';
+import { placeAudience, showStorage, type QuestBoardPayload, type ShowRule } from './board';
 import { loadQuestBook, questShare, saveQuest, storedFragments } from './index';
 
 export interface OpenBoard {
@@ -34,27 +36,20 @@ export interface OpenBoard {
 export interface Places {
   boards: OpenBoard[];
   whereabouts: WhereaboutsPayload;
-  whereaboutsHandle: ContentHandle | null;
 }
 
 /** Boards the reader can open, and the whereabouts */
 export async function loadPlaces(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<Places> {
-  const records = await fetchCampaignContent(campaignId, ['quest_board', 'whereabouts']);
+  const [records, where] = await Promise.all([fetchCampaignContent(campaignId, ['quest_board']), loadWhereabouts(campaignId, keys, identity)]);
   const boards: OpenBoard[] = [];
-  let whereabouts: { payload: WhereaboutsPayload; handle: ContentHandle; at: string } | null = null;
   await Promise.all(
     records.map(async (record) => {
       const opened = await openCampaignContent(record, keys, identity).catch(() => null);
-      if (!opened?.ok) return;
-      const { value } = opened;
-      if (value.kind === 'quest_board') boards.push({ id: record.id, visibility: record.visibility, payload: value.payload, handle: opened.handle, record });
-      // One row per campaign; the newest wins
-      else if (value.kind === 'whereabouts' && (!whereabouts || record.updatedAt > whereabouts.at)) whereabouts = { payload: value.payload, handle: opened.handle, at: record.updatedAt };
+      if (opened?.ok && opened.value.kind === 'quest_board') boards.push({ id: record.id, visibility: record.visibility, payload: opened.value.payload, handle: opened.handle, record });
     }),
   );
-  const chosen = whereabouts as { payload: WhereaboutsPayload; handle: ContentHandle } | null;
   boards.sort((a, b) => a.payload.name.localeCompare(b.payload.name));
-  return { boards, whereabouts: chosen?.payload ?? EMPTY_WHEREABOUTS, whereaboutsHandle: chosen?.handle ?? null };
+  return { boards, whereabouts: where.whereabouts };
 }
 
 /** The audience key of a place, for the current whereabouts and parties */
@@ -139,11 +134,6 @@ export async function saveShopShow(
       identity,
     ),
   );
-}
-
-/** DM roles: stores where parties and characters are */
-export async function saveWhereabouts(campaignId: string, whereabouts: WhereaboutsPayload, previous: ContentHandle | null, keys: CampaignKeys, identity: Identity): Promise<void> {
-  await saveWithRetry(() => saveCampaignContent({ campaignId, kind: 'whereabouts', visibility: 'party', payload: whereabouts, ...(previous ? { previous } : { id: uuidV7() }) }, keys, identity));
 }
 
 /**

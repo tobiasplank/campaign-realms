@@ -2,6 +2,7 @@
 /**
  * Layout of the sign-in, registration and recovery pages: a painted scene on
  * the left (a slim strip on top on small screens), the form on the right.
+ * Without a painted scene the page keeps its plain background.
  */
 import Layout from './Layout.astro';
 import Card from '../components/base/Card.astro';
@@ -19,15 +20,18 @@ interface Props {
 }
 
 const { title, subtitle, settingsModal = true } = Astro.props;
-const scene = AUTH_SCENES[Math.floor(Math.random() * AUTH_SCENES.length)];
+const scene = AUTH_SCENES.length > 0 ? AUTH_SCENES[Math.floor(Math.random() * AUTH_SCENES.length)] : null;
 ---
 
 <Layout title={title ? `${title} | ${t('nav.brand')}` : t('nav.brand')} footer={false} settingsModal={settingsModal}>
   <div class="realm-auth">
-    <figure class="realm-auth__scene">
-      <Artwork id={scene} tint eager sizes="(min-width: 64rem) 55vw, 100vw" />
-      <figcaption class="realm-auth__caption">{t(`auth.scenes.${scene}`)}</figcaption>
-    </figure>
+    {scene && (
+      <figure class="realm-auth__scene">
+        {/* The scene covers its column at full height, so a 3:2 picture is 150vh wide when the column is narrower */}
+        <Artwork id={scene} tint eager sizes="(min-width: 64rem) max(55vw, 150vh), 100vw" />
+        <figcaption class="realm-auth__caption">{t(`auth.scenes.${scene}`)}</figcaption>
+      </figure>
+    )}
 
     <div class="realm-auth__side">
       <header class="mb-8 text-center">
@@ -40,7 +44,7 @@ const scene = AUTH_SCENES[Math.floor(Math.random() * AUTH_SCENES.length)];
       </header>
 
       <main class="w-full max-w-md">
-        <Card variant="auth" shape="rounded" padding="lg">
+        <Card shape="rounded" padding="lg" frame="standard">
           <slot />
         </Card>
       </main>

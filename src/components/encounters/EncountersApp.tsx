@@ -23,7 +23,7 @@ import type { Ability } from '../../lib/srd/schema';
 import CharacterLink, { type OwnPlay, type PlayBlock } from './CharacterLink';
 import { loadNpcCombatStats, sheetAttackOptions } from '../../lib/encounters/npcCombat';
 import type { AttackOption, CombatantImage } from '../../lib/encounters/events';
-import { loadCombatantImages, loadNpcPortraits, srdCombatantImage } from '../../lib/encounters/images';
+import { loadCombatantImages, loadCreatureTypes, loadNpcPortraits, srdCombatantImage } from '../../lib/encounters/images';
 import { useCharacterPortraits } from './useCharacterPortraits';
 import { loadStatBlock } from '../../lib/companions/creatures';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
@@ -520,12 +520,17 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
     });
   };
 
+  /** The creature type of an SRD monster or campaign creature */
+  const creatureType = async (source: 'srd' | 'creature', ref: string): Promise<string | null> =>
+    source === 'srd' ? ((await loadStatBlock(ref))?.data.creatureType ?? null) : (sources?.creatures.find((option) => option.ref === ref)?.statBlock?.data.creatureType ?? null);
+
   /** Pictures of monsters and NPCs for the join events (G1); a failure starts the fight without them */
   const imagesFor = async (participants: readonly PreparedParticipant[]): Promise<Map<string, CombatantImage>> => {
     if (!keys) return new Map();
     return loadCombatantImages(participants, {
       srdImage: (slug) => loadStatBlock(slug).then((block) => block?.image ?? null),
       npcPortraits: () => loadNpcPortraits(props.campaignId, keys, identity),
+      creatureType,
     }).catch((err: unknown) => {
       console.error('[encounters] Loading pictures failed:', err);
       return new Map<string, CombatantImage>();
@@ -574,8 +579,9 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
         }),
       ]);
       const built = await buildLaunch(payload.participants, launchContext(surprised, npcStats, images));
-      // Opponents hidden until their first turn join without name and picture (G7)
-      const launch = payload.hideOpponents && !payload.pursuit ? { ...built, ...concealOpponents(built.combatants, built.stats) } : built;
+      // Hidden opponents join without name and picture (G7); with the kind shown players see their creature type
+      const kinds = payload.hideOpponents && payload.hideKind ? await loadCreatureTypes(payload.participants, creatureType) : null;
+      const launch = payload.hideOpponents && !payload.pursuit ? { ...built, ...concealOpponents(built.combatants, built.stats, kinds ? (source) => kinds.get(source) ?? null : undefined) } : built;
       // All events are ready and checked before the encounter exists, so a failure leaves no empty one behind
       const events: OutgoingEvent[] = [{ scope: 'all', event: { t: 'start', title: payload.name } }];
       for (const combatants of joinChunks(launch.combatants)) events.push({ scope: 'all', event: { t: 'join', combatants } });
@@ -858,7 +864,10 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
   const finished = running.loaded?.encounter ? null : (running.loaded?.ended ?? null);
   const endMarks = useEndMarks(finished?.id ?? null);
   // Opponents still hidden when the fight ended stay unknown to players
-  const finishedState = useMemo(() => (finished && running.loaded ? playerView(deriveState(running.loaded.events, running.loaded.authority)) : null), [finished, running.loaded]);
+  const finishedState = useMemo(
+    () => (finished && running.loaded ? playerView(deriveState(running.loaded.events, running.loaded.authority), (type) => (type ? dictionary.encounters.run.unknownKinds[type] : dictionary.encounters.run.unknownCreature)) : null),
+    [finished, running.loaded, dictionary],
+  );
 
   // Players have nothing else on the list page: a running fight takes them to its page (S1)
   const toFight = props.view === 'list' && !!running.loaded?.encounter;

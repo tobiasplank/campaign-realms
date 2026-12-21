@@ -153,7 +153,7 @@ if (!user.isAdmin) {
             />
           ) : campaigns.length === 0 ? (
             <EmptyState
-              art="leer-kampagnen"
+              art="empty-campaigns"
               title={t('dashboard.emptyCampaignsTitle')}
               description={t('dashboard.emptyCampaignsText')}
               primaryAction={{ label: t('dashboard.emptyCreateBtn'), href: '/campaigns/new' }}
@@ -188,7 +188,7 @@ if (!user.isAdmin) {
             />
           ) : characters.length === 0 ? (
             <EmptyState
-              art="leer-charaktere"
+              art="empty-characters"
               title={t('dashboard.emptyCharactersTitle')}
               description={t('dashboard.emptyCharactersText')}
               primaryAction={{ label: t('dashboard.emptyCreateCharacterBtn'), href: '/characters/new' }}

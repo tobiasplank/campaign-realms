@@ -8,7 +8,7 @@ import Icon from './Icon.astro';
 import Action, { type ActionConfig } from './Action.astro';
 import Artwork from './Artwork';
 import type { IconName } from '../../lib/icons/registry.generated';
-import type { ArtId } from '../../lib/art';
+import { artFor, type ArtId } from '../../lib/art';
 
 export type { ActionConfig };
 
@@ -17,7 +17,7 @@ export interface Props {
   description?: string;
   /** Emblem icon; ignored when the "icon" slot is used */
   icon?: IconName;
-  /** A drawing (default artwork "leer-*") in place of the emblem */
+  /** A drawing (default artwork "empty-*") in place of the emblem, once the slot has a painted picture */
   art?: ArtId;
   variant?: 'default' | 'compact' | 'subtle';
   shape?: 'default' | 'rounded' | 'octagon';
@@ -38,6 +38,7 @@ const {
   class: className,
 } = Astro.props;
 
+const painted = art && artFor(art) ? art : null;
 const hasActions = Boolean(primaryAction || secondaryAction || Astro.slots.has('actions'));
 const actionSize = variant === 'compact' ? 'sm' : 'md';
 ---
@@ -50,8 +51,8 @@ const actionSize = variant === 'compact' ? 'sm' : 'md';
     className,
   ]}
 >
-  {art ? (
-    <Artwork id={art} sizes="16rem" className="empty-state__art mb-3" />
+  {painted ? (
+    <Artwork id={painted} sizes="16rem" className="empty-state__art mb-3" brush />
   ) : (
     /* Emblem with an ambient glow behind it */
     <div class="relative empty-state__emblem-wrapper mb-5">

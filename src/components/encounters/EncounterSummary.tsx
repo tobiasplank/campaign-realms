@@ -4,16 +4,17 @@
  * remaining opponents. Loot stays with DM roles until the distribution
  * ("To distribution"); players only learn that it follows.
  */
+import type { CharacterPicture } from './useCharacterPortraits';
 import { useCallback, useMemo, useState } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
-import type { PortraitRef } from '../../lib/rules/srd521/parse';
 import { lobbyEntries } from '../../lib/encounters/lobby';
 import type { Combatant, EncounterState } from '../../lib/encounters/state';
-import { summarize } from '../../lib/encounters/summary';
+import { summarize, summaryPainting } from '../../lib/encounters/summary';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
 import Icon from '../base/Icon';
+import Artwork from '../base/Artwork';
 import CombatantAvatar from './CombatantAvatar';
 
 const MARK_PREFIX = 'realm:encounter-end:';
@@ -62,7 +63,7 @@ interface EncounterSummaryProps {
   lang: string;
   state: EncounterState;
   endedAt: string;
-  portraits: ReadonlyMap<string, PortraitRef>;
+  portraits: ReadonlyMap<string, CharacterPicture>;
   onClose: () => void;
   /** DM roles: opens the distribution with the loot of the defeated opponents */
   onDistribute?: () => void;
@@ -80,6 +81,7 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
   const time = useMemo(() => new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(endedAt)), [lang, endedAt]);
   const heading = summary.result === 'victory' ? t.victory : summary.result === 'defeat' ? t.defeat : t.ended;
   const icon = summary.result === 'victory' ? 'crown' : summary.result === 'defeat' ? 'skull' : 'flag';
+  const painting = summaryPainting(summary);
 
   const opponents = (title: string, list: Combatant[]) => (
     <section className="min-w-0 space-y-2">
@@ -117,6 +119,8 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
         </div>
         <Button variant="ghost" size="sm" icon="close" aria-label={t.close} title={t.close} onClick={onClose} />
       </header>
+
+      {painting && <Artwork id={painting} sizes="(min-width: 48rem) 36rem, 100vw" className="realm-event-art max-w-xl" brush />}
 
       <p className="flex flex-wrap gap-2 text-sm">
         <span className="rounded-md border border-line-subtle bg-surface-sunken px-2.5 py-1 text-fg">{formatMessage(t.rounds, { count: number.format(summary.rounds) })}</span>

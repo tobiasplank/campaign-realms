@@ -99,6 +99,8 @@ export default function StepBasicInfo({ data, update, t, imageLabels, campaignId
         </div>
       </fieldset>
 
+      {/* Only painted banners are offered; the section waits until there is one */}
+      {BANNER_PRESETS.length > 0 && (
       <fieldset className="space-y-2.5">
         <legend className="text-sm font-medium text-fg">{t.fields.bannerPresets}</legend>
         <p className="text-xs text-fg-muted">{t.fields.bannerPresetsHint}</p>
@@ -117,6 +119,7 @@ export default function StepBasicInfo({ data, update, t, imageLabels, campaignId
           ))}
         </div>
       </fieldset>
+      )}
 
       <ImageUploadField
         label={t.fields.thumbnail}

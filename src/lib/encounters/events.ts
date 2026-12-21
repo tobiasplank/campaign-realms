@@ -8,7 +8,7 @@ import { isChase, isLead, isStrainFrom, type ChaseValues, LEAD_MAX, PURSUIT_MOVE
 import { ENCOUNTER_DESCRIPTION_MAX, ENCOUNTER_SIDES, LOOT_MODES, parseCoins, parseLootLines, parseSlides, XP_MAX, type EncounterSide, type LootLine, type LootMode, type Slide } from './prepared';
 import { parseDice, type DiceFormula } from '../play/dice';
 import { TOGGLE_CONDITIONS, type ToggleCondition } from '../play/conditions';
-import { ABILITIES, WEAPON_MASTERIES, type Ability, type WeaponMastery } from '../srd/schema';
+import { ABILITIES, CREATURE_TYPES, WEAPON_MASTERIES, type Ability, type CreatureType, type WeaponMastery } from '../srd/schema';
 import { isObject } from '../validate';
 import { parseImageCrop, type ImageCrop } from '../images/crop';
 import { isSrdImagePath } from '../srd/overrides';
@@ -46,19 +46,29 @@ export interface JoinedCombatant {
   /** The picture every member sees (plan 20261215_plan_encounter_gui.md, G1); player characters use their card instead */
   image?: CombatantImage;
   /**
-   * Hidden until its first turn (G7, a switch of the prepared encounter):
-   * joins without name and picture, which travel in its DM-only stats entry
-   * until `unveil` shows them
+   * Hidden from players (G7, a switch of the prepared encounter): joins
+   * without name and picture, which travel in its DM-only stats entry until
+   * a DM role sends `unveil`; players see it as unknown
    */
   hidden?: true;
+  /**
+   * Hidden opponents whose kind players may know (plan 20261220 phase 8):
+   * the creature type, shown as "Unknown undead" with its fog picture as
+   * `image` (`monster-<type>`, the only picture a hidden combatant carries)
+   */
+  creatureType?: CreatureType;
 }
 
 /**
  * A combatant's picture: an SRD image (path in the `srd-images` bucket with
- * the avatar crop) or an encrypted portrait (NPCs), whose key travels inside
- * the campaign-encrypted event
+ * the avatar crop), an encrypted portrait (NPCs), whose key travels inside
+ * the campaign-encrypted event, or the painted fog picture of its creature
+ * type (`monster-<type>`, plan 20261220 phase 8) for creatures without one
  */
-export type CombatantImage = { srd: string; crop?: ImageCrop } | { portrait: PortraitRef };
+export type CombatantImage = { srd: string; crop?: ImageCrop } | { portrait: PortraitRef } | { art: string };
+
+/** Ids of the creature type pictures */
+const TYPE_ART = /^monster-[a-z]{2,20}$/;
 
 export interface Revealed {
   ac: number;
@@ -87,7 +97,7 @@ export type PublicEvent =
   | { t: 'health'; pid: string; state: HealthState }
   | ({ t: 'reveal'; pid: string } & Revealed)
   | { t: 'hide'; pid: string }
-  /** DM roles show a hidden opponent with its name and picture (G7), at the latest when its first turn starts */
+  /** DM roles show a hidden opponent with its name and picture (G7) */
   | { t: 'unveil'; pid: string; name: string; image?: CombatantImage }
   /** DM roles change a player character's hit points; the owner's browser books it into the sheet (phase P6b) */
   | { t: 'pchp'; pid: string; change: PcHpChange; amount: number; critical?: true; lower?: true }
@@ -142,6 +152,8 @@ export type PublicEvent =
   | { t: 'deathsave'; pid: string; die: number }
   /** A player character gives up the fight, or rejoins it (phase E4) */
   | { t: 'giveup'; pid: string; on: boolean }
+  /** In the lobby, a player's character wants to flee (plan 20261220 phase 8); DM roles may answer with a pursuit */
+  | { t: 'flee'; pid: string; on: boolean }
   /** A standard action other than Attack and Magic (S2); Dodge lasts until the actor's next turn */
   | ActEvent
   /** A free roll from the dice tray in the fight (S3); in `gm` scope a DM role's hidden roll */
@@ -604,15 +616,19 @@ export function parseCombatantImage(value: unknown): CombatantImage | null {
     if (value.crop !== undefined && !crop) return null;
     return { srd: value.srd, ...(crop ? { crop } : {}) };
   }
+  if ('art' in value) return only(value, ['art']) && typeof value.art === 'string' && TYPE_ART.test(value.art) ? { art: value.art } : null;
   if (!only(value, ['portrait'])) return null;
   const portrait = parsePortraitRef(value.portrait);
   return portrait ? { portrait } : null;
 }
 
 function parseCombatant(value: unknown): JoinedCombatant | null {
-  if (!isObject(value) || !only(value, ['pid', 'name', 'side', 'kind', 'characterId', 'surprised', 'image', 'hidden'])) return null;
-  const { pid, name, side, kind, characterId, surprised, hidden } = value;
-  if (hidden !== undefined && (hidden !== true || kind === 'pc' || name !== '' || value.image !== undefined)) return null;
+  if (!isObject(value) || !only(value, ['pid', 'name', 'side', 'kind', 'characterId', 'surprised', 'image', 'hidden', 'creatureType'])) return null;
+  const { pid, name, side, kind, characterId, surprised, hidden, creatureType } = value;
+  if (hidden !== undefined && (hidden !== true || kind === 'pc' || name !== '')) return null;
+  // Only hidden opponents carry a creature type, and then at most its own fog picture
+  if (creatureType !== undefined && (!hidden || !(CREATURE_TYPES as readonly unknown[]).includes(creatureType))) return null;
+  if (hidden && value.image !== undefined && (!isObject(value.image) || value.image.art !== `monster-${String(creatureType)}`)) return null;
   if (!isPid(pid) || (!hidden && !isText(name, COMBATANT_NAME_MAX))) return null;
   if (!(ENCOUNTER_SIDES as readonly unknown[]).includes(side) || !(COMBATANT_KINDS as readonly unknown[]).includes(kind)) return null;
   if (characterId !== undefined && (kind !== 'pc' || typeof characterId !== 'string' || !UUID.test(characterId))) return null;
@@ -629,6 +645,7 @@ function parseCombatant(value: unknown): JoinedCombatant | null {
     ...(surprised ? { surprised: true } : {}),
     ...(image ? { image } : {}),
     ...(hidden ? { hidden: true as const } : {}),
+    ...(creatureType !== undefined ? { creatureType: creatureType as CreatureType } : {}),
   };
 }
 
@@ -1057,6 +1074,8 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
       return only(value, ['t']) ? { t: 'chaseoff' } : null;
     case 'giveup':
       return only(value, ['t', 'pid', 'on']) && isPid(value.pid) && typeof value.on === 'boolean' ? { t: 'giveup', pid: value.pid, on: value.on } : null;
+    case 'flee':
+      return only(value, ['t', 'pid', 'on']) && isPid(value.pid) && typeof value.on === 'boolean' ? { t: 'flee', pid: value.pid, on: value.on } : null;
     case 'end':
       if (!only(value, ['t', 'result', 'xp'])) return null;
       if (value.result !== undefined && !(ENCOUNTER_RESULTS as readonly unknown[]).includes(value.result)) return null;

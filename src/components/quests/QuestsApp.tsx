@@ -27,7 +27,7 @@ import CoinPurse from '../campaign/currency/CoinPurse';
 import { formatPurse } from '../campaign/currency/labels';
 import QuestEditor, { type QuestDraft } from './QuestEditor';
 import QuestScroll from './QuestScroll';
-import QuestHome, { BoardPage, type HomeBoard, type ShopLink, type WhereaboutsLine } from './QuestHome';
+import QuestHome, { BoardPage, type HomeBoard, type ShopLink } from './QuestHome';
 import PlacesManager, { placePath } from './PlacesManager';
 import { BoardDialog, NEW_BOARD, boardDraftOf, type BoardDraft } from './BoardForm';
 import { paperLabels, questPaperContent, veiledPaperContent, type PaperEntry, type PaperScope } from './QuestBoards';
@@ -58,7 +58,8 @@ import { createRulesContent, type ContentSource } from '../../lib/rules/srd521/c
 import { localize } from '../../lib/srd/content';
 import { formatGameDate } from '../../lib/calendar';
 import { parseWorldRef, worldPath } from '../../lib/world';
-import { EMPTY_WHEREABOUTS, placeOfCharacter, questBoardOf } from '../../lib/quests/board';
+import { questBoardOf } from '../../lib/quests/board';
+import { EMPTY_WHEREABOUTS, placeOfCharacter } from '../../lib/world/whereabouts';
 import { deleteBoard, loadPlaces, placeKeys, type Places } from '../../lib/quests/places';
 import { loadShops, type OpenShop } from '../../lib/shops';
 import { useRealtime } from '../../lib/realtime/useRealtime';
@@ -608,19 +609,16 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     const boards = stored
       .map((board) => makeBoard(board.id, board.payload.name, board.payload.worldId, board.payload.show))
       .sort((x, y) => Number(y.here) - Number(x.here) || Number(x.show === 'hidden') - Number(y.show === 'hidden'));
-    // Who is where: the reader's party or character, for DM roles every party
-    const lines: WhereaboutsLine[] = [];
-    const membersOf = (partyId: string) => memberships.filter((row) => row.partyId === partyId && row.status === 'active').map((row) => characterNameMap.get(row.characterId) ?? '?');
+    // Whose bag it is: the reader's party, or the character without one
+    const owners = [
+      ...new Set(
+        ownCharacters.map((character) => {
+          const party = memberships.find((row) => row.characterId === character.id && row.status === 'active')?.partyId;
+          return party ? (partyNames.get(party) ?? t.unknown) : character.name;
+        }),
+      ),
+    ];
     const placeName = (id: string | null | undefined) => (id ? (graph?.byId.get(id)?.payload.title ?? null) : null);
-    if (isDm) {
-      for (const party of context.parties) lines.push({ id: party.id, name: party.name, members: membersOf(party.id), place: placeName(whereabouts.parties[party.id]) });
-    } else {
-      for (const character of ownCharacters) {
-        const party = memberships.find((row) => row.characterId === character.id && row.status === 'active')?.partyId;
-        if (party && !lines.some((line) => line.id === party)) lines.push({ id: party, name: partyNames.get(party) ?? t.unknown, members: membersOf(party), place: placeName(placeOfCharacter(character.id, whereabouts, memberships)) });
-        else if (!party) lines.push({ id: character.id, name: character.name, members: [character.name], place: placeName(placeOfCharacter(character.id, whereabouts, memberships)) });
-      }
-    }
     const shopLinks: ShopLink[] = shops
       .filter((shop) => shop.payload.worldId !== null && here.has(shop.payload.worldId) && (isDm || shop.payload.open))
       .map((shop) => ({ id: shop.id, name: shop.payload.name, detail: placePath(graph, shop.payload.worldId) ?? '', href: props.shopsHref ? `${props.shopsHref}?shop=${shop.id}` : null }));
@@ -629,10 +627,9 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     const looseVeils = veilBoard === null ? book.veiled.map((veil) => ({ id: veil.id, content: veiledPaperContent(veil, b), label: t.veiledQuest, onOpen: () => select(veil.questId) })) : [];
     return {
       bag: [...bag.map(entry), ...looseVeils],
-      bagTitle: lines.length === 1 && !isDm ? formatMessage(b.bagOf, { name: lines[0].name }) : b.bag,
+      bagTitle: owners.length === 1 && !isDm ? formatMessage(b.bagOf, { name: owners[0] }) : b.bag,
       boards,
       finished: finished.map(entry),
-      lines,
       shops: shopLinks,
       shopsTitle: firstPlace && new Set(readerPlaces).size === 1 ? formatMessage(b.shopsAt, { place: firstPlace }) : b.shopsNear,
       summary: isDm
@@ -746,7 +743,6 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
         {route.view === 'manage' && isDm && places && keys ? (
           <PlacesManager
             campaignId={props.campaignId}
-            lang={props.lang}
             dictionary={dictionary}
             keys={keys}
             identity={identity}
@@ -776,7 +772,6 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
             labels={labels}
             isDm={isDm}
             summary={overview.summary}
-            whereabouts={overview.lines}
             bagTitle={overview.bagTitle}
             bag={overview.bag}
             finished={overview.finished.length}
@@ -842,7 +837,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
         {managing && settings && <CategoryManager settings={settings} t={t} categoryName={categoryName} busy={busy} onSave={(next) => void saveCategories(next)} onCancel={() => setManaging(false)} />}
         {groups.length === 0 ? (
           quests.length === 0 && (book?.veiled.length ?? 0) === 0 ? (
-            <EmptyArt art="leer-quests">{isDm ? t.emptyDm : t.empty}</EmptyArt>
+            <EmptyArt art="empty-quests">{isDm ? t.emptyDm : t.empty}</EmptyArt>
           ) : (
             <p className="rounded-lg border border-line-subtle bg-surface p-4 text-sm text-fg-muted">{t.noMatches}</p>
           )

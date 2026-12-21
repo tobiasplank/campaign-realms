@@ -345,7 +345,7 @@ function View({
 
   const body = (session: PlaySessionValue | null) => {
     const portrait = (
-      <PortraitImage portrait={opened.card?.portrait ?? null} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="w-24 h-24 shrink-0" />
+      <PortraitImage portrait={opened.card?.portrait ?? null} art={opened.card?.art} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="w-24 h-24 shrink-0" />
     );
     const head = (parts?: { vitals?: ReactNode; conditions?: ReactNode }) => (
       <CharacterHeader
@@ -459,7 +459,7 @@ function View({
               companionEdit={companionEdit}
               spellbookEdit={spellbookEdit}
               inventory={inventory}
-              portrait={<PortraitImage portrait={opened.card?.portrait ?? null} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="realm-doll__image" tall />}
+              portrait={<PortraitImage portrait={opened.card?.portrait ?? null} art={opened.card?.art} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="realm-doll__image" tall />}
               head={head}
               afterHead={notices}
             />

@@ -26,6 +26,7 @@ import { sheetContextOf } from '../../lib/items/carried';
 import { resolveBuild } from '../../lib/rules/srd521/choices';
 import { restSwapSlots, withRestChoices } from '../../lib/rules/srd521/restChoices';
 import type { RestKind } from '../../lib/srd/schema';
+import { dailyNeeds } from '../../lib/items/load';
 import { emptyPlayState, heal, isDead, isDying, keepCompanions, normalizePlayState, parsePlayState, playLimits, setCondition, setExhaustion, withoutOwnXp, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
 import { localize } from '../../lib/srd/content';
 import { rerollChoices, spendReroll } from '../../lib/play/rerolls';
@@ -347,6 +348,7 @@ export function PlayableSheet({
             onLongRest={restSwaps.long ? () => openRest('long') : undefined}
             onShortRest={restSwaps.short ? () => openRest('short') : undefined}
             correctsDeath={session.correctsDeath}
+            dayNeeds={{ ...dailyNeeds(sheet.size), conSave: sheet.abilities.con.save }}
             stats={(potion, rests) => <CoreStats sheet={sheet} labels={labels} dictionary={dictionary} roller={roller} speed={speed} potion={potion} after={rests} />}
           />
         );

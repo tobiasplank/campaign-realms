@@ -6,6 +6,7 @@
  * participants. Players roll the initiative of their own characters and end
  * their own turn. Players never see monster values unless revealed.
  */
+import type { CharacterPicture } from './useCharacterPortraits';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
@@ -42,7 +43,6 @@ import type { FeatureAction } from '../../lib/encounters/features';
 import type { Ability } from '../../lib/srd/schema';
 import CombatantStatus from './CombatantStatus';
 import CombatantAvatar from './CombatantAvatar';
-import type { PortraitRef } from '../../lib/rules/srd521/parse';
 import CombatantResources, { resourceName } from './CombatantResources';
 import { rollD20 } from '../../lib/play/dice';
 import ConcentrationBack from './ConcentrationBack';
@@ -106,7 +106,7 @@ interface EncounterRunProps {
   /** Own characters whose play state can't be written here, with the reason (S0, B4) */
   blockedPlay: ReadonlyMap<string, PlayBlock>;
   /** Card portraits of player characters (G1) */
-  portraits: ReadonlyMap<string, PortraitRef>;
+  portraits: ReadonlyMap<string, CharacterPicture>;
   /** DM roles: finds the picture of a monster or NPC again after it was hidden (G1) */
   pictureFor?: (item: Combatant) => Promise<CombatantImage | null>;
   /** DM roles: the panel that adds participants */
@@ -131,8 +131,8 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
   const t = dictionary.encounters.run;
   const sides = dictionary.encounters.sides;
   const full = useMemo(() => deriveState(loaded.events, loaded.authority), [loaded]);
-  /** Players don't see opponents hidden until their first turn (G7); turns still follow the full order */
-  const state = useMemo(() => (isDm ? full : playerView(full)), [full, isDm]);
+  /** Players see hidden opponents only as unknown, or with their creature type (G7, phase 8) */
+  const state = useMemo(() => (isDm ? full : playerView(full, (type) => (type ? t.unknownKinds[type] : t.unknownCreature))), [full, isDm, t]);
   /** Attacks per Attack action of the characters whose sheets the reader holds (Extra Attack, G4) */
   const attackCounts = useMemo(() => new Map([...pcSheets].map(([id, derived]) => [id, attacksPerAction(derived.sheet)])), [pcSheets]);
   const next = nextTurn(full);
@@ -245,28 +245,12 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
     }
   };
 
-  /** A hidden opponent shows up as its first turn starts (G7) */
-  const unveilFirst = (pid: string): OutgoingEvent[] => {
+  /** DM roles reveal a hidden opponent whenever they like (G7, phase 8) */
+  const unveil = (pid: string): OutgoingEvent[] => {
     const event = isDm ? unveilEvent(full, pid) : null;
     return event ? [{ scope: 'all', event }] : [];
   };
-  const advance = () => next && void send('turn', [...unveilFirst(next.pid), { scope: 'all', event: { t: 'turn', pid: next.pid, round: next.round } }]);
-  // A player's "End my turn" can hand the turn to a hidden opponent: a DM browser unveils it
-  const unveiling = useRef(new Set<string>());
-  const hiddenTurn = isDm && full.turn && full.combatants.some((item) => item.pid === full.turn && item.hidden) ? full.turn : null;
-  useEffect(() => {
-    if (!hiddenTurn || unveiling.current.has(hiddenTurn)) return;
-    const events = unveilFirst(hiddenTurn);
-    if (events.length === 0) return;
-    unveiling.current.add(hiddenTurn);
-    void appendEvents(campaignId, loaded.encounter.id, keys, events)
-      .then(onChanged)
-      .catch((err: unknown) => {
-        unveiling.current.delete(hiddenTurn);
-        console.error('[encounters] Unveiling failed:', err);
-      });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per hidden turn; the events come from the state of that moment
-  }, [hiddenTurn]);
+  const advance = () => next && void send('turn', [{ scope: 'all', event: { t: 'turn', pid: next.pid, round: next.round } }]);
   const rollMissing = () =>
     missing.length > 0 &&
     void send('missing', [{ scope: 'all', event: { t: 'inits', rolls: missing.map((item) => ({ pid: item.pid, ...rollInitiative(sheetMod(item) ?? item.initMod, item.surprised) })) } }]);
@@ -689,8 +673,8 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
                 {item.revealed ? t.hideValues : t.revealValues}
               </Button>
             )}
-            {correcting && item.hidden && (
-              <Button size="sm" variant="ghost" icon="eye" busy={busy === `unveil:${item.pid}`} disabled={busy !== null} onClick={() => void send(`unveil:${item.pid}`, unveilFirst(item.pid))}>
+            {item.hidden && (
+              <Button size="sm" variant="secondary" icon="eye" busy={busy === `unveil:${item.pid}`} disabled={busy !== null} onClick={() => void send(`unveil:${item.pid}`, unveil(item.pid))}>
                 {t.unveilNow}
               </Button>
             )}
@@ -994,7 +978,11 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
       )}
 
       {lobby && (
-        <EncounterLobby dictionary={dictionary} state={state} isDm={isDm} mine={mine} portraits={portraits} busy={busy} onReady={readyOwn} onRollMissing={rollMissing} onStart={advance} />
+        <EncounterLobby dictionary={dictionary} state={state} isDm={isDm} mine={mine} portraits={portraits} busy={busy} onReady={readyOwn} onRollMissing={rollMissing} onStart={advance} onUnveil={(pids) => void send(`unveil:${pids[0] ?? ''}`, pids.flatMap(unveil))}
+          onFlee={(on) => void send('flee', state.combatants.filter((item) => item.kind === 'pc' && mine(item)).map((item) => ({ scope: 'all', event: { t: 'flee', pid: item.pid, on } })))}
+          onPursue={() => setPursuing('players')}
+          lang={lang}
+        />
       )}
 
       {!lobby && !chasing && state.combatants.length > 1 && (

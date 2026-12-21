@@ -19,7 +19,7 @@ import { useSecretPassages } from '../mentions/SecretPassages';
 import RewardFields, { rewardState, toReward, type RewardState } from './RewardFields';
 import PaperFields, { DIRECT, type PaperValue } from './PaperFields';
 import { BoardDialog } from './BoardForm';
-import type { WhereaboutsPayload } from '../../lib/quests/board';
+import type { WhereaboutsPayload } from '../../lib/world/whereabouts';
 import { audienceLabel } from '../../lib/wiki/audience';
 import type { FragmentDraft } from '../../lib/textFragments';
 import type { QuestContext } from './QuestsApp';

@@ -27,6 +27,7 @@ import Button from '../../base/Button';
 import Icon, { type IconName } from '../../base/Icon';
 import UserAvatar from '../../base/UserAvatar';
 import { usePortraitUrl } from '../../character/usePortraitUrl';
+import { artThumbUrl, portraitArt } from '../../../lib/art';
 import type { PortraitRef } from '../../../lib/rules/srd521/parse';
 import IdentityGate from '../../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../../i18n';
@@ -215,6 +216,8 @@ function ReadinessZone({ dictionary, lines, own, members, records, cards, campai
   const nameOf = (id: string) => memberOf(id)?.name || dictionary.campaignLogs.someone;
   const ready = lines.filter((line) => line.ready).length;
   const waiting = lines.filter((line) => !line.ready);
+  // Presence shows on the avatar's badge, so the collapsed list keeps only lines with something to fix besides it
+  const toFix = waiting.filter((line) => !line.character || line.character.issues.length > 0);
   const shown = lines.find((line) => line.userId === selected) ?? null;
   // Compact by default (plan 20261219_plan_ui_feedback_round.md, 2.3): one avatar per player with a status ring,
   // one line per open point; the fix texts open with the player's avatar.
@@ -240,9 +243,11 @@ function ReadinessZone({ dictionary, lines, own, members, records, cards, campai
               name={nameOf(line.userId)}
               characterLabel={line.character ? characterName(line.character.id) : t.noCharacter}
               portrait={line.character ? (cards.get(line.character.id)?.portrait ?? null) : null}
+              art={line.character ? cards.get(line.character.id)?.art : undefined}
               selected={selected === line.userId}
               onSelect={() => setSelected(selected === line.userId ? null : line.userId)}
               t={t}
+              when={when}
             />
           </li>
         ))}
@@ -255,13 +260,13 @@ function ReadinessZone({ dictionary, lines, own, members, records, cards, campai
           <Icon name="check" />
           {t.allReady}
         </p>
-      ) : (
+      ) : toFix.length === 0 ? null : (
         <ul className="space-y-1">
-          {waiting.map((line) => {
+          {toFix.map((line) => {
             const character = line.character;
             const issue = character?.issues[0];
             const publicId = character ? publicIdOf(character.id) : null;
-            const text = !character ? t.noCharacter : issue ? formatMessage(t.issues[issue], { character: characterName(character.id) }) : t.offline;
+            const text = !character || !issue ? t.noCharacter : formatMessage(t.issues[issue], { character: characterName(character.id) });
             const more = (character?.issues.length ?? 0) - 1;
             return (
               <li key={line.userId} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
@@ -289,19 +294,23 @@ function ReadinessZone({ dictionary, lines, own, members, records, cards, campai
 }
 
 /** One player in the readiness row: profile picture with status ring, character badge, name */
-function ReadinessAvatar({ line, member, name, characterLabel, portrait, selected, onSelect, t }: {
+function ReadinessAvatar({ line, member, name, characterLabel, portrait, art, selected, onSelect, t, when }: {
   line: PlayerReadiness;
   member: CampaignPlayer | undefined;
   name: string;
   characterLabel: string;
   portrait: PortraitRef | null;
+  art?: string;
   selected: boolean;
   onSelect: () => void;
   t: TranslationDictionary['campaignDashboard']['readiness'];
+  when: (iso: string) => string;
 }) {
   const portraitUrl = usePortraitUrl(portrait);
+  const painted = portrait ? null : portraitArt(art);
   const ring = line.ready ? 'success' : 'warning';
-  const status = line.ready ? t.ready : t.notReady;
+  const presence = presenceText(line, t, when);
+  const status = `${line.ready ? t.ready : t.notReady}, ${presence}`;
   return (
     <button
       type="button"
@@ -310,11 +319,25 @@ function ReadinessAvatar({ line, member, name, characterLabel, portrait, selecte
       aria-label={formatMessage(t.showDetails, { name, status })}
       className={`flex w-24 flex-col items-center gap-1.5 rounded-xl p-1.5 text-center transition-colors hover:bg-surface-hover ${selected ? 'bg-surface-hover' : ''}`}
     >
-      <UserAvatar src={member?.avatarUrl} name={name} size="md" ring={ring} characterSrc={portraitUrl} online={line.online === true} />
+      <UserAvatar
+        src={member?.avatarUrl}
+        name={name}
+        size="md"
+        ring={ring}
+        characterSrc={portraitUrl ?? (painted ? artThumbUrl(painted) : null)}
+        presence={line.online ? 'online' : 'offline'}
+        presenceLabel={presence}
+      />
       <span className="w-full truncate text-2xs font-semibold text-fg">{name}</span>
       <span className="-mt-1 w-full truncate text-2xs text-fg-muted">{characterLabel}</span>
     </button>
   );
+}
+
+/** Online, last seen or never seen: the presence badge's text */
+function presenceText(line: PlayerReadiness, t: TranslationDictionary['campaignDashboard']['readiness'], when: (iso: string) => string): string {
+  if (line.online) return t.online;
+  return line.lastSeen ? formatMessage(t.lastSeen, { time: when(line.lastSeen) }) : t.neverSeen;
 }
 
 /** What is open for one player and how it gets fixed */
@@ -335,7 +358,7 @@ function ReadinessDetails({ line, name, t, when, characterName, publicIdOf, camp
         <span className="font-semibold">{name}</span>
         <span className={`inline-flex items-center gap-1 text-2xs ${line.online ? 'text-success' : 'text-fg-muted'}`}>
           <Icon name="circle" />
-          {line.online ? t.online : line.lastSeen ? formatMessage(t.lastSeen, { time: when(line.lastSeen) }) : t.neverSeen}
+          {presenceText(line, t, when)}
         </span>
         {line.ready && <span className="text-2xs font-semibold text-success">{t.ready}</span>}
       </p>

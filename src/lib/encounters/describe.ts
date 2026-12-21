@@ -8,6 +8,8 @@ import { formatMessage } from '../ui/format';
 import { rolledTotal, type EncounterEvent, type PublicEvent } from './events';
 import { deriveState, type Authority } from './state';
 import { symbolOf, type LogSymbol } from './fightLog';
+import { unknownNames } from './conceal';
+import type { CreatureType } from '../srd/schema';
 
 /** The symbol of a line: an action's log symbol or a step of the fight */
 export type LineSymbol = LogSymbol | 'start' | 'end' | 'join' | 'leave' | 'initiative' | 'turn' | 'damage' | 'concentration' | 'death' | 'chase' | 'info';
@@ -40,6 +42,7 @@ export function describeEncounter(
   conditions: Record<string, string> = {},
   abilities: Record<string, string> = {},
   actions: Record<string, { name: string }> = {},
+  unknown?: (creatureType: CreatureType | null) => string,
 ): EventLine[] {
   const derived = deriveState(events, authority);
   const accepted = new Set(derived.accepted);
@@ -48,14 +51,16 @@ export function describeEncounter(
   const names = new Map<string, string>();
   for (const entry of events) if (entry.scope === 'all' && entry.event.t === 'join') for (const item of entry.event.combatants) names.set(item.pid, item.name);
   const name = (pid: string) => names.get(pid) || t.someone;
-  // Opponents hidden until their first turn (G7) stay out of the lines until they are unveiled
+  // Hidden opponents (G7) show under unknown names; without `unknown` they stay out of the lines until unveiled
+  const hiddenJoins = events.flatMap((entry) => (entry.scope === 'all' && entry.event.t === 'join' ? entry.event.combatants.filter((item) => item.hidden) : []));
+  if (unknown) for (const [pid, label] of unknownNames(hiddenJoins, unknown)) names.set(pid, label);
   const concealed = new Set<string>();
   const lines: EventLine[] = [];
   let shownRound = 0;
   for (const entry of [...events].sort((a, b) => a.seq - b.seq)) {
     if (entry.scope !== 'all' || !accepted.has(entry.seq)) continue;
     const event = entry.event as PublicEvent;
-    if (event.t === 'join') for (const item of event.combatants) if (item.hidden) concealed.add(item.pid);
+    if (event.t === 'join' && !unknown) for (const item of event.combatants) if (item.hidden) concealed.add(item.pid);
     if (event.t === 'unveil') {
       concealed.delete(event.pid);
       names.set(event.pid, event.name);
@@ -116,6 +121,7 @@ export function describeEncounter(
       case 'roll':
         return action('roll', event.pid, undefined, { value: String(rolledTotal(event.roll)), tone: 'neutral' });
       case 'giveup':
+      case 'flee':
         return action('info', event.pid);
       case 'resolve': {
         const record = recordOf(event.attack, event.target);
@@ -156,8 +162,8 @@ export function describeEncounter(
       case 'start':
         return formatMessage(t.start, { title: event.title });
       case 'join': {
-        const shown = event.combatants.filter((item) => !item.hidden);
-        return shown.length > 0 ? formatMessage(t.join, { names: shown.map((item) => item.name).join(', ') }) : null;
+        const shown = event.combatants.filter((item) => !item.hidden || unknown);
+        return shown.length > 0 ? formatMessage(t.join, { names: shown.map((item) => name(item.pid)).join(', ') }) : null;
       }
       case 'unveil':
         return formatMessage(t.unveil, { name: event.name });
@@ -211,6 +217,8 @@ export function describeEncounter(
       }
       case 'giveup':
         return formatMessage(event.on ? t.gaveUp : t.fightsOn, { name: name(event.pid) });
+      case 'flee':
+        return formatMessage(event.on ? t.flees : t.staysToFight, { name: name(event.pid) });
       case 'resolve': {
         const record = recordOf(event.attack, event.target);
         if (!record) return null;

@@ -30,6 +30,7 @@ export interface OverviewCharacter {
   ownerId: string;
   ownerName: string;
   portrait: PortraitRef | null;
+  art?: string;
   /** Parked in reserve by its owner (a DM role) for a later player */
   reserve?: true;
   /** Complete and not waiting for re-encryption: its owner may hand it over or park it */
@@ -222,7 +223,7 @@ export default function CharacterOverview({ characters: all, without, onManageMe
           {characters.map((character) => (
             <li key={character.id} className="rounded-xl border border-line realm-surface p-4 space-y-3">
               <div className="flex items-start gap-3">
-                <PortraitImage portrait={character.portrait} alt={nameOf(character)} className="w-14 h-14 shrink-0" />
+                <PortraitImage portrait={character.portrait} art={character.art} alt={nameOf(character)} className="w-14 h-14 shrink-0" />
                 <div className="min-w-0 flex-1 space-y-0.5">
                   <p className="flex min-w-0 flex-wrap items-center gap-x-2 font-semibold text-fg">
                     <span className="truncate">{nameOf(character)}</span>

@@ -181,6 +181,21 @@ export default function EncounterWizard(props: EncounterWizardProps) {
           />
           {current.pursuit && <PursuitFields dictionary={dictionary} value={current.pursuit} onChange={(pursuit) => set({ pursuit })} />}
           {!current.pursuit && <Toggle checked={current.hideOpponents} onChange={(hideOpponents) => set({ hideOpponents })} label={w.hideOpponents} description={w.hideOpponentsHint} />}
+          {!current.pursuit && current.hideOpponents && (
+            <div className="space-y-2">
+              <p className="text-sm font-semibold text-fg">{w.hideKind}</p>
+              <SegmentedControl
+                label={w.hideKind}
+                value={current.hideKind ? 'type' : 'none'}
+                options={[
+                  { value: 'type', label: w.hideKindType },
+                  { value: 'none', label: w.hideKindNone },
+                ]}
+                onChange={(kind) => set({ hideKind: kind === 'type' })}
+              />
+              {current.hideKind && <p className="text-xs text-fg-muted">{w.hideKindHint}</p>}
+            </div>
+          )}
         </div>
         <ParticipantBoard
           dictionary={dictionary}

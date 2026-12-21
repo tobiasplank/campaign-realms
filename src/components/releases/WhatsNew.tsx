@@ -7,7 +7,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import Artwork from '../base/Artwork';
-import { ART } from '../../lib/art';
+import { artFor } from '../../lib/art';
 import Button from '../base/Button';
 import Dialog from '../base/Dialog';
 import { getTranslations, type Locale } from '../../i18n';
@@ -92,12 +92,15 @@ export default function WhatsNew({ lang, autoOpen, pending }: Props) {
   if (!data) return null;
   const slides = data.slides;
   const slide = slides[index];
+  /** Drawings of empty states keep their whole picture; scenes, banners and screenshots fill the box */
+  const contain = !!slide?.art && artFor(slide.art)?.kind === 'empty';
   const last = index >= slides.length - 1;
 
   return (
     <Dialog
       open
       size="lg"
+      frame
       title={t.title}
       closeLabel={t.close}
       onClose={close}
@@ -125,13 +128,12 @@ export default function WhatsNew({ lang, autoOpen, pending }: Props) {
     >
       {slide ? (
         <div className="space-y-4">
-          {(slide.art || slide.image) && (
-            <div className="realm-frame realm-frame--standard rounded-xl">
-              {/* Drawings of empty states keep their whole picture; scenes, banners and screenshots fill the frame */}
-              <div className="realm-whats-new__media" data-fit={slide.art && ART[slide.art].kind === 'empty' ? 'contain' : undefined}>
-                {slide.art && <Artwork id={slide.art} tint eager sizes="(min-width: 48rem) 44rem, 100vw" />}
-                {slide.image && <img src={slide.image} alt={slide.alt ?? ''} loading="eager" decoding="async" />}
-              </div>
+          {((slide.art && artFor(slide.art)) || slide.image) && (
+            // The dialog carries the frame
+            <div className="realm-whats-new__media" data-fit={contain ? 'contain' : undefined}>
+              {/* Drawings of empty states run out through their brush edge and keep their own colours */}
+              {slide.art && <Artwork id={slide.art} tint={!contain} brush={contain} eager sizes="(min-width: 48rem) 44rem, 100vw" />}
+              {slide.image && <img src={slide.image} alt={slide.alt ?? ''} loading="eager" decoding="async" />}
             </div>
           )}
           <div aria-live="polite" className="space-y-2">

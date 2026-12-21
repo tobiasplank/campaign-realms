@@ -12,6 +12,8 @@ import Icon from '../../base/Icon';
 import Button from '../../base/Button';
 import NumberStepper from '../../base/NumberStepper';
 import OptionCard from '../../base/OptionCard';
+import Artwork from '../../base/Artwork';
+import { entryArt, portraitArt, speciesPortraits } from '../../../lib/art';
 import { WizardSearchHit } from '../../base/wizard/WizardSearch';
 import RulesText from '../../base/RulesText';
 import SegmentedControl from '../../base/SegmentedControl';
@@ -32,6 +34,9 @@ import {
 import { isLevelOrderConsistent } from '../../../lib/rules/srd521/levelOrder';
 import type { CharacterBuild, ChoiceSlot, HitPointMethod, Issue, MulticlassLevel, SpellcastingInfo } from '../../../lib/rules/srd521/types';
 import ChoiceSlots from './ChoiceSlots';
+import { PortraitFileInput, PortraitImage, PortraitTools } from './StepDetails';
+import { usePortraitUpload } from './usePortraitUpload';
+import PortraitGallery from './PortraitGallery';
 import type { StepProps } from './types';
 import { useRollStream } from '../../play/RollStream';
 import { diceFormula } from '../../../lib/campaign/rollStream';
@@ -170,6 +175,7 @@ export function StepClass(props: StepClassProps) {
           const data = entry.data;
           const primary = data.primaryAbilities.abilities.map(labels.ability).join(data.primaryAbilities.mode === 'any' ? ' / ' : ', ');
           const saves = data.savingThrows.map(labels.ability).join(', ');
+          const art = entryArt('class', entry.ref);
           return (
             <WizardSearchHit key={entry.ref} texts={[...Object.values(entry.name), primary, saves]}>
               <OptionCard
@@ -179,6 +185,7 @@ export function StepClass(props: StepClassProps) {
                 hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
                 badge={formatMessage(t.classStep.hitDie, { die: data.hitDie })}
                 description={formatMessage(t.classStep.primary, { abilities: primary })}
+                media={art ? <Artwork id={art} sizes="4.5rem" /> : undefined}
               >
                 <span className="block text-2xs text-fg-faint">{formatMessage(t.classStep.saves, { abilities: saves })}</span>
               </OptionCard>
@@ -504,16 +511,29 @@ export function StepSpecies(props: StepProps) {
   const { data, update, content, resolved, labels, t } = props;
   const select = (ref: string) => {
     if (ref === data.build.species) return;
-    update({ build: { ...data.build, species: ref, choices: withoutChoices(data.build, 'species.') } });
+    // A painted portrait of the former species goes with it; one taken from another species in the gallery stays
+    const former = data.build.species ? speciesPortraits(data.build.species) : [];
+    const keep = data.art && (!former.some((id) => id === data.art) || speciesPortraits(ref).some((id) => id === data.art));
+    const art = keep ? data.art : undefined;
+    update({ build: { ...data.build, species: ref, choices: withoutChoices(data.build, 'species.') }, art });
   };
   const slots = resolved.slots.filter((slot) => slot.source === 'species');
+  const portraits = data.build.species ? speciesPortraits(data.build.species) : [];
+  const upload = usePortraitUpload(data, update, t.detailsStep);
+  const [gallery, setGallery] = useState(false);
+  const choosePainted = (id: string) => (data.portrait ? upload.remove(id) : update({ art: id }));
+  // A painted portrait of another species, chosen in the gallery, shows as its own choice
+  const foreign = !data.portrait && data.art && !portraits.some((id) => id === data.art) ? portraitArt(data.art) : null;
   return (
     <div className="space-y-6">
       <WizardStepHeader title={t.speciesStep.title} description={t.speciesStep.text} />
       <div role="radiogroup" aria-label={t.speciesStep.title} className="grid gap-3 sm:grid-cols-2">
-        {content.list('species').map((entry) => (
+        {content.list('species').map((entry) => {
+          const art = entryArt('species', entry.ref);
+          return (
           <WizardSearchHit key={entry.ref} texts={Object.values(entry.name)}>
             <OptionCard
+              media={art ? <Artwork id={art} sizes="4.5rem" /> : undefined}
               title={labels.text(entry.name)}
               checked={data.build.species === entry.ref}
               onSelect={() => select(entry.ref)}
@@ -528,8 +548,84 @@ export function StepSpecies(props: StepProps) {
                 .join(' · ')}
             />
           </WizardSearchHit>
-        ))}
+          );
+        })}
       </div>
+      {data.build.species && (
+        <div className="space-y-3 pt-2 border-t border-line-subtle">
+          <h3 className="font-serif font-bold text-heading">{t.speciesStep.portraitTitle}</h3>
+          <p className="text-xs text-fg-muted">{t.speciesStep.portraitText}</p>
+          <div role="radiogroup" aria-label={t.speciesStep.portraitTitle} className="realm-portrait-choices">
+            {portraits.map((id, index) => {
+              const checked = !data.portrait && data.art === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="radio"
+                  aria-checked={checked}
+                  aria-label={formatMessage(t.speciesStep.portraitOption, { number: index + 1 })}
+                  className="realm-portrait-choice"
+                  onClick={() => choosePainted(id)}
+                >
+                  <Artwork id={id} sizes="8rem" />
+                  {checked && <Icon name="check" className="realm-portrait-choice__mark" />}
+                </button>
+              );
+            })}
+            {foreign && (
+              <button type="button" role="radio" aria-checked aria-label={t.speciesStep.portraitChosen} className="realm-portrait-choice">
+                <Artwork id={foreign} sizes="8rem" />
+                <Icon name="check" className="realm-portrait-choice__mark" />
+              </button>
+            )}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={data.portrait !== null}
+              aria-label={data.portrait ? t.detailsStep.portraitChoose : undefined}
+              className="realm-portrait-choice realm-portrait-choice--icon"
+              onClick={upload.open}
+              disabled={upload.uploading}
+            >
+              {data.portrait ? (
+                <PortraitImage portrait={data.portrait} alt={formatMessage(t.detailsStep.portraitAlt, { name: data.name })} className="w-full h-full border-0 rounded-none" />
+              ) : (
+                <>
+                  <Icon name={upload.uploading ? 'loader' : 'upload'} size={28} className={upload.uploading ? 'animate-spin' : undefined} />
+                  <span className="text-2xs">{upload.uploading ? t.detailsStep.portraitUploading : t.speciesStep.portraitUpload}</span>
+                </>
+              )}
+              {data.portrait && <Icon name="check" className="realm-portrait-choice__mark" />}
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={!data.portrait && !data.art}
+              className="realm-portrait-choice realm-portrait-choice--icon"
+              onClick={() => (data.portrait ? upload.remove() : update({ art: undefined }))}
+            >
+              <Icon name="emblem-character" size={32} />
+              <span className="text-2xs">{t.speciesStep.portraitNone}</span>
+            </button>
+          </div>
+          <Button variant="secondary" size="sm" icon="image" onClick={() => setGallery(true)}>
+            {t.speciesStep.portraitAll}
+          </Button>
+          <PortraitGallery
+            open={gallery}
+            onClose={() => setGallery(false)}
+            selected={data.portrait ? null : (data.art ?? null)}
+            onSelect={choosePainted}
+            content={content}
+            labels={labels}
+            t={t.speciesStep}
+            closeLabel={props.dictionary.ui.close}
+          />
+          <PortraitFileInput upload={upload} />
+          <PortraitTools data={data} update={update} upload={upload} dictionary={props.dictionary} t={t.detailsStep} />
+        </div>
+      )}
       {slots.length > 0 && (
         <div className="space-y-4 pt-2 border-t border-line-subtle">
           <h3 className="font-serif font-bold text-heading">{t.speciesStep.choicesTitle}</h3>
