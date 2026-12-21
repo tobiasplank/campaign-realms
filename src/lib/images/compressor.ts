@@ -97,8 +97,14 @@ async function renderCanvasToBlob(
   width: number,
   height: number,
   targetFormat: 'image/webp' | 'image/jpeg',
-  quality: number
+  quality: number,
+  /** Part of the source to draw (default: all of it) */
+  source?: { x: number; y: number; width: number; height: number }
 ): Promise<Blob> {
+  const draw = (ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D) =>
+    source
+      ? ctx.drawImage(sourceImage, source.x, source.y, source.width, source.height, 0, 0, width, height)
+      : ctx.drawImage(sourceImage, 0, 0, width, height);
   let blob: Blob | null = null;
 
   // 1. OffscreenCanvas preferred for non-blocking rendering
@@ -107,7 +113,7 @@ async function renderCanvasToBlob(
       const offscreen = new OffscreenCanvas(width, height);
       const ctx = offscreen.getContext('2d');
       if (ctx) {
-        ctx.drawImage(sourceImage, 0, 0, width, height);
+        draw(ctx);
         try {
           blob = await offscreen.convertToBlob({ type: targetFormat, quality });
         } catch {
@@ -127,7 +133,7 @@ async function renderCanvasToBlob(
     canvas.height = height;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('DOM Canvas 2D context unavailable.');
-    ctx.drawImage(sourceImage, 0, 0, width, height);
+    draw(ctx);
 
     blob = await new Promise<Blob | null>((resolve) => {
       canvas.toBlob(
@@ -233,6 +239,27 @@ export async function compressImageToWebP(
     compressedSize,
     compressionRatio,
   };
+}
+
+/**
+ * Cuts the largest centered square out of an image and scales it to
+ * `size` x `size` (profile pictures, shown round).
+ */
+export async function compressSquareToWebP(file: File, size: number, quality = 0.82): Promise<File> {
+  if (!isImageFile(file)) {
+    throw new Error('Provided file is not a supported image format.');
+  }
+  const { sourceImage, originalWidth, originalHeight } = await loadSourceImage(file);
+  const side = Math.min(originalWidth, originalHeight);
+  const target = Math.min(size, side);
+  const blob = await renderCanvasToBlob(sourceImage, target, target, 'image/webp', quality, {
+    x: Math.round((originalWidth - side) / 2),
+    y: Math.round((originalHeight - side) / 2),
+    width: side,
+    height: side,
+  });
+  const extension = blob.type === 'image/webp' ? '.webp' : '.jpg';
+  return new File([blob], `avatar${extension}`, { type: blob.type, lastModified: Date.now() });
 }
 
 /**

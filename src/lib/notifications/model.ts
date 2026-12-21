@@ -88,13 +88,46 @@ export function notificationHref(kind: NotificationKind, campaignPublicId: strin
   }
 }
 
+/** At most this many ids per request (mark read, remove) */
+const IDS_MAX = 100;
+
+function idList(value: unknown): string[] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length > IDS_MAX) return null;
+  const ids: string[] = [];
+  for (const id of value) {
+    if (typeof id !== 'string' || !UUID.test(id)) return null;
+    ids.push(id);
+  }
+  return [...new Set(ids)];
+}
+
 /** The body of POST /api/notifications: either a list of ids or all */
 export function parseMarkRead(body: unknown): { all: true } | { ids: string[] } | null {
   if (!isObject(body)) return null;
-  const record = body;
-  if (record.all === true) return { all: true };
-  if (Array.isArray(record.ids) && record.ids.length > 0 && record.ids.length <= 100 && record.ids.every((id) => typeof id === 'string' && UUID.test(id))) {
-    return { ids: [...new Set(record.ids as string[])] };
+  if (body.all === true) return { all: true };
+  const ids = idList(body.ids);
+  return ids ? { ids } : null;
+}
+
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/;
+
+export type ClearRequest = { ids: string[] } | { all: true; until: string };
+
+/** Keys a DELETE /api/notifications body may carry */
+export const CLEAR_KEYS = ['ids', 'all', 'until'] as const;
+
+/**
+ * The body of DELETE /api/notifications (plan 20261220, phase 7): a list of
+ * ids, or all notifications created up to `until` (the newest one the member
+ * saw), so one arriving while the undo toast shows stays.
+ */
+export function parseClear(body: Partial<Record<(typeof CLEAR_KEYS)[number], unknown>>): ClearRequest | null {
+  if (body.all === true && body.ids === undefined) {
+    const until = body.until;
+    if (typeof until !== 'string' || !ISO_TIME.test(until) || Number.isNaN(Date.parse(until))) return null;
+    return { all: true, until };
   }
-  return null;
+  if (body.all !== undefined || body.until !== undefined) return null;
+  const ids = idList(body.ids);
+  return ids ? { ids } : null;
 }

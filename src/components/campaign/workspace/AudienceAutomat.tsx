@@ -11,6 +11,7 @@ import { reconcileUnlocks } from '../../../lib/campaignContent/unlocks';
 import { reconcileWikiAudiences } from '../../../lib/wiki/store';
 import { reconcileQuestAudiences } from '../../../lib/quests';
 import { reconcileShopAudiences } from '../../../lib/shops';
+import { reconcilePlaces } from '../../../lib/quests/places';
 import { reconcileFragmentAudiences } from '../../../lib/textFragments';
 import { useDmAutomat } from './useDmAutomat';
 
@@ -32,6 +33,8 @@ export default function AudienceAutomat({ userId, campaignId }: AudienceAutomatP
       const steps: Array<[string, () => Promise<unknown>]> = [
         ['unlocked content', () => reconcileUnlocks(campaignId, keys, identity)],
         ['wiki audiences', () => reconcileWikiAudiences(campaignId, keys, identity)],
+        // Places first: they set the audience keys the runs below follow
+        ['places', () => reconcilePlaces(campaignId, keys, identity)],
         ['quest audiences', () => reconcileQuestAudiences(campaignId, keys, identity)],
         ['shop audiences', () => reconcileShopAudiences(campaignId, keys, identity)],
         ['passage audiences', () => reconcileFragmentAudiences(campaignId, keys, identity)],

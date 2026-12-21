@@ -17,6 +17,8 @@ export interface CharacterDraft {
   notes: string;
   name: string;
   portrait: PortraitRef | null;
+  /** Painted species portrait shown while no own portrait is uploaded (card `art`) */
+  art?: string;
   story: Record<StoryField, string>;
   /** Physical characteristics, lifestyle and faith (saved in the story section) */
   profile?: CharacterProfile;

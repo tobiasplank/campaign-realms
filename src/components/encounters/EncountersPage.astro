@@ -7,10 +7,11 @@
  * and render the same island, so a fight has one code path.
  */
 import CampaignAreaLayout from '../../layouts/CampaignAreaLayout.astro';
+import ModuleHeader from '../campaign/workspace/ModuleHeader.astro';
 import EncountersApp from './EncountersApp';
 import type { MemberPage } from '../../lib/campaignContent/pages';
 import { campaignPath } from '../../lib/campaign/invites';
-import { canManageCampaign, isCampaignDm } from '../../lib/rbac';
+import { isCampaignDm } from '../../lib/rbac';
 import { loadCampaignPlayers, loadOwnCharacters } from '../../lib/characters/server';
 import { loadWizardContent } from '../../lib/srd/load';
 import { parseEncounterSettings } from '../../lib/encounters/settings';
@@ -46,9 +47,8 @@ const titleKey = fight ? 'encounters.stage.pageTitle' : historyView ? 'encounter
   <div class:list={[fight ? 'space-y-3' : 'space-y-6']}>
     {
       fight ? (
-        <header class="flex flex-wrap items-center justify-between gap-2">
+        <header class="flex flex-wrap items-center justify-end gap-2">
           <h1 class="sr-only">{t('encounters.stage.pageTitle')}</h1>
-          <p class="text-2xs font-semibold uppercase tracking-wider text-gold">{campaign.title}</p>
           {isDm && (
             <a href={`${campaignBase}/encounters`} class="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
               {t('encounters.stage.toList')}
@@ -56,20 +56,13 @@ const titleKey = fight ? 'encounters.stage.pageTitle' : historyView ? 'encounter
           )}
         </header>
       ) : (
-        <header class="space-y-2">
-          <p class="text-2xs font-semibold uppercase tracking-wider text-gold">{campaign.title}</p>
-          <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t(historyView ? 'encounters.history.title' : 'encounters.title')}</h1>
-          <p class="max-w-3xl text-sm text-fg-secondary">{t(historyView ? 'encounters.history.intro' : isDm ? 'encounters.intro' : 'encounters.introPlayer')}</p>
-          {
-            !historyView && (
-              <a href={`${campaignBase}/encounters/history`} class="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
-                {t('encounters.history.link')}
-              </a>
-            )
-          }
-        </header>
+        <ModuleHeader
+          area="encounters"
+          title={t(historyView ? 'encounters.history.title' : 'encounters.title')}
+          intro={t(historyView ? 'encounters.history.intro' : isDm ? 'encounters.intro' : 'encounters.introPlayer')}
+        />
       )
     }
-    <EncountersApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} campaignBase={campaignBase} view={view} isDm={isDm} records={records} ownRecords={ownRecords} sources={sources} xpUsed={xpUsed} lootMode={lootMode} reactionSeconds={reactionSeconds} history={history} hiddenRolls={hiddenRolls} canManage={canManageCampaign(role)} />
+    <EncountersApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} campaignBase={campaignBase} view={view} isDm={isDm} records={records} ownRecords={ownRecords} sources={sources} xpUsed={xpUsed} lootMode={lootMode} reactionSeconds={reactionSeconds} history={history} hiddenRolls={hiddenRolls} />
   </div>
 </CampaignAreaLayout>

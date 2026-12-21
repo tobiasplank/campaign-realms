@@ -8,6 +8,7 @@ import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import ConfirmButton from '../../base/ConfirmButton';
 import Dialog from '../../base/Dialog';
+import EmptyArt from '../../base/EmptyArt';
 import Icon from '../../base/Icon';
 import SegmentedControl from '../../base/SegmentedControl';
 import { getTranslations } from '../../../i18n';
@@ -146,7 +147,7 @@ export default function CampaignInviteModal({ campaignId, lang = 'en' }: Props) 
   const usesOptions = INVITE_MAX_USES.map((value) => ({ value, label: value === null ? t.uses.unlimited : t.uses[`u${value}`] }));
 
   return (
-    <Dialog open={isOpen} title={t.title} description={t.subtitle} onClose={() => setIsOpen(false)} closeLabel={t.close}>
+    <Dialog open={isOpen} frame title={t.title} description={t.subtitle} onClose={() => setIsOpen(false)} closeLabel={t.close}>
         <div className="space-y-5">
           {error && <Alert tone="danger">{error}</Alert>}
 
@@ -175,7 +176,7 @@ export default function CampaignInviteModal({ campaignId, lang = 'en' }: Props) 
                 <Icon name="loader" className="animate-spin" />
               </div>
             ) : invites.length === 0 ? (
-              <p className="text-sm text-fg-muted py-2">{t.empty}</p>
+              <EmptyArt art="empty-invite">{t.empty}</EmptyArt>
             ) : (
               <ul className="space-y-2">
                 {invites.map((invite) => (
@@ -200,7 +201,7 @@ export default function CampaignInviteModal({ campaignId, lang = 'en' }: Props) 
                         </span>
                       </p>
                     </div>
-                    <div className="flex gap-2 shrink-0">
+                    <div className="flex flex-wrap gap-2 shrink-0">
                       <Button size="sm" icon="copy" onClick={() => copyLink(invite)}>
                         {t.copyLink}
                       </Button>

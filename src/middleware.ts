@@ -17,6 +17,8 @@ import { needsVaultOnboarding, VAULT_ONBOARDING_PATH, VAULT_UNLOCK_PATH } from '
 import { PASSWORD_RESET_PATH } from './lib/auth/passwordReset';
 import { withSecurityHeaders } from './lib/securityHeaders';
 import { readUserPreferences, type UserPreferences } from './lib/preferences';
+import { RELEASE_NOTES } from './lib/releases/catalog';
+import { readSeenReleases, unseenNotes } from './lib/releases/notes';
 
 const PROTECTED_ROUTES = ['/dashboard', '/campaigns', '/characters', '/profile', '/settings', '/admin', '/onboarding', VAULT_UNLOCK_PATH, PASSWORD_RESET_PATH];
 const AUTH_ROUTES = ['/login', '/register'];
@@ -54,6 +56,7 @@ const guard = defineMiddleware(async (context, next) => {
     isBanned?: boolean;
     hasIdentity?: boolean;
     preferences: UserPreferences;
+    unseenReleases: number;
   } | null = null;
 
   try {
@@ -113,6 +116,7 @@ const guard = defineMiddleware(async (context, next) => {
         isBanned,
         hasIdentity,
         preferences: readUserPreferences(authUser.user_metadata),
+        unseenReleases: unseenNotes(RELEASE_NOTES, readSeenReleases(authUser.user_metadata), authUser.created_at).length,
       };
     }
   } catch {

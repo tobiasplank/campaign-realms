@@ -1,16 +1,20 @@
 /**
  * The campaign journal (alpha A4): party journal with comments, the
  * member's private journal and the play sessions with their reports.
- * Everything is decrypted in the browser; DM roles also choose who writes
- * party entries and see how many private entries each member keeps.
+ * Everything is decrypted in the browser; DM roles also delete ended
+ * sessions and their reports. Who writes party entries is a campaign setting.
  */
+import EmptyArt from '../base/EmptyArt';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
+import ActionMenu, { type ActionMenuItem } from '../base/ActionMenu';
 import ConfirmButton from '../base/ConfirmButton';
+import { useConfirmation } from '../base/ConfirmBar';
+import { deleteSession } from '../../lib/campaign/sessionsClient';
+import { ServerMessageError } from '../../lib/ui/serverMessage';
 import Icon from '../base/Icon';
 import SearchField from '../base/SearchField';
-import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import Tabs, { tabPanelProps } from '../base/Tabs';
 import Tag from '../base/Tag';
@@ -43,9 +47,10 @@ import { ContentRequestError } from '../../lib/campaignContent/client';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
+import { dayBreaks } from '../../lib/ui/dayDividers';
+import OrnamentRule from '../base/OrnamentRule';
 import { showToast } from '../../lib/ui/toast';
 import {
-  JOURNAL_AUTHOR_MODES,
   JOURNAL_LIMITS,
   authorChoices,
   authorKey,
@@ -62,7 +67,6 @@ import {
   loadPartyJournal,
   openPrivateEntries,
   saveJournalComment,
-  saveJournalSettings,
   savePartyEntry,
   savePrivateEntry,
   type JournalState,
@@ -242,6 +246,8 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
     [sessions, t, dayFormat],
   );
 
+  const confirmation = useConfirmation(t.form.cancel);
+
   if (failed && !party) return <Alert tone="danger">{t.loadFailed}</Alert>;
   if (!party || !state || !keys) {
     return (
@@ -280,6 +286,75 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
     return true;
   });
   const filteredPrivate = privateEntries.filter((entry) => matchesJournalQuery(entry.payload, query));
+  // A divider with the day opens each day of entries (T3, plan F4)
+  const partyDays = dayBreaks(filteredEntries, (entry) => entry.record.createdAt, props.lang);
+  const privateDays = dayBreaks(filteredPrivate, (entry) => entry.createdAt, props.lang);
+
+  const removePrivate = async (id: string) => {
+    try {
+      await deletePrivateEntry(props.campaignId, id);
+      showToast(t.deleted);
+      await reload();
+    } catch (err) {
+      console.error('[journal] Deleting a private entry failed:', err);
+      showToast(t.deleteFailed, 'danger');
+    }
+  };
+
+  /** DM roles: deletes an ended session with its report; its journal entries stay without a session */
+  const removeSession = async (sessionId: string, report: OpenJournalEntry | null) => {
+    try {
+      if (report) {
+        await deleteJournalContent(props.campaignId, report.id);
+        await deleteFragments(props.campaignId, fragments.get(report.id) ?? []);
+      }
+      await deleteSession(props.campaignId, sessionId);
+      if (filter === sessionId) setFilter(FILTER_ALL);
+      showToast(t.sessions.sessionDeleted);
+      await reload();
+    } catch (err) {
+      console.error('[journal] Deleting a session failed:', err);
+      showToast(err instanceof ServerMessageError ? err.message : t.deleteFailed, 'danger');
+    }
+  };
+
+  /** Kebab of a play session: its entries, and the report for DM roles */
+  const sessionMenu = (session: { id: string; startedAt: string; endedAt: string | null }, report: OpenJournalEntry | null, count: number) => {
+    const date = dayFormat.format(new Date(session.startedAt));
+    const items: ActionMenuItem[] = [];
+    if (count > 0) {
+      items.push({
+        id: 'entries',
+        label: t.sessions.showEntries,
+        icon: 'list',
+        onSelect: () => {
+          setFilter(session.id);
+          setTab('party');
+        },
+      });
+    }
+    if (props.isDm && report) {
+      items.push({ id: 'edit', label: t.sessions.editReport, icon: 'pencil', onSelect: () => setEditing({ kind: 'report', entry: report, sessionId: session.id }) });
+      items.push({
+        id: 'delete-report',
+        label: t.sessions.deleteReport,
+        icon: 'trash',
+        tone: 'danger',
+        onSelect: () => confirmation.ask({ key: session.id, text: formatMessage(t.sessions.deleteReportQuestion, { date }), label: t.sessions.deleteReport, run: () => removeContent(report.id) }),
+      });
+    }
+    // A running session is ended first (cockpit); the database refuses it otherwise
+    if (props.isDm && session.endedAt) {
+      items.push({
+        id: 'delete-session',
+        label: t.sessions.deleteSession,
+        icon: 'trash',
+        tone: 'danger',
+        onSelect: () => confirmation.ask({ key: session.id, text: formatMessage(t.sessions.deleteSessionQuestion, { date }), label: t.sessions.deleteSession, run: () => removeSession(session.id, report) }),
+      });
+    }
+    return items.length > 0 ? <ActionMenu label={formatMessage(t.sessions.actions, { date })} items={items} /> : null;
+  };
 
   const removeContent = async (id: string) => {
     try {
@@ -456,15 +531,37 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
             </div>
             {editing?.kind === 'party' && !editing.entry && form}
             {filteredEntries.length === 0 ? (
-              <p className="text-sm text-fg-muted">{entries.length === 0 ? t.party.empty : t.party.noMatches}</p>
+              entries.length === 0 ? <EmptyArt art="empty-journal">{t.party.empty}</EmptyArt> : <p className="text-sm text-fg-muted">{t.party.noMatches}</p>
             ) : (
               <ul className="space-y-4">
-                {filteredEntries.map((entry) => (
+                {filteredEntries.map((entry, index) => [
+                  partyDays[index] && (
+                    <li key={`day-${entry.id}`}>
+                      <OrnamentRule label={partyDays[index]} />
+                    </li>
+                  ),
                   <li key={entry.id} id={`journal-entry-${entry.id}`} className="scroll-mt-24">
                     {editing?.kind === 'party' && editing.entry?.id === entry.id ? null : (
-                      <article className="space-y-3 rounded-xl border border-line bg-surface p-5">
+                      <article className="space-y-3 rounded-xl border border-line realm-surface p-5">
                         <header className="space-y-1">
-                          <h3 className="font-serif text-lg font-semibold text-heading">{entry.payload.title}</h3>
+                          <div className="flex items-start justify-between gap-2">
+                            <h3 className="min-w-0 font-serif text-lg font-semibold text-heading">{entry.payload.title}</h3>
+                            {(entry.record.creatorId === props.userId || props.isDm) && (
+                              <ActionMenu
+                                label={formatMessage(t.entry.actions, { entry: entry.payload.title })}
+                                items={[
+                                  { id: 'edit', label: t.entry.edit, icon: 'pencil', onSelect: () => setEditing({ kind: 'party', entry }) },
+                                  {
+                                    id: 'delete',
+                                    label: t.entry.delete,
+                                    icon: 'trash',
+                                    tone: 'danger',
+                                    onSelect: () => confirmation.ask({ key: entry.id, text: formatMessage(t.entry.deleteQuestion, { entry: entry.payload.title }), label: t.entry.delete, run: () => removeContent(entry.id) }),
+                                  },
+                                ]}
+                              />
+                            )}
+                          </div>
                           <p className="flex flex-wrap gap-x-3 gap-y-1 text-2xs text-fg-muted">
                             <span>{formatMessage(t.entry.by, { name: authorName(entry) })}</span>
                             <span>{dateFormat.format(new Date(entry.record.createdAt))}</span>
@@ -480,16 +577,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
                             <MentionText text={entry.payload.text} className="text-sm text-fg-secondary" />
                           </VeilProvider>
                         )}
-                        {(entry.record.creatorId === props.userId || props.isDm) && (
-                          <div className="flex flex-wrap gap-2">
-                            <Button size="sm" variant="ghost" icon="pencil" onClick={() => setEditing({ kind: 'party', entry })}>
-                              {t.entry.edit}
-                            </Button>
-                            <ConfirmButton icon="trash" confirmLabel={t.entry.deleteConfirm} onConfirm={() => removeContent(entry.id)}>
-                              {t.entry.delete}
-                            </ConfirmButton>
-                          </div>
-                        )}
+                        {confirmation.bar(entry.id)}
                         <JournalComments
                           t={t}
                           comments={commentsOf(entry.id)}
@@ -506,8 +594,8 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
                       </article>
                     )}
                     {editing?.kind === 'party' && editing.entry?.id === entry.id && form}
-                  </li>
-                ))}
+                  </li>,
+                ])}
               </ul>
             )}
           </>
@@ -528,17 +616,37 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
             </div>
             {editing?.kind === 'private' && !editing.entry && form}
             {filteredPrivate.length === 0 ? (
-              <p className="text-sm text-fg-muted">{privateEntries.length === 0 ? t.private.empty : t.party.noMatches}</p>
+              privateEntries.length === 0 ? <EmptyArt art="empty-journal">{t.private.empty}</EmptyArt> : <p className="text-sm text-fg-muted">{t.party.noMatches}</p>
             ) : (
               <ul className="space-y-4">
-                {filteredPrivate.map((entry) =>
+                {filteredPrivate.map((entry, index) => [
+                  privateDays[index] && (
+                    <li key={`day-${entry.id}`}>
+                      <OrnamentRule label={privateDays[index]} />
+                    </li>
+                  ),
                   editing?.kind === 'private' && editing.entry?.id === entry.id ? (
                     <li key={entry.id}>{form}</li>
                   ) : (
                     <li key={entry.id}>
-                      <article className="space-y-3 rounded-xl border border-line bg-surface p-5">
+                      <article className="space-y-3 rounded-xl border border-line realm-surface p-5">
                         <header className="space-y-1">
-                          {entry.payload.title && <h3 className="font-serif text-lg font-semibold text-heading">{entry.payload.title}</h3>}
+                          <div className="flex items-start justify-between gap-2">
+                            {entry.payload.title ? <h3 className="min-w-0 font-serif text-lg font-semibold text-heading">{entry.payload.title}</h3> : <span />}
+                            <ActionMenu
+                              label={formatMessage(t.entry.actions, { entry: entry.payload.title || formatMessage(t.entry.untitled, { date: dateFormat.format(new Date(entry.createdAt)) }) })}
+                              items={[
+                                { id: 'edit', label: t.entry.edit, icon: 'pencil', onSelect: () => setEditing({ kind: 'private', entry }) },
+                                {
+                                  id: 'delete',
+                                  label: t.entry.delete,
+                                  icon: 'trash',
+                                  tone: 'danger',
+                                  onSelect: () => confirmation.ask({ key: entry.id, text: t.entry.deletePrivateQuestion, label: t.entry.delete, run: () => removePrivate(entry.id) }),
+                                },
+                              ]}
+                            />
+                          </div>
                           <p className="flex flex-wrap gap-x-3 gap-y-1 text-2xs text-fg-muted">
                             <span>{dateFormat.format(new Date(entry.createdAt))}</span>
                             {sessionLabel(entry.payload.sessionId) && <span>{sessionLabel(entry.payload.sessionId)}</span>}
@@ -546,30 +654,11 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
                           </p>
                         </header>
                         {entry.payload.text && <MentionText text={entry.payload.text} className="text-sm text-fg-secondary" />}
-                        <div className="flex flex-wrap gap-2">
-                          <Button size="sm" variant="ghost" icon="pencil" onClick={() => setEditing({ kind: 'private', entry })}>
-                            {t.entry.edit}
-                          </Button>
-                          <ConfirmButton
-                            icon="trash"
-                            confirmLabel={t.entry.deleteConfirm}
-                            onConfirm={async () => {
-                              try {
-                                await deletePrivateEntry(props.campaignId, entry.id);
-                                showToast(t.deleted);
-                                await reload();
-                              } catch {
-                                showToast(t.deleteFailed, 'danger');
-                              }
-                            }}
-                          >
-                            {t.entry.delete}
-                          </ConfirmButton>
-                        </div>
+                        {confirmation.bar(entry.id)}
                       </article>
                     </li>
                   ),
-                )}
+                ])}
               </ul>
             )}
           </>
@@ -579,7 +668,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
       <section {...tabPanelProps('journal', 'sessions', tab === 'sessions')} className="space-y-4">
         {tab === 'sessions' &&
           (sessions.length === 0 ? (
-            <p className="text-sm text-fg-muted">{t.sessions.empty}</p>
+            <EmptyArt art="empty-journal">{t.sessions.empty}</EmptyArt>
           ) : (
             <ol className="space-y-4">
               {sessions.map((session) => {
@@ -587,10 +676,13 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
                 const count = entries.filter((entry) => entry.payload.sessionId === session.id).length;
                 const editingReport = editing?.kind === 'report' && editing.sessionId === session.id;
                 return (
-                  <li key={session.id} className="space-y-3 rounded-xl border border-line bg-surface p-5">
-                    <header className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-serif text-lg font-semibold text-heading">{formatMessage(t.filters.session, { date: dayFormat.format(new Date(session.startedAt)) })}</h3>
-                      {!session.endedAt && <Tag variant="success">{t.sessions.running}</Tag>}
+                  <li key={session.id} className="space-y-3 rounded-xl border border-line realm-surface p-5">
+                    <header className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <h3 className="font-serif text-lg font-semibold text-heading">{formatMessage(t.filters.session, { date: dayFormat.format(new Date(session.startedAt)) })}</h3>
+                        {!session.endedAt && <Tag variant="success">{t.sessions.running}</Tag>}
+                      </div>
+                      {sessionMenu(session, report, count)}
                     </header>
                     <p className="flex flex-wrap gap-x-3 gap-y-1 text-2xs text-fg-muted">
                       <span>{formatMessage(t.sessions.started, { time: dateFormat.format(new Date(session.startedAt)) })}</span>
@@ -615,11 +707,12 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
                     ) : (
                       <p className="text-sm text-fg-muted">{t.sessions.noReport}</p>
                     )}
-                    {props.isDm && !editingReport && (
-                      <Button size="sm" variant="ghost" icon={report ? 'pencil' : 'plus'} onClick={() => setEditing({ kind: 'report', entry: report, sessionId: session.id })}>
-                        {report ? t.sessions.editReport : t.sessions.addReport}
+                    {props.isDm && !editingReport && !report && (
+                      <Button size="sm" variant="ghost" icon="plus" onClick={() => setEditing({ kind: 'report', entry: null, sessionId: session.id })}>
+                        {t.sessions.addReport}
                       </Button>
                     )}
+                    {confirmation.bar(session.id)}
                   </li>
                 );
               })}
@@ -627,7 +720,6 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
           ))}
       </section>
 
-      {props.isDm && <DmPanel t={t} campaignId={props.campaignId} state={state} members={props.members} onSaved={reload} />}
     </div>
     </MentionProvider>
   );
@@ -758,7 +850,7 @@ function EntryForm(props: {
 
   return (
     <form
-      className="space-y-4 rounded-xl border border-line-accent bg-surface p-5"
+      className="space-y-4 rounded-xl border border-line-accent realm-surface p-5"
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
@@ -891,56 +983,6 @@ function JournalComments(props: {
   );
 }
 
-// ---------------------------------------------------------------------------
-// DM panel: who writes party entries, private journal counts
-// ---------------------------------------------------------------------------
-
-function DmPanel(props: { t: Labels; campaignId: string; state: JournalState; members: JournalMember[]; onSaved: () => Promise<void> }) {
-  const { t } = props;
-  const [mode, setMode] = useState<JournalAuthorMode>(props.state.settings.authors);
-  useEffect(() => setMode(props.state.settings.authors), [props.state.settings.authors]);
-  const counts = props.state.counts ?? {};
-  const keepers = props.members.filter((member) => (counts[member.id] ?? 0) > 0);
-
-  const change = async (next: JournalAuthorMode) => {
-    const before = mode;
-    setMode(next);
-    try {
-      await saveJournalSettings(props.campaignId, next);
-      showToast(t.settings.saved);
-      await props.onSaved();
-    } catch {
-      setMode(before);
-      showToast(t.settings.failed, 'danger');
-    }
-  };
-
-  return (
-    <section className="grid gap-6 rounded-xl border border-line bg-surface p-5 md:grid-cols-2">
-      <div className="space-y-2">
-        <h2 className="font-serif text-lg font-semibold text-heading">{t.settings.title}</h2>
-        <p className="text-xs text-fg-secondary">{t.settings.authors}</p>
-        <SegmentedControl label={t.settings.authors} value={mode} onChange={(next) => void change(next)} options={JOURNAL_AUTHOR_MODES.map((value) => ({ value, label: t.settings.authorModes[value] }))} />
-      </div>
-      <div className="space-y-2">
-        <h2 className="font-serif text-lg font-semibold text-heading">{t.counts.title}</h2>
-        <p className="text-xs text-fg-secondary">{t.counts.hint}</p>
-        {keepers.length === 0 ? (
-          <p className="text-sm text-fg-muted">{t.counts.none}</p>
-        ) : (
-          <ul className="space-y-1 text-sm">
-            {keepers.map((member) => (
-              <li key={member.id} className="flex justify-between gap-3">
-                <span className="text-fg">{member.name}</span>
-                <span className="text-fg-muted">{formatMessage(t.counts.entry, { count: counts[member.id] ?? 0 })}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </section>
-  );
-}
 
 export default function JournalApp(props: JournalAppProps) {
   const dictionary = getTranslations(props.lang);

@@ -1,13 +1,14 @@
 /**
- * Core values in the header of the character page: Armor Class, Initiative
- * (rolls with a roller), Speed and Proficiency Bonus. A small "i" on each
- * tile (shown on hover) opens its rules and how the value is made up.
- * Tiles match the height of the hit point pills.
+ * Core values in the head of the character sheet (phase F2): Armor Class as
+ * a coat of arms, the hit point potion next to it (`potion`), and
+ * Proficiency Bonus, Initiative (rolls with a roller), Speed and Passive
+ * Perception as capsules. A small "i" on each value (shown on hover) opens
+ * its rules and how the value is made up.
  */
 import { useCallback, useState, type ReactNode } from 'react';
 import InfoDot from './InfoDot';
 import DetailDrawer from '../../base/DetailDrawer';
-import Icon from '../../base/Icon';
+import { ArmorShield, StatCapsule } from '../../play/Vitals';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
@@ -22,18 +23,13 @@ interface CoreStatsProps {
   roller?: Roller;
   /** Speed with conditions (Exhaustion, Grappled, ...), when it differs */
   speed?: number;
+  /** The hit point potion with its controls, between the shield and the capsules (playable sheet) */
+  potion?: ReactNode;
+  /** Below the capsules (rest buttons) */
+  after?: ReactNode;
 }
 
-function Tile({ label, value, accent = false }: { label: string; value: string; accent?: boolean }) {
-  return (
-    <>
-      <span className="block text-2xs text-fg-muted whitespace-nowrap">{label}</span>
-      <span className={`block font-mono text-2xl font-bold leading-tight ${accent ? 'text-heading' : 'text-fg'}`}>{value}</span>
-    </>
-  );
-}
-
-type Detail = 'ac' | 'initiative' | 'speed' | 'proficiency';
+type Detail = 'ac' | 'initiative' | 'speed' | 'proficiency' | 'passive';
 
 /** Values at the top of a stat's details */
 export function StatFacts({ rows }: { rows: [string, string][] }) {
@@ -49,7 +45,7 @@ export function StatFacts({ rows }: { rows: [string, string][] }) {
   );
 }
 
-export default function CoreStats({ sheet, labels, dictionary, roller, speed }: CoreStatsProps) {
+export default function CoreStats({ sheet, labels, dictionary, roller, speed, potion, after }: CoreStatsProps) {
   const t = dictionary.characters.sheet;
   const play = dictionary.characters.play;
   const [detail, setDetail] = useState<Detail | null>(null);
@@ -63,63 +59,58 @@ export default function CoreStats({ sheet, labels, dictionary, roller, speed }: 
     ...(ac.conditionBonus ? [formatMessage(dictionary.itemConditions.armorGain, { bonus: ac.conditionBonus })] : []),
   ];
 
-  const titles: Record<Detail, string> = { ac: formatMessage(t.armorClassDetails, { value: ac.value }), initiative: t.initiative, speed: t.speed, proficiency: t.proficiency };
+  const titles: Record<Detail, string> = {
+    ac: formatMessage(t.armorClassDetails, { value: ac.value }),
+    initiative: t.initiative,
+    speed: t.speed,
+    proficiency: t.proficiency,
+    passive: t.passivePerception,
+  };
   const info = dictionary.characters.info;
   const reduced = speed !== undefined && speed !== sheet.speed;
-  // Every tile has a small "i" (shown on hover) for its rules; Initiative still rolls on click
-  const host = (key: Detail, name: string, tile: ReactNode) => (
-    <div className="realm-info-host realm-info-host--corner flex">
+  // Every value has a small "i" (shown on hover) for its rules; Initiative still rolls on click.
+  // It sits on the shape's own corner: inside the shield's crest, at the right end inside a capsule.
+  const host = (key: Detail, name: string, tile: ReactNode, shape: 'shield' | 'capsule' = 'capsule') => (
+    <div className={`realm-info-host realm-info-host--${shape} flex`}>
       <InfoDot label={formatMessage(info.details, { name })} onClick={() => setDetail(key)} />
       {tile}
     </div>
   );
 
   return (
-    <>
-      {host(
-        'ac',
-        t.armorClass,
-        <div className="realm-stat-tile">
-          <span className="flex items-center gap-1 text-2xs text-fg-muted whitespace-nowrap">
-            <Icon name="shield" className="text-accent" />
-            {t.armorClass}
-          </span>
-          <span className="block font-mono text-2xl font-bold leading-tight text-heading">{ac.value}</span>
-        </div>,
-      )}
-      {host(
-        'initiative',
-        t.initiative,
-        roller ? (
-          <button
-            type="button"
-            className="realm-stat-tile realm-stat-tile--action"
-            aria-label={formatMessage(play.roll, { label: play.initiative })}
-            onClick={() => roller.d20('initiative', play.initiative, sheet.initiative, 'dex')}
-          >
-            <Tile label={t.initiative} value={labels.modifier(sheet.initiative)} accent />
-          </button>
-        ) : (
-          <div className="realm-stat-tile">
-            <Tile label={t.initiative} value={labels.modifier(sheet.initiative)} />
-          </div>
-        ),
-      )}
-      {host(
-        'speed',
-        t.speed,
-        <div className="realm-stat-tile">
-          <span className="block text-2xs text-fg-muted whitespace-nowrap">{t.speed}</span>
-          <span className={`block font-mono text-2xl font-bold leading-tight ${reduced ? 'text-warning' : 'text-fg'}`}>{formatMeasure(speed ?? sheet.speed, 'foot')}</span>
-        </div>,
-      )}
-      {host(
-        'proficiency',
-        t.proficiency,
-        <div className="realm-stat-tile">
-          <Tile label={t.proficiency} value={labels.modifier(sheet.proficiencyBonus)} />
-        </div>,
-      )}
+    <div className="realm-vitals">
+      <div className="realm-vitals__col">
+        {host('ac', t.armorClass, <ArmorShield value={ac.value} short={t.armorClassShort} label={t.armorClass} />, 'shield')}
+        <span className="realm-vitals__caption">{t.armorClass}</span>
+      </div>
+      {potion}
+      <div className="realm-vitals__col realm-vitals__col--capsules">
+        <div className="realm-vitals__capsules">
+          {host(
+            'proficiency',
+            t.proficiency,
+            <StatCapsule icon="star" value={labels.modifier(sheet.proficiencyBonus)} label={t.proficiency} />,
+          )}
+          {host(
+            'initiative',
+            t.initiative,
+            <StatCapsule
+              icon="hourglass"
+              value={labels.modifier(sheet.initiative)}
+              label={t.initiative}
+              ariaLabel={roller ? formatMessage(play.roll, { label: play.initiative }) : undefined}
+              onClick={roller ? () => roller.d20('initiative', play.initiative, sheet.initiative, 'dex') : undefined}
+            />,
+          )}
+          {host(
+            'speed',
+            t.speed,
+            <StatCapsule icon="footprints" value={formatMeasure(speed ?? sheet.speed, 'foot')} label={t.speed} tone={reduced ? 'warning' : undefined} />,
+          )}
+          {host('passive', t.passivePerception, <StatCapsule icon="eye" value={String(sheet.passivePerception)} label={t.passivePerception} />)}
+        </div>
+        {after}
+      </div>
       <DetailDrawer open={detail !== null} title={detail ? titles[detail] : ''} onClose={close} closeLabel={dictionary.ui.close}>
         {detail === 'ac' && (
           <div className="space-y-3">
@@ -151,7 +142,13 @@ export default function CoreStats({ sheet, labels, dictionary, roller, speed }: 
             <p className="text-sm text-fg-secondary">{info.stats.proficiency}</p>
           </div>
         )}
+        {detail === 'passive' && (
+          <div className="space-y-3">
+            <StatFacts rows={[[t.passivePerception, String(sheet.passivePerception)], [labels.skill('perception'), labels.modifier(sheet.skills.perception.bonus)]]} />
+            <p className="text-sm text-fg-secondary">{info.stats.passive}</p>
+          </div>
+        )}
       </DetailDrawer>
-    </>
+    </div>
   );
 }

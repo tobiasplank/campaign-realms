@@ -6,7 +6,7 @@
  * the portrait (play state in the `state` section), and the roll log button
  * at the bottom right.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Alert from '../base/Alert';
 import BackLink from '../base/BackLink';
 import Icon from '../base/Icon';
@@ -345,21 +345,12 @@ function View({
 
   const body = (session: PlaySessionValue | null) => {
     const portrait = (
-      <PortraitImage portrait={opened.card?.portrait ?? null} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="w-24 h-24 shrink-0" />
+      <PortraitImage portrait={opened.card?.portrait ?? null} art={opened.card?.art} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="w-24 h-24 shrink-0" />
     );
-    return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-3">
-        <BackLink labels={dictionary.ui} fallbackName={dictionary.dashboard.title} />
-        {session?.play.saving && (
-          <span className="flex items-center gap-1.5 text-2xs text-fg-muted" role="status">
-            <Icon name="loader" className="animate-spin" />
-            {dictionary.characters.play.saving}
-          </span>
-        )}
-      </div>
-
+    const head = (parts?: { vitals?: ReactNode; conditions?: ReactNode }) => (
       <CharacterHeader
+        vitals={parts?.vitals}
+        conditions={parts?.conditions}
         portrait={
           session ? (
             <InspirationPortrait
@@ -408,6 +399,9 @@ function View({
         )}
         {playable && build && xpBar(session, build.level)}
       </CharacterHeader>
+    );
+    const notices = (
+      <>
 
       {message && <Alert tone={message.tone}>{message.text}</Alert>}
       {opened.damaged && !liveRecord.handoverFrom && <Alert tone="danger">{t.card.damaged}</Alert>}
@@ -436,6 +430,22 @@ function View({
         />
       )}
 
+      </>
+    );
+    return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between gap-3">
+        <BackLink labels={dictionary.ui} fallbackName={dictionary.dashboard.title} />
+        {session?.play.saving && (
+          <span className="flex items-center gap-1.5 text-2xs text-fg-muted" role="status">
+            <Icon name="loader" className="animate-spin" />
+            {dictionary.characters.play.saving}
+          </span>
+        )}
+      </div>
+
+      {!(session && sheet) && head(sheet ? { vitals: <CoreStats sheet={sheet} labels={labels} dictionary={dictionary} /> } : undefined)}
+      {!(session && sheet) && notices}
       <div className="space-y-6 min-w-0">
           {session && sheet ? (
             <PlayableSheet
@@ -449,13 +459,12 @@ function View({
               companionEdit={companionEdit}
               spellbookEdit={spellbookEdit}
               inventory={inventory}
-              portrait={<PortraitImage portrait={opened.card?.portrait ?? null} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="realm-doll__image" tall />}
+              portrait={<PortraitImage portrait={opened.card?.portrait ?? null} art={opened.card?.art} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="realm-doll__image" tall />}
+              head={head}
+              afterHead={notices}
             />
           ) : sheet ? (
             <>
-              <div className="flex flex-wrap items-stretch gap-2">
-                <CoreStats sheet={sheet} labels={labels} dictionary={dictionary} />
-              </div>
               <CharacterSheetTabs
                 sheet={sheet}
                 build={opened.sheet?.build ?? null}
@@ -473,7 +482,7 @@ function View({
               />
             </>
           ) : (
-            <section className="p-5 rounded-xl border border-line bg-surface">
+            <section className="p-5 rounded-xl border border-line realm-surface">
               <p className="text-sm text-fg-muted">{dictionary.characterWizard.preview.empty}</p>
             </section>
           )}

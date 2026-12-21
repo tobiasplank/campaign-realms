@@ -73,9 +73,9 @@ export default function PacksPanel(props: PacksPanelProps) {
     <section aria-labelledby="packs-heading" className="realm-packs space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h4 id="packs-heading" className="font-serif font-semibold text-heading">
+          <h3 id="packs-heading" className="font-serif text-lg font-bold text-heading">
             {t.heading}
-          </h4>
+          </h3>
           <p className="text-2xs text-fg-muted">{t.hint}</p>
         </div>
         {anyPacked && (
@@ -192,6 +192,9 @@ function PackCard({
             <Button size="sm" variant="ghost" icon="pencil" aria-label={formatMessage(t.rename, { name: title })} onClick={() => setRenaming(pack.name ?? '')} />
           </span>
         )}
+      </div>
+      <div className="realm-pack__fill" data-over={weight > container.capacity || undefined} aria-hidden="true">
+        <span style={{ width: `${container.capacity > 0 ? Math.min(100, (weight / container.capacity) * 100) : 0}%` }} />
       </div>
       {carrier && <p className="text-2xs text-accent">{formatMessage(t.carriedByName, { name: carrier.name })}</p>}
       {pack.items.length === 0 ? (

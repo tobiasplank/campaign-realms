@@ -225,7 +225,7 @@ function CurrencyCard({
   };
 
   return (
-    <div className="space-y-4 rounded-xl border border-line-subtle bg-surface p-4">
+    <div className="space-y-4 rounded-xl border border-line-subtle realm-surface p-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <TextField
           label={t.currencyName}

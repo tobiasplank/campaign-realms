@@ -1,11 +1,15 @@
 ---
 /**
- * Layout of the sign-in, registration and recovery pages.
+ * Layout of the sign-in, registration and recovery pages: a painted scene on
+ * the left (a slim strip on top on small screens), the form on the right.
+ * Without a painted scene the page keeps its plain background.
  */
 import Layout from './Layout.astro';
 import Card from '../components/base/Card.astro';
 import BrandLogo from '../components/base/BrandLogo.astro';
+import Artwork from '../components/base/Artwork';
 import SiteFooter from '../components/navigation/SiteFooter.astro';
+import { AUTH_SCENES } from '../lib/art';
 const { t } = Astro.locals;
 
 interface Props {
@@ -16,29 +20,36 @@ interface Props {
 }
 
 const { title, subtitle, settingsModal = true } = Astro.props;
+const scene = AUTH_SCENES.length > 0 ? AUTH_SCENES[Math.floor(Math.random() * AUTH_SCENES.length)] : null;
 ---
 
 <Layout title={title ? `${title} | ${t('nav.brand')}` : t('nav.brand')} footer={false} settingsModal={settingsModal}>
-  <div class="min-h-screen flex flex-col justify-center items-center px-4 py-12 relative overflow-hidden">
-    <!-- Ambient fantasy background glow -->
-    <div class="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 realm-ambient-glow rounded-full blur-3xl pointer-events-none"></div>
-    <div class="absolute bottom-10 right-10 w-72 h-72 realm-ambient-glow-secondary rounded-full blur-2xl pointer-events-none"></div>
+  <div class="realm-auth">
+    {scene && (
+      <figure class="realm-auth__scene">
+        {/* The scene covers its column at full height, so a 3:2 picture is 150vh wide when the column is narrower */}
+        <Artwork id={scene} tint eager sizes="(min-width: 64rem) max(55vw, 150vh), 100vw" />
+        <figcaption class="realm-auth__caption">{t(`auth.scenes.${scene}`)}</figcaption>
+      </figure>
+    )}
 
-    <header class="mb-8 text-center relative z-10">
-      <BrandLogo href="/" size="md" class="transition-transform hover:scale-105 duration-200" />
-      {subtitle && (
-        <p class="text-xs text-fg-muted font-sans tracking-wide uppercase mt-1">
-          {subtitle}
-        </p>
-      )}
-    </header>
+    <div class="realm-auth__side">
+      <header class="mb-8 text-center">
+        <BrandLogo href="/" size="md" class="transition-transform hover:scale-105 duration-200" />
+        {subtitle && (
+          <p class="text-xs text-fg-muted font-sans tracking-wide uppercase mt-1">
+            {subtitle}
+          </p>
+        )}
+      </header>
 
-    <main class="w-full max-w-md relative z-10">
-      <Card variant="auth" shape="rounded" padding="lg">
-        <slot />
-      </Card>
-    </main>
+      <main class="w-full max-w-md">
+        <Card shape="rounded" padding="lg" frame="standard">
+          <slot />
+        </Card>
+      </main>
 
-    <SiteFooter variant="plain" class="relative z-10" />
+      <SiteFooter variant="plain" />
+    </div>
   </div>
 </Layout>

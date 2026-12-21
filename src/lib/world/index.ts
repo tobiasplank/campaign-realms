@@ -21,6 +21,7 @@ import type { ContentRecord } from '../campaignContent/wire';
 import type { WorldSecretPayload } from './secret';
 import { WORLD_GROUP_TYPES, WORLD_LIMITS, WORLD_PERSON_TYPES, WORLD_PLACE_TYPES, WORLD_TYPES, type WorldNodePayload, type WorldType } from './node';
 import { UUID } from '../validate';
+import { EMPTY_WHEREABOUTS, type WhereaboutsPayload } from './whereabouts';
 
 export const WORLD_REF_PREFIX = 'world:';
 
@@ -294,4 +295,31 @@ export async function saveWorldSecret(
   if (previous && previous.payload.npcId === links.npcId && JSON.stringify(previous.payload.statBlock) === JSON.stringify(links.statBlock)) return;
   const payload: WorldSecretPayload = { v: 1, worldId: worldId.toLowerCase(), npcId: links.npcId, statBlock: links.statBlock };
   await saveWithRetry(() => saveCampaignContent({ campaignId, kind: 'world_secret', visibility: 'gm', payload, ...(previous ? { previous: previous.handle } : { id: uuidV7() }) }, keys, identity));
+}
+
+// ---------------------------------------------------------------------------
+// Whereabouts (plan 20261220_plan_session_and_sheet_polish.md, phase 6)
+// ---------------------------------------------------------------------------
+
+export interface OpenWhereabouts {
+  whereabouts: WhereaboutsPayload;
+  /** The stored row, null while none exists */
+  handle: ContentHandle | null;
+}
+
+/** Where parties and characters are: one row per campaign, the newest wins */
+export async function loadWhereabouts(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<OpenWhereabouts> {
+  const records = await fetchCampaignContent(campaignId, ['whereabouts']);
+  let newest: { payload: WhereaboutsPayload; handle: ContentHandle; at: string } | null = null;
+  for (const record of records) {
+    const opened = await openCampaignContent(record, keys, identity).catch(() => null);
+    if (!opened?.ok || opened.value.kind !== 'whereabouts') continue;
+    if (!newest || record.updatedAt > newest.at) newest = { payload: opened.value.payload, handle: opened.handle, at: record.updatedAt };
+  }
+  return { whereabouts: newest?.payload ?? EMPTY_WHEREABOUTS, handle: newest?.handle ?? null };
+}
+
+/** DM roles: stores where parties and characters are */
+export async function saveWhereabouts(campaignId: string, whereabouts: WhereaboutsPayload, previous: ContentHandle | null, keys: CampaignKeys, identity: Identity): Promise<void> {
+  await saveWithRetry(() => saveCampaignContent({ campaignId, kind: 'whereabouts', visibility: 'party', payload: whereabouts, ...(previous ? { previous } : { id: uuidV7() }) }, keys, identity));
 }

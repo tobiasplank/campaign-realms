@@ -27,7 +27,7 @@ export function occasionText(roll: StreamRoll, t: TranslationDictionary['rollStr
   }
 }
 
-/** How a stream entry reads: title, dice detail and result (none for a cast) */
+/** How a stream entry reads as plain text (MCP tools): title, dice detail and result (none for a cast) */
 export function rollLine(roll: StreamRoll, dictionary: TranslationDictionary): { title: string; detail: string | null; result: string | null } {
   const t = dictionary.rollStream;
   const labels = dictionary.characters.rolls;
@@ -42,4 +42,68 @@ export function rollLine(roll: StreamRoll, dictionary: TranslationDictionary): {
   }
   if (roll.groups.length > 1) return { title, detail: `${formula} × ${roll.groups.length}`, result: roll.groups.map((group) => group.join(' ')).join(' | ') };
   return { title, detail: formula, result: roll.groups[0].length > 1 ? `${roll.groups[0].join(' + ')} = ${rollTotal(roll)}` : String(rollTotal(roll)) };
+}
+
+/** One die of a roll as the stream shows it: dropped dice are struck through */
+export interface ShownDie {
+  value: number;
+  dropped: boolean;
+}
+
+/** A roll set apart in parts (plan 20261219_plan_ui_feedback_round.md, 3.2) */
+export interface RollView {
+  title: string;
+  /** Advantage, disadvantage, critical hit, fumble */
+  marks: string[];
+  formula: string | null;
+  /** Dice of a single group (sheet rolls, hit points) */
+  dice: ShownDie[];
+  /** The result as the badge shows it; null for a cast */
+  result: string | null;
+  /** A natural 20 or 1 on the d20 */
+  natural: 'critical' | 'fumble' | null;
+  /** Ability scores: one score per group of 4d6 with the lowest die dropped */
+  scores: { total: number; dice: ShownDie[] }[] | null;
+  icon: 'dices' | 'wand' | 'heart-pulse' | 'abilities';
+}
+
+/** Index of the die a group drops: the lowest of 4d6, the other d20 with advantage or disadvantage */
+function droppedIndex(dice: readonly number[], drop: 'lowest' | 'highest'): number {
+  let index = 0;
+  for (let i = 1; i < dice.length; i++) if (drop === 'lowest' ? dice[i] < dice[index] : dice[i] > dice[index]) index = i;
+  return index;
+}
+
+export function rollView(roll: StreamRoll, dictionary: TranslationDictionary): RollView {
+  const t = dictionary.rollStream;
+  const labels = dictionary.characters.rolls;
+  const title = occasionText(roll, t);
+  const base = { title, marks: [] as string[], formula: null as string | null, dice: [] as ShownDie[], result: null as string | null, natural: null as RollView['natural'], scores: null as RollView['scores'] };
+  const { occasion } = roll;
+  if (occasion.kind === 'cast') return { ...base, icon: 'wand' };
+  const formula = localDice(roll.formula, labels);
+  if (occasion.kind === 'ability-scores') {
+    const scores = roll.groups.map((group) => {
+      const drop = group.length === 4 ? droppedIndex(group, 'lowest') : -1;
+      return { total: group.reduce((sum, value, index) => (index === drop ? sum : sum + value), 0), dice: group.map((value, index) => ({ value, dropped: index === drop })) };
+    });
+    return { ...base, formula, scores, result: scores.map((score) => score.total).join(' · '), icon: 'abilities' };
+  }
+  const group = roll.groups[0] ?? [];
+  if (occasion.kind === 'sheet') {
+    const twoD20 = roll.formula.startsWith('1d20') && group.length === 2 && roll.mode !== undefined;
+    const drop = twoD20 ? droppedIndex(group, roll.mode === 'advantage' ? 'lowest' : 'highest') : -1;
+    return {
+      ...base,
+      marks: [roll.mode ? labels[roll.mode] : null, roll.natural ? labels[roll.natural] : null].filter((mark): mark is string => Boolean(mark)),
+      formula,
+      dice: group.map((value, index) => ({ value, dropped: index === drop })),
+      result: String(rollTotal(roll)),
+      natural: roll.natural ?? null,
+      icon: 'dices',
+    };
+  }
+  // Hit points: one group per level in the starting hit points
+  if (roll.groups.length > 1) return { ...base, formula: `${formula} × ${roll.groups.length}`, dice: roll.groups.flat().map((value) => ({ value, dropped: false })), result: String(rollTotal(roll)), icon: 'heart-pulse' };
+  return { ...base, formula, dice: group.map((value) => ({ value, dropped: false })), result: String(rollTotal(roll)), icon: 'heart-pulse' };
 }

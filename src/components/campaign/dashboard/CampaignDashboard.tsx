@@ -25,6 +25,10 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Icon, { type IconName } from '../../base/Icon';
+import UserAvatar from '../../base/UserAvatar';
+import { usePortraitUrl } from '../../character/usePortraitUrl';
+import { artThumbUrl, portraitArt } from '../../../lib/art';
+import type { PortraitRef } from '../../../lib/rules/srd521/parse';
 import IdentityGate from '../../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -129,7 +133,7 @@ async function markLogsRead(campaignId: string, change: { logIds: string[] } | {
 
 function Zone({ icon, title, count, action, children }: { icon: IconName; title: string; count?: number; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-line bg-surface p-5 space-y-4">
+    <section className="realm-frame realm-frame--standard p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="flex items-center gap-2 font-serif font-bold text-heading">
           <Icon name={icon} className="text-accent" />
@@ -178,14 +182,18 @@ interface ReadinessZoneProps {
   own: PlayerReadiness | null;
   members: CampaignPlayer[];
   records: CampaignCharacterRecord[];
+  /** Opened character cards (portraits for the avatars' badges) */
+  cards: ReadonlyMap<string, CardSummary>;
   campaignPublicId: string;
   characterName: (id: string) => string;
   when: (iso: string) => string;
 }
 
-/** "Ready for the session" (S7): one line per player for DM roles, the own line for players */
-function ReadinessZone({ dictionary, lines, own, members, records, campaignPublicId, characterName, when }: ReadinessZoneProps) {
+/** "Ready for the session" (S7): one avatar per player for DM roles, the own line for players */
+function ReadinessZone({ dictionary, lines, own, members, records, cards, campaignPublicId, characterName, when }: ReadinessZoneProps) {
   const t = dictionary.campaignDashboard.readiness;
+  /** Player whose open points and fixes are shown below the row */
+  const [selected, setSelected] = useState<string | null>(null);
   const publicIdOf = (id: string) => records.find((record) => record.id === id)?.publicId ?? null;
 
   if (own) {
@@ -204,49 +212,172 @@ function ReadinessZone({ dictionary, lines, own, members, records, campaignPubli
     );
   }
 
-  const nameOf = (id: string) => members.find((member) => member.id === id)?.name ?? dictionary.campaignLogs.someone;
+  const memberOf = (id: string) => members.find((member) => member.id === id);
+  const nameOf = (id: string) => memberOf(id)?.name || dictionary.campaignLogs.someone;
   const ready = lines.filter((line) => line.ready).length;
+  const waiting = lines.filter((line) => !line.ready);
+  // Presence shows on the avatar's badge, so the collapsed list keeps only lines with something to fix besides it
+  const toFix = waiting.filter((line) => !line.character || line.character.issues.length > 0);
+  const shown = lines.find((line) => line.userId === selected) ?? null;
+  // Compact by default (plan 20261219_plan_ui_feedback_round.md, 2.3): one avatar per player with a status ring,
+  // one line per open point; the fix texts open with the player's avatar.
   return (
-    <Zone icon="swords" title={t.heading} action={<span className="text-xs text-fg-muted">{formatMessage(t.count, { ready, total: lines.length })}</span>}>
-      <ul className="space-y-2">
-        {lines.map((line) => {
-          const character = line.character;
-          const publicId = character ? publicIdOf(character.id) : null;
-          return (
-            <li key={line.userId} className="rounded-lg border border-line-subtle bg-surface-sunken p-3 space-y-2">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <Icon name={line.ready ? 'check' : 'hourglass'} className={`shrink-0 ${line.ready ? 'text-success' : 'text-warning'}`} />
-                <p className="min-w-0 flex-1 text-sm text-fg">
-                  <span className="font-semibold">{nameOf(line.userId)}</span>
-                  {' · '}
-                  {character ? characterName(character.id) : t.noCharacter}
-                </p>
-                <span className={`inline-flex items-center gap-1 text-2xs ${line.online ? 'text-success' : 'text-fg-muted'}`}>
-                  <Icon name="circle" />
-                  {line.online ? t.online : line.lastSeen ? formatMessage(t.lastSeen, { time: when(line.lastSeen) }) : t.neverSeen}
-                </span>
-                {line.ready && <span className="text-2xs font-semibold text-success">{t.ready}</span>}
-              </div>
-              {!line.ready && (
-                <ul className="space-y-1 sm:pl-8">
-                  {!character && <ReadinessIssue text={t.noCharacter} fix={t.fix.noCharacter} />}
-                  {character?.issues.map((issue) => (
-                    <ReadinessIssue
-                      key={issue}
-                      text={formatMessage(t.issues[issue], { character: characterName(character.id) })}
-                      fix={t.fix[issue]}
-                      href={issue === 'approval' && publicId ? campaignCharacterPath(campaignPublicId, publicId) : undefined}
-                      linkLabel={t.review}
-                    />
-                  ))}
-                  {line.online === false && <ReadinessIssue text={t.offline} fix={t.fix.offline} />}
-                </ul>
-              )}
-            </li>
-          );
-        })}
+    <Zone
+      icon="swords"
+      title={t.heading}
+      action={
+        <div className="flex min-w-40 items-center gap-2">
+          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-sunken" aria-hidden="true">
+            <div className="h-full rounded-full bg-success transition-all" style={{ width: `${lines.length ? (ready / lines.length) * 100 : 0}%` }} />
+          </div>
+          <span className="shrink-0 text-xs text-fg-muted">{formatMessage(t.count, { ready, total: lines.length })}</span>
+        </div>
+      }
+    >
+      <ul className="flex flex-wrap gap-x-4 gap-y-3" aria-label={t.heading}>
+        {lines.map((line) => (
+          <li key={line.userId}>
+            <ReadinessAvatar
+              line={line}
+              member={memberOf(line.userId)}
+              name={nameOf(line.userId)}
+              characterLabel={line.character ? characterName(line.character.id) : t.noCharacter}
+              portrait={line.character ? (cards.get(line.character.id)?.portrait ?? null) : null}
+              art={line.character ? cards.get(line.character.id)?.art : undefined}
+              selected={selected === line.userId}
+              onSelect={() => setSelected(selected === line.userId ? null : line.userId)}
+              t={t}
+              when={when}
+            />
+          </li>
+        ))}
       </ul>
+
+      {shown ? (
+        <ReadinessDetails line={shown} name={nameOf(shown.userId)} t={t} when={when} characterName={characterName} publicIdOf={publicIdOf} campaignPublicId={campaignPublicId} />
+      ) : waiting.length === 0 ? (
+        <p className="flex items-center gap-2 text-xs font-semibold text-success">
+          <Icon name="check" />
+          {t.allReady}
+        </p>
+      ) : toFix.length === 0 ? null : (
+        <ul className="space-y-1">
+          {toFix.map((line) => {
+            const character = line.character;
+            const issue = character?.issues[0];
+            const publicId = character ? publicIdOf(character.id) : null;
+            const text = !character || !issue ? t.noCharacter : formatMessage(t.issues[issue], { character: characterName(character.id) });
+            const more = (character?.issues.length ?? 0) - 1;
+            return (
+              <li key={line.userId} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                <Icon name="hourglass" className="shrink-0 text-warning" />
+                <span className="font-semibold text-fg">{nameOf(line.userId)}</span>
+                <span className="min-w-0 flex-1 text-fg-secondary">
+                  {text}
+                  {more > 0 && <span className="text-fg-muted"> {formatMessage(t.more, { count: more })}</span>}
+                </span>
+                {issue === 'approval' && publicId && (
+                  <a href={campaignCharacterPath(campaignPublicId, publicId)} className="realm-details-link shrink-0">
+                    {t.review}
+                  </a>
+                )}
+                <button type="button" className="realm-details-link shrink-0" onClick={() => setSelected(line.userId)}>
+                  {t.howToFix}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </Zone>
+  );
+}
+
+/** One player in the readiness row: profile picture with status ring, character badge, name */
+function ReadinessAvatar({ line, member, name, characterLabel, portrait, art, selected, onSelect, t, when }: {
+  line: PlayerReadiness;
+  member: CampaignPlayer | undefined;
+  name: string;
+  characterLabel: string;
+  portrait: PortraitRef | null;
+  art?: string;
+  selected: boolean;
+  onSelect: () => void;
+  t: TranslationDictionary['campaignDashboard']['readiness'];
+  when: (iso: string) => string;
+}) {
+  const portraitUrl = usePortraitUrl(portrait);
+  const painted = portrait ? null : portraitArt(art);
+  const ring = line.ready ? 'success' : 'warning';
+  const presence = presenceText(line, t, when);
+  const status = `${line.ready ? t.ready : t.notReady}, ${presence}`;
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-pressed={selected}
+      aria-label={formatMessage(t.showDetails, { name, status })}
+      className={`flex w-24 flex-col items-center gap-1.5 rounded-xl p-1.5 text-center transition-colors hover:bg-surface-hover ${selected ? 'bg-surface-hover' : ''}`}
+    >
+      <UserAvatar
+        src={member?.avatarUrl}
+        name={name}
+        size="md"
+        ring={ring}
+        characterSrc={portraitUrl ?? (painted ? artThumbUrl(painted) : null)}
+        presence={line.online ? 'online' : 'offline'}
+        presenceLabel={presence}
+      />
+      <span className="w-full truncate text-2xs font-semibold text-fg">{name}</span>
+      <span className="-mt-1 w-full truncate text-2xs text-fg-muted">{characterLabel}</span>
+    </button>
+  );
+}
+
+/** Online, last seen or never seen: the presence badge's text */
+function presenceText(line: PlayerReadiness, t: TranslationDictionary['campaignDashboard']['readiness'], when: (iso: string) => string): string {
+  if (line.online) return t.online;
+  return line.lastSeen ? formatMessage(t.lastSeen, { time: when(line.lastSeen) }) : t.neverSeen;
+}
+
+/** What is open for one player and how it gets fixed */
+function ReadinessDetails({ line, name, t, when, characterName, publicIdOf, campaignPublicId }: {
+  line: PlayerReadiness;
+  name: string;
+  t: TranslationDictionary['campaignDashboard']['readiness'];
+  when: (iso: string) => string;
+  characterName: (id: string) => string;
+  publicIdOf: (id: string) => string | null;
+  campaignPublicId: string;
+}) {
+  const character = line.character;
+  const publicId = character ? publicIdOf(character.id) : null;
+  return (
+    <div className="rounded-lg border border-line-subtle bg-surface-sunken p-3 space-y-2">
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg">
+        <span className="font-semibold">{name}</span>
+        <span className={`inline-flex items-center gap-1 text-2xs ${line.online ? 'text-success' : 'text-fg-muted'}`}>
+          <Icon name="circle" />
+          {presenceText(line, t, when)}
+        </span>
+        {line.ready && <span className="text-2xs font-semibold text-success">{t.ready}</span>}
+      </p>
+      {!line.ready && (
+        <ul className="space-y-1">
+          {!character && <ReadinessIssue text={t.noCharacter} fix={t.fix.noCharacter} />}
+          {character?.issues.map((issue) => (
+            <ReadinessIssue
+              key={issue}
+              text={formatMessage(t.issues[issue], { character: characterName(character.id) })}
+              fix={t.fix[issue]}
+              href={issue === 'approval' && publicId ? campaignCharacterPath(campaignPublicId, publicId) : undefined}
+              linkLabel={t.review}
+            />
+          ))}
+          {line.online === false && <ReadinessIssue text={t.offline} fix={t.fix.offline} />}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -656,6 +787,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
           own={ownLine}
           members={props.members}
           records={records}
+          cards={cards}
           campaignPublicId={campaignPublicId}
           characterName={characterName}
           when={when}

@@ -2,8 +2,8 @@
  * Alignment and details (name, encrypted portrait, profile with physical
  * characteristics, lifestyle and faith, story, notes).
  */
-import { useRef, useState } from 'react';
 import Alert from '../../base/Alert';
+import Artwork from '../../base/Artwork';
 import Button from '../../base/Button';
 import Icon from '../../base/Icon';
 import ImageCropEditor from '../../base/ImageCropEditor';
@@ -12,13 +12,15 @@ import SelectField from '../../base/SelectField';
 import TextField from '../../base/TextField';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import { formatMessage } from '../../../lib/ui/format';
-import { CHARACTER_AVATAR_PRESET, compressImageToWebP } from '../../../lib/images/compressor';
-import { deletePortrait, uploadPortrait, CharacterApiError } from '../../../lib/characters/client';
 import { usePortraitUrl } from '../usePortraitUrl';
 import { ALIGNMENTS } from '../../../lib/rules/srd521/types';
 import { LIFESTYLES, LIMITS, PROFILE_FIELDS, STORY_FIELDS, type CharacterProfile, type Lifestyle, type PortraitRef } from '../../../lib/rules/srd521/parse';
 import { cropStyle } from '../../../lib/images/crop';
-import type { StepProps } from './types';
+import { portraitArt } from '../../../lib/art';
+import type { CharacterDraft, StepProps } from './types';
+import { usePortraitUpload } from './usePortraitUpload';
+
+type PortraitUpload = ReturnType<typeof usePortraitUpload>;
 
 export function StepAlignment({ data, update, dictionary, t }: StepProps) {
   const names = dictionary.rules.alignments;
@@ -44,50 +46,77 @@ export function StepAlignment({ data, update, dictionary, t }: StepProps) {
   );
 }
 
-/** Shows a decrypted portrait in its chosen square (phase F8) */
-export function PortraitImage({ portrait, alt, className, tall = false }: { portrait: PortraitRef | null; alt: string; className?: string; tall?: boolean }) {
+/**
+ * Shows a decrypted portrait in its chosen square (phase F8); without an own
+ * portrait the card's painted species portrait (`art`, plan 20261220 phase 8)
+ */
+export function PortraitImage({ portrait, art, alt, className, tall = false }: { portrait: PortraitRef | null; art?: string | null; alt: string; className?: string; tall?: boolean }) {
   const url = usePortraitUrl(portrait);
+  const painted = portrait ? null : portraitArt(art);
   // The upright portrait (paper doll) uses its own crop when set
   const crop = tall ? (portrait?.cropTall ?? null) : portrait?.crop;
+  let picture = <Icon name="emblem-character" size={40} className="text-fg-faint" />;
+  if (url) picture = <img src={url} alt={alt} className="w-full h-full object-cover" style={cropStyle(crop)} />;
+  else if (painted) picture = <Artwork id={painted} alt={alt} sizes={tall ? '16rem' : '6rem'} className="w-full h-full" />;
   return (
     <span className={`flex items-center justify-center overflow-hidden rounded-xl border border-line bg-surface-sunken ${className ?? 'w-24 h-24'}`}>
-      {url ? <img src={url} alt={alt} className="w-full h-full object-cover" style={cropStyle(crop)} /> : <Icon name="emblem-character" size={40} className="text-fg-faint" />}
+      {picture}
     </span>
+  );
+}
+
+/** The hidden file input of the own portrait (the visible controls open it) */
+export function PortraitFileInput({ upload }: { upload: PortraitUpload }) {
+  return (
+    <input
+      ref={upload.inputRef}
+      type="file"
+      accept="image/png,image/jpeg,image/webp"
+      className="sr-only"
+      tabIndex={-1}
+      aria-hidden="true"
+      onChange={(event) => void upload.replace(event.target.files?.[0])}
+    />
+  );
+}
+
+/** Crop, remove and the crop editor of an uploaded portrait, with the upload's error */
+export function PortraitTools({ data, update, upload, dictionary, t }: { data: CharacterDraft; update: StepProps['update']; upload: PortraitUpload; dictionary: StepProps['dictionary']; t: StepProps['t']['detailsStep'] }) {
+  const cropUrl = usePortraitUrl(upload.cropping ? data.portrait : null);
+  return (
+    <>
+      {data.portrait && !upload.uploading && (
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" size="sm" icon={upload.cropping ? 'check' : 'image'} onClick={() => upload.setCropping((open) => !open)} aria-expanded={upload.cropping}>
+            {upload.cropping ? dictionary.imageUpload.doneCrop : dictionary.imageUpload.adjustCrop}
+          </Button>
+          <Button variant="ghost" size="sm" icon="trash" onClick={() => upload.remove()}>
+            {t.portraitRemove}
+          </Button>
+        </div>
+      )}
+      {upload.cropping && data.portrait && cropUrl && (
+        <ImageCropEditor
+          src={cropUrl}
+          alt={formatMessage(t.portraitAlt, { name: data.name })}
+          uses={['avatar', 'portrait'] as const}
+          value={{ ...(data.portrait.crop ? { avatar: data.portrait.crop } : {}), ...(data.portrait.cropTall ? { portrait: data.portrait.cropTall } : {}) }}
+          onChange={(crops) => {
+            if (!data.portrait) return;
+            const { crop: _previous, cropTall: _previousTall, ...rest } = data.portrait;
+            update({ portrait: { ...rest, ...(crops.avatar ? { crop: crops.avatar } : {}), ...(crops.portrait ? { cropTall: crops.portrait } : {}) } });
+          }}
+          labels={dictionary.imageUpload}
+        />
+      )}
+      {upload.error && <Alert tone="danger">{upload.error}</Alert>}
+    </>
   );
 }
 
 export function StepDetails({ data, update, dictionary, t: tw }: StepProps) {
   const t = tw.detailsStep;
-  const [cropping, setCropping] = useState(false);
-  const cropUrl = usePortraitUrl(cropping ? data.portrait : null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const replacePortrait = async (file: File | undefined) => {
-    if (!file) return;
-    setUploading(true);
-    setError(null);
-    try {
-      const compressed = await compressImageToWebP(file, CHARACTER_AVATAR_PRESET);
-      const portrait = await uploadPortrait(compressed.blob);
-      setCropping(false);
-      const previous = data.portrait;
-      update({ portrait });
-      if (previous) void deletePortrait(previous.path);
-    } catch (err) {
-      setError(err instanceof CharacterApiError && err.status !== 500 ? err.message : t.portraitFailed);
-    } finally {
-      setUploading(false);
-      if (inputRef.current) inputRef.current.value = '';
-    }
-  };
-
-  const removePortrait = () => {
-    if (data.portrait) void deletePortrait(data.portrait.path);
-    setCropping(false);
-    update({ portrait: null });
-  };
+  const upload = usePortraitUpload(data, update, t);
 
   const profile: CharacterProfile = data.profile ?? {};
   const setProfile = (patch: Partial<CharacterProfile>) => update({ profile: { ...profile, ...patch } });
@@ -113,60 +142,22 @@ export function StepDetails({ data, update, dictionary, t: tw }: StepProps) {
         <span className="block text-xs font-semibold text-fg-secondary">{t.portrait}</span>
         <div className="flex flex-wrap items-center gap-4">
           {/* The portrait itself opens the file dialog, like the button (feedback 3.2). */}
-          <button
-            type="button"
-            className="realm-portrait-picker"
-            onClick={() => inputRef.current?.click()}
-            disabled={uploading}
-            aria-label={t.portraitChoose}
-          >
-            <PortraitImage portrait={data.portrait} alt={formatMessage(t.portraitAlt, { name: data.name })} />
+          <button type="button" className="realm-portrait-picker" onClick={upload.open} disabled={upload.uploading} aria-label={t.portraitChoose}>
+            <PortraitImage portrait={data.portrait} art={data.art} alt={formatMessage(t.portraitAlt, { name: data.name })} />
             <span className="realm-portrait-picker__overlay" aria-hidden="true">
-              <Icon name={uploading ? 'loader' : 'image'} className={uploading ? 'animate-spin' : undefined} />
-              <span>{uploading ? t.portraitUploading : t.portraitChoose}</span>
+              <Icon name={upload.uploading ? 'loader' : 'image'} className={upload.uploading ? 'animate-spin' : undefined} />
+              <span>{upload.uploading ? t.portraitUploading : t.portraitChoose}</span>
             </span>
           </button>
           <div className="space-y-2">
-            <input
-              ref={inputRef}
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              className="sr-only"
-              onChange={(event) => void replacePortrait(event.target.files?.[0])}
-            />
-            <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" size="sm" icon="image" busy={uploading} onClick={() => inputRef.current?.click()}>
-                {uploading ? t.portraitUploading : t.portraitChoose}
-              </Button>
-              {data.portrait && !uploading && (
-                <Button variant="secondary" size="sm" icon={cropping ? 'check' : 'image'} onClick={() => setCropping((open) => !open)} aria-expanded={cropping}>
-                  {cropping ? dictionary.imageUpload.doneCrop : dictionary.imageUpload.adjustCrop}
-                </Button>
-              )}
-              {data.portrait && !uploading && (
-                <Button variant="ghost" size="sm" icon="trash" onClick={removePortrait}>
-                  {t.portraitRemove}
-                </Button>
-              )}
-            </div>
+            <PortraitFileInput upload={upload} />
+            <Button variant="secondary" size="sm" icon="image" busy={upload.uploading} onClick={upload.open}>
+              {upload.uploading ? t.portraitUploading : t.portraitChoose}
+            </Button>
             <p className="text-2xs text-fg-muted max-w-sm">{t.portraitHint}</p>
           </div>
         </div>
-        {cropping && data.portrait && cropUrl && (
-          <ImageCropEditor
-            src={cropUrl}
-            alt={formatMessage(t.portraitAlt, { name: data.name })}
-            uses={['avatar', 'portrait'] as const}
-            value={{ ...(data.portrait.crop ? { avatar: data.portrait.crop } : {}), ...(data.portrait.cropTall ? { portrait: data.portrait.cropTall } : {}) }}
-            onChange={(crops) => {
-              if (!data.portrait) return;
-              const { crop: _previous, cropTall: _previousTall, ...rest } = data.portrait;
-              update({ portrait: { ...rest, ...(crops.avatar ? { crop: crops.avatar } : {}), ...(crops.portrait ? { cropTall: crops.portrait } : {}) } });
-            }}
-            labels={dictionary.imageUpload}
-          />
-        )}
-        {error && <Alert tone="danger">{error}</Alert>}
+        <PortraitTools data={data} update={update} upload={upload} dictionary={dictionary} t={t} />
       </div>
 
       <div className="space-y-4 pt-4 border-t border-line-subtle">

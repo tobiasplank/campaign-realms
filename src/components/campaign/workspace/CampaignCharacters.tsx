@@ -153,7 +153,7 @@ function CharacterCard({
   const details = [card?.classLabel, card ? formatMessage(dictionary.characters.card.level, { level: card.level }) : null, row.reserve ? dictionary.characters.handover.reserveTag : row.mine ? dictionary.characters.review.you : ownerName].filter(Boolean).join(' · ');
   return (
     <li className="realm-character-card" data-mine={row.mine ? 'true' : undefined}>
-      <PortraitImage portrait={card?.portrait ?? null} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="w-12 h-12 shrink-0" />
+      <PortraitImage portrait={card?.portrait ?? null} art={card?.art} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="w-12 h-12 shrink-0" />
       <div className="min-w-0 flex-1">
         <p className="flex min-w-0 items-center gap-2">
           <a href={row.href} className="realm-character-card__open truncate text-sm font-semibold text-heading" aria-label={`${name}: ${dictionary.characters.card.open}`}>
@@ -329,7 +329,7 @@ function CampaignCharactersView(props: CampaignCharactersProps) {
   const lists = (unlocked: Identity) => <Lists props={props} identity={unlocked} dictionary={dictionary} />;
 
   return (
-    <section className="@container p-5 rounded-2xl border border-line bg-surface space-y-4">
+    <section className="@container p-5 realm-frame realm-frame--standard space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <h3 className="flex items-center gap-2 font-serif font-bold text-heading">

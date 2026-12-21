@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Alert from '../../base/Alert';
 import Icon from '../../base/Icon';
 import Tabs, { tabPanelProps, type TabItem } from '../../base/Tabs';
+import MembersPanel from './MembersPanel';
 import IdentityGate from '../../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -176,6 +177,7 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
       ownerId: record.owner.id,
       ownerName: memberNames.get(record.owner.id) || record.owner.name,
       portrait: row?.card?.portrait ?? cards.get(record.id)?.portrait ?? null,
+      art: card?.art,
       ...(record.reserve ? { reserve: true as const } : {}),
       ...(record.status === 'complete' && !record.handoverPending ? { handOverable: true as const } : {}),
       ...(props.isDm && row ? { status: row.status, problems: row.problems } : {}),
@@ -184,10 +186,13 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
   // Characters with a level up waiting or an open entry of their player
   const advancing = useAdvancementFlags(props.campaignId, identity, props.rules, overview);
   const owners = new Set(records.map((record) => record.owner.id));
-  const without = members.filter((member) => !owners.has(member.id) && member.role !== 'guest').map((member) => ({ id: member.id, name: member.name }));
+  const without = members.filter((member) => !owners.has(member.id) && member.role !== 'guest').map((member) => ({ id: member.id, name: member.name, avatarUrl: member.avatarUrl }));
+  /** Member the members tab scrolls to (from "Change role" on a card) */
+  const [focusMember, setFocusMember] = useState<string | null>(null);
 
   const tabs: TabItem<PlayerTab>[] = [
     { id: 'characters', label: t.tabs.characters, icon: 'users', ...(props.isDm && requests > 0 ? { count: requests } : { count: records.length }) },
+    { id: 'members', label: t.tabs.members, icon: 'user-check', count: members.length },
     { id: 'npcs', label: t.tabs.npcs, icon: 'user' },
     ...(props.isDm ? [{ id: 'distribution' as const, label: t.tabs.distribution, icon: 'package' as const }] : []),
     { id: 'fingerprints', label: t.tabs.fingerprints, icon: 'fingerprint' },
@@ -241,10 +246,30 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
               userId={props.userId}
               identity={identity}
               onChanged={() => void reload()}
+              onManageMember={(id) => {
+                setFocusMember(id);
+                setTab('members');
+                window.setTimeout(() => document.getElementById(`member-${id}`)?.scrollIntoView({ block: 'center' }), 50);
+              }}
               newCharacterHref={props.canBring ? `${NEW_CHARACTER_PATH}?campaign=${props.campaignPublicId}&back=${encodeURIComponent(window.location.pathname + window.location.search)}` : null}
               dictionary={dictionary}
             />
           ))}
+      </div>
+
+      <div {...tabPanelProps(TAB_PREFIX, 'members', tab === 'members')}>
+        {tab === 'members' && (
+          <MembersPanel
+            campaignId={props.campaignId}
+            userId={props.userId}
+            members={members}
+            records={records}
+            characterName={(id) => cards.get(id)?.name ?? null}
+            focus={focusMember}
+            onChanged={() => void reload()}
+            dictionary={dictionary}
+          />
+        )}
       </div>
 
       <div {...tabPanelProps(TAB_PREFIX, 'npcs', tab === 'npcs')}>
@@ -294,9 +319,9 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
   );
 }
 
-type PlayerTab = 'characters' | 'npcs' | 'distribution' | 'fingerprints';
+type PlayerTab = 'characters' | 'members' | 'npcs' | 'distribution' | 'fingerprints';
 const TAB_PREFIX = 'players';
-const PLAYER_TABS: readonly PlayerTab[] = ['characters', 'npcs', 'distribution', 'fingerprints'];
+const PLAYER_TABS: readonly PlayerTab[] = ['characters', 'members', 'npcs', 'distribution', 'fingerprints'];
 /** Tabs that were merged or replaced; old links still land on their successor */
 const FORMER_TABS: Record<string, PlayerTab> = { parties: 'characters', advancement: 'fingerprints' };
 

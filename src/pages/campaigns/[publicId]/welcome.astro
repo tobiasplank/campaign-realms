@@ -5,11 +5,14 @@
  * members can come back at any time.
  */
 import { CAMPAIGN_IMAGE_USES, cropFrameStyleAttribute, parseImageCrops } from '../../../lib/images/crop';
+import { toAssetProxyUrl } from '../../../lib/assets';
 import WizardLayout from '../../../layouts/WizardLayout.astro';
 import Action from '../../../components/base/Action.astro';
 import Heading from '../../../components/base/Heading.astro';
 import IconBadge from '../../../components/base/IconBadge.astro';
 import Icon from '../../../components/base/Icon.astro';
+import Artwork from '../../../components/base/Artwork';
+import { fallbackBanner } from '../../../lib/art';
 import BringCharacter from '../../../components/campaign/welcome/BringCharacter';
 import BackLink from '../../../components/base/BackLink';
 import { characterPage, loadOwnCharacters } from '../../../lib/characters/server';
@@ -45,6 +48,8 @@ const records = canBring ? await loadOwnCharacters(page.supabase, page.userId, {
 const link = { id: campaign.id, publicId: campaign.public_id, title: campaign.title };
 const locale = Astro.locals.locale || resolveLocale(Astro);
 const home = campaignPath(campaign.public_id);
+/** Without a cover the strip shows one of the painted banners, the same for this campaign every time */
+const banner = campaign.thumbnail_url ? null : fallbackBanner(campaign.public_id);
 ---
 
 <WizardLayout title={`${t('campaignWelcome.pageTitle')} | ${campaign.title}`}>
@@ -59,7 +64,9 @@ const home = campaignPath(campaign.public_id);
       <div class="relative w-full">
         <div class="relative w-full aspect-[8/1] overflow-hidden">
           {campaign.thumbnail_url ? (
-            <img src={campaign.thumbnail_url} alt="" style={cropFrameStyleAttribute(parseImageCrops(campaign.thumbnail_crops, CAMPAIGN_IMAGE_USES).banner)} />
+            <img src={toAssetProxyUrl(campaign.thumbnail_url) ?? ''} alt="" style={cropFrameStyleAttribute(parseImageCrops(campaign.thumbnail_crops, CAMPAIGN_IMAGE_USES).banner)} />
+          ) : banner ? (
+            <Artwork id={banner} sizes="(min-width: 64rem) 64rem, 100vw" eager className="realm-campaign-fallback" />
           ) : (
             <div class="absolute inset-0 realm-cover-placeholder flex items-center justify-end px-8 text-fg-faint">
               <Icon name="emblem-castle" size={32} />
@@ -83,7 +90,7 @@ const home = campaignPath(campaign.public_id);
 
     {canBring && (
       <div class="grid gap-4 md:grid-cols-2">
-        <section class="p-5 rounded-xl border border-line bg-surface space-y-3">
+        <section class="p-5 rounded-xl border border-line realm-surface space-y-3">
           <IconBadge icon="user-plus" />
           <h2 class="font-serif font-bold text-heading">{t('campaignWelcome.create.title')}</h2>
           <p class="text-xs text-fg-muted">{t('campaignWelcome.create.text')}</p>
@@ -93,7 +100,7 @@ const home = campaignPath(campaign.public_id);
           </div>
         </section>
 
-        <section class="p-5 rounded-xl border border-line bg-surface space-y-3">
+        <section class="p-5 rounded-xl border border-line realm-surface space-y-3">
           <IconBadge icon="users" />
           <h2 class="font-serif font-bold text-heading">{t('campaignWelcome.bring.title')}</h2>
           <p class="text-xs text-fg-muted">{t('campaignWelcome.bring.text')}</p>

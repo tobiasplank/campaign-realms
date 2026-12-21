@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NOTIFICATION_KINDS, isNotificationKind, logSeverityOf, notificationHref, parseMarkRead } from '../model';
+import { NOTIFICATION_KINDS, isNotificationKind, logSeverityOf, notificationHref, parseClear, parseMarkRead } from '../model';
 import { isNotice, withNotice } from '../../ui/notice';
 import { confirmRedirectUrl } from '../../auth/confirm';
 import { en } from '../../../i18n/en';
@@ -42,6 +42,22 @@ describe('notifications', () => {
     expect(parseMarkRead({ ids: ['1; drop table'] })).toBeNull();
     expect(parseMarkRead({ ids: Array.from({ length: 101 }, () => ID) })).toBeNull();
     expect(parseMarkRead(null)).toBeNull();
+  });
+
+  it('parses remove requests strictly', () => {
+    expect(parseClear({ ids: [ID, ID] })).toEqual({ ids: [ID] });
+    expect(parseClear({ all: true, until: '2026-12-20T10:15:00.123Z' })).toEqual({ all: true, until: '2026-12-20T10:15:00.123Z' });
+    expect(parseClear({ all: true, until: '2026-12-20T10:15:00.123456+00:00' })).toEqual({ all: true, until: '2026-12-20T10:15:00.123456+00:00' });
+    expect(parseClear({ all: true })).toBeNull();
+    expect(parseClear({ all: true, until: 'yesterday' })).toBeNull();
+    expect(parseClear({ all: true, until: '2026-13-45T10:15:00Z' })).toBeNull();
+    expect(parseClear({ all: true, until: '2026-12-20T10:15:00Z', ids: [ID] })).toBeNull();
+    expect(parseClear({ ids: [ID], until: '2026-12-20T10:15:00Z' })).toBeNull();
+    expect(parseClear({ all: false })).toBeNull();
+    expect(parseClear({ ids: [] })).toBeNull();
+    expect(parseClear({ ids: ['1; drop table'] })).toBeNull();
+    expect(parseClear({ ids: Array.from({ length: 101 }, () => ID) })).toBeNull();
+    expect(parseClear({})).toBeNull();
   });
 
   it('has a text for every kind in every language', () => {

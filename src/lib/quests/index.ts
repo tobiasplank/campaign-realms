@@ -170,10 +170,14 @@ export async function saveQuest(input: SaveQuestInput, recipients: QuestRecipien
     delete payload.audience;
     delete payload.veil;
   }
+  // Offered on a board shown by place: only the characters there read it (F3)
+  const byPlace = released && share === 'party' && payload.status === 'offered' && payload.place !== undefined;
+  if (!byPlace) delete payload.place;
   let visibility: CampaignContentVisibility = released ? input.visibility : 'gm';
   let questRecipients: ReturnType<typeof audiencePlan>['recipients'] | undefined;
-  if (released && input.visibility === 'selected') {
-    const target = audiencePlan(payload.audience ?? 'gm', recipients, previous?.record ?? null);
+  const audience = byPlace ? payload.place : released && input.visibility === 'selected' ? (payload.audience ?? 'gm') : null;
+  if (audience) {
+    const target = audiencePlan(audience, recipients, previous?.record ?? null);
     visibility = target.visibility;
     if (target.visibility === 'selected' && (target.stale || previous?.visibility !== 'selected')) questRecipients = target.recipients;
   }
@@ -249,8 +253,9 @@ export async function reconcileQuests(campaignId: string, quests: readonly OpenQ
   let stored = 0;
   for (const quest of quests) {
     // Drafts stay with DM roles until they are released
-    if (!quest.payload.audience || !isReleased(quest.payload, quest.visibility)) continue;
-    const target = audiencePlan(quest.payload.audience, recipients, quest.record);
+    const audience = quest.payload.place ?? quest.payload.audience;
+    if (!audience || !isReleased(quest.payload, quest.visibility)) continue;
+    const target = audiencePlan(audience, recipients, quest.record);
     if (!target.stale) continue;
     await saveWithRetry(() =>
       saveCampaignContent(

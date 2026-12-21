@@ -29,6 +29,8 @@ import { parsePlanEntry, parsePlanFolder, type PlanEntryPayload, type PlanFolder
 import { parseConditionSettings, type ConditionSettings } from '../items/conditions';
 import { parseWorldSecret, type WorldSecretPayload } from '../world/secret';
 import { parseQuest, parseQuestSecret, parseQuestSettings, parseQuestVeil, type QuestPayload, type QuestSecretPayload, type QuestSettingsPayload, type QuestVeilPayload } from '../quests/quest';
+import { parseQuestBoard, type QuestBoardPayload } from '../quests/board';
+import { parseWhereabouts, type WhereaboutsPayload } from '../world/whereabouts';
 import { parseTextFragment, type TextFragmentPayload } from '../textFragments/fragment';
 import { parseShop, parseShopSecret, type ShopPayload, type ShopSecretPayload } from '../shops/shop';
 import { parseJournalComment, parseJournalEntry, type JournalCommentPayload, type JournalEntryPayload } from '../journal/entry';
@@ -136,7 +138,10 @@ export type ContentPayload =
   | { kind: 'text_fragment'; payload: TextFragmentPayload }
   | { kind: 'quest_settings'; payload: QuestSettingsPayload }
   | { kind: 'world_secret'; payload: WorldSecretPayload }
-  | { kind: 'encounter_report'; payload: EncounterReport };
+  | { kind: 'encounter_report'; payload: EncounterReport }
+  /** A quest board and where parties and characters are (src/lib/quests/board.ts) */
+  | { kind: 'quest_board'; payload: QuestBoardPayload }
+  | { kind: 'whereabouts'; payload: WhereaboutsPayload };
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; problems: string[] };
 
@@ -366,6 +371,14 @@ export function parseContentPayload(kind: CampaignContentKind, value: unknown): 
   if (kind === 'text_fragment') {
     const payload = parseTextFragment(value);
     return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['text_fragment'] };
+  }
+  if (kind === 'quest_board') {
+    const payload = parseQuestBoard(value);
+    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['quest_board'] };
+  }
+  if (kind === 'whereabouts') {
+    const payload = parseWhereabouts(value);
+    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['whereabouts'] };
   }
   if (kind === 'encounter_report') {
     const payload = parseEncounterReport(value);

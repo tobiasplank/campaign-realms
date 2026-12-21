@@ -2,18 +2,20 @@
  * Codex overview: search, the list with filters, and the geography,
  * organization and relations views built from the entries' connections.
  */
+import EmptyArt from '../base/EmptyArt';
 import { useMemo, useState } from 'react';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
 import SearchField from '../base/SearchField';
 import SelectField from '../base/SelectField';
-import Tabs from '../base/Tabs';
+import Tabs, { tabPanelProps } from '../base/Tabs';
 import Tag from '../base/Tag';
 import Toggle from '../base/Toggle';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
 import { ENCYCLOPEDIA_TYPES, GROUP_TYPES, PLACE_TYPES, WIKI_STATUSES, WIKI_TYPES } from '../../lib/wiki/entry';
 import { searchWiki, wikiTree, type WikiGraph, type WikiItem, type WikiTreeNode } from '../../lib/wiki/graph';
+import { useEntryMenu, type EntryActions } from './EntryMenu';
 import { CODEX_VIEWS, routeQuery, statusName, typeName, type CodexLabels, type CodexRoute, type CodexView, type SecretView } from './shared';
 
 interface CodexHomeProps {
@@ -26,6 +28,8 @@ interface CodexHomeProps {
   secretView: SecretView;
   /** Entries with something new for the reader */
   newIds: ReadonlySet<string>;
+  /** Three-dot menu of the list rows */
+  actions?: EntryActions;
 }
 
 const VIEW_ICONS = { list: 'list', encyclopedia: 'book-open', geography: 'map', organization: 'network', relations: 'heart-handshake' } as const;
@@ -71,16 +75,23 @@ function NewTag({ item, t, newIds }: { item: WikiItem; t: CodexLabels; newIds: R
   return newIds.has(item.id) ? <Tag variant="primary">{t.reads.new}</Tag> : null;
 }
 
-function EntryRow({ item, t, navigate, newIds }: { item: WikiItem; t: CodexLabels; navigate: CodexHomeProps['navigate']; newIds: ReadonlySet<string> }) {
+function EntryRow({ item, t, navigate, newIds, actions }: { item: WikiItem; t: CodexLabels; navigate: CodexHomeProps['navigate']; newIds: ReadonlySet<string>; actions?: EntryActions }) {
+  const { menu, bar } = useEntryMenu(item, t, navigate, actions);
   return (
-    <li className="rounded-lg border border-line-subtle bg-surface px-4 py-3">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <EntryLink item={item} navigate={navigate} className="font-serif text-base font-semibold text-heading hover:text-accent" />
-        <Meta item={item} t={t} />
-        <VisibilityTag item={item} t={t} />
-        <NewTag item={item} t={t} newIds={newIds} />
+    <li className="space-y-2 rounded-lg border border-line-subtle bg-surface px-4 py-3">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <EntryLink item={item} navigate={navigate} className="font-serif text-base font-semibold text-heading hover:text-accent" />
+            <Meta item={item} t={t} />
+            <VisibilityTag item={item} t={t} />
+            <NewTag item={item} t={t} newIds={newIds} />
+          </div>
+          {item.payload.summary && <p className="mt-1 text-sm text-fg-secondary">{item.payload.summary}</p>}
+        </div>
+        {menu}
       </div>
-      {item.payload.summary && <p className="mt-1 text-sm text-fg-secondary">{item.payload.summary}</p>}
+      {bar}
     </li>
   );
 }
@@ -160,7 +171,7 @@ function Relations({ graph, t, navigate }: { graph: WikiGraph; t: CodexLabels; n
   );
 }
 
-export default function CodexHome({ t, dictionary, graph, isDm, view, navigate, newIds }: CodexHomeProps) {
+export default function CodexHome({ t, dictionary, graph, isDm, view, navigate, newIds, actions }: CodexHomeProps) {
   const [query, setQuery] = useState('');
   const [type, setType] = useState('');
   const [status, setStatus] = useState('');
@@ -189,7 +200,7 @@ export default function CodexHome({ t, dictionary, graph, isDm, view, navigate, 
 
   let body;
   if (graph.items.length === 0) {
-    body = <p className="rounded-lg border border-dashed border-line px-4 py-8 text-center text-sm text-fg-muted">{isDm ? t.empty : t.emptyPlayer}</p>;
+    body = <EmptyArt art="empty-wiki">{isDm ? t.empty : t.emptyPlayer}</EmptyArt>;
   } else if (shown === 'geography') {
     const nodes = wikiTree(graph, 'locatedIn', (item) => PLACE_TYPES.has(item.payload.type));
     body = nodes.length > 0 ? <Tree nodes={nodes} t={t} graph={graph} navigate={navigate} members={false} newIds={newIds} /> : <p className="text-sm text-fg-muted">{t.noGeography}</p>;
@@ -206,7 +217,7 @@ export default function CodexHome({ t, dictionary, graph, isDm, view, navigate, 
               <h3 className="text-xs font-semibold uppercase tracking-wider text-fg-muted">{t.types[group.kind]}</h3>
               <ul className="space-y-2">
                 {group.items.map((item) => (
-                  <EntryRow key={item.id} item={item} t={t} navigate={navigate} newIds={newIds} />
+                  <EntryRow key={item.id} item={item} t={t} navigate={navigate} newIds={newIds} actions={actions} />
                 ))}
               </ul>
             </section>
@@ -232,7 +243,7 @@ export default function CodexHome({ t, dictionary, graph, isDm, view, navigate, 
         {found.length > 0 ? (
           <ul className="space-y-2">
             {found.map((item) => (
-              <EntryRow key={item.id} item={item} t={t} navigate={navigate} newIds={newIds} />
+              <EntryRow key={item.id} item={item} t={t} navigate={navigate} newIds={newIds} actions={actions} />
             ))}
           </ul>
         ) : (
@@ -267,10 +278,17 @@ export default function CodexHome({ t, dictionary, graph, isDm, view, navigate, 
           onChange={(next) => navigate({ page: 'home', view: next }, true)}
           label={t.views.label}
           compact
+          idPrefix="codex-views"
         />
       )}
       {!searching && view !== 'list' && <p className="text-xs text-fg-muted">{t.viewHints[view]}</p>}
-      <div className="space-y-3">{body}</div>
+      {searching ? (
+        <div className="space-y-3">{body}</div>
+      ) : (
+        <div {...tabPanelProps('codex-views', view, true)} className="space-y-3">
+          {body}
+        </div>
+      )}
     </div>
   );
 }

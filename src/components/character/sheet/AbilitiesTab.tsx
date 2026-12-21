@@ -69,14 +69,16 @@ function SavingThrows({ sheet, labels, dictionary, roller, onDetail }: Omit<Abil
         const value = sheet.abilities[ability];
         const inner = (
           <>
-            <span className="flex items-center gap-2 min-w-0">
+            <span className="flex items-center gap-2.5 min-w-0">
+              {/* Marker of the frame set (leaf, diamond, star, crystal, ring), shown on proficient saves only */}
+              <span className="realm-save-marker" aria-hidden="true" />
               <span className="min-w-0">
                 <span className="block truncate">{labels.ability(ability)}</span>
                 <SearchAlias id={searchId.save(ability)} />
               </span>
-              {value.saveProficient && <Icon name="check-circle" className="text-accent shrink-0" label={t.proficient} />}
+              {value.saveProficient && <span className="sr-only">{t.proficient}</span>}
             </span>
-            <span className="font-mono text-lg font-semibold">{labels.modifier(value.save)}</span>
+            <span className="realm-num text-xl font-bold">{labels.modifier(value.save)}</span>
           </>
         );
         const className = `realm-save-pill${value.saveProficient ? ' realm-save-pill--proficient' : ''}`;

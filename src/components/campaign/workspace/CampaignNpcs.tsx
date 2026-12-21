@@ -79,7 +79,7 @@ function NpcCard({ row, href, dictionary }: { row: NpcRow; href: string; diction
   const name = row.card.name || t.unnamed;
   return (
     <li className="realm-character-card">
-      <PortraitImage portrait={row.card.portrait ?? null} alt={name} className="w-12 h-12 shrink-0" />
+      <PortraitImage portrait={row.card.portrait ?? null} art={row.card.art} alt={name} className="w-12 h-12 shrink-0" />
       <div className="min-w-0 flex-1">
         <a href={href} className="realm-character-card__open block truncate text-sm font-semibold text-heading">
           {name}
@@ -178,7 +178,7 @@ export default function CampaignNpcs({ lang, userId, campaignId, campaignPublicI
   const visible = rows?.slice(0, fit) ?? [];
 
   return (
-    <section ref={panel} className="realm-npc-panel flex h-full flex-col gap-4 rounded-2xl border border-line bg-surface p-5">
+    <section ref={panel} className="realm-npc-panel flex h-full flex-col gap-4 realm-frame realm-frame--standard p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <h3 className="flex items-center gap-2 font-serif font-bold text-heading">

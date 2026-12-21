@@ -5,6 +5,7 @@
  * articles. A fixed area for every member, with or without the codex.
  */
 import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
+import ModuleHeader from '../../../components/campaign/workspace/ModuleHeader.astro';
 import WorldApp from '../../../components/world/WorldApp';
 import { memberPage } from '../../../lib/campaignContent/pages';
 import { campaignPath } from '../../../lib/campaign/invites';
@@ -20,11 +21,7 @@ const modules = page.workspace.modules || DEFAULT_CAMPAIGN_MODULES;
 
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('world.page.pageTitle')} current="world">
   <div class="space-y-6">
-    <header class="space-y-2">
-      <p class="text-2xs font-semibold uppercase tracking-wider text-gold">{campaign.title}</p>
-      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('world.page.title')}</h1>
-      <p class="max-w-3xl text-sm text-fg-secondary">{t('world.page.intro')}</p>
-    </header>
+    <ModuleHeader area="world" title={t('world.page.title')} intro={t('world.page.intro')} />
     <WorldApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} isDm={isCampaignDm(role)} codexHref={modules.codex ? `${campaignPath(page.publicId)}/codex` : null} questsHref={modules.quests ? `${campaignPath(page.publicId)}/quests` : null} shopsHref={modules.shops ? `${campaignPath(page.publicId)}/shops` : null} journalHref={modules.journal ? `${campaignPath(page.publicId)}/journal` : null} encountersHref={modules.encounters && isCampaignDm(role) ? `${campaignPath(page.publicId)}/encounters` : null} />
   </div>
 </CampaignAreaLayout>

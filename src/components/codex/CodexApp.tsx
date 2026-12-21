@@ -22,7 +22,9 @@ import { audienceLabel } from '../../lib/wiki/audience';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { buildWikiGraph } from '../../lib/wiki/graph';
-import { fetchWikiRecipients, loadWiki, saveWikiEntry, type OpenWikiItem } from '../../lib/wiki/store';
+import { deleteWikiEntry, fetchWikiRecipients, loadWiki, saveWikiEntry, type OpenWikiItem } from '../../lib/wiki/store';
+import type { EntryActions } from './EntryMenu';
+import { showToast } from '../../lib/ui/toast';
 import type { AudienceOptions } from './AudiencePicker';
 import CodexEditor from './CodexEditor';
 import CodexTextEdit from './CodexTextEdit';
@@ -190,6 +192,24 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
     );
   }
 
+  const entryActions: EntryActions = {
+    canEdit: (item) => props.isDm || editors.editable.includes(item.id),
+    onDelete: props.isDm
+      ? async (item) => {
+          const stored = items.find((entry) => entry.id === item.id);
+          if (!stored) return;
+          try {
+            await deleteWikiEntry(props.campaignId, stored, commentsOf(comments, stored.id));
+            showToast(t.editor.deleted);
+            if (route.page !== 'home') navigate({ page: 'home', view: 'list' }, true);
+            await reload();
+          } catch (err) {
+            console.error('[codex] Deleting the entry failed:', err);
+            showToast(t.entry.deleteFailed, 'danger');
+          }
+        }
+      : undefined,
+  };
   const common = { t, graph, isDm: props.isDm, navigate, openHref, secretView };
   let page;
   const partyNames = new Map(audiences.parties.map((party) => [party.id, party.name]));
@@ -227,6 +247,7 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
         code={route.code}
         moved={shown?.moved.length ?? 0}
         canEdit={props.isDm || (shown ? editors.editable.includes(shown.id) : false)}
+        actions={entryActions}
         onRemoveAi={
           props.isDm && keys && shown
             ? async () => {
@@ -258,7 +279,7 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
       />
     );
   } else {
-    page = <CodexHome {...common} dictionary={dictionary} view={route.view} newIds={newIds} />;
+    page = <CodexHome {...common} dictionary={dictionary} view={route.view} newIds={newIds} actions={entryActions} />;
   }
 
   return (

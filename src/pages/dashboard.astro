@@ -121,7 +121,7 @@ if (!user.isAdmin) {
       )}
 
       <!-- Welcome Hero Banner -->
-      <Card variant="hero" shape="rounded" padding="lg">
+      <Card variant="hero" shape="rounded" padding="lg" frame="hero">
         <div class="relative z-10 max-w-2xl space-y-2.5">
           <Heading tagName="h1" tagSize="h2" variant="default" class="tracking-wide">
             {t('dashboard.welcomeUser', { username: displayName })}
@@ -142,7 +142,7 @@ if (!user.isAdmin) {
           )}
         </SectionHeader>
 
-        <Card variant="default" shape="rounded" padding="xl">
+        <Card variant="default" shape="rounded" padding="xl" frame="standard">
           {user.isAdmin ? (
             <EmptyState
               variant="compact"
@@ -153,6 +153,7 @@ if (!user.isAdmin) {
             />
           ) : campaigns.length === 0 ? (
             <EmptyState
+              art="empty-campaigns"
               title={t('dashboard.emptyCampaignsTitle')}
               description={t('dashboard.emptyCampaignsText')}
               primaryAction={{ label: t('dashboard.emptyCreateBtn'), href: '/campaigns/new' }}
@@ -177,7 +178,7 @@ if (!user.isAdmin) {
           )}
         </SectionHeader>
 
-        <Card variant="default" shape="rounded" padding="xl">
+        <Card variant="default" shape="rounded" padding="xl" frame="standard">
           {user.isAdmin ? (
             <EmptyState
               variant="compact"
@@ -187,7 +188,7 @@ if (!user.isAdmin) {
             />
           ) : characters.length === 0 ? (
             <EmptyState
-              icon="user"
+              art="empty-characters"
               title={t('dashboard.emptyCharactersTitle')}
               description={t('dashboard.emptyCharactersText')}
               primaryAction={{ label: t('dashboard.emptyCreateCharacterBtn'), href: '/characters/new' }}
@@ -202,7 +203,7 @@ if (!user.isAdmin) {
       {leftJournals.length > 0 && (
         <section class="space-y-4">
           <SectionHeader title={t('journal.left.heading')} subtitle={t('journal.left.subtitle')} count={leftJournals.length} />
-          <Card variant="default" shape="rounded" padding="lg">
+          <Card variant="default" shape="rounded" padding="lg" frame="standard">
             <LeftJournals client:only="react" userId={user.id} lang={locale} journals={leftJournals} />
           </Card>
         </section>

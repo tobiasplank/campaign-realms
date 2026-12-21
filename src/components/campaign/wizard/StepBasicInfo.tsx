@@ -1,7 +1,9 @@
 /**
  * Campaign wizard step: title, description, languages and cover image.
  */
+import Artwork from '../../base/Artwork';
 import Icon from '../../base/Icon';
+import { BANNER_PRESETS, artUrl, bannerPresetOf } from '../../../lib/art';
 import { CAMPAIGN_IMAGE_USES } from '../../../lib/images/crop';
 import TextField from '../../base/TextField';
 import ImageUploadField from '../../base/ImageUploadField';
@@ -38,6 +40,8 @@ export default function StepBasicInfo({ data, update, t, imageLabels, campaignId
       : titleLength > CAMPAIGN_TITLE_MAX
         ? t.validation.titleMaxLength
         : null;
+
+  const preset = bannerPresetOf(data.thumbnail.url);
 
   const toggleLanguage = (code: string) => {
     if (data.languages.includes(code)) {
@@ -94,6 +98,28 @@ export default function StepBasicInfo({ data, update, t, imageLabels, campaignId
           })}
         </div>
       </fieldset>
+
+      {/* Only painted banners are offered; the section waits until there is one */}
+      {BANNER_PRESETS.length > 0 && (
+      <fieldset className="space-y-2.5">
+        <legend className="text-sm font-medium text-fg">{t.fields.bannerPresets}</legend>
+        <p className="text-xs text-fg-muted">{t.fields.bannerPresetsHint}</p>
+        <div className="realm-banner-presets">
+          {BANNER_PRESETS.map((id) => (
+            <button
+              key={id}
+              type="button"
+              className="realm-banner-preset"
+              aria-pressed={preset === id ? 'true' : 'false'}
+              onClick={() => update({ thumbnail: { url: artUrl(id), stats: null, crops: {} } })}
+            >
+              <Artwork id={id} sizes="12rem" />
+              <span>{t.fields.bannerPresetNames[id]}</span>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      )}
 
       <ImageUploadField
         label={t.fields.thumbnail}

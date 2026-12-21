@@ -23,7 +23,7 @@ import type { Ability } from '../../lib/srd/schema';
 import CharacterLink, { type OwnPlay, type PlayBlock } from './CharacterLink';
 import { loadNpcCombatStats, sheetAttackOptions } from '../../lib/encounters/npcCombat';
 import type { AttackOption, CombatantImage } from '../../lib/encounters/events';
-import { loadCombatantImages, loadNpcPortraits, srdCombatantImage } from '../../lib/encounters/images';
+import { loadCombatantImages, loadCreatureTypes, loadNpcPortraits, srdCombatantImage } from '../../lib/encounters/images';
 import { useCharacterPortraits } from './useCharacterPortraits';
 import { loadStatBlock } from '../../lib/companions/creatures';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
@@ -49,7 +49,8 @@ import { buildLaunch, rewardPlan } from '../../lib/encounters/launch';
 import { computeReward, factsKey, opponentGroups, opponentsXp, rewardXp } from '../../lib/encounters/reward';
 import { difficultyOf, partyBudget, type Difficulty } from '../../lib/encounters/difficulty';
 import { concealOpponents, playerView } from '../../lib/encounters/conceal';
-import { saveEncounterSettings, type EncounterModuleSettings, type HistoryKeep, type ReactionSeconds } from '../../lib/encounters/settings';
+import type { HistoryKeep, ReactionSeconds } from '../../lib/encounters/settings';
+import { useHiddenRolls } from './useHiddenRolls';
 import { DEFAULT_PURSUIT, sheetChase, type ChaseValues } from '../../lib/encounters/pursuit';
 import type { LootMode } from '../../lib/encounters/prepared';
 import { loadOpponentFacts } from '../../lib/encounters/opponents';
@@ -72,6 +73,7 @@ import EncounterSummary, { addEndMark, useEndMarks } from './EncounterSummary';
 import ParticipantPicker from './ParticipantPicker';
 import { useNpcBooking } from './useNpcBooking';
 import FightHistory from './FightHistory';
+import RecentFights from './RecentFights';
 import { useFightHistory, useReportWriter } from './useFightReports';
 
 interface EncountersAppProps {
@@ -90,16 +92,14 @@ interface EncountersAppProps {
   sources: ContentSource[];
   /** The campaign advances by XP: the wizard shows XP and overrides */
   xpUsed: boolean;
-  /** The campaign's loot mode for new encounters (module options) */
+  /** Loot mode of encounters saved before P8.3 without their own (the campaign's former option) */
   lootMode: LootMode;
   /** Seconds players have to answer a reaction prompt, 0 for none (module options, G5) */
   reactionSeconds: ReactionSeconds;
   /** Reports of ended fights the campaign keeps (module options, S1b) */
   history: HistoryKeep;
-  /** DM roles may roll hidden in a fight (module options, S3) */
+  /** DM roles may roll hidden in a fight (S3; DM roles switch it in the fight) */
   hiddenRolls: boolean;
-  /** Owners and co-owners: they alone switch hidden rolls */
-  canManage: boolean;
 }
 
 const PREPARED_TABLES = ['campaign_content'] as const;
@@ -112,6 +112,7 @@ const ENCOUNTER_PARAM = 'encounter';
 
 const fightHref = (base: string) => `${base}/fight`;
 const listHref = (base: string) => `${base}/encounters`;
+const historyHref = (base: string) => `${base}/encounters/history`;
 
 function editingFromUrl(): Editing {
   if (typeof window === 'undefined') return null;
@@ -316,21 +317,9 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
   const [ownPlay, reportPlay, blockedPlay] = useOwnPlay();
   const combat = useSheetCombat(sheets, dictionary, props.lang, ownPlay);
-  const [moduleSettings, setModuleSettings] = useState<EncounterModuleSettings>({ lootMode: props.lootMode, reactionSeconds: props.reactionSeconds, history: props.history, hiddenRolls: props.hiddenRolls });
-  const lootDefault = moduleSettings.lootMode;
-  const changeSettings = async (change: Partial<EncounterModuleSettings>) => {
-    const before = moduleSettings;
-    const next = { ...moduleSettings, ...change };
-    setModuleSettings(next);
-    try {
-      setModuleSettings(await saveEncounterSettings(props.campaignId, next));
-      showToast(t.settings.saved);
-    } catch (err) {
-      console.error('[encounters] Saving the options failed:', err);
-      setModuleSettings(before);
-      showToast(t.settings.failed, 'danger');
-    }
-  };
+  // Encounters saved before P8.3 without their own loot mode keep the campaign's former one
+  const lootDefault = props.lootMode;
+  const [hiddenRolls, changeHiddenRolls] = useHiddenRolls(props.campaignId, props.hiddenRolls, t.settings.failed);
 
   /**
    * Loot and XP of a won fight for the distribution page (phases L4, E2):
@@ -531,12 +520,17 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
     });
   };
 
+  /** The creature type of an SRD monster or campaign creature */
+  const creatureType = async (source: 'srd' | 'creature', ref: string): Promise<string | null> =>
+    source === 'srd' ? ((await loadStatBlock(ref))?.data.creatureType ?? null) : (sources?.creatures.find((option) => option.ref === ref)?.statBlock?.data.creatureType ?? null);
+
   /** Pictures of monsters and NPCs for the join events (G1); a failure starts the fight without them */
   const imagesFor = async (participants: readonly PreparedParticipant[]): Promise<Map<string, CombatantImage>> => {
     if (!keys) return new Map();
     return loadCombatantImages(participants, {
       srdImage: (slug) => loadStatBlock(slug).then((block) => block?.image ?? null),
       npcPortraits: () => loadNpcPortraits(props.campaignId, keys, identity),
+      creatureType,
     }).catch((err: unknown) => {
       console.error('[encounters] Loading pictures failed:', err);
       return new Map<string, CombatantImage>();
@@ -585,8 +579,9 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
         }),
       ]);
       const built = await buildLaunch(payload.participants, launchContext(surprised, npcStats, images));
-      // Opponents hidden until their first turn join without name and picture (G7)
-      const launch = payload.hideOpponents && !payload.pursuit ? { ...built, ...concealOpponents(built.combatants, built.stats) } : built;
+      // Hidden opponents join without name and picture (G7); with the kind shown players see their creature type
+      const kinds = payload.hideOpponents && payload.hideKind ? await loadCreatureTypes(payload.participants, creatureType) : null;
+      const launch = payload.hideOpponents && !payload.pursuit ? { ...built, ...concealOpponents(built.combatants, built.stats, kinds ? (source) => kinds.get(source) ?? null : undefined) } : built;
       // All events are ready and checked before the encounter exists, so a failure leaves no empty one behind
       const events: OutgoingEvent[] = [{ scope: 'all', event: { t: 'start', title: payload.name } }];
       for (const combatants of joinChunks(launch.combatants)) events.push({ scope: 'all', event: { t: 'join', combatants } });
@@ -691,7 +686,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   const finished = running.loaded?.encounter ? null : (running.loaded?.ended ?? null);
   const endMarks = useEndMarks(finished?.id ?? null);
   const finishedState = useMemo(() => (finished && running.loaded ? deriveState(running.loaded.events, running.loaded.authority) : null), [finished, running.loaded]);
-  useReportWriter(props.campaignId, keys, identity, finished?.id ?? null, moduleSettings.history !== 0);
+  useReportWriter(props.campaignId, keys, identity, finished?.id ?? null, props.history !== 0);
   const [distributing, setDistributing] = useState(false);
   const distribute = (state: EncounterState) => {
     if (finished) endMarks.add('distributed');
@@ -750,8 +745,9 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
         pcArmor={combat.armor}
       pcSpeed={combat.speed}
       pcSheets={sheets}
-      reactionSeconds={moduleSettings.reactionSeconds}
-      hiddenRolls={moduleSettings.hiddenRolls}
+      reactionSeconds={props.reactionSeconds}
+      hiddenRolls={hiddenRolls}
+      onHiddenRolls={(on) => void changeHiddenRolls(on)}
         pcSaves={combat.saves}
         pcSpells={combat.spells}
         pcFeatures={combat.features}
@@ -830,14 +826,6 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
       starting={starting}
       busy={busy}
       fightRunning={live !== null}
-      lootMode={lootDefault}
-      onLootMode={(mode) => void changeSettings({ lootMode: mode })}
-      reactionSeconds={moduleSettings.reactionSeconds}
-      onReactionSeconds={(seconds) => void changeSettings({ reactionSeconds: seconds })}
-      history={moduleSettings.history}
-      onHistory={(keep) => void changeSettings({ history: keep })}
-      hiddenRolls={moduleSettings.hiddenRolls}
-      onHiddenRolls={props.canManage ? (on) => void changeSettings({ hiddenRolls: on }) : undefined}
       onQuick={() => setEditing({ quick: true })}
       onQuickPursuit={() => setEditing({ quick: true, pursuit: true })}
       onNew={() => setEditing({ id: null })}
@@ -852,6 +840,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
       onStartOpen={(id) => setStarting(starting === id ? null : id)}
       onStart={(item, surprised) => void start(item.payload, surprised, item.id)}
     />
+    <RecentFights dictionary={dictionary} lang={props.lang} campaignId={props.campaignId} keys={keys} identity={identity} portraits={portraits} historyHref={historyHref(props.campaignBase)} />
     </div>
   );
 }
@@ -859,6 +848,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
 function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps & { identity: Identity; dictionary: TranslationDictionary }) {
   const t = dictionary.encounters;
   const running = useRunningEncounter(props.campaignId, identity);
+  const [hiddenRolls] = useHiddenRolls(props.campaignId, props.hiddenRolls, t.settings.failed);
   const [keys, setKeys] = useState<CampaignKeys | null>(null);
   useEffect(() => {
     void ensureCampaignKeys(props.campaignId, identity)
@@ -874,7 +864,10 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
   const finished = running.loaded?.encounter ? null : (running.loaded?.ended ?? null);
   const endMarks = useEndMarks(finished?.id ?? null);
   // Opponents still hidden when the fight ended stay unknown to players
-  const finishedState = useMemo(() => (finished && running.loaded ? playerView(deriveState(running.loaded.events, running.loaded.authority)) : null), [finished, running.loaded]);
+  const finishedState = useMemo(
+    () => (finished && running.loaded ? playerView(deriveState(running.loaded.events, running.loaded.authority), (type) => (type ? dictionary.encounters.run.unknownKinds[type] : dictionary.encounters.run.unknownCreature)) : null),
+    [finished, running.loaded, dictionary],
+  );
 
   // Players have nothing else on the list page: a running fight takes them to its page (S1)
   const toFight = props.view === 'list' && !!running.loaded?.encounter;
@@ -891,6 +884,7 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
           <EncounterSummary dictionary={dictionary} lang={props.lang} state={finishedState} endedAt={finished.endedAt} portraits={portraits} onClose={() => endMarks.add('closed')} />
         )}
         {props.view === 'fight' ? <NoFight t={t} href={null} /> : <p className="text-sm text-fg-muted">{t.playerWaiting}</p>}
+        {props.view === 'list' && <RecentFights dictionary={dictionary} lang={props.lang} campaignId={props.campaignId} keys={keys} identity={identity} portraits={portraits} historyHref={historyHref(props.campaignBase)} />}
       </div>
     );
   return (
@@ -909,7 +903,7 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
       pcSpeed={combat.speed}
       pcSheets={sheets}
       reactionSeconds={props.reactionSeconds}
-      hiddenRolls={props.hiddenRolls}
+      hiddenRolls={hiddenRolls}
       pcSaves={combat.saves}
       pcSpells={combat.spells}
       pcFeatures={combat.features}

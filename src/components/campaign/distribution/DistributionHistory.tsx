@@ -245,7 +245,7 @@ export default function DistributionHistory({ campaignId, identity, records, mem
       {list.length === 0 ? (
         <p className="text-sm text-fg-muted">{t.empty}</p>
       ) : (
-        <ul className="divide-y divide-line-subtle rounded-xl border border-line-subtle bg-surface">
+        <ul className="divide-y divide-line-subtle rounded-xl border border-line-subtle realm-surface">
           {list.slice(0, shown).map((group) => {
             const first = group.entries[0];
             const kind = first.entry.authorRole === 'dm' ? 'dm' : (first.change.kind ?? 'dm');

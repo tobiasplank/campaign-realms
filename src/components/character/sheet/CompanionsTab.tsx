@@ -46,6 +46,7 @@ import { AmountField, HitPointPill, RollModeSwitch, TempHitPointPill } from '../
 import { useRoller } from '../../play/useRoller';
 import { searchId, useSearchFilter } from './searchContext';
 import SearchAlias from './SearchAlias';
+import EmptyArt from '../../base/EmptyArt';
 
 const signed = (value: number) => (value >= 0 ? `+${value}` : `-${Math.abs(value)}`);
 /** Most creatures listed in the picker at once */
@@ -123,7 +124,7 @@ export default function CompanionsTab({ companions, dictionary, lang, userId, pl
 
   return (
     <div className="space-y-5">
-      {companions.length === 0 && summons.length === 0 && <p className="text-sm text-fg-muted">{edit ? t.empty : t.emptyReadonly}</p>}
+      {companions.length === 0 && summons.length === 0 && <EmptyArt art="empty-companions">{edit ? t.empty : t.emptyReadonly}</EmptyArt>}
       {shown.map((companion) => (
         <CompanionCard key={companion.id} companion={companion} dictionary={dictionary} lang={lang} userId={userId} play={play} manage={sheetManage(companion)} />
       ))}

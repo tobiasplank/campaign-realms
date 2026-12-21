@@ -1,0 +1,14 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "slides": [
+    {
+      "title": { "en": "Quests on the board", "de": "Quests am Schwarzen Brett" },
+      "body": {
+        "en": "Quests now hang as notes on the boards of the places where they are offered. Open one and it unrolls as a scroll with a wax seal.",
+        "de": "Quests hängen jetzt als Aushänge an den Brettern der Orte, an denen sie angeboten werden. Öffnest du eine, entrollt sie sich als Schriftrolle mit Wachssiegel."
+      },
+      "art": "empty-quests"
+    }
+  ]
+}

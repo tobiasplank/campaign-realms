@@ -43,6 +43,7 @@ const folderOf = (value: unknown): string | null | undefined | false => (value =
  *      { action: 'folder', planFolderId: uuid | null } (running session)
  *      { action: 'plan', plannedEndAt: ISO | null } or { action: 'plan', extendMinutes: 15 | 30 }
  *      { action: 'end' }
+ * DELETE ?session=<uuid> removes an ended session (DM roles; RLS decides)
  */
 async function preamble(context: Parameters<APIRoute>[0]) {
   const locale = context.locals.locale || resolveLocale(context);
@@ -172,4 +173,17 @@ export const POST: APIRoute = async (context) => {
   }
 
   return json({ success: false, error: translate(locale, 'campaignSessions.invalidAction') }, 400);
+};
+
+export const DELETE: APIRoute = async (context) => {
+  const request = await preamble(context);
+  if (request instanceof Response) return request;
+  const { supabase, campaignId, locale, isDm } = request;
+  const sessionId = context.url.searchParams.get('session') ?? '';
+  if (!isUuid(sessionId)) return json({ success: false, error: translate(locale, 'campaignSessions.invalidAction') }, 400);
+  if (!isDm) return json({ success: false, error: translate(locale, 'campaignSessions.forbidden') }, 403);
+  const { data, error } = await supabase.from('campaign_sessions').delete().eq('campaign_id', campaignId).eq('id', sessionId).not('ended_at', 'is', null).select('id');
+  if (error) return sessionError(error, locale);
+  if (!data?.length) return json({ success: false, error: translate(locale, 'campaignSessions.notDeletable') }, 409);
+  return json({ success: true });
 };

@@ -120,8 +120,10 @@ export interface EncounterPayload extends AiMarked {
   playedAt?: string;
   /** A pursuit instead of a fight (phase E6, house rule): it starts right away */
   pursuit?: PursuitSettings;
-  /** Opponents stay hidden from players until their first turn (G7) */
+  /** Opponents stay hidden from players until a DM role unveils them (G7) */
   hideOpponents?: true;
+  /** Hidden opponents show their creature type to players ("Unknown undead", plan 20261220 phase 8) */
+  hideKind?: true;
 }
 
 /** `world:<id>` (same format as src/lib/world; checked here to keep content parsing free of import cycles) */
@@ -261,7 +263,7 @@ export function parseEncounterPayload(value: unknown): EncounterPayload | null {
   // Encounters saved before the overhaul kept their DM notes in `notes`
   if ('notes' in record && 'dmNotes' in record) return null;
   const { notes, ...current } = record;
-  const { v, name, description, dmNotes = notes, location, tags, slides, participants, loot, lootMode, xp, playedAt, pursuit, hideOpponents, ai, ...rest } = current;
+  const { v, name, description, dmNotes = notes, location, tags, slides, participants, loot, lootMode, xp, playedAt, pursuit, hideOpponents, hideKind, ai, ...rest } = current;
   if (Object.keys(rest).length > 0 || v !== ENCOUNTER_PAYLOAD_VERSION) return null;
   if (!isText(name, ENCOUNTER_NAME_MAX)) return null;
   if (description !== undefined && !isText(description, ENCOUNTER_DESCRIPTION_MAX)) return null;
@@ -281,6 +283,7 @@ export function parseEncounterPayload(value: unknown): EncounterPayload | null {
   const parsedPursuit = pursuit === undefined ? undefined : parsePursuit(pursuit);
   if (parsedPursuit === null) return null;
   if (hideOpponents !== undefined && hideOpponents !== true) return null;
+  if (hideKind !== undefined && (hideKind !== true || !hideOpponents)) return null;
   const mark = readAiMark(ai);
   if (!mark) return null;
   return {
@@ -298,6 +301,7 @@ export function parseEncounterPayload(value: unknown): EncounterPayload | null {
     ...(playedAt !== undefined ? { playedAt: playedAt as string } : {}),
     ...(parsedPursuit ? { pursuit: parsedPursuit } : {}),
     ...(hideOpponents ? { hideOpponents: true as const } : {}),
+    ...(hideKind ? { hideKind: true as const } : {}),
     ...mark,
   };
 }
@@ -324,8 +328,10 @@ export interface EncounterDraft {
   playedAt?: string;
   /** A pursuit instead of a fight */
   pursuit: PursuitSettings | null;
-  /** Opponents hidden until their first turn */
+  /** Opponents hidden until a DM role unveils them */
   hideOpponents: boolean;
+  /** Hidden opponents show their creature type */
+  hideKind: boolean;
 }
 
 const clampXp = (value: number) => Math.min(XP_MAX, Math.max(0, Math.round(value)));
@@ -395,8 +401,8 @@ export function buildEncounterPayload(input: EncounterDraft): EncounterPayload |
     ...(input.xp !== null ? { xp: clampXp(input.xp) } : {}),
     ...(input.playedAt ? { playedAt: input.playedAt } : {}),
     ...(input.pursuit ? { pursuit: input.pursuit } : {}),
-    // A pursuit has no turns that would unveil them
-    ...(input.hideOpponents && !input.pursuit ? { hideOpponents: true } : {}),
+    // A pursuit has no combatant list to hide them in
+    ...(input.hideOpponents && !input.pursuit ? { hideOpponents: true, ...(input.hideKind ? { hideKind: true } : {}) } : {}),
   });
 }
 
@@ -416,6 +422,8 @@ export function draftOf(payload: EncounterPayload | null, defaultLootMode: LootM
     ...(payload?.playedAt ? { playedAt: payload.playedAt } : {}),
     pursuit: payload?.pursuit ?? null,
     hideOpponents: payload?.hideOpponents === true,
+    // The kind shows by default; encounters stored hidden before the choice keep it unknown
+    hideKind: payload?.hideOpponents ? payload.hideKind === true : true,
   };
 }
 

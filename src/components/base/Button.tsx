@@ -11,6 +11,8 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   /** Octagon: the fantasy shape of Button.astro for prominent calls to action */
   shape?: 'default' | 'octagon';
   icon?: IconName;
+  /** `danger-hover`: looks like its variant and turns red only on hover and focus (Delete beside equal actions) */
+  tone?: 'danger-hover';
   /** Shows a spinner and disables the button. */
   busy?: boolean;
   fullWidth?: boolean;
@@ -22,6 +24,7 @@ export default function Button({
   size = 'md',
   shape = 'default',
   icon,
+  tone,
   busy = false,
   fullWidth = false,
   type = 'button',
@@ -30,7 +33,7 @@ export default function Button({
   children,
   ...rest
 }: ButtonProps) {
-  const classes = ['realm-btn', `realm-btn--${variant}`, `realm-btn--${size}`, shape === 'octagon' && 'realm-btn--octagon', fullWidth && 'w-full', className]
+  const classes = ['realm-btn', `realm-btn--${variant}`, `realm-btn--${size}`, shape === 'octagon' && 'realm-btn--octagon', tone && `realm-btn--${tone}`, fullWidth && 'w-full', className]
     .filter(Boolean)
     .join(' ');
 

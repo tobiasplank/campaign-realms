@@ -47,21 +47,42 @@ interface CampaignApprovalProps {
 
 const shareKey = (share: CharacterShare) => `${share.section}:${share.recipientKind}`;
 
-export function ApprovalLine({ state, dictionary, lang }: { state: ApprovalState; dictionary: TranslationDictionary; lang: string }) {
-  const labels = dictionary.characters.approval;
-  if (state.kind === 'pending') return <Alert tone="info">{labels.pending}</Alert>;
+interface ApprovalSummary {
+  icon: IconName;
+  tone: string;
+  /** The short line (plan 20261220_plan_session_and_sheet_polish.md, 3.2) */
+  short: string;
+  /** The full sentence with approver and date: tooltip and screen readers */
+  full: string;
+}
+
+function approvalSummary(state: ApprovalState, labels: TranslationDictionary['characters']['approval'], lang: string): ApprovalSummary {
+  if (state.kind === 'pending') return { icon: 'clock', tone: 'text-warning', short: labels.pendingShort, full: labels.pending };
   const values = {
     name: state.approval.approver.name || labels.unknownApprover,
     date: new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).format(new Date(state.approval.approvedAt)),
   };
-  if (state.kind === 'changed') return <Alert tone="warning">{formatMessage(labels.changed, values)}</Alert>;
-  // Approved needs no action: a quiet line instead of a status banner.
+  if (state.kind === 'changed') return { icon: 'alert-circle', tone: 'text-warning', short: labels.changedShort, full: formatMessage(labels.changed, values) };
+  return { icon: 'check-circle', tone: 'text-success', short: labels.approvedShort, full: state.selfApproved ? labels.selfApproved : formatMessage(labels.approved, values) };
+}
+
+/** One quiet status line: the short text, the full sentence in the tooltip and for screen readers */
+function ApprovalStatus({ summary, heading }: { summary: ApprovalSummary; heading: string }) {
   return (
-    <p className="flex items-center gap-1.5 text-2xs text-fg-muted">
-      <Icon name="check-circle" className="text-success" />
-      {state.selfApproved ? labels.selfApproved : formatMessage(labels.approved, values)}
+    <p className="flex items-center gap-1.5 text-2xs text-fg-muted" title={summary.full}>
+      <Icon name={summary.icon} className={summary.tone} />
+      <span aria-hidden="true">{summary.short}</span>
+      <span className="sr-only">
+        {heading}: {summary.full}
+      </span>
     </p>
   );
+}
+
+/** The approval state of a character in the review */
+export function ApprovalLine({ state, dictionary, lang }: { state: ApprovalState; dictionary: TranslationDictionary; lang: string }) {
+  const labels = dictionary.characters.approval;
+  return <ApprovalStatus summary={approvalSummary(state, labels, lang)} heading={labels.heading} />;
 }
 
 /** Characters of DM roles: a quiet line instead of an approval status */
@@ -90,29 +111,9 @@ export function CampaignApproval({ record, identity, campaign, approvals, sheetP
     };
   }, [record, campaign.id, approvals, sheetPlaintext, identity.userId, noApprovalNeeded]);
 
-  let line: { icon: IconName; tone: string; text: string } | null = null;
-  if (noApprovalNeeded) line = { icon: 'check-circle', tone: 'text-success', text: labels.notNeeded };
-  else if (approval?.kind === 'pending') line = { icon: 'clock', tone: 'text-warning', text: labels.pending };
-  else if (approval) {
-    const values = {
-      name: approval.approval.approver.name || labels.unknownApprover,
-      date: new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).format(new Date(approval.approval.approvedAt)),
-    };
-    line =
-      approval.kind === 'changed'
-        ? { icon: 'alert-circle', tone: 'text-warning', text: formatMessage(labels.changed, values) }
-        : { icon: 'check-circle', tone: 'text-success', text: approval.selfApproved ? labels.selfApproved : formatMessage(labels.approved, values) };
-  }
-  if (!line) return null;
-  return (
-    <p className="flex items-center gap-1.5 text-2xs text-fg-muted" title={labels.heading}>
-      <Icon name={line.icon} className={line.tone} />
-      <span>
-        <span className="sr-only">{labels.heading}: </span>
-        {line.text}
-      </span>
-    </p>
-  );
+  if (noApprovalNeeded) return <NoApprovalNeeded dictionary={dictionary} />;
+  if (!approval) return null;
+  return <ApprovalStatus summary={approvalSummary(approval, labels, lang)} heading={labels.heading} />;
 }
 
 export default function CampaignSharing({ record, identity, campaign, beforeChange, dictionary }: CampaignSharingProps) {
@@ -146,7 +147,7 @@ export default function CampaignSharing({ record, identity, campaign, beforeChan
   ];
 
   return (
-    <section className="p-5 rounded-xl border border-line bg-surface space-y-4">
+    <section className="p-5 rounded-xl border border-line realm-surface space-y-4">
       <div className="space-y-1">
         <h2 className="flex items-center gap-2 font-serif font-bold text-heading">
           <Icon name="users" className="text-accent" />

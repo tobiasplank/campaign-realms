@@ -28,6 +28,36 @@ CampaignRealms is a 5E-compatible tool and is not affiliated with or endorsed by
 - Authors: Georg Duffner, Octavio Pardo (https://github.com/octaviopardo/EBGaramond12)
 - License: SIL Open Font License 1.1 (https://openfontlicense.org)
 
+### Alegreya
+
+- Package: `@fontsource-variable/alegreya` 5.3.1
+- Authors: Juan Pablo del Peral, Huerta Tipográfica (https://github.com/huertatipografica/Alegreya)
+- License: SIL Open Font License 1.1 (https://openfontlicense.org)
+
+### IM Fell English and IM Fell English SC
+
+- Packages: `@fontsource/im-fell-english` 5.3.1, `@fontsource/im-fell-english-sc` 5.3.1
+- Author: Igino Marini (https://iginomarini.com/fell/)
+- License: SIL Open Font License 1.1 (https://openfontlicense.org)
+
+### Pirata One
+
+- Package: `@fontsource/pirata-one` 5.3.1
+- Authors: Rodrigo Fuenzalida, Nicolas Massi
+- License: SIL Open Font License 1.1 (https://openfontlicense.org)
+
+### Homemade Apple
+
+- Package: `@fontsource/homemade-apple` 5.3.1
+- Author: Font Diner
+- License: Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+
+### Caveat
+
+- Package: `@fontsource/caveat` 5.3.1
+- Author: Impallari Type (https://github.com/googlefonts/caveat)
+- License: SIL Open Font License 1.1 (https://openfontlicense.org)
+
 ## Icons
 
 ### Game Icons
@@ -51,7 +81,7 @@ Icons used: `github`, `google`
 - Author: Lucide Contributors (https://github.com/lucide-icons/lucide)
 - License: ISC (https://github.com/lucide-icons/lucide/blob/main/LICENSE)
 
-Icons used: `archive`, `armchair`, `arrow-down`, `arrow-left`, `arrow-left-right`, `arrow-right`, `arrow-up`, `at-sign`, `backpack`, `ban`, `bed`, `bell`, `bell-off`, `bold`, `book-open`, `bow-arrow`, `brain`, `bug`, `calculator`, `calendar-days`, `castle`, `check`, `check-check`, `chevron-down`, `chevron-left`, `chevron-right`, `chevron-up`, `circle`, `circle-alert`, `circle-arrow-up`, `circle-check`, `circle-dot`, `circle-help`, `circle-pause`, `circle-play`, `clock`, `coins`, `copy`, `crosshair`, `crown`, `database`, `diamond`, `dices`, `download`, `droplet`, `ellipsis-vertical`, `eye`, `eye-off`, `files`, `fingerprint`, `flag`, `flask-conical`, `footprints`, `gem`, `gift`, `globe`, `grip-horizontal`, `hand`, `hand-coins`, `handshake`, `hard-drive`, `hard-hat`, `heading`, `heart`, `heart-handshake`, `heart-pulse`, `hexagon`, `history`, `hourglass`, `house`, `image`, `image-off`, `info`, `italic`, `key-round`, `landmark`, `languages`, `layers`, `layout-dashboard`, `layout-grid`, `link`, `link-2-off`, `list`, `list-checks`, `list-ordered`, `loader-circle`, `lock`, `lock-open`, `log-in`, `log-out`, `mail`, `mail-check`, `map`, `map-pin`, `menu`, `message-square`, `minus`, `moon`, `moon-star`, `music`, `network`, `notebook-pen`, `octagon`, `package`, `palette`, `paw-print`, `pencil`, `plus`, `rotate-ccw`, `save`, `scroll-text`, `search`, `send`, `settings`, `shield`, `shield-alert`, `shield-check`, `shirt`, `shopping-cart`, `skull`, `smartphone`, `sparkle`, `sparkles`, `star`, `store`, `strikethrough`, `sun`, `sword`, `swords`, `table-2`, `tags`, `text-quote`, `trash-2`, `trees`, `triangle-alert`, `type`, `underline`, `undo-2`, `upload`, `user`, `user-check`, `user-minus`, `user-plus`, `users`, `utensils`, `vote`, `wand-sparkles`, `watch`, `weight`, `wind`, `wrench`, `x`, `zap`
+Icons used: `archive`, `armchair`, `arrow-down`, `arrow-left`, `arrow-left-right`, `arrow-right`, `arrow-up`, `at-sign`, `backpack`, `ban`, `bed`, `bell`, `bell-off`, `bold`, `book-open`, `bow-arrow`, `brain`, `bug`, `calculator`, `calendar-days`, `castle`, `check`, `check-check`, `chevron-down`, `chevron-left`, `chevron-right`, `chevron-up`, `circle`, `circle-alert`, `circle-arrow-up`, `circle-check`, `circle-dot`, `circle-help`, `circle-pause`, `circle-play`, `clock`, `coins`, `copy`, `crosshair`, `crown`, `database`, `diamond`, `dices`, `download`, `droplet`, `ellipsis-vertical`, `eye`, `eye-off`, `files`, `fingerprint`, `flag`, `flask-conical`, `footprints`, `gem`, `gift`, `globe`, `grip-horizontal`, `hand`, `hand-coins`, `handshake`, `hard-drive`, `hard-hat`, `heading`, `heart`, `heart-handshake`, `heart-pulse`, `hexagon`, `history`, `hourglass`, `house`, `image`, `image-off`, `info`, `italic`, `key-round`, `landmark`, `languages`, `layers`, `layout-dashboard`, `layout-grid`, `link`, `link-2-off`, `list`, `list-checks`, `list-ordered`, `loader-circle`, `lock`, `lock-open`, `log-in`, `log-out`, `mail`, `mail-check`, `map`, `map-pin`, `menu`, `message-square`, `minus`, `moon-star`, `music`, `network`, `notebook-pen`, `octagon`, `package`, `palette`, `paw-print`, `pencil`, `plus`, `rotate-ccw`, `save`, `scroll-text`, `search`, `send`, `settings`, `shield`, `shield-alert`, `shield-check`, `shirt`, `shopping-cart`, `skull`, `sparkle`, `sparkles`, `star`, `store`, `strikethrough`, `sun`, `sword`, `swords`, `table-2`, `tags`, `text-quote`, `trash-2`, `trees`, `triangle-alert`, `type`, `underline`, `undo-2`, `upload`, `user`, `user-check`, `user-minus`, `user-plus`, `users`, `utensils`, `vote`, `wand-sparkles`, `watch`, `weight`, `wind`, `wrench`, `x`, `zap`
 
 ## Rules Content
 
@@ -92,3 +122,56 @@ Attribution:
 
 Changes: the English texts are laid out like the SRD 5.2.1 entries (run-in labels, capitalized detail
 lines); the German texts are our own translation of the English SRD 5.1, not taken from a German edition.
+
+## Artwork
+
+The default pictures in public/art are AI-generated for CampaignRealms; the prompts follow our brief (no official D&D content, no imitation of named artists).
+
+### `auth-tower`, `auth-tavern`, `auth-camp`, `auth-gate`
+
+- Our own AI-generated artwork, no third-party copyright; no attribution required
+- Tool: Google Gemini image model "Nano Banana 3" (model id gemini-nano-banana-3, labelled stable), through OpenRouter (google/gemini-nano-banana-3, endpoint version 20261208)
+- Generated: 2026-12-20
+- Terms: Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.
+
+### `banner-forest`, `banner-coast`, `banner-mountains`, `banner-city`, `banner-underdark`, `banner-desert`, `banner-ice`
+
+- Our own AI-generated artwork, no third-party copyright; no attribution required
+- Tool: Google Gemini image model "Nano Banana 3" (model id gemini-nano-banana-3, labelled stable), through OpenRouter (google/gemini-nano-banana-3, endpoint version 20261208, images API at 2K with auth-tavern as style reference, scripts/paint-art.mjs)
+- Generated: 2026-12-21
+- Terms: Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.
+
+### `empty-campaigns`, `empty-campaigns-light`, `empty-characters`, `empty-characters-light`, `empty-encounters`, `empty-encounters-light`, `empty-quests`, `empty-quests-light`, `empty-wiki`, `empty-wiki-light`, `empty-journal`, `empty-journal-light`, `empty-invite`, `empty-invite-light`, `empty-world`, `empty-world-light`, `empty-shops`, `empty-shops-light`, `empty-planning`, `empty-planning-light`, `empty-companions`, `empty-companions-light`
+
+- Our own AI-generated artwork, no third-party copyright; no attribution required
+- Tool: Google Gemini image model "Nano Banana 3" (model id gemini-nano-banana-3, labelled stable), through OpenRouter (google/gemini-nano-banana-3, endpoint version 20261208, images API at 2K with auth-tavern as style reference (light versions: the dark original repainted), scripts/paint-art.mjs)
+- Generated: 2026-12-21
+- Terms: Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.
+
+### `class-barbarian`, `class-bard`, `class-cleric`, `class-druid`, `class-fighter`, `class-monk`, `class-paladin`, `class-ranger`, `class-rogue`, `class-sorcerer`, `class-warlock`, `class-wizard`
+
+- Our own AI-generated artwork, no third-party copyright; no attribution required
+- Tool: Google Gemini image model "Nano Banana 3" (model id gemini-nano-banana-3, labelled stable), through OpenRouter (google/gemini-nano-banana-3, endpoint version 20261208, images API at 2K, white symbol on a watercolour wash, no style reference, scripts/paint-art.mjs)
+- Generated: 2026-12-21
+- Terms: Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.
+
+### `species-dragonborn`, `species-dragonborn-2`, `species-dragonborn-3`, `species-dwarf`, `species-dwarf-2`, `species-dwarf-3`, `species-elf`, `species-elf-2`, `species-elf-3`, `species-gnome`, `species-gnome-2`, `species-gnome-3`, `species-goliath`, `species-goliath-2`, `species-goliath-3`, `species-halfling`, `species-halfling-2`, `species-halfling-3`, `species-human`, `species-human-2`, `species-human-3`, `species-orc`, `species-orc-2`, `species-orc-3`, `species-tiefling`, `species-tiefling-2`, `species-tiefling-3`, `species-half-elf`, `species-half-elf-2`, `species-half-elf-3`, `species-half-orc`, `species-half-orc-2`, `species-half-orc-3`
+
+- Our own AI-generated artwork, no third-party copyright; no attribution required
+- Tool: Google Gemini image model "Nano Banana 3" (model id gemini-nano-banana-3, labelled stable), through OpenRouter (google/gemini-nano-banana-3, endpoint version 20261208, images API at 2K, impressionist front-view bust before a muted landscape, no style reference, scripts/paint-art.mjs)
+- Generated: 2026-12-21
+- Terms: Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.
+
+### `monster-aberration`, `monster-beast`, `monster-celestial`, `monster-construct`, `monster-dragon`, `monster-elemental`, `monster-fey`, `monster-fiend`, `monster-giant`, `monster-humanoid`, `monster-monstrosity`, `monster-ooze`, `monster-plant`, `monster-undead`
+
+- Our own AI-generated artwork, no third-party copyright; no attribution required
+- Tool: Google Gemini image model "Nano Banana 3" (model id gemini-nano-banana-3, labelled stable), through OpenRouter (google/gemini-nano-banana-3, endpoint version 20261208, images API at 2K, creature silhouette veiled in fog, one muted fog colour per creature type, no style reference, scripts/paint-art.mjs)
+- Generated: 2026-12-21
+- Terms: Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.
+
+### `event-session`, `event-combat`, `event-victory`, `event-defeat`, `event-escape`, `event-ended`, `event-level-up`, `event-death`, `page-404`, `page-maintenance`
+
+- Our own AI-generated artwork, no third-party copyright; no attribution required
+- Tool: Google Gemini image model "Nano Banana 3" (model id gemini-nano-banana-3, labelled stable), through OpenRouter (google/gemini-nano-banana-3, endpoint version 20261208, images API at 2K, loose impressionist plein air study in a muted mid-value palette with edges that fade out for the brush mask, no style reference, scripts/paint-art.mjs)
+- Generated: 2026-12-21
+- Terms: Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.

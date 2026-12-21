@@ -1,20 +1,22 @@
 /**
- * Items of the inventory tab as cards: the border and label follow the
- * rarity, the card names kind, grip (one hand, two hands, either) and the
- * item condition. Search, filters (kind, rarity, worn or carried) and sorts
- * (name, rarity, quantity, weight, value) sit above the grid. Cards with a
- * rules item can be dragged onto the paper doll.
+ * Items of the inventory tab (phase F2): as cards (B3) with a kind symbol,
+ * the border and label follow the rarity, the card names kind, grip and the
+ * item condition; or as a packing list grouped by kind (B2). Search, kind
+ * chips (with "magic"), the sort (A–Z or rarity) and the view toggle sit
+ * above. Cards with a rules item can be dragged onto the paper doll.
  */
 import { InfoMarker } from './InfoDot';
 import ConditionRing from './ConditionRing';
 import type { conditionLevel } from '../../../lib/items/conditions';
-import type { IconName } from '../../../lib/icons/registry.generated';
+import { KIND_ICONS } from './itemIcons';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import ActionMenu, { type ActionMenuItem } from '../../base/ActionMenu';
 import Icon from '../../base/Icon';
 import SearchField from '../../base/SearchField';
 import SelectField from '../../base/SelectField';
+import SegmentedControl from '../../base/SegmentedControl';
 import type { TranslationDictionary } from '../../../i18n/en';
-import { CARD_KINDS, CARD_RARITIES, CARD_SORTS, CARD_STATES, DEFAULT_CARD_QUERY, filterCards, type CardFacts, type CardQuery } from '../../../lib/items/cards';
+import { CARD_KINDS, CARD_STATES, DEFAULT_CARD_QUERY, filterCards, type CardFacts, type CardKind, type CardQuery } from '../../../lib/items/cards';
 import type { Handedness, WornItem } from '../../../lib/play/equipment';
 import { formatMessage } from '../../../lib/ui/format';
 import { DRAG_TYPE } from './PaperDoll';
@@ -44,19 +46,9 @@ export interface ItemCard extends CardFacts {
 }
 
 
-/** Icon in the condition ring per card kind */
-const KIND_ICONS: Record<ItemCard['kind'], IconName> = {
-  weapon: 'slot-weapon',
-  armor: 'shield',
-  clothing: 'slot-chest',
-  focus: 'gem',
-  light: 'sun',
-  consumable: 'flask',
-  container: 'backpack',
-  ammunition: 'crosshair',
-  tool: 'wrench',
-  gear: 'package',
-};
+
+type ItemView = 'cards' | 'list';
+const VIEW_KEY = 'realm-inventory-view';
 
 interface ItemCardsProps {
   cards: readonly ItemCard[];
@@ -78,26 +70,68 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
   const rarities = dictionary.contentWizard.vocabulary.rarities;
   const rarityName = (rarity: ItemCard['rarity']) => (rarity === 'mundane' ? t.mundane : rarities[rarity]);
   const [query, setQuery] = useState<CardQuery>(DEFAULT_CARD_QUERY);
+  const [magic, setMagic] = useState(false);
+  const [view, setView] = useState<ItemView>('cards');
+  // The chosen view is kept per browser
+  useEffect(() => {
+    const stored = window.localStorage.getItem(VIEW_KEY);
+    if (stored === 'cards' || stored === 'list') setView(stored);
+  }, []);
+  const changeView = (next: ItemView) => {
+    setView(next);
+    window.localStorage.setItem(VIEW_KEY, next);
+  };
   const set = <K extends keyof CardQuery>(key: K, value: CardQuery[K]) => setQuery((current) => ({ ...current, [key]: value }));
-  const shown = useMemo(() => filterCards(cards, query, lang), [cards, query, lang]);
-  // Only rarities the character holds are worth a filter entry
-  const held = CARD_RARITIES.filter((rarity) => cards.some((card) => card.rarity === rarity));
+  const shown = useMemo(() => filterCards(cards, query, lang).filter((card) => !magic || card.rarity !== 'mundane'), [cards, query, lang, magic]);
+  // Only kinds the character holds get a chip
+  const heldKinds = CARD_KINDS.filter((kind) => cards.some((card) => card.kind === kind));
+  const hasMagic = cards.some((card) => card.rarity !== 'mundane');
+  const chip = (pressed: boolean, label: string, onClick: () => void, key: string) => (
+    <button key={key} type="button" className="realm-filter-chip" aria-pressed={pressed} onClick={onClick}>
+      {label}
+    </button>
+  );
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-2">
         <SearchField label={t.search} hideLabel value={query.text} onChange={(text) => set('text', text)} placeholder={t.search} clearLabel={dictionary.ui.clearSearch} className="flex-1 min-w-52" />
-        <SelectField label={t.filterKind} value={query.kind} onChange={(kind) => set('kind', kind)} options={[{ value: 'all', label: t.all }, ...CARD_KINDS.map((kind) => ({ value: kind, label: t.kinds[kind] }))]} className="w-36" />
-        {held.length > 1 && (
-          <SelectField label={t.filterRarity} value={query.rarity} onChange={(rarity) => set('rarity', rarity)} options={[{ value: 'all', label: t.all }, ...held.map((rarity) => ({ value: rarity, label: rarityName(rarity) }))]} className="w-36" />
-        )}
         {stateFilter && <SelectField label={t.filterState} value={query.state} onChange={(state) => set('state', state)} options={CARD_STATES.map((state) => ({ value: state, label: t.states[state] }))} className="w-36" />}
-        <SelectField label={t.sort} value={query.sort} onChange={(sort) => set('sort', sort)} options={CARD_SORTS.map((sort) => ({ value: sort, label: t.sorts[sort] }))} className="w-36" />
+        <SegmentedControl<'name' | 'rarity'>
+          label={t.sort}
+          value={query.sort === 'rarity' ? 'rarity' : 'name'}
+          onChange={(sort) => set('sort', sort)}
+          options={[
+            { value: 'name', label: t.sortAz },
+            { value: 'rarity', label: t.sorts.rarity },
+          ]}
+        />
+        <SegmentedControl<ItemView>
+          label={t.view}
+          value={view}
+          onChange={changeView}
+          options={[
+            { value: 'cards', label: t.views.cards },
+            { value: 'list', label: t.views.list },
+          ]}
+        />
       </div>
+      {(heldKinds.length > 1 || hasMagic) && (
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label={t.filterKind}>
+          {chip(query.kind === 'all' && !magic, t.all, () => {
+            set('kind', 'all');
+            setMagic(false);
+          }, 'all')}
+          {hasMagic && chip(magic, t.chips.magic, () => setMagic((on) => !on), 'magic')}
+          {heldKinds.map((kind) => chip(query.kind === kind, t.chips[kind], () => set('kind', query.kind === kind ? 'all' : kind), kind))}
+        </div>
+      )}
       {shown.length === 0 ? (
         <p className="py-6 text-center text-xs text-fg-muted">{t.noMatches}</p>
+      ) : view === 'list' ? (
+        <PackingList cards={shown} dictionary={dictionary} rarityName={rarityName} onDetails={onDetails} onRepair={onRepair} />
       ) : (
-        <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="realm-item-grid">
           {shown.map((card) => {
             const dragOk = draggable && card.line !== null;
             return (
@@ -119,7 +153,13 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
                 onDragEnd={dragOk ? onDragEnd : undefined}
               >
                 <div className="flex items-start justify-between gap-2">
-                  {card.level && <ConditionRing level={card.level} icon={KIND_ICONS[card.kind]} label={card.condition ?? undefined} />}
+                  {card.level ? (
+                    <ConditionRing level={card.level} icon={KIND_ICONS[card.kind]} label={card.condition ?? undefined} />
+                  ) : (
+                    <span className="realm-item-card__icon" aria-hidden="true">
+                      <Icon name={KIND_ICONS[card.kind]} />
+                    </span>
+                  )}
                   <p className="min-w-0 flex-1 text-sm font-semibold text-fg">
                     {card.quantity > 1 && !card.measured && <span className="mr-1.5 font-mono text-fg-muted">{card.quantity}×</span>}
                     {card.line ? (
@@ -148,8 +188,8 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
                       {card.condition}
                     </span>
                   )}
+                  {card.amount && ` · ${card.amount}`}
                 </p>
-                {card.amount && <p className="text-2xs text-fg-faint">{card.amount}</p>}
                 {card.attuned === true && (
                   <p className="flex items-center gap-1 text-2xs text-accent">
                     <Icon name="sparkles" />
@@ -184,6 +224,81 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
           })}
         </ul>
       )}
+    </div>
+  );
+}
+
+/** Packing list (B2): a table grouped by kind under a gold rule; symbol, name with rarity, kind, count, amount and a three-dot menu per line */
+function PackingList({
+  cards,
+  dictionary,
+  rarityName,
+  onDetails,
+  onRepair,
+}: {
+  cards: readonly ItemCard[];
+  dictionary: TranslationDictionary;
+  rarityName: (rarity: ItemCard['rarity']) => string;
+  onDetails: (card: ItemCard) => void;
+  onRepair: (card: ItemCard) => void;
+}) {
+  const t = dictionary.characters.equipment;
+  const groups = CARD_KINDS.map((kind) => [kind, cards.filter((card) => card.kind === kind)] as [CardKind, ItemCard[]]).filter(([, list]) => list.length > 0);
+  const actions = (card: ItemCard): ActionMenuItem[] => [
+    ...(card.line ? [{ id: 'details', label: dictionary.ui.details, icon: 'info' as const, onSelect: () => onDetails(card) }] : []),
+    ...(card.canRepair ? [{ id: 'repair', label: dictionary.itemConditions.repair, icon: 'wrench' as const, onSelect: () => onRepair(card) }] : []),
+  ];
+  return (
+    <div className="realm-pack-list">
+      {groups.map(([kind, list]) => (
+        <section key={kind} className="realm-pack-list__group">
+          <h4 className="realm-pack-list__heading">
+            {t.chips[kind]}
+            <span className="realm-num text-fg-faint">{list.length}</span>
+          </h4>
+          <ul>
+            {list.map((card) => {
+              const menu = actions(card);
+              return (
+                <li key={card.key} className={`realm-pack-list__row${card.unusable ? ' realm-unusable' : ''}`} data-rarity={card.rarity} data-worn={card.worn || undefined}>
+                  <span className="realm-item-card__icon realm-pack-list__icon" aria-hidden="true">
+                    <Icon name={KIND_ICONS[card.kind]} />
+                  </span>
+                  <span className="realm-pack-list__main">
+                    {card.line ? (
+                      <button type="button" className="realm-pack-list__name" aria-haspopup="dialog" onClick={() => onDetails(card)}>
+                        {card.name}
+                      </button>
+                    ) : (
+                      <span className="realm-pack-list__name">{card.name}</span>
+                    )}
+                    {card.alias}
+                    {card.rarity === 'mundane' ? (
+                      <span className="sr-only">{rarityName(card.rarity)}</span>
+                    ) : (
+                      <span className="realm-pack-list__rarity">{rarityName(card.rarity)}</span>
+                    )}
+                    {card.wornIn && (
+                      <span className="realm-pack-list__worn" title={formatMessage(t.wornIn, { slot: card.wornIn })}>
+                        <Icon name="shield-check" />
+                        <span className="sr-only">{formatMessage(t.wornIn, { slot: card.wornIn })}</span>
+                      </span>
+                    )}
+                    {card.attuned === true && <Icon name="sparkles" className="text-accent" label={t.attunement.attuned} />}
+                  </span>
+                  <span className="realm-pack-list__type">
+                    {[t.kinds[card.kind], card.handed ? t.handed[card.handed] : null].filter(Boolean).join(' · ')}
+                    {card.condition && <span className={card.unusable ? 'text-danger' : undefined}>{` · ${card.condition}`}</span>}
+                  </span>
+                  <span className="realm-pack-list__qty realm-num">{card.measured ? '' : `${card.quantity}×`}</span>
+                  <span className="realm-pack-list__amount realm-num">{card.amount ?? ''}</span>
+                  <span className="realm-pack-list__menu">{menu.length > 0 && <ActionMenu label={formatMessage(t.itemActions, { item: card.name })} items={menu} />}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }

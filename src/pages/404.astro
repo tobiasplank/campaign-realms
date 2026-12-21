@@ -1,0 +1,47 @@
+---
+/**
+ * "Page not found" (plan 20261220_plan_session_and_sheet_polish.md, phase 8):
+ * shown for unknown paths and for pages that answer 404 without a body, with
+ * the painted toad on the blocked forest path ("page-404") when it exists.
+ */
+import Layout from '../layouts/Layout.astro';
+import Card from '../components/base/Card.astro';
+import Heading from '../components/base/Heading.astro';
+import Tag from '../components/base/Tag.astro';
+import Link from '../components/base/Link.astro';
+import Button from '../components/base/Button.astro';
+import Artwork from '../components/base/Artwork';
+import { artFor } from '../lib/art';
+
+const { t } = Astro.locals;
+Astro.response.status = 404;
+const painted = artFor('page-404') !== null;
+---
+
+<Layout title={`${t('notFoundPage.pageTitle')} | ${t('nav.brand')}`}>
+  <main class="flex flex-1 items-center justify-center bg-canvas p-4 sm:p-6">
+    <div class="w-full max-w-2xl space-y-4 text-center">
+      {painted && <Artwork id="page-404" sizes="(min-width: 42rem) 42rem, 100vw" className="realm-event-art" brush eager />}
+      <Card variant="auth" shape="rounded" padding="xl" class="space-y-5 text-center">
+        <div class="flex justify-center">
+          <Tag variant="gold" size="sm" shape="pill">{t('notFoundPage.badge')}</Tag>
+        </div>
+        <Heading tagName="h1" tagSize="h2" variant="gold">{t('notFoundPage.heading')}</Heading>
+        <p class="mx-auto max-w-md text-sm leading-relaxed text-fg-secondary">{t('notFoundPage.text')}</p>
+        <div class="flex flex-wrap items-center justify-center gap-3">
+          <Link href="/" variant="primary" shape="rounded" size="md">{t('notFoundPage.home')}</Link>
+          <Button variant="secondary" shape="rounded" size="md" data-history-back hidden>{t('notFoundPage.back')}</Button>
+        </div>
+      </Card>
+    </div>
+  </main>
+</Layout>
+
+<script>
+  // "Go back" only where the tab has somewhere to go back to
+  const back = document.querySelector<HTMLButtonElement>('[data-history-back]');
+  if (back && window.history.length > 1) {
+    back.hidden = false;
+    back.addEventListener('click', () => window.history.back());
+  }
+</script>

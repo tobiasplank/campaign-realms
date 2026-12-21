@@ -7,6 +7,7 @@
  *   - lucide:*      Lucide (ISC license)          -> UI and interface symbols
  *   - game-icons:*  Game Icons (CC BY 3.0)        -> fantasy and tabletop motifs
  *   - simple-icons:* Simple Icons (CC0 1.0)       -> sign-in provider logos only
+ *   - realm:*       own icons (custom.mjs)        -> module areas
  *
  * After changing this file run `pnpm icons` to regenerate
  * src/lib/icons/registry.generated.ts and THIRD_PARTY_LICENSES.md.
@@ -26,6 +27,23 @@ export const ICON_MANIFEST = {
   'emblem-character': 'game-icons:hood',
   // Unknown NPC: a figure kept in shadow
   'emblem-silhouette': 'game-icons:person',
+
+  // ---------------------------------------------------------------------------
+  // Module areas (own icons, src/lib/icons/custom.mjs): ribbon, menus and
+  // module headers. Same grid and stroke as Lucide.
+  // ---------------------------------------------------------------------------
+  'area-overview': 'realm:overview',
+  'area-players': 'realm:players',
+  'area-logs': 'realm:logs',
+  'area-codex': 'realm:codex',
+  'area-encounters': 'realm:encounters',
+  'area-journal': 'realm:journal',
+  'area-world': 'realm:world',
+  'area-planning': 'realm:planning',
+  'area-quests': 'realm:quests',
+  'area-shops': 'realm:shops',
+  'area-content': 'realm:content',
+  'area-settings': 'realm:settings',
 
   // ---------------------------------------------------------------------------
   // Sign-in provider logos (Simple Icons): only on the SSO buttons
@@ -90,6 +108,7 @@ export const ICON_MANIFEST = {
   'chevron-right': 'lucide:chevron-right',
   'chevron-down': 'lucide:chevron-down',
   'chevron-up': 'lucide:chevron-up',
+  // Collapse and expand of the session cockpit (side panel)
   'arrow-up': 'lucide:arrow-up',
   'arrow-down': 'lucide:arrow-down',
   'level-up': 'lucide:circle-arrow-up',
@@ -114,7 +133,6 @@ export const ICON_MANIFEST = {
   'shield-check': 'lucide:shield-check',
   'shield-alert': 'lucide:shield-alert',
   fingerprint: 'lucide:fingerprint',
-  smartphone: 'lucide:smartphone',
   warning: 'lucide:triangle-alert',
   'alert-circle': 'lucide:circle-alert',
   info: 'lucide:info',
@@ -148,7 +166,6 @@ export const ICON_MANIFEST = {
   palette: 'lucide:palette',
   type: 'lucide:type',
   sun: 'lucide:sun',
-  moon: 'lucide:moon',
   'layout-dashboard': 'lucide:layout-dashboard',
   home: 'lucide:house',
   menu: 'lucide:menu',

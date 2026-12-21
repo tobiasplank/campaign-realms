@@ -28,6 +28,6 @@ const fallback = campaign ? campaignWelcomePath(campaign.publicId) : '/dashboard
 const cancelHref = safeRedirectPath(Astro.url.searchParams.get('back'), fallback);
 ---
 
-<WizardLayout title={`${t('characterWizard.createTitle')} | ${t('nav.brand')}`}>
+<WizardLayout wide title={`${t('characterWizard.createTitle')} | ${t('nav.brand')}`}>
   <CharacterWizard client:only="react" lang={locale} userId={page.userId} sources={sources} record={null} campaign={campaign} cancelHref={cancelHref} premade={premade} premadeMissing={Boolean(premadeSlug) && !premade} />
 </WizardLayout>

@@ -1,0 +1,86 @@
+/**
+ * Default artwork (phase 6; painted pictures only since plan 20261220,
+ * phase 8): URLs for the images built by "pnpm art". A slot of the catalog
+ * without a painted picture has none: `artFor` returns null and views show
+ * no picture there.
+ */
+import { parseContentRef } from '../srd/content';
+import { ART, ART_CATALOG, type ArtId, type ArtImage, type ArtKind } from './manifest.generated';
+
+export { ART_CATALOG, type ArtId, type ArtImage, type ArtKind };
+
+const AUTH_SLOTS = ['auth-tower', 'auth-tavern', 'auth-camp', 'auth-gate'] as const satisfies readonly ArtId[];
+const BANNER_SLOTS = ['banner-forest', 'banner-coast', 'banner-mountains', 'banner-city', 'banner-underdark', 'banner-desert', 'banner-ice'] as const satisfies readonly ArtId[];
+export type AuthScene = (typeof AUTH_SLOTS)[number];
+export type BannerPreset = (typeof BANNER_SLOTS)[number];
+
+/** True for an id of the catalog (painted or not) */
+export const isArtId = (id: unknown): id is ArtId => typeof id === 'string' && Object.hasOwn(ART_CATALOG, id);
+
+/** The painted picture of a slot, or null while the slot has none */
+export const artFor = (id: ArtId): ArtImage | null => ART[id] ?? null;
+
+/** Sign-in scenes with a painted picture */
+export const AUTH_SCENES: readonly AuthScene[] = AUTH_SLOTS.filter((id) => artFor(id) !== null);
+
+/** Banner presets of the campaign wizard: only painted ones */
+export const BANNER_PRESETS: readonly BannerPreset[] = BANNER_SLOTS.filter((id) => artFor(id) !== null);
+
+/** The stable URL of an image (default width, WebP): the one a campaign stores for a preset banner */
+export const artUrl = (id: ArtId): string => `/art/${id}.webp`;
+
+/** srcset for one format, versioned so a new painting replaces a cached one; empty without a picture */
+export function artSrcSet(id: ArtId, format: 'avif' | 'webp'): string {
+  const image = artFor(id);
+  return image ? image.widths.map((w) => `/art/${id}-${w}.${format}?v=${image.v} ${w}w`).join(', ') : '';
+}
+
+/** The preset a stored campaign image URL points to, if it is one with a painted picture */
+export function bannerPresetOf(url: string | null | undefined): BannerPreset | null {
+  const id = url?.match(/^\/art\/(banner-[a-z]+)\.webp$/)?.[1];
+  return BANNER_PRESETS.find((preset) => preset === id) ?? null;
+}
+
+/** A painted banner for a campaign without a cover, always the same for the same campaign (its public id as the seed) */
+export function fallbackBanner(seed: string): BannerPreset | null {
+  if (BANNER_PRESETS.length === 0) return null;
+  let hash = 0;
+  for (const char of seed) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return BANNER_PRESETS[hash % BANNER_PRESETS.length] ?? null;
+}
+
+/** The painted picture of an SRD class or species (`class-<slug>`, `species-<slug>`); campaign content has none */
+export function entryArt(kind: 'class' | 'species', ref: string): ArtId | null {
+  const parsed = parseContentRef(ref);
+  if (!parsed || parsed.source !== 'srd' || parsed.kind !== kind) return null;
+  // SRD 5.1 entries share the slot of their name (srd51-half-elf: species-half-elf)
+  const id = `${kind}-${parsed.slug.replace(/^srd51-/, '')}`;
+  return isArtId(id) && artFor(id) ? id : null;
+}
+
+/**
+ * The painted portraits of an SRD species a character may take as its picture
+ * (`species-<slug>` and its variants `-2`, `-3`), painted ones only
+ */
+export function speciesPortraits(ref: string): ArtId[] {
+  const first = entryArt('species', ref);
+  if (!first) return [];
+  return [first, `${first}-2`, `${first}-3`].filter((id): id is ArtId => isArtId(id) && artFor(id) !== null);
+}
+
+/** A stored portrait art id (character card `art`) when it names a painted species portrait */
+export function portraitArt(id: string | undefined | null): ArtId | null {
+  return id && id.startsWith('species-') && isArtId(id) && artFor(id) ? id : null;
+}
+
+/** The smallest built file of a painted picture, versioned (avatars and small badges); null without a picture */
+export function artThumbUrl(id: ArtId): string | null {
+  const image = artFor(id);
+  return image ? `/art/${id}-${image.widths[0]}.webp?v=${image.v}` : null;
+}
+
+/** The painted fog picture of a creature type (`monster-<type>`), when there is one */
+export function monsterArt(creatureType: string | null | undefined): ArtId | null {
+  const id = `monster-${creatureType ?? ''}`;
+  return creatureType && isArtId(id) && artFor(id) ? id : null;
+}

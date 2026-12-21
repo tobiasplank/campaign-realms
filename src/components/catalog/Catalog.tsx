@@ -257,9 +257,9 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
       </p>
 
       {filtered.length === 0 ? (
-        <p className="rounded-xl border border-line-subtle bg-surface px-4 py-6 text-center text-sm text-fg-muted">{groups.length === 0 ? t.empty : t.noMatches}</p>
+        <p className="rounded-xl border border-line-subtle realm-surface px-4 py-6 text-center text-sm text-fg-muted">{groups.length === 0 ? t.empty : t.noMatches}</p>
       ) : (
-        <ul className="divide-y divide-line-subtle overflow-hidden rounded-xl border border-line bg-surface">
+        <ul className="divide-y divide-line-subtle overflow-hidden rounded-xl border border-line realm-surface">
           {shown.map((group) => {
             const expanded = open === group.lineageId;
             const campaignCount = new Set(group.members.map((member) => member.campaignId)).size;

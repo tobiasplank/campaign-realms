@@ -8,9 +8,10 @@
  * - Open end: no planned end; it can still be set while the session runs.
  */
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { createPortal } from 'react-dom';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
+import Dialog from '../../base/Dialog';
+import Artwork from '../../base/Artwork';
 import Icon from '../../base/Icon';
 import SegmentedControl from '../../base/SegmentedControl';
 import { getTranslations, type Locale } from '../../../i18n';
@@ -160,12 +161,10 @@ const parseDigits = (raw: string, max: number): number | null => {
 
 export default function SessionStartDialog({ campaignId, lang }: Props) {
   const t = getTranslations(lang).campaignSessions;
-  const titleId = useId();
   const dateId = useId();
-  const panel = useRef<HTMLDivElement>(null);
 
   const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<Mode>('timer');
+  const [mode, setMode] = useState<Mode>('clock');
   const [hours, setHours] = useState<number | null>(DEFAULT_HOURS);
   const [minutes, setMinutes] = useState<number | null>(0);
   const [date, setDate] = useState('');
@@ -194,22 +193,10 @@ export default function SessionStartDialog({ campaignId, lang }: Props) {
 
   useEffect(() => {
     if (!open) return;
-    const opener = document.activeElement;
-    panel.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !busy) setOpen(false);
-    };
     // The "ends at" line follows the clock while the dialog is open
     const tick = window.setInterval(() => setNow(Date.now()), 30000);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      window.clearInterval(tick);
-      if (opener instanceof HTMLElement) opener.focus();
-    };
-  }, [open, busy]);
-
-  if (!open || typeof document === 'undefined') return null;
+    return () => window.clearInterval(tick);
+  }, [open]);
 
   const plannedEnd: Date | null | undefined =
     mode === 'open' ? undefined : mode === 'timer' ? endFromTimer(hours ?? 0, minutes ?? 0, now) : endFromClock(date, clockHour, clockMinute, now);
@@ -239,35 +226,33 @@ export default function SessionStartDialog({ campaignId, lang }: Props) {
     if (!busy) setOpen(false);
   };
 
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-3 sm:p-6">
-      <div className="fixed inset-0 bg-canvas/85 backdrop-blur-md" onClick={close} aria-hidden="true" />
-      <div
-        ref={panel}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        tabIndex={-1}
-        className="relative w-full max-w-md space-y-5 rounded-2xl border border-line-accent bg-surface p-5 text-fg shadow-2xl outline-none sm:p-6"
-      >
-        <header className="flex items-start justify-between gap-3">
-          <div className="space-y-1">
-            <h2 id={titleId} className="flex items-center gap-2 font-serif text-lg font-bold text-heading">
-              <Icon name="clock" className="text-accent" />
-              {t.startTitle}
-            </h2>
-            <p className="text-xs text-fg-muted">{t.startIntro}</p>
-          </div>
-          <button type="button" className="realm-drawer__close" onClick={close} aria-label={t.close}>
-            <Icon name="close" />
-          </button>
-        </header>
-
+  return (
+    <Dialog
+      open={open}
+      frame
+      icon="clock"
+      title={t.startTitle}
+      description={t.startIntro}
+      onClose={close}
+      closeLabel={t.close}
+      footer={
+        <>
+          <Button variant="ghost" size="sm" onClick={close} disabled={busy}>
+            {t.cancel}
+          </Button>
+          <Button variant="primary" size="sm" icon="check" busy={busy} onClick={() => void start()}>
+            {t.confirm}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-5">
+        <Artwork id="event-session" sizes="32rem" className="realm-event-art max-w-xs" brush />
         <SegmentedControl<Mode>
           className="w-full [&>*]:flex-1"
           options={[
-            { value: 'timer', label: t.modeTimer },
             { value: 'clock', label: t.modeClock },
+            { value: 'timer', label: t.modeTimer },
             { value: 'open', label: t.modeOpen },
           ]}
           value={mode}
@@ -358,17 +343,7 @@ export default function SessionStartDialog({ campaignId, lang }: Props) {
         )}
 
         {error && <Alert tone="danger">{error}</Alert>}
-
-        <footer className="flex flex-wrap justify-end gap-2">
-          <Button variant="ghost" size="sm" onClick={close} disabled={busy}>
-            {t.cancel}
-          </Button>
-          <Button variant="primary" size="sm" icon="check" busy={busy} onClick={() => void start()}>
-            {t.confirm}
-          </Button>
-        </footer>
       </div>
-    </div>,
-    document.body,
+    </Dialog>
   );
 }

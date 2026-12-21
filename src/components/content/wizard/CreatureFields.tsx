@@ -183,7 +183,7 @@ export function CreatureAbilityFields(props: CreatureFieldsProps) {
         {ABILITIES.map((ability) => {
           const score = form.abilities[ability].score;
           return (
-            <fieldset key={ability} className="space-y-2 rounded-xl border border-line-subtle bg-surface p-3">
+            <fieldset key={ability} className="space-y-2 rounded-xl border border-line-subtle realm-surface p-3">
               <legend className="px-1 text-xs font-semibold text-heading">
                 {rules.abilities[ability]} <span className="text-fg-muted">({signed(abilityModifier(score))})</span>
               </legend>
@@ -288,7 +288,7 @@ function CreatureDetailLines(props: CreatureFieldsProps) {
     </div>
   );
   const group = (title: string, children: React.ReactNode) => (
-    <section className="space-y-4 rounded-xl border border-line-subtle bg-surface p-4" aria-label={title}>
+    <section className="space-y-4 rounded-xl border border-line-subtle realm-surface p-4" aria-label={title}>
       <h3 className="text-sm font-semibold text-heading">{title}</h3>
       {children}
     </section>
@@ -367,7 +367,7 @@ export function CreatureSectionFields({ form, onChange, dictionary }: CreatureFi
             {section.entries.length === 0 && <p className="text-xs text-fg-muted">{t.noEntries}</p>}
             <ol className="space-y-3">
               {section.entries.map((entry, index) => (
-                <li key={index} className="space-y-3 rounded-xl border border-line-subtle bg-surface p-3">
+                <li key={index} className="space-y-3 rounded-xl border border-line-subtle realm-surface p-3">
                   <TextField
                     label={t.entryName}
                     value={entry.name}

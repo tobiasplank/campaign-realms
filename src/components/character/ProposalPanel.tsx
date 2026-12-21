@@ -222,7 +222,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
   };
 
   return (
-    <section className="space-y-4 p-5 rounded-xl border border-line-gold bg-surface" aria-labelledby="proposal-heading">
+    <section className="space-y-4 p-5 rounded-xl border border-line-gold realm-surface" aria-labelledby="proposal-heading">
       <div className="space-y-1">
         <h2 id="proposal-heading" className="flex items-center gap-2 font-serif text-lg font-bold text-heading">
           <Icon name="message-square" className="text-gold" />

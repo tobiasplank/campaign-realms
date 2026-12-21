@@ -9,6 +9,8 @@ import Wizard, { type WizardNotice } from '../../base/wizard/Wizard';
 import type { WizardStep } from '../../base/wizard/types';
 import StepBasicInfo from './StepBasicInfo';
 import StepModules from './StepModules';
+import StepEncounterOptions from './StepEncounterOptions';
+import StepJournalOptions from './StepJournalOptions';
 import StepSummary from './StepSummary';
 import StepDeletion from './StepDeletion';
 import StepStorage from './StepStorage';
@@ -17,6 +19,7 @@ import StepTransfer from './StepTransfer';
 import CurrencyEditor from '../currency/CurrencyEditor';
 import ConditionEditor from '../conditions/ConditionEditor';
 import CampaignPreviewCard from './CampaignPreviewCard';
+import { AssistantSettings } from '../assistant/AssistantConsent';
 import { getTranslations } from '../../../i18n';
 import { campaignPath } from '../../../lib/campaign/invites';
 import { DEFAULT_CAMPAIGN_MODULES, parseModulesInput } from '../../../lib/campaign/modules';
@@ -24,6 +27,8 @@ import { saveCampaign, validateCampaignBasics } from '../../../lib/campaign/wiza
 import { DEFAULT_LOG_RETENTION, DEFAULT_MESSAGE_RETENTION, parseMessageRetention } from '../../../lib/campaign/messages';
 import { DEFAULT_CHARACTER_RULES, parseCharacterRulesInput } from '../../../lib/campaign/rules';
 import { parseUnitChoice } from '../../../lib/campaign/units';
+import { DEFAULT_ENCOUNTER_OPTIONS, parseEncounterOptionsInput } from '../../../lib/encounters/settings';
+import { DEFAULT_JOURNAL_AUTHOR_MODE, parseJournalSettingsInput } from '../../../lib/journal/entry';
 import { isObject } from '../../../lib/validate';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import type { CampaignWizardFormData, CampaignWizardProps } from './types';
@@ -44,6 +49,8 @@ function toInitialData(lang: string, initial?: Partial<Data>): Data {
     logRetention: initial?.logRetention ?? { ...DEFAULT_LOG_RETENTION },
     rules: initial?.rules ?? { ...DEFAULT_CHARACTER_RULES, abilityMethods: [...DEFAULT_CHARACTER_RULES.abilityMethods] },
     units: initial?.units ?? 'language',
+    encounters: initial?.encounters ?? { ...DEFAULT_ENCOUNTER_OPTIONS },
+    journal: initial?.journal ?? { authors: DEFAULT_JOURNAL_AUTHOR_MODE },
   };
 }
 
@@ -72,6 +79,8 @@ function readDraft(key: string | undefined, defaults: Data): Data | null {
       logRetention: parseMessageRetention(draft.logRetention) ?? defaults.logRetention,
       rules: parseCharacterRulesInput(draft.rules) ?? defaults.rules,
       units: parseUnitChoice(draft.units) ?? defaults.units,
+      encounters: parseEncounterOptionsInput(draft.encounters) ?? defaults.encounters,
+      journal: parseJournalSettingsInput(draft.journal) ?? defaults.journal,
     };
   } catch {
     return null;
@@ -91,6 +100,7 @@ export default function CampaignWizard({
   identity,
   draftKey,
   userId,
+  assistantMembers,
 }: CampaignWizardProps) {
   const dictionary = getTranslations(lang);
   const t = dictionary.campaignWizard;
@@ -128,7 +138,24 @@ export default function CampaignWizard({
     setData((prev) => ({ ...prev, ...patch }));
   };
 
+  const encountersOn = Boolean(data.modules.encounters);
+  const journalOn = Boolean(data.modules.journal);
   const steps = useMemo<WizardStep<Data>[]>(() => {
+    const moduleSteps: WizardStep<Data>[] = [];
+    if (encountersOn) {
+      moduleSteps.push({
+        key: 'module-encounters',
+        label: t.steps.moduleEncounters,
+        render: ({ data, update }) => <StepEncounterOptions data={data} update={update} t={t} />,
+      });
+    }
+    if (journalOn) {
+      moduleSteps.push({
+        key: 'module-journal',
+        label: t.steps.moduleJournal,
+        render: ({ data, update }) => <StepJournalOptions data={data} update={update} t={t} />,
+      });
+    }
     const list: WizardStep<Data>[] = [
       {
         key: 'basic',
@@ -142,6 +169,8 @@ export default function CampaignWizard({
         key: 'modules',
         label: t.steps.modules,
         render: ({ data, update }) => <StepModules data={data} update={update} t={t} />,
+        // Options of single modules, only while the module is on
+        children: moduleSteps.length ? moduleSteps : undefined,
       },
       {
         key: 'rules',
@@ -164,6 +193,14 @@ export default function CampaignWizard({
         hideAside: true,
         hideFooterActions: true,
         render: () => <CurrencyEditor campaignId={campaignId} userId={userId} lang={lang} />,
+      });
+      list.push({
+        key: 'assistant',
+        label: t.steps.assistant,
+        icon: 'brain',
+        hideAside: true,
+        hideFooterActions: true,
+        render: () => <AssistantSettings lang={lang} userId={userId} campaignId={campaignId} members={assistantMembers ?? []} />,
       });
       list.push({
         key: 'item-conditions',
@@ -230,7 +267,7 @@ export default function CampaignWizard({
     }
 
     return list;
-  }, [mode, canDelete, campaignId, publicId, initial.title, t, dictionary.imageUpload, dictionary.roles, storage, transferCandidates, lang, userId]);
+  }, [mode, canDelete, campaignId, publicId, initial.title, t, dictionary.imageUpload, dictionary.roles, storage, transferCandidates, lang, userId, encountersOn, journalOn, assistantMembers]);
 
   const handleSubmit = async () => {
     setIsSubmitting(true);
@@ -249,6 +286,8 @@ export default function CampaignWizard({
         log_retention: data.logRetention,
         character_rules: data.rules,
         units: data.units,
+        encounters: data.encounters,
+        journal: data.journal,
       },
       campaignId
     );

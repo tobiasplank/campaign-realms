@@ -27,6 +27,9 @@ describe('combatant pictures in events', () => {
     expect(parseCombatantImage({ srd: SRD_PATH })).toEqual({ srd: SRD_PATH });
     expect(parseCombatantImage({ srd: SRD_PATH, crop: { x: 0, y: 0, width: 1, height: 1 } })).not.toBeNull();
     expect(parseCombatantImage({ portrait: PORTRAIT })).toEqual({ portrait: PORTRAIT });
+    expect(parseCombatantImage({ art: 'monster-undead' })).toEqual({ art: 'monster-undead' });
+    expect(parseCombatantImage({ art: 'species-elf' })).toBeNull();
+    expect(parseCombatantImage({ art: 'monster-undead', crop: { x: 0, y: 0, width: 1, height: 1 } })).toBeNull();
     // Paths outside the SRD image layout, unknown keys, broken keys and crops
     expect(parseCombatantImage({ srd: '../secret/file.webp' })).toBeNull();
     expect(parseCombatantImage({ srd: SRD_PATH, url: 'https://example.test/x.png' })).toBeNull();
@@ -94,6 +97,7 @@ describe('pictures at launch', () => {
         npcCalls++;
         return new Map([[NPC, PORTRAIT]]);
       },
+      creatureType: async () => null,
     };
     const monsters = [
       { key: 'a', source: 'srd' as const, ref: 'wolf', count: 3, side: 'enemies' as const },
@@ -114,8 +118,37 @@ describe('pictures at launch', () => {
     const images = await loadCombatantImages([{ key: 'a', source: 'srd', ref: 'wolf', count: 1, side: 'enemies' }, { key: 'n', source: 'npc', ref: NPC, count: 1, side: 'neutral' }], {
       srdImage: () => Promise.reject(new Error('offline')),
       npcPortraits: () => Promise.reject(new Error('offline')),
+      creatureType: () => Promise.reject(new Error('offline')),
     });
     expect(images.size).toBe(0);
+  });
+
+  it('gives creatures without a picture the fog picture of their type', async () => {
+    const asked: string[] = [];
+    const images = await loadCombatantImages(
+      [
+        { key: 'a', source: 'srd', ref: 'wolf', count: 1, side: 'enemies' },
+        { key: 'b', source: 'srd', ref: 'zombie', count: 2, side: 'enemies' },
+        { key: 'c', source: 'srd', ref: 'zombie', count: 1, side: 'enemies' },
+        { key: 'd', source: 'creature', ref: NPC, count: 1, side: 'enemies' },
+        { key: 'e', source: 'srd', ref: 'odd', count: 1, side: 'enemies' },
+      ],
+      {
+        srdImage: async (slug) => (slug === 'wolf' ? { path: SRD_PATH, width: 800, height: 800 } : null),
+        npcPortraits: async () => new Map(),
+        creatureType: async (source, ref) => {
+          asked.push(`${source}:${ref}`);
+          return source === 'creature' ? 'undead' : ref === 'odd' ? 'unknown' : 'undead';
+        },
+      },
+    );
+    // Own pictures win and each creature is asked once
+    expect(images.get('srd:wolf')).toEqual({ srd: SRD_PATH });
+    expect(asked.sort()).toEqual([`creature:${NPC}`, 'srd:odd', 'srd:zombie']);
+    expect(images.get('srd:zombie')).toEqual({ art: 'monster-undead' });
+    expect(images.get(`creature:${NPC}`)).toEqual({ art: 'monster-undead' });
+    // Types without a painted picture show nothing
+    expect(images.has('srd:odd')).toBe(false);
   });
 
   it('puts the picture on every numbered monster and none on player characters', async () => {

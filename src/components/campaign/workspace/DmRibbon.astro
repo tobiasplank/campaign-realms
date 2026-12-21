@@ -4,7 +4,7 @@
  * floating island at the bottom below 640px whose menu button opens the same
  * entries as a list with their names ([TYPE-3]).
  */
-import { CAMPAIGN_MODULE_ICONS, DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
+import { AREA_EMBLEMS, DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
 import Icon from '../../base/Icon.astro';
 import RibbonItem from './RibbonItem.astro';
 import type { CampaignModules } from '../../../types/database.types';
@@ -92,18 +92,18 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`);
       <span class="realm-ribbon__label">{tr('collapse')}</span>
     </button>
 
-    {overviewHref && <RibbonItem icon="layout-dashboard" label={tr('overview')} href={overviewHref} current={current === 'overview'} />}
+    {overviewHref && <RibbonItem icon={AREA_EMBLEMS.overview} label={tr('overview')} href={overviewHref} current={current === 'overview'} />}
     {overviewHref && <div class="realm-ribbon__group-divider" aria-hidden="true" />}
 
     {modules.encounters && encountersHref && (
-      <RibbonItem icon={CAMPAIGN_MODULE_ICONS.encounters} label={tr('encounters')} href={encountersHref} current={current === 'encounters'} />
+      <RibbonItem icon={AREA_EMBLEMS.encounters} label={tr('encounters')} href={encountersHref} current={current === 'encounters'} />
     )}
-    {modules.codex && codexHref && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.codex} label={tr('codex')} href={codexHref} current={current === 'codex'} />}
-    {modules.journal && journalHref && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.journal} label={tr('journal')} href={journalHref} current={current === 'journal'} />}
-    {modules.quests && questsHref && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.quests} label={tr('quests')} href={questsHref} current={current === 'quests'} />}
-    {modules.shops && shopsHref && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.shops} label={tr('shops')} href={shopsHref} current={current === 'shops'} />}
-    {worldHref && <RibbonItem icon="globe" label={tr('world')} href={worldHref} current={current === 'world'} />}
-    {modules.planning && planningHref && <RibbonItem icon={CAMPAIGN_MODULE_ICONS.planning} label={tr('planning')} href={planningHref} current={current === 'planning'} />}
+    {modules.codex && codexHref && <RibbonItem icon={AREA_EMBLEMS.codex} label={tr('codex')} href={codexHref} current={current === 'codex'} />}
+    {modules.journal && journalHref && <RibbonItem icon={AREA_EMBLEMS.journal} label={tr('journal')} href={journalHref} current={current === 'journal'} />}
+    {modules.quests && questsHref && <RibbonItem icon={AREA_EMBLEMS.quests} label={tr('quests')} href={questsHref} current={current === 'quests'} />}
+    {modules.shops && shopsHref && <RibbonItem icon={AREA_EMBLEMS.shops} label={tr('shops')} href={shopsHref} current={current === 'shops'} />}
+    {worldHref && <RibbonItem icon={AREA_EMBLEMS.world} label={tr('world')} href={worldHref} current={current === 'world'} />}
+    {modules.planning && planningHref && <RibbonItem icon={AREA_EMBLEMS.planning} label={tr('planning')} href={planningHref} current={current === 'planning'} />}
   </div>
 
   {(settingsHref || contentHref || playersHref || logsHref) && (
@@ -112,7 +112,7 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`);
       {playersHref && (
         <RibbonItem
           id="ribbon-players"
-          icon="users"
+          icon={AREA_EMBLEMS.players}
           label={tr('players')}
           href={playersHref}
           badge={playersAttention}
@@ -121,9 +121,9 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`);
           badgeTemplate={t('campaignWorkspace.ribbon.playersOpen')}
         />
       )}
-      {logsHref && <RibbonItem icon="scroll-text" label={tr('logs')} href={logsHref} current={current === 'logs'} />}
-      {contentHref && <RibbonItem icon="book-open" label={tr('content')} href={contentHref} current={current === 'content'} />}
-      {settingsHref && <RibbonItem id="dm-ribbon-settings-btn" icon="settings" label={tr('settings')} tone="gold" href={settingsHref} current={current === 'settings'} />}
+      {logsHref && <RibbonItem icon={AREA_EMBLEMS.logs} label={tr('logs')} href={logsHref} current={current === 'logs'} />}
+      {contentHref && <RibbonItem icon={AREA_EMBLEMS.content} label={tr('content')} href={contentHref} current={current === 'content'} />}
+      {settingsHref && <RibbonItem id="dm-ribbon-settings-btn" icon={AREA_EMBLEMS.settings} label={tr('settings')} tone="gold" href={settingsHref} current={current === 'settings'} />}
     </div>
   )}
 </nav>

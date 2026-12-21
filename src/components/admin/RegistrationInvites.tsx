@@ -175,7 +175,7 @@ export default function RegistrationInvites({ labels, locale, registrationOpen }
             const status = registrationInviteStatus(invite);
             const active = status === 'active';
             return (
-              <li key={invite.id} className="flex flex-col gap-3 rounded-xl border border-line-subtle bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
+              <li key={invite.id} className="flex flex-col gap-3 rounded-xl border border-line-subtle realm-surface p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-sm text-fg break-all select-all">{origin}{registrationInvitePath(invite.code)}</span>

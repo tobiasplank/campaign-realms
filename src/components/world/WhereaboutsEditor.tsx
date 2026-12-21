@@ -1,0 +1,197 @@
+/**
+ * WhereaboutsEditor: DM roles set where parties and characters are (plan
+ * 20261220_plan_session_and_sheet_polish.md, phase 6). One editor for the
+ * world page's "Whereabouts" tab and the cockpit's inline panel. Saving
+ * stores the whereabouts (`saveWhereabouts`) and then the boards, shops and
+ * offered quests shown by place again for the characters there
+ * (`reconcilePlaces`).
+ *
+ * It loads what it needs itself (whereabouts, parties, characters and their
+ * names, memberships) and reloads on change signals while nothing is edited.
+ */
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Alert from '../base/Alert';
+import Button from '../base/Button';
+import Icon from '../base/Icon';
+import UserAvatar from '../base/UserAvatar';
+import WorldPicker from './WorldPicker';
+import type { TranslationDictionary } from '../../i18n/en';
+import type { Identity } from '../../lib/crypto/identity';
+import type { CampaignKeys } from '../../lib/campaign/keys';
+import { loadParties } from '../../lib/campaign/parties';
+import { characterNames } from '../../lib/campaign/characterCards';
+import { fetchCampaignPlayers } from '../../lib/characters/client';
+import { reconcilePlaces } from '../../lib/quests/places';
+import { useRealtime } from '../../lib/realtime/useRealtime';
+import { localize } from '../../lib/srd/content';
+import { formatMessage } from '../../lib/ui/format';
+import { compareLabels } from '../../lib/ui/collate';
+import { showToast } from '../../lib/ui/toast';
+import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
+import { fetchWikiRecipients, type WikiRecipients } from '../../lib/wiki/store';
+import { loadWhereabouts, saveWhereabouts, type OpenWhereabouts, type WorldGraph } from '../../lib/world';
+import { withCharacterPlace, withPartyPlace, type WhereaboutsPayload } from '../../lib/world/whereabouts';
+
+interface WhereaboutsEditorProps {
+  campaignId: string;
+  lang: string;
+  dictionary: TranslationDictionary;
+  keys: CampaignKeys;
+  identity: Identity;
+  graph: WorldGraph | null;
+  reloadGraph: () => Promise<void>;
+  /** The cockpit's narrow column: no intro, smaller headings */
+  compact?: boolean;
+}
+
+interface Loaded {
+  stored: OpenWhereabouts;
+  recipients: WikiRecipients;
+  parties: { id: string; name: string }[];
+  names: ReadonlyMap<string, string>;
+}
+
+export default function WhereaboutsEditor(props: WhereaboutsEditorProps) {
+  const { campaignId, lang, dictionary, keys, identity, graph } = props;
+  const t = dictionary.world.whereabouts;
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [draft, setDraft] = useState<WhereaboutsPayload | null>(null);
+  const [busy, setBusy] = useState(false);
+  const whereabouts = draft ?? loaded?.stored.whereabouts ?? null;
+  const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(loaded?.stored.whereabouts);
+
+  const load = useCallback(async () => {
+    try {
+      const [stored, recipients, parties, players] = await Promise.all([
+        loadWhereabouts(campaignId, keys, identity),
+        fetchWikiRecipients(campaignId, identity),
+        loadParties(campaignId, keys, identity, (text) => localize(text, lang, ['en'])),
+        fetchCampaignPlayers(campaignId),
+      ]);
+      const names = await characterNames(campaignId, players.records, identity).catch(() => new Map<string, string>());
+      setLoaded({
+        stored,
+        recipients,
+        parties: parties.map((party) => ({ id: party.id, name: localize(party.name, lang, ['en']) })).sort((a, b) => compareLabels(a.name, b.name, lang)),
+        names,
+      });
+      setFailed(false);
+    } catch (err) {
+      console.error('[world] Loading the whereabouts failed:', err);
+      setFailed(true);
+    }
+  }, [campaignId, keys, identity, lang]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // Another DM's save or a party change shows at once, unless this editor holds unsaved changes
+  useRealtime(campaignId, ['campaign_content', 'campaign_party_members'], () => {
+    if (!dirty && !busy) void load();
+  }, { throttleMs: 1000 });
+
+  const active = useMemo(() => (loaded?.recipients.memberships ?? []).filter((row) => row.status === 'active'), [loaded]);
+  // A spinner only when loading takes a moment
+  const slow = useDelayedFlag(!loaded && !failed);
+  const worldCreate = useMemo(() => ({ campaignId, keys, identity, onCreated: props.reloadGraph }), [campaignId, keys, identity, props.reloadGraph]);
+
+  if (failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
+  if (!loaded || !whereabouts) return slow ? <Icon name="loader" className="animate-spin text-accent" /> : null;
+
+  const nameOf = (id: string) => loaded.names.get(id) ?? dictionary.campaignLogs.unknownCharacter;
+  const membersOf = (partyId: string) => active.filter((row) => row.partyId === partyId).map((row) => row.characterId);
+  const partyOf = (characterId: string) => active.find((row) => row.characterId === characterId)?.partyId ?? null;
+  const lone = loaded.recipients.characters.map((character) => character.characterId).filter((id) => !partyOf(id));
+  const list = new Intl.ListFormat(lang, { type: 'conjunction' });
+  const change = (next: (current: WhereaboutsPayload) => WhereaboutsPayload) => setDraft((current) => next(current ?? loaded.stored.whereabouts));
+  const picker = (label: string, value: string | null, onChange: (id: string | null) => void) => (
+    <WorldPicker label={label} graph={graph} value={value} onChange={onChange} kind="place" labels={dictionary.world} types={dictionary.codex.types} create={worldCreate} />
+  );
+
+  const save = async () => {
+    if (!draft) return;
+    setBusy(true);
+    try {
+      await saveWhereabouts(campaignId, draft, loaded.stored.handle, keys, identity);
+      await reconcilePlaces(campaignId, keys, identity, lang);
+      showToast(t.saved);
+      setDraft(null);
+      await load();
+    } catch (err) {
+      console.error('[world] Saving the whereabouts failed:', err);
+      showToast(t.saveFailed, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const heading = props.compact ? 'font-serif text-sm font-bold text-heading' : 'block font-serif text-heading';
+  return (
+    <div className="space-y-4">
+      {!props.compact && <p className="text-xs text-fg-muted">{t.intro}</p>}
+      {loaded.parties.length === 0 && lone.length === 0 && <p className="text-sm text-fg-muted">{t.empty}</p>}
+      {loaded.parties.map((party) => {
+        const members = membersOf(party.id);
+        return (
+          <div key={party.id} className="space-y-3 border-t border-line-subtle pt-4 first:border-t-0 first:pt-0">
+            <div className="flex items-center gap-3">
+              {!props.compact && (
+                <span className="flex">
+                  {members.slice(0, 4).map((id, index) => (
+                    <UserAvatar key={id} src={null} name={nameOf(id)} size="sm" className={index > 0 ? '-ml-2' : ''} />
+                  ))}
+                </span>
+              )}
+              <span className="min-w-0">
+                <b className={heading}>{party.name}</b>
+                {members.length > 0 && <span className="block text-2xs text-fg-muted">{formatMessage(t.partyMembers, { names: list.format(members.map(nameOf)) })}</span>}
+              </span>
+            </div>
+            {picker(t.place, whereabouts.parties[party.id] ?? null, (id) => change((current) => withPartyPlace(current, party.id, id)))}
+            {members.map((id) => {
+              const apart = id in whereabouts.characters;
+              return (
+                <div key={id} className="ml-2 space-y-2 border-l border-line-subtle pl-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <span className="min-w-0">
+                      <b className="text-heading">{nameOf(id)}</b>
+                      <span className="block text-2xs text-fg-muted">{formatMessage(apart ? t.apart : t.memberOf, { party: party.name })}</span>
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon={apart ? 'undo' : 'map-pin'}
+                      onClick={() => change((current) => withCharacterPlace(current, id, apart ? null : (current.parties[party.id] ?? null)))}
+                      disabled={!apart && !whereabouts.parties[party.id]}
+                    >
+                      {apart ? t.rejoin : t.splitOff}
+                    </Button>
+                  </div>
+                  {apart && picker(t.place, whereabouts.characters[id] ?? null, (world) => change((current) => withCharacterPlace(current, id, world)))}
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
+      {lone.map((id) => (
+        <div key={id} className="space-y-2 border-t border-line-subtle pt-4 first:border-t-0 first:pt-0">
+          <div className="flex items-center gap-3">
+            {!props.compact && <UserAvatar src={null} name={nameOf(id)} size="sm" />}
+            <span className="min-w-0">
+              <b className={heading}>{nameOf(id)}</b>
+              <span className="block text-2xs text-fg-muted">{t.noParty}</span>
+            </span>
+          </div>
+          {picker(t.place, whereabouts.characters[id] ?? null, (world) => change((current) => withCharacterPlace(current, id, world)))}
+        </div>
+      ))}
+      {!props.compact && <p className="rounded-lg bg-surface-sunken p-3 text-xs text-fg-secondary">{t.note}</p>}
+      <Button variant="primary" size={props.compact ? 'sm' : 'md'} icon="save" onClick={() => void save()} disabled={!dirty || busy} busy={busy}>
+        {t.save}
+      </Button>
+    </div>
+  );
+}

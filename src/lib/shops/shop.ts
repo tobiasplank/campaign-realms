@@ -20,6 +20,7 @@
 import { readAiMark, type AiMarked } from '../campaignContent/aiMark';
 import { isAudienceKey } from '../wiki/doc';
 import { isObject, UUID } from '../validate';
+import { parseShowRule, type ShowRule } from '../quests/board';
 
 export const SHOP_VERSION = 1;
 
@@ -168,6 +169,12 @@ export interface ShopPayload {
   audience?: string;
   /** The assistant created or stocked it (D5) */
   ai?: AiMarked['ai'];
+  /**
+   * Who sees the shop (F3, `quests/board.ts`): the characters at its place,
+   * everyone or DM roles. Absent in shops saved before: their stored
+   * visibility and audience stay as they are.
+   */
+  show?: ShowRule;
 }
 
 export const TRADE_STATUSES = ['booked', 'declined', 'undone'] as const;
@@ -328,7 +335,7 @@ function parseStock(value: unknown): StockLine[] | null {
   return result;
 }
 
-const SHOP_KEYS = ['v', 'name', 'description', 'worldId', 'merchant', 'open', 'factor', 'buyback', 'adjustments', 'haggle', 'stock', 'type', 'services', 'smith', 'audience', 'ai'];
+const SHOP_KEYS = ['v', 'name', 'description', 'worldId', 'merchant', 'open', 'factor', 'buyback', 'adjustments', 'haggle', 'stock', 'type', 'services', 'smith', 'audience', 'ai', 'show'];
 
 const isShopType = (value: unknown): value is ShopType => SHOP_TYPES.some((type) => type === value);
 const isServiceCategory = (value: unknown): value is ServiceCategory => SERVICE_CATEGORIES.some((category) => category === value);
@@ -374,6 +381,7 @@ export function parseShop(value: unknown): ShopPayload | null {
   const smith = value.smith === undefined ? undefined : parseSmith(value.smith);
   const mark = readAiMark(value.ai);
   if (services === null || smith === null || !mark) return null;
+  if (value.show !== undefined && parseShowRule(value.show) === null) return null;
   return {
     v: SHOP_VERSION,
     name,
@@ -391,6 +399,7 @@ export function parseShop(value: unknown): ShopPayload | null {
     ...(smith ? { smith } : {}),
     ...(value.audience !== undefined ? { audience: value.audience as string } : {}),
     ...mark,
+    ...(value.show !== undefined ? { show: value.show as ShowRule } : {}),
   };
 }
 

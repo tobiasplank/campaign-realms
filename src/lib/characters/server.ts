@@ -3,6 +3,7 @@
  * loading characters for pages. Everything here handles ciphertext only;
  * decryption happens in the browser (plan section 6).
  */
+import { toAssetProxyUrl } from '../assets';
 import type { APIContext, AstroGlobal } from 'astro';
 import { resolveLocale, type Locale, translate } from '../../i18n';
 import { json } from '../http';
@@ -302,6 +303,8 @@ export interface CampaignPlayer {
   id: string;
   name: string;
   role: CampaignRole;
+  /** Proxy URL of the profile picture, null without one */
+  avatarUrl: string | null;
 }
 
 /** Members (with names and roles) and every character of the campaign (sections as RLS allows) */
@@ -310,10 +313,15 @@ export async function loadCampaignPlayers(supabase: ServerClient, campaignId: st
     supabase.from('campaign_members').select('user_id, role').eq('campaign_id', campaignId),
     loadCampaignCharacters(supabase, campaignId),
   ]);
-  const people = await loadPeople(supabase, (rows ?? []).map((row) => row.user_id));
+  const ids = (rows ?? []).map((row) => row.user_id);
+  const [people, { data: pictures }] = await Promise.all([
+    loadPeople(supabase, ids),
+    ids.length ? supabase.from('profiles').select('id, avatar_url').in('id', ids) : Promise.resolve({ data: [] as { id: string; avatar_url: string | null }[] }),
+  ]);
+  const avatarOf = new Map((pictures ?? []).map((row) => [row.id, toAssetProxyUrl(row.avatar_url)]));
   const members = (rows ?? []).flatMap((row) => {
     const role = toCampaignRole(row.role);
-    return role ? [{ id: row.user_id, name: people.get(row.user_id)?.name ?? '', role }] : [];
+    return role ? [{ id: row.user_id, name: people.get(row.user_id)?.name ?? '', role, avatarUrl: avatarOf.get(row.user_id) ?? null }] : [];
   });
   return { members, records };
 }

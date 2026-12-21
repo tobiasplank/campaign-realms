@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parsePublicEvent, type DmEvent, type EncounterEvent, type PublicEvent } from '../events';
 import { rewardXp } from '../reward';
 import { deriveState } from '../state';
-import { summarize } from '../summary';
+import { summarize, summaryPainting } from '../summary';
 
 const DM = 'dm-user';
 const PLAYER = 'player-user';
@@ -70,6 +70,16 @@ describe('end screen (G7)', () => {
     const summary = summarize(deriveState(events, authority));
     expect(summary.fled.map((item) => item.pid)).toEqual(['g1', 'g2']);
     expect(summary.remaining).toEqual([]);
+    expect(summary.partyEscaped).toBe(false);
+  });
+
+  it('paints the escape of the party, a defeat and a won field', () => {
+    const paint = (...tail: (PublicEvent | DmEvent)[]) => summaryPainting(summarize(deriveState([...fight(), ...tail.map((event) => ev(event))], authority)));
+    expect(paint({ t: 'chase', quarry: 'players', lead: 5, strainFrom: 3 }, { t: 'chaseround', round: 1, lead: 6 }, { t: 'end', result: 'defeat' })).toBe('event-escape');
+    expect(paint({ t: 'end', result: 'defeat' })).toBe('event-defeat');
+    expect(paint({ t: 'end', result: 'victory' })).toBe('event-victory');
+    expect(paint({ t: 'chase', quarry: 'opponents', lead: 5, strainFrom: 3 }, { t: 'chaseround', round: 1, lead: 6 }, { t: 'end' })).toBe('event-victory');
+    expect(paint({ t: 'end' })).toBe('event-ended');
   });
 });
 

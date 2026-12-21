@@ -9,6 +9,7 @@
  * override or take back any result. Players never see a monster's armor
  * class or save values: they only learn the outcome.
  */
+import type { CharacterPicture } from './useCharacterPortraits';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Tabs, { tabPanelProps, type TabItem } from '../base/Tabs';
 import ActionResult from './ActionResult';
@@ -16,7 +17,6 @@ import { resultText } from './resultText';
 import TargetPicker from './TargetPicker';
 import { ACT_ICONS } from './logSymbols';
 import { actionTargets, lastTargetOf } from '../../lib/encounters/targets';
-import type { PortraitRef } from '../../lib/rules/srd521/parse';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Icon, { type IconName } from '../base/Icon';
@@ -75,7 +75,7 @@ interface ActionPanelProps {
   /** Own characters whose play state can't be written here, with the reason (S0, B4) */
   blockedPlay: ReadonlyMap<string, PlayBlock>;
   /** Card portraits of player characters (G1) */
-  portraits: ReadonlyMap<string, PortraitRef>;
+  portraits: ReadonlyMap<string, CharacterPicture>;
   busy: boolean;
   /** Sends the events; resolves to whether they were stored */
   onSend: (events: OutgoingEvent[]) => Promise<boolean>;

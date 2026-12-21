@@ -4,9 +4,10 @@
  * runs the character's play without a Dungeon Master above them (DM roles,
  * NPC pages, characters outside a campaign) corrects a death that should
  * not have happened: hit points to set, death saves cleared, Exhaustion 6
- * lowered on request.
+ * lowered on request. A quiet painting stands above the panel.
  */
 import { useState } from 'react';
+import Artwork from '../base/Artwork';
 import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
 import Dialog from '../base/Dialog';
@@ -40,45 +41,49 @@ export default function CorrectDeath({ state, limits, onChange, corrects, dictio
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-danger-line bg-danger-surface px-3 py-2">
-      <Icon name="skull" className="text-danger" />
-      <p className="min-w-0 flex-1 text-xs text-fg-secondary">{corrects ? t.hintDm : t.hintPlayer}</p>
-      {corrects && (
-        <Button
-          variant="secondary"
-          size="sm"
-          icon="heart-pulse"
-          onClick={() => {
-            setHp(1);
-            setLower(exhausted);
-            setOpen(true);
-          }}
+    <div className="space-y-2">
+      {/* A quiet painting marks the death before the facts (plan 20261220 phase 8) */}
+      <Artwork id="event-death" sizes="(min-width: 48rem) 28rem, 100vw" className="realm-event-art max-w-md" brush />
+      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-danger-line bg-danger-surface px-3 py-2">
+        <Icon name="skull" className="text-danger" />
+        <p className="min-w-0 flex-1 text-xs text-fg-secondary">{corrects ? t.hintDm : t.hintPlayer}</p>
+        {corrects && (
+          <Button
+            variant="secondary"
+            size="sm"
+            icon="heart-pulse"
+            onClick={() => {
+              setHp(1);
+              setLower(exhausted);
+              setOpen(true);
+            }}
+          >
+            {t.action}
+          </Button>
+        )}
+        <Dialog
+          open={open}
+          title={t.title}
+          description={t.text}
+          onClose={() => setOpen(false)}
+          closeLabel={dictionary.ui.close}
+          footer={
+            <>
+              <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>
+                {dictionary.ui.cancel}
+              </Button>
+              <Button variant="primary" size="sm" icon="heart-pulse" disabled={exhausted && !lower} onClick={confirm}>
+                {t.confirm}
+              </Button>
+            </>
+          }
         >
-          {t.action}
-        </Button>
-      )}
-      <Dialog
-        open={open}
-        title={t.title}
-        description={t.text}
-        onClose={() => setOpen(false)}
-        closeLabel={dictionary.ui.close}
-        footer={
-          <>
-            <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>
-              {dictionary.ui.cancel}
-            </Button>
-            <Button variant="primary" size="sm" icon="heart-pulse" disabled={exhausted && !lower} onClick={confirm}>
-              {t.confirm}
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          <NumberStepper label={t.hp} decreaseLabel={dictionary.characters.play.hpDown} increaseLabel={dictionary.characters.play.hpUp} value={hp} min={1} max={limits.maxHp} onChange={setHp} typeable />
-          {exhausted && <Checkbox checked={lower} onChange={setLower} label={t.lowerExhaustion} description={t.lowerExhaustionHint} />}
-        </div>
-      </Dialog>
+          <div className="space-y-4">
+            <NumberStepper label={t.hp} decreaseLabel={dictionary.characters.play.hpDown} increaseLabel={dictionary.characters.play.hpUp} value={hp} min={1} max={limits.maxHp} onChange={setHp} typeable />
+            {exhausted && <Checkbox checked={lower} onChange={setLower} label={t.lowerExhaustion} description={t.lowerExhaustionHint} />}
+          </div>
+        </Dialog>
+      </div>
     </div>
   );
 }

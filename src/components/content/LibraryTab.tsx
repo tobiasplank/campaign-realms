@@ -340,9 +340,9 @@ export default function LibraryTab({ workspace, entries }: LibraryTabProps) {
       </p>
 
       {filtered.length === 0 ? (
-        <p className="rounded-xl border border-line-subtle bg-surface px-4 py-6 text-center text-sm text-fg-muted">{t.empty}</p>
+        <p className="rounded-xl border border-line-subtle realm-surface px-4 py-6 text-center text-sm text-fg-muted">{t.empty}</p>
       ) : (
-        <ul className="divide-y divide-line-subtle overflow-hidden rounded-xl border border-line bg-surface">
+        <ul className="divide-y divide-line-subtle overflow-hidden rounded-xl border border-line realm-surface">
           {shown.map((entry) => {
             const expanded = open === entry.key;
             return (

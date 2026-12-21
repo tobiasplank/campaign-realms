@@ -14,6 +14,7 @@ import Icon from '../../base/Icon';
 import SelectField from '../../base/SelectField';
 import Tag from '../../base/Tag';
 import ActionMenu, { type ActionMenuItem } from '../../base/ActionMenu';
+import ConfirmBar, { type Confirmation } from '../../base/ConfirmBar';
 import HandoverDialog, { changeReserve } from '../../character/HandoverDialog';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
@@ -103,14 +104,6 @@ function useRoster(campaignId: string): { roster: Roster; reload: () => void } {
   const reload = useCallback(() => setRun((count) => count + 1), []);
   useRealtime(campaignId, ROSTER_TABLES, reload, { throttleMs: 500 });
   return { roster, reload };
-}
-
-/** A pending confirmation below a card: what happens and the action */
-interface Confirmation {
-  key: string;
-  text: string;
-  label: string;
-  run: () => Promise<void>;
 }
 
 export default function PartyRoster(props: PartyRosterProps) {
@@ -441,29 +434,6 @@ export default function PartyRoster(props: PartyRosterProps) {
       {shown.length > 0 && <ul className="grid gap-4 xl:grid-cols-2">{shown.map(partyCard)}</ul>}
       <HandoverDialog characterId={handingOver} onClose={() => setHandingOver(null)} identity={props.identity} campaignId={campaignId} onDone={props.onChanged} dictionary={dictionary} />
     </section>
-  );
-}
-
-function ConfirmBar({ confirm, onClose, cancel }: { confirm: Confirmation; onClose: () => void; cancel: string }) {
-  return (
-    <div className="flex w-full flex-wrap items-center justify-between gap-3 rounded-lg border border-danger-line bg-danger-surface p-3" role="alertdialog" aria-label={confirm.text}>
-      <p className="text-sm text-fg">{confirm.text}</p>
-      <div className="flex gap-2">
-        <Button variant="ghost" size="sm" onClick={onClose}>
-          {cancel}
-        </Button>
-        <Button
-          variant="danger"
-          size="sm"
-          onClick={() => {
-            onClose();
-            void confirm.run();
-          }}
-        >
-          {confirm.label}
-        </Button>
-      </div>
-    </div>
   );
 }
 

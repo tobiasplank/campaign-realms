@@ -90,6 +90,10 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'language',
   /** What every member may read about an ended fight; id = the encounter's id (plan session one feedback, S1b) */
   'encounter_report',
+  /** A quest board with place and show rule (plan F3, DM roles write) */
+  'quest_board',
+  /** Where parties and characters are (plan F3, one row, DM roles write) */
+  'whereabouts',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 

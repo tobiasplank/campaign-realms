@@ -18,9 +18,15 @@ export function isAllowedAssetBucket(bucket: string): bucket is AllowedAssetBuck
 /** SRD images (phase I1): written only by the admin route, read by every signed-in user */
 export const SRD_IMAGE_BUCKET = 'srd-images';
 
-/** Buckets the asset proxy serves: the upload buckets and the SRD images */
+/** Profile pictures of users: written only by /api/user/avatar, read by every signed-in user */
+export const USER_AVATAR_BUCKET = 'user-avatars';
+
+/** Proxy URL prefix of a user's own profile pictures */
+export const userAvatarPrefix = (userId: string) => `/api/assets/${USER_AVATAR_BUCKET}/${userId}/`;
+
+/** Buckets the asset proxy serves: the upload buckets, the SRD images and the profile pictures */
 export function isReadableAssetBucket(bucket: string): boolean {
-  return isAllowedAssetBucket(bucket) || bucket === SRD_IMAGE_BUCKET;
+  return isAllowedAssetBucket(bucket) || bucket === SRD_IMAGE_BUCKET || bucket === USER_AVATAR_BUCKET;
 }
 
 /** Proxy URL of an SRD image */

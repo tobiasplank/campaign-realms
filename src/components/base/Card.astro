@@ -12,6 +12,8 @@ interface Props extends HTMLAttributes<'div'> {
   as?: 'div' | 'article' | 'section' | 'a';
   href?: string;
   external?: boolean;
+  /** Frame level (plan 20261219, phase 5): ornaments of the active frame set; the surface comes from the frame */
+  frame?: 'hero' | 'standard' | 'list';
 }
 
 const {
@@ -21,6 +23,7 @@ const {
   as: TagName = 'div',
   href,
   external = false,
+  frame,
   class: className,
   ...rest
 } = Astro.props;
@@ -39,6 +42,9 @@ const finalRel = href && external ? 'noopener noreferrer' : undefined;
     `card--${variant}`,
     `card--shape-${shape}`,
     `card--p-${padding}`,
+    // Islands carry the theme texture (global.css .realm-surface)
+    { 'realm-surface': !frame && (variant === 'default' || variant === 'bordered') },
+    frame && ['card--framed', 'realm-frame', `realm-frame--${frame}`],
     className,
   ]}
   {...rest}
@@ -46,7 +52,7 @@ const finalRel = href && external ? 'noopener noreferrer' : undefined;
   {variant === 'auth' && (
     <div class="card__gold-top-bar" aria-hidden="true"></div>
   )}
-  {variant === 'hero' && (
+  {variant === 'hero' && !frame && (
     <div class="card__ambient-glow" aria-hidden="true"></div>
   )}
   <slot />
@@ -60,6 +66,11 @@ const finalRel = href && external ? 'noopener noreferrer' : undefined;
     border: 1px solid var(--realm-border-default);
     box-shadow: var(--realm-card-shadow);
     transition: all 200ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* Framed cards: the ornaments reach past the edges */
+  .card--framed {
+    overflow: visible;
   }
 
   /* Padding Presets */

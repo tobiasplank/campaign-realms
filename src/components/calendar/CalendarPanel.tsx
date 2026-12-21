@@ -80,7 +80,7 @@ export default function CalendarPanel(props: CalendarPanelProps) {
 
   if (calendar === null) {
     return (
-      <div className="space-y-3 rounded-xl border border-line bg-surface p-5">
+      <div className="space-y-3 rounded-xl border border-line realm-surface p-5">
         <p className="text-sm text-fg-secondary">{props.isDm ? t.emptyDm : t.empty}</p>
         {props.isDm && (
           <Button variant="primary" icon="calendar" onClick={() => setEditing(true)}>
@@ -95,7 +95,7 @@ export default function CalendarPanel(props: CalendarPanelProps) {
   const moveTo = (date: GameDate) => void store({ ...payload, current: date }, calendar);
   return (
     <div className="space-y-4">
-      <section className="space-y-4 rounded-xl border border-line bg-surface p-5" aria-label={t.currentLabel}>
+      <section className="space-y-4 rounded-xl border border-line realm-surface p-5" aria-label={t.currentLabel}>
         <div className="space-y-1">
           <p className="text-2xs font-semibold uppercase tracking-wider text-gold">{t.currentLabel}</p>
           <p className="font-serif text-2xl font-bold text-heading" aria-live="polite">
@@ -144,7 +144,7 @@ function MonthView(props: { calendar: CalendarPayload; labels: Labels; onPick?: 
   const isCurrent = (day: number) => calendar.current.year === shown.year && calendar.current.month === month && calendar.current.day === day;
 
   return (
-    <section className="space-y-3 rounded-xl border border-line bg-surface p-5" aria-label={t.monthLabel}>
+    <section className="space-y-3 rounded-xl border border-line realm-surface p-5" aria-label={t.monthLabel}>
       <div className="flex items-center justify-between gap-2">
         <Button size="sm" variant="ghost" icon="chevron-left" onClick={() => step(-1)} aria-label={t.previousMonth} />
         <h3 className="font-serif text-lg font-semibold text-heading">
@@ -237,7 +237,7 @@ function CalendarEditor(props: { initial: CalendarPayload; labels: Labels; busy:
 
   return (
     <form
-      className="space-y-5 rounded-xl border border-line bg-surface p-5"
+      className="space-y-5 rounded-xl border border-line realm-surface p-5"
       onSubmit={(event) => {
         event.preventDefault();
         void submit();

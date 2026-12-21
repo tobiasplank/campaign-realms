@@ -150,7 +150,7 @@ export default function CampaignKeyStatus({ lang, userId, campaignId, campaignPu
           {(unlocked) => <Runner campaignId={campaignId} campaignPublicId={campaignPublicId} identity={unlocked} labels={labels} />}
         </IdentityGate>
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl border border-line-accent bg-surface">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl border border-line-accent realm-surface">
           <p className="text-sm text-fg-secondary max-w-2xl">{labels.reasons[reason]}</p>
           <Button variant="primary" size="sm" icon="lock-open" onClick={() => setUnlocking(true)}>
             {labels.unlock}

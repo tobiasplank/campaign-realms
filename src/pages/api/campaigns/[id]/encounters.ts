@@ -10,7 +10,8 @@
  *       ENDED_SHOWN_HOURS) and its events, for the end screen (plan G7)
  *       ?encounter=<id>  that ended encounter instead, with the events still
  *                        stored (fight reports written afterwards, S1b)
- *       ?history=1       the ended encounters: ids, start and end (S1b)
+ *       ?history=1       the ended encounters the campaign keeps (module
+ *                        option `history`): ids, start and end (S1b)
  * POST  { action: 'start' }                        DM roles: start one
  *       { action: 'end', encounterId }             DM roles: end it
  *       { action: 'append', encounterId, scope, keyVersion, iv, ciphertext }
@@ -21,6 +22,7 @@ import { objectWith } from '../../../../lib/validate';
 import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
 import { toCampaignRole } from '../../../../lib/campaign/roles';
 import { isCampaignDm } from '../../../../lib/rbac';
+import { parseEncounterSettings } from '../../../../lib/encounters/settings';
 import type { EncounterEnvelope, EndedEncounter, RunningEncounter } from '../../../../lib/encounters/client';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -63,14 +65,22 @@ export const GET: APIRoute = async (context) => {
   }
 
   // ?history=1: the ended encounters, newest first; their reports are campaign content (S1b)
+  // Only as many as the campaign keeps: the database removes the rest (prune_encounter_reports)
   if (context.url.searchParams.has('history')) {
+    const { data: campaign, error: settingsError } = await supabase.from('campaigns').select('module_settings').eq('id', campaignId).maybeSingle();
+    if (settingsError || !campaign) {
+      if (settingsError) console.error('[encounters] Loading the history settings failed:', settingsError.code);
+      return contentError(settingsError ? 'loadFailed' : 'notFound', settingsError ? 500 : 404, locale);
+    }
+    const keep = parseEncounterSettings(campaign.module_settings).history;
+    if (keep === 0) return json({ success: true, fights: [] });
     const { data: rows, error: historyError } = await supabase
       .from('campaign_encounters')
       .select('id, started_at, ended_at')
       .eq('campaign_id', campaignId)
       .eq('status', 'ended')
       .order('ended_at', { ascending: false })
-      .limit(HISTORY_MAX);
+      .limit(keep === 'all' ? HISTORY_MAX : Math.min(keep, HISTORY_MAX));
     if (historyError) {
       console.error('[encounters] Loading the history failed:', historyError.code);
       return contentError('loadFailed', 500, locale);

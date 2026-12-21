@@ -55,6 +55,7 @@ import { deletePlanItem, loadPlanning, savePlanEntry, savePlanFolder, type OpenP
 import { shownMessage } from '../../lib/ui/serverMessage';
 import { scrollBehavior } from '../../lib/ui/motion';
 import { fetchSessionFolders, postSessionAction, type LinkedSession } from '../../lib/campaign/sessionsClient';
+import EmptyArt from '../base/EmptyArt';
 
 interface PlanningAppProps {
   lang: Locale;
@@ -292,7 +293,7 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
 
   return (
     <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
-      <aside className="space-y-4 rounded-xl border border-line bg-surface p-4" aria-label={t.foldersLabel}>
+      <aside className="space-y-4 rounded-xl border border-line realm-surface p-4" aria-label={t.foldersLabel}>
         <Button size="sm" variant="primary" icon="plus" fullWidth onClick={() => setFolderForm({ folder: null })}>
           {t.newFolder}
         </Button>
@@ -324,7 +325,7 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
             }}
           />
         ) : searchHits ? (
-          <div className="space-y-2 rounded-xl border border-line bg-surface p-5">
+          <div className="space-y-2 rounded-xl border border-line realm-surface p-5">
             <h2 className="font-serif text-lg font-semibold text-heading">{formatMessage(t.searchHits, { count: searchHits.length })}</h2>
             <ul className="space-y-1">
               {searchHits.map((entry) => (
@@ -339,12 +340,12 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
             </ul>
           </div>
         ) : !folder ? (
-          <div className="space-y-3 rounded-xl border border-line bg-surface p-5">
-            <p className="text-sm text-fg-secondary">{t.empty}</p>
+          <div className="space-y-3 rounded-xl border border-line realm-surface p-5">
+            <EmptyArt art="empty-planning">{t.empty}</EmptyArt>
           </div>
         ) : (
           <>
-            <header className="space-y-3 rounded-xl border border-line bg-surface p-5">
+            <header className="space-y-3 rounded-xl border border-line realm-surface p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -597,7 +598,7 @@ function FolderForm(props: { folder: OpenPlanFolder | null; folders: OpenPlanFol
 
   return (
     <form
-      className="space-y-4 rounded-xl border border-line bg-surface p-5"
+      className="space-y-4 rounded-xl border border-line realm-surface p-5"
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
@@ -687,7 +688,7 @@ function EntryForm(props: {
 
   return (
     <form
-      className="space-y-4 rounded-xl border border-line-accent bg-surface p-5"
+      className="space-y-4 rounded-xl border border-line-accent realm-surface p-5"
       onSubmit={(event) => {
         event.preventDefault();
         void submit();

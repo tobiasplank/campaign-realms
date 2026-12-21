@@ -226,7 +226,7 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
 
   return (
     <SheetSearchContext.Provider value={searchValue}>
-      <section className="rounded-xl border border-line bg-surface">
+      <section className="rounded-xl border border-line realm-surface">
         <div className="px-4 pt-4">
           <SearchField
             label={s.label}

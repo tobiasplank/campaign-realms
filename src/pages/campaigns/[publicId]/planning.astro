@@ -5,6 +5,7 @@
  * open anyway. Only available when the planning module is on.
  */
 import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
+import ModuleHeader from '../../../components/campaign/workspace/ModuleHeader.astro';
 import PlanningApp from '../../../components/planning/PlanningApp';
 import { memberPage } from '../../../lib/campaignContent/pages';
 import { campaignPath } from '../../../lib/campaign/invites';
@@ -29,11 +30,7 @@ const editors = (profiles ?? []).map((profile) => ({ id: profile.id, name: profi
 
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('planning.pageTitle')} current="planning" width="wide">
   <div class="space-y-6">
-    <header class="space-y-2">
-      <p class="text-2xs font-semibold uppercase tracking-wider text-gold">{campaign.title}</p>
-      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('planning.title')}</h1>
-      <p class="max-w-3xl text-sm text-fg-secondary">{t('planning.intro')}</p>
-    </header>
+    <ModuleHeader area="planning" title={t('planning.title')} intro={t('planning.intro')} />
     <PlanningApp
       client:only="react"
       lang={locale}

@@ -10,6 +10,8 @@ import type { CampaignStorageInfo } from './StepStorage';
 import type { TransferCandidate } from './StepTransfer';
 import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
 import type { UnitChoice } from '../../../lib/campaign/units';
+import type { EncounterOptions } from '../../../lib/encounters/settings';
+import type { JournalModuleSettings } from '../../../lib/journal/entry';
 
 export interface CampaignWizardFormData {
   title: string;
@@ -23,6 +25,10 @@ export interface CampaignWizardFormData {
   rules: CampaignCharacterRules;
   /** Unit system of the campaign's displays (module_settings.units) */
   units: UnitChoice;
+  /** Reaction time and fight history of the encounters module (module_settings.encounters, P8.3) */
+  encounters: EncounterOptions;
+  /** Who writes party entries of the journal module (module_settings.journal) */
+  journal: JournalModuleSettings;
 }
 
 export type WizardMode = 'create' | 'settings';
@@ -57,6 +63,8 @@ export interface CampaignWizardProps {
   transferCandidates?: TransferCandidate[];
   /** Unlocked identity (create mode): the new campaign's keys are created with it */
   identity?: Identity;
+  /** Members of the campaign (settings mode): the assistant step lists their agreements */
+  assistantMembers?: { id: string; name: string }[];
   /** localStorage key for the create draft (create mode), scoped to the user */
   draftKey?: string;
 }

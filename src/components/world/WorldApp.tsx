@@ -18,6 +18,7 @@ import AiTag from '../campaign/assistant/AiTag';
 import TextField from '../base/TextField';
 import IdentityGate from '../identity/IdentityGate';
 import CalendarPanel from '../calendar/CalendarPanel';
+import WhereaboutsEditor from './WhereaboutsEditor';
 import WorldPicker, { WorldBreadcrumb } from './WorldPicker';
 import { useWorldGraph } from './useWorldGraph';
 import { PersonLinkFields, PersonLinkSummary, fightHref, rememberFightLabel, usePersonLinks, type PersonLinkData } from './PersonLinks';
@@ -38,6 +39,7 @@ import { wikiCode } from '../../lib/wiki/graph';
 import { deleteWorldNode, descendantIds, planWikiImport, saveWorldNode, saveWorldSecret, searchWorld, worldIcon, worldTree, type WorldGraph, type WorldKind, type WorldNode, type WorldTreeNode, type WikiSource } from '../../lib/world';
 import { WORLD_LIMITS, WORLD_PERSON_TYPES, WORLD_TYPES, type WorldType } from '../../lib/world/node';
 import type { WorldSecretPayload } from '../../lib/world/secret';
+import EmptyArt from '../base/EmptyArt';
 
 type PersonLinkValue = Pick<WorldSecretPayload, 'npcId' | 'statBlock'>;
 const isPersonType = (type: WorldType): boolean => (WORLD_PERSON_TYPES as readonly string[]).includes(type);
@@ -91,7 +93,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
   const [editing, setEditing] = useState<Editing | null>(null);
   const [wiki, setWiki] = useState<WikiSource[] | null>(null);
   const [importing, setImporting] = useState(false);
-  const [tab, setTab] = useState<'register' | 'calendar'>('register');
+  const [tab, setTab] = useState<'register' | 'calendar' | 'whereabouts'>(() => (props.isDm && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'whereabouts' ? 'whereabouts' : 'register'));
   const world = useWorldGraph(props.campaignId, keys, identity, props.lang);
   const graph = world.graph;
   const links = usePersonLinks(props.campaignId, keys, identity, props.lang, props.isDm);
@@ -241,6 +243,8 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
         tabs={[
           { id: 'register', label: t.tabRegister, icon: 'globe' },
           { id: 'calendar', label: dictionary.calendar.tab, icon: 'calendar' },
+          // DM roles set where parties and characters are (plan 20261220_plan_session_and_sheet_polish.md, phase 6)
+          ...(props.isDm ? [{ id: 'whereabouts' as const, label: dictionary.world.whereabouts.tab, icon: 'map-pin' as const }] : []),
         ]}
         value={tab}
         onChange={setTab}
@@ -250,6 +254,13 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
       <section {...tabPanelProps('world', 'calendar', tab === 'calendar')}>
         {tab === 'calendar' && keys && <CalendarPanel campaignId={props.campaignId} keys={keys} identity={identity} isDm={props.isDm} lang={props.lang} labels={dictionary.calendar} />}
       </section>
+      {props.isDm && (
+        <section {...tabPanelProps('world', 'whereabouts', tab === 'whereabouts')} className="realm-surface rounded-xl border border-line-subtle p-5">
+          {tab === 'whereabouts' && keys && (
+            <WhereaboutsEditor campaignId={props.campaignId} lang={props.lang} dictionary={dictionary} keys={keys} identity={identity} graph={graph} reloadGraph={world.reload} />
+          )}
+        </section>
+      )}
       <section {...tabPanelProps('world', 'register', tab === 'register')} className="space-y-4">
       {props.isDm && (
         <div className="flex flex-wrap items-center gap-2">
@@ -264,13 +275,13 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
         </div>
       )}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <section className="space-y-3 rounded-xl border border-line bg-surface p-4" aria-label={t.listLabel}>
+        <section className="space-y-3 rounded-xl border border-line realm-surface p-4" aria-label={t.listLabel}>
           <SegmentedControl options={filters} value={kind} onChange={setKind} label={t.filterLabel} />
           <SearchField label={dictionary.world.search} value={query} onChange={setQuery} placeholder={dictionary.world.search} clearLabel={dictionary.world.clearSearch} hideLabel />
           {!graph ? (
             <p className="text-xs text-fg-muted">{dictionary.world.loading}</p>
           ) : graph.nodes.length === 0 ? (
-            <p className="text-sm text-fg-muted">{props.isDm ? t.emptyDm : t.empty}</p>
+            <EmptyArt art="empty-world">{props.isDm ? t.emptyDm : t.empty}</EmptyArt>
           ) : (
             <ul className="max-h-[70dvh] overflow-y-auto">
               {query.trim() ? results.map((item) => row(item, item.payload.title, 0)) : renderTree(tree, 0)}
@@ -278,7 +289,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
           )}
           {graph && graph.nodes.length > 0 && (query.trim() ? results.length === 0 : tree.length === 0) && <p className="text-xs text-fg-muted">{dictionary.world.empty}</p>}
         </section>
-        <section className="rounded-xl border border-line bg-surface p-5">
+        <section className="rounded-xl border border-line realm-surface p-5">
           {editing && keys && graph ? (
             <NodeForm
               key={editing.mode === 'edit' ? editing.node.id : `new-${editing.parentId ?? ''}`}

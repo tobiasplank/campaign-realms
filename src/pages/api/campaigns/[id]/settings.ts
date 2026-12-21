@@ -4,12 +4,15 @@
  * the owner.
  */
 import type { APIRoute } from 'astro';
+import { bannerPresetOf } from '../../../../lib/art';
 import { CAMPAIGN_IMAGE_USES, cropsToJson, parseImageCrops } from '../../../../lib/images/crop';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
 import { canManageCampaign } from '../../../../lib/rbac';
 import type { CampaignRole, TablesUpdate } from '../../../../types/database.types';
 import { parseCampaignModules, parseModulesInput } from '../../../../lib/campaign/modules';
 import { parseUnitChoice, withUnitChoice } from '../../../../lib/campaign/units';
+import { parseEncounterOptionsInput, withEncounterOptions } from '../../../../lib/encounters/settings';
+import { parseJournalSettingsInput, withJournalSettings } from '../../../../lib/journal/entry';
 import { parseCampaignLanguages } from '../../../../lib/campaign/wizard';
 import { readJsonOrNull } from '../../../../lib/http';
 import { hasOnly, isObject, isText, isUuid } from '../../../../lib/validate';
@@ -33,6 +36,8 @@ const SETTINGS_KEYS = [
   'log_retention',
   'character_rules',
   'units',
+  'encounters',
+  'journal',
 ] as const;
 
 export const GET: APIRoute = async (context) => {
@@ -238,7 +243,8 @@ export const PATCH: APIRoute = async (context) => {
       const requested = typeof body.thumbnail_url === 'string' ? body.thumbnail_url.trim() : '';
       const previous = existingCampaign.thumbnail_url ? parseAssetProxyUrl(existingCampaign.thumbnail_url) : null;
       if (requested !== (existingCampaign.thumbnail_url ?? '')) {
-        if (requested) {
+        // A default banner (public/art) needs no upload and no quota
+        if (requested && !bannerPresetOf(requested)) {
           const ref = parseAssetProxyUrl(requested);
           if (!serviceClient || ref?.bucket !== 'campaign-thumbnails') {
             return new Response(
@@ -312,6 +318,18 @@ export const PATCH: APIRoute = async (context) => {
       const units = parseUnitChoice(body.units);
       if (!units) return apiError(context.locals.locale, 'api.invalidRequest', 400);
       updates.module_settings = withUnitChoice(existingCampaign.module_settings, units);
+    }
+
+    if (body.encounters !== undefined) {
+      const options = parseEncounterOptionsInput(body.encounters);
+      if (!options) return apiError(context.locals.locale, 'api.invalidRequest', 400);
+      updates.module_settings = withEncounterOptions(updates.module_settings ?? existingCampaign.module_settings, options);
+    }
+
+    if (body.journal !== undefined) {
+      const journal = parseJournalSettingsInput(body.journal);
+      if (!journal) return apiError(context.locals.locale, 'api.invalidRequest', 400);
+      updates.module_settings = withJournalSettings(updates.module_settings ?? existingCampaign.module_settings, journal);
     }
 
     if (body.modules !== undefined) {

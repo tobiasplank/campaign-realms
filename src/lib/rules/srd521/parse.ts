@@ -48,6 +48,7 @@ export const LIMITS = {
   storyField: 20_000,
   profileField: 120,
   portraitPath: 200,
+  portraitArt: 40,
 } as const;
 
 type Unknown = Record<string, unknown>;
@@ -274,6 +275,12 @@ export interface CharacterCardSection {
   version: typeof SECTION_VERSION;
   name: string;
   portrait: PortraitRef | null;
+  /**
+   * A painted species portrait from the default artwork (`species-dwarf-2`, plan
+   * 20261220 phase 8), shown while no own portrait is uploaded; optional, older
+   * cards have none
+   */
+  art?: string;
   /** Display texts, so members without access to the sheet see class and species */
   classLabel: string;
   speciesLabel: string;
@@ -360,8 +367,13 @@ export function parsePortraitRef(p: unknown): PortraitRef | null {
   return { path: p.path as string, key: p.key, ...(crop ? { crop } : {}), ...(cropTall ? { cropTall } : {}) };
 }
 
+/** Ids of painted species portraits: `species-<name>` with an optional variant number */
+const PORTRAIT_ART = /^species-[a-z]+(-[a-z]+)?(-[23])?$/;
+
 export function parseCharacterCard(value: unknown): CharacterCardSection | null {
-  if (!isObject(value) || !hasKeys(value, ['version', 'name', 'portrait', 'classLabel', 'speciesLabel', 'level'])) return null;
+  const keys = ['version', 'name', 'portrait', 'classLabel', 'speciesLabel', 'level'];
+  if (!isObject(value) || !hasKeys(value, [...keys, 'art'], keys)) return null;
+  if (value.art !== undefined && (typeof value.art !== 'string' || value.art.length > LIMITS.portraitArt || !PORTRAIT_ART.test(value.art))) return null;
   if (value.version !== SECTION_VERSION || !isInt(value.level, MIN_LEVEL, MAX_LEVEL)) return null;
   if (!isText(value.name, LIMITS.name) || value.name.trim().length === 0) return null;
   if (!isText(value.classLabel, LIMITS.label) || !isText(value.speciesLabel, LIMITS.label)) return null;
@@ -377,6 +389,7 @@ export function parseCharacterCard(value: unknown): CharacterCardSection | null 
     classLabel: value.classLabel,
     speciesLabel: value.speciesLabel,
     level: value.level,
+    ...(typeof value.art === 'string' ? { art: value.art } : {}),
   };
 }
 

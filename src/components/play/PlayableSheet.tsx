@@ -26,6 +26,7 @@ import { sheetContextOf } from '../../lib/items/carried';
 import { resolveBuild } from '../../lib/rules/srd521/choices';
 import { restSwapSlots, withRestChoices } from '../../lib/rules/srd521/restChoices';
 import type { RestKind } from '../../lib/srd/schema';
+import { dailyNeeds } from '../../lib/items/load';
 import { emptyPlayState, heal, isDead, isDying, keepCompanions, normalizePlayState, parsePlayState, playLimits, setCondition, setExhaustion, withoutOwnXp, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
 import { localize } from '../../lib/srd/content';
 import { rerollChoices, spendReroll } from '../../lib/play/rerolls';
@@ -263,7 +264,17 @@ export function PlayableSheet({
   portrait,
   companionAction,
   countsWear = true,
+  head,
+  afterHead,
 }: {
+  /**
+   * Renders the sheet head with the vital values (shield, potion, capsules)
+   * and the conditions row in it (character page); without it they form an
+   * own row above the tabs
+   */
+  head?: (parts: { vitals: ReactNode; conditions: ReactNode }) => ReactNode;
+  /** Below the head (notices of the page) */
+  afterHead?: ReactNode;
   /**
    * Whether this browser counts automatic wear. Only the owner's: in the DM
    * view of a player's character the owner's browser books the same hits
@@ -323,33 +334,48 @@ export function PlayableSheet({
     <ItemCareContext.Provider value={care}>
     <RepairOffersContext.Provider value={repairOffers}>
       {care && <RepairOfferDialog offers={repairOffers} care={care} labels={labels} dictionary={dictionary} />}
+      {(() => {
+        const panel = (variant: 'panel' | 'hero', className?: string) => (
+          <PlayPanel
+            state={play.state}
+            limits={limits}
+            onChange={play.update}
+            roller={roller}
+            dictionary={dictionary}
+            labels={labels}
+            variant={variant}
+            className={className}
+            onLongRest={restSwaps.long ? () => openRest('long') : undefined}
+            onShortRest={restSwaps.short ? () => openRest('short') : undefined}
+            correctsDeath={session.correctsDeath}
+            dayNeeds={{ ...dailyNeeds(sheet.size), conSave: sheet.abilities.con.save }}
+            stats={(potion, rests) => <CoreStats sheet={sheet} labels={labels} dictionary={dictionary} roller={roller} speed={speed} potion={potion} after={rests} />}
+          />
+        );
+        const conditionsBar = (inline: boolean) => (
+          <ConditionsBar
+            panel={!inline}
+            set={play.state.conditions ?? []}
+            onSet={(condition, on) => play.update(setCondition(play.state, condition, on))}
+            exhaustion={{ level: play.state.exhaustion ?? 0, onChange: (level) => play.update(setExhaustion(play.state, level)) }}
+            active={conditions.active}
+            dictionary={dictionary}
+            disabled={isDead(play.state)}
+          />
+        );
+        return head ? (
+          head({ vitals: panel('hero'), conditions: conditionsBar(true) })
+        ) : (
+          // Hit points with the core values; the conditions take the rest of the row
+          <div className="flex flex-wrap 2xl:flex-nowrap items-stretch gap-3">
+            {panel('panel', 'max-w-full 2xl:shrink-0')}
+            {conditionsBar(false)}
+          </div>
+        );
+      })()}
+      {afterHead}
       {opened.stateDamaged && <Alert tone="warning">{t.stateDamaged}</Alert>}
       {play.failed && <Alert tone="danger">{t.saveFailed}</Alert>}
-      {/* Hit points as wide as their content, the conditions take the rest of the row */}
-      <div className="flex flex-wrap xl:flex-nowrap items-stretch gap-3">
-      <PlayPanel
-        state={play.state}
-        limits={limits}
-        onChange={play.update}
-        roller={roller}
-        dictionary={dictionary}
-        labels={labels}
-        className="max-w-full xl:shrink-0"
-        onLongRest={restSwaps.long ? () => openRest('long') : undefined}
-        onShortRest={restSwaps.short ? () => openRest('short') : undefined}
-        correctsDeath={session.correctsDeath}
-        stats={<CoreStats sheet={sheet} labels={labels} dictionary={dictionary} roller={roller} speed={speed} />}
-      />
-      <ConditionsBar
-        panel
-        set={play.state.conditions ?? []}
-        onSet={(condition, on) => play.update(setCondition(play.state, condition, on))}
-        exhaustion={{ level: play.state.exhaustion ?? 0, onChange: (level) => play.update(setExhaustion(play.state, level)) }}
-        active={conditions.active}
-        dictionary={dictionary}
-        disabled={isDead(play.state)}
-      />
-      </div>
       {restOpen && build && (
         // A new rest starts a new panel: its limits count from the picks at that rest
         <RestChoicesPanel key={`${restOpen}-${restCount}`} rest={restOpen} build={build} state={play.state} onChange={play.update} onClose={() => setRestOpen(null)} content={content} labels={labels} dictionary={dictionary} />

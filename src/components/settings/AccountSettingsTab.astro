@@ -7,7 +7,9 @@ import Card from '../base/Card.astro';
 import Heading from '../base/Heading.astro';
 import Input from '../base/Input.astro';
 import Button from '../base/Button.astro';
-const { t } = Astro.locals;
+import ProfileAvatarField from './ProfileAvatarField';
+import { toAssetProxyUrl } from '../../lib/assets';
+const { t, locale } = Astro.locals;
 
 interface Props {
   user?: {
@@ -45,6 +47,12 @@ const clientStrings = {
   </div>
 
   <Card variant="default" shape="rounded" padding="md">
+    <!-- Profile picture (plan 20261219_plan_ui_feedback_round.md, 2.1): its own island, saved on its own -->
+    {user && (
+      <div class="mb-5 pb-5 border-b border-line-subtle">
+        <ProfileAvatarField client:visible lang={locale} name={currentDisplayName} avatarUrl={toAssetProxyUrl(user.avatarUrl)} />
+      </div>
+    )}
     <form id="account-profile-form" class="space-y-5" data-profile-form data-i18n={JSON.stringify(clientStrings)}>
       <!-- Alert Banner Container -->
       <Alert id="profile-alert" hidden />

@@ -6,10 +6,10 @@
  * end and are greyed out; the chosen ones are pressed buttons, so the choice
  * never depends on colour alone.
  */
+import type { CharacterPicture } from './useCharacterPortraits';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
 import type { Combatant } from '../../lib/encounters/state';
-import type { PortraitRef } from '../../lib/rules/srd521/parse';
 import CombatantAvatar from './CombatantAvatar';
 
 interface TargetPickerProps {
@@ -17,7 +17,7 @@ interface TargetPickerProps {
   pool: readonly Combatant[];
   chosen: readonly string[];
   isDm: boolean;
-  portraits: ReadonlyMap<string, PortraitRef>;
+  portraits: ReadonlyMap<string, CharacterPicture>;
   label: string;
   onToggle: (pid: string) => void;
 }

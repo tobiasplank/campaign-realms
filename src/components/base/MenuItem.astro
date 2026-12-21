@@ -33,11 +33,11 @@ const classes = [
 {href ? (
   <a href={href} class:list={classes}>
     {icon && <Icon name={icon} class="text-base opacity-80" />}
-    <span class:list={{ 'font-serif font-bold tracking-wide': emphasis }}><slot /></span>
+    <span class:list={{ 'font-semibold': emphasis }}><slot /></span>
   </a>
 ) : (
   <button type={type} class:list={classes} {...rest}>
     {icon && <Icon name={icon} class="text-base opacity-80" />}
-    <span class:list={{ 'font-serif font-bold tracking-wide': emphasis }}><slot /></span>
+    <span class:list={{ 'font-semibold': emphasis }}><slot /></span>
   </button>
 )}

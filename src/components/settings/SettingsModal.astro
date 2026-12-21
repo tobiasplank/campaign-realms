@@ -1,7 +1,7 @@
 ---
 /**
  * Settings dialog (native <dialog>, [A11Y-2]) with the account, appearance,
- * password and MFA tabs.
+ * password and MFA tabs; the account tab also points to the assistant setup.
  */
 import { type Locale } from '../../i18n';
 import Heading from '../base/Heading.astro';
@@ -15,6 +15,7 @@ import MfaRecoveryCodesModal from './MfaRecoveryCodesModal.astro';
 import KeyVaultSettingsTab from './KeyVaultSettingsTab.astro';
 import AppearanceSettingsTab from './AppearanceSettingsTab.astro';
 import StorageUsageSection from './StorageUsageSection.astro';
+import AssistantAccountSection from './AssistantAccountSection.astro';
 import type { IconName } from '../../lib/icons/registry.generated';
 const { t } = Astro.locals;
 
@@ -92,6 +93,7 @@ const tabs: { id: SettingsTab; icon: IconName }[] = [
           <AccountSettingsTab user={user} />
           <PasswordSettingsTab user={user} />
           <MfaSettingsTab user={user} />
+          {user && <AssistantAccountSection />}
           {user && <StorageUsageSection userId={user.id} locale={locale} />}
           <slot />
         </slot>

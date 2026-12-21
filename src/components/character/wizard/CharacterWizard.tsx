@@ -115,6 +115,7 @@ function toSections(draft: CharacterDraft, labels: RulesLabels, resolved: Resolv
         version: SECTION_VERSION,
         name,
         portrait: draft.portrait,
+        ...(draft.art ? { art: draft.art } : {}),
         classLabel: labels.classes(resolved.classes.map((cls) => ({ ref: cls.entry.ref, level: cls.level }))),
         speciesLabel: resolved.species ? labels.text(resolved.species.name) : '',
         level: draft.build.level,
@@ -572,6 +573,7 @@ async function openRecord(record: CharacterRecord, identity: Identity): Promise<
   if (card.ok) {
     draft.name = card.value.name;
     draft.portrait = card.value.portrait;
+    if (card.value.art) draft.art = card.value.art;
     stored.handles.card = card.handle;
     stored.saved.card = JSON.stringify(card.value);
   }

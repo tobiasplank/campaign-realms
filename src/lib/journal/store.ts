@@ -14,7 +14,7 @@ import { keepAiMark, nextAiStage, type AiStage } from '../campaignContent/aiMark
 import type { ContentRecord } from '../campaignContent/wire';
 import type { JournalSessionRow, PrivateJournalRow } from '../../pages/api/campaigns/[id]/journal';
 import { fetchWire, type ErrorFactory } from '../api/client';
-import { arr, int, looseObject, nullable, obj, oneOf, raw, record, str, type Parser } from '../api/wire';
+import { arr, int, looseObject, nullable, obj, oneOf, raw, str, type Parser } from '../api/wire';
 import {
   JOURNAL_AUTHOR_MODES,
   JOURNAL_LIMITS,
@@ -26,7 +26,6 @@ import {
   type JournalEntryPayload,
   type JournalModuleSettings,
   type JournalPrivatePayload,
-  type JournalAuthorMode,
 } from './entry';
 import { derivePrivateJournalKey, openPrivateEntry, sealPrivateEntry } from './privateCrypto';
 
@@ -63,8 +62,6 @@ export interface PartyJournal {
 
 export interface JournalState {
   entries: PrivateJournalRow[];
-  /** User id -> number of private entries (DM roles only) */
-  counts: Record<string, number> | null;
   sessions: JournalSessionRow[];
   settings: JournalModuleSettings;
 }
@@ -103,7 +100,6 @@ const settingsWire: Parser<JournalModuleSettings> = obj({ authors: oneOf(JOURNAL
 
 const journalStateWire: Parser<JournalState> = looseObject({
   entries: arr(privateJournalRowWire),
-  counts: nullable(record(int)),
   sessions: arr(obj({ id: str, startedAt: str, endedAt: nullable(str) })),
   settings: settingsWire,
 });
@@ -220,10 +216,6 @@ export async function savePrivateEntry(campaignId: string, payload: JournalPriva
 
 export async function deletePrivateEntry(campaignId: string, id: string): Promise<void> {
   await request(`${journalUrl(campaignId)}?entry=${encodeURIComponent(id)}`, { method: 'DELETE' });
-}
-
-export async function saveJournalSettings(campaignId: string, authors: JournalAuthorMode): Promise<JournalModuleSettings> {
-  return (await request(journalUrl(campaignId), { method: 'PATCH', body: JSON.stringify({ authors }) }, looseObject({ settings: settingsWire }))).settings;
 }
 
 // ---------------------------------------------------------------------------

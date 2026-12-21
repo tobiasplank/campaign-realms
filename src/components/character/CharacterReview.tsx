@@ -6,7 +6,7 @@
  * sheet with the rules engine and shows what changed since the last
  * approval. DM roles approve the current revision with their signature.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
@@ -367,7 +367,9 @@ function Review({
     }
   };
 
-  const portrait = <PortraitImage portrait={card?.portrait ?? null} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="w-24 h-24 shrink-0" />;
+  const portrait = (
+    <PortraitImage portrait={card?.portrait ?? null} art={card?.art} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="w-24 h-24 shrink-0" />
+  );
   // DM roles get their actions in place of the owner's; other members see the owner's greyed out
   const actions = isDm ? (
     <>
@@ -421,11 +423,10 @@ function Review({
   const standing = advancement.value?.standing;
   const level = sheetValue?.build.level ?? card?.level ?? 1;
 
-  const body = (session: PlaySessionValue | null) => (
-    <div className="space-y-6">
-      <BackLink labels={dictionary.ui} fallback={campaignPath(campaignPublicId)} />
-
+  const head = (session: PlaySessionValue | null, parts?: { vitals?: ReactNode; conditions?: ReactNode }) => (
       <CharacterHeader
+        vitals={parts?.vitals}
+        conditions={parts?.conditions}
         portrait={
           session ? (
             <InspirationPortrait
@@ -472,6 +473,9 @@ function Review({
           </div>
         )}
       </CharacterHeader>
+  );
+  const notices = (
+    <>
 
       {message && <Alert tone={message.tone}>{message.text}</Alert>}
       {(opened.card.ok ? opened.card.rollback : false) || (opened.sheet.ok && opened.sheet.rollback) ? (
@@ -485,13 +489,13 @@ function Review({
       {(isDm || ownerIsDm || opened.approval) && (
         <div className="grid gap-4 lg:grid-cols-2">
           {ownerIsDm ? (
-            <section className="p-5 rounded-xl border border-line bg-surface space-y-3">
+            <section className="p-5 rounded-xl border border-line realm-surface space-y-3">
               <h2 className="font-serif font-bold text-heading">{dictionary.characters.approval.heading}</h2>
               <NoApprovalNeeded dictionary={dictionary} />
             </section>
           ) : (
             opened.approval && (
-              <section className="p-5 rounded-xl border border-line bg-surface space-y-3">
+              <section className="p-5 rounded-xl border border-line realm-surface space-y-3">
                 <h2 className="font-serif font-bold text-heading">{dictionary.characters.approval.heading}</h2>
                 <ApprovalLine state={opened.approval} dictionary={dictionary} lang={lang} />
                 {opened.approval.kind === 'changed' && (
@@ -511,7 +515,7 @@ function Review({
           )}
 
           {sheetValue && isDm && (
-            <section className="p-5 rounded-xl border border-line bg-surface space-y-3">
+            <section className="p-5 rounded-xl border border-line realm-surface space-y-3">
               <h2 className="font-serif font-bold text-heading">{t.rulesHeading}</h2>
               {needsApproval.length > 0 && (
                 <Alert tone="info">{formatMessage(t.needsApproval, { names: needsApproval.map((entry) => labels.text(entry.name)).join(', ') })}</Alert>
@@ -533,19 +537,18 @@ function Review({
         </div>
       )}
 
+    </>
+  );
+
+  const body = (session: PlaySessionValue | null) => (
+    <div className="space-y-6">
+      <BackLink labels={dictionary.ui} fallback={campaignPath(campaignPublicId)} />
+
+      {!(session && derived) && head(session, derived ? { vitals: <CoreStats sheet={derived} labels={labels} dictionary={dictionary} /> } : undefined)}
+      {!(session && derived) && notices}
       {session && derived ? (
         // DM roles: the playable sheet, as the owner sees it
         <div className="space-y-6 min-w-0">
-          <p className="flex items-start gap-2 text-xs text-fg-muted">
-            <Icon name="info" className="shrink-0 mt-0.5" />
-            {formatMessage(dictionary.characters.play.requests.dmNote, { name: ownerName })}
-          </p>
-          {waiting && (
-            <p className="flex items-start gap-2 text-xs text-warning" role="status">
-              <Icon name="hourglass" className="shrink-0 mt-0.5" />
-              {formatMessage(dictionary.characters.play.requests.waitingDevice, { name: ownerName })}
-            </p>
-          )}
           <PlayableSheet
             session={session}
             opened={{ sheet: sheetValue, story, state: stateOpened ? { value: stateOpened.value, handle: stateOpened.handle } : null, stateDamaged: false }}
@@ -557,16 +560,29 @@ function Review({
             inventory={inventory}
             countsWear={false}
             companionAction={assign || undefined}
-            portrait={<PortraitImage portrait={card?.portrait ?? null} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="realm-doll__image" tall />}
+            portrait={<PortraitImage portrait={card?.portrait ?? null} art={card?.art} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="realm-doll__image" tall />}
+            head={(parts) => head(session, parts)}
+            afterHead={
+              <>
+                {notices}
+          <p className="flex items-start gap-2 text-xs text-fg-muted">
+            <Icon name="info" className="shrink-0 mt-0.5" />
+            {formatMessage(dictionary.characters.play.requests.dmNote, { name: ownerName })}
+          </p>
+          {waiting && (
+            <p className="flex items-start gap-2 text-xs text-warning" role="status">
+              <Icon name="hourglass" className="shrink-0 mt-0.5" />
+              {formatMessage(dictionary.characters.play.requests.waitingDevice, { name: ownerName })}
+            </p>
+          )}
+              </>
+            }
           />
         </div>
       ) : derived ? (
         // Other members (and DM roles before the owner shared the play state): the same sheet, read only
         <div className="space-y-6 min-w-0">
           {playable && opened.state.ok === false && <Alert tone="info">{formatMessage(dictionary.characters.play.requests.waiting, { name: ownerName })}</Alert>}
-          <div className="flex flex-wrap items-stretch gap-2">
-            <CoreStats sheet={derived} labels={labels} dictionary={dictionary} />
-          </div>
           <CharacterSheetTabs
             sheet={derived}
             build={sheetValue?.build ?? null}
@@ -585,7 +601,7 @@ function Review({
           />
         </div>
       ) : (
-        <section className="p-5 rounded-xl border border-line bg-surface">
+        <section className="p-5 rounded-xl border border-line realm-surface">
           <p className="text-sm text-fg-muted">{t.sheetLocked}</p>
         </section>
       )}

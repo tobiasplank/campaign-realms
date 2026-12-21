@@ -8,12 +8,13 @@
 import { useMemo, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
-import Icon from '../base/Icon';
+import Icon, { type IconName } from '../base/Icon';
 import NumberField from '../base/NumberField';
 import NumberStepper from '../base/NumberStepper';
 import SearchField from '../base/SearchField';
 import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
+import Tag from '../base/Tag';
 import type { TranslationDictionary } from '../../i18n/en';
 import { STANDARD_COINS } from '../../lib/campaign/currency';
 import { difficultyOf, partyBudget } from '../../lib/encounters/difficulty';
@@ -164,16 +165,13 @@ export default function LootStep(props: LootStepProps) {
     props.onChange({ loot: { ...loot, coins } });
   };
 
-  const modeOptions = LOOT_MODES.map((mode) => ({ value: mode, label: l.modes[mode] }));
-
   return (
     <div className="space-y-6">
       <section className="space-y-3" aria-labelledby="loot-mode">
         <h2 id="loot-mode" className="font-serif font-bold text-heading">
           {l.mode}
         </h2>
-        <SegmentedControl options={modeOptions} value={props.lootMode} onChange={(lootMode) => props.onChange({ lootMode })} label={l.mode} />
-        <p className="text-xs text-fg-muted">{l.modeHints[props.lootMode]}</p>
+        <LootModeChooser dictionary={props.dictionary} value={props.lootMode} onChange={(lootMode) => props.onChange({ lootMode })} />
         <p className="flex items-start gap-2 text-xs text-fg-muted">
           <Icon name="lock" className="mt-0.5 shrink-0" />
           {l.confirmHint}
@@ -265,6 +263,37 @@ export default function LootStep(props: LootStepProps) {
           <p className="text-xs text-fg-muted">{l.noCharacters}</p>
         )}
       </section>
+    </div>
+  );
+}
+
+const MODE_ICONS: Record<LootMode, IconName> = { auto: 'sparkles', semi: 'wand', manual: 'pencil' };
+
+/** Suggestions need the loot step, which quick encounters skip */
+const QUICK_LOOT_MODES = ['auto', 'manual'] as const;
+
+/**
+ * The loot mode of one encounter (P8.3, plan 20261219_plan_ui_feedback_round.md):
+ * chosen while it is created, with the explanation of the chosen mode below.
+ * The generator modes are a house rule ([LEGAL-3]). Quick encounters have
+ * no loot step, so they leave out the suggestions and the extra loot (`quick`).
+ */
+export function LootModeChooser({ dictionary, value, onChange, quick = false }: { dictionary: TranslationDictionary; value: LootMode; onChange: (mode: LootMode) => void; quick?: boolean }) {
+  const l = dictionary.encounters.loot;
+  const modes = quick ? QUICK_LOOT_MODES : LOOT_MODES;
+  return (
+    <div className="space-y-3">
+      <SegmentedControl options={modes.map((mode) => ({ value: mode, label: l.modes[mode] }))} value={value} onChange={onChange} label={l.mode} />
+      <div className="realm-tile flex items-start gap-3 p-3" aria-live="polite">
+        <Icon name={MODE_ICONS[value]} className="mt-0.5 shrink-0 text-accent" />
+        <div className="min-w-0 space-y-1">
+          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-fg">
+            {l.modes[value]}
+            {value !== 'manual' && <Tag variant="gold">{dictionary.ui.houseRule}</Tag>}
+          </p>
+          <p className="text-sm text-fg-secondary">{quick && value === 'manual' ? l.quickManualHint : l.modeHints[value]}</p>
+        </div>
+      </div>
     </div>
   );
 }

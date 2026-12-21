@@ -10,6 +10,7 @@ import Icon from '../../base/Icon.astro';
 import CockpitChat from '../cockpit/CockpitChat';
 import CockpitNotes from '../cockpit/CockpitNotes';
 import CockpitPlan from '../cockpit/CockpitPlan';
+import CockpitWhereabouts from '../cockpit/CockpitWhereabouts';
 import type { CampaignRole } from '../../../types/database.types';
 const { t } = Astro.locals;
 
@@ -28,9 +29,12 @@ interface Props {
   journalHref?: string;
   /** Planning page (DM roles, planning module): the running session's folder shows here */
   planningHref?: string;
+  /** Quest module (DM roles): where parties and characters are, as a quick action */
+  /** DM roles set where parties and characters are (quests and shops by place) */
+  whereabouts?: boolean;
 }
 
-const { userRole = 'owner', locale = Astro.locals.locale || 'en', collapsedByDefault = false, campaignId, userId, encounters = false, journal = false, planningHref, journalHref } = Astro.props;
+const { userRole = 'owner', locale = Astro.locals.locale || 'en', collapsedByDefault = false, campaignId, userId, encounters = false, journal = false, planningHref, journalHref, whereabouts = false } = Astro.props;
 const isDm = isCampaignDm(userRole);
 const tr = (key: string, params?: Record<string, string | number>) => t(`dmWorkspace.sidebar.${key}`, params);
 
@@ -75,11 +79,26 @@ const notesLabels = {
       aria-expanded="true"
       data-label-collapse={tr('collapse')}
       data-label-expand={tr('expand')}
-      class="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center text-fg-muted hover:text-fg hover:bg-surface-hover transition-colors"
+      class="realm-sidebar__toggle"
     >
-      <Icon name="chevron-right" class="realm-sidebar__toggle-icon" />
+      <Icon name="chevron-right" size="1.25rem" class="realm-sidebar__toggle-icon realm-sidebar__toggle-icon--panel" />
+      <Icon name="close" class="realm-sidebar__toggle-icon realm-sidebar__toggle-icon--phone" />
     </button>
   </div>
+
+  <!-- Collapsed (desktop): the whole rail is the handle, chevron like the navigation's toggle, the cockpit's name running down it -->
+  <button
+    id="dm-sidebar-rail"
+    type="button"
+    class="realm-sidebar__rail"
+    title={tr('expand')}
+    aria-label={tr('expand')}
+    aria-controls="dm-workspace-sidebar"
+    aria-expanded="false"
+  >
+    <span class="realm-sidebar__rail-toggle"><Icon name="chevron-left" size="1.25rem" /></span>
+    <span class="realm-sidebar__rail-label">{tr('title')}</span>
+  </button>
 
   <div class="realm-sidebar__content flex-1 flex flex-col overflow-y-auto">
     <!-- Planning folder of the running session (phase P, DM roles) -->
@@ -92,6 +111,13 @@ const notesLabels = {
         planningHref={planningHref}
         labels={{ title: tr('planTitle'), open: tr('planOpen'), played: tr('planPlayed'), failed: tr('planFailed'), empty: tr('planEmpty') }}
       />
+      </div>
+    )}
+
+    <!-- Whereabouts of parties and characters, set inline (quest boards and shops by place) -->
+    {isDm && whereabouts && userId && campaignId && (
+      <div class="px-3 pt-3" data-cockpit-view="chat">
+        <CockpitWhereabouts client:only="react" userId={userId} campaignId={campaignId} lang={locale} />
       </div>
     )}
 
@@ -152,6 +178,7 @@ const notesLabels = {
   const sidebar = document.getElementById('dm-workspace-sidebar');
   const toggleBtn = document.getElementById('dm-sidebar-toggle');
   const fab = document.getElementById('dm-sidebar-fab');
+  const rail = document.getElementById('dm-sidebar-rail');
   const phone = window.matchMedia('(max-width: 39.99rem)');
 
   // 1. Collapse / expand (styled through data-collapsed, see .realm-sidebar in global.css)
@@ -191,9 +218,18 @@ const notesLabels = {
     };
     toggleBtn.addEventListener('click', () => {
       if (phone.matches) setMobileOpen(sidebar.dataset.mobileOpen !== 'true');
-      else setCollapsed(sidebar.dataset.collapsed !== 'true');
+      else {
+        const collapsing = sidebar.dataset.collapsed !== 'true';
+        setCollapsed(collapsing);
+        // The head (and this button) hides while collapsed: keep the focus on the rail that replaces it
+        if (collapsing) rail?.focus();
+      }
     });
     fab?.addEventListener('click', () => setMobileOpen(sidebar.dataset.mobileOpen !== 'true'));
+    rail?.addEventListener('click', () => {
+      setCollapsed(false);
+      toggleBtn.focus();
+    });
     // Phones show one view of the panel at a time (data-view, see .realm-cockpit-views)
     const switches = [...sidebar.querySelectorAll<HTMLButtonElement>('[data-cockpit-switch]')];
     const setView = (view: string) => {

@@ -15,6 +15,8 @@ import Button from '../../components/base/Button.astro';
 import Link from '../../components/base/Link.astro';
 import Alert from '../../components/base/Alert.astro';
 import ProfileDropdown from '../../components/navigation/ProfileDropdown.astro';
+import Artwork from '../../components/base/Artwork';
+import { artFor } from '../../lib/art';
 import { createSupabaseServerClient } from '../../lib/supabase';
 import { toAssetProxyUrl } from '../../lib/assets';
 import { campaignPath, formatInviteCode, invitePath, isInviteCode, normalizeInviteCode } from '../../lib/campaign/invites';
@@ -47,6 +49,8 @@ const expiresLabel = invite
   ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(invite.expires_at))
   : '';
 const thumbnail = invite ? toAssetProxyUrl(invite.campaign_thumbnail_url) : null;
+/** Without a cover the invite shows the sealed letter of the invite slot, while it is painted */
+const letter = artFor('empty-invite') !== null;
 
 const errorStrings = Object.fromEntries(
   ['invite_invalid', 'invite_expired', 'invite_used_up', 'invite_campaign_full', 'invite_unknown', 'unauthenticated'].map((key) => [
@@ -68,6 +72,8 @@ const errorStrings = Object.fromEntries(
           <div class="relative aspect-[16/9] w-full bg-surface-sunken flex items-center justify-center border-b border-line-subtle">
             {thumbnail ? (
               <img src={thumbnail} alt={invite.campaign_title} class="w-full h-full object-cover" style={cropStyleAttribute(parseImageCrops(invite.campaign_thumbnail_crops, CAMPAIGN_IMAGE_USES).card)} />
+            ) : letter ? (
+              <Artwork id="empty-invite" sizes="28rem" eager className="realm-invite-cover" />
             ) : (
               <div class="w-full h-full realm-cover-placeholder flex items-center justify-center text-fg-faint">
                 <Icon name="emblem-castle" size="3rem" />

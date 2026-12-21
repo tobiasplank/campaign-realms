@@ -34,6 +34,6 @@ const assignedRules = assigned?.data ? parseCharacterRules(assigned.data.charact
 const assignedCampaign = assigned?.data ? { id: assigned.data.id, title: assigned.data.title } : null;
 ---
 
-<WizardLayout title={`${t('characterWizard.editTitle')} | ${t('nav.brand')}`}>
+<WizardLayout wide title={`${t('characterWizard.editTitle')} | ${t('nav.brand')}`}>
   <CharacterWizard client:only="react" lang={locale} userId={page.userId} sources={sources} record={record} campaign={campaign} assignedRules={assignedRules} assignedCampaign={assignedCampaign} cancelHref={characterPath(record.publicId)} />
 </WizardLayout>

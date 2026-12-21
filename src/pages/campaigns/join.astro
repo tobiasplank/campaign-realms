@@ -12,12 +12,17 @@ import Button from '../../components/base/Button.astro';
 import Link from '../../components/base/Link.astro';
 import Alert from '../../components/base/Alert.astro';
 import ProfileDropdown from '../../components/navigation/ProfileDropdown.astro';
+import Artwork from '../../components/base/Artwork';
+import { artFor } from '../../lib/art';
 const { t } = Astro.locals;
 
 const user = Astro.locals.user;
 if (!user) {
   return Astro.redirect(`/login?redirect=${encodeURIComponent('/campaigns/join')}`);
 }
+
+/** The sealed letter of the invite slot, while it is painted */
+const letter = artFor('empty-invite') !== null;
 
 const errorStrings = Object.fromEntries(
   ['invite_invalid', 'invite_expired', 'invite_used_up', 'invite_campaign_full', 'invite_unknown', 'unauthenticated'].map((key) => [
@@ -36,7 +41,7 @@ const errorStrings = Object.fromEntries(
     <main class="flex-1 flex items-start justify-center px-4 py-12">
       <Card variant="auth" shape="rounded" padding="lg" class="w-full max-w-md">
         <div class="flex flex-col items-center text-center gap-3 mb-6">
-          <IconBadge icon="log-in" size="lg" />
+          {letter ? <Artwork id="empty-invite" sizes="13rem" eager brush className="realm-invite-letter" /> : <IconBadge icon="log-in" size="lg" />}
           <Heading tagName="h1" tagSize="h3" class="!mb-0">{t('invites.join.title')}</Heading>
           <p class="text-sm text-fg-muted">{t('invites.join.subtitle')}</p>
         </div>

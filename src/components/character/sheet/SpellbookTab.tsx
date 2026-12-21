@@ -13,6 +13,7 @@
  * spell's details with where it comes from and what higher slots change.
  */
 import SegmentRing from '../../play/SegmentRing';
+import { StatCapsule } from '../../play/Vitals';
 import { useCallback, useMemo, useState } from 'react';
 import Button from '../../base/Button';
 import SplitButton from '../../base/SplitButton';
@@ -71,15 +72,55 @@ interface SlotRow {
   onSpent: (spent: number) => void;
 }
 
-/** One slot level: a ring with a segment per slot; the number in it can be typed */
-function SlotRing({ row, t }: { row: SlotRow; t: PlayLabels }) {
+/** Rune glyphs cut into the slot stones, in turn */
+const RUNES = [
+  'M5.5 2.5V13.5M5.5 6L10.5 3.5M5.5 9L10.5 6.5',
+  'M5.5 13.5V2.5L10.5 6V13.5',
+  'M5.5 2.5V13.5M5.5 5L10 8L5.5 11',
+  'M10.5 3L5.5 8L10.5 13',
+  'M5.5 2.5V13.5M5.5 3.5L10 6.5M5.5 7.5L10 10.5',
+];
+
+/** Above this many slots a level shows as a ring with a typed number */
+const STONE_LIMIT = 9;
+
+/**
+ * One slot level as a row of octagonal rune stones (phase F2): lit stones
+ * are available. Clicking a lit stone spends one, clicking a dark one gets
+ * one back.
+ */
+function SlotStones({ row, t, left }: { row: SlotRow; t: PlayLabels; left: string }) {
+  const available = row.count - row.spent;
   return (
-    <li className="flex flex-col items-center gap-1">
-      <SegmentRing name={row.name} count={row.count} spent={row.spent} onSpent={row.onSpent} t={t} />
-      <span className="text-2xs font-semibold text-fg text-center">
+    <li className="realm-runes__row">
+      <span className="realm-runes__label">
         {row.label}
         <SearchAlias id={row.searchId} />
       </span>
+      {row.count > STONE_LIMIT ? (
+        <SegmentRing name={row.name} count={row.count} spent={row.spent} onSpent={row.onSpent} t={t} />
+      ) : (
+        <span className="realm-runes__stones" role="group" aria-label={row.name}>
+          {Array.from({ length: row.count }, (_, index) => {
+            const lit = index < available;
+            return (
+              <button
+                key={index}
+                type="button"
+                className="realm-rune"
+                aria-pressed={lit}
+                aria-label={formatMessage(t.slotPip, { name: row.name, index: index + 1, count: row.count })}
+                onClick={() => row.onSpent(lit ? row.spent + 1 : row.spent - 1)}
+              >
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <path d={RUNES[index % RUNES.length]} />
+                </svg>
+              </button>
+            );
+          })}
+        </span>
+      )}
+      <span className="realm-runes__count">{left}</span>
     </li>
   );
 }
@@ -106,10 +147,11 @@ function SpellSlots({ play, dictionary }: { play: NonNullable<SpellbookTabProps[
     });
   }
   if (rows.length === 0) return null;
+  const leftValue = dictionary.characters.info.use.leftValue;
   return (
-    <ul className="flex flex-wrap gap-4" aria-label={dictionary.characters.sheet.spellSlots}>
+    <ul className="realm-runes" aria-label={dictionary.characters.sheet.spellSlots}>
       {rows.map((row) => (
-        <SlotRing key={row.key} row={row} t={t} />
+        <SlotStones key={row.key} row={row} t={t} left={formatMessage(leftValue, { left: Math.max(0, row.count - row.spent), max: row.count })} />
       ))}
     </ul>
   );
@@ -321,27 +363,25 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
             <div className="flex flex-wrap items-stretch gap-2">
               {distinct.map((entry) => (
                 <div key={entry.key} className="realm-spellbook__stat-group">
-                  <div className="realm-spellbook__stat">
-                    <span className="text-2xs text-fg-muted">{t.saveDc}</span>
-                    <span className="text-lg font-semibold text-fg">{entry.saveDc}</span>
+                  <div className="realm-spellbook__capsule">
+                    <StatCapsule icon="shield-check" value={String(entry.saveDc)} label={t.saveDc} />
                   </div>
-                  <button
-                    type="button"
-                    className="realm-spellbook__stat realm-rollable"
-                    disabled={!roller}
-                    onClick={() => roller?.d20('spell-attack', distinct.length > 1 ? `${p.spellAttack} (${sourceName(entry)})` : p.spellAttack, entry.attackBonus)}
-                  >
-                    <span className="text-2xs text-fg-muted">{t.attack}</span>
-                    <span className="text-lg font-semibold text-fg">{labels.modifier(entry.attackBonus)}</span>
-                  </button>
+                  <div className="realm-spellbook__capsule">
+                    <StatCapsule
+                      icon="wand"
+                      value={labels.modifier(entry.attackBonus)}
+                      label={t.attack}
+                      ariaLabel={roller ? formatMessage(p.roll, { label: distinct.length > 1 ? `${p.spellAttack} (${sourceName(entry)})` : p.spellAttack }) : undefined}
+                      onClick={roller ? () => roller.d20('spell-attack', distinct.length > 1 ? `${p.spellAttack} (${sourceName(entry)})` : p.spellAttack, entry.attackBonus) : undefined}
+                    />
+                  </div>
                   {distinct.length > 1 && <span className="self-center px-1 text-2xs text-fg-muted">{sourceName(entry)}</span>}
                   <SearchAlias id={searchId.castingStats(entry.key)} />
                 </div>
               ))}
               {counts.map((entry) => (
-                <div key={entry.key} className="realm-spellbook__stat" data-full={entry.count >= entry.max || undefined}>
-                  <span className="text-2xs text-fg-muted">{counts.length > 1 ? `${t.prepared} (${entry.title})` : t.prepared}</span>
-                  <span className="text-lg font-semibold text-fg">{formatMessage(t.preparedCount, entry)}</span>
+                <div key={entry.key} className="realm-spellbook__capsule">
+                  <StatCapsule icon="book-open" value={formatMessage(t.preparedCount, entry)} label={counts.length > 1 ? `${t.prepared} (${entry.title})` : t.prepared} />
                 </div>
               ))}
               <div className="ml-auto flex flex-wrap items-center gap-2">
