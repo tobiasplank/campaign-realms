@@ -120,7 +120,7 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
         <Button variant="ghost" size="sm" icon="close" aria-label={t.close} title={t.close} onClick={onClose} />
       </header>
 
-      {painting && <Artwork id={painting} sizes="(min-width: 48rem) 36rem, 100vw" className="realm-event-art max-w-xl" brush />}
+      <Artwork id={painting} sizes="(min-width: 48rem) 36rem, 100vw" className="realm-event-art max-w-xl" brush />
 
       <p className="flex flex-wrap gap-2 text-sm">
         <span className="rounded-md border border-line-subtle bg-surface-sunken px-2.5 py-1 text-fg">{formatMessage(t.rounds, { count: number.format(summary.rounds) })}</span>

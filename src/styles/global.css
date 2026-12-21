@@ -9172,6 +9172,12 @@ button.realm-medal:focus-visible .realm-medal__ring {
   outline-offset: 2px;
 }
 
+/* A campaign without a cover shows a painted banner in the cover's place (CampaignCard, welcome page) */
+.realm-art.realm-campaign-fallback {
+  position: absolute;
+  inset: 0;
+}
+
 /* The sealed letter above the join form (campaigns/join.astro) */
 .realm-invite-letter {
   width: min(13rem, 70%);

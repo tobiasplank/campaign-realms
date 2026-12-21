@@ -15,7 +15,7 @@ export const CLASSES = ['barbarian', 'bard', 'cleric', 'druid', 'fighter', 'monk
 // SRD 5.2.1 species plus the two SRD 5.1 species (slugs srd51-half-elf, srd51-half-orc)
 export const SPECIES = ['dragonborn', 'dwarf', 'elf', 'gnome', 'goliath', 'halfling', 'human', 'orc', 'tiefling', 'half-elf', 'half-orc'];
 export const MONSTER_TYPES = ['aberration', 'beast', 'celestial', 'construct', 'dragon', 'elemental', 'fey', 'fiend', 'giant', 'humanoid', 'monstrosity', 'ooze', 'plant', 'undead'];
-export const EMPTY = ['campaigns', 'characters', 'encounters', 'quests', 'wiki', 'journal', 'invite'];
+export const EMPTY = ['campaigns', 'characters', 'encounters', 'quests', 'wiki', 'journal', 'invite', 'world', 'shops', 'planning', 'companions'];
 export const BANNERS = ['forest', 'coast', 'mountains', 'city', 'underdark', 'desert', 'ice'];
 
 /** Id and kind of every slot, in the order of the brief */
@@ -32,7 +32,7 @@ export const ART_CATALOG = [
     ...SPECIES.flatMap((name) => [`species-${name}-2`, `species-${name}-3`]),
     ...MONSTER_TYPES.map((name) => `monster-${name}`),
   ]),
-  ...list('event', ['event-session', 'event-combat', 'event-victory', 'event-defeat', 'event-escape', 'page-404', 'page-maintenance']),
+  ...list('event', ['event-session', 'event-combat', 'event-victory', 'event-defeat', 'event-escape', 'event-ended', 'event-level-up', 'event-death', 'page-404', 'page-maintenance']),
 ];
 
 /** The English words ids are made of */
@@ -43,7 +43,7 @@ export const ART_WORDS = [
   'class', ...CLASSES,
   'species', ...new Set(SPECIES.flatMap((name) => name.split('-'))),
   'monster', ...MONSTER_TYPES,
-  'event', 'session', 'combat', 'victory', 'defeat', 'escape',
+  'event', 'session', 'combat', 'victory', 'defeat', 'escape', 'ended', 'level', 'up', 'death',
   'page', 'maintenance',
 ];
 
@@ -97,7 +97,7 @@ export const ART_ORIGINS = [
       'Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.',
   },
   {
-    ids: ['event-session', 'event-combat', 'event-victory', 'event-defeat', 'event-escape', 'page-404', 'page-maintenance'],
+    ids: ['event-session', 'event-combat', 'event-victory', 'event-defeat', 'event-escape', 'event-ended', 'event-level-up', 'event-death', 'page-404', 'page-maintenance'],
     tool: 'Google Gemini image model "Nano Banana 3" (model id gemini-nano-banana-3, labelled stable), through OpenRouter (google/gemini-nano-banana-3, endpoint version 20261208, images API at 2K, loose impressionist plein air study in a muted mid-value palette with edges that fade out for the brush mask, no style reference, scripts/paint-art.mjs)',
     date: '2026-12-21',
     terms:

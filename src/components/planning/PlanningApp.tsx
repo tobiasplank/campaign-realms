@@ -55,6 +55,7 @@ import { deletePlanItem, loadPlanning, savePlanEntry, savePlanFolder, type OpenP
 import { shownMessage } from '../../lib/ui/serverMessage';
 import { scrollBehavior } from '../../lib/ui/motion';
 import { fetchSessionFolders, postSessionAction, type LinkedSession } from '../../lib/campaign/sessionsClient';
+import EmptyArt from '../base/EmptyArt';
 
 interface PlanningAppProps {
   lang: Locale;
@@ -340,7 +341,7 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
           </div>
         ) : !folder ? (
           <div className="space-y-3 rounded-xl border border-line realm-surface p-5">
-            <p className="text-sm text-fg-secondary">{t.empty}</p>
+            <EmptyArt art="empty-planning">{t.empty}</EmptyArt>
           </div>
         ) : (
           <>

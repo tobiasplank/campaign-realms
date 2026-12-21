@@ -41,6 +41,14 @@ export function bannerPresetOf(url: string | null | undefined): BannerPreset | n
   return BANNER_PRESETS.find((preset) => preset === id) ?? null;
 }
 
+/** A painted banner for a campaign without a cover, always the same for the same campaign (its public id as the seed) */
+export function fallbackBanner(seed: string): BannerPreset | null {
+  if (BANNER_PRESETS.length === 0) return null;
+  let hash = 0;
+  for (const char of seed) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return BANNER_PRESETS[hash % BANNER_PRESETS.length] ?? null;
+}
+
 /** The painted picture of an SRD class or species (`class-<slug>`, `species-<slug>`); campaign content has none */
 export function entryArt(kind: 'class' | 'species', ref: string): ArtId | null {
   const parsed = parseContentRef(ref);

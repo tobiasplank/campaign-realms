@@ -6,6 +6,8 @@ import { cropStyleAttribute, type ImageCrop } from '../../lib/images/crop';
 import Card from '../base/Card.astro';
 import Tag from '../base/Tag.astro';
 import Icon from '../base/Icon.astro';
+import Artwork from '../base/Artwork';
+import { fallbackBanner } from '../../lib/art';
 import { roleNameKey } from '../../lib/campaign/roles';
 import { campaignPath } from '../../lib/campaign/invites';
 import type { CampaignRole } from '../../types/database.types';
@@ -29,6 +31,8 @@ interface Props {
 }
 
 const { campaign } = Astro.props;
+/** Without a cover the card shows one of the painted banners, the same for this campaign every time */
+const banner = campaign.thumbnailUrl ? null : fallbackBanner(campaign.publicId);
 ---
 
 <Card href={campaignPath(campaign.publicId)} variant="interactive" shape="rounded" padding="none" class="group overflow-hidden flex flex-col">
@@ -41,6 +45,8 @@ const { campaign } = Astro.props;
         style={cropStyleAttribute(campaign.thumbnailCrop)}
         class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
       />
+    ) : banner ? (
+      <Artwork id={banner} sizes="(min-width: 64rem) 24rem, 100vw" className="realm-campaign-fallback transition-transform duration-300 group-hover:scale-105" />
     ) : (
       <div class="w-full h-full realm-cover-placeholder flex items-center justify-center text-4xl text-fg-faint">
         <Icon name="emblem-castle" />

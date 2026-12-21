@@ -141,7 +141,7 @@ The default pictures in public/art are AI-generated for CampaignRealms; the prom
 - Generated: 2026-12-21
 - Terms: Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.
 
-### `empty-campaigns`, `empty-campaigns-light`, `empty-characters`, `empty-characters-light`, `empty-encounters`, `empty-encounters-light`, `empty-quests`, `empty-quests-light`, `empty-wiki`, `empty-wiki-light`, `empty-journal`, `empty-journal-light`, `empty-invite`, `empty-invite-light`
+### `empty-campaigns`, `empty-campaigns-light`, `empty-characters`, `empty-characters-light`, `empty-encounters`, `empty-encounters-light`, `empty-quests`, `empty-quests-light`, `empty-wiki`, `empty-wiki-light`, `empty-journal`, `empty-journal-light`, `empty-invite`, `empty-invite-light`, `empty-world`, `empty-world-light`, `empty-shops`, `empty-shops-light`, `empty-planning`, `empty-planning-light`, `empty-companions`, `empty-companions-light`
 
 - Our own AI-generated artwork, no third-party copyright; no attribution required
 - Tool: Google Gemini image model "Nano Banana 3" (model id gemini-nano-banana-3, labelled stable), through OpenRouter (google/gemini-nano-banana-3, endpoint version 20261208, images API at 2K with auth-tavern as style reference (light versions: the dark original repainted), scripts/paint-art.mjs)
@@ -169,7 +169,7 @@ The default pictures in public/art are AI-generated for CampaignRealms; the prom
 - Generated: 2026-12-21
 - Terms: Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.
 
-### `event-session`, `event-combat`, `event-victory`, `event-defeat`, `event-escape`, `page-404`, `page-maintenance`
+### `event-session`, `event-combat`, `event-victory`, `event-defeat`, `event-escape`, `event-ended`, `event-level-up`, `event-death`, `page-404`, `page-maintenance`
 
 - Our own AI-generated artwork, no third-party copyright; no attribution required
 - Tool: Google Gemini image model "Nano Banana 3" (model id gemini-nano-banana-3, labelled stable), through OpenRouter (google/gemini-nano-banana-3, endpoint version 20261208, images API at 2K, loose impressionist plein air study in a muted mid-value palette with edges that fade out for the brush mask, no style reference, scripts/paint-art.mjs)

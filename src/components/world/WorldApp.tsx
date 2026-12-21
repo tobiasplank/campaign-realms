@@ -39,6 +39,7 @@ import { wikiCode } from '../../lib/wiki/graph';
 import { deleteWorldNode, descendantIds, planWikiImport, saveWorldNode, saveWorldSecret, searchWorld, worldIcon, worldTree, type WorldGraph, type WorldKind, type WorldNode, type WorldTreeNode, type WikiSource } from '../../lib/world';
 import { WORLD_LIMITS, WORLD_PERSON_TYPES, WORLD_TYPES, type WorldType } from '../../lib/world/node';
 import type { WorldSecretPayload } from '../../lib/world/secret';
+import EmptyArt from '../base/EmptyArt';
 
 type PersonLinkValue = Pick<WorldSecretPayload, 'npcId' | 'statBlock'>;
 const isPersonType = (type: WorldType): boolean => (WORLD_PERSON_TYPES as readonly string[]).includes(type);
@@ -280,7 +281,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
           {!graph ? (
             <p className="text-xs text-fg-muted">{dictionary.world.loading}</p>
           ) : graph.nodes.length === 0 ? (
-            <p className="text-sm text-fg-muted">{props.isDm ? t.emptyDm : t.empty}</p>
+            <EmptyArt art="empty-world">{props.isDm ? t.emptyDm : t.empty}</EmptyArt>
           ) : (
             <ul className="max-h-[70dvh] overflow-y-auto">
               {query.trim() ? results.map((item) => row(item, item.payload.title, 0)) : renderTree(tree, 0)}

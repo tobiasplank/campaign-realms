@@ -50,6 +50,7 @@ import { showToast } from '../../lib/ui/toast';
 import { itemInfoOf, plunderShop, type ItemInfo } from '../../lib/shops/order';
 import type { RepairRecord, ShopCategory, ShopEvent } from '../../lib/shops/shop';
 import { deleteShop, fetchShopRecipients, loadShops, previewUndo, restockFromBase, saveShop, undoShopTrade, updateShop, type OpenShop, type ShopRecipients, type UndoPreview } from '../../lib/shops';
+import EmptyArt from '../base/EmptyArt';
 
 interface ShopsAppProps {
   lang: Locale;
@@ -343,8 +344,10 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
           )}
         </div>
         {isDm && <p className="text-2xs text-fg-muted">{t.automatHint}</p>}
-        {visible.length === 0 ? (
-          <p className="rounded-lg border border-line-subtle bg-surface p-4 text-sm text-fg-muted">{shops.length === 0 ? (isDm ? t.emptyDm : t.empty) : t.noMatches}</p>
+        {shops.length === 0 ? (
+          <EmptyArt art="empty-shops">{isDm ? t.emptyDm : t.empty}</EmptyArt>
+        ) : visible.length === 0 ? (
+          <p className="rounded-lg border border-line-subtle bg-surface p-4 text-sm text-fg-muted">{t.noMatches}</p>
         ) : (
           <ul className="space-y-2">
             {visible.map((shop) => {

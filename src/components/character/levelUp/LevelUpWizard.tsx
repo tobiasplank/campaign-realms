@@ -14,6 +14,7 @@
 import { EntryNotice } from '../../content/SrdNotice';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../../base/Alert';
+import Artwork from '../../base/Artwork';
 import DetailDrawer from '../../base/DetailDrawer';
 import Icon from '../../base/Icon';
 import NumberStepper from '../../base/NumberStepper';
@@ -378,6 +379,8 @@ function Editor({
     render: () => (
       <div className="space-y-6">
         <WizardStepHeader title={t.summaryStep.title} description={t.summaryStep.text} />
+        {/* The new level as a moment (plan 20261220 phase 8): a painting above what changes */}
+        <Artwork id="event-level-up" sizes="(min-width: 48rem) 36rem, 100vw" className="realm-event-art max-w-xl" brush />
         {blocking.length > 0 && (
           <section className="space-y-2" aria-label={t.summaryStep.issuesTitle}>
             <h3 className="text-sm font-semibold text-fg">{t.summaryStep.issuesTitle}</h3>

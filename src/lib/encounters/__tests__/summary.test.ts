@@ -79,7 +79,7 @@ describe('end screen (G7)', () => {
     expect(paint({ t: 'end', result: 'defeat' })).toBe('event-defeat');
     expect(paint({ t: 'end', result: 'victory' })).toBe('event-victory');
     expect(paint({ t: 'chase', quarry: 'opponents', lead: 5, strainFrom: 3 }, { t: 'chaseround', round: 1, lead: 6 }, { t: 'end' })).toBe('event-victory');
-    expect(paint({ t: 'end' })).toBeNull();
+    expect(paint({ t: 'end' })).toBe('event-ended');
   });
 });
 

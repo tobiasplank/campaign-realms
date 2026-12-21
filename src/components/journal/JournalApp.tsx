@@ -668,7 +668,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
       <section {...tabPanelProps('journal', 'sessions', tab === 'sessions')} className="space-y-4">
         {tab === 'sessions' &&
           (sessions.length === 0 ? (
-            <p className="text-sm text-fg-muted">{t.sessions.empty}</p>
+            <EmptyArt art="empty-journal">{t.sessions.empty}</EmptyArt>
           ) : (
             <ol className="space-y-4">
               {sessions.map((session) => {

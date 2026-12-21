@@ -62,10 +62,10 @@ export function summarize(state: EncounterState): EncounterSummary {
   };
 }
 
-/** Painting of the end screen (plan 20261220 phase 8): the party's flight, a defeat, or a won field (a victory or opponents that ran) */
-export function summaryPainting(summary: EncounterSummary): 'event-victory' | 'event-defeat' | 'event-escape' | null {
+/** Painting of the end screen (plan 20261220 phase 8): the party's flight, a defeat, a won field (a victory or opponents that ran) or a quiet field (no result) */
+export function summaryPainting(summary: EncounterSummary): 'event-victory' | 'event-defeat' | 'event-escape' | 'event-ended' {
   if (summary.partyEscaped) return 'event-escape';
   if (summary.result === 'defeat') return 'event-defeat';
   if (summary.result === 'victory' || summary.fled.length > 0) return 'event-victory';
-  return null;
+  return 'event-ended';
 }
