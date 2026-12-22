@@ -1288,6 +1288,15 @@ svg.realm-crown * {
     width: auto;
     margin-top: 0;
   }
+
+  /* Same for the assistant's menu left of the bell */
+  .realm-navbar .realm-action-menu {
+    position: fixed;
+    top: calc(3.75rem + var(--realm-top-inset));
+    left: 1rem;
+    right: 1rem;
+    width: auto;
+  }
 }
 
 .realm-notification-row {

@@ -1,150 +1,167 @@
 ---
 /**
- * Setup of the local assistant (MCP server, plan
- * documentation/20261215_plan_claude_mcp_server.md, D4): downloads from our
- * own origin (built by scripts/pack-assistant.mjs into /assistant/), the
- * steps for Claude Desktop, Claude Code and other MCP clients, checksums
- * and removal. Commands name REALM_URL only when this server is not the
- * one the program uses by default.
+ * Guide of the local assistant (MCP server, plan
+ * documentation/20261215_plan_claude_mcp_server.md, D4): the reader picks
+ * client and system and sees only the steps for them, to set the assistant up
+ * and to update it (`guideWays`); rare topics are folded below. Downloads come
+ * from our own origin (built by scripts/pack-assistant.mjs into /assistant/).
  */
 import WizardLayout from '../layouts/WizardLayout.astro';
 import Icon from '../components/base/Icon.astro';
-import Link from '../components/base/Link.astro';
 import Card from '../components/base/Card.astro';
-const { t } = Astro.locals;
+import SegmentedControl from '../components/base/SegmentedControl.astro';
+import CommandBlock from '../components/campaign/assistant/CommandBlock.astro';
+import GuideSteps, { type GuideStep } from '../components/campaign/assistant/GuideSteps.astro';
+import { DEFAULT_SERVER, GUIDE_CLIENTS, GUIDE_SYSTEMS, REMOVE_COMMAND, VERIFY_COMMANDS, guideWays, systemOf, type GuideStepPlan } from '../lib/campaign/assistantGuide';
+import { getTranslations } from '../i18n';
+import { messagesAttribute } from '../lib/ui/pageMessages';
+import { partVersions } from '../lib/versions/current';
+import { versionLabel } from '../lib/versions/display';
+const { t, locale } = Astro.locals;
 
 const user = Astro.locals.user;
 if (!user) return Astro.redirect('/login?redirect=' + encodeURIComponent(Astro.url.pathname));
 
-/** The address the program connects to without REALM_URL (mcp/src/main.ts) */
-const DEFAULT_SERVER = 'https://campaign-realms.eu';
-const origin = Astro.url.origin;
-const other = origin !== DEFAULT_SERVER;
-const path = t('assistant.setup.path');
-const env = other ? ` -e REALM_URL=${origin}` : '';
-const addCommand = `claude mcp add campaign-realms --scope user${env} -- node ${path}`;
-/** Linux and macOS: the program in the user's data folder, checked against the published sums */
-const folder = '~/.local/share/campaign-realms';
-const fetchCommands = (check: string) =>
-  [`mkdir -p ${folder} && cd ${folder}`, `curl -fLO ${origin}/assistant/campaign-realms-assistant.mjs`, `curl -fsL ${origin}/assistant/SHA256SUMS | grep 'assistant.mjs$' | ${check} -c -`].join('\n');
-const addUnix = `claude mcp add campaign-realms --scope user${env} -- node ${folder}/campaign-realms-assistant.mjs`;
-const checkUnix = 'claude mcp list\nclaude';
-const nodeLinux = 'sudo dnf install nodejs   # Fedora\nsudo apt install nodejs   # Debian, Ubuntu\nnode --version';
-const nodeMac = 'brew install node\nnode --version';
-const unix = [
-  { id: 'linux', heading: t('assistant.setup.linuxHeading'), intro: t('assistant.setup.linuxIntro'), nodeText: t('assistant.setup.nodeLinux'), node: nodeLinux, fetch: fetchCommands('sha256sum') },
-  { id: 'mac', heading: t('assistant.setup.macHeading'), intro: null, nodeText: t('assistant.setup.nodeMac'), node: nodeMac, fetch: fetchCommands('shasum -a 256') },
-];
-const config = JSON.stringify({ mcpServers: { 'campaign-realms': { command: 'node', args: [path], ...(other ? { env: { REALM_URL: origin } } : {}) } } }, null, 2);
-const removeCommand = 'claude mcp remove campaign-realms --scope user';
-const verifyCommands = 'sha256sum campaign-realms-assistant.mjs\nshasum -a 256 campaign-realms-assistant.mcpb';
-const code = 'block overflow-x-auto whitespace-pre rounded-md border border-line-subtle bg-surface-sunken p-3 font-mono text-xs text-fg';
+const labels = getTranslations(locale).assistant.setup;
+const system = systemOf(Astro.request.headers.get('user-agent'));
+// Claude Desktop is the short way where it runs on every edition of the system
+const client = system === 'linux' ? 'code' : 'desktop';
+const ways = guideWays(Astro.url.origin, { unix: labels.path, windows: labels.windowsPath });
+const version = partVersions().assistant;
+
+const toStep = ({ id, command, download }: GuideStepPlan): GuideStep => {
+  const text = labels.steps[id];
+  return { title: text.title, text: text.text, command, download: download && 'button' in text ? { href: `/assistant/${download}`, label: text.button } : undefined };
+};
+const sections = [
+  { id: 'setup', heading: labels.setupHeading },
+  { id: 'update', heading: labels.updateHeading },
+] as const;
 const heading = 'font-serif text-lg font-semibold text-heading';
+const summary = 'cursor-pointer py-3 text-sm font-medium text-fg-secondary hover:text-accent';
 ---
 
-<WizardLayout title={`${t('assistant.setup.pageTitle')} | ${t('nav.brand')}`}>
-  <div class="max-w-3xl space-y-6">
+<WizardLayout title={`${labels.pageTitle} | ${t('nav.brand')}`}>
+  <div class="mx-auto max-w-3xl space-y-6" id="assistant-guide" data-messages={messagesAttribute({ copied: labels.copied, copyFailed: labels.copyFailed })}>
     <a href="/dashboard" class="inline-flex items-center gap-2 text-sm text-fg-muted hover:text-accent">
       <Icon name="arrow-left" />
-      {t('assistant.setup.back')}
+      {labels.back}
     </a>
     <header class="space-y-2">
-      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('assistant.setup.heading')}</h1>
-      <p class="text-sm text-fg-secondary">{t('assistant.setup.intro')}</p>
+      <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{labels.heading}</h1>
+      <p class="text-sm text-fg-secondary">{labels.intro}</p>
     </header>
 
-    <Card as="section" padding="md" aria-labelledby="setup-before">
-      <h2 id="setup-before" class={heading}>{t('assistant.setup.beforeHeading')}</h2>
-      <ul class="mt-2 list-disc space-y-1 pl-5 text-sm text-fg-secondary">
-        <li>{t('assistant.setup.beforeCampaign')}</li>
-        <li>{t('assistant.setup.beforeClient')}</li>
-      </ul>
-    </Card>
-
-    <Card as="section" padding="md" aria-labelledby="setup-desktop">
-      <div class="space-y-3">
-        <h2 id="setup-desktop" class={heading}>{t('assistant.setup.desktopHeading')}</h2>
-        <Link href="/assistant/campaign-realms-assistant.mcpb" download variant="primary" size="sm">
-          <Icon name="download" />
-          {t('assistant.setup.desktopDownload')}
-        </Link>
-        <p class="text-sm text-fg-secondary">{t('assistant.setup.desktopOpen')}</p>
-        <p class="text-xs text-fg-muted">{t('assistant.setup.desktopFixed')}</p>
+    <Card padding="md">
+      <div class="flex flex-wrap gap-x-8 gap-y-4">
+        <div class="space-y-2">
+          <p class="text-xs text-fg-muted">{labels.client}</p>
+          <SegmentedControl group="guide-client" label={labels.client} value={client} options={GUIDE_CLIENTS.map((value) => ({ value, label: labels.clients[value] }))} />
+        </div>
+        <div class="space-y-2" data-guide-system hidden={client !== 'code'}>
+          <p class="text-xs text-fg-muted">{labels.system}</p>
+          <SegmentedControl group="guide-system" label={labels.system} value={system} options={GUIDE_SYSTEMS.map((value) => ({ value, label: labels.systems[value] }))} />
+        </div>
       </div>
     </Card>
 
-    {
-      unix.map((system) => (
-        <Card as="section" padding="md" aria-labelledby={`setup-${system.id}`}>
-          <div class="space-y-3">
-            <h2 id={`setup-${system.id}`} class={heading}>{system.heading}</h2>
-            {system.intro && <p class="text-sm text-fg-secondary">{system.intro}</p>}
-            <ol class="list-decimal space-y-3 pl-5 text-sm text-fg-secondary">
-              <li class="space-y-2">
-                <p>{system.nodeText}</p>
-                <code class={code}>{system.node}</code>
-              </li>
-              <li class="space-y-2">
-                <p>{t('assistant.setup.fetchStep')}</p>
-                <code class={code}>{system.fetch}</code>
-              </li>
-              <li class="space-y-2">
-                <p>{t('assistant.setup.addStep')}</p>
-                <code class={code}>{addUnix}</code>
-              </li>
-              <li class="space-y-2">
-                <p>{t('assistant.setup.checkStep')}</p>
-                <code class={code}>{checkUnix}</code>
-              </li>
-            </ol>
+    {sections.map((section) => (
+      <Card as="section" padding="md" id={section.id} aria-labelledby={`guide-${section.id}`}>
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h2 id={`guide-${section.id}`} class={heading}>{section.heading}</h2>
+            {section.id === 'update' && version && <p class="text-xs text-fg-muted">{t('assistant.setup.updateVersion', { version: versionLabel(version, t) })}</p>}
           </div>
-        </Card>
-      ))
-    }
+          {section.id === 'update' && <p class="text-sm text-fg-secondary">{labels.updateIntro}</p>}
+          {ways.map((way) => (
+            <div data-guide-way data-client={way.client} data-system={way.system ?? undefined} hidden={way.client !== client || (way.system !== null && way.system !== system)}>
+              <GuideSteps steps={way[section.id].map(toStep)} />
+              {section.id === 'setup' && way.client === 'desktop' && Astro.url.origin !== DEFAULT_SERVER && <p class="mt-4 text-xs text-fg-muted">{labels.desktopFixed}</p>}
+            </div>
+          ))}
+          {section.id === 'setup' && <p class="border-t border-line-subtle pt-3 text-xs text-fg-muted">{labels.campaignNote}</p>}
+        </div>
+      </Card>
+    ))}
 
-    <Card as="section" padding="md" aria-labelledby="setup-code">
-      <div class="space-y-3">
-        <h2 id="setup-code" class={heading}>{t('assistant.setup.codeHeading')}</h2>
-        <p class="text-sm text-fg-secondary">{t('assistant.setup.codeNeeds')}</p>
-        <Link href="/assistant/campaign-realms-assistant.mjs" download variant="secondary" size="sm">
-          <Icon name="download" />
-          {t('assistant.setup.codeDownload')}
-        </Link>
-        <p class="text-sm text-fg-secondary">{t('assistant.setup.codeSave')}</p>
-        <code class={code}>{addCommand}</code>
-        <p class="text-sm text-fg-secondary">{t('assistant.setup.otherClients')}</p>
-        <code class={code}>{config}</code>
+    <Card as="section" padding="md" aria-labelledby="guide-help">
+      <h2 id="guide-help" class={heading}>{labels.helpHeading}</h2>
+      <div class="mt-2 divide-y divide-line-subtle">
+        <details>
+          <summary class={summary}>{labels.troubleHeading}</summary>
+          <div class="space-y-3 pb-4 text-sm text-fg-secondary">
+            <p>{labels.troubleLink}</p>
+            <p>{labels.troubleList}</p>
+            <CommandBlock command="claude mcp list" />
+            <p>{labels.troubleCampaign}</p>
+          </div>
+        </details>
+        <details>
+          <summary class={summary}>{labels.verifyHeading}</summary>
+          <div class="space-y-3 pb-4 text-sm text-fg-secondary">
+            <p>{labels.verifyText}</p>
+            <CommandBlock command={VERIFY_COMMANDS} />
+            <a href="/assistant/SHA256SUMS" class="inline-flex items-center gap-2 text-accent hover:underline">
+              <Icon name="shield-check" />
+              {labels.verifyLink}
+            </a>
+          </div>
+        </details>
+        <details>
+          <summary class={summary}>{labels.endHeading}</summary>
+          <div class="space-y-3 pb-4 text-sm text-fg-secondary">
+            <p>{labels.endText}</p>
+            <CommandBlock command={REMOVE_COMMAND} />
+          </div>
+        </details>
+        <details>
+          <summary class={summary}>{labels.privacyHeading}</summary>
+          <div class="space-y-3 pb-4 text-sm text-fg-secondary">
+            <p>{labels.privacyText}</p>
+            <a href="/privacy#assistant" class="inline-flex items-center gap-2 text-accent hover:underline">
+              <Icon name="shield" />
+              {labels.privacy}
+            </a>
+          </div>
+        </details>
       </div>
     </Card>
-
-    <Card as="section" padding="md" aria-labelledby="setup-connect">
-      <h2 id="setup-connect" class={heading}>{t('assistant.setup.connectHeading')}</h2>
-      <p class="mt-2 text-sm text-fg-secondary">{t('assistant.setup.connect')}</p>
-    </Card>
-
-    <Card as="section" padding="md" aria-labelledby="setup-verify">
-      <div class="space-y-3">
-        <h2 id="setup-verify" class={heading}>{t('assistant.setup.verifyHeading')}</h2>
-        <p class="text-sm text-fg-secondary">{t('assistant.setup.verifyText')}</p>
-        <code class={code}>{verifyCommands}</code>
-        <a href="/assistant/SHA256SUMS" class="inline-flex items-center gap-2 text-sm text-accent hover:underline">
-          <Icon name="shield-check" />
-          {t('assistant.setup.verifyLink')}
-        </a>
-      </div>
-    </Card>
-
-    <Card as="section" padding="md" aria-labelledby="setup-end">
-      <div class="space-y-3">
-        <h2 id="setup-end" class={heading}>{t('assistant.setup.endHeading')}</h2>
-        <p class="text-sm text-fg-secondary">{t('assistant.setup.endText')}</p>
-        <code class={code}>{removeCommand}</code>
-      </div>
-    </Card>
-
-    <a href="/privacy#assistant" class="inline-flex items-center gap-2 text-sm text-accent hover:underline">
-      <Icon name="shield" />
-      {t('assistant.setup.privacy')}
-    </a>
   </div>
 </WizardLayout>
+
+<script>
+  import type { ChoiceChangeDetail } from '../lib/ui/choice-group';
+  import { pageMessages } from '../lib/ui/pageMessages';
+  import { showToast } from '../lib/ui/toast';
+
+  const guide = document.getElementById('assistant-guide');
+  const texts = pageMessages('assistant-guide');
+
+  /** Shows only the steps of the chosen client and system */
+  function show() {
+    const chosen = (group: string) => guide?.querySelector<HTMLElement>(`[data-choice-group="${group}"] [aria-checked="true"]`)?.dataset.choiceValue;
+    const client = chosen('guide-client');
+    const system = chosen('guide-system');
+    guide?.querySelectorAll<HTMLElement>('[data-guide-way]').forEach((way) => {
+      way.hidden = way.dataset.client !== client || (way.dataset.system !== undefined && way.dataset.system !== system);
+    });
+    const systems = guide?.querySelector<HTMLElement>('[data-guide-system]');
+    if (systems) systems.hidden = client !== 'code';
+  }
+
+  guide?.addEventListener('choice-change', (event) => {
+    if ((event as CustomEvent<ChoiceChangeDetail>).detail.group.startsWith('guide-')) show();
+  });
+
+  guide?.addEventListener('click', async (event) => {
+    const button = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-copy-command]') : null;
+    if (!button) return;
+    try {
+      await navigator.clipboard.writeText(button.dataset.copyCommand ?? '');
+      showToast(texts.copied, 'success');
+    } catch (err) {
+      console.error('[assistant] Copying the command failed:', err);
+      showToast(texts.copyFailed, 'danger');
+    }
+  });
+</script>

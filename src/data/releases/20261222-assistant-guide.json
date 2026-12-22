@@ -1,0 +1,35 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "assistant",
+  "title": {
+    "en": "A clearer way to the assistant",
+    "de": "Der Assistent, einfacher eingerichtet"
+  },
+  "points": [
+    {
+      "en": "The guide shows only the steps for your program and system",
+      "de": "Die Anleitung zeigt nur die Schritte für dein Programm und dein System"
+    },
+    {
+      "en": "It also explains how to update the assistant",
+      "de": "Sie erklärt auch, wie du den Assistenten aktualisierst"
+    },
+    {
+      "en": "Once everyone in a campaign has agreed, you find it beside the notifications",
+      "de": "Haben in einer Kampagne alle zugestimmt, findest du ihn neben den Benachrichtigungen"
+    },
+    {
+      "en": "Signing in works again: download the assistant once more for this",
+      "de": "Die Anmeldung klappt wieder: Lade den Assistenten dafür einmal neu herunter"
+    }
+  ],
+  "image": {
+    "en": "/releases/20261222-assistant-guide/guide-en.webp",
+    "de": "/releases/20261222-assistant-guide/guide-de.webp"
+  },
+  "alt": {
+    "en": "Guide of the assistant with numbered steps for Claude Desktop",
+    "de": "Anleitung des Assistenten mit nummerierten Schritten für Claude Desktop"
+  }
+}

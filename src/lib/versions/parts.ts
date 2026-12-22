@@ -396,6 +396,7 @@ export const PARTS = {
       'src/components/campaign/assistant/',
       'src/components/settings/AssistantAccountSection.astro',
       'src/lib/campaign/assistant.ts',
+      'src/lib/campaign/assistantGuide.ts',
       'src/lib/textImport/',
       'src/pages/assistant.astro',
       `${CAMPAIGN_API}/assistant.ts`,

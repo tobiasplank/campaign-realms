@@ -1,0 +1,19 @@
+---
+/** CommandBlock: a command of the assistant's guide with a copy button (script in src/pages/assistant.astro). */
+import Icon from '../../base/Icon.astro';
+const { t } = Astro.locals;
+
+interface Props {
+  command: string;
+}
+
+const { command } = Astro.props;
+---
+
+<div class="flex flex-col items-start gap-2 rounded-md border border-line-subtle bg-surface-sunken p-3 sm:flex-row sm:gap-3">
+  <code class="min-w-0 flex-1 whitespace-pre-wrap wrap-anywhere font-mono text-xs text-fg select-text">{command}</code>
+  <button type="button" class="realm-details-link inline-flex min-h-6 shrink-0 items-center gap-1 text-xs" data-copy-command={command}>
+    <Icon name="copy" />
+    {t('assistant.setup.copy')}
+  </button>
+</div>

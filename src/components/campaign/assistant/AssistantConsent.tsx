@@ -4,11 +4,14 @@
  * `AssistantConsent` sits on the campaign dashboard: while the assistant is
  * switched on it asks the member to agree (the full text in a dialog,
  * factual, with both answers side by side) or shows the agreement with
- * "Withdraw" and who is still missing. `AssistantSettings` is the switch for
- * DMs on the settings page with the list of agreements.
- * Both read `/api/campaigns/<id>/assistant` and follow it live.
+ * "Withdraw" and who is still missing. Once every member agreed it leaves the
+ * dashboard and `AssistantMenu`, a symbol beside the notification bell on
+ * every campaign page, holds the guide and "Withdraw". `AssistantSettings` is
+ * the switch for DMs on the settings page with the list of agreements.
+ * All read `/api/campaigns/<id>/assistant` and follow it live.
  */
 import { useCallback, useEffect, useState } from 'react';
+import ActionMenu from '../../base/ActionMenu';
 import Button from '../../base/Button';
 import Dialog from '../../base/Dialog';
 import Icon from '../../base/Icon';
@@ -108,7 +111,8 @@ export default function AssistantConsent({ lang, userId, campaignId, members }: 
   const { status, busy, act } = useAssistant(campaignId, labels);
   const [open, setOpen] = useState(false);
   const saving = useDelayedFlag(busy);
-  if (!status?.enabled) return null;
+  // Complete: the symbol in the navbar takes over (AssistantMenu)
+  if (!status?.enabled || status.ready) return null;
   const agreed = !status.missing.includes(userId);
   const others = status.missing.filter((id) => id !== userId);
 
@@ -120,7 +124,7 @@ export default function AssistantConsent({ lang, userId, campaignId, members }: 
           {labels.title}
         </h2>
         <p className="text-sm text-fg-secondary">{agreed ? labels.agreed : labels.requested}</p>
-        {agreed && <p className="text-xs text-fg-muted">{others.length > 0 ? formatMessage(labels.waiting, { names: namesOf(others, members, labels, lang) }) : labels.ready}</p>}
+        {agreed && <p className="text-xs text-fg-muted">{formatMessage(labels.waiting, { names: namesOf(others, members, labels, lang) })}</p>}
         {agreed && (
           <a href="/assistant" className="inline-block text-xs font-medium text-accent hover:underline">
             {labels.setupLink}
@@ -164,6 +168,25 @@ export default function AssistantConsent({ lang, userId, campaignId, members }: 
         <ConsentText labels={labels} />
       </Dialog>
     </section>
+  );
+}
+
+/** The assistant in the navbar, left of the notification bell, while it may serve the campaign */
+export function AssistantMenu({ lang, campaignId }: Pick<AssistantProps, 'lang' | 'campaignId'>) {
+  const labels = getTranslations(lang).assistant;
+  const { status, busy, act } = useAssistant(campaignId, labels);
+  if (!status?.ready) return null;
+  return (
+    <ActionMenu
+      label={labels.menu.label}
+      heading={labels.menu.heading}
+      busy={busy}
+      trigger={{ icon: 'assistant', className: 'realm-notification-trigger realm-dropdown-trigger' }}
+      items={[
+        { id: 'guide', label: labels.menu.guide, icon: 'book-open', href: '/assistant' },
+        { id: 'withdraw', label: labels.withdraw, icon: 'undo', onSelect: () => void act('withdraw', labels.withdrawn) },
+      ]}
+    />
   );
 }
 

@@ -8,13 +8,15 @@
  *
  * Guards: loopback only, exact Host header (no DNS rebinding), a random
  * token in the path compared in constant time, an Origin check on posts,
- * a strict CSP without any outside source, at most a few failed tries.
+ * a strict CSP without any outside source (fonts and pictures are data URIs), at most a few failed tries.
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { loadTranslations, type Locale } from '../../src/i18n';
 import type { TranslationDictionary } from '../../src/i18n/en';
 import { localeFromAcceptLanguage } from '../../src/i18n/negotiate';
+import { ICONS } from '../../src/lib/icons/registry.generated';
+import { CONNECT_STYLE } from './connectStyle';
 import type { Session, SessionPhase } from './session';
 
 const BODY_MAX = 4096;
@@ -24,24 +26,56 @@ const LOCALES: readonly Locale[] = ['en', 'de'];
 export const escapeHtml = (text: string): string =>
   text.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char);
 
-type Labels = TranslationDictionary['assistant']['connect'];
+type Texts = Pick<TranslationDictionary, 'assistant' | 'auth' | 'nav'>;
+
+interface PageState {
+  phase: SessionPhase;
+  /** Path the form posts to */
+  action: string;
+  lang: Locale;
+  /** What went wrong, above the form */
+  message?: string;
+  /** The account asks for a second factor, so the code is a step of its own */
+  withCode?: boolean;
+}
+
+const icon = (name: 'brand' | 'check', size: number): string =>
+  `<svg viewBox="${ICONS[name].viewBox}" width="${size}" height="${size}" aria-hidden="true">${ICONS[name].body}</svg>`;
+
+/** Every page has the same frame: painting, wordmark and card */
+function documentOf(texts: Texts, lang: Locale, title: string, body: string): string {
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(`${title} | ${texts.nav.brand}`)}</title>
+<style>${CONNECT_STYLE}</style></head>
+<body><div class="page"><figure class="scene"><figcaption>${escapeHtml(texts.auth.scenes['auth-tavern'])}</figcaption></figure>
+<div class="side"><div class="brand"><span>${icon('brand', 32)}</span>${escapeHtml(texts.nav.brand)}</div>
+<main><h1>${escapeHtml(title)}</h1>${body}</main></div></div></body></html>`;
+}
+
+const alertOf = (message: string | undefined): string => (message ? `<p role="alert">${escapeHtml(message)}</p>` : '');
+
+/** A link that opens nothing (any more): says so, without a form */
+export const renderExpired = (texts: Texts, lang: Locale): string => documentOf(texts, lang, texts.assistant.connect.title, alertOf(texts.assistant.connect.expired));
 
 /** The form for the session's current step */
-export function renderPage(labels: Labels, phase: SessionPhase, action: string, lang: Locale, message: string | null): string {
-  const field = (name: string, label: string, type: string, autocomplete: string) =>
-    `<label>${escapeHtml(label)}<input name="${name}" type="${type}" autocomplete="${autocomplete}" required></label>`;
+export function renderPage(texts: Texts, { phase, action, lang, message, withCode = phase === 'second-factor' }: PageState): string {
+  const labels = texts.assistant.connect;
+  const order: SessionPhase[] = withCode ? ['signed-out', 'second-factor', 'locked'] : ['signed-out', 'locked'];
+  const names: Record<SessionPhase, string> = { 'signed-out': labels.steps.signIn, 'second-factor': labels.steps.code, locked: labels.steps.vault, ready: '' };
+  const now = phase === 'ready' ? order.length : order.indexOf(phase);
+  const steps = order
+    .map((step, index) => `<li${index === now ? ' aria-current="step"' : index < now ? ' class="done"' : ''}><span>${index < now ? icon('check', 16) : index + 1}</span>${escapeHtml(names[step])}</li>`)
+    .join('');
+  const field = (name: string, label: string, type: string, autocomplete: string, focus = false) =>
+    `<label>${escapeHtml(label)}<input name="${name}" type="${type}" autocomplete="${autocomplete}" required${focus ? ' autofocus' : ''}></label>`;
   const form = (fields: string, button: string) => `<form method="post" action="${action}">${fields}<button type="submit">${escapeHtml(button)}</button></form>`;
-  const body =
-    phase === 'ready'
-      ? `<p>${escapeHtml(labels.done)}</p>`
-      : phase === 'second-factor'
-        ? form(field('code', labels.code, 'text', 'one-time-code'), labels.confirm)
-        : phase === 'locked'
-          ? form(field('vault', labels.vaultPassword, 'password', 'current-password'), labels.unlock)
-          : form(field('identifier', labels.identifier, 'text', 'username') + field('password', labels.password, 'password', 'current-password'), labels.signIn);
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(labels.title)}</title>
-<style>:root{color-scheme:light dark;font-family:system-ui,sans-serif}body{max-width:28rem;margin:3rem auto;padding:0 1rem;line-height:1.5}label{display:grid;gap:.25rem;margin:0 0 1rem}input{font:inherit;padding:.5rem}button{font:inherit;padding:.5rem 1rem}[role=alert]{font-weight:600}</style></head>
-<body><main><h1>${escapeHtml(labels.title)}</h1><p>${escapeHtml(labels.intro)}</p>${message ? `<p role="alert">${escapeHtml(message)}</p>` : ''}${body}</main></body></html>`;
+  const why = (text: string) => `<section class="why"><h2>${escapeHtml(labels.whyHeading)}</h2><p>${escapeHtml(text)}</p></section>`;
+  const page = (title: string, intro: string, rest: string) => documentOf(texts, lang, title, `<ol class="steps">${steps}</ol><p class="intro">${escapeHtml(intro)}</p>${alertOf(message)}${rest}`);
+
+  if (phase === 'ready') return page(labels.doneTitle, labels.done, '');
+  if (phase === 'second-factor')
+    return page(labels.title, labels.codeIntro, form(`${field('code', labels.code, 'text', 'one-time-code', true)}<p class="hint">${escapeHtml(labels.codeHint)}</p>`, labels.confirm) + why(labels.whyPassword));
+  if (phase === 'locked') return page(labels.title, labels.vaultIntro, form(field('vault', labels.vaultPassword, 'password', 'current-password', true), labels.unlock) + why(labels.whyVault));
+  return page(labels.title, labels.intro, form(field('identifier', labels.identifier, 'text', 'username', true) + field('password', labels.password, 'password', 'current-password'), labels.signIn) + why(labels.whyPassword));
 }
 
 const sameToken = (given: string, token: string): boolean => {
@@ -71,6 +105,7 @@ export interface ConnectLink {
 export async function openConnectPage(session: Session): Promise<ConnectLink> {
   const token = randomBytes(24).toString('base64url');
   let failures = 0;
+  let withCode = false;
   let server: Server | null = null;
   let port = 0;
 
@@ -78,7 +113,7 @@ export async function openConnectPage(session: Session): Promise<ConnectLink> {
     response.writeHead(status, {
       'content-type': 'text/html; charset=utf-8',
       'cache-control': 'no-store',
-      'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+      'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
       'x-frame-options': 'DENY',
       // Not 'no-referrer': browsers then post the form with "Origin: null", which the Origin check refuses
       'referrer-policy': 'same-origin',
@@ -89,26 +124,33 @@ export async function openConnectPage(session: Session): Promise<ConnectLink> {
 
   const handler = async (request: IncomingMessage, response: ServerResponse) => {
     const lang = localeFromAcceptLanguage(request.headers['accept-language'] ?? null, LOCALES) ?? 'en';
-    const labels = (await loadTranslations(lang)).assistant.connect;
+    const texts = await loadTranslations(lang);
     const path = `/${token}`;
+    const page = (message?: string) => {
+      if (session.phase === 'second-factor') withCode = true;
+      return renderPage(texts, { phase: session.phase, action: path, lang, message, withCode });
+    };
     const hostOk = request.headers.host === `127.0.0.1:${port}`;
     const tokenOk = typeof request.url === 'string' && sameToken(request.url, path);
-    if (!hostOk || !tokenOk || failures >= FAILURES_MAX) return send(response, 403, renderPage(labels, 'signed-out', path, lang, labels.expired).replace(/<form[\s\S]*<\/form>/, ''));
-    if (request.method === 'GET') return send(response, 200, renderPage(labels, session.phase, path, lang, null));
-    if (request.method !== 'POST') return send(response, 405, renderPage(labels, session.phase, path, lang, null));
+    if (!hostOk || !tokenOk || failures >= FAILURES_MAX) return send(response, 403, renderExpired(texts, lang));
+    if (request.method === 'GET') return send(response, 200, page());
+    if (request.method !== 'POST') return send(response, 405, page());
     const origin = request.headers.origin;
-    if (origin !== undefined && origin !== `http://127.0.0.1:${port}`) return send(response, 403, renderPage(labels, session.phase, path, lang, labels.expired));
+    if (origin !== undefined && origin !== `http://127.0.0.1:${port}`) return send(response, 403, renderExpired(texts, lang));
     const form = await readForm(request);
     try {
       if (!form) throw new Error('too large');
       if (session.phase === 'second-factor') await session.secondFactor(form.get('code') ?? '');
       else if (session.phase === 'locked') await session.unlock(form.get('vault') ?? '');
-      else if (session.phase === 'signed-out') await session.signIn(form.get('identifier') ?? '', form.get('password') ?? '');
-      send(response, 200, renderPage(labels, session.phase, path, lang, null));
+      else if (session.phase === 'signed-out') {
+        withCode = false;
+        await session.signIn(form.get('identifier') ?? '', form.get('password') ?? '');
+      }
+      send(response, 200, page());
       if (session.phase === 'ready') setTimeout(() => server?.close(), 1000);
     } catch {
       failures += 1;
-      send(response, 400, renderPage(labels, session.phase, path, lang, labels.failed));
+      send(response, 400, page(texts.assistant.connect.failed));
     }
   };
 
