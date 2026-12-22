@@ -33,6 +33,8 @@ import type { Campaign, CampaignRole } from '../types/database.types';
 import type { RibbonArea } from '../lib/campaign/modules';
 import type { UnitSystem } from '../lib/ui/units';
 import { campaignUnitSystem } from '../lib/campaign/units';
+import { AssistantMenu } from '../components/campaign/assistant/AssistantConsent';
+import { assistantEnabled } from '../lib/campaign/assistant';
 import FightPill from '../components/encounters/FightPill';
 const { t } = Astro.locals;
 
@@ -87,6 +89,8 @@ const playersAttention = playersHref && campaign.id && isCampaignDm(userRole) ? 
 let runningSession: RunningSession | null = null;
 // The campaign's unit system for every measure on its pages
 let units: UnitSystem | undefined;
+// The assistant's symbol asks for the agreements only where it is switched on
+let assistantOn = false;
 // What guests see on the invite, for the preview in the invite dialog
 let inviteCover: InviteCoverData = { src: null, crop: null, banner: null };
 // Requests for the gold crown wait only for the owner
@@ -99,6 +103,7 @@ if (campaign.id) {
   ]);
   if (data) runningSession = { id: data.id, startedAt: data.started_at, plannedEndAt: data.planned_end_at };
   units = campaignUnitSystem(settings?.module_settings);
+  assistantOn = assistantEnabled(settings?.module_settings) && !user?.isAdmin;
   if (settings) {
     inviteCover = {
       src: toAssetProxyUrl(settings.thumbnail_url),
@@ -140,7 +145,7 @@ if (campaign.id) {
         </div>
       </div>
 
-      <!-- Right: invite button (DMs) and profile dropdown with campaign role -->
+      <!-- Right: invite button (DMs), the assistant once everyone agreed, and profile dropdown with campaign role -->
       <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
         {canInvite && (
           <button
@@ -152,6 +157,7 @@ if (campaign.id) {
             <span class="hidden sm:inline">{t('invites.manage.button')}</span>
           </button>
         )}
+        {campaign.id && user && assistantOn && <AssistantMenu client:only="react" lang={locale} campaignId={campaign.id} />}
         {user ? (
           <ProfileDropdown user={user} campaignRole={userRole} locale={locale} />
         ) : (

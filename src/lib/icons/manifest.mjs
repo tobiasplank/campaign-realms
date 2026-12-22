@@ -97,6 +97,7 @@ export const ICON_MANIFEST = {
   flag: 'lucide:flag',
   heart: 'lucide:heart',
   brain: 'lucide:brain',
+  assistant: 'lucide:bot',
   'heart-pulse': 'lucide:heart-pulse',
   'lock-open': 'lucide:lock-open',
   files: 'lucide:files',

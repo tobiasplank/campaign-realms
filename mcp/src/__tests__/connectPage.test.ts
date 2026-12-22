@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { escapeHtml, openConnectPage, renderPage, type ConnectLink } from '../connectPage';
+import { escapeHtml, openConnectPage, renderExpired, renderPage, type ConnectLink } from '../connectPage';
 import { CookieJar } from '../runtime';
-import { Session } from '../session';
+import { Session, type SessionPhase } from '../session';
 import { en } from '../../../src/i18n/en';
 
 const labels = en.assistant.connect;
+const page = (phase: SessionPhase, more: { message?: string; withCode?: boolean } = {}) => renderPage(en, { phase, action: '/t', lang: 'en', ...more });
 
 describe('local sign-in page (plan MCP server, M1)', () => {
   it('escapes text', () => {
@@ -12,21 +13,41 @@ describe('local sign-in page (plan MCP server, M1)', () => {
   });
 
   it('asks for the step the session is in and nothing else', () => {
-    const signIn = renderPage(labels, 'signed-out', '/t', 'en', null);
+    const signIn = page('signed-out');
     expect(signIn).toContain('name="identifier"');
     expect(signIn).toContain('name="password"');
-    expect(renderPage(labels, 'second-factor', '/t', 'en', null)).toContain('name="code"');
-    expect(renderPage(labels, 'locked', '/t', 'en', null)).toContain('name="vault"');
-    const done = renderPage(labels, 'ready', '/t', 'en', null);
+    expect(page('second-factor')).toContain('name="code"');
+    expect(page('locked')).toContain('name="vault"');
+    const done = page('ready');
     expect(done).not.toContain('<form');
     expect(done).toContain(labels.done);
   });
 
+  it('counts the code as a step only for accounts with a second factor', () => {
+    const steps = (html: string) => html.match(/<li/g)?.length;
+    expect(steps(page('signed-out'))).toBe(2);
+    expect(steps(page('second-factor'))).toBe(3);
+    expect(steps(page('locked', { withCode: true }))).toBe(3);
+    expect(steps(page('locked'))).toBe(2);
+  });
+
+  it('says what a recovery code does before one is entered', () => {
+    expect(page('second-factor')).toContain(escapeHtml(labels.codeHint));
+  });
+
   it('loads nothing from outside and shows errors as alerts', () => {
-    const page = renderPage(labels, 'signed-out', '/t', 'de', labels.failed);
-    expect(page).not.toMatch(/<script|<link|https?:\/\//);
-    expect(page).toContain('role="alert"');
-    expect(page).toContain('lang="de"');
+    const html = page('signed-out', { message: labels.failed });
+    expect(html).not.toMatch(/<script|<link|<img/);
+    // Fonts and pictures are baked in; everything else would leave the device
+    for (const [, target] of html.matchAll(/url\("([^"]{0,5})/g)) expect(target).toBe('data:');
+    expect(html).toContain('role="alert"');
+  });
+
+  it('shows an expired link without a form', () => {
+    const html = renderExpired(en, 'de');
+    expect(html).not.toContain('<form');
+    expect(html).toContain(labels.expired);
+    expect(html).toContain('lang="de"');
   });
 });
 

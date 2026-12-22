@@ -1,0 +1,38 @@
+---
+/** GuideSteps: numbered steps of the assistant's guide, each with a command or a download where it needs one. */
+import Icon from '../../base/Icon.astro';
+import Link from '../../base/Link.astro';
+import CommandBlock from './CommandBlock.astro';
+
+export interface GuideStep {
+  title: string;
+  text: string;
+  command?: string;
+  download?: { href: string; label: string };
+}
+
+interface Props {
+  steps: readonly GuideStep[];
+}
+
+const { steps } = Astro.props;
+---
+
+<ol class="space-y-5">
+  {steps.map((step, index) => (
+    <li class="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3">
+      <span class="flex h-8 w-8 items-center justify-center rounded-full border border-line-accent text-sm font-semibold text-accent" aria-hidden="true">{index + 1}</span>
+      <div class="space-y-2 pt-1">
+        <h3 class="text-sm font-semibold text-heading">{step.title}</h3>
+        <p class="text-sm text-fg-secondary">{step.text}</p>
+        {step.command && <CommandBlock command={step.command} />}
+        {step.download && (
+          <Link href={step.download.href} download variant="primary" size="sm">
+            <Icon name="download" />
+            {step.download.label}
+          </Link>
+        )}
+      </div>
+    </li>
+  ))}
+</ol>

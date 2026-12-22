@@ -1,0 +1,9 @@
+{
+  "parts": {
+    "assistant": "minor",
+    "dashboard": "patch",
+    "design-system": "patch"
+  },
+  "summary": "Set up and update the assistant with a clearer guide, sign in on a page that looks like CampaignRealms and find it beside the notifications",
+  "note": "20261222-assistant-guide"
+}
