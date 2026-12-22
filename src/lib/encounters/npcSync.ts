@@ -9,7 +9,8 @@
 import { LEGENDARY_LIMIT, setUsed, spendLegendary, withCompanion, type NpcStatBlockPlay } from '../npcs/statBlock';
 import { LEGENDARY_ACTIONS, LEGENDARY_RESISTANCE } from './events';
 import { damageCompanion, healCompanion, setCompanionCondition, setCompanionTempHp } from '../play/companions';
-import { applyDamage, heal, setCondition, setExhaustion, setTempHp, type CharacterPlayState, type PlayLimits } from '../play/state';
+import { applyDamage, heal, setCondition, setExhaustion, setTempHp, type BookedFight, type CharacterPlayState, type PlayLimits } from '../play/state';
+import { markerOf, withMarker } from './markers';
 import type { EncounterState, NpcEffect } from './state';
 
 export interface BookedNpc<T> {
@@ -29,9 +30,9 @@ export function npcChanges(derived: EncounterState): Map<string, number> {
   return latest;
 }
 
-function book<T extends { encounter?: { id: string; seq: number } }>(state: T, encounterId: string, derived: EncounterState, npcId: string, apply: (state: T, effect: NpcEffect) => T): BookedNpc<T> {
+function book<T extends { encounter?: { id: string; seq: number }; fights?: BookedFight[] }>(state: T, encounterId: string, derived: EncounterState, npcId: string, open: ReadonlySet<string> | undefined, apply: (state: T, effect: NpcEffect) => T): BookedNpc<T> {
   const pids = new Set(derived.combatants.filter((item) => item.npcId === npcId).map((item) => item.pid));
-  const after = state.encounter?.id === encounterId ? state.encounter.seq : 0;
+  const after = markerOf(state, encounterId)?.seq ?? 0;
   let next = state;
   let booked = 0;
   let last = after;
@@ -41,12 +42,12 @@ function book<T extends { encounter?: { id: string; seq: number } }>(state: T, e
     booked++;
     last = effect.seq;
   }
-  return booked === 0 ? { state, booked } : { state: { ...next, encounter: { id: encounterId, seq: last } }, booked };
+  return booked === 0 ? { state, booked } : { state: withMarker(next, { id: encounterId, seq: last }, open), booked };
 }
 
 /** NPCs with class levels: the character rules (death saves, massive damage) */
-export function bookNpcBuild(state: CharacterPlayState, limits: PlayLimits, encounterId: string, derived: EncounterState, npcId: string): BookedNpc<CharacterPlayState> {
-  return book(state, encounterId, derived, npcId, (next, effect) => {
+export function bookNpcBuild(state: CharacterPlayState, limits: PlayLimits, encounterId: string, derived: EncounterState, npcId: string, open?: ReadonlySet<string>): BookedNpc<CharacterPlayState> {
+  return book(state, encounterId, derived, npcId, open, (next, effect) => {
     switch (effect.change) {
       case 'damage':
         return applyDamage(next, limits, effect.amount, effect.critical);
@@ -75,8 +76,8 @@ function withSpent(play: NpcStatBlockPlay, key: string, spent: number): NpcStatB
 }
 
 /** Stat block NPCs: the companion rules within the stat block's hit points */
-export function bookNpcStatBlock(play: NpcStatBlockPlay, maxHp: number, encounterId: string, derived: EncounterState, npcId: string): BookedNpc<NpcStatBlockPlay> {
-  return book(play, encounterId, derived, npcId, (next, effect) =>
+export function bookNpcStatBlock(play: NpcStatBlockPlay, maxHp: number, encounterId: string, derived: EncounterState, npcId: string, open?: ReadonlySet<string>): BookedNpc<NpcStatBlockPlay> {
+  return book(play, encounterId, derived, npcId, open, (next, effect) =>
     // Stat blocks keep no Exhaustion: it counts within the pursuit only
     effect.change === 'exhaustion' ? next : effect.change === 'spent' ? withSpent(next, effect.key, effect.spent) : withCompanion(next, (companion) => {
       switch (effect.change) {

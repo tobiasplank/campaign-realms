@@ -45,6 +45,12 @@ const DETAILS: Record<string, [key: string, status: number]> = {
   grants_missing: ['grantsMissing', 400],
   campaign_inactive: ['campaignInactive', 409],
   campaign_keys_missing: ['campaignKeysMissing', 409],
+  // Running and paused fights (plan 20261221_plan_next_stage/02, phase 4)
+  encounter_running: ['encounterRunning', 409],
+  encounter_paused: ['encounterPaused', 409],
+  encounter_not_running: ['encounterNotRunning', 409],
+  encounter_not_paused: ['encounterNotPaused', 409],
+  encounter_paused_limit: ['encounterPausedLimit', 409],
 };
 
 export function contentWriteError(error: { code?: string | null; message?: string | null; details?: string | null }, locale: Locale): Response {

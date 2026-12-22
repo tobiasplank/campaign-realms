@@ -126,6 +126,7 @@ const [{ own: ownCharacters, ownApprovals, others: otherCharacters }, { members,
       campaignId={campaignId}
       runningSession={runningSession ?? null}
       locale={locale}
+      fightHref={encountersOn ? `${campaignPath(campaign.public_id)}/fight` : undefined}
     />
 
     <!-- Campaign keys: created, checked and handed on in the browser -->

@@ -20,7 +20,7 @@ interface HpControlProps {
   name: string;
   hp: HitPoints | null;
   /** Player characters: no maximum (it comes from the sheet); changes wait for the owner's browser */
-  pc?: { pending: number; dying: boolean; dead: boolean };
+  pc?: { pending: number; awaiting: boolean; dying: boolean; dead: boolean };
   busy: boolean;
   dictionary: TranslationDictionary;
   onChange: (change: HpChange, amount: number) => void;
@@ -58,10 +58,10 @@ export default function HpControl({ name, hp, pc, busy, dictionary, onChange, fu
         {pc?.dead && <span className="ml-1 text-danger">{t.dead}</span>}
         {pc?.dying && !pc.dead && <span className="ml-1 text-warning">{t.dying}</span>}
       </span>
-      {pc && pc.pending > 0 && (
+      {pc && (pc.pending > 0 || pc.awaiting) && (
         <span className="inline-flex items-center gap-1 text-2xs text-warning">
           <Icon name="hourglass" />
-          {formatMessage(t.pendingHp, { count: pc.pending })}
+          {pc.pending > 0 ? formatMessage(t.pendingHp, { count: pc.pending }) : dictionary.encounters.pause.awaitingHint}
         </span>
       )}
       {pc?.dead && onRevive && (

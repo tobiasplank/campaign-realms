@@ -42,6 +42,10 @@ export interface Combatant {
   pc: PcHitPoints | null;
   /** Player characters: changes by DM roles the owner's browser hasn't confirmed yet */
   pendingHp: number;
+  /** Player characters: the last event the owner's browser said it booked */
+  reported: number;
+  /** Player characters: the fight was resumed and the owner's browser hasn't reported since; `pc` still shows the values from before the pause */
+  awaiting: boolean;
   /** Player characters: event of a DM role's `pcset` the owner's browser hasn't booked yet (S4); its values show in `pc` meanwhile */
   setPending: number | null;
   /** DM roles only: attacks from the stat block (phase P6c) */
@@ -252,6 +256,8 @@ export type PcEffect = (
   /** Hit points a DM role set (S4) */
   | { seq: number; pid: string; change: 'set'; hp: number; temp?: number; deathSaves?: { successes: number; failures: number }; lower: boolean }
 ) & {
+  /** The event it came to be with: the damage roll for damage rolled later. What came to be before a pause is final */
+  born: number;
   rev: number;
   voided?: true;
   /** The effect of an attack, a save action or an effect: corrected through `resolve`, never `pcundo` */
@@ -280,6 +286,23 @@ export interface ConditionMark {
 export interface TrackedResource extends ResourceEntry {
   spent: number;
   due: boolean;
+}
+
+/** A character's hit points before a pause and in the owner's first report after it (null until then) */
+export interface PauseChange {
+  pid: string;
+  before: PcHitPoints | null;
+  after: PcHitPoints | null;
+}
+
+/** A pause of the fight that is over: it lies between the events up to `seq` and the later ones */
+export interface PauseRecord {
+  seq: number;
+  pausedAt: string;
+  resumedAt: string | null;
+  changes: PauseChange[];
+  /** Who was concentrating: their spells may have run out meanwhile */
+  concentrating: string[];
 }
 
 export interface EncounterState {
@@ -322,19 +345,40 @@ export interface EncounterState {
   npcEffects: NpcEffect[];
   /** A pursuit, while it runs and after its outcome until DM roles leave it (phase E6) */
   pursuit: PursuitState | null;
+  /** The pauses the fight came back from, in order (plan 20261221_plan_next_stage/02, phase 4) */
+  pauses: PauseRecord[];
 }
 
-export interface Authority {
+/** Who may do what, as the server says */
+export interface Roles {
   /** DM roles of the campaign */
   dmIds: ReadonlySet<string>;
   /** Owner of each player character */
   owners: ReadonlyMap<string, string>;
 }
 
+/**
+ * A pause the server recorded: `seq` is the last event before it, the roles
+ * are those at the moment of the pause. Events up to it keep the authority
+ * their authors had then, so a fight stays readable when members leave,
+ * characters change owners or a DM role ends meanwhile.
+ */
+export interface EncounterPause extends Roles {
+  seq: number;
+  pausedAt: string;
+  /** Null while the fight is paused */
+  resumedAt: string | null;
+}
+
+export interface Authority extends Roles {
+  /** Pauses of the fight, in order; missing when it had none */
+  pauses?: readonly EncounterPause[];
+}
+
 /** Conditions that end concentration (they include Incapacitated) */
 const INCAPACITATING = new Set<ToggleCondition>(['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious']);
 
-export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], selfEffects: [], turns: [], rolls: [], actionMarks: [], pcEffects: [], conditionMarks: [], npcEffects: [], pursuit: null });
+export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], selfEffects: [], turns: [], rolls: [], actionMarks: [], pcEffects: [], conditionMarks: [], npcEffects: [], pursuit: null, pauses: [] });
 
 const byInitiative = (a: Combatant, b: Combatant): number => {
   if (a.initiative === null || b.initiative === null) return a.initiative === null ? (b.initiative === null ? a.joined - b.joined : 1) : -1;
@@ -385,6 +429,9 @@ export function upNext(state: EncounterState, own: (item: Combatant) => boolean)
   return item && own(item) && !item.gaveUp && !item.pc?.dead ? item : null;
 }
 
+/** The last event before the latest pause; 0 when the fight had none */
+export const lastPause = (state: Pick<EncounterState, 'pauses'>): number => state.pauses.at(-1)?.seq ?? 0;
+
 /**
  * The last action of the reader's own characters that may still be taken
  * back (S1): sent by the owner (not a DM role), taken in the turn that still
@@ -397,7 +444,7 @@ export function lastAction(state: EncounterState, own: (item: Combatant) => bool
     const item = state.combatants.find((candidate) => candidate.pid === entry.pid);
     return !!item && own(item);
   });
-  if (!mark || mark.seq <= state.turnSeq) return null;
+  if (!mark || mark.seq <= Math.max(state.turnSeq, lastPause(state))) return null;
   return state.attacks.some((record) => mark.events.includes(record.seq) && record.original) ? null : mark;
 }
 
@@ -416,14 +463,18 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
   // The event that started each combatant's concentration (S1: taking it back ends it)
   const concStart = new Map<string, number>();
   let current = 0;
+  const pauses = [...(authority.pauses ?? [])].sort((a, b) => a.seq - b.seq);
+  let passed = 0;
+  let acting: Roles = pauses[0] ?? authority;
   const reorder = () => {
     state.combatants = turnOrder(state.combatants, fixed);
   };
 
   for (const entry of [...events].sort((a, b) => a.seq - b.seq)) {
     if (state.ended) break;
+    while (passed < pauses.length && pauses[passed].seq < entry.seq) resume(pauses[passed]);
     current = entry.seq;
-    const isDm = entry.authorId !== null && authority.dmIds.has(entry.authorId);
+    const isDm = entry.authorId !== null && acting.dmIds.has(entry.authorId);
     if (entry.scope === 'gm') {
       if (isDm) {
         applyDm(entry.event as DmEvent, entry.seq);
@@ -441,7 +492,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
     if (event.t === 'save' && !owedSave(event.act, event.pid)) continue;
     if (event.t === 'dmg' && !damageOwed(event.attack, event.target, event.damage)) continue;
     if (event.t === 'reroll' && !rerollOpen(event.attack, event.target, event.pid)) continue;
-    if (event.t === 'pcundo' && !state.pcEffects.some((effect) => effect.seq === event.event && undoablePcEffect(effect))) continue;
+    if (event.t === 'pcundo' && !state.pcEffects.some((effect) => effect.seq === event.event && effect.born > lastPause(state) && undoablePcEffect(effect))) continue;
     if (event.t === 'pcset' && find(event.pid)?.kind !== 'pc') continue;
     if (event.t === 'withdraw' && !withdrawable(event.event, entry.authorId)) continue;
     state.accepted.push(entry.seq);
@@ -482,6 +533,8 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
             hp: null,
             pc: null,
             pendingHp: 0,
+            reported: 0,
+            awaiting: false,
             setPending: null,
             attacks: [],
             conSave: null,
@@ -579,8 +632,8 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
           item.pendingHp++;
           state.pcEffects.push(
             event.change === 'revive'
-              ? { seq: entry.seq, pid: item.pid, change: 'revive', amount: event.amount, lower: event.lower === true, rev: entry.seq }
-              : { seq: entry.seq, pid: item.pid, change: event.change, amount: event.amount, critical: event.critical === true, rev: entry.seq },
+              ? { seq: entry.seq, pid: item.pid, change: 'revive', amount: event.amount, lower: event.lower === true, born: entry.seq, rev: entry.seq }
+              : { seq: entry.seq, pid: item.pid, change: event.change, amount: event.amount, critical: event.critical === true, born: entry.seq, rev: entry.seq },
           );
           if (event.change === 'damage') damaged(item, event.amount, entry.seq);
         }
@@ -590,7 +643,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
         const item = find(event.pid)!;
         item.pendingHp++;
         item.setPending = entry.seq;
-        state.pcEffects.push({ seq: entry.seq, pid: item.pid, change: 'set', hp: event.hp, ...(event.temp !== undefined ? { temp: event.temp } : {}), ...(event.deathSaves ? { deathSaves: event.deathSaves } : {}), lower: event.lower === true, rev: entry.seq });
+        state.pcEffects.push({ seq: entry.seq, pid: item.pid, change: 'set', hp: event.hp, ...(event.temp !== undefined ? { temp: event.temp } : {}), ...(event.deathSaves ? { deathSaves: event.deathSaves } : {}), lower: event.lower === true, born: entry.seq, rev: entry.seq });
         // Everyone sees the DM's values at once; the owner's report wins again once it booked them
         const before = item.pc;
         const hpMax = Math.max(before?.hpMax ?? 1, event.hp, 1);
@@ -654,7 +707,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
         const item = find(event.pid);
         if (item?.kind === 'pc') {
           item.pendingHp++;
-          state.pcEffects.push({ seq: entry.seq, pid: item.pid, change: 'deathsave', die: event.die, rev: entry.seq });
+          state.pcEffects.push({ seq: entry.seq, pid: item.pid, change: 'deathsave', die: event.die, born: entry.seq, rev: entry.seq });
         }
         break;
       }
@@ -771,7 +824,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
           // Damage on other players' characters and healing of monsters and
           // NPCs wait for a DM role to resolve it (audit WP-05, F-A5-7)
           const character = find(target)?.characterId;
-          const owned = !!character && authority.owners.get(character) === entry.authorId;
+          const owned = !!character && acting.owners.get(character) === entry.authorId;
           const onCreature = !character && !!event.damage && !event.heal;
           if ((event.heal || event.damage) && (isDm || owned || (!!event.heal && !!character) || onCreature)) settle(record, 'hit', amount, entry.seq);
         }
@@ -790,11 +843,15 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
         if (item?.kind === 'pc') {
           // Reports from before the owner booked a DM role's set don't replace it (S4); older reports carry no `applied`
           const applied = event.applied ?? entry.seq;
+          item.reported = Math.max(item.reported, event.applied ?? 0);
           if (item.setPending !== null && (event.applied === undefined || event.applied < item.setPending)) break;
           item.setPending = null;
+          item.awaiting = false;
           item.pc = { hp: event.hp, hpMax: event.hpMax, temp: event.temp, dying: event.dying, dead: event.dead, conditions: event.conditions, deathSaves: event.deathSaves };
           item.pendingHp = state.pcEffects.filter((effect) => effect.pid === item.pid && effect.rev > applied).length;
           item.conditions = event.conditions;
+          const change = state.pauses.at(-1)?.changes.find((entry) => entry.pid === item.pid);
+          if (change && !change.after) change.after = item.pc;
           if (event.dying || event.dead) endConcentration(item, lastHit.get(item.pid) ?? null);
         }
         break;
@@ -828,7 +885,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
           strain = { total, dc, failed: total < dc };
           if (strain.failed) {
             pursuit.exhaustion[item.pid] = (pursuit.exhaustion[item.pid] ?? 0) + 1;
-            if (item.kind === 'pc') state.pcEffects.push({ seq: entry.seq, pid: item.pid, change: 'exhaustion', rev: entry.seq });
+            if (item.kind === 'pc') state.pcEffects.push({ seq: entry.seq, pid: item.pid, change: 'exhaustion', born: entry.seq, rev: entry.seq });
             if (item.kind === 'npc') state.npcEffects.push({ seq: entry.seq, pid: item.pid, change: 'exhaustion' });
           }
         }
@@ -859,7 +916,23 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
         break;
     }
   }
+  while (!state.ended && passed < pauses.length && pauses[passed].resumedAt !== null) resume(pauses[passed]);
   return state;
+
+  /** The fight goes on after a pause: characters wait for their owners' reports, today's roles count */
+  function resume(pause: EncounterPause) {
+    passed++;
+    acting = pauses[passed] ?? authority;
+    const characters = state.combatants.filter((item) => item.kind === 'pc' && item.characterId);
+    for (const item of characters) item.awaiting = true;
+    state.pauses.push({
+      seq: pause.seq,
+      pausedAt: pause.pausedAt,
+      resumedAt: pause.resumedAt,
+      changes: characters.map((item) => ({ pid: item.pid, before: item.pc, after: null })),
+      concentrating: state.combatants.filter((item) => item.concentrating).map((item) => item.pid),
+    });
+  }
 
   function applyDm(event: DmEvent, seq: number) {
     if (event.t === 'notes') {
@@ -950,7 +1023,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
     state.conditionMarks.push({ seq, pid: item.pid, condition, on });
     if (item.kind === 'pc') {
       item.pendingHp++;
-      state.pcEffects.push({ seq, pid: item.pid, change: 'condition', condition, on, rev: seq });
+      state.pcEffects.push({ seq, pid: item.pid, change: 'condition', condition, on, born: seq, rev: seq });
     } else if (item.kind === 'npc') {
       state.npcEffects.push({ seq, pid: item.pid, change: 'condition', condition, on });
     }
@@ -961,7 +1034,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
     if (authorId === null) return false;
     const ownedBy = (pid: string) => {
       const character = find(pid)?.characterId;
-      return !!character && authority.owners.get(character) === authorId;
+      return !!character && acting.owners.get(character) === authorId;
     };
     const mark = lastAction(state, (item) => ownedBy(item.pid));
     return !!mark && mark.seq === seq;
@@ -1025,7 +1098,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
         effect.critical = !record.heals && record.critical;
         effect.rev = seq;
       } else {
-        const created: PcEffect = { seq: record.seq, pid: target.pid, change: record.heals ? 'heal' : 'damage', amount, critical: !record.heals && record.critical, rev: seq, attack: true };
+        const created: PcEffect = { seq: record.seq, pid: target.pid, change: record.heals ? 'heal' : 'damage', amount, critical: !record.heals && record.critical, born: seq, rev: seq, attack: true };
         attackEffects.set(key, created);
         state.pcEffects.push(created);
       }
@@ -1126,6 +1199,8 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
   function resolvable(seq: number, target: string | undefined, override: boolean): boolean {
     const record = recordOf(seq, target);
     if (!record) return false;
+    // What a player character took before a pause is final (phase 4, 4.3)
+    if (override && attackEffects.has(`${record.seq}:${record.target}`) && attackEffects.get(`${record.seq}:${record.target}`)!.born <= lastPause(state)) return false;
     // A save action's part waits for the save, unless DM roles settle it by hand
     return (record.outcome === 'pending') !== override;
   }
@@ -1136,47 +1211,47 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
     if (event.t === 'withdraw') return true;
     if (event.t === 'attack' || event.t === 'saveact' || event.t === 'effect' || event.t === 'save' || event.t === 'act') {
       const item = find(event.pid);
-      return !!item?.characterId && authority.owners.get(item.characterId) === authorId;
+      return !!item?.characterId && acting.owners.get(item.characterId) === authorId;
     }
     if (event.t === 'dmg') {
       const record = recordOf(event.attack, event.target);
       const item = record ? find(record.pid) : undefined;
-      return !!item?.characterId && authority.owners.get(item.characterId) === authorId;
+      return !!item?.characterId && acting.owners.get(item.characterId) === authorId;
     }
     if (event.t === 'reroll') {
       const item = find(event.pid);
-      return !!item?.characterId && authority.owners.get(item.characterId) === authorId;
+      return !!item?.characterId && acting.owners.get(item.characterId) === authorId;
     }
     if (event.t === 'roll') {
       // A player rolls as nobody or as an own character
       if (event.pid === undefined) return true;
       const item = find(event.pid);
-      return !!item?.characterId && authority.owners.get(item.characterId) === authorId;
+      return !!item?.characterId && acting.owners.get(item.characterId) === authorId;
     }
     if (event.t === 'init') {
       const item = find(event.pid);
-      return !!item?.characterId && authority.owners.get(item.characterId) === authorId && item.initiative === null;
+      return !!item?.characterId && acting.owners.get(item.characterId) === authorId && item.initiative === null;
     }
     if (event.t === 'cond' || event.t === 'conc' || event.t === 'concsave' || event.t === 'deathsave') {
       const item = find(event.pid);
-      return !!item?.characterId && authority.owners.get(item.characterId) === authorId;
+      return !!item?.characterId && acting.owners.get(item.characterId) === authorId;
     }
     if (event.t === 'flee') {
       const item = find(event.pid);
-      return !!item?.characterId && authority.owners.get(item.characterId) === authorId && state.turn === null;
+      return !!item?.characterId && acting.owners.get(item.characterId) === authorId && state.turn === null;
     }
     if (event.t === 'giveup' || event.t === 'move') {
       const item = find(event.pid);
-      return !!item?.characterId && authority.owners.get(item.characterId) === authorId;
+      return !!item?.characterId && acting.owners.get(item.characterId) === authorId;
     }
     if (event.t === 'pcstate') {
       const item = find(event.pid);
-      return !!item?.characterId && authority.owners.get(item.characterId) === authorId;
+      return !!item?.characterId && acting.owners.get(item.characterId) === authorId;
     }
     if (event.t === 'turn') {
       const current = state.turn ? find(state.turn) : undefined;
       const next = nextTurn(state);
-      return !!current?.characterId && authority.owners.get(current.characterId) === authorId && !!next && next.pid === event.pid && next.round === event.round;
+      return !!current?.characterId && acting.owners.get(current.characterId) === authorId && !!next && next.pid === event.pid && next.round === event.round;
     }
     return false;
   }

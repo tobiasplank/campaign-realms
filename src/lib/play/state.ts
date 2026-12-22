@@ -38,6 +38,15 @@ export interface EncounterMarker {
   track?: EncounterTrack;
 }
 
+/** Another open fight booked into a play state: its last event */
+export interface BookedFight {
+  id: string;
+  seq: number;
+}
+
+/** Fights remembered beside the one booked last: as many as a campaign may pause */
+export const FIGHTS_MAX = 10;
+
 export interface CharacterPlayState {
   version: typeof PLAY_STATE_VERSION;
   /** Hit points lost; current hit points are `max - damage` */
@@ -95,6 +104,12 @@ export interface CharacterPlayState {
    * P6b), so each change by a DM counts once. Absent outside encounters.
    */
   encounter?: EncounterMarker;
+  /**
+   * The last booked event of the other open fights (plan
+   * 20261221_plan_next_stage/02, phase 4): a paused fight goes on where its
+   * booking stopped, also after another fight. Absent when none.
+   */
+  fights?: BookedFight[];
   /**
    * Automatic wear of the item condition house rule (phase L2): uses counted
    * since the item line last lost a stage, by line key (`<ref>|<stage>`).
@@ -660,7 +675,7 @@ const COUNT_KEY = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*|(?:item|grant):[a-z0-9:@._-]{1,2
  * `tempMax` came later; states stored before it are still read. `trackers`
  * (the player's own counters) were removed; stored ones are dropped.
  */
-const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'notes', 'turnNote', 'companions', 'summons', 'restChoices', 'favoriteSpells', 'attuned', 'encounter', 'wear', 'repairs', 'equipped', 'packs', 'sustenance', 'liquids', 'stowedFuel', 'doses'];
+const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'notes', 'turnNote', 'companions', 'summons', 'restChoices', 'favoriteSpells', 'attuned', 'encounter', 'fights', 'wear', 'repairs', 'equipped', 'packs', 'sustenance', 'liquids', 'stowedFuel', 'doses'];
 /** Highest Experience Point total a play state keeps */
 export const PLAY_XP_MAX = 1_000_000;
 const STATE_KEYS = ['version', 'damage', 'tempHp', 'deathSaves', 'spentSlots', 'spentPact', 'spentHitDice', 'spentUses', 'inspiration'];
@@ -751,6 +766,8 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
   }
   const encounter = value.encounter === undefined ? undefined : parseEncounterMarker(value.encounter);
   if (encounter === null) return null;
+  const fights = value.fights === undefined ? undefined : parseBookedFights(value.fights);
+  if (fights === null) return null;
   let wear: Record<string, number> | undefined;
   if (value.wear !== undefined) {
     const entries = isObject(value.wear) ? Object.entries(value.wear) : null;
@@ -799,6 +816,7 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     ...(favoriteSpells ? { favoriteSpells } : {}),
     ...(attuned ? { attuned } : {}),
     ...(encounter ? { encounter } : {}),
+    ...(fights ? { fights } : {}),
     ...(wear ? { wear } : {}),
     ...(repairs ? { repairs } : {}),
     ...(equipped ? { equipped } : {}),
@@ -911,4 +929,16 @@ export function parseEncounterMarker(value: unknown): EncounterMarker | null {
   if (value.track === undefined) return { id: value.id, seq: value.seq as number };
   const track = parseEncounterTrack(value.track);
   return track ? { id: value.id, seq: value.seq as number, track } : null;
+}
+
+/** The other open fights of a play state (`fights`); null when malformed */
+export function parseBookedFights(value: unknown): BookedFight[] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length > FIGHTS_MAX) return null;
+  const fights: BookedFight[] = [];
+  for (const item of value) {
+    if (!isObject(item) || !hasOnly(item, ['id', 'seq']) || typeof item.id !== 'string' || !UUID_PATTERN.test(item.id) || !isCount(item.seq, 1_000_000)) return null;
+    if (fights.some((other) => other.id === item.id)) return null;
+    fights.push({ id: item.id, seq: item.seq });
+  }
+  return fights;
 }

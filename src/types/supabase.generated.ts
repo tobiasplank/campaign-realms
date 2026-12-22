@@ -401,12 +401,57 @@ export type Database = {
           },
         ]
       }
+      campaign_encounter_pauses: {
+        Row: {
+          campaign_id: string
+          dm_ids: string[]
+          encounter_id: string
+          owners: NonNullable<Json>
+          paused_at: string
+          resumed_at: string | null
+          seq: number
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          dm_ids: string[]
+          encounter_id: string
+          owners: NonNullable<Json>
+          paused_at?: string
+          resumed_at?: string | null
+          seq: number
+        }
+        Update: {
+          campaign_id?: string
+          dm_ids?: string[]
+          encounter_id?: string
+          owners?: NonNullable<Json>
+          paused_at?: string
+          resumed_at?: string | null
+          seq?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_encounter_pauses_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_encounter_pauses_encounter_id_fkey"
+            columns: ["encounter_id"]
+            referencedRelation: "campaign_encounters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaign_encounters: {
         Row: {
           campaign_id: string
           ended_at: string | null
           id: string
           last_seq: number
+          paused_at: string | null
           started_at: string
           started_by: string | null
           status: string
@@ -417,6 +462,7 @@ export type Database = {
           ended_at?: string | null
           id?: string
           last_seq?: number
+          paused_at?: string | null
           started_at?: string
           started_by?: string | null
           status?: string
@@ -426,6 +472,7 @@ export type Database = {
           ended_at?: string | null
           id?: string
           last_seq?: number
+          paused_at?: string | null
           started_at?: string
           started_by?: string | null
           status?: string
@@ -3214,6 +3261,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      pause_encounter: { Args: { p_encounter_id: string }; Returns: undefined }
       record_character_trade: {
         Args: {
           p_campaign_id: string
@@ -3288,6 +3336,7 @@ export type Database = {
         Args: { p_character_id: string; p_grants: Json; p_sections: Json }
         Returns: number
       }
+      resume_encounter: { Args: { p_encounter_id: string }; Returns: undefined }
       revise_character_trade: {
         Args: { p_distribution_id: string; p_entries: Json; p_trade_id: string }
         Returns: string

@@ -28,6 +28,7 @@ const LINE_ICONS: Record<Exclude<LineSymbol, keyof typeof LOG_ICONS>, IconName> 
   death: 'skull',
   chase: 'footprints',
   info: 'info',
+  resume: 'circle-play',
 };
 
 const iconOf = (symbol: LineSymbol): IconName => (symbol in LOG_ICONS ? LOG_ICONS[symbol as keyof typeof LOG_ICONS] : LINE_ICONS[symbol as keyof typeof LINE_ICONS]);

@@ -6,7 +6,7 @@
  * content; running encounters are encrypted events. Everything is
  * decrypted in the browser.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import Icon from '../base/Icon';
 import IdentityGate from '../identity/IdentityGate';
@@ -44,7 +44,7 @@ import {
   type OpenEncounter,
   type SourceOption,
 } from '../../lib/encounters/sources';
-import { appendEvents, EventCheckError, launchEncounter, loadRunningEncounter, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
+import { appendEvents, EventCheckError, encounterErrorText, launchEncounter, loadRunningEncounter, pauseEncounter, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { buildLaunch, rewardPlan } from '../../lib/encounters/launch';
 import { computeReward, factsKey, opponentGroups, opponentsXp, rewardXp } from '../../lib/encounters/reward';
 import { difficultyOf, partyBudget, type Difficulty } from '../../lib/encounters/difficulty';
@@ -74,6 +74,10 @@ import ParticipantPicker from './ParticipantPicker';
 import { useNpcBooking } from './useNpcBooking';
 import FightHistory from './FightHistory';
 import RecentFights from './RecentFights';
+import ActionMenu from '../base/ActionMenu';
+import PausedFights from './PausedFights';
+import PauseDialog from './PauseDialog';
+import { usePausedFights, type OpenPausedFight } from './usePausedFights';
 import { useFightHistory, useReportWriter } from './useFightReports';
 
 interface EncountersAppProps {
@@ -205,17 +209,25 @@ function useOwnPlay() {
   return [plays, report, blocked] as const;
 }
 
-/** Links the reader's own characters in the running encounter to their play state */
-function OwnCharacterLinks({ props, identity, dictionary, sheets, loaded, onPlay }: { props: EncountersAppProps; identity: Identity; dictionary: TranslationDictionary; sheets: ReadonlyMap<string, DerivedSheet>; loaded: LoadedEncounter | null; onPlay: (characterId: string, play: OwnPlay | null, blocked?: PlayBlock) => void }) {
+/** Links the reader's own characters in the running and paused encounters to their play state */
+function OwnCharacterLinks({ props, identity, dictionary, sheets, loaded, paused, onPlay }: { props: EncountersAppProps; identity: Identity; dictionary: TranslationDictionary; sheets: ReadonlyMap<string, DerivedSheet>; loaded: LoadedEncounter | null; paused: readonly OpenPausedFight[] | null; onPlay: (characterId: string, play: OwnPlay | null, blocked?: PlayBlock) => void }) {
   const present = useMemo(
-    () => (loaded?.encounter ? new Set(deriveState(loaded.events, loaded.authority).combatants.flatMap((item) => (item.characterId ? [item.characterId] : []))) : new Set<string>()),
-    [loaded],
+    () =>
+      new Set(
+        [...(loaded?.encounter ? [loaded] : []), ...(paused ?? []).flatMap((fight) => (fight.loaded ? [fight.loaded] : []))].flatMap((fight) =>
+          deriveState(fight.events, fight.authority).combatants.flatMap((item) => (item.characterId ? [item.characterId] : [])),
+        ),
+      ),
+    [loaded, paused],
   );
+  // A link stays for the page's life: opened again, it would start from the play state the page was loaded with
+  const linked = useRef(new Set<string>());
+  for (const id of present) linked.current.add(id);
   return (
     <>
       {props.ownRecords.map((record) => {
         const derived = sheets.get(record.id);
-        return derived && present.has(record.id) ? <CharacterLink key={record.id} campaignId={props.campaignId} record={record} derived={derived} identity={identity} dictionary={dictionary} onPlay={onPlay} /> : null;
+        return derived && linked.current.has(record.id) ? <CharacterLink key={record.id} campaignId={props.campaignId} record={record} derived={derived} identity={identity} dictionary={dictionary} onPlay={onPlay} /> : null;
       })}
     </>
   );
@@ -247,14 +259,32 @@ function useRunningEncounter(campaignId: string, identity: Identity) {
   return { loaded, failed, reload };
 }
 
-/** List page while a fight runs: the way to it (S1) */
-function RunningBanner({ t, title, href }: { t: TranslationDictionary['encounters']; title: string; href: string }) {
+/** List page while a fight runs: the way to it (S1), and Pause in its menu (plan 20261221_plan_next_stage/02, phase 4) */
+function RunningBanner({ dictionary, campaignId, encounterId, state, href, onChanged }: { dictionary: TranslationDictionary; campaignId: string; encounterId: string; state: EncounterState; href: string; onChanged: () => void }) {
+  const t = dictionary.encounters;
+  const title = state.title || t.run.untitled;
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const pause = async () => {
+    setBusy(true);
+    try {
+      await pauseEncounter(campaignId, encounterId);
+      showToast(t.pause.done);
+      setAsking(false);
+    } catch (err) {
+      console.error('[encounters] Pausing failed:', err);
+      showToast(encounterErrorText(err, t.pause.failed), 'danger');
+    } finally {
+      setBusy(false);
+      onChanged();
+    }
+  };
   return (
     <section className="flex flex-wrap items-center gap-3 rounded-xl border border-line-accent bg-surface-hover px-4 py-3" aria-labelledby="fight-running">
       <Icon name="swords" className="text-accent" />
       <div className="min-w-0 flex-1">
         <p id="fight-running" className="text-sm font-semibold text-fg">
-          {formatMessage(t.stage.running, { title: title || t.run.untitled })}
+          {formatMessage(t.stage.running, { title })}
         </p>
         <p className="text-xs text-fg-secondary">{t.stage.runningHint}</p>
       </div>
@@ -262,6 +292,8 @@ function RunningBanner({ t, title, href }: { t: TranslationDictionary['encounter
         <Icon name="chevron-right" />
         {t.stage.join}
       </a>
+      <ActionMenu label={formatMessage(t.pause.menu, { title })} busy={busy} items={[{ id: 'pause', label: t.pause.action, icon: 'circle-pause', onSelect: () => setAsking(true) }]} />
+      <PauseDialog open={asking} state={state} dictionary={dictionary} busy={busy} onClose={() => setAsking(false)} onPause={() => void pause()} />
     </section>
   );
 }
@@ -310,6 +342,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   );
   const { graph, reload: reloadGraph } = useWorldGraph(props.campaignId, keys, identity, props.lang);
   const running = useRunningEncounter(props.campaignId, identity);
+  const paused = usePausedFights(props.campaignId, identity, running.loaded);
   // Items and stages for the loot step and for the loot of a won fight
   const lootContext = useLootContext(props.campaignId, editing || running.loaded?.encounter ? keys : null, identity, props.sources, dictionary, props.lang);
   useNpcBooking({ campaignId: props.campaignId, identity, keys, loaded: running.loaded, sources: props.sources, enabled: true });
@@ -685,6 +718,8 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   // The end screen of the encounter that ended last (G7)
   const finished = running.loaded?.encounter ? null : (running.loaded?.ended ?? null);
   const endMarks = useEndMarks(finished?.id ?? null);
+  // On the fight page a fight paused since then comes first
+  const outpaced = props.view === 'fight' && !!finished && (running.loaded?.paused ?? []).some((item) => Date.parse(item.pausedAt) > Date.parse(finished.endedAt));
   const finishedState = useMemo(() => (finished && running.loaded ? deriveState(running.loaded.events, running.loaded.authority) : null), [finished, running.loaded]);
   useReportWriter(props.campaignId, keys, identity, finished?.id ?? null, props.history !== 0);
   const [distributing, setDistributing] = useState(false);
@@ -699,149 +734,173 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
       .finally(() => setDistributing(false));
   };
 
-  if (failed || running.failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
-  if (!prepared || !sources || !keys || !running.loaded) return <Icon name="loader" className="animate-spin text-accent" />;
+  // The links stay mounted while a fight is paused, resumed or ends
+  const renderView = () => {
+    if (failed || running.failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
+    if (!prepared || !sources || !keys || !running.loaded) return <Icon name="loader" className="animate-spin text-accent" />;
 
-  const live = running.loaded.encounter ? { ...running.loaded, encounter: running.loaded.encounter } : null;
-  const summary = finished && finishedState && !endMarks.closed && (
-    <EncounterSummary
-      dictionary={dictionary}
-      lang={props.lang}
-      state={finishedState}
-      endedAt={finished.endedAt}
-      portraits={portraits}
-      onClose={() => endMarks.add('closed')}
-      onDistribute={() => distribute(finishedState)}
-      distributed={endMarks.distributed}
-      busy={distributing}
-    />
-  );
-  if (props.view === 'fight' && !live)
-    return (
-      <div className="space-y-6">
-        {summary}
-        <NoFight t={t} href={listHref(props.campaignBase)} />
-      </div>
-    );
-  const banner = live && props.view === 'list' ? <RunningBanner t={t} title={deriveState(live.events, live.authority).title} href={fightHref(props.campaignBase)} /> : null;
-  if (live && props.view === 'fight') {
-    const state = deriveState(live.events, live.authority);
-    // Characters and NPCs are single persons: once in the encounter, they can't be added again
-    const taken = new Set(
-      state.combatants.flatMap((item) => (item.characterId ? [sourceKey('pc', item.characterId)] : item.npcId ? [sourceKey('npc', item.npcId)] : [])),
-    );
-    return (
-      <>
-      <OwnCharacterLinks props={props} identity={identity} dictionary={dictionary} sheets={sheets} loaded={live} onPlay={reportPlay} />
-      <EncounterRun
-      lang={props.lang}
+    const live = running.loaded.encounter ? { ...running.loaded, encounter: running.loaded.encounter } : null;
+    const summary = finished && finishedState && !endMarks.closed && !outpaced && (
+      <EncounterSummary
         dictionary={dictionary}
+        lang={props.lang}
+        state={finishedState}
+        endedAt={finished.endedAt}
+        portraits={portraits}
+        onClose={() => endMarks.add('closed')}
+        onDistribute={() => distribute(finishedState)}
+        distributed={endMarks.distributed}
+        busy={distributing}
+      />
+    );
+    const pausedFights = (
+      <PausedFights
+        dictionary={dictionary}
+        lang={props.lang}
         campaignId={props.campaignId}
         userId={props.userId}
         isDm
-        keys={keys}
-        initiativeMods={initiativeMods}
-        pcAttacks={combat.attacks}
-        pcArmor={combat.armor}
-      pcSpeed={combat.speed}
-      pcSheets={sheets}
-      reactionSeconds={props.reactionSeconds}
-      hiddenRolls={hiddenRolls}
-      onHiddenRolls={(on) => void changeHiddenRolls(on)}
-        pcSaves={combat.saves}
-        pcSpells={combat.spells}
-        pcFeatures={combat.features}
-        pcChase={combat.chase}
-        ownPlay={ownPlay}
-        blockedPlay={blockedPlay}
+        fights={paused}
+        running={live !== null}
         portraits={portraits}
-        pictureFor={pictureFor}
-        loaded={live}
+        onResumed={() => (props.view === 'fight' ? running.reload() : window.location.assign(fightHref(props.campaignBase)))}
         onChanged={running.reload}
-        onLoot={(state, result) => {
-          addEndMark(live.encounter.id, 'distributed');
-          return prepareLoot(state, result);
-        }}
-        countXp={countXp}
-        addPanel={<ParticipantPicker t={t} ui={dictionary.ui} editionLabel={dictionary.srdEntry.edition51} options={options} taken={taken} onAdd={(option) => void addToRunning(option)} />}
       />
-      </>
     );
-  }
+    if (props.view === 'fight' && !live)
+      return (
+        <div className="space-y-6">
+          {pausedFights}
+          {summary}
+          {running.loaded.paused.length === 0 && <NoFight t={t} href={listHref(props.campaignBase)} />}
+        </div>
+      );
+    const banner = live && props.view === 'list' ? <RunningBanner dictionary={dictionary} campaignId={props.campaignId} encounterId={live.encounter.id} state={deriveState(live.events, live.authority)} href={fightHref(props.campaignBase)} onChanged={running.reload} /> : null;
+    if (live && props.view === 'fight') {
+      const state = deriveState(live.events, live.authority);
+      // Characters and NPCs are single persons: once in the encounter, they can't be added again
+      const taken = new Set(
+        state.combatants.flatMap((item) => (item.characterId ? [sourceKey('pc', item.characterId)] : item.npcId ? [sourceKey('npc', item.npcId)] : [])),
+      );
+      return (
+        <>
+        <EncounterRun
+        lang={props.lang}
+          dictionary={dictionary}
+          campaignId={props.campaignId}
+          userId={props.userId}
+          isDm
+          keys={keys}
+          initiativeMods={initiativeMods}
+          pcAttacks={combat.attacks}
+          pcArmor={combat.armor}
+        pcSpeed={combat.speed}
+        pcSheets={sheets}
+        reactionSeconds={props.reactionSeconds}
+        hiddenRolls={hiddenRolls}
+        onHiddenRolls={(on) => void changeHiddenRolls(on)}
+          pcSaves={combat.saves}
+          pcSpells={combat.spells}
+          pcFeatures={combat.features}
+          pcChase={combat.chase}
+          ownPlay={ownPlay}
+          blockedPlay={blockedPlay}
+          portraits={portraits}
+          pictureFor={pictureFor}
+          loaded={live}
+          onChanged={running.reload}
+          onLoot={(state, result) => {
+            addEndMark(live.encounter.id, 'distributed');
+            return prepareLoot(state, result);
+          }}
+          countXp={countXp}
+          addPanel={<ParticipantPicker t={t} ui={dictionary.ui} editionLabel={dictionary.srdEntry.edition51} options={options} taken={taken} onAdd={(option) => void addToRunning(option)} />}
+        />
+        </>
+      );
+    }
 
-  if (editing) {
-    const quick = 'quick' in editing;
-    const initial: EncounterPayload | null = quick
-      ? {
-          v: 1,
-          name: editing.pursuit ? t.quickPursuit : t.quickName,
-          ...(editing.pursuit ? { pursuit: DEFAULT_PURSUIT } : {}),
-          // Quick encounter: every player character of the campaign against what the DM picks
-          participants: [
-            ...(sources.characters ?? []).map((option) => ({ key: participantKey(), source: 'pc' as const, ref: option.ref, count: 1, side: 'players' as const })),
-            ...(editing.extra ? [editing.extra] : []),
-          ],
-        }
-      : editing.id
-        ? (prepared.find((item) => item.id === editing.id)?.payload ?? null)
-        : null;
+    if (editing) {
+      const quick = 'quick' in editing;
+      const initial: EncounterPayload | null = quick
+        ? {
+            v: 1,
+            name: editing.pursuit ? t.quickPursuit : t.quickName,
+            ...(editing.pursuit ? { pursuit: DEFAULT_PURSUIT } : {}),
+            // Quick encounter: every player character of the campaign against what the DM picks
+            participants: [
+              ...(sources.characters ?? []).map((option) => ({ key: participantKey(), source: 'pc' as const, ref: option.ref, count: 1, side: 'players' as const })),
+              ...(editing.extra ? [editing.extra] : []),
+            ],
+          }
+        : editing.id
+          ? (prepared.find((item) => item.id === editing.id)?.payload ?? null)
+          : null;
+      return (
+        <div className="space-y-6">
+        {banner}
+        <EncounterWizard
+          key={quick ? (editing.pursuit ? 'quick-pursuit' : 'quick') : (editing.id ?? 'new')}
+          dictionary={dictionary}
+          campaignId={props.campaignId}
+          mode={quick ? 'quick' : 'prepared'}
+          initial={initial}
+          editing={!quick && editing.id !== null}
+          options={options}
+          nameOf={nameOf}
+          partyMembers={partyMembers}
+          world={{ graph, create: worldCreate }}
+          details={details}
+          loot={lootContext}
+          defaultLootMode={lootDefault}
+          xpUsed={props.xpUsed}
+          levelsOf={levelsOf}
+          busy={busy}
+          cancelHref={window.location.pathname}
+          onSubmit={(payload, surprised) => void (quick ? start(payload, surprised) : save(payload))}
+        />
+        </div>
+      );
+    }
+
     return (
-      <div className="space-y-6">
+      <div className="space-y-8">
       {banner}
-      <EncounterWizard
-        key={quick ? (editing.pursuit ? 'quick-pursuit' : 'quick') : (editing.id ?? 'new')}
+      {pausedFights}
+      {summary}
+      <EncounterList
         dictionary={dictionary}
-        campaignId={props.campaignId}
-        mode={quick ? 'quick' : 'prepared'}
-        initial={initial}
-        editing={!quick && editing.id !== null}
-        options={options}
+        lang={props.lang}
+        prepared={prepared}
+        graph={graph}
         nameOf={nameOf}
         partyMembers={partyMembers}
-        world={{ graph, create: worldCreate }}
-        details={details}
-        loot={lootContext}
-        defaultLootMode={lootDefault}
-        xpUsed={props.xpUsed}
-        levelsOf={levelsOf}
+        starting={starting}
         busy={busy}
-        cancelHref={window.location.pathname}
-        onSubmit={(payload, surprised) => void (quick ? start(payload, surprised) : save(payload))}
+        fightRunning={live !== null}
+        onQuick={() => setEditing({ quick: true })}
+        onQuickPursuit={() => setEditing({ quick: true, pursuit: true })}
+        onNew={() => setEditing({ id: null })}
+        onEdit={(id) => setEditing({ id })}
+        onDelete={remove}
+        onRemoveAi={async (id) => {
+          const stored = prepared?.find((item) => item.id === id);
+          if (!stored || !keys) return;
+          await savePreparedEncounter(props.campaignId, { ...stored.payload, ai: false }, stored, keys, identity);
+          reload();
+        }}
+        onStartOpen={(id) => setStarting(starting === id ? null : id)}
+        onStart={(item, surprised) => void start(item.payload, surprised, item.id)}
       />
+      <RecentFights dictionary={dictionary} lang={props.lang} campaignId={props.campaignId} keys={keys} identity={identity} portraits={portraits} historyHref={historyHref(props.campaignBase)} />
       </div>
     );
-  }
-
+  };
   return (
-    <div className="space-y-8">
-    {banner}
-    {summary}
-    <EncounterList
-      dictionary={dictionary}
-      lang={props.lang}
-      prepared={prepared}
-      graph={graph}
-      nameOf={nameOf}
-      partyMembers={partyMembers}
-      starting={starting}
-      busy={busy}
-      fightRunning={live !== null}
-      onQuick={() => setEditing({ quick: true })}
-      onQuickPursuit={() => setEditing({ quick: true, pursuit: true })}
-      onNew={() => setEditing({ id: null })}
-      onEdit={(id) => setEditing({ id })}
-      onDelete={remove}
-      onRemoveAi={async (id) => {
-        const stored = prepared?.find((item) => item.id === id);
-        if (!stored || !keys) return;
-        await savePreparedEncounter(props.campaignId, { ...stored.payload, ai: false }, stored, keys, identity);
-        reload();
-      }}
-      onStartOpen={(id) => setStarting(starting === id ? null : id)}
-      onStart={(item, surprised) => void start(item.payload, surprised, item.id)}
-    />
-    <RecentFights dictionary={dictionary} lang={props.lang} campaignId={props.campaignId} keys={keys} identity={identity} portraits={portraits} historyHref={historyHref(props.campaignBase)} />
-    </div>
+    <>
+      <OwnCharacterLinks props={props} identity={identity} dictionary={dictionary} sheets={sheets} loaded={running.loaded} paused={paused} onPlay={reportPlay} />
+      {renderView()}
+    </>
   );
 }
 
@@ -860,9 +919,12 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
   const [ownPlay, reportPlay, blockedPlay] = useOwnPlay();
   const combat = useSheetCombat(sheets, dictionary, props.lang, ownPlay);
   const portraits = useCharacterPortraits(props.records, keys);
+  const paused = usePausedFights(props.campaignId, identity, running.loaded);
   // The end screen of the encounter that ended last (G7)
   const finished = running.loaded?.encounter ? null : (running.loaded?.ended ?? null);
   const endMarks = useEndMarks(finished?.id ?? null);
+  // On the fight page a fight paused since then comes first
+  const outpaced = props.view === 'fight' && !!finished && (running.loaded?.paused ?? []).some((item) => Date.parse(item.pausedAt) > Date.parse(finished.endedAt));
   // Opponents still hidden when the fight ended stay unknown to players
   const finishedState = useMemo(
     () => (finished && running.loaded ? playerView(deriveState(running.loaded.events, running.loaded.authority), (type) => (type ? dictionary.encounters.run.unknownKinds[type] : dictionary.encounters.run.unknownCreature)) : null),
@@ -875,45 +937,66 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
     if (toFight) window.location.replace(fightHref(props.campaignBase));
   }, [toFight, props.campaignBase]);
 
-  if (running.failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
-  if (!running.loaded || !keys || toFight) return <Icon name="loader" className="animate-spin text-accent" />;
-  if (!running.loaded.encounter)
+  // The links stay mounted while a fight is paused, resumed or ends
+  const renderView = () => {
+    if (running.failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
+    if (!running.loaded || !keys || toFight) return <Icon name="loader" className="animate-spin text-accent" />;
+    if (!running.loaded.encounter)
+      return (
+        <div className="space-y-4">
+          <PausedFights
+            dictionary={dictionary}
+            lang={props.lang}
+            campaignId={props.campaignId}
+            userId={props.userId}
+            isDm={false}
+            fights={paused}
+            running={false}
+            portraits={portraits}
+            notice={props.view === 'fight'}
+            onResumed={running.reload}
+            onChanged={running.reload}
+          />
+          {finished && finishedState && !endMarks.closed && !outpaced && (
+            <EncounterSummary dictionary={dictionary} lang={props.lang} state={finishedState} endedAt={finished.endedAt} portraits={portraits} onClose={() => endMarks.add('closed')} />
+          )}
+          {running.loaded.paused.length > 0 ? null : props.view === 'fight' ? <NoFight t={t} href={null} /> : <p className="text-sm text-fg-muted">{t.playerWaiting}</p>}
+          {props.view === 'list' && <RecentFights dictionary={dictionary} lang={props.lang} campaignId={props.campaignId} keys={keys} identity={identity} portraits={portraits} historyHref={historyHref(props.campaignBase)} />}
+        </div>
+      );
     return (
-      <div className="space-y-4">
-        {finished && finishedState && !endMarks.closed && (
-          <EncounterSummary dictionary={dictionary} lang={props.lang} state={finishedState} endedAt={finished.endedAt} portraits={portraits} onClose={() => endMarks.add('closed')} />
-        )}
-        {props.view === 'fight' ? <NoFight t={t} href={null} /> : <p className="text-sm text-fg-muted">{t.playerWaiting}</p>}
-        {props.view === 'list' && <RecentFights dictionary={dictionary} lang={props.lang} campaignId={props.campaignId} keys={keys} identity={identity} portraits={portraits} historyHref={historyHref(props.campaignBase)} />}
-      </div>
+      <>
+      <EncounterRun
+        lang={props.lang}
+        dictionary={dictionary}
+        campaignId={props.campaignId}
+        userId={props.userId}
+        isDm={false}
+        keys={keys}
+        initiativeMods={initiativeMods}
+        pcAttacks={combat.attacks}
+        pcArmor={combat.armor}
+        pcSpeed={combat.speed}
+        pcSheets={sheets}
+        reactionSeconds={props.reactionSeconds}
+        hiddenRolls={hiddenRolls}
+        pcSaves={combat.saves}
+        pcSpells={combat.spells}
+        pcFeatures={combat.features}
+        pcChase={combat.chase}
+        ownPlay={ownPlay}
+        blockedPlay={blockedPlay}
+        portraits={portraits}
+        loaded={{ ...running.loaded, encounter: running.loaded.encounter }}
+        onChanged={running.reload}
+      />
+      </>
     );
+  };
   return (
     <>
-    <OwnCharacterLinks props={props} identity={identity} dictionary={dictionary} sheets={sheets} loaded={running.loaded} onPlay={reportPlay} />
-    <EncounterRun
-      lang={props.lang}
-      dictionary={dictionary}
-      campaignId={props.campaignId}
-      userId={props.userId}
-      isDm={false}
-      keys={keys}
-      initiativeMods={initiativeMods}
-      pcAttacks={combat.attacks}
-      pcArmor={combat.armor}
-      pcSpeed={combat.speed}
-      pcSheets={sheets}
-      reactionSeconds={props.reactionSeconds}
-      hiddenRolls={hiddenRolls}
-      pcSaves={combat.saves}
-      pcSpells={combat.spells}
-      pcFeatures={combat.features}
-      pcChase={combat.chase}
-      ownPlay={ownPlay}
-      blockedPlay={blockedPlay}
-      portraits={portraits}
-      loaded={{ ...running.loaded, encounter: running.loaded.encounter }}
-      onChanged={running.reload}
-    />
+      <OwnCharacterLinks props={props} identity={identity} dictionary={dictionary} sheets={sheets} loaded={running.loaded} paused={paused} onPlay={reportPlay} />
+      {renderView()}
     </>
   );
 }

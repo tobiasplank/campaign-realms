@@ -104,13 +104,13 @@ function applyOwn(state: CharacterPlayState, limits: PlayLimits, change: OwnChan
 }
 
 /**
- * The values after `start`, the effects after `from` that still count and
+ * The values after `start`, the effects that came to be after `from` and still count, and
  * the owner's changes, in order: an own change comes after every effect up
  * to its `after`
  */
 export function pcTrack(base: CharacterPlayState, limits: PlayLimits, start: TrackFields, from: number, effects: readonly PcEffect[], own: readonly OwnChange[]): TrackFields {
   let state = withTrackFields(base, start);
-  const counted = effects.filter((effect) => effect.seq > from && !effect.voided).sort((a, b) => a.seq - b.seq);
+  const counted = effects.filter((effect) => effect.born > from && !effect.voided).sort((a, b) => a.seq - b.seq);
   let next = 0;
   for (const effect of counted) {
     while (next < own.length && own[next].after < effect.seq) state = applyOwn(state, limits, own[next++]);

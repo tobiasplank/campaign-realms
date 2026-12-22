@@ -16,5 +16,6 @@
       "used": {"actions:smoke-burst": 1},
       "encounter": {"id": "00000000-0000-7000-8000-000000000071", "seq": 9}
     }
-  }
+  },
+  {"name": "a paused fight beside the one booked last", "value": {"version": 1, "kind": "statblock", "damage": 3, "tempHp": 0, "tempMax": 0, "encounter": {"id": "00000000-0000-7000-8000-000000000071", "seq": 9}, "fights": [{"id": "00000000-0000-7000-8000-000000000072", "seq": 31}]}}
 ]

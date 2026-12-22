@@ -700,7 +700,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   if (!showAttention && !showSince && !showReadiness) return null;
 
   return (
-    <div className="mb-6 grid gap-6">
+    <div className="mb-6 grid grid-cols-1 gap-6">
       {/* Shown only while something is open (or loading it failed) */}
       {showAttention && (
       <Zone drawing={1} icon="bell" title={t.attention.heading} count={total}>

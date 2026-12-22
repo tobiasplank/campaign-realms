@@ -1,0 +1,35 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "encounters",
+  "title": {
+    "en": "Pause fights",
+    "de": "Kämpfe pausieren"
+  },
+  "points": [
+    {
+      "en": "Dungeon Masters pause a fight and resume it later, even in another session",
+      "de": "DMs pausieren einen Kampf und setzen ihn später fort, auch in einer anderen Session"
+    },
+    {
+      "en": "Turn, conditions and notes stay as they are",
+      "de": "Zug, Zustände und Notizen bleiben, wie sie sind"
+    },
+    {
+      "en": "Heal and rest in between: the fight takes over the new hit points",
+      "de": "Dazwischen heilen und rasten: Der Kampf übernimmt die neuen Trefferpunkte"
+    },
+    {
+      "en": "Ending a session offers to pause the running fight",
+      "de": "Beim Beenden der Session lässt sich der laufende Kampf gleich pausieren"
+    }
+  ],
+  "image": {
+    "en": "/releases/20261222-pause-fights/pause-en.webp",
+    "de": "/releases/20261222-pause-fights/pause-de.webp"
+  },
+  "alt": {
+    "en": "Encounters page with a paused fight, its characters and the button Resume",
+    "de": "Encounter-Seite mit einem pausierten Kampf, seinen Charakteren und der Schaltfläche „Fortsetzen“"
+  }
+}

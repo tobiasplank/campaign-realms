@@ -1,0 +1,20 @@
+{
+  "parts": {
+    "encounters": "major",
+    "dashboard": "minor",
+    "character-sheet": "patch",
+    "logs": "patch",
+    "streams": "patch",
+    "assistant": "patch",
+    "encryption": "patch",
+    "players": "none",
+    "content": "none",
+    "design-system": "none"
+  },
+  "summary": "Pause a fight and go on with it in a later session, without counting damage twice",
+  "note": "20261222-pause-fights",
+  "minClient": true,
+  "rollback": false,
+  "rollbackReason": "Older releases can't read play states that remember paused fights and don't know the status paused",
+  "reason": "Only shared key loading and error texts behind the paused fights changed there; the design system only holds the screenshots of the release note"
+}

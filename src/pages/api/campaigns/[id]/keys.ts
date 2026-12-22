@@ -4,6 +4,8 @@
  * GET     key state for the caller: current versions and key checks, the
  *         caller's own wrapped copies and the members still waiting for a
  *         key the caller holds.
+ *         ?older=1  the caller's own copies of earlier versions instead, to
+ *         read what a paused fight holds from before a key change.
  * POST    { action: 'rotate', keyKind, fromVersion, keyCheck, wrappedKey, dmPublicKeys?, rewrapped?, rewrappedContent? }
  *         creates version 1 (new campaign) or the next version with every
  *         campaign grant of that kind re-wrapped (rotation): character grants
@@ -37,6 +39,8 @@ const MAX_BODY_BYTES = 2_400_000;
 const MAX_KEYS_PER_REQUEST = 50;
 const MAX_REWRAPPED_GRANTS = 600;
 const KEY_CHECK_BYTES = 32;
+/** Earlier versions sent at once, the latest first */
+const OLDER_KEYS_MAX = 200;
 
 const fail = (key: string, status: number, locale: Locale): Response =>
   json({ success: false, error: translate(locale, `campaignKeys.errors.${key}`) }, status);
@@ -92,6 +96,20 @@ export const GET: APIRoute = async (context) => {
   if (!campaign || !member) return fail('notFound', 404, locale);
 
   const role = toCampaignRole(member.role);
+  if (context.url.searchParams.has('older')) {
+    const { data: rows, error } = await supabase.from('campaign_keys').select('key_kind, key_version, wrapped_key').eq('campaign_id', campaignId).eq('user_id', userId).order('key_version', { ascending: false }).limit(OLDER_KEYS_MAX);
+    if (error) {
+      console.error('[campaign-keys] Older keys failed:', errorCode(error));
+      return fail('loadFailed', 500, locale);
+    }
+    const current = { campaign: campaign.campaign_key_version, dm: campaign.dm_key_version };
+    const older = (rows ?? []).flatMap((row) => {
+      const kind = toCampaignKeyKind(row.key_kind);
+      const wrappedKey = byteaToBase64(row.wrapped_key);
+      return kind && wrappedKey && row.key_version < current[kind] && (kind === 'campaign' || isCampaignDm(role)) ? [{ keyKind: kind, keyVersion: row.key_version, wrappedKey }] : [];
+    });
+    return json({ success: true, older });
+  }
   const [{ data: ownRows }, { data: recipientRows, error: recipientError }] = await Promise.all([
     supabase
       .from('campaign_keys')
