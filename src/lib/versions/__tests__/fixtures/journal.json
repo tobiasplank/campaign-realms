@@ -1,0 +1,33 @@
+[
+  {
+    "name": "first shape",
+    "value": {
+      "v": 1,
+      "type": "entry",
+      "title": "The river",
+      "text": "We crossed the river.",
+      "author": {"kind": "player"},
+      "sessionId": null,
+      "inGameDate": "",
+      "assignedUserId": null,
+      "assignedCharacterId": null
+    }
+  },
+  {
+    "name": "every field",
+    "value": {
+      "v": 1,
+      "type": "session",
+      "title": "Session 3",
+      "text": "We met @[world:00000000-0000-7000-8000-0000000000d1] and @[veil:00000000-0000-7000-8000-000000000031].",
+      "author": {"kind": "character", "characterId": "00000000-0000-7000-8000-0000000000c1"},
+      "sessionId": "00000000-0000-7000-8000-000000000072",
+      "inGameDate": "12 Thaw 1204",
+      "assignedUserId": "00000000-0000-7000-8000-000000000091",
+      "assignedCharacterId": "00000000-0000-7000-8000-0000000000c1",
+      "placeId": "00000000-0000-7000-8000-0000000000b1",
+      "veils": {"00000000-0000-7000-8000-000000000031": "A name"},
+      "ai": "assisted"
+    }
+  }
+]

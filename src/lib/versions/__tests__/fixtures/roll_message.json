@@ -1,0 +1,52 @@
+[
+  {
+    "name": "ability scores",
+    "value": {"v": 1, "characterName": "Mira", "occasion": {"kind": "ability-scores"}, "formula": "4d6", "groups": [[6, 5, 4, 1], [3, 3, 2, 2]]}
+  },
+  {
+    "name": "starting hit points",
+    "value": {"v": 1, "characterName": "Mira", "occasion": {"kind": "starting-hit-points", "level": 3}, "formula": "1d10", "groups": [[7], [4]]}
+  },
+  {
+    "name": "hit points",
+    "value": {"v": 1, "characterName": "Mira", "occasion": {"kind": "hit-points", "level": 4}, "formula": "1d10", "groups": [[8]]}
+  },
+  {
+    "name": "roll of the sheet",
+    "value": {
+      "v": 1,
+      "characterName": "Mira",
+      "occasion": {"kind": "sheet", "roll": "skill", "label": "Stealth"},
+      "formula": "1d20+4",
+      "groups": [[20, 7]],
+      "modifier": 4,
+      "total": 24,
+      "mode": "advantage",
+      "natural": "critical"
+    }
+  },
+  {
+    "name": "cast",
+    "value": {"v": 1, "characterName": "Mira", "occasion": {"kind": "cast", "spell": "Bless", "level": 1}, "formula": "", "groups": []}
+  },
+  {
+    "name": "cast that repairs",
+    "value": {
+      "v": 1,
+      "characterName": "Mira",
+      "occasion": {"kind": "cast", "spell": "Mending", "level": 0, "repair": {"character": "Tam", "item": "Oar"}},
+      "formula": "",
+      "groups": []
+    }
+  },
+  {
+    "name": "repair offered by somebody else",
+    "value": {
+      "v": 1,
+      "characterName": "Mira",
+      "occasion": {"kind": "cast", "spell": "Mending", "level": 0, "repair": {"character": "Tam", "item": "Oar", "caster": "Mira"}},
+      "formula": "",
+      "groups": []
+    }
+  }
+]

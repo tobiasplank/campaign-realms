@@ -1,0 +1,77 @@
+[
+  {
+    "name": "empty draft",
+    "value": {
+      "version": 1,
+      "build": {
+        "version": 1,
+        "level": 1,
+        "class": null,
+        "background": null,
+        "species": null,
+        "abilities": null,
+        "backgroundBonus": {},
+        "choices": {},
+        "hitPoints": {"method": "average", "rolls": []},
+        "alignment": null,
+        "purchases": []
+      },
+      "notes": ""
+    }
+  },
+  {
+    "name": "first shape",
+    "value": {
+      "version": 1,
+      "build": {
+        "version": 1,
+        "level": 1,
+        "class": "srd:class:fighter",
+        "background": "srd:background:soldier",
+        "species": "srd:species:human",
+        "abilities": {"method": "standard-array", "base": {"str": 15, "dex": 14, "con": 13, "int": 8, "wis": 10, "cha": 12}},
+        "backgroundBonus": {"str": 2, "con": 1},
+        "choices": {"class.skills": ["athletics", "perception"]},
+        "hitPoints": {"method": "average", "rolls": []},
+        "alignment": "neutral-good",
+        "purchases": [{"item": "srd:item:torch", "quantity": 5}]
+      },
+      "notes": "Owes the guild a favour.\nCarries a torn map."
+    }
+  },
+  {
+    "name": "every field",
+    "value": {
+      "version": 1,
+      "build": {
+        "version": 1,
+        "level": 3,
+        "class": "campaign:00000000-0000-7000-8000-0000000000e3@2",
+        "background": "srd:background:soldier",
+        "species": "srd:species:human",
+        "abilities": {
+          "method": "rolled",
+          "base": {"str": 15, "dex": 14, "con": 13, "int": 8, "wis": 10, "cha": 12},
+          "rolls": [[6, 5, 4, 1], [6, 4, 4, 2], [5, 4, 4, 3], [4, 2, 2, 1], [4, 3, 3, 1], [5, 4, 3, 2]]
+        },
+        "backgroundBonus": {"str": 2, "con": 1},
+        "choices": {
+          "class.skills": ["athletics"],
+          "class.feature.ability-score-improvement@4.increase": ["str", "str"],
+          "background.feat": ["former:00000000-0000-7000-8000-0000000000e4"]
+        },
+        "hitPoints": {"method": "rolled", "rolls": [7, 5]},
+        "alignment": "neutral-good",
+        "purchases": [{"item": "srd:item:torch", "quantity": 5}],
+        "multiclass": [{"class": "srd:class:rogue", "level": 1}],
+        "levelOrder": ["campaign:00000000-0000-7000-8000-0000000000e3@2", "srd:class:rogue"]
+      },
+      "notes": "",
+      "references": {
+        "00000000-0000-7000-8000-0000000000e4": {"kind": "feat", "name": {"en": "Lantern Bearer", "de": "Laternenträger"}},
+        "00000000-0000-7000-8000-0000000000e5": {"kind": "class", "name": {"en": "Warden"}, "contentId": "00000000-0000-7000-8000-0000000000e3"}
+      },
+      "companions": [{"id": "k1", "creature": "srd:monster:mule", "name": "Biscuit"}]
+    }
+  }
+]

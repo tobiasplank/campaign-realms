@@ -1,0 +1,23 @@
+[
+  {"name": "change, first shape", "value": {"kind": "change", "patch": {"damage": 3, "exhaustion": null}, "at": 1797724800000}},
+  {
+    "name": "change of map entries",
+    "value": {"kind": "change", "patch": {}, "merge": {"spentUses": {"second-wind": 1}, "wear": {"srd:item:longsword|good": null}}, "at": 1797724800000}
+  },
+  {
+    "name": "roll, first shape",
+    "value": {"kind": "roll", "roll": {"type": "d20", "kind": "skill", "label": "Stealth", "modifier": 4}, "at": 1797724800000}
+  },
+  {
+    "name": "saving throw",
+    "value": {"kind": "roll", "roll": {"type": "d20", "kind": "save", "label": "Constitution", "modifier": 2, "ability": "con"}, "at": 1797724800000}
+  },
+  {
+    "name": "formula with everything",
+    "value": {
+      "kind": "roll",
+      "roll": {"type": "formula", "kind": "dice", "label": "Healing", "formula": "2d4+2", "critical": true, "percent": 50, "then": "heal"},
+      "at": 1797724800000
+    }
+  }
+]

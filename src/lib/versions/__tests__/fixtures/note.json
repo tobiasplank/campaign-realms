@@ -1,0 +1,15 @@
+[
+  {
+    "name": "first shape",
+    "value": {"v": 1, "lineageId": "00000000-0000-7000-8000-00000000090b", "name": {"en": "Rumours"}, "body": {"en": "Somebody lights the old lanterns."}}
+  },
+  {
+    "name": "in two languages",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-00000000090b",
+      "name": {"en": "Rumours", "de": "Gerüchte"},
+      "body": {"en": "Lanterns.", "de": "Laternen."}
+    }
+  }
+]

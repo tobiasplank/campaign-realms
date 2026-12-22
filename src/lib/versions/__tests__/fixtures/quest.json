@@ -1,0 +1,106 @@
+[
+  {
+    "name": "first shape",
+    "value": {
+      "v": 1,
+      "title": "The silent mill",
+      "summary": "Nobody has seen the miller for days.",
+      "text": "Find out what happened at the mill.",
+      "status": "active",
+      "origin": {"worldId": null, "text": "Notice at the well"},
+      "contractors": {"parties": ["00000000-0000-7000-8000-0000000000a1"], "characters": []},
+      "involved": [{"ref": null, "name": "Old Tam", "role": "support"}],
+      "objectives": [{"id": "00000000-0000-7000-8000-000000000011", "text": "Reach the mill", "state": "open"}],
+      "reward": {"xp": 0, "coins": {}, "items": [], "text": ""},
+      "deadline": null
+    }
+  },
+  {
+    "name": "reward coins from before the campaign currencies",
+    "value": {
+      "v": 1,
+      "title": "The silent mill",
+      "summary": "Nobody has seen the miller for days.",
+      "text": "Find out what happened at the mill.",
+      "status": "active",
+      "origin": {"worldId": null, "text": "Notice at the well"},
+      "contractors": {"parties": ["00000000-0000-7000-8000-0000000000a1"], "characters": []},
+      "involved": [{"ref": null, "name": "Old Tam", "role": "support"}],
+      "objectives": [{"id": "00000000-0000-7000-8000-000000000011", "text": "Reach the mill", "state": "open"}],
+      "reward": {"xp": 0, "coins": {"gp": 50, "sp": 5}, "items": [], "text": ""},
+      "deadline": null
+    },
+    "reads": {"reward": {"coins": {"srd:gp": 50, "srd:sp": 5}}}
+  },
+  {
+    "name": "every field",
+    "value": {
+      "v": 1,
+      "title": "The silent mill",
+      "summary": "Nobody has seen the miller for days.",
+      "text": "Find out what happened at the mill.",
+      "status": "offered",
+      "origin": {"worldId": "00000000-0000-7000-8000-0000000000b2", "text": ""},
+      "contractors": {"parties": ["00000000-0000-7000-8000-0000000000a1"], "characters": []},
+      "involved": [
+        {"ref": "world:00000000-0000-7000-8000-0000000000d1", "name": "", "role": "rival"},
+        {"ref": "party:00000000-0000-7000-8000-0000000000a1", "name": "", "role": "support"}
+      ],
+      "objectives": [
+        {
+          "id": "00000000-0000-7000-8000-000000000011",
+          "text": "Reach the mill",
+          "state": "done",
+          "reward": {"xp": 50, "coins": {}, "items": [], "text": ""}
+        },
+        {"id": "00000000-0000-7000-8000-000000000012", "text": "Free the miller", "state": "failed"}
+      ],
+      "reward": {
+        "xp": 200,
+        "coins": {"srd:gp": 50, "00000000-0000-7000-8000-000000000021:crown": 2},
+        "share": "each",
+        "items": [{"ref": "srd:item:dagger", "quantity": 1}, {"ref": "campaign:00000000-0000-7000-8000-0000000000e2@3", "quantity": 1, "condition": "worn"}],
+        "text": "A favour of the guild"
+      },
+      "deadline": {"year": 1204, "month": 3, "day": 12},
+      "audience": "c:00000000-0000-7000-8000-0000000000c1 p:00000000-0000-7000-8000-0000000000a1",
+      "kind": "single",
+      "category": "side",
+      "share": "selected",
+      "veil": {"hint": "Something about the mill"},
+      "veils": {"00000000-0000-7000-8000-000000000031": "A name"},
+      "advance": {"xp": 0, "coins": {"srd:gp": 10}, "items": [], "text": ""},
+      "ai": "translated",
+      "paper": "letter",
+      "image": {
+        "source": "upload",
+        "path": "00000000-0000-7000-8000-000000000001/00000000-0000-7000-8000-000000000002.bin",
+        "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        "ink": true
+      },
+      "board": "00000000-0000-7000-8000-000000000041",
+      "place": "c:00000000-0000-7000-8000-0000000000c1"
+    }
+  },
+  {
+    "name": "drawing of an NPC, no board",
+    "value": {
+      "v": 1,
+      "title": "The silent mill",
+      "summary": "Nobody has seen the miller for days.",
+      "text": "Find out what happened at the mill.",
+      "status": "active",
+      "origin": {"worldId": null, "text": "Notice at the well"},
+      "contractors": {"parties": ["00000000-0000-7000-8000-0000000000a1"], "characters": []},
+      "involved": [{"ref": null, "name": "Old Tam", "role": "support"}],
+      "objectives": [{"id": "00000000-0000-7000-8000-000000000011", "text": "Reach the mill", "state": "open"}],
+      "reward": {"xp": 0, "coins": {}, "items": [], "text": ""},
+      "deadline": null,
+      "image": {"source": "npc", "npcId": "00000000-0000-7000-8000-0000000000d1", "ink": false},
+      "share": "party",
+      "paper": "notice",
+      "ai": true
+    },
+    "reads": {"image": {"source": "npc", "npcId": "00000000-0000-7000-8000-0000000000d1", "ink": false}, "ai": "generated"}
+  }
+]

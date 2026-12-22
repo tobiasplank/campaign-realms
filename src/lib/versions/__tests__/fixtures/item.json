@@ -1,0 +1,101 @@
+[
+  {
+    "name": "first shape",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-000000000907",
+      "name": {"en": "Whistle of reed"},
+      "description": {"en": "It is hard to hear."},
+      "data": {}
+    }
+  },
+  {
+    "name": "magic weapon with spells and charges",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-000000000907",
+      "name": {"en": "Lantern Spear"},
+      "description": {"en": "Its tip glows."},
+      "data": {
+        "cost": 50000,
+        "weight": 3,
+        "groups": ["simple-weapon"],
+        "weapon": {
+          "category": "simple",
+          "range": "melee",
+          "damage": {"dice": "1d6", "type": "piercing"},
+          "properties": ["thrown", "versatile"],
+          "versatileDice": "1d8",
+          "distance": [20, 60],
+          "mastery": "sap"
+        },
+        "base": "spear",
+        "bonus": {"weapon": 1},
+        "durability": {"uses": 40, "indestructible": false, "material": "wood"},
+        "spells": [{"spell": "light", "atWill": true}, {"spell": "daylight", "charges": 2, "level": 3}],
+        "spellSaveDc": 14,
+        "charges": {"max": 5, "recharge": "long", "regain": "1d4+1"},
+        "magic": {"rarity": "rare", "attunement": true, "attunementNote": {"en": "by a Warden"}, "kind": "weapon", "type": {"en": "Weapon (Spear)"}},
+        "use": {"category": "weapon", "slots": ["mainHand", "offHand"]}
+      },
+      "ai": "assisted"
+    }
+  },
+  {
+    "name": "armor of the SRD 5.1, tool and bundle",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-000000000907",
+      "name": {"en": "Reed Mail"},
+      "description": {"en": "Woven."},
+      "data": {
+        "edition": "5.1",
+        "armor": {"training": "light", "baseArmorClass": 12, "dexterity": "full", "strength": 10, "stealthDisadvantage": false},
+        "tool": {"ability": "dex"},
+        "bundle": {"quantity": 20, "storage": "quiver"},
+        "contents": [{"item": "torch", "quantity": 2}]
+      }
+    }
+  },
+  {
+    "name": "consumable, light, container, food, liquid and length",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-000000000907",
+      "name": {"en": "Traveller's Bundle"},
+      "description": {"en": "A bit of everything."},
+      "data": {
+        "use": {
+          "category": "consumable",
+          "consume": {"verb": "drink", "heal": "2d4+2", "doses": "1d4+1", "cures": ["poisoned"]},
+          "light": {"hours": 6, "fuel": "srd:item:oil"},
+          "fuelFor": ["srd:item:lamp"],
+          "container": {"capacity": 30},
+          "nourish": {"food": 1, "water": 0.5},
+          "liquid": {"capacity": 4, "contains": 1},
+          "length": 50
+        }
+      }
+    }
+  },
+  {
+    "name": "use without a category",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-000000000907",
+      "name": {"en": "Silk Cord"},
+      "description": {"en": "Thin."},
+      "data": {"use": {"length": 50}}
+    }
+  },
+  {
+    "name": "repair material",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-000000000907",
+      "name": {"en": "Willow Splints"},
+      "description": {"en": "For shafts."},
+      "data": {"repairs": {"material": "wood", "grade": "plain", "points": 10}}
+    }
+  }
+]

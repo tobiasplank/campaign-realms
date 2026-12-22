@@ -1,0 +1,14 @@
+[
+  {"name": "first shape", "value": {"v": 1}},
+  {
+    "name": "every field",
+    "value": {
+      "v": 1,
+      "character": "Mira",
+      "level": {"from": 2, "to": 3},
+      "changes": [{"slot": "class.skills", "added": ["Stealth"], "removed": []}],
+      "companions": {"from": 0, "to": 1},
+      "issues": ["Too many skills"]
+    }
+  }
+]

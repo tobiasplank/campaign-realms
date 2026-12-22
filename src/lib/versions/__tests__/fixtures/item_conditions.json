@@ -1,0 +1,52 @@
+[
+  {
+    "name": "first shape",
+    "value": {
+      "v": 1,
+      "mode": "standard",
+      "stages": [
+        {"id": "good", "value": 50, "armor": 0, "weapon": 0, "unusable": false},
+        {"id": "broken", "value": 10, "armor": 100, "weapon": 100, "unusable": true}
+      ],
+      "weaponPenalty": true,
+      "wear": "manual"
+    }
+  },
+  {
+    "name": "repair rules from before the material rule",
+    "value": {
+      "v": 1,
+      "mode": "off",
+      "stages": [
+        {"id": "good", "value": 50, "armor": 0, "weapon": 0, "unusable": false},
+        {"id": "broken", "value": 10, "armor": 0, "weapon": 0, "unusable": true}
+      ],
+      "weaponPenalty": false,
+      "wear": "manual",
+      "repair": {"tools": true, "spells": true, "rest": "long", "costPercent": 10}
+    }
+  },
+  {
+    "name": "every field",
+    "value": {
+      "v": 1,
+      "mode": "custom",
+      "stages": [
+        {
+          "id": "shiny",
+          "value": 100,
+          "armor": 0,
+          "weapon": 0,
+          "unusable": false,
+          "name": "Shiny",
+          "bonus": {"damage": {"mundane": 1, "rare": 2}, "armor": {"legendary": 1}}
+        },
+        {"id": "dull", "value": 40, "armor": 0, "weapon": 0, "unusable": false, "name": "Dull"}
+      ],
+      "quality": [{"id": "masterwork", "value": 150, "armor": 0, "weapon": 0, "unusable": false, "bonus": {"damage": {"mundane": 1}}}],
+      "weaponPenalty": true,
+      "wear": "automatic",
+      "repair": {"tools": true, "spells": false, "rest": "short", "costPercent": 20, "materials": true}
+    }
+  }
+]

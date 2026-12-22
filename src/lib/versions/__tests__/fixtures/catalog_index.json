@@ -1,0 +1,59 @@
+[
+  {
+    "name": "before hash schemes, commoners still called NPCs",
+    "value": {
+      "v": 1,
+      "entries": [
+        {
+          "contentId": "00000000-0000-7000-8000-0000000000e1",
+          "campaignId": "00000000-0000-7000-8000-0000000000a0",
+          "kind": "npc",
+          "lineageId": "00000000-0000-7000-8000-000000000909",
+          "name": {"en": "Crypt Warden"},
+          "revision": 2,
+          "keyVersion": 1,
+          "hash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "readonly": false
+        }
+      ],
+      "collections": []
+    },
+    "reads": {
+      "hashScheme": 1,
+      "entries": [
+        {
+          "contentId": "00000000-0000-7000-8000-0000000000e1",
+          "campaignId": "00000000-0000-7000-8000-0000000000a0",
+          "kind": "commoner",
+          "lineageId": "00000000-0000-7000-8000-000000000909",
+          "name": {"en": "Crypt Warden"},
+          "revision": 2,
+          "keyVersion": 1,
+          "hash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "readonly": false
+        }
+      ]
+    }
+  },
+  {
+    "name": "with collections",
+    "value": {
+      "v": 1,
+      "hashScheme": 2,
+      "entries": [
+        {
+          "contentId": "00000000-0000-7000-8000-0000000000e1",
+          "campaignId": "00000000-0000-7000-8000-0000000000a0",
+          "kind": "creature",
+          "lineageId": "00000000-0000-7000-8000-000000000909",
+          "name": {"en": "Crypt Warden"},
+          "revision": 2,
+          "keyVersion": 1,
+          "hash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "readonly": false
+        }
+      ],
+      "collections": [{"id": "00000000-0000-7000-8000-000000000111", "name": "River creatures", "lineages": ["00000000-0000-7000-8000-000000000909"]}]
+    }
+  }
+]

@@ -1,0 +1,41 @@
+[
+  {
+    "name": "first shape",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-000000000902",
+      "name": {"en": "Order of the Ember"},
+      "description": {"en": ""},
+      "data": {
+        "class": "campaign:00000000-0000-7000-8000-0000000000e3@1",
+        "features": [{"key": "ember-step", "level": 3, "name": {"en": "Ember Step"}, "description": {"en": "Ember Step: invented text."}}]
+      }
+    }
+  },
+  {
+    "name": "every field",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-000000000902",
+      "name": {"en": "Order of the Ember"},
+      "description": {"en": "Carries a coal from the first hearth."},
+      "data": {
+        "class": "fighter",
+        "features": [
+          {
+            "key": "ember-step",
+            "level": 3,
+            "name": {"en": "Ember Step"},
+            "description": {"en": "Ember Step: invented text."},
+            "grants": [
+              {"type": "uses", "key": "ember-step", "name": {"en": "Ember Step"}, "amount": "proficiency", "recharge": "long"},
+              {"type": "choice", "key": "ember", "choose": "skill", "count": 1, "from": ["arcana", "history"]}
+            ]
+          }
+        ],
+        "restSwaps": [{"slot": "feature.ember-step.ember"}]
+      },
+      "ai": "generated"
+    }
+  }
+]

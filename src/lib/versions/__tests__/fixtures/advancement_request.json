@@ -1,0 +1,10 @@
+[
+  {
+    "name": "experience points",
+    "value": {"v": 1, "kind": "xp", "characterId": "00000000-0000-7000-8000-0000000000c1", "amount": 50, "reason": "Freed the miller"}
+  },
+  {
+    "name": "a level",
+    "value": {"v": 1, "kind": "level", "characterId": "00000000-0000-7000-8000-0000000000c1", "amount": 4, "reason": "End of the chapter"}
+  }
+]

@@ -1,0 +1,55 @@
+[
+  {
+    "name": "first shape",
+    "value": {
+      "v": 1,
+      "currencies": [
+        {
+          "id": "srd",
+          "name": null,
+          "coins": [
+            {"id": "cp", "name": null, "abbr": null, "value": 1, "icon": {"kind": "set", "name": "coins", "tone": "copper"}},
+            {"id": "gp", "name": null, "abbr": null, "value": 100, "icon": {"kind": "set", "name": "coins", "tone": "copper"}}
+          ],
+          "rate": {"copper": 1, "units": 1}
+        }
+      ]
+    }
+  },
+  {
+    "name": "every field",
+    "value": {
+      "v": 1,
+      "currencies": [
+        {
+          "id": "srd",
+          "name": null,
+          "coins": [
+            {"id": "cp", "name": null, "abbr": null, "value": 1, "icon": {"kind": "set", "name": "coins", "tone": "copper"}},
+            {"id": "ep", "name": null, "abbr": null, "value": 50, "icon": {"kind": "set", "name": "coins", "tone": "copper"}, "noChange": true},
+            {"id": "pp", "name": null, "abbr": null, "value": 1000, "icon": {"kind": "set", "name": "coins", "tone": "copper"}, "archived": true}
+          ],
+          "rate": {"copper": 1, "units": 1}
+        },
+        {
+          "id": "river",
+          "name": "River money",
+          "coins": [
+            {
+              "id": "shell",
+              "name": "Shell",
+              "abbr": "sh",
+              "value": 1,
+              "icon": {
+                "kind": "image",
+                "path": "00000000-0000-7000-8000-000000000001/00000000-0000-7000-8000-000000000002.bin",
+                "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+              }
+            }
+          ],
+          "rate": {"copper": 5, "units": 1}
+        }
+      ]
+    }
+  }
+]

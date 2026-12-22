@@ -1,0 +1,121 @@
+[
+  {
+    "name": "first shape",
+    "value": {
+      "v": 1,
+      "title": "Ambush at the mill",
+      "result": null,
+      "rounds": 2,
+      "xp": null,
+      "fighters": [{"pid": "a1", "name": "Goblin 1", "side": "enemies", "kind": "monster", "health": "defeated"}],
+      "lines": [
+        {
+          "seq": 7,
+          "pid": "b1",
+          "target": "a1",
+          "name": "Longsword",
+          "kind": "attack",
+          "natural": 14,
+          "total": 19,
+          "critical": false,
+          "outcome": "hit",
+          "applied": 8
+        }
+      ]
+    }
+  },
+  {
+    "name": "every field",
+    "value": {
+      "v": 1,
+      "title": "The flooded crypt",
+      "result": "victory",
+      "rounds": 5,
+      "xp": 450,
+      "escaped": true,
+      "fighters": [
+        {
+          "pid": "a1",
+          "name": "Goblin 1",
+          "side": "enemies",
+          "kind": "monster",
+          "health": "defeated",
+          "image": {"srd": "monster/goblin-warrior/00000000-0000-7000-8000-000000000003.webp", "crop": {"x": 0.1, "y": 0, "width": 0.5, "height": 0.5}}
+        },
+        {"pid": "a2", "name": "Restless bones", "side": "enemies", "kind": "monster", "health": "defeated", "image": {"art": "monster-undead"}},
+        {
+          "pid": "b1",
+          "name": "Mira",
+          "side": "players",
+          "kind": "pc",
+          "characterId": "00000000-0000-7000-8000-0000000000c1",
+          "health": "bloodied",
+          "pc": {"hp": 9, "hpMax": 24, "dying": false, "dead": false},
+          "gaveUp": true
+        },
+        {
+          "pid": "c1",
+          "name": "Old Tam",
+          "side": "allies",
+          "kind": "npc",
+          "health": "unhurt",
+          "image": {"portrait": {"path": "npc/tam.bin", "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}}
+        }
+      ],
+      "lines": [
+        {
+          "seq": 7,
+          "pid": "b1",
+          "target": "a1",
+          "name": "Longsword",
+          "kind": "attack",
+          "natural": 14,
+          "total": 19,
+          "critical": false,
+          "outcome": "hit",
+          "applied": 8
+        },
+        {
+          "seq": 9,
+          "pid": "c1",
+          "target": "b1",
+          "name": "Healing Word",
+          "kind": "effect",
+          "natural": 0,
+          "total": 0,
+          "critical": false,
+          "outcome": "hit",
+          "applied": 6,
+          "heals": true
+        },
+        {
+          "seq": 12,
+          "pid": "a2",
+          "target": "b1",
+          "name": "Grave chill",
+          "kind": "save",
+          "natural": 0,
+          "total": 0,
+          "critical": false,
+          "outcome": "half",
+          "applied": 3,
+          "save": {"ability": "con", "dc": 12, "total": 15}
+        },
+        {
+          "seq": 14,
+          "pid": "a2",
+          "target": "b1",
+          "name": "Grave chill",
+          "kind": "save",
+          "natural": 0,
+          "total": 0,
+          "critical": false,
+          "outcome": "pending",
+          "applied": 0,
+          "save": {"ability": "con", "dc": 12, "total": null}
+        }
+      ],
+      "acts": [{"seq": 10, "pid": "b1", "action": "dodge", "cost": "action"}, {"seq": 11, "pid": "c1", "action": "help", "target": "b1", "cost": "bonus"}]
+    }
+  }
+]

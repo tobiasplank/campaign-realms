@@ -1,0 +1,288 @@
+/**
+ * Every format members have stored encrypted (plan
+ * 20261221_plan_next_stage/01_versioning.md, section 7, phase 5): which part
+ * owns it, the version its writer stamps, the versions its parser reads, when
+ * it last changed and which fields a stored value may lack. The server can't
+ * migrate ciphertext, so what was stored once stays readable `[CODE-5]`.
+ *
+ * Changing a format: add the field as optional, name it here (a missing name
+ * fails `pnpm check`), set `changed` to your change entry and add an example
+ * with the field to `__tests__/fixtures/<format>.json`. Examples are never
+ * changed or removed: they stand for what members have stored. The tests read
+ * all of them with today's parsers. A new content kind, character section or
+ * event type without an entry fails `pnpm check` as well.
+ *
+ * Only types are imported, like in parts.ts.
+ */
+import type { CampaignContentKind } from '../../types/database.types';
+import type { AdvancementLedger, AdvancementRequest, LedgerEntry } from '../campaign/advancements';
+import type { ChatPayload } from '../campaign/chat';
+import type { Coin, CurrencyBook } from '../campaign/currency';
+import type { ChangeKind, InventoryChange, ItemChange } from '../campaign/inventory';
+import type { LogDetails } from '../campaign/logs';
+import type { CastRepair, RollMessage, RollOccasion } from '../campaign/rollStream';
+import type { CharacterOptionRule, EntryKind, EntryPayload, NotePayload, RulesetManifest } from '../campaignContent/payload';
+import type { CalendarPayload } from '../calendar/index';
+import type { CatalogIndex } from '../catalog/model';
+import type { CharacterSectionName } from '../crypto/characterSections';
+import type { AesEncryptedPayload, HybridPrivateKeys } from '../crypto/types';
+import type { AttackOption, DmEvent, JoinedCombatant, PublicEvent, ResourceEntry, RewardGroup, StatsEntry } from '../encounters/events';
+import type { EncounterLoot, EncounterPayload, LootLine, PreparedParticipant, Slide } from '../encounters/prepared';
+import type { EncounterReport, ReportFighter, ReportLine } from '../encounters/report';
+import type { ConditionSettings, ConditionStage, RepairRules } from '../items/conditions';
+import type { RepairAnswerBody, RepairOfferBody } from '../items/repairOffers';
+import type { CockpitNotesPayload, JournalCommentPayload, JournalEntryPayload, JournalPrivatePayload } from '../journal/entry';
+import type { NpcStatBlockPlay, NpcStatBlockSheet } from '../npcs/statBlock';
+import type { PlanEntryPayload, PlanFolderPayload } from '../planning/entry';
+import type { CompanionPlay } from '../play/companions';
+import type { WornItem } from '../play/equipment';
+import type { OwnChange } from '../play/encounterTrack';
+import type { Pack } from '../play/packs';
+import type { PlayRequestBody, RollAsk } from '../play/requests';
+import type { CharacterPlayState, EncounterMarker } from '../play/state';
+import type { QuestBoardPayload } from '../quests/board';
+import type { QuestObjective, QuestPayload, QuestReward, QuestSecretPayload, QuestSettingsPayload, QuestVeilPayload } from '../quests/quest';
+import type { CharacterCardSection, CharacterSheetSection, CharacterStorySection, PortraitRef } from '../rules/srd521/parse';
+import type { BuildChange, DmProposal, PlayerAnswers, ProposalItem } from '../rules/srd521/proposals';
+import type { CharacterBuild } from '../rules/srd521/types';
+import type { ShopOrder } from '../shops/order';
+import type { RepairRecord, ShopEvent, ShopPayload, ShopSecretPayload, StockLine, TradeLine } from '../shops/shop';
+import type { CommonerData, ContentDataByKind, ItemUse } from '../srd/schema';
+import type { TextFragmentPayload } from '../textFragments/fragment';
+import type { WikiCommentPayload } from '../wiki/comments';
+import type { WikiLinks, WikiOriginRef, WikiPayload } from '../wiki/entry';
+import type { WikiFragmentPayload } from '../wiki/secrets';
+import type { WhereaboutsPayload } from '../world/whereabouts';
+import type { WorldNodePayload } from '../world/node';
+import type { WorldSecretPayload } from '../world/secret';
+import type { PartId } from './parts';
+
+/** Keys a value of the type may lack; a union counts every member's */
+type OptionalKeys<T> = T extends unknown ? { [K in keyof T]-?: object extends Pick<T, K> ? K : never }[keyof T] & string : never;
+/** The same below a path: `[]` stands for each entry of a list, `*` for each value of a map */
+type Inside<Path extends string, T> = `${Path}.${OptionalKeys<T>}`;
+/** Optional keys of every event type, as `<type>.<key>` */
+type OfEvents<E extends { t: string }> = E extends unknown ? `${E['t']}.${OptionalKeys<E>}` : never;
+
+type SchemaKind<K extends EntryKind> = K extends 'creature' ? 'monster' : K extends keyof ContentDataByKind ? K : never;
+type EntryFields<K extends EntryKind> = OptionalKeys<EntryPayload> | Inside<'data', K extends 'commoner' ? CommonerData : ContentDataByKind[SchemaKind<K>]>;
+
+type RewardFields<Path extends string> = Inside<Path, QuestReward> | Inside<`${Path}.items[]`, QuestReward['items'][number]>;
+
+/** The fields a stored value may lack, per format */
+interface OptionalFields {
+  class: EntryFields<'class'>;
+  subclass: EntryFields<'subclass'>;
+  species: EntryFields<'species'>;
+  background: EntryFields<'background'>;
+  feat: EntryFields<'feat'>;
+  spell: EntryFields<'spell'>;
+  item: EntryFields<'item'> | Inside<'data.use', ItemUse>;
+  language: EntryFields<'language'>;
+  creature: EntryFields<'creature'>;
+  commoner: EntryFields<'commoner'>;
+  note: Exclude<OptionalKeys<NotePayload>, 'cast'>;
+  party: OptionalKeys<NotePayload>;
+  ruleset: OptionalKeys<RulesetManifest> | Inside<'characterOptions.*', CharacterOptionRule>;
+  advancements: OptionalKeys<AdvancementLedger> | Inside<'log[]', LedgerEntry>;
+  currencies: OptionalKeys<CurrencyBook> | Inside<'currencies[].coins[]', Coin>;
+  wiki: OptionalKeys<WikiPayload> | Inside<'links', WikiLinks> | Inside<'source', WikiOriginRef>;
+  wiki_fragment: OptionalKeys<WikiFragmentPayload>;
+  wiki_comment: OptionalKeys<WikiCommentPayload>;
+  encounter:
+    | OptionalKeys<EncounterPayload>
+    | Inside<'participants[]', PreparedParticipant>
+    | Inside<'slides[]', Slide>
+    | Inside<'loot', EncounterLoot>
+    | Inside<'loot.items[]', LootLine>;
+  encounter_report: OptionalKeys<EncounterReport> | Inside<'fighters[]', ReportFighter> | Inside<'lines[]', ReportLine> | Inside<'acts[]', NonNullable<EncounterReport['acts']>[number]>;
+  journal: OptionalKeys<JournalEntryPayload>;
+  journal_comment: OptionalKeys<JournalCommentPayload>;
+  world: OptionalKeys<WorldNodePayload>;
+  world_secret: OptionalKeys<WorldSecretPayload>;
+  whereabouts: OptionalKeys<WhereaboutsPayload>;
+  calendar: OptionalKeys<CalendarPayload>;
+  plan_folder: OptionalKeys<PlanFolderPayload>;
+  plan_entry: OptionalKeys<PlanEntryPayload>;
+  item_conditions: OptionalKeys<ConditionSettings> | Inside<'stages[]', ConditionStage> | Inside<'repair', RepairRules>;
+  quest: OptionalKeys<QuestPayload> | Inside<'objectives[]', QuestObjective> | RewardFields<'reward'>;
+  quest_secret: OptionalKeys<QuestSecretPayload>;
+  quest_veil: OptionalKeys<QuestVeilPayload>;
+  quest_settings: OptionalKeys<QuestSettingsPayload>;
+  quest_board: OptionalKeys<QuestBoardPayload>;
+  shop: OptionalKeys<ShopPayload> | Inside<'stock[]', StockLine> | Inside<'adjustments[]', ShopPayload['adjustments'][number]>;
+  shop_secret: OptionalKeys<ShopSecretPayload> | Inside<'journal[]', ShopEvent> | Inside<'journal[].sold[]', TradeLine> | Inside<'journal[].repaired[]', RepairRecord>;
+  text_fragment: OptionalKeys<TextFragmentPayload>;
+
+  character_card: OptionalKeys<CharacterCardSection> | Inside<'portrait', PortraitRef>;
+  character_sheet: OptionalKeys<CharacterSheetSection> | Inside<'build', CharacterBuild> | Inside<'build.abilities', NonNullable<CharacterBuild['abilities']>>;
+  character_story: OptionalKeys<CharacterStorySection>;
+  character_state:
+    | OptionalKeys<CharacterPlayState>
+    // Required today; states from before it are read with the current temporary hit points
+    | 'tempMax'
+    | Inside<'companions.*', CompanionPlay>
+    | Inside<'encounter', EncounterMarker>
+    | Inside<'encounter.track.own[]', OwnChange>
+    | Inside<'equipped.*', WornItem>
+    | Inside<'packs.*', Pack>;
+  npc_sheet: OptionalKeys<NpcStatBlockSheet>;
+  npc_play: OptionalKeys<NpcStatBlockPlay>;
+  character_proposal: OptionalKeys<DmProposal> | Inside<'items[]', ProposalItem>;
+  proposal_answers: OptionalKeys<PlayerAnswers>;
+  advancement_request: OptionalKeys<AdvancementRequest>;
+  play_request: OptionalKeys<PlayRequestBody> | Inside<'roll', RollAsk>;
+  repair_offer: OptionalKeys<RepairOfferBody> | Inside<'cast', NonNullable<RepairOfferBody['cast']>>;
+  repair_answer: OptionalKeys<RepairAnswerBody>;
+
+  encounter_event: OfEvents<PublicEvent> | Inside<'join.combatants[]', JoinedCombatant> | Inside<'story.slides[]', Slide>;
+  encounter_event_gm:
+    | OfEvents<DmEvent>
+    | Inside<'stats.entries[]', StatsEntry>
+    | Inside<'stats.entries[].attacks[]', AttackOption>
+    | Inside<'stats.entries[].resources[]', ResourceEntry>
+    | Inside<'reward.groups[]', RewardGroup>;
+
+  // `legacyCopper` is only what the parser makes of version 1
+  inventory_change: Exclude<OptionalKeys<InventoryChange>, 'legacyCopper'> | Inside<'items[]', ItemChange> | Inside<'shop.order', ShopOrder>;
+  chat_message: OptionalKeys<ChatPayload>;
+  roll_message: OptionalKeys<RollMessage> | Inside<'occasion', RollOccasion> | Inside<'occasion.repair', CastRepair>;
+  log_details: OptionalKeys<LogDetails>;
+  journal_private: OptionalKeys<JournalPrivatePayload>;
+  cockpit_notes: OptionalKeys<CockpitNotesPayload>;
+  // Required today; an index without it counts as the first hash scheme
+  catalog_index: OptionalKeys<CatalogIndex> | 'hashScheme';
+  key_vault: Exclude<OptionalKeys<AesEncryptedPayload>, 'tag'>;
+  vault_keys: OptionalKeys<HybridPrivateKeys>;
+}
+
+type OtherFormat = Exclude<keyof OptionalFields, CampaignContentKind | `character_${CharacterSectionName}`>;
+/** Content kinds and character sections come from their own lists, so none can be missing */
+export type FormatId = CampaignContentKind | `character_${CharacterSectionName}` | OtherFormat;
+
+export interface FormatDefinition<Fields extends string = string> {
+  /** The part whose files hold the parser */
+  part: PartId;
+  /** The file with the type and the parser */
+  file: string;
+  /** Version stamped by the writer (`v` or `version`); null when the value carries none */
+  writes: number | null;
+  /** Versions the parser reads */
+  reads: readonly number[];
+  /**
+   * When the format last changed: the application version for what the
+   * repository's history holds, otherwise the change entry (numbers are
+   * computed from the entries, never written by hand)
+   */
+  changed: { version: string } | { entry: string };
+  /** Fields a stored value may lack */
+  optional: Record<Fields, true>;
+  /** Set when the parser reads past fields it doesn't know; all others refuse the value */
+  ignoresUnknown?: true;
+}
+
+/** Version 1 of a format in the file, last changed with this application version */
+const v1 = (part: PartId, file: string, version: string) => ({ part, file, writes: 1, reads: [1], changed: { version } });
+/** Rules entries share one payload; all changed when it got the assistant's mark (`ai`) */
+const ENTRY = v1('content', 'src/lib/campaignContent/payload.ts', '0.29.0-alpha');
+
+export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } = {
+  // Campaign content (kinds of `campaign_content`): rules entries of the campaign
+  class: { ...ENTRY, optional: { ai: true, 'data.spellcasting': true, 'data.multiclass': true, 'data.optionLists': true, 'data.levelUpSwaps': true, 'data.restSwaps': true } },
+  subclass: { ...ENTRY, optional: { ai: true, 'data.restSwaps': true } },
+  species: { ...ENTRY, optional: { ai: true, 'data.edition': true, 'data.darkvision': true, 'data.options': true, 'data.restOptions': true, 'data.spellcastingAbilities': true } },
+  background: { ...ENTRY, optional: { ai: true, 'data.feat': true, 'data.featChoice': true, 'data.grants': true } },
+  feat: { ...ENTRY, optional: { ai: true, 'data.levelUpSwaps': true, 'data.grants': true, 'data.category': true, 'data.prerequisite': true, 'data.variants': true } },
+  spell: { ...ENTRY, optional: { ai: true, 'data.material': true, 'data.repair': true, 'data.facts': true } },
+  item: { ...ENTRY, optional: { ai: true, 'data.edition': true, 'data.armor': true, 'data.use': true, 'data.cost': true, 'data.weight': true, 'data.groups': true, 'data.weapon': true, 'data.tool': true, 'data.base': true, 'data.bonus': true, 'data.contents': true, 'data.bundle': true, 'data.durability': true, 'data.repairs': true, 'data.spells': true, 'data.spellSaveDc': true, 'data.charges': true, 'data.magic': true, 'data.use.category': true, 'data.use.slots': true, 'data.use.consume': true, 'data.use.light': true, 'data.use.fuelFor': true, 'data.use.container': true, 'data.use.nourish': true, 'data.use.liquid': true, 'data.use.length': true } },
+  language: { ...ENTRY, optional: { ai: true, 'data.roll': true, 'data.dialects': true, 'data.script': true } },
+  creature: { ...ENTRY, optional: { ai: true, 'data.edition': true, 'data.swarmOf': true, 'data.defenses': true, 'data.languages': true, 'data.gear': true, 'data.xpLair': true } },
+  commoner: { ...ENTRY, optional: { ai: true, 'data.role': true, 'data.appearance': true, 'data.motives': true, 'data.secrets': true, 'data.statBlock': true, 'data.build': true } },
+
+  // Notes, parties and campaign settings
+  note: { ...v1('content', 'src/lib/campaignContent/payload.ts', '0.4.0-alpha'), optional: {} },
+  party: { ...v1('content', 'src/lib/campaignContent/payload.ts', '0.15.0-alpha'), optional: { cast: true } },
+  ruleset: { ...v1('content', 'src/lib/campaignContent/payload.ts', '0.4.0-alpha'), optional: { 'characterOptions.*.requiresApproval': true } },
+  advancements: { ...v1('character-sheet', 'src/lib/campaign/advancements.ts', '0.23.0-alpha'), optional: { gifts: true, 'log[].request': true } },
+  currencies: { ...v1('inventory', 'src/lib/campaign/currency.ts', '0.11.0-alpha'), optional: { 'currencies[].coins[].archived': true, 'currencies[].coins[].noChange': true } },
+  item_conditions: { ...v1('inventory', 'src/lib/items/conditions.ts', '0.27.0-alpha'), optional: { repair: true, quality: true, 'stages[].name': true, 'stages[].bonus': true, 'repair.materials': true } },
+
+  // Encounters
+  encounter: { ...v1('encounters', 'src/lib/encounters/prepared.ts', '0.30.0-alpha'), optional: { description: true, ai: true, xp: true, dmNotes: true, location: true, tags: true, slides: true, loot: true, lootMode: true, playedAt: true, pursuit: true, hideOpponents: true, hideKind: true, 'participants[].xp': true, 'participants[].loot': true, 'participants[].label': true, 'slides[].text': true, 'loot.items': true, 'loot.coins': true, 'loot.items[].condition': true } },
+  encounter_report: { ...v1('encounters', 'src/lib/encounters/report.ts', '0.30.0-alpha'), optional: { escaped: true, acts: true, 'fighters[].image': true, 'fighters[].characterId': true, 'fighters[].pc': true, 'fighters[].gaveUp': true, 'lines[].heals': true, 'lines[].save': true, 'acts[].target': true } },
+  encounter_event: { ...v1('encounters', 'src/lib/encounters/events.ts', '0.30.0-alpha'), optional: { 'brief.description': true, 'brief.place': true, 'brief.difficulty': true, 'unveil.image': true, 'pchp.critical': true, 'pchp.lower': true, 'pcset.deathSaves': true, 'pcset.temp': true, 'pcset.lower': true, 'pcstate.applied': true, 'attack.level': true, 'attack.cost': true, 'attack.paid': true, 'attack.later': true, 'attack.conc': true, 'attack.ranged': true, 'attack.more': true, 'saveact.level': true, 'saveact.cost': true, 'saveact.condition': true, 'saveact.paid': true, 'saveact.conc': true, 'effect.level': true, 'effect.cost': true, 'effect.paid': true, 'effect.damage': true, 'effect.conc': true, 'effect.heal': true, 'resolve.target': true, 'resolve.override': true, 'act.cost': true, 'act.target': true, 'roll.pid': true, 'move.speed': true, 'move.perception': true, 'move.con': true, 'chaseround.hidden': true, 'end.xp': true, 'end.result': true, 'join.combatants[].creatureType': true, 'join.combatants[].image': true, 'join.combatants[].characterId': true, 'join.combatants[].hidden': true, 'join.combatants[].surprised': true, 'story.slides[].text': true } },
+  encounter_event_gm: { ...v1('encounters', 'src/lib/encounters/events.ts', '0.30.0-alpha'), optional: { 'roll.pid': true, 'reward.xp': true, 'reward.items': true, 'reward.coins': true, 'stats.entries[].name': true, 'stats.entries[].source': true, 'stats.entries[].image': true, 'stats.entries[].npcId': true, 'stats.entries[].temp': true, 'stats.entries[].saves': true, 'stats.entries[].hp': true, 'stats.entries[].chase': true, 'stats.entries[].attacks': true, 'stats.entries[].conSave': true, 'stats.entries[].multi': true, 'stats.entries[].resources': true, 'stats.entries[].attacks[].concentration': true, 'stats.entries[].attacks[].cost': true, 'stats.entries[].attacks[].condition': true, 'stats.entries[].attacks[].save': true, 'stats.entries[].attacks[].ranged': true, 'stats.entries[].attacks[].effect': true, 'stats.entries[].attacks[].heal': true, 'stats.entries[].attacks[].mastery': true, 'stats.entries[].resources[].name': true, 'stats.entries[].resources[].min': true, 'stats.entries[].resources[].spent': true, 'reward.groups[].xp': true, 'reward.groups[].loot': true } },
+
+  // Quests
+  quest: { ...v1('quests', 'src/lib/quests/quest.ts', '0.30.0-alpha'), optional: { ai: true, category: true, kind: true, audience: true, veil: true, image: true, veils: true, share: true, advance: true, paper: true, board: true, place: true, 'objectives[].reward': true, 'reward.share': true, 'reward.items[].condition': true } },
+  quest_secret: { ...v1('quests', 'src/lib/quests/quest.ts', '0.17.0-alpha'), optional: { paid: true } },
+  quest_veil: { ...v1('quests', 'src/lib/quests/quest.ts', '0.14.0-alpha'), optional: {} },
+  quest_settings: { ...v1('quests', 'src/lib/quests/quest.ts', '0.14.0-alpha'), optional: {} },
+  quest_board: { ...v1('quests', 'src/lib/quests/board.ts', '0.30.0-alpha'), optional: { audience: true } },
+
+  // Characters: sections, NPC stat blocks and what Dungeon Masters and players send each other
+  character_card: { ...v1('rules-engine', 'src/lib/rules/srd521/parse.ts', '0.30.0-alpha'), optional: { art: true, 'portrait.crop': true, 'portrait.cropTall': true } },
+  character_sheet: { ...v1('rules-engine', 'src/lib/rules/srd521/parse.ts', '0.9.0-alpha'), optional: { references: true, companions: true, 'build.multiclass': true, 'build.levelOrder': true, 'build.abilities.rolls': true } },
+  character_story: { ...v1('rules-engine', 'src/lib/rules/srd521/parse.ts', '0.17.0-alpha'), optional: { profile: true } },
+  character_state: { ...v1('character-sheet', 'src/lib/play/state.ts', '0.27.0-alpha'), optional: { repairs: true, xp: true, wear: true, notes: true, companions: true, tempMax: true, conditions: true, exhaustion: true, turnNote: true, summons: true, restChoices: true, favoriteSpells: true, attuned: true, encounter: true, equipped: true, packs: true, sustenance: true, liquids: true, stowedFuel: true, doses: true, 'companions.*.notes': true, 'companions.*.conditions': true, 'encounter.track': true, 'encounter.track.own[].damage': true, 'encounter.track.own[].exhaustion': true, 'encounter.track.own[].temp': true, 'encounter.track.own[].saves': true, 'encounter.track.own[].on': true, 'encounter.track.own[].off': true, 'equipped.*.condition': true, 'equipped.*.grip': true, 'equipped.*.fuel': true, 'packs.*.name': true, 'packs.*.companion': true } },
+  npc_sheet: { ...v1('players', 'src/lib/npcs/statBlock.ts', '0.26.0-alpha'), optional: {} },
+  npc_play: { ...v1('players', 'src/lib/npcs/statBlock.ts', '0.24.0-alpha'), optional: { notes: true, conditions: true, encounter: true, legendaryActions: true, legendaryResistances: true, inLair: true, used: true } },
+  character_proposal: { ...v1('rules-engine', 'src/lib/rules/srd521/proposals.ts', '0.9.0-alpha'), optional: { 'items[].key': true } },
+  proposal_answers: { ...v1('rules-engine', 'src/lib/rules/srd521/proposals.ts', '0.5.0-alpha'), optional: {} },
+  advancement_request: { ...v1('character-sheet', 'src/lib/campaign/advancements.ts', '0.8.0-alpha'), optional: {} },
+  play_request: { part: 'character-sheet', file: 'src/lib/play/requests.ts', writes: null, reads: [], changed: { version: '0.18.0-alpha' }, optional: { merge: true, 'roll.critical': true, 'roll.percent': true, 'roll.ability': true, 'roll.then': true } },
+  repair_offer: { ...v1('inventory', 'src/lib/items/repairOffers.ts', '0.20.0-alpha'), optional: { cast: true, 'cast.ref': true } },
+  repair_answer: { ...v1('inventory', 'src/lib/items/repairOffers.ts', '0.19.0-alpha'), optional: { item: true, line: true } },
+
+  // Codex, journal, world and planning
+  wiki: { ...v1('codex', 'src/lib/wiki/entry.ts', '0.29.0-alpha'), optional: { ai: true, typeLabel: true, status: true, statusLabel: true, rank: true, summary: true, aliases: true, audience: true, gallery: true, source: true, 'links.locatedIn': true, 'links.partOf': true, 'links.memberOf': true, 'links.relations': true, 'source.taken': true } },
+  wiki_fragment: { ...v1('codex', 'src/lib/wiki/secrets.ts', '0.12.0-alpha'), optional: { relations: true, hint: true, image: true } },
+  wiki_comment: { ...v1('codex', 'src/lib/wiki/comments.ts', '0.12.0-alpha'), optional: {}, ignoresUnknown: true },
+  text_fragment: { ...v1('codex', 'src/lib/textFragments/fragment.ts', '0.14.0-alpha'), optional: { held: true, also: true } },
+  journal: { ...v1('journal', 'src/lib/journal/entry.ts', '0.29.0-alpha'), optional: { ai: true, placeId: true, veils: true } },
+  journal_comment: { ...v1('journal', 'src/lib/journal/entry.ts', '0.14.0-alpha'), optional: {} },
+  journal_private: { ...v1('journal', 'src/lib/journal/entry.ts', '0.29.0-alpha'), optional: { ai: true, quick: true } },
+  cockpit_notes: { ...v1('journal', 'src/lib/journal/entry.ts', '0.14.0-alpha'), optional: {} },
+  world: { ...v1('world', 'src/lib/world/node.ts', '0.29.0-alpha'), optional: { ai: true } },
+  world_secret: { ...v1('world', 'src/lib/world/secret.ts', '0.14.0-alpha'), optional: {} },
+  whereabouts: { ...v1('world', 'src/lib/world/whereabouts.ts', '0.30.0-alpha'), optional: {} },
+  calendar: { ...v1('world', 'src/lib/calendar/index.ts', '0.14.0-alpha'), optional: {} },
+  plan_folder: { ...v1('planning', 'src/lib/planning/entry.ts', '0.14.0-alpha'), optional: {} },
+  plan_entry: { ...v1('planning', 'src/lib/planning/entry.ts', '0.29.0-alpha'), optional: { ai: true } },
+
+  // Shops and inventory
+  shop: { ...v1('shops', 'src/lib/shops/shop.ts', '0.30.0-alpha'), optional: { ai: true, type: true, audience: true, show: true, services: true, smith: true, 'stock[].name': true, 'stock[].category': true, 'stock[].condition': true, 'stock[].price': true, 'adjustments[].note': true } },
+  shop_secret: { ...v1('shops', 'src/lib/shops/shop.ts', '0.27.0-alpha'), optional: { baseStock: true, adjustmentNotes: true, 'journal[].reason': true, 'journal[].repaired': true, 'journal[].returnId': true, 'journal[].returned': true, 'journal[].sold[].condition': true, 'journal[].sold[].stockId': true, 'journal[].repaired[].roll': true, 'journal[].repaired[].from': true, 'journal[].repaired[].to': true } },
+  // Version 1 counted coins as one copper value
+  inventory_change: { part: 'inventory', file: 'src/lib/campaign/inventory.ts', writes: 2, reads: [1, 2], changed: { version: '0.27.0-alpha' }, optional: { kind: true, characterId: true, transfer: true, offers: true, shop: true, gift: true, partyId: true, 'items[].condition': true, 'shop.order.repair': true } },
+
+  // Streams, log, catalog and keys
+  chat_message: { ...v1('streams', 'src/lib/campaign/chat.ts', '0.13.0-alpha'), optional: {}, ignoresUnknown: true },
+  roll_message: { ...v1('streams', 'src/lib/campaign/rollStream.ts', '0.19.0-alpha'), optional: { mode: true, natural: true, total: true, modifier: true, 'occasion.repair': true, 'occasion.repair.caster': true } },
+  log_details: { ...v1('logs', 'src/lib/campaign/logs.ts', '0.10.0-alpha'), optional: { level: true, companions: true, character: true, changes: true, issues: true }, ignoresUnknown: true },
+  catalog_index: { ...v1('content', 'src/lib/catalog/model.ts', '0.4.0-alpha'), optional: { hashScheme: true }, ignoresUnknown: true },
+  key_vault: { part: 'encryption', file: 'src/lib/crypto/vaultWire.ts', writes: null, reads: [], changed: { version: '0.0.1-alpha' }, optional: {} },
+  vault_keys: { part: 'encryption', file: 'src/lib/crypto/vaultWire.ts', writes: null, reads: [], changed: { version: '0.1.0-alpha' }, optional: { ed25519PrivateKey: true, mldsaSecretKey: true } },
+};
+
+type Kinds<T extends string> = Record<T, true>;
+const EVENTS: Kinds<PublicEvent['t']> = {
+  start: true, brief: true, story: true, join: true, leave: true, look: true, init: true, inits: true, order: true, turn: true, health: true, reveal: true, hide: true, unveil: true,
+  pchp: true, pcset: true, pcundo: true, withdraw: true, pcstate: true, attack: true, saveact: true, save: true, effect: true, resolve: true, dmg: true, reroll: true, cond: true, conc: true,
+  concsave: true, deathsave: true, giveup: true, flee: true, act: true, roll: true, chase: true, move: true, chaseround: true, chaseoff: true, end: true,
+};
+const GM_EVENTS: Kinds<DmEvent['t']> = { stats: true, notes: true, reward: true, hp: true, use: true, recharge: true, roll: true };
+const CHANGES: Kinds<ChangeKind> = { exchange: true, deposit: true, withdrawal: true, leader: true, trade: true, condition: true, shop: true, use: true, gift: true };
+const OCCASIONS: Kinds<RollOccasion['kind']> = { 'ability-scores': true, 'starting-hit-points': true, 'hit-points': true, sheet: true, cast: true };
+const PROPOSED: Kinds<BuildChange['kind']> = { field: true, pick: true, level: true, remove: true, note: true, companion: true };
+const REQUESTS: Kinds<PlayRequestBody['kind']> = { change: true, roll: true };
+
+/** Formats that hold values of several kinds: where the kind stands, and every kind; each one needs an example */
+export const FORMAT_KINDS: Partial<Record<FormatId, { at: string; kinds: Record<string, true> }>> = {
+  encounter_event: { at: 'event.t', kinds: EVENTS },
+  encounter_event_gm: { at: 'event.t', kinds: GM_EVENTS },
+  inventory_change: { at: 'kind', kinds: CHANGES },
+  roll_message: { at: 'occasion.kind', kinds: OCCASIONS },
+  character_proposal: { at: 'items[].change.kind', kinds: PROPOSED },
+  play_request: { at: 'kind', kinds: REQUESTS },
+};

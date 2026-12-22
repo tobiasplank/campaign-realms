@@ -1,0 +1,7 @@
+[
+  {"name": "declined", "value": {"v": 1, "accepted": false, "at": 1797724800000}},
+  {
+    "name": "accepted",
+    "value": {"v": 1, "accepted": true, "item": "Longsword", "line": {"ref": "srd:item:longsword", "condition": "worn"}, "at": 1797724800000}
+  }
+]

@@ -1,0 +1,92 @@
+[
+  {
+    "name": "first shape",
+    "value": {"v": 1, "name": "Ambush at the mill", "participants": [{"key": "p1", "source": "srd", "ref": "goblin-warrior", "count": 3, "side": "enemies"}]}
+  },
+  {
+    "name": "DM notes under their old name `notes`",
+    "value": {
+      "v": 1,
+      "name": "Ambush at the mill",
+      "notes": "They flee when their leader falls.",
+      "participants": [{"key": "p1", "source": "srd", "ref": "goblin-warrior", "count": 3, "side": "enemies"}]
+    },
+    "reads": {"dmNotes": "They flee when their leader falls."}
+  },
+  {
+    "name": "every field",
+    "value": {
+      "v": 1,
+      "name": "The flooded crypt",
+      "description": "Water drips from the vault.",
+      "dmNotes": "The lid is trapped.",
+      "location": "world:00000000-0000-7000-8000-0000000000b1",
+      "tags": ["Chapter 2"],
+      "slides": [
+        {
+          "image": {
+            "path": "00000000-0000-7000-8000-000000000001/00000000-0000-7000-8000-000000000002.bin",
+            "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+            "width": 1600,
+            "height": 900
+          }
+        },
+        {
+          "image": {
+            "path": "00000000-0000-7000-8000-000000000001/00000000-0000-7000-8000-000000000002.bin",
+            "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+            "width": 1600,
+            "height": 900
+          },
+          "text": "The gate opens."
+        }
+      ],
+      "participants": [
+        {"key": "p1", "source": "srd", "ref": "goblin-warrior", "count": 3, "side": "enemies"},
+        {
+          "key": "p2",
+          "source": "creature",
+          "ref": "00000000-0000-7000-8000-0000000000e1",
+          "count": 1,
+          "side": "enemies",
+          "label": "Crypt warden",
+          "loot": [{"ref": "srd:item:dagger", "quantity": 1}],
+          "xp": 200
+        },
+        {"key": "p3", "source": "npc", "ref": "00000000-0000-7000-8000-0000000000d1", "count": 1, "side": "allies"},
+        {"key": "p4", "source": "party", "ref": "00000000-0000-7000-8000-0000000000a1", "count": 1, "side": "players"}
+      ],
+      "loot": {
+        "items": [{"ref": "srd:item:torch", "quantity": 4}, {"ref": "campaign:00000000-0000-7000-8000-0000000000e2@3", "quantity": 1, "condition": "worn"}],
+        "coins": {"gp": 25}
+      },
+      "lootMode": "auto",
+      "xp": 450,
+      "playedAt": "2026-12-20T19:30:00.000Z",
+      "pursuit": {"lead": 2, "strainFrom": 4, "quarry": "opponents"},
+      "hideOpponents": true,
+      "hideKind": true,
+      "ai": "assisted"
+    }
+  },
+  {
+    "name": "loot without items and the first mark of the assistant",
+    "value": {
+      "v": 1,
+      "name": "Toll bridge",
+      "participants": [{"key": "p1", "source": "srd", "ref": "goblin-warrior", "count": 3, "side": "enemies"}],
+      "loot": {"coins": {"sp": 12}},
+      "ai": true
+    },
+    "reads": {"loot": {"coins": {"sp": 12}}, "ai": "generated"}
+  },
+  {
+    "name": "loot without coins",
+    "value": {
+      "v": 1,
+      "name": "Toll bridge",
+      "participants": [{"key": "p1", "source": "srd", "ref": "goblin-warrior", "count": 3, "side": "enemies"}],
+      "loot": {"items": [{"ref": "srd:item:rope", "quantity": 1}]}
+    }
+  }
+]

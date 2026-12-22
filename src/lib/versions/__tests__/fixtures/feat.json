@@ -1,0 +1,42 @@
+[
+  {
+    "name": "first shape",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-000000000905",
+      "name": {"en": "Lantern Bearer"},
+      "description": {"en": ""},
+      "data": {
+        "repeatable": false,
+        "benefits": [{"key": "steady-light", "level": 1, "name": {"en": "Steady Light"}, "description": {"en": "Steady Light: invented text."}}]
+      }
+    }
+  },
+  {
+    "name": "every field",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-000000000905",
+      "name": {"en": "Lantern Bearer"},
+      "description": {"en": "You carry the light."},
+      "data": {
+        "category": "general",
+        "repeatable": true,
+        "prerequisite": {"level": 4, "abilities": ["wis"], "minimumScore": 13},
+        "variants": [{"key": "bronze", "name": {"en": "Bronze"}}, {"key": "silver", "name": {"en": "Silver"}}],
+        "benefits": [{"key": "steady-light", "level": 1, "name": {"en": "Steady Light"}, "description": {"en": "Steady Light: invented text."}}],
+        "grants": [
+          {"type": "uses", "key": "steady-light", "name": {"en": "Steady Light"}, "amount": 1, "recharge": "long"},
+          {"type": "reroll", "name": {"en": "Second Look"}, "rolls": ["check"], "whose": "own", "use": "steady-light", "keep": "better"},
+          {"type": "save-dc", "name": {"en": "Glare"}, "ability": "wis"},
+          {"type": "extra-damage", "name": {"en": "Spark"}, "dice": "1d4", "damageType": "fire", "oncePerTurn": true},
+          {"type": "spell-slots", "level": 1, "count": 1},
+          {"type": "drawback", "text": {"en": "You are easy to see."}},
+          {"type": "choice", "key": "sign", "choose": "cantrip", "count": 1, "spellList": "druid"}
+        ],
+        "levelUpSwaps": [{"slot": "sign"}]
+      },
+      "ai": "generated"
+    }
+  }
+]

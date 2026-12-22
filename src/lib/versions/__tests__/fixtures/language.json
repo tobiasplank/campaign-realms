@@ -1,0 +1,28 @@
+[
+  {
+    "name": "first shape",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-000000000908",
+      "name": {"en": "River Sign"},
+      "description": {"en": "Spoken with lanterns."},
+      "data": {"rarity": "rare"}
+    }
+  },
+  {
+    "name": "every field",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-000000000908",
+      "name": {"en": "River Sign", "de": "Flusszeichen"},
+      "description": {"en": "Spoken with lanterns.", "de": "Mit Laternen gesprochen."},
+      "data": {
+        "rarity": "standard",
+        "roll": [3, 5],
+        "dialects": [{"en": "Upper", "de": "Oberlauf"}, {"en": "Lower", "de": "Unterlauf"}],
+        "script": {"en": "Knots", "de": "Knoten"}
+      },
+      "ai": "translated"
+    }
+  }
+]
