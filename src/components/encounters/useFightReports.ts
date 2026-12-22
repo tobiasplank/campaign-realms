@@ -3,12 +3,15 @@
  * S1b): DM browsers write the report of the fight that just ended, and the
  * history reads the reports and, for DM roles, fills in the ones missing.
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
+import { useRealtime } from '../../lib/realtime/useRealtime';
 import { loadPastFights, type PastFight } from '../../lib/encounters/client';
-import type { EncounterReport } from '../../lib/encounters/report';
-import { loadReports, storeReport } from '../../lib/encounters/reports';
+import { loadReports, storeReport, type OpenReport } from '../../lib/encounters/reports';
+
+/** A fight that ended, was changed or deleted, and confirmations; reports are campaign content */
+const HISTORY_TABLES = ['campaign_encounters', 'campaign_encounter_bookings', 'campaign_content'] as const;
 
 /** The report of this fight was written from this device */
 const MARK_PREFIX = 'realm:encounter-report:';
@@ -43,20 +46,28 @@ export function useReportWriter(campaignId: string, keys: CampaignKeys | null, i
 
 export interface FightHistory {
   fights: PastFight[];
-  reports: ReadonlyMap<string, EncounterReport>;
+  reports: ReadonlyMap<string, OpenReport>;
+  /** DM roles: fights somebody hasn't taken over yet */
+  unconfirmed: ReadonlySet<string>;
 }
 
 /** The ended fights and their reports; DM roles write missing reports from the events still stored */
 export function useFightHistory(campaignId: string, keys: CampaignKeys | null, identity: Identity, backfill: boolean) {
   const [history, setHistory] = useState<FightHistory | null>(null);
   const [failed, setFailed] = useState(false);
+  const [run, setRun] = useState(0);
+  const reload = useCallback(() => setRun((count) => count + 1), []);
+  useRealtime(campaignId, HISTORY_TABLES, reload, { throttleMs: 1000 });
   useEffect(() => {
     if (!keys) return;
     let active = true;
     void (async () => {
-      const [fights, reports] = await Promise.all([loadPastFights(campaignId), loadReports(campaignId, keys, identity)]);
+      const [past, reports] = await Promise.all([loadPastFights(campaignId), loadReports(campaignId, keys, identity)]);
       if (!active) return;
-      setHistory({ fights, reports });
+      const { fights } = past;
+      const unconfirmed = new Set(past.unconfirmed);
+      setHistory({ fights, reports, unconfirmed });
+      setFailed(false);
       if (!backfill) return;
       // A report written here once may have been pruned since (history option): the
       // server's list decides, only fights without events are skipped for good
@@ -69,7 +80,7 @@ export function useFightHistory(campaignId: string, keys: CampaignKeys | null, i
         if (!active) return;
       }
       const filled = await loadReports(campaignId, keys, identity);
-      if (active) setHistory({ fights, reports: filled });
+      if (active) setHistory({ fights, reports: filled, unconfirmed });
     })().catch((err: unknown) => {
       console.error('[encounters] Loading the fight history failed:', err);
       if (active) setFailed(true);
@@ -77,6 +88,6 @@ export function useFightHistory(campaignId: string, keys: CampaignKeys | null, i
     return () => {
       active = false;
     };
-  }, [campaignId, keys, identity, backfill]);
-  return { history, failed };
+  }, [campaignId, keys, identity, backfill, run]);
+  return { history, failed, reload };
 }

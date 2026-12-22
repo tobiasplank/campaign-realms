@@ -117,5 +117,46 @@
       ],
       "acts": [{"seq": 10, "pid": "b1", "action": "dodge", "cost": "action"}, {"seq": 11, "pid": "c1", "action": "help", "target": "b1", "cost": "bonus"}]
     }
+  },
+  {
+    "name": "changed by a DM role",
+    "value": {
+      "v": 1,
+      "title": "Robbers in the sunken lane",
+      "result": "victory",
+      "rounds": 4,
+      "xp": 200,
+      "fighters": [{"pid": "a1", "name": "Bandit", "side": "enemies", "kind": "monster", "health": "defeated"}],
+      "lines": [],
+      "place": "Sunken lane",
+      "note": "Two robbers fled into the moor.",
+      "edited": {"title": "Robbers", "result": null}
+    }
+  },
+  {
+    "name": "a report whose title alone was changed",
+    "value": {
+      "v": 1,
+      "title": "Robbers in the sunken lane",
+      "result": "victory",
+      "rounds": 4,
+      "xp": null,
+      "fighters": [],
+      "lines": [],
+      "edited": {"title": "Robbers"}
+    }
+  },
+  {
+    "name": "a report whose result alone was changed",
+    "value": {
+      "v": 1,
+      "title": "Robbers in the sunken lane",
+      "result": "victory",
+      "rounds": 4,
+      "xp": null,
+      "fighters": [],
+      "lines": [],
+      "edited": {"result": "defeat"}
+    }
   }
 ]

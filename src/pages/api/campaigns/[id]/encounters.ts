@@ -14,24 +14,35 @@
  *       ?encounter=<id>  that ended or paused encounter instead, with the
  *                        events still stored (fight reports written
  *                        afterwards, S1b; hit points of a paused fight)
+ *                        Always with the ended encounters the caller's own
+ *                        characters haven't taken over yet (`unbooked`; phase 3)
  *       ?history=1       the ended encounters the campaign keeps (module
- *                        option `history`): ids, start and end (S1b)
- * POST  { action: 'start' }                        DM roles: start one
+ *                        option `history`): ids, start and end (S1b); for DM
+ *                        roles also those the clean-up keeps because somebody
+ *                        hasn't taken over the result (`unconfirmed`)
+ *       ?bookings=<id>   DM roles: who took over the result of that encounter
+ * POST  { action: 'start', characterIds }          DM roles: start one with these player characters
+ *       { action: 'register', encounterId, characterIds }  DM roles: characters about to join
  *       { action: 'pause', encounterId }           DM roles: pause it
  *       { action: 'resume', encounterId }          DM roles: go on with a paused one
  *       { action: 'end', encounterId }             DM roles: end a running or paused one
  *       { action: 'append', encounterId, scope, keyVersion, iv, ciphertext }
+ *       { action: 'confirm', encounterId, characterId, seq }  the owner: the stored play state contains the ended fight
+ *       { action: 'handover', encounterId, characterId, requestId, keyVersion, iv, ciphertext }
+ *                                                  DM roles: the values after the fight as a sealed play request
+ * DELETE { encounterId, force? }                   DM roles: removes an ended encounter with its report;
+ *                                                  `deleted: false` while confirmations are missing
  */
 import type { APIRoute } from 'astro';
-import { json, readJsonOrNull, SEALED_BODY_BYTES } from '../../../../lib/http';
-import { objectWith } from '../../../../lib/validate';
+import { json, readJsonObject, readJsonOrNull, SEALED_BODY_BYTES } from '../../../../lib/http';
+import { base64ByteLength, base64ToBytea } from '../../../../lib/characters/wire';
 import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
 import { toCampaignRole } from '../../../../lib/campaign/roles';
 import { isCampaignDm } from '../../../../lib/rbac';
 import { parseEncounterSettings } from '../../../../lib/encounters/settings';
 import { allPages } from '../../../../lib/api/paging';
-import { isObject, isUuid } from '../../../../lib/validate';
-import type { EncounterEnvelope, EndedEncounter, PausedEncounter, PauseWire, RunningEncounter } from '../../../../lib/encounters/client';
+import { isInt, isObject, isUuid, objectWith } from '../../../../lib/validate';
+import type { BookingState, EncounterEnvelope, EndedEncounter, PausedEncounter, PauseWire, RunningEncounter, UnbookedEncounter } from '../../../../lib/encounters/client';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
@@ -42,9 +53,21 @@ const TITLES_MAX = 200;
 /** Ended encounters the history lists at most */
 const HISTORY_MAX = 500;
 
+/** Player characters one start or join may name (COMBATANTS_MAX) */
+const CHARACTERS_MAX = 60;
+
+const isCharacterList = (value: unknown): value is string[] => Array.isArray(value) && value.length <= CHARACTERS_MAX && value.every(isUuid);
+
 /** Character ids and their owners as a pause stored them */
 const ownersOf = (value: unknown): Record<string, string> =>
   isObject(value) ? Object.fromEntries(Object.entries(value).filter((entry): entry is [string, string] => isUuid(entry[0]) && typeof entry[1] === 'string' && isUuid(entry[1]))) : {};
+
+/** Unconfirmed fights listed beside the kept ones, at most */
+const UNCONFIRMED_MAX = 100;
+
+const SEQ_MAX = 1_000_000;
+/** Size limit of a sealed play request (character_play_requests) */
+const REQUEST_BYTES_MAX = 16_384;
 
 /** How long the end screen of the last encounter stays available */
 const ENDED_SHOWN_HOURS = 12;
@@ -85,37 +108,69 @@ export const GET: APIRoute = async (context) => {
       return contentError(settingsError ? 'loadFailed' : 'notFound', settingsError ? 500 : 404, locale);
     }
     const keep = parseEncounterSettings(campaign.module_settings).history;
-    if (keep === 0) return json({ success: true, fights: [] });
-    const { data: rows, error: historyError } = await supabase
-      .from('campaign_encounters')
-      .select('id, started_at, ended_at')
-      .eq('campaign_id', campaignId)
-      .eq('status', 'ended')
-      .order('ended_at', { ascending: false })
-      .limit(keep === 'all' ? HISTORY_MAX : Math.min(keep, HISTORY_MAX));
-    if (historyError) {
-      console.error('[encounters] Loading the history failed:', historyError.code);
+    const ended = () => supabase.from('campaign_encounters').select('id, started_at, ended_at, tracks_bookings').eq('campaign_id', campaignId).eq('status', 'ended').order('ended_at', { ascending: false });
+    const none = { data: [], error: null };
+    // Fights the clean-up keeps for a missing confirmation stay in reach of the DM roles, who can hand the values over
+    const { data: waiting, error: waitingError } = await supabase.rpc('unconfirmed_encounters', { p_campaign_id: campaignId });
+    const unconfirmed = (waiting ?? []).slice(0, UNCONFIRMED_MAX);
+    const [{ data: rows, error: historyError }, { data: extra, error: extraError }] = await Promise.all([
+      keep === 0 ? none : ended().limit(keep === 'all' ? HISTORY_MAX : Math.min(keep, HISTORY_MAX)),
+      unconfirmed.length === 0 ? none : ended().in('id', unconfirmed),
+    ]);
+    const historyFailed = waitingError ?? historyError ?? extraError;
+    if (historyFailed) {
+      console.error('[encounters] Loading the history failed:', historyFailed.code);
       return contentError('loadFailed', 500, locale);
     }
-    return json({ success: true, fights: (rows ?? []).flatMap((row) => (row.ended_at ? [{ id: row.id, startedAt: row.started_at, endedAt: row.ended_at }] : [])) });
+    const listed = new Map([...(rows ?? []), ...(extra ?? [])].flatMap((row) => (row.ended_at ? [[row.id, { id: row.id, startedAt: row.started_at, endedAt: row.ended_at, tracked: row.tracks_bookings }] as const] : [])));
+    return json({ success: true, fights: [...listed.values()].sort((a, b) => b.endedAt.localeCompare(a.endedAt)), unconfirmed });
+  }
+
+  // ?bookings=<id>: which characters took over the result (phase 3); RLS shows the rows to DM roles
+  const asked = context.url.searchParams.get('bookings');
+  if (asked !== null) {
+    if (!UUID.test(asked)) return contentError('invalidRequest', 400, locale);
+    const [{ data: fight, error: fightError }, { data: rows, error: rowsError }, { data: present, error: presentError }] = await Promise.all([
+      supabase.from('campaign_encounters').select('last_seq, tracks_bookings').eq('id', asked).eq('campaign_id', campaignId).eq('status', 'ended').maybeSingle(),
+      supabase.from('campaign_encounter_bookings').select('character_id, booked_seq, handed_over_at, request_id').eq('encounter_id', asked),
+      supabase.from('characters').select('id').eq('campaign_id', campaignId).eq('kind', 'pc'),
+    ]);
+    const bookingsFailed = fightError ?? rowsError ?? presentError;
+    if (bookingsFailed) {
+      console.error('[encounters] Loading the confirmations failed:', bookingsFailed.code);
+      return contentError('loadFailed', 500, locale);
+    }
+    if (!fight) return contentError('notFound', 404, locale);
+    const here = new Set((present ?? []).map((row) => row.id));
+    const stateOf = (row: { booked_seq: number; handed_over_at: string | null; request_id: string | null }): BookingState =>
+      row.booked_seq >= fight.last_seq ? 'booked' : row.handed_over_at === null ? 'missing' : row.request_id === null ? 'applied' : 'waiting';
+    return json({
+      success: true,
+      tracked: fight.tracks_bookings,
+      lastSeq: fight.last_seq,
+      // Characters that left the campaign don't count
+      bookings: (rows ?? []).filter((row) => here.has(row.character_id)).map((row) => ({ characterId: row.character_id, state: stateOf(row) })),
+    });
   }
 
   const wanted = context.url.searchParams.get('encounter');
   if (wanted !== null && !UUID.test(wanted)) return contentError('invalidRequest', 400, locale);
 
-  const [{ data: encounter, error }, { data: pausedRows, error: pausedError }, { data: members }, { data: characters }] = await Promise.all([
+  const [{ data: encounter, error }, { data: pausedRows, error: pausedError }, { data: members }, { data: characters }, { data: unbookedRows, error: unbookedError }] = await Promise.all([
     supabase.from('campaign_encounters').select('id, started_at, started_by').eq('campaign_id', campaignId).eq('status', 'running').maybeSingle(),
     supabase.from('campaign_encounters').select('id, started_at, paused_at').eq('campaign_id', campaignId).eq('status', 'paused').order('paused_at', { ascending: false }),
     supabase.from('campaign_members').select('user_id, role').eq('campaign_id', campaignId),
     supabase.from('characters').select('id, owner_id').eq('campaign_id', campaignId).eq('kind', 'pc'),
+    supabase.rpc('unbooked_encounters', { p_campaign_id: campaignId }),
   ]);
-  if (error || pausedError) {
-    console.error('[encounters] Loading failed:', (error ?? pausedError)?.code);
+  if (error || pausedError || unbookedError) {
+    console.error('[encounters] Loading failed:', (error ?? pausedError ?? unbookedError)?.code);
     return contentError('loadFailed', 500, locale);
   }
   if (!members || members.length === 0) return contentError('notFound', 404, locale);
 
   const paused: PausedEncounter[] = (pausedRows ?? []).flatMap((row) => (row.paused_at ? [{ id: row.id, startedAt: row.started_at, pausedAt: row.paused_at }] : []));
+  const unbooked: UnbookedEncounter[] = (unbookedRows ?? []).map((row) => ({ id: row.encounter_id, characterId: row.character_id, startedAt: row.started_at, endedAt: row.ended_at, lastSeq: row.last_seq }));
   const wantedPaused = wanted !== null && paused.some((item) => item.id === wanted);
 
   let ended: EndedEncounter | null = null;
@@ -160,6 +215,7 @@ export const GET: APIRoute = async (context) => {
     encounter: running,
     ended,
     paused,
+    unbooked,
     pauses,
     events,
     dmIds: members.filter((member) => {
@@ -174,11 +230,12 @@ export const POST: APIRoute = async (context) => {
   const request = await contentRequest(context);
   if (request instanceof Response) return request;
   const { supabase, locale, campaignId } = request;
-  const body = objectWith(await readJsonOrNull(context.request, SEALED_BODY_BYTES), ['action', 'encounterId', 'scope', 'keyVersion', 'iv', 'ciphertext']);
+  const body = objectWith(await readJsonOrNull(context.request, SEALED_BODY_BYTES), ['action', 'encounterId', 'scope', 'keyVersion', 'iv', 'ciphertext', 'characterIds', 'characterId', 'seq', 'requestId']);
   if (!body) return contentError('invalidRequest', 400, locale);
 
   if (body.action === 'start') {
-    const { data, error } = await supabase.rpc('start_encounter', { p_campaign_id: campaignId });
+    if (!isCharacterList(body.characterIds)) return contentError('invalidRequest', 400, locale);
+    const { data, error } = await supabase.rpc('start_encounter', { p_campaign_id: campaignId, p_character_ids: body.characterIds });
     if (error) return contentWriteError(error, locale);
     return json({ success: true, id: data });
   }
@@ -191,6 +248,38 @@ export const POST: APIRoute = async (context) => {
 
   if (body.action === 'end' || body.action === 'pause' || body.action === 'resume') {
     const { error } = await supabase.rpc(`${body.action}_encounter` as const, { p_encounter_id: encounterId });
+    if (error) return contentWriteError(error, locale);
+    return json({ success: true });
+  }
+
+  if (body.action === 'register') {
+    if (!isCharacterList(body.characterIds)) return contentError('invalidRequest', 400, locale);
+    const { error } = await supabase.rpc('register_encounter_characters', { p_encounter_id: encounterId, p_character_ids: body.characterIds });
+    if (error) return contentWriteError(error, locale);
+    return json({ success: true });
+  }
+
+  if (body.action === 'confirm') {
+    const { characterId, seq } = body;
+    if (!isUuid(characterId) || !isInt(seq, 0, SEQ_MAX)) return contentError('invalidRequest', 400, locale);
+    const { error } = await supabase.rpc('confirm_encounter_booking', { p_encounter_id: encounterId, p_character_id: characterId, p_seq: seq });
+    if (error) return contentWriteError(error, locale);
+    return json({ success: true });
+  }
+
+  if (body.action === 'handover') {
+    const { characterId, requestId, keyVersion, iv, ciphertext } = body;
+    const size = base64ByteLength(ciphertext, REQUEST_BYTES_MAX);
+    if (!isUuid(characterId) || !isUuid(requestId) || !isInt(keyVersion, 1, SEQ_MAX) || typeof iv !== 'string' || typeof ciphertext !== 'string') return contentError('invalidRequest', 400, locale);
+    if (base64ByteLength(iv, 12) !== 12 || size === null || size < 17 || size > REQUEST_BYTES_MAX) return contentError('invalidRequest', 400, locale);
+    const { error } = await supabase.rpc('hand_over_encounter_result', {
+      p_encounter_id: encounterId,
+      p_character_id: characterId,
+      p_request_id: requestId,
+      p_key_version: keyVersion,
+      p_iv: base64ToBytea(iv),
+      p_ciphertext: base64ToBytea(ciphertext),
+    });
     if (error) return contentWriteError(error, locale);
     return json({ success: true });
   }
@@ -212,4 +301,21 @@ export const POST: APIRoute = async (context) => {
   }
 
   return contentError('invalidRequest', 400, locale);
+};
+
+export const DELETE: APIRoute = async (context) => {
+  const request = await contentRequest(context);
+  if (request instanceof Response) return request;
+  const { supabase, locale, campaignId } = request;
+  const body = await readJsonObject(context.request, ['encounterId', 'force']);
+  if (!body.ok) return contentError('invalidRequest', body.status, locale);
+  const { encounterId, force } = body.value;
+  if (!isUuid(encounterId) || (force !== undefined && typeof force !== 'boolean')) return contentError('invalidRequest', 400, locale);
+  const { data: owner } = await supabase.from('campaign_encounters').select('campaign_id').eq('id', encounterId).maybeSingle();
+  if (!owner || owner.campaign_id !== campaignId) return contentError('notFound', 404, locale);
+  const { error } = await supabase.rpc('delete_encounter', { p_encounter_id: encounterId, p_force: force ?? false });
+  // Not a failure: the dialog asks what to do about the missing confirmations
+  if (error?.details === 'encounter_unconfirmed') return json({ success: true, deleted: false });
+  if (error) return contentWriteError(error, locale);
+  return json({ success: true, deleted: true });
 };

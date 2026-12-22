@@ -42,8 +42,8 @@ export function bookEncounterChanges(
   const pids = new Set(own.map((item) => item.pid));
   const effects = derived.pcEffects.filter((effect) => pids.has(effect.pid));
   const marker = markerOf(state, encounterId);
-  // A play state that lost its marker (left the campaign and came back) goes on after the last report
-  const booked = marker?.seq ?? (derived.pauses.length > 0 ? Math.max(0, ...own.map((item) => item.reported)) : 0);
+  // A play state that lost its marker (left the campaign and came back) goes on after what its owner last reported as booked
+  const booked = marker?.seq ?? Math.max(0, ...own.map((item) => item.reported));
   const fresh = effects.filter((effect) => effect.rev > booked);
   if (fresh.length === 0) return { state, booked: 0 };
 

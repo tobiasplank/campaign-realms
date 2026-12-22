@@ -135,7 +135,7 @@ export function PlaySession({
   });
   const { state, update, leader } = play;
   // Automatic bookings run on the one page that stores (S2)
-  const fighting = useEncounterLink({ link: encounterLink, state, update, limits, enabled: !opened.stateDamaged && writable && leader, bookedText: dictionary.encounters.run.booked });
+  const fighting = useEncounterLink({ link: encounterLink, state, update, limits, enabled: !opened.stateDamaged && writable && leader, settled: play.settled, bookedText: dictionary.encounters.run.booked });
   const characterId = encounterLink?.characterId ?? null;
   const fight = useMemo<SheetFight | null>(
     () =>

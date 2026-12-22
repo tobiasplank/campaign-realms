@@ -37,6 +37,7 @@ async function answer(): Promise<Response> {
     encounter: { id: FIGHT, startedAt: '2026-12-01T19:00:00Z', startedBy: null },
     ended: null,
     paused: [],
+    unbooked: [],
     pauses: [{ seq: 1, pausedAt: '2026-12-01T20:00:00Z', resumedAt: '2026-12-08T18:00:00Z', dmIds: [], owners: {} }],
     events,
     dmIds: [],

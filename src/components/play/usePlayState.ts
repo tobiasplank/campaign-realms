@@ -31,6 +31,8 @@ export interface PlayStateStore<T = CharacterPlayState> {
   leader: boolean;
   /** A save request is running (and has taken a noticeable time) */
   saving: boolean;
+  /** Every change so far is stored: what waits for that (confirming a fight) may go on */
+  settled: boolean;
   failed: boolean;
 }
 
@@ -107,6 +109,7 @@ export function usePlayState<T = CharacterPlayState>({
   const bus = useRef<BroadcastChannel | null>(null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [settled, setSettled] = useState(true);
   const handle = useRef<SectionHandle>(initialHandle ?? newSectionHandle(keyVersion));
   const writer = useRef(store);
   writer.current = store;
@@ -129,7 +132,10 @@ export function usePlayState<T = CharacterPlayState>({
       try {
         handle.current = await writer.current(value, handle.current);
         lastSave.current = Date.now();
-        if (!pending.current) dirty.current = false;
+        if (!pending.current) {
+          dirty.current = false;
+          setSettled(true);
+        }
         bus.current?.postMessage({ type: 'saved', handle: handle.current } satisfies ChannelMessage<T>);
         setFailed(false);
       } catch (err) {
@@ -151,6 +157,7 @@ export function usePlayState<T = CharacterPlayState>({
   const schedule = useCallback(
     (value: T) => {
       dirty.current = true;
+      setSettled(false);
       if (!enabled || !leading.current) return;
       pending.current = value;
       if (timer.current !== null) window.clearTimeout(timer.current);
@@ -197,7 +204,10 @@ export function usePlayState<T = CharacterPlayState>({
       }
       if (message.type === 'saved') {
         if (message.handle.revision > handle.current.revision) handle.current = message.handle;
-        if (!leading.current) dirty.current = false;
+        if (!leading.current) {
+          dirty.current = false;
+          setSettled(true);
+        }
         return;
       }
       const value = normalizedRef.current(message.value);
@@ -239,5 +249,5 @@ export function usePlayState<T = CharacterPlayState>({
     };
   }, []);
 
-  return { state, update, leader, saving, failed };
+  return { state, update, leader, saving, settled, failed };
 }

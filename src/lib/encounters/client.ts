@@ -9,7 +9,8 @@ import { ensureCampaignKeys, loadOlderCampaignKeys, type CampaignKeys } from '..
 import { COMBATANTS_MAX, EVENT_VERSION, eventProblem, parseEventBody, type DmEvent, type EncounterEvent, type EventScope, type PublicEvent } from './events';
 import type { Authority } from './state';
 import { fetchWire } from '../api/client';
-import { arr, int, looseObject, nullable, obj, oneOf, record, str, type Parser } from '../api/wire';
+import { arr, bool, int, looseObject, nullable, obj, oneOf, record, str, type Parser } from '../api/wire';
+import type { PlayRequestEnvelope } from '../play/requests';
 
 export interface RunningEncounter {
   id: string;
@@ -28,6 +29,29 @@ export interface PausedEncounter {
   startedAt: string;
   pausedAt: string;
 }
+
+/** An ended encounter one of the reader's own characters hasn't taken over yet (plan 20261221_plan_next_stage/02, phase 3) */
+export interface UnbookedEncounter {
+  id: string;
+  characterId: string;
+  startedAt: string;
+  endedAt: string;
+  /** The fight's last event number: what the owner's browser confirms */
+  lastSeq: number;
+}
+
+/** An unbooked encounter with its events */
+export interface UnbookedFight extends UnbookedEncounter {
+  loaded: LoadedEncounter;
+}
+
+/**
+ * Whether a character took over an ended fight: `booked` by the owner's
+ * browser, `waiting` handed over by a DM role and not applied yet, `applied`
+ * handed over and applied, `missing` neither
+ */
+export const BOOKING_STATES = ['booked', 'waiting', 'applied', 'missing'] as const;
+export type BookingState = (typeof BOOKING_STATES)[number];
 
 /** A paused encounter with its events */
 export interface PausedFight extends PausedEncounter {
@@ -59,6 +83,8 @@ export interface LoadedEncounter {
   ended: EndedEncounter | null;
   /** Every paused encounter of the campaign, the latest first */
   paused: PausedEncounter[];
+  /** Ended encounters the reader's own characters haven't taken over, the one that ended first at the front */
+  unbooked: UnbookedEncounter[];
   events: EncounterEvent[];
   authority: Authority;
   /** Events the reader holds no key for or that don't parse */
@@ -93,6 +119,7 @@ const parseLoaded = looseObject({
   encounter: nullable(obj({ id: str, startedAt: str, startedBy: nullable(str) })),
   ended: nullable(obj({ id: str, startedAt: str, startedBy: nullable(str), endedAt: str })),
   paused: arr(obj({ id: str, startedAt: str, pausedAt: str })),
+  unbooked: arr(obj({ id: str, characterId: str, startedAt: str, endedAt: str, lastSeq: int })),
   pauses: arr(obj({ seq: int, pausedAt: str, resumedAt: nullable(str), dmIds: arr(str), owners: record(str) })),
   events: arr(parseEnvelope),
   dmIds: arr(str),
@@ -109,11 +136,41 @@ export interface PastFight {
   id: string;
   startedAt: string;
   endedAt: string;
+  /** False for fights from before confirmations existed (`FightBookings.tracked`) */
+  tracked: boolean;
 }
 
-/** The campaign's ended fights, newest first */
-export async function loadPastFights(campaignId: string): Promise<PastFight[]> {
-  return (await request(campaignId, undefined, looseObject({ fights: arr(obj({ id: str, startedAt: str, endedAt: str })) }), '?history=1')).fights;
+/** The campaign's ended fights, newest first; `unconfirmed` (DM roles): those somebody hasn't taken over yet */
+export async function loadPastFights(campaignId: string): Promise<{ fights: PastFight[]; unconfirmed: string[] }> {
+  const { fights, unconfirmed } = await request(campaignId, undefined, looseObject({ fights: arr(obj({ id: str, startedAt: str, endedAt: str, tracked: bool })), unconfirmed: arr(str) }), '?history=1');
+  return { fights, unconfirmed };
+}
+
+export interface FightBookings {
+  /** False for fights from before confirmations existed: nobody can tell who took them over */
+  tracked: boolean;
+  lastSeq: number;
+  bookings: { characterId: string; state: BookingState }[];
+}
+
+/** DM roles: who took over the result of an ended fight */
+export const loadBookings = (campaignId: string, encounterId: string): Promise<FightBookings> =>
+  request(campaignId, undefined, looseObject({ tracked: bool, lastSeq: int, bookings: arr(obj({ characterId: str, state: oneOf(BOOKING_STATES) })) }), `?bookings=${encodeURIComponent(encounterId)}`);
+
+/** The owner's stored play state contains the ended fight */
+export async function confirmBooking(campaignId: string, fight: UnbookedEncounter): Promise<void> {
+  await request(campaignId, { method: 'POST', body: JSON.stringify({ action: 'confirm', encounterId: fight.id, characterId: fight.characterId, seq: fight.lastSeq }) }, done);
+}
+
+/** DM roles: hands a character the values after the fight; the request and the mark are stored in one step */
+export async function handOverResult(campaignId: string, encounterId: string, characterId: string, sealed: PlayRequestEnvelope): Promise<void> {
+  const { id, keyVersion, iv, ciphertext } = sealed;
+  await request(campaignId, { method: 'POST', body: JSON.stringify({ action: 'handover', encounterId, characterId, requestId: id, keyVersion, iv, ciphertext }) }, done);
+}
+
+/** DM roles: removes an ended fight and its report; false while somebody hasn't taken over the result */
+export async function deleteEncounter(campaignId: string, encounterId: string, force = false): Promise<boolean> {
+  return (await request(campaignId, { method: 'DELETE', body: JSON.stringify({ encounterId, ...(force ? { force } : {}) }) }, looseObject({ deleted: bool }))).deleted;
 }
 
 /** One ended fight with the events still stored, to write its report afterwards (S1b) */
@@ -121,17 +178,19 @@ export function loadEndedEncounter(campaignId: string, encounterId: string, iden
   return loadRunningEncounter(campaignId, identity, encounterId);
 }
 
-/** A paused fight never changes, so each is loaded once per page; gone with the unlocked identity */
-const pausedFights = new WeakMap<Identity, Map<string, Promise<LoadedEncounter>>>();
+/** Paused and ended fights never change, so each is loaded once per page; gone with the unlocked identity */
+const closedFights = new WeakMap<Identity, Map<string, Promise<LoadedEncounter>>>();
 
 /** A paused fight with its events: the owner's browser catches up on it, its card shows round and characters */
-export function loadPausedEncounter(campaignId: string, paused: PausedEncounter, identity: Identity): Promise<LoadedEncounter> {
-  const cache = pausedFights.get(identity) ?? new Map<string, Promise<LoadedEncounter>>();
-  pausedFights.set(identity, cache);
-  const key = `${paused.id}@${paused.pausedAt}`;
+export const loadPausedEncounter = (campaignId: string, paused: PausedEncounter, identity: Identity): Promise<LoadedEncounter> => loadClosed(campaignId, paused.id, paused.pausedAt, identity);
+
+function loadClosed(campaignId: string, encounterId: string, closedAt: string, identity: Identity): Promise<LoadedEncounter> {
+  const cache = closedFights.get(identity) ?? new Map<string, Promise<LoadedEncounter>>();
+  closedFights.set(identity, cache);
+  const key = `${encounterId}@${closedAt}`;
   const known = cache.get(key);
   if (known) return known;
-  const loading = loadRunningEncounter(campaignId, identity, paused.id);
+  const loading = loadRunningEncounter(campaignId, identity, encounterId);
   cache.set(key, loading);
   loading.catch(() => cache.delete(key));
   return loading;
@@ -143,8 +202,24 @@ export async function loadPausedEncounters(campaignId: string, paused: readonly 
   return Promise.all(order.map(async (item) => ({ ...item, loaded: await loadPausedEncounter(campaignId, item, identity) })));
 }
 
-/** The running and paused fights: markers of others are no longer needed */
-export const openFights = (loaded: LoadedEncounter): Set<string> => new Set([...loaded.paused.map((item) => item.id), ...(loaded.encounter ? [loaded.encounter.id] : [])]);
+/** The ended fights a character hasn't taken over, with their events; one that was deleted meanwhile is left out */
+export async function loadUnbookedEncounters(campaignId: string, unbooked: readonly UnbookedEncounter[], identity: Identity): Promise<UnbookedFight[]> {
+  const fights = await Promise.all(
+    unbooked.map(async (item): Promise<UnbookedFight | null> => {
+      try {
+        return { ...item, loaded: await loadClosed(campaignId, item.id, item.endedAt, identity) };
+      } catch (err) {
+        if (err instanceof EncounterError && err.status === 404) return null;
+        throw err;
+      }
+    }),
+  );
+  return fights.filter((item) => item !== null);
+}
+
+/** Running, paused and not yet booked fights: markers of others are no longer needed */
+export const openFights = (loaded: LoadedEncounter): Set<string> =>
+  new Set([...loaded.paused.map((item) => item.id), ...loaded.unbooked.map((item) => item.id), ...(loaded.encounter ? [loaded.encounter.id] : [])]);
 
 /** The key an event was sealed with: the current one, or an older version from before a key change */
 type EventKeys = (scope: EventScope, version: number) => Uint8Array | null;
@@ -163,7 +238,7 @@ export async function loadRunningEncounter(campaignId: string, identity: Identit
   const body = await request(campaignId, undefined, parseLoaded, encounterId ? `?encounter=${encodeURIComponent(encounterId)}` : '');
   const authority: Authority = { dmIds: new Set(body.dmIds), owners: new Map(Object.entries(body.owners)) };
   if (body.pauses.length > 0) authority.pauses = body.pauses.map((item) => ({ ...item, dmIds: new Set(item.dmIds), owners: new Map(Object.entries(item.owners)) }));
-  if (body.events.length === 0 && !body.encounter && !body.ended) return { encounter: null, ended: null, paused: body.paused, events: [], authority, unreadable: 0 };
+  if (body.events.length === 0 && !body.encounter && !body.ended) return { encounter: null, ended: null, paused: body.paused, unbooked: body.unbooked, events: [], authority, unreadable: 0 };
   const keys = await ensureCampaignKeys(campaignId, identity);
   const keyOf = await eventKeys(campaignId, identity, keys, body.events);
   const events: EncounterEvent[] = [];
@@ -182,7 +257,7 @@ export async function loadRunningEncounter(campaignId: string, identity: Identit
       unreadable++;
     }
   }
-  return { encounter: body.encounter, ended: body.encounter ? null : body.ended, paused: body.paused, events, authority, unreadable };
+  return { encounter: body.encounter, ended: body.encounter ? null : body.ended, paused: body.paused, unbooked: body.unbooked, events, authority, unreadable };
 }
 
 export type OutgoingEvent = { scope: 'all'; event: PublicEvent } | { scope: 'gm'; event: DmEvent };
@@ -210,9 +285,21 @@ export function checkEvents(events: readonly OutgoingEvent[], present = 0): void
   if (present + joining > COMBATANTS_MAX) throw new EventCheckError('too-many');
 }
 
+/** Player characters that join with these events */
+const joiningCharacters = (events: readonly OutgoingEvent[]): string[] => [
+  ...new Set(events.flatMap(({ event }) => (event.t === 'join' ? event.combatants.flatMap((item) => (item.characterId ? [item.characterId] : [])) : []))),
+];
+
 /** Appends events in the given order, after checking all of them */
 export async function appendEvents(campaignId: string, encounterId: string, keys: CampaignKeys, events: readonly OutgoingEvent[], present = 0): Promise<void> {
   checkEvents(events, present);
+  // The server can't read who joins, and everyone who does must take over the result later (phase 3)
+  const characterIds = joiningCharacters(events);
+  if (characterIds.length > 0) await request(campaignId, { method: 'POST', body: JSON.stringify({ action: 'register', encounterId, characterIds }) }, done);
+  await sendEvents(campaignId, encounterId, keys, events);
+}
+
+async function sendEvents(campaignId: string, encounterId: string, keys: CampaignKeys, events: readonly OutgoingEvent[]): Promise<void> {
   for (const { scope, event } of events) {
     const key = scope === 'all' ? keys.keys.campaign : keys.keys.dm;
     if (!key) throw new EncounterError(409, 'key missing');
@@ -221,15 +308,15 @@ export async function appendEvents(campaignId: string, encounterId: string, keys
   }
 }
 
-async function startEncounter(campaignId: string): Promise<string> {
-  return (await request(campaignId, { method: 'POST', body: JSON.stringify({ action: 'start' }) }, looseObject({ id: str }))).id;
+async function startEncounter(campaignId: string, characterIds: readonly string[]): Promise<string> {
+  return (await request(campaignId, { method: 'POST', body: JSON.stringify({ action: 'start', characterIds }) }, looseObject({ id: str }))).id;
 }
 
 /** Starts an encounter with its first events; checks them first, so a refused launch leaves no encounter behind */
 export async function launchEncounter(campaignId: string, keys: CampaignKeys, events: readonly OutgoingEvent[]): Promise<void> {
   checkEvents(events);
-  const encounterId = await startEncounter(campaignId);
-  await appendEvents(campaignId, encounterId, keys, events);
+  const encounterId = await startEncounter(campaignId, joiningCharacters(events));
+  await sendEvents(campaignId, encounterId, keys, events);
 }
 
 export async function endEncounter(campaignId: string, encounterId: string): Promise<void> {

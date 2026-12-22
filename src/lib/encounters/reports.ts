@@ -8,19 +8,25 @@
  */
 import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
-import { ContentRequestError, fetchCampaignContent, openCampaignContent, saveCampaignContent } from '../campaignContent/client';
+import { ContentRequestError, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import { loadEndedEncounter } from './client';
 import { playerView } from './conceal';
-import { buildReport, type EncounterReport } from './report';
+import { buildReport, editReport, type EncounterReport, type ReportEdit } from './report';
 import { deriveState } from './state';
 
+/** A report with the handle to store it again */
+export interface OpenReport {
+  report: EncounterReport;
+  handle: ContentHandle;
+}
+
 /** The campaign's fight reports by encounter id; reports that don't open are left out */
-export async function loadReports(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<Map<string, EncounterReport>> {
+export async function loadReports(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<Map<string, OpenReport>> {
   const rows = await fetchCampaignContent(campaignId, ['encounter_report']);
-  const reports = new Map<string, EncounterReport>();
+  const reports = new Map<string, OpenReport>();
   for (const row of rows) {
     const opened = await openCampaignContent(row, keys, identity).catch(() => null);
-    if (opened?.ok && opened.value.kind === 'encounter_report') reports.set(row.id, opened.value.payload);
+    if (opened?.ok && opened.value.kind === 'encounter_report') reports.set(row.id, { report: opened.value.payload, handle: opened.handle });
   }
   return reports;
 }
@@ -40,4 +46,9 @@ export async function storeReport(campaignId: string, encounterId: string, keys:
     if (err instanceof ContentRequestError && err.status === 409) return 'exists';
     throw err;
   }
+}
+
+/** DM roles: stores title, result and note of a past fight; its log and numbers stay (plan 20261221_plan_next_stage/02, phase 3) */
+export async function saveReportEdit(campaignId: string, { report, handle }: OpenReport, edit: ReportEdit, keys: CampaignKeys, identity: Identity): Promise<void> {
+  await saveCampaignContent({ campaignId, kind: 'encounter_report', visibility: 'party', payload: editReport(report, edit), previous: handle }, keys, identity);
 }

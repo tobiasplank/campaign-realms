@@ -19,6 +19,7 @@ import {
   HEALTH_STATES,
   HP_MAX,
   isPid,
+  PLACE_MAX,
   parseCombatantImage,
   TITLE_MAX,
   type AttackOutcome,
@@ -35,6 +36,9 @@ import { isActAction } from '../play/standardActions';
 export const REPORT_LINES_MAX = 300;
 /** Fighters a report keeps (the cap of combatants in a fight) */
 export const REPORT_FIGHTERS_MAX = 60;
+
+/** Characters of the public note */
+export const REPORT_NOTE_MAX = 1000;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const ROUNDS_MAX = 10_000;
@@ -80,6 +84,32 @@ export interface EncounterReport {
   lines: ReportLine[];
   /** Standard actions (S2); reports written before have none */
   acts?: ActRecord[];
+  /** Where it happened, when players knew the place (plan 20261221_plan_next_stage/02, phase 3) */
+  place?: string;
+  /** A DM role's note for every member */
+  note?: string;
+  /**
+   * What the report said before a DM role changed it, only for what differs
+   * now; the log and the numbers never change
+   */
+  edited?: { title?: string; result?: EncounterResult | null };
+}
+
+/** What DM roles may change about a past fight */
+export interface ReportEdit {
+  title: string;
+  result: EncounterResult | null;
+  note: string;
+}
+
+/** The report with a DM role's changes; the first title and result stay beside them, and going back to them ends the mark */
+export function editReport(report: EncounterReport, edit: ReportEdit): EncounterReport {
+  const { note: _note, edited, ...rest } = report;
+  const first = { title: edited?.title ?? report.title, result: edited?.result !== undefined ? edited.result : report.result };
+  const title = clip(edit.title, TITLE_MAX);
+  const note = clip(edit.note, REPORT_NOTE_MAX);
+  const before = { ...(title !== first.title ? { title: first.title } : {}), ...(edit.result !== first.result ? { result: first.result } : {}) };
+  return { ...rest, title, result: edit.result, ...(note ? { note } : {}), ...(Object.keys(before).length > 0 ? { edited: before } : {}) };
 }
 
 /** The report of an ended fight from the players' view of its state (`playerView`) */
@@ -119,6 +149,7 @@ export function buildReport(state: EncounterState): EncounterReport {
     fighters,
     lines,
     ...(state.acts.length > 0 ? { acts: state.acts.slice(-REPORT_LINES_MAX).map((record) => ({ ...record })) } : {}),
+    ...(state.brief?.place ? { place: state.brief.place } : {}),
   };
 }
 
@@ -165,10 +196,18 @@ function parseAct(value: unknown): ActRecord | null {
   return { seq, pid, action, ...(target !== undefined ? { target } : {}), cost };
 }
 
+function parseEdited(value: unknown): NonNullable<EncounterReport['edited']> | null {
+  if (!isObject(value) || !only(value, ['title', 'result']) || Object.keys(value).length === 0) return null;
+  const { title, result } = value;
+  if (title !== undefined && (typeof title !== 'string' || title.length > TITLE_MAX)) return null;
+  if (result !== undefined && result !== null && !oneOf(ENCOUNTER_RESULTS, result)) return null;
+  return { ...(title !== undefined ? { title } : {}), ...(result !== undefined ? { result } : {}) };
+}
+
 /** Strict parser of a stored report; null on anything unexpected */
 export function parseEncounterReport(value: unknown): EncounterReport | null {
-  if (!isObject(value) || !only(value, ['v', 'title', 'result', 'rounds', 'xp', 'escaped', 'fighters', 'lines', 'acts'])) return null;
-  const { v, title, result, rounds, xp, escaped, fighters, lines, acts } = value;
+  if (!isObject(value) || !only(value, ['v', 'title', 'result', 'rounds', 'xp', 'escaped', 'fighters', 'lines', 'acts', 'place', 'note', 'edited'])) return null;
+  const { v, title, result, rounds, xp, escaped, fighters, lines, acts, place, note, edited } = value;
   if (v !== 1 || typeof title !== 'string' || title.length > TITLE_MAX) return null;
   if (!(result === null || oneOf(ENCOUNTER_RESULTS, result)) || !isInt(rounds, 0, ROUNDS_MAX) || !(xp === null || isInt(xp, 0, XP_MAX))) return null;
   if (escaped !== undefined && escaped !== true) return null;
@@ -179,6 +218,9 @@ export function parseEncounterReport(value: unknown): EncounterReport | null {
   if (acts !== undefined && (!Array.isArray(acts) || acts.length > REPORT_LINES_MAX)) return null;
   const parsedActs = acts?.map(parseAct);
   if (parsedActs?.some((item) => item === null)) return null;
+  if ((place !== undefined && !isName(place, PLACE_MAX)) || (note !== undefined && !isName(note, REPORT_NOTE_MAX))) return null;
+  const parsedEdited = edited === undefined ? undefined : parseEdited(edited);
+  if (parsedEdited === null) return null;
   return {
     v,
     title,
@@ -189,6 +231,9 @@ export function parseEncounterReport(value: unknown): EncounterReport | null {
     fighters: parsedFighters as ReportFighter[],
     lines: parsedLines as ReportLine[],
     ...(parsedActs ? { acts: parsedActs as ActRecord[] } : {}),
+    ...(place !== undefined ? { place } : {}),
+    ...(note !== undefined ? { note } : {}),
+    ...(parsedEdited ? { edited: parsedEdited } : {}),
   };
 }
 
@@ -263,6 +308,7 @@ export function reportState(report: EncounterReport): EncounterState {
     combatants,
     attacks,
     acts: report.acts ?? [],
+    brief: report.place ? { place: report.place } : null,
     pursuit: report.escaped
       ? { quarry: 'opponents', lead: 0, strainFrom: 0, round: 0, moves: [], last: [], obstacle: null, outcome: 'escaped', exhaustion: {}, history: [] }
       : null,

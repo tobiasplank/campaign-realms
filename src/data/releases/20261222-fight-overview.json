@@ -1,0 +1,35 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "encounters",
+  "title": {
+    "en": "Fights at a glance",
+    "de": "Kämpfe auf einen Blick"
+  },
+  "points": [
+    {
+      "en": "Every fight is a card with its strongest opponent, its state and the characters in it",
+      "de": "Jeder Kampf ist eine Karte mit dem stärksten Gegner, dem Stand und den Charakteren"
+    },
+    {
+      "en": "The end screen shows the result with a large picture: victory, defeat or draw",
+      "de": "Der Endbildschirm zeigt das Ergebnis mit großem Bild: Sieg, Niederlage oder Unentschieden"
+    },
+    {
+      "en": "Dungeon Masters change the title and result of past fights and add a note",
+      "de": "DMs ändern Titel und Ergebnis vergangener Kämpfe und ergänzen eine Notiz"
+    },
+    {
+      "en": "Dungeon Masters delete past fights, one or several at once; hit points stay correct",
+      "de": "DMs löschen vergangene Kämpfe, einzeln oder mehrere auf einmal; die Trefferpunkte bleiben richtig"
+    }
+  ],
+  "image": {
+    "en": "/releases/20261222-fight-overview/overview-en.webp",
+    "de": "/releases/20261222-fight-overview/overview-de.webp"
+  },
+  "alt": {
+    "en": "Encounters page with a running fight against wolves and two paused fights as cards with pictures",
+    "de": "Encounter-Seite mit einem laufenden Kampf gegen Wölfe und zwei pausierten Kämpfen als Karten mit Bildern"
+  }
+}

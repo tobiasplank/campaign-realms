@@ -80,6 +80,7 @@ function Linked({ campaignId, record, derived, identity, dictionary, opened, onP
     update: play.update,
     limits,
     enabled: writable && play.leader,
+    settled: play.settled,
     bookedText: dictionary.encounters.run.booked,
   });
   const { state, update } = play;

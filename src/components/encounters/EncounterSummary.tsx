@@ -72,15 +72,19 @@ interface EncounterSummaryProps {
   busy?: boolean;
   /** A fight of the history (S1b): no loot line */
   past?: boolean;
+  /** A DM role's note on the fight (plan 20261221_plan_next_stage/02, phase 3) */
+  note?: string;
+  /** A DM role changed title or result afterwards */
+  changed?: boolean;
 }
 
-export default function EncounterSummary({ dictionary, lang, state, endedAt, portraits, onClose, onDistribute, distributed = false, busy = false, past = false }: EncounterSummaryProps) {
+export default function EncounterSummary({ dictionary, lang, state, endedAt, portraits, onClose, onDistribute, distributed = false, busy = false, past = false, note, changed = false }: EncounterSummaryProps) {
   const t = dictionary.encounters.run.summary;
   const summary = useMemo(() => summarize(state), [state]);
   const number = useMemo(() => new Intl.NumberFormat(lang), [lang]);
   const time = useMemo(() => new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(endedAt)), [lang, endedAt]);
-  const heading = summary.result === 'victory' ? t.victory : summary.result === 'defeat' ? t.defeat : t.ended;
-  const icon = summary.result === 'victory' ? 'crown' : summary.result === 'defeat' ? 'skull' : 'flag';
+  const heading = summary.result === 'victory' ? t.victory : summary.result === 'defeat' ? t.defeat : summary.partyEscaped ? t.escaped : t.draw;
+  const icon = summary.result === 'victory' ? 'crown' : summary.result === 'defeat' ? 'skull' : summary.partyEscaped ? 'footprints' : 'handshake';
   const painting = summaryPainting(summary);
 
   const opponents = (title: string, list: Combatant[]) => (
@@ -103,26 +107,28 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
   );
 
   return (
-    <section aria-labelledby="encounter-summary-title" className="realm-encounter-summary space-y-5 rounded-xl border border-line-gold realm-surface p-4 sm:p-6" data-result={summary.result ?? 'none'}>
-      <header className="flex items-start gap-3">
+    <section aria-labelledby="encounter-summary-title" className="realm-encounter-summary rounded-xl border border-line-gold realm-surface" data-result={summary.result ?? 'none'}>
+      <Button variant="secondary" size="sm" icon="close" className="realm-encounter-summary__close" aria-label={t.close} title={t.close} onClick={onClose} />
+      <div className="realm-encounter-summary__picture" data-art={painting}>
+        <Artwork id={painting} sizes="(min-width: 80rem) 72rem, 100vw" eager />
+      </div>
+      <header className="realm-encounter-summary__head">
         <span className="realm-encounter-summary__seal" aria-hidden="true">
           <Icon name={icon} />
         </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted">{t.label}</p>
-          <h2 id="encounter-summary-title" className="font-serif text-2xl text-heading">
-            {heading}
-          </h2>
-          <p className="text-sm text-fg-secondary">
-            {summary.title || dictionary.encounters.run.untitled} · {formatMessage(t.endedAt, { time })}
-          </p>
-        </div>
-        <Button variant="ghost" size="sm" icon="close" aria-label={t.close} title={t.close} onClick={onClose} />
+        <h2 id="encounter-summary-title" className="realm-encounter-summary__title">
+          <span className="sr-only">{t.label}: </span>
+          {heading}
+        </h2>
+        <p className="text-sm text-fg-secondary">
+          {summary.title || dictionary.encounters.run.untitled} · {formatMessage(t.endedAt, { time })}
+        </p>
+        {changed && <p className="text-xs text-fg-muted">{dictionary.encounters.card.changed}</p>}
       </header>
 
-      <Artwork id={painting} sizes="(min-width: 48rem) 36rem, 100vw" className="realm-event-art max-w-xl" brush />
-
-      <p className="flex flex-wrap gap-2 text-sm">
+      <div className="space-y-5 px-4 pb-4 sm:px-6 sm:pb-6">
+      {note && <p className="mx-auto max-w-prose whitespace-pre-line break-words text-center text-sm text-fg">{note}</p>}
+      <p className="flex flex-wrap justify-center gap-2 text-sm">
         <span className="rounded-md border border-line-subtle bg-surface-sunken px-2.5 py-1 text-fg">{formatMessage(t.rounds, { count: number.format(summary.rounds) })}</span>
         {summary.xp !== null && <span className="rounded-md border border-line-gold bg-surface-sunken px-2.5 py-1 font-semibold text-gold">{formatMessage(t.xpTotal, { xp: number.format(summary.xp) })}</span>}
       </p>
@@ -170,6 +176,7 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
           ))}
       </footer>
       )}
+      </div>
     </section>
   );
 }

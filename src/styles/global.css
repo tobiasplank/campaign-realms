@@ -58,6 +58,9 @@
   --color-warning: var(--realm-status-warning-text);
   --color-warning-surface: var(--realm-status-warning-bg);
   --color-warning-line: var(--realm-status-warning-border);
+  --color-info: var(--realm-status-info-text);
+  --color-info-surface: var(--realm-status-info-bg);
+  --color-info-line: var(--realm-status-info-border);
   --color-danger: var(--realm-status-danger-text);
   --color-danger-surface: var(--realm-status-danger-bg);
   --color-danger-line: var(--realm-status-danger-border);
@@ -195,6 +198,14 @@
     --realm-rarity-legendary: #d9a441;
     --realm-rarity-artifact: #c9694f;
 
+    /* Something planned, not a warning: the tag "Prepared" on fights */
+    --realm-status-info-text: #8fb8e8;
+    --realm-status-info-bg: rgba(59, 111, 176, 0.18);
+    --realm-status-info-border: rgba(107, 155, 209, 0.55);
+    /* A fight on hold: white in both modes */
+    --realm-status-hold-text: #ffffff;
+    --realm-status-hold-bg: rgba(255, 255, 255, 0.08);
+    --realm-status-hold-border: rgba(255, 255, 255, 0.75);
     --realm-status-danger-text: #fca5a5;
     --realm-status-danger-bg: rgba(127, 29, 29, 0.3);
     --realm-status-danger-border: rgba(185, 28, 28, 0.5);
@@ -816,6 +827,12 @@
     --realm-status-warning-text: #8a5005;
     --realm-status-warning-bg: rgba(196, 128, 18, 0.12);
     --realm-status-warning-border: rgba(170, 105, 10, 0.4);
+    --realm-status-info-text: #2f5f9e;
+    --realm-status-info-bg: rgba(59, 111, 176, 0.1);
+    --realm-status-info-border: rgba(59, 111, 176, 0.5);
+    --realm-status-hold-text: #2b2a26;
+    --realm-status-hold-bg: #ffffff;
+    --realm-status-hold-border: #8b8577;
     --realm-status-danger-text: #a3261f;
     --realm-status-danger-bg: rgba(190, 48, 42, 0.1);
     --realm-status-danger-border: rgba(180, 48, 42, 0.38);
@@ -5650,7 +5667,307 @@ textarea.realm-input {
   }
 }
 
+/* Fight cards (plan 20261221_plan_next_stage/02, phase 3): the strongest
+   opponent stands on the right and fades out under the text on the left. The
+   square pictures of today start behind the first fifth; wide ones (plan 08)
+   have the creature there already. */
+:root {
+  --realm-fight-base: var(--realm-bg-card);
+}
+
+.realm-fight-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+}
+
+.realm-fight-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 16.75rem;
+  height: 100%;
+  border: 1px solid var(--realm-border-default);
+  border-radius: 0.875rem;
+}
+
+.realm-fight-card[data-wide="true"] {
+  min-height: 16rem;
+  border-color: var(--realm-border-accent);
+}
+
+.realm-fight-card__picture {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.realm-fight-card__picture img {
+  position: absolute;
+  top: 0;
+  left: 20%;
+  width: 80%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% var(--fight-focus, 25%);
+  /* No edge where the picture starts: card surfaces are slightly see-through */
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%);
+  mask-image: linear-gradient(90deg, transparent, #000 18%);
+}
+
+.realm-fight-card[data-wide="true"] .realm-fight-card__picture img {
+  left: auto;
+  right: 0;
+  width: 62%;
+}
+
+.realm-fight-card__picture::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    var(--realm-fight-base) 22%,
+    color-mix(in srgb, var(--realm-fight-base) 88%, transparent) 54%,
+    color-mix(in srgb, var(--realm-fight-base) 20%, transparent) 76%,
+    transparent
+  );
+}
+
+.realm-fight-card[data-wide="true"] .realm-fight-card__picture::after {
+  background: linear-gradient(
+    90deg,
+    var(--realm-fight-base) 39%,
+    color-mix(in srgb, var(--realm-fight-base) 86%, transparent) 54%,
+    color-mix(in srgb, var(--realm-fight-base) 15%, transparent) 74%,
+    transparent
+  );
+}
+
+.realm-fight-card__unknown {
+  position: absolute;
+  top: 8%;
+  right: 4%;
+  height: 84%;
+  aspect-ratio: 1;
+  opacity: 0.3;
+  color: var(--realm-text-muted);
+}
+
+.realm-fight-card__unknown > svg {
+  width: 100%;
+  height: 100%;
+}
+
+.realm-fight-card__body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 0;
+  padding: 1rem;
+}
+
+/* The left half carries the text, the right one the picture */
+.realm-fight-card__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-width: 54%;
+}
+
+.realm-fight-card__sides {
+  display: flex;
+  max-width: 58%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.7rem;
+  padding: 0.2rem 2px;
+}
+
+.realm-fight-card__faces {
+  display: flex;
+}
+
+.realm-fight-card__faces > * + * {
+  margin-left: -0.45rem;
+}
+
+.realm-fight-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: auto;
+  padding-top: 0.35rem;
+}
+
+.realm-fight-card__actions .realm-action-menu__trigger,
+.realm-fight-card__actions .realm-btn--secondary {
+  background-color: var(--realm-fight-base);
+}
+
+.realm-fight-card__below {
+  position: relative;
+  padding: 0 1rem 1rem;
+}
+
+@media (max-width: 39.99rem) {
+  .realm-fight-card__sides {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .realm-fight-card[data-wide="true"] .realm-fight-card__picture img {
+    width: 80%;
+  }
+
+  .realm-fight-card[data-wide="true"] .realm-fight-card__picture::after {
+    background: linear-gradient(
+      90deg,
+      var(--realm-fight-base) 22%,
+      color-mix(in srgb, var(--realm-fight-base) 88%, transparent) 54%,
+      color-mix(in srgb, var(--realm-fight-base) 20%, transparent) 76%,
+      transparent
+    );
+  }
+}
+
+/* A fight's state or result; the symbol and the word say it too */
+.realm-fight-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: max-content;
+  max-width: 100%;
+  padding: 0.1rem 0.6rem;
+  border: 1px solid var(--realm-border-default);
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--realm-text-secondary);
+  background-color: var(--realm-fight-base);
+}
+
+.realm-fight-tag[data-status="running"] {
+  border-color: var(--realm-text-accent);
+  background-color: var(--realm-text-accent);
+  color: var(--realm-bg-canvas);
+}
+
+.realm-fight-tag[data-status="prepared"] {
+  border-color: var(--realm-status-info-border);
+  background-image: linear-gradient(var(--realm-status-info-bg), var(--realm-status-info-bg));
+  color: var(--realm-status-info-text);
+}
+
+.realm-fight-tag[data-status="paused"] {
+  border-color: var(--realm-status-hold-border);
+  background-image: linear-gradient(var(--realm-status-hold-bg), var(--realm-status-hold-bg));
+  color: var(--realm-status-hold-text);
+}
+
+.realm-fight-tag[data-status="victory"] {
+  border-color: var(--realm-border-gold);
+  color: var(--realm-text-gold);
+}
+
+.realm-fight-tag[data-status="defeat"] {
+  border-color: var(--realm-status-danger-border);
+  background-image: linear-gradient(var(--realm-status-danger-bg), var(--realm-status-danger-bg));
+  color: var(--realm-status-danger-text);
+}
+
 /* End screen of an encounter (G7): a seal for the result beside the heading */
+.realm-encounter-summary {
+  position: relative;
+  overflow: hidden;
+}
+
+.realm-encounter-summary__close {
+  position: absolute;
+  z-index: 2;
+  top: 0.9rem;
+  right: 0.9rem;
+}
+
+/* The painting takes the card's whole width and fades out at the bottom,
+   where the result stands (plan 20261221_plan_next_stage/02, phase 3) */
+.realm-encounter-summary__picture {
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(#000 48%, transparent 97%);
+  mask-image: linear-gradient(#000 48%, transparent 97%);
+}
+
+.realm-encounter-summary__picture > .realm-art {
+  width: 100%;
+  height: 100%;
+}
+
+.realm-encounter-summary__picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 60%;
+  /* The paintings have uneven painted edges of their own */
+  transform: scale(1.16);
+}
+
+.realm-encounter-summary__picture[data-art="event-defeat"] img {
+  object-position: 50% 45%;
+}
+
+.realm-encounter-summary__picture[data-art="event-escape"] img {
+  object-position: 50% 70%;
+}
+
+.realm-encounter-summary__picture[data-art="event-ended"] img {
+  object-position: 50% 68%;
+}
+
+.realm-encounter-summary__head {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  margin-top: -2.4rem;
+  padding: 0 1.25rem 1rem;
+  text-align: center;
+}
+
+/* Keeps the text readable on the painting's lower edge */
+.realm-encounter-summary__head::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0.5rem 0 0;
+  background: linear-gradient(transparent, var(--realm-bg-card) 3.4rem, var(--realm-bg-card) calc(100% - 2.5rem), transparent);
+}
+
+.realm-encounter-summary__title {
+  font-family: var(--font-serif);
+  font-size: clamp(1.9rem, 6vw, 2.9rem);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--realm-text-heading);
+}
+
+@media (min-width: 48rem) {
+  .realm-encounter-summary__picture {
+    aspect-ratio: 21 / 9;
+  }
+
+  .realm-encounter-summary__head {
+    margin-top: -4.5rem;
+  }
+}
+
 .realm-encounter-summary__seal {
   display: inline-flex;
   align-items: center;
