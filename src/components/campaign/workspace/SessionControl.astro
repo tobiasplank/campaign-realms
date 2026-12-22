@@ -4,7 +4,8 @@
  * (plan section 8.8). In "keep last N sessions" mode, message retention
  * counts these sessions. Phase S: "Start session" opens SessionStartDialog
  * (until a time, timer or open end); "+15 / +30 min" and "open end" while it
- * runs. The timer bar under the navbar shows it to every member.
+ * runs. "End session" goes through SessionEndDialog, which knows about a
+ * running fight. The timer bar under the navbar shows it to every member.
  */
 import { type Locale } from '../../../i18n';
 import Alert from '../../base/Alert.astro';
@@ -23,11 +24,13 @@ interface Props {
   locale: Locale;
   /** In a row (dashboard banner), aligned right, instead of stacked and centred */
   inline?: boolean;
+  /** The fight page, where a resumed fight goes on; missing while the module is off */
+  fightHref?: string;
   /** DM roles start, extend and end sessions; players see the same status line without buttons */
   canControl?: boolean;
 }
 
-const { campaignId, runningSince, plannedEndAt = null, locale, inline = false, canControl = true } = Astro.props;
+const { campaignId, runningSince, plannedEndAt = null, locale, inline = false, canControl = true, fightHref } = Astro.props;
 const running = runningSince !== null;
 // Time of day only: sessions are short, the date adds nothing
 const timeFormat = new Intl.DateTimeFormat(locale, { timeStyle: 'short' });
@@ -85,7 +88,7 @@ const plannedText = running && plannedEndAt ? t('campaignSessions.plannedEnd', {
     </div>
   )}
   {canControl && <Alert id="session-control-alert" hidden />}
-  {canControl && <SessionStartDialog client:load campaignId={campaignId} lang={locale} />}
+  {canControl && <SessionStartDialog client:load campaignId={campaignId} lang={locale} userId={Astro.locals.user?.id} fightHref={fightHref} />}
 </div>
 
 <script>
@@ -148,7 +151,8 @@ const plannedText = running && plannedEndAt ? t('campaignSessions.plannedEnd', {
       button.addEventListener('click', () => {
         // Starting asks for the planned end first (SessionStartDialog)
         if (button.dataset.sessionAction === 'start') window.dispatchEvent(new Event('open-session-start'));
-        else void send(button, { action: 'end' });
+        // Ending pauses a running fight or ends it (SessionEndDialog in the workspace layout)
+        else window.dispatchEvent(new Event('open-session-end'));
       }),
     );
     root.querySelectorAll<HTMLButtonElement>('[data-session-extend]').forEach((button) =>

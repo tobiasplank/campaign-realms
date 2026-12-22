@@ -29,4 +29,5 @@ export const LOG_ICONS: Record<LogSymbol, IconName> = {
   save: 'shield-check',
   condition: 'shield-alert',
   roll: 'dices',
+  pause: 'circle-pause',
 };

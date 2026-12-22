@@ -17,7 +17,7 @@ import type { AiStage } from '../../../src/lib/campaignContent/aiMark';
 import { loadTranslations, type Locale } from '../../../src/i18n';
 import type { TranslationDictionary } from '../../../src/i18n/en';
 import { isCampaignDm } from '../../../src/lib/rbac';
-import { loadRunningEncounter, type LoadedEncounter } from '../../../src/lib/encounters/client';
+import { loadPausedEncounter, loadRunningEncounter, type LoadedEncounter } from '../../../src/lib/encounters/client';
 import { playerView } from '../../../src/lib/encounters/conceal';
 import { describeEncounter } from '../../../src/lib/encounters/describe';
 import { formatMessage } from '../../../src/lib/ui/format';
@@ -71,6 +71,11 @@ export function endedText(state: EncounterState, endedAt: string): string {
   const result = state.result ? `, result: ${state.result}` : '';
   const xp = state.xp !== null ? `, ${state.xp} XP each` : '';
   return `No fight is running. The last one, "${state.title || 'Untitled'}", ended at ${endedAt}${result}${xp}.`;
+}
+
+/** Paused fights stand still: title, round and since when, the latest first */
+export function pausedText(fights: readonly { state: EncounterState; pausedAt: string }[]): string {
+  return ['No fight is running. Paused by a Dungeon Master:', ...fights.map(({ state, pausedAt }) => `- "${state.title || 'Untitled'}", round ${state.round || 'not started'}, paused since ${pausedAt}`)].join('\n');
 }
 
 function render(loaded: LoadedEncounter, dm: boolean, dictionary: TranslationDictionary, recent: number): string {
@@ -221,7 +226,7 @@ export function encounterTools({ session, origin }: ToolContext): Tool[] {
     {
       name: 'encounter_state',
       title: 'Read the running fight',
-      description: 'Shows the running fight as the member sees it in the app: round, whose turn it is, turn order with health and conditions, and the latest events. DM roles also see hit points of monsters and NPCs, Armor Class and hidden opponents. Acting in the fight stays in the app.',
+      description: 'Shows the running fight as the member sees it in the app (or which fights are paused): round, whose turn it is, turn order with health and conditions, and the latest events. DM roles also see hit points of monsters and NPCs, Armor Class and hidden opponents. Acting in the fight stays in the app.',
       inputSchema: {
         type: 'object',
         properties: { ...CAMPAIGN_PROPERTY, recent: { type: 'integer', minimum: 0, maximum: RECENT_MAX, description: `Number of latest events, default ${RECENT_DEFAULT}.` }, language: { type: 'string', enum: ['en', 'de'], description: 'Language of the member, for health and condition words. Default en.' } },
@@ -238,6 +243,10 @@ export function encounterTools({ session, origin }: ToolContext): Tool[] {
           const open = await session.open(publicId);
           requireModule(open, 'encounters');
           const [loaded, dictionary] = await Promise.all([loadRunningEncounter(open.summary.id, open.identity), loadTranslations(lang)]);
+          if (!loaded.encounter && loaded.paused.length > 0) {
+            const paused = await Promise.all(loaded.paused.map(async (item) => ({ item, fight: await loadPausedEncounter(open.summary.id, item, open.identity) })));
+            return { text: pausedText(paused.map(({ item, fight }) => ({ state: deriveState(fight.events, fight.authority), pausedAt: item.pausedAt }))) };
+          }
           return { text: render(loaded, isCampaignDm(open.summary.role), dictionary, recent) };
         } catch (err) {
           return fail(explain(err));

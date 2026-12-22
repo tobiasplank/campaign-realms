@@ -686,13 +686,15 @@ interface ResultChipsProps {
   dictionary: TranslationDictionary;
   records: readonly AttackRecord[];
   isDm: boolean;
+  /** Results a pause made final: DM roles can no longer change them */
+  settled?: (record: AttackRecord) => boolean;
   busy: boolean;
   name: (pid: string) => string;
   onResolve: (record: AttackRecord, outcome: AttackOutcome) => void;
 }
 
 /** Results of this turn on a target's card; DM roles adjust them (Half, No effect, Undo) */
-export function ResultChips({ dictionary, records, isDm, busy, name, onResolve }: ResultChipsProps) {
+export function ResultChips({ dictionary, records, isDm, settled, busy, name, onResolve }: ResultChipsProps) {
   const t = dictionary.encounters.attack;
   if (records.length === 0) return null;
   return (
@@ -700,7 +702,7 @@ export function ResultChips({ dictionary, records, isDm, busy, name, onResolve }
       {records.map((record) => {
         const failedSave = record.kind === 'save' && record.save?.total !== null && record.save !== undefined && record.save.total! < record.save.dc;
         const tone = record.outcome === 'void' || record.outcome === 'miss' || record.outcome === 'none' ? 'border-line-subtle text-fg-muted' : record.heals ? 'border-success-line text-success' : record.outcome === 'pending' ? 'border-line text-fg-secondary' : 'border-danger-line text-danger';
-        const adjustable = isDm && record.outcome !== 'pending' && record.outcome !== 'void';
+        const adjustable = isDm && record.outcome !== 'pending' && record.outcome !== 'void' && !settled?.(record);
         return (
           <li key={`${record.seq}:${record.target}`} className={`flex flex-wrap items-center gap-1 rounded-full border bg-surface px-2.5 py-0.5 text-2xs ${tone}`}>
             <span title={`${name(record.pid)}: ${record.name}`}>

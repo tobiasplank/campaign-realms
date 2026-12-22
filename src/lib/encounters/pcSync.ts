@@ -12,6 +12,7 @@
 import { currentHp, isDead, isDying, isStable, type CharacterPlayState, type PlayLimits } from '../play/state';
 import { OWN_CHANGES_MAX, type EncounterTrack } from '../play/encounterTrack';
 import type { EncounterEvent, PcHitPoints } from './events';
+import { markerOf, withMarker } from './markers';
 import { ownChange, pcTrack, trackFields, withTrackFields } from './pcTrack';
 import { deriveState, type Authority } from './state';
 
@@ -21,6 +22,12 @@ export interface BookedChanges {
   booked: number;
 }
 
+/**
+ * `open`: the running and paused fights, so markers of ended ones go. Every
+ * pause starts the track again: what came before it is booked with the old
+ * track first, then the values now (a rest, a potion or another fight since)
+ * are the start for everything after it.
+ */
 export function bookEncounterChanges(
   state: CharacterPlayState,
   limits: PlayLimits,
@@ -28,28 +35,48 @@ export function bookEncounterChanges(
   events: readonly EncounterEvent[],
   authority: Authority,
   characterId: string,
+  open?: ReadonlySet<string>,
 ): BookedChanges {
   const derived = deriveState(events, authority);
-  const pids = new Set(derived.combatants.filter((item) => item.characterId === characterId).map((item) => item.pid));
+  const own = derived.combatants.filter((item) => item.characterId === characterId);
+  const pids = new Set(own.map((item) => item.pid));
   const effects = derived.pcEffects.filter((effect) => pids.has(effect.pid));
-  const marker = state.encounter?.id === encounterId ? state.encounter : null;
-  const after = marker?.seq ?? 0;
-  const fresh = effects.filter((effect) => effect.rev > after);
+  const marker = markerOf(state, encounterId);
+  // A play state that lost its marker (left the campaign and came back) goes on after the last report
+  const booked = marker?.seq ?? (derived.pauses.length > 0 ? Math.max(0, ...own.map((item) => item.reported)) : 0);
+  const fresh = effects.filter((effect) => effect.rev > booked);
   if (fresh.length === 0) return { state, booked: 0 };
-  const now = trackFields(state);
+
+  let next = state;
+  let after = booked;
   // Play states from before S4 kept no track: effects booked until then stay as they are
-  let track: EncounterTrack = marker?.track ?? { from: after, start: now, own: [], last: now };
-  const change = ownChange(after, track.last, now);
-  if (change) track = { ...track, own: [...track.own, change] };
-  // Too many own changes: the values now become the new start (older effects can no longer be taken back)
-  if (track.own.length > OWN_CHANGES_MAX) track = { from: after, start: now, own: [], last: now };
-  const result = pcTrack(state, limits, track.start, track.from, effects, track.own);
-  const seq = Math.max(after, ...fresh.map((effect) => effect.rev));
-  return { state: { ...withTrackFields(state, result), encounter: { id: encounterId, seq, track: { ...track, last: result } } }, booked: fresh.length };
+  let track: EncounterTrack | null = marker?.track ?? null;
+  for (const end of [...derived.pauses.map((item) => item.seq), Infinity]) {
+    const part = effects.filter((effect) => effect.born <= end);
+    const due = part.filter((effect) => effect.rev > after);
+    if (due.length > 0) {
+      const now = trackFields(next);
+      track ??= { from: after, start: now, own: [], last: now };
+      const change = ownChange(after, track.last, now);
+      if (change) track = { ...track, own: [...track.own, change] };
+      // Too many own changes: the values now become the new start (older effects can no longer be taken back)
+      if (track.own.length > OWN_CHANGES_MAX) track = { from: after, start: now, own: [], last: now };
+      const result = pcTrack(next, limits, track.start, track.from, part, track.own);
+      after = Math.max(after, ...due.map((effect) => effect.rev));
+      track = { ...track, last: result };
+      next = withTrackFields(next, result);
+    }
+    if (end !== Infinity && fresh.some((effect) => effect.born > end) && (track?.from ?? after) < end) {
+      const now = trackFields(next);
+      track = { from: end, start: now, own: [], last: now };
+      after = Math.max(after, end);
+    }
+  }
+  return { state: withMarker(next, { id: encounterId, seq: after, ...(track ? { track } : {}) }, open), booked: fresh.length };
 }
 
 /** The last encounter event booked into the play state, for the owner's report (`applied`) */
-export const bookedThrough = (state: CharacterPlayState, encounterId: string): number => (state.encounter?.id === encounterId ? state.encounter.seq : 0);
+export const bookedThrough = (state: CharacterPlayState, encounterId: string): number => markerOf(state, encounterId)?.seq ?? 0;
 
 /** What the owner's browser reports to the encounter */
 export function pcHitPoints(state: CharacterPlayState, limits: PlayLimits): PcHitPoints {

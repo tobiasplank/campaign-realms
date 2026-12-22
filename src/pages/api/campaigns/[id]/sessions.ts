@@ -42,7 +42,7 @@ const folderOf = (value: unknown): string | null | undefined | false => (value =
  * POST { action: 'start', plannedEndAt?: ISO, planFolderId?: uuid }
  *      { action: 'folder', planFolderId: uuid | null } (running session)
  *      { action: 'plan', plannedEndAt: ISO | null } or { action: 'plan', extendMinutes: 15 | 30 }
- *      { action: 'end' }
+ *      { action: 'end' } also pauses the running fight (trigger, plan 20261221/02, phase 4)
  * DELETE ?session=<uuid> removes an ended session (DM roles; RLS decides)
  */
 async function preamble(context: Parameters<APIRoute>[0]) {
@@ -167,6 +167,8 @@ export const POST: APIRoute = async (context) => {
       .eq('campaign_id', campaignId)
       .is('ended_at', null)
       .select(COLUMNS);
+    // The database pauses the running fight with the session; with ten paused ones it can't
+    if (error?.details === 'encounter_paused_limit') return json({ success: false, error: translate(locale, 'campaignContent.errors.encounterPausedLimit') }, 409);
     if (error) return sessionError(error, locale);
     if (!data?.length) return json({ success: false, error: translate(locale, 'campaignSessions.noneRunning') }, 409);
     return json({ success: true, session: toRunning(data[0], isDm) });

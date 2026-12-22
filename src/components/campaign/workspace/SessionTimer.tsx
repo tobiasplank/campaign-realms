@@ -17,6 +17,7 @@ import { showToast } from '../../../lib/ui/toast';
 import { remainingParts, timerState, type RunningSession } from '../../../lib/campaign/sessionTimer';
 import { fetchRunningSession, postSessionAction } from '../../../lib/campaign/sessionsClient';
 import { shownMessage } from '../../../lib/ui/serverMessage';
+import { OPEN_SESSION_END_EVENT } from './SessionEndDialog';
 
 interface SessionTimerProps {
   lang: Locale;
@@ -92,8 +93,7 @@ export default function SessionTimer({ lang, campaignId, isDm, initial }: Sessio
     setBusy(true);
     try {
       await postSessionAction(campaignId, body);
-      if (body.action === 'end') window.location.reload();
-      else await reload();
+      await reload();
     } catch (err) {
       console.error('[sessions] Changing the session failed:', err);
       showToast(shownMessage(err, t.networkError), 'danger');
@@ -127,7 +127,7 @@ export default function SessionTimer({ lang, campaignId, isDm, initial }: Sessio
             <Button size="sm" variant="secondary" busy={busy} onClick={() => void act({ action: 'plan', extendMinutes: 15 })}>
               {formatMessage(t.extend, { minutes: 15 })}
             </Button>
-            <Button size="sm" variant="danger" busy={busy} onClick={() => void act({ action: 'end' })}>
+            <Button size="sm" variant="danger" busy={busy} onClick={() => window.dispatchEvent(new Event(OPEN_SESSION_END_EVENT))}>
               {t.end}
             </Button>
           </div>

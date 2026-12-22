@@ -12,7 +12,7 @@ import { unknownNames } from './conceal';
 import type { CreatureType } from '../srd/schema';
 
 /** The symbol of a line: an action's log symbol or a step of the fight */
-export type LineSymbol = LogSymbol | 'start' | 'end' | 'join' | 'leave' | 'initiative' | 'turn' | 'damage' | 'concentration' | 'death' | 'chase' | 'info';
+export type LineSymbol = LogSymbol | 'start' | 'end' | 'join' | 'leave' | 'initiative' | 'turn' | 'damage' | 'concentration' | 'death' | 'chase' | 'info' | 'resume';
 
 /** How a line's number reads: damage, healing, a critical hit, a miss, a success or a failure */
 export type LineTone = 'damage' | 'heal' | 'critical' | 'miss' | 'success' | 'failure' | 'neutral';
@@ -57,7 +57,17 @@ export function describeEncounter(
   const concealed = new Set<string>();
   const lines: EventLine[] = [];
   let shownRound = 0;
+  // Pauses are no events: they stand between the last one before and the first one after them
+  const pauses = [...derived.pauses];
+  const addPauses = (before: number) => {
+    while (pauses.length > 0 && pauses[0].seq < before) {
+      const pause = pauses.shift()!;
+      lines.push({ seq: pause.seq + 0.3, createdAt: pause.pausedAt, text: t.paused, kind: 'milestone', symbol: 'pause' });
+      if (pause.resumedAt) lines.push({ seq: pause.seq + 0.6, createdAt: pause.resumedAt, text: t.resumed, kind: 'milestone', symbol: 'resume' });
+    }
+  };
   for (const entry of [...events].sort((a, b) => a.seq - b.seq)) {
+    addPauses(entry.seq);
     if (entry.scope !== 'all' || !accepted.has(entry.seq)) continue;
     const event = entry.event as PublicEvent;
     if (event.t === 'join' && !unknown) for (const item of event.combatants) if (item.hidden) concealed.add(item.pid);
@@ -68,6 +78,7 @@ export function describeEncounter(
     const text = 'pid' in event && event.pid !== undefined && concealed.has(event.pid) ? null : line(event, entry.seq);
     if (text) lines.push({ seq: entry.seq, createdAt: entry.createdAt, text, ...meta(event, entry.seq) });
   }
+  addPauses(Infinity);
   return lines;
 
   /** Symbol, people and number of a line, beside its text */

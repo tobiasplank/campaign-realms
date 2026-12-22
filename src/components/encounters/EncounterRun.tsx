@@ -21,14 +21,14 @@ import type { CampaignKeys } from '../../lib/campaign/keys';
 import EncounterLobby from './EncounterLobby';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
-import { appendEvents, endEncounter, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
+import { appendEvents, encounterErrorText, endEncounter, pauseEncounter, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { applyHpChange, attackOutcome, healthOf, HEALTH_STATES, manualInitiative, outcomeAmount, rollD6, rollInitiative, saveOutcome, type AttackOption, type AttackOutcome, type CombatantImage, type EncounterResult, type HealthState, type HpChange } from '../../lib/encounters/events';
 import { AttackPanel, ResultChips, type ReactionPreset } from './EncounterAttacks';
 import FightLog, { logCount } from './FightLog';
 import ReactionPrompt from './ReactionPrompt';
 import ActionMenu from '../base/ActionMenu';
 import InitiativeTrack from './InitiativeTrack';
-import { dmReactionTriggers, lastRecordSeq, reactionTriggers } from '../../lib/encounters/reactions';
+import { dmReactionTriggers, reactionStart, reactionTriggers } from '../../lib/encounters/reactions';
 import { playerView, unveilEvent } from '../../lib/encounters/conceal';
 import ActionResult from './ActionResult';
 import RerollOffers from './RerollOffers';
@@ -47,9 +47,13 @@ import CombatantResources, { resourceName } from './CombatantResources';
 import { rollD20 } from '../../lib/play/dice';
 import ConcentrationBack from './ConcentrationBack';
 import HpControl from './HpControl';
+import PauseDialog from './PauseDialog';
+import SincePause from './SincePause';
+import { hasLeft, settledBeforePause } from '../../lib/encounters/pause';
+import { bookedThrough } from '../../lib/encounters/pcSync';
 import { UpNextSignalToggle, useUpNext } from './UpNext';
 import PcChanges from './PcChanges';
-import { decidedResult, deriveState, nextTurn, pursuitExhaustion, type AttackRecord, type Combatant, type EncounterState } from '../../lib/encounters/state';
+import { decidedResult, deriveState, lastPause, nextTurn, pursuitExhaustion, type AttackRecord, type Combatant, type EncounterState } from '../../lib/encounters/state';
 import Alert from '../base/Alert';
 import DetailDrawer from '../base/DetailDrawer';
 import ProgressBar from '../base/ProgressBar';
@@ -155,7 +159,9 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
   const [detail, setDetail] = useState<string | null>(null);
   /** DM roles: combatants chosen for damage or healing at once (S1 quick input) */
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
-  const reactionsSince = useRef(lastRecordSeq(state));
+  /** DM roles: the pause dialog is open */
+  const [pausing, setPausing] = useState(false);
+  const [reactionsSince] = useState(() => reactionStart(state, loaded.events, reactionSeconds, Date.now()));
   const promptSeen = useRef(new Map<string, number>());
   const [now, setNow] = useState(() => Date.now());
 
@@ -199,7 +205,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
   }, [sheetReadyKey]);
 
   // Reaction prompts (G5): attacks and saves against own characters since the reader came; DM roles for creatures with a stat block Reaction
-  const triggers = reactionSeconds === 0 ? [] : isDm ? dmReactionTriggers(state, reactionsSince.current) : reactionTriggers(state, mine, reactionsSince.current);
+  const triggers = reactionSeconds === 0 ? [] : isDm ? dmReactionTriggers(state, reactionsSince) : reactionTriggers(state, mine, reactionsSince);
   const triggerKeys = triggers.map((item) => item.key).join(' ');
   useEffect(() => {
     const at = Date.now();
@@ -238,7 +244,8 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
       return true;
     } catch (err) {
       console.error('[encounters] Sending failed:', err);
-      showToast(t.sendFailed, 'danger');
+      showToast(encounterErrorText(err, t.sendFailed), 'danger');
+      onChanged();
       return false;
     } finally {
       setBusy(null);
@@ -459,6 +466,22 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
     }
   };
 
+  /** Freezes the fight for everyone until a DM role resumes it (phase 4) */
+  const pause = async () => {
+    setBusy('pause');
+    try {
+      await pauseEncounter(campaignId, loaded.encounter.id);
+      showToast(dictionary.encounters.pause.done);
+      setPausing(false);
+    } catch (err) {
+      console.error('[encounters] Pausing failed:', err);
+      showToast(encounterErrorText(err, dictionary.encounters.pause.failed), 'danger');
+    } finally {
+      setBusy(null);
+      onChanged();
+    }
+  };
+
   /** Before the first turn the encounter is in its lobby (phase E3) */
   const lobby = !state.ended && state.turn === null && !state.pursuit;
   /** While a pursuit runs the fight pauses (phase E6) */
@@ -471,7 +494,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
   const exhaustionOf = (item: Combatant): number => {
     const play = item.characterId ? ownPlay.get(item.characterId) : undefined;
     if (item.kind !== 'pc' || !play) return item.kind === 'pc' ? (state.pursuit?.exhaustion[item.pid] ?? 0) : pursuitExhaustion(state, item);
-    const booked = play.state.encounter?.id === loaded.encounter.id ? play.state.encounter.seq : 0;
+    const booked = Math.max(bookedThrough(play.state, loaded.encounter.id), item.reported);
     const pending = state.pcEffects.filter((effect) => effect.pid === item.pid && effect.change === 'exhaustion' && effect.rev > booked).length;
     return (play.state.exhaustion ?? 0) + pending;
   };
@@ -488,7 +511,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
   const ownInFight = state.combatants.filter((item) => item.kind === 'pc' && mine(item));
   // The log beside the turn (and under a pursuit); "Mine" are DM-run creatures for DM roles
   const fightLog = (
-    <FightLog dictionary={dictionary} state={state} isDm={isDm} busy={busy !== null} portraits={portraits} mine={(item) => (isDm ? !item.characterId : mine(item))} onResolve={(record, outcome) => void resolve(record, outcome)} />
+    <FightLog dictionary={dictionary} lang={lang} state={state} isDm={isDm} busy={busy !== null} portraits={portraits} mine={(item) => (isDm ? !item.characterId : mine(item))} onResolve={(record, outcome) => void resolve(record, outcome)} />
   );
 
   /** Results of this turn against a combatant */
@@ -618,7 +641,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
 
         {results(item).length > 0 && (
           <div className="basis-full sm:pl-13">
-            <ResultChips dictionary={dictionary} records={results(item)} isDm={isDm} busy={busy !== null} name={nameOf} onResolve={(record, outcome) => void resolve(record, outcome)} />
+            <ResultChips dictionary={dictionary} settled={(record) => settledBeforePause(state, record)} records={results(item)} isDm={isDm} busy={busy !== null} name={nameOf} onResolve={(record, outcome) => void resolve(record, outcome)} />
           </div>
         )}
 
@@ -747,7 +770,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
                 <HpControl
                   name={item.name}
                   hp={item.pc ? { hp: item.pc.hp, hpMax: item.pc.hpMax, temp: item.pc.temp } : null}
-                  pc={{ pending: item.pendingHp, dying: item.pc?.dying ?? false, dead: item.pc?.dead ?? false }}
+                  pc={{ pending: item.pendingHp, awaiting: item.awaiting, dying: item.pc?.dying ?? false, dead: item.pc?.dead ?? false }}
                   busy={busy !== null}
                   dictionary={dictionary}
                   full={correcting}
@@ -756,7 +779,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
                   onSet={(hp) => void send(`hp:${item.pid}`, [{ scope: 'all', event: { t: 'pcset', pid: item.pid, hp } }])}
                 />
                 {(correcting || item.pc?.dying || item.pc?.dead) && (
-                  <PcChanges pid={item.pid} effects={state.pcEffects} busy={busy !== null} dictionary={dictionary} onTakeBack={(event) => void send(`undo:${item.pid}`, [{ scope: 'all', event: { t: 'pcundo', event } }])} />
+                  <PcChanges pid={item.pid} effects={state.pcEffects} after={lastPause(state)} busy={busy !== null} dictionary={dictionary} onTakeBack={(event) => void send(`undo:${item.pid}`, [{ scope: 'all', event: { t: 'pcundo', event } }])} />
                 )}
               </div>
             )}
@@ -803,6 +826,12 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
                   {isDm && item.hidden && <Icon name="eye-off" label={t.hiddenFromPlayers} className="text-fg-muted" />}
                 </span>
                 {hp && <ProgressBar value={hp.hp} max={hp.hpMax} label={formatMessage(t.hpValue, { hp: hp.hp, hpMax: hp.hpMax })} aside={`${hp.hp}/${hp.hpMax}`} />}
+                {(item.awaiting || hasLeft(item, loaded.authority)) && (
+                  <span className="flex items-center gap-1 text-2xs text-fg-muted">
+                    <Icon name={hasLeft(item, loaded.authority) ? 'log-out' : 'hourglass'} />
+                    {hasLeft(item, loaded.authority) ? dictionary.encounters.pause.leftMark : dictionary.encounters.pause.awaiting}
+                  </span>
+                )}
                 {(health || marks.length > 0 || item.gaveUp) && (
                   <span className="block truncate text-2xs text-warning">{[health, item.gaveUp ? t.gaveUp : null, marks.length > 0 ? andList.format(marks) : null].filter(Boolean).join(' · ')}</span>
                 )}
@@ -810,7 +839,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
             </button>
             {isDm && results(item).length > 0 && (
               <div className="basis-full px-2 pb-2">
-                <ResultChips dictionary={dictionary} records={results(item)} isDm={isDm} busy={busy !== null} name={nameOf} onResolve={(record, outcome) => void resolve(record, outcome)} />
+                <ResultChips dictionary={dictionary} settled={(record) => settledBeforePause(state, record)} records={results(item)} isDm={isDm} busy={busy !== null} name={nameOf} onResolve={(record, outcome) => void resolve(record, outcome)} />
               </div>
             )}
           </li>
@@ -866,6 +895,9 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
             <Button variant="ghost" icon="plus" onClick={() => setAdding((open) => !open)}>
               {t.addParticipants}
             </Button>
+            <Button variant="secondary" icon="circle-pause" disabled={busy !== null} onClick={() => setPausing(true)}>
+              {dictionary.encounters.pause.action}
+            </Button>
             {onLoot && (
               <ConfirmButton variant="secondary" icon="package" confirmLabel={t.confirmEndLoot} busy={busy === 'loot'} onConfirm={() => end(true, decided ?? undefined)}>
                 {t.endLoot}
@@ -911,6 +943,19 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
           </div>
         )}
       </div>
+
+      {isDm && <PauseDialog open={pausing} state={state} dictionary={dictionary} busy={busy === 'pause'} onClose={() => setPausing(false)} onPause={() => void pause()} />}
+      {isDm && (
+        <SincePause
+          encounterId={loaded.encounter.id}
+          state={state}
+          authority={loaded.authority}
+          busy={busy !== null}
+          lang={lang}
+          dictionary={dictionary}
+          onRemove={(pid) => void send(`leave:${pid}`, [{ scope: 'all', event: { t: 'leave', pid } }])}
+        />
+      )}
 
       {isDm && (
         <ConcentrationBack

@@ -38,9 +38,9 @@ function reducePacks(packs: Packs): Packs | undefined {
   return Object.keys(next).length > 0 ? next : undefined;
 }
 
-/** Removes every reference to campaign content and the encounter marker */
+/** Removes every reference to campaign content and the encounter markers */
 export function reducePlayState(state: CharacterPlayState): CharacterPlayState {
-  const { encounter: _encounter, restChoices, favoriteSpells, wear, repairs, equipped, packs, liquids, stowedFuel, ...rest } = state;
+  const { encounter: _encounter, fights: _fights, restChoices, favoriteSpells, wear, repairs, equipped, packs, liquids, stowedFuel, ...rest } = state;
   const next: CharacterPlayState = { ...rest, spentUses: withoutKeys(state.spentUses) ?? {} };
   if (restChoices) {
     const picks = Object.entries(restChoices)

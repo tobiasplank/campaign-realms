@@ -7,13 +7,19 @@
  *       (RLS: DM-scope events for DM roles only) and who may do what:
  *       DM role ids and the owners of the campaign's player characters.
  *       Without a running one, the encounter that ended last (within
- *       ENDED_SHOWN_HOURS) and its events, for the end screen (plan G7)
- *       ?encounter=<id>  that ended encounter instead, with the events still
- *                        stored (fight reports written afterwards, S1b)
+ *       ENDED_SHOWN_HOURS) and its events, for the end screen (plan G7).
+ *       Always with the list of paused encounters (`paused`) and the pauses
+ *       of the encounter whose events are sent (`pauses`; plan 20261221/02,
+ *       phase 4)
+ *       ?encounter=<id>  that ended or paused encounter instead, with the
+ *                        events still stored (fight reports written
+ *                        afterwards, S1b; hit points of a paused fight)
  *       ?history=1       the ended encounters the campaign keeps (module
  *                        option `history`): ids, start and end (S1b)
  * POST  { action: 'start' }                        DM roles: start one
- *       { action: 'end', encounterId }             DM roles: end it
+ *       { action: 'pause', encounterId }           DM roles: pause it
+ *       { action: 'resume', encounterId }          DM roles: go on with a paused one
+ *       { action: 'end', encounterId }             DM roles: end a running or paused one
  *       { action: 'append', encounterId, scope, keyVersion, iv, ciphertext }
  */
 import type { APIRoute } from 'astro';
@@ -23,7 +29,9 @@ import { contentError, contentRequest, contentWriteError } from '../../../../lib
 import { toCampaignRole } from '../../../../lib/campaign/roles';
 import { isCampaignDm } from '../../../../lib/rbac';
 import { parseEncounterSettings } from '../../../../lib/encounters/settings';
-import type { EncounterEnvelope, EndedEncounter, RunningEncounter } from '../../../../lib/encounters/client';
+import { allPages } from '../../../../lib/api/paging';
+import { isObject, isUuid } from '../../../../lib/validate';
+import type { EncounterEnvelope, EndedEncounter, PausedEncounter, PauseWire, RunningEncounter } from '../../../../lib/encounters/client';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
@@ -33,6 +41,10 @@ const TITLES_MAX = 200;
 
 /** Ended encounters the history lists at most */
 const HISTORY_MAX = 500;
+
+/** Character ids and their owners as a pause stored them */
+const ownersOf = (value: unknown): Record<string, string> =>
+  isObject(value) ? Object.fromEntries(Object.entries(value).filter((entry): entry is [string, string] => isUuid(entry[0]) && typeof entry[1] === 'string' && isUuid(entry[1]))) : {};
 
 /** How long the end screen of the last encounter stays available */
 const ENDED_SHOWN_HOURS = 12;
@@ -91,19 +103,23 @@ export const GET: APIRoute = async (context) => {
   const wanted = context.url.searchParams.get('encounter');
   if (wanted !== null && !UUID.test(wanted)) return contentError('invalidRequest', 400, locale);
 
-  const [{ data: encounter, error }, { data: members }, { data: characters }] = await Promise.all([
+  const [{ data: encounter, error }, { data: pausedRows, error: pausedError }, { data: members }, { data: characters }] = await Promise.all([
     supabase.from('campaign_encounters').select('id, started_at, started_by').eq('campaign_id', campaignId).eq('status', 'running').maybeSingle(),
+    supabase.from('campaign_encounters').select('id, started_at, paused_at').eq('campaign_id', campaignId).eq('status', 'paused').order('paused_at', { ascending: false }),
     supabase.from('campaign_members').select('user_id, role').eq('campaign_id', campaignId),
     supabase.from('characters').select('id, owner_id').eq('campaign_id', campaignId).eq('kind', 'pc'),
   ]);
-  if (error) {
-    console.error('[encounters] Loading failed:', error.code);
+  if (error || pausedError) {
+    console.error('[encounters] Loading failed:', (error ?? pausedError)?.code);
     return contentError('loadFailed', 500, locale);
   }
   if (!members || members.length === 0) return contentError('notFound', 404, locale);
 
+  const paused: PausedEncounter[] = (pausedRows ?? []).flatMap((row) => (row.paused_at ? [{ id: row.id, startedAt: row.started_at, pausedAt: row.paused_at }] : []));
+  const wantedPaused = wanted !== null && paused.some((item) => item.id === wanted);
+
   let ended: EndedEncounter | null = null;
-  if (!encounter || wanted) {
+  if ((!encounter || wanted) && !wantedPaused) {
     const since = new Date(Date.now() - ENDED_SHOWN_HOURS * 3_600_000).toISOString();
     const query = supabase.from('campaign_encounters').select('id, started_at, started_by, ended_at').eq('campaign_id', campaignId).eq('status', 'ended');
     const { data: last, error: endedError } = await (wanted ? query.eq('id', wanted) : query.gte('ended_at', since).order('ended_at', { ascending: false }).limit(1)).maybeSingle();
@@ -115,19 +131,23 @@ export const GET: APIRoute = async (context) => {
   }
 
   let events: EncounterEnvelope[] = [];
-  if (wanted && !ended) return contentError('notFound', 404, locale);
-  const shown = wanted ? ended?.id : (encounter?.id ?? ended?.id);
+  let pauses: PauseWire[] = [];
+  if (wanted && !ended && !wantedPaused) return contentError('notFound', 404, locale);
+  const shown = wanted ?? encounter?.id ?? ended?.id;
   if (shown) {
-    const { data, error: eventsError } = await supabase
-      .from('campaign_encounter_events')
-      .select('seq, author_id, scope, key_version, iv, ciphertext, created_at')
-      .eq('encounter_id', shown)
-      .order('seq');
-    if (eventsError) {
-      console.error('[encounters] Loading events failed:', eventsError.code);
+    // A fight over several evenings has more events than one page of rows
+    const [data, { data: pauseRows, error: pausesError }] = await Promise.all([
+      allPages('encounters', (from, to) =>
+        supabase.from('campaign_encounter_events').select('seq, author_id, scope, key_version, iv, ciphertext, created_at').eq('encounter_id', shown).order('seq').range(from, to),
+      ),
+      supabase.from('campaign_encounter_pauses').select('seq, paused_at, resumed_at, dm_ids, owners').eq('encounter_id', shown).order('seq'),
+    ]);
+    if (!data || pausesError) {
+      if (pausesError) console.error('[encounters] Loading pauses failed:', pausesError.code);
       return contentError('loadFailed', 500, locale);
     }
-    events = (data ?? []).flatMap((row) =>
+    pauses = (pauseRows ?? []).map((row) => ({ seq: row.seq, pausedAt: row.paused_at, resumedAt: row.resumed_at, dmIds: row.dm_ids, owners: ownersOf(row.owners) }));
+    events = data.flatMap((row) =>
       row.scope === 'all' || row.scope === 'gm'
         ? [{ seq: row.seq, authorId: row.author_id, scope: row.scope, keyVersion: row.key_version, iv: row.iv, ciphertext: row.ciphertext, createdAt: row.created_at }]
         : [],
@@ -139,6 +159,8 @@ export const GET: APIRoute = async (context) => {
     success: true,
     encounter: running,
     ended,
+    paused,
+    pauses,
     events,
     dmIds: members.filter((member) => {
       const role = toCampaignRole(member.role);
@@ -157,7 +179,7 @@ export const POST: APIRoute = async (context) => {
 
   if (body.action === 'start') {
     const { data, error } = await supabase.rpc('start_encounter', { p_campaign_id: campaignId });
-    if (error) return error.details === 'encounter_running' ? contentError('encounterRunning', 409, locale) : contentWriteError(error, locale);
+    if (error) return contentWriteError(error, locale);
     return json({ success: true, id: data });
   }
 
@@ -167,8 +189,8 @@ export const POST: APIRoute = async (context) => {
   const { data: owner } = await supabase.from('campaign_encounters').select('campaign_id').eq('id', encounterId).maybeSingle();
   if (!owner || owner.campaign_id !== campaignId) return contentError('notFound', 404, locale);
 
-  if (body.action === 'end') {
-    const { error } = await supabase.rpc('end_encounter', { p_encounter_id: encounterId });
+  if (body.action === 'end' || body.action === 'pause' || body.action === 'resume') {
+    const { error } = await supabase.rpc(`${body.action}_encounter` as const, { p_encounter_id: encounterId });
     if (error) return contentWriteError(error, locale);
     return json({ success: true });
   }

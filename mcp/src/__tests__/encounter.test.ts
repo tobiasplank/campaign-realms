@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { encounterStateText, endedText, type StateWords } from '../tools/encounter';
+import { encounterStateText, endedText, pausedText, type StateWords } from '../tools/encounter';
 import { concealOpponents, playerView } from '../../../src/lib/encounters/conceal';
 import type { DmEvent, EncounterEvent, JoinedCombatant, PublicEvent } from '../../../src/lib/encounters/events';
 import { deriveState } from '../../../src/lib/encounters/state';
@@ -54,6 +54,10 @@ describe('encounter_state (plan MCP server, M5 first part)', () => {
     expect(text).toContain('> Bram | pc, players | initiative 12 | HP 9/14 | conditions: Prone');
     expect(text).toContain('Wolf 2 | monster, enemies | initiative 9 | Unhurt');
     expect(text).toContain('Latest events:\n- none');
+  });
+
+  it('says which fights are paused', () => {
+    expect(pausedText([{ state: deriveState(fight(), authority), pausedAt: '2026-12-16T11:00:00Z' }])).toBe('No fight is running. Paused by a Dungeon Master:\n- "Woods", round 1, paused since 2026-12-16T11:00:00Z');
   });
 
   it('names the fight that ended last', () => {

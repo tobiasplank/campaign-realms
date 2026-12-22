@@ -28,9 +28,11 @@ interface Props {
   campaignId: string;
   runningSession: { started_at: string; planned_end_at: string | null } | null;
   locale: Locale;
+  /** The fight page, while the encounters module is on */
+  fightHref?: string;
 }
 
-const { title, description, imageUrl, crop, fallback = null, isDm, campaignId, runningSession, locale } = Astro.props;
+const { title, description, imageUrl, crop, fallback = null, isDm, campaignId, runningSession, locale, fightHref } = Astro.props;
 const hasOverview = Boolean(description || imageUrl);
 const dialogId = `campaign-overview-${campaignId}`;
 ---
@@ -82,6 +84,7 @@ const dialogId = `campaign-overview-${campaignId}`;
         locale={locale}
         inline
         canControl={isDm}
+        fightHref={fightHref}
       />
     </div>
   </div>

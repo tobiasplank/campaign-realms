@@ -69,6 +69,15 @@ export async function unwrapCampaignKey(
   return key;
 }
 
+/**
+ * Unwraps the caller's copy of an older version. Key checks are kept for the
+ * current version only; whatever is opened with an older key authenticates
+ * it (AES-GCM), and nothing new is ever sealed with it.
+ */
+export async function unwrapOlderCampaignKey(wrapped: string, ctx: CampaignKeyContext, userId: string, privateKeys: HybridPrivateKeys): Promise<Uint8Array> {
+  return openKeyHybrid(wrapped, wrapAad(ctx, userId), privateKeys);
+}
+
 function constantTimeEqual(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) return false;
   let diff = 0;

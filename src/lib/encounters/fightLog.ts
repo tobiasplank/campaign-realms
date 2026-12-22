@@ -5,24 +5,26 @@
  * or attack events marked `more`), entries are grouped by round and the turn
  * they happened in, newest first, and filtered for the reader. Free rolls
  * from the dice tray are entries of their own; hidden ones only DM roles see.
+ * A pause of the fight stands between the actions before and after it.
  */
 import type { ActAction } from '../play/standardActions';
-import type { ActRecord, AttackRecord, EncounterState, RollRecord } from './state';
+import type { ActRecord, AttackRecord, EncounterState, PauseRecord, RollRecord } from './state';
 
 /** The symbol of an action in the log */
-export type LogSymbol = 'melee' | 'ranged' | 'spell' | 'heal' | 'effect' | 'save' | 'condition' | 'roll' | ActAction;
+export type LogSymbol = 'melee' | 'ranged' | 'spell' | 'heal' | 'effect' | 'save' | 'condition' | 'roll' | 'pause' | ActAction;
 
 export interface LogAction {
   seq: number;
   /** Empty for a free roll without a combatant */
   pid: string;
   name: string;
-  kind: AttackRecord['kind'] | 'act' | 'roll';
+  kind: AttackRecord['kind'] | 'act' | 'roll' | 'pause';
   symbol: LogSymbol;
   /** One per target; empty for standard actions and effects without a target */
   records: AttackRecord[];
   act?: ActRecord;
   roll?: RollRecord;
+  pause?: PauseRecord;
 }
 
 export interface LogTurn {
@@ -46,7 +48,7 @@ export function symbolOf(record: AttackRecord): LogSymbol {
 }
 
 /** The actions of the fight in the order they happened */
-export function logActions(state: Pick<EncounterState, 'attacks' | 'acts' | 'rolls'> & Partial<Pick<EncounterState, 'selfEffects'>>): LogAction[] {
+export function logActions(state: Pick<EncounterState, 'attacks' | 'acts' | 'rolls'> & Partial<Pick<EncounterState, 'selfEffects' | 'pauses'>>): LogAction[] {
   const actions: LogAction[] = [];
   for (const record of [...state.attacks].sort((a, b) => a.seq - b.seq)) {
     const last = actions.at(-1);
@@ -57,6 +59,8 @@ export function logActions(state: Pick<EncounterState, 'attacks' | 'acts' | 'rol
   for (const effect of state.selfEffects ?? []) actions.push({ seq: effect.seq, pid: effect.pid, name: effect.name, kind: 'effect', symbol: 'effect', records: [] });
   for (const act of state.acts) actions.push({ seq: act.seq, pid: act.pid, name: act.action, kind: 'act', symbol: act.action, records: [], act });
   for (const roll of state.rolls) actions.push({ seq: roll.seq, pid: roll.pid ?? '', name: roll.label, kind: 'roll', symbol: 'roll', records: [], roll });
+  // Between the last event before the pause and the first one after it
+  for (const pause of state.pauses ?? []) actions.push({ seq: pause.seq + 0.5, pid: '', name: '', kind: 'pause', symbol: 'pause', records: [], pause });
   return actions.sort((a, b) => a.seq - b.seq);
 }
 
@@ -86,7 +90,7 @@ export function logMatches(action: LogAction, filter: LogFilter, reader: LogRead
  * happened in (newest turn first). Actions before the first turn form a group
  * without a turn.
  */
-export function fightLog(state: Pick<EncounterState, 'attacks' | 'acts' | 'rolls' | 'turns'> & Partial<Pick<EncounterState, 'selfEffects'>>, filter: LogFilter, reader: LogReader, limit: number): LogTurn[] {
+export function fightLog(state: Pick<EncounterState, 'attacks' | 'acts' | 'rolls' | 'turns'> & Partial<Pick<EncounterState, 'selfEffects' | 'pauses'>>, filter: LogFilter, reader: LogReader, limit: number): LogTurn[] {
   const shown = logActions(state)
     .filter((action) => logMatches(action, filter, reader))
     .slice(-limit);

@@ -232,6 +232,8 @@ export function reportState(report: EncounterReport): EncounterState {
       flees: false,
       hidden: false,
       creatureType: null,
+      reported: 0,
+      awaiting: false,
     }),
   );
   const attacks = report.lines.map(

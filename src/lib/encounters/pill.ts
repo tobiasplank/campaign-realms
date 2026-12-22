@@ -17,10 +17,12 @@ export interface FightPill {
   ownTurn: boolean;
   /** An own character acts next */
   ownNext: boolean;
+  /** A DM role paused the fight: nobody acts */
+  paused: boolean;
 }
 
 /** The pill for `userId`, or null when no fight runs */
-export function fightPill(state: EncounterState | null, authority: Authority, userId: string, unknown?: (creatureType: CreatureType | null) => string): FightPill | null {
+export function fightPill(state: EncounterState | null, authority: Authority, userId: string, unknown?: (creatureType: CreatureType | null) => string, paused = false): FightPill | null {
   if (!state || state.ended) return null;
   const view = authority.dmIds.has(userId) ? state : playerView(state, unknown);
   const own = (item: Combatant) => !!item.characterId && authority.owners.get(item.characterId) === userId;
@@ -29,7 +31,8 @@ export function fightPill(state: EncounterState | null, authority: Authority, us
     title: view.title,
     round: view.round,
     turnName: current ? current.name : null,
-    ownTurn: !!current && own(current),
-    ownNext: upNext(view, own) !== null,
+    ownTurn: !paused && !!current && own(current),
+    ownNext: !paused && upNext(view, own) !== null,
+    paused,
   };
 }

@@ -65,7 +65,7 @@ export default function FightHistory({ dictionary, lang, history, failed, portra
                 {formatMessage(dictionary.encounters.attack.logCount, { count: logCount(state) })}
               </h2>
               {logCount(state) > 0 ? (
-                <FightLog dictionary={dictionary} state={state} isDm={false} busy={false} portraits={portraits} onResolve={() => undefined} />
+                <FightLog dictionary={dictionary} lang={lang} state={state} isDm={false} busy={false} portraits={portraits} onResolve={() => undefined} />
               ) : (
                 <p className="text-xs text-fg-muted">{dictionary.encounters.stage.noActions}</p>
               )}

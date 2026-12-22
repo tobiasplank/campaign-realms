@@ -12,7 +12,7 @@
  */
 import type { Identity } from '../crypto/identity';
 import { keyTrust } from '../crypto/keyTrust';
-import { campaignKeyCheck, deriveDmKeypair, generateCampaignKey, unwrapCampaignKey, wrapCampaignKey, type DmKeypair } from '../crypto/campaignKeys';
+import { campaignKeyCheck, deriveDmKeypair, generateCampaignKey, unwrapCampaignKey, unwrapOlderCampaignKey, wrapCampaignKey, type DmKeypair } from '../crypto/campaignKeys';
 import type { HybridPublicKeys } from '../crypto/types';
 import {
   KeyWrapError,
@@ -132,6 +132,32 @@ const keyStateWire: Parser<CampaignKeyState> = obj({
 
 export async function fetchCampaignKeyState(campaignId: string): Promise<CampaignKeyState> {
   return (await request(keysUrl(campaignId), {}, looseObject({ state: keyStateWire }))).state;
+}
+
+/** Older versions opened in this tab, by `<user>:<campaign>` */
+const olderCache = new Map<string, Map<string, Uint8Array>>();
+
+/**
+ * The caller's own copies of earlier key versions, by `<kind>:<version>`:
+ * a paused fight holds events from before and after a key change (plan
+ * 20261221_plan_next_stage/02, 4.4). Copies that can't be opened are left
+ * out. For reading only; never seal anything with them.
+ */
+export async function loadOlderCampaignKeys(campaignId: string, identity: Identity): Promise<ReadonlyMap<string, Uint8Array>> {
+  const cacheKey = `${identity.userId}:${campaignId}`;
+  const cached = olderCache.get(cacheKey);
+  if (cached) return cached;
+  const { older } = await request(`${keysUrl(campaignId)}?older=1`, {}, looseObject({ older: arr(obj({ keyKind: keyKindWire, keyVersion: int, wrappedKey: str })) }));
+  const keys = new Map<string, Uint8Array>();
+  for (const copy of older) {
+    try {
+      keys.set(`${copy.keyKind}:${copy.keyVersion}`, await unwrapOlderCampaignKey(copy.wrappedKey, { campaignId, keyKind: copy.keyKind, keyVersion: copy.keyVersion }, identity.userId, identity.privateKeys));
+    } catch (err) {
+      if (!(err instanceof KeyWrapError)) throw err;
+    }
+  }
+  olderCache.set(cacheKey, keys);
+  return keys;
 }
 
 interface RewrappedGrant {
@@ -399,6 +425,7 @@ function rewrapInventoryOnce(keys: CampaignKeys, identity: Identity): void {
  * sign-out and when idle.
  */
 export function forgetCampaignKeys(): void {
+  olderCache.clear();
   cache.clear();
 }
 

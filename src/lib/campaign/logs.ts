@@ -78,6 +78,8 @@ export const LOG_EVENTS = [
   'wiki.deleted',
   'wiki.commented',
   'encounter.started',
+  'encounter.paused',
+  'encounter.resumed',
   'encounter.ended',
   'journal.created',
   'journal.commented',
@@ -333,7 +335,7 @@ export interface LogEnvelope {
   characterId: string | null;
   /** The wiki entry an entry is about (wiki.created, wiki.changed) */
   contentId: string | null;
-  /** The encounter an entry is about (encounter.started, encounter.ended) */
+  /** The encounter an entry is about (encounter.started, .paused, .resumed, .ended) */
   encounterId: string | null;
   category: LogCategory;
   severity: LogSeverity;

@@ -3,7 +3,7 @@
  * title is inside each encounter's encrypted start event and is read in
  * the browser with the campaign key.
  */
-import { ensureCampaignKeys } from '../campaign/keys';
+import { ensureCampaignKeys, loadOlderCampaignKeys } from '../campaign/keys';
 import { decryptCampaignMessage } from '../crypto/campaignCrypto';
 import type { Identity } from '../crypto/identity';
 import { campaignPath } from '../campaign/invites';
@@ -20,11 +20,14 @@ export async function loadEncounterTitles(campaignId: string, identity: Identity
   const key = (await ensureCampaignKeys(campaignId, identity)).keys.campaign;
   const titles = new Map<string, string>();
   if (!key) return titles;
+  // Paused and older fights may have started before a key change
+  const older = body.starts.some((start) => start.keyVersion !== key.version) ? await loadOlderCampaignKeys(campaignId, identity) : null;
   await Promise.all(
     body.starts.map(async (start) => {
-      if (start.keyVersion !== key.version) return;
+      const opened = start.keyVersion === key.version ? key.key : older?.get(`campaign:${start.keyVersion}`);
+      if (!opened) return;
       try {
-        const event = parseEventBody(await decryptCampaignMessage(key.key, start.ciphertext, start.iv), 'all');
+        const event = parseEventBody(await decryptCampaignMessage(opened, start.ciphertext, start.iv), 'all');
         if (event?.t === 'start') titles.set(start.encounterId, event.title);
       } catch {
         // Unreadable start events stay unnamed

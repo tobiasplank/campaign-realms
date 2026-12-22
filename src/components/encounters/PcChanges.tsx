@@ -15,6 +15,8 @@ const SHOWN = 6;
 interface PcChangesProps {
   pid: string;
   effects: readonly PcEffect[];
+  /** Last event before the latest pause: what came to be until then is final */
+  after: number;
   busy: boolean;
   dictionary: TranslationDictionary;
   onTakeBack: (seq: number) => void;
@@ -39,10 +41,10 @@ function changeText(effect: PcEffect, t: TranslationDictionary['encounters']['ru
   }
 }
 
-export default function PcChanges({ pid, effects, busy, dictionary, onTakeBack }: PcChangesProps) {
+export default function PcChanges({ pid, effects, after, busy, dictionary, onTakeBack }: PcChangesProps) {
   const t = dictionary.encounters.run.pcChanges;
   const shown = effects
-    .filter((effect) => effect.pid === pid && undoablePcEffect(effect))
+    .filter((effect) => effect.pid === pid && effect.born > after && undoablePcEffect(effect))
     .slice(-SHOWN)
     .reverse()
     .flatMap((effect) => {

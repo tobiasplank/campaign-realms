@@ -12,7 +12,7 @@
  */
 import { parseLocalizedText, type LocalizedText } from '../srd/content';
 import { MONSTER_SECTIONS, parseContentData, type MonsterData, type MonsterEntry, type MonsterSection } from '../srd/schema';
-import { parseEncounterMarker } from '../play/state';
+import { parseBookedFights, parseEncounterMarker, type BookedFight } from '../play/state';
 import { creatureAttack, parseCompanionPlay, restCompanion, type CompanionPlay, type CreatureAttack } from '../play/companions';
 import { isObject } from '../validate';
 
@@ -46,6 +46,8 @@ export interface NpcStatBlockPlay extends CompanionPlay {
   used?: Record<string, number>;
   /** The last event of a running encounter booked into this state, so each change counts once */
   encounter?: { id: string; seq: number };
+  /** The last booked event of the other open fights (paused ones); absent when none */
+  fights?: BookedFight[];
 }
 
 /** Most limited entries tracked, and the longest key */
@@ -75,7 +77,7 @@ export const emptyStatBlockPlay = (): NpcStatBlockPlay => ({ version: NPC_STATBL
 /** Strict parser of the stat block play state */
 export function parseNpcStatBlockPlay(value: unknown): NpcStatBlockPlay | null {
   if (!isObject(value) || value.version !== NPC_STATBLOCK_VERSION || value.kind !== 'statblock') return null;
-  const { version: _version, kind: _kind, legendaryActions, legendaryResistances, inLair, used, encounter, ...rest } = value;
+  const { version: _version, kind: _kind, legendaryActions, legendaryResistances, inLair, used, encounter, fights, ...rest } = value;
   const companion = parseCompanionPlay(rest);
   if (!companion) return null;
   if (used !== undefined) {
@@ -89,7 +91,9 @@ export function parseNpcStatBlockPlay(value: unknown): NpcStatBlockPlay | null {
   if (inLair !== undefined && inLair !== true) return null;
   const marker = encounter === undefined ? undefined : parseEncounterMarker(encounter);
   if (marker === null) return null;
-  return compact({ ...emptyStatBlockPlay(), ...companion, legendaryActions, legendaryResistances, inLair, used: used as Record<string, number> | undefined, encounter: marker } as NpcStatBlockPlay);
+  const others = fights === undefined ? undefined : parseBookedFights(fights);
+  if (others === null) return null;
+  return compact({ ...emptyStatBlockPlay(), ...companion, legendaryActions, legendaryResistances, inLair, used: used as Record<string, number> | undefined, encounter: marker, fights: others } as NpcStatBlockPlay);
 }
 
 /** Drops counters at 0 and undefined fields, so the stored JSON stays minimal */

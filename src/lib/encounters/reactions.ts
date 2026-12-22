@@ -7,6 +7,7 @@
  * for the creatures they run whose stat block has a Reaction (Parry), when a
  * player character attacks them (`dmReactionTriggers`).
  */
+import type { EncounterEvent } from './events';
 import type { Combatant, EncounterState } from './state';
 
 /** An attack or save action against one of the reader's characters */
@@ -55,3 +56,19 @@ export const dmReactionTriggers = (state: EncounterState, since: number): Reacti
 
 /** The last record the reader has seen, the start for `reactionTriggers` */
 export const lastRecordSeq = (state: EncounterState): number => state.attacks.reduce((max, record) => Math.max(max, record.seq), 0);
+
+/** How long after resuming a page that opens the fight still asks again */
+const RESUMED_MS = 2 * 60_000;
+
+/**
+ * The start for `reactionTriggers` when the fight opens. A prompt whose time
+ * still ran when the fight was paused is asked again in full after it was
+ * resumed (plan 20261221_plan_next_stage/02, phase 4).
+ */
+export function reactionStart(state: EncounterState, events: readonly EncounterEvent[], reactionSeconds: number, now: number): number {
+  const last = lastRecordSeq(state);
+  const pause = state.pauses.at(-1);
+  if (!pause?.resumedAt || last === 0 || last > pause.seq || now - Date.parse(pause.resumedAt) > RESUMED_MS) return last;
+  const at = events.find((entry) => entry.seq === last)?.createdAt;
+  return at && Date.parse(pause.pausedAt) - Date.parse(at) < reactionSeconds * 1000 ? last - 1 : last;
+}

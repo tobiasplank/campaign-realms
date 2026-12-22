@@ -12,6 +12,7 @@ import { useMemo, useState } from 'react';
 import Icon from '../base/Icon';
 import OrnamentRule from '../base/OrnamentRule';
 import type { TranslationDictionary } from '../../i18n/en';
+import { settledBeforePause } from '../../lib/encounters/pause';
 import { naturalOf, type AttackOutcome } from '../../lib/encounters/events';
 import { fightLog, LOG_FILTERS, logActions, type LogAction, type LogFilter } from '../../lib/encounters/fightLog';
 import type { AttackRecord, Combatant, EncounterState } from '../../lib/encounters/state';
@@ -28,6 +29,7 @@ const NO_PORTRAITS: ReadonlyMap<string, CharacterPicture> = new Map();
 
 interface FightLogProps {
   dictionary: TranslationDictionary;
+  lang: string;
   state: EncounterState;
   isDm: boolean;
   busy: boolean;
@@ -39,13 +41,16 @@ interface FightLogProps {
 }
 
 /** Number of actions in the log, for its heading */
-export const logCount = (state: Pick<EncounterState, 'attacks' | 'acts' | 'rolls' | 'selfEffects'>) => logActions(state).length;
+export const logCount = (state: Pick<EncounterState, 'attacks' | 'acts' | 'rolls' | 'selfEffects'>) => logActions(state).filter((action) => action.kind !== 'pause').length;
 
-export default function FightLog({ dictionary, state, isDm, busy, onResolve, mine, portraits = NO_PORTRAITS }: FightLogProps) {
+const pauseTime = (lang: string) => new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' });
+
+export default function FightLog({ dictionary, lang, state, isDm, busy, onResolve, mine, portraits = NO_PORTRAITS }: FightLogProps) {
   const t = dictionary.encounters.attack;
   const texts = t.log;
   const [filter, setFilter] = useState<LogFilter>('all');
   const byPid = useMemo(() => new Map(state.combatants.map((item) => [item.pid, item])), [state.combatants]);
+  const time = useMemo(() => pauseTime(lang), [lang]);
   const waiting = state.attacks.some((record) => record.outcome === 'pending');
   const hiddenRolls = isDm && state.rolls.some((roll) => roll.hidden);
   const filters = LOG_FILTERS.filter((value) => (value === 'mine' ? !!mine : value === 'open' ? waiting : value === 'hidden' ? hiddenRolls : true));
@@ -88,6 +93,13 @@ export default function FightLog({ dictionary, state, isDm, busy, onResolve, min
             )}
             <ol className="space-y-1.5">
               {turn.actions.map((action) => {
+                if (action.pause)
+                  return (
+                    <li key={`pause:${action.seq}`} className="flex items-start gap-1.5 px-3 py-1 text-xs text-fg-muted">
+                      <Icon name={LOG_ICONS.pause} className="mt-0.5 shrink-0" />
+                      {formatMessage(dictionary.encounters.pause.log, { from: time.format(new Date(action.pause.pausedAt)), to: action.pause.resumedAt ? time.format(new Date(action.pause.resumedAt)) : '' })}
+                    </li>
+                  );
                 const targets = targetsOf(action);
                 return (
                   <li key={`${action.kind}:${action.seq}`} className="space-y-1 rounded-lg border border-line-subtle bg-surface px-3 py-2 text-xs">
@@ -120,7 +132,7 @@ export default function FightLog({ dictionary, state, isDm, busy, onResolve, min
                       </div>
                     )}
                     {action.records.map((record) => (
-                      <RecordLine key={record.target} record={record} target={byPid.get(record.target)} named={action.records.length > 1} nameOf={name} dictionary={dictionary} isDm={isDm} busy={busy} onResolve={onResolve} />
+                      <RecordLine key={record.target} record={record} target={byPid.get(record.target)} named={action.records.length > 1} nameOf={name} dictionary={dictionary} isDm={isDm && !settledBeforePause(state, record)} busy={busy} onResolve={onResolve} />
                     ))}
                   </li>
                 );

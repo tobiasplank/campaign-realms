@@ -6,6 +6,10 @@
  * - Until a time: optional date and a clock dial (hour, then minute).
  * - Timer: two large fields for hours and minutes (02 | 30 for 2.5 h).
  * - Open end: no planned end; it can still be set while the session runs.
+ *
+ * Paused fights can go on with the session (plan
+ * 20261221_plan_next_stage/02_interface_polish.md, 4.4), once the vault is
+ * unlocked in this tab (their titles are encrypted).
  */
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import Alert from '../../base/Alert';
@@ -13,12 +17,18 @@ import Button from '../../base/Button';
 import Dialog from '../../base/Dialog';
 import Artwork from '../../base/Artwork';
 import Icon from '../../base/Icon';
+import Checkbox from '../../base/Checkbox';
 import SegmentedControl from '../../base/SegmentedControl';
+import SelectField from '../../base/SelectField';
 import { getTranslations, type Locale } from '../../../i18n';
 import { endFromClock, endFromTimer } from '../../../lib/campaign/sessionTimer';
 import { formatMessage } from '../../../lib/ui/format';
 import { postSessionAction } from '../../../lib/campaign/sessionsClient';
 import { shownMessage } from '../../../lib/ui/serverMessage';
+import { loadIdentityState } from '../../../lib/crypto/identity';
+import { encounterErrorText, loadRunningEncounter, resumeEncounter } from '../../../lib/encounters/client';
+import { loadEncounterTitles } from '../../../lib/encounters/titles';
+import { queueToast } from '../../../lib/ui/toast';
 
 export const OPEN_SESSION_START_EVENT = 'open-session-start';
 
@@ -28,6 +38,15 @@ type DialPart = 'hour' | 'minute';
 interface Props {
   campaignId: string;
   lang: Locale;
+  userId?: string;
+  /** The fight page; missing while the encounters module is off */
+  fightHref?: string;
+}
+
+/** A paused fight the session can go on with */
+interface Resumable {
+  id: string;
+  title: string;
 }
 
 const pad = (value: number) => String(value).padStart(2, '0');
@@ -159,8 +178,10 @@ const parseDigits = (raw: string, max: number): number | null => {
   return Math.min(Number(digits), max);
 };
 
-export default function SessionStartDialog({ campaignId, lang }: Props) {
-  const t = getTranslations(lang).campaignSessions;
+export default function SessionStartDialog({ campaignId, lang, userId, fightHref }: Props) {
+  const dictionary = getTranslations(lang);
+  const t = dictionary.campaignSessions;
+  const untitled = dictionary.encounters.run.untitled;
   const dateId = useId();
 
   const [open, setOpen] = useState(false);
@@ -174,6 +195,9 @@ export default function SessionStartDialog({ campaignId, lang }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [paused, setPaused] = useState<Resumable[]>([]);
+  /** The fight to resume; empty for none */
+  const [resume, setResume] = useState('');
 
   useEffect(() => {
     const show = () => {
@@ -198,6 +222,24 @@ export default function SessionStartDialog({ campaignId, lang }: Props) {
     return () => window.clearInterval(tick);
   }, [open]);
 
+  useEffect(() => {
+    if (!open || !userId || !fightHref) return;
+    let active = true;
+    void (async () => {
+      const vault = await loadIdentityState(userId);
+      if (vault.state !== 'unlocked') return;
+      const running = await loadRunningEncounter(campaignId, vault.identity);
+      // Another fight already runs: none can be resumed
+      const titles = running.encounter || running.paused.length === 0 ? null : await loadEncounterTitles(campaignId, vault.identity);
+      if (!active) return;
+      setPaused(titles ? running.paused.map((item) => ({ id: item.id, title: titles.get(item.id) || untitled })) : []);
+      setResume('');
+    })().catch((err) => console.error('[sessions] Loading paused fights failed:', err));
+    return () => {
+      active = false;
+    };
+  }, [open, userId, fightHref, campaignId, untitled]);
+
   const plannedEnd: Date | null | undefined =
     mode === 'open' ? undefined : mode === 'timer' ? endFromTimer(hours ?? 0, minutes ?? 0, now) : endFromClock(date, clockHour, clockMinute, now);
   const endText = plannedEnd
@@ -213,6 +255,21 @@ export default function SessionStartDialog({ campaignId, lang }: Props) {
     setError(null);
     try {
       await postSessionAction(campaignId, { action: 'start', plannedEndAt: plannedEnd?.toISOString() });
+      if (resume && fightHref) {
+        const resumed = await resumeEncounter(campaignId, resume).then(
+          () => true,
+          (err: unknown) => {
+            // The session runs: the reloaded page says why the fight doesn't
+            console.error('[sessions] Resuming the fight failed:', err);
+            queueToast(encounterErrorText(err, t.resumeFailed), 'danger');
+            return false;
+          },
+        );
+        if (resumed) {
+          window.location.assign(fightHref);
+          return;
+        }
+      }
       window.location.reload();
       return;
     } catch (err) {
@@ -340,6 +397,19 @@ export default function SessionStartDialog({ campaignId, lang }: Props) {
             <Icon name="flag" className="text-gold" />
             {formatMessage(t.endsAt, { time: endText })}
           </p>
+        )}
+
+        {paused.length === 1 && (
+          <Checkbox checked={resume === paused[0].id} onChange={(on) => setResume(on ? paused[0].id : '')} label={formatMessage(t.resumeFight, { title: paused[0].title })} description={t.resumeFightHint} />
+        )}
+        {paused.length > 1 && (
+          <SelectField<string>
+            label={t.resumeChoice}
+            value={resume}
+            options={[{ value: '', label: t.resumeNone }, ...paused.map((item) => ({ value: item.id, label: item.title }))]}
+            onChange={setResume}
+            hint={t.resumeFightHint}
+          />
         )}
 
         {error && <Alert tone="danger">{error}</Alert>}
