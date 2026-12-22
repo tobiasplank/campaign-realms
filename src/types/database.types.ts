@@ -145,6 +145,8 @@ export interface Campaign {
   thumbnail_url?: string | null;
   /** Crops of the image per use (phase F8) */
   thumbnail_crops: ImageCrops<CampaignImageUse>;
+  /** Painted banner shown without an image; narrow with campaignBanner */
+  fallback_banner: string;
   message_retention_mode: MessageRetentionMode;
   message_retention_days: number;
   message_retention_sessions: number;
@@ -182,6 +184,8 @@ export interface CampaignInvitePreview {
   campaign_thumbnail_url: string | null;
   /** Raw crops; narrow with parseImageCrops */
   campaign_thumbnail_crops: Json;
+  /** Painted banner shown without a cover; narrow with campaignBanner */
+  campaign_fallback_banner: string;
   role: InviteRole;
   expires_at: string;
   already_member: boolean;

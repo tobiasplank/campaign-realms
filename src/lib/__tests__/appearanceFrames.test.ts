@@ -1,10 +1,25 @@
 /**
  * Frame sets per theme (plan 20261219, phase 5): each theme has a default
- * set, a choice is kept per theme, and only valid pairs survive.
+ * set, a choice is kept per theme, and only valid pairs survive. The drawing
+ * of the small frames is chosen the same way (plan 20261221/02, 2.1).
  */
 import { describe, expect, it } from 'vitest';
 import type { AstroCookies } from 'astro';
-import { DEFAULT_APPEARANCE, appearanceToAttributes, frameFor, normalizeAppearance, parseFrames, resolveAppearance, serializeFrames, withFrame } from '../appearance';
+import {
+  DEFAULT_APPEARANCE,
+  SMALL_FRAMES,
+  THEME_SMALL_FRAMES,
+  appearanceToAttributes,
+  frameFor,
+  normalizeAppearance,
+  parseFrames,
+  parseSmallFrames,
+  resolveAppearance,
+  serializeFrames,
+  smallFrameFor,
+  withFrame,
+  withSmallFrame,
+} from '../appearance';
 
 const cookieJar = (values: Record<string, string>) => ({ get: (name: string) => (name in values ? { value: values[name] } : undefined) }) as unknown as AstroCookies;
 
@@ -37,5 +52,42 @@ describe('frame sets', () => {
     expect(appearanceToAttributes(DEFAULT_APPEARANCE)['data-frame']).toBe('ranken');
     const appearance = resolveAppearance(cookieJar({ 'realm-theme': 'midnight-realm', 'realm-frames': 'midnight-realm:kristall' }));
     expect(appearanceToAttributes(appearance)).toMatchObject({ 'data-theme': 'midnight-realm', 'data-frames': 'midnight-realm:kristall', 'data-frame': 'kristall' });
+  });
+});
+
+describe('small frames', () => {
+  it('follow the large frame until the member chooses', () => {
+    expect(smallFrameFor('deep-forest', '', 'ranken')).toBe('vines');
+    expect(smallFrameFor('ancient-gold', '', 'gold')).toBe('cracks');
+    expect(smallFrameFor('midnight-realm', '', 'spiegel')).toBe('constellation');
+    expect(smallFrameFor('amethyst-sanctum', '', 'kristall')).toBe('splinters');
+    expect(smallFrameFor('deep-forest', '', 'zirkel')).toBe('compass');
+    expect(smallFrameFor('deep-forest', '', 'schlicht')).toBe('plain');
+  });
+
+  it('keep a choice per theme, whatever the large frame is', () => {
+    let small = withSmallFrame('', 'midnight-realm', 'frost');
+    small = withSmallFrame(small, 'deep-forest', 'plain');
+    expect(small).toBe('deep-forest:plain|midnight-realm:frost');
+    expect(smallFrameFor('midnight-realm', small, 'schlicht')).toBe('frost');
+    expect(smallFrameFor('deep-forest', small, 'ranken')).toBe('plain');
+    expect(smallFrameFor('ancient-gold', small, 'gold')).toBe('cracks');
+  });
+
+  it('drop invalid pairs', () => {
+    expect(parseSmallFrames('midnight-realm:frost|nowhere:moss|deep-forest:neon|broken')).toEqual({ 'midnight-realm': 'frost' });
+    expect(normalizeAppearance({ smallFrames: 'midnight-realm:frost|x:y' }).smallFrames).toBe('midnight-realm:frost');
+    expect(normalizeAppearance({ smallFrames: 42 }).smallFrames).toBe('');
+  });
+
+  it('offer every drawing exactly once: with its theme, or for any theme', () => {
+    const themed = Object.values(THEME_SMALL_FRAMES).flat();
+    expect([...themed, 'compass', 'plain'].sort()).toEqual([...SMALL_FRAMES].sort());
+  });
+
+  it('render the resolved drawing as data-small-frame', () => {
+    expect(appearanceToAttributes(DEFAULT_APPEARANCE)['data-small-frame']).toBe('vines');
+    const appearance = resolveAppearance(cookieJar({ 'realm-theme': 'midnight-realm', 'realm-small-frames': 'midnight-realm:ripples' }));
+    expect(appearanceToAttributes(appearance)).toMatchObject({ 'data-frame': 'spiegel', 'data-small-frame': 'ripples' });
   });
 });

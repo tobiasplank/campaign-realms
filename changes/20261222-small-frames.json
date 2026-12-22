@@ -1,0 +1,14 @@
+{
+  "parts": {
+    "design-system": "minor",
+    "accounts": "minor",
+    "dashboard": "patch",
+    "streams": "patch",
+    "journal": "patch",
+    "encounters": "patch",
+    "character-sheet": "patch",
+    "assistant": "patch"
+  },
+  "summary": "Choose from thirteen drawings for the frames of small cards, and see one clear divider for days and rounds",
+  "note": "20261222-small-frames"
+}

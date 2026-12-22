@@ -377,6 +377,7 @@ export const PARTS = {
       'src/pages/dev/',
       'src/pages/index.astro',
       'src/styles/frames.generated.css',
+      'src/styles/frames/',
     ],
   },
   assistant: {

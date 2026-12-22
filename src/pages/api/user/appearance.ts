@@ -45,7 +45,8 @@ export const POST: APIRoute = async (context) => {
         { status: body.status, headers: JSON_HEADERS }
       );
     }
-    const appearance = normalizeAppearance(body.value);
+    // A page opened before a setting existed doesn't send it: the stored choice stays
+    const appearance = normalizeAppearance({ ...resolveAppearance(context.cookies, readUserPreferences(user?.user_metadata).appearance), ...body.value });
 
     // Persist every setting as a cookie so SSR renders the right attributes.
     for (const [key, field] of Object.entries(APPEARANCE_FIELDS) as [AppearanceKey, { storageKey: string }][]) {

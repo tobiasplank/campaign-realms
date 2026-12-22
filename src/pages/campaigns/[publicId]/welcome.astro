@@ -12,7 +12,7 @@ import Heading from '../../../components/base/Heading.astro';
 import IconBadge from '../../../components/base/IconBadge.astro';
 import Icon from '../../../components/base/Icon.astro';
 import Artwork from '../../../components/base/Artwork';
-import { fallbackBanner } from '../../../lib/art';
+import { campaignBanner } from '../../../lib/art';
 import BringCharacter from '../../../components/campaign/welcome/BringCharacter';
 import BackLink from '../../../components/base/BackLink';
 import { characterPage, loadOwnCharacters } from '../../../lib/characters/server';
@@ -32,7 +32,7 @@ const publicId = Astro.params.publicId?.toLowerCase();
 if (!isPublicId(publicId)) return Astro.redirect('/dashboard');
 
 // RLS: only members see the campaign.
-const { data: campaign } = await page.supabase.from('campaigns').select('id, public_id, title, description, thumbnail_url, thumbnail_crops, character_rules').eq('public_id', publicId).maybeSingle();
+const { data: campaign } = await page.supabase.from('campaigns').select('id, public_id, title, description, thumbnail_url, thumbnail_crops, fallback_banner, character_rules').eq('public_id', publicId).maybeSingle();
 if (!campaign) return Astro.redirect('/dashboard');
 const { data: member } = await page.supabase
   .from('campaign_members')
@@ -48,8 +48,8 @@ const records = canBring ? await loadOwnCharacters(page.supabase, page.userId, {
 const link = { id: campaign.id, publicId: campaign.public_id, title: campaign.title };
 const locale = Astro.locals.locale || resolveLocale(Astro);
 const home = campaignPath(campaign.public_id);
-/** Without a cover the strip shows one of the painted banners, the same for this campaign every time */
-const banner = campaign.thumbnail_url ? null : fallbackBanner(campaign.public_id);
+/** Without a cover the strip shows the campaign's painted banner */
+const banner = campaign.thumbnail_url ? null : campaignBanner(campaign.fallback_banner);
 ---
 
 <WizardLayout title={`${t('campaignWelcome.pageTitle')} | ${campaign.title}`}>

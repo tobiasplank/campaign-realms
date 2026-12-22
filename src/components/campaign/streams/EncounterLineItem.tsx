@@ -6,6 +6,7 @@
  * healing, a roll) as a coloured badge.
  */
 import Icon, { type IconName } from '../../base/Icon';
+import OrnamentRule from '../../base/OrnamentRule';
 import CombatantAvatar from '../../encounters/CombatantAvatar';
 import { LOG_ICONS } from '../../encounters/logSymbols';
 import type { EventLine, LineSymbol } from '../../../lib/encounters/describe';
@@ -51,8 +52,8 @@ export default function EncounterLineItem({ line, combatants, time, roundLabel }
 
   if (line.kind === 'round') {
     return (
-      <div className="realm-stream-round">
-        <span className="realm-stream-round__label">{formatMessage(roundLabel, { round: line.round ?? 0 })}</span>
+      <div className="space-y-1">
+        <OrnamentRule label={formatMessage(roundLabel, { round: line.round ?? 0 })} />
         <p className="flex items-center justify-center gap-1.5 text-2xs text-fg-muted">
           {avatar(line.actor)}
           <span className="min-w-0 break-words">{line.text}</span>

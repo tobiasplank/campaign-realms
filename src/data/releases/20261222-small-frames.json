@@ -1,0 +1,35 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "design",
+  "title": {
+    "en": "Choose your small frames",
+    "de": "Kleine Rahmen selbst wählen"
+  },
+  "points": [
+    {
+      "en": "Vines, frost, a constellation and ten more drawings",
+      "de": "Ranken, Frost, Sternbild und zehn weitere Zeichnungen"
+    },
+    {
+      "en": "Every theme remembers your choice",
+      "de": "Jedes Farb-Theme merkt sich deine Wahl"
+    },
+    {
+      "en": "Or plain, without any drawing",
+      "de": "Oder schlicht, ganz ohne Zeichnung"
+    },
+    {
+      "en": "Clearer dividers between days and rounds",
+      "de": "Klarere Trenner zwischen Tagen und Runden"
+    }
+  ],
+  "image": {
+    "en": "/releases/20261222-small-frames/frames-en.webp",
+    "de": "/releases/20261222-small-frames/frames-de.webp"
+  },
+  "alt": {
+    "en": "Appearance settings with four drawings for small frames: vines, moss and ferns, twigs, plain",
+    "de": "Einstellungen zum Erscheinungsbild mit vier Zeichnungen für kleine Rahmen: Ranken, Moos und Farne, Zweige, Schlicht"
+  }
+}

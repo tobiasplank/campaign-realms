@@ -1,0 +1,15 @@
+{
+  "parts": {
+    "codex": "patch",
+    "quests": "patch",
+    "shops": "patch",
+    "world": "patch",
+    "journal": "patch",
+    "planning": "patch",
+    "encounters": "patch",
+    "dashboard": "patch",
+    "design-system": "patch"
+  },
+  "summary": "See a large picture with the first step on empty pages",
+  "note": "20261222-empty-pages"
+}

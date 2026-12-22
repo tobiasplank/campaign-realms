@@ -131,9 +131,9 @@ async function markLogsRead(campaignId: string, change: { logIds: string[] } | {
   await fetchWire(dashboardUrl(campaignId), { method: 'PATCH', keepalive: true, body: JSON.stringify(change) }, raw, dashboardError('read'), { requireSuccess: true });
 }
 
-function Zone({ icon, title, count, action, children }: { icon: IconName; title: string; count?: number; action?: ReactNode; children: ReactNode }) {
+function Zone({ icon, title, drawing, count, action, children }: { icon: IconName; title: string; /** Version of the small frame's drawing, so neighbours differ */ drawing: 1 | 2 | 3; count?: number; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="realm-frame realm-frame--standard p-5 space-y-4">
+    <section className="realm-frame realm-frame--standard p-5 space-y-4" data-drawing={drawing}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="flex items-center gap-2 font-serif font-bold text-heading">
           <Icon name={icon} className="text-accent" />
@@ -204,7 +204,7 @@ function ReadinessZone({ dictionary, lines, own, members, records, cards, campai
     const text = !character ? t.own.noCharacter : issue ? formatMessage(t.own[issue], { character: name }) : formatMessage(t.own.ready, { character: name });
     const href = publicId && issue && issue !== 'approval' ? (issue === 'draft' ? characterEditPath(publicId) : characterPath(publicId)) : undefined;
     return (
-      <Zone icon="swords" title={t.heading}>
+      <Zone drawing={3} icon="swords" title={t.heading}>
         <ul>
           <AttentionRow icon={own.ready ? 'check' : 'hourglass'} text={text} href={href} linkLabel={t.open} />
         </ul>
@@ -223,6 +223,7 @@ function ReadinessZone({ dictionary, lines, own, members, records, cards, campai
   // one line per open point; the fix texts open with the player's avatar.
   return (
     <Zone
+      drawing={3}
       icon="swords"
       title={t.heading}
       action={
@@ -702,7 +703,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
     <div className="mb-6 grid gap-6">
       {/* Shown only while something is open (or loading it failed) */}
       {showAttention && (
-      <Zone icon="bell" title={t.attention.heading} count={total}>
+      <Zone drawing={1} icon="bell" title={t.attention.heading} count={total}>
         {attentionFailed && <Alert tone="danger">{t.loadFailed}</Alert>}
         {open && total > 0 && (
           <ul className="space-y-2">
@@ -796,6 +797,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
 
       {showSince && (
         <Zone
+          drawing={2}
           icon="clock"
           title={since ? t.since.heading : t.since.headingFirst}
           action={

@@ -329,7 +329,7 @@ function CampaignCharactersView(props: CampaignCharactersProps) {
   const lists = (unlocked: Identity) => <Lists props={props} identity={unlocked} dictionary={dictionary} />;
 
   return (
-    <section className="@container p-5 realm-frame realm-frame--standard space-y-4">
+    <section className="@container p-5 realm-frame realm-frame--standard space-y-4" data-drawing="2">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <h3 className="flex items-center gap-2 font-serif font-bold text-heading">

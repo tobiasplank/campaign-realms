@@ -9,6 +9,7 @@ import Card from '../components/base/Card.astro';
 import Heading from '../components/base/Heading.astro';
 import Action from '../components/base/Action.astro';
 import AppNavbar from '../components/base/AppNavbar.astro';
+import EmptyArt from '../components/base/EmptyArt';
 import EmptyState from '../components/base/EmptyState.astro';
 import IconBadge from '../components/base/IconBadge.astro';
 import SectionHeader from '../components/base/SectionHeader.astro';
@@ -20,6 +21,7 @@ import { toCampaignRole } from '../lib/campaign/roles';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../lib/supabase';
 import { toAssetProxyUrl } from '../lib/assets';
 import { logApiError } from '../lib/api/errors';
+import { campaignBanner } from '../lib/art';
 import { resolveLocale } from '../i18n';
 import CharacterCards, { type CampaignLink } from '../components/character/CharacterCards';
 import { loadOwnCharacters } from '../lib/characters/server';
@@ -69,6 +71,7 @@ try {
         description: c.description,
         thumbnailUrl: toAssetProxyUrl(c.thumbnail_url),
         thumbnailCrop: parseImageCrops(c.thumbnail_crops, CAMPAIGN_IMAGE_USES).card ?? null,
+        banner: campaignBanner(c.fallback_banner),
         languages: c.languages,
         role,
         isGameMaster: isCampaignDm(role),
@@ -131,7 +134,7 @@ if (!user.isAdmin) {
       </Card>
 
       <!-- Campaigns -->
-      <section class="space-y-4">
+      <section class="space-y-6">
         <SectionHeader title={t('dashboard.campaignsHeading')} subtitle={t('dashboard.campaignsSubtitle')} count={campaigns.length}>
           {!user.isAdmin && (
             <Fragment slot="actions">
@@ -152,13 +155,13 @@ if (!user.isAdmin) {
               primaryAction={{ label: t('dashboard.adminBannerBtn'), href: '/admin', variant: 'secondary', shape: 'rounded', icon: 'arrow-right' }}
             />
           ) : campaigns.length === 0 ? (
-            <EmptyState
-              art="empty-campaigns"
-              title={t('dashboard.emptyCampaignsTitle')}
-              description={t('dashboard.emptyCampaignsText')}
-              primaryAction={{ label: t('dashboard.emptyCreateBtn'), href: '/campaigns/new' }}
-              secondaryAction={{ label: t('dashboard.emptyJoinBtn'), href: '/campaigns/join' }}
-            />
+            <EmptyArt size="stage" art="empty-campaigns" title={t('dashboard.emptyCampaignsTitle')} titleAs="h3">
+              {t('dashboard.emptyCampaignsText')}
+              <Fragment slot="action">
+                <Action href="/campaigns/new" variant="primary" shape="octagon" icon="plus" label={t('dashboard.emptyCreateBtn')} />
+                <Action href="/campaigns/join" variant="secondary" shape="octagon" icon="log-in" label={t('dashboard.emptyJoinBtn')} />
+              </Fragment>
+            </EmptyArt>
           ) : (
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {campaigns.map((campaign) => <CampaignCard campaign={campaign} />)}
@@ -168,7 +171,7 @@ if (!user.isAdmin) {
       </section>
 
       <!-- Characters -->
-      <section class="space-y-4">
+      <section class="space-y-6">
         <SectionHeader title={t('dashboard.charactersHeading')} subtitle={t('dashboard.charactersSubtitle')} count={characters.length}>
           {!user.isAdmin && (
             <Fragment slot="actions">
@@ -178,7 +181,7 @@ if (!user.isAdmin) {
           )}
         </SectionHeader>
 
-        <Card variant="default" shape="rounded" padding="xl" frame="standard">
+        <Card variant="default" shape="rounded" padding="xl" frame="standard" data-drawing="2">
           {user.isAdmin ? (
             <EmptyState
               variant="compact"
@@ -187,13 +190,13 @@ if (!user.isAdmin) {
               description={t('dashboard.adminCharactersNotice')}
             />
           ) : characters.length === 0 ? (
-            <EmptyState
-              art="empty-characters"
-              title={t('dashboard.emptyCharactersTitle')}
-              description={t('dashboard.emptyCharactersText')}
-              primaryAction={{ label: t('dashboard.emptyCreateCharacterBtn'), href: '/characters/new' }}
-              secondaryAction={{ label: t('dashboard.emptyUsePremadeBtn'), href: PREMADE_CHARACTERS_PATH, icon: 'user-check' }}
-            />
+            <EmptyArt size="stage" art="empty-characters" title={t('dashboard.emptyCharactersTitle')} titleAs="h3">
+              {t('dashboard.emptyCharactersText')}
+              <Fragment slot="action">
+                <Action href="/characters/new" variant="primary" shape="octagon" icon="plus" label={t('dashboard.emptyCreateCharacterBtn')} />
+                <Action href={PREMADE_CHARACTERS_PATH} variant="secondary" shape="octagon" icon="user-check" label={t('dashboard.emptyUsePremadeBtn')} />
+              </Fragment>
+            </EmptyArt>
           ) : (
             <CharacterCards client:only="react" lang={locale} userId={user.id} records={characters} campaigns={campaignLinks} />
           )}
@@ -201,9 +204,9 @@ if (!user.isAdmin) {
       </section>
 
       {leftJournals.length > 0 && (
-        <section class="space-y-4">
+        <section class="space-y-6">
           <SectionHeader title={t('journal.left.heading')} subtitle={t('journal.left.subtitle')} count={leftJournals.length} />
-          <Card variant="default" shape="rounded" padding="lg" frame="standard">
+          <Card variant="default" shape="rounded" padding="lg" frame="standard" data-drawing="3">
             <LeftJournals client:only="react" userId={user.id} lang={locale} journals={leftJournals} />
           </Card>
         </section>

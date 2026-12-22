@@ -7,7 +7,7 @@ import Card from '../base/Card.astro';
 import Tag from '../base/Tag.astro';
 import Icon from '../base/Icon.astro';
 import Artwork from '../base/Artwork';
-import { fallbackBanner } from '../../lib/art';
+import type { BannerPreset } from '../../lib/art';
 import { roleNameKey } from '../../lib/campaign/roles';
 import { campaignPath } from '../../lib/campaign/invites';
 import type { CampaignRole } from '../../types/database.types';
@@ -21,6 +21,8 @@ export interface CampaignCardData {
   thumbnailUrl?: string | null;
   /** Card crop of the image (phase F8) */
   thumbnailCrop?: ImageCrop | null;
+  /** Painted banner shown without an image (`campaignBanner`) */
+  banner?: BannerPreset | null;
   languages?: string[] | null;
   role: CampaignRole;
   isGameMaster: boolean;
@@ -31,8 +33,7 @@ interface Props {
 }
 
 const { campaign } = Astro.props;
-/** Without a cover the card shows one of the painted banners, the same for this campaign every time */
-const banner = campaign.thumbnailUrl ? null : fallbackBanner(campaign.publicId);
+const banner = campaign.thumbnailUrl ? null : (campaign.banner ?? null);
 ---
 
 <Card href={campaignPath(campaign.publicId)} variant="interactive" shape="rounded" padding="none" class="group overflow-hidden flex flex-col">

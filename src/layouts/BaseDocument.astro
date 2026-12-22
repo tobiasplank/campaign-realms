@@ -17,7 +17,7 @@ import '@fontsource-variable/cinzel';
 import '@fontsource-variable/eb-garamond';
 import '@fontsource-variable/alegreya';
 import '../styles/global.css';
-import { APPEARANCE_COOKIE_MAX_AGE, APPEARANCE_FIELDS, DEFAULT_FRAMES, FRAME_SETS, appearanceToAttributes, resolveAppearance, type AppearanceKey } from '../lib/appearance';
+import { APPEARANCE_COOKIE_MAX_AGE, APPEARANCE_FIELDS, DEFAULT_FRAMES, DEFAULT_SMALL_FRAMES, FRAME_SETS, SMALL_FRAMES, appearanceToAttributes, resolveAppearance, type AppearanceKey } from '../lib/appearance';
 import type { Locale } from '../i18n';
 import type { UnitSystem } from '../lib/ui/units';
 import OutdatedBar from '../components/base/OutdatedBar.astro';
@@ -46,6 +46,8 @@ const appearanceFields = (Object.entries(APPEARANCE_FIELDS) as [AppearanceKey, {
 const cookieMaxAge = APPEARANCE_COOKIE_MAX_AGE;
 const defaultFrames = DEFAULT_FRAMES;
 const frameSets = FRAME_SETS;
+const defaultSmallFrames = DEFAULT_SMALL_FRAMES;
+const smallFrames = SMALL_FRAMES;
 ---
 
 <!doctype html>
@@ -57,7 +59,7 @@ const frameSets = FRAME_SETS;
     <link rel="icon" href="/favicon.ico" />
     <meta name="generator" content={Astro.generator} />
     <title>{title}</title>
-    <script is:inline define:vars={{ appearanceFields, cookieMaxAge, defaultFrames, frameSets }}>
+    <script is:inline define:vars={{ appearanceFields, cookieMaxAge, defaultFrames, frameSets, defaultSmallFrames, smallFrames }}>
       try {
         // Heading font values stored by earlier versions
         const legacyHeadingFonts = { sans: 'inter' };
@@ -97,20 +99,29 @@ const frameSets = FRAME_SETS;
       } catch {
         // Old browsers without matchMedia listeners: the dark mode set by the server stays
       }
-      // Resolved frame set: the one chosen for the active theme, else the theme's default
+      // Resolved frame set: the one chosen for the active theme, else the theme's default;
+      // the drawing of cards and lists likewise, by default the one of the frame set
       try {
         const root = document.documentElement;
         const resolveFrame = () => {
           const theme = root.getAttribute('data-theme');
-          let frame = defaultFrames[theme] || 'schlicht';
-          for (const pair of (root.getAttribute('data-frames') || '').split('|')) {
-            const [pairTheme, set] = pair.split(':');
-            if (pairTheme === theme && frameSets.includes(set)) frame = set;
-          }
-          if (root.getAttribute('data-frame') !== frame) root.setAttribute('data-frame', frame);
+          const chosen = (attribute, known, fallback) => {
+            let value = fallback;
+            for (const pair of (root.getAttribute(attribute) || '').split('|')) {
+              const [pairTheme, choice] = pair.split(':');
+              if (pairTheme === theme && known.includes(choice)) value = choice;
+            }
+            return value;
+          };
+          const show = (attribute, value) => {
+            if (root.getAttribute(attribute) !== value) root.setAttribute(attribute, value);
+          };
+          const frame = chosen('data-frames', frameSets, defaultFrames[theme] || 'schlicht');
+          show('data-frame', frame);
+          show('data-small-frame', chosen('data-small-frames', smallFrames, defaultSmallFrames[frame]));
         };
         resolveFrame();
-        new MutationObserver(resolveFrame).observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-frames'] });
+        new MutationObserver(resolveFrame).observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-frames', 'data-small-frames'] });
       } catch {
         // The frame set rendered by the server stays
       }

@@ -1,0 +1,27 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "app",
+  "title": {
+    "en": "Empty pages with large pictures",
+    "de": "Leere Seiten mit großen Bildern"
+  },
+  "points": [
+    {
+      "en": "The first step is right below the picture",
+      "de": "Der erste Schritt steht direkt unter dem Bild"
+    },
+    {
+      "en": "In quests, shops, world, wiki, journal and planning",
+      "de": "In Quests, Läden, Welt, Wiki, Journal und Planung"
+    }
+  ],
+  "image": {
+    "en": "/releases/20261222-empty-pages/empty-en.webp",
+    "de": "/releases/20261222-empty-pages/empty-de.webp"
+  },
+  "alt": {
+    "en": "Empty quest page with a painted notice board and the button for the first quest",
+    "de": "Leere Questseite mit gemaltem Anschlagbrett und dem Knopf für die erste Quest"
+  }
+}

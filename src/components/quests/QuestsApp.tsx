@@ -725,16 +725,69 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     }
   };
   const openBoard = route.view === 'board' ? overview?.boards.find((board) => board.id === route.board) : undefined;
+  // Nothing at all yet: one stage with the main button in place of the list, or of an overview without boards and shops
+  const noQuests = quests.length === 0 && (book?.veiled.length ?? 0) === 0;
+  const onStage = noQuests && (route.view === 'list' || (shownView === 'home' && !!overview && overview.boards.length === 0 && overview.shops.length === 0));
   const toolbar = (
     <div className="mb-5 flex flex-wrap items-center gap-2">
       <SegmentedControl label={b.viewLabel} value={shownView} onChange={(view) => go(view)} options={views.map((value) => ({ value, label: b.views[value as Exclude<View, 'board'>] }))} />
-      {isDm && (
+      {isDm && !onStage && (
         <Button variant="primary" icon="plus" onClick={() => setEditing({ quest: null })} className="ml-auto">
           {t.create}
         </Button>
       )}
     </div>
   );
+
+  const boardDialogView = isDm && keys && (
+    <BoardDialog
+      open={boardDialog !== null}
+      initial={boardDialog ?? undefined}
+      campaignId={props.campaignId}
+      dictionary={dictionary}
+      keys={keys}
+      identity={identity}
+      graph={graph}
+      reloadGraph={reloadGraph}
+      whereabouts={places?.whereabouts ?? EMPTY_WHEREABOUTS}
+      recipients={recipients}
+      onSaved={async () => {
+        await reload();
+        setBoardDialog(null);
+      }}
+      onCancel={() => setBoardDialog(null)}
+    />
+  );
+
+  if (onStage) {
+    return (
+      <>
+        {toolbar}
+        <EmptyArt
+          size="stage"
+          art="empty-quests"
+          title={isDm ? t.emptyPage.title : t.emptyPage.playerTitle}
+          action={
+            isDm && (
+              <>
+                <Button variant="primary" icon="plus" onClick={() => setEditing({ quest: null })}>
+                  {t.emptyPage.action}
+                </Button>
+                {keys && shownView === 'home' && (
+                  <Button variant="secondary" icon="plus" onClick={() => setBoardDialog(NEW_BOARD)}>
+                    {b.createBoard}
+                  </Button>
+                )}
+              </>
+            )
+          }
+        >
+          {isDm ? t.emptyPage.text : t.emptyPage.playerText}
+        </EmptyArt>
+        {boardDialogView}
+      </>
+    );
+  }
 
   if (route.view !== 'list') {
     return (
@@ -797,25 +850,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
         >
           {details}
         </QuestScroll>
-        {isDm && keys && (
-          <BoardDialog
-            open={boardDialog !== null}
-            initial={boardDialog ?? undefined}
-            campaignId={props.campaignId}
-            dictionary={dictionary}
-            keys={keys}
-            identity={identity}
-            graph={graph}
-            reloadGraph={reloadGraph}
-            whereabouts={places?.whereabouts ?? EMPTY_WHEREABOUTS}
-            recipients={recipients}
-            onSaved={async () => {
-              await reload();
-              setBoardDialog(null);
-            }}
-            onCancel={() => setBoardDialog(null)}
-          />
-        )}
+        {boardDialogView}
       </MentionProvider>
     );
   }
@@ -836,11 +871,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
         )}
         {managing && settings && <CategoryManager settings={settings} t={t} categoryName={categoryName} busy={busy} onSave={(next) => void saveCategories(next)} onCancel={() => setManaging(false)} />}
         {groups.length === 0 ? (
-          quests.length === 0 && (book?.veiled.length ?? 0) === 0 ? (
-            <EmptyArt art="empty-quests">{isDm ? t.emptyDm : t.empty}</EmptyArt>
-          ) : (
-            <p className="rounded-lg border border-line-subtle bg-surface p-4 text-sm text-fg-muted">{t.noMatches}</p>
-          )
+          <p className="rounded-lg border border-line-subtle bg-surface p-4 text-sm text-fg-muted">{t.noMatches}</p>
         ) : (
           groups.map((group) => (
             <div key={group.category.id} className="space-y-2">

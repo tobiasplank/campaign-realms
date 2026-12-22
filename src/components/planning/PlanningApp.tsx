@@ -291,6 +291,27 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
     );
   };
 
+  // Without a folder the whole page is one stage; its button opens the folder form
+  if (!folder && !folderForm) {
+    return (
+      <>
+        {load.unreadable > 0 && <p className="text-2xs text-warning">{formatMessage(t.unreadable, { count: load.unreadable })}</p>}
+        <EmptyArt
+          size="stage"
+          art="empty-planning"
+          title={t.emptyPage.title}
+          action={
+            <Button variant="primary" icon="plus" onClick={() => setFolderForm({ folder: null })}>
+              {t.emptyPage.action}
+            </Button>
+          }
+        >
+          {t.emptyPage.text}
+        </EmptyArt>
+      </>
+    );
+  }
+
   return (
     <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
       <aside className="space-y-4 rounded-xl border border-line realm-surface p-4" aria-label={t.foldersLabel}>
@@ -339,11 +360,7 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
               ))}
             </ul>
           </div>
-        ) : !folder ? (
-          <div className="space-y-3 rounded-xl border border-line realm-surface p-5">
-            <EmptyArt art="empty-planning">{t.empty}</EmptyArt>
-          </div>
-        ) : (
+        ) : !folder ? null : (
           <>
             <header className="space-y-3 rounded-xl border border-line realm-surface p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">

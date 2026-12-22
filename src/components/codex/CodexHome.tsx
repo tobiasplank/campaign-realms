@@ -198,10 +198,28 @@ export default function CodexHome({ t, dictionary, graph, isDm, view, navigate, 
     { value: 'gm', label: t.visibility.gm },
   ];
 
-  let body;
+  // An empty wiki is one stage: nothing to search, filter or sort yet
   if (graph.items.length === 0) {
-    body = <EmptyArt art="empty-wiki">{isDm ? t.empty : t.emptyPlayer}</EmptyArt>;
-  } else if (shown === 'geography') {
+    return (
+      <EmptyArt
+        size="stage"
+        art="empty-wiki"
+        title={isDm ? t.emptyPage.title : t.emptyPage.playerTitle}
+        action={
+          isDm && (
+            <Button variant="primary" icon="plus" onClick={() => navigate({ page: 'edit', code: null })}>
+              {t.emptyPage.action}
+            </Button>
+          )
+        }
+      >
+        {isDm ? t.emptyPage.text : t.emptyPage.playerText}
+      </EmptyArt>
+    );
+  }
+
+  let body;
+  if (shown === 'geography') {
     const nodes = wikiTree(graph, 'locatedIn', (item) => PLACE_TYPES.has(item.payload.type));
     body = nodes.length > 0 ? <Tree nodes={nodes} t={t} graph={graph} navigate={navigate} members={false} newIds={newIds} /> : <p className="text-sm text-fg-muted">{t.noGeography}</p>;
   } else if (shown === 'organization') {

@@ -85,7 +85,9 @@ export default function FightHistory({ dictionary, lang, history, failed, portra
         {dictionary.encounters.stage.toList}
       </a>
       {history.fights.length === 0 ? (
-        <EmptyArt art="empty-encounters">{t.empty}</EmptyArt>
+        <EmptyArt size="stage" art="empty-encounters" title={t.emptyPage.title}>
+          {t.emptyPage.text}
+        </EmptyArt>
       ) : (
         <ul className="space-y-2" aria-label={t.title}>
           {history.fights.map((item) => {

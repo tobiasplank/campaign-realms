@@ -1,0 +1,23 @@
+---
+/**
+ * The drawings made for one theme. In the grid of the active theme the group
+ * dissolves into its cards (`display: contents`); behind "More" it is a grid
+ * with a heading of its own (`.realm-small-group` in global.css).
+ */
+import SmallFrameOption from './SmallFrameOption.astro';
+import type { SmallFrame, SmallFrameOption as Option } from '../../lib/appearance';
+
+interface Props {
+  id: string;
+  heading: string;
+  options: readonly Option[];
+  active: SmallFrame;
+}
+
+const { id, heading, options, active } = Astro.props;
+---
+
+<div class="realm-small-group" data-small-group={id}>
+  <p class="realm-small-group__heading">{heading}</p>
+  {options.map((option) => <SmallFrameOption {...option} active={active} />)}
+</div>

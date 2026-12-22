@@ -111,7 +111,7 @@ export default function CockpitChat({ lang, userId, campaignId, encounters }: Co
             {shown.map((item, index) => [
               days[index] && (
                 <li key={`day-${item.id}`}>
-                  <OrnamentRule label={days[index]} className="realm-rule--day" />
+                  <OrnamentRule label={days[index]} />
                 </li>
               ),
               item.kind === 'encounter' ? (

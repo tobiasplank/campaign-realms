@@ -4,7 +4,8 @@
  * the neutral painting, so it sits in every theme. A slot without a painted
  * picture renders nothing. A slot with a painted light mode version
  * (`<id>-light`, plan 20261220 phase 8) renders both; CSS shows the one of the
- * current mode, and the hidden one is never loaded (lazy, not displayed).
+ * current mode, and the hidden one is never loaded (lazy, not displayed);
+ * `eager` then counts for the current mode's picture alone, in the browser.
  */
 import { artFor, artSrcSet, artUrl, isArtId, type ArtId } from '../../lib/art';
 
@@ -29,10 +30,12 @@ export default function Artwork({ id, sizes = '100vw', alt = '', tint = false, e
   const light = isArtId(lightId) && artFor(lightId) ? lightId : null;
   const classes = ['realm-art', brush && 'realm-art--brush', className].filter(Boolean).join(' ');
   if (light) {
+    // On the server the mode is unknown (it may follow the device), so both stay lazy there
+    const mode = typeof document === 'undefined' ? null : document.documentElement.getAttribute('data-mode') === 'light' ? 'light' : 'dark';
     return (
       <>
-        <Painting id={id} sizes={sizes} alt={alt} tint={tint} eager={false} className={classes} mode="dark" />
-        <Painting id={light} sizes={sizes} alt={alt} tint={tint} eager={false} className={classes} mode="light" />
+        <Painting id={id} sizes={sizes} alt={alt} tint={tint} eager={eager && mode === 'dark'} className={classes} mode="dark" />
+        <Painting id={light} sizes={sizes} alt={alt} tint={tint} eager={eager && mode === 'light'} className={classes} mode="light" />
       </>
     );
   }
