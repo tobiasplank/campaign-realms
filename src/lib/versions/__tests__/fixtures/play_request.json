@@ -19,5 +19,14 @@
       "roll": {"type": "formula", "kind": "dice", "label": "Healing", "formula": "2d4+2", "critical": true, "percent": 50, "then": "heal"},
       "at": 1797724800000
     }
+  },
+  {
+    "name": "values after a fight",
+    "value": {
+      "kind": "change",
+      "patch": {"damage": 19, "tempHp": 0, "tempMax": 0, "deathSaves": {"successes": 0, "failures": 0}, "conditions": ["poisoned"], "encounter": {"id": "00000000-0000-7000-8000-0000000000e1", "seq": 42}},
+      "at": 1797724800000,
+      "fight": "00000000-0000-7000-8000-0000000000e1"
+    }
   }
 ]

@@ -9,7 +9,7 @@
  * data binds character, key version, kind and request id, so the server
  * can't move a request to another character or change its kind.
  */
-import { hasOnly, isInt, isObject, isOneOf } from '../validate';
+import { hasOnly, isInt, isObject, isOneOf, isUuid } from '../validate';
 import { decryptJson, encryptJson } from '../crypto/aes';
 import { fetchWire } from '../api/client';
 import { arr, int, looseObject, obj, oneOf, str, type Parser } from '../api/wire';
@@ -45,7 +45,15 @@ const KEEP_EMPTY: readonly PlayMapKey[] = ['spentHitDice', 'spentUses', 'equippe
 /** Changed entries of map keys; null removes an entry */
 export type PlayMerge = Partial<Record<PlayMapKey, Record<string, unknown>>>;
 
-export type PlayRequestBody = { kind: 'change'; patch: PlayPatch; merge?: PlayMerge; at: number } | { kind: 'roll'; roll: RollAsk; at: number };
+export type PlayRequestBody = { kind: 'change'; patch: PlayPatch; merge?: PlayMerge; at: number; fight?: string } | { kind: 'roll'; roll: RollAsk; at: number };
+
+/** A sealed request before it is sent */
+export interface PlayRequestEnvelope {
+  id: string;
+  keyVersion: number;
+  iv: string;
+  ciphertext: string;
+}
 
 /** A stored request as the API returns it */
 export interface StoredPlayRequest {
@@ -60,6 +68,12 @@ export interface StoredPlayRequest {
 
 /** Requests older than this are dropped unopened (an old ciphertext replayed by the server) */
 export const PLAY_REQUEST_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+/**
+ * The values after a fight (`fight`: its id) wait for the owner's next visit,
+ * which may be the next evening of play: nothing else carries them once the
+ * fight was deleted (plan 20261221_plan_next_stage/02, phase 3)
+ */
+export const FIGHT_RESULT_MAX_AGE_MS = 400 * 24 * 60 * 60 * 1000;
 const MAX_LABEL = 200;
 const FORMULA = /^[0-9d+\- ]{1,40}$/i;
 
@@ -151,7 +165,7 @@ export function parseRollAsk(value: unknown): RollAsk | null {
 function parseBody(kind: PlayRequestKind, value: unknown): PlayRequestBody | null {
   if (!isObject(value)) return null;
   const v = value;
-  if (!hasOnly(v, kind === 'roll' ? ['kind', 'roll', 'at'] : ['kind', 'patch', 'merge', 'at'])) return null;
+  if (!hasOnly(v, kind === 'roll' ? ['kind', 'roll', 'at'] : ['kind', 'patch', 'merge', 'at', 'fight'])) return null;
   if (v.kind !== kind || typeof v.at !== 'number' || !Number.isFinite(v.at)) return null;
   if (kind === 'roll') {
     const roll = parseRollAsk(v.roll);
@@ -159,7 +173,8 @@ function parseBody(kind: PlayRequestKind, value: unknown): PlayRequestBody | nul
   }
   // Values are checked when the patch is applied (`parsePlayState`); here only the shape
   if (!isMap(v.patch) || (v.merge !== undefined && (!isMap(v.merge) || !Object.entries(v.merge).every(([key, entries]) => isMapKey(key) && isMap(entries))))) return null;
-  return { kind, patch: v.patch, ...(v.merge !== undefined ? { merge: v.merge } : {}), at: v.at };
+  if (v.fight !== undefined && !isUuid(v.fight)) return null;
+  return { kind, patch: v.patch, ...(v.merge !== undefined ? { merge: v.merge } : {}), at: v.at, ...(v.fight !== undefined ? { fight: v.fight } : {}) };
 }
 
 export async function sealPlayRequest(
@@ -178,7 +193,8 @@ export async function openPlayRequest(key: Uint8Array, characterId: string, keyV
   try {
     const value = await decryptJson(key, { iv: stored.iv, ciphertext: stored.ciphertext }, aad(characterId, keyVersion, stored.kind, stored.id));
     const body = parseBody(stored.kind, value);
-    if (!body || now - body.at > PLAY_REQUEST_MAX_AGE_MS || body.at - now > 5 * 60 * 1000) return null;
+    const maxAge = body?.kind === 'change' && body.fight ? FIGHT_RESULT_MAX_AGE_MS : PLAY_REQUEST_MAX_AGE_MS;
+    if (!body || now - body.at > maxAge || body.at - now > 5 * 60 * 1000) return null;
     return body;
   } catch {
     return null;
@@ -207,13 +223,18 @@ export async function fetchPlayRequests(characterId: string): Promise<StoredPlay
   return body.requests;
 }
 
+/** Seals a request under a fresh id */
+export async function envelopeFor(key: Uint8Array, characterId: string, keyVersion: number, body: PlayRequestBody): Promise<PlayRequestEnvelope> {
+  const id = crypto.randomUUID();
+  return { id, keyVersion, ...(await sealPlayRequest(key, characterId, keyVersion, id, body)) };
+}
+
 /** Seals and sends a request (DM roles) */
 export async function sendPlayRequest(key: Uint8Array, characterId: string, keyVersion: number, body: PlayRequestBody): Promise<void> {
-  const id = crypto.randomUUID();
-  const sealed = await sealPlayRequest(key, characterId, keyVersion, id, body);
+  const { id, ...sealed } = await envelopeFor(key, characterId, keyVersion, body);
   await call(`/api/characters/${characterId}/play-requests`, {
     method: 'POST',
-    body: JSON.stringify({ id, kind: body.kind, keyVersion, ...sealed }),
+    body: JSON.stringify({ id, kind: body.kind, ...sealed }),
   }, looseObject({}));
 }
 

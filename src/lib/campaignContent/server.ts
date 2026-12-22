@@ -51,6 +51,9 @@ const DETAILS: Record<string, [key: string, status: number]> = {
   encounter_not_running: ['encounterNotRunning', 409],
   encounter_not_paused: ['encounterNotPaused', 409],
   encounter_paused_limit: ['encounterPausedLimit', 409],
+  // Past fights (phase 3)
+  encounter_not_ended: ['encounterNotEnded', 409],
+  encounter_confirmed: ['encounterConfirmed', 409],
 };
 
 export function contentWriteError(error: { code?: string | null; message?: string | null; details?: string | null }, locale: Locale): Response {

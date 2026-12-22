@@ -1,0 +1,13 @@
+{
+  "parts": {
+    "encounters": "major",
+    "character-sheet": "major",
+    "design-system": "none",
+    "content": "none",
+    "realtime": "none"
+  },
+  "summary": "See every fight as a card with its strongest opponent, change or delete past fights and never lose hit points a player hasn't taken over yet",
+  "note": "20261222-fight-overview",
+  "minClient": true,
+  "reason": "The design system only gains the colours of the new fight tags and the screenshots of the release note; content and realtime only carry the new error texts and the signal for confirmations"
+}

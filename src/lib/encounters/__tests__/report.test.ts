@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildReport, parseEncounterReport, reportState, REPORT_LINES_MAX, type EncounterReport } from '../report';
+import { buildReport, editReport, parseEncounterReport, reportState, REPORT_LINES_MAX, REPORT_NOTE_MAX, type EncounterReport } from '../report';
 import { playerView } from '../conceal';
 import { summarize } from '../summary';
 
@@ -66,5 +66,35 @@ describe('encounter reports (S1b)', () => {
       'report',
     ];
     for (const value of bad) expect(parseEncounterReport(value)).toBeNull();
+  });
+});
+
+describe('changing a past fight (plan 02, phase 3)', () => {
+  it('keeps the first title and result beside the new ones, and the log and numbers as they were', () => {
+    const edited = editReport(report, { title: ' Docks ', result: null, note: 'They let the bandit go.' });
+    expect(edited).toMatchObject({ title: 'Docks', result: null, note: 'They let the bandit go.', edited: { title: report.title, result: 'victory' } });
+    expect([edited.lines, edited.fighters, edited.xp, edited.rounds]).toEqual([report.lines, report.fighters, report.xp, report.rounds]);
+    expect(parseEncounterReport(JSON.parse(JSON.stringify(edited)))).toEqual(edited);
+    // A second change still remembers the very first values
+    const again = editReport(edited, { title: 'Docks', result: 'defeat', note: '' });
+    expect(again.edited).toEqual({ title: report.title, result: 'victory' });
+    expect(again.note).toBeUndefined();
+  });
+
+  it('ends the mark when title and result are the first ones again', () => {
+    const edited = editReport(report, { title: 'Docks', result: null, note: '' });
+    expect(editReport(edited, { title: report.title, result: 'victory', note: '' })).toEqual(report);
+  });
+
+  it('remembers a fight that first ended without a result', () => {
+    const draw = { ...report, result: null };
+    const edited = editReport(draw, { title: draw.title, result: 'victory', note: '' });
+    expect(edited.edited).toEqual({ result: null });
+    expect(parseEncounterReport(edited)).toEqual(edited);
+  });
+
+  it('rejects bad places, notes and marks', () => {
+    for (const bad of [{ place: '' }, { note: 'x'.repeat(REPORT_NOTE_MAX + 1) }, { edited: {} }, { edited: { result: 'draw' } }, { edited: { note: 'x' } }]) expect(parseEncounterReport({ ...report, ...bad })).toBeNull();
+    expect(parseEncounterReport({ ...report, place: 'Harbor' })?.place).toBe('Harbor');
   });
 });

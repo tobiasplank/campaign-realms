@@ -79,4 +79,14 @@ describe('sealed requests', () => {
     const roll = { kind: 'roll' as const, roll: { type: 'd20' as const, kind: 'check' as const, label: 'Check', modifier: 0 }, at: Date.now() - PLAY_REQUEST_MAX_AGE_MS - 1000 };
     expect(await openPlayRequest(key, CHARACTER, 1, await stored(key, roll))).toBeNull();
   });
+
+  it('keeps the result of a fight until the player comes back, unlike an ordinary change', async () => {
+    const key = generateRawAesKey();
+    const at = Date.now() - PLAY_REQUEST_MAX_AGE_MS - 1000;
+    const change = { kind: 'change' as const, patch: { damage: 3 }, at };
+    const fight = '0190a000-0000-7000-8000-0000000000cc';
+    expect(await openPlayRequest(key, CHARACTER, 1, await stored(key, change))).toBeNull();
+    expect(await openPlayRequest(key, CHARACTER, 1, await stored(key, { ...change, fight }))).toEqual({ ...change, fight });
+    expect(await openPlayRequest(key, CHARACTER, 1, await stored(key, { ...change, fight: 'x' }))).toBeNull();
+  });
 });

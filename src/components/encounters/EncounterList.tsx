@@ -1,13 +1,15 @@
 /**
  * Prepared encounters (encounter overhaul, phase E1): search, filters by
  * location (a place includes everything inside it), status (played or not)
- * and tags, and sorting by last change, name or last played. Each card
- * shows the location, the sides face to face and the tags, with Start
- * (surprise first), Edit and Delete.
+ * and tags, and sorting by last change, name or last played. Each fight is a
+ * card (plan 20261221_plan_next_stage/02_interface_polish.md, phase 3) with
+ * its strongest opponent, location and difficulty, with Start (surprise
+ * first), Edit and Delete.
  */
 import { useMemo, useState } from 'react';
 import Button from '../base/Button';
-import ConfirmButton from '../base/ConfirmButton';
+import ActionMenu from '../base/ActionMenu';
+import { useConfirmation } from '../base/ConfirmBar';
 import Icon from '../base/Icon';
 import SearchField from '../base/SearchField';
 import SelectField from '../base/SelectField';
@@ -16,7 +18,10 @@ import AiTag from '../campaign/assistant/AiTag';
 import type { Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import { descendantIds, parseWorldRef, type WorldGraph } from '../../lib/world';
-import { campCounts, campOf, type PreparedParticipant } from '../../lib/encounters/prepared';
+import { campCounts, type PreparedParticipant } from '../../lib/encounters/prepared';
+import FightCard, { FightSides } from './FightCard';
+import type { PreparedFacts } from './usePreparedFacts';
+import type { CharacterPicture } from './useCharacterPortraits';
 import type { OpenEncounter } from '../../lib/encounters/sources';
 import { formatMessage } from '../../lib/ui/format';
 import type { Surprise } from './EncounterWizard';
@@ -32,6 +37,11 @@ interface EncounterListProps {
   graph: WorldGraph | null;
   nameOf: (participant: Pick<PreparedParticipant, 'source' | 'ref' | 'label'>) => string;
   partyMembers: (partyId: string) => string[];
+  /** The player characters on our side, parties as their members */
+  charactersOf: (participants: readonly PreparedParticipant[]) => { id: string; name: string }[];
+  /** Picture of the strongest opponent and difficulty by encounter */
+  facts: ReadonlyMap<string, PreparedFacts>;
+  portraits: ReadonlyMap<string, CharacterPicture>;
   /** Encounter whose start form is open */
   starting: string | null;
   busy: boolean;
@@ -41,7 +51,7 @@ interface EncounterListProps {
   onQuickPursuit: () => void;
   onNew: () => void;
   onEdit: (id: string) => void;
-  onDelete: (id: string) => void;
+  onDelete: (id: string) => Promise<void>;
   /** Stores the encounter without its AI mark */
   onRemoveAi: (id: string) => Promise<void>;
   onStartOpen: (id: string) => void;
@@ -58,6 +68,7 @@ export default function EncounterList(props: EncounterListProps) {
   const [tag, setTag] = useState('');
   const [sort, setSort] = useState<Sort>('changed');
   const [surprise, setSurprise] = useState<Surprise>('none');
+  const { ask, bar } = useConfirmation(dictionary.ui.cancel);
 
   const placeIds = useMemo(() => [...new Set(prepared.flatMap((item) => (item.payload.location ? [parseWorldRef(item.payload.location)] : [])).filter((id): id is string => id !== null))], [prepared]);
   const tags = useMemo(() => [...new Set(prepared.flatMap((item) => item.payload.tags ?? []))].sort((a, b) => compareLabels(a, b, props.lang)), [prepared, props.lang]);
@@ -91,12 +102,6 @@ export default function EncounterList(props: EncounterListProps) {
     setStatus('all');
     setTag('');
   };
-
-  const sideLine = (participants: readonly PreparedParticipant[], camp: 'friend' | 'foe' | 'neutral') =>
-    participants
-      .filter((item) => campOf(item.side) === camp)
-      .map((item) => (item.count > 1 ? `${item.count} × ${nameOf(item)}` : nameOf(item)))
-      .join(', ');
 
   const surpriseOptions: { value: Surprise; label: string }[] = [
     { value: 'none', label: t.surpriseNone },
@@ -177,74 +182,68 @@ export default function EncounterList(props: EncounterListProps) {
           )}
         </p>
       ) : (
-        <ul className="space-y-3">
+        <ul className="realm-fight-grid">
           {shown.map((item) => {
             const payload = item.payload;
             const location = payload.location ? parseWorldRef(payload.location) : null;
             const counts = campCounts(payload.participants, (id) => props.partyMembers(id).length);
-            const friends = sideLine(payload.participants, 'friend');
-            const foes = sideLine(payload.participants, 'foe');
-            const neutral = sideLine(payload.participants, 'neutral');
+            const facts = props.facts.get(item.id);
+            const party = props.charactersOf(payload.participants).map(({ id, name }) => ({ pid: id, name, kind: 'pc' as const, side: 'players' as const, characterId: id, health: 'unhurt' as const }));
+            const starting = props.starting === item.id;
+            const question = bar(item.id);
             return (
-              <li key={item.id} id={`prepared-${item.id}`} className="space-y-3 rounded-lg border border-line-subtle bg-surface p-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-serif text-lg font-semibold text-heading">{payload.name}</h3>
-                      <AiTag lang={props.lang} marked={payload.ai} onRemove={() => props.onRemoveAi(item.id)} />
-                    </div>
-                    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted">
-                      {location && (
-                        <span className="inline-flex items-center gap-1">
-                          <Icon name="map-pin" />
-                          <WorldBreadcrumb graph={graph} id={location} labels={dictionary.world} />
-                        </span>
+              <li key={item.id}>
+                <FightCard
+                  id={`prepared-${item.id}`}
+                  dictionary={dictionary}
+                  status="prepared"
+                  marks={<AiTag lang={props.lang} marked={payload.ai} onRemove={() => props.onRemoveAi(item.id)} />}
+                  title={payload.name}
+                  place={location && <WorldBreadcrumb graph={graph} id={location} labels={dictionary.world} />}
+                  meta={[
+                    ...(facts?.difficulty ? [formatMessage(t.card.difficulty, { difficulty: t.loot.difficulties[facts.difficulty] })] : []),
+                    ...(payload.playedAt ? [formatMessage(l.playedOn, { date: new Date(payload.playedAt).toLocaleDateString(props.lang) })] : []),
+                  ]}
+                  image={facts?.image}
+                  sides={<FightSides party={party} opponents={counts.foe} unknown={false} portraits={props.portraits} dictionary={dictionary} />}
+                  actions={
+                    <>
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        icon="swords"
+                        aria-expanded={starting}
+                        onClick={() => {
+                          setSurprise('none');
+                          props.onStartOpen(item.id);
+                        }}
+                      >
+                        {t.start}
+                      </Button>
+                      <Button size="sm" variant="secondary" icon="pencil" onClick={() => props.onEdit(item.id)}>
+                        {t.edit}
+                      </Button>
+                      <ActionMenu
+                        label={formatMessage(t.pause.menu, { title: payload.name })}
+                        items={[{ id: 'delete', label: t.delete, icon: 'trash', tone: 'danger', onSelect: () => ask({ key: item.id, text: formatMessage(t.manage.deleteTitle, { title: payload.name }), label: t.delete, run: () => props.onDelete(item.id) }) }]}
+                      />
+                    </>
+                  }
+                >
+                  {(starting || question) && (
+                    <div className="space-y-3">
+                      {starting && (
+                        <div className="flex flex-wrap items-end gap-3 border-t border-line-subtle pt-3">
+                          <SelectField<Surprise> label={t.surprise} value={surprise} options={surpriseOptions} onChange={setSurprise} hint={t.surpriseHint} className="max-w-xs" />
+                          <Button variant="primary" icon="swords" busy={props.busy} disabled={props.fightRunning} onClick={() => props.onStart(item, surprise)}>
+                            {t.startNow}
+                          </Button>
+                        </div>
                       )}
-                      <span>{formatMessage(t.wizard.versus, { friends: counts.friend, foes: counts.foe })}</span>
-                      {payload.playedAt && <span>{formatMessage(l.playedOn, { date: new Date(payload.playedAt).toLocaleDateString(props.lang) })}</span>}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Button size="sm" variant="primary" icon="swords" onClick={() => {
-                      setSurprise('none');
-                      props.onStartOpen(item.id);
-                    }}>
-                      {t.start}
-                    </Button>
-                    <Button size="sm" variant="secondary" icon="pencil" onClick={() => props.onEdit(item.id)}>
-                      {t.edit}
-                    </Button>
-                    <ConfirmButton size="sm" variant="ghost" icon="trash" confirmLabel={t.confirmDelete} onConfirm={() => props.onDelete(item.id)} ariaLabel={formatMessage(t.deleteNamed, { name: payload.name })}>
-                      {t.delete}
-                    </ConfirmButton>
-                  </div>
-                </div>
-                {payload.description && <p className="line-clamp-2 whitespace-pre-line text-sm text-fg-secondary">{payload.description}</p>}
-                <div className="grid gap-2 md:grid-cols-2">
-                  <div className="realm-camp px-3 py-2" data-camp="friend">
-                    <span className="block text-2xs font-semibold text-fg-muted">{t.wizard.ourSide}</span>
-                    <span className="text-sm text-fg">{friends || t.wizard.nobody}</span>
-                  </div>
-                  <div className="realm-camp px-3 py-2" data-camp="foe">
-                    <span className="block text-2xs font-semibold text-fg-muted">{t.wizard.opponents}</span>
-                    <span className="text-sm text-fg">{foes || t.wizard.nobody}</span>
-                  </div>
-                  {neutral && (
-                    <div className="realm-camp px-3 py-2 md:col-span-2" data-camp="neutral">
-                      <span className="block text-2xs font-semibold text-fg-muted">{t.sides.neutral}</span>
-                      <span className="text-sm text-fg">{neutral}</span>
+                      {question}
                     </div>
                   )}
-                </div>
-                {(payload.tags ?? []).length > 0 && <p className="text-2xs text-fg-muted">{(payload.tags ?? []).join(' · ')}</p>}
-                {props.starting === item.id && (
-                  <div className="flex flex-wrap items-end gap-3 border-t border-line-subtle pt-3">
-                    <SelectField<Surprise> label={t.surprise} value={surprise} options={surpriseOptions} onChange={setSurprise} hint={t.surpriseHint} className="max-w-xs" />
-                    <Button variant="primary" icon="swords" busy={props.busy} disabled={props.fightRunning} onClick={() => props.onStart(item, surprise)}>
-                      {t.startNow}
-                    </Button>
-                  </div>
-                )}
+                </FightCard>
               </li>
             );
           })}

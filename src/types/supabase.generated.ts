@@ -342,6 +342,62 @@ export type Database = {
           },
         ]
       }
+      campaign_encounter_bookings: {
+        Row: {
+          booked_seq: number
+          campaign_id: string
+          character_id: string
+          created_at: string
+          encounter_id: string
+          handed_over_at: string | null
+          request_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          booked_seq?: number
+          campaign_id: string
+          character_id: string
+          created_at?: string
+          encounter_id: string
+          handed_over_at?: string | null
+          request_id?: string | null
+        }
+        Update: {
+          booked_seq?: number
+          campaign_id?: string
+          character_id?: string
+          created_at?: string
+          encounter_id?: string
+          handed_over_at?: string | null
+          request_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_encounter_bookings_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_encounter_bookings_character_id_fkey"
+            columns: ["character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_encounter_bookings_encounter_id_fkey"
+            columns: ["encounter_id"]
+            referencedRelation: "campaign_encounters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_encounter_bookings_request_id_fkey"
+            columns: ["request_id"]
+            referencedRelation: "character_play_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaign_encounter_events: {
         Row: {
           author_id: string | null
@@ -455,6 +511,7 @@ export type Database = {
           started_at: string
           started_by: string | null
           status: string
+          tracks_bookings: boolean
         }
         ComputedFields: never
         Insert: {
@@ -466,6 +523,7 @@ export type Database = {
           started_at?: string
           started_by?: string | null
           status?: string
+          tracks_bookings?: boolean
         }
         Update: {
           campaign_id?: string
@@ -476,6 +534,7 @@ export type Database = {
           started_at?: string
           started_by?: string | null
           status?: string
+          tracks_bookings?: boolean
         }
         Relationships: [
           {
@@ -3089,6 +3148,10 @@ export type Database = {
         }
         Returns: string
       }
+      confirm_encounter_booking: {
+        Args: { p_character_id: string; p_encounter_id: string; p_seq: number }
+        Returns: undefined
+      }
       confirm_media: {
         Args: { p_bucket_id: string; p_object_path: string }
         Returns: undefined
@@ -3127,6 +3190,10 @@ export type Database = {
       }
       decide_shop_trade: {
         Args: { p_decision: string; p_distribution_id: string }
+        Returns: undefined
+      }
+      delete_encounter: {
+        Args: { p_encounter_id: string; p_force?: boolean }
         Returns: undefined
       }
       delete_npc: { Args: { p_character_id: string }; Returns: undefined }
@@ -3175,6 +3242,17 @@ export type Database = {
           p_grants: Json
           p_inventory: Json
           p_to: string
+        }
+        Returns: undefined
+      }
+      hand_over_encounter_result: {
+        Args: {
+          p_character_id: string
+          p_ciphertext: string
+          p_encounter_id: string
+          p_iv: string
+          p_key_version: number
+          p_request_id: string
         }
         Returns: undefined
       }
@@ -3305,6 +3383,10 @@ export type Database = {
         Returns: string
       }
       redeem_campaign_invite: { Args: { p_code: string }; Returns: string }
+      register_encounter_characters: {
+        Args: { p_character_ids: string[]; p_encounter_id: string }
+        Returns: undefined
+      }
       registration_invite_target: { Args: { p_code: string }; Returns: string }
       rekey_character: {
         Args: { p_character_id: string; p_owner_grants: Json; p_sections: Json }
@@ -3414,7 +3496,10 @@ export type Database = {
         Args: { p_campaign_id: string; p_party_id: string; p_rows: Json }
         Returns: number
       }
-      start_encounter: { Args: { p_campaign_id: string }; Returns: string }
+      start_encounter: {
+        Args: { p_campaign_id: string; p_character_ids?: string[] }
+        Returns: string
+      }
       transfer_campaign_ownership: {
         Args: {
           p_campaign_id: string
@@ -3422,6 +3507,20 @@ export type Database = {
           p_previous_role: string
         }
         Returns: undefined
+      }
+      unbooked_encounters: {
+        Args: { p_campaign_id: string }
+        Returns: {
+          character_id: string
+          encounter_id: string
+          ended_at: string
+          last_seq: number
+          started_at: string
+        }[]
+      }
+      unconfirmed_encounters: {
+        Args: { p_campaign_id: string }
+        Returns: string[]
       }
       undo_own_inventory_entry: {
         Args: { p_campaign_id: string; p_entry_id: string }

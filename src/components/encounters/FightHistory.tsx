@@ -5,26 +5,30 @@
  * whose report is missing (events evicted before a DM browser wrote it, or a
  * campaign that keeps no reports) show their date only.
  */
-import type { CharacterPicture } from './useCharacterPortraits';
 import EmptyArt from '../base/EmptyArt';
 import { useMemo, useState } from 'react';
 import Alert from '../base/Alert';
+import ActionMenu from '../base/ActionMenu';
+import Button from '../base/Button';
+import Checkbox from '../base/Checkbox';
+import Dialog from '../base/Dialog';
 import Icon from '../base/Icon';
-import type { TranslationDictionary } from '../../i18n/en';
+import { outcomeOf } from '../../lib/encounters/card';
+import { deleteEncounter, loadBookings, type PastFight } from '../../lib/encounters/client';
+import { showToast } from '../../lib/ui/toast';
 import { formatMessage } from '../../lib/ui/format';
 import { reportState } from '../../lib/encounters/report';
 import FightLog, { logCount } from './FightLog';
 import EncounterSummary from './EncounterSummary';
+import { STATUS_ICONS } from './FightCard';
+import { pastTitle, useFightManager, type FightManagerInput } from './useFightManager';
 import type { FightHistory as History } from './useFightReports';
 
 const FIGHT_PARAM = 'fight';
 
-interface FightHistoryProps {
-  dictionary: TranslationDictionary;
-  lang: string;
+interface FightHistoryProps extends FightManagerInput {
   history: History | null;
   failed: boolean;
-  portraits: ReadonlyMap<string, CharacterPicture>;
   listHref: string;
 }
 
@@ -34,9 +38,28 @@ function fightFromUrl(): string | null {
   return value && /^[0-9a-f-]{36}$/.test(value) ? value : null;
 }
 
-export default function FightHistory({ dictionary, lang, history, failed, portraits, listHref }: FightHistoryProps) {
+export default function FightHistory({ history, failed, listHref, ...manager }: FightHistoryProps) {
+  const { dictionary, lang, portraits } = manager;
   const t = dictionary.encounters.history;
-  const summaryTexts = dictionary.encounters.run.summary;
+  const m = dictionary.encounters.manage;
+  const card = dictionary.encounters.card;
+  const { items, dialogs } = useFightManager(manager);
+  // DM roles choose several fights to delete; null outside of that
+  const [selected, setSelected] = useState<ReadonlySet<string> | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  // Who is missing in the chosen fights, by the names of their reports
+  const [missingNames, setMissingNames] = useState<ReadonlyMap<string, string[]>>(new Map());
+  const nameMissing = async (id: string) => {
+    try {
+      const { bookings } = await loadBookings(manager.campaignId, id);
+      const fighters = history?.reports.get(id)?.report.fighters ?? [];
+      const names = bookings.flatMap((entry) => (entry.state === 'missing' ? [fighters.find((item) => item.characterId === entry.characterId)?.name ?? dictionary.encounters.unknownParticipant] : []));
+      setMissingNames((before) => new Map(before).set(id, names));
+    } catch (err) {
+      console.error('[encounters] Checking the confirmations failed:', err);
+    }
+  };
   const [open, setOpenState] = useState<string | null>(fightFromUrl);
   const setOpen = (id: string | null) => {
     setOpenState(id);
@@ -48,18 +71,21 @@ export default function FightHistory({ dictionary, lang, history, failed, portra
   if (!history) return <Icon name="loader" className="animate-spin text-accent" />;
 
   const fight = open ? history.fights.find((item) => item.id === open) : undefined;
-  const report = fight ? history.reports.get(fight.id) : undefined;
+  const report = fight ? history.reports.get(fight.id)?.report : undefined;
   if (fight) {
     const state = report ? reportState(report) : null;
     return (
       <div className="space-y-4">
-        <button type="button" className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline" onClick={() => setOpen(null)}>
-          <Icon name="arrow-left" />
-          {t.back}
-        </button>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button type="button" className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline" onClick={() => setOpen(null)}>
+            <Icon name="arrow-left" />
+            {t.back}
+          </button>
+          <ActionMenu label={formatMessage(dictionary.encounters.pause.menu, { title: pastTitle(dictionary, history.reports.get(fight.id)) })} items={items(fight, history.reports.get(fight.id))} />
+        </div>
         {state ? (
           <>
-            <EncounterSummary dictionary={dictionary} lang={lang} state={state} endedAt={fight.endedAt} portraits={portraits} onClose={() => setOpen(null)} past />
+            <EncounterSummary dictionary={dictionary} lang={lang} state={state} endedAt={fight.endedAt} portraits={portraits} onClose={() => setOpen(null)} note={report?.note} changed={report?.edited !== undefined} past />
             <section className="space-y-2 rounded-xl border border-line-subtle realm-surface p-4" aria-labelledby="fight-log">
               <h2 id="fight-log" className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">
                 {formatMessage(dictionary.encounters.attack.logCount, { count: logCount(state) })}
@@ -74,16 +100,78 @@ export default function FightHistory({ dictionary, lang, history, failed, portra
         ) : (
           <p className="text-sm text-fg-muted">{t.noReport}</p>
         )}
+        {dialogs}
       </div>
     );
   }
 
+  // Left out of a deletion of several: somebody is missing, or nobody can tell (fights from before confirmations)
+  const reasonOf = (item: PastFight): string | null => {
+    if (!item.tracked) return m.skippedUntracked;
+    if (!history.unconfirmed.has(item.id)) return null;
+    const names = missingNames.get(item.id);
+    return names?.length ? formatMessage(names.length === 1 ? m.skipped.one : m.skipped.many, { names: new Intl.ListFormat(lang, { type: 'conjunction' }).format(names) }) : m.waitingMark;
+  };
+  const chosen = history.fights.filter((item) => selected?.has(item.id));
+  const deletable = chosen.filter((item) => reasonOf(item) === null);
+  const toggle = (item: PastFight, on: boolean) => {
+    setSelected((before) => {
+      const next = new Set(before);
+      if (on) next.add(item.id);
+      else next.delete(item.id);
+      return next;
+    });
+    if (on && item.tracked && history.unconfirmed.has(item.id)) void nameMissing(item.id);
+  };
+  const removeSelected = async () => {
+    setBusy(true);
+    const left = chosen.filter((item) => !deletable.includes(item)).map((item) => pastTitle(dictionary, history.reports.get(item.id)));
+    let deleted = 0;
+    for (const item of deletable) {
+      try {
+        if (await deleteEncounter(manager.campaignId, item.id)) deleted++;
+        else left.push(pastTitle(dictionary, history.reports.get(item.id)));
+      } catch (err) {
+        console.error('[encounters] Deleting a fight failed:', err);
+        left.push(pastTitle(dictionary, history.reports.get(item.id)));
+      }
+    }
+    setBusy(false);
+    setAsking(false);
+    setSelected(null);
+    if (deleted > 0) showToast(formatMessage(deleted === 1 ? m.deletedCount.one : m.deletedCount.many, { count: deleted }));
+    if (left.length > 0) showToast(formatMessage(m.left, { titles: left.join(', ') }), 'warning');
+    manager.onChanged();
+  };
+
   return (
     <div className="space-y-4">
-      <a href={listHref} className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
-        <Icon name="arrow-left" />
-        {dictionary.encounters.stage.toList}
-      </a>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <a href={listHref} className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
+          <Icon name="arrow-left" />
+          {dictionary.encounters.stage.toList}
+        </a>
+        {manager.isDm && history.fights.length > 1 && !selected && (
+          <Button size="sm" variant="secondary" icon="list-checks" onClick={() => setSelected(new Set())}>
+            {m.select}
+          </Button>
+        )}
+      </div>
+      {selected && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line-accent bg-surface px-4 py-2">
+          <strong className="text-sm text-fg" aria-live="polite">
+            {formatMessage(m.selected, { count: selected.size })}
+          </strong>
+          <span className="flex flex-wrap gap-2">
+            <Button size="sm" variant="ghost" onClick={() => setSelected(null)}>
+              {m.done}
+            </Button>
+            <Button size="sm" variant="danger" icon="trash" disabled={deletable.length === 0} onClick={() => setAsking(true)}>
+              {m.deleteSelected}
+            </Button>
+          </span>
+        </div>
+      )}
       {history.fights.length === 0 ? (
         <EmptyArt size="stage" art="empty-encounters" title={t.emptyPage.title}>
           {t.emptyPage.text}
@@ -92,25 +180,78 @@ export default function FightHistory({ dictionary, lang, history, failed, portra
         <ul className="space-y-2" aria-label={t.title}>
           {history.fights.map((item) => {
             const stored = history.reports.get(item.id);
-            const outcome = stored?.result === 'victory' ? summaryTexts.victory : stored?.result === 'defeat' ? summaryTexts.defeat : summaryTexts.ended;
+            const report = stored?.report;
+            const title = pastTitle(dictionary, stored);
+            const outcome = report ? outcomeOf(report.result) : null;
+            const reason = selected?.has(item.id) ? reasonOf(item) : null;
+            const facts = [
+              ...(report && outcome ? [card.status[outcome], formatMessage(report.rounds === 1 ? card.rounds.one : card.rounds.many, { count: report.rounds })] : []),
+              date.format(new Date(item.endedAt)),
+              ...(report?.edited ? [card.changed] : []),
+            ];
+            const text = (
+              <>
+                <Icon name={outcome ? STATUS_ICONS[outcome] : 'flag'} className="shrink-0 text-accent" />
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words text-sm font-semibold text-fg">{title}</span>
+                  <span className="block text-xs text-fg-secondary">{facts.join(' · ')}</span>
+                  {reason ? <span className="block text-xs text-warning">{reason}</span> : manager.isDm && history.unconfirmed.has(item.id) && <span className="block text-xs text-fg-muted">{m.waitingMark}</span>}
+                </span>
+              </>
+            );
             return (
-              <li key={item.id}>
-                <button type="button" className="flex w-full items-center gap-3 rounded-lg border border-line-subtle bg-surface px-4 py-3 text-left hover:bg-surface-hover" onClick={() => setOpen(item.id)}>
-                  <Icon name={stored?.result === 'victory' ? 'crown' : stored?.result === 'defeat' ? 'skull' : 'flag'} className="text-accent" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-fg">{stored ? stored.title || dictionary.encounters.run.untitled : t.unknownTitle}</span>
-                    <span className="block text-xs text-fg-muted">
-                      {stored ? `${outcome} · ${formatMessage(summaryTexts.rounds, { count: stored.rounds })} · ` : ''}
-                      {date.format(new Date(item.endedAt))}
-                    </span>
-                  </span>
-                  <Icon name="chevron-right" className="text-fg-muted" />
-                </button>
+              <li key={item.id} className="flex items-center gap-2 rounded-lg border border-line-subtle bg-surface pr-2 hover:bg-surface-hover">
+                {selected ? (
+                  <>
+                    <Checkbox className="pl-4" checked={selected.has(item.id)} hideLabel label={formatMessage(m.selectNamed, { title })} onChange={(on) => toggle(item, on)} />
+                    <span className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-1">{text}</span>
+                  </>
+                ) : (
+                  <>
+                    <button type="button" className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left" onClick={() => setOpen(item.id)}>
+                      {text}
+                      <Icon name="chevron-right" className="shrink-0 text-fg-muted" />
+                    </button>
+                    <ActionMenu label={formatMessage(dictionary.encounters.pause.menu, { title })} items={items(item, stored)} />
+                  </>
+                )}
               </li>
             );
           })}
         </ul>
       )}
+      <Dialog
+        open={asking}
+        icon="trash"
+        title={formatMessage(deletable.length === 1 ? m.deleteSelectedTitle.one : m.deleteSelectedTitle.many, { count: deletable.length })}
+        onClose={() => setAsking(false)}
+        closeLabel={dictionary.ui.close}
+        footer={
+          <>
+            <Button variant="ghost" size="sm" disabled={busy} onClick={() => setAsking(false)}>
+              {dictionary.ui.cancel}
+            </Button>
+            <Button variant="danger" size="sm" icon="trash" busy={busy} onClick={() => void removeSelected()}>
+              {m.delete}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <p className="text-sm text-fg-secondary">{m.keeps}</p>
+          {chosen.length > deletable.length && (
+            <p className="text-sm text-warning">
+              {formatMessage(m.left, {
+                titles: chosen
+                  .filter((item) => !deletable.includes(item))
+                  .map((item) => pastTitle(dictionary, history.reports.get(item.id)))
+                  .join(', '),
+              })}
+            </p>
+          )}
+        </div>
+      </Dialog>
+      {dialogs}
     </div>
   );
 }
