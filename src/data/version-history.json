@@ -1,0 +1,552 @@
+[
+  {
+    "version": "0.0.1-alpha",
+    "date": "2026-12-02",
+    "commit": "8146adbb548f1a8f2308b1d550b591e06dffdb59",
+    "online": false,
+    "title": {
+      "en": "First application: accounts, second factor, themes, campaigns",
+      "de": "Erste Anwendung: Konten, zweiter Faktor, Farbthemen, Kampagnen"
+    },
+    "parts": {
+      "accounts": "0.0.1-alpha",
+      "design-system": "0.0.1-alpha",
+      "encryption": "0.0.1-alpha"
+    }
+  },
+  {
+    "version": "0.0.2-alpha",
+    "date": "2026-12-03",
+    "commit": "3d865cea2b92de197ca4dc5794d6166af0b7ce3d",
+    "online": false,
+    "title": {
+      "en": "Shared interface parts, short campaign addresses",
+      "de": "Gemeinsame Bausteine der Oberfläche, kurze Adressen für Kampagnen"
+    },
+    "parts": {
+      "design-system": "0.0.2-alpha"
+    }
+  },
+  {
+    "version": "0.1.0-alpha",
+    "date": "2026-12-03",
+    "commit": "71e1551d2106cda4c6f6cdc4a9624b6687c9de80",
+    "online": false,
+    "title": {
+      "en": "SRD content, rules engine, encrypted characters and their wizard",
+      "de": "SRD-Inhalte, Regelwerk, verschlüsselte Charaktere und ihr Assistent zum Erstellen"
+    },
+    "parts": {
+      "srd-content": "0.0.1-alpha",
+      "rules-engine": "0.0.1-alpha",
+      "character-wizard": "0.0.1-alpha",
+      "character-sheet": "0.0.1-alpha",
+      "encryption": "0.1.0-alpha",
+      "design-system": "0.1.0-alpha"
+    }
+  },
+  {
+    "version": "0.2.0-alpha",
+    "date": "2026-12-04",
+    "commit": "50ae5ebafb5cd04c502f2c773b147c26043a664c",
+    "online": false,
+    "title": {
+      "en": "Characters in campaigns: keys, sharing, approvals, ownership transfer",
+      "de": "Charaktere in Kampagnen: Schlüssel, Teilen, Freigaben, Übergabe der Kampagne"
+    },
+    "parts": {
+      "encryption": "0.2.0-alpha",
+      "character-sheet": "0.1.0-alpha"
+    }
+  },
+  {
+    "version": "0.3.0-alpha",
+    "date": "2026-12-04",
+    "commit": "4ecf197d0235ed77694a43f6ab35eeb64a4aa1aa",
+    "online": false,
+    "title": {
+      "en": "Levels 1 to 20, subclasses, spells",
+      "de": "Stufen 1 bis 20, Unterklassen, Zauber"
+    },
+    "parts": {
+      "srd-content": "0.1.0-alpha",
+      "rules-engine": "0.1.0-alpha",
+      "character-wizard": "0.1.0-alpha"
+    }
+  },
+  {
+    "version": "0.4.0-alpha",
+    "date": "2026-12-04",
+    "commit": "d9057cc6414db37ea7e19c9f476f5b0313a5f55c",
+    "online": false,
+    "title": {
+      "en": "Campaign content with wizards, monsters, personal catalog",
+      "de": "Kampagneninhalte mit Assistenten, Monster, persönlicher Katalog"
+    },
+    "parts": {
+      "content": "0.0.1-alpha",
+      "srd-content": "0.2.0-alpha",
+      "character-wizard": "0.2.0-alpha"
+    }
+  },
+  {
+    "version": "0.5.0-alpha",
+    "date": "2026-12-04",
+    "commit": "33882a4cfd21678a40ef3164d43d9afb481bf407",
+    "online": false,
+    "title": {
+      "en": "Adventuring parties, player management, live updates",
+      "de": "Abenteuergruppen, Spielerverwaltung, Aktualisierung in Echtzeit"
+    },
+    "parts": {
+      "players": "0.0.1-alpha",
+      "realtime": "0.0.1-alpha",
+      "content": "0.1.0-alpha",
+      "design-system": "0.2.0-alpha",
+      "character-wizard": "0.3.0-alpha"
+    }
+  },
+  {
+    "version": "0.6.0-alpha",
+    "date": "2026-12-05",
+    "commit": "7506f81f1e8b608d46bb1cacf4baaea22a585b70",
+    "online": false,
+    "title": {
+      "en": "Multiclassing, premade characters, notifications",
+      "de": "Mehrklassen, vorgefertigte Charaktere, Benachrichtigungen"
+    },
+    "parts": {
+      "rules-engine": "0.2.0-alpha",
+      "character-wizard": "0.4.0-alpha",
+      "accounts": "0.1.0-alpha",
+      "encryption": "0.3.0-alpha"
+    }
+  },
+  {
+    "version": "0.7.0-alpha",
+    "date": "2026-12-06",
+    "commit": "8165a6ea591b17fb492ea879443f6c36dd6c60f6",
+    "online": false,
+    "title": {
+      "en": "Interactive character sheet with rests and hit points",
+      "de": "Interaktiver Charakterbogen mit Rasten und Trefferpunkten"
+    },
+    "parts": {
+      "character-sheet": "0.2.0-alpha",
+      "design-system": "0.2.1-alpha"
+    }
+  },
+  {
+    "version": "0.8.0-alpha",
+    "date": "2026-12-06",
+    "commit": "c6e5c3aed2cd42681e9bd27f6cbf3172c376d57a",
+    "online": false,
+    "title": {
+      "en": "Level-up, Experience Points, dice stream",
+      "de": "Stufenaufstieg, Erfahrungspunkte, Würfelverlauf"
+    },
+    "parts": {
+      "rules-engine": "0.3.0-alpha",
+      "character-sheet": "0.3.0-alpha",
+      "streams": "0.0.1-alpha"
+    }
+  },
+  {
+    "version": "0.9.0-alpha",
+    "date": "2026-12-08",
+    "commit": "75741ac805958b69349154daae40b345e4259edb",
+    "online": false,
+    "title": {
+      "en": "Sheet tabs, companions, spellbook, conditions",
+      "de": "Reiter im Charakterbogen, Begleiter, Zauberbuch, Zustände"
+    },
+    "parts": {
+      "character-sheet": "0.4.0-alpha",
+      "rules-engine": "0.4.0-alpha"
+    }
+  },
+  {
+    "version": "0.10.0-alpha",
+    "date": "2026-12-08",
+    "commit": "453536a2623a7649a75d3b07bcccb1f127659098",
+    "online": false,
+    "title": {
+      "en": "Campaign log and storage overview",
+      "de": "Protokoll der Kampagne und Speicherübersicht"
+    },
+    "parts": {
+      "logs": "0.0.1-alpha"
+    }
+  },
+  {
+    "version": "0.11.0-alpha",
+    "date": "2026-12-11",
+    "commit": "be3632565077475de724975496f5c42d2f84d416",
+    "online": false,
+    "title": {
+      "en": "Campaign dashboard, inventory, distribution, currencies, NPCs",
+      "de": "Kampagnenübersicht, Inventar, Verteilung, Währungen, NPCs"
+    },
+    "parts": {
+      "dashboard": "0.0.1-alpha",
+      "players": "0.1.0-alpha",
+      "inventory": "0.0.1-alpha"
+    }
+  },
+  {
+    "version": "0.12.0-alpha",
+    "date": "2026-12-11",
+    "commit": "5dd39cbdda59baa7845921fa18c419195e6bf322",
+    "online": false,
+    "title": {
+      "en": "Codex with secret passages and comments",
+      "de": "Wiki mit geheimen Passagen und Kommentaren"
+    },
+    "parts": {
+      "codex": "0.0.1-alpha",
+      "dashboard": "0.0.2-alpha",
+      "logs": "0.0.2-alpha"
+    }
+  },
+  {
+    "version": "0.13.0-alpha",
+    "date": "2026-12-11",
+    "commit": "d921a03db0685ef8bc52c06ad1fba299afe1bad5",
+    "online": false,
+    "title": {
+      "en": "Encrypted chat, encounters, trades between characters",
+      "de": "Verschlüsselter Chat, Encounters, Handel zwischen Charakteren"
+    },
+    "parts": {
+      "encounters": "0.0.1-alpha",
+      "streams": "0.1.0-alpha",
+      "inventory": "0.1.0-alpha",
+      "logs": "0.0.3-alpha"
+    }
+  },
+  {
+    "version": "0.14.0-alpha",
+    "date": "2026-12-12",
+    "commit": "ed4911f9619c98a7b5b110c6de619cc98ee01f27",
+    "online": false,
+    "title": {
+      "en": "Journal, world, calendar, planning, quests, shops, item conditions, invite-only sign-up",
+      "de": "Journal, Welt, Kalender, Planung, Quests, Läden, Zustand von Gegenständen, Anmeldung nur mit Einladung"
+    },
+    "parts": {
+      "journal": "0.0.1-alpha",
+      "planning": "0.0.1-alpha",
+      "quests": "0.0.1-alpha",
+      "shops": "0.0.1-alpha",
+      "world": "0.0.1-alpha",
+      "accounts": "0.2.0-alpha",
+      "inventory": "0.2.0-alpha",
+      "codex": "0.1.0-alpha",
+      "encounters": "0.1.0-alpha"
+    }
+  },
+  {
+    "version": "0.15.0-alpha",
+    "date": "2026-12-14",
+    "commit": "dbc02a746f9468597d527ff07a63231d210c9f68",
+    "online": true,
+    "title": {
+      "en": "First version online. Quest release, acceptance and partial rewards",
+      "de": "Erste Version online. Freigabe, Annahme und Teilbelohnungen von Quests"
+    },
+    "parts": {
+      "quests": "0.1.0-alpha",
+      "accounts": "0.2.1-alpha"
+    }
+  },
+  {
+    "version": "0.15.1-alpha",
+    "date": "2026-12-14",
+    "commit": "30e8f17e1fe074f2a054ff63c5ddd3e37089be03",
+    "online": true,
+    "title": {
+      "en": "Reason of failed sign-ups in the server log",
+      "de": "Grund fehlgeschlagener Registrierungen im Serverprotokoll"
+    },
+    "parts": {
+      "accounts": "0.2.2-alpha"
+    }
+  },
+  {
+    "version": "0.15.2-alpha",
+    "date": "2026-12-14",
+    "commit": "30ceec142867af68fa89b5c5dd1f086d9d592198",
+    "online": true,
+    "title": {
+      "en": "Imprint and privacy policy",
+      "de": "Impressum und Datenschutzerklärung"
+    },
+    "parts": {
+      "accounts": "0.2.3-alpha"
+    }
+  },
+  {
+    "version": "0.16.0-alpha",
+    "date": "2026-12-14",
+    "commit": "bee743ebdc58f41ccfe0eef87461f36df15403dd",
+    "online": true,
+    "title": {
+      "en": "Security fixes of audit 1, tools and equipment for homebrew",
+      "de": "Sicherheitskorrekturen aus Prüfung 1, Werkzeuge und Ausrüstung für Homebrew"
+    },
+    "parts": {
+      "accounts": "0.3.0-alpha",
+      "encryption": "0.4.0-alpha",
+      "inventory": "0.3.0-alpha",
+      "content": "0.2.0-alpha",
+      "shops": "0.1.0-alpha"
+    }
+  },
+  {
+    "version": "0.17.0-alpha",
+    "date": "2026-12-14",
+    "commit": "b6daa25d4ab356d74b64542ecdf5b71b4d181b06",
+    "online": true,
+    "title": {
+      "en": "Hand characters over, reserve, inventory edits by DMs",
+      "de": "Charaktere übergeben, Reserve, Inventar durch die Spielleitung ändern"
+    },
+    "parts": {
+      "players": "0.2.0-alpha",
+      "inventory": "0.4.0-alpha",
+      "quests": "0.2.0-alpha"
+    }
+  },
+  {
+    "version": "0.18.0-alpha",
+    "date": "2026-12-15",
+    "commit": "f0f0e67c6b6cd864a6701e86f42403640c665c08",
+    "online": true,
+    "title": {
+      "en": "Audit 1: use on phones, checked transfers, light mode",
+      "de": "Prüfung 1: Bedienung am Handy, geprüfte Übergaben, heller Modus"
+    },
+    "parts": {
+      "inventory": "0.5.0-alpha",
+      "design-system": "0.3.0-alpha",
+      "srd-content": "0.2.1-alpha",
+      "encounters": "0.1.1-alpha",
+      "quests": "0.2.1-alpha",
+      "shops": "0.1.1-alpha",
+      "encryption": "0.4.1-alpha",
+      "accounts": "0.3.1-alpha",
+      "content": "0.2.1-alpha"
+    }
+  },
+  {
+    "version": "0.19.0-alpha",
+    "date": "2026-12-15",
+    "commit": "579a5c9e438ed1f649f6a612ec1829d6f515014d",
+    "online": true,
+    "title": {
+      "en": "Metric or imperial units, device language and colours, repair spells, streams on the dashboard",
+      "de": "Metrische oder imperiale Einheiten, Sprache und Farben des Geräts, Reparaturzauber, Verläufe in der Übersicht"
+    },
+    "parts": {
+      "streams": "0.2.0-alpha",
+      "inventory": "0.6.0-alpha",
+      "content": "0.3.0-alpha",
+      "accounts": "0.4.0-alpha",
+      "design-system": "0.3.1-alpha"
+    }
+  },
+  {
+    "version": "0.20.0-alpha",
+    "date": "2026-12-15",
+    "commit": "8e2b7bc398c191d6285133af299f5951d0ece70c",
+    "online": true,
+    "title": {
+      "en": "Choose the spell slot level",
+      "de": "Stufe des Zauberplatzes wählen"
+    },
+    "parts": {
+      "character-sheet": "0.5.0-alpha"
+    }
+  },
+  {
+    "version": "0.21.0-alpha",
+    "date": "2026-12-15",
+    "commit": "a87b8b41dac6a09dc2cb5c69dd637ed7c4a84036",
+    "online": true,
+    "title": {
+      "en": "Fight lobby, turn view, reactions, end screen",
+      "de": "Kampflobby, Zugansicht, Reaktionen, Abschlussbild"
+    },
+    "parts": {
+      "encounters": "0.2.0-alpha",
+      "design-system": "0.4.0-alpha"
+    }
+  },
+  {
+    "version": "0.22.0-alpha",
+    "date": "2026-12-17",
+    "commit": "709c6f88d29f7f0a85198afc312a14e5902f17ea",
+    "online": true,
+    "title": {
+      "en": "Assistant for own AI agents, notes for the next turn",
+      "de": "Assistent für eigene KI-Agenten, Notizen für den nächsten Zug"
+    },
+    "parts": {
+      "assistant": "0.0.1-alpha",
+      "encounters": "0.3.0-alpha",
+      "journal": "0.0.2-alpha",
+      "planning": "0.0.2-alpha",
+      "quests": "0.2.2-alpha",
+      "world": "0.0.2-alpha",
+      "codex": "0.1.1-alpha"
+    }
+  },
+  {
+    "version": "0.23.0-alpha",
+    "date": "2026-12-17",
+    "commit": "fe02990652c0f70099f557f116beb7e6b1876b6d",
+    "online": true,
+    "title": {
+      "en": "Homebrew mechanics, languages of the world",
+      "de": "Spielmechanik für Homebrew, Sprachen der Welt"
+    },
+    "parts": {
+      "content": "0.4.0-alpha",
+      "rules-engine": "0.5.0-alpha",
+      "character-sheet": "0.6.0-alpha",
+      "players": "0.2.1-alpha"
+    }
+  },
+  {
+    "version": "0.24.0-alpha",
+    "date": "2026-12-17",
+    "commit": "0ff5eefa0446e06af30fb3afd88eeb1101b20c61",
+    "online": true,
+    "title": {
+      "en": "Own page for the fight, reports, standard actions, DM corrections",
+      "de": "Eigene Seite für den Kampf, Berichte, Standardaktionen, Korrekturen durch die Spielleitung"
+    },
+    "parts": {
+      "encounters": "0.4.0-alpha",
+      "realtime": "0.1.0-alpha",
+      "character-sheet": "0.6.1-alpha",
+      "streams": "0.2.1-alpha"
+    }
+  },
+  {
+    "version": "0.25.0-alpha",
+    "date": "2026-12-17",
+    "commit": "b56323766a9f577721f0f9abfa78f5e6a4ee7a99",
+    "online": true,
+    "title": {
+      "en": "Session readiness, checklist in the character wizard",
+      "de": "Bereitschaft für die Session, Checkliste beim Erstellen von Charakteren"
+    },
+    "parts": {
+      "character-wizard": "0.5.0-alpha",
+      "dashboard": "0.1.0-alpha",
+      "design-system": "0.4.1-alpha"
+    }
+  },
+  {
+    "version": "0.25.1-alpha",
+    "date": "2026-12-17",
+    "commit": "fa00cdb2d11ea82f8c729ea1e674bf7af2e93590",
+    "online": true,
+    "title": {
+      "en": "Assistant cannot hand characters over",
+      "de": "Der Assistent kann keine Charaktere übergeben"
+    },
+    "parts": {
+      "assistant": "0.0.2-alpha"
+    }
+  },
+  {
+    "version": "0.26.0-alpha",
+    "date": "2026-12-17",
+    "commit": "1087512cb78b929353ca9f48c0baa880ae3a7011",
+    "online": true,
+    "title": {
+      "en": "SRD 5.1 creatures and species, 314 magic items, take back an action",
+      "de": "Kreaturen und Spezies aus SRD 5.1, 314 magische Gegenstände, eine Aktion zurücknehmen"
+    },
+    "parts": {
+      "srd-content": "0.3.0-alpha",
+      "encounters": "0.5.0-alpha",
+      "character-wizard": "0.5.1-alpha"
+    }
+  },
+  {
+    "version": "0.27.0-alpha",
+    "date": "2026-12-18",
+    "commit": "7e1bdd8f77cc99302a05798a685009c9011014f2",
+    "online": true,
+    "title": {
+      "en": "Effects of magic items, attunement, quality stages, smiths",
+      "de": "Wirkung magischer Gegenstände, Einstimmung, Qualitätsstufen, Schmieden"
+    },
+    "parts": {
+      "inventory": "0.7.0-alpha",
+      "shops": "0.2.0-alpha",
+      "rules-engine": "0.6.0-alpha",
+      "character-sheet": "0.7.0-alpha",
+      "world": "0.0.3-alpha"
+    }
+  },
+  {
+    "version": "0.28.0-alpha",
+    "date": "2026-12-18",
+    "commit": "edd1a657e4849689eb812902fe8e554295653cfa",
+    "online": true,
+    "title": {
+      "en": "Reactions with class features, movement per turn",
+      "de": "Reaktionen mit Klassenmerkmalen, Bewegung pro Zug"
+    },
+    "parts": {
+      "encounters": "0.6.0-alpha"
+    }
+  },
+  {
+    "version": "0.29.0-alpha",
+    "date": "2026-12-18",
+    "commit": "006893deabefe373f724e2a3b2174664922be327",
+    "online": true,
+    "title": {
+      "en": "Assistant sets up shops and drafts homebrew, AI tags",
+      "de": "Der Assistent richtet Läden ein und entwirft Homebrew, KI-Kennzeichen"
+    },
+    "parts": {
+      "assistant": "0.1.0-alpha",
+      "shops": "0.2.1-alpha",
+      "content": "0.4.1-alpha",
+      "character-sheet": "0.7.1-alpha"
+    }
+  },
+  {
+    "version": "0.30.0-alpha",
+    "date": "2026-12-21",
+    "commit": "4a70a4f7bd5381a3fe8410ff5ee2fff58ee0522a",
+    "online": true,
+    "title": {
+      "en": "Fantasy look, paintings, quest boards, whereabouts, new inventory, \"What's new\"",
+      "de": "Fantasy-Gestaltung, Gemälde, Questtafeln, Aufenthaltsorte, neues Inventar, „Was ist neu“"
+    },
+    "parts": {
+      "design-system": "0.5.0-alpha",
+      "quests": "0.3.0-alpha",
+      "world": "0.1.0-alpha",
+      "character-sheet": "0.8.0-alpha",
+      "inventory": "0.8.0-alpha",
+      "journal": "0.1.0-alpha",
+      "codex": "0.2.0-alpha",
+      "encounters": "0.7.0-alpha",
+      "streams": "0.3.0-alpha",
+      "dashboard": "0.2.0-alpha",
+      "players": "0.3.0-alpha",
+      "character-wizard": "0.6.0-alpha",
+      "accounts": "0.5.0-alpha",
+      "shops": "0.2.2-alpha",
+      "planning": "0.0.3-alpha"
+    }
+  }
+]

@@ -1,0 +1,4 @@
+{
+  "parts": { "accounts": "patch" },
+  "summary": "The German interface calls the realms worlds (Welten) instead of empires (Reiche)"
+}

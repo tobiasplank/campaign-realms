@@ -6,6 +6,10 @@ type Database = import('./types/database.types').Database;
 
 /** Build id baked in by Vite `define` (astro.config.mjs); read it through `ownBuild()` */
 declare const __REALM_BUILD__: string;
+/** Version of the application baked in the same way; read it through `ownVersion()` */
+declare const __REALM_VERSION__: string;
+/** Number of the assistant's package, baked in by mcp/vite.config.ts only */
+declare const __REALM_ASSISTANT_PACKAGE__: string;
 
 declare namespace App {
   interface Locals {

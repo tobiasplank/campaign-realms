@@ -7716,6 +7716,32 @@ export const en = {
       ruleConflict: "Doesn't match the campaign's character rules.",
     },
   },
+  versions: {
+    parts: {
+      codex: "Wiki",
+      encounters: "Encounters",
+      journal: "Journal",
+      planning: "Planning",
+      quests: "Quests",
+      shops: "Shops",
+      dashboard: "Campaign overview",
+      players: "Players and characters",
+      world: "World and calendar",
+      logs: "Log",
+      content: "Campaign content",
+      streams: "Chat and rolls",
+      "character-sheet": "Character sheet",
+      "character-wizard": "Character creation and level-up",
+      inventory: "Inventory and trades",
+      "rules-engine": "Rules engine",
+      "srd-content": "SRD content",
+      encryption: "Encryption",
+      realtime: "Live updates",
+      accounts: "Accounts and administration",
+      "design-system": "Design system",
+      assistant: "Assistant (MCP)",
+    },
+  },
 };
 
 export type TranslationDictionary = typeof en;

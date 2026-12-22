@@ -1,0 +1,4 @@
+{
+  "parts": { "accounts": "patch", "assistant": "patch" },
+  "summary": "Bug reports and the assistant name the version of the application they come from"
+}

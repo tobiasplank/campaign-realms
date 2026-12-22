@@ -19,12 +19,16 @@ jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
     environment: production
+    outputs:
+      version: ${{ steps.version.outputs.version }}
 
     steps:
+      # Full history: the version is counted from the change entries on main
       - name: Checkout
         uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
@@ -37,6 +41,17 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+
+      - name: Version
+        id: version
+        run: |
+          version="$(node scripts/versions/cli.ts --current)"
+          echo "deploying $version"
+          if [ "$GITHUB_REF" = refs/heads/main ] && [[ "$version" == *+dev ]]; then
+            echo "this commit is not counted as a step of main" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Install, check and test
         run: |
@@ -54,6 +69,8 @@ jobs:
           mkdir bundle
           cp package.json pnpm-lock.yaml bundle/
           cp -r dist bundle/dist
+          # RELEASE (version, read by scripts/rollback.sh) and CHANGELOG.md
+          node scripts/versions/cli.ts --bundle bundle
           (cd bundle && pnpm install --prod --frozen-lockfile --ignore-scripts)
           tar -czf release.tar.gz -C bundle .
 
@@ -157,3 +174,31 @@ jobs:
           incus exec production:realms -- sh -c "
             cd /var/www/realms/releases && ls -1t | tail -n +6 | xargs -r rm -rf
           "
+
+  # Marks the deployed commit, once the new release answered the health check.
+  # A job of its own, so only this one may write to the repository.
+  tag:
+    needs: build-and-deploy
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Tag the version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build-and-deploy.outputs.version }}
+        run: |
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta))?$ ]]; then
+            echo "not a release version: $VERSION" >&2
+            exit 1
+          fi
+          # A repeated deploy, or a merge without a noticeable change, keeps the number and its tag
+          existing="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$VERSION" --jq ".[] | select(.ref == \"refs/tags/v$VERSION\") | .object.sha")"
+          if [ -n "$existing" ]; then
+            echo "v$VERSION already marks $existing"
+            exit 0
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/v$VERSION" -f "sha=$GITHUB_SHA" --silent
+          echo "tagged v$VERSION"

@@ -1,5 +1,5 @@
-# Required status check for main: the ruleset on main only allows merges
-# whose pull request passed the "check" job below.
+# Required status checks for main: the ruleset on main (.github/rulesets) only
+# allows merges whose pull request passed the "check" and "changes" jobs below.
 name: CI
 
 on:
@@ -15,8 +15,11 @@ permissions:
   contents: read
 
 jobs:
-  check:
-    name: check
+  # A change to a part of the application needs a change entry (changes/README.md);
+  # the summary shows the numbers it leads to. Plain Node, nothing to install.
+  changes:
+    name: changes
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
 
     steps:
@@ -24,6 +27,27 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Change entries
+        run: node scripts/versions/cli.ts --check
+
+  check:
+    name: check
+    runs-on: ubuntu-latest
+
+    steps:
+      # Full history: the build counts the version from it
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4

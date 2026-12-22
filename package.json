@@ -1,7 +1,7 @@
 {
   "name": "campaign-realms",
   "type": "module",
-  "version": "0.0.1",
+  "version": "0.0.0",
   "engines": {
     "node": ">=22.23.4"
   },
@@ -19,6 +19,7 @@
     "srd:seed": "node scripts/srd/seed.mjs",
     "premade:seed": "node scripts/premade/seed.mjs",
     "check": "astro check --minimumFailingSeverity hint",
+    "versions": "node scripts/versions/cli.ts",
     "lint": "eslint . --max-warnings 0 --report-unused-disable-directives-severity error",
     "test": "vitest run",
     "mcp:build": "vite build -c mcp/vite.config.ts",
