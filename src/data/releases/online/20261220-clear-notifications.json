@@ -1,0 +1,17 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "account",
+  "slides": [
+    {
+      "title": {
+        "en": "Clear your notifications",
+        "de": "Benachrichtigungen aufräumen"
+      },
+      "body": {
+        "en": "The bell now lets you remove single notifications with the cross beside them, or all at once with \"Clear all\". Changed your mind? \"Undo\" in the message at the bottom brings them back. The menus at the top right are no longer see-through.",
+        "de": "In der Glocke entfernst du jetzt einzelne Benachrichtigungen mit dem Kreuz daneben oder alle auf einmal mit „Alle entfernen“. Doch anders überlegt? „Rückgängig“ in der Meldung unten holt sie zurück. Die Menüs oben rechts sind nicht mehr durchscheinend."
+      }
+    }
+  ]
+}

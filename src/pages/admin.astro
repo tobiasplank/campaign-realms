@@ -30,6 +30,8 @@ import { getSystemSettings } from '../lib/settings';
 import { getTranslations } from '../i18n';
 import { PLAN_LIMIT_FIELDS, toFormValue } from '../lib/storage/planLimits';
 import RegistrationInvites from '../components/admin/RegistrationInvites';
+import AdminVersions from '../components/admin/AdminVersions.astro';
+import AdminReleaseNotes from '../components/admin/AdminReleaseNotes';
 import AdminReports from '../components/admin/AdminReports';
 import AdminSrdContent from '../components/admin/AdminSrdContent';
 const { t } = Astro.locals;
@@ -294,6 +296,8 @@ const adminTabs: { id: string; icon: IconName }[] = [
   { id: 'reports', icon: 'message-square' },
   { id: 'srd', icon: 'book-open' },
   { id: 'campaigns', icon: 'castle' },
+  { id: 'releases', icon: 'sparkles' },
+  { id: 'versions', icon: 'history' },
   { id: 'audit', icon: 'scroll-text' },
 ];
 const adminMessages = Object.fromEntries(
@@ -695,6 +699,17 @@ const adminMessages = Object.fromEntries(
         </Card>
       </section>
 
+      <!-- Tab: Release notes -->
+      <section id="tab-releases" class="admin-tab-content space-y-6" role="tabpanel" data-tab-pane="releases" hidden>
+        <Heading tagName="h2" tagSize="h3" variant="gold">{t('versions.notes.heading')}</Heading>
+        <AdminReleaseNotes client:visible lang={Astro.locals.locale || 'en'} />
+      </section>
+
+      <!-- Tab: Versions of the application and its parts -->
+      <section id="tab-versions" class="admin-tab-content space-y-6" role="tabpanel" data-tab-pane="versions" hidden>
+        <AdminVersions />
+      </section>
+
       <!-- Tab 4: Audit Log Chronicle -->
       <section id="tab-audit" class="admin-tab-content space-y-6" role="tabpanel" data-tab-pane="audit" hidden>
         <Card variant="default" shape="rounded" padding="lg">
@@ -794,6 +809,7 @@ const adminMessages = Object.fromEntries(
 </Layout>
 
 <script>
+    import { apiFetch } from '../lib/api/request';
   import { formatMessage } from '../lib/ui/format';
   import { showToast as showRealmToast } from '../lib/ui/toast';
   import { setupTabs, switchTab } from '../lib/ui/tabs';
@@ -844,7 +860,7 @@ const adminMessages = Object.fromEntries(
         };
 
         try {
-          const res = await fetch('/api/admin/settings', {
+          const res = await apiFetch('/api/admin/settings', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
@@ -874,7 +890,7 @@ const adminMessages = Object.fromEntries(
         [...new FormData(limitsForm).entries()].map(([key, value]) => [key, Number(value)])
       );
       try {
-        const res = await fetch('/api/admin/plan-limits', {
+        const res = await apiFetch('/api/admin/plan-limits', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),

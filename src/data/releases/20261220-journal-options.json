@@ -1,16 +1,27 @@
 {
   "audience": "dm",
   "highlight": false,
-  "slides": [
+  "area": "journal",
+  "title": {
+    "en": "Set who signs journal entries",
+    "de": "Festlegen, wer als wer schreibt"
+  },
+  "points": [
     {
-      "title": {
-        "en": "Journal options in the campaign settings",
-        "de": "Journal-Optionen in den Kampagnen-Einstellungen"
-      },
-      "body": {
-        "en": "Dungeon Masters now choose how party entries are signed under Module management, sub step Journal, next to the encounter options. In the session list you can now delete ended sessions together with their report.",
-        "de": "DMs legen jetzt unter Modul-Verwaltung, Unterpunkt Journal, fest, wie Einträge im Gruppenjournal gezeichnet werden, gleich neben den Encounter-Optionen. In der Session-Liste löschst du jetzt beendete Sessions samt Bericht."
-      }
+      "en": "Sign as player, character or free choice",
+      "de": "Als Spieler, Charakter oder nach Wahl"
+    },
+    {
+      "en": "Delete ended sessions with their report",
+      "de": "Beendete Sessions samt Bericht löschen"
     }
-  ]
+  ],
+  "image": {
+    "en": "/releases/20261220-journal-options/jopt-en.webp",
+    "de": "/releases/20261220-journal-options/jopt-de.webp"
+  },
+  "alt": {
+    "en": "Journal options in the campaign settings: player, character or both",
+    "de": "Journal-Optionen in den Kampagneneinstellungen: Spieler, Charakter oder beides"
+  }
 }

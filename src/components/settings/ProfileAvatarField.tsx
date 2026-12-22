@@ -4,6 +4,7 @@
  * remove. The browser cuts the largest centered square and scales it to
  * 256 px WebP before the upload; the server stores it in 'user-avatars'.
  */
+import { apiFetch } from '../../lib/api/request';
 import { useRef, useState } from 'react';
 import UserAvatar from '../base/UserAvatar';
 import Icon from '../base/Icon';
@@ -36,7 +37,7 @@ export default function ProfileAvatarField({ lang, name, avatarUrl }: Props) {
     setBusy(true);
     setMessage(null);
     try {
-      const response = await fetch('/api/user/avatar', init);
+      const response = await apiFetch('/api/user/avatar', init);
       const body = (await response.json().catch(() => null)) as { success?: boolean; url?: string | null; error?: string } | null;
       if (!response.ok || !body?.success) throw new Error(body?.error || t.failed);
       setUrl(body.url ?? null);

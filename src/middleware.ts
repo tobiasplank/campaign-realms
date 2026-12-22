@@ -1,7 +1,7 @@
 /**
  * Request middleware: binds locale and translator, the Supabase clients and
  * the user to `locals`, then guards pages and API routes (bans, maintenance,
- * second factor via mfaGate, admin, vault onboarding) and adds the security
+ * second factor via mfaGate, admin, vault onboarding, writes of outdated pages) and adds the security
  * headers to every answer (audit fix plan WP-06, WP-11, WP-22).
  */
 import type { AstroCookies } from 'astro';
@@ -17,10 +17,13 @@ import { needsVaultOnboarding, VAULT_ONBOARDING_PATH, VAULT_UNLOCK_PATH } from '
 import { PASSWORD_RESET_PATH } from './lib/auth/passwordReset';
 import { withSecurityHeaders } from './lib/securityHeaders';
 import { readUserPreferences, type UserPreferences } from './lib/preferences';
-import { RELEASE_NOTES } from './lib/releases/catalog';
+import { loadReleaseNotes } from './lib/releases/store';
 import { readSeenReleases, unseenNotes } from './lib/releases/notes';
+import { CLIENT_HEADER, OUTDATED_CODE, OUTDATED_STATUS, refusesClient } from './lib/versions/client';
+import { serverVersions } from './lib/versions/current';
+import { refusals } from './lib/versions/refusals';
 
-const PROTECTED_ROUTES = ['/dashboard', '/campaigns', '/characters', '/profile', '/settings', '/admin', '/onboarding', VAULT_UNLOCK_PATH, PASSWORD_RESET_PATH];
+const PROTECTED_ROUTES = ['/dashboard', '/campaigns', '/characters', '/profile', '/settings', '/admin', '/versions', '/onboarding', VAULT_UNLOCK_PATH, PASSWORD_RESET_PATH];
 const AUTH_ROUTES = ['/login', '/register'];
 
 /**
@@ -56,7 +59,7 @@ const guard = defineMiddleware(async (context, next) => {
     isBanned?: boolean;
     hasIdentity?: boolean;
     preferences: UserPreferences;
-    unseenReleases: number;
+    unseenReleases: string[];
   } | null = null;
 
   try {
@@ -116,7 +119,7 @@ const guard = defineMiddleware(async (context, next) => {
         isBanned,
         hasIdentity,
         preferences: readUserPreferences(authUser.user_metadata),
-        unseenReleases: unseenNotes(RELEASE_NOTES, readSeenReleases(authUser.user_metadata), authUser.created_at).length,
+        unseenReleases: unseenNotes(await loadReleaseNotes(), readSeenReleases(authUser.user_metadata), authUser.created_at).map((note) => note.id),
       };
     }
   } catch {
@@ -265,6 +268,12 @@ const guard = defineMiddleware(async (context, next) => {
     if (isGameplayCreationRoute) {
       return context.redirect('/admin');
     }
+  }
+
+  // 7. Pages that are too old, or newer than this server, can read but not write (plan 01, section 6)
+  if (refusesClient(context.request.method, pathname, context.request.headers.get(CLIENT_HEADER), serverVersions())) {
+    refusals.add(Date.now());
+    return json({ success: false, code: OUTDATED_CODE, error: context.locals.t('api.clientOutdated') }, OUTDATED_STATUS);
   }
 
   // Skip redirect logic for other API routes and static assets

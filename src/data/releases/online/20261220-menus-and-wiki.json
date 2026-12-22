@@ -1,0 +1,17 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "codex",
+  "slides": [
+    {
+      "title": {
+        "en": "The codex is now the wiki",
+        "de": "Aus dem Kodex wird das Wiki"
+      },
+      "body": {
+        "en": "Same places, people and lore, new name. Entries, journal entries, sessions and notice boards now carry a three-dot menu with what you may do with them, such as editing or deleting.",
+        "de": "Dieselben Orte, Personen und Geschichten, neuer Name. Einträge, Journaleinträge, Sessions und Anschlagbretter haben jetzt ein Drei-Punkte-Menü mit allem, was du mit ihnen tun darfst, etwa bearbeiten oder löschen."
+      }
+    }
+  ]
+}

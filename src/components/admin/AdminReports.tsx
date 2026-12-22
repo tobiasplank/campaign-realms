@@ -2,11 +2,13 @@
  * Admin console: feedback and bug reports (phase F). Admins set a status and
  * a note; completing a report deletes it for good.
  */
+import { apiFetch } from '../../lib/api/request';
 import { useCallback, useEffect, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
 import SegmentedControl from '../base/SegmentedControl';
+import SelectField from '../base/SelectField';
 import Tag from '../base/Tag';
 import TextField from '../base/TextField';
 import { getTranslations, type Locale } from '../../i18n';
@@ -14,6 +16,7 @@ import type { AdminBugReport, AdminFeedback, ReportStatus } from '../../lib/feed
 import { showToast } from '../../lib/ui/toast';
 import { fetchWire } from '../../lib/api/client';
 import { arr, looseObject, nullable, obj, oneOf, str, type Parser } from '../../lib/api/wire';
+import { compareVersions, parseVersion } from '../../lib/versions/version';
 import { FEEDBACK_KINDS } from '../../lib/feedback/sanitize';
 
 type Labels = ReturnType<typeof getTranslations>['reports']['admin'];
@@ -44,11 +47,19 @@ const reportsWire: Parser<{ feedback: AdminFeedback[]; bugs: AdminBugReport[] }>
   ),
 });
 
+/** Newest first; reports from before versions existed come last */
+function newestVersionFirst(a: string, b: string): number {
+  const [first, second] = [a, b].map((text) => parseVersion(text.split('+', 1)[0]));
+  if (first && second) return compareVersions(second, first) || a.localeCompare(b, 'en');
+  return first ? -1 : second ? 1 : a.localeCompare(b, 'en');
+}
+
 export default function AdminReports({ lang }: { lang: Locale }) {
   const dictionary = getTranslations(lang).reports;
   const t = dictionary.admin;
   const [view, setView] = useState<View>('feedback');
   const [data, setData] = useState<{ feedback: AdminFeedback[]; bugs: AdminBugReport[] } | null>(null);
+  const [version, setVersion] = useState('');
   const [failed, setFailed] = useState(false);
 
   const load = useCallback(async () => {
@@ -69,7 +80,7 @@ export default function AdminReports({ lang }: { lang: Locale }) {
   }, [load]);
 
   const patch = async (type: View, id: string, change: { status?: ReportStatus; note?: string }) => {
-    const response = await fetch('/api/admin/reports', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type, id, ...change }) }).catch(() => null);
+    const response = await apiFetch('/api/admin/reports', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type, id, ...change }) }).catch(() => null);
     if (!response?.ok) showToast(t.saveFailed, 'danger');
     else {
       showToast(t.saved);
@@ -78,7 +89,7 @@ export default function AdminReports({ lang }: { lang: Locale }) {
   };
 
   const complete = async (type: View, id: string) => {
-    const response = await fetch(`/api/admin/reports?type=${type}&id=${id}`, { method: 'DELETE' }).catch(() => null);
+    const response = await apiFetch(`/api/admin/reports?type=${type}&id=${id}`, { method: 'DELETE' }).catch(() => null);
     if (!response?.ok) showToast(t.saveFailed, 'danger');
     else {
       showToast(t.completed);
@@ -89,6 +100,10 @@ export default function AdminReports({ lang }: { lang: Locale }) {
   if (failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
   if (!data) return <p className="text-sm text-fg-muted">{t.loading}</p>;
 
+  const versions = [...new Set(data.bugs.map((item) => item.version))].sort(newestVersionFirst);
+  // The filtered version disappears with its last report
+  const shownVersion = versions.includes(version) ? version : '';
+  const bugs = data.bugs.filter((item) => !shownVersion || item.version === shownVersion);
   const time = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' });
   return (
     <div className="space-y-4">
@@ -102,6 +117,15 @@ export default function AdminReports({ lang }: { lang: Locale }) {
         ]}
       />
       <p className="text-2xs text-fg-muted">{t.completeHint}</p>
+      {view === 'bug' && versions.length > 1 && (
+        <SelectField
+          label={t.version}
+          value={shownVersion}
+          onChange={setVersion}
+          options={[{ value: '', label: t.allVersions }, ...versions.map((entry) => ({ value: entry, label: entry }))]}
+          className="max-w-xs"
+        />
+      )}
       {view === 'feedback' ? (
         data.feedback.length === 0 ? (
           <p className="text-sm text-fg-muted">{t.noFeedback}</p>
@@ -123,7 +147,7 @@ export default function AdminReports({ lang }: { lang: Locale }) {
         <p className="text-sm text-fg-muted">{t.noBugs}</p>
       ) : (
         <ul className="space-y-3">
-          {data.bugs.map((item) => (
+          {bugs.map((item) => (
             <ReportCard key={item.id} t={t} status={item.status} note={item.note} onPatch={(change) => void patch('bug', item.id, change)} onComplete={() => void complete('bug', item.id)}>
               <div className="flex flex-wrap items-center gap-2 text-2xs text-fg-muted">
                 <span className="font-mono text-fg-secondary">{item.route || '/'}</span>

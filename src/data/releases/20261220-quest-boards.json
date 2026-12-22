@@ -1,14 +1,20 @@
 {
   "audience": "all",
   "highlight": true,
-  "slides": [
+  "area": "quests",
+  "title": {
+    "en": "Quests on the notice board",
+    "de": "Quests am Anschlagbrett"
+  },
+  "points": [
     {
-      "title": { "en": "Quests on the board", "de": "Quests am Schwarzen Brett" },
-      "body": {
-        "en": "Quests now hang as notes on the boards of the places where they are offered. Open one and it unrolls as a scroll with a wax seal.",
-        "de": "Quests hängen jetzt als Aushänge an den Brettern der Orte, an denen sie angeboten werden. Öffnest du eine, entrollt sie sich als Schriftrolle mit Wachssiegel."
-      },
-      "art": "empty-quests"
+      "en": "Notes hang at the places that offer them",
+      "de": "Aushänge hängen an den Orten, die sie anbieten"
+    },
+    {
+      "en": "An opened quest unrolls as a scroll",
+      "de": "Eine geöffnete Quest entrollt sich als Schriftrolle"
     }
-  ]
+  ],
+  "art": "empty-quests"
 }

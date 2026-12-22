@@ -24,9 +24,12 @@ export const USER_AVATAR_BUCKET = 'user-avatars';
 /** Proxy URL prefix of a user's own profile pictures */
 export const userAvatarPrefix = (userId: string) => `/api/assets/${USER_AVATAR_BUCKET}/${userId}/`;
 
-/** Buckets the asset proxy serves: the upload buckets, the SRD images and the profile pictures */
+/** Screenshots of the release notes: written only by the admin route, read by every signed-in user */
+export const RELEASE_IMAGE_BUCKET = 'release-images';
+
+/** Buckets the asset proxy serves: the upload buckets, SRD images, profile pictures and release note screenshots */
 export function isReadableAssetBucket(bucket: string): boolean {
-  return isAllowedAssetBucket(bucket) || bucket === SRD_IMAGE_BUCKET || bucket === USER_AVATAR_BUCKET;
+  return isAllowedAssetBucket(bucket) || bucket === SRD_IMAGE_BUCKET || bucket === USER_AVATAR_BUCKET || bucket === RELEASE_IMAGE_BUCKET;
 }
 
 /** Proxy URL of an SRD image */

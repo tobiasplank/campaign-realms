@@ -1,0 +1,21 @@
+{
+  "parts": {
+    "realtime": "patch",
+    "design-system": "patch",
+    "assistant": "patch",
+    "codex": "none",
+    "planning": "none",
+    "quests": "none",
+    "shops": "none",
+    "dashboard": "none",
+    "players": "none",
+    "character-sheet": "none",
+    "character-wizard": "none",
+    "inventory": "none",
+    "srd-content": "none",
+    "encryption": "none"
+  },
+  "summary": "Pages and assistants that are too old can still read, but not save, and offer unsaved text to copy",
+  "note": "20261222-outdated-pages",
+  "reason": "The other parts only send their requests through the shared function that names the version"
+}

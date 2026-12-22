@@ -20,6 +20,7 @@ import '../styles/global.css';
 import { APPEARANCE_COOKIE_MAX_AGE, APPEARANCE_FIELDS, DEFAULT_FRAMES, FRAME_SETS, appearanceToAttributes, resolveAppearance, type AppearanceKey } from '../lib/appearance';
 import type { Locale } from '../i18n';
 import type { UnitSystem } from '../lib/ui/units';
+import OutdatedBar from '../components/base/OutdatedBar.astro';
 import Toaster from '../components/base/Toaster.astro';
 import ReportDialogs from '../components/feedback/ReportDialogs';
 import WhatsNew from '../components/releases/WhatsNew';
@@ -117,11 +118,12 @@ const frameSets = FRAME_SETS;
     <slot name="head" />
   </head>
   <body class={bodyClass}>
+    <OutdatedBar />
     <slot />
     <Toaster />
     {Astro.locals.user && <ReportDialogs client:idle lang={lang} />}
     {Astro.locals.user && (
-      <WhatsNew client:idle lang={lang} autoOpen={Astro.url.pathname === '/dashboard'} pending={Astro.locals.user.unseenReleases > 0} />
+      <WhatsNew client:idle lang={lang} autoOpen={Astro.url.pathname === '/dashboard'} pending={Astro.locals.user.unseenReleases.length > 0} />
     )}
     <script>
       // Page names for "Back to ..." links on the next page (src/lib/ui/backTarget.ts)

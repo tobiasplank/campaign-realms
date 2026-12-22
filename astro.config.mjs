@@ -3,7 +3,7 @@ import { defineConfig } from 'astro/config';
 import node from '@astrojs/node';
 import react from '@astrojs/react';
 import tailwindcss from '@tailwindcss/vite';
-import { buildNumbers } from './scripts/versions/git.ts';
+import { buildNumbers, latestMigration } from './scripts/versions/git.ts';
 
 // Build id the server sends on every SSE stream and the browser compares with
 // its own, so open pages hear about a deploy (session one feedback plan, S0b).
@@ -11,7 +11,7 @@ import { buildNumbers } from './scripts/versions/git.ts';
 const buildId = (process.env.GITHUB_SHA ?? '').slice(0, 12).toLowerCase() || Date.now().toString(36);
 
 // Version of the application, computed from the change entries (src/lib/versions/current.ts reads it)
-const { app } = buildNumbers(import.meta.dirname);
+const { app, minClient, parts, releases } = buildNumbers(import.meta.dirname);
 
 // https://astro.build/config
 export default defineConfig({
@@ -29,7 +29,14 @@ export default defineConfig({
   }),
   vite: {
     plugins: [tailwindcss()],
-    define: { __REALM_BUILD__: JSON.stringify(buildId), __REALM_VERSION__: JSON.stringify(app) },
+    define: {
+      __REALM_BUILD__: JSON.stringify(buildId),
+      __REALM_VERSION__: JSON.stringify(app),
+      __REALM_MIN_CLIENT__: JSON.stringify(minClient),
+      __REALM_PARTS__: JSON.stringify(parts),
+      __REALM_RELEASES__: JSON.stringify(releases),
+      __REALM_MIGRATION__: JSON.stringify(latestMigration(import.meta.dirname)),
+    },
     // Top-level await: the i18n core loads the page's dictionary before islands render (fix plan WP-25)
     build: { target: 'es2022' },
   },

@@ -1,16 +1,27 @@
 {
   "audience": "dm",
   "highlight": false,
-  "slides": [
+  "area": "players",
+  "title": {
+    "en": "Change roles in the members tab",
+    "de": "Rollen im Mitglieder-Tab ändern"
+  },
+  "points": [
     {
-      "title": {
-        "en": "Change roles in the members tab",
-        "de": "Rollen im Mitglieder-Tab ändern"
-      },
-      "body": {
-        "en": "Owners and co-owners can now change a member's role right in the members tab. A confirmation explains what the change means before it applies.",
-        "de": "Owner und Co-Owner können die Rolle eines Mitglieds jetzt direkt im Mitglieder-Tab ändern. Vorher erklärt eine Bestätigung, was die Änderung bewirkt."
-      }
+      "en": "For owners and co-owners",
+      "de": "Für Owner und Co-Owner"
+    },
+    {
+      "en": "A question explains the effect first",
+      "de": "Eine Rückfrage erklärt vorher die Wirkung"
     }
-  ]
+  ],
+  "image": {
+    "en": "/releases/20261220-member-roles/members-en.webp",
+    "de": "/releases/20261220-member-roles/members-de.webp"
+  },
+  "alt": {
+    "en": "Members tab with a role list at a player",
+    "de": "Mitglieder-Tab mit der Rollenauswahl an einer Person"
+  }
 }

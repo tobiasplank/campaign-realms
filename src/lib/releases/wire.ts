@@ -14,7 +14,7 @@ export const WHATS_NEW_SEEN_EVENT = 'realm:whats-new-seen';
 const artId = narrowed((value): ArtId | null => (isArtId(value) ? value : null));
 
 export const releaseDialogWire = looseObject({
-  slides: arr(obj({ noteId: str, title: str, body: str }, { art: artId, image: str, alt: str })),
+  slides: arr(obj({ noteId: str, title: str, points: arr(str) }, { body: str, art: artId, image: str, alt: str })),
   more: arr(str),
   unseen: arr(str),
 });

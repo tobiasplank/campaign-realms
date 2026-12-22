@@ -7,6 +7,7 @@
  * before decrypting, then the strict parsers from the rules engine run; a
  * section that fails any step is reported as damaged, never shown in part.
  */
+import { apiFetch } from '../api/request';
 import { generateRawAesKey } from '../crypto/aes';
 import { base64ToBytes, bytesToBase64 } from '../crypto/encoding';
 import { openSection, sealSection, type CharacterSectionName, type SectionEnvelope } from '../crypto/characterSections';
@@ -385,7 +386,7 @@ export async function uploadPortrait(webp: Blob, campaignId?: string): Promise<{
 }
 
 export async function deletePortrait(path: string): Promise<void> {
-  await fetch(`/api/assets/${PORTRAIT_BUCKET}/${path}`, { method: 'DELETE' }).catch(() => undefined);
+  await apiFetch(`/api/assets/${PORTRAIT_BUCKET}/${path}`, { method: 'DELETE' }).catch(() => undefined);
 }
 
 /**
@@ -394,7 +395,7 @@ export async function deletePortrait(path: string): Promise<void> {
  */
 export async function loadPortraitUrl(portrait: { path: string; key: string }): Promise<string | null> {
   try {
-    const response = await fetch(`/api/assets/${PORTRAIT_BUCKET}/${portrait.path}`);
+    const response = await apiFetch(`/api/assets/${PORTRAIT_BUCKET}/${portrait.path}`);
     if (!response.ok) return null;
     const encrypted = new Uint8Array(await response.arrayBuffer());
     if (encrypted.length > MAX_PORTRAIT_BYTES + 64) return null;
@@ -412,7 +413,7 @@ export async function loadPortraitUrl(portrait: { path: string; key: string }): 
 /** Downloads, decrypts and re-encrypts a portrait under a new key (duplicates) */
 export async function copyPortrait(portrait: { path: string; key: string }, campaignId?: string): Promise<{ path: string; key: string } | null> {
   try {
-    const response = await fetch(`/api/assets/${PORTRAIT_BUCKET}/${portrait.path}`);
+    const response = await apiFetch(`/api/assets/${PORTRAIT_BUCKET}/${portrait.path}`);
     if (!response.ok) return null;
     const bytes = await decryptPortrait(new Uint8Array(await response.arrayBuffer()), base64ToBytes(portrait.key));
     return await uploadPortrait(new Blob([bytes.slice().buffer], { type: 'image/webp' }), campaignId);

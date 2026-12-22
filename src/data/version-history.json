@@ -257,7 +257,22 @@
     "parts": {
       "quests": "0.1.0-alpha",
       "accounts": "0.2.1-alpha"
-    }
+    },
+    "points": [
+      {
+        "en": "First version online",
+        "de": "Erste Version online"
+      },
+      {
+        "en": "Quests are released and accepted",
+        "de": "Quests freigeben und annehmen"
+      },
+      {
+        "en": "Partial rewards for quests",
+        "de": "Teilbelohnungen für Quests"
+      }
+    ],
+    "art": "empty-quests"
   },
   {
     "version": "0.15.1-alpha",
@@ -270,7 +285,14 @@
     },
     "parts": {
       "accounts": "0.2.2-alpha"
-    }
+    },
+    "points": [
+      {
+        "en": "Reason of failed sign-ups in the server log",
+        "de": "Grund fehlgeschlagener Registrierungen im Serverprotokoll"
+      }
+    ],
+    "art": "auth-gate"
   },
   {
     "version": "0.15.2-alpha",
@@ -283,7 +305,14 @@
     },
     "parts": {
       "accounts": "0.2.3-alpha"
-    }
+    },
+    "points": [
+      {
+        "en": "Imprint and privacy policy",
+        "de": "Impressum und Datenschutzerklärung"
+      }
+    ],
+    "art": "auth-tower"
   },
   {
     "version": "0.16.0-alpha",
@@ -300,7 +329,18 @@
       "inventory": "0.3.0-alpha",
       "content": "0.2.0-alpha",
       "shops": "0.1.0-alpha"
-    }
+    },
+    "points": [
+      {
+        "en": "Security fixes of audit 1",
+        "de": "Sicherheitskorrekturen aus Prüfung 1"
+      },
+      {
+        "en": "Tools and equipment for homebrew",
+        "de": "Werkzeuge und Ausrüstung für Homebrew"
+      }
+    ],
+    "art": "class-rogue"
   },
   {
     "version": "0.17.0-alpha",
@@ -315,7 +355,22 @@
       "players": "0.2.0-alpha",
       "inventory": "0.4.0-alpha",
       "quests": "0.2.0-alpha"
-    }
+    },
+    "points": [
+      {
+        "en": "Hand characters over",
+        "de": "Charaktere übergeben"
+      },
+      {
+        "en": "Reserve",
+        "de": "Reserve"
+      },
+      {
+        "en": "Inventory edits by DMs",
+        "de": "Inventar durch die Spielleitung ändern"
+      }
+    ],
+    "art": "empty-characters"
   },
   {
     "version": "0.18.0-alpha",
@@ -336,7 +391,22 @@
       "encryption": "0.4.1-alpha",
       "accounts": "0.3.1-alpha",
       "content": "0.2.1-alpha"
-    }
+    },
+    "points": [
+      {
+        "en": "Better use on phones",
+        "de": "Bessere Bedienung am Handy"
+      },
+      {
+        "en": "Checked transfers",
+        "de": "Geprüfte Übergaben"
+      },
+      {
+        "en": "Light mode",
+        "de": "Heller Modus"
+      }
+    ],
+    "art": "banner-mountains"
   },
   {
     "version": "0.19.0-alpha",
@@ -353,7 +423,26 @@
       "content": "0.3.0-alpha",
       "accounts": "0.4.0-alpha",
       "design-system": "0.3.1-alpha"
-    }
+    },
+    "points": [
+      {
+        "en": "Metric or imperial units",
+        "de": "Metrische oder imperiale Einheiten"
+      },
+      {
+        "en": "Device language and colours",
+        "de": "Sprache und Farben des Geräts"
+      },
+      {
+        "en": "Repair spells",
+        "de": "Reparaturzauber"
+      },
+      {
+        "en": "Streams on the dashboard",
+        "de": "Verläufe in der Übersicht"
+      }
+    ],
+    "art": "banner-coast"
   },
   {
     "version": "0.20.0-alpha",
@@ -366,7 +455,14 @@
     },
     "parts": {
       "character-sheet": "0.5.0-alpha"
-    }
+    },
+    "points": [
+      {
+        "en": "Choose the spell slot level",
+        "de": "Stufe des Zauberplatzes wählen"
+      }
+    ],
+    "art": "class-wizard"
   },
   {
     "version": "0.21.0-alpha",
@@ -380,7 +476,26 @@
     "parts": {
       "encounters": "0.2.0-alpha",
       "design-system": "0.4.0-alpha"
-    }
+    },
+    "points": [
+      {
+        "en": "Fight lobby",
+        "de": "Kampflobby"
+      },
+      {
+        "en": "Turn view",
+        "de": "Zugansicht"
+      },
+      {
+        "en": "Reactions",
+        "de": "Reaktionen"
+      },
+      {
+        "en": "End screen",
+        "de": "Abschlussbild"
+      }
+    ],
+    "art": "event-victory"
   },
   {
     "version": "0.22.0-alpha",
@@ -399,7 +514,18 @@
       "quests": "0.2.2-alpha",
       "world": "0.0.2-alpha",
       "codex": "0.1.1-alpha"
-    }
+    },
+    "points": [
+      {
+        "en": "Assistant for own AI agents",
+        "de": "Assistent für eigene KI-Agenten"
+      },
+      {
+        "en": "Notes for the next turn",
+        "de": "Notizen für den nächsten Zug"
+      }
+    ],
+    "art": "empty-journal"
   },
   {
     "version": "0.23.0-alpha",
@@ -415,7 +541,18 @@
       "rules-engine": "0.5.0-alpha",
       "character-sheet": "0.6.0-alpha",
       "players": "0.2.1-alpha"
-    }
+    },
+    "points": [
+      {
+        "en": "Homebrew mechanics",
+        "de": "Spielmechanik für Homebrew"
+      },
+      {
+        "en": "Languages of the world",
+        "de": "Sprachen der Welt"
+      }
+    ],
+    "art": "empty-world"
   },
   {
     "version": "0.24.0-alpha",
@@ -431,7 +568,26 @@
       "realtime": "0.1.0-alpha",
       "character-sheet": "0.6.1-alpha",
       "streams": "0.2.1-alpha"
-    }
+    },
+    "points": [
+      {
+        "en": "Own page for the fight",
+        "de": "Eigene Seite für den Kampf"
+      },
+      {
+        "en": "Reports",
+        "de": "Berichte"
+      },
+      {
+        "en": "Standard actions",
+        "de": "Standardaktionen"
+      },
+      {
+        "en": "DM corrections",
+        "de": "Korrekturen durch die Spielleitung"
+      }
+    ],
+    "art": "event-ended"
   },
   {
     "version": "0.25.0-alpha",
@@ -446,7 +602,18 @@
       "character-wizard": "0.5.0-alpha",
       "dashboard": "0.1.0-alpha",
       "design-system": "0.4.1-alpha"
-    }
+    },
+    "points": [
+      {
+        "en": "Session readiness",
+        "de": "Bereitschaft für die Session"
+      },
+      {
+        "en": "Checklist in the character wizard",
+        "de": "Checkliste beim Erstellen von Charakteren"
+      }
+    ],
+    "art": "event-session"
   },
   {
     "version": "0.25.1-alpha",
@@ -459,7 +626,14 @@
     },
     "parts": {
       "assistant": "0.0.2-alpha"
-    }
+    },
+    "points": [
+      {
+        "en": "Assistant cannot hand characters over",
+        "de": "Der Assistent kann keine Charaktere übergeben"
+      }
+    ],
+    "art": "auth-camp"
   },
   {
     "version": "0.26.0-alpha",
@@ -474,7 +648,22 @@
       "srd-content": "0.3.0-alpha",
       "encounters": "0.5.0-alpha",
       "character-wizard": "0.5.1-alpha"
-    }
+    },
+    "points": [
+      {
+        "en": "SRD 5.1 creatures and species",
+        "de": "Kreaturen und Spezies aus SRD 5.1"
+      },
+      {
+        "en": "314 magic items",
+        "de": "314 magische Gegenstände"
+      },
+      {
+        "en": "Take back an action",
+        "de": "Eine Aktion zurücknehmen"
+      }
+    ],
+    "art": "monster-dragon"
   },
   {
     "version": "0.27.0-alpha",
@@ -491,7 +680,26 @@
       "rules-engine": "0.6.0-alpha",
       "character-sheet": "0.7.0-alpha",
       "world": "0.0.3-alpha"
-    }
+    },
+    "points": [
+      {
+        "en": "Effects of magic items",
+        "de": "Wirkung magischer Gegenstände"
+      },
+      {
+        "en": "Attunement",
+        "de": "Einstimmung"
+      },
+      {
+        "en": "Quality stages",
+        "de": "Qualitätsstufen"
+      },
+      {
+        "en": "Smiths",
+        "de": "Schmieden"
+      }
+    ],
+    "art": "class-fighter"
   },
   {
     "version": "0.28.0-alpha",
@@ -504,7 +712,18 @@
     },
     "parts": {
       "encounters": "0.6.0-alpha"
-    }
+    },
+    "points": [
+      {
+        "en": "Reactions with class features",
+        "de": "Reaktionen mit Klassenmerkmalen"
+      },
+      {
+        "en": "Movement per turn",
+        "de": "Bewegung pro Zug"
+      }
+    ],
+    "art": "event-combat"
   },
   {
     "version": "0.29.0-alpha",
@@ -520,7 +739,22 @@
       "shops": "0.2.1-alpha",
       "content": "0.4.1-alpha",
       "character-sheet": "0.7.1-alpha"
-    }
+    },
+    "points": [
+      {
+        "en": "The assistant sets up shops",
+        "de": "Der Assistent richtet Läden ein"
+      },
+      {
+        "en": "The assistant drafts homebrew",
+        "de": "Der Assistent entwirft Homebrew"
+      },
+      {
+        "en": "AI tags",
+        "de": "KI-Kennzeichen"
+      }
+    ],
+    "art": "empty-shops"
   },
   {
     "version": "0.30.0-alpha",
@@ -547,6 +781,33 @@
       "accounts": "0.5.0-alpha",
       "shops": "0.2.2-alpha",
       "planning": "0.0.3-alpha"
-    }
+    },
+    "points": [
+      {
+        "en": "Fantasy look",
+        "de": "Fantasy-Gestaltung"
+      },
+      {
+        "en": "Paintings",
+        "de": "Gemälde"
+      },
+      {
+        "en": "Quest boards",
+        "de": "Questtafeln"
+      },
+      {
+        "en": "Whereabouts",
+        "de": "Aufenthaltsorte"
+      },
+      {
+        "en": "New inventory",
+        "de": "Neues Inventar"
+      },
+      {
+        "en": "\"What's new\"",
+        "de": "„Was ist neu“"
+      }
+    ],
+    "art": "auth-tavern"
   }
 ]

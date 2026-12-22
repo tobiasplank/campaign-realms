@@ -44,6 +44,7 @@ const SHARED_WORDS = new Set(
    mb h fa optional reserve in ring original trivial temp bank info codex wiki person planet region register quest browser kg
    chat encounter encounters streams claude desktop
    owner co dm session sessions
+   alpha beta build
    english deutsch`
     .split(/\s+/)
     .filter(Boolean),

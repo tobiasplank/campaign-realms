@@ -6,7 +6,7 @@
 import type { ViteUserConfig } from 'vitest/config';
 import { buildNumbers } from '../scripts/versions/git.ts';
 
-const { app, assistantPackage } = buildNumbers(`${import.meta.dirname}/..`);
+const { app, assistantPackage, minClient } = buildNumbers(`${import.meta.dirname}/..`);
 
 const config: ViteUserConfig = {
   root: import.meta.dirname,
@@ -21,6 +21,7 @@ const config: ViteUserConfig = {
   define: {
     'import.meta.env.DEV': 'false',
     __REALM_VERSION__: JSON.stringify(app),
+    __REALM_MIN_CLIENT__: JSON.stringify(minClient),
     __REALM_ASSISTANT_PACKAGE__: JSON.stringify(assistantPackage),
   },
 };

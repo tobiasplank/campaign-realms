@@ -5,6 +5,7 @@
  * image's audience can see it. Uploads go through /api/assets/upload, which
  * charges the campaign's quota.
  */
+import { apiFetch } from '../api/request';
 import { generateRawAesKey } from '../crypto/aes';
 import { base64ToBytes, bytesToBase64 } from '../crypto/encoding';
 import { decryptPortrait, encryptPortrait } from '../crypto/keyWrap';
@@ -83,7 +84,7 @@ export async function uploadWikiImage(campaignId: string, file: Blob): Promise<W
 }
 
 export async function deleteWikiImage(path: string): Promise<void> {
-  await fetch(`/api/assets/${BUCKET}/${path}`, { method: 'DELETE' }).catch(() => undefined);
+  await apiFetch(`/api/assets/${BUCKET}/${path}`, { method: 'DELETE' }).catch(() => undefined);
 }
 
 const cache = new Map<string, Promise<string | null>>();
@@ -94,7 +95,7 @@ export function loadWikiImageUrl(image: Pick<WikiImage, 'path' | 'key'>): Promis
   if (cached) return cached;
   const loading = (async () => {
     try {
-      const response = await fetch(`/api/assets/${BUCKET}/${image.path}`);
+      const response = await apiFetch(`/api/assets/${BUCKET}/${image.path}`);
       if (!response.ok) return null;
       const encrypted = new Uint8Array(await response.arrayBuffer());
       if (encrypted.length > WIKI_IMAGE_LIMITS.bytes + 64) return null;

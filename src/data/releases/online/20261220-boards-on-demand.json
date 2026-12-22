@@ -1,0 +1,17 @@
+{
+  "audience": "dm",
+  "highlight": false,
+  "area": "quests",
+  "slides": [
+    {
+      "title": {
+        "en": "Notice boards when you want them",
+        "de": "Anschlagbretter, wenn du sie willst"
+      },
+      "body": {
+        "en": "There is no automatic general board any more. Create notice boards yourself, also right while writing a quest, or hand a quest straight to characters or parties. Quests without a board go into the quest bag.",
+        "de": "Es gibt kein automatisches allgemeines Brett mehr. Lege Anschlagbretter selbst an, auch direkt beim Schreiben einer Quest, oder gib eine Quest direkt an Charaktere oder Gruppen. Quests ohne Brett landen im Questbeutel."
+      }
+    }
+  ]
+}

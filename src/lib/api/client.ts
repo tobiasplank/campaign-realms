@@ -4,6 +4,7 @@
  * the area's error with the server's localized text and parses the body with
  * the caller's wire parser, so no client trusts a response with `as`.
  */
+import { apiFetch } from './request';
 import { serverMessageOf } from '../ui/serverMessage';
 import { type Parser, WireError } from './wire';
 import { isObject } from '../validate';
@@ -26,7 +27,7 @@ const errorText = (body: unknown): string | undefined => {
 
 /** Fetches `url` as JSON and returns the body parsed by `parser` */
 export async function fetchWire<T>(url: string, init: RequestInit | undefined, parser: Parser<T>, toError: ErrorFactory, options: WireOptions = {}): Promise<T> {
-  const response = await fetch(url, {
+  const response = await apiFetch(url, {
     ...init,
     // Multipart uploads set their own content type
     headers: { ...(typeof init?.body === 'string' ? { 'Content-Type': 'application/json' } : {}), Accept: 'application/json', ...init?.headers },

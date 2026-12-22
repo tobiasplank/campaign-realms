@@ -24,6 +24,7 @@ export async function enabledSsoProviders(): Promise<SsoProvider[]> {
   const { supabaseUrl, supabaseAnonKey } = getSupabaseConfig();
   let providers: SsoProvider[] = [];
   try {
+    // eslint-disable-next-line no-restricted-syntax -- server code asking the auth service, not our API
     const response = await fetch(`${supabaseUrl}/auth/v1/settings`, { headers: { apikey: supabaseAnonKey }, signal: AbortSignal.timeout(3000) });
     if (response.ok) {
       const settings: unknown = await response.json();

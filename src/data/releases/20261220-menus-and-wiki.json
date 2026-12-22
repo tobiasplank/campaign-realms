@@ -1,16 +1,27 @@
 {
   "audience": "all",
   "highlight": false,
-  "slides": [
+  "area": "codex",
+  "title": {
+    "en": "The codex is now the wiki",
+    "de": "Kodex heißt jetzt Wiki"
+  },
+  "points": [
     {
-      "title": {
-        "en": "The codex is now the wiki",
-        "de": "Aus dem Kodex wird das Wiki"
-      },
-      "body": {
-        "en": "Same places, people and lore, new name. Entries, journal entries, sessions and notice boards now carry a three-dot menu with what you may do with them, such as editing or deleting.",
-        "de": "Dieselben Orte, Personen und Geschichten, neuer Name. Einträge, Journaleinträge, Sessions und Anschlagbretter haben jetzt ein Drei-Punkte-Menü mit allem, was du mit ihnen tun darfst, etwa bearbeiten oder löschen."
-      }
+      "en": "A menu at every entry",
+      "de": "Ein Menü an jedem Eintrag"
+    },
+    {
+      "en": "Also in the journal, at sessions and at notice boards",
+      "de": "Auch im Journal, bei Sessions und an Anschlagbrettern"
     }
-  ]
+  ],
+  "image": {
+    "en": "/releases/20261220-menus-and-wiki/wikimenu-en.webp",
+    "de": "/releases/20261220-menus-and-wiki/wikimenu-de.webp"
+  },
+  "alt": {
+    "en": "List of wiki entries with an open menu: open, edit, delete",
+    "de": "Liste der Wiki-Einträge mit offenem Menü: Öffnen, Bearbeiten, Löschen"
+  }
 }

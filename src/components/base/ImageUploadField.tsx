@@ -8,6 +8,7 @@
  * With `cropUses`, the visible part per use is chosen without changing the
  * file (phase F8); a new upload starts without crops.
  */
+import { apiFetch } from '../../lib/api/request';
 import { useId, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import Icon from './Icon';
 import Button from './Button';
@@ -89,7 +90,7 @@ export default function ImageUploadField({
       formData.append('file', result.full.file);
       formData.append('thumb', result.thumbnail.file);
 
-      const response = await fetch(uploadUrl, { method: 'POST', body: formData });
+      const response = await apiFetch(uploadUrl, { method: 'POST', body: formData });
       const answer = await readAnswer(response);
       const url = answer.text('url');
 

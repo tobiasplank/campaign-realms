@@ -1,16 +1,31 @@
 {
   "audience": "all",
   "highlight": false,
-  "slides": [
+  "area": "character-sheet",
+  "title": {
+    "en": "A calmer character sheet",
+    "de": "Ruhigerer Charakterbogen"
+  },
+  "points": [
     {
-      "title": {
-        "en": "A calmer character sheet",
-        "de": "Ein ruhigerer Charakterbogen"
-      },
-      "body": {
-        "en": "The approval status is now a short line; point at it for who approved it and when. Saving throws read clearly, and proficient ones carry a small gold mark. The theme pattern stays on medallions, capsules, saving throws and equipment slots, while cards and tiles are plain again. Edit, Checkpoints, Duplicate and Delete look alike; Delete turns red only when you point at it.",
-        "de": "Der Freigabestatus ist jetzt eine kurze Zeile; zeig darauf, um zu sehen, wer wann freigegeben hat. Rettungswürfe sind gut lesbar, geübte tragen eine kleine goldene Marke. Das Muster des Farbschemas bleibt auf Medaillons, Kapseln, Rettungswürfen und Ausrüstungsplätzen, Karten und Kacheln sind wieder schlicht. Bearbeiten, Sicherungspunkte, Duplizieren und Löschen sehen gleich aus; Löschen wird erst rot, wenn du darauf zeigst."
-      }
+      "en": "Approval as one short line",
+      "de": "Freigabe als eine kurze Zeile"
+    },
+    {
+      "en": "Proficient saving throws carry a gold mark",
+      "de": "Geübte Rettungswürfe tragen eine goldene Marke"
+    },
+    {
+      "en": "Plain cards and tiles",
+      "de": "Schlichte Karten und Kacheln"
     }
-  ]
+  ],
+  "image": {
+    "en": "/releases/20261220-calmer-sheet/sheet-en.webp",
+    "de": "/releases/20261220-calmer-sheet/sheet-de.webp"
+  },
+  "alt": {
+    "en": "Character sheet with the header, the tabs and the ability checks",
+    "de": "Charakterbogen mit Kopfbereich, Reitern und Attributswürfen"
+  }
 }

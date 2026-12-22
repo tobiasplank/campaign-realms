@@ -1221,7 +1221,7 @@
 @media (max-width: 639px) {
   .realm-notification-panel {
     position: fixed;
-    top: 3.75rem;
+    top: calc(3.75rem + var(--realm-top-inset));
     left: 1rem;
     right: 1rem;
     width: auto;
@@ -1704,6 +1704,49 @@
   box-shadow: 0 0 0 2px var(--realm-border-accent-strong), var(--realm-dropdown-shadow);
 }
 
+/* Bar for outdated pages (src/components/base/OutdatedBar.astro): above the page and its sticky header */
+.realm-outdated {
+  position: sticky;
+  z-index: 51;
+  top: 0;
+  flex-shrink: 0;
+  background-color: var(--realm-bg-canvas);
+}
+
+.realm-outdated__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.625rem 1rem;
+  border-bottom: 1px solid var(--realm-status-warning-border);
+  background-color: var(--realm-status-warning-bg);
+  color: var(--realm-status-warning-text);
+}
+
+.realm-outdated__bar[hidden] {
+  display: none;
+}
+
+.realm-outdated__icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  font-size: 1.25rem;
+}
+
+.realm-outdated__text {
+  flex: 1 1 16rem;
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.realm-outdated__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 /* Toasts (src/components/base/Toaster.astro, showToast in src/lib/ui/toast.ts) */
 .realm-toaster {
   position: fixed;
@@ -2163,6 +2206,11 @@
   background-color: var(--realm-bg-sunken);
 }
 
+/* Screenshots say most at their top */
+.realm-whats-new__media > img {
+  object-position: top;
+}
+
 .realm-whats-new__media picture,
 .realm-whats-new__media img {
   display: block;
@@ -2184,6 +2232,114 @@
 
 .realm-whats-new__media[data-fit="contain"] img {
   object-fit: contain;
+}
+
+/* Release notes on the versions page and in the admin console (NoteCard.tsx) */
+.realm-note-media {
+  display: block;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 1px solid var(--realm-border-subtle);
+  border-radius: 0.5rem;
+  background-color: var(--realm-bg-sunken);
+}
+
+.realm-note-media picture,
+.realm-note-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+article > .realm-note-media {
+  border-width: 0 0 1px;
+  border-radius: 0;
+}
+
+.realm-note-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  gap: 1rem;
+}
+
+.realm-note-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+  align-items: start;
+  gap: 0.75rem 1.5rem;
+}
+
+.realm-note-row > summary {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.realm-note-row > summary::-webkit-details-marker {
+  display: none;
+}
+
+.realm-note-row > summary > .realm-note-media {
+  flex: none;
+  width: min(9rem, 40%);
+}
+
+/* Open, the large picture below replaces the small one */
+.realm-note-row[open] > summary > .realm-note-media {
+  display: none;
+}
+
+.realm-note-row > summary:hover {
+  background-color: var(--realm-bg-card-hover);
+}
+
+.realm-note-row > summary:focus-visible {
+  outline: none;
+  box-shadow: var(--realm-focus-ring);
+}
+
+/* Editor of the release notes: list, form and preview side by side; on narrow screens one after the other */
+.realm-note-editor,
+.realm-note-form {
+  display: grid;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (min-width: 64rem) {
+  .realm-note-editor[data-open] {
+    grid-template-columns: 18rem minmax(0, 1fr);
+  }
+
+  .realm-note-form {
+    grid-template-columns: minmax(0, 1fr) 17rem;
+  }
+
+  .realm-note-form .realm-note-back {
+    display: none;
+  }
+}
+
+@media (max-width: 63.99rem) {
+  .realm-note-editor[data-open] > nav {
+    display: none;
+  }
+}
+
+.realm-version-old {
+  display: grid;
+  gap: 1.25rem;
+}
+
+@media (min-width: 40rem) {
+  .realm-version-old {
+    grid-template-columns: 15rem minmax(0, 1fr);
+    align-items: start;
+  }
 }
 
 /* Presence badge of UserAvatar (top right): online a green disc, offline a
@@ -4548,8 +4704,8 @@ textarea.realm-input {
   /* The preview follows long steps. */
   .realm-wizard__aside-inner {
     position: sticky;
-    top: 5.5rem;
-    max-height: calc(100vh - 7rem);
+    top: calc(5.5rem + var(--realm-top-inset));
+    max-height: calc(100vh - 7rem - var(--realm-top-inset));
     overflow-y: auto;
   }
 }
@@ -5105,7 +5261,7 @@ textarea.realm-input {
 .realm-checkpoint-island {
   position: sticky;
   /* Below the sticky app navbar */
-  top: 4.75rem;
+  top: calc(4.75rem + var(--realm-top-inset));
   z-index: 20;
   display: flex;
   flex-wrap: wrap;
@@ -5281,6 +5437,8 @@ textarea.realm-input {
 :root {
   /* Room the floating phone navigation takes at the bottom (campaign pages raise it) */
   --realm-bottom-inset: 0px;
+  /* Height of the bar for outdated pages while it shows (OutdatedBar.astro) */
+  --realm-top-inset: 0px;
   --realm-side-friend: var(--realm-border-accent);
   --realm-side-foe: var(--realm-status-danger-border);
   --realm-side-neutral: var(--realm-border-default);

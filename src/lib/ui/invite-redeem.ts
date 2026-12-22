@@ -3,6 +3,7 @@
  * The form carries its i18n error strings in data-i18n and the code in an
  * input named "code". On success the browser opens the campaign.
  */
+import { apiFetch } from '../api/request';
 import { hideAlert, showAlert } from './alert';
 import { setButtonBusy } from './button';
 import { readAnswer } from '../api/client';
@@ -32,7 +33,7 @@ export function setupInviteRedeemForm(form: HTMLFormElement | null, alertId: str
 
     const code = new FormData(form).get('code')?.toString() ?? '';
     try {
-      const res = await fetch('/api/invites/redeem', {
+      const res = await apiFetch('/api/invites/redeem', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code }),

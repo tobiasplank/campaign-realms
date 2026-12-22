@@ -1,50 +1,131 @@
 /**
- * Release notes (phase 7): parser, seen rules, dialog order, and every
- * shipped note file.
+ * Release notes (plans 20261219_plan_ui_feedback_round.md, phase 7, and
+ * 20261221_plan_next_stage/01_versioning.md, phase 3): parsers, seen rules,
+ * dialog order, and every shipped note file.
  */
 import { describe, expect, it } from 'vitest';
-import { INVALID_RELEASE_FILES, RELEASE_NOTES, noteIdOf } from '../catalog';
-import { DIALOG_SLIDES_MAX, SEEN_MAX, markSeen, parseReleaseNote, readSeenReleases, readerSees, releaseDialog, unseenNotes, type ReleaseNote } from '../notes';
+import { INVALID_RELEASE_FILES, noteIdOf, ONLINE_NOTES, RELEASE_PROPOSALS } from '../catalog';
+import {
+  DIALOG_SLIDES_MAX,
+  imageFor,
+  imagePathsOf,
+  markSeen,
+  newNoteId,
+  noteOf,
+  parseNoteContent,
+  parseOnlineNote,
+  publishedNotes,
+  readerSees,
+  readSeenReleases,
+  releaseDialog,
+  SEEN_MAX,
+  unseenNotes,
+  type ReleaseNote,
+} from '../notes';
 
 const text = (en: string, de = `${en} (de)`) => ({ en, de });
-const slide = (title: string) => ({ title: text(title), body: text(`${title} body`) });
-const raw = (overrides: Record<string, unknown> = {}) => ({ audience: 'all', highlight: false, slides: [slide('One')], ...overrides });
+const raw = (overrides: Record<string, unknown> = {}) => ({
+  version: '0.31.0-alpha',
+  audience: 'all',
+  highlight: false,
+  area: 'quests',
+  title: text('Quests'),
+  points: [text('One')],
+  art: 'banner-forest',
+  ...overrides,
+});
+const withImage = (image: unknown, more: Record<string, unknown> = { alt: text('A map') }) => {
+  const { art: _art, ...rest } = raw();
+  return { ...rest, image, ...more };
+};
+const UPLOAD = '/api/assets/release-images/20261222-a/0193.webp';
 
 const note = (id: string, options: Partial<Pick<ReleaseNote, 'audience' | 'highlight'>> & { slides?: number } = {}): ReleaseNote => ({
   id,
+  version: null,
+  area: 'quests',
   audience: options.audience ?? 'all',
   highlight: options.highlight ?? false,
-  slides: Array.from({ length: options.slides ?? 1 }, (_, i) => ({ title: text(`${id} ${i}`), body: text('body') })),
+  slides: Array.from({ length: options.slides ?? 1 }, (_, i) => ({ title: text(`${id} ${i}`), points: [text('point')] })),
 });
 
-describe('parseReleaseNote', () => {
-  it('accepts a note with art and one with a picture and its description', () => {
-    expect(parseReleaseNote('20261220-one', raw({ slides: [{ ...slide('A'), art: 'banner-forest' }] }))?.slides[0].art).toBe('banner-forest');
-    const withImage = parseReleaseNote('20261220-two', raw({ slides: [{ ...slide('B'), image: '/releases/20261220-two/shot.webp', alt: text('A map') }] }));
-    expect(withImage?.slides[0]).toMatchObject({ image: '/releases/20261220-two/shot.webp', alt: { en: 'A map' } });
+describe('parseNoteContent', () => {
+  it('accepts a note with a painting and one with screenshots', () => {
+    expect(parseNoteContent(raw())).toMatchObject({ art: 'banner-forest', version: '0.31.0-alpha' });
+    expect(parseNoteContent(withImage({ de: UPLOAD, en: '/releases/20261222-a/shot-en.webp' }))?.image?.de).toBe(UPLOAD);
+    expect(parseNoteContent(raw({ version: undefined }))?.version).toBeNull();
   });
 
-  it('rejects bad ids, unknown keys, missing languages and wrong values', () => {
-    expect(parseReleaseNote('2026-12-20-one', raw())).toBeNull();
-    expect(parseReleaseNote('20261220-One', raw())).toBeNull();
-    expect(parseReleaseNote('20261220-one', raw({ extra: 1 }))).toBeNull();
-    expect(parseReleaseNote('20261220-one', raw({ audience: 'admin' }))).toBeNull();
-    expect(parseReleaseNote('20261220-one', raw({ highlight: 'yes' }))).toBeNull();
-    expect(parseReleaseNote('20261220-one', raw({ slides: [] }))).toBeNull();
-    expect(parseReleaseNote('20261220-one', raw({ slides: Array.from({ length: 5 }, () => slide('X')) }))).toBeNull();
-    expect(parseReleaseNote('20261220-one', raw({ slides: [{ title: { en: 'Only English' }, body: text('b') }] }))).toBeNull();
-    expect(parseReleaseNote('20261220-one', raw({ slides: [{ ...slide('A'), color: 'red' }] }))).toBeNull();
-    expect(parseReleaseNote('20261220-one', raw({ slides: [{ ...slide('A'), art: 'no-such-art' }] }))).toBeNull();
-    expect(parseReleaseNote('20261220-one', raw({ slides: [{ title: text('x'.repeat(81)), body: text('b') }] }))).toBeNull();
+  it('rejects unknown keys and values, gaps and texts that are too long', () => {
+    for (const wrong of [
+      { extra: 1 },
+      { audience: 'admin' },
+      { highlight: 'yes' },
+      { area: 'realtime' },
+      { version: '1' },
+      { title: { en: 'Only English' } },
+      { title: text('') },
+      { title: text('x'.repeat(81)) },
+      { points: [] },
+      { points: [text('')] },
+      { points: [text('x'.repeat(141))] },
+      { points: Array.from({ length: 5 }, () => text('x')) },
+      { art: 'no-such-art' },
+      { art: undefined },
+    ]) {
+      expect(parseNoteContent(raw(wrong)), JSON.stringify(wrong)).toBeNull();
+    }
   });
 
-  it('rejects pictures from elsewhere, without a description, or beside art', () => {
-    const image = (src: string, extra: Record<string, unknown> = { alt: text('A map') }) => raw({ slides: [{ ...slide('A'), image: src, ...extra }] });
-    expect(parseReleaseNote('20261220-one', image('https://example.test/shot.webp'))).toBeNull();
-    expect(parseReleaseNote('20261220-one', image('/releases/../secret.webp'))).toBeNull();
-    expect(parseReleaseNote('20261220-one', image('/releases/one/shot.webp', {}))).toBeNull();
-    expect(parseReleaseNote('20261220-one', image('/releases/one/shot.webp', { alt: text('A map'), art: 'banner-forest' }))).toBeNull();
-    expect(parseReleaseNote('20261220-one', raw({ slides: [{ ...slide('A'), alt: text('No picture') }] }))).toBeNull();
+  it('rejects pictures from elsewhere, without a description, or beside a painting', () => {
+    expect(parseNoteContent(withImage({ en: 'https://example.test/shot.webp' }))).toBeNull();
+    expect(parseNoteContent(withImage({ en: '/releases/../secret.webp' }))).toBeNull();
+    expect(parseNoteContent(withImage({ en: '/api/assets/campaign-covers/a/b.webp' }))).toBeNull();
+    expect(parseNoteContent(withImage({}))).toBeNull();
+    expect(parseNoteContent(withImage({ en: UPLOAD }, {}))).toBeNull();
+    expect(parseNoteContent(raw({ image: { en: UPLOAD }, alt: text('A map') }))).toBeNull();
+    expect(parseNoteContent(raw({ alt: text('No picture') }))).toBeNull();
+  });
+
+  it('lets a draft have gaps, but nothing unknown', () => {
+    const { art: _art, ...empty } = raw({ title: text('', ''), points: [text('', '')] });
+    expect(parseNoteContent(empty)).toBeNull();
+    expect(parseNoteContent(empty, { draft: true })).toMatchObject({ title: { en: '', de: '' } });
+    expect(parseNoteContent({ ...empty, points: [] }, { draft: true })?.points).toEqual([]);
+    expect(parseNoteContent({ ...empty, extra: 1 }, { draft: true })).toBeNull();
+    expect(parseNoteContent({ ...empty, title: text('x'.repeat(81)) }, { draft: true })).toBeNull();
+  });
+});
+
+describe('notes from before the admin console', () => {
+  const online = (slide: Record<string, unknown> = {}) => ({ audience: 'all', highlight: false, area: 'quests', slides: [{ title: text('Old'), body: text('Long'), ...slide }] });
+
+  it('keep their longer text', () => {
+    expect(parseOnlineNote('20261220-one', online({ art: 'banner-forest' }), '0.30.0-alpha')).toMatchObject({ version: '0.30.0-alpha', slides: [{ points: [], art: 'banner-forest' }] });
+    expect(parseOnlineNote('2026-12-20-one', online(), '0.30.0-alpha')).toBeNull();
+    expect(parseOnlineNote('20261220-one', online({ color: 'red' }), '0.30.0-alpha')).toBeNull();
+    expect(parseOnlineNote('20261220-one', { ...online(), slides: [] }, '0.30.0-alpha')).toBeNull();
+  });
+
+  it('give way to a published note with the same id', () => {
+    const content = parseNoteContent(raw());
+    const published = content ? [noteOf('20261220-b', content)] : [];
+    const shown = publishedNotes([note('20261220-a'), note('20261220-b')], published);
+    expect(shown.map(({ id, version }) => [id, version])).toEqual([['20261220-b', '0.31.0-alpha'], ['20261220-a', null]]);
+  });
+});
+
+describe('ids and pictures', () => {
+  it('build a free id from the day and the title', () => {
+    expect(newNoteId('Schöne Quests, am Brett!', '2026-12-22', [])).toBe('20261222-schone-quests-am-brett');
+    expect(newNoteId('Quests', '2026-12-22', ['20261222-quests', '20261222-quests-2'])).toBe('20261222-quests-3');
+    expect(newNoteId('...', '2026-12-22', [])).toBeNull();
+  });
+
+  it('show the other language when a screenshot is missing and name only uploaded files', () => {
+    expect(imageFor({ de: UPLOAD }, 'en')).toBe(UPLOAD);
+    expect(imageFor(undefined, 'en')).toBeUndefined();
+    expect(imagePathsOf({ image: { de: UPLOAD, en: '/releases/20261222-a/shot.webp' } })).toEqual(['20261222-a/0193.webp']);
   });
 });
 
@@ -98,7 +179,13 @@ describe('releaseDialog', () => {
 describe('shipped note files', () => {
   it('all parse', () => {
     expect(INVALID_RELEASE_FILES).toEqual([]);
-    expect(RELEASE_NOTES.length).toBeGreaterThan(0);
+    expect(ONLINE_NOTES.size).toBeGreaterThan(0);
+  });
+
+  it('bring the screenshots they name', () => {
+    const files = Object.keys(import.meta.glob('/public/releases/*/*')).map((path) => path.replace('/public', ''));
+    const named = [...RELEASE_PROPOSALS.values()].flatMap(({ image }) => Object.values(image ?? {}));
+    expect(named.filter((path) => !files.includes(path))).toEqual([]);
   });
 
   it('turns a file path into its id', () => {

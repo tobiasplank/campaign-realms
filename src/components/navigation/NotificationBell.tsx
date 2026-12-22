@@ -6,6 +6,7 @@
  * single entries or clear all (plan 20261220, phase 7): the entries hide at
  * once and are deleted when the undo toast leaves without "Undo".
  */
+import { apiFetch } from '../../lib/api/request';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Icon from '../base/Icon';
 import { useRealtime } from '../../lib/realtime/useRealtime';
@@ -83,7 +84,7 @@ export default function NotificationBell({ labels, locale }: Props) {
       items: current.items.map((item) => (!ids || ids.has(item.id) ? { ...item, read: true } : item)),
       unread: ids ? Math.max(0, current.unread - current.items.filter((item) => ids.has(item.id) && !item.read).length) : 0,
     }));
-    await fetch('/api/notifications', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => undefined);
+    await apiFetch('/api/notifications', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => undefined);
   };
 
   /** Deletes a pending removal once; `keepalive` lets it finish while the page unloads */
@@ -92,7 +93,7 @@ export default function NotificationBell({ labels, locale }: Props) {
       if (!pending.current.includes(entry)) return;
       pending.current = pending.current.filter((other) => other !== entry);
       try {
-        const response = await fetch('/api/notifications', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(entry.body), keepalive });
+        const response = await apiFetch('/api/notifications', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(entry.body), keepalive });
         if (!response.ok) throw new Error(String(response.status));
       } catch (err) {
         if (keepalive) return;

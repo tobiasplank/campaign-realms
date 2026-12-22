@@ -1,16 +1,27 @@
 {
   "audience": "dm",
   "highlight": false,
-  "slides": [
+  "area": "world",
+  "title": {
+    "en": "Whereabouts in one place",
+    "de": "Aufenthaltsorte an einer Stelle"
+  },
+  "points": [
     {
-      "title": {
-        "en": "Whereabouts live in the world now",
-        "de": "Aufenthaltsorte wohnen jetzt in der Welt"
-      },
-      "body": {
-        "en": "Where parties and characters are staying is set on the world page in the new tab \"Whereabouts\", or right in the session cockpit with \"Set whereabouts\", without leaving the page. Notice boards and shops follow the places as before. The quest overview no longer shows where everyone is staying.",
-        "de": "Wo sich Gruppen und Charaktere aufhalten, legst du jetzt auf der Weltseite im neuen Reiter „Aufenthaltsorte“ fest, oder direkt im Session-Cockpit mit „Aufenthaltsorte setzen“, ohne die Seite zu verlassen. Anschlagbretter und Läden folgen den Orten wie bisher. Die Questübersicht zeigt nicht mehr, wo sich alle aufhalten."
-      }
+      "en": "Set them on the world page or in the cockpit",
+      "de": "Auf der Weltseite oder im Cockpit festlegen"
+    },
+    {
+      "en": "Notice boards and shops follow",
+      "de": "Anschlagbretter und Läden folgen"
     }
-  ]
+  ],
+  "image": {
+    "en": "/releases/20261220-whereabouts/whereabouts-en.webp",
+    "de": "/releases/20261220-whereabouts/whereabouts-de.webp"
+  },
+  "alt": {
+    "en": "Whereabouts of a party with a place field and its members",
+    "de": "Aufenthaltsorte einer Gruppe mit Ortsfeld und ihren Mitgliedern"
+  }
 }

@@ -10,6 +10,7 @@
  *   with campaign and sender, so neither the server nor another member can
  *   move it.
  */
+import { apiFetch } from '../api/request';
 import { decryptCampaignMessage, encryptCampaignMessage } from '../crypto/campaignCrypto';
 import { base64ToBytes, bytesToBase64, utf8ToBytes } from '../crypto/encoding';
 import type { Identity } from '../crypto/identity';
@@ -141,7 +142,7 @@ export async function loadAdvancementRequests(campaignId: string, keys: Campaign
 export async function notifyAdvancement(campaignId: string, kind: 'xp_awarded' | 'level_granted', characterIds: readonly string[]): Promise<void> {
   if (characterIds.length === 0) return;
   try {
-    const response = await fetch(`/api/campaigns/${campaignId}/advancement-notify`, {
+    const response = await apiFetch(`/api/campaigns/${campaignId}/advancement-notify`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ kind, characterIds: [...new Set(characterIds)] }),

@@ -6,6 +6,7 @@
  * (`reconcileQuests` for loaded quests), which `AudienceAutomat` runs on the
  * campaign pages of DM roles next to the wiki's.
  */
+import { apiFetch } from '../api/request';
 import type { Identity } from '../crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../campaign/keys';
 import { campaignPath } from '../campaign/invites';
@@ -230,7 +231,7 @@ export async function saveQuest(input: SaveQuestInput, recipients: QuestRecipien
 async function logQuestStatus(campaignId: string, questId: string, status: NonNullable<ReturnType<typeof questLogStatus>>): Promise<void> {
   // The quest is saved; a missing log entry is not worth failing for
   try {
-    const response = await fetch(`/api/campaigns/${campaignId}/quest-status`, {
+    const response = await apiFetch(`/api/campaigns/${campaignId}/quest-status`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ questId, status }),

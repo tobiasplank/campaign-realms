@@ -61,6 +61,7 @@ const allowed = hasRecentRecovery(data?.claims?.amr);
 <div id="reset-texts" data-messages={pageTexts} hidden></div>
 
 <script>
+    import { apiFetch } from '../../lib/api/request';
   import { pageMessages } from '../../lib/ui/pageMessages';
   import { readAnswer } from '../../lib/api/client';
 
@@ -87,7 +88,7 @@ const allowed = hasRecentRecovery(data?.claims?.amr);
     if (password.length < 8) return showError('passwordMinLengthError');
     if (submitBtn) submitBtn.disabled = true;
     try {
-      const response = await fetch('/api/auth/reset', {
+      const response = await apiFetch('/api/auth/reset', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password, confirmPassword }),

@@ -5,6 +5,8 @@
  * - plain: text only, for centered layouts such as the auth pages
  */
 import { SRD_LICENSE_HREF } from '../content/SrdNotice';
+import { ownVersion } from '../../lib/versions/current';
+import { versionLabel } from '../../lib/versions/display';
 const { t } = Astro.locals;
 
 interface Props {
@@ -27,5 +29,6 @@ const { variant = 'bar', class: className } = Astro.props;
     <a href="/privacy">{t('footer.privacy')}</a>
     <a href={SRD_LICENSE_HREF}>{t('footer.srdLicense')}</a>
   </nav>
+  <p>{t('footer.version', { brand: t('nav.brand'), version: versionLabel(ownVersion(), t) })}</p>
   <p>{t('footer.copyright', { year: new Date().getFullYear(), brand: t('nav.brand') })}</p>
 </footer>

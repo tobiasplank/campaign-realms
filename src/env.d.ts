@@ -8,6 +8,14 @@ type Database = import('./types/database.types').Database;
 declare const __REALM_BUILD__: string;
 /** Version of the application baked in the same way; read it through `ownVersion()` */
 declare const __REALM_VERSION__: string;
+/** Oldest version whose pages may still write, baked in the same way; read it through `serverVersions()` */
+declare const __REALM_MIN_CLIENT__: string | null;
+/** Versions of the parts, baked in the same way; read them through `partVersions()` */
+declare const __REALM_PARTS__: Partial<Record<import('./lib/versions/parts').PartId, string>>;
+/** Versions since src/data/version-history.json ends, baked in the same way; read them through `builtReleases()` */
+declare const __REALM_RELEASES__: import('./lib/versions/current').BuiltRelease[];
+/** Newest migration of this build, baked in the same way; read it through `buildMigration()` */
+declare const __REALM_MIGRATION__: string | null;
 /** Number of the assistant's package, baked in by mcp/vite.config.ts only */
 declare const __REALM_ASSISTANT_PACKAGE__: string;
 
@@ -30,8 +38,8 @@ declare namespace App {
       hasIdentity?: boolean;
       /** Appearance and language stored in the account (src/lib/preferences.ts) */
       preferences: import('./lib/preferences').UserPreferences;
-      /** Release notes ("What's new") the account hasn't seen yet, before the role filter (src/lib/releases/notes.ts) */
-      unseenReleases: number;
+      /** Ids of the release notes ("What's new") the account hasn't seen yet, before the role filter (src/lib/releases/notes.ts) */
+      unseenReleases: string[];
     } | null;
     supabase: SupabaseClient<Database>;
   }

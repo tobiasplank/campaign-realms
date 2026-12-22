@@ -283,6 +283,7 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
 </div>
 
 <script>
+    import { apiFetch } from '../../lib/api/request';
   import {
     APPEARANCE_COOKIE_MAX_AGE,
     APPEARANCE_FIELDS,
@@ -329,7 +330,7 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
       const language = parseLocaleSetting(value);
       if (!language) return;
       try {
-        const response = await fetch('/api/user/language', {
+        const response = await apiFetch('/api/user/language', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ language }),
@@ -348,7 +349,7 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
       window.clearTimeout(syncTimer);
       syncTimer = window.setTimeout(async () => {
         try {
-          const response = await fetch('/api/user/appearance', {
+          const response = await apiFetch('/api/user/appearance', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(state),

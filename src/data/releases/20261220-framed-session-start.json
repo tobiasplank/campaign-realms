@@ -1,16 +1,27 @@
 {
   "audience": "dm",
   "highlight": false,
-  "slides": [
+  "area": "dashboard",
+  "title": {
+    "en": "Session start in a frame",
+    "de": "Sessionstart im Zierrahmen"
+  },
+  "points": [
     {
-      "title": {
-        "en": "Session start in a frame",
-        "de": "Sessionstart im Zierrahmen"
-      },
-      "body": {
-        "en": "Starting a session and inviting players now open in the ornamented frame you chose in the appearance settings. The session start begins with \"Until a time\", already set to a sensible end.",
-        "de": "Der Sessionstart und die Einladung von Spielenden öffnen sich jetzt im Zierrahmen, den du in den Darstellungs-Einstellungen gewählt hast. Der Sessionstart beginnt mit „Bis Uhrzeit“, schon auf ein sinnvolles Ende gestellt."
-      }
+      "en": "The end time is already set sensibly",
+      "de": "Die Endzeit ist schon sinnvoll eingestellt"
+    },
+    {
+      "en": "Invitations open in the frame too",
+      "de": "Auch Einladungen öffnen sich im Rahmen"
     }
-  ]
+  ],
+  "image": {
+    "en": "/releases/20261220-framed-session-start/session-en.webp",
+    "de": "/releases/20261220-framed-session-start/session-de.webp"
+  },
+  "alt": {
+    "en": "Dialog for starting a session in an ornamented frame",
+    "de": "Dialog zum Starten einer Session im Zierrahmen"
+  }
 }

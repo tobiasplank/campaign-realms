@@ -71,6 +71,7 @@ const pageTexts = messagesAttribute({ ...dictionary.errors, sent: dictionary.for
 <div id="forgot-texts" data-messages={pageTexts} hidden></div>
 
 <script>
+    import { apiFetch } from '../../lib/api/request';
   import { pageMessages } from '../../lib/ui/pageMessages';
   import { readAnswer } from '../../lib/api/client';
   import type { ChoiceChangeDetail } from '../../lib/ui/choice-group';
@@ -103,7 +104,7 @@ const pageTexts = messagesAttribute({ ...dictionary.errors, sent: dictionary.for
     if (submitBtn) submitBtn.disabled = true;
     const email = new FormData(form).get('email')?.toString() ?? '';
     try {
-      const response = await fetch('/api/auth/forgot', {
+      const response = await apiFetch('/api/auth/forgot', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email }),

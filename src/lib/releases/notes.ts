@@ -1,94 +1,200 @@
 /**
- * Release notes ("What's new", plan 20261219_plan_ui_feedback_round.md,
- * phase 7): the strict parser for the hand-kept note files in
- * src/data/releases/ and the pure rules for which notes a member sees.
+ * Release notes ("What's new" and the versions page; plans
+ * 20261219_plan_ui_feedback_round.md, phase 7, and
+ * 20261221_plan_next_stage/01_versioning.md, phase 3): the strict parsers and
+ * the pure rules for which notes a member sees.
  *
- * A note is one file per user-visible change, named `<YYYYMMDD>-<slug>.json`
- * and written in the pull request that builds the change (approach B), so a
- * deployment ships its notes with the code and no build step has to collect
- * them. Which notes an account has seen lives in its auth metadata
+ * A note is a title, up to four short points and a picture, named
+ * `<YYYYMMDD>-<slug>`. The build brings proposals (src/data/releases/); a
+ * platform admin checks, changes and publishes them in the admin console, and
+ * only published notes reach members (table `release_notes`). The notes that
+ * were online before that (src/data/releases/online/) keep their longer texts
+ * until an admin publishes a note with the same id.
+ *
+ * Which notes an account has seen lives in its auth metadata
  * (`releases.seen`), so every device follows it.
  */
 import { isArtId, type ArtId } from '../art';
 import { isObject, isOneOf, isText, objectWith } from '../validate';
+import { parseVersion } from '../versions/version';
+import { RELEASE_AREAS, type ReleaseArea } from './areas';
 import type { Locale } from '../../i18n';
 
 export const RELEASE_AUDIENCES = ['all', 'dm', 'player'] as const;
 export type ReleaseAudience = (typeof RELEASE_AUDIENCES)[number];
 
-/** File name without `.json`: the date the change was merged, then a slug */
+/** The date the change was merged, then a slug */
 export const RELEASE_ID = /^(\d{8})-[a-z0-9]+(?:-[a-z0-9]+)*$/;
-/** Screenshots and pictures of a note live beside the public files */
-const RELEASE_IMAGE = /^\/releases\/[a-z0-9-]+\/[a-z0-9-]+\.(?:webp|avif|png|jpg)$/;
+export const RELEASE_ID_MAX = 80;
+export const isReleaseId = (value: unknown): value is string => typeof value === 'string' && value.length <= RELEASE_ID_MAX && RELEASE_ID.test(value);
+/** Screenshots a proposal brings live beside the public files, uploaded ones in the bucket `release-images` */
+const RELEASE_IMAGE = /^(?:\/releases|\/api\/assets\/release-images)\/[a-z0-9-]+\/[a-z0-9-]+\.(?:webp|jpg)$/;
 
 export const SLIDES_PER_NOTE_MAX = 4;
+export const POINTS_MAX = 4;
 /** Slides the dialog shows at once; further notes are listed by title */
 export const DIALOG_SLIDES_MAX = 6;
 /** Notes the account remembers as seen; older notes count as seen */
 export const SEEN_MAX = 60;
-const TITLE_MAX = 80;
+export const TITLE_MAX = 80;
+export const POINT_MAX = 140;
+export const ALT_MAX = 160;
 const BODY_MAX = 600;
 
 export type LocalizedText = Record<Locale, string>;
+/** A screenshot per language; a missing one falls back to the other */
+export type LocalizedImage = Partial<Record<Locale, string>>;
 
 export interface ReleaseSlide {
   title: LocalizedText;
-  body: LocalizedText;
-  /** A default artwork (public/art) or a picture under /releases/ */
+  /** Short points, never running text */
+  points: LocalizedText[];
+  /** Only notes from before the admin console wrote them */
+  body?: LocalizedText;
+  /** A default artwork (public/art) or a screenshot */
   art?: ArtId;
-  image?: string;
-  /** Required for `image`: what the picture shows */
+  image?: LocalizedImage;
+  /** Goes with `image`: what the screenshot shows */
   alt?: LocalizedText;
 }
 
 export interface ReleaseNote {
   id: string;
+  /** Version of the application that brought the change; null when nobody named it */
+  version: string | null;
   audience: ReleaseAudience;
-  /** Highlights come first when several notes wait */
+  /** Highlights come first and get the large card */
   highlight: boolean;
+  area: ReleaseArea;
   slides: ReleaseSlide[];
 }
 
-function parseText(value: unknown, max: number): LocalizedText | null {
+/** What the admin console edits: one note with one picture */
+export interface NoteContent {
+  version: string | null;
+  audience: ReleaseAudience;
+  highlight: boolean;
+  area: ReleaseArea;
+  title: LocalizedText;
+  points: LocalizedText[];
+  art?: ArtId;
+  image?: LocalizedImage;
+  alt?: LocalizedText;
+}
+
+/** Drafts may have gaps; published notes and proposals have both languages */
+function parseText(value: unknown, max: number, complete = true): LocalizedText | null {
   const fields = objectWith(value, ['en', 'de']);
-  if (!fields || !isText(fields.en, max) || !isText(fields.de, max)) return null;
-  return { en: fields.en.trim(), de: fields.de.trim() };
-}
-
-function parseSlide(value: unknown): ReleaseSlide | null {
-  const fields = objectWith(value, ['title', 'body', 'art', 'image', 'alt']);
   if (!fields) return null;
-  const title = parseText(fields.title, TITLE_MAX);
-  const body = parseText(fields.body, BODY_MAX);
-  if (!title || !body) return null;
-  const slide: ReleaseSlide = { title, body };
-  if ('art' in fields) {
-    if (!isArtId(fields.art)) return null;
-    slide.art = fields.art;
-  }
-  if ('image' in fields) {
-    if (slide.art || typeof fields.image !== 'string' || !RELEASE_IMAGE.test(fields.image)) return null;
-    const alt = parseText(fields.alt, TITLE_MAX * 2);
-    if (!alt) return null;
-    slide.image = fields.image;
-    slide.alt = alt;
-  } else if ('alt' in fields) return null;
-  return slide;
+  const read = (text: unknown): string | null => (complete ? (isText(text, max) ? text.trim() : null) : typeof text === 'string' && text.length <= max ? text.trim() : null);
+  const en = read(fields.en);
+  const de = read(fields.de);
+  return en === null || de === null ? null : { en, de };
 }
 
-/** One note file, or null on anything unexpected */
-export function parseReleaseNote(id: string, value: unknown): ReleaseNote | null {
-  if (!RELEASE_ID.test(id)) return null;
-  const fields = objectWith(value, ['audience', 'highlight', 'slides']);
-  if (!fields || !isOneOf(RELEASE_AUDIENCES, fields.audience) || typeof fields.highlight !== 'boolean') return null;
-  if (!Array.isArray(fields.slides) || fields.slides.length < 1 || fields.slides.length > SLIDES_PER_NOTE_MAX) return null;
-  const slides: ReleaseSlide[] = [];
-  for (const raw of fields.slides) {
-    const slide = parseSlide(raw);
-    if (!slide) return null;
-    slides.push(slide);
+function parseImage(value: unknown): LocalizedImage | null {
+  const fields = objectWith(value, ['en', 'de']);
+  if (!fields || Object.keys(fields).length === 0) return null;
+  const image: LocalizedImage = {};
+  for (const locale of ['en', 'de'] as const) {
+    if (!(locale in fields)) continue;
+    const path = fields[locale];
+    if (typeof path !== 'string' || !RELEASE_IMAGE.test(path)) return null;
+    image[locale] = path;
   }
-  return { id, audience: fields.audience, highlight: fields.highlight, slides };
+  return image;
+}
+
+type Picture = Pick<ReleaseSlide, 'art' | 'image' | 'alt'>;
+
+/** Artwork alone, or a screenshot with its description; an empty object without a picture */
+function parsePicture(fields: Record<string, unknown>, complete = true): Picture | null {
+  if ('art' in fields) return isArtId(fields.art) && !('image' in fields) && !('alt' in fields) ? { art: fields.art } : null;
+  if (!('image' in fields)) return 'alt' in fields ? null : {};
+  const image = parseImage(fields.image);
+  const alt = parseText(fields.alt, ALT_MAX, complete);
+  return image && alt ? { image, alt } : null;
+}
+
+/**
+ * The content of a note, or null on anything unexpected. `draft` accepts
+ * empty texts and a missing picture; everything else needs both languages, a
+ * point and a picture.
+ */
+export function parseNoteContent(value: unknown, { draft = false } = {}): NoteContent | null {
+  const fields = objectWith(value, ['version', 'audience', 'highlight', 'area', 'title', 'points', 'art', 'image', 'alt']);
+  if (!fields || !isOneOf(RELEASE_AUDIENCES, fields.audience) || !isOneOf(RELEASE_AREAS, fields.area) || typeof fields.highlight !== 'boolean') return null;
+  const version = fields.version ?? null;
+  if (version !== null && (typeof version !== 'string' || !parseVersion(version))) return null;
+  const title = parseText(fields.title, TITLE_MAX, !draft);
+  if (!title || !Array.isArray(fields.points) || fields.points.length > POINTS_MAX || (!draft && fields.points.length === 0)) return null;
+  const points = fields.points.map((point) => parseText(point, POINT_MAX, !draft));
+  if (!points.every((point) => point !== null)) return null;
+  const picture = parsePicture(fields, !draft);
+  if (!picture || (!draft && !picture.art && !picture.image)) return null;
+  return { version, audience: fields.audience, highlight: fields.highlight, area: fields.area, title, points, ...picture };
+}
+
+export function noteOf(id: string, { version, audience, highlight, area, ...slide }: NoteContent): ReleaseNote {
+  return { id, version, audience, highlight, area, slides: [slide] };
+}
+
+function parseOnlineSlide(value: unknown): ReleaseSlide | null {
+  const fields = objectWith(value, ['title', 'body', 'art']);
+  const title = parseText(fields?.title, TITLE_MAX);
+  const body = parseText(fields?.body, BODY_MAX);
+  const picture = fields && parsePicture(fields);
+  return title && body && picture ? { title, points: [], body, ...picture } : null;
+}
+
+/** A note that was online before the admin console wrote them (src/data/releases/online/), or null */
+export function parseOnlineNote(id: string, value: unknown, version: string): ReleaseNote | null {
+  const fields = objectWith(value, ['audience', 'highlight', 'area', 'slides']);
+  if (!isReleaseId(id) || !fields || !isOneOf(RELEASE_AUDIENCES, fields.audience) || !isOneOf(RELEASE_AREAS, fields.area) || typeof fields.highlight !== 'boolean') return null;
+  if (!Array.isArray(fields.slides) || fields.slides.length < 1 || fields.slides.length > SLIDES_PER_NOTE_MAX) return null;
+  const slides = fields.slides.map(parseOnlineSlide);
+  if (!slides.every((slide) => slide !== null)) return null;
+  return { id, version, audience: fields.audience, highlight: fields.highlight, area: fields.area, slides };
+}
+
+/** The screenshot for a reader: their language, otherwise the other one */
+export const imageFor = (image: LocalizedImage | undefined, locale: Locale): string | undefined => image?.[locale] ?? image?.en ?? image?.de;
+
+const UPLOADED = '/api/assets/release-images/';
+/** Address of an uploaded screenshot */
+export const uploadedImage = (path: string): string => `${UPLOADED}${path}`;
+
+/** Paths in the bucket of the uploaded screenshots a note names */
+export const imagePathsOf = ({ image }: Pick<NoteContent, 'image'>): string[] =>
+  Object.values(image ?? {}).flatMap((address) => (address.startsWith(UPLOADED) ? [address.slice(UPLOADED.length)] : []));
+
+/** A note in the admin console */
+export interface AdminNote {
+  id: string;
+  /** 0 while nothing is stored */
+  revision: number;
+  /** What the build suggests */
+  proposal: NoteContent | null;
+  draft: NoteContent | null;
+  published: NoteContent | null;
+  /** Members read an earlier, longer text while nothing is published */
+  online: boolean;
+}
+
+/** `Quests on the board` on 2026-12-22 as `20261222-quests-on-the-board`; null without a usable word */
+export function newNoteId(title: string, day: string, taken: readonly string[]): string | null {
+  const slug = title.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).join('-').slice(0, 50).replace(/-$/, '');
+  if (!slug) return null;
+  const base = `${day.replaceAll('-', '')}-${slug}`;
+  let id = base;
+  for (let count = 2; taken.includes(id); count += 1) id = `${base}-${count}`;
+  return id;
+}
+
+/** What members read: published notes, and the older ones nobody replaced yet */
+export function publishedNotes(online: readonly ReleaseNote[], published: readonly ReleaseNote[]): ReleaseNote[] {
+  const replaced = new Set(published.map((note) => note.id));
+  return newestFirst([...published, ...online.filter((note) => !replaced.has(note.id))]);
 }
 
 /** Newest first; ids start with the date, so the order of the ids is the order of the changes */
@@ -135,7 +241,8 @@ export function markSeen(catalog: readonly ReleaseNote[], seen: readonly string[
 export interface DialogSlide {
   noteId: string;
   title: string;
-  body: string;
+  points: string[];
+  body?: string;
   art?: ArtId;
   image?: string;
   alt?: string;
@@ -165,9 +272,10 @@ export function releaseDialog(notes: readonly ReleaseNote[], locale: Locale): Re
       slides.push({
         noteId: note.id,
         title: slide.title[locale],
-        body: slide.body[locale],
+        points: slide.points.map((point) => point[locale]),
+        ...(slide.body ? { body: slide.body[locale] } : {}),
         ...(slide.art ? { art: slide.art } : {}),
-        ...(slide.image ? { image: slide.image, alt: slide.alt?.[locale] } : {}),
+        ...(slide.image ? { image: imageFor(slide.image, locale), alt: slide.alt?.[locale] } : {}),
       });
     }
   }

@@ -1,16 +1,27 @@
 {
   "audience": "all",
   "highlight": false,
-  "slides": [
+  "area": "account",
+  "title": {
+    "en": "Clear notifications",
+    "de": "Benachrichtigungen entfernen"
+  },
+  "points": [
     {
-      "title": {
-        "en": "Clear your notifications",
-        "de": "Benachrichtigungen aufräumen"
-      },
-      "body": {
-        "en": "The bell now lets you remove single notifications with the cross beside them, or all at once with \"Clear all\". Changed your mind? \"Undo\" in the message at the bottom brings them back. The menus at the top right are no longer see-through.",
-        "de": "In der Glocke entfernst du jetzt einzelne Benachrichtigungen mit dem Kreuz daneben oder alle auf einmal mit „Alle entfernen“. Doch anders überlegt? „Rückgängig“ in der Meldung unten holt sie zurück. Die Menüs oben rechts sind nicht mehr durchscheinend."
-      }
+      "en": "Remove one or all at once",
+      "de": "Einzeln oder alle auf einmal entfernen"
+    },
+    {
+      "en": "Undo brings them back",
+      "de": "„Rückgängig“ holt sie zurück"
     }
-  ]
+  ],
+  "image": {
+    "en": "/releases/20261220-clear-notifications/bell-en.webp",
+    "de": "/releases/20261220-clear-notifications/bell-de.webp"
+  },
+  "alt": {
+    "en": "Open notifications with a cross at every entry and Clear all",
+    "de": "Offene Benachrichtigungen mit einem Kreuz an jedem Eintrag und „Alle entfernen“"
+  }
 }

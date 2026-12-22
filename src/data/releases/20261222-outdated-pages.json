@@ -1,0 +1,27 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "app",
+  "title": {
+    "en": "Outdated pages speak up",
+    "de": "Veraltete Seiten sagen Bescheid"
+  },
+  "points": [
+    {
+      "en": "A bar tells you when to reload",
+      "de": "Eine Leiste sagt dir, wann du neu laden musst"
+    },
+    {
+      "en": "Copy unsaved text first",
+      "de": "Ungespeicherten Text vorher kopieren"
+    }
+  ],
+  "image": {
+    "en": "/releases/20261222-outdated-pages/outdated-en.webp",
+    "de": "/releases/20261222-outdated-pages/outdated-de.webp"
+  },
+  "alt": {
+    "en": "Bar above the journal: this page is too old to save, with Copy text and Reload",
+    "de": "Leiste über dem Journal: Diese Seite ist zu alt zum Speichern, mit „Text kopieren“ und „Neu laden“"
+  }
+}

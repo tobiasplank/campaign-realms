@@ -1,6 +1,7 @@
 /**
  * Campaign wizard logic without UI: validation and saving.
  */
+import { apiFetch } from '../api/request';
 import type { CampaignImageUse, ImageCrops } from '../images/crop';
 import type { CampaignModules } from '../../types/database.types';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -85,7 +86,7 @@ export async function saveCampaign(
   const url = mode === 'create' ? '/api/campaigns/create' : `/api/campaigns/${campaignId}/settings`;
 
   try {
-    const response = await fetch(url, {
+    const response = await apiFetch(url, {
       method: mode === 'create' ? 'POST' : 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),

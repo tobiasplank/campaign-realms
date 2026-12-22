@@ -3,6 +3,7 @@
  * answer strictly: a localized message from the server is shown, anything
  * else falls back to the caller's text.
  */
+import { apiFetch } from '../../lib/api/request';
 import { isObject } from '../../lib/validate';
 
 export type AdminPostResult = { ok: true } | { ok: false; message: string | null };
@@ -17,7 +18,7 @@ export function adminErrorMessage(body: unknown): string | null {
 }
 
 export async function postAdmin(url: string, payload: Record<string, unknown>): Promise<AdminPostResult> {
-  const response = await fetch(url, {
+  const response = await apiFetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
