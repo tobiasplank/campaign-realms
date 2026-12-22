@@ -38,5 +38,68 @@
       },
       "ai": "generated"
     }
+  },
+  {
+    "name": "with its origin and a fixed increase",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-000000000905",
+      "name": {
+        "en": "Lantern Bearer"
+      },
+      "description": {
+        "en": "You carry the light."
+      },
+      "data": {
+        "category": "general",
+        "repeatable": true,
+        "prerequisite": {
+          "level": 4,
+          "abilities": [
+            "wis"
+          ],
+          "minimumScore": 13
+        },
+        "variants": [
+          {
+            "key": "bronze",
+            "name": {
+              "en": "Bronze"
+            }
+          },
+          {
+            "key": "silver",
+            "name": {
+              "en": "Silver"
+            }
+          }
+        ],
+        "benefits": [
+          {
+            "key": "steady-light",
+            "level": 1,
+            "name": {
+              "en": "Steady Light"
+            },
+            "description": {
+              "en": "Steady Light: invented text."
+            }
+          }
+        ],
+        "grants": [
+          {
+            "type": "ability-bonus",
+            "abilities": {
+              "str": 1
+            }
+          }
+        ]
+      },
+      "ai": "generated",
+      "source": {
+        "kind": "own",
+        "text": "Idea of the group"
+      }
+    }
   }
 ]

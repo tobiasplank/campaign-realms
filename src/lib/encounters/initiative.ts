@@ -26,6 +26,9 @@ import type { CharacterPlayState } from '../play/state';
 import type { CharacterBuild, CharacterSheet } from '../rules/srd521/types';
 import type { RulesContent } from '../rules/srd521/content';
 
+/** Parts a sheet was derived without because loading them failed */
+export type SheetGap = 'content' | 'inventory';
+
 export interface InitiativeInput {
   campaignId: string;
   keys: CampaignKeys;
@@ -35,12 +38,16 @@ export interface InitiativeInput {
   own: readonly CharacterRecord[];
   /** Characters of the campaign as DM roles see them; empty for players */
   shared: readonly CampaignCharacterRecord[];
+  /** Told when sheets are derived without a part that failed to load (the assistant says so) */
+  onGap?: (gap: SheetGap) => void;
 }
 
 /** A derived sheet with the rules content it was derived with */
 export interface DerivedSheet {
   sheet: CharacterSheet;
   content: RulesContent;
+  /** Inventory changes the sheet counts; absent when they could not be read */
+  ledger?: CarriedSource;
 }
 
 /** Derived sheets by character id; characters that can't be read are left out */
@@ -73,10 +80,12 @@ export async function loadCharacterSheets(input: InitiativeInput): Promise<Map<s
   const [campaign, ledgers] = await Promise.all([
     Promise.all([loadCampaignLibrary(input.campaignId, input.keys, input.identity), fetchMemberships(input.campaignId)]).catch((err: unknown) => {
       console.error('[encounters] Loading the campaign content failed:', err);
+      input.onGap?.('content');
       return null;
     }),
     loadLedgers(input, [...builds.keys()]).catch((err: unknown) => {
       console.error('[encounters] Reading the inventory failed:', err);
+      input.onGap?.('inventory');
       return null;
     }),
   ]);
@@ -90,7 +99,8 @@ export async function loadCharacterSheets(input: InitiativeInput): Promise<Map<s
       } else {
         content = createRulesContent(input.sources);
       }
-      result.set(characterId, { sheet: campaignPlaySheet(build, content, { ledger: ledgers?.(characterId), play: plays.get(characterId) }), content });
+      const ledger = ledgers?.(characterId);
+      result.set(characterId, { sheet: campaignPlaySheet(build, content, { ledger, play: plays.get(characterId) }), content, ...(ledger ? { ledger } : {}) });
     } catch (err) {
       console.error('[encounters] Deriving a sheet failed:', err);
     }

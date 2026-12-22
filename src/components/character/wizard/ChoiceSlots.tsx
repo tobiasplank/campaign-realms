@@ -207,6 +207,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
                     <OptionCard
                       role={single ? 'radio' : 'checkbox'}
                       title={slot.kind === 'equipment-option' ? formatMessage(t.choices.equipmentOption, { key: value.toUpperCase() }) : labels.pick(slot, value, resolved)}
+                      origin={labels.origin(value)}
                       description={slot.kind === 'equipment-option' ? undefined : note || undefined}
                       checked={checked}
                       disabled={fixed || (!checked && full && !single) || (!checked && blocked !== null)}

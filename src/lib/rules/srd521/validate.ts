@@ -13,7 +13,7 @@
  */
 import type { ContentKind } from '../../srd/content.ts';
 import { ABILITIES } from '../../srd/schema.ts';
-import { resolvedAbilityScores, validateAbilityIncreases, validateAbilityScores, validateBackgroundBonus } from './abilities.ts';
+import { resolvedAbilityScores, startingIncreases, validateAbilityIncreases, validateAbilityScores, validateBackgroundBonus } from './abilities.ts';
 import { alwaysPreparedSpells, maxPicksOf, resolveBuild, type ResolvedBuild } from './choices.ts';
 import type { RulesContent } from './content.ts';
 import { validatePurchases } from './equipment.ts';
@@ -91,7 +91,7 @@ export function validateResolved(resolved: ResolvedBuild, content: RulesContent,
   if (options.homebrew === false && buildReferences(build).some((ref) => ref.startsWith(CAMPAIGN_REF_PREFIX))) {
     issues.push({ severity: 'error', code: 'content.homebrew-not-allowed', path: 'class' });
   }
-  if (resolved.background) {
+  if (resolved.background && startingIncreases(resolved) === 'background') {
     validateBackgroundBonus(build.backgroundBonus, resolved.background.data.abilityScores, build.abilities?.base ?? null, issues);
   }
 

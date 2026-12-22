@@ -19,7 +19,7 @@ import Icon from '../../base/Icon';
 import SegmentedControl from '../../base/SegmentedControl';
 import IdentityGate from '../../identity/IdentityGate';
 import CampaignRulesGate from '../CampaignRulesGate';
-import { sheetDifferences } from '../ProposalPanel';
+import { sheetDifferences } from '../proposalText';
 import { rollDie } from '../wizard/StepContent';
 import { createRulesLabels, type RulesLabels } from '../labels';
 import { reportSheetSave } from '../logReport';

@@ -21,7 +21,12 @@ import type { CampaignKeys } from './keys';
 import { fetchMemberKeys } from './memberKeys';
 import { fetchStreamMessages, postStreamMessage } from './rollStream';
 import { isObject } from '../validate';
-import { emptyLedger, parseAdvancementRequest, type AdvancementLedger, type AdvancementRequest, type OpenRequest } from './advancements';
+import { addLedgerEntry, emptyLedger, openRequests, parseAdvancementRequest, standingOf, xpTotalEntry, type AdvancementLedger, type AdvancementRequest, type CharacterStanding, type OpenRequest } from './advancements';
+import { parseCharacterRulesInput, type CampaignCharacterRules } from './rules';
+import { uuidV7 } from '../crypto/campaignContent';
+import { xpForLevel } from '../rules/srd521/advancement';
+import { fetchWire } from '../api/client';
+import { looseObject, narrowed } from '../api/wire';
 
 export interface OpenLedger {
   ledger: AdvancementLedger;
@@ -151,4 +156,49 @@ export async function notifyAdvancement(campaignId: string, kind: 'xp_awarded' |
   } catch (err) {
     console.error('[advancement] Notifying failed:', err);
   }
+}
+
+/** The campaign's rules for characters (pages get them with their HTML) */
+export async function fetchCharacterRules(campaignId: string): Promise<CampaignCharacterRules> {
+  return (await fetchWire(`/api/campaigns/${campaignId}/character-rules`, undefined, looseObject({ rules: narrowed(parseCharacterRulesInput) }), (status, text) => new AdvancementError(status, text ?? 'load failed'))).rules;
+}
+
+/** Whose standing is asked for; `level` is the sheet's, for characters without a ledger entry yet */
+export interface StandingInput {
+  campaignId: string;
+  characterId: string;
+  ownerId: string;
+  level: number;
+  rules: Pick<CampaignCharacterRules, 'advancement' | 'playerAdvancement'>;
+}
+
+export interface LoadedStanding {
+  standing: CharacterStanding;
+  /** The player's entries for this character no DM has answered yet, newest first */
+  pending: OpenRequest[];
+}
+
+const pendingOf = (ledger: AdvancementLedger, requests: readonly OpenRequest[], input: Pick<StandingInput, 'characterId' | 'ownerId'>) =>
+  openRequests(ledger, requests, new Map([[input.characterId, input.ownerId]])).filter((entry) => entry.request.characterId === input.characterId);
+
+/** Where a character stands, with the entries that still wait */
+export async function loadStanding(input: StandingInput, keys: CampaignKeys, identity: Identity): Promise<LoadedStanding> {
+  const [ledger, requests] = await Promise.all([loadLedger(input.campaignId, keys, identity), loadAdvancementRequests(input.campaignId, keys)]);
+  const pending = pendingOf(ledger.ledger, requests, input);
+  return { standing: standingOf(ledger.ledger, input.characterId, pending, input.rules, () => xpForLevel(input.level)), pending };
+}
+
+/** DM roles: brings a character's XP to `total` with one ledger entry and tells its owner about a gain */
+export async function setXpTotal(input: StandingInput & { total: number; reason: string }, keys: CampaignKeys, identity: Identity): Promise<void> {
+  const [ledger, requests] = await Promise.all([loadLedger(input.campaignId, keys, identity), loadAdvancementRequests(input.campaignId, keys)]);
+  const startXp = () => xpForLevel(input.level);
+  let gained = false;
+  await updateLedger(input.campaignId, keys, identity, ledger, (current) => {
+    // Measured against what the bar shows, including trusted entries not yet folded in
+    const shown = standingOf(current, input.characterId, pendingOf(current, requests, input), input.rules, startXp).xp;
+    const entry = xpTotalEntry(input.characterId, shown, input.total, { id: uuidV7(), at: new Date().toISOString(), by: identity.userId, reason: input.reason.trim() });
+    gained = entry !== null && entry.amount > 0;
+    return entry ? addLedgerEntry(current, entry, startXp) : current;
+  });
+  if (gained) await notifyAdvancement(input.campaignId, 'xp_awarded', [input.characterId]);
 }

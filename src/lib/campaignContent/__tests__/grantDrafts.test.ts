@@ -29,7 +29,7 @@ describe('grant drafts', () => {
       else if (type === 'extra-damage') expect(problem).toBe('damageName');
       else if (type === 'gift') expect(problem).toBe('giftName');
       else if (type === 'reroll') expect(problem).toBe('rerollName');
-      else if (type === 'save-proficiency' || type === 'resistance') expect(problem).toBe('emptyList');
+      else if (type === 'save-proficiency' || type === 'resistance' || type === 'ability-bonus') expect(problem).toBe('emptyList');
       else expect(problem).toBeNull();
     }
   });

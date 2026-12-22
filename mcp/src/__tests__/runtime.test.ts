@@ -29,6 +29,23 @@ describe('MCP runtime (plan MCP server, M1)', () => {
     expect(mayRequest('POST', at('/api/characters'), 'not json')).toBe(false);
   });
 
+  it('writes for a character only a proposal, one DM entry, play state values and the XP notice', () => {
+    const post = (path: string, body: unknown) => mayRequest('POST', at(path), JSON.stringify(body));
+    expect(mayRequest('PUT', at(`/api/campaigns/${ID}/proposals`), '{}')).toBe(true);
+    expect(mayRequest('POST', at(`/api/campaigns/${ID}/proposals`), '{}')).toBe(false);
+    expect(mayRequest('DELETE', at(`/api/campaigns/${ID}/proposals`))).toBe(false);
+    const inventory = `/api/campaigns/${ID}/inventory`;
+    expect(post(inventory, { distributionId: null, entries: [{}] })).toBe(true);
+    for (const body of [{ distributionId: OTHER, entries: [{}] }, { distributionId: null, entries: [{}, {}] }, { distributionId: null, entries: [{}], undo: OTHER }, { exchange: {} }, { decideShop: {} }, { trade: {} }]) expect(post(inventory, body)).toBe(false);
+    const play = `/api/characters/${OTHER}/play-requests`;
+    expect(post(play, { kind: 'change' })).toBe(true);
+    expect(post(play, { kind: 'roll' })).toBe(false);
+    expect(mayRequest('DELETE', at(play), '{}')).toBe(false);
+    const notify = `/api/campaigns/${ID}/advancement-notify`;
+    expect(post(notify, { kind: 'xp_awarded' })).toBe(true);
+    expect(post(notify, { kind: 'level_granted' })).toBe(false);
+  });
+
   it('refuses every write that stays in the app (D6)', () => {
     const appOnly: [string, string][] = [
       ['DELETE', `/api/campaigns/${ID}/content/${OTHER}`],
@@ -60,8 +77,8 @@ describe('MCP runtime (plan MCP server, M1)', () => {
 
   it('stores campaign content only of the assistant\'s kinds', () => {
     const put = (body: unknown) => mayRequest('PUT', at(`/api/campaigns/${ID}/content/${OTHER}`), body);
-    for (const kind of ['world', 'journal', 'plan_folder', 'plan_entry', 'quest', 'quest_secret', 'quest_veil', 'text_fragment', 'wiki', 'calendar', 'encounter', 'shop', 'shop_secret', 'item', 'spell', 'creature']) expect(put(JSON.stringify({ kind })), kind).toBe(true);
-    for (const kind of ['ruleset', 'class', 'subclass', 'species', 'feat', 'commoner', 'party', 'item_conditions', 'world_secret', 'quest_settings']) expect(put(JSON.stringify({ kind })), kind).toBe(false);
+    for (const kind of ['world', 'journal', 'plan_folder', 'plan_entry', 'quest', 'quest_secret', 'quest_veil', 'text_fragment', 'wiki', 'calendar', 'encounter', 'shop', 'shop_secret', 'item', 'spell', 'creature', 'background', 'feat', 'species', 'language', 'advancements']) expect(put(JSON.stringify({ kind })), kind).toBe(true);
+    for (const kind of ['ruleset', 'class', 'subclass', 'commoner', 'party', 'item_conditions', 'world_secret', 'quest_settings']) expect(put(JSON.stringify({ kind })), kind).toBe(false);
     expect(put(undefined)).toBe(false);
     expect(put('not json')).toBe(false);
     expect(put(JSON.stringify({ kind: 1 }))).toBe(false);

@@ -16,6 +16,8 @@ import type { BackgroundData, EquipmentOption } from '../../lib/srd/schema';
 export interface RulesLabels {
   text: (value: LocalizedText | undefined) => string;
   entry: (kind: ContentKind, ref: string | null | undefined) => string;
+  /** "Campaign" for content of the campaign, undefined for SRD options */
+  origin: (ref: string) => string | undefined;
   ability: (key: string) => string;
   abilityShort: (key: string) => string;
   skill: (key: string) => string;
@@ -40,7 +42,8 @@ const lookup = (table: Record<string, string>, key: string): string => table[key
 
 /**
  * `references` (from the sheet) names choices from a previous campaign
- * (`former:<lineageId>`), which no content resolves.
+ * (`former:<lineageId>`), which no content resolves, and campaign content
+ * that was locked again or deleted.
  */
 export function createRulesLabels(dictionary: TranslationDictionary, locale: string, content: RulesContent, references: CharacterReferences = {}): RulesLabels {
   const rules = dictionary.rules;
@@ -57,8 +60,11 @@ export function createRulesLabels(dictionary: TranslationDictionary, locale: str
     if (former !== null) return references[formerLineage(ref) ?? ''] ? `${former} (${choices.formerCampaign})` : former;
     const found = content.get(kind, ref);
     if (found) return text(found.name);
-    // Campaign content this character can't use: never show its id
-    return parseContentRef(ref)?.source === 'campaign' ? choices.unavailableContent : refKey(ref);
+    // Campaign content this character can't use (any more): the name its sheet remembers, never the id
+    const parsed = parseContentRef(ref);
+    if (parsed?.source !== 'campaign') return refKey(ref);
+    const known = Object.values(references).find((reference) => reference.contentId === parsed.contentId);
+    return known ? formatMessage(choices.unavailableNamed, { name: text(known.name) }) : choices.unavailableContent;
   };
   const gp = (copper: number) => formatMessage(choices.equipmentCoins, { gp: Math.round(copper) / 100 });
 
@@ -150,6 +156,7 @@ export function createRulesLabels(dictionary: TranslationDictionary, locale: str
   return {
     text,
     entry,
+    origin: (ref) => (parseContentRef(ref)?.source === 'campaign' ? choices.campaignOrigin : undefined),
     takenSource,
     ability: (key) => lookup(rules.abilities, key),
     abilityShort: (key) => lookup(rules.abilityShort, key),

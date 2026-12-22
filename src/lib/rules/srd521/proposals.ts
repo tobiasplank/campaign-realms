@@ -6,13 +6,19 @@
  * should do). The player confirms or declines every point; only confirmed
  * points are applied, by the player's own client.
  *
+ * The assistant writes the same proposals for whole sheets (`character_update`,
+ * plan 20261222_plan_assistant_reading_and_book_content.md, step 6): final
+ * ability scores, a choice as a whole and story texts.
+ *
  * Both parts are decrypted from data another person wrote, so the parsers
  * are strict.
  */
-import { isBuildRef, isChoiceId, isPickValue } from './parse.ts';
+import { ABILITIES, type Ability } from '../../srd/schema.ts';
+import { SCORE_MAX, SCORE_MIN } from './abilities.ts';
+import { isBuildRef, isChoiceId, isPickValue, LIMITS, STORY_FIELDS, type StoryField } from './parse.ts';
 import { MAX_LEVEL, MIN_LEVEL } from './validate.ts';
-import { isObject } from '../../validate.ts';
-import type { CharacterBuild } from './types.ts';
+import { isInt, isObject } from '../../validate.ts';
+import type { AbilityScores, CharacterBuild } from './types.ts';
 import { addCompanion, isCompanionCreature, isCompanionName, type Companion } from './companions.ts';
 
 export const PROPOSAL_VERSION = 1;
@@ -22,11 +28,20 @@ const FIELDS = ['class', 'background', 'species'] as const;
 export type BuildField = (typeof FIELDS)[number];
 
 export type BuildChange =
-  | { kind: 'field'; field: BuildField; to: string }
+  /** `reset`: the picks of the former class, background or species go with it (as in the wizard) */
+  | { kind: 'field'; field: BuildField; to: string; reset?: true }
   | { kind: 'pick'; slotId: string; from: string | null; to: string }
   | { kind: 'level'; to: number }
   /** Takes picks out of a choice that has too many */
   | { kind: 'remove'; slotId: string; picks: string[] }
+  /** All picks of a choice at once; an empty list opens it again */
+  | { kind: 'choice'; slotId: string; picks: string[] }
+  /** Ability scores typed in as final values: they hold the increases of background and species, feats still add theirs */
+  | { kind: 'abilities'; base: AbilityScores }
+  /** The background's increases (+2 and +1, or +1 three times) */
+  | { kind: 'background-bonus'; bonus: Partial<Record<Ability, number>> }
+  /** Text for a story field; not part of the build, replaces the field in the story section */
+  | { kind: 'story'; field: StoryField; text: string }
   /** No change by the DM: the player decides (explained in the comment) */
   | { kind: 'note' }
   /** The DM assigns a companion (companions.ts); not part of the build, added to the sheet's companion list */
@@ -71,8 +86,8 @@ function parseChange(value: unknown): BuildChange | null {
   if (!isObject(value)) return null;
   switch (value.kind) {
     case 'field':
-      return hasOnly(value, ['kind', 'field', 'to']) && (FIELDS as readonly unknown[]).includes(value.field) && isBuildRef(value.to)
-        ? { kind: 'field', field: value.field as BuildField, to: value.to }
+      return hasOnly(value, ['kind', 'field', 'to', 'reset']) && (FIELDS as readonly unknown[]).includes(value.field) && isBuildRef(value.to) && (value.reset === undefined || value.reset === true)
+        ? { kind: 'field', field: value.field as BuildField, to: value.to, ...(value.reset ? { reset: true as const } : {}) }
         : null;
     case 'pick':
       return hasOnly(value, ['kind', 'slotId', 'from', 'to']) && isChoiceId(value.slotId) && (value.from === null || isPickValue(value.from)) && isPickValue(value.to)
@@ -87,6 +102,24 @@ function parseChange(value: unknown): BuildChange | null {
       const picks = value.picks;
       if (picks.length === 0 || picks.length > PROPOSAL_LIMITS.picks || !picks.every(isPickValue) || new Set(picks).size !== picks.length) return null;
       return { kind: 'remove', slotId: value.slotId, picks: picks as string[] };
+    }
+    case 'choice': {
+      if (!hasOnly(value, ['kind', 'slotId', 'picks']) || !isChoiceId(value.slotId) || !Array.isArray(value.picks)) return null;
+      const picks: unknown[] = value.picks;
+      return picks.length <= PROPOSAL_LIMITS.picks && picks.every(isPickValue) ? { kind: 'choice', slotId: value.slotId, picks: picks as string[] } : null;
+    }
+    case 'abilities': {
+      const base = hasOnly(value, ['kind', 'base']) && isObject(value.base) && hasOnly(value.base, ABILITIES) ? value.base : null;
+      if (!base || !ABILITIES.every((ability) => isInt(base[ability], SCORE_MIN, SCORE_MAX))) return null;
+      return { kind: 'abilities', base: Object.fromEntries(ABILITIES.map((ability) => [ability, base[ability]])) as AbilityScores };
+    }
+    case 'background-bonus': {
+      const bonus = hasOnly(value, ['kind', 'bonus']) && isObject(value.bonus) && hasOnly(value.bonus, ABILITIES) ? value.bonus : null;
+      return bonus && Object.values(bonus).every((points) => isInt(points, 1, 2)) ? { kind: 'background-bonus', bonus: bonus as Partial<Record<Ability, number>> } : null;
+    }
+    case 'story': {
+      const field = STORY_FIELDS.find((name) => name === value.field);
+      return hasOnly(value, ['kind', 'field', 'text']) && field && isText(value.text, LIMITS.storyField) ? { kind: 'story', field, text: value.text } : null;
     }
     case 'note':
       return hasOnly(value, ['kind']) ? { kind: 'note' } : null;
@@ -132,8 +165,11 @@ export function parsePlayerAnswers(value: unknown): PlayerAnswers | null {
 /** The build with one change applied (a copy) */
 export function applyChange(build: CharacterBuild, change: BuildChange): CharacterBuild {
   switch (change.kind) {
-    case 'field':
-      return { ...build, [change.field]: change.to };
+    case 'field': {
+      if (!change.reset) return { ...build, [change.field]: change.to };
+      const choices = Object.fromEntries(Object.entries(build.choices).filter(([id]) => !id.startsWith(`${change.field}.`)));
+      return { ...build, [change.field]: change.to, choices, ...(change.field === 'background' ? { backgroundBonus: {} } : {}) };
+    }
     case 'level':
       return { ...build, level: change.to };
     case 'pick': {
@@ -146,8 +182,17 @@ export function applyChange(build: CharacterBuild, change: BuildChange): Charact
       const current = build.choices[change.slotId] ?? [];
       return { ...build, choices: { ...build.choices, [change.slotId]: current.filter((pick) => !change.picks.includes(pick)) } };
     }
+    case 'choice': {
+      const { [change.slotId]: _former, ...others } = build.choices;
+      return { ...build, choices: change.picks.length > 0 ? { ...others, [change.slotId]: [...change.picks] } : others };
+    }
+    case 'abilities':
+      return { ...build, abilities: { method: 'manual', base: { ...change.base }, final: true }, backgroundBonus: {} };
+    case 'background-bonus':
+      return { ...build, backgroundBonus: { ...change.bonus } };
     case 'note':
     case 'companion':
+    case 'story':
       return build;
   }
 }
@@ -157,8 +202,15 @@ export function applyAccepted(build: CharacterBuild, proposal: DmProposal, accep
   return proposal.items.reduce((next, item) => (accepted.has(item.id) ? applyChange(next, item.change) : next), build);
 }
 
-/** Changes that change the build; notes and companions don't */
-export const changesBuild = (change: BuildChange): boolean => change.kind !== 'note' && change.kind !== 'companion';
+/** Changes that change the build; notes, companions and story texts don't */
+export const changesBuild = (change: BuildChange): boolean => change.kind !== 'note' && change.kind !== 'companion' && change.kind !== 'story';
+
+/** The accepted story texts by field; the last one of a field counts */
+export function acceptedStory(proposal: DmProposal, accepted: ReadonlySet<string>): Partial<Record<StoryField, string>> {
+  const fields: Partial<Record<StoryField, string>> = {};
+  for (const item of proposal.items) if (accepted.has(item.id) && item.change.kind === 'story') fields[item.change.field] = item.change.text;
+  return fields;
+}
 
 /**
  * The companion list with the accepted companions of a proposal added, in

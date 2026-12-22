@@ -15,6 +15,8 @@ interface OptionCardProps {
   description?: string;
   icon?: IconName;
   badge?: string;
+  /** Where the option comes from when that is not the normal case (content of the campaign) */
+  origin?: string;
   /** Text shown while the option is active (replaces the check mark) */
   activeLabel?: string;
   disabled?: boolean;
@@ -37,6 +39,7 @@ export default function OptionCard({
   description,
   icon,
   badge,
+  origin,
   activeLabel,
   disabled = false,
   className,
@@ -54,6 +57,7 @@ export default function OptionCard({
         </span>
         <span className="flex items-center gap-1.5 shrink-0">
           {activeLabel && <span className="realm-option-card__active">{activeLabel}</span>}
+          {origin && <span className="realm-option-card__origin">{origin}</span>}
           {badge && <span className="realm-option-card__badge">{badge}</span>}
           <Icon name="check" className="realm-option-card__check" />
         </span>

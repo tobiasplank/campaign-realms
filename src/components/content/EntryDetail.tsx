@@ -17,7 +17,8 @@ import { parseContentData, type CommonerGmData, type CommonerProfileData } from 
 import { fetchSrdEntry } from '../../lib/srd/client';
 import { isObject } from '../../lib/validate';
 import type { ResolvedEntry } from '../../lib/campaignContent/resolve';
-import type { EntryPayload } from '../../lib/campaignContent/payload';
+import { formatMessage } from '../../lib/ui/format';
+import type { EntryPayload, EntrySource } from '../../lib/campaignContent/payload';
 import type { CampaignLibrary } from '../../lib/campaignContent/library';
 import { parseCharacterBuild } from '../../lib/rules/srd521/parse';
 import { CommonerSheet } from './wizard/commonerBuild';
@@ -104,6 +105,7 @@ export default function EntryDetail({ entry, payload, gmPayload, locale, diction
     return (
       <div className="space-y-3">
         <StatBlock name={content.name} data={monster} locale={locale} dictionary={dictionary} />
+        {payload?.source && <SourceLine source={payload.source} dictionary={dictionary} />}
         {notice}
       </div>
     );
@@ -153,10 +155,22 @@ export default function EntryDetail({ entry, payload, gmPayload, locale, diction
       )}
       {description ? <RulesText text={description} /> : named.length === 0 && !language && <p className="text-xs text-fg-muted">{t.noDescription}</p>}
       {named.map((item, index) => (
-        <RulesText key={index} text={`**${text(item.name)}.** ${text(item.description)}`} />
+        <RulesText key={index} text={`**${text(item.name)}.** ${text(item.description)}`.trim()} />
       ))}
+      {payload?.source && <SourceLine source={payload.source} dictionary={dictionary} />}
       {notice}
     </div>
+  );
+}
+
+/** Where campaign content comes from: own idea or a book, with the member's words */
+function SourceLine({ source, dictionary }: { source: EntrySource; dictionary: TranslationDictionary }) {
+  const t = dictionary.contentWizard.source;
+  return (
+    <p className="text-xs text-fg-muted">
+      <span className="font-semibold text-fg-secondary">{t.label}: </span>
+      {source.text ? formatMessage(t.shown, { kind: t.kinds[source.kind], text: source.text }) : t.kinds[source.kind]}
+    </p>
   );
 }
 

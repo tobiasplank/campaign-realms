@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acceptedCompanions, applyAccepted, applyChange, changesBuild, parseDmProposal, parsePlayerAnswers, PROPOSAL_VERSION, type DmProposal } from '../proposals.ts';
+import { acceptedCompanions, acceptedStory, applyAccepted, applyChange, changesBuild, parseDmProposal, parsePlayerAnswers, PROPOSAL_VERSION, type DmProposal } from '../proposals.ts';
 import { fighterBuild, ref } from './fixtures.ts';
 
 const proposal: DmProposal = {
@@ -67,5 +67,63 @@ describe('companion proposals', () => {
     expect(added).toEqual([{ id: 'horse1', creature: 'srd:monster:riding-horse', name: 'Storm' }]);
     expect(acceptedCompanions(added, companion, new Set(['horse1']))).toEqual(added);
     expect(acceptedCompanions([], companion, new Set())).toEqual([]);
+  });
+});
+
+describe('whole sheet changes (assistant)', () => {
+  const parsed = (change: unknown) => parseDmProposal({ version: PROPOSAL_VERSION, message: '', items: [{ id: 'x1', label: 'X', change, comment: '' }] })?.items[0].change ?? null;
+  const base = { str: 17, dex: 14, con: 13, int: 10, wis: 12, cha: 8 };
+
+  it('parses the new kinds strictly', () => {
+    for (const change of [
+      { kind: 'field', field: 'species', to: ref('species', 'elf'), reset: true },
+      { kind: 'choice', slotId: 'class.skills', picks: ['athletics', 'perception'] },
+      { kind: 'choice', slotId: 'class.skills', picks: [] },
+      { kind: 'abilities', base },
+      { kind: 'background-bonus', bonus: { str: 2, con: 1 } },
+      { kind: 'story', field: 'ideals', text: 'Keep the lantern lit.' },
+    ]) expect(parsed(change)).toEqual(change);
+    for (const change of [
+      { kind: 'field', field: 'species', to: ref('species', 'elf'), reset: false },
+      { kind: 'choice', slotId: 'class.skills', picks: 'athletics' },
+      { kind: 'abilities', base: { ...base, str: 31 } },
+      { kind: 'abilities', base: { str: 17 } },
+      { kind: 'abilities', base: { ...base, luck: 3 } },
+      { kind: 'background-bonus', bonus: { str: 3 } },
+      { kind: 'story', field: 'notes', text: '' },
+      { kind: 'story', field: 'ideals', text: 'x', extra: 1 },
+    ]) expect(parsed(change)).toBeNull();
+  });
+
+  it('replaces a species with its picks and keeps them without reset', () => {
+    const build = { ...fighterBuild(), backgroundBonus: { str: 2, con: 1 } };
+    const reset = applyChange(build, { kind: 'field', field: 'species', to: ref('species', 'elf'), reset: true });
+    expect(Object.keys(reset.choices).some((id) => id.startsWith('species.'))).toBe(false);
+    expect(reset.choices['class.skills']).toEqual(build.choices['class.skills']);
+    expect(reset.backgroundBonus).toEqual(build.backgroundBonus);
+    expect(applyChange(build, { kind: 'field', field: 'species', to: ref('species', 'elf') }).choices).toEqual(build.choices);
+    expect(applyChange(build, { kind: 'field', field: 'background', to: ref('background', 'sage'), reset: true }).backgroundBonus).toEqual({});
+  });
+
+  it('sets a whole choice, final scores and the background increases', () => {
+    const build = fighterBuild();
+    expect(applyChange(build, { kind: 'choice', slotId: 'class.skills', picks: ['history'] }).choices['class.skills']).toEqual(['history']);
+    expect(applyChange(build, { kind: 'choice', slotId: 'class.skills', picks: [] }).choices).not.toHaveProperty('class.skills');
+    const scored = applyChange(build, { kind: 'abilities', base });
+    expect(scored.abilities).toEqual({ method: 'manual', base, final: true });
+    expect(scored.backgroundBonus).toEqual({});
+    expect(applyChange(build, { kind: 'background-bonus', bonus: { dex: 2, con: 1 } }).backgroundBonus).toEqual({ dex: 2, con: 1 });
+  });
+
+  it('collects accepted story texts without touching the build', () => {
+    const story = { kind: 'story' as const, field: 'ideals' as const, text: 'New' };
+    const items = [
+      { id: 's1', label: 'Story', change: story, comment: '' },
+      { id: 's2', label: 'Story', change: { ...story, field: 'flaws' as const }, comment: '' },
+    ];
+    const build = fighterBuild();
+    expect(applyChange(build, story)).toBe(build);
+    expect(changesBuild(story)).toBe(false);
+    expect(acceptedStory({ version: PROPOSAL_VERSION, message: '', items }, new Set(['s1']))).toEqual({ ideals: 'New' });
   });
 });

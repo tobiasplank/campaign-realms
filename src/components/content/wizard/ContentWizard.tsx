@@ -76,7 +76,7 @@ import type { ContentDataByKind, CommonerGmData, CommonerProfileData } from '../
 import type { CampaignContentVisibility } from '../../../types/database.types';
 import { saveCampaignContent, type ContentHandle } from '../../../lib/campaignContent/client';
 import { loadCampaignLibrary, saveWithRetry, updateRulesetManifest, type CampaignLibrary } from '../../../lib/campaignContent/library';
-import { parseContentPayload, type EntryPayload } from '../../../lib/campaignContent/payload';
+import { parseContentPayload, SOURCE_KINDS, SOURCE_TEXT_MAX, type EntryPayload } from '../../../lib/campaignContent/payload';
 import { restoreSrdEntries, srdKey, type SrdIndexEntry } from '../../../lib/campaignContent/resolve';
 import { contentDependencies, isCharacterOptionKind, setCharacterOption, unlockForCharacters } from '../../../lib/campaignContent/characterContent';
 import type { CharacterOptionRule } from '../../../lib/campaignContent/payload';
@@ -277,6 +277,7 @@ async function openStored(props: ContentWizardProps, identity: Identity): Promis
     name: textOf(row.payload.name, lang),
     description: textOf(row.payload.description, lang),
     visibility: row.visibility,
+    source: row.payload.source ?? { kind: 'none', text: '' },
   };
   return { kind: 'ready', session: { kind, lang, keys, library, itemConditions, currencyBook, stored: { lineageId: row.payload.lineageId, main: row.handle, gm: null, ...(row.payload.ai ? { ai: row.payload.ai } : {}) }, initial } };
 }
@@ -472,10 +473,25 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   // Shared fields
   // -------------------------------------------------------------------------
 
+  const sourceFields = () => (
+    <div className="space-y-3">
+      <SegmentedControl<ContentDraft['source']['kind']>
+        label={t.source.label}
+        value={data.source.kind}
+        onChange={(origin) => update({ source: { ...data.source, kind: origin } })}
+        options={(['none', ...SOURCE_KINDS] as const).map((value) => ({ value, label: t.source.kinds[value] }))}
+      />
+      {data.source.kind !== 'none' && (
+        <TextField label={t.source.text} hint={data.source.kind === 'book' ? t.source.bookHint : t.source.ownHint} value={data.source.text} maxLength={SOURCE_TEXT_MAX} onChange={(text) => update({ source: { ...data.source, text } })} />
+      )}
+    </div>
+  );
+
   const nameAndDescription = (descriptionLabel = t.fields.description) => (
     <>
       <TextField label={t.fields.name} value={data.name} onChange={(value) => update({ name: value })} required maxLength={200} />
       <TextField label={descriptionLabel} value={data.description} onChange={(description) => update({ description })} hint={t.fields.descriptionHint} rows={6} maxLength={20000} />
+      {sourceFields()}
     </>
   );
 
@@ -877,7 +893,8 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
       main = entryPayload(lineageId, data.name, data.description, commonerProfileData(data.commoner, lang), lang);
       gm = entryPayload(lineageId, data.name, data.commoner.gmNotes, commonerGmData(data.commoner, profileId, lang), lang);
     } else {
-      main = keepAiMark(entryPayload(lineageId, data.name, data.description, draftData(kind, data, lang), lang), stored.current);
+      const source = data.source.kind === 'none' ? {} : { source: { kind: data.source.kind, text: data.source.text.trim() } };
+      main = keepAiMark({ ...entryPayload(lineageId, data.name, data.description, draftData(kind, data, lang), lang), ...source }, stored.current);
     }
     const problems = [main, ...(gm ? [gm] : [])].flatMap((payload) => {
       const result = parseContentPayload(kind, payload);

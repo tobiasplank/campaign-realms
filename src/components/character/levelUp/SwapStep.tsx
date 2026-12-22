@@ -94,6 +94,7 @@ export default function SwapStep({ index, level, slots, resolved, plan, onChange
                     key={value}
                     role="radio"
                     title={labels.pick(slot, value, resolved)}
+                            origin={labels.origin(value)}
                     checked={swap?.remove === value}
                     onSelect={() => setSwap(slot.id, swap?.remove === value ? null : { remove: value, add: '' })}
                   />
@@ -131,6 +132,7 @@ export default function SwapStep({ index, level, slots, resolved, plan, onChange
                           <OptionCard
                             role="radio"
                             title={labels.pick(slot, value, resolved)}
+                            origin={labels.origin(value)}
                             checked={swap.add === value}
                             disabled={blocked !== null}
                             hint={blocked ? labels.takenSource(blocked, resolved) : undefined}

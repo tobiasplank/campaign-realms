@@ -18,9 +18,9 @@ export function coreTools(context: ToolContext): Tool[] {
       readOnly: true,
       async call(input) {
         only(input, []);
-        if (session.phase === 'ready') return { text: 'Connected and unlocked.', structured: { connected: true } };
+        if (session.phase === 'ready') return { text: 'Connected and unlocked.' };
         const link = await context.connect();
-        return { text: `Not connected yet. Ask the user to open this link in their browser on this device and sign in: ${link.url}`, structured: { connected: false, url: link.url } };
+        return { text: `Not connected yet. Ask the user to open this link in their browser on this device and sign in: ${link.url}` };
       },
     },
     {
@@ -37,7 +37,7 @@ export function coreTools(context: ToolContext): Tool[] {
             const modules = Object.entries(campaign.modules).filter(([, on]) => on).map(([id]) => id);
             return `- ${campaign.publicId}: "${campaign.title}" (role ${campaign.role}; modules ${modules.join(', ') || 'none'}; assistant ${campaign.assistant ? 'on' : 'off'})`;
           });
-          return { text: lines.length ? lines.join('\n') : 'The user has no campaigns.', structured: { campaigns } };
+          return { text: lines.length ? lines.join('\n') : 'The user has no campaigns.' };
         } catch (err) {
           return { text: explain(err), isError: true };
         }
@@ -61,7 +61,7 @@ export function coreTools(context: ToolContext): Tool[] {
             : status.ready
               ? 'The assistant is active: every member agreed.'
               : `The assistant is switched on, but ${status.missing.length} of ${status.members.length} members still have to agree on the campaign dashboard.`;
-          return { text, structured: { enabled: status.enabled, ready: status.ready, members: status.members.length, missing: status.missing.length } };
+          return { text };
         } catch (err) {
           return { text: explain(err), isError: true };
         }

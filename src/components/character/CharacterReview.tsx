@@ -57,6 +57,7 @@ import { toRulesOptions, type CampaignCharacterRules } from '../../lib/campaign/
 import type { SheetChange } from '../../lib/rules/srd521/diff';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import DetailDrawer from '../base/DetailDrawer';
+import ProposalNotice from './ProposalNotice';
 import { useCreatureNames } from './sheet/useCreatureNames';
 import AssignCompanion from './AssignCompanion';
 
@@ -148,6 +149,8 @@ function ChangeList({
         return [formatMessage(fields.multiclass, { class: labels.entry('class', change.class) }), pair(change.before, change.after)];
       case 'abilityMethod':
         return [fields.abilityMethod, pair(change.before ? methods[change.before] : t.none, change.after ? methods[change.after] : t.none)];
+      case 'finalScores':
+        return [fields.finalScores, pair(change.before ? t.finalScores.on : t.finalScores.off, change.after ? t.finalScores.on : t.finalScores.off)];
       case 'ability':
         return [formatMessage(fields.ability, { ability: labels.ability(change.ability) }), pair(none(change.before), none(change.after))];
       case 'backgroundBonus':
@@ -318,6 +321,8 @@ function Review({
   const resolved = useMemo(() => (sheetValue ? resolveBuild(sheetValue.build, content) : null), [sheetValue, content]);
   const checked = useMemo(() => (sheetValue ? validateCharacterBuild(sheetValue.build, content, toRulesOptions(rules)) : []), [sheetValue, content, rules]);
   const issues = checked.filter((issue) => issue.severity === 'error');
+  // No violation, but the Dungeon Master should know that nobody rolled or bought these scores
+  const manualScores = checked.find((issue) => issue.code === 'abilities.manual');
   const needsApproval = useMemo(() => (sheetValue ? approvalRequiredPicks(sheetValue.build, content) : []), [sheetValue, content]);
   const companions = sheetValue?.companions ?? [];
   const creatureName = useCreatureNames(companions.length > 0 || (opened?.changes ?? []).some((change) => change.field === 'companion') || isDm, lang);
@@ -485,6 +490,8 @@ function Review({
         <Alert tone="danger">{dictionary.characters.card.damaged}</Alert>
       )}
 
+      {isDm && <ProposalNotice campaignId={record.campaignId} campaignPublicId={campaignPublicId} characterId={record.id} characterPublicId={record.publicId} t={t} />}
+
       {/* What DM roles check before approving: approval state with changes and the rules */}
       {(isDm || ownerIsDm || opened.approval) && (
         <div className="grid gap-4 lg:grid-cols-2">
@@ -520,6 +527,7 @@ function Review({
               {needsApproval.length > 0 && (
                 <Alert tone="info">{formatMessage(t.needsApproval, { names: needsApproval.map((entry) => labels.text(entry.name)).join(', ') })}</Alert>
               )}
+              {manualScores && <Alert tone="info">{labels.issue(manualScores)}</Alert>}
               {issues.length === 0 ? (
                 <Alert tone="success">{t.rulesOk}</Alert>
               ) : (

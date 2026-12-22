@@ -1,0 +1,158 @@
+/**
+ * What a proposed change says and what it does to the sheet, as plain texts
+ * (plan section 7.11, and 20261222_plan_assistant_reading_and_book_content.md,
+ * step 6). The player's panel, the DM's takeover, the level-up and the
+ * assistant show changes with the same words. No React here: the assistant
+ * bundles this file.
+ */
+import type { TranslationDictionary } from '../../i18n/en';
+import { ABILITIES, type Ability } from '../../lib/srd/schema';
+import type { ContentKind } from '../../lib/srd/content';
+import { resolveBuild, type ResolvedBuild } from '../../lib/rules/srd521/choices';
+import type { RulesContent } from '../../lib/rules/srd521/content';
+import { applyChange, type BuildChange, type ProposalItem } from '../../lib/rules/srd521/proposals';
+import type { CharacterBuild, CharacterSheet } from '../../lib/rules/srd521/types';
+import { formatMessage } from '../../lib/ui/format';
+import type { RulesLabels } from './labels';
+
+export interface Difference {
+  label: string;
+  before: string;
+  after: string;
+}
+
+const NONE = '-';
+
+/** What a change does to the derived sheet */
+export function sheetDifferences(before: CharacterSheet, after: CharacterSheet, labels: RulesLabels, t: TranslationDictionary['proposals']['fields']): Difference[] {
+  const result: Difference[] = [];
+  const add = (label: string, a: string | number, b: string | number) => {
+    if (String(a) !== String(b)) result.push({ label, before: String(a), after: String(b) });
+  };
+  const list = (names: string[]) => [...new Set(names)].sort().join(', ') || NONE;
+  const entries = (kind: ContentKind, refs: readonly string[]) => list(refs.map((ref) => labels.entry(kind, ref)));
+
+  add(t.level, before.level, after.level);
+  for (const ability of ABILITIES) add(labels.ability(ability), before.abilities[ability].score, after.abilities[ability].score);
+  add(t.hitPoints, before.hitPoints.max, after.hitPoints.max);
+  add(t.armorClass, before.armorClass.value, after.armorClass.value);
+  add(t.speed, before.speed, after.speed);
+  for (const ability of ABILITIES) {
+    add(formatMessage(t.save, { ability: labels.abilityShort(ability) }), labels.modifier(before.abilities[ability].save), labels.modifier(after.abilities[ability].save));
+  }
+  const skills = (sheet: CharacterSheet, key: 'proficient' | 'expertise') =>
+    list(Object.entries(sheet.skills).flatMap(([skill, value]) => (value[key] ? [labels.skill(skill)] : [])));
+  add(t.skills, skills(before, 'proficient'), skills(after, 'proficient'));
+  add(t.expertise, skills(before, 'expertise'), skills(after, 'expertise'));
+  add(t.languages, entries('language', before.proficiencies.languages), entries('language', after.proficiencies.languages));
+  add(t.tools, entries('item', before.proficiencies.tools), entries('item', after.proficiencies.tools));
+  add(t.spellSaveDc, before.spellcasting?.saveDc ?? NONE, after.spellcasting?.saveDc ?? NONE);
+  const spells = (sheet: CharacterSheet) =>
+    entries('spell', sheet.spellcastingClasses.flatMap((info) => [...info.knownCantrips, ...info.preparedList, ...(info.spellbook ?? [])]));
+  add(t.spells, spells(before), spells(after));
+  add(t.feats, entries('feat', before.feats), entries('feat', after.feats));
+  // The inventory starts from it, so a new background changes what the character owns
+  const equipment = (sheet: CharacterSheet) =>
+    list([...sheet.equipment.items.map((line) => `${line.quantity} ${labels.entry('item', line.item)}`), ...(sheet.equipment.coins > 0 ? [labels.gp(sheet.equipment.coins)] : [])]);
+  add(t.equipment, equipment(before), equipment(after));
+  return result;
+}
+
+export interface ChangeTexts {
+  t: TranslationDictionary['proposals'];
+  storyFields: TranslationDictionary['characterWizard']['detailsStep']['fields'];
+  labels: RulesLabels;
+  creatureName: (creature: string) => string;
+}
+
+/**
+ * One line that says what a change does. `resolved` are the builds the
+ * choice may stand in, the build after the change first: a new species
+ * opens choices the former build doesn't have.
+ */
+export function describeChange(change: BuildChange, resolved: readonly ResolvedBuild[], { t, storyFields, labels, creatureName }: ChangeTexts): string {
+  const picks = (slotId: string, values: readonly string[]) =>
+    values
+      .map((value) => {
+        const build = resolved.find((candidate) => candidate.slots.some((slot) => slot.id === slotId));
+        const slot = build?.slots.find((candidate) => candidate.id === slotId);
+        return build && slot ? labels.pick(slot, value, build) : value;
+      })
+      .join(', ');
+  const scores = (values: Partial<Record<Ability, number>>, text: (value: number) => string) =>
+    ABILITIES.flatMap((ability) => (values[ability] === undefined ? [] : [`${labels.abilityShort(ability)} ${text(values[ability])}`])).join(', ');
+
+  switch (change.kind) {
+    case 'note':
+      return t.noChange;
+    case 'level':
+      return formatMessage(t.levelTo, { level: change.to });
+    case 'field':
+      return labels.entry(change.field, change.to);
+    case 'companion':
+      return formatMessage(t.companion, { name: change.name, creature: creatureName(change.creature) });
+    case 'remove':
+      return formatMessage(t.remove, { names: picks(change.slotId, change.picks) });
+    case 'pick': {
+      const to = picks(change.slotId, [change.to]);
+      return change.from ? formatMessage(t.replace, { from: picks(change.slotId, [change.from]), to }) : to;
+    }
+    case 'choice':
+      return change.picks.length > 0 ? picks(change.slotId, change.picks) : t.cleared;
+    case 'abilities':
+      return formatMessage(t.finalScores, { scores: scores(change.base, String) });
+    case 'background-bonus':
+      return Object.keys(change.bonus).length > 0 ? formatMessage(t.backgroundBonus, { scores: scores(change.bonus, labels.modifier) }) : t.cleared;
+    case 'story':
+      return storyFields[change.field];
+  }
+}
+
+export interface ItemStep {
+  item: ProposalItem;
+  before: CharacterBuild;
+  after: CharacterBuild;
+}
+
+/**
+ * The build before and after every item. Items build on each other (a new
+ * species, then its choices), so each one starts from the items before it;
+ * declined ones are left out.
+ */
+export function proposalSteps(base: CharacterBuild, items: readonly ProposalItem[], declined: (id: string) => boolean = () => false): ItemStep[] {
+  let current = base;
+  return items.map((item) => {
+    const step = { item, before: current, after: applyChange(current, item.change) };
+    if (!declined(item.id)) current = step.after;
+    return step;
+  });
+}
+
+/** The builds a change's labels are looked up in, the one after it first */
+export const stepBuilds = (step: ItemStep, content: RulesContent): ResolvedBuild[] => [resolveBuild(step.after, content), resolveBuild(step.before, content)];
+
+/**
+ * What a change is about, in the reader's language. Items written in the
+ * app carry their own words (the problem they solve); those of the assistant
+ * have none, so everyone reads this title.
+ */
+export function changeTitle(step: ItemStep, content: RulesContent, labels: RulesLabels, dictionary: TranslationDictionary): string {
+  const { change } = step.item;
+  const fields = dictionary.campaignLogs.fields;
+  switch (change.kind) {
+    case 'field':
+      return fields[change.field];
+    case 'choice': {
+      const slot = stepBuilds(step, content).flatMap((build) => build.slots).find((candidate) => candidate.id === change.slotId);
+      return slot ? labels.slotTitle(slot) : change.slotId;
+    }
+    case 'abilities':
+      return dictionary.proposals.scoresTitle;
+    case 'background-bonus':
+      return fields.background;
+    case 'story':
+      return dictionary.characterWizard.detailsStep.storyTitle;
+    default:
+      return '';
+  }
+}

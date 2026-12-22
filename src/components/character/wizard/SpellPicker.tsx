@@ -137,6 +137,7 @@ export default function SpellPicker({ slot, picks, onChange, content, labels, di
                 <OptionCard
                   role={slot.count === 1 ? 'radio' : 'checkbox'}
                   title={labels.text(spell.name)}
+                  origin={labels.origin(spell.ref)}
                   checked={checked}
                   disabled={fixed || isLocked || (!checked && full && slot.count !== 1)}
                   hint={fixed ? dictionary.characterWizard.choices.kept : takenReason && checked ? formatMessage(dictionary.characterWizard.choices.takenConflict, { reason: takenReason }) : (takenReason ?? (spell.requiresApproval ? dictionary.characterWizard.choices.needsApproval : undefined))}

@@ -7,13 +7,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Identity } from '../../lib/crypto/identity';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
-import { addLedgerEntry, openRequests, standingOf, xpTotalEntry, type CharacterStanding, type OpenRequest } from '../../lib/campaign/advancements';
-import { loadAdvancementRequests, loadLedger, notifyAdvancement, sendAdvancementRequest, updateLedger } from '../../lib/campaign/advancementStore';
-import { uuidV7 } from '../../lib/crypto/campaignContent';
+import type { CharacterStanding, OpenRequest } from '../../lib/campaign/advancements';
+import { loadStanding, sendAdvancementRequest, setXpTotal } from '../../lib/campaign/advancementStore';
 import type { CampaignCharacterRules } from '../../lib/campaign/rules';
 import { REQUEST_VERSION } from '../../lib/campaign/advancements';
 import { useRealtime } from '../../lib/realtime/useRealtime';
-import { xpForLevel } from '../../lib/rules/srd521/advancement';
 
 export interface AdvancementStanding {
   standing: CharacterStanding;
@@ -61,9 +59,7 @@ export function useAdvancement({
     let active = true;
     (async () => {
       const keys = await ensureCampaignKeys(campaignId, identity);
-      const [ledger, requests] = await Promise.all([loadLedger(campaignId, keys, identity), loadAdvancementRequests(campaignId, keys)]);
-      const pending = openRequests(ledger.ledger, requests, new Map([[characterId, ownerId]])).filter((entry) => entry.request.characterId === characterId);
-      return { standing: standingOf(ledger.ledger, characterId, pending, rules, () => xpForLevel(level ?? 1)), pending };
+      return loadStanding({ campaignId, characterId, ownerId, level: level ?? 1, rules }, keys, identity);
     })()
       .then((next) => {
         if (!active) return;
@@ -94,18 +90,7 @@ export function useAdvancement({
     async (total: number, reason: string) => {
       if (!campaignId) return;
       const keys = await ensureCampaignKeys(campaignId, identity);
-      const [ledger, requests] = await Promise.all([loadLedger(campaignId, keys, identity), loadAdvancementRequests(campaignId, keys)]);
-      const startXp = () => xpForLevel(level ?? 1);
-      let gained = false;
-      await updateLedger(campaignId, keys, identity, ledger, (current) => {
-        // Measured against what the bar shows, including trusted entries not yet folded in
-        const pending = openRequests(current, requests, new Map([[characterId, ownerId]])).filter((entry) => entry.request.characterId === characterId);
-        const shown = standingOf(current, characterId, pending, rules, startXp).xp;
-        const entry = xpTotalEntry(characterId, shown, total, { id: uuidV7(), at: new Date().toISOString(), by: identity.userId, reason: reason.trim() });
-        gained = entry !== null && entry.amount > 0;
-        return entry ? addLedgerEntry(current, entry, startXp) : current;
-      });
-      if (gained) void notifyAdvancement(campaignId, 'xp_awarded', [characterId]);
+      await setXpTotal({ campaignId, characterId, ownerId, level: level ?? 1, rules, total, reason }, keys, identity);
       setRun((count) => count + 1);
     },
     [campaignId, characterId, ownerId, identity, rules, level],

@@ -26,13 +26,12 @@ const sourceWire: Parser<ContentSource> = obj(
 let cachedSources: Promise<ContentSource[]> | null = null;
 
 /**
- * One fetch of the sources; `language` asks for the names in that language
- * where the account chose none (the assistant has no browser language, plan
+ * One fetch of the sources; `all` with every language, whatever the account
+ * chose (the assistant names things in the language it is asked for, plan
  * 20261215_plan_claude_mcp_server.md)
  */
-export async function fetchWizardSources(language?: string): Promise<ContentSource[]> {
-  const init = language ? { headers: { 'Accept-Language': language } } : undefined;
-  return (await fetchWire('/api/srd/wizard', init, looseObject({ sources: arr(sourceWire) }), (status) => new Error(`HTTP ${status}`))).sources;
+export async function fetchWizardSources(languages?: 'all'): Promise<ContentSource[]> {
+  return (await fetchWire(languages ? '/api/srd/wizard?languages=all' : '/api/srd/wizard', undefined, looseObject({ sources: arr(sourceWire) }), (status) => new Error(`HTTP ${status}`))).sources;
 }
 
 export function loadWizardSources(): Promise<ContentSource[]> {

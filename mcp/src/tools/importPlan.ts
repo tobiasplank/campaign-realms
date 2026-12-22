@@ -219,7 +219,7 @@ export function importTools({ session, budget }: ToolContext): Tool[] {
         }
         const done = report.length ? `Written:\n${report.map((line) => `- ${line}`).join('\n')}` : 'Nothing was written.';
         const text = failed.length ? `${done}\n\nFailed (repeat these with the single tools):\n${failed.map((line) => `- ${line}`).join('\n')}` : done;
-        return { text, isError: failed.length > 0 && report.length === 0, structured: { written: report.length, failed: failed.length } };
+        return { text, isError: failed.length > 0 && report.length === 0 };
       },
     },
   ];

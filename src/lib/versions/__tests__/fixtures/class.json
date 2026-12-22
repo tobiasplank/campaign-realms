@@ -92,5 +92,217 @@
       },
       "ai": "assisted"
     }
+  },
+  {
+    "name": "with its origin",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-000000000901",
+      "name": {
+        "en": "Warden",
+        "de": "Wegwacht"
+      },
+      "description": {
+        "en": "Keeps the lanterns.",
+        "de": "Hütet die Laternen."
+      },
+      "data": {
+        "hitDie": 10,
+        "primaryAbilities": {
+          "mode": "any",
+          "abilities": [
+            "str",
+            "wis"
+          ]
+        },
+        "savingThrows": [
+          "con",
+          "wis"
+        ],
+        "skills": {
+          "count": 2,
+          "from": [
+            "athletics",
+            "nature",
+            "survival"
+          ]
+        },
+        "weapons": {
+          "categories": [
+            "simple"
+          ]
+        },
+        "armor": [
+          "light",
+          "shield"
+        ],
+        "tools": {
+          "fixed": [],
+          "choices": []
+        },
+        "startingEquipment": [
+          {
+            "key": "a",
+            "items": [
+              {
+                "item": "spear",
+                "quantity": 1
+              }
+            ],
+            "coins": 900
+          }
+        ],
+        "standardArray": {
+          "str": 15,
+          "dex": 14,
+          "con": 13,
+          "int": 8,
+          "wis": 10,
+          "cha": 12
+        },
+        "subclassLevel": 3,
+        "subclassFeatureLevels": [
+          3
+        ],
+        "counters": [
+          {
+            "key": "glow",
+            "name": {
+              "en": "Glow",
+              "de": "Glow (de)"
+            },
+            "recharge": "short-one"
+          },
+          {
+            "key": "oaths",
+            "name": {
+              "en": "Oaths",
+              "de": "Oaths (de)"
+            }
+          }
+        ],
+        "levels": [
+          {
+            "level": 1,
+            "proficiencyBonus": 2,
+            "features": [
+              "lantern-oath"
+            ],
+            "cantrips": 2,
+            "preparedSpells": 3,
+            "spellSlots": [
+              2
+            ],
+            "counters": {
+              "glow": 2,
+              "oaths": 1
+            }
+          }
+        ],
+        "features": [
+          {
+            "key": "lantern-oath",
+            "level": 1,
+            "name": {
+              "en": "Lantern Oath",
+              "de": "Lantern Oath (de)"
+            },
+            "description": {
+              "en": "Lantern Oath: invented text.",
+              "de": "Lantern Oath: invented text. (de)"
+            }
+          }
+        ],
+        "spellcasting": {
+          "ability": "wis",
+          "kind": "prepared",
+          "focus": "druidic-focus",
+          "progression": "half",
+          "spellbook": {
+            "initial": 4,
+            "perLevel": 1
+          }
+        },
+        "multiclass": {
+          "armor": [
+            "light"
+          ],
+          "weapons": [
+            "simple"
+          ],
+          "tools": {
+            "fixed": [],
+            "choices": []
+          },
+          "skills": {
+            "count": 1,
+            "from": [
+              "survival"
+            ]
+          }
+        },
+        "optionLists": [
+          {
+            "key": "oaths",
+            "feature": "lantern-oath",
+            "name": {
+              "en": "Oaths",
+              "de": "Oaths (de)"
+            },
+            "description": {
+              "en": "Choose an oath.",
+              "de": "Choose an oath. (de)"
+            },
+            "options": [
+              {
+                "key": "oath-of-dusk",
+                "name": {
+                  "en": "Oath of Dusk",
+                  "de": "Oath of Dusk (de)"
+                },
+                "description": {
+                  "en": "You see in the dark.",
+                  "de": "You see in the dark. (de)"
+                },
+                "prerequisite": {
+                  "level": 1,
+                  "text": {
+                    "en": "Level 1",
+                    "de": "Level 1 (de)"
+                  }
+                },
+                "cost": 1,
+                "repeatable": false,
+                "grants": [
+                  {
+                    "type": "sense",
+                    "sense": "darkvision",
+                    "range": 30
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "levelUpSwaps": [
+          {
+            "slot": "cantrips"
+          }
+        ],
+        "restSwaps": [
+          {
+            "slot": "spells",
+            "count": 1,
+            "rest": "long",
+            "level": 1
+          }
+        ]
+      },
+      "ai": "assisted",
+      "source": {
+        "kind": "own",
+        "text": ""
+      }
+    }
   }
 ]

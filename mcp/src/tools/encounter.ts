@@ -217,7 +217,7 @@ export function encounterTools({ session, origin }: ToolContext): Tool[] {
           const payload = preparedPayload(args, participants, nodes);
           const saved = await savePreparedEncounter(open.summary.id, payload, null, open.keys, open.identity);
           const link = `${origin}${encountersPath(publicId)}?encounter=${saved.id}`;
-          return { text: `Prepared encounter ${saved.id} "${payload.name}" with ${participants.length} opponent group(s). The DM checks loot and difficulty and starts it in the app: ${link}`, structured: { id: saved.id, link } };
+          return { text: `Prepared encounter ${saved.id} "${payload.name}" with ${participants.length} opponent group(s). The DM checks loot and difficulty and starts it in the app: ${link}` };
         } catch (err) {
           return fail(explain(err));
         }

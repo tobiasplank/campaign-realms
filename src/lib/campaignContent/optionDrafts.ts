@@ -156,9 +156,9 @@ function featuresToData(features: readonly FeatureForm[], lang: string): Feature
   }));
 }
 
-/** A feature with only a name or only a text cannot be saved */
+/** A feature needs a name; without a text the sheet shows its name and effect */
 export const incompleteFeature = (features: readonly FeatureForm[]): boolean =>
-  features.some((feature) => Boolean(feature.name.trim()) !== Boolean(feature.text.trim()));
+  features.some((feature) => !feature.name.trim() && (feature.text.trim() !== '' || (feature.grants?.length ?? 0) > 0));
 
 // ---------------------------------------------------------------------------
 // Tools and starting equipment (classes and backgrounds)
@@ -491,6 +491,8 @@ export interface SpeciesForm {
   height: string;
   speed: number;
   darkvision: number | null;
+  /** The species brings its own ability score increases (a choice in a trait) */
+  ownAbilityIncreases: boolean;
   traits: FeatureForm[];
   /** Kept unchanged: casting abilities, and the edition of an SRD 5.1 species, so a variant still names it */
   kept: Pick<SpeciesData, 'spellcastingAbilities' | 'edition'>;
@@ -502,6 +504,7 @@ export const blankSpecies = (): SpeciesForm => ({
   height: '',
   speed: 30,
   darkvision: null,
+  ownAbilityIncreases: false,
   traits: [blankFeature(1)],
   kept: {},
 });
@@ -512,6 +515,7 @@ export const speciesFromData = (data: SpeciesData, lang: string): SpeciesForm =>
   height: textIn(data.height, lang),
   speed: data.speed,
   darkvision: data.darkvision ?? null,
+  ownAbilityIncreases: data.ownAbilityIncreases === true,
   traits: data.traits.map((trait) => {
     const options = data.options?.[trait.key];
     return {
@@ -561,6 +565,7 @@ export function speciesToData(form: SpeciesForm, lang: string): SpeciesData {
     ...(Object.keys(options).length > 0 ? { options } : {}),
     ...(restOptions.length > 0 ? { restOptions } : {}),
     ...(form.kept.spellcastingAbilities ? { spellcastingAbilities: form.kept.spellcastingAbilities } : {}),
+    ...(form.ownAbilityIncreases ? { ownAbilityIncreases: true as const } : {}),
   };
 }
 

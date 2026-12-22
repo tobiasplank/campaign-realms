@@ -70,6 +70,30 @@ export interface EntryPayload {
   data: Record<string, unknown>;
   /** The assistant drafted it (plan MCP server, homebrew drafts) */
   ai?: AiMarked['ai'];
+  /** Where the content comes from; missing when nobody said */
+  source?: EntrySource;
+}
+
+/**
+ * Origin of campaign content (plan
+ * 20261222_plan_assistant_reading_and_book_content.md, 4.4): the members' own
+ * idea or taken over from a book they own. Never leaves the encrypted payload.
+ */
+export const SOURCE_KINDS = ['own', 'book'] as const;
+export interface EntrySource {
+  kind: (typeof SOURCE_KINDS)[number];
+  /** Book and page, or a remark; may be empty */
+  text: string;
+}
+export const SOURCE_TEXT_MAX = 200;
+
+/** Parser part: `{}` when absent, null when invalid */
+export function readSource(value: unknown): { source?: EntrySource } | null {
+  if (value === undefined) return {};
+  if (!isObject(value) || !hasExactly(value, ['kind', 'text'])) return null;
+  const kind = SOURCE_KINDS.find((entry) => entry === value.kind);
+  if (!kind || typeof value.text !== 'string' || value.text.length > SOURCE_TEXT_MAX) return null;
+  return { source: { kind, text: value.text } };
 }
 
 export interface NotePayload {
@@ -180,10 +204,12 @@ function text(problems: string[], path: string, value: unknown, maxChars: number
 
 function parseEntry(kind: EntryKind, value: Unknown): ParseResult<EntryPayload> {
   const problems: string[] = [];
-  if (!hasExactly(value, ['v', 'lineageId', 'name', 'description', 'data'], ['ai'])) problems.push('payload: unexpected fields');
+  if (!hasExactly(value, ['v', 'lineageId', 'name', 'description', 'data'], ['ai', 'source'])) problems.push('payload: unexpected fields');
   if (!isLineageId(value.lineageId)) problems.push('lineageId: invalid');
   const mark = readAiMark(value.ai);
   if (!mark) problems.push('ai: invalid');
+  const source = readSource(value.source);
+  if (!source) problems.push('source: invalid');
   // A variant keeps the lineage of its SRD entry, which must be of the same kind
   const lineage = parseContentRef(value.lineageId);
   if (lineage?.source === 'srd' && lineage.kind !== schemaKindOf(kind)) problems.push('lineageId: SRD entry of another kind');
@@ -193,11 +219,11 @@ function parseEntry(kind: EntryKind, value: Unknown): ParseResult<EntryPayload> 
   for (const lang of languages) if (!name![lang].trim()) problems.push(`name.${lang}: empty`);
   const description = text(problems, 'description', value.description, MAX_DESCRIPTION_CHARS, languages);
   if (!isObject(value.data)) problems.push('data: not an object');
-  else problems.push(...(schemaKind ? validateContentData(schemaKind, value.data, languages) : validateCommonerData(value.data, languages)));
+  else problems.push(...(schemaKind ? validateContentData(schemaKind, value.data, languages, { emptyDescriptions: true }) : validateCommonerData(value.data, languages)));
   // Commoner class levels use the strict build parser of player characters
   if (!schemaKind && isObject(value.data) && value.data.build !== undefined && !parseCharacterBuild(value.data.build)) problems.push('data.build: invalid');
-  if (problems.length > 0 || !name || !description || !mark) return { ok: false, problems };
-  return { ok: true, value: { v: PAYLOAD_VERSION, lineageId: value.lineageId as string, name, description, data: value.data as Unknown, ...mark } };
+  if (problems.length > 0 || !name || !description || !mark || !source) return { ok: false, problems };
+  return { ok: true, value: { v: PAYLOAD_VERSION, lineageId: value.lineageId as string, name, description, data: value.data as Unknown, ...mark, ...source } };
 }
 
 function parseNote(value: Unknown, party = false): ParseResult<NotePayload> {

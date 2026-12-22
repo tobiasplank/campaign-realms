@@ -27,5 +27,20 @@
       ],
       "message": ""
     }
+  },
+  {
+    "name": "whole sheet changes of the assistant",
+    "value": {
+      "version": 1,
+      "items": [
+        {"id": "i1", "label": "Species", "change": {"kind": "field", "field": "species", "to": "srd:species:elf", "reset": true}, "comment": ""},
+        {"id": "i2", "label": "Skills", "change": {"kind": "choice", "slotId": "class.skills", "picks": ["athletics", "perception"]}, "comment": ""},
+        {"id": "i3", "label": "Skills", "change": {"kind": "choice", "slotId": "class.skills", "picks": []}, "comment": ""},
+        {"id": "i4", "label": "Ability scores", "change": {"kind": "abilities", "base": {"str": 17, "dex": 14, "con": 13, "int": 10, "wis": 12, "cha": 8}}, "comment": ""},
+        {"id": "i5", "label": "Background", "change": {"kind": "background-bonus", "bonus": {"str": 2, "con": 1}}, "comment": ""},
+        {"id": "i6", "label": "Story", "change": {"kind": "story", "field": "ideals", "text": "Keep the lantern lit."}, "comment": ""}
+      ],
+      "message": "Your sheet from the paper notes."
+    }
   }
 ]

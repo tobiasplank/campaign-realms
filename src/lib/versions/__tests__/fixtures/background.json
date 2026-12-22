@@ -49,5 +49,103 @@
       },
       "ai": "translated"
     }
+  },
+  {
+    "name": "with its origin",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-000000000904",
+      "name": {
+        "en": "Ferry Keeper"
+      },
+      "description": {
+        "en": "Knows every current."
+      },
+      "data": {
+        "abilityScores": [
+          "str",
+          "con",
+          "wis"
+        ],
+        "skills": [
+          "athletics",
+          "survival"
+        ],
+        "tools": {
+          "fixed": [
+            "smiths-tools"
+          ],
+          "choices": [
+            {
+              "count": 1,
+              "groups": [
+                "musical-instrument"
+              ]
+            }
+          ]
+        },
+        "startingEquipment": [
+          {
+            "key": "a",
+            "items": [
+              {
+                "item": "rope",
+                "quantity": 1,
+                "note": {
+                  "en": "wet"
+                }
+              },
+              {
+                "groups": [
+                  "musical-instrument"
+                ],
+                "quantity": 1,
+                "matchesToolChoice": true
+              }
+            ],
+            "coins": 300
+          }
+        ],
+        "featChoice": {
+          "feats": [
+            "campaign:00000000-0000-7000-8000-0000000000e4@1"
+          ],
+          "category": "origin"
+        },
+        "grants": [
+          {
+            "type": "gift",
+            "key": "ferry-fee",
+            "name": {
+              "en": "Ferry fee"
+            },
+            "each": true,
+            "coins": {
+              "srd:gp": 5
+            },
+            "items": [
+              {
+                "ref": "rope",
+                "quantity": 1
+              }
+            ],
+            "xp": 50
+          },
+          {
+            "type": "temp-hit-points",
+            "amount": {
+              "ability": "con",
+              "minimum": 1
+            },
+            "rest": "long"
+          }
+        ]
+      },
+      "ai": "translated",
+      "source": {
+        "kind": "book",
+        "text": "The Reed Almanac, page 30"
+      }
+    }
   }
 ]

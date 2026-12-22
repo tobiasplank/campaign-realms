@@ -97,5 +97,29 @@
       "description": {"en": "For shafts."},
       "data": {"repairs": {"material": "wood", "grade": "plain", "points": 10}}
     }
+  },
+  {
+    "name": "with its origin",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-000000000907",
+      "name": {
+        "en": "Willow Splints"
+      },
+      "description": {
+        "en": "For shafts."
+      },
+      "data": {
+        "repairs": {
+          "material": "wood",
+          "grade": "plain",
+          "points": 10
+        }
+      },
+      "source": {
+        "kind": "own",
+        "text": ""
+      }
+    }
   }
 ]

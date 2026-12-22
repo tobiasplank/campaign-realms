@@ -101,11 +101,13 @@ function parseScores(value: unknown): AbilityScores | null {
 
 function parseAbilities(value: unknown): CharacterBuild['abilities'] | undefined {
   if (value === null) return null;
-  if (!isObject(value) || !hasKeys(value, ['method', 'base', 'rolls'], ['method', 'base'])) return undefined;
+  if (!isObject(value) || !hasKeys(value, ['method', 'base', 'rolls', 'final'], ['method', 'base'])) return undefined;
   if (!oneOf(ABILITY_METHODS, value.method)) return undefined;
   const base = parseScores(value.base);
   if (!base) return undefined;
-  if (value.rolls === undefined) return { method: value.method, base: { ...base } };
+  // Only typed scores can already hold every increase
+  if (value.final !== undefined && (value.final !== true || value.method !== 'manual' || value.rolls !== undefined)) return undefined;
+  if (value.rolls === undefined) return { method: value.method, base: { ...base }, ...(value.final ? { final: true } : {}) };
   const rolls = value.rolls;
   const validRolls =
     Array.isArray(rolls) &&
@@ -306,7 +308,7 @@ export interface CharacterStorySection {
   profile?: CharacterProfile;
 }
 
-const REFERENCE_KIND_SET: ReadonlySet<string> = new Set(['class', 'subclass', 'species', 'background', 'feat', 'spell', 'item']);
+const REFERENCE_KIND_SET: ReadonlySet<string> = new Set(['class', 'subclass', 'species', 'background', 'feat', 'spell', 'item', 'language']);
 const LINEAGE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const LANGUAGE = /^[a-z]{2}(-[A-Z]{2})?$/;
 

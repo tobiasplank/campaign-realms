@@ -120,7 +120,7 @@ export function planningTools({ session }: ToolContext): Tool[] {
                 .sort((a, b) => a.payload.sort - b.payload.sort)
                 .map((entry) => `  - entry ${entry.id} [${entry.payload.type}] "${entry.payload.title}"`),
             ]);
-          return { text: lines.length ? lines.join('\n') : 'No planning yet.', structured: { folders: folders.map((folder) => ({ id: folder.id, ...folder.payload })), entries: entries.map((entry) => ({ id: entry.id, folderId: entry.payload.folderId, type: entry.payload.type, title: entry.payload.title })) } };
+          return { text: lines.length ? lines.join('\n') : 'No planning yet.' };
         } catch (err) {
           return fail(explain(err));
         }
@@ -162,7 +162,7 @@ export function planningTools({ session }: ToolContext): Tool[] {
           requireDm(open);
           requireModule(open, 'planning');
           const saved = await writePlanEntry(open, args);
-          return { text: `Saved planning entry ${saved.id} in folder "${saved.folderTitle}".`, structured: { id: saved.id, folderId: saved.folderId } };
+          return { text: `Saved planning entry ${saved.id} in folder "${saved.folderTitle}".` };
         } catch (err) {
           return fail(explain(err));
         }
@@ -204,7 +204,6 @@ export function planningTools({ session }: ToolContext): Tool[] {
           });
           return {
             text: live === 'appended' ? `Extended planning entry ${entry.id}; the editors who have it open see the addition now.` : `Extended planning entry ${entry.id}.`,
-            structured: { id: entry.id, live: live === 'appended' },
           };
         } catch (err) {
           if (err instanceof LiveBusyError) return fail('This entry is open in a browser right now and its text could not be shared. Nothing was saved; ask the user to save or close the entry there, then try again.');

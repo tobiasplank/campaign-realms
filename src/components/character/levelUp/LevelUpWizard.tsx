@@ -28,7 +28,7 @@ import type { WizardStep } from '../../base/wizard/types';
 import IdentityGate from '../../identity/IdentityGate';
 import CampaignRulesGate from '../CampaignRulesGate';
 import { AbilityGrid, CombatStats } from '../CharacterSheetView';
-import { sheetDifferences } from '../ProposalPanel';
+import { sheetDifferences } from '../proposalText';
 import ChoiceSlots from '../wizard/ChoiceSlots';
 import { isSlotOpen } from '../../../lib/characters/wizardChecklist';
 import { rollDie } from '../wizard/StepContent';
@@ -546,6 +546,7 @@ function LevelStep({
                 <OptionCard
                   key={ref}
                   title={labels.text(entry.name)}
+                  origin={labels.origin(ref)}
                   checked={refKey(current) === refKey(ref)}
                   onSelect={() => select(ref)}
                   badge={levels === 0 ? t.levelStep.newClass : undefined}

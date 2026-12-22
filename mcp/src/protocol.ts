@@ -13,9 +13,14 @@ export const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'] as c
 /** A JSON Schema object as tools publish it */
 export type JsonSchema = { type: 'object'; properties: Record<string, unknown>; required?: string[]; additionalProperties: false };
 
+/**
+ * One complete text per answer, ids and links included. No structured part
+ * beside it: some clients (Claude Code) show the model only that part when
+ * both exist, so a sheet or rules text would be lost on the way (plan
+ * 20261222_plan_assistant_reading_and_book_content.md, step 1).
+ */
 export interface ToolResult {
   text: string;
-  structured?: Record<string, unknown>;
   isError?: boolean;
 }
 
@@ -128,7 +133,6 @@ export async function handle(server: ServerDefinition, request: Request): Promis
         const result = await tool.call(input);
         return reply(id, {
           content: [{ type: 'text', text: result.text }],
-          ...(result.structured ? { structuredContent: result.structured } : {}),
           isError: result.isError === true,
         });
       } catch (err) {

@@ -183,7 +183,7 @@ export function featureGrantProblem(features: readonly FeatureForm[], lang: stri
 /** Problems of a feature list, translated; null when it can be saved */
 export function featureProblem(features: readonly FeatureForm[], dictionary: TranslationDictionary, allowedLevels?: readonly number[]): string | null {
   const t = dictionary.contentWizard.features;
-  if (!features.some((feature) => feature.name.trim() && feature.text.trim())) return t.required;
+  if (!features.some((feature) => feature.name.trim())) return t.required;
   if (incompleteFeature(features)) return t.incomplete;
   if (allowedLevels && allowedLevels.length > 0 && features.some((feature) => !allowedLevels.includes(feature.levels[0]))) {
     return formatMessage(dictionary.contentWizard.subclass.featureLevelInvalid, { levels: allowedLevels.join(', ') });
@@ -399,6 +399,7 @@ export function SpeciesFields({ form, onChange, dictionary }: FieldsProps<Specie
         <NumberField label={t.darkvision} value={form.darkvision} min={0} max={300} optional onChange={(darkvision) => onChange({ darkvision })} />
       </div>
       <CheckboxGroup legend={t.sizes} values={form.sizes} options={SIZES.map((value) => ({ value, label: dictionary.rules.sizes[value] }))} onChange={(sizes) => onChange({ sizes })} />
+      <Checkbox checked={form.ownAbilityIncreases} onChange={(ownAbilityIncreases) => onChange({ ownAbilityIncreases })} label={t.ownIncreases} description={t.ownIncreasesHint} />
     </div>
   );
 }

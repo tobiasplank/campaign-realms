@@ -234,9 +234,12 @@ class Resolver {
       if (grant.type !== 'choice') {
         // Homebrew grants limited to character levels (plan 20261215_plan_homebrew_mechanics_and_reserve.md, A1)
         if (!inScope(grant.at, this.build.level)) continue;
+        // Scores typed in as final already hold what the species and the background add
+        if (grant.type === 'ability-bonus' && ctx.origin && this.build.abilities?.final) continue;
         this.grants.push({ grant, ref: ctx.ref, ...(ctx.level !== undefined ? { level: ctx.level } : {}) });
         continue;
       }
+      if (grant.choose === 'ability-increase' && ctx.origin && this.build.abilities?.final) continue;
       const id = `${prefix}.${grant.key}`;
       const counters = ctx.counters ?? this.counters;
       const counter = grant.countFromCounter ? counters[grant.countFromCounter] : undefined;
@@ -386,12 +389,12 @@ export const maxPicksOf = (slot: ChoiceSlot, value: string): number => slot.mult
 /**
  * Spells of a class spell list between two spell levels. `list` is the class
  * slug or the content id of a campaign class; spells name campaign classes by
- * reference, any revision.
+ * reference, any revision; `list` may be such a reference too.
  */
 export function spellRefs(content: RulesContent, list: string, minLevel: number, maxLevel: number): string[] {
   return content
     .list('spell')
-    .filter((spell) => spell.data.level >= minLevel && spell.data.level <= maxLevel && spell.data.classes.some((entry) => refKey(entry) === list))
+    .filter((spell) => spell.data.level >= minLevel && spell.data.level <= maxLevel && spell.data.classes.some((entry) => refKey(entry) === refKey(list)))
     .map((spell) => spell.ref);
 }
 
@@ -424,6 +427,8 @@ interface GrantContext {
   counters?: Readonly<Record<string, number | string>>;
   /** Class level of class and subclass grants */
   level?: number;
+  /** Grants of the species or background themselves, not of a feat they give */
+  origin?: true;
 }
 
 export function resolveBuild(stored: CharacterBuild, content: RulesContent): ResolvedBuild {
@@ -458,7 +463,7 @@ export function resolveBuild(stored: CharacterBuild, content: RulesContent): Res
       const [pick] = resolver.slot({ id: 'background.feat', kind: 'feat', count: 1, options: backgroundFeatOptions(content, data.featChoice), source: 'background', label: background.name });
       if (pick) resolver.feat(pick, null, 'background', `background.feat.${refKey(pick)}`, 'background', 1);
     }
-    resolver.grantList(data.grants, 'background.grants', { ref: background.ref, source: 'background', label: background.name }, 0);
+    resolver.grantList(data.grants, 'background.grants', { ref: background.ref, source: 'background', label: background.name, origin: true }, 0);
   }
 
   for (const cls of classes) resolveClass(resolver, content, cls, features, equipment, classOptions);
@@ -483,7 +488,7 @@ export function resolveBuild(stored: CharacterBuild, content: RulesContent): Res
       const picked = options.find((option) => option.key === key);
       if (picked) {
         speciesOptions.push(picked);
-        resolver.grantList(picked.grants, `species.option.${trait}.${picked.key}`, { ref: species.ref, source: 'species', label: picked.name }, 1);
+        resolver.grantList(picked.grants, `species.option.${trait}.${picked.key}`, { ref: species.ref, source: 'species', label: picked.name, origin: true }, 1);
       }
     }
     if (data.spellcastingAbilities && data.spellcastingAbilities.length > 0) {
@@ -500,7 +505,7 @@ export function resolveBuild(stored: CharacterBuild, content: RulesContent): Res
       if (trait.level > build.level) continue;
       const option = resolver.picks.get(`species.option.${trait.key}`)?.[0];
       features.push({ source: 'species', ref: species.ref, key: trait.key, level: trait.level, ...(option ? { option } : {}) });
-      resolver.grantList(trait.grants, `species.trait.${trait.key}`, { ref: species.ref, source: 'species', label: trait.name }, 1);
+      resolver.grantList(trait.grants, `species.trait.${trait.key}`, { ref: species.ref, source: 'species', label: trait.name, origin: true }, 1);
     }
   }
 

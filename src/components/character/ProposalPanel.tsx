@@ -6,7 +6,7 @@
  * sheet, written and signed by the player's own client, and returns the
  * answers to the DM. Then the normal DM approval follows.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
@@ -15,20 +15,20 @@ import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import { answerProposal, fetchProposal, openProposalAsOwner, type OpenProposal } from '../../lib/characters/proposals';
-import { fetchOwnCharacters, openOwnSection, saveSection, saveSectionWithLog, CharacterApiError } from '../../lib/characters/client';
+import { fetchOwnCharacters, newSectionHandle, openOwnSection, saveSection, saveSectionWithLog, CharacterApiError } from '../../lib/characters/client';
 import { reportSheetSave } from './logReport';
 import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
-import { acceptedCompanions, applyAccepted, applyChange, changesBuild, PROPOSAL_LIMITS, PROPOSAL_VERSION, type ProposalItem } from '../../lib/rules/srd521/proposals';
+import { acceptedCompanions, acceptedStory, applyAccepted, changesBuild, PROPOSAL_LIMITS, PROPOSAL_VERSION } from '../../lib/rules/srd521/proposals';
 import { useCreatureNames } from './sheet/useCreatureNames';
 import { collectReferences } from '../../lib/rules/srd521/references';
-import { resolveBuild } from '../../lib/rules/srd521/choices';
+import { pruneChoices, resolveBuild } from '../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../lib/rules/srd521/content';
-import type { CharacterBuild, CharacterSheet } from '../../lib/rules/srd521/types';
-import type { CharacterSheetSection } from '../../lib/rules/srd521/parse';
+import type { CharacterBuild } from '../../lib/rules/srd521/types';
+import { SECTION_VERSION, STORY_FIELDS, type CharacterSheetSection, type CharacterStorySection, type StoryField } from '../../lib/rules/srd521/parse';
 import { useRealtime } from '../../lib/realtime/useRealtime';
-import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import type { RulesLabels } from './labels';
+import { changeTitle, describeChange, proposalSteps, sheetDifferences, stepBuilds, type Difference, type ItemStep } from './proposalText';
 
 interface ProposalPanelProps {
   characterId: string;
@@ -42,37 +42,22 @@ interface ProposalPanelProps {
   onApplied: () => void;
 }
 
-interface Difference {
-  label: string;
-  before: string;
-  after: string;
-}
-
-/** What a change does to the derived sheet */
-export function sheetDifferences(before: CharacterSheet, after: CharacterSheet, labels: RulesLabels, t: TranslationDictionary['proposals']['fields']): Difference[] {
-  const result: Difference[] = [];
-  const add = (label: string, a: string | number, b: string | number) => {
-    if (String(a) !== String(b)) result.push({ label, before: String(a), after: String(b) });
-  };
-  add(t.level, before.level, after.level);
-  add(t.hitPoints, before.hitPoints.max, after.hitPoints.max);
-  add(t.armorClass, before.armorClass.value, after.armorClass.value);
-  add(t.speed, before.speed, after.speed);
-  for (const ability of Object.keys(before.abilities) as (keyof CharacterSheet['abilities'])[]) {
-    add(formatMessage(t.save, { ability: labels.abilityShort(ability) }), labels.modifier(before.abilities[ability].save), labels.modifier(after.abilities[ability].save));
-  }
-  add(t.spellSaveDc, before.spellcasting?.saveDc ?? '-', after.spellcasting?.saveDc ?? '-');
-  const names = (sheet: CharacterSheet) =>
-    [...new Set(sheet.spellcastingClasses.flatMap((info) => [...info.knownCantrips, ...info.preparedList, ...(info.spellbook ?? [])]))].map((ref) => labels.entry('spell', ref)).sort();
-  add(t.spells, names(before).join(', ') || '-', names(after).join(', ') || '-');
-  add(t.feats, before.feats.map((ref) => labels.entry('feat', ref)).sort().join(', ') || '-', after.feats.map((ref) => labels.entry('feat', ref)).sort().join(', ') || '-');
-  return result;
-}
-
 type Answer = { accepted: boolean | null; comment: string };
 
+/** Writes accepted story texts into the own story; the other fields and the profile stay */
+async function saveStoryTexts(characterId: string, texts: Partial<Record<StoryField, string>>, identity: Identity): Promise<void> {
+  const record = (await fetchOwnCharacters()).find((candidate) => candidate.id === characterId);
+  if (!record) throw new Error('character-missing');
+  const stored = record.sections.story;
+  const opened = stored ? await openOwnSection(characterId, 'story', stored, identity) : null;
+  // A story that can't be opened is never replaced by an empty one
+  if (opened && !opened.ok) throw new Error('story-locked');
+  const story: CharacterStorySection = opened?.value ?? { version: SECTION_VERSION, fields: Object.fromEntries(STORY_FIELDS.map((field) => [field, ''])) as Record<StoryField, string> };
+  await saveSection(characterId, 'story', { ...story, fields: { ...story.fields, ...texts } }, opened?.handle ?? newSectionHandle(record.keyVersion), identity);
+}
+
 /** A stored section with its handle (the sheet is the base the accepted points apply to) */
-async function loadOwnSection<S extends 'sheet' | 'card'>(characterId: string, section: S, identity: Identity) {
+async function loadOwnSection<S extends 'sheet' | 'card' | 'story'>(characterId: string, section: S, identity: Identity) {
   const records = await fetchOwnCharacters().catch((err: unknown) => {
     console.error('[characters] Loading own characters failed:', err);
     return [];
@@ -89,7 +74,10 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
   const ctx = useMemo(() => ({ characterId, campaignId }), [characterId, campaignId]);
   const [opened, setOpened] = useState<OpenProposal | null>(null);
   const [sheet, setSheet] = useState<CharacterSheetSection | null>(null);
+  const [story, setStory] = useState<CharacterStorySection | null>(null);
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
+  /** The build before and after this page wrote its answers: sending again after a failure starts from the former one */
+  const written = useRef<{ before: CharacterBuild; after: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const creatureName = useCreatureNames(Boolean(opened?.proposal.items.some((item) => item.change.kind === 'companion')), lang);
@@ -114,45 +102,40 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
   }, [load]);
   useRealtime(campaignId, ['character_proposals'], () => void load(), { throttleMs: 1500 });
 
-  const base: CharacterBuild | null = sheet?.build ?? null;
-  const beforeSheet = useMemo(() => (base ? deriveCharacterSheet(base, content) : null), [base, content]);
-
   useEffect(() => {
     if (!opened) return;
     let active = true;
     loadOwnSection(characterId, 'sheet', identity)
       .then((result) => active && result && setSheet(result.value))
       .catch((err) => console.error('[proposals] Opening the sheet failed:', err));
+    if (opened.proposal.items.some((item) => item.change.kind === 'story')) {
+      loadOwnSection(characterId, 'story', identity)
+        .then((result) => active && setStory(result?.value ?? null))
+        .catch((err) => console.error('[proposals] Opening the story failed:', err));
+    }
     return () => {
       active = false;
     };
   }, [opened, characterId, identity]);
+
+  const items = opened?.proposal.items;
+  const base = sheet?.build ?? null;
+  // Every item starts from the ones before it that aren't declined
+  const declined = Object.entries(answers).flatMap(([id, answer]) => (answer.accepted === false ? [id] : [])).join(' ');
+  const steps = useMemo<Map<string, ItemStep>>(() => {
+    const out = new Set(declined.split(' '));
+    return new Map(base && items ? proposalSteps(base, items, (id) => out.has(id)).map((step) => [step.item.id, step]) : []);
+  }, [base, items, declined]);
+  const texts = { t, storyFields: dictionary.characterWizard.detailsStep.fields, labels, creatureName };
 
   if (!opened || opened.status === 'draft') return null;
   const answered = opened.status === 'answered';
   const allDecided = opened.proposal.items.every((item) => answers[item.id]?.accepted !== null && answers[item.id]?.accepted !== undefined);
 
   // Only an open proposal compares with the sheet: once answered, the sheet moved on (level-up plan, section 12.3)
-  const differencesOf = (item: ProposalItem): Difference[] => {
-    if (answered || !base || !beforeSheet || !changesBuild(item.change)) return [];
-    return sheetDifferences(beforeSheet, deriveCharacterSheet(applyChange(base, item.change), content), labels, t.fields);
-  };
-
-  const changeText = (item: ProposalItem): string => {
-    const change = item.change;
-    if (change.kind === 'note') return t.noChange;
-    if (change.kind === 'level') return formatMessage(t.levelTo, { level: change.to });
-    if (change.kind === 'field') return labels.entry(change.field, change.to);
-    if (change.kind === 'companion') return formatMessage(t.companion, { name: change.name, creature: creatureName(change.creature) });
-    const resolved = base ? resolveBuild(base, content) : null;
-    const slot = resolved?.slots.find((candidate) => candidate.id === change.slotId);
-    if (change.kind === 'remove') {
-      return formatMessage(t.remove, { names: change.picks.map((pick) => (slot && resolved ? labels.pick(slot, pick, resolved) : pick)).join(', ') });
-    }
-    if (!resolved) return change.to;
-    const to = slot ? labels.pick(slot, change.to, resolved) : change.to;
-    const from = change.from && slot ? labels.pick(slot, change.from, resolved) : null;
-    return from ? formatMessage(t.replace, { from, to }) : to;
+  const differencesOf = (step: ItemStep | undefined): Difference[] => {
+    if (answered || !step || !changesBuild(step.item.change)) return [];
+    return sheetDifferences(deriveCharacterSheet(step.before, content), deriveCharacterSheet(step.after, content), labels, t.fields);
   };
 
   const submit = async () => {
@@ -161,11 +144,18 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
     setError(null);
     try {
       const accepted = new Set(Object.entries(answers).flatMap(([id, answer]) => (answer.accepted ? [id] : [])));
-      const build = applyAccepted(sheet.build, opened.proposal, accepted);
-      if (accepted.size > 0 && opened.proposal.items.some((item) => accepted.has(item.id) && item.change.kind !== 'note')) {
+      const storyTexts = acceptedStory(opened.proposal, accepted);
+      if (Object.keys(storyTexts).length > 0) await saveStoryTexts(characterId, storyTexts, identity);
+      const changes = opened.proposal.items.flatMap((item) => (accepted.has(item.id) ? [item.change] : []));
+      if (changes.some((change) => changesBuild(change) || change.kind === 'companion')) {
         // The latest stored revision, in case the player edited meanwhile
         const current = await loadOwnSection(characterId, 'sheet', identity);
         if (!current) throw new CharacterApiError(422, t.applyFailed);
+        const stored = current.value.build;
+        const start = written.current && written.current.after === JSON.stringify(stored) ? written.current.before : stored;
+        const applied = applyAccepted(start, opened.proposal, accepted);
+        // What a replaced class, species, background or choice had opened goes with it, as in the wizard
+        const build = changes.some((change) => change.kind === 'field' || change.kind === 'choice') ? pruneChoices(applied, content) : applied;
         const references = collectReferences(build, content, current.value.references);
         const { references: _previous, companions: previousCompanions, ...rest } = current.value;
         // Companions the DM assigned join the list; the item id becomes the companion id
@@ -177,6 +167,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
           ...(companions.length > 0 ? { companions } : {}),
         };
         const { logId } = await saveSectionWithLog(characterId, 'sheet', value, current.handle, identity);
+        written.current = { before: start, after: JSON.stringify(build) };
         // The card shows class, species and level in lists
         const card = await loadOwnSection(characterId, 'card', identity);
         // The DM proposed the changes: the log shows what the player took over
@@ -235,33 +226,49 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
       <ol className="space-y-3">
         {opened.proposal.items.map((item) => {
           const answer = answers[item.id] ?? { accepted: null, comment: '' };
-          const differences = differencesOf(item);
+          const step = steps.get(item.id);
+          const differences = differencesOf(step);
+          const { change } = item;
           return (
             <li key={item.id} className="rounded-lg border border-line-subtle bg-surface-sunken p-3 space-y-3">
               <div className="space-y-1">
-                <p className="text-xs text-fg-muted">{item.label}</p>
-                <p className="text-sm font-semibold text-fg">{changeText(item)}</p>
+                <p className="text-xs text-fg-muted">{item.label || (step && changeTitle(step, content, labels, dictionary))}</p>
+                <p className="text-sm font-semibold text-fg">{describeChange(change, step ? stepBuilds(step, content) : [], texts)}</p>
                 {item.comment && <p className="text-xs text-fg-secondary whitespace-pre-line">{item.comment}</p>}
               </div>
               {differences.length > 0 && (
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="text-left text-fg-muted">
-                      <th className="font-medium py-1">{t.effect}</th>
-                      <th className="font-medium py-1">{t.before}</th>
+                <table className="w-full text-xs max-sm:block sm:table-fixed">
+                  <thead className="max-sm:block">
+                    <tr className="text-left text-fg-muted max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-3">
+                      <th className="font-medium py-1 pr-2 sm:w-1/4 max-sm:sr-only">{t.effect}</th>
+                      <th className="font-medium py-1 pr-2">{t.before}</th>
                       <th className="font-medium py-1">{t.after}</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="max-sm:block">
                     {differences.map((difference) => (
-                      <tr key={difference.label} className="border-t border-line-subtle">
-                        <td className="py-1 pr-2 text-fg-secondary">{difference.label}</td>
-                        <td className="py-1 pr-2 text-fg-muted">{difference.before}</td>
-                        <td className="py-1 text-fg">{difference.after}</td>
+                      <tr key={difference.label} className="border-t border-line-subtle max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-3">
+                        <td className="py-1 pr-2 align-top break-words text-fg-secondary max-sm:col-span-2 max-sm:pb-0">{difference.label}</td>
+                        <td className="py-1 pr-2 align-top break-words text-fg-muted">{difference.before}</td>
+                        <td className="py-1 align-top break-words text-fg">{difference.after}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+              )}
+              {change.kind === 'story' && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {!answered && (
+                    <div className="space-y-1">
+                      <p className="text-xs text-fg-muted">{t.storyOwn}</p>
+                      <p className="text-sm text-fg-secondary whitespace-pre-line">{story?.fields[change.field].trim() || t.storyEmpty}</p>
+                    </div>
+                  )}
+                  <div className="space-y-1">
+                    <p className="text-xs text-fg-muted">{t.storyProposed}</p>
+                    <p className="text-sm text-fg whitespace-pre-line">{change.text.trim() || t.storyEmpty}</p>
+                  </div>
+                </div>
               )}
               {!answered ? (
                 <div className="flex flex-wrap items-end gap-3">
@@ -295,7 +302,16 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
         })}
       </ol>
       {!answered && (
-        <div className="flex justify-end">
+        <div className="flex flex-wrap justify-end gap-3">
+          {opened.proposal.items.length > 1 && (
+            <Button
+              variant="secondary"
+              disabled={busy}
+              onClick={() => setAnswers((current) => Object.fromEntries(opened.proposal.items.map((item) => [item.id, { accepted: true, comment: current[item.id]?.comment ?? '' }])))}
+            >
+              {t.acceptAll}
+            </Button>
+          )}
           <Button variant="primary" icon="check" busy={busy} disabled={!allDecided || !sheet} onClick={() => void submit()}>
             {t.submit}
           </Button>
