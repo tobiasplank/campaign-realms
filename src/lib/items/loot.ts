@@ -10,7 +10,8 @@
  * the defeated and the loot generator (src/lib/encounters/lootGenerator.ts).
  */
 import { ordinaryStages, type ConditionStage } from './conditions';
-import { isObject, isUuid } from '../validate';
+import { QUEST_ENDINGS, QUEST_LIMITS, type QuestEnding } from '../quests/quest';
+import { clip, isObject, isUuid } from '../validate';
 
 /** What the wizard opens with after an encounter */
 export interface LootPrefill {
@@ -39,10 +40,10 @@ export interface LootPrefill {
 
 /** Booked only when the distribution is confirmed, so a cancelled wizard changes nothing */
 export type LootBooking =
-  | { kind: 'quest'; questId: string; parts: string[]; status?: 'completed' | 'failed' | 'abandoned' | 'active' }
+  | { kind: 'quest'; questId: string; parts: string[]; status?: QuestEnding | 'active'; endNote?: string }
   | { kind: 'shop'; shopId: string };
 
-const BOOKING_STATUSES = ['completed', 'failed', 'abandoned', 'active'] as const;
+const BOOKING_STATUSES = [...QUEST_ENDINGS, 'active'] as const;
 
 function parseBooking(value: unknown): LootBooking | undefined {
   if (!isObject(value)) return undefined;
@@ -52,7 +53,8 @@ function parseBooking(value: unknown): LootBooking | undefined {
   const parts = Array.isArray(booking.parts) ? booking.parts.filter((part): part is string => typeof part === 'string' && part.length > 0 && part.length <= 80).slice(0, 50) : [];
   if (parts.length === 0) return undefined;
   const status = BOOKING_STATUSES.find((entry) => entry === booking.status);
-  return { kind: 'quest', questId: booking.questId, parts, ...(status ? { status } : {}) };
+  const endNote = typeof booking.endNote === 'string' ? clip(booking.endNote, QUEST_LIMITS.endNote) : '';
+  return { kind: 'quest', questId: booking.questId, parts, ...(status ? { status, ...(endNote ? { endNote } : {}) } : {}) };
 }
 
 export interface LootItem {

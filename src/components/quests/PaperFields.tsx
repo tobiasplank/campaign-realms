@@ -8,7 +8,6 @@
 import { useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
-import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import Toggle from '../base/Toggle';
 import QuestPaperView, { type PaperContent, type PaperState } from './QuestPaper';
@@ -16,7 +15,7 @@ import { paperLabels } from './QuestBoards';
 import { copyPortrait, uploadPortrait } from '../../lib/characters/client';
 import { compressImageToWebP } from '../../lib/images/compressor';
 import { fetchNpcs, openNpcSection } from '../../lib/npcs/client';
-import { QUEST_PAPERS, type QuestImage, type QuestPaper } from '../../lib/quests/quest';
+import { QUEST_ENDINGS, QUEST_PAPERS, type QuestImage, type QuestPaper } from '../../lib/quests/quest';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -31,7 +30,7 @@ export interface PaperValue {
 }
 
 const PICTURE_PRESET = { maxWidth: 1024, maxHeight: 768, quality: 0.8, targetFormat: 'image/webp' as const };
-const PREVIEW_STATES: PaperState[] = ['open', 'done', 'failed', 'sealed'];
+const PREVIEW_STATES: PaperState[] = ['open', ...QUEST_ENDINGS, 'sealed'];
 
 interface PaperFieldsProps {
   dictionary: TranslationDictionary;
@@ -51,7 +50,7 @@ export default function PaperFields(props: PaperFieldsProps) {
   const { dictionary, value } = props;
   const b = dictionary.quests.boards;
   const e = b.editor;
-  const labels = paperLabels(b);
+  const labels = paperLabels(dictionary.quests);
   const [state, setState] = useState<PaperState>('open');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -206,7 +205,7 @@ export default function PaperFields(props: PaperFieldsProps) {
             <QuestPaperView id="preview" content={content(value.paper, state)} labels={labels} />
           </div>
         </div>
-        <SegmentedControl label={e.preview} value={state} onChange={setState} options={PREVIEW_STATES.map((entry) => ({ value: entry, label: b.states[entry] }))} />
+        <SelectField label={e.previewState} value={state} onChange={setState} options={PREVIEW_STATES.map((entry) => ({ value: entry, label: entry === 'open' || entry === 'sealed' ? b.states[entry] : labels.endings[entry] }))} />
         <p className="text-2xs text-fg-muted">{e.previewHint}</p>
       </div>
     </div>

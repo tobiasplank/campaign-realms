@@ -8,7 +8,6 @@ import { useMemo, useState, type SubmitEvent, type ReactNode } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
-import NumberField from '../base/NumberField';
 import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import TextField from '../base/TextField';
@@ -19,6 +18,7 @@ import { useSecretPassages } from '../mentions/SecretPassages';
 import RewardFields, { rewardState, toReward, type RewardState } from './RewardFields';
 import PaperFields, { DIRECT, type PaperValue } from './PaperFields';
 import { BoardDialog } from './BoardForm';
+import { GameDateFields } from './DeadlineOffer';
 import type { WhereaboutsPayload } from '../../lib/world/whereabouts';
 import { audienceLabel } from '../../lib/wiki/audience';
 import type { FragmentDraft } from '../../lib/textFragments';
@@ -39,6 +39,7 @@ import {
   emptyReward,
   hasReward,
   questCategoryOf,
+  questEnding,
   questKindOf,
   questPaperOf,
   type InvolvedRole,
@@ -121,6 +122,7 @@ export default function QuestEditor(props: QuestEditorProps) {
   const [summary, setSummary] = useState(start?.summary ?? '');
   const [text, setText] = useState(start?.text ?? '');
   const [status, setStatus] = useState<QuestStatus>(start?.status ?? 'draft');
+  const [endNote, setEndNote] = useState(start?.endNote ?? '');
   const [visibility, setVisibility] = useState<QuestVisibility>(quest ? questShare(quest) : 'party');
   const [audience, setAudience] = useState(start?.audience ?? 'gm');
   const [kind, setKind] = useState<QuestKind>(start ? questKindOf(start) : 'party');
@@ -208,6 +210,7 @@ export default function QuestEditor(props: QuestEditorProps) {
       paper: paperValue.paper,
       ...(paperValue.image ? { image: paperValue.image } : {}),
       board: paperValue.board === DIRECT ? null : paperValue.board,
+      ...(questEnding(status) && endNote.trim() ? { endNote: endNote.trim() } : {}),
     };
     setError(null);
     props.onSave({
@@ -231,6 +234,7 @@ export default function QuestEditor(props: QuestEditorProps) {
         <MentionTextEditor label={f.text} value={text} onChange={setText} maxLength={QUEST_LIMITS.text} secrets={passages.secrets} hint={f.textHint} />
         {passages.drawer}
         <SelectField label={t.statusLabel} value={status} onChange={setStatus} options={QUEST_STATUSES.map((value) => ({ value, label: t.statuses[value] }))} hint={f.statusHint} />
+        {questEnding(status) && <TextField label={t.ending.note} value={endNote} onChange={setEndNote} maxLength={QUEST_LIMITS.endNote} hint={t.ending.noteHint} />}
         <div className="grid gap-3 sm:grid-cols-2">
           <SegmentedControl label={f.kind} value={kind} onChange={setKind} options={QUEST_KINDS.map((value) => ({ value, label: t.kinds[value] }))} />
           <SelectField label={f.category} value={category} onChange={setCategory} options={props.settings.categories.map((entry) => ({ value: entry.id, label: props.categoryName(entry.id) }))} />
@@ -368,18 +372,7 @@ export default function QuestEditor(props: QuestEditorProps) {
         ) : (
           <>
             <Checkbox label={f.hasDeadline} checked={deadline !== null} onChange={(on) => setDeadline(on ? props.calendar!.current : null)} />
-            {deadline && (
-              <div className="grid gap-2 sm:grid-cols-3">
-                <NumberField label={dictionary.calendar.day} value={deadline.day} onChange={(day) => setDeadline({ ...deadline, day: day ?? 1 })} min={1} max={props.calendar.months[deadline.month]?.days ?? 1} />
-                <SelectField
-                  label={dictionary.calendar.month}
-                  value={String(deadline.month)}
-                  onChange={(month) => setDeadline(clampDate(props.calendar!, { ...deadline, month: Number(month) }))}
-                  options={props.calendar.months.map((month, index) => ({ value: String(index), label: month.name }))}
-                />
-                <NumberField label={dictionary.calendar.year} value={deadline.year} onChange={(year) => setDeadline({ ...deadline, year: year ?? deadline.year })} min={-99_999} max={99_999} />
-              </div>
-            )}
+            {deadline && <GameDateFields calendar={props.calendar} value={deadline} onChange={setDeadline} dictionary={dictionary} />}
           </>
         )}
       </Fieldset>

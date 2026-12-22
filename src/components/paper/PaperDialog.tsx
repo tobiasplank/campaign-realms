@@ -1,0 +1,146 @@
+/**
+ * PaperDialog: something written on paper, opened in front of the page (plan
+ * 20261221_plan_next_stage/02, 6.1). A native <dialog>, so focus stays
+ * inside and Escape closes it. Every paper opens in its own way
+ * (`papers.tsx`): in full the first time on a device, then short; a click or
+ * key skips it, the text is there for screen readers from the start.
+ */
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import Icon from '../base/Icon';
+import { PaperContext } from './context';
+import { PaperTear } from './PaperMark';
+import { PAPERS } from './papers';
+import { OPENED_KEY, PAPER_CLOSE_MS, PAPER_MARK_MS, choosePlay, openingMs, parseOpened, type PaperLook } from '../../lib/paper/play';
+import type { QuestEnding } from '../../lib/quests/quest';
+import { reducedMotion, scrollBehavior } from '../../lib/ui/motion';
+
+interface PaperDialogProps {
+  open: boolean;
+  /** Changes re-run the opening (another paper) */
+  id: string | null;
+  title: string;
+  look: PaperLook;
+  /** How it ended; its mark comes down once while `markFresh`, then `onMarked` is called */
+  ending?: QuestEnding | null;
+  markFresh?: boolean;
+  onMarked?: () => void;
+  onClose: () => void;
+  closeLabel: string;
+  children: ReactNode;
+}
+
+export default function PaperDialog({ open, id, ...props }: PaperDialogProps) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [closing, setClosing] = useState(false);
+  const { onClose } = props;
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+    if (!open) setClosing(false);
+  }, [open]);
+
+  const latestClose = useRef(onClose);
+  useEffect(() => {
+    latestClose.current = onClose;
+  });
+  useEffect(() => {
+    if (!closing) return;
+    const timer = window.setTimeout(() => latestClose.current(), PAPER_CLOSE_MS);
+    return () => window.clearTimeout(timer);
+  }, [closing]);
+
+  const close = useCallback(() => {
+    if (reducedMotion()) latestClose.current();
+    else setClosing(true);
+  }, []);
+
+  return (
+    // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-noninteractive-element-interactions -- a click beside the paper closes; the native dialog closes with Escape
+    <dialog
+      ref={ref}
+      className="realm-paper-dialog"
+      data-closing={closing || undefined}
+      aria-label={props.title}
+      onCancel={(event) => {
+        // Only the dialog's own Escape: a file input inside also sends `cancel`
+        if (event.target !== ref.current) return;
+        event.preventDefault();
+        close();
+      }}
+      onClick={(event) => {
+        if (event.target === ref.current) close();
+      }}
+    >
+      {open && <OpenPaper key={id ?? 'none'} {...props} closing={closing} onClose={close} />}
+    </dialog>
+  );
+}
+
+function OpenPaper({ look, ending = null, markFresh = false, onMarked, closing, onClose, closeLabel, children }: Omit<PaperDialogProps, 'open' | 'id'> & { closing: boolean }) {
+  const paper = useRef<HTMLDivElement>(null);
+  const [play, setPlay] = useState(() => choosePlay(look, parseOpened(window.localStorage.getItem(OPENED_KEY)), reducedMotion()));
+  const [marking, setMarking] = useState<'play' | null>(null);
+  const waits = ending !== null && markFresh && !reducedMotion();
+
+  useEffect(() => {
+    if (!play) return;
+    const opened = parseOpened(window.localStorage.getItem(OPENED_KEY));
+    if (!opened.includes(look)) window.localStorage.setItem(OPENED_KEY, JSON.stringify([...opened, look]));
+    const timer = window.setTimeout(() => setPlay(null), openingMs(look, play) + 60);
+    const skip = () => setPlay(null);
+    window.addEventListener('keydown', skip);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('keydown', skip);
+    };
+  }, [play, look]);
+
+  // The mark comes down once the paper lies open, also when the quest ends while it is read
+  const marked = useRef(onMarked);
+  useEffect(() => {
+    marked.current = onMarked;
+  });
+  useEffect(() => {
+    if (play || ending === null || !markFresh) return;
+    if (reducedMotion()) {
+      marked.current?.();
+      return;
+    }
+    paper.current?.querySelector('.realm-mark')?.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
+    setMarking('play');
+    const timer = window.setTimeout(() => {
+      setMarking(null);
+      marked.current?.();
+    }, PAPER_MARK_MS + 60);
+    return () => window.clearTimeout(timer);
+  }, [play, ending, markFresh]);
+
+  const Paper = PAPERS[look];
+  return (
+    <PaperContext.Provider value={look === 'sealed' || look === 'sealed-charter' ? null : look}>
+      {/* A click skips the opening; any key does the same (window listener) */}
+      <div
+        ref={paper}
+        className={`realm-paper realm-paper--${look}`}
+        data-play={closing ? 'close' : (play ?? undefined)}
+        data-end={ending ?? undefined}
+        data-mark={waits ? (marking ?? 'wait') : undefined}
+        onClickCapture={() => setPlay(null)}
+      >
+        <Paper
+          edge={ending === 'failed' && <PaperTear />}
+          close={
+            <button type="button" className="realm-paper__round realm-paper__close" aria-label={closeLabel} title={closeLabel} onClick={onClose}>
+              <Icon name="close" />
+            </button>
+          }
+        >
+          {children}
+        </Paper>
+      </div>
+    </PaperContext.Provider>
+  );
+}

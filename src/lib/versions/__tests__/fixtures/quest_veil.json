@@ -2,5 +2,9 @@
   {
     "name": "first shape",
     "value": {"v": 1, "questId": "00000000-0000-7000-8000-000000000051", "category": "main", "kind": "party", "hint": "Something about the mill"}
+  },
+  {
+    "name": "sealed charter",
+    "value": {"v": 1, "questId": "00000000-0000-7000-8000-000000000051", "category": "main", "kind": "party", "hint": "", "paper": "charter"}
   }
 ]

@@ -11,6 +11,6 @@ import { plunderFromShop } from '../shops';
 import type { LootBooking } from './loot';
 
 export async function bookLoot(campaignId: string, booking: LootBooking, keys: CampaignKeys, identity: Identity): Promise<void> {
-  if (booking.kind === 'quest') await bookQuestParts(campaignId, booking.questId, booking.parts, booking.status, keys, identity);
+  if (booking.kind === 'quest') await bookQuestParts(campaignId, booking.questId, booking.parts, { status: booking.status, endNote: booking.endNote }, keys, identity);
   else await plunderFromShop(campaignId, booking.shopId, keys, identity);
 }

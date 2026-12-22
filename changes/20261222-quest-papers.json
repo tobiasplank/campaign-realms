@@ -1,0 +1,15 @@
+{
+  "parts": {
+    "quests": "major",
+    "logs": "minor",
+    "assistant": "patch",
+    "inventory": "none",
+    "design-system": "none"
+  },
+  "summary": "Open every quest paper in its own way, end quests in five ways with a mark and one sentence, and decide what a passed deadline means",
+  "note": "20261222-quest-papers",
+  "minClient": true,
+  "rollback": false,
+  "rollbackReason": "Older releases can't read quests that are void or expired or carry a sentence on how they ended",
+  "reason": "The inventory only passes the sentence of a completed quest along to the booking; the design system gains a wax disc for charter buttons, closes an open menu before its dialog on Escape and holds the screenshots of the release note"
+}

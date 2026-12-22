@@ -14,6 +14,9 @@
  *   poster, letter, note), an optional picture shown as ink on the paper,
  *   and the board it hangs on (`board.ts`; missing or null:
  *   handed over directly, like a letter).
+ * - How a quest ends (plan 20261221_plan_next_stage/02, 6.3): five endings,
+ *   each with its own mark on the paper and one optional sentence by a DM.
+ *   A passed deadline never ends a quest by itself (`deadlinePassed`).
  */
 import { absoluteDay, isValidDate, type CalendarPayload, type GameDate } from '../calendar';
 import { isAudienceKey } from '../wiki/doc';
@@ -24,11 +27,19 @@ import { readAiMark, type AiMarked } from '../campaignContent/aiMark';
 
 export const QUEST_VERSION = 1;
 
-export const QUEST_STATUSES = ['draft', 'offered', 'active', 'completed', 'failed', 'abandoned'] as const;
+export const QUEST_STATUSES = ['draft', 'offered', 'active', 'completed', 'failed', 'abandoned', 'void', 'expired'] as const;
 export type QuestStatus = (typeof QUEST_STATUSES)[number];
 
 /** Statuses players see as "open" on a quest board */
 export const OPEN_QUEST_STATUSES: readonly QuestStatus[] = ['offered', 'active'];
+
+/**
+ * How a quest can end: done, tried and not managed, dropped by the group,
+ * no longer valid (`void`), or waited too long (`expired`).
+ */
+export const QUEST_ENDINGS = ['completed', 'failed', 'abandoned', 'void', 'expired'] as const satisfies readonly QuestStatus[];
+export type QuestEnding = (typeof QUEST_ENDINGS)[number];
+export const questEnding = (status: QuestStatus): QuestEnding | null => QUEST_ENDINGS.find((ending) => ending === status) ?? null;
 
 export const OBJECTIVE_STATES = ['open', 'done', 'failed'] as const;
 export type ObjectiveState = (typeof OBJECTIVE_STATES)[number];
@@ -73,6 +84,7 @@ export const QUEST_LIMITS = {
   categories: 30,
   categoryName: 60,
   veilHint: 160,
+  endNote: 300,
 } as const;
 
 export interface QuestObjective {
@@ -160,6 +172,8 @@ export interface QuestPayload {
    * the quest is then stored for exactly them.
    */
   place?: string;
+  /** Ended quests: one sentence of a DM role on what happened, shown under the mark */
+  endNote?: string;
 }
 
 /** Reward parts already handed out: 'advance', objective ids, 'final' */
@@ -171,6 +185,8 @@ export interface QuestSecretPayload {
   notes: string;
   objectives: QuestObjective[];
   paid?: PaidPart[];
+  /** The deadline whose passing a DM role chose to ignore; a new deadline asks again */
+  ignoredDeadline?: GameDate;
 }
 
 /** What members outside a quest's audience see (kind 'quest_veil') */
@@ -180,6 +196,8 @@ export interface QuestVeilPayload {
   category: string;
   kind: QuestKind;
   hint: string;
+  /** Only charters say what they are (a sealed roll); every other paper is a sealed letter */
+  paper?: 'charter';
 }
 
 export interface QuestCategory {
@@ -277,7 +295,7 @@ function parseDate(value: unknown): GameDate | null | undefined {
   return { year: year as number, month: month as number, day: day as number };
 }
 
-const QUEST_KEYS = ['v', 'title', 'summary', 'text', 'status', 'origin', 'contractors', 'involved', 'objectives', 'reward', 'deadline', 'audience', 'kind', 'category', 'share', 'veil', 'veils', 'advance', 'ai', 'paper', 'image', 'board', 'place'];
+const QUEST_KEYS = ['v', 'title', 'summary', 'text', 'status', 'origin', 'contractors', 'involved', 'objectives', 'reward', 'deadline', 'audience', 'kind', 'category', 'share', 'veil', 'veils', 'advance', 'ai', 'paper', 'image', 'board', 'place', 'endNote'];
 
 /** Paths the asset upload hands out: folders and a file name, no dots at the start */
 const ASSET_PATH = /^[A-Za-z0-9_-][A-Za-z0-9_./-]{0,255}$/;
@@ -336,6 +354,8 @@ export function parseQuest(value: unknown): QuestPayload | null {
   if (image === null) return null;
   if (value.board !== undefined && value.board !== null && (typeof value.board !== 'string' || !UUID.test(value.board))) return null;
   if (value.place !== undefined && !isAudienceKey(value.place)) return null;
+  const endNote = value.endNote === undefined ? '' : text(value.endNote, QUEST_LIMITS.endNote);
+  if (endNote === null) return null;
   return {
     v: QUEST_VERSION,
     title,
@@ -360,11 +380,12 @@ export function parseQuest(value: unknown): QuestPayload | null {
     ...(image ? { image } : {}),
     ...(value.board !== undefined ? { board: value.board === null ? null : (value.board as string).toLowerCase() } : {}),
     ...(value.place !== undefined ? { place: value.place as string } : {}),
+    ...(endNote ? { endNote } : {}),
   };
 }
 
 export function parseQuestSecret(value: unknown): QuestSecretPayload | null {
-  if (!isObject(value) || value.v !== QUEST_VERSION || !hasOnly(value, ['v', 'questId', 'notes', 'objectives', 'paid'])) return null;
+  if (!isObject(value) || value.v !== QUEST_VERSION || !hasOnly(value, ['v', 'questId', 'notes', 'objectives', 'paid', 'ignoredDeadline'])) return null;
   const notes = text(value.notes, QUEST_LIMITS.notes);
   const objectives = parseObjectives(value.objectives);
   if (typeof value.questId !== 'string' || !UUID.test(value.questId) || notes === null || !objectives) return null;
@@ -374,15 +395,18 @@ export function parseQuestSecret(value: unknown): QuestSecretPayload | null {
     if (!value.paid.every((part) => part === 'advance' || part === 'final' || (typeof part === 'string' && UUID.test(part)))) return null;
     paid = [...new Set(value.paid.map((part: string) => part.toLowerCase()))];
   }
-  return { v: QUEST_VERSION, questId: value.questId.toLowerCase(), notes, objectives, ...(paid && paid.length > 0 ? { paid } : {}) };
+  const ignored = value.ignoredDeadline === undefined ? undefined : parseDate(value.ignoredDeadline);
+  if (value.ignoredDeadline !== undefined && !ignored) return null;
+  return { v: QUEST_VERSION, questId: value.questId.toLowerCase(), notes, objectives, ...(paid && paid.length > 0 ? { paid } : {}), ...(ignored ? { ignoredDeadline: ignored } : {}) };
 }
 
 export function parseQuestVeil(value: unknown): QuestVeilPayload | null {
-  if (!isObject(value) || value.v !== QUEST_VERSION || !hasOnly(value, ['v', 'questId', 'category', 'kind', 'hint'])) return null;
+  if (!isObject(value) || value.v !== QUEST_VERSION || !hasOnly(value, ['v', 'questId', 'category', 'kind', 'hint', 'paper'])) return null;
   const hint = text(value.hint, QUEST_LIMITS.veilHint);
   if (typeof value.questId !== 'string' || !UUID.test(value.questId) || typeof value.category !== 'string' || !CATEGORY_ID.test(value.category) || hint === null) return null;
   if (!(QUEST_KINDS as readonly unknown[]).includes(value.kind)) return null;
-  return { v: QUEST_VERSION, questId: value.questId.toLowerCase(), category: value.category, kind: value.kind as QuestKind, hint };
+  if (value.paper !== undefined && value.paper !== 'charter') return null;
+  return { v: QUEST_VERSION, questId: value.questId.toLowerCase(), category: value.category, kind: value.kind as QuestKind, hint, ...(value.paper === 'charter' ? { paper: 'charter' as const } : {}) };
 }
 
 export function parseQuestSettings(value: unknown): QuestSettingsPayload | null {
@@ -454,7 +478,7 @@ export const emptyReward = (): QuestReward => ({ xp: 0, coins: {}, items: [], te
 export const hasReward = (reward: QuestReward): boolean => reward.xp > 0 || Object.keys(reward.coins).length > 0 || reward.items.length > 0;
 
 /** Log event of a status change, null when nothing is logged (drafts, unchanged) */
-export function questLogStatus(before: QuestStatus | null, after: QuestStatus): 'offered' | 'accepted' | 'completed' | 'failed' | 'abandoned' | null {
+export function questLogStatus(before: QuestStatus | null, after: QuestStatus): 'offered' | 'accepted' | QuestEnding | null {
   if (before === after || after === 'draft') return null;
   return after === 'active' ? 'accepted' : after;
 }
@@ -464,3 +488,22 @@ export function daysLeft(calendar: Pick<CalendarPayload, 'months'> | null, today
   if (!calendar || !today || !deadline || !isValidDate(calendar, deadline)) return null;
   return absoluteDay(calendar, deadline) - absoluteDay(calendar, today);
 }
+
+const sameDate = (a: GameDate | null | undefined, b: GameDate | null | undefined): boolean => Boolean(a && b && a.year === b.year && a.month === b.month && a.day === b.day);
+
+/**
+ * Whether DM roles are asked what a passed deadline means: the quest is still
+ * open, the calendar is past its deadline and nobody chose to ignore exactly
+ * this deadline. Nothing expires by itself.
+ */
+export function deadlinePassed(quest: Pick<QuestPayload, 'status' | 'deadline'>, secret: Pick<QuestSecretPayload, 'ignoredDeadline'> | null, calendar: Pick<CalendarPayload, 'months' | 'current'> | null): boolean {
+  if (!OPEN_QUEST_STATUSES.includes(quest.status)) return false;
+  const left = daysLeft(calendar, calendar?.current ?? null, quest.deadline);
+  return left !== null && left < 0 && !sameDate(secret?.ignoredDeadline, quest.deadline);
+}
+
+/** The status a reopened quest gets: running when someone accepted it, on offer otherwise */
+export const reopenedStatus = (accepted: boolean): QuestStatus => (accepted ? 'active' : 'offered');
+
+/** Whether the veil of a quest stays up: notices of void and expired quests leave the board, sealed ones too */
+export const keepsVeil = (status: QuestStatus): boolean => status !== 'void' && status !== 'expired';

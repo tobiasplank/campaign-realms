@@ -1,0 +1,35 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "quests",
+  "title": {
+    "en": "Quests on paper",
+    "de": "Quests auf Papier"
+  },
+  "points": [
+    {
+      "en": "Charters unroll, letters come out of their envelope and notes are smoothed out: every paper opens in its own way",
+      "de": "Urkunden entrollen sich, Briefe kommen aus dem Umschlag, Zettel werden glattgestrichen: Jedes Papier öffnet sich auf seine Art"
+    },
+    {
+      "en": "Quests end in five ways, each with its mark: completed, failed, dropped, void or expired",
+      "de": "Quests enden auf fünf Arten, jede mit eigenem Zeichen: erledigt, gescheitert, verworfen, ungültig oder verfallen"
+    },
+    {
+      "en": "The chronicle keeps all ended quests and filters them by how they ended",
+      "de": "Die Chronik sammelt alle beendeten Quests und filtert sie nach ihrem Ende"
+    },
+    {
+      "en": "Dungeon Masters add a sentence on how it ended, reopen quests and decide what a passed deadline means",
+      "de": "DMs schreiben einen Satz zum Ende, öffnen Quests wieder und entscheiden, was eine abgelaufene Frist bedeutet"
+    }
+  ],
+  "image": {
+    "en": "/releases/20261222-quest-papers/chronicle-en.webp",
+    "de": "/releases/20261222-quest-papers/chronicle-de.webp"
+  },
+  "alt": {
+    "en": "The chronicle, a wooden board with five quest papers, each marked with how it ended",
+    "de": "Die Chronik, ein Holzbrett mit fünf Questpapieren, jedes mit dem Zeichen für sein Ende"
+  }
+}

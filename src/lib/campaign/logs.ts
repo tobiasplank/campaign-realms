@@ -90,6 +90,8 @@ export const LOG_EVENTS = [
   'quest.completed',
   'quest.failed',
   'quest.abandoned',
+  'quest.void',
+  'quest.expired',
   'quest.acceptance_withdrawn',
   'shop.requested',
   'shop.booked',

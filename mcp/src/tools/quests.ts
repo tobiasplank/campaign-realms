@@ -27,6 +27,7 @@ export function describeQuests(quests: readonly OpenQuest[]): string {
 export function questText(quest: OpenQuest): string {
   const { payload } = quest;
   const lines = [`# ${payload.title} [${payload.status}]`];
+  if (payload.endNote) lines.push('', `How it ended: ${payload.endNote}`);
   if (payload.summary) lines.push('', payload.summary);
   if (payload.origin.worldId || payload.origin.text) lines.push('', `Origin: ${payload.origin.worldId ? `@[world:${payload.origin.worldId}]` : payload.origin.text}`);
   if (payload.text) lines.push('', payload.text);
