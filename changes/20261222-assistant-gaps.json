@@ -1,0 +1,21 @@
+{
+  "parts": {
+    "assistant": "minor",
+    "rules-engine": "major",
+    "character-sheet": "minor",
+    "encounters": "minor",
+    "journal": "minor",
+    "srd-content": "patch",
+    "dashboard": "patch",
+    "players": "patch",
+    "content": "minor",
+    "character-wizard": "patch",
+    "design-system": "none"
+  },
+  "summary": "Limited uses, actions and proficiencies work for every source of rules, on the sheet and in the fight; the assistant changes sheets, homebrew of every kind, quests and past sessions",
+  "note": "20261222-assistant-gaps",
+  "minClient": true,
+  "rollback": false,
+  "rollbackReason": "Older releases can't read sheets and proposals with added proficiencies or details, content with actions or free casts per Short Rest, and standard actions that spend a use",
+  "reason": "The design system only holds the pictures of the note"
+}

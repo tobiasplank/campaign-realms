@@ -1399,6 +1399,7 @@ export type Database = {
       }
       campaign_sessions: {
         Row: {
+          backfilled: boolean
           campaign_id: string
           ended_at: string | null
           id: string
@@ -1408,6 +1409,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          backfilled?: boolean
           campaign_id: string
           ended_at?: string | null
           id?: string
@@ -1416,6 +1418,7 @@ export type Database = {
           started_at?: string
         }
         Update: {
+          backfilled?: boolean
           campaign_id?: string
           ended_at?: string | null
           id?: string
@@ -3163,6 +3166,14 @@ export type Database = {
           p_user_id: string
         }
         Returns: boolean
+      }
+      backfill_campaign_session: {
+        Args: {
+          p_campaign_id: string
+          p_ended_at: string
+          p_started_at: string
+        }
+        Returns: string
       }
       campaign_crowns: { Args: { p_campaign_id: string }; Returns: Json }
       campaign_key_recipients: {

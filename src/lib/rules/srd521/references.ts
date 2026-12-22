@@ -14,7 +14,7 @@
  */
 import { parseContentRef, type ContentKind, type LocalizedText } from '../../srd/content.ts';
 import type { RulesContent } from './content.ts';
-import type { CharacterBuild } from './types.ts';
+import { TRAINING_REF_KINDS, type CharacterBuild, type ExtraTraining } from './types.ts';
 
 export const FORMER_PREFIX = 'former:';
 
@@ -47,7 +47,7 @@ export function formerLineage(value: unknown): string | null {
 
 export const isFormerRef = (value: unknown): value is string => formerLineage(value) !== null;
 
-/** Applies `map` to every reference of a build (class, background, species, picks, purchases) */
+/** Applies `map` to every reference of a build (class, background, species, picks, purchases, added proficiencies) */
 function mapRefs(build: CharacterBuild, map: (value: string) => string | null): CharacterBuild {
   const one = (value: string | null) => (value === null ? null : map(value));
   const choices: CharacterBuild['choices'] = {};
@@ -76,8 +76,14 @@ function mapRefs(build: CharacterBuild, map: (value: string) => string | null): 
       const item = map(entry.item);
       return item ? [{ ...entry, item }] : [];
     }),
+    ...(build.training ? { training: mapTraining(build.training, map) } : {}),
   };
 }
+
+/** The proficiencies a Dungeon Master added with every reference mapped */
+export const mapTraining = (training: ExtraTraining, map: (value: string) => string | null): ExtraTraining =>
+  // Words of the rules (skills, armor, ...) are no references and stay
+  ({ ...training, ...Object.fromEntries(TRAINING_REF_KINDS.flatMap((kind) => (training[kind] ? [[kind, [...new Set(training[kind].flatMap((ref) => map(ref) ?? []))]]] : []))) });
 
 /** Every reference string in a build */
 export function buildRefs(build: CharacterBuild): string[] {

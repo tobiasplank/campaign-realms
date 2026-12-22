@@ -9,8 +9,8 @@
 
 /** What a sheet card asks the fight's panel to open */
 export interface SheetAct {
-  kind: 'attack' | 'spell';
-  /** The weapon's item reference (or the Unarmed Strike) or the spell's reference */
+  kind: 'attack' | 'spell' | 'feature';
+  /** The weapon's item reference (or the Unarmed Strike), the spell's reference or the key of a feature's action */
   ref: string;
 }
 
@@ -31,6 +31,6 @@ export function parseSheetAct(value: string | null): SheetAct | null {
   if (split < 0) return null;
   const kind = value.slice(0, split);
   const ref = value.slice(split + 1);
-  if ((kind !== 'attack' && kind !== 'spell') || ref === '' || ref.length > SHEET_ACT_MAX || /\s/.test(ref)) return null;
+  if ((kind !== 'attack' && kind !== 'spell' && kind !== 'feature') || ref === '' || ref.length > SHEET_ACT_MAX || /\s/.test(ref)) return null;
   return { kind, ref };
 }

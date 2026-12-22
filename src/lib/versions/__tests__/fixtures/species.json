@@ -202,5 +202,9 @@
         "text": "The Reed Almanac, page 12"
       }
     }
+  },
+  {
+    "name": "free casts back after a Short Rest",
+    "value": {"v": 1, "lineageId": "00000000-0000-7000-8000-000000000904", "name": {"en": "Reedfolk"}, "description": {"en": "People of the river banks."}, "data": {"creatureType": "humanoid", "sizes": ["medium"], "height": {"en": "5 to 6 feet"}, "speed": 30, "traits": [{"key": "ford", "level": 1, "name": {"en": "Ford"}, "description": {"en": ""}, "grants": [{"type": "cast-spells", "spells": [{"level": 3, "spell": "fog-cloud", "free": "proficiency", "recharge": "short"}]}, {"type": "choice", "key": "water", "choose": "spell", "count": 1, "spellList": "druid", "spellLevel": 1, "freeCasts": 1, "recharge": "short"}]}], "options": {"ford": [{"key": "spring", "name": {"en": "Spring"}, "spells": [{"level": 1, "spell": "misty-step", "free": 1, "recharge": "short"}]}, {"key": "marsh", "name": {"en": "Marsh"}}]}, "spellcastingAbilities": ["int", "wis"]}}
   }
 ]

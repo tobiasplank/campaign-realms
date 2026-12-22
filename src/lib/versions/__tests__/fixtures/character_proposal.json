@@ -42,5 +42,9 @@
       ],
       "message": "Your sheet from the paper notes."
     }
+  },
+  {
+    "name": "alignment, facts and proficiencies",
+    "value": {"version": 1, "items": [{"id": "i1", "label": "", "change": {"kind": "alignment", "to": "lawful-good"}, "comment": ""}, {"id": "i2", "label": "", "change": {"kind": "profile", "profile": {"age": "120", "height": "1.7 m", "faith": "", "lifestyle": "modest"}}, "comment": ""}, {"id": "i3", "label": "", "change": {"kind": "training", "training": {"weapons": ["campaign:00000000-0000-7000-8000-0000000000f1@1"], "languages": []}}, "comment": ""}], "message": ""}
   }
 ]

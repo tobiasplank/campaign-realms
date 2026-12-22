@@ -41,6 +41,8 @@ export interface LoadedCharacter {
   card: CharacterCardSection | null;
   section: CharacterSheetSection;
   story: CharacterStorySection | null;
+  /** The player keeps the story (with its details) from the DM roles, or has none */
+  storyHidden: boolean;
   play: CharacterPlayState | null;
   /** Key of the play state, to send play requests to the owner; null when it isn't shared */
   playKey: { key: Uint8Array; keyVersion: number } | null;
@@ -123,6 +125,7 @@ export async function loadOwnCharacter(session: Session, record: CharacterRecord
     card: card.ok ? card.value : null,
     section: sheet.value,
     story: story.ok ? story.value : null,
+    storyHidden: false,
     play,
     playKey: state.ok ? { key: state.handle.key, keyVersion: state.handle.keyVersion } : null,
   };
@@ -174,6 +177,7 @@ export async function loadSharedCharacter(open: OpenCampaign, id: string, lang: 
     card: card.ok ? card.value : null,
     section: sheet.value,
     story: story.ok ? story.value : null,
+    storyHidden: !story.ok && story.reason !== 'damaged',
     play: state.ok ? state.value : null,
     playKey: state.ok ? { key: state.handle.key, keyVersion: state.handle.keyVersion } : null,
     ...parts,
@@ -199,4 +203,5 @@ export const viewOf = (character: LoadedCharacter): SheetView => ({
   missing: character.missing,
   own: character.own ? { status: character.status, notes: character.section.notes, campaign: character.campaign ? `${character.campaign.summary.title} (${character.campaign.summary.publicId})` : null } : null,
   story: character.story,
+  storyHidden: character.storyHidden,
 });

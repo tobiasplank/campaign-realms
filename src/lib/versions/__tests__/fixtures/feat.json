@@ -101,5 +101,6 @@
         "text": "Idea of the group"
       }
     }
-  }
+  },
+  {"name": "actions of a feature", "value": {"v": 1, "lineageId": "00000000-0000-7000-8000-000000000905", "name": {"en": "Lantern Bearer"}, "description": {"en": "You carry the light."}, "data": {"category": "general", "repeatable": true, "prerequisite": {"level": 4, "abilities": ["wis"], "minimumScore": 13}, "variants": [{"key": "bronze", "name": {"en": "Bronze"}}, {"key": "silver", "name": {"en": "Silver"}}], "benefits": [{"key": "steady-light", "level": 1, "name": {"en": "Steady Light"}, "description": {"en": "Steady Light: invented text."}, "grants": [{"type": "uses", "key": "ember", "name": {"en": "Ember"}, "amount": "proficiency", "recharge": "long"}, {"type": "action", "name": {"en": "Ember Breath"}, "cost": "action", "does": "save", "use": "ember", "dice": "1d8", "higher": [{"level": 5, "dice": "2d8"}], "bonus": {"ability": "con"}, "damageType": "fire", "save": {"ability": "dex", "dc": "con", "half": true}, "condition": "prone"}, {"type": "action", "name": {"en": "Ember Claw"}, "cost": "bonus", "does": "attack", "dice": "1d4", "attack": {"ability": "dex", "ranged": true}}, {"type": "action", "name": {"en": "Ember Step"}, "cost": "bonus", "does": "acts", "counter": "sparks", "spend": 2, "acts": ["dash", "hide"]}]}], "grants": [{"type": "ability-bonus", "abilities": {"str": 1}}]}, "ai": "generated", "source": {"kind": "own", "text": "Idea of the group"}}}
 ]

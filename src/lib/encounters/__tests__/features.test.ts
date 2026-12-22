@@ -5,7 +5,7 @@ import { srd } from '../../rules/srd521/__tests__/fixtures';
 import { parsePremade, type PremadeRow } from '../../premade/premade';
 import { weaponAttacks } from '../../play/attacks';
 import { srdRef } from '../../srd/content';
-import { sheetFeatureActions } from '../features';
+import { poolHealing, sheetFeatureActions } from '../features';
 import { sheetAttackOptions } from '../npcCombat';
 
 const premades = JSON.parse(readFileSync(new URL('../../../data/premade/characters.json', import.meta.url), 'utf8')) as PremadeRow[];
@@ -37,6 +37,24 @@ describe('class features in a fight (S2)', () => {
     expect(sheetFeatureActions(monk, srd, 'en', names)).toEqual([
       { key: 'martial-arts', name: 'Martial Arts', cost: 'bonus', kind: 'attack', option: { name: 'Unarmed Strike (Martial Arts)', toHit: strike.attackBonus, damage: strike.damage, cost: 'bonus' } },
     ]);
+  });
+
+  it('spends the pool of Lay On Hands by the points taken', () => {
+    const fighter = sheetOf('human-fighter');
+    const feature = { source: 'class' as const, ref: srdRef('class', 'paladin'), key: 'lay-on-hands', level: 1 };
+    const [action] = sheetFeatureActions({ ...fighter, features: [feature], counters: { 'lay-on-hands': 5 } }, srd, 'en', names);
+    expect(action).toMatchObject({ kind: 'heal-pool', cost: 'bonus', use: 'lay-on-hands' });
+    expect(poolHealing(action.option!, 4)).toMatchObject({ heal: '4', effect: true });
+    // A class variant from before the counter existed acts uncounted
+    expect(sheetFeatureActions({ ...fighter, features: [feature], counters: {} }, srd, 'en', names)[0].use).toBeUndefined();
+  });
+
+  it('spends the own uses of features that follow an ability', () => {
+    const fighter = sheetOf('human-fighter');
+    const bard = { ...fighter, features: [{ source: 'class' as const, ref: srdRef('class', 'bard'), key: 'bardic-inspiration', level: 1 }] };
+    const key = 'grant:bard.bardic-inspiration';
+    const uses = [{ key, name: { en: 'Bardic Inspiration' }, max: 2, recharge: 'long' as const }];
+    expect(sheetFeatureActions({ ...bard, traits: { ...fighter.traits!, uses } }, srd, 'en', names)[0]).toMatchObject({ kind: 'target', use: key });
   });
 
   it('leaves features of species and feats and unknown features out', () => {

@@ -2,12 +2,23 @@ import { describe, expect, it } from 'vitest';
 import { appended, quickTitles } from '../tools/journal';
 import { nextSort } from '../tools/planning';
 import { involvedOf } from '../tools/quests';
-import { textList, count, InputError } from '../input';
+import { textList, count, InputError, only } from '../input';
+import { GUIDE, INSTRUCTIONS } from '../guide';
 import type { WorldNode } from '../../../src/lib/world';
 
 const node = (id: string, title: string): WorldNode => ({ id, visibility: 'gm', updatedAt: '2026-12-15T10:00:00Z', payload: { v: 1, title, type: 'person', parentId: null, summary: '', wikiId: null } });
 
 describe('assistant writing tools (plan MCP server, M2)', () => {
+  it('names unknown arguments and what to use instead', () => {
+    expect(() => only({ a: 1 }, ['a'])).not.toThrow();
+    expect(() => only({ a: 1, age: '3', x: 1 }, ['a', 'details'], { age: 'use "details".' })).toThrow('Nothing was done. Unknown: "age", "x". "age": use "details". Allowed: a, details.');
+  });
+
+  it('explains the ways that were misunderstood', () => {
+    for (const tool of ['homebrew_read', 'homebrew_update', 'quest_update', 'session_backfill', 'character_update']) expect(GUIDE).toContain(tool);
+    expect(INSTRUCTIONS).toContain('homebrew_update');
+  });
+
   it('appends text with a blank line and refuses to pass the limit', () => {
     expect(appended('', ' First ')).toBe('First');
     expect(appended('Old\n', 'New')).toBe('Old\n\nNew');

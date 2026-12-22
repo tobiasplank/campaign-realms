@@ -1,7 +1,7 @@
 /**
  * Mechanics of one feature in the content wizard (plan
  * 20261215_plan_homebrew_mechanics_and_reserve.md, B, phase M3): limited
- * uses, Advantage or Disadvantage, saving throw proficiencies, senses,
+ * uses, actions for the sheet and the fight (ActionFields), Advantage or Disadvantage, saving throw proficiencies, senses,
  * resistances, hit points, temporary hit points and drawbacks, each with an
  * optional level range; gifts of coins, items and XP (phase M6) where the
  * campaign's coins and items are known (`gifts`). Grants of other types
@@ -32,13 +32,14 @@ import {
   SKILLS,
   TEMP_HP_RESTS,
   type Ability,
-  type Amount,
   type DamageType,
   type Grant,
   type LevelScope,
 } from '../../../lib/srd/schema';
 import { compareLabels } from '../../../lib/ui/collate';
 import { formatMessage } from '../../../lib/ui/format';
+import ActionFields from './ActionFields';
+import AmountField, { type CounterChoice } from './AmountField';
 import CheckboxGroup from './CheckboxGroup';
 import { Combo, type GearChoices } from './GearFields';
 
@@ -57,13 +58,9 @@ interface GrantEditorProps {
   dictionary: TranslationDictionary;
   /** Offers gifts; without it (no campaign) they are kept but not offered */
   gifts?: GiftChoices;
+  /** Class counters an action may spend (class and subclass features) */
+  counters?: readonly CounterChoice[];
 }
-
-const AMOUNT_KINDS = ['fixed', 'proficiency', 'perLevel', 'ability'] as const;
-type AmountKind = (typeof AMOUNT_KINDS)[number];
-
-const amountKind = (amount: Amount): AmountKind =>
-  typeof amount === 'number' ? 'fixed' : amount === 'proficiency' ? 'proficiency' : 'perLevel' in amount ? 'perLevel' : 'ability';
 
 /**
  * What the list gives at a chosen character level: amounts that grow with
@@ -110,35 +107,6 @@ function LevelPreview({ grants, lang, dictionary }: { grants: readonly Grant[]; 
       )}
       {inactive.length > 0 && <p className="text-2xs text-fg-faint">{formatMessage(p.inactive, { list: list.format(inactive.map((entry) => nameOf(entry.grant))) })}</p>}
     </section>
-  );
-}
-
-/** Fixed number, Proficiency Bonus, per character level or an ability modifier */
-function AmountField({ amount, onChange, labels, dictionary }: { amount: Amount; onChange: (amount: Amount) => void; labels: Labels; dictionary: TranslationDictionary }) {
-  const kind = amountKind(amount);
-  const change = (next: AmountKind) => {
-    if (next === 'fixed') onChange(1);
-    else if (next === 'proficiency') onChange('proficiency');
-    else if (next === 'perLevel') onChange({ perLevel: 1 });
-    else onChange({ ability: 'con' });
-  };
-  return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <SelectField label={labels.amount} value={kind} options={AMOUNT_KINDS.map((value) => ({ value, label: labels.amountKinds[value] }))} onChange={change} />
-      {typeof amount === 'number' && <NumberField label={labels.value} value={amount} min={1} max={100} onChange={(value) => value !== null && onChange(value)} />}
-      {typeof amount === 'object' && 'perLevel' in amount && (
-        <NumberField label={labels.perLevel} value={amount.perLevel} min={1} max={10} onChange={(value) => value !== null && onChange({ perLevel: value })} />
-      )}
-      {typeof amount === 'object' && 'ability' in amount && (
-        <SelectField<Ability>
-          label={labels.ability}
-          value={amount.ability}
-          options={ABILITIES.map((value) => ({ value, label: dictionary.rules.abilities[value] }))}
-          onChange={(ability) => onChange({ ...amount, ability })}
-          hint={labels.abilityHint}
-        />
-      )}
-    </div>
   );
 }
 
@@ -245,6 +213,7 @@ function GrantFields({
   lang,
   dictionary,
   gifts,
+  counters,
 }: {
   grant: EditableGrant;
   all: readonly Grant[];
@@ -252,6 +221,7 @@ function GrantFields({
   lang: string;
   dictionary: TranslationDictionary;
   gifts?: GiftChoices;
+  counters?: readonly CounterChoice[];
 }) {
   const t = dictionary.contentWizard.grants;
   const abilities = ABILITIES.map((value) => ({ value, label: dictionary.rules.abilities[value] }));
@@ -273,6 +243,8 @@ function GrantFields({
           <SelectField label={t.recharge} value={grant.recharge} options={COUNTER_RECHARGES.map((value) => ({ value, label: t.recharges[value] }))} onChange={(recharge) => onChange({ ...grant, recharge })} />
         </div>
       );
+    case 'action':
+      return <ActionFields grant={grant} all={all} onChange={onChange} lang={lang} dictionary={dictionary} counters={counters} />;
     case 'roll-mode': {
       const saveBy = grant.against ? 'conditions' : 'abilities';
       return (
@@ -484,7 +456,7 @@ function GrantFields({
   }
 }
 
-export default function GrantEditor({ grants, onChange, lang, dictionary, gifts }: GrantEditorProps) {
+export default function GrantEditor({ grants, onChange, lang, dictionary, gifts, counters }: GrantEditorProps) {
   const t = dictionary.contentWizard.grants;
   const [adding, setAdding] = useState<EditableGrantType>('uses');
   // Without the campaign's coins and items, gifts stay as they are
@@ -498,18 +470,27 @@ export default function GrantEditor({ grants, onChange, lang, dictionary, gifts 
     onChange(
       grants.map((grant, at) => {
         if (at === index) return next;
-        if (renamed && (grant.type === 'temp-hit-points' || grant.type === 'reroll') && grant.use === renamed.from) return { ...grant, use: renamed.to };
+        if (renamed && (grant.type === 'temp-hit-points' || grant.type === 'reroll' || grant.type === 'action') && grant.use === renamed.from) return { ...grant, use: renamed.to };
         return grant;
       }),
     );
   };
   const remove = (index: number) => {
     const removed = grants[index];
-    // Temporary hit points that spent the removed uses go back to a Long Rest
     onChange(
       grants
         .filter((_, at) => at !== index)
-        .map((grant) => (removed.type === 'uses' && grant.type === 'temp-hit-points' && grant.use === removed.key ? { type: grant.type, amount: grant.amount, rest: 'long' as const, ...(grant.at ? { at: grant.at } : {}) } : grant)),
+        .map((grant) => {
+          if (removed.type !== 'uses') return grant;
+          // Temporary hit points that spent the removed uses go back to a Long Rest
+          if (grant.type === 'temp-hit-points' && grant.use === removed.key) return { type: grant.type, amount: grant.amount, rest: 'long' as const, ...(grant.at ? { at: grant.at } : {}) };
+          // Actions that spent them have no limit any more
+          if (grant.type === 'action' && grant.use === removed.key) {
+            const { use: _use, spend: _spend, ...free } = grant;
+            return free;
+          }
+          return grant;
+        }),
     );
   };
   return (
@@ -527,7 +508,7 @@ export default function GrantEditor({ grants, onChange, lang, dictionary, gifts 
                   {t.remove}
                 </Button>
               </div>
-              <GrantFields grant={grant} all={grants} onChange={(next) => set(index, next)} lang={lang} dictionary={dictionary} gifts={gifts} />
+              <GrantFields grant={grant} all={grants} onChange={(next) => set(index, next)} lang={lang} dictionary={dictionary} gifts={gifts} counters={counters} />
               <ScopeFields at={grant.at} onChange={(at) => set(index, { ...grant, at } as EditableGrant)} labels={t} />
             </li>
           ) : null,

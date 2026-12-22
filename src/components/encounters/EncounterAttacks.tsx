@@ -28,7 +28,7 @@ import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
 import { castOptions, castWith, type CastOption } from '../../lib/play/spellbook';
 import { setSpentUses, spentUses } from '../../lib/play/state';
-import { CUNNING_ACTS, type FeatureAction } from '../../lib/encounters/features';
+import { poolHealing, type FeatureAction } from '../../lib/encounters/features';
 import { actionEvents, damageRoll, type SpellAction } from '../../lib/encounters/actions';
 import type { OutgoingEvent } from '../../lib/encounters/client';
 import { ACTION_COSTS, actionKind, parseDamage, type ActionCost, type AttackMode, type AttackOption, type AttackOutcome } from '../../lib/encounters/events';
@@ -116,6 +116,8 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   const [chosenTargets, setChosenTargets] = useState<string[] | null>(null);
   const [mode, setMode] = useState<AttackMode>('normal');
   const [castIndex, setCastIndex] = useState('0');
+  /** Points taken from a pool feature (Lay On Hands) */
+  const [poolPoints, setPoolPoints] = useState(1);
   /** Several attacks in a row: a stat block's Multiattack (fixed steps) or the Attack action of Extra Attack (`free`: any weapon per step) */
   const [queue, setQueue] = useState<{ steps: string[]; step: number; free?: true } | null>(null);
   const [customName, setCustomName] = useState('');
@@ -161,7 +163,8 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     }
     // A reaction prompt chose a class feature (Uncanny Dodge): it opens on the target tab as a picked card does
     const featureIndex = wanted?.actor === actorPid && wanted.feature !== undefined ? features.findIndex((item) => item.key === wanted.feature) : -1;
-    if (featureIndex >= 0) {
+    // Standard actions a feature gives need no target: their cards wait among the actions
+    if (featureIndex >= 0 && features[featureIndex].kind !== 'acts') {
       setChoice({ from: 'feature', index: featureIndex });
       setChosenTargets(wanted?.target ? [wanted.target] : null);
       setTab('target');
@@ -212,10 +215,17 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   const chosenOption = choice.from === 'option' ? options[choice.index] : undefined;
   const opportunity = choice.from === 'option' && choice.reaction === true;
   const feature = choice.from === 'feature' ? features[choice.index] : undefined;
+  /** A pool feature heals as many points as the user takes, never more than are left */
+  const poolLeft = feature?.kind === 'heal-pool' && feature.use && ownState ? Math.max(0, (ownState.limits.uses.find((use) => use.key === feature.use)?.max ?? 0) - spentUses(ownState.state, feature.use)) : null;
+  const points = poolLeft === null ? 1 : Math.max(1, Math.min(poolPoints, poolLeft));
+  /** Uses the chosen feature takes: the points of a pool, otherwise what one time costs */
+  const spending = poolLeft === null ? (feature?.spend ?? 1) : points;
   const option: AttackOption | null = queued
     ? queued
     : feature
-      ? (feature.option ?? null)
+      ? feature.option && poolLeft !== null
+        ? poolHealing(feature.option, points)
+        : (feature.option ?? null)
       : chosenOption
       ? opportunity
         ? { ...chosenOption, name: clip(formatMessage(t.opportunityName, { weapon: chosenOption.name }), ATTACK_NAME_MAX), cost: 'reaction' }
@@ -239,7 +249,8 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   const poolPids = pool.map((item) => item.pid);
   const targets = actionTargets(chosenTargets, poolPids);
   const lastTarget = lastTargetOf(state, actor.pid, poolPids);
-  const toggleTarget = (pid: string) => setChosenTargets(targets.includes(pid) ? targets.filter((other) => other !== pid) : [...targets, pid]);
+  // The points of a pool go to one creature at a time
+  const toggleTarget = (pid: string) => setChosenTargets(poolLeft !== null && !targets.includes(pid) ? [pid] : targets.includes(pid) ? targets.filter((other) => other !== pid) : [...targets, pid]);
   const opponents = pool.filter((item) => opposes(actor, item));
 
   const signed = (value: number) => (value >= 0 ? `+${value}` : String(value));
@@ -285,8 +296,12 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   };
 
   /** A standard action (S2): sent at once, or after the target for Help */
-  const takeAction = async (action: ActAction, target?: string, cost?: 'bonus') => {
-    const stored = await onSend([{ scope: 'all', event: { t: 'act', pid: actor.pid, action, ...(target ? { target } : {}), ...(cost ? { cost } : {}) } }]);
+  const takeAction = async (action: ActAction, target?: string, cost?: 'bonus', from?: FeatureAction) => {
+    const count = from?.spend ?? 1;
+    const paid = from?.use && ownState ? paidForUse(from.use, count) : null;
+    const stored = await onSend([{ scope: 'all', event: { t: 'act', pid: actor.pid, action, ...(target ? { target } : {}), ...(cost ? { cost } : {}), ...(paid ? { paid } : {}) } }]);
+    // A trait that gives the action a few times spends one, as on the sheet
+    if (stored && from?.use && ownState) ownState.update(setSpentUses(ownState.state, ownState.limits, from.use, spentUses(ownState.state, from.use) + count));
     if (stored && target) setChoice(options.length > 0 ? { from: 'option', index: 0 } : { from: 'custom' });
     if (stored) setTab('rolls');
   };
@@ -303,7 +318,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     // Everyone rolls the damage of an attack as its own step once it hit (G4; S2 for DM-run creatures)
     const events = actionEvents(actor.pid, option, feature?.kind === 'heal-self' ? [actor.pid] : needsTargets ? targets : [], kind === 'attack' ? mode : 'normal', spell && castLevel > 0 ? castLevel : undefined, undefined, cost, true);
     // The action names what the owner's play state spends on it, so taking it back gives exactly that back (S1)
-    const paid: ActionPaid | null = spell && cast && ownState ? paidForCast(cast) : feature?.use && ownState ? paidForUse(feature.use) : null;
+    const paid: ActionPaid | null = spell && cast && ownState ? paidForCast(cast) : feature?.use && ownState ? paidForUse(feature.use, spending) : null;
     const first = events[0];
     if (paid && first?.scope === 'all' && (first.event.t === 'attack' || first.event.t === 'saveact' || first.event.t === 'effect')) events[0] = { scope: 'all', event: { ...first.event, paid } };
     // A limited stat block action (Recharge, X/Day) spends its use with it
@@ -313,7 +328,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     // The owner's browser spends the slot as on the sheet
     if (spell && cast && ownState) ownState.update(castWith(ownState.state, ownState.limits, cast));
     // A feature with limited uses spends one in the owner's play state, as on the sheet
-    if (feature?.use && ownState) ownState.update(setSpentUses(ownState.state, ownState.limits, feature.use, spentUses(ownState.state, feature.use) + 1));
+    if (feature?.use && ownState) ownState.update(setSpentUses(ownState.state, ownState.limits, feature.use, spentUses(ownState.state, feature.use) + spending));
     const more = !!queue && queue.step + 1 < queue.steps.length;
     // The Attack action remembers which weapon each attack used
     const steps = queue?.free ? queue.steps.map((name, index) => (index === queue.step ? option.name : name)) : queue?.steps;
@@ -381,14 +396,20 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     const max = ownState.limits.uses.find((use) => use.key === entry.use)?.max ?? 0;
     return Math.max(0, max - spentUses(ownState.state, entry.use));
   };
-  const featureCards = (cost: 'bonus' | 'reaction') =>
+  const featureCards = (cost: ActionCost) =>
     features.flatMap((entry, index) => {
-      if (entry.cost !== cost || entry.kind === 'acts' || !entry.option) return [];
+      if ((entry.cost ?? 'action') !== cost) return [];
       const left = usesLeft(entry);
       // A counted use needs the owner's play state (S0, B4)
       const locked = !!entry.use && !ownState;
-      const detail = locked ? t.castBlocked.short : left === 0 ? t.spentUse : [values(entry.option), left !== null ? formatMessage(t.featureUsesLeft, { left }) : null].filter(Boolean).join(' · ');
-      return [actionCard(`f${index}`, entry.kind === 'attack' ? 'swords' : entry.option.heal ? 'heart' : 'sparkles', entry.name, detail, !queue && choice.from === 'feature' && choice.index === index, () => pick({ from: 'feature', index }), locked || left === 0)];
+      const used = left !== null && left < (entry.spend ?? 1);
+      if (entry.kind === 'acts') {
+        const note = locked ? t.castBlocked.short : used ? t.spentUse : [entry.use ? entry.name : null, left !== null ? formatMessage(t.featureUsesLeft, { left }) : economy[cost]].filter(Boolean).join(' · ');
+        return (entry.acts ?? []).map((action) => actionCard(`f${index}-${action}`, ACT_ICONS[action], sheetTexts[action].name, note, false, () => void takeAction(action, undefined, cost === 'bonus' ? 'bonus' : undefined, entry), busy || !!queue || locked || used));
+      }
+      if (!entry.option) return [];
+      const detail = locked ? t.castBlocked.short : used ? t.spentUse : [entry.kind === 'heal-pool' ? null : values(entry.option), left !== null ? formatMessage(entry.kind === 'heal-pool' ? t.featurePoolLeft : t.featureUsesLeft, { left }) : null].filter(Boolean).join(' · ');
+      return [actionCard(`f${index}`, entry.kind === 'attack' ? 'swords' : iconOf(entry.option), entry.name, detail, !queue && choice.from === 'feature' && choice.index === index, () => pick({ from: 'feature', index }), locked || used)];
     });
   /** Cards grouped by what they use of the turn (S2); empty groups stay out */
   const costSection = (cost: ActionCost, cards: ReactNode[]) =>
@@ -471,6 +492,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
         {!reactionOnly &&
           costSection('action', [
             ...indexed.filter(({ item }) => costOf(item) === 'action').map(({ item, index }) => optionCard(item, index)),
+            ...featureCards('action'),
             ...(attackCount > 1 && firstAttack >= 0
               ? [
                   actionCard('attack-action', 'swords', formatMessage(t.attackAction, { count: attackCount }), t.attackActionDetail, !!queue?.free, () => {
@@ -501,13 +523,6 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
             [
               ...indexed.filter(({ item }) => costOf(item) === 'bonus').map(({ item, index }) => optionCard(item, index)),
               ...featureCards('bonus'),
-              ...features
-                .filter((entry) => entry.kind === 'acts')
-                .flatMap(() =>
-                  CUNNING_ACTS.map((action) =>
-                    actionCard(`cunning-${action}`, ACT_ICONS[action], sheetTexts[action].name, economy.bonus, false, () => void takeAction(action, undefined, 'bonus'), busy || !!queue),
-                  ),
-                ),
             ],
           )}
         {costSection('reaction', [
@@ -605,6 +620,13 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
 
       {spell && spell.entry.level > 0 && casts.length > 0 && (
         <SelectField label={t.castWith} value={String(Math.min(Number(castIndex), casts.length - 1))} options={casts.map((entry, index) => ({ value: String(index), label: castLabel(entry) }))} onChange={setCastIndex} className="max-w-sm" />
+      )}
+
+      {poolLeft !== null && poolLeft > 0 && (
+        <div className="flex flex-wrap items-center gap-3">
+          <span aria-hidden="true" className="text-sm text-fg-secondary">{formatMessage(t.poolPoints, { left: poolLeft })}</span>
+          <NumberStepper value={points} min={1} max={poolLeft} onChange={setPoolPoints} label={formatMessage(t.poolPoints, { left: poolLeft })} decreaseLabel={t.less} increaseLabel={t.more} />
+        </div>
       )}
 
       {needsTargets && (

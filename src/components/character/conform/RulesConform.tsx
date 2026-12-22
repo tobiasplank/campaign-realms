@@ -234,7 +234,7 @@ function Editor({
   const result = useMemo(() => conformBuild(original, references, content, rules, decisions), [original, references, content, rules, decisions]);
   const before = useMemo(() => deriveCharacterSheet(original, content), [original, content]);
   const after = useMemo(() => deriveCharacterSheet(result.build, content), [result.build, content]);
-  const rows = sheetDifferences(before, after, labels, dictionary.proposals.fields);
+  const rows = sheetDifferences(before, after, labels, dictionary);
   const options = joining ? toRulesOptions(campaign.rules) : { ...toRulesOptions(campaign.rules), maxLevel: result.build.level };
   const issues = validateCharacterBuild(result.build, content, options);
   const complete = isComplete(issues);

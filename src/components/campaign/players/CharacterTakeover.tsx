@@ -179,8 +179,11 @@ function changeLabel(change: BuildChange, step: ItemStep | undefined, labels: Ru
     case 'choice':
     case 'abilities':
     case 'background-bonus':
-    case 'story': {
-      return describeChange(change, step ? stepBuilds(step, offer.content) : [offer.resolved], { t: dictionary.proposals, storyFields: dictionary.characterWizard.detailsStep.fields, labels, creatureName });
+    case 'story':
+    case 'alignment':
+    case 'profile':
+    case 'training': {
+      return describeChange(change, step ? stepBuilds(step, offer.content) : [offer.resolved], { dictionary, labels, creatureName });
     }
   }
 }

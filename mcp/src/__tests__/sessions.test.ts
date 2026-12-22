@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reportPayload, sessionLines } from '../tools/journal';
+import { pastSession, reportPayload, sessionLines } from '../tools/journal';
 import type { OpenJournalEntry } from '../../../src/lib/journal/store';
 import type { JournalEntryPayload } from '../../../src/lib/journal/entry';
 
@@ -28,5 +28,34 @@ describe('session reports (plan MCP server, notes)', () => {
     expect(reportPayload(stored, S1, { title: 'Other', text: 'End.', inGameDate: '' })).toEqual({ ...stored, text: 'Start.\n\nEnd.', ai: 'assisted' });
     expect(reportPayload({ ...stored, ai: 'generated' }, S1, { title: '', text: 'End.', inGameDate: '' })?.ai).toBe('generated');
     expect(reportPayload({ ...stored, text: 'x'.repeat(20000) }, S1, { title: '', text: 'More.', inGameDate: '' })).toBeNull();
+  });
+});
+
+describe('past sessions (plan 20261222_plan_assistant_gaps.md, step 6)', () => {
+  const local = (value: string) => {
+    const date = new Date(value);
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate(), date.getHours(), date.getMinutes()];
+  };
+
+  it('takes the local day, with times only when they are known', () => {
+    const day = pastSession('2026-11-12', '', '');
+    expect(local(day.startedAt)).toEqual([2026, 11, 12, 12, 0]);
+    expect(day.endedAt).toBe(day.startedAt);
+    const night = pastSession('2026-11-30', '19:30', '01:15');
+    expect(local(night.startedAt)).toEqual([2026, 11, 30, 19, 30]);
+    expect(local(night.endedAt)).toEqual([2026, 12, 1, 1, 15]);
+    expect(() => pastSession('12.11.2026', '', '')).toThrow(/"date"/);
+    expect(() => pastSession('2026-02-30', '', '')).toThrow(/calendar/);
+    expect(() => pastSession('2026-11-12', '19:00', '')).toThrow(/both/);
+    expect(() => pastSession('2026-11-12', '25:00', '26:00')).toThrow(/times/);
+  });
+
+  it('lists them by their day and takes a report without a text yet', () => {
+    const times = pastSession('2026-11-12', '', '');
+    const report = reportPayload(null, S1, { title: 'A dangerous journey', text: '', inGameDate: '' });
+    expect(report).toMatchObject({ title: 'A dangerous journey', text: '' });
+    if (!report) return;
+    expect(sessionLines([{ id: S1, ...times }], [entry('r1', report)])).toBe(`- ${S1} 2026-11-12 (time not known), report r1 "A dangerous journey", 0 journal entries`);
+    expect(reportPayload(report, S1, { title: '', text: 'They left at dawn.', inGameDate: '' })).toMatchObject({ title: 'A dangerous journey', text: 'They left at dawn.', ai: 'generated' });
   });
 });

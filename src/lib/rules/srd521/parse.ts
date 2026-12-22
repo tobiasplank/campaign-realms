@@ -16,9 +16,13 @@ import {
   ABILITY_METHODS,
   ALIGNMENTS,
   BUILD_VERSION,
+  isTrainingRefKind,
+  TRAINING_KINDS,
+  TRAINING_WORDS,
   HIT_POINT_METHODS,
   type AbilityScores,
   type CharacterBuild,
+  type ExtraTraining,
 } from './types.ts';
 import { MAX_LEVEL, MIN_LEVEL } from './validate.ts';
 import { isObject } from '../../validate.ts';
@@ -40,6 +44,8 @@ export const LIMITS = {
    */
   picksPerChoice: 256,
   purchases: 100,
+  /** Entries per list of proficiencies a Dungeon Master added */
+  training: 40,
   /** Hit die rolls are 1 to 12 for every class */
   hitDieMax: 12,
   name: 80,
@@ -190,8 +196,22 @@ function parseLevelOrder(value: unknown): string[] | null {
   return value.every((ref) => isRef(ref, 'class')) ? [...(value as string[])] : null;
 }
 
+/** Proficiencies a Dungeon Master added: at least one list, none empty */
+export function parseTraining(value: unknown, empty = false): ExtraTraining | null {
+  if (!isObject(value) || !hasKeys(value, TRAINING_KINDS, []) || Object.keys(value).length === 0) return null;
+  const training: ExtraTraining = {};
+  for (const kind of TRAINING_KINDS) {
+    const refs = value[kind];
+    if (refs === undefined) continue;
+    if (!Array.isArray(refs) || refs.length > LIMITS.training || (refs.length === 0 && !empty) || new Set(refs).size !== refs.length) return null;
+    if (isTrainingRefKind(kind) ? !refs.every((ref) => isRef(ref, kind === 'languages' ? 'language' : 'item')) : !refs.every((word) => (TRAINING_WORDS[kind] as readonly unknown[]).includes(word))) return null;
+    Object.assign(training, { [kind]: [...refs] });
+  }
+  return training;
+}
+
 /** Keys a build may leave out: added after builds were first stored */
-const OPTIONAL_BUILD_KEYS = ['multiclass', 'levelOrder'] as const;
+const OPTIONAL_BUILD_KEYS = ['multiclass', 'levelOrder', 'training'] as const;
 
 const BUILD_KEYS = [
   'version',
@@ -207,6 +227,7 @@ const BUILD_KEYS = [
   'hitPoints',
   'alignment',
   'purchases',
+  'training',
 ] as const;
 
 export function parseCharacterBuild(value: unknown): CharacterBuild | null {
@@ -228,6 +249,8 @@ export function parseCharacterBuild(value: unknown): CharacterBuild | null {
   if (multiclass === null) return null;
   const levelOrder = value.levelOrder === undefined ? undefined : parseLevelOrder(value.levelOrder);
   if (levelOrder === null) return null;
+  const training = value.training === undefined ? undefined : parseTraining(value.training);
+  if (training === null) return null;
   return {
     version: BUILD_VERSION,
     level: value.level,
@@ -242,6 +265,7 @@ export function parseCharacterBuild(value: unknown): CharacterBuild | null {
     hitPoints,
     alignment,
     purchases,
+    ...(training ? { training } : {}),
   };
 }
 

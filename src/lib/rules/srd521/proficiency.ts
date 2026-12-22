@@ -4,7 +4,7 @@
  */
 import { ABILITIES, SKILLS, SKILL_ABILITY, type Ability, type Skill } from '../../srd/schema.ts';
 import { abilityModifier } from './abilities.ts';
-import { picksOfKind, proficientSkills, proficientWeaponCategories, proficientWeapons, type ResolvedBuild } from './choices.ts';
+import { extraTraining, picksOfKind, proficientSkills, proficientWeaponCategories, proficientWeapons, type ResolvedBuild } from './choices.ts';
 import type { RulesContent } from './content.ts';
 import type { AbilityScores, DerivedAbility, DerivedSkill } from './types.ts';
 
@@ -46,6 +46,9 @@ export function collectProficiencies(resolved: ResolvedBuild, content: RulesCont
     if (grant.type === 'jack-of-all-trades') jackOfAllTrades = true;
     if (grant.type === 'initiative-proficiency') initiative = true;
   }
+  const added = extraTraining(resolved, content);
+  for (const ref of added.tools) tools.add(ref);
+  for (const ref of added.languages) languages.add(ref);
   const skills = proficientSkills(resolved);
   for (const value of picksOfKind(resolved, ['tool', 'skill-or-tool'])) if (!skills.has(value)) tools.add(value);
   for (const value of picksOfKind(resolved, ['language'])) languages.add(value);
@@ -53,7 +56,7 @@ export function collectProficiencies(resolved: ResolvedBuild, content: RulesCont
     // Homebrew traits may add saving throw proficiencies (save-proficiency grants)
     savingThrows: new Set([...(resolved.classEntry?.data.savingThrows ?? []), ...resolved.grants.flatMap(({ grant }) => (grant.type === 'save-proficiency' ? grant.abilities : []))]),
     skills,
-    expertise: new Set(picksOfKind(resolved, ['expertise'])),
+    expertise: new Set([...picksOfKind(resolved, ['expertise']), ...added.expertise]),
     armor,
     weaponCategories: proficientWeaponCategories(resolved),
     weapons: proficientWeapons(resolved, content),

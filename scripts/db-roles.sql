@@ -104,6 +104,30 @@ begin
   perform pg_temp.expect('co_owner row', pg_temp.role_of('dm'), 'dm');
   perform pg_temp.expect('no silver crown by itself', pg_temp.deputy(), null);
 
+  -- Past sessions (20261223110000): DM roles only, over, without overlap, never by a plain insert, kept for good
+  foreach v_name in array array['owner', 'dm', 'player', 'guest', 'stranger'] loop
+    perform pg_temp.expect(v_name || ' adds a past session',
+      pg_temp.try_as(v_name, format('select public.backfill_campaign_session(%L, now() - interval ''%s days'', now() - interval ''%s days'')', v_camp, case v_name when 'owner' then 50 else 40 end, case v_name when 'owner' then 50 else 40 end)),
+      case when v_name in ('owner', 'dm') then 'ok' else '42501' end);
+  end loop;
+  perform pg_temp.expect('a session twice', pg_temp.try_as('dm', format('select public.backfill_campaign_session(%L, now() - interval ''41 days'', now() - interval ''40 days'')', v_camp)), '23505 session_overlap');
+  perform pg_temp.expect('a session of tomorrow', pg_temp.try_as('dm', format('select public.backfill_campaign_session(%L, now(), now() + interval ''1 hour'')', v_camp)), '23514 session_times');
+  perform pg_temp.expect('a session of two days', pg_temp.try_as('dm', format('select public.backfill_campaign_session(%L, now() - interval ''9 days'', now() - interval ''7 days'')', v_camp)), '23514 session_times');
+  perform pg_temp.expect('a past session by hand', pg_temp.try_as('dm', format('insert into public.campaign_sessions (campaign_id, backfilled) values (%L, true)', v_camp)), '42501');
+  perform pg_temp.expect('a session starts now', pg_temp.try_as('dm', format('insert into public.campaign_sessions (campaign_id, started_at) values (%L, now() - interval ''5 days'')', v_camp)), 'ok');
+  if (select started_at from public.campaign_sessions where campaign_id = v_camp and ended_at is null) <> now() then
+    raise exception 'a session kept a start of its own';
+  end if;
+  perform pg_temp.expect('a session turns into a past one', pg_temp.try_as('dm', format('update public.campaign_sessions set backfilled = true where campaign_id = %L and ended_at is null', v_camp)), '42501');
+  update public.campaigns set message_retention_mode = 'sessions', message_retention_sessions = 2 where id = v_camp;
+  if private.message_retention_cutoff(v_camp) <> '-infinity'::timestamptz then
+    raise exception 'past sessions move the retention of the chat';
+  end if;
+  perform private.purge_expired_messages();
+  if (select count(*) from public.campaign_sessions where campaign_id = v_camp) <> 3 then
+    raise exception 'the hourly job deletes sessions';
+  end if;
+
   -- Settings, invites, assistant: every DM, nobody else
   foreach v_name in array array['owner', 'dm', 'player', 'guest', 'stranger'] loop
     perform pg_temp.expect(v_name || ' changes settings',

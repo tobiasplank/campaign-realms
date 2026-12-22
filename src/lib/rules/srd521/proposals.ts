@@ -15,10 +15,10 @@
  */
 import { ABILITIES, type Ability } from '../../srd/schema.ts';
 import { SCORE_MAX, SCORE_MIN } from './abilities.ts';
-import { isBuildRef, isChoiceId, isPickValue, LIMITS, STORY_FIELDS, type StoryField } from './parse.ts';
+import { isBuildRef, isChoiceId, isPickValue, LIFESTYLES, LIMITS, parseCharacterProfile, parseTraining, PROFILE_FIELDS, STORY_FIELDS, type CharacterProfile, type Lifestyle, type ProfileField, type StoryField } from './parse.ts';
 import { MAX_LEVEL, MIN_LEVEL } from './validate.ts';
 import { isInt, isObject } from '../../validate.ts';
-import type { AbilityScores, CharacterBuild } from './types.ts';
+import { ALIGNMENTS, type AbilityScores, type Alignment, type CharacterBuild, type ExtraTraining } from './types.ts';
 import { addCompanion, isCompanionCreature, isCompanionName, type Companion } from './companions.ts';
 
 export const PROPOSAL_VERSION = 1;
@@ -42,10 +42,18 @@ export type BuildChange =
   | { kind: 'background-bonus'; bonus: Partial<Record<Ability, number>> }
   /** Text for a story field; not part of the build, replaces the field in the story section */
   | { kind: 'story'; field: StoryField; text: string }
+  | { kind: 'alignment'; to: Alignment }
+  /** Short facts of the story section (age, height, faith, lifestyle, ...); an empty text clears the field. Not part of the build */
+  | { kind: 'profile'; profile: ProfilePatch }
+  /** Proficiencies the DM adds; each list named replaces the added ones of its kind, an empty one takes them back */
+  | { kind: 'training'; training: ExtraTraining }
   /** No change by the DM: the player decides (explained in the comment) */
   | { kind: 'note' }
   /** The DM assigns a companion (companions.ts); not part of the build, added to the sheet's companion list */
   | { kind: 'companion'; creature: string; name: string };
+
+/** Changed profile fields; an empty text clears one */
+export type ProfilePatch = { [K in ProfileField]?: string } & { lifestyle?: Lifestyle | '' };
 
 export interface ProposalItem {
   id: string;
@@ -81,6 +89,25 @@ const isText = (value: unknown, max: number): value is string => typeof value ==
 
 /** A new proposal item id; `random` is injected in tests ([TEST-5]) */
 export const newItemId = (random: () => number = Math.random): string => random().toString(36).slice(2, 12) || 'item';
+
+/** At least one known field, each within the limits of the profile */
+export function parseProfilePatch(value: unknown): ProfilePatch | null {
+  if (!isObject(value) || !hasOnly(value, [...PROFILE_FIELDS, 'lifestyle']) || Object.keys(value).length === 0) return null;
+  const { lifestyle, ...texts } = value;
+  if (parseCharacterProfile({ ...texts, ...(lifestyle === undefined || lifestyle === '' ? {} : { lifestyle }) }) === null) return null;
+  const patch: ProfilePatch = {};
+  for (const field of PROFILE_FIELDS) {
+    const text = texts[field];
+    if (typeof text === 'string') patch[field] = text.trim();
+  }
+  const style = lifestyle === '' ? '' : LIFESTYLES.find((name) => name === lifestyle);
+  return { ...patch, ...(style !== undefined ? { lifestyle: style } : {}) };
+}
+
+/** The profile with a patch applied; cleared fields go */
+export function patchProfile(profile: CharacterProfile | undefined, patch: ProfilePatch): CharacterProfile {
+  return Object.fromEntries(Object.entries({ ...profile, ...patch }).filter(([, value]) => value !== '')) as CharacterProfile;
+}
 
 function parseChange(value: unknown): BuildChange | null {
   if (!isObject(value)) return null;
@@ -120,6 +147,18 @@ function parseChange(value: unknown): BuildChange | null {
     case 'story': {
       const field = STORY_FIELDS.find((name) => name === value.field);
       return hasOnly(value, ['kind', 'field', 'text']) && field && isText(value.text, LIMITS.storyField) ? { kind: 'story', field, text: value.text } : null;
+    }
+    case 'alignment': {
+      const to = ALIGNMENTS.find((name) => name === value.to);
+      return hasOnly(value, ['kind', 'to']) && to ? { kind: 'alignment', to } : null;
+    }
+    case 'profile': {
+      const profile = hasOnly(value, ['kind', 'profile']) ? parseProfilePatch(value.profile) : null;
+      return profile ? { kind: 'profile', profile } : null;
+    }
+    case 'training': {
+      const training = hasOnly(value, ['kind', 'training']) ? parseTraining(value.training, true) : null;
+      return training ? { kind: 'training', training } : null;
     }
     case 'note':
       return hasOnly(value, ['kind']) ? { kind: 'note' } : null;
@@ -190,8 +229,16 @@ export function applyChange(build: CharacterBuild, change: BuildChange): Charact
       return { ...build, abilities: { method: 'manual', base: { ...change.base }, final: true }, backgroundBonus: {} };
     case 'background-bonus':
       return { ...build, backgroundBonus: { ...change.bonus } };
+    case 'alignment':
+      return { ...build, alignment: change.to };
+    case 'training': {
+      const { training: former, ...rest } = build;
+      const lists = Object.entries({ ...former, ...change.training }).filter(([, refs]) => refs.length > 0);
+      return lists.length > 0 ? { ...rest, training: Object.fromEntries(lists) } : rest;
+    }
     case 'note':
     case 'companion':
+    case 'profile':
     case 'story':
       return build;
   }
@@ -202,8 +249,12 @@ export function applyAccepted(build: CharacterBuild, proposal: DmProposal, accep
   return proposal.items.reduce((next, item) => (accepted.has(item.id) ? applyChange(next, item.change) : next), build);
 }
 
-/** Changes that change the build; notes, companions and story texts don't */
-export const changesBuild = (change: BuildChange): boolean => change.kind !== 'note' && change.kind !== 'companion' && change.kind !== 'story';
+/** Changes that change the build; notes, companions, story texts and profile facts don't */
+export const changesBuild = (change: BuildChange): boolean => change.kind !== 'note' && change.kind !== 'companion' && change.kind !== 'story' && change.kind !== 'profile';
+
+/** The accepted profile facts; the last one of a field counts */
+export const acceptedProfile = (proposal: DmProposal, accepted: ReadonlySet<string>): ProfilePatch =>
+  proposal.items.reduce<ProfilePatch>((patch, item) => (accepted.has(item.id) && item.change.kind === 'profile' ? { ...patch, ...item.change.profile } : patch), {});
 
 /** The accepted story texts by field; the last one of a field counts */
 export function acceptedStory(proposal: DmProposal, accepted: ReadonlySet<string>): Partial<Record<StoryField, string>> {

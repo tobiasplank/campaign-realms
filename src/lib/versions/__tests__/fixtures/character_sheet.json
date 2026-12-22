@@ -159,5 +159,10 @@
         }
       ]
     }
-  }
+  },
+  {
+    "name": "proficiencies added by a Dungeon Master",
+    "value": {"version": 1, "build": {"version": 1, "level": 1, "class": "srd:class:wizard", "background": "srd:background:sage", "species": "srd:species:elf", "abilities": {"method": "manual", "base": {"str": 8, "dex": 14, "con": 13, "int": 15, "wis": 12, "cha": 10}, "final": true}, "backgroundBonus": {}, "choices": {}, "hitPoints": {"method": "average", "rolls": []}, "alignment": "lawful-good", "purchases": [], "training": {"weapons": ["campaign:00000000-0000-7000-8000-0000000000f1@1", "srd:item:longsword"], "tools": ["srd:item:smiths-tools"], "languages": ["srd:language:draconic"]}}, "notes": ""}
+  },
+  {"name": "every kind of proficiency added by a Dungeon Master", "value": {"version": 1, "build": {"version": 1, "level": 1, "class": "srd:class:wizard", "background": "srd:background:sage", "species": "srd:species:elf", "abilities": {"method": "manual", "base": {"str": 8, "dex": 14, "con": 13, "int": 15, "wis": 12, "cha": 10}, "final": true}, "backgroundBonus": {}, "choices": {}, "hitPoints": {"method": "average", "rolls": []}, "alignment": "lawful-good", "purchases": [], "training": {"weaponCategories": ["martial"], "armor": ["medium", "shield"], "skills": ["stealth"], "expertise": ["stealth"], "saves": ["con"]}}, "notes": ""}}
 ]

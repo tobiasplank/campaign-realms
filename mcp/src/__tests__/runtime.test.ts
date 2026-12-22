@@ -44,6 +44,10 @@ describe('MCP runtime (plan MCP server, M1)', () => {
     const notify = `/api/campaigns/${ID}/advancement-notify`;
     expect(post(notify, { kind: 'xp_awarded' })).toBe(true);
     expect(post(notify, { kind: 'level_granted' })).toBe(false);
+    const sessions = `/api/campaigns/${ID}/sessions`;
+    expect(post(sessions, { action: 'backfill' })).toBe(true);
+    for (const action of ['start', 'end', 'folder', 'delete']) expect(post(sessions, { action })).toBe(false);
+    expect(mayRequest('DELETE', at(sessions), '{}')).toBe(false);
   });
 
   it('refuses every write that stays in the app (D6)', () => {
@@ -77,8 +81,8 @@ describe('MCP runtime (plan MCP server, M1)', () => {
 
   it('stores campaign content only of the assistant\'s kinds', () => {
     const put = (body: unknown) => mayRequest('PUT', at(`/api/campaigns/${ID}/content/${OTHER}`), body);
-    for (const kind of ['world', 'journal', 'plan_folder', 'plan_entry', 'quest', 'quest_secret', 'quest_veil', 'text_fragment', 'wiki', 'calendar', 'encounter', 'shop', 'shop_secret', 'item', 'spell', 'creature', 'background', 'feat', 'species', 'language', 'advancements']) expect(put(JSON.stringify({ kind })), kind).toBe(true);
-    for (const kind of ['ruleset', 'class', 'subclass', 'commoner', 'party', 'item_conditions', 'world_secret', 'quest_settings']) expect(put(JSON.stringify({ kind })), kind).toBe(false);
+    for (const kind of ['world', 'journal', 'plan_folder', 'plan_entry', 'quest', 'quest_secret', 'quest_veil', 'text_fragment', 'wiki', 'calendar', 'encounter', 'shop', 'shop_secret', 'item', 'spell', 'creature', 'background', 'feat', 'species', 'class', 'subclass', 'language', 'advancements']) expect(put(JSON.stringify({ kind })), kind).toBe(true);
+    for (const kind of ['ruleset', 'commoner', 'party', 'item_conditions', 'world_secret', 'quest_settings']) expect(put(JSON.stringify({ kind })), kind).toBe(false);
     expect(put(undefined)).toBe(false);
     expect(put('not json')).toBe(false);
     expect(put(JSON.stringify({ kind: 1 }))).toBe(false);

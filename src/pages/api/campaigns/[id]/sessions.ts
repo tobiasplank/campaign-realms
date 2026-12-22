@@ -1,12 +1,12 @@
 /**
  * GET/POST /api/campaigns/<id>/sessions: the running game session and its
- * planning folder; DM roles start, extend and end sessions.
+ * planning folder; DM roles start, extend and end sessions and add past ones.
  */
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient } from '../../../../lib/supabase';
 import { json, readJsonOrNull } from '../../../../lib/http';
 import { resolveLocale, translate, type Locale } from '../../../../i18n';
-import { SESSION_EXTEND_STEPS, extendedEnd, validPlannedEnd, type RunningSession } from '../../../../lib/campaign/sessionTimer';
+import { SESSION_EXTEND_STEPS, extendedEnd, isPastSession, validPlannedEnd, type RunningSession } from '../../../../lib/campaign/sessionTimer';
 import { dbErrorResponse, type DbError } from '../../../../lib/api/errors';
 import { hasOnly, isObject, isUuid } from '../../../../lib/validate';
 import { isCampaignDm } from '../../../../lib/rbac';
@@ -43,6 +43,9 @@ const folderOf = (value: unknown): string | null | undefined | false => (value =
  *      { action: 'folder', planFolderId: uuid | null } (running session)
  *      { action: 'plan', plannedEndAt: ISO | null } or { action: 'plan', extendMinutes: 15 | 30 }
  *      { action: 'end' } also pauses the running fight (trigger, plan 20261221/02, phase 4)
+ *      { action: 'backfill', startedAt: ISO, endedAt: ISO } adds a session
+ *      played in the past (RPC backfill_campaign_session, plan
+ *      20261222_plan_assistant_gaps.md); equal times: only the day is known
  * DELETE ?session=<uuid> removes an ended session (DM roles; RLS decides)
  */
 async function preamble(context: Parameters<APIRoute>[0]) {
@@ -89,7 +92,7 @@ export const POST: APIRoute = async (context) => {
   if (request instanceof Response) return request;
   const { supabase, campaignId, locale, isDm } = request;
   const raw = await readJsonOrNull(context.request);
-  if (!isObject(raw) || !hasOnly(raw, ['action', 'plannedEndAt', 'extendMinutes', 'planFolderId'])) {
+  if (!isObject(raw) || !hasOnly(raw, ['action', 'plannedEndAt', 'extendMinutes', 'planFolderId', 'startedAt', 'endedAt'])) {
     return json({ success: false, error: translate(locale, 'campaignSessions.invalidAction') }, 400);
   }
   const body = raw;
@@ -116,6 +119,19 @@ export const POST: APIRoute = async (context) => {
     if (error) return sessionError(error, locale);
     if (!data) return json({ success: false, error: translate(locale, 'campaignSessions.forbidden') }, 403);
     return json({ success: true, session: toRunning(data, isDm) });
+  }
+
+  if (action === 'backfill') {
+    const { startedAt, endedAt } = body;
+    const invalidTimes = () => json({ success: false, error: translate(locale, 'campaignSessions.invalidPastTimes') }, 400);
+    if (!hasOnly(body, ['action', 'startedAt', 'endedAt'])) return json({ success: false, error: translate(locale, 'campaignSessions.invalidAction') }, 400);
+    if (!isPastSession(startedAt, endedAt, Date.now())) return invalidTimes();
+    const { data, error } = await supabase.rpc('backfill_campaign_session', { p_campaign_id: campaignId, p_started_at: startedAt as string, p_ended_at: endedAt as string });
+    if (error?.details === 'session_overlap') return json({ success: false, error: translate(locale, 'campaignSessions.overlapsSession') }, 409);
+    if (error?.details === 'session_limit') return json({ success: false, error: translate(locale, 'campaignSessions.tooManyPast') }, 409);
+    if (error?.code === '23514') return invalidTimes();
+    if (error) return sessionError(error, locale);
+    return json({ success: true, sessionId: data });
   }
 
   if (action === 'plan') {

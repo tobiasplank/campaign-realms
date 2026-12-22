@@ -199,6 +199,8 @@ export interface ActEvent {
   target?: string;
   /** Taken as a Bonus Action (Cunning Action, Nimble Escape) */
   cost?: 'bonus';
+  /** What the owner's play state spent on it (a trait that gives Dash as a Bonus Action a few times) */
+  paid?: ActionPaid;
 }
 
 export interface MoveEvent {
@@ -906,10 +908,11 @@ function parseRoll(value: Unknown): RollEvent | null {
 export const parseRolledDice = (value: unknown): RolledDice | null => parseRolled(value);
 
 function parseAct(value: Unknown): ActEvent | null {
-  if (!only(value, ['t', 'pid', 'action', 'target', 'cost']) || !isPid(value.pid) || !isActAction(value.action)) return null;
+  if (!only(value, ['t', 'pid', 'action', 'target', 'cost', 'paid']) || !isPaid(value.paid) || !isPid(value.pid) || !isActAction(value.action)) return null;
   if (value.target !== undefined && (!isPid(value.target) || !ACT_TARGETED.includes(value.action))) return null;
   if (value.cost !== undefined && value.cost !== 'bonus') return null;
-  return { t: 'act', pid: value.pid, action: value.action, ...(value.target !== undefined ? { target: value.target as string } : {}), ...(value.cost ? { cost: 'bonus' as const } : {}) };
+  const paid = value.paid === undefined ? null : parseActionPaid(value.paid);
+  return { t: 'act', pid: value.pid, action: value.action, ...(value.target !== undefined ? { target: value.target as string } : {}), ...(value.cost ? { cost: 'bonus' as const } : {}), ...(paid ? { paid } : {}) };
 }
 
 export function parsePublicEvent(value: unknown): PublicEvent | null {

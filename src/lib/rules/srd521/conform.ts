@@ -66,7 +66,7 @@ const CAMPAIGN_PREFIX = 'campaign:';
 
 /** Content references of a build that point to campaign content */
 function hasCampaignContent(build: CharacterBuild): boolean {
-  const refs = [build.class, ...multiclassesOf(build).map((entry) => entry.class), build.background, build.species, ...Object.values(build.choices).flat(), ...build.purchases.map((p) => p.item)];
+  const refs = [build.class, ...multiclassesOf(build).map((entry) => entry.class), build.background, build.species, ...Object.values(build.choices).flat(), ...build.purchases.map((p) => p.item), ...Object.values(build.training ?? {}).flat()];
   return refs.some((ref) => typeof ref === 'string' && ref.startsWith(CAMPAIGN_PREFIX));
 }
 

@@ -152,6 +152,12 @@ async function runDm(client) {
   const sessions = await step(client, 'dm', 'session_list', c);
   const sessionId = idOf(sessions);
   if (sessionId) await step(client, 'dm', 'session_report_write', { ...c, sessionId, text: 'E2E report paragraph.' });
+  // A day of its own per run, far in the past; the same day twice is refused
+  const day = new Date(Date.UTC(2015, 0, 1 + (Math.floor(Date.now() / 60_000) % 3000))).toISOString().slice(0, 10);
+  const past = idOf(await step(client, 'dm', 'session_backfill', { ...c, date: day, title: `E2E Past session ${STAMP}` }));
+  await step(client, 'dm', 'session_backfill', { ...c, date: day }, 'refused');
+  await step(client, 'dm', 'session_backfill', { ...c, date: '2999-01-01' }, 'refused');
+  await step(client, 'dm', 'session_report_write', { ...c, sessionId: past, text: 'What happened back then.' });
 
   await step(client, 'dm', 'plan_list', c);
   const plan = idOf(await step(client, 'dm', 'plan_write', { ...c, folderTitle: `E2E Folder ${STAMP}`, type: 'scene', title: 'E2E Scene', text: '# Opening\n\nThe market is busy.' }));
@@ -161,6 +167,8 @@ async function runDm(client) {
   await step(client, 'dm', 'quest_list', c);
   const quest = idOf(await step(client, 'dm', 'quest_create', { ...c, title: `E2E Quest ${STAMP}`, summary: 'Find the lost crate.', originId: place, objectives: ['Ask around'], dmNotes: 'It is in the cellar.' }));
   await step(client, 'dm', 'quest_read', { ...c, id: quest });
+  await step(client, 'dm', 'quest_update', { ...c, id: quest, appendDmNotes: 'The cook knows.', hiddenObjectives: ['Find the cook'], involvedIds: [person] });
+  await step(client, 'dm', 'quest_update', { ...c, id: quest, status: 'completed' }, 'refused');
 
   await step(client, 'dm', 'codex_list', c);
   const article = idOf(await step(client, 'dm', 'codex_write', { ...c, title: `E2E Article ${STAMP}`, type: 'lore', text: 'Old tales.', worldId: place }));
@@ -176,7 +184,20 @@ async function runDm(client) {
   await step(client, 'dm', 'homebrew_create', { ...c, kind: 'item', name: 'E2E Broken', basis: 'own', data: { cost: -5 } }, 'refused');
   await step(client, 'dm', 'homebrew_create', { ...c, kind: 'creature', name: `E2E Ash Wolf ${STAMP}`, template: 'wolf', data: {}, basis: 'own' }, 'ok');
 
+  await step(client, 'dm', 'homebrew_read', { ...c, id: blade });
+  const sharper = { ...c, id: blade, description: 'A blade of pale wood, hard as steel.', data: { cost: 6000 } };
+  const preview = await step(client, 'dm', 'homebrew_update', sharper);
+  await step(client, 'dm', 'homebrew_update', { ...sharper, confirm: preview.text.match(/"confirm": "([0-9a-f]{10})"/)?.[1] ?? 'none' });
   await step(client, 'dm', 'homebrew_format', { kind: 'background' });
+  // Classes and subclasses with features that act (plan 20261222_plan_assistant_gaps.md, section 4)
+  await step(client, 'dm', 'homebrew_format', { kind: 'subclass' });
+  const ember = { key: 'ember-step', level: 3, name: { en: 'Ember Step' }, description: { en: 'You leave a trail of sparks.' }, grants: [{ type: 'uses', key: 'ember-step', name: { en: 'Ember Step' }, amount: 'proficiency', recharge: 'short' }, { type: 'action', name: { en: 'Ember Step' }, cost: 'bonus', does: 'acts', acts: ['dash', 'hide'], use: 'ember-step' }] };
+  await step(client, 'dm', 'homebrew_create', { ...c, kind: 'subclass', name: `E2E Way of Embers ${STAMP}`, basis: 'own', data: { class: 'monk', features: [ember] } });
+  await step(client, 'dm', 'homebrew_create', { ...c, kind: 'subclass', name: 'E2E nowhere', basis: 'own', data: { class: 'embermonk', features: [ember] } }, 'refused');
+  const guard = idOf(await step(client, 'dm', 'homebrew_create', { ...c, kind: 'class', name: `E2E Emberguard ${STAMP}`, basis: 'own', template: 'fighter', addFeatures: [ember] }));
+  const later = { ...c, id: guard, addFeatures: [{ ...ember, level: 5 }] };
+  const guardPlan = await step(client, 'dm', 'homebrew_update', later);
+  await step(client, 'dm', 'homebrew_update', { ...later, confirm: guardPlan.text.match(/"confirm": "([0-9a-f]{10})"/)?.[1] ?? 'none' });
   await step(client, 'dm', 'homebrew_create', { ...c, kind: 'language', name: `E2E Marsh Speech ${STAMP}`, basis: 'own', description: 'Slow words for wet days.', data: { rarity: 'rare', script: { en: 'Knots' } } });
 
   const shop = idOf(
@@ -209,7 +230,7 @@ async function runDm(client) {
   const character = roster.text.match(/@\[character:([0-9a-f-]{36})\]/)?.[1];
   if (character) {
     await step(client, 'dm', 'character_read', { ...c, id: character });
-    const change = { ...c, id: character, story: { ideals: `E2E ideal ${STAMP}` } };
+    const change = { ...c, id: character, story: { ideals: `E2E ideal ${STAMP}` }, alignment: 'neutral-good', details: { age: '31' } };
     await step(client, 'dm', 'character_update', change);
     await step(client, 'dm', 'character_update', { ...change, confirm: '0000000000' }, 'refused');
   }
@@ -239,6 +260,10 @@ async function runPlayer(client) {
     ['shop_create', { ...c, name: 'E2E nope' }],
     ['homebrew_list', c],
     ['homebrew_create', { ...c, kind: 'item', name: 'E2E nope', basis: 'own', template: 'rope' }],
+    ['homebrew_read', { ...c, id: '00000000-0000-4000-8000-000000000000' }],
+    ['homebrew_update', { ...c, id: '00000000-0000-4000-8000-000000000000', name: 'E2E nope' }],
+    ['quest_update', { ...c, id: '00000000-0000-4000-8000-000000000000', dmNotes: 'E2E nope' }],
+    ['session_backfill', { ...c, date: '2015-01-01' }],
     ['encounter_prepare', { ...c, name: 'E2E nope' }],
     ['calendar_advance', { ...c, days: 1 }],
     ['character_update', { ...c, id: '00000000-0000-4000-8000-000000000000', xp: 1 }],

@@ -12,7 +12,7 @@ const sheetOf = (slug: string) => deriveCharacterSheet(parsePremade(premades.fin
 
 describe('the sheet in the fight (S2)', () => {
   it('hands weapons and spells over by reference and reads them back', () => {
-    for (const act of [{ kind: 'attack' as const, ref: 'srd:item:dagger' }, { kind: 'spell' as const, ref: 'campaign:0193@4' }, { kind: 'attack' as const, ref: 'unarmed' }]) {
+    for (const act of [{ kind: 'attack' as const, ref: 'srd:item:dagger' }, { kind: 'spell' as const, ref: 'campaign:0193@4' }, { kind: 'attack' as const, ref: 'unarmed' }, { kind: 'feature' as const, ref: 'action:orc.1' }]) {
       expect(parseSheetAct(encodeSheetAct(act))).toEqual(act);
     }
     expect(sheetActTarget('abc')).toBe('fight-act:abc');

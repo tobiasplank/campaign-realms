@@ -703,3 +703,44 @@ export function featureKeyAt(source, printed, level) {
   if (!candidates.length) throw new Error(`${source.slug} level ${level}: no feature "${printed}"`);
   return candidates.reduce((a, b) => (b.level > a.level ? b : a)).key;
 }
+
+/**
+ * Limited uses of class features the class tables don't list (SRD 5.2.1
+ * feature texts): counters with a value per class level, like the columns of
+ * the table. `steps`: from this class level on, this many uses; `perLevel`:
+ * a pool that grows with every class level (Lay On Hands). Uses that depend
+ * on an ability modifier are `uses` grants in grants.mjs. Class slug -> uses.
+ * @type {Record<string, { key: string, name: import('./common.mjs').Text, recharge: 'short' | 'long', steps?: [number, number][], perLevel?: number }[]>}
+ */
+export const CLASS_USES = {
+  barbarian: [{ key: 'persistent-rage', name: t('Persistent Rage', 'Anhaltender Kampfrausch'), recharge: 'long', steps: [[15, 1]] }],
+  cleric: [{ key: 'divine-intervention', name: t('Divine Intervention', 'Göttliche Intervention'), recharge: 'long', steps: [[10, 1]] }],
+  druid: [
+    // One use of Wild Shape into a level 1 spell slot
+    { key: 'wild-resurgence', name: t('Wild Resurgence (spell slot)', 'Wilde Wiederkehr (Zauberplatz)'), recharge: 'long', steps: [[5, 1]] },
+    { key: 'archdruid', name: t('Nature Magician', 'Naturmagier'), recharge: 'long', steps: [[20, 1]] },
+  ],
+  fighter: [
+    { key: 'action-surge', name: t('Action Surge', 'Tatendrang'), recharge: 'short', steps: [[2, 1], [17, 2]] },
+    { key: 'indomitable', name: t('Indomitable', 'Unbeugsamkeit'), recharge: 'long', steps: [[9, 1], [13, 2], [17, 3]] },
+  ],
+  monk: [{ key: 'uncanny-metabolism', name: t('Uncanny Metabolism', 'Unglaublicher Stoffwechsel'), recharge: 'long', steps: [[2, 1]] }],
+  paladin: [{ key: 'lay-on-hands', name: t('Lay On Hands', 'Handauflegen'), recharge: 'long', perLevel: 5 }],
+  rogue: [{ key: 'stroke-of-luck', name: t('Stroke of Luck', 'Glückstreffer'), recharge: 'short', steps: [[20, 1]] }],
+  sorcerer: [
+    { key: 'innate-sorcery', name: t('Innate Sorcery', 'Intuitive Zauberei'), recharge: 'long', steps: [[1, 2]] },
+    { key: 'sorcerous-restoration', name: t('Sorcerous Restoration', 'Zaubereiauffrischung'), recharge: 'long', steps: [[5, 1]] },
+  ],
+  warlock: [
+    { key: 'magical-cunning', name: t('Magical Cunning', 'Magische Raffinesse'), recharge: 'long', steps: [[2, 1]] },
+    { key: 'mystic-arcanum-6', name: t('Mystic Arcanum (level 6)', 'Mystisches Arkanum (Grad 6)'), recharge: 'long', steps: [[11, 1]] },
+    { key: 'mystic-arcanum-7', name: t('Mystic Arcanum (level 7)', 'Mystisches Arkanum (Grad 7)'), recharge: 'long', steps: [[13, 1]] },
+    { key: 'mystic-arcanum-8', name: t('Mystic Arcanum (level 8)', 'Mystisches Arkanum (Grad 8)'), recharge: 'long', steps: [[15, 1]] },
+    { key: 'mystic-arcanum-9', name: t('Mystic Arcanum (level 9)', 'Mystisches Arkanum (Grad 9)'), recharge: 'long', steps: [[17, 1]] },
+  ],
+  wizard: [
+    { key: 'arcane-recovery', name: t('Arcane Recovery', 'Arkane Erholung'), recharge: 'long', steps: [[1, 1]] },
+    // Each of the two spells once
+    { key: 'signature-spells', name: t('Signature Spells', 'Lieblingszauber'), recharge: 'short', steps: [[20, 2]] },
+  ],
+};

@@ -121,6 +121,14 @@
             "en": "Weapon Mastery",
             "de": "Waffenbeherrschung"
           }
+        },
+        {
+          "key": "persistent-rage",
+          "name": {
+            "en": "Persistent Rage",
+            "de": "Anhaltender Kampfrausch"
+          },
+          "recharge": "long"
         }
       ],
       "subclassFeatureLevels": [
@@ -307,7 +315,8 @@
           "counters": {
             "rages": 5,
             "rage-damage": 3,
-            "weapon-mastery": 4
+            "weapon-mastery": 4,
+            "persistent-rage": 1
           }
         },
         {
@@ -319,7 +328,8 @@
           "counters": {
             "rages": 5,
             "rage-damage": 4,
-            "weapon-mastery": 4
+            "weapon-mastery": 4,
+            "persistent-rage": 1
           }
         },
         {
@@ -331,7 +341,8 @@
           "counters": {
             "rages": 6,
             "rage-damage": 4,
-            "weapon-mastery": 4
+            "weapon-mastery": 4,
+            "persistent-rage": 1
           }
         },
         {
@@ -343,7 +354,8 @@
           "counters": {
             "rages": 6,
             "rage-damage": 4,
-            "weapon-mastery": 4
+            "weapon-mastery": 4,
+            "persistent-rage": 1
           }
         },
         {
@@ -355,7 +367,8 @@
           "counters": {
             "rages": 6,
             "rage-damage": 4,
-            "weapon-mastery": 4
+            "weapon-mastery": 4,
+            "persistent-rage": 1
           }
         },
         {
@@ -367,7 +380,8 @@
           "counters": {
             "rages": 6,
             "rage-damage": 4,
-            "weapon-mastery": 4
+            "weapon-mastery": 4,
+            "persistent-rage": 1
           }
         }
       ],
@@ -1219,7 +1233,24 @@
           "description": {
             "en": "You can supernaturally inspire others through words, music, or dance. This inspiration is represented by your Bardic Inspiration die, which is a d6.\n\n**Using Bardic Inspiration.** As a Bonus Action, you can inspire another creature within 60 feet of yourself who can see or hear you. That creature gains one of your Bardic Inspiration dice. A creature can have only one Bardic Inspiration die at a time.\n\nOnce within the next hour when the creature fails a D20 Test, the creature can roll the Bardic Inspiration die and add the number rolled to the d20, potentially turning the failure into a success. A Bardic Inspiration die is expended when it’s rolled.\n\n**Number of Uses.** You can confer a Bardic Inspiration die a number of times equal to your Charisma modifier (minimum of once), and you regain all expended uses when you finish a Long Rest.\n\n**At Higher Levels.** Your Bardic Inspiration die changes when you reach certain Bard levels, as shown in the Bardic Die column of the Bard Features table. The die becomes a d8 at level 5, a d10 at level 10, and a d12 at level 15.",
             "de": "Du kannst andere durch Worte, Musik oder Tänze übernatürlich stark inspirieren. Diese Inspiration wird durch einen Bardische-Inspiration-Würfel (W6) repräsentiert.\n\n**Bardische Inspiration verwenden:** Du kannst als Bonusaktion eine andere Kreatur im Abstand von bis zu 18 Metern von dir inspirieren, die dich hören oder sehen kann. Diese Kreatur erhält einen deiner Bardische-Inspiration-Würfel. Eine Kreatur darf immer nur über einen Bardische-Inspiration-Würfel verfügen.\n\nEinmal innerhalb der nächsten Stunde gilt: Wenn die Kreatur bei einer W20-Prüfung scheitert, kann sie mit dem Bardische-Inspiration-Würfel würfeln, das Ergebnis der Prüfung hinzufügen und so aus dem Misserfolg möglicherweise einen Erfolg machen. Ein Bardische-Inspiration-Würfel wird verbraucht, wenn mit ihm gewürfelt wird.\n\n**Anzahl der Anwendungen:** Die Anzahl der möglichen Anwendungen deines Bardische-Inspiration-Würfels entspricht deinem Charismamodifikator (mindestens einmal). Du erhältst alle verbrauchten Anwendungen nach einer langen Rast zurück.\n\n**Auf höheren Stufen:** Dein Bardische-Inspiration-Würfel verändert sich, wenn du bestimmte Bardenstufen erreichst, wie in der Spalte „Bardenwürfel“ der Tabelle „Bardenmerkmale“ dargestellt. Der Würfel wird auf der 5. Stufe zu W8, auf der 10. Stufe zu W10 und auf der 15. Stufe zu W12."
-          }
+          },
+          "grants": [
+            {
+              "type": "uses",
+              "key": "bardic-inspiration",
+              "name": {
+                "en": "Bardic Inspiration",
+                "de": "Bardische Inspiration"
+              },
+              "amount": {
+                "ability": "cha"
+              },
+              "recharge": "long",
+              "at": {
+                "to": 4
+              }
+            }
+          ]
         },
         {
           "key": "spellcasting",
@@ -1313,7 +1344,24 @@
           "description": {
             "en": "You now regain all your expended uses of Bardic Inspiration when you finish a Short or Long Rest.\n\nIn addition, you can expend a spell slot (no action required) to regain one expended use of Bardic Inspiration.",
             "de": "Du erhältst alle verbrauchten Anwendungen der Bardischen Inspiration nach einer kurzen oder langen Rast zurück.\n\nAußerdem kannst du einen Zauberplatz verbrauchen (keine Aktion erforderlich), um eine verbrauchte Anwendung von Bardische Inspiration zurückzuerhalten."
-          }
+          },
+          "grants": [
+            {
+              "type": "uses",
+              "key": "bardic-inspiration",
+              "name": {
+                "en": "Bardic Inspiration",
+                "de": "Bardische Inspiration"
+              },
+              "amount": {
+                "ability": "cha"
+              },
+              "recharge": "short",
+              "at": {
+                "from": 5
+              }
+            }
+          ]
         },
         {
           "key": "countercharm",
@@ -1528,6 +1576,14 @@
             "de": "Göttliche Macht fokussieren"
           },
           "recharge": "short-one"
+        },
+        {
+          "key": "divine-intervention",
+          "name": {
+            "en": "Divine Intervention",
+            "de": "Göttliche Intervention"
+          },
+          "recharge": "long"
         }
       ],
       "subclassFeatureLevels": [
@@ -1697,7 +1753,8 @@
             "divine-intervention"
           ],
           "counters": {
-            "channel-divinity": 3
+            "channel-divinity": 3,
+            "divine-intervention": 1
           }
         },
         {
@@ -1715,7 +1772,8 @@
           ],
           "features": [],
           "counters": {
-            "channel-divinity": 3
+            "channel-divinity": 3,
+            "divine-intervention": 1
           }
         },
         {
@@ -1735,7 +1793,8 @@
             "ability-score-improvement"
           ],
           "counters": {
-            "channel-divinity": 3
+            "channel-divinity": 3,
+            "divine-intervention": 1
           }
         },
         {
@@ -1754,7 +1813,8 @@
           ],
           "features": [],
           "counters": {
-            "channel-divinity": 3
+            "channel-divinity": 3,
+            "divine-intervention": 1
           }
         },
         {
@@ -1775,7 +1835,8 @@
             "improved-blessed-strikes"
           ],
           "counters": {
-            "channel-divinity": 3
+            "channel-divinity": 3,
+            "divine-intervention": 1
           }
         },
         {
@@ -1795,7 +1856,8 @@
           ],
           "features": [],
           "counters": {
-            "channel-divinity": 3
+            "channel-divinity": 3,
+            "divine-intervention": 1
           }
         },
         {
@@ -1817,7 +1879,8 @@
             "ability-score-improvement"
           ],
           "counters": {
-            "channel-divinity": 3
+            "channel-divinity": 3,
+            "divine-intervention": 1
           }
         },
         {
@@ -1838,7 +1901,8 @@
           ],
           "features": [],
           "counters": {
-            "channel-divinity": 3
+            "channel-divinity": 3,
+            "divine-intervention": 1
           }
         },
         {
@@ -1859,7 +1923,8 @@
           ],
           "features": [],
           "counters": {
-            "channel-divinity": 4
+            "channel-divinity": 4,
+            "divine-intervention": 1
           }
         },
         {
@@ -1882,7 +1947,8 @@
             "epic-boon"
           ],
           "counters": {
-            "channel-divinity": 4
+            "channel-divinity": 4,
+            "divine-intervention": 1
           }
         },
         {
@@ -1905,7 +1971,8 @@
             "greater-divine-intervention"
           ],
           "counters": {
-            "channel-divinity": 4
+            "channel-divinity": 4,
+            "divine-intervention": 1
           }
         }
       ],
@@ -2247,6 +2314,22 @@
             "de": "Tiergestalt"
           },
           "recharge": "short-one"
+        },
+        {
+          "key": "wild-resurgence",
+          "name": {
+            "en": "Wild Resurgence (spell slot)",
+            "de": "Wilde Wiederkehr (Zauberplatz)"
+          },
+          "recharge": "long"
+        },
+        {
+          "key": "archdruid",
+          "name": {
+            "en": "Nature Magician",
+            "de": "Naturmagier"
+          },
+          "recharge": "long"
         }
       ],
       "subclassFeatureLevels": [
@@ -2332,7 +2415,8 @@
             "wild-resurgence"
           ],
           "counters": {
-            "wild-shape": 2
+            "wild-shape": 2,
+            "wild-resurgence": 1
           }
         },
         {
@@ -2347,7 +2431,8 @@
           ],
           "features": [],
           "counters": {
-            "wild-shape": 3
+            "wild-shape": 3,
+            "wild-resurgence": 1
           }
         },
         {
@@ -2365,7 +2450,8 @@
             "elemental-fury"
           ],
           "counters": {
-            "wild-shape": 3
+            "wild-shape": 3,
+            "wild-resurgence": 1
           }
         },
         {
@@ -2383,7 +2469,8 @@
             "ability-score-improvement"
           ],
           "counters": {
-            "wild-shape": 3
+            "wild-shape": 3,
+            "wild-resurgence": 1
           }
         },
         {
@@ -2400,7 +2487,8 @@
           ],
           "features": [],
           "counters": {
-            "wild-shape": 3
+            "wild-shape": 3,
+            "wild-resurgence": 1
           }
         },
         {
@@ -2417,7 +2505,8 @@
           ],
           "features": [],
           "counters": {
-            "wild-shape": 3
+            "wild-shape": 3,
+            "wild-resurgence": 1
           }
         },
         {
@@ -2435,7 +2524,8 @@
           ],
           "features": [],
           "counters": {
-            "wild-shape": 3
+            "wild-shape": 3,
+            "wild-resurgence": 1
           }
         },
         {
@@ -2455,7 +2545,8 @@
             "ability-score-improvement"
           ],
           "counters": {
-            "wild-shape": 3
+            "wild-shape": 3,
+            "wild-resurgence": 1
           }
         },
         {
@@ -2474,7 +2565,8 @@
           ],
           "features": [],
           "counters": {
-            "wild-shape": 3
+            "wild-shape": 3,
+            "wild-resurgence": 1
           }
         },
         {
@@ -2493,7 +2585,8 @@
           ],
           "features": [],
           "counters": {
-            "wild-shape": 3
+            "wild-shape": 3,
+            "wild-resurgence": 1
           }
         },
         {
@@ -2515,7 +2608,8 @@
             "improved-elemental-fury"
           ],
           "counters": {
-            "wild-shape": 3
+            "wild-shape": 3,
+            "wild-resurgence": 1
           }
         },
         {
@@ -2537,7 +2631,8 @@
             "ability-score-improvement"
           ],
           "counters": {
-            "wild-shape": 3
+            "wild-shape": 3,
+            "wild-resurgence": 1
           }
         },
         {
@@ -2558,7 +2653,8 @@
           ],
           "features": [],
           "counters": {
-            "wild-shape": 4
+            "wild-shape": 4,
+            "wild-resurgence": 1
           }
         },
         {
@@ -2581,7 +2677,8 @@
             "beast-spells"
           ],
           "counters": {
-            "wild-shape": 4
+            "wild-shape": 4,
+            "wild-resurgence": 1
           }
         },
         {
@@ -2604,7 +2701,8 @@
             "epic-boon"
           ],
           "counters": {
-            "wild-shape": 4
+            "wild-shape": 4,
+            "wild-resurgence": 1
           }
         },
         {
@@ -2627,7 +2725,9 @@
             "archdruid"
           ],
           "counters": {
-            "wild-shape": 4
+            "wild-shape": 4,
+            "wild-resurgence": 1,
+            "archdruid": 1
           }
         }
       ],
@@ -3062,6 +3162,22 @@
             "en": "Weapon Mastery",
             "de": "Waffenbeherrschung"
           }
+        },
+        {
+          "key": "action-surge",
+          "name": {
+            "en": "Action Surge",
+            "de": "Tatendrang"
+          },
+          "recharge": "short"
+        },
+        {
+          "key": "indomitable",
+          "name": {
+            "en": "Indomitable",
+            "de": "Unbeugsamkeit"
+          },
+          "recharge": "long"
         }
       ],
       "subclassFeatureLevels": [
@@ -3094,7 +3210,8 @@
           ],
           "counters": {
             "second-wind": 2,
-            "weapon-mastery": 3
+            "weapon-mastery": 3,
+            "action-surge": 1
           }
         },
         {
@@ -3105,7 +3222,8 @@
           ],
           "counters": {
             "second-wind": 2,
-            "weapon-mastery": 3
+            "weapon-mastery": 3,
+            "action-surge": 1
           }
         },
         {
@@ -3116,7 +3234,8 @@
           ],
           "counters": {
             "second-wind": 3,
-            "weapon-mastery": 4
+            "weapon-mastery": 4,
+            "action-surge": 1
           }
         },
         {
@@ -3128,7 +3247,8 @@
           ],
           "counters": {
             "second-wind": 3,
-            "weapon-mastery": 4
+            "weapon-mastery": 4,
+            "action-surge": 1
           }
         },
         {
@@ -3139,7 +3259,8 @@
           ],
           "counters": {
             "second-wind": 3,
-            "weapon-mastery": 4
+            "weapon-mastery": 4,
+            "action-surge": 1
           }
         },
         {
@@ -3148,7 +3269,8 @@
           "features": [],
           "counters": {
             "second-wind": 3,
-            "weapon-mastery": 4
+            "weapon-mastery": 4,
+            "action-surge": 1
           }
         },
         {
@@ -3159,7 +3281,8 @@
           ],
           "counters": {
             "second-wind": 3,
-            "weapon-mastery": 4
+            "weapon-mastery": 4,
+            "action-surge": 1
           }
         },
         {
@@ -3171,7 +3294,9 @@
           ],
           "counters": {
             "second-wind": 3,
-            "weapon-mastery": 4
+            "weapon-mastery": 4,
+            "action-surge": 1,
+            "indomitable": 1
           }
         },
         {
@@ -3180,7 +3305,9 @@
           "features": [],
           "counters": {
             "second-wind": 4,
-            "weapon-mastery": 5
+            "weapon-mastery": 5,
+            "action-surge": 1,
+            "indomitable": 1
           }
         },
         {
@@ -3191,7 +3318,9 @@
           ],
           "counters": {
             "second-wind": 4,
-            "weapon-mastery": 5
+            "weapon-mastery": 5,
+            "action-surge": 1,
+            "indomitable": 1
           }
         },
         {
@@ -3202,7 +3331,9 @@
           ],
           "counters": {
             "second-wind": 4,
-            "weapon-mastery": 5
+            "weapon-mastery": 5,
+            "action-surge": 1,
+            "indomitable": 1
           }
         },
         {
@@ -3214,7 +3345,9 @@
           ],
           "counters": {
             "second-wind": 4,
-            "weapon-mastery": 5
+            "weapon-mastery": 5,
+            "action-surge": 1,
+            "indomitable": 2
           }
         },
         {
@@ -3225,7 +3358,9 @@
           ],
           "counters": {
             "second-wind": 4,
-            "weapon-mastery": 5
+            "weapon-mastery": 5,
+            "action-surge": 1,
+            "indomitable": 2
           }
         },
         {
@@ -3234,7 +3369,9 @@
           "features": [],
           "counters": {
             "second-wind": 4,
-            "weapon-mastery": 5
+            "weapon-mastery": 5,
+            "action-surge": 1,
+            "indomitable": 2
           }
         },
         {
@@ -3245,7 +3382,9 @@
           ],
           "counters": {
             "second-wind": 4,
-            "weapon-mastery": 6
+            "weapon-mastery": 6,
+            "action-surge": 1,
+            "indomitable": 2
           }
         },
         {
@@ -3257,7 +3396,9 @@
           ],
           "counters": {
             "second-wind": 4,
-            "weapon-mastery": 6
+            "weapon-mastery": 6,
+            "action-surge": 2,
+            "indomitable": 3
           }
         },
         {
@@ -3266,7 +3407,9 @@
           "features": [],
           "counters": {
             "second-wind": 4,
-            "weapon-mastery": 6
+            "weapon-mastery": 6,
+            "action-surge": 2,
+            "indomitable": 3
           }
         },
         {
@@ -3277,7 +3420,9 @@
           ],
           "counters": {
             "second-wind": 4,
-            "weapon-mastery": 6
+            "weapon-mastery": 6,
+            "action-surge": 2,
+            "indomitable": 3
           }
         },
         {
@@ -3288,7 +3433,9 @@
           ],
           "counters": {
             "second-wind": 4,
-            "weapon-mastery": 6
+            "weapon-mastery": 6,
+            "action-surge": 2,
+            "indomitable": 3
           }
         }
       ],
@@ -3639,6 +3786,14 @@
             "en": "Unarmored Movement",
             "de": "Ungerüstete Bewegung"
           }
+        },
+        {
+          "key": "uncanny-metabolism",
+          "name": {
+            "en": "Uncanny Metabolism",
+            "de": "Unglaublicher Stoffwechsel"
+          },
+          "recharge": "long"
         }
       ],
       "subclassFeatureLevels": [
@@ -3670,7 +3825,8 @@
           "counters": {
             "martial-arts": "1d6",
             "focus-points": 2,
-            "unarmored-movement": 10
+            "unarmored-movement": 10,
+            "uncanny-metabolism": 1
           }
         },
         {
@@ -3683,7 +3839,8 @@
           "counters": {
             "martial-arts": "1d6",
             "focus-points": 3,
-            "unarmored-movement": 10
+            "unarmored-movement": 10,
+            "uncanny-metabolism": 1
           }
         },
         {
@@ -3696,7 +3853,8 @@
           "counters": {
             "martial-arts": "1d6",
             "focus-points": 4,
-            "unarmored-movement": 10
+            "unarmored-movement": 10,
+            "uncanny-metabolism": 1
           }
         },
         {
@@ -3709,7 +3867,8 @@
           "counters": {
             "martial-arts": "1d8",
             "focus-points": 5,
-            "unarmored-movement": 10
+            "unarmored-movement": 10,
+            "uncanny-metabolism": 1
           }
         },
         {
@@ -3721,7 +3880,8 @@
           "counters": {
             "martial-arts": "1d8",
             "focus-points": 6,
-            "unarmored-movement": 15
+            "unarmored-movement": 15,
+            "uncanny-metabolism": 1
           }
         },
         {
@@ -3733,7 +3893,8 @@
           "counters": {
             "martial-arts": "1d8",
             "focus-points": 7,
-            "unarmored-movement": 15
+            "unarmored-movement": 15,
+            "uncanny-metabolism": 1
           }
         },
         {
@@ -3745,7 +3906,8 @@
           "counters": {
             "martial-arts": "1d8",
             "focus-points": 8,
-            "unarmored-movement": 15
+            "unarmored-movement": 15,
+            "uncanny-metabolism": 1
           }
         },
         {
@@ -3757,7 +3919,8 @@
           "counters": {
             "martial-arts": "1d8",
             "focus-points": 9,
-            "unarmored-movement": 15
+            "unarmored-movement": 15,
+            "uncanny-metabolism": 1
           }
         },
         {
@@ -3770,7 +3933,8 @@
           "counters": {
             "martial-arts": "1d8",
             "focus-points": 10,
-            "unarmored-movement": 20
+            "unarmored-movement": 20,
+            "uncanny-metabolism": 1
           }
         },
         {
@@ -3780,7 +3944,8 @@
           "counters": {
             "martial-arts": "1d10",
             "focus-points": 11,
-            "unarmored-movement": 20
+            "unarmored-movement": 20,
+            "uncanny-metabolism": 1
           }
         },
         {
@@ -3792,7 +3957,8 @@
           "counters": {
             "martial-arts": "1d10",
             "focus-points": 12,
-            "unarmored-movement": 20
+            "unarmored-movement": 20,
+            "uncanny-metabolism": 1
           }
         },
         {
@@ -3804,7 +3970,8 @@
           "counters": {
             "martial-arts": "1d10",
             "focus-points": 13,
-            "unarmored-movement": 20
+            "unarmored-movement": 20,
+            "uncanny-metabolism": 1
           }
         },
         {
@@ -3816,7 +3983,8 @@
           "counters": {
             "martial-arts": "1d10",
             "focus-points": 14,
-            "unarmored-movement": 25
+            "unarmored-movement": 25,
+            "uncanny-metabolism": 1
           }
         },
         {
@@ -3828,7 +3996,8 @@
           "counters": {
             "martial-arts": "1d10",
             "focus-points": 15,
-            "unarmored-movement": 25
+            "unarmored-movement": 25,
+            "uncanny-metabolism": 1
           }
         },
         {
@@ -3840,7 +4009,8 @@
           "counters": {
             "martial-arts": "1d10",
             "focus-points": 16,
-            "unarmored-movement": 25
+            "unarmored-movement": 25,
+            "uncanny-metabolism": 1
           }
         },
         {
@@ -3850,7 +4020,8 @@
           "counters": {
             "martial-arts": "1d12",
             "focus-points": 17,
-            "unarmored-movement": 25
+            "unarmored-movement": 25,
+            "uncanny-metabolism": 1
           }
         },
         {
@@ -3862,7 +4033,8 @@
           "counters": {
             "martial-arts": "1d12",
             "focus-points": 18,
-            "unarmored-movement": 30
+            "unarmored-movement": 30,
+            "uncanny-metabolism": 1
           }
         },
         {
@@ -3874,7 +4046,8 @@
           "counters": {
             "martial-arts": "1d12",
             "focus-points": 19,
-            "unarmored-movement": 30
+            "unarmored-movement": 30,
+            "uncanny-metabolism": 1
           }
         },
         {
@@ -3886,7 +4059,8 @@
           "counters": {
             "martial-arts": "1d12",
             "focus-points": 20,
-            "unarmored-movement": 30
+            "unarmored-movement": 30,
+            "uncanny-metabolism": 1
           }
         }
       ],
@@ -4331,6 +4505,14 @@
             "de": "Göttliche Macht fokussieren"
           },
           "recharge": "short-one"
+        },
+        {
+          "key": "lay-on-hands",
+          "name": {
+            "en": "Lay On Hands",
+            "de": "Handauflegen"
+          },
+          "recharge": "long"
         }
       ],
       "subclassFeatureLevels": [
@@ -4351,7 +4533,10 @@
             "lay-on-hands",
             "spellcasting",
             "weapon-mastery"
-          ]
+          ],
+          "counters": {
+            "lay-on-hands": 5
+          }
         },
         {
           "level": 2,
@@ -4363,7 +4548,10 @@
           "features": [
             "fighting-style",
             "paladins-smite"
-          ]
+          ],
+          "counters": {
+            "lay-on-hands": 10
+          }
         },
         {
           "level": 3,
@@ -4377,7 +4565,8 @@
             "paladin-subclass"
           ],
           "counters": {
-            "channel-divinity": 2
+            "channel-divinity": 2,
+            "lay-on-hands": 15
           }
         },
         {
@@ -4391,7 +4580,8 @@
             "ability-score-improvement"
           ],
           "counters": {
-            "channel-divinity": 2
+            "channel-divinity": 2,
+            "lay-on-hands": 20
           }
         },
         {
@@ -4407,7 +4597,8 @@
             "faithful-steed"
           ],
           "counters": {
-            "channel-divinity": 2
+            "channel-divinity": 2,
+            "lay-on-hands": 25
           }
         },
         {
@@ -4422,7 +4613,8 @@
             "aura-of-protection"
           ],
           "counters": {
-            "channel-divinity": 2
+            "channel-divinity": 2,
+            "lay-on-hands": 30
           }
         },
         {
@@ -4435,7 +4627,8 @@
           ],
           "features": [],
           "counters": {
-            "channel-divinity": 2
+            "channel-divinity": 2,
+            "lay-on-hands": 35
           }
         },
         {
@@ -4450,7 +4643,8 @@
             "ability-score-improvement"
           ],
           "counters": {
-            "channel-divinity": 2
+            "channel-divinity": 2,
+            "lay-on-hands": 40
           }
         },
         {
@@ -4466,7 +4660,8 @@
             "abjure-foes"
           ],
           "counters": {
-            "channel-divinity": 2
+            "channel-divinity": 2,
+            "lay-on-hands": 45
           }
         },
         {
@@ -4482,7 +4677,8 @@
             "aura-of-courage"
           ],
           "counters": {
-            "channel-divinity": 2
+            "channel-divinity": 2,
+            "lay-on-hands": 50
           }
         },
         {
@@ -4498,7 +4694,8 @@
             "radiant-strikes"
           ],
           "counters": {
-            "channel-divinity": 3
+            "channel-divinity": 3,
+            "lay-on-hands": 55
           }
         },
         {
@@ -4514,7 +4711,8 @@
             "ability-score-improvement"
           ],
           "counters": {
-            "channel-divinity": 3
+            "channel-divinity": 3,
+            "lay-on-hands": 60
           }
         },
         {
@@ -4529,7 +4727,8 @@
           ],
           "features": [],
           "counters": {
-            "channel-divinity": 3
+            "channel-divinity": 3,
+            "lay-on-hands": 65
           }
         },
         {
@@ -4546,7 +4745,8 @@
             "restoring-touch"
           ],
           "counters": {
-            "channel-divinity": 3
+            "channel-divinity": 3,
+            "lay-on-hands": 70
           }
         },
         {
@@ -4561,7 +4761,8 @@
           ],
           "features": [],
           "counters": {
-            "channel-divinity": 3
+            "channel-divinity": 3,
+            "lay-on-hands": 75
           }
         },
         {
@@ -4578,7 +4779,8 @@
             "ability-score-improvement"
           ],
           "counters": {
-            "channel-divinity": 3
+            "channel-divinity": 3,
+            "lay-on-hands": 80
           }
         },
         {
@@ -4594,7 +4796,8 @@
           ],
           "features": [],
           "counters": {
-            "channel-divinity": 3
+            "channel-divinity": 3,
+            "lay-on-hands": 85
           }
         },
         {
@@ -4612,7 +4815,8 @@
             "aura-expansion"
           ],
           "counters": {
-            "channel-divinity": 3
+            "channel-divinity": 3,
+            "lay-on-hands": 90
           }
         },
         {
@@ -4630,7 +4834,8 @@
             "epic-boon"
           ],
           "counters": {
-            "channel-divinity": 3
+            "channel-divinity": 3,
+            "lay-on-hands": 95
           }
         },
         {
@@ -4646,7 +4851,8 @@
           ],
           "features": [],
           "counters": {
-            "channel-divinity": 3
+            "channel-divinity": 3,
+            "lay-on-hands": 100
           }
         }
       ],
@@ -5676,7 +5882,21 @@
           "description": {
             "en": "Primal forces now help fuel you on your journeys, granting you the following benefits.\n\n**Temporary Hit Points.** As a Magic action, you can give yourself a number of Temporary Hit Points equal to 1d8 plus your Wisdom modifier (minimum of 1). You can use this action a number of times equal to your Wisdom modifier (minimum of once), and you regain all expended uses when you finish a Long Rest.\n\n**Decrease Exhaustion.** Whenever you finish a Short Rest, your Exhaustion level, if any, decreases by 1.",
             "de": "Nun helfen dir Urkräfte bei deinen Reisen und gewähren dir folgende Vorzüge:\n\n**Temporäre Trefferpunkte:** Als magische Aktion kannst du dir eine Anzahl von temporären Trefferpunkten in Höhe von 1W8 plus deinem Weisheitsmodifikator verleihen (mindestens 1). Die Anzahl der möglichen Anwendungen dieser Aktion entspricht deinem Weisheitsmodifikator (mindestens einmal). Du erhältst alle verbrauchten Anwendungen nach einer langen Rast zurück.\n\n**Erschöpfung verringern:** Wann immer du eine kurze Rast beendest, wird deine Erschöpfungsstufe (sofern vorhanden) um 1 verringert."
-          }
+          },
+          "grants": [
+            {
+              "type": "uses",
+              "key": "tireless",
+              "name": {
+                "en": "Tireless (Temporary Hit Points)",
+                "de": "Unermüdlichkeit (temporäre Trefferpunkte)"
+              },
+              "amount": {
+                "ability": "wis"
+              },
+              "recharge": "long"
+            }
+          ]
         },
         {
           "key": "relentless-hunter",
@@ -5700,7 +5920,21 @@
           "description": {
             "en": "You invoke spirits of nature to magically hide yourself. As a Bonus Action, you can give yourself the Invisible condition until the end of your next turn.\n\nYou can use this feature a number of times equal to your Wisdom modifier (minimum of once), and you regain all expended uses when you finish a Long Rest.",
             "de": "Du beschwörst Geister der Natur, um dich auf magische Art zu verstecken. Als Bonusaktion kannst du dir bis zum Ende deines nächsten Zugs den Zustand Unsichtbar verleihen.\n\nDie Anzahl der möglichen Anwendungen dieses Merkmals entspricht deinem Weisheitsmodifikator (mindestens einmal). Du erhältst alle verbrauchten Anwendungen nach einer langen Rast zurück."
-          }
+          },
+          "grants": [
+            {
+              "type": "uses",
+              "key": "natures-veil",
+              "name": {
+                "en": "Nature’s Veil",
+                "de": "Naturschleier"
+              },
+              "amount": {
+                "ability": "wis"
+              },
+              "recharge": "long"
+            }
+          ]
         },
         {
           "key": "precise-hunter",
@@ -5910,6 +6144,14 @@
             "en": "Sneak Attack",
             "de": "Hinterhältiger Angriff"
           }
+        },
+        {
+          "key": "stroke-of-luck",
+          "name": {
+            "en": "Stroke of Luck",
+            "de": "Glückstreffer"
+          },
+          "recharge": "short"
         }
       ],
       "subclassFeatureLevels": [
@@ -6116,7 +6358,8 @@
             "stroke-of-luck"
           ],
           "counters": {
-            "sneak-attack": "10d6"
+            "sneak-attack": "10d6",
+            "stroke-of-luck": 1
           }
         }
       ],
@@ -6503,6 +6746,22 @@
             "de": "Zaubereipunkte"
           },
           "recharge": "long"
+        },
+        {
+          "key": "innate-sorcery",
+          "name": {
+            "en": "Innate Sorcery",
+            "de": "Intuitive Zauberei"
+          },
+          "recharge": "long"
+        },
+        {
+          "key": "sorcerous-restoration",
+          "name": {
+            "en": "Sorcerous Restoration",
+            "de": "Zaubereiauffrischung"
+          },
+          "recharge": "long"
         }
       ],
       "subclassFeatureLevels": [
@@ -6523,7 +6782,10 @@
           "features": [
             "spellcasting",
             "innate-sorcery"
-          ]
+          ],
+          "counters": {
+            "innate-sorcery": 2
+          }
         },
         {
           "level": 2,
@@ -6538,7 +6800,8 @@
             "metamagic"
           ],
           "counters": {
-            "sorcery-points": 2
+            "sorcery-points": 2,
+            "innate-sorcery": 2
           }
         },
         {
@@ -6554,7 +6817,8 @@
             "sorcerer-subclass"
           ],
           "counters": {
-            "sorcery-points": 3
+            "sorcery-points": 3,
+            "innate-sorcery": 2
           }
         },
         {
@@ -6570,7 +6834,8 @@
             "ability-score-improvement"
           ],
           "counters": {
-            "sorcery-points": 4
+            "sorcery-points": 4,
+            "innate-sorcery": 2
           }
         },
         {
@@ -6587,7 +6852,9 @@
             "sorcerous-restoration"
           ],
           "counters": {
-            "sorcery-points": 5
+            "sorcery-points": 5,
+            "innate-sorcery": 2,
+            "sorcerous-restoration": 1
           }
         },
         {
@@ -6602,7 +6869,9 @@
           ],
           "features": [],
           "counters": {
-            "sorcery-points": 6
+            "sorcery-points": 6,
+            "innate-sorcery": 2,
+            "sorcerous-restoration": 1
           }
         },
         {
@@ -6620,7 +6889,9 @@
             "sorcery-incarnate"
           ],
           "counters": {
-            "sorcery-points": 7
+            "sorcery-points": 7,
+            "innate-sorcery": 2,
+            "sorcerous-restoration": 1
           }
         },
         {
@@ -6638,7 +6909,9 @@
             "ability-score-improvement"
           ],
           "counters": {
-            "sorcery-points": 8
+            "sorcery-points": 8,
+            "innate-sorcery": 2,
+            "sorcerous-restoration": 1
           }
         },
         {
@@ -6655,7 +6928,9 @@
           ],
           "features": [],
           "counters": {
-            "sorcery-points": 9
+            "sorcery-points": 9,
+            "innate-sorcery": 2,
+            "sorcerous-restoration": 1
           }
         },
         {
@@ -6674,7 +6949,9 @@
             "metamagic"
           ],
           "counters": {
-            "sorcery-points": 10
+            "sorcery-points": 10,
+            "innate-sorcery": 2,
+            "sorcerous-restoration": 1
           }
         },
         {
@@ -6692,7 +6969,9 @@
           ],
           "features": [],
           "counters": {
-            "sorcery-points": 11
+            "sorcery-points": 11,
+            "innate-sorcery": 2,
+            "sorcerous-restoration": 1
           }
         },
         {
@@ -6712,7 +6991,9 @@
             "ability-score-improvement"
           ],
           "counters": {
-            "sorcery-points": 12
+            "sorcery-points": 12,
+            "innate-sorcery": 2,
+            "sorcerous-restoration": 1
           }
         },
         {
@@ -6731,7 +7012,9 @@
           ],
           "features": [],
           "counters": {
-            "sorcery-points": 13
+            "sorcery-points": 13,
+            "innate-sorcery": 2,
+            "sorcerous-restoration": 1
           }
         },
         {
@@ -6750,7 +7033,9 @@
           ],
           "features": [],
           "counters": {
-            "sorcery-points": 14
+            "sorcery-points": 14,
+            "innate-sorcery": 2,
+            "sorcerous-restoration": 1
           }
         },
         {
@@ -6770,7 +7055,9 @@
           ],
           "features": [],
           "counters": {
-            "sorcery-points": 15
+            "sorcery-points": 15,
+            "innate-sorcery": 2,
+            "sorcerous-restoration": 1
           }
         },
         {
@@ -6792,7 +7079,9 @@
             "ability-score-improvement"
           ],
           "counters": {
-            "sorcery-points": 16
+            "sorcery-points": 16,
+            "innate-sorcery": 2,
+            "sorcerous-restoration": 1
           }
         },
         {
@@ -6815,7 +7104,9 @@
             "metamagic"
           ],
           "counters": {
-            "sorcery-points": 17
+            "sorcery-points": 17,
+            "innate-sorcery": 2,
+            "sorcerous-restoration": 1
           }
         },
         {
@@ -6836,7 +7127,9 @@
           ],
           "features": [],
           "counters": {
-            "sorcery-points": 18
+            "sorcery-points": 18,
+            "innate-sorcery": 2,
+            "sorcerous-restoration": 1
           }
         },
         {
@@ -6859,7 +7152,9 @@
             "epic-boon"
           ],
           "counters": {
-            "sorcery-points": 19
+            "sorcery-points": 19,
+            "innate-sorcery": 2,
+            "sorcerous-restoration": 1
           }
         },
         {
@@ -6882,7 +7177,9 @@
             "arcane-apotheosis"
           ],
           "counters": {
-            "sorcery-points": 20
+            "sorcery-points": 20,
+            "innate-sorcery": 2,
+            "sorcerous-restoration": 1
           }
         }
       ],
@@ -7294,6 +7591,46 @@
             "en": "Eldritch Invocations",
             "de": "Schauerliche Anrufungen"
           }
+        },
+        {
+          "key": "magical-cunning",
+          "name": {
+            "en": "Magical Cunning",
+            "de": "Magische Raffinesse"
+          },
+          "recharge": "long"
+        },
+        {
+          "key": "mystic-arcanum-6",
+          "name": {
+            "en": "Mystic Arcanum (level 6)",
+            "de": "Mystisches Arkanum (Grad 6)"
+          },
+          "recharge": "long"
+        },
+        {
+          "key": "mystic-arcanum-7",
+          "name": {
+            "en": "Mystic Arcanum (level 7)",
+            "de": "Mystisches Arkanum (Grad 7)"
+          },
+          "recharge": "long"
+        },
+        {
+          "key": "mystic-arcanum-8",
+          "name": {
+            "en": "Mystic Arcanum (level 8)",
+            "de": "Mystisches Arkanum (Grad 8)"
+          },
+          "recharge": "long"
+        },
+        {
+          "key": "mystic-arcanum-9",
+          "name": {
+            "en": "Mystic Arcanum (level 9)",
+            "de": "Mystisches Arkanum (Grad 9)"
+          },
+          "recharge": "long"
         }
       ],
       "subclassFeatureLevels": [
@@ -7333,7 +7670,8 @@
             "magical-cunning"
           ],
           "counters": {
-            "eldritch-invocations": 3
+            "eldritch-invocations": 3,
+            "magical-cunning": 1
           }
         },
         {
@@ -7349,7 +7687,8 @@
             "warlock-subclass"
           ],
           "counters": {
-            "eldritch-invocations": 3
+            "eldritch-invocations": 3,
+            "magical-cunning": 1
           }
         },
         {
@@ -7365,7 +7704,8 @@
             "ability-score-improvement"
           ],
           "counters": {
-            "eldritch-invocations": 3
+            "eldritch-invocations": 3,
+            "magical-cunning": 1
           }
         },
         {
@@ -7379,7 +7719,8 @@
           },
           "features": [],
           "counters": {
-            "eldritch-invocations": 5
+            "eldritch-invocations": 5,
+            "magical-cunning": 1
           }
         },
         {
@@ -7393,7 +7734,8 @@
           },
           "features": [],
           "counters": {
-            "eldritch-invocations": 5
+            "eldritch-invocations": 5,
+            "magical-cunning": 1
           }
         },
         {
@@ -7407,7 +7749,8 @@
           },
           "features": [],
           "counters": {
-            "eldritch-invocations": 6
+            "eldritch-invocations": 6,
+            "magical-cunning": 1
           }
         },
         {
@@ -7423,7 +7766,8 @@
             "ability-score-improvement"
           ],
           "counters": {
-            "eldritch-invocations": 6
+            "eldritch-invocations": 6,
+            "magical-cunning": 1
           }
         },
         {
@@ -7439,7 +7783,8 @@
             "contact-patron"
           ],
           "counters": {
-            "eldritch-invocations": 7
+            "eldritch-invocations": 7,
+            "magical-cunning": 1
           }
         },
         {
@@ -7453,7 +7798,8 @@
           },
           "features": [],
           "counters": {
-            "eldritch-invocations": 7
+            "eldritch-invocations": 7,
+            "magical-cunning": 1
           }
         },
         {
@@ -7469,7 +7815,9 @@
             "mystic-arcanum"
           ],
           "counters": {
-            "eldritch-invocations": 7
+            "eldritch-invocations": 7,
+            "magical-cunning": 1,
+            "mystic-arcanum-6": 1
           }
         },
         {
@@ -7485,7 +7833,9 @@
             "ability-score-improvement"
           ],
           "counters": {
-            "eldritch-invocations": 8
+            "eldritch-invocations": 8,
+            "magical-cunning": 1,
+            "mystic-arcanum-6": 1
           }
         },
         {
@@ -7501,7 +7851,10 @@
             "mystic-arcanum"
           ],
           "counters": {
-            "eldritch-invocations": 8
+            "eldritch-invocations": 8,
+            "magical-cunning": 1,
+            "mystic-arcanum-6": 1,
+            "mystic-arcanum-7": 1
           }
         },
         {
@@ -7515,7 +7868,10 @@
           },
           "features": [],
           "counters": {
-            "eldritch-invocations": 8
+            "eldritch-invocations": 8,
+            "magical-cunning": 1,
+            "mystic-arcanum-6": 1,
+            "mystic-arcanum-7": 1
           }
         },
         {
@@ -7531,7 +7887,11 @@
             "mystic-arcanum"
           ],
           "counters": {
-            "eldritch-invocations": 9
+            "eldritch-invocations": 9,
+            "magical-cunning": 1,
+            "mystic-arcanum-6": 1,
+            "mystic-arcanum-7": 1,
+            "mystic-arcanum-8": 1
           }
         },
         {
@@ -7547,7 +7907,11 @@
             "ability-score-improvement"
           ],
           "counters": {
-            "eldritch-invocations": 9
+            "eldritch-invocations": 9,
+            "magical-cunning": 1,
+            "mystic-arcanum-6": 1,
+            "mystic-arcanum-7": 1,
+            "mystic-arcanum-8": 1
           }
         },
         {
@@ -7563,7 +7927,12 @@
             "mystic-arcanum"
           ],
           "counters": {
-            "eldritch-invocations": 9
+            "eldritch-invocations": 9,
+            "magical-cunning": 1,
+            "mystic-arcanum-6": 1,
+            "mystic-arcanum-7": 1,
+            "mystic-arcanum-8": 1,
+            "mystic-arcanum-9": 1
           }
         },
         {
@@ -7577,7 +7946,12 @@
           },
           "features": [],
           "counters": {
-            "eldritch-invocations": 10
+            "eldritch-invocations": 10,
+            "magical-cunning": 1,
+            "mystic-arcanum-6": 1,
+            "mystic-arcanum-7": 1,
+            "mystic-arcanum-8": 1,
+            "mystic-arcanum-9": 1
           }
         },
         {
@@ -7593,7 +7967,12 @@
             "epic-boon"
           ],
           "counters": {
-            "eldritch-invocations": 10
+            "eldritch-invocations": 10,
+            "magical-cunning": 1,
+            "mystic-arcanum-6": 1,
+            "mystic-arcanum-7": 1,
+            "mystic-arcanum-8": 1,
+            "mystic-arcanum-9": 1
           }
         },
         {
@@ -7609,7 +7988,12 @@
             "eldritch-master"
           ],
           "counters": {
-            "eldritch-invocations": 10
+            "eldritch-invocations": 10,
+            "magical-cunning": 1,
+            "mystic-arcanum-6": 1,
+            "mystic-arcanum-7": 1,
+            "mystic-arcanum-8": 1,
+            "mystic-arcanum-9": 1
           }
         }
       ],
@@ -8378,7 +8762,24 @@
           "level": 5
         }
       ],
-      "counters": [],
+      "counters": [
+        {
+          "key": "arcane-recovery",
+          "name": {
+            "en": "Arcane Recovery",
+            "de": "Arkane Erholung"
+          },
+          "recharge": "long"
+        },
+        {
+          "key": "signature-spells",
+          "name": {
+            "en": "Signature Spells",
+            "de": "Lieblingszauber"
+          },
+          "recharge": "short"
+        }
+      ],
       "subclassFeatureLevels": [
         3,
         6,
@@ -8398,7 +8799,10 @@
             "spellcasting",
             "ritual-adept",
             "arcane-recovery"
-          ]
+          ],
+          "counters": {
+            "arcane-recovery": 1
+          }
         },
         {
           "level": 2,
@@ -8410,7 +8814,10 @@
           ],
           "features": [
             "scholar"
-          ]
+          ],
+          "counters": {
+            "arcane-recovery": 1
+          }
         },
         {
           "level": 3,
@@ -8423,7 +8830,10 @@
           ],
           "features": [
             "wizard-subclass"
-          ]
+          ],
+          "counters": {
+            "arcane-recovery": 1
+          }
         },
         {
           "level": 4,
@@ -8436,7 +8846,10 @@
           ],
           "features": [
             "ability-score-improvement"
-          ]
+          ],
+          "counters": {
+            "arcane-recovery": 1
+          }
         },
         {
           "level": 5,
@@ -8450,7 +8863,10 @@
           ],
           "features": [
             "memorize-spell"
-          ]
+          ],
+          "counters": {
+            "arcane-recovery": 1
+          }
         },
         {
           "level": 6,
@@ -8462,7 +8878,10 @@
             3,
             3
           ],
-          "features": []
+          "features": [],
+          "counters": {
+            "arcane-recovery": 1
+          }
         },
         {
           "level": 7,
@@ -8475,7 +8894,10 @@
             3,
             1
           ],
-          "features": []
+          "features": [],
+          "counters": {
+            "arcane-recovery": 1
+          }
         },
         {
           "level": 8,
@@ -8490,7 +8912,10 @@
           ],
           "features": [
             "ability-score-improvement"
-          ]
+          ],
+          "counters": {
+            "arcane-recovery": 1
+          }
         },
         {
           "level": 9,
@@ -8504,7 +8929,10 @@
             3,
             1
           ],
-          "features": []
+          "features": [],
+          "counters": {
+            "arcane-recovery": 1
+          }
         },
         {
           "level": 10,
@@ -8518,7 +8946,10 @@
             3,
             2
           ],
-          "features": []
+          "features": [],
+          "counters": {
+            "arcane-recovery": 1
+          }
         },
         {
           "level": 11,
@@ -8533,7 +8964,10 @@
             2,
             1
           ],
-          "features": []
+          "features": [],
+          "counters": {
+            "arcane-recovery": 1
+          }
         },
         {
           "level": 12,
@@ -8550,7 +8984,10 @@
           ],
           "features": [
             "ability-score-improvement"
-          ]
+          ],
+          "counters": {
+            "arcane-recovery": 1
+          }
         },
         {
           "level": 13,
@@ -8566,7 +9003,10 @@
             1,
             1
           ],
-          "features": []
+          "features": [],
+          "counters": {
+            "arcane-recovery": 1
+          }
         },
         {
           "level": 14,
@@ -8582,7 +9022,10 @@
             1,
             1
           ],
-          "features": []
+          "features": [],
+          "counters": {
+            "arcane-recovery": 1
+          }
         },
         {
           "level": 15,
@@ -8599,7 +9042,10 @@
             1,
             1
           ],
-          "features": []
+          "features": [],
+          "counters": {
+            "arcane-recovery": 1
+          }
         },
         {
           "level": 16,
@@ -8618,7 +9064,10 @@
           ],
           "features": [
             "ability-score-improvement"
-          ]
+          ],
+          "counters": {
+            "arcane-recovery": 1
+          }
         },
         {
           "level": 17,
@@ -8636,7 +9085,10 @@
             1,
             1
           ],
-          "features": []
+          "features": [],
+          "counters": {
+            "arcane-recovery": 1
+          }
         },
         {
           "level": 18,
@@ -8656,7 +9108,10 @@
           ],
           "features": [
             "spell-mastery"
-          ]
+          ],
+          "counters": {
+            "arcane-recovery": 1
+          }
         },
         {
           "level": 19,
@@ -8676,7 +9131,10 @@
           ],
           "features": [
             "epic-boon"
-          ]
+          ],
+          "counters": {
+            "arcane-recovery": 1
+          }
         },
         {
           "level": 20,
@@ -8696,7 +9154,11 @@
           ],
           "features": [
             "signature-spells"
-          ]
+          ],
+          "counters": {
+            "arcane-recovery": 1,
+            "signature-spells": 2
+          }
         }
       ],
       "features": [

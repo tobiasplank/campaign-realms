@@ -9,10 +9,10 @@ import type { LocalizedText } from '../srd/content';
 import { inScope } from '../rules/srd521/choices';
 import { giftLevels } from '../rules/srd521/gifts';
 import { proficiencyBonus } from '../rules/srd521/proficiency';
-import { isDamageDice, type Ability, type Amount, type Grant } from '../srd/schema';
+import { GRANT_ACTION_ROLLS, GRANT_ACTS, isDamageDice, type Ability, type ActionGrant, type Amount, type Grant, type GrantActionKind, type LevelScope } from '../srd/schema';
 
 /** Grant types the editor offers, in the order of the "Add mechanic" menu */
-export const EDITABLE_GRANTS = ['uses', 'roll-mode', 'save-proficiency', 'sense', 'resistance', 'hit-points', 'temp-hit-points', 'save-dc', 'extra-damage', 'spell-slots', 'reroll', 'gift', 'ability-bonus', 'drawback'] as const;
+export const EDITABLE_GRANTS = ['uses', 'action', 'roll-mode', 'save-proficiency', 'sense', 'resistance', 'hit-points', 'temp-hit-points', 'save-dc', 'extra-damage', 'spell-slots', 'reroll', 'gift', 'ability-bonus', 'drawback'] as const;
 export type EditableGrantType = (typeof EDITABLE_GRANTS)[number];
 export type EditableGrant = Extract<Grant, { type: EditableGrantType }>;
 
@@ -46,6 +46,8 @@ export function blankGrant(type: EditableGrantType, grants: readonly Grant[], la
   switch (type) {
     case 'uses':
       return { type, key: usesKey(grants, ''), name: { [lang]: '' }, amount: 1, recharge: 'long' };
+    case 'action':
+      return { type, name: { [lang]: '' }, cost: 'action', does: 'self' };
     case 'roll-mode':
       return { type, mode: 'advantage', on: 'check' };
     case 'save-proficiency':
@@ -76,7 +78,31 @@ export function blankGrant(type: EditableGrantType, grants: readonly Grant[], la
   }
 }
 
-export type GrantProblem = 'usesName' | 'saveDcName' | 'damageName' | 'dice' | 'drawbackText' | 'emptyList' | 'scope' | 'useMissing' | 'giftName' | 'giftEmpty' | 'giftItem' | 'rerollName';
+/** An action turned into another kind: what the new kind doesn't know goes, what it needs starts with a neutral value */
+export function withActionKind(grant: ActionGrant & { at?: LevelScope }, does: GrantActionKind): ActionGrant & { at?: LevelScope } {
+  const { type, name, use, counter, spend, dice, higher, bonus, damageType, at } = grant;
+  const heals = does === 'heal' || does === 'heal-self';
+  const rolls = GRANT_ACTION_ROLLS.includes(does);
+  return {
+    type,
+    name,
+    cost: does === 'acts' && grant.cost === 'reaction' ? 'bonus' : grant.cost,
+    does,
+    ...(use !== undefined ? { use } : {}),
+    ...(counter !== undefined ? { counter } : {}),
+    ...(spend !== undefined && does !== 'heal-pool' ? { spend } : {}),
+    ...(rolls && (dice !== undefined || bonus === undefined) ? { dice: dice ?? '1d6' } : {}),
+    ...(rolls && dice !== undefined && higher ? { higher } : {}),
+    ...(rolls && bonus !== undefined ? { bonus } : {}),
+    ...(rolls && !heals && damageType ? { damageType } : {}),
+    ...(does === 'save' ? { save: grant.save ?? { ability: 'dex', dc: 'con', half: true }, ...(grant.condition ? { condition: grant.condition } : {}) } : {}),
+    ...(does === 'attack' ? { attack: grant.attack ?? { ability: 'str' } } : {}),
+    ...(does === 'acts' ? { acts: grant.acts ?? [GRANT_ACTS[0]] } : {}),
+    ...(at ? { at } : {}),
+  };
+}
+
+export type GrantProblem = 'actionName' | 'actionDice' | 'actionNumber' | 'actionUse' | 'usesName' | 'saveDcName' | 'damageName' | 'dice' | 'drawbackText' | 'emptyList' | 'scope' | 'useMissing' | 'giftName' | 'giftEmpty' | 'giftItem' | 'rerollName';
 
 /** The first problem of an edited grant list, or null; `lang` is the form's language */
 export function grantProblem(grants: readonly Grant[], lang: string): GrantProblem | null {
@@ -86,6 +112,13 @@ export function grantProblem(grants: readonly Grant[], lang: string): GrantProbl
     switch (grant.type) {
       case 'uses':
         if (!grant.name[lang]?.trim()) return 'usesName';
+        break;
+      case 'action':
+        if (!grant.name[lang]?.trim()) return 'actionName';
+        if ((grant.dice !== undefined && !isDamageDice(grant.dice)) || grant.higher?.some((step) => !isDamageDice(step.dice))) return 'actionDice';
+        if (['heal', 'heal-self', 'damage'].includes(grant.does) && grant.dice === undefined && grant.bonus === undefined) return 'actionNumber';
+        if ((grant.use !== undefined && !uses.includes(grant.use)) || (grant.does === 'heal-pool' && grant.use === undefined && grant.counter === undefined)) return 'actionUse';
+        if (grant.acts?.length === 0) return 'emptyList';
         break;
       case 'drawback':
         if (!grant.text[lang]?.trim()) return 'drawbackText';

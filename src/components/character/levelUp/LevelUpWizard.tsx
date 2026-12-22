@@ -364,7 +364,7 @@ function Editor({
     });
   }
 
-  const differences = sheetDifferences(sheetBefore, sheetAfter, labels, dictionary.proposals.fields);
+  const differences = sheetDifferences(sheetBefore, sheetAfter, labels, dictionary);
   const blocking = issues.filter((issue) => issue.severity !== 'warning');
   // Replacements that took effect: the replacement is picked in the final build
   const swapped = (data.plan.swaps ?? []).flatMap((swap) => {

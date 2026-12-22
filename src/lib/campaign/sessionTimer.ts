@@ -83,3 +83,15 @@ export function endFromClock(date: string, hour: number, minute: number, now: nu
   if (end.getTime() <= now) end.setDate(end.getDate() + 1);
   return end;
 }
+
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
+
+/** Times of a session played in the past: at most 24 hours long and over by now; equal times mean only the day is known */
+export function isPastSession(startedAt: unknown, endedAt: unknown, now: number): boolean {
+  if (typeof startedAt !== 'string' || typeof endedAt !== 'string' || !ISO_TIME.test(startedAt) || !ISO_TIME.test(endedAt)) return false;
+  const [start, end] = [Date.parse(startedAt), Date.parse(endedAt)];
+  return Number.isFinite(start) && Number.isFinite(end) && start >= 0 && end >= start && end - start <= 24 * 3_600_000 && end <= now;
+}
+
+/** A session added afterwards of which only the day is known */
+export const isDayOnly = (session: { startedAt: string; endedAt: string | null }): boolean => session.endedAt !== null && Date.parse(session.startedAt) === Date.parse(session.endedAt);

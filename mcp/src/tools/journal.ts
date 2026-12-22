@@ -4,17 +4,20 @@
  * read party and private entries, write new ones, append to existing ones
  * add quick notes as the cockpit does (`addQuickNote`), list the played
  * sessions and write a session's report (DM roles, one per session, as the
- * journal's "Add report" does). Saving goes
+ * journal's "Add report" does) and add sessions of the past
+ * (plan 20261222_plan_assistant_gaps.md, step 6). Saving goes
  * through the journal's own store (`savePartyEntry`, `savePrivateEntry`);
  * texts keep `@[world:<id>]` mentions as they are.
  */
 import type { Tool, ToolResult } from '../protocol';
-import { AI_PROPERTY, aiArg, CAMPAIGN_PROPERTY, campaignArg, choice, only, optionalId, text } from '../input';
+import { AI_PROPERTY, aiArg, CAMPAIGN_PROPERTY, campaignArg, choice, InputError, only, optionalId, text } from '../input';
 import { nextAiStage, type AiStage } from '../../../src/lib/campaignContent/aiMark';
 import { JOURNAL_LIMITS, QUICK_NOTE_MAX, parseJournalEntry, parseJournalPrivate, type JournalEntryPayload, type JournalPrivatePayload } from '../../../src/lib/journal/entry';
 import { addQuickNote, fetchJournalState, JournalError, loadPartyJournal, openPrivateEntries, savePartyEntry, savePrivateEntry, type OpenJournalEntry, type OpenPrivateEntry, type QuickNotesTitles } from '../../../src/lib/journal/store';
 import { loadTranslations, type Locale } from '../../../src/i18n';
 import { formatMessage } from '../../../src/lib/ui/format';
+import { backfillSession } from '../../../src/lib/campaign/sessionsClient';
+import { isDayOnly } from '../../../src/lib/campaign/sessionTimer';
 import type { OpenCampaign } from '../session';
 import type { PlainObject } from '../../../src/lib/validate';
 import { explain, requireDm, requireModule, type ToolContext } from './context';
@@ -118,6 +121,28 @@ export async function writeJournalEntry(open: OpenCampaign, args: JournalArgs, s
 }
 
 /** Played sessions, newest first, with the report each one has */
+/** The local times of a past session on the member's device; without a start only the day counts (noon to noon) */
+export function pastSession(date: string, start: string, end: string): { startedAt: string; endedAt: string } {
+  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  const at = (clock: string, days = 0): Date => {
+    const time = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(clock);
+    if (!day || !time) throw new InputError(day ? '"start" and "end" are times such as "19:30".' : '"date" is a day such as "2026-11-12".');
+    const value = new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]) + days, Number(time[1]), Number(time[2]));
+    if (days === 0 && value.getDate() !== Number(day[3])) throw new InputError(`"${date}" is no day of the calendar.`);
+    return value;
+  };
+  if (!start !== !end) throw new InputError('Give both "start" and "end", or neither when only the day is known.');
+  const from = at(start || '12:00');
+  let to = start ? at(end) : from;
+  if (to < from) to = at(end, 1);
+  return { startedAt: from.toISOString(), endedAt: to.toISOString() };
+}
+
+const localDay = (value: string | Date): string => {
+  const date = new Date(value);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+};
+
 export function sessionLines(sessions: readonly JournalSessionRow[], party: readonly OpenJournalEntry[]): string {
   const time = (value: string) => value.slice(0, 16).replace('T', ' ');
   const lines = [...sessions]
@@ -125,7 +150,9 @@ export function sessionLines(sessions: readonly JournalSessionRow[], party: read
     .map((played) => {
       const report = party.find((entry) => entry.payload.type === 'session' && entry.payload.sessionId === played.id);
       const entries = party.filter((entry) => entry.payload.type === 'entry' && entry.payload.sessionId === played.id).length;
-      return `- ${played.id} ${time(played.startedAt)} to ${played.endedAt ? time(played.endedAt) : 'running'} (UTC), ${report ? `report ${report.id}` : 'no report yet'}, ${entries} journal entries`;
+      const when = isDayOnly(played) ? `${localDay(played.startedAt)} (time not known)` : `${time(played.startedAt)} to ${played.endedAt ? time(played.endedAt) : 'running'} (UTC)`;
+      const title = report?.payload.title ? ` "${report.payload.title}"` : '';
+      return `- ${played.id} ${when}, ${report ? `report ${report.id}${title}` : 'no report yet'}, ${entries} journal entries`;
     });
   return lines.length ? lines.join('\n') : 'No sessions were played yet.';
 }
@@ -292,12 +319,60 @@ export function journalTools({ session }: ToolContext): Tool[] {
       },
     },
     {
+      name: 'session_backfill',
+      title: 'Add a past session',
+      description:
+        'DM roles: adds one session that was played in the past, for example before the campaign used CampaignRealms, so that reports and journal entries can be filed under its real date. Give the real date; give start and end only when the user knows them. A title or in-game date creates the report of the session with an empty text; session_report_write then fills it in. A day that has a session already is refused with its id. It never starts a session that runs now and changes no existing one; deleting a session stays in the app.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          ...CAMPAIGN_PROPERTY,
+          date: { type: 'string', description: 'Real date of the session, e.g. "2026-11-12".' },
+          start: { type: 'string', description: 'Optional local time, e.g. "19:00"; together with end.' },
+          end: { type: 'string', description: 'Optional local time; earlier than start means after midnight.' },
+          title: { type: 'string', maxLength: JOURNAL_LIMITS.title, description: 'Optional title of the session report.' },
+          inGameDate: JOURNAL_PROPERTIES.inGameDate,
+        },
+        required: ['campaign', 'date'],
+        additionalProperties: false,
+      },
+      writes: (input) => (input.title === undefined && input.inGameDate === undefined ? 1 : 2),
+      async call(input) {
+        only(input, ['campaign', 'date', 'start', 'end', 'title', 'inGameDate']);
+        const publicId = campaignArg(input);
+        const times = pastSession(text(input, 'date', 10), text(input, 'start', 5, false), text(input, 'end', 5, false));
+        const title = text(input, 'title', JOURNAL_LIMITS.title, false);
+        const inGameDate = text(input, 'inGameDate', JOURNAL_LIMITS.inGameDate, false);
+        if (Date.parse(times.endedAt) > Date.now()) throw new InputError('"date" must lie in the past and the session must be over. Sessions that run now are started in the app.');
+        try {
+          const open = await session.open(publicId);
+          requireDm(open);
+          requireModule(open, 'journal');
+          const there = (await fetchJournalState(open.summary.id)).sessions.filter((played) => localDay(played.startedAt) === localDay(times.startedAt));
+          if (there.length > 0 && isDayOnly(times)) return fail(`This day has a session already: ${there.map((played) => played.id).join(', ')}. Use this id, or give start and end when two sessions were played that day.`);
+          const id = await backfillSession(open.summary.id, times.startedAt, times.endedAt);
+          const made = `Added session ${id} of ${localDay(times.startedAt)}${isDayOnly(times) ? '' : ` (${text(input, 'start', 5)} to ${text(input, 'end', 5)})`}.`;
+          if (!title && !inGameDate) return { text: `${made} Use this id with session_report_write or journal_write.` };
+          try {
+            const payload = reportPayload(null, id, { title, text: '', inGameDate });
+            if (!payload) throw new Error('The report does not fit the journal format.');
+            const saved = await savePartyEntry(open.summary.id, payload, null, open.keys, open.identity);
+            return { text: `${made} Its report ${saved.id}${title ? ` "${title}"` : ''} is still empty: fill it with session_report_write and this session id.` };
+          } catch (err) {
+            return fail(`${made} Its report could not be written: ${explain(err)} Do not add the session again; use session_report_write with this id.`);
+          }
+        } catch (err) {
+          return fail(explain(err));
+        }
+      },
+    },
+    {
       name: 'session_report_write',
       title: 'Write a session report',
       description: 'DM roles: writes the report of a played session (every member reads it in the journal under that session). When the session has a report already, the text is appended to it. Summarize from chat_read, the journal and the user\'s notes; mention world nodes as @[world:<id>] and characters as @[character:<id>]. Keep DM secrets out: players read it.',
       inputSchema: {
         type: 'object',
-        properties: { ...CAMPAIGN_PROPERTY, sessionId: { type: 'string', description: 'From session_list.' }, title: { type: 'string', maxLength: JOURNAL_LIMITS.title, description: 'Optional; the journal shows the session date.' }, text: { type: 'string', maxLength: JOURNAL_LIMITS.text }, inGameDate: JOURNAL_PROPERTIES.inGameDate, ...AI_PROPERTY },
+        properties: { ...CAMPAIGN_PROPERTY, sessionId: { type: 'string', description: 'From session_list or session_backfill.' }, title: { type: 'string', maxLength: JOURNAL_LIMITS.title, description: 'Optional; the journal shows it below the session date. Only for a report that has none yet.' }, text: { type: 'string', maxLength: JOURNAL_LIMITS.text }, inGameDate: JOURNAL_PROPERTIES.inGameDate, ...AI_PROPERTY },
         required: ['campaign', 'sessionId', 'text'],
         additionalProperties: false,
       },

@@ -1,8 +1,8 @@
 /** Editing homebrew grants in the content wizard (plan 20261215_plan_homebrew_mechanics_and_reserve.md, M3) */
 import { describe, expect, it } from 'vitest';
-import { blankGrant, EDITABLE_GRANTS, giftKey, grantPreview, grantProblem, isEditableGrant, traitChoiceProblem, usesKey } from '../grantDrafts';
+import { blankGrant, EDITABLE_GRANTS, giftKey, grantPreview, grantProblem, isEditableGrant, traitChoiceProblem, usesKey, withActionKind } from '../grantDrafts';
 import { blankSpeciesOption } from '../optionDrafts';
-import { validateContentData, type Grant } from '../../srd/schema';
+import { GRANT_ACTION_KINDS, validateContentData, type ActionGrant, type Grant } from '../../srd/schema';
 
 const feat = (grants: Grant[]) => ({ repeatable: false, benefits: [{ key: 'gift', level: 1, name: { en: 'Test feat A' }, description: { en: 'Test.' }, grants }] });
 
@@ -10,6 +10,20 @@ describe('grant drafts', () => {
   it('offers only the grants the editor knows', () => {
     expect(isEditableGrant({ type: 'drawback', text: { en: 'x' } })).toBe(true);
     expect(isEditableGrant({ type: 'jack-of-all-trades' })).toBe(false);
+  });
+
+  it('turns an action into every other kind without leaving a value the kind does not know', () => {
+    const uses: Grant = { type: 'uses', key: 'ember', name: { en: 'Ember' }, amount: 1, recharge: 'long' };
+    const breath: ActionGrant = { type: 'action', name: { en: 'Ember Breath' }, cost: 'reaction', does: 'save', use: 'ember', spend: 2, dice: '1d8', higher: [{ level: 5, dice: '2d8' }], damageType: 'fire', save: { ability: 'dex', dc: 'con', half: true }, condition: 'prone' };
+    for (const from of GRANT_ACTION_KINDS) {
+      for (const to of GRANT_ACTION_KINDS) {
+        const changed = [uses, withActionKind(withActionKind(breath, from), to)];
+        expect(validateContentData('feat', feat(changed), ['en']), `${from} to ${to}`).toEqual([]);
+        expect(grantProblem(changed, 'en')).toBeNull();
+      }
+    }
+    expect(grantProblem([withActionKind({ ...breath, use: undefined, spend: undefined }, 'heal-pool')], 'en')).toBe('actionUse');
+    expect(grantProblem([uses, { ...breath, dice: '8' }], 'en')).toBe('actionDice');
   });
 
   it('makes unique uses keys from names', () => {
@@ -24,6 +38,7 @@ describe('grant drafts', () => {
       const grant = blankGrant(type, [], 'en');
       const problem = grantProblem([grant], 'en');
       if (type === 'uses') expect(problem).toBe('usesName');
+      else if (type === 'action') expect(problem).toBe('actionName');
       else if (type === 'drawback') expect(problem).toBe('drawbackText');
       else if (type === 'save-dc') expect(problem).toBe('saveDcName');
       else if (type === 'extra-damage') expect(problem).toBe('damageName');

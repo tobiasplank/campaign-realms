@@ -113,6 +113,7 @@ export const SPECIES_51 = [
             'When you are reduced to 0 hit points but not killed outright, you can drop to 1 hit point instead. You can’t use this feature again until you finish a long rest.',
             'Wenn deine Trefferpunkte auf 0 sinken, du aber nicht direkt stirbst, kannst du stattdessen auf 1 Trefferpunkt fallen. Du kannst dieses Merkmal erst nach einer langen Rast erneut verwenden.',
           ),
+          [{ type: 'uses', key: 'relentless-endurance', name: t('Relentless Endurance', 'Durchhaltevermögen'), amount: 1, recharge: 'long' }],
         ),
         trait(
           'savage-attacks',

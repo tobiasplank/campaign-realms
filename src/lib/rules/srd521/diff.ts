@@ -4,7 +4,7 @@
  * turns references and keys into display texts.
  */
 import { ABILITIES, type Ability } from '../../srd/schema.ts';
-import type { AbilityMethod, Alignment, CharacterBuild } from './types.ts';
+import { TRAINING_KINDS, type AbilityMethod, type Alignment, type CharacterBuild, type TrainingListKind } from './types.ts';
 import type { CharacterSheetSection } from './parse.ts';
 
 export type SheetChange =
@@ -20,6 +20,8 @@ export type SheetChange =
   | { field: 'choice'; slot: string; added: string[]; removed: string[] }
   | { field: 'hitPoints'; before: number[]; after: number[] }
   | { field: 'alignment'; before: Alignment | null; after: Alignment | null }
+  /** Proficiencies a Dungeon Master added */
+  | { field: 'training'; kind: TrainingListKind; added: string[]; removed: string[] }
   | { field: 'purchase'; item: string; before: number; after: number }
   | { field: 'notes' }
   /** A companion added, removed or renamed (`before` and `after` are names; null when added or removed) */
@@ -87,6 +89,11 @@ export function diffBuilds(before: CharacterBuild, after: CharacterBuild): Sheet
     changes.push({ field: 'hitPoints', before: before.hitPoints.rolls, after: after.hitPoints.rolls });
   }
   if (before.alignment !== after.alignment) changes.push({ field: 'alignment', before: before.alignment, after: after.alignment });
+
+  for (const kind of TRAINING_KINDS) {
+    const delta = pickDelta(before.training?.[kind] ?? [], after.training?.[kind] ?? []);
+    if (delta.added.length > 0 || delta.removed.length > 0) changes.push({ field: 'training', kind, ...delta });
+  }
 
   const itemsBefore = quantities(before);
   const itemsAfter = quantities(after);

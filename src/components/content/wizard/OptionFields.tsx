@@ -14,8 +14,8 @@ import Tag from '../../base/Tag';
 import TextField from '../../base/TextField';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
-import { FEAT_CATEGORIES } from '../../../lib/srd/content';
-import { ABILITIES, ARMOR_TRAINING, CREATURE_TYPES, SIZES, SKILLS, WEAPON_CATEGORIES, type Ability } from '../../../lib/srd/schema';
+import { FEAT_CATEGORIES, localize } from '../../../lib/srd/content';
+import { ABILITIES, ARMOR_TRAINING, CREATURE_TYPES, SIZES, SKILLS, WEAPON_CATEGORIES, type Ability, type ClassCounter } from '../../../lib/srd/schema';
 import {
   blankFeature,
   gearProblem,
@@ -35,6 +35,7 @@ import {
 import { gearProblemText, ToolProficiencyFields, type GearChoices } from './GearFields';
 import { compareLabels } from '../../../lib/ui/collate';
 import CheckboxGroup from './CheckboxGroup';
+import type { CounterChoice } from './AmountField';
 import GrantEditor, { type GiftChoices } from './GrantEditor';
 import { grantProblem, traitChoiceProblem } from '../../../lib/campaignContent/grantDrafts';
 import TraitChoiceFields from './TraitChoiceFields';
@@ -85,16 +86,22 @@ interface FeatureListProps {
   features: FeatureForm[];
   onChange: (features: FeatureForm[]) => void;
   levelMode: LevelMode;
-  /** Language of the form: shows the mechanics editor (homebrew feats and species, plan M3) */
+  /** Language of the form: shows the mechanics editor (campaign content, plan M3) */
   grantLang?: string;
   /** Species traits: each trait may offer options to choose from (plan M4) */
   traitOptions?: boolean;
   /** The campaign's coins and items, for gifts (plan M6) */
   gifts?: GiftChoices;
+  /** Class counters an action may spend (classes and subclasses) */
+  counters?: readonly CounterChoice[];
   dictionary: TranslationDictionary;
 }
 
-export function FeatureListFields({ features, onChange, levelMode, grantLang, traitOptions, gifts, dictionary }: FeatureListProps) {
+/** The class's counters whose uses come back, as an action may spend them */
+export const counterChoices = (counters: readonly ClassCounter[], lang: string): CounterChoice[] =>
+  counters.flatMap((counter) => (counter.recharge ? [{ key: counter.key, label: localize(counter.name, lang, ['en']) || counter.key }] : []));
+
+export function FeatureListFields({ features, onChange, levelMode, grantLang, traitOptions, gifts, counters, dictionary }: FeatureListProps) {
   const t = dictionary.contentWizard.features;
   const set = (index: number, patch: Partial<FeatureForm>) => onChange(features.map((feature, at) => (at === index ? { ...feature, ...patch } : feature)));
   const move = (index: number, by: number) => {
@@ -136,6 +143,7 @@ export function FeatureListFields({ features, onChange, levelMode, grantLang, tr
                 lang={grantLang}
                 dictionary={dictionary}
                 gifts={gifts}
+                counters={counters}
               />
             )}
             {grantLang && traitOptions && (

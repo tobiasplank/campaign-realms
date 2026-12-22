@@ -19,6 +19,7 @@ import { featureName, type RulesLabels } from './labels';
 import SearchAlias from './sheet/SearchAlias';
 import InfoDot from './sheet/InfoDot';
 import { searchId, useSearchFilter } from './sheet/searchContext';
+import { trainingRows } from './sheet/searchIndex';
 import { formatMeasure } from '../../lib/ui/units';
 
 interface SheetProps {
@@ -295,14 +296,9 @@ export function SpellcastingSection({
 
 export default function CharacterSheetView({ sheet, content, labels, dictionary }: Omit<SheetProps, 'roller'>) {
   const t = dictionary.characters.view;
-  const rules = dictionary.rules;
   const heading = 'font-serif font-bold text-heading mb-2';
-  const proficiencies: [string, string[]][] = [
-    [t.armor, sheet.proficiencies.armor.map((value) => rules.armorTraining[value as keyof typeof rules.armorTraining] ?? value)],
-    [t.weapons, sheet.proficiencies.weaponCategories.map((value) => rules.weaponCategories[value as keyof typeof rules.weaponCategories] ?? value)],
-    [t.tools, sheet.proficiencies.tools.map((ref) => labels.entry('item', ref))],
-    [t.languages, sheet.proficiencies.languages.map((ref) => labels.entry('language', ref))],
-  ];
+  // Weapon masteries have their own place in this view
+  const proficiencies = trainingRows(sheet, labels, dictionary).flatMap(([kind, label, values]): [string, string[]][] => (kind === 'masteries' ? [] : [[label, values]]));
 
   return (
     <div className="space-y-6">

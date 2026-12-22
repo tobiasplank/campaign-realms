@@ -10,10 +10,11 @@ import { ABILITIES, type Ability } from '../../lib/srd/schema';
 import type { ContentKind } from '../../lib/srd/content';
 import { resolveBuild, type ResolvedBuild } from '../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../lib/rules/srd521/content';
-import { applyChange, type BuildChange, type ProposalItem } from '../../lib/rules/srd521/proposals';
-import type { CharacterBuild, CharacterSheet } from '../../lib/rules/srd521/types';
+import { applyChange, type BuildChange, type ProfilePatch, type ProposalItem } from '../../lib/rules/srd521/proposals';
+import { TRAINING_KINDS, type CharacterBuild, type CharacterSheet, type TrainingListKind } from '../../lib/rules/srd521/types';
 import { formatMessage } from '../../lib/ui/format';
-import type { RulesLabels } from './labels';
+import { trainingKindLabel, trainingLabel, type RulesLabels } from './labels';
+import { PROFILE_ORDER, type ProfileFactKey } from './sheet/profileFacts';
 
 export interface Difference {
   label: string;
@@ -24,7 +25,8 @@ export interface Difference {
 const NONE = '-';
 
 /** What a change does to the derived sheet */
-export function sheetDifferences(before: CharacterSheet, after: CharacterSheet, labels: RulesLabels, t: TranslationDictionary['proposals']['fields']): Difference[] {
+export function sheetDifferences(before: CharacterSheet, after: CharacterSheet, labels: RulesLabels, dictionary: TranslationDictionary): Difference[] {
+  const t = dictionary.proposals.fields;
   const result: Difference[] = [];
   const add = (label: string, a: string | number, b: string | number) => {
     if (String(a) !== String(b)) result.push({ label, before: String(a), after: String(b) });
@@ -44,6 +46,11 @@ export function sheetDifferences(before: CharacterSheet, after: CharacterSheet, 
     list(Object.entries(sheet.skills).flatMap(([skill, value]) => (value[key] ? [labels.skill(skill)] : [])));
   add(t.skills, skills(before, 'proficient'), skills(after, 'proficient'));
   add(t.expertise, skills(before, 'expertise'), skills(after, 'expertise'));
+  // The whole categories from every source: an added one the class already gives changes nothing
+  const words = (kind: TrainingListKind, values: readonly string[]) => values.map((value) => trainingLabel(kind, value, labels, dictionary));
+  const weapons = (sheet: CharacterSheet) => list([...words('weaponCategories', sheet.proficiencies.weaponCategories), ...words('weapons', sheet.extraTraining?.weapons ?? [])]);
+  add(t.weapons, weapons(before), weapons(after));
+  add(dictionary.characters.view.armor, list(words('armor', before.proficiencies.armor)), list(words('armor', after.proficiencies.armor)));
   add(t.languages, entries('language', before.proficiencies.languages), entries('language', after.proficiencies.languages));
   add(t.tools, entries('item', before.proficiencies.tools), entries('item', after.proficiencies.tools));
   add(t.spellSaveDc, before.spellcasting?.saveDc ?? NONE, after.spellcasting?.saveDc ?? NONE);
@@ -59,8 +66,7 @@ export function sheetDifferences(before: CharacterSheet, after: CharacterSheet, 
 }
 
 export interface ChangeTexts {
-  t: TranslationDictionary['proposals'];
-  storyFields: TranslationDictionary['characterWizard']['detailsStep']['fields'];
+  dictionary: TranslationDictionary;
   labels: RulesLabels;
   creatureName: (creature: string) => string;
 }
@@ -70,7 +76,8 @@ export interface ChangeTexts {
  * choice may stand in, the build after the change first: a new species
  * opens choices the former build doesn't have.
  */
-export function describeChange(change: BuildChange, resolved: readonly ResolvedBuild[], { t, storyFields, labels, creatureName }: ChangeTexts): string {
+export function describeChange(change: BuildChange, resolved: readonly ResolvedBuild[], { dictionary, labels, creatureName }: ChangeTexts): string {
+  const t = dictionary.proposals;
   const picks = (slotId: string, values: readonly string[]) =>
     values
       .map((value) => {
@@ -104,8 +111,29 @@ export function describeChange(change: BuildChange, resolved: readonly ResolvedB
     case 'background-bonus':
       return Object.keys(change.bonus).length > 0 ? formatMessage(t.backgroundBonus, { scores: scores(change.bonus, labels.modifier) }) : t.cleared;
     case 'story':
-      return storyFields[change.field];
+      return dictionary.characterWizard.detailsStep.fields[change.field];
+    case 'alignment':
+      return dictionary.rules.alignments[change.to];
+    case 'profile':
+      return profilePatchFacts(change.profile, dictionary)
+        .map(({ label, value }) => `${label}: ${value || t.storyEmpty}`)
+        .join(' · ');
+    case 'training':
+      return TRAINING_KINDS.flatMap((kind) => {
+        const refs = change.training[kind];
+        return refs ? [`${trainingKindLabel(kind, dictionary)}: ${refs.map((ref) => trainingLabel(kind, ref, labels, dictionary)).join(', ') || t.trainingNone}`] : [];
+      }).join(' · ');
   }
+}
+
+/** The fields of a profile change with their labels, in the order of the sheet; `value` is empty for a cleared field */
+export function profilePatchFacts(patch: ProfilePatch, dictionary: TranslationDictionary): { key: ProfileFactKey; label: string; value: string }[] {
+  const labels = dictionary.characterWizard.detailsStep.profile;
+  return PROFILE_ORDER.flatMap((key) => {
+    if (patch[key] === undefined) return [];
+    const value = key === 'lifestyle' ? (patch.lifestyle ? dictionary.rules.lifestyles[patch.lifestyle] : '') : (patch[key] ?? '');
+    return [{ key, label: labels[key], value }];
+  });
 }
 
 export interface ItemStep {
@@ -152,6 +180,12 @@ export function changeTitle(step: ItemStep, content: RulesContent, labels: Rules
       return fields.background;
     case 'story':
       return dictionary.characterWizard.detailsStep.storyTitle;
+    case 'alignment':
+      return dictionary.characters.review.fields.alignment;
+    case 'profile':
+      return dictionary.characterWizard.detailsStep.profileTitle;
+    case 'training':
+      return dictionary.proposals.trainingTitle;
     default:
       return '';
   }
