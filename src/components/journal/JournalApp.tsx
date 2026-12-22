@@ -286,7 +286,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
     return true;
   });
   const filteredPrivate = privateEntries.filter((entry) => matchesJournalQuery(entry.payload, query));
-  // A divider with the day opens each day of entries (T3, plan F4)
+  // A divider with the day opens each day of entries (plan F4)
   const partyDays = dayBreaks(filteredEntries, (entry) => entry.record.createdAt, props.lang);
   const privateDays = dayBreaks(filteredPrivate, (entry) => entry.createdAt, props.lang);
 
@@ -520,18 +520,35 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
       <section {...tabPanelProps('journal', 'party', tab === 'party')} className="space-y-4">
         {tab === 'party' && (
           <>
-            <div className="flex flex-wrap items-end gap-3">
-              <SearchField label={t.search.label} value={query} onChange={setQuery} placeholder={t.search.placeholder} clearLabel={t.search.clear} hideLabel className="min-w-0 flex-1" />
-              <SelectField label={t.filters.label} value={filter} options={filterOptions} onChange={setFilter} className="w-full sm:w-64" />
-              {!editing && (
-                <Button variant="primary" icon="plus" onClick={() => setEditing({ kind: 'party', entry: null })}>
-                  {t.newEntry}
-                </Button>
-              )}
-            </div>
+            {entries.length > 0 && (
+              <div className="flex flex-wrap items-end gap-3">
+                <SearchField label={t.search.label} value={query} onChange={setQuery} placeholder={t.search.placeholder} clearLabel={t.search.clear} hideLabel className="min-w-0 flex-1" />
+                <SelectField label={t.filters.label} value={filter} options={filterOptions} onChange={setFilter} className="w-full sm:w-64" />
+                {!editing && (
+                  <Button variant="primary" icon="plus" onClick={() => setEditing({ kind: 'party', entry: null })}>
+                    {t.newEntry}
+                  </Button>
+                )}
+              </div>
+            )}
             {editing?.kind === 'party' && !editing.entry && form}
             {filteredEntries.length === 0 ? (
-              entries.length === 0 ? <EmptyArt art="empty-journal">{t.party.empty}</EmptyArt> : <p className="text-sm text-fg-muted">{t.party.noMatches}</p>
+              entries.length === 0 ? (
+                !editing && (
+                  <EmptyArt
+                    size="stage"
+                    art="empty-journal"
+                    title={t.party.emptyPage.title}
+                    action={
+                      <Button variant="primary" icon="pencil" onClick={() => setEditing({ kind: 'party', entry: null })}>
+                        {t.party.emptyPage.action}
+                      </Button>
+                    }
+                  >
+                    {t.party.emptyPage.text}
+                  </EmptyArt>
+                )
+              ) : <p className="text-sm text-fg-muted">{t.party.noMatches}</p>
             ) : (
               <ul className="space-y-4">
                 {filteredEntries.map((entry, index) => [
@@ -606,17 +623,34 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
         {tab === 'private' && (
           <>
             <Alert tone="info">{t.private.notice}</Alert>
-            <div className="flex flex-wrap items-end gap-3">
-              <SearchField label={t.search.label} value={query} onChange={setQuery} placeholder={t.search.placeholder} clearLabel={t.search.clear} hideLabel className="min-w-0 flex-1" />
-              {!editing && (
-                <Button variant="primary" icon="plus" onClick={() => setEditing({ kind: 'private', entry: null })}>
-                  {t.newPrivate}
-                </Button>
-              )}
-            </div>
+            {privateEntries.length > 0 && (
+              <div className="flex flex-wrap items-end gap-3">
+                <SearchField label={t.search.label} value={query} onChange={setQuery} placeholder={t.search.placeholder} clearLabel={t.search.clear} hideLabel className="min-w-0 flex-1" />
+                {!editing && (
+                  <Button variant="primary" icon="plus" onClick={() => setEditing({ kind: 'private', entry: null })}>
+                    {t.newPrivate}
+                  </Button>
+                )}
+              </div>
+            )}
             {editing?.kind === 'private' && !editing.entry && form}
             {filteredPrivate.length === 0 ? (
-              privateEntries.length === 0 ? <EmptyArt art="empty-journal">{t.private.empty}</EmptyArt> : <p className="text-sm text-fg-muted">{t.party.noMatches}</p>
+              privateEntries.length === 0 ? (
+                !editing && (
+                  <EmptyArt
+                    size="stage"
+                    art="empty-journal"
+                    title={t.private.emptyPage.title}
+                    action={
+                      <Button variant="primary" icon="pencil" onClick={() => setEditing({ kind: 'private', entry: null })}>
+                        {t.private.emptyPage.action}
+                      </Button>
+                    }
+                  >
+                    {t.private.emptyPage.text}
+                  </EmptyArt>
+                )
+              ) : <p className="text-sm text-fg-muted">{t.party.noMatches}</p>
             ) : (
               <ul className="space-y-4">
                 {filteredPrivate.map((entry, index) => [
@@ -668,7 +702,9 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
       <section {...tabPanelProps('journal', 'sessions', tab === 'sessions')} className="space-y-4">
         {tab === 'sessions' &&
           (sessions.length === 0 ? (
-            <EmptyArt art="empty-journal">{t.sessions.empty}</EmptyArt>
+            <EmptyArt size="stage" art="empty-journal" title={t.sessions.emptyPage.title}>
+              {t.sessions.emptyPage.text}
+            </EmptyArt>
           ) : (
             <ol className="space-y-4">
               {sessions.map((session) => {

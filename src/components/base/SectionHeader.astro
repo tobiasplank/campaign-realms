@@ -32,7 +32,7 @@ const tagSize = tagName === 'h2' ? 'h3' : tagName === 'h3' ? 'h4' : 'h5';
     {subtitle && <p class="text-xs text-fg-muted font-sans">{subtitle}</p>}
   </div>
   {Astro.slots.has('actions') && (
-    <div class="flex items-center gap-3 self-end sm:self-auto">
+    <div class="flex flex-wrap items-center justify-end gap-3 self-end sm:self-auto">
       <slot name="actions" />
     </div>
   )}

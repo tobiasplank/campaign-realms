@@ -522,7 +522,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
           </div>
         )}
         {equipment && (
-          <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card space-y-4 lg:only:col-span-2">
+          <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card space-y-4 lg:only:col-span-2" data-drawing="2">
             <h3 className="font-serif text-lg font-bold text-heading">{dictionary.characters.needs.heading}</h3>
             <NeedsBars
               food={equipment.sustenance?.food ?? 0}
@@ -544,7 +544,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
 
       {/* Equipment and items: beside each other where the tab is wide enough, so items can be dragged onto the slots without scrolling */}
       <div className="realm-inventory-main">
-      <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card realm-inventory-equipment space-y-4">
+      <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card realm-inventory-equipment space-y-4" data-drawing="3">
         <h3 className="font-serif text-lg font-bold text-heading">{t.equipment}</h3>
         {equipment && (
           <PaperDoll
@@ -682,7 +682,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
       </div>
 
       {equipment && (
-        <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card">
+        <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card" data-drawing="2">
           <PacksPanel
             containers={containers}
             packs={packs}

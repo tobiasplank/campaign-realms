@@ -9,7 +9,7 @@ import { createSupabaseServerClient, createSupabaseServiceClient } from '../../.
 import { resolveLocale } from '../../../i18n';
 import { canBringCharacters, canManageCampaign, isCampaignDm } from '../../../lib/rbac';
 import CampaignBanner from '../../../components/campaign/workspace/CampaignBanner.astro';
-import { fallbackBanner } from '../../../lib/art';
+import { campaignBanner } from '../../../lib/art';
 import CampaignKeyStatus from '../../../components/campaign/workspace/CampaignKeyStatus';
 import CampaignStreams from '../../../components/campaign/streams/CampaignStreams';
 import CampaignCharacters from '../../../components/campaign/workspace/CampaignCharacters';
@@ -121,7 +121,7 @@ const [{ own: ownCharacters, ownApprovals, others: otherCharacters }, { members,
       description={campaign.description}
       imageUrl={campaign.thumbnail_url ? toAssetProxyUrl(campaign.thumbnail_url) : null}
       crop={parseImageCrops(campaign.thumbnail_crops, CAMPAIGN_IMAGE_USES).banner}
-      fallback={campaign.thumbnail_url ? null : fallbackBanner(campaign.public_id)}
+      fallback={campaign.thumbnail_url ? null : campaignBanner(campaign.fallback_banner)}
       isDm={isDm}
       campaignId={campaignId}
       runningSession={runningSession ?? null}

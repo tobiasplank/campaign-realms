@@ -1,7 +1,9 @@
 // @ts-check
 /**
  * Generates src/styles/frames.generated.css: the ornaments of the frame sets
- * (plan 20261219, phase 5) for the three frame levels and the initial.
+ * (plan 20261219, phase 5) for large areas and the initial, and the small
+ * frames of cards and lists with their pictures in src/styles/frames/
+ * (plan 20261221_plan_next_stage/02_interface_polish.md, phase 2.1).
  *
  * Every ornament is an SVG used as a CSS mask, so its color comes from the
  * theme tokens and a frame set switches without new markup:
@@ -9,14 +11,17 @@
  *   - `::after` the second layer (leaves and crystals in the accent color,
  *     the discs under the runic circles in the surface color).
  * Modules only set the level (`realm-frame realm-frame--hero|standard|list`,
- * `realm-initial`); the set comes from `data-frame` on <html>.
+ * `realm-initial`). Heroes and initials take the set from `data-frame` on
+ * <html>, cards and lists the drawing from `data-small-frame`; neighbouring
+ * cards name another version of it with `data-drawing="2"` or `"3"`.
  * The vines are drawn from fixed seeds, so they look the same on every build.
  *
  * Usage: pnpm frames
  */
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PAD, smallFrames } from './frames/drawings.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -139,7 +144,7 @@ function vines(corners) {
 
 /** Gold hero: scrolls reaching out over the corner (96 x 96, card corner at 24 24) */
 const OUTWARD = `<path d="M96 24H38C30 24 24 30 24 38V96" stroke-width="1.6"/><path d="M90 30H40C35 30 30 35 30 40V90" stroke-width=".8" stroke="rgba(0,0,0,.5)"/><path d="M44 24C44 12 34 5 24 7 16 9 15 19 22 20c5 1 7-4 3-6" stroke-width="1.5"/><path d="M24 44C12 44 5 34 7 24 9 16 19 15 20 22c1 5-4 7-6 3" stroke-width="1.5"/><path d="M14 14 5 5" stroke-width="1.3"/><path d="M5 5 1.5 6.5 3 3 6.5 1.5Z" fill="#000"/><path d="M58 24c4-5 10-5 13 0M24 58c-5 4-5 10 0 13" stroke-width="1.1" stroke="rgba(0,0,0,.8)"/><circle cx="38" cy="38" r="2" fill="#000" stroke="none"/>`;
-/** Gold standard: a double line with a dot and two notches in the corner (64 x 64) */
+/** Gold on phones: a double line with a dot and two notches in the corner (64 x 64) */
 const FILIGREE = `<path d="M1.5 63V14C1.5 7 7 1.5 14 1.5H63" stroke-width="1.6"/><path d="M7.5 56V18C7.5 12 12 7.5 18 7.5H56" stroke-width=".8" stroke="rgba(0,0,0,.55)"/><circle cx="14" cy="14" r="2.3" fill="#000" stroke="none"/><path d="M44 1.5c2 3.5 6 3.5 8 0M1.5 44c3.5 2 3.5 6 0 8" stroke-width="1.1"/>`;
 
 /** @param {number} x @param {number} y @param {number} s */
@@ -153,8 +158,6 @@ const MOON = `<path d="M4 15H50M90 15H136" stroke-width=".8" stroke="rgba(0,0,0,
 const CRYSTAL = `<g transform="translate(24 24)"><path d="M0 46V8L8 0H46" stroke-width="1.5"/><g fill="rgba(0,0,0,.18)" stroke-width="1"><path d="M4 4-16-16-19-9-6 7Z"/><path d="M4 4-16-16-9-19 7-6Z"/><path d="M2 12-14 2-17 7-2 16Z"/><path d="M12 2 2-14 7-17 16-2Z"/><path d="M-3 22-14 16-14 21-4 26Z"/></g><path d="M4 4-16-16M2 12-14 2M12 2 2-14" stroke-width=".6" stroke="rgba(0,0,0,.6)"/></g>`;
 /** Kristall hero crest (80 x 34) */
 const CRYSTAL_TOP = `<g fill="rgba(0,0,0,.2)" stroke-width="1"><path d="M40 0 47 12 40 30 33 12Z"/><path d="M28 10 32 18 28 30 24 18Z"/><path d="M52 10 56 18 52 30 48 18Z"/></g><path d="M40 0V30M33 12H47" stroke-width=".6" stroke="rgba(0,0,0,.6)"/>`;
-/** Small crystal as a list marker (12 x 16) */
-const CRYSTAL_MARK = `<path d="M6 1 10 5 6 15 2 5Z" fill="rgba(0,0,0,.35)" stroke-width="1"/><path d="M2 5H10" stroke-width=".6"/>`;
 
 /** Zirkel: runic circle (52 x 52, centre on the card corner) and its disc */
 const SIGIL = `<g transform="translate(26 26)"><circle r="15" stroke-width="1.3"/><circle r="11" stroke-width=".7" stroke="rgba(0,0,0,.6)"/>${Array.from({ length: 12 }, (_, i) => `<path transform="rotate(${i * 30})" d="M0-15V-${i % 3 ? 17.5 : 21}" stroke-width="${i % 3 ? 0.8 : 1.2}"/>`).join('')}<path d="M0-7 6 4H-6Z" stroke-width=".9"/><circle r="1.6" fill="#000" stroke="none"/></g>`;
@@ -172,7 +175,8 @@ const corners = (body, size, corners, inset = 0) =>
   corners.map((c) => layer(url(doc(size, size, mirror(c, size, size, body))), inset ? POSITION[c].replace(/(left|right)/, `$1 ${inset}px`).replace(/(top|bottom)/, `$1 ${inset}px`) : POSITION[c], `${size}px ${size}px`));
 
 // -----------------------------------------------------------------------------
-// Frame sets: per level the ornament layers and the shape of the surface
+// Frame sets of large areas: the ornament layers and the shape of the surface,
+// on phones a smaller one
 // -----------------------------------------------------------------------------
 
 const SURFACE = 'var(--color-surface)';
@@ -246,26 +250,23 @@ const ranken = (() => {
     br: { a: 220, b: 200, seed: 42, leaves: 12, curls: 3, out: 12 },
     bl: { a: 110, b: 50, seed: 3, leaves: 4, curls: 1 },
   });
-  const standard = vines({
+  const phone = vines({
     tl: { a: 150, b: 70, seed: 11, leaves: 7, curls: 2, out: 6, scale: 0.8 },
     br: { a: 90, b: 100, seed: 5, leaves: 6, curls: 1, out: 6, scale: 0.8 },
     tr: { a: 40, b: 36, seed: 8, leaves: 2, curls: 1, scale: 0.7 },
   });
-  const list = vines({ tl: { a: 50, b: 190, seed: 19, leaves: 8, curls: 2, out: 4, scale: 0.75 } });
   /** @type {(v: { gold: string[]; accent: string[] }, border: string) => Level} */
   const level = (v, border) => ({ out: VINE_PAD, gold: v.gold, second: v.accent, secondColor: 'var(--color-accent)', border, radius: '0.9rem', background: TEXTURED, shadow: VIGNETTE });
   return {
     hero: level(hero, '1px solid color-mix(in srgb, var(--color-gold) 30%, transparent)'),
-    standard: level(standard, '1px solid var(--color-line)'),
-    list: level(list, '1px solid var(--color-line)'),
+    phone: level(phone, '1px solid var(--color-line)'),
   };
 })();
 
 const gold = {
   hero: { out: 25, gold: corners(OUTWARD, 96, ['tl', 'tr', 'bl', 'br']), second: [], secondColor: SURFACE, border: '1px solid color-mix(in srgb, var(--color-gold) 35%, transparent)', radius: '0.5rem', background: TEXTURED, shadow: VIGNETTE },
   // Filigree inside the corners: the layer starts 4px inside the surface
-  standard: { out: -4, gold: corners(FILIGREE, 30, ['tl', 'tr', 'bl', 'br']), second: [], secondColor: SURFACE, border: '1px solid var(--realm-border-gold)', radius: '0.75rem', background: TEXTURED, shadow: VIGNETTE },
-  list: { out: 0, gold: [layer('linear-gradient(180deg, transparent, #000 20%, #000 80%, transparent)', 'left center', '2px 100%')], second: [], secondColor: SURFACE, border: '1px solid var(--color-line)', radius: '0.75rem', background: TEXTURED, shadow: VIGNETTE },
+  phone: { out: -4, gold: corners(FILIGREE, 30, ['tl', 'tr', 'bl', 'br']), second: [], secondColor: SURFACE, border: '1px solid var(--realm-border-gold)', radius: '0.75rem', background: TEXTURED, shadow: VIGNETTE },
 };
 
 const spiegel = (() => {
@@ -285,8 +286,7 @@ const spiegel = (() => {
   };
   return {
     hero: level(22, true),
-    standard: level(12, false),
-    list: { out: 9, gold: corners(`<g transform="translate(9 9)">${STAR(0, 0, 1.1)}</g>`, 18, ['tl']), second: [], secondColor: SURFACE, border: '1px solid var(--color-line)', radius: '0.75rem', background: TEXTURED, shadow: VIGNETTE },
+    phone: level(12, false),
   };
 })();
 
@@ -307,8 +307,7 @@ const kristall = (() => {
   };
   return {
     hero: level(16, 90, true),
-    standard: level(10, 44, false),
-    list: { out: 6, gold: [], second: [layer(url(doc(12, 16, CRYSTAL_MARK)), 'left top', '12px 16px')], secondColor: crystalColor, border: '1px solid var(--color-line)', radius: '0.75rem', background: TEXTURED, shadow: VIGNETTE },
+    phone: level(10, 44, false),
   };
 })();
 
@@ -333,12 +332,11 @@ const zirkel = (() => {
   };
   return {
     hero: level(52, ['tl', 'tr', 'bl', 'br'], true),
-    standard: level(32, ['tl', 'br'], false),
-    list: { out: 9, gold: corners(SIGIL, 18 * 2, ['tl']).map((l) => l.replace('36px 36px', '22px 22px')), second: [], secondColor: SURFACE, border: '1px solid var(--color-line)', radius: '0.75rem', background: TEXTURED, shadow: VIGNETTE },
+    phone: level(32, ['tl', 'br'], false),
   };
 })();
 
-/** @type {Record<string, Record<'hero'|'standard'|'list', Level>>} */
+/** @type {Record<string, Record<'hero'|'phone', Level>>} */
 const SETS = { ranken, gold, spiegel, kristall, zirkel };
 
 // -----------------------------------------------------------------------------
@@ -433,33 +431,67 @@ const LIST_RULES = {
   zirkel: 'linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-gold) 35%, transparent), transparent) top / 100% 1px no-repeat',
 };
 
+// -----------------------------------------------------------------------------
+// Small frames: one picture per ornament and layer, loaded only when it shows
+// -----------------------------------------------------------------------------
+
+const PICTURES = resolve(root, 'src/styles/frames');
+/** Cards and lists (`:root` outweighs the scoped styles of Card.astro) */
+const SMALL = ':root .realm-frame:is(.realm-frame--standard, .realm-frame--list)';
+
+/**
+ * The drawings as custom properties, so a preview inside the page
+ * (`data-small-preview`, appearance settings) sets them for itself.
+ */
+function smallCss() {
+  rmSync(PICTURES, { recursive: true, force: true });
+  mkdirSync(PICTURES, { recursive: true });
+  let out = '';
+  for (const { id, versions } of smallFrames()) {
+    out += `:root[data-small-frame="${id}"],\n[data-small-preview="${id}"] {\n`;
+    versions.forEach((layers, index) => {
+      for (const name of /** @type {const} */ (['gold', 'accent'])) {
+        const parts = layers[name].map(({ corner, w, h, svg }) => {
+          const file = `${id}-${index + 1}-${name}-${corner}.svg`;
+          writeFileSync(resolve(PICTURES, file), svg);
+          return layer(`url("./frames/${file}")`, POSITION[/** @type {keyof typeof POSITION} */ (corner)], `${w}px ${h}px`);
+        });
+        out += `  --realm-small-${name}-${index + 1}: ${parts.length ? parts.join(', ') : 'var(--realm-small-none)'};\n`;
+      }
+    });
+    out += '}\n\n';
+  }
+  return out;
+}
+
 let css = `/* AUTO-GENERATED by scripts/generate-frames.mjs. Do not edit by hand; run "pnpm frames". */
-/* Frame levels (realm-frame--hero/standard/list) and the initial (realm-initial)
-   per frame set (data-frame on <html>). Small screens use the standard
-   ornaments for heroes. "schlicht" keeps the plain island. */
+/* Large areas (realm-frame--hero) and the initial (realm-initial) per frame
+   set (data-frame on <html>); small screens use smaller ornaments. "schlicht"
+   keeps the plain island. Cards and lists (realm-frame--standard/list) carry a
+   drawing of their own (data-small-frame), "plain" none. */
 
 .realm-frame {
   position: relative;
   isolation: isolate;
 }
 
-:root:not([data-frame="schlicht"]) .realm-frame::before,
-:root:not([data-frame="schlicht"]) .realm-frame::after,
-${PREVIEW}:not([data-frame-preview="schlicht"]) .realm-frame::before,
-${PREVIEW}:not([data-frame-preview="schlicht"]) .realm-frame::after {
+:root:not([data-frame="schlicht"]) .realm-frame--hero::before,
+:root:not([data-frame="schlicht"]) .realm-frame--hero::after,
+${PREVIEW}:not([data-frame-preview="schlicht"]) .realm-frame--hero::before,
+${PREVIEW}:not([data-frame-preview="schlicht"]) .realm-frame--hero::after,
+${SMALL}::before,
+${SMALL}::after {
   content: "";
   position: absolute;
   pointer-events: none;
 }
 
-:root:not([data-frame="schlicht"]) .realm-frame::before,
-${PREVIEW}:not([data-frame-preview="schlicht"]) .realm-frame::before {
+.realm-frame::before {
   z-index: 2;
   background-color: ${GOLD};
 }
 
-:root:not([data-frame="schlicht"]) .realm-frame::after,
-${PREVIEW}:not([data-frame-preview="schlicht"]) .realm-frame::after {
+.realm-frame::after {
   z-index: 1;
 }
 
@@ -472,8 +504,8 @@ ${PREVIEW}:not([data-frame-preview="schlicht"]) .realm-frame::after {
 }
 
 /* The plain set: an opaque island with a quiet border */
-:root[data-frame="schlicht"] .realm-frame,
-${PREVIEW}[data-frame-preview="schlicht"] .realm-frame {
+:root[data-frame="schlicht"] .realm-frame--hero,
+${PREVIEW}[data-frame-preview="schlicht"] .realm-frame--hero {
   --realm-frame-inset: 0px;
   border: 1px solid var(--color-line);
   border-radius: 0.75rem;
@@ -485,22 +517,58 @@ ${PREVIEW}[data-frame-preview="schlicht"] .realm-frame {
   border-radius: 0.75rem 0.75rem 0 0;
 }
 
-${PREVIEW}[data-frame-preview="schlicht"] .realm-frame::before,
-${PREVIEW}[data-frame-preview="schlicht"] .realm-frame::after {
+${PREVIEW}[data-frame-preview="schlicht"] .realm-frame--hero::before,
+${PREVIEW}[data-frame-preview="schlicht"] .realm-frame--hero::after {
   content: none;
 }
 
 `;
 
 for (const [set, levels] of Object.entries(SETS)) {
-  // The active set, and previews of a set (settings) whatever the active one is
-  const sel = (/** @type {string} */ level) => [`:root[data-frame="${set}"] .realm-frame--${level}`, `${PREVIEW}[data-frame-preview="${set}"] .realm-frame--${level}`];
   css += `/* ---- ${set} ---- */\n`;
-  css += levelCss([...sel('standard'), ...sel('hero')], levels.standard);
-  css += `@media (min-width: 640px) {\n${levelCss(sel('hero'), levels.hero).replace(/^/gm, '  ').replace(/^ +$/gm, '')}}\n`;
-  css += levelCss(sel('list'), levels.list);
+  // Previews of a set (settings) show the smaller ornaments, whatever the active set is
+  css += levelCss([`:root[data-frame="${set}"] .realm-frame--hero`, `${PREVIEW}[data-frame-preview="${set}"] .realm-frame--hero`], levels.phone);
+  css += `@media (min-width: 640px) {\n${levelCss([`:root[data-frame="${set}"] .realm-frame--hero`], levels.hero).replace(/^/gm, '  ').replace(/^ +$/gm, '')}}\n`;
   css += `:root[data-frame="${set}"] .realm-list-rule > * + * {\n  background: ${LIST_RULES[/** @type {keyof typeof LIST_RULES} */ (set)]};\n}\n\n`;
 }
+
+css += `/* ---- Small frames: a quiet line, the drawing on one large and one small corner ---- */
+:root,
+[data-small-preview] {
+  --realm-small-none: ${NONE};
+  --realm-small-line: color-mix(in srgb, var(--color-gold) 30%, var(--color-line));
+  --realm-small-shadow: ${VIGNETTE};
+  --realm-small-inset: 8px;
+}
+
+:root[data-small-frame="plain"],
+[data-small-preview="plain"] {
+  --realm-small-line: var(--color-line);
+  --realm-small-shadow: none;
+  --realm-small-inset: 0px;
+${[1, 2, 3].map((version) => `  --realm-small-gold-${version}: var(--realm-small-none);\n  --realm-small-accent-${version}: var(--realm-small-none);`).join('\n')}
+}
+
+${SMALL} {
+  --realm-frame-inset: var(--realm-small-inset);
+  border: 1px solid var(--realm-small-line);
+  border-radius: 0.75rem;
+  background: ${SURFACE};
+  box-shadow: var(--realm-small-shadow);
+}
+
+${SMALL}::before,
+${SMALL}::after {
+  inset: ${-PAD - 1}px;
+}
+
+${SMALL}::after {
+  background-color: var(--color-accent);
+}
+
+${[1, 2, 3].map((version) => `${SMALL}${version > 1 ? `[data-drawing="${version}"]` : ''}::before {\n  mask: var(--realm-small-gold-${version}, var(--realm-small-none));\n}\n${SMALL}${version > 1 ? `[data-drawing="${version}"]` : ''}::after {\n  mask: var(--realm-small-accent-${version}, var(--realm-small-none));\n}`).join('\n')}
+
+${smallCss()}`;
 
 css += `/* ---- Initial: first letter in the title face, in a frame corner ---- */
 .realm-initial {

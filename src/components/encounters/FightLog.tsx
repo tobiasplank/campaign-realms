@@ -4,12 +4,13 @@
  * name, the targets' pictures, and per target the d20s with natural die and
  * modifier, the Armor Class or save DC used where the reader may know it,
  * the verdict and the damage once rolled. A result a DM role changed shows
- * as a marked second line. Entries are grouped by round and turn, newest
+ * as a marked second line. Entries are grouped by round (divider) and turn, newest
  * first; filters: all, mine, damage and healing, open. DM roles decide or
  * correct results here.
  */
 import { useMemo, useState } from 'react';
 import Icon from '../base/Icon';
+import OrnamentRule from '../base/OrnamentRule';
 import type { TranslationDictionary } from '../../i18n/en';
 import { naturalOf, type AttackOutcome } from '../../lib/encounters/events';
 import { fightLog, LOG_FILTERS, logActions, type LogAction, type LogFilter } from '../../lib/encounters/fightLog';
@@ -75,12 +76,16 @@ export default function FightLog({ dictionary, state, isDm, busy, onResolve, min
         </div>
       )}
       <ol className="space-y-3">
-        {turns.map((turn) => (
+        {turns.map((turn, index) => (
           <li key={turn.seq} className="space-y-1.5">
-            <h3 className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-fg-muted">
-              {turn.pid && avatar(turn.pid)}
-              {turn.pid ? formatMessage(texts.turn, { round: turn.round, name: name(turn.pid) }) : texts.beforeTurns}
-            </h3>
+            {/* One divider per round (plan 20261221/02, 2.3), the turns below carry the name alone */}
+            {!turn.pid ? <OrnamentRule label={texts.beforeTurns} /> : turns[index - 1]?.round !== turn.round && <OrnamentRule label={formatMessage(dictionary.cockpitChat.encounter.roundDivider, { round: turn.round })} />}
+            {turn.pid && (
+              <h3 className="flex items-center gap-1.5 text-xs font-semibold text-fg-secondary">
+                {avatar(turn.pid)}
+                {name(turn.pid)}
+              </h3>
+            )}
             <ol className="space-y-1.5">
               {turn.actions.map((action) => {
                 const targets = targetsOf(action);

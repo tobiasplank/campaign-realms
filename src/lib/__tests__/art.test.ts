@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ART_CATALOG as SOURCE, ART_ORIGINS, ART_WORDS } from '../art/catalog.mjs';
-import { ART_CATALOG, AUTH_SCENES, BANNER_PRESETS, artFor, artSrcSet, artUrl, bannerPresetOf, entryArt, fallbackBanner, isArtId, artThumbUrl, portraitArt, speciesPortraits } from '../art';
+import { ART_CATALOG, AUTH_SCENES, BANNER_PRESETS, artFor, artSrcSet, artUrl, bannerPresetOf, campaignBanner, entryArt, isArtId, artThumbUrl, portraitArt, speciesPortraits } from '../art';
 
 describe('default artwork', () => {
   it('names every slot once, in English words', () => {
@@ -37,14 +37,12 @@ describe('default artwork', () => {
     expect(bannerPresetOf(null)).toBeNull();
   });
 
-  it('gives a campaign without a cover the same painted banner every time', () => {
-    const banner = fallbackBanner('y73hj5bsbn');
-    expect(banner).toBe(fallbackBanner('y73hj5bsbn'));
-    if (BANNER_PRESETS.length > 0) {
-      expect(BANNER_PRESETS).toContain(banner);
-      const seen = new Set(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map((seed) => fallbackBanner(seed)));
-      expect(seen.size).toBeGreaterThan(1);
-    } else expect(banner).toBeNull();
+  it('takes only painted banners from the stored fallback of a campaign', () => {
+    for (const preset of BANNER_PRESETS) expect(campaignBanner(preset)).toBe(preset);
+    expect(campaignBanner('banner-volcano')).toBeNull();
+    expect(campaignBanner('empty-invite')).toBeNull();
+    expect(campaignBanner('')).toBeNull();
+    expect(campaignBanner(null)).toBeNull();
   });
 
   it('lists every width of a painted picture, versioned, and nothing for an empty slot', () => {

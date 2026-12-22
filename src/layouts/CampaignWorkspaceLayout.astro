@@ -9,6 +9,10 @@ import { type Locale } from '../i18n';
 import DmRibbon from '../components/campaign/workspace/DmRibbon.astro';
 import DmWidgetSidebar from '../components/campaign/workspace/DmWidgetSidebar.astro';
 import CampaignInviteModal from '../components/campaign/invites/CampaignInviteModal';
+import type { InviteCoverData } from '../components/campaign/invites/InviteCover';
+import { campaignBanner } from '../lib/art';
+import { toAssetProxyUrl } from '../lib/assets';
+import { CAMPAIGN_IMAGE_USES, parseImageCrops } from '../lib/images/crop';
 import SessionTimer from '../components/campaign/workspace/SessionTimer';
 import QuestAutomat from '../components/quests/QuestAutomat';
 import ShopAutomat from '../components/shops/ShopAutomat';
@@ -80,14 +84,23 @@ const playersAttention = playersHref && campaign.id && isCampaignDm(userRole) ? 
 let runningSession: RunningSession | null = null;
 // The campaign's unit system for every measure on its pages
 let units: UnitSystem | undefined;
+// What guests see on the invite, for the preview in the invite dialog
+let inviteCover: InviteCoverData = { src: null, crop: null, banner: null };
 if (campaign.id) {
   const db = createSupabaseServerClient(Astro);
   const [{ data }, { data: settings }] = await Promise.all([
     db.from('campaign_sessions').select('id, started_at, planned_end_at').eq('campaign_id', campaign.id).is('ended_at', null).maybeSingle(),
-    db.from('campaigns').select('module_settings').eq('id', campaign.id).maybeSingle(),
+    db.from('campaigns').select('title, thumbnail_url, thumbnail_crops, fallback_banner, module_settings').eq('id', campaign.id).maybeSingle(),
   ]);
   if (data) runningSession = { id: data.id, startedAt: data.started_at, plannedEndAt: data.planned_end_at };
   units = campaignUnitSystem(settings?.module_settings);
+  if (settings) {
+    inviteCover = {
+      src: toAssetProxyUrl(settings.thumbnail_url),
+      crop: parseImageCrops(settings.thumbnail_crops, CAMPAIGN_IMAGE_USES).card ?? null,
+      banner: campaignBanner(settings.fallback_banner),
+    };
+  }
 }
 ---
 
@@ -178,7 +191,7 @@ if (campaign.id) {
     <!-- Account Settings Modal for Profile Dropdown -->
     {user && <SettingsModal user={user} />}
 
-    {canInvite && <CampaignInviteModal client:load campaignId={campaign.id!} lang={locale} />}
+    {canInvite && <CampaignInviteModal client:load campaignId={campaign.id!} lang={locale} title={campaignTitle} cover={inviteCover} />}
 
     <!-- Presence: being on any campaign page counts as online for "since your last visit" -->
     {campaign.id && user && <span hidden data-campaign-presence={campaign.id} />}

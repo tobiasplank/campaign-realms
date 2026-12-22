@@ -113,9 +113,9 @@ export default function AssistantConsent({ lang, userId, campaignId, members }: 
   const others = status.missing.filter((id) => id !== userId);
 
   return (
-    <section className="mb-6 flex flex-wrap items-start gap-3 rounded-lg border border-line bg-surface p-4" aria-labelledby="assistant-consent">
+    <section className="realm-frame realm-frame--standard mb-6 flex flex-wrap items-start gap-3 p-5" data-drawing="2" aria-labelledby="assistant-consent">
       <Icon name="info" className="mt-0.5 text-accent" />
-      <div className="min-w-0 flex-1 space-y-1">
+      <div className="min-w-0 grow basis-60 space-y-1">
         <h2 id="assistant-consent" className="font-serif text-base font-semibold text-heading">
           {labels.title}
         </h2>

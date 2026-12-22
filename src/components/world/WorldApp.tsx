@@ -230,6 +230,9 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
   );
   const renderTree = (nodes: WorldTreeNode[], depth: number): ReactElement[] => nodes.flatMap((entry) => [row(entry.node, entry.node.payload.title, depth), ...renderTree(entry.children, depth + 1)]);
 
+  /** Nothing entered yet and no form open: the register is one stage */
+  const emptyWorld = !!graph && graph.nodes.length === 0 && !editing;
+
   const filters: { value: WorldKind; label: string }[] = [
     { value: 'any', label: t.filterAll },
     { value: 'place', label: t.filterPlaces },
@@ -262,6 +265,31 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
         </section>
       )}
       <section {...tabPanelProps('world', 'register', tab === 'register')} className="space-y-4">
+      {emptyWorld && (
+        <EmptyArt
+          size="stage"
+          art="empty-world"
+          title={props.isDm ? t.emptyPage.title : t.emptyPage.playerTitle}
+          action={
+            props.isDm && (
+              <>
+                <Button variant="primary" icon="plus" onClick={() => setEditing({ mode: 'new', parentId: null })} disabled={!keys}>
+                  {t.emptyPage.action}
+                </Button>
+                {importPlan.length > 0 && (
+                  <Button variant="secondary" icon="link" busy={importing} onClick={() => void runImport()} title={t.importHint}>
+                    {formatMessage(t.importCodex, { count: importPlan.length })}
+                  </Button>
+                )}
+              </>
+            )
+          }
+        >
+          {props.isDm ? t.emptyPage.text : t.emptyPage.playerText}
+        </EmptyArt>
+      )}
+      {!emptyWorld && (
+      <>
       {props.isDm && (
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="primary" icon="plus" onClick={() => setEditing({ mode: 'new', parentId: null })} disabled={!keys}>
@@ -280,8 +308,6 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
           <SearchField label={dictionary.world.search} value={query} onChange={setQuery} placeholder={dictionary.world.search} clearLabel={dictionary.world.clearSearch} hideLabel />
           {!graph ? (
             <p className="text-xs text-fg-muted">{dictionary.world.loading}</p>
-          ) : graph.nodes.length === 0 ? (
-            <EmptyArt art="empty-world">{props.isDm ? t.emptyDm : t.empty}</EmptyArt>
           ) : (
             <ul className="max-h-[70dvh] overflow-y-auto">
               {query.trim() ? results.map((item) => row(item, item.payload.title, 0)) : renderTree(tree, 0)}
@@ -363,6 +389,8 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
           )}
         </section>
       </div>
+      </>
+      )}
       </section>
     </div>
   );

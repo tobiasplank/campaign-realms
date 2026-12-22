@@ -12,6 +12,7 @@ import EmptyArt from '../../base/EmptyArt';
 import Icon from '../../base/Icon';
 import SegmentedControl from '../../base/SegmentedControl';
 import { getTranslations } from '../../../i18n';
+import InviteCover, { type InviteCoverData } from './InviteCover';
 import {
   DEFAULT_INVITE_EXPIRY_DAYS,
   INVITE_EXPIRY_DAYS,
@@ -54,9 +55,12 @@ type MaxUses = (typeof INVITE_MAX_USES)[number];
 interface Props {
   campaignId: string;
   lang?: 'de' | 'en';
+  /** Title and cover as guests see them on the invite */
+  title: string;
+  cover: InviteCoverData;
 }
 
-export default function CampaignInviteModal({ campaignId, lang = 'en' }: Props) {
+export default function CampaignInviteModal({ campaignId, lang = 'en', title, cover }: Props) {
   const i18n = getTranslations(lang);
   const t = i18n.invites.manage;
   const apiBase = `/api/campaigns/${campaignId}/invites`;
@@ -150,6 +154,19 @@ export default function CampaignInviteModal({ campaignId, lang = 'en' }: Props) 
     <Dialog open={isOpen} frame title={t.title} description={t.subtitle} onClose={() => setIsOpen(false)} closeLabel={t.close}>
         <div className="space-y-5">
           {error && <Alert tone="danger">{error}</Alert>}
+
+          <figure className="flex flex-col gap-1.5">
+            <figcaption className="text-xs font-semibold uppercase tracking-wider text-fg-secondary">{t.previewLabel}</figcaption>
+            <div className="flex items-stretch overflow-hidden rounded-xl border border-line bg-surface">
+              <div className="relative aspect-[16/9] w-36 shrink-0 self-center overflow-hidden bg-surface-sunken sm:w-44">
+                <InviteCover {...cover} alt="" sizes="11rem" />
+              </div>
+              <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 px-4 py-2">
+                <p className="text-2xs font-semibold uppercase tracking-wider text-accent">{i18n.invites.join.invitedTitle}</p>
+                <p className="line-clamp-2 break-words font-serif font-bold text-heading">{title}</p>
+              </div>
+            </div>
+          </figure>
 
           <div className="space-y-4">
             {[

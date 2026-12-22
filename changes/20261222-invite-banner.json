@@ -1,0 +1,8 @@
+{
+  "parts": {
+    "players": "minor",
+    "dashboard": "patch"
+  },
+  "summary": "See the campaign's own picture on the invite, and preview in the invite dialog what guests see",
+  "note": "20261222-invite-banner"
+}

@@ -24,11 +24,11 @@ interface CampaignStreamsProps {
   encounters: boolean;
 }
 
-function StreamCard({ title, icon, tab, seeAll, seeAllLabel, empty, children }: { title: string; icon: IconName; tab: CockpitTab; seeAll: string; seeAllLabel: string; empty: string | null; children: ReactNode }) {
+function StreamCard({ title, drawing, icon, tab, seeAll, seeAllLabel, empty, children }: { title: string; /** Version of the small frame's drawing, so neighbours differ */ drawing: 1 | 2 | 3; icon: IconName; tab: CockpitTab; seeAll: string; seeAllLabel: string; empty: string | null; children: ReactNode }) {
   const id = `stream-${tab}`;
   return (
-    <section className="realm-stream-card flex h-80 min-w-0 flex-col rounded-xl border border-line realm-surface" aria-labelledby={id}>
-      <header className="flex items-center justify-between gap-2 border-b border-line-subtle px-4 py-2.5">
+    <section className="realm-stream-card realm-frame realm-frame--standard flex h-80 min-w-0 flex-col" data-drawing={drawing} aria-labelledby={id}>
+      <header className="mx-(--realm-frame-inset) mt-(--realm-frame-inset) flex items-center justify-between gap-2 border-b border-line-subtle px-3 pt-2.5 pb-2">
         <h3 id={id} className="flex min-w-0 items-center gap-2 font-serif text-sm font-bold text-heading">
           <Icon name={icon} className="shrink-0 text-accent" />
           <span className="truncate">{title}</span>
@@ -37,8 +37,9 @@ function StreamCard({ title, icon, tab, seeAll, seeAllLabel, empty, children }: 
           {seeAll}
         </button>
       </header>
+      {/* The frame's inset keeps scrolling text and the focus ring clear of the drawing at the corners */}
       {/* eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex -- it scrolls on its own, so keyboard users must be able to focus it (WCAG 2.1.1) */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-2.5" tabIndex={0} role="region" aria-labelledby={id}>{empty ? <p className="text-2xs text-fg-muted">{empty}</p> : <ol className="space-y-2">{children}</ol>}</div>
+      <div className="realm-stream-card__scroll mx-(--realm-frame-inset) mb-(--realm-frame-inset) min-h-0 flex-1 overflow-y-auto rounded-md px-3 py-2.5" tabIndex={0} role="region" aria-labelledby={id}>{empty ? <p className="text-2xs text-fg-muted">{empty}</p> : <ol className="space-y-2">{children}</ol>}</div>
     </section>
   );
 }
@@ -50,7 +51,7 @@ export default function CampaignStreams({ lang, userId, campaignId, encounters }
   const { identity, chat, rolls, encounterLines, encounterCombatants, failed } = useCampaignStreams(campaignId, userId, encounters, dictionary);
   const time = new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit' });
 
-  // Newest first; a divider opens each day (T3, plan F4)
+  // Newest first; a divider opens each day (plan F4)
   const chatNewest = [...(chat ?? [])].reverse();
   const chatDays = dayBreaks(chatNewest, (entry) => entry.createdAt, lang);
   const rollDays = dayBreaks(rolls ?? [], (roll) => roll.createdAt, lang);
@@ -71,11 +72,11 @@ export default function CampaignStreams({ lang, userId, campaignId, encounters }
         <Icon name="loader" className="animate-spin text-accent" />
       ) : (
         <div className={`grid grid-cols-1 gap-4 @3xl:grid-cols-2 ${encounters ? '@6xl:grid-cols-3' : ''}`}>
-          <StreamCard title={t.chat} icon="message-square" tab="chat" seeAll={t.seeAll} seeAllLabel={seeAll(t.chat)} empty={state(chat, c.emptyChat)}>
+          <StreamCard drawing={2} title={t.chat} icon="message-square" tab="chat" seeAll={t.seeAll} seeAllLabel={seeAll(t.chat)} empty={state(chat, c.emptyChat)}>
             {chatNewest.map((entry, index) => [
               chatDays[index] && (
                 <li key={`day-${entry.id}`}>
-                  <OrnamentRule label={chatDays[index]} className="realm-rule--day" />
+                  <OrnamentRule label={chatDays[index]} />
                 </li>
               ),
               <li key={entry.id} className="space-y-0.5">
@@ -87,11 +88,11 @@ export default function CampaignStreams({ lang, userId, campaignId, encounters }
               </li>,
             ])}
           </StreamCard>
-          <StreamCard title={t.rolls} icon="dices" tab="roll" seeAll={t.seeAll} seeAllLabel={seeAll(t.rolls)} empty={state(rolls, c.emptyRolls)}>
+          <StreamCard drawing={3} title={t.rolls} icon="dices" tab="roll" seeAll={t.seeAll} seeAllLabel={seeAll(t.rolls)} empty={state(rolls, c.emptyRolls)}>
             {(rolls ?? []).map((roll, index) => [
               rollDays[index] && (
                 <li key={`day-${roll.id}`}>
-                  <OrnamentRule label={rollDays[index]} className="realm-rule--day" />
+                  <OrnamentRule label={rollDays[index]} />
                 </li>
               ),
               <li key={roll.id}>
@@ -100,7 +101,7 @@ export default function CampaignStreams({ lang, userId, campaignId, encounters }
             ])}
           </StreamCard>
           {encounters && (
-            <StreamCard title={t.encounter} icon="swords" tab="encounter" seeAll={t.seeAll} seeAllLabel={seeAll(t.encounter)} empty={state(encounterLines, c.emptyEncounter)}>
+            <StreamCard drawing={1} title={t.encounter} icon="swords" tab="encounter" seeAll={t.seeAll} seeAllLabel={seeAll(t.encounter)} empty={state(encounterLines, c.emptyEncounter)}>
               {[...encounterLines].reverse().map((line) => (
                 <li key={line.seq}>
                   <EncounterLineItem line={line} combatants={encounterCombatants} time={time} roundLabel={c.encounter.roundDivider} />

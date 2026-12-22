@@ -331,6 +331,25 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
     );
   }
 
+  if (shops.length === 0) {
+    return (
+      <EmptyArt
+        size="stage"
+        art="empty-shops"
+        title={isDm ? t.emptyPage.title : t.emptyPage.playerTitle}
+        action={
+          isDm && (
+            <Button variant="primary" icon="plus" onClick={() => setEditing({ shop: null })}>
+              {t.emptyPage.action}
+            </Button>
+          )
+        }
+      >
+        {isDm ? t.emptyPage.text : t.emptyPage.playerText}
+      </EmptyArt>
+    );
+  }
+
   const characterName = (id: string) => context.characters.find((character) => character.id === id)?.name ?? t.unknown;
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
@@ -344,9 +363,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
           )}
         </div>
         {isDm && <p className="text-2xs text-fg-muted">{t.automatHint}</p>}
-        {shops.length === 0 ? (
-          <EmptyArt art="empty-shops">{isDm ? t.emptyDm : t.empty}</EmptyArt>
-        ) : visible.length === 0 ? (
+        {visible.length === 0 ? (
           <p className="rounded-lg border border-line-subtle bg-surface p-4 text-sm text-fg-muted">{t.noMatches}</p>
         ) : (
           <ul className="space-y-2">

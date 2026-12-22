@@ -1,0 +1,27 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "players",
+  "title": {
+    "en": "Invites show the campaign's picture",
+    "de": "Einladungen zeigen das Bild der Kampagne"
+  },
+  "points": [
+    {
+      "en": "The same picture as later in the campaign",
+      "de": "Dasselbe Bild wie später in der Kampagne"
+    },
+    {
+      "en": "Dungeon Masters see a preview in the invite dialog",
+      "de": "Die Spielleitung sieht im Einladungsdialog eine Vorschau"
+    }
+  ],
+  "image": {
+    "en": "/releases/20261222-invite-banner/invite-en.webp",
+    "de": "/releases/20261222-invite-banner/invite-de.webp"
+  },
+  "alt": {
+    "en": "Invite to a campaign with its painted picture and title",
+    "de": "Einladung in eine Kampagne mit gemaltem Bild und Titel"
+  }
+}

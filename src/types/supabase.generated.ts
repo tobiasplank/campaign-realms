@@ -1338,6 +1338,7 @@ export type Database = {
           dm_key_version: number
           dm_public_key_mlkem: string | null
           dm_public_key_x25519: string | null
+          fallback_banner: string
           id: string
           is_archived: boolean
           is_suspended: boolean
@@ -1371,6 +1372,7 @@ export type Database = {
           dm_key_version?: number
           dm_public_key_mlkem?: string | null
           dm_public_key_x25519?: string | null
+          fallback_banner?: string
           id?: string
           is_archived?: boolean
           is_suspended?: boolean
@@ -1403,6 +1405,7 @@ export type Database = {
           dm_key_version?: number
           dm_public_key_mlkem?: string | null
           dm_public_key_x25519?: string | null
+          fallback_banner?: string
           id?: string
           is_archived?: boolean
           is_suspended?: boolean
@@ -3110,6 +3113,7 @@ export type Database = {
         Args: { p_code: string }
         Returns: {
           already_member: boolean
+          campaign_fallback_banner: string
           campaign_public_id: string
           campaign_thumbnail_crops: Json
           campaign_thumbnail_url: string
