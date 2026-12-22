@@ -1,0 +1,15 @@
+{
+  "parts": {
+    "players": "none",
+    "planning": "none",
+    "dashboard": "none",
+    "logs": "none",
+    "content": "none",
+    "character-sheet": "none",
+    "inventory": "none",
+    "accounts": "none",
+    "assistant": "none"
+  },
+  "summary": "Decide every campaign right in one table",
+  "reason": "The same members may do the same things as before; only the checks moved into one place"
+}

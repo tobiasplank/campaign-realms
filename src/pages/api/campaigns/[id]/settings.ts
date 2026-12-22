@@ -7,7 +7,7 @@ import type { APIRoute } from 'astro';
 import { bannerPresetOf } from '../../../../lib/art';
 import { CAMPAIGN_IMAGE_USES, cropsToJson, parseImageCrops } from '../../../../lib/images/crop';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
-import { canManageCampaign } from '../../../../lib/rbac';
+import { canManageCampaign, hasCampaignRight } from '../../../../lib/rbac';
 import type { CampaignRole, TablesUpdate } from '../../../../types/database.types';
 import { parseCampaignModules, parseModulesInput } from '../../../../lib/campaign/modules';
 import { parseUnitChoice, withUnitChoice } from '../../../../lib/campaign/units';
@@ -16,7 +16,7 @@ import { parseJournalSettingsInput, withJournalSettings } from '../../../../lib/
 import { parseCampaignLanguages } from '../../../../lib/campaign/wizard';
 import { readJsonOrNull } from '../../../../lib/http';
 import { hasOnly, isObject, isText, isUuid } from '../../../../lib/validate';
-import { toCampaignRole } from '../../../../lib/campaign/roles';
+import { campaignRoleOf, toCampaignRole } from '../../../../lib/campaign/roles';
 import { toCampaign } from '../../../../lib/campaign/campaign';
 import { parseAssetProxyUrl } from '../../../../lib/assets';
 import { parseMessageRetention } from '../../../../lib/campaign/messages';
@@ -90,7 +90,7 @@ export const GET: APIRoute = async (context) => {
     .maybeSingle();
 
   const isOwner = campaign.owner_id === currentUser.id;
-  const userRole: CampaignRole | null = isOwner ? 'owner' : toCampaignRole(member?.role);
+  const userRole: CampaignRole | null = campaignRoleOf(campaign.owner_id, currentUser.id, member?.role);
 
   if (!isOwner && !member) {
     return new Response(
@@ -156,7 +156,7 @@ export const PATCH: APIRoute = async (context) => {
       );
     }
 
-    // 3. Verify user's role and management permission (owner or co_owner)
+    // 3. Verify the right to manage settings
     const isOwner = existingCampaign.owner_id === currentUser.id;
     let userRole: CampaignRole | null = isOwner ? 'owner' : null;
 
@@ -430,7 +430,7 @@ export const DELETE: APIRoute = async (context) => {
     }
 
     // 3. Strict check: ONLY owner can delete the campaign!
-    if (existingCampaign.owner_id !== currentUser.id) {
+    if (!hasCampaignRight(null, 'delete_campaign', { isOwner: existingCampaign.owner_id === currentUser.id })) {
       return new Response(
         JSON.stringify({
           success: false,

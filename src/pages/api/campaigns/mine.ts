@@ -8,7 +8,7 @@ import type { APIRoute } from 'astro';
 import { createSupabaseServerClient } from '../../../lib/supabase';
 import { apiError, dbErrorResponse } from '../../../lib/api/errors';
 import { json } from '../../../lib/http';
-import { toCampaignRole } from '../../../lib/campaign/roles';
+import { campaignRoleOf } from '../../../lib/campaign/roles';
 import { parseCampaignModules } from '../../../lib/campaign/modules';
 import { assistantEnabled } from '../../../lib/campaign/assistant';
 
@@ -40,7 +40,7 @@ export const GET: APIRoute = async (context) => {
       id: campaign.id,
       publicId: campaign.public_id,
       title: campaign.title,
-      role: campaign.owner_id === user.id ? 'owner' : (toCampaignRole(rows.find((row) => row.campaign_id === campaign.id)?.role) ?? 'player'),
+      role: campaignRoleOf(campaign.owner_id, user.id, rows.find((row) => row.campaign_id === campaign.id)?.role) ?? 'player',
       modules: parseCampaignModules(campaign.modules),
       assistant: assistantEnabled(campaign.module_settings),
     })),

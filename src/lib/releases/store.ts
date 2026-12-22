@@ -8,6 +8,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../../types/database.types';
 import { logApiError } from '../api/errors';
+import { toCampaignRole } from '../campaign/roles';
+import { isCampaignDm } from '../rbac';
 import { createSupabaseServiceClient } from '../supabase';
 import { ONLINE_NOTES } from './catalog';
 import { isReleaseId, noteOf, parseNoteContent, publishedNotes, type Reader, type ReleaseNote } from './notes';
@@ -41,9 +43,6 @@ export async function loadReleaseNotes(service: SupabaseClient<Database> | null 
   return cached.notes;
 }
 
-const DM_ROLES = ['owner', 'co_owner', 'dm'];
-const PLAYER_ROLES = ['player', 'guest'];
-
 /** The reader's roles across campaigns, for notes meant for DM roles or players; null when they can't be read */
 export async function readerOf(supabase: SupabaseClient<Database>, userId: string): Promise<Reader | null> {
   const { data, error } = await supabase.from('campaign_members').select('role').eq('user_id', userId);
@@ -51,6 +50,6 @@ export async function readerOf(supabase: SupabaseClient<Database>, userId: strin
     logApiError('releases', 'Loading roles failed', error);
     return null;
   }
-  const roles = (data ?? []).map((row) => row.role);
-  return { dm: roles.some((role) => DM_ROLES.includes(role)), player: roles.some((role) => PLAYER_ROLES.includes(role)) };
+  const roles = (data ?? []).flatMap((row) => toCampaignRole(row.role) ?? []);
+  return { dm: roles.some(isCampaignDm), player: roles.some((role) => !isCampaignDm(role)) };
 }

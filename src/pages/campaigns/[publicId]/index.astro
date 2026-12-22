@@ -20,7 +20,7 @@ import { loadCampaignCharacterLists, loadCampaignPlayers } from '../../../lib/ch
 import { toAssetProxyUrl } from '../../../lib/assets';
 import { campaignPath, isPublicId } from '../../../lib/campaign/invites';
 import { toCampaign } from '../../../lib/campaign/campaign';
-import { toCampaignRole } from '../../../lib/campaign/roles';
+import { campaignRoleOf } from '../../../lib/campaign/roles';
 import { parseCampaignModules } from '../../../lib/campaign/modules';
 import { parseCharacterRules } from '../../../lib/campaign/rules';
 import type { CampaignRole } from '../../../types/database.types';
@@ -71,7 +71,7 @@ const { data: member } = await db
   .maybeSingle();
 
 const isOwner = campaign.owner_id === currentUser.id;
-const userRole: CampaignRole = isOwner ? 'owner' : toCampaignRole(member?.role) ?? 'guest';
+const userRole: CampaignRole = campaignRoleOf(campaign.owner_id, currentUser.id, member?.role) ?? 'guest';
 
 // User must be owner or member
 if (!isOwner && !member) {

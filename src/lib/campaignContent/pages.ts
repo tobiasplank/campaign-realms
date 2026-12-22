@@ -6,7 +6,7 @@
 import type { AstroGlobal } from 'astro';
 import { createSupabaseServerClient } from '../supabase';
 import { campaignPath, isPublicId } from '../campaign/invites';
-import { toCampaignRole } from '../campaign/roles';
+import { campaignRoleOf } from '../campaign/roles';
 import { isCampaignDm } from '../rbac';
 import { resolveLocale, type Locale } from '../../i18n';
 import { toCampaign } from '../campaign/campaign';
@@ -46,7 +46,7 @@ export async function memberPage(Astro: AstroGlobal): Promise<MemberPage | Respo
     .eq('campaign_id', campaign.id)
     .eq('user_id', user.id)
     .maybeSingle();
-  const role = campaign.owner_id === user.id ? 'owner' : toCampaignRole(member?.role);
+  const role = campaignRoleOf(campaign.owner_id, user.id, member?.role);
   if (!role) return Astro.redirect('/dashboard');
 
   const locale = (Astro.locals.locale || resolveLocale(Astro)) as Locale;

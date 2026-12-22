@@ -31,6 +31,7 @@ import type { NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';
 import type { NpcCombatCopy } from '../../../lib/npcs/client';
 import type { CampaignPlayer } from '../../../lib/characters/server';
 import { PartyAssign, PartyLine, type usePartyData } from '../workspace/CampaignParties';
+import { canBringCharacters } from '../../../lib/rbac';
 import ViewToggle, { useOverviewView } from './ViewToggle';
 
 const LIVE_TABLES = ['characters', 'campaign_npcs', 'character_key_grants', 'campaign_party_members'] as const;
@@ -215,7 +216,7 @@ export default function NpcOverview({ campaignId, campaignPublicId, lang, isDm, 
     keys && list ? (
       <AssignPanel
         row={row}
-        members={members.filter((member) => member.role !== 'guest')}
+        members={members.filter((member) => canBringCharacters(member.role))}
         dictionary={dictionary}
         campaignId={campaignId}
         parties={parties}

@@ -8,7 +8,7 @@
 import CampaignAreaLayout from '../../../../layouts/CampaignAreaLayout.astro';
 import DistributionWizard from '../../../../components/campaign/distribution/DistributionWizard';
 import { memberPage } from '../../../../lib/campaignContent/pages';
-import { isCampaignDm } from '../../../../lib/rbac';
+import { hasCampaignRight, isCampaignDm } from '../../../../lib/rbac';
 import { loadCampaignPlayers, UUID } from '../../../../lib/characters/server';
 import { loadWizardContent } from '../../../../lib/srd/load';
 import { campaignPath } from '../../../../lib/campaign/invites';
@@ -36,7 +36,7 @@ if (partyParam && UUID.test(partyParam)) {
   const reader = leader?.kind === 'npc' && npc?.controller_id ? npc.controller_id : leader?.owner_id;
   if (settings && reader === page.userId) leaderPartyId = settings.party_id;
 }
-if (!isDm && !leaderPartyId) return Astro.redirect(backHref);
+if (!hasCampaignRight(page.role, 'hand_out_storage', { leadsParty: leaderPartyId !== null })) return Astro.redirect(backHref);
 // DM roles: ?npc=<id> chooses that NPC in advance
 const npcParam = Astro.url.searchParams.get('npc');
 const preselectNpc = npcParam && UUID.test(npcParam) ? npcParam : null;

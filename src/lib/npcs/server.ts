@@ -9,6 +9,8 @@ import { toCharacterSection } from '../characters/wire';
 import { loadPeople } from '../characters/server';
 import { toNpcCombat, toNpcRecipientKind, type NpcGrantKey, type NpcListResponse, type NpcRecord } from './wire';
 import { isObject } from '../validate';
+import { isCampaignDm } from '../rbac';
+import { toCampaignRole } from '../campaign/roles';
 
 interface NpcSettingsRow {
   revealed: boolean;
@@ -29,8 +31,6 @@ function parseNpcSettingsRow(value: unknown): NpcSettingsRow | null {
 
 type ServerClient = ReturnType<typeof createSupabaseServerClient>;
 
-const DM_ROLES = ['owner', 'co_owner', 'dm'];
-
 export async function loadCampaignNpcs(
   supabase: ServerClient,
   campaignId: string,
@@ -50,7 +50,7 @@ export async function loadCampaignNpcs(
     supabase.from('campaign_members').select('user_id, role').eq('campaign_id', campaignId),
     supabase.from('campaigns').select('owner_id').eq('id', campaignId).maybeSingle(),
   ]);
-  const dmIds = [...new Set([...(members ?? []).filter((row) => DM_ROLES.includes(row.role)).map((row) => row.user_id), ...(campaign ? [campaign.owner_id] : [])])];
+  const dmIds = [...new Set([...(members ?? []).filter((row) => isCampaignDm(toCampaignRole(row.role))).map((row) => row.user_id), ...(campaign ? [campaign.owner_id] : [])])];
   const memberKeys: NpcListResponse['memberKeys'] = {};
   if (dmIds.includes(userId)) {
     const ids = (members ?? []).map((row) => row.user_id);
