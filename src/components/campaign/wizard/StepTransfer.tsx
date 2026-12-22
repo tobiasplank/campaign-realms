@@ -2,6 +2,7 @@
  * Campaign wizard step (settings mode): transfer ownership to a co-owner or
  * DM.
  */
+import { apiFetch } from '../../../lib/api/request';
 import { useState } from 'react';
 import Alert from '../../base/Alert';
 import ConfirmButton from '../../base/ConfirmButton';
@@ -46,7 +47,7 @@ export default function StepTransfer({ campaignId, candidates, roleNames, t, onT
     setBusy(true);
     setError(null);
     try {
-      const response = await fetch(`/api/campaigns/${campaignId}/owner`, {
+      const response = await apiFetch(`/api/campaigns/${campaignId}/owner`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ newOwnerId: target, previousRole }),

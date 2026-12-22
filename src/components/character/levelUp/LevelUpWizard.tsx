@@ -11,6 +11,7 @@
  * changing the class of an earlier level never leaves stale picks behind.
  * The plan is kept in sessionStorage until the level up is saved.
  */
+import { apiFetch } from '../../../lib/api/request';
 import { EntryNotice } from '../../content/SrdNotice';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../../base/Alert';
@@ -432,7 +433,7 @@ function Editor({
       await saveSection(record.id, 'card', card, opened.card.handle, identity);
       // DM roles hear that the character waits for approval; failing only costs the notification
       if (record.campaignId) {
-        await fetch(`/api/characters/${record.id}/leveled`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch((err) =>
+        await apiFetch(`/api/characters/${record.id}/leveled`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch((err) =>
           console.error('[characters] Notifying the DM failed:', err),
         );
       }

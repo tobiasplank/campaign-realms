@@ -109,4 +109,13 @@ describe('MCP runtime (plan MCP server, M1)', () => {
     storage.removeItem('a');
     expect(storage.length).toBe(0);
   });
+
+  it('names its version, and says where to get a new assistant when the server refuses it', async () => {
+    const send = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ success: false, code: 'client_outdated', error: 'Reload the page' }, { status: 412 }));
+    installRuntime(new URL('https://realm.test'), send);
+    const response = await fetch(`/api/campaigns/${ID}/journal`, { method: 'PUT', body: '{}' });
+    expect(new Headers(send.mock.calls[0]?.[1]?.headers).get('X-Realm-Version')).toBe('0.0.0+test');
+    expect(response.status).toBe(412);
+    expect(await response.json()).toMatchObject({ code: 'client_outdated', error: expect.stringContaining('https://realm.test/assistant') });
+  });
 });

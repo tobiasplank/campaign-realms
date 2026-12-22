@@ -65,6 +65,8 @@ export interface CampaignWizardProps {
   identity?: Identity;
   /** Members of the campaign (settings mode): the assistant step lists their agreements */
   assistantMembers?: { id: string; name: string }[];
+  /** Parts with a release note the reader hasn't seen yet (modules step, plan 01, phase 3) */
+  newParts?: readonly string[];
   /** localStorage key for the create draft (create mode), scoped to the user */
   draftKey?: string;
 }

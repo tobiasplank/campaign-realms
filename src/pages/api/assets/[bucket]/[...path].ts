@@ -36,7 +36,7 @@ export const GET: APIRoute = async (context) => {
           id: authUser.id,
           email: authUser.email,
           preferences: readUserPreferences(authUser.user_metadata),
-          unseenReleases: 0,
+          unseenReleases: [],
         };
       }
     } catch {

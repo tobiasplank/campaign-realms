@@ -1,0 +1,10 @@
+{
+  "parts": {
+    "accounts": "minor",
+    "dashboard": "minor",
+    "design-system": "none"
+  },
+  "summary": "See every version with pictures of what changed, and which modules are new for you",
+  "note": "20261222-versions-page",
+  "reason": "The shared styles only gained the parts of the versions page"
+}

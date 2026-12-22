@@ -3,6 +3,7 @@
  * src/lib/auth/seedReset.ts). The seed opens the vault locally; only the
  * decapsulated challenge secret goes to the server.
  */
+import { apiFetch } from '../api/request';
 import { openVaultRecord } from '../crypto/vault';
 import { base64ToBytes, bytesToBase64 } from '../crypto/encoding';
 import { decapsulateHybrid } from '../crypto/hybridKem';
@@ -24,7 +25,7 @@ export class SeedResetError extends Error {
 }
 
 async function postJson(url: string, body: unknown): Promise<{ status: number; data: unknown }> {
-  const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const response = await apiFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const data: unknown = await response.json().catch(() => ({}));
   return { status: response.status, data };
 }

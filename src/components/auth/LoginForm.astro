@@ -72,6 +72,7 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
 <div id="login-texts" data-messages={pageTexts} hidden></div>
 
 <script>
+    import { apiFetch } from '../../lib/api/request';
   import { pageMessages } from '../../lib/ui/pageMessages';
 
   const texts = pageMessages('login-texts');
@@ -127,7 +128,7 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
       const redirect = formData.get('redirect')?.toString() || '/dashboard';
 
       try {
-        const response = await fetch('/api/auth/login', {
+        const response = await apiFetch('/api/auth/login', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

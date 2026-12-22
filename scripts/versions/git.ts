@@ -12,9 +12,10 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { applyMerge, computeVersions, parseVersionBase, type NumberedMerge, type VersionBase, type VersionState } from '../../src/lib/versions/compute.ts';
+import { applyMerge, computeVersions, minClientOf, parseVersionBase, type NumberedMerge, type VersionBase, type VersionState } from '../../src/lib/versions/compute.ts';
 import { parseChangeEntry, type ChangeEntry } from '../../src/lib/versions/entry.ts';
-import { formatVersion } from '../../src/lib/versions/version.ts';
+import type { PartId } from '../../src/lib/versions/parts.ts';
+import { formatVersion, type Version } from '../../src/lib/versions/version.ts';
 
 const ENTRY_FILE = /^changes\/([^/]+)\.json$/;
 
@@ -32,6 +33,8 @@ export interface VersionReading {
   released: VersionState;
   /** The state with the pending entries */
   current: VersionState;
+  /** Oldest version whose pages may still write (section 6); null while no change shut pages out */
+  minClient: Version | null;
   /** True unless this is the build of a commit on `main` by the deploy */
   dev: boolean;
 }
@@ -110,8 +113,14 @@ export function readVersions(root: string, release = Boolean(process.env.GITHUB_
   }
 
   const dev = !release || git(root, 'rev-parse', 'HEAD').trim() !== anchor || pending.length > 0 || invalid.length > 0;
-  return { base, anchor, merges, pending, invalid, released, current: applyMerge(released, pending).state, dev };
+  const current = applyMerge(released, pending).state;
+  const minClient = minClientOf(base.minClient, [...merges, { version: current.app, entries: pending }]);
+  return { base, anchor, merges, pending, invalid, released, current, minClient, dev };
 }
+
+/** Time stamp and topic of the newest migration this checkout brings; the deploy applies all of them before it starts the server */
+export const latestMigration = (root: string): string | null =>
+  readdirSync(join(root, 'supabase/migrations')).filter((name) => /^\d{14}_\w+\.sql$/.test(name)).sort().at(-1)?.replace(/\.sql$/, '') ?? null;
 
 /** The number a build carries: `0.30.1-alpha`, outside the deploy `0.30.1-alpha+dev` */
 export const buildVersion = ({ current, dev }: Pick<VersionReading, 'current' | 'dev'>): string => `${formatVersion(current.app)}${dev ? '+dev' : ''}`;
@@ -121,6 +130,12 @@ export interface BuildNumbers {
   app: string;
   /** The assistant's package, always a plain number that only rises */
   assistantPackage: string;
+  /** Oldest version whose pages may still write */
+  minClient: string | null;
+  /** Every part that has a usable state */
+  parts: Partial<Record<PartId, string>>;
+  /** Versions after the counted starting point, oldest first, with the release notes their entries name */
+  releases: { version: string; date: string; notes: string[] }[];
 }
 
 /**
@@ -129,13 +144,25 @@ export interface BuildNumbers {
  * counted starting numbers; the deploy fails instead of guessing.
  */
 export function buildNumbers(root: string, release = Boolean(process.env.GITHUB_SHA)): BuildNumbers {
-  let reading: Pick<VersionReading, 'current' | 'dev'>;
+  let reading: Pick<VersionReading, 'current' | 'dev' | 'minClient' | 'merges' | 'pending'>;
   try {
     reading = readVersions(root, release);
   } catch (err) {
     if (release) throw err;
     console.warn('[versions] Counting from Git failed, using src/data/versions.json:', err instanceof Error ? err.message : err);
-    reading = { current: readBase(root), dev: true };
+    const base = readBase(root);
+    reading = { current: base, minClient: base.minClient, merges: [], pending: [], dev: true };
   }
-  return { app: buildVersion(reading), assistantPackage: formatVersion(reading.current.assistantPackage) };
+  const parts = Object.fromEntries(Object.entries(reading.current.parts).map(([part, version]) => [part, formatVersion(version)]));
+  const notesOf = (entries: readonly ChangeEntry[]) => entries.flatMap((entry) => (entry.note ? [entry.note] : []));
+  // A merge that raised nothing shares its number with the one before it
+  const releases: BuildNumbers['releases'] = [];
+  const pending = reading.pending.length > 0 ? [{ version: reading.current.app, date: new Date().toISOString(), entries: reading.pending }] : [];
+  for (const { version, date, entries } of [...reading.merges, ...pending]) {
+    const number = formatVersion(version);
+    const last = releases.at(-1);
+    if (last?.version === number) last.notes.push(...notesOf(entries));
+    else releases.push({ version: number, date: date.slice(0, 10), notes: notesOf(entries) });
+  }
+  return { app: buildVersion(reading), parts, releases, assistantPackage: formatVersion(reading.current.assistantPackage), minClient: reading.minClient && formatVersion(reading.minClient) };
 }

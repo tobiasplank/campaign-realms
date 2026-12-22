@@ -24,6 +24,8 @@ export interface VersionState {
 /** The counted starting point: everything up to `commit` is part of it */
 export interface VersionBase extends VersionState {
   commit: string;
+  /** Oldest version whose pages may write, when a counted change shut pages out */
+  minClient: Version | null;
 }
 
 /** One step of `main` with the entries it brought */
@@ -52,11 +54,13 @@ const COMMIT = /^[0-9a-f]{40}$/;
 
 /** src/data/versions.json, or null on anything unexpected */
 export function parseVersionBase(value: unknown): VersionBase | null {
-  const fields = objectWith(value, ['commit', 'app', 'assistantPackage', 'parts']);
+  const fields = objectWith(value, ['commit', 'app', 'assistantPackage', 'parts', 'minClient']);
   if (!fields || typeof fields.commit !== 'string' || !COMMIT.test(fields.commit) || !isObject(fields.parts)) return null;
   const app = parseVersion(fields.app);
   const assistantPackage = parseVersion(fields.assistantPackage);
   if (!app || assistantPackage?.stage !== 'release') return null;
+  const minClient = 'minClient' in fields ? parseVersion(fields.minClient) : null;
+  if ('minClient' in fields && !minClient) return null;
   const parts: Partial<Record<PartId, Version>> = {};
   for (const [part, text] of Object.entries(fields.parts)) {
     const version = parseVersion(text);
@@ -64,7 +68,7 @@ export function parseVersionBase(value: unknown): VersionBase | null {
     if (!isOneOf(PART_IDS, part) || version?.stage !== app.stage) return null;
     parts[part] = version;
   }
-  return { commit: fields.commit, app, assistantPackage, parts };
+  return { commit: fields.commit, app, assistantPackage, parts, minClient };
 }
 
 /** One merge raises every number at most once, by its highest step */
@@ -125,3 +129,7 @@ export function rollbackFloor(merges: readonly NumberedMerge[]): { version: Vers
   }
   return floor;
 }
+
+/** The oldest version whose pages may still write: the newest one with a `minClient` entry, or what the base says */
+export const minClientOf = (base: Version | null, merges: readonly { version: Version; entries: readonly ChangeEntry[] }[]): Version | null =>
+  merges.findLast(({ entries }) => entries.some((entry) => entry.minClient))?.version ?? base;

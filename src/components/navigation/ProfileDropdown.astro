@@ -34,7 +34,7 @@ const username = user.username;
 const avatarUrl = toAssetProxyUrl(user.avatarUrl);
 const isAdmin = Boolean(user.isAdmin);
 /** Unseen "What's new" notes of the signed-in account (middleware count) */
-const unseenReleases = Astro.locals.user?.unseenReleases ?? 0;
+const unseenReleases = Astro.locals.user?.unseenReleases.length ?? 0;
 const roleText = campaignRole ? t(roleNameKey(campaignRole)) : null;
 ---
 
@@ -108,6 +108,7 @@ const roleText = campaignRole ? t(roleNameKey(campaignRole)) : null;
       )}
     </span>
   </MenuItem>
+  <MenuItem href="/versions" icon="history">{t('versions.page.title')}</MenuItem>
   <MenuItem icon="settings" data-open-settings>{t('dashboard.settingsButton')}</MenuItem>
   <MenuItem icon="message-square" data-open-feedback>{t('reports.feedbackMenu')}</MenuItem>
   <MenuItem icon="bug" data-open-bug-report>{t('reports.reportBug')}</MenuItem>

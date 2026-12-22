@@ -1,0 +1,17 @@
+{
+  "audience": "dm",
+  "highlight": false,
+  "area": "dashboard",
+  "slides": [
+    {
+      "title": {
+        "en": "Who is online, at a glance",
+        "de": "Wer online ist, auf einen Blick"
+      },
+      "body": {
+        "en": "In \"Ready for the session\" every player's picture now carries a small badge at the top right: green while they are online, grey with a hollow circle while they are away. Point at it to see when they were last here. The list below now names only what still needs fixing.",
+        "de": "In „Bereit für die Session“ trägt jedes Bild der Spielenden jetzt oben rechts ein kleines Abzeichen: grün, solange sie online sind, grau mit hohlem Kreis, solange sie fort sind. Zeig darauf, um zu sehen, wann sie zuletzt da waren. Die Liste darunter nennt jetzt nur noch, was noch zu erledigen ist."
+      }
+    }
+  ]
+}

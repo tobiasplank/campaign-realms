@@ -8,6 +8,7 @@
  * their own key and stored in the campaign's secure bucket (charged to the
  * campaign quota); path and key live inside the encrypted book.
  */
+import { apiFetch } from '../api/request';
 import { fetchWire } from '../api/client';
 import { looseObject, str } from '../api/wire';
 import { generateRawAesKey } from '../crypto/aes';
@@ -95,7 +96,7 @@ export function loadCoinImageUrl(image: { path: string; key: string }): Promise<
   if (cached) return cached;
   const loading = (async () => {
     try {
-      const response = await fetch(`/api/assets/${IMAGE_BUCKET}/${image.path}`);
+      const response = await apiFetch(`/api/assets/${IMAGE_BUCKET}/${image.path}`);
       if (!response.ok) return null;
       const encrypted = new Uint8Array(await response.arrayBuffer());
       if (encrypted.length > MAX_IMAGE_BYTES + 64) return null;

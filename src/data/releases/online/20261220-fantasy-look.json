@@ -1,0 +1,51 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "design",
+  "slides": [
+    {
+      "title": {
+        "en": "A new look for your realm",
+        "de": "Ein neues Gesicht für deine Welten"
+      },
+      "body": {
+        "en": "Cards, headers and the character sheet now wear ornamented frames, and every theme brings its own texture. The sign-in pages greet you with a painted scene: a tower, a tavern, a camp or a gate.",
+        "de": "Karten, Überschriften und der Charakterbogen tragen jetzt verzierte Rahmen, und jedes Theme bringt seine eigene Textur mit. Die Anmeldeseiten begrüßen dich mit einem gemalten Bild: einem Turm, einer Taverne, einem Lager oder einem Tor."
+      },
+      "art": "auth-tavern"
+    },
+    {
+      "title": {
+        "en": "Banners ready to use",
+        "de": "Banner zum Auswählen"
+      },
+      "body": {
+        "en": "When you create a campaign or change its settings, you can pick one of seven painted banners: forest, coast, mountains, city, underdark, desert or ice. Your own upload still works, and the ready-made banners don't count toward the campaign's storage.",
+        "de": "Beim Erstellen einer Kampagne und in ihren Einstellungen kannst du eines von sieben gemalten Bannern wählen: Wald, Küste, Gebirge, Stadt, Unterreich, Wüste oder Eis. Ein eigenes Bild hochladen geht weiterhin, und die fertigen Banner belegen keinen Speicherplatz der Kampagne."
+      },
+      "art": "banner-forest"
+    },
+    {
+      "title": {
+        "en": "Painted classes, species and empty pages",
+        "de": "Gemalte Klassen, Völker und leere Seiten"
+      },
+      "body": {
+        "en": "When you create a character, every class shows its own painted emblem and every species a painted portrait. Pick one of three portraits of your species as your character's picture until you upload your own. Empty lists, the start of a session, the end of a fight and the page for a wrong address now show a small painting too.",
+        "de": "Beim Erstellen eines Charakters zeigt jede Klasse ihr eigenes gemaltes Wappen und jedes Volk ein gemaltes Porträt. Eines von drei Porträts deines Volkes kannst du als Bild deines Charakters nehmen, bis du ein eigenes hochlädst. Auch leere Listen, der Beginn einer Sitzung, das Ende eines Kampfs und die Seite für eine falsche Adresse zeigen jetzt ein kleines Gemälde."
+      },
+      "art": "class-wizard"
+    },
+    {
+      "title": {
+        "en": "Figures in the fog, and a way out",
+        "de": "Gestalten im Nebel und ein Ausweg"
+      },
+      "body": {
+        "en": "Creatures without a picture of their own now show a painted figure veiled in fog that fits their kind. Dungeon Masters can also hide opponents: you then only see an “Unknown undead” or just “Unknown” until the Dungeon Master reveals it, and the fog lifts from its picture. Before a fight starts, you can also choose “Flee” beside “Ready”; the Dungeon Master then decides whether a pursuit begins.",
+        "de": "Kreaturen ohne eigenes Bild zeigen im Kampf jetzt eine gemalte, in Nebel gehüllte Gestalt, die zu ihrer Art passt. Der DM kann Gegner außerdem verbergen: Dann siehst du nur einen „Unbekannten Untoten“ oder bloß „Unbekannt“, bis der DM ihn aufdeckt und sich der Nebel über seinem Bild lichtet. Vor Kampfbeginn kannst du neben „Bereit“ auch „Fliehen“ wählen; der DM entscheidet dann, ob eine Verfolgung beginnt."
+      },
+      "art": "monster-undead"
+    }
+  ]
+}

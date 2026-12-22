@@ -1,0 +1,17 @@
+{
+  "audience": "dm",
+  "highlight": false,
+  "area": "dashboard",
+  "slides": [
+    {
+      "title": {
+        "en": "Session start in a frame",
+        "de": "Sessionstart im Zierrahmen"
+      },
+      "body": {
+        "en": "Starting a session and inviting players now open in the ornamented frame you chose in the appearance settings. The session start begins with \"Until a time\", already set to a sensible end.",
+        "de": "Der Sessionstart und die Einladung von Spielenden öffnen sich jetzt im Zierrahmen, den du in den Darstellungs-Einstellungen gewählt hast. Der Sessionstart beginnt mit „Bis Uhrzeit“, schon auf ein sinnvolles Ende gestellt."
+      }
+    }
+  ]
+}

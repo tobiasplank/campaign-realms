@@ -101,11 +101,36 @@ describe('versions from the history', () => {
     expect(readVersions(root, true).pending).toEqual([]);
   });
 
+  it('remember the newest version that shut old pages out, open entries included', () => {
+    const oldest = () => buildNumbers(root, true).minClient;
+    expect(oldest()).toBeNull();
+    add('20261223-a', { encounters: 'major' }, { minClient: true });
+    expect(oldest()).toBe('0.31.0-alpha');
+    commit('Shut out');
+    add('20261224-b', { quests: 'minor' });
+    commit('Later');
+    expect([buildNumbers(root, true).app, oldest()]).toEqual(['0.32.0-alpha', '0.31.0-alpha']);
+    add('20261225-c', { quests: 'major' }, { minClient: true });
+    expect(oldest()).toBe('0.33.0-alpha');
+  });
+
   it('report entries that do not parse, before and after the merge', () => {
     add('20261223-a', { fights: 'minor' });
     expect(readVersions(root).invalid).toEqual(['changes/20261223-a.json']);
     commit('Broken');
     expect(() => readVersions(root)).toThrow(/20261223-a\.json reached main/);
+  });
+
+  it('tell the versions page which release notes belong to which version', () => {
+    add('20261223-a', { quests: 'minor' }, { note: '20261223-first' });
+    commit('First');
+    add('20261224-b', { quests: 'none' }, { reason: 'Moves code', note: '20261224-second' });
+    commit('Second');
+    add('20261225-c', { quests: 'patch' }, { note: '20261225-open' });
+    expect(buildNumbers(root, false).releases.map(({ version, notes }) => [version, notes])).toEqual([
+      ['0.31.0-alpha', ['20261223-first', '20261224-second']],
+      ['0.31.1-alpha', ['20261225-open']],
+    ]);
   });
 
   it('need the full history for a deploy, but not to work on a copy', () => {
@@ -115,7 +140,7 @@ describe('versions from the history', () => {
       git(copy, 'clone', '-q', '--depth', '1', `file://${root}`, 'shallow');
       const shallow = join(copy, 'shallow');
       expect(() => buildNumbers(shallow, true)).toThrow(/fetch-depth: 0/);
-      expect(buildNumbers(shallow, false)).toEqual({ app: '0.30.0-alpha+dev', assistantPackage: '0.2.0' });
+      expect(buildNumbers(shallow, false)).toEqual({ app: '0.30.0-alpha+dev', assistantPackage: '0.2.0', minClient: null, parts: { encounters: '0.7.0-alpha', quests: '0.3.0-alpha' }, releases: [] });
       mkdirSync(join(copy, 'plain'));
       cpSync(join(root, 'src'), join(copy, 'plain/src'), { recursive: true });
       expect(buildNumbers(join(copy, 'plain'), false).app).toBe('0.30.0-alpha+dev');
@@ -132,7 +157,7 @@ describe('versions from the history', () => {
     add('20261224-b', { quests: 'none' }, { reason: 'Moves code' });
     commit('Second');
     const text = changelog(readVersions(root).merges, [
-      { version: { major: 0, minor: 30, patch: 0, stage: 'alpha' }, date: '2026-12-21', commit: '', online: true, title: { en: 'Fantasy look', de: 'Fantasy-Gestaltung' }, parts: {} },
+      { version: { major: 0, minor: 30, patch: 0, stage: 'alpha' }, date: '2026-12-21', commit: '', online: true, title: { en: 'Fantasy look', de: 'Fantasy-Gestaltung' }, parts: {}, points: [], art: null },
     ]);
     expect(text.match(/^## \S+/gm)).toEqual(['## 0.31.0-alpha', '## 0.30.0-alpha']);
     expect(text).toContain('- Change 20261223-a\n- Change 20261224-b\n\nParts: quests 0.4.0-alpha\n');

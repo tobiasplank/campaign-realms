@@ -184,6 +184,7 @@ if (campaign.id) {
     {campaign.id && user && <span hidden data-campaign-presence={campaign.id} />}
 
     <script>
+    import { apiFetch } from '../lib/api/request';
       // Presence heartbeat: on load and every few minutes while the tab is visible,
       // so the dashboard window starts where the member was last online
       const PRESENCE_MS = 5 * 60 * 1000;
@@ -193,7 +194,7 @@ if (campaign.id) {
         const beat = () => {
           if (document.visibilityState !== 'visible' || Date.now() - last < PRESENCE_MS - 1000) return;
           last = Date.now();
-          void fetch(`/api/campaigns/${presence}/dashboard`, { method: 'POST', headers: { Accept: 'application/json' } }).catch(() => {});
+          void apiFetch(`/api/campaigns/${presence}/dashboard`, { method: 'POST', headers: { Accept: 'application/json' } }).catch(() => {});
         };
         beat();
         window.setInterval(beat, PRESENCE_MS);

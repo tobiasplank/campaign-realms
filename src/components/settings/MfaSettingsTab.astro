@@ -246,6 +246,7 @@ const clientStrings = Object.fromEntries(
 </div>
 
 <script>
+    import { apiFetch } from '../../lib/api/request';
   import { hideAlert as hideAlertBox, showAlert as showAlertBox } from '../../lib/ui/alert';
   import { showToast } from '../../lib/ui/toast';
   import { readAnswer } from '../../lib/api/client';
@@ -302,7 +303,7 @@ const clientStrings = Object.fromEntries(
       btnLoading?.classList.remove('hidden');
 
       try {
-        const res = await fetch('/api/auth/mfa/enroll', {
+        const res = await apiFetch('/api/auth/mfa/enroll', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
         });
@@ -370,7 +371,7 @@ const clientStrings = Object.fromEntries(
       btnLoading?.classList.remove('hidden');
 
       try {
-        const res = await fetch('/api/auth/mfa/verify', {
+        const res = await apiFetch('/api/auth/mfa/verify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -443,7 +444,7 @@ const clientStrings = Object.fromEntries(
       btnLoading?.classList.remove('hidden');
 
       try {
-        const res = await fetch('/api/auth/mfa/unenroll', {
+        const res = await apiFetch('/api/auth/mfa/unenroll', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ password }),

@@ -1,0 +1,73 @@
+---
+/**
+ * Bar for outdated pages (plan 20261221_plan_next_stage/01_versioning.md,
+ * section 6), rendered once by BaseDocument: the page can be read, but the
+ * server refuses what it saves. It can't be closed; "Copy text" shows only
+ * while typed text would get lost with the reload.
+ */
+import Button from './Button.astro';
+import Icon from './Icon.astro';
+import { messagesAttribute } from '../../lib/ui/pageMessages';
+const { t } = Astro.locals;
+const messages = messagesAttribute({ copied: t('outdated.copied'), copyFailed: t('outdated.copyFailed') });
+---
+
+<div id="realm-outdated" class="realm-outdated" data-messages={messages} aria-live="polite">
+  <div class="realm-outdated__bar" data-outdated-bar hidden>
+    <span class="realm-outdated__icon"><Icon name="warning" /></span>
+    <p class="realm-outdated__text">
+      <strong>{t('outdated.title')}</strong>{' '}
+      <span data-outdated-read>{t('outdated.read')}</span>
+      <span data-outdated-unsaved hidden>{t('outdated.unsaved')}</span>
+    </p>
+    <span class="realm-outdated__actions">
+      <Button variant="secondary" size="sm" shape="rounded" data-outdated-copy hidden><Icon name="copy" /> {t('outdated.copy')}</Button>
+      <Button size="sm" shape="rounded" data-outdated-reload>{t('toast.reload')}</Button>
+    </span>
+  </div>
+</div>
+
+<script>
+  import { pageMessages } from '../../lib/ui/pageMessages';
+  import { showToast } from '../../lib/ui/toast';
+  import { watchUnsavedText } from '../../lib/ui/unsavedText';
+  import { isPageOutdated, OUTDATED_EVENT } from '../../lib/versions/outdated';
+
+  const root = document.getElementById('realm-outdated');
+  const bar = root?.querySelector<HTMLElement>('[data-outdated-bar]');
+  if (root && bar) {
+    const messages = pageMessages('realm-outdated');
+    const part = (name: string) => bar.querySelector<HTMLElement>(`[data-outdated-${name}]`);
+
+    const update = () => {
+      if (bar.hidden) return;
+      const some = unsaved.collect() !== '';
+      for (const [name, shown] of [['read', !some], ['unsaved', some], ['copy', some]] as const) {
+        const element = part(name);
+        if (element) element.hidden = !shown;
+      }
+    };
+    const unsaved = watchUnsavedText(update);
+
+    const show = () => {
+      unsaved.keepClosed();
+      bar.hidden = false;
+      update();
+      // Sticky headers stay below the bar
+      new ResizeObserver(() => document.documentElement.style.setProperty('--realm-top-inset', `${root.offsetHeight}px`)).observe(root);
+    };
+    if (isPageOutdated()) show();
+    else window.addEventListener(OUTDATED_EVENT, show, { once: true });
+
+    part('reload')?.addEventListener('click', () => window.location.reload());
+    part('copy')?.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(unsaved.collect());
+        showToast(messages.copied);
+      } catch (err) {
+        console.error('[outdated] Copying failed:', err instanceof Error ? err.name : 'unknown');
+        showToast(messages.copyFailed, 'warning');
+      }
+    });
+  }
+</script>

@@ -7,6 +7,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      during_sessions:
+        description: Deploy although sessions are running and open pages can't save afterwards
+        type: boolean
+        default: false
 
 concurrency:
   group: deploy-production
@@ -132,6 +137,12 @@ jobs:
           done
           incus exec production:realms-db -- docker compose -f /opt/realms-db/compose.yml restart auth
           echo "email templates updated, auth restarted"
+
+      # A release that shuts out open pages interrupts everyone who is playing
+      # (plan 01, section 6); the script reads only how many sessions run.
+      - name: Look for running sessions
+        if: ${{ !inputs.during_sessions }}
+        run: scripts/session-guard.sh production bundle/RELEASE
 
       # Before the new release goes live; runs via incus exec, so no database
       # port or password in CI.

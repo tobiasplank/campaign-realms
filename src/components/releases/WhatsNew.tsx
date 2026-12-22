@@ -138,7 +138,14 @@ export default function WhatsNew({ lang, autoOpen, pending }: Props) {
           )}
           <div aria-live="polite" className="space-y-2">
             <h3 className="font-serif text-xl font-bold text-heading">{slide.title}</h3>
-            <p className="text-sm text-fg-secondary whitespace-pre-line">{slide.body}</p>
+            {slide.body && <p className="text-sm text-fg-secondary whitespace-pre-line">{slide.body}</p>}
+            {slide.points.length > 0 && (
+              <ul className="list-disc space-y-1 pl-5 text-sm text-fg-secondary">
+                {slide.points.map((point) => (
+                  <li key={point}>{point}</li>
+                ))}
+              </ul>
+            )}
           </div>
           {slides.length > 1 && (
             <div className="flex flex-wrap justify-center gap-1">
@@ -153,6 +160,13 @@ export default function WhatsNew({ lang, autoOpen, pending }: Props) {
                 />
               ))}
             </div>
+          )}
+          {last && (
+            <p className="text-sm">
+              <a href="/versions" className="realm-details-link">
+                {t.allVersions}
+              </a>
+            </p>
           )}
           {last && data.more.length > 0 && (
             <div className="border-t border-line-subtle pt-3">

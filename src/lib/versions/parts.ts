@@ -357,6 +357,7 @@ export const PARTS = {
       'src/pages/privacy.astro',
       'src/pages/register.astro',
       'src/pages/register/',
+      'src/pages/versions.astro',
     ],
   },
   'design-system': {

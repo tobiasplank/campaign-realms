@@ -135,6 +135,7 @@ const clientStrings = {
 </div>
 
 <script>
+    import { apiFetch } from '../../lib/api/request';
   import { hideAlert, showAlert } from '../../lib/ui/alert';
   import { showToast } from '../../lib/ui/toast';
   import { readAnswer } from '../../lib/api/client';
@@ -185,7 +186,7 @@ const clientStrings = {
           payload.currentPassword = currentPassword;
         }
 
-        const res = await fetch('/api/user/profile', {
+        const res = await apiFetch('/api/user/profile', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),

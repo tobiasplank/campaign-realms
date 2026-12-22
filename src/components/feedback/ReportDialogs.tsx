@@ -7,6 +7,7 @@
  * The bug report shows exactly what will be sent: sanitized error data,
  * no ids, no names, no encrypted content.
  */
+import { apiFetch } from '../../lib/api/request';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
@@ -118,7 +119,7 @@ function FeedbackDialog({ t, onClose }: { t: Labels; onClose: () => void }) {
   const send = async () => {
     if (!message.trim()) return;
     setBusy(true);
-    const response = await fetch('/api/feedback', {
+    const response = await apiFetch('/api/feedback', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ kind, message, anonymous, contact }),

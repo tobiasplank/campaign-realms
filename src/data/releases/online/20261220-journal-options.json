@@ -1,0 +1,17 @@
+{
+  "audience": "dm",
+  "highlight": false,
+  "area": "journal",
+  "slides": [
+    {
+      "title": {
+        "en": "Journal options in the campaign settings",
+        "de": "Journal-Optionen in den Kampagnen-Einstellungen"
+      },
+      "body": {
+        "en": "Dungeon Masters now choose how party entries are signed under Module management, sub step Journal, next to the encounter options. In the session list you can now delete ended sessions together with their report.",
+        "de": "DMs legen jetzt unter Modul-Verwaltung, Unterpunkt Journal, fest, wie Einträge im Gruppenjournal gezeichnet werden, gleich neben den Encounter-Optionen. In der Session-Liste löschst du jetzt beendete Sessions samt Bericht."
+      }
+    }
+  ]
+}

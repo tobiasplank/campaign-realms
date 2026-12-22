@@ -2462,6 +2462,40 @@ export type Database = {
           },
         ]
       }
+      release_notes: {
+        Row: {
+          created_at: string
+          draft: Json | null
+          id: string
+          published: Json | null
+          published_at: string | null
+          revision: number
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          draft?: Json | null
+          id: string
+          published?: Json | null
+          published_at?: string | null
+          revision?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          draft?: Json | null
+          id?: string
+          published?: Json | null
+          published_at?: string | null
+          revision?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       species: {
         Row: {
           created_at: string

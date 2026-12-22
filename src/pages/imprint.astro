@@ -5,6 +5,8 @@
 import LegalLayout from '../layouts/LegalLayout.astro';
 import LegalContact from '../components/legal/LegalContact.astro';
 import { LEGAL_UPDATED, legalDocument } from '../lib/legal/documents';
+import { ownVersion } from '../lib/versions/current';
+import { versionLabel } from '../lib/versions/display';
 const { t } = Astro.locals;
 
 const locale = Astro.locals.locale || 'en';
@@ -15,6 +17,8 @@ const Body = legalDocument('imprint', locale);
   <h2>{t('legal.imprintOperator')}</h2>
   <LegalContact />
   <Body />
+  <h2>{t('legal.imprintVersion')}</h2>
+  <p>{t('footer.version', { brand: t('nav.brand'), version: versionLabel(ownVersion(), t) })}</p>
   <h2>{t('legal.imprintEditorial')}</h2>
   <LegalContact withChannels={false} />
 </LegalLayout>

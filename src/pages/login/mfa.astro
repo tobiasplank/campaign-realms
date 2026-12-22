@@ -123,6 +123,7 @@ if (!user) {
 <div id="mfa-texts" data-messages={pageTexts} hidden></div>
 
 <script>
+    import { apiFetch } from '../../lib/api/request';
   import { pageMessages } from '../../lib/ui/pageMessages';
   import { readAnswer } from '../../lib/api/client';
 
@@ -207,7 +208,7 @@ if (!user) {
       btnLoading?.classList.add('flex');
 
       try {
-        const res = await fetch('/api/auth/mfa/challenge', {
+        const res = await apiFetch('/api/auth/mfa/challenge', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

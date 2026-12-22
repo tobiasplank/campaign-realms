@@ -1,16 +1,27 @@
 {
   "audience": "dm",
   "highlight": false,
-  "slides": [
+  "area": "dashboard",
+  "title": {
+    "en": "See who is online",
+    "de": "Sehen, wer online ist"
+  },
+  "points": [
     {
-      "title": {
-        "en": "Who is online, at a glance",
-        "de": "Wer online ist, auf einen Blick"
-      },
-      "body": {
-        "en": "In \"Ready for the session\" every player's picture now carries a small badge at the top right: green while they are online, grey with a hollow circle while they are away. Point at it to see when they were last here. The list below now names only what still needs fixing.",
-        "de": "In „Bereit für die Session“ trägt jedes Bild der Spielenden jetzt oben rechts ein kleines Abzeichen: grün, solange sie online sind, grau mit hohlem Kreis, solange sie fort sind. Zeig darauf, um zu sehen, wann sie zuletzt da waren. Die Liste darunter nennt jetzt nur noch, was noch zu erledigen ist."
-      }
+      "en": "A badge at every picture",
+      "de": "Ein Abzeichen an jedem Bild"
+    },
+    {
+      "en": "The list names only what is still open",
+      "de": "Die Liste nennt nur, was noch offen ist"
     }
-  ]
+  ],
+  "image": {
+    "en": "/releases/20261220-presence-badge/presence-en.webp",
+    "de": "/releases/20261220-presence-badge/presence-de.webp"
+  },
+  "alt": {
+    "en": "Ready for the session: a player with a badge at the picture and an open point",
+    "de": "Bereit für die Session: eine Person mit Abzeichen am Bild und einem offenen Punkt"
+  }
 }

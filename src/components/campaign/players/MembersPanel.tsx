@@ -5,6 +5,7 @@
  * roles here. A change is confirmed with what it means for the keys before
  * it is sent; the database does the rest (see lib/campaign/memberRoles.ts).
  */
+import { apiFetch } from '../../../lib/api/request';
 import { useState } from 'react';
 import Button from '../../base/Button';
 import Icon from '../../base/Icon';
@@ -34,7 +35,7 @@ interface Props {
 }
 
 async function changeRole(campaignId: string, userId: string, role: AssignableRole, fallback: string): Promise<void> {
-  const response = await fetch(`/api/campaigns/${campaignId}/members`, {
+  const response = await apiFetch(`/api/campaigns/${campaignId}/members`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ userId, role }),

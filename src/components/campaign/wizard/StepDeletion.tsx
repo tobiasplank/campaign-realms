@@ -2,6 +2,7 @@
  * Campaign wizard step (settings mode): delete the campaign after confirmation
  * (owner only).
  */
+import { apiFetch } from '../../../lib/api/request';
 import { useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
@@ -45,7 +46,7 @@ export default function StepDeletion({ campaignId, campaignTitle, t, onDeleted }
     setError(null);
 
     try {
-      const response = await fetch(`/api/campaigns/${campaignId}/settings`, {
+      const response = await apiFetch(`/api/campaigns/${campaignId}/settings`, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ confirmTitle: typedTitle.trim() }),

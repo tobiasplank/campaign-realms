@@ -7,6 +7,7 @@
  * and the tab session (identitySession.ts). The server stores ciphertext and
  * public keys only.
  */
+import { apiFetch } from '../api/request';
 import { cryptoMemoryStore } from './memoryStore';
 import { restoreIdentitySession, saveIdentitySession } from './identitySession';
 import {
@@ -63,7 +64,7 @@ function currentIdentity(userId: string): Identity | null {
 }
 
 async function postVault(body: unknown): Promise<void> {
-  const response = await fetch(VAULT_URL, {
+  const response = await apiFetch(VAULT_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -80,7 +81,7 @@ export async function loadIdentityState(userId: string): Promise<IdentityState> 
     if (restored) return { state: 'unlocked', identity: restored };
   }
 
-  const response = await fetch(VAULT_URL, { headers: { Accept: 'application/json' } });
+  const response = await apiFetch(VAULT_URL, { headers: { Accept: 'application/json' } });
   if (!response.ok) throw new IdentityError('request-failed');
   const body = parseVaultResponse(await response.json().catch(() => null));
   if (!body) throw new IdentityError('request-failed');

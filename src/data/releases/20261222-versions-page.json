@@ -1,0 +1,31 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "app",
+  "title": {
+    "en": "All versions at a glance",
+    "de": "Alle Versionen auf einen Blick"
+  },
+  "points": [
+    {
+      "en": "Every change with a picture",
+      "de": "Jede Änderung mit Bild"
+    },
+    {
+      "en": "Filter by area",
+      "de": "Nach Bereich filtern"
+    },
+    {
+      "en": "Open it from the profile menu",
+      "de": "Im Profilmenü öffnen"
+    }
+  ],
+  "image": {
+    "en": "/releases/20261222-versions-page/versions-en.webp",
+    "de": "/releases/20261222-versions-page/versions-de.webp"
+  },
+  "alt": {
+    "en": "Versions page with pictures of the changes",
+    "de": "Versionsseite mit Bildern der Änderungen"
+  }
+}

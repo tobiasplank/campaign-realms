@@ -8,6 +8,7 @@ import { createSupabaseServerClient } from '../../lib/supabase';
 import { listen, realtimeAvailable } from '../../lib/realtime/hub';
 import { isUuid } from '../../lib/validate';
 import { ownBuild } from '../../lib/realtime/signal';
+import { serverVersions } from '../../lib/versions/current';
 
 const HEARTBEAT_MS = 25_000;
 
@@ -23,8 +24,10 @@ const HEARTBEAT_MS = 25_000;
  * and the server relays from the private topics. Events:
  *   change   { table, op, campaign }
  *   revoked  { campaign }  membership ended; the campaign stream stops
- *   build    { id }        first event of every stream: the server's build,
- *                          so open pages notice a deploy (S0b)
+ *   client   { version, minClient }  first event of every stream: which pages
+ *                          may still write (plan 01, section 6)
+ *   build    { id }        second event: the server's build, so open pages
+ *                          notice a deploy (S0b)
  */
 export const GET: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
@@ -81,6 +84,8 @@ export const GET: APIRoute = async (context) => {
 
       // Tell the client how long to wait before reconnecting.
       write('retry: 5000\n\n');
+      // An event of its own: pages from before it read `build` strictly
+      send('client', serverVersions());
       send('build', { id: ownBuild() });
 
       stopUser = listen(`user:${user.id}`, (signal) => {

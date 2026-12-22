@@ -101,6 +101,7 @@ export default function CampaignWizard({
   draftKey,
   userId,
   assistantMembers,
+  newParts = [],
 }: CampaignWizardProps) {
   const dictionary = getTranslations(lang);
   const t = dictionary.campaignWizard;
@@ -168,7 +169,7 @@ export default function CampaignWizard({
       {
         key: 'modules',
         label: t.steps.modules,
-        render: ({ data, update }) => <StepModules data={data} update={update} t={t} />,
+        render: ({ data, update }) => <StepModules data={data} update={update} t={t} newParts={newParts} />,
         // Options of single modules, only while the module is on
         children: moduleSteps.length ? moduleSteps : undefined,
       },
@@ -267,7 +268,7 @@ export default function CampaignWizard({
     }
 
     return list;
-  }, [mode, canDelete, campaignId, publicId, initial.title, t, dictionary.imageUpload, dictionary.roles, storage, transferCandidates, lang, userId, encountersOn, journalOn, assistantMembers]);
+  }, [mode, canDelete, campaignId, publicId, initial.title, t, dictionary.imageUpload, dictionary.roles, storage, transferCandidates, lang, userId, encountersOn, journalOn, assistantMembers, newParts]);
 
   const handleSubmit = async () => {
     setIsSubmitting(true);

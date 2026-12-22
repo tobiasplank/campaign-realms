@@ -8,6 +8,7 @@
  * queueToast() survives one page navigation (sessionStorage), for messages
  * that belong to the page a redirect leads to.
  */
+import { isPageOutdated } from '../versions/outdated';
 import type { AlertTone } from './alert';
 
 export interface ToastDetail {
@@ -123,7 +124,10 @@ export function initToaster(root: HTMLElement, template: HTMLTemplateElement): v
     else window.setTimeout(() => toast.remove(), 200);
   };
 
-  const render = ({ message, tone, durationMs, undo, settle, action }: ToastDetail) => {
+  const render = (detail: ToastDetail) => {
+    // An outdated page fails because it is outdated: neither "try again" nor a bug report would help
+    const refused = detail.tone === 'danger' && isPageOutdated() && root.dataset.outdatedLabel;
+    const { message, tone, durationMs, undo, settle, action }: ToastDetail = refused ? { ...detail, message: refused, tone: 'warning' } : detail;
     const fragment = template.content.cloneNode(true) as DocumentFragment;
     const toast = fragment.firstElementChild as HTMLElement | null;
     if (!toast) return;

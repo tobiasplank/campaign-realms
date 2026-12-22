@@ -11,6 +11,7 @@
  * seeding the same revision at once produce identical items that merge
  * instead of doubling the text.
  */
+import { apiFetch } from '../../lib/api/request';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Y from 'yjs';
 import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness';
@@ -98,7 +99,7 @@ export function usePlanLive({ campaignId, entryId, keys, user }: Options): PlanL
     const publishPeers = () => setPeers([...seen].map(([peerSession, peer]) => ({ session: peerSession, userId: peer.userId })));
 
     const post = (packet: LivePacket, keepalive = false) =>
-      fetch(`/api/campaigns/${campaignId}/planning-live`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(packet), keepalive }).then((response) => {
+      apiFetch(`/api/campaigns/${campaignId}/planning-live`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(packet), keepalive }).then((response) => {
         if (response.status === 503) setStatus('offline');
       });
     /** Packets go out one after another, so updates arrive in order */

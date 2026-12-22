@@ -4,6 +4,7 @@
  * names, descriptions and rules values. Changes are stored as an overlay
  * (`srd_overrides` through /api/admin/srd) and can be reset per entry.
  */
+import { apiFetch } from '../../lib/api/request';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
@@ -107,7 +108,7 @@ export default function AdminSrdContent({ lang }: { lang: Locale }) {
   const [selected, setSelected] = useState<{ kind: ContentKind; slug: string } | null>(null);
 
   const load = useCallback(async () => {
-    const response = await fetch('/api/admin/srd', { headers: { Accept: 'application/json' } }).catch(() => null);
+    const response = await apiFetch('/api/admin/srd', { headers: { Accept: 'application/json' } }).catch(() => null);
     const parsed = response?.ok ? parseIndex(await response.json().catch(() => null)) : null;
     if (!parsed) {
       console.error('[admin-srd] Loading the SRD index failed:', response?.status ?? 'network');
@@ -301,7 +302,7 @@ function SrdEntryEditor({ kind, slug, category, lang, dictionary, index, onBack,
   }, []);
 
   const loadEntry = useCallback(async () => {
-    const response = await fetch(`/api/admin/srd?kind=${kind}&slug=${encodeURIComponent(slug)}`, { headers: { Accept: 'application/json' } }).catch(() => null);
+    const response = await apiFetch(`/api/admin/srd?kind=${kind}&slug=${encodeURIComponent(slug)}`, { headers: { Accept: 'application/json' } }).catch(() => null);
     const parsed = response?.ok ? parseEntry(await response.json().catch(() => null)) : null;
     if (!parsed) {
       console.error('[admin-srd] Loading an entry failed:', response?.status ?? 'network');
@@ -354,7 +355,7 @@ function SrdEntryEditor({ kind, slug, category, lang, dictionary, index, onBack,
       form.append('kind', kind);
       form.append('slug', slug);
       form.append('file', compressed.file);
-      const response = await fetch('/api/admin/srd', { method: 'POST', body: form });
+      const response = await apiFetch('/api/admin/srd', { method: 'POST', body: form });
       const body: unknown = await response.json().catch(() => null);
       const next = parseSrdImage({ path: isObject(body) ? body.path : undefined, width: compressed.width, height: compressed.height, ...(image?.credit ? { credit: image.credit } : {}) });
       if (!response.ok || !next) {
@@ -387,7 +388,7 @@ function SrdEntryEditor({ kind, slug, category, lang, dictionary, index, onBack,
     setProblems([]);
     setSaving(true);
     try {
-      const response = await fetch('/api/admin/srd', {
+      const response = await apiFetch('/api/admin/srd', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -420,7 +421,7 @@ function SrdEntryEditor({ kind, slug, category, lang, dictionary, index, onBack,
   };
 
   const reset = async () => {
-    const response = await fetch(`/api/admin/srd?kind=${kind}&slug=${encodeURIComponent(slug)}`, { method: 'DELETE' }).catch(() => null);
+    const response = await apiFetch(`/api/admin/srd?kind=${kind}&slug=${encodeURIComponent(slug)}`, { method: 'DELETE' }).catch(() => null);
     if (!response?.ok) {
       console.error('[admin-srd] Resetting failed:', response?.status ?? 'network');
       showToast(t.errors.saveFailed, 'danger');

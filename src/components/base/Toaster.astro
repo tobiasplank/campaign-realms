@@ -12,7 +12,7 @@ const reportLabel = Astro.locals.user ? t('reports.reportBug') : undefined;
 const notices = Object.fromEntries(Object.keys(NOTICES).map((key) => [key, t(`auth.confirm.${key}`)]));
 ---
 
-<section class="realm-toaster" data-toaster data-notices={JSON.stringify(notices)} data-report-label={reportLabel} data-undo-label={t('toast.undo')} data-undone-label={t('toast.undone')} data-undo-failed-label={t('toast.undoFailed')} data-new-build-label={t('toast.newBuild')} data-reload-label={t('toast.reload')} aria-label={t('toast.region')} aria-live="polite">
+<section class="realm-toaster" data-toaster data-notices={JSON.stringify(notices)} data-report-label={reportLabel} data-undo-label={t('toast.undo')} data-undone-label={t('toast.undone')} data-undo-failed-label={t('toast.undoFailed')} data-new-build-label={t('toast.newBuild')} data-reload-label={t('toast.reload')} data-outdated-label={t('api.clientOutdated')} aria-label={t('toast.region')} aria-live="polite">
   <template data-toast-template>
     <div class="realm-alert realm-toast" data-tone="info" role="status">
       <span class="realm-alert__icon" data-alert-icon="success"><Icon name="check-circle" /></span>

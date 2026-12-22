@@ -5,6 +5,7 @@
  * Nothing leaves the browser until the user sends a report; what is sent
  * goes through sanitizeBugReport first and is shown to the user.
  */
+import { apiFetch } from '../api/request';
 import { ownVersion } from '../versions/current';
 import { sanitizeBugReport, type BugReportInput } from './sanitize';
 
@@ -81,6 +82,6 @@ export function buildBugReport(detail: BugDetail, comment: string, locale: strin
 }
 
 export async function sendBugReport(report: BugReportInput): Promise<boolean> {
-  const response = await fetch('/api/bug-reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(report) }).catch(() => null);
+  const response = await apiFetch('/api/bug-reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(report) }).catch(() => null);
   return Boolean(response?.ok);
 }

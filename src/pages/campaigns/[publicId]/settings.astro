@@ -3,6 +3,7 @@
  * Campaign settings wizard for owners and co-owners.
  */
 import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
+import { loadReleaseNotes } from '../../../lib/releases/store';
 import CampaignWizard from '../../../components/campaign/wizard/CampaignWizard';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
 import { resolveLocale } from '../../../i18n';
@@ -78,6 +79,10 @@ const locale = Astro.locals.locale || resolveLocale(Astro);
 // Names for the list of assistant agreements (plan 20261215_plan_claude_mcp_server.md, M0)
 const { members: players } = await loadCampaignPlayers(supabase, row.id);
 
+// Modules with a release note this account hasn't seen yet; only DM roles open this page
+const unseen = Astro.locals.user?.unseenReleases ?? [];
+const newParts = (await loadReleaseNotes()).filter((note) => note.audience !== 'player' && unseen.includes(note.id)).map((note) => note.area);
+
 // Ownership transfer (owner only): co-owners and DMs can take over.
 let transferCandidates: TransferCandidate[] | undefined;
 if (isOwner) {
@@ -111,6 +116,7 @@ if (isOwner) {
     storage={storage}
     transferCandidates={transferCandidates}
     assistantMembers={players.map((player) => ({ id: player.id, name: player.name }))}
+    newParts={newParts}
     initialData={{
       title: campaign.title,
       description: campaign.description ?? '',

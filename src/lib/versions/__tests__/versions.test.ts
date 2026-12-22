@@ -106,6 +106,16 @@ describe('change entries', () => {
   });
 });
 
+describe('the counted start', () => {
+  const counted = { commit: 'a'.repeat(40), app: '0.0.1-beta', assistantPackage: '0.3.0', parts: {} };
+
+  it('may name the oldest version that still writes', () => {
+    expect(parseVersionBase(counted)?.minClient).toBeNull();
+    expect(parseVersionBase({ ...counted, minClient: '0.0.1-beta' })?.minClient).toEqual(v('0.0.1-beta'));
+    expect(parseVersionBase({ ...counted, minClient: 'old' })).toBeNull();
+  });
+});
+
 describe('counting merges', () => {
   it('raises every number once per merge, by its highest step', () => {
     const { state, changes, raised } = applyMerge(start, [

@@ -1,0 +1,62 @@
+---
+/**
+ * Admin console: versions (plan 20261221_plan_next_stage/01_versioning.md,
+ * phase 3). The application, every part with its number, the build, its newest
+ * migration and how many writes of outdated pages this server refused.
+ */
+import Card from '../base/Card.astro';
+import Heading from '../base/Heading.astro';
+import { ownBuild } from '../../lib/realtime/signal';
+import { buildMigration, ownVersion, partVersions } from '../../lib/versions/current';
+import { versionLabel, versionNumber } from '../../lib/versions/display';
+import { PART_GROUPS, PART_IDS, PARTS } from '../../lib/versions/parts';
+import { refusals } from '../../lib/versions/refusals';
+const { t } = Astro.locals;
+
+const versions = partVersions();
+const number = new Intl.NumberFormat(Astro.locals.locale);
+const facts = [
+  { label: t('versions.admin.app'), value: versionLabel(ownVersion(), t), hint: null },
+  { label: t('versions.admin.build'), value: ownBuild(), hint: t('versions.admin.buildHint') },
+  { label: t('versions.admin.migration'), value: buildMigration() ?? t('versions.admin.none'), hint: t('versions.admin.migrationHint') },
+  { label: t('versions.admin.refused'), value: number.format(refusals.count(Date.now())), hint: t('versions.admin.refusedHint') },
+];
+const groups = PART_GROUPS.map((group) => ({
+  name: t(`versions.groups.${group}`),
+  parts: PART_IDS.flatMap((id) => {
+    const version = versions[id];
+    return PARTS[id].group === group && version ? [{ name: t(PARTS[id].nameKey), version: versionNumber(version) }] : [];
+  }),
+}));
+---
+
+<div class="space-y-1">
+  <Heading tagName="h2" tagSize="h3" variant="gold">{t('versions.admin.heading')}</Heading>
+  <p class="text-xs text-fg-muted">{t('versions.admin.intro')}</p>
+</div>
+<dl class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+  {facts.map((fact) => (
+    <div class="min-w-0 rounded-xl border border-line-subtle bg-surface p-4">
+      <dt class="text-xs text-fg-muted">{fact.label}</dt>
+      <dd class="mt-1 text-sm font-semibold text-heading break-all">{fact.value}</dd>
+      {fact.hint && <dd class="mt-1 text-2xs text-fg-muted">{fact.hint}</dd>}
+    </div>
+  ))}
+</dl>
+<Card variant="bordered" shape="rounded" padding="md">
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-10 gap-y-6">
+    {groups.map((group) => (
+      <section>
+        <h3 class="mb-2 text-xs font-semibold text-fg-muted">{group.name}</h3>
+        <dl>
+          {group.parts.map((part) => (
+            <div class="flex justify-between gap-3 border-t border-line-subtle py-1.5 text-sm">
+              <dt class="text-fg-secondary">{part.name}</dt>
+              <dd class="tabular-nums text-fg">{part.version}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    ))}
+  </div>
+</Card>

@@ -14,6 +14,7 @@
  * - Undo writes a counter entry of a DM role (the exact coins and items of
  *   the request, inverted) and restores stock and cash.
  */
+import { apiFetch } from '../api/request';
 import { keepAiMark } from '../campaignContent/aiMark';
 import type { Identity } from '../crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../campaign/keys';
@@ -148,7 +149,7 @@ export async function saveShop(input: SaveShopInput, recipients: ShopRecipients,
 async function logShopEvent(campaignId: string, shopId: string, event: 'shop.moved' | 'shop.undone', characterId: string | null): Promise<void> {
   // The shop is saved; a missing log entry is not worth failing for
   try {
-    const response = await fetch(`/api/campaigns/${campaignId}/shop-event`, {
+    const response = await apiFetch(`/api/campaigns/${campaignId}/shop-event`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ shopId, event, characterId }),

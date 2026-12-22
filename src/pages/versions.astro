@@ -1,0 +1,133 @@
+---
+/**
+ * Versions (plan 20261221_plan_next_stage/01_versioning.md, phase 3): what
+ * changed when, newest first, as short points with a picture. `?area=` narrows
+ * the list. Rendered on the server; only published notes for the reader's
+ * roles show, and entries without a note say nothing here.
+ */
+import WizardLayout from '../layouts/WizardLayout.astro';
+import Artwork from '../components/base/Artwork';
+import Icon from '../components/base/Icon.astro';
+import { NoteCard, NoteRow } from '../components/releases/NoteCard';
+import history from '../data/version-history.json';
+import { isArtId } from '../lib/art';
+import { areaKey, RELEASE_AREAS } from '../lib/releases/areas';
+import { readerSees } from '../lib/releases/notes';
+import { loadReleaseNotes, readerOf } from '../lib/releases/store';
+import { versionsPage } from '../lib/releases/versionsPage';
+import { compareLabels } from '../lib/ui/collate';
+import { builtReleases, ownVersion } from '../lib/versions/current';
+import { versionLabel } from '../lib/versions/display';
+import { parseVersionHistory } from '../lib/versions/history';
+import { formatVersion } from '../lib/versions/version';
+const { t, locale, user, supabase } = Astro.locals;
+if (!user) return Astro.redirect('/login?redirect=' + encodeURIComponent(Astro.url.pathname));
+
+const area = RELEASE_AREAS.find((entry) => entry === Astro.url.searchParams.get('area')) ?? null;
+// Without the roles only notes for everyone show
+const reader = await readerOf(supabase, user.id);
+const notes = (await loadReleaseNotes()).filter((note) => (reader ? readerSees(note, reader) : note.audience === 'all'));
+const { blocks, beginnings, areas } = versionsPage(notes, builtReleases(), parseVersionHistory(history) ?? [], area);
+
+const day = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' });
+const names = new Intl.ListFormat(locale, { type: 'unit' });
+const options = areas.map((entry) => ({ value: entry, label: t(areaKey(entry)) })).sort((a, b) => compareLabels(a.label, b.label, locale));
+---
+
+<WizardLayout title={`${t('versions.page.title')} | ${t('nav.brand')}`}>
+  <div class="mx-auto max-w-5xl space-y-6">
+    <a href="/dashboard" class="inline-flex items-center gap-2 text-sm text-fg-muted hover:text-accent">
+      <Icon name="arrow-left" />
+      {t('versions.page.back')}
+    </a>
+    <header class="flex flex-wrap items-end justify-between gap-4">
+      <div class="space-y-1">
+        <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('versions.page.title')}</h1>
+        <p class="text-sm text-fg-secondary">{t('versions.page.current', { version: versionLabel(ownVersion(), t) })}</p>
+      </div>
+      <form method="get" class="flex flex-wrap items-end gap-2" data-area-form>
+        <label class="space-y-1">
+          <span class="block text-xs text-fg">{t('versions.page.area')}</span>
+          <select name="area" class="realm-input realm-select">
+            <option value="">{t('versions.page.allAreas')}</option>
+            {options.map((option) => (
+              <option value={option.value} selected={option.value === area}>{option.label}</option>
+            ))}
+          </select>
+        </label>
+        <noscript><button type="submit" class="realm-btn">{t('versions.page.apply')}</button></noscript>
+      </form>
+    </header>
+
+    {blocks.length === 0 && <p class="text-sm text-fg-muted">{t('versions.page.empty')}</p>}
+
+    <ol class="space-y-5">
+      {blocks.map((block) => (
+        <li class="rounded-xl border border-line-subtle bg-surface p-4 sm:p-6">
+          <div class={block.history ? 'realm-version-old' : 'space-y-5'}>
+            {block.history && isArtId(block.history.art) && (
+              <div class="realm-note-media">
+                <Artwork id={block.history.art} sizes="(min-width: 40rem) 15rem, 100vw" />
+              </div>
+            )}
+            <div class="space-y-3">
+              <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <h2 class="font-serif text-xl font-bold text-heading">{versionLabel(block.version, t)}</h2>
+                <time class="text-xs text-fg-muted" datetime={block.date}>{day.format(new Date(block.date))}</time>
+              </div>
+              {block.history && (
+                <>
+                  {block.history.areas.length > 0 && <p class="text-2xs font-semibold text-accent">{names.format(block.history.areas.map((entry) => t(areaKey(entry))))}</p>}
+                  <ul class="list-disc space-y-1 pl-5 text-sm text-fg-secondary">
+                    {block.history.points.map((point) => <li>{point[locale]}</li>)}
+                  </ul>
+                </>
+              )}
+            </div>
+            {block.highlights.length > 0 && (
+              <ul class="realm-note-grid">
+                {block.highlights.map((note) => (
+                  <li><NoteCard slides={note.slides} area={t(areaKey(note.area))} locale={locale} /></li>
+                ))}
+              </ul>
+            )}
+            {block.others.length > 0 && (
+              <div class="space-y-3">
+                {block.highlights.length > 0 && <h3 class="text-sm font-semibold text-heading">{t('versions.page.also')}</h3>}
+                <ul class="realm-note-rows">
+                  {block.others.map((note) => (
+                    <li><NoteRow slides={note.slides} area={t(areaKey(note.area))} locale={locale} /></li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </li>
+      ))}
+    </ol>
+
+    {beginnings.length > 0 && (
+      <details class="rounded-xl border border-line-subtle bg-surface p-4 sm:p-6">
+        <summary class="cursor-pointer text-sm font-semibold text-fg">{t('versions.page.beginnings', { count: beginnings.length })}</summary>
+        <div class="realm-version-old pt-4">
+          <div class="realm-note-media"><Artwork id="auth-camp" sizes="(min-width: 40rem) 15rem, 100vw" /></div>
+          <ol class="space-y-2">
+            {beginnings.map((row) => (
+              <li class="text-sm text-fg-secondary">
+                <span class="font-semibold text-fg">{versionLabel(formatVersion(row.version), t)}</span>
+                <span class="text-xs text-fg-muted">{day.format(new Date(row.date))}</span>
+                <span class="block">{row.title[locale]}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </details>
+    )}
+  </div>
+</WizardLayout>
+
+<script>
+  document.querySelector<HTMLFormElement>('[data-area-form]')?.addEventListener('change', (event) => {
+    if (event.currentTarget instanceof HTMLFormElement) event.currentTarget.submit();
+  });
+</script>

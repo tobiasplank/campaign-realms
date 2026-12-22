@@ -10,6 +10,8 @@
  * leave the device.
  */
 import { isObject } from '../../src/lib/validate';
+import { CLIENT_HEADER, OUTDATED_CODE, OUTDATED_STATUS } from '../../src/lib/versions/client';
+import { ownVersion } from '../../src/lib/versions/current';
 
 /** Cookie jar of one session: name to value, in memory only */
 export class CookieJar {
@@ -145,6 +147,10 @@ export function mayRequest(method: string, url: URL, body?: unknown): boolean {
 
 export const APP_ONLY = 'This action is only possible in the CampaignRealms app; the assistant does not do it. Ask the user to do it there.';
 
+/** The server refuses writes of an assistant that is too old (plan 20261221_plan_next_stage/01_versioning.md, section 6) */
+export const outdatedMessage = (base: URL): string =>
+  `This assistant is too old to save, so nothing was written; reading still works. Ask the user to download the current one from ${new URL('/assistant', base).href} and restart it.`;
+
 export interface Runtime {
   base: URL;
   jar: CookieJar;
@@ -154,7 +160,7 @@ export interface Runtime {
 
 /**
  * Replaces the global fetch and storages. Every request goes to `base` only,
- * with the jar's cookies and the Origin header Astro's CSRF check expects;
+ * with the jar's cookies, the assistant's version and the Origin header Astro's CSRF check expects;
  * answers update the jar. Writes the assistant may not send are answered
  * with 403 here. Redirects are not followed, so cookies of every
  * step are kept.
@@ -170,9 +176,11 @@ export function installRuntime(base: URL, nativeFetch: typeof fetch = globalThis
     new Headers(init?.headers).forEach((value, key) => headers.set(key, value));
     if (jar.size > 0) headers.set('cookie', jar.header());
     headers.set('origin', base.origin);
+    headers.set(CLIENT_HEADER, ownVersion());
     const response = await nativeFetch(url, { ...init, headers, redirect: 'manual' });
     jar.take(response.headers);
     if (response.status === 401) runtime.onUnauthorized?.();
+    if (response.status === OUTDATED_STATUS) return Response.json({ success: false, code: OUTDATED_CODE, error: outdatedMessage(base) }, { status: OUTDATED_STATUS });
     return response;
   };
   globalThis.fetch = wrapped;

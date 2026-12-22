@@ -5,6 +5,9 @@
  * connection was down are lost.
  */
 import { ownBuild, parseBuildSignal, parseChangeSignal, type ChangeSignal, type RealtimeTable } from './signal';
+import { clientState, parseServerVersions } from '../versions/client';
+import { ownVersion } from '../versions/current';
+import { announceOutdated, isPageOutdated } from '../versions/outdated';
 
 export interface RealtimeListener {
   tables: readonly RealtimeTable[];
@@ -53,6 +56,14 @@ function open(key: string, campaignId: string | null): Connection {
       if (listener.tables.includes(signal.table)) listener.onChange(signal);
     }
   });
+  source.addEventListener('client', (event) => {
+    try {
+      const server = parseServerVersions(JSON.parse((event as MessageEvent<string>).data));
+      if (server && clientState(ownVersion(), server) !== 'ok') announceOutdated();
+    } catch {
+      // Not JSON: the server refuses the page's next write and says so
+    }
+  });
   source.addEventListener('build', (event) => {
     let served: string | null;
     try {
@@ -62,6 +73,8 @@ function open(key: string, campaignId: string | null): Connection {
     }
     if (!served || served === ownBuild() || served === announcedBuild) return;
     announcedBuild = served;
+    // The bar for outdated pages says it already
+    if (isPageOutdated()) return;
     window.dispatchEvent(new CustomEvent(NEW_BUILD_EVENT));
   });
   source.addEventListener('revoked', () => {

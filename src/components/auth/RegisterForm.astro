@@ -99,6 +99,7 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
 <div id="register-texts" data-messages={pageTexts} hidden></div>
 
 <script>
+    import { apiFetch } from '../../lib/api/request';
   import { pageMessages } from '../../lib/ui/pageMessages';
 
   const texts = pageMessages('register-texts');
@@ -168,7 +169,7 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
       setLoading(true);
 
       try {
-        const response = await fetch('/api/auth/register', {
+        const response = await apiFetch('/api/auth/register', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

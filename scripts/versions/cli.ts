@@ -49,6 +49,7 @@ function show(reading: VersionReading): void {
   }
   console.log(`\nThis checkout: ${pending.length} new ${pending.length === 1 ? 'entry' : 'entries'}, build ${buildVersion(reading)}`);
   for (const line of nextSteps(reading)) console.log(`  ${line}`);
+  if (reading.minClient) console.log(`  pages before ${formatVersion(reading.minClient)} can't save any more`);
   for (const file of invalid) console.log(`  not valid: ${file}`);
 }
 
@@ -84,13 +85,14 @@ function check(reading: VersionReading): boolean {
   return result.errors.length === 0;
 }
 
-/** RELEASE: plain `key=value` lines, which scripts/rollback.sh reads on the server */
+/** RELEASE: plain `key=value` lines, which scripts/rollback.sh and scripts/session-guard.sh read on the server */
 function bundle(reading: VersionReading, folder: string): void {
   const floor = rollbackFloor(reading.merges);
   const release = [
     `version=${buildVersion(reading)}`,
     `order=${versionOrder(reading.current.app)}`,
     `commit=${git(root, 'rev-parse', 'HEAD').trim()}`,
+    ...(reading.minClient ? [`min_client=${versionOrder(reading.minClient)}`] : []),
     ...(floor ? [`floor=${versionOrder(floor.version)}`, `floor_version=${formatVersion(floor.version)}`, `floor_reason=${floor.reason.replace(/\s+/g, ' ')}`] : []),
   ];
   writeFileSync(join(folder, 'RELEASE'), `${release.join('\n')}\n`);

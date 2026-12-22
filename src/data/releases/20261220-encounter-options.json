@@ -1,26 +1,31 @@
 {
   "audience": "dm",
   "highlight": false,
-  "slides": [
+  "area": "encounters",
+  "title": {
+    "en": "Set loot and reaction time",
+    "de": "Beute und Reaktionszeit einstellen"
+  },
+  "points": [
     {
-      "title": {
-        "en": "Encounter options where you need them",
-        "de": "Encounter-Optionen dort, wo du sie brauchst"
-      },
-      "body": {
-        "en": "Each encounter now chooses its loot mode while you create it, with an explanation of each mode. Reaction time and fight history moved to the campaign settings under Modules, and DM roles switch hidden rolls right in the fight.",
-        "de": "Jedes Encounter legt jetzt beim Erstellen fest, wie Beute entsteht, mit einer Erklärung zu jedem Modus. Reaktionszeit und Kampfverlauf stehen in den Kampagneneinstellungen unter Module, und verdeckte Würfe schalten DM-Rollen direkt im Kampf um."
-      }
+      "en": "Choose the loot mode while creating an encounter",
+      "de": "Beutemodus beim Erstellen eines Encounters wählen"
     },
     {
-      "title": {
-        "en": "The assistant has its own settings step",
-        "de": "Der Assistent hat einen eigenen Einstellungsschritt"
-      },
-      "body": {
-        "en": "Owners and co-owners now find the assistant under Assistant (MCP) in the campaign settings. Your account settings point to the setup on your device.",
-        "de": "Owner und Co-Owner finden den Assistenten jetzt unter „Assistent (MCP)“ in den Kampagneneinstellungen. Deine Kontoeinstellungen führen zur Einrichtung auf deinem Gerät."
-      }
+      "en": "Reaction time and fight history in the campaign settings",
+      "de": "Reaktionszeit und Kampfverlauf in den Kampagneneinstellungen"
+    },
+    {
+      "en": "Switch hidden rolls during the fight",
+      "de": "Verdeckte Würfe im Kampf umschalten"
     }
-  ]
+  ],
+  "image": {
+    "en": "/releases/20261220-encounter-options/eopt-en.webp",
+    "de": "/releases/20261220-encounter-options/eopt-de.webp"
+  },
+  "alt": {
+    "en": "Encounter options in the campaign settings with the time to answer a reaction",
+    "de": "Encounter-Optionen in den Kampagneneinstellungen mit der Zeit für eine Reaktion"
+  }
 }

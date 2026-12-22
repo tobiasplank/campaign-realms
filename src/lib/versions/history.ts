@@ -17,12 +17,15 @@ export interface HistoricVersion {
   online: boolean;
   title: { en: string; de: string };
   parts: Partial<Record<PartId, Version>>;
+  /** States that went online: the title as short points, and the id of a default artwork for the versions page */
+  points: { en: string; de: string }[];
+  art: string | null;
 }
 
 const TITLE_MAX = 200;
 
 function parseRow(value: unknown): HistoricVersion | null {
-  const fields = objectWith(value, ['version', 'date', 'commit', 'online', 'title', 'parts']);
+  const fields = objectWith(value, ['version', 'date', 'commit', 'online', 'title', 'parts', 'points', 'art']);
   const title = objectWith(fields?.title, ['en', 'de']);
   const version = parseVersion(fields?.version);
   if (!fields || !title || !version || !isObject(fields.parts) || typeof fields.online !== 'boolean') return null;
@@ -35,7 +38,17 @@ function parseRow(value: unknown): HistoricVersion | null {
     if (!isOneOf(PART_IDS, part) || !partVersion) return null;
     parts[part] = partVersion;
   }
-  return { version, date: fields.date, commit: fields.commit, online: fields.online, title: { en: title.en, de: title.de }, parts };
+  const points = 'points' in fields ? fields.points : [];
+  if (!Array.isArray(points)) return null;
+  const texts = points.map((point) => {
+    const text = objectWith(point, ['en', 'de']);
+    return text && isText(text.en, TITLE_MAX) && isText(text.de, TITLE_MAX) ? { en: text.en, de: text.de } : null;
+  });
+  const art = 'art' in fields ? fields.art : null;
+  if (!texts.every((text) => text !== null) || (art !== null && typeof art !== 'string')) return null;
+  // The versions page shows every state that went online, with a picture
+  if (fields.online && (texts.length === 0 || art === null)) return null;
+  return { version, date: fields.date, commit: fields.commit, online: fields.online, title: { en: title.en, de: title.de }, parts, points: texts, art };
 }
 
 /** All rows, oldest first, or null when one doesn't parse */

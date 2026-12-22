@@ -1,26 +1,31 @@
 {
   "audience": "all",
   "highlight": true,
-  "slides": [
+  "area": "inventory",
+  "title": {
+    "en": "Equipment around the portrait",
+    "de": "Ausrüstung rund um das Porträt"
+  },
+  "points": [
     {
-      "title": {
-        "en": "A tidier inventory",
-        "de": "Ein aufgeräumteres Inventar"
-      },
-      "body": {
-        "en": "Your equipment now sits around the portrait in an arch, with the slots on both sides in even rows. Where the sheet is wide enough, your items stand right beside it, so dragging one onto a slot needs no scrolling. The list view shows a symbol, kind, count and weight per item, with a menu at the end of each line.",
-        "de": "Deine Ausrüstung sitzt jetzt um das Porträt im Bogen, die Plätze auf beiden Seiten in geraden Reihen. Wo der Charakterbogen breit genug ist, stehen deine Gegenstände direkt daneben, sodass du einen ohne Scrollen auf einen Platz ziehen kannst. Die Listenansicht zeigt je Gegenstand Symbol, Art, Anzahl und Gewicht, mit einem Menü am Ende jeder Zeile."
-      }
+      "en": "Drag items straight onto a slot",
+      "de": "Gegenstände direkt auf einen Platz ziehen"
     },
     {
-      "title": {
-        "en": "The Long Rest ends the day",
-        "de": "Die Lange Rast beendet den Tag"
-      },
-      "body": {
-        "en": "Load and supplies take far less room. There is no \"End day\" button any more: once you track food and water, the Long Rest ends the day and applies the rules for too little of either. The campaign calendar stays as it is.",
-        "de": "Traglast und Vorräte brauchen viel weniger Platz. Den Knopf „Tag beenden“ gibt es nicht mehr: Sobald du Essen und Wasser verfolgst, beendet die Lange Rast den Tag und wendet die Regeln für zu wenig davon an. Der Kampagnenkalender bleibt, wie er ist."
-      }
+      "en": "List view with kind, count and weight",
+      "de": "Listenansicht mit Art, Anzahl und Gewicht"
+    },
+    {
+      "en": "The Long Rest ends the day",
+      "de": "Die Lange Rast beendet den Tag"
     }
-  ]
+  ],
+  "image": {
+    "en": "/releases/20261220-inventory-a1/inventory-en.webp",
+    "de": "/releases/20261220-inventory-a1/inventory-de.webp"
+  },
+  "alt": {
+    "en": "Inventory with the equipment slots around the portrait and the items beside it",
+    "de": "Inventar mit den Ausrüstungsplätzen um das Porträt und den Gegenständen daneben"
+  }
 }

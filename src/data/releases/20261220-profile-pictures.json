@@ -1,16 +1,27 @@
 {
   "audience": "all",
   "highlight": false,
-  "slides": [
+  "area": "account",
+  "title": {
+    "en": "Your own profile picture",
+    "de": "Eigenes Profilbild"
+  },
+  "points": [
     {
-      "title": {
-        "en": "Profile pictures",
-        "de": "Profilbilder"
-      },
-      "body": {
-        "en": "Give your account a picture in the settings. It shows in the account menu and in the campaigns you play in, for example when the group gets ready for a session.",
-        "de": "Gib deinem Konto in den Einstellungen ein Bild. Es erscheint im Kontomenü und in deinen Kampagnen, zum Beispiel wenn sich die Gruppe für eine Session bereit macht."
-      }
+      "en": "Upload it in the account settings",
+      "de": "In den Kontoeinstellungen hochladen"
+    },
+    {
+      "en": "Your campaigns show it next to your name",
+      "de": "Deine Kampagnen zeigen es neben deinem Namen"
     }
-  ]
+  ],
+  "image": {
+    "en": "/releases/20261220-profile-pictures/avatar-en.webp",
+    "de": "/releases/20261220-profile-pictures/avatar-de.webp"
+  },
+  "alt": {
+    "en": "Account settings with the button for uploading a profile picture",
+    "de": "Kontoeinstellungen mit dem Knopf zum Hochladen eines Profilbilds"
+  }
 }
