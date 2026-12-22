@@ -8,9 +8,11 @@ import { getSystemSettings } from '../../../lib/settings';
 import { readTextFields, safeRedirectPath } from '../../../lib/http';
 import { afterLoginPath } from '../../../lib/auth/vaultOnboarding';
 import { readProfileFlags } from '../../../lib/auth/profileFlags';
+import { noteSignIn } from '../../../lib/auth/devices';
 import { errorCode } from '../../../lib/api/errors';
 
-export const POST: APIRoute = async ({ request, locals }) => {
+export const POST: APIRoute = async (context) => {
+  const { request, locals } = context;
   try {
     const fields = await readTextFields(request, ['identifier', 'password', 'redirect']);
     if (!fields) {
@@ -154,6 +156,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
       );
     }
 
+    // With a second factor the sign-in is complete only after mfa/challenge.ts
+    await noteSignIn(context, data.user);
     return new Response(
       JSON.stringify({
         success: true,

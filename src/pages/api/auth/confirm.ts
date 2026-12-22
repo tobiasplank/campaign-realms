@@ -11,18 +11,37 @@ import type { EmailOtpType } from '@supabase/supabase-js';
 import { safeRedirectPath } from '../../../lib/http';
 import { VAULT_ONBOARDING_PATH } from '../../../lib/auth/vaultOnboarding';
 import { PASSWORD_FORGOT_PATH, PASSWORD_RESET_PATH } from '../../../lib/auth/passwordReset';
+import { noteSignIn } from '../../../lib/auth/devices';
+import { sendSecurityMail } from '../../../lib/mail/security';
+import { createSupabaseServiceClient } from '../../../lib/supabase';
 import { withNotice } from '../../../lib/ui/notice';
 import { errorCode } from '../../../lib/api/errors';
 
 const TYPES: readonly EmailOtpType[] = ['signup', 'email_change', 'email', 'recovery'];
 
-export const GET: APIRoute = async ({ url, locals, redirect }) => {
+/** The account and the address a change replaces, read while the link still counts */
+async function pendingChange(tokenHash: string): Promise<{ userId: string; oldEmail: string } | null> {
+  const { data, error } = (await createSupabaseServiceClient()?.rpc('pending_email_change', { p_token_hash: tokenHash }).maybeSingle()) ?? { data: null, error: null };
+  if (error) console.error('[auth] Reading the pending email change failed:', errorCode(error));
+  return data ? { userId: data.user_id, oldEmail: data.old_email } : null;
+}
+
+/** Tells both addresses once the change took effect (after the second link) */
+async function tellAddresses({ userId, oldEmail }: { userId: string; oldEmail: string }, origin: string): Promise<void> {
+  const user = (await createSupabaseServiceClient()?.auth.admin.getUserById(userId))?.data.user;
+  if (!user?.email || user.email === oldEmail) return;
+  for (const to of [oldEmail, user.email]) void sendSecurityMail(user, 'emailChanged', { to, origin, oldEmail, newEmail: user.email });
+}
+
+export const GET: APIRoute = async (context) => {
+  const { url, locals, redirect } = context;
   const tokenHash = url.searchParams.get('token_hash');
   const type = url.searchParams.get('type') as EmailOtpType | null;
   const next = safeRedirectPath(url.searchParams.get('next'));
 
   if (!tokenHash || !type || !TYPES.includes(type)) return redirect('/login?error=confirmFailed', 302);
 
+  const change = type === 'email_change' ? await pendingChange(tokenHash) : null;
   const { data, error } = await locals.supabase.auth.verifyOtp({ token_hash: tokenHash, type });
   if (error) {
     console.error('[auth] Confirming the email failed:', errorCode(error));
@@ -31,9 +50,11 @@ export const GET: APIRoute = async ({ url, locals, redirect }) => {
   }
   // The reset link only ever leads to the new password form
   if (type === 'recovery') return redirect(PASSWORD_RESET_PATH, 302);
+  if (change) await tellAddresses(change, url.origin);
   // A changed address takes effect once the links to both addresses are
   // confirmed; the first one answers without a session
   if (type === 'email_change') return redirect(withNotice(next, data.session ? 'emailChanged' : 'emailChangePartial'), 302);
+  if (type === 'signup' && data.session && data.user) await noteSignIn(context, data.user);
   // Second step of the registration: set up the vault, then the target
   if (type === 'signup' && data.session) return redirect(`${VAULT_ONBOARDING_PATH}?redirect=${encodeURIComponent(next)}`, 302);
   return redirect(next, 302);

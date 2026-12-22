@@ -33,7 +33,7 @@ const folderOf = (value: unknown): string | null | undefined | false => (value =
 
 /**
  * Play sessions (plan section 8.8, timer: phase S). Every member reads the
- * running session; owner, co-owner and DM start, plan and end it. Runs with
+ * running session; DMs start, plan and end it. Runs with
  * the user's session, so RLS decides who may; the database sets the times,
  * checks the planned end and allows only one running session per campaign.
  *

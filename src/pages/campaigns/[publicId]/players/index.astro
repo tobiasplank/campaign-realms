@@ -32,6 +32,7 @@ const [{ members, records }, sources] = await Promise.all([loadCampaignPlayers(p
       userId={page.userId}
       campaignId={campaign.id}
       campaignPublicId={publicId}
+      campaignTitle={campaign.title}
       isDm={isDm}
       sources={sources}
       rules={page.workspace.character_rules}

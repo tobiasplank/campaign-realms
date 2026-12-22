@@ -1,23 +1,23 @@
 // Campaign rights and platform admin gates (plan documentation/20261221_plan_next_stage/03_roles.md, phase 1)
 import { describe, expect, it } from 'vitest';
-import { campaignRoleOf, TRANSFER_TARGET_ROLES } from '../campaign/roles';
+import { campaignRoleOf, roleNameKey } from '../campaign/roles';
 import { CAMPAIGN_RIGHTS, canBringCharacters, canCreateCampaign, canCreateCharacter, canManageCampaign, DM_ROLES, hasCampaignRight, isCampaignDm, isPlatformAdmin, type CampaignRight } from '../rbac';
 
-const ROLES = ['owner', 'co_owner', 'dm', 'player', 'guest'] as const;
+const ROLES = ['owner', 'dm', 'player', 'guest'] as const;
 
-/** Every cell of the table: owner, co-owner, DM, leader of the party (a player), player, guest */
-const TABLE: Record<CampaignRight, [boolean, boolean, boolean, boolean, boolean, boolean]> = {
-  delete_campaign: [true, false, false, false, false, false],
-  transfer_ownership: [true, false, false, false, false, false],
-  assign_co_owner: [true, false, false, false, false, false],
-  appoint_dms: [true, true, false, false, false, false],
-  manage_settings: [true, true, false, false, false, false],
-  manage_members: [true, true, false, false, false, false],
-  run_campaign: [true, true, true, false, false, false],
-  hand_out_storage: [true, true, true, true, false, false],
-  act_for_party: [true, true, true, true, false, false],
-  play: [true, true, true, true, true, false],
-  read_campaign: [true, true, true, true, true, true],
+/** Every cell of the table: owner, DM, leader of the party (a player), player, guest */
+const TABLE: Record<CampaignRight, [boolean, boolean, boolean, boolean, boolean]> = {
+  delete_campaign: [true, false, false, false, false],
+  transfer_ownership: [true, false, false, false, false],
+  assign_deputy: [true, false, false, false, false],
+  appoint_dms: [true, false, false, false, false],
+  manage_settings: [true, true, false, false, false],
+  manage_members: [true, true, false, false, false],
+  run_campaign: [true, true, false, false, false],
+  hand_out_storage: [true, true, true, false, false],
+  act_for_party: [true, true, true, false, false],
+  play: [true, true, true, true, false],
+  read_campaign: [true, true, true, true, true],
 };
 
 describe('campaign rights', () => {
@@ -25,7 +25,6 @@ describe('campaign rights', () => {
     const name = right as CampaignRight;
     expect([
       hasCampaignRight('owner', name),
-      hasCampaignRight('co_owner', name),
       hasCampaignRight('dm', name),
       hasCampaignRight('player', name, { leadsParty: true }),
       hasCampaignRight('player', name),
@@ -53,11 +52,10 @@ describe('campaign rights', () => {
   });
 
   it('keeps the short questions in line with the table', () => {
-    expect(ROLES.map(canManageCampaign)).toEqual([true, true, false, false, false]);
-    expect(ROLES.map(isCampaignDm)).toEqual([true, true, true, false, false]);
-    expect(ROLES.map(canBringCharacters)).toEqual([true, true, true, true, false]);
-    expect(DM_ROLES).toEqual(['owner', 'co_owner', 'dm']);
-    expect(TRANSFER_TARGET_ROLES).toEqual(['co_owner', 'dm']);
+    expect(ROLES.map(canManageCampaign)).toEqual([true, true, false, false]);
+    expect(ROLES.map(isCampaignDm)).toEqual([true, true, false, false]);
+    expect(ROLES.map(canBringCharacters)).toEqual([true, true, true, false]);
+    expect(DM_ROLES).toEqual(['owner', 'dm']);
   });
 });
 
@@ -68,6 +66,12 @@ describe('campaignRoleOf', () => {
     expect(campaignRoleOf('a', 'b', 'player')).toBe('player');
     expect(campaignRoleOf('a', 'b', undefined)).toBeNull();
     expect(campaignRoleOf('a', 'b', 'king')).toBeNull();
+  });
+});
+
+describe('roleNameKey', () => {
+  it('names the owner like every other DM', () => {
+    expect(ROLES.map(roleNameKey)).toEqual(['roles.dm', 'roles.dm', 'roles.player', 'roles.guest']);
   });
 });
 

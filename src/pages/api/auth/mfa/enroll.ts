@@ -5,6 +5,7 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
 import { hasMfaFactor, readSessionAssurance } from '../../../../lib/auth/mfaGate';
+import { sendSecurityMail } from '../../../../lib/mail/security';
 import { json } from '../../../../lib/http';
 import { translate } from '../../../../i18n';
 import { errorCode } from '../../../../lib/api/errors';
@@ -56,6 +57,7 @@ export const POST: APIRoute = async (context) => {
             userId: currentUser.id,
           }).catch(() => {});
         }
+        if (factors.some((factor) => factor.status === 'verified')) void sendSecurityMail(currentUser, 'mfaReplaced', { origin: context.url.origin });
       } catch (adminErr) {
         console.warn('[MFA Enroll API] Admin factor cleanup warning:', errorCode(adminErr));
       }

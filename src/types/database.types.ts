@@ -7,13 +7,19 @@ import type { CampaignImageUse, ImageCrops } from '../lib/images/crop';
 import type { CampaignCharacterRules } from '../lib/campaign/rules';
 export type { Json };
 
-export type CampaignRole = 'owner' | 'co_owner' | 'dm' | 'player' | 'guest';
+/**
+ * A member's role. The member row stores dm, player or guest; `owner` is the
+ * DM who carries the gold crown (`campaigns.owner_id`), derived by
+ * `campaignRoleOf` and never stored (plan
+ * documentation/20261221_plan_next_stage/03_roles.md).
+ */
+export type CampaignRole = 'owner' | 'dm' | 'player' | 'guest';
 
 export type CampaignMessageType = 'chat' | 'roll' | 'handout';
 
 /**
  * `campaign`: the campaign key every member holds.
- * `dm`: the DM key, only for owner, co-owner and DM (DM secrets, DM grants of characters).
+ * `dm`: the DM key, only for DMs (DM secrets, DM grants of characters).
  */
 /** How long campaign messages are kept (never longer than 30 days) */
 export type MessageRetentionMode = 'days' | 'sessions' | 'unlimited';

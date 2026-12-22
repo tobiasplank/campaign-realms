@@ -33,6 +33,7 @@ describe('German glossary', () => {
   });
 
   it('names the roles as players do', () => {
-    expect(de.roles).toMatchObject({ owner: 'Owner', co_owner: 'Co-Owner', dm: 'DM' });
+    expect(de.roles).toMatchObject({ dm: 'DM', player: 'Spieler', guest: 'Gast' });
+    expect(de.crowns).toMatchObject({ owner: 'Owner', deputy: 'Co-Owner' });
   });
 });

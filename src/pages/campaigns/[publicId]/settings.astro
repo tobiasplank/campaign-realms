@@ -1,21 +1,21 @@
 ---
 /**
- * Campaign settings wizard for owners and co-owners.
+ * Campaign settings wizard for DMs.
  */
 import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
 import { loadReleaseNotes } from '../../../lib/releases/store';
 import CampaignWizard from '../../../components/campaign/wizard/CampaignWizard';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
 import { resolveLocale } from '../../../i18n';
-import { canManageCampaign, hasCampaignRight } from '../../../lib/rbac';
+import { canManageCampaign, hasCampaignRight, isCampaignDm } from '../../../lib/rbac';
 import { toAssetProxyUrl } from '../../../lib/assets';
 import { campaignPath, isPublicId } from '../../../lib/campaign/invites';
 import { toCampaign } from '../../../lib/campaign/campaign';
 import { campaignUnitSystem } from '../../../lib/campaign/units';
 import { parseEncounterSettings } from '../../../lib/encounters/settings';
 import { parseJournalSettings } from '../../../lib/journal/entry';
-import { campaignRoleOf, toCampaignRole, TRANSFER_TARGET_ROLES } from '../../../lib/campaign/roles';
-import type { TransferCandidate } from '../../../components/campaign/wizard/StepTransfer';
+import { campaignRoleOf } from '../../../lib/campaign/roles';
+import type { CrownsData } from '../../../components/campaign/wizard/StepCrowns';
 import type { CampaignRole } from '../../../types/database.types';
 import { campaignStorageBreakdown, limitsFor } from '../../../lib/storage/quota';
 import { loadCampaignPlayers } from '../../../lib/characters/server';
@@ -52,7 +52,7 @@ const { data: member } = await db
 
 const userRole: CampaignRole | null = campaignRoleOf(row.owner_id, currentUser.id, member?.role);
 
-// Same rule as the settings API: only owners and co-owners manage settings.
+// Same rule as the settings API: only DMs manage settings.
 if (!userRole || !canManageCampaign(userRole)) {
   return Astro.redirect(campaignPath(publicId));
 }
@@ -82,24 +82,12 @@ const { members: players } = await loadCampaignPlayers(supabase, row.id);
 const unseen = Astro.locals.user?.unseenReleases ?? [];
 const newParts = (await loadReleaseNotes()).filter((note) => note.audience !== 'player' && unseen.includes(note.id)).map((note) => note.area);
 
-// Ownership transfer (owner only): co-owners and DMs can take over.
-let transferCandidates: TransferCandidate[] | undefined;
-if (hasCampaignRight(userRole, 'transfer_ownership')) {
-  const { data: members } = await db
-    .from('campaign_members')
-    .select('user_id, role')
-    .eq('campaign_id', row.id)
-    .neq('user_id', currentUser.id)
-    .in('role', [...TRANSFER_TARGET_ROLES]);
-  const ids = (members ?? []).map((member) => member.user_id);
-  const { data: profiles } = ids.length ? await db.from('profiles').select('id, display_name, username').in('id', ids) : { data: [] };
-  transferCandidates = (members ?? []).flatMap((member) => {
-    const role = toCampaignRole(member.role);
-    if (!role) return [];
-    const profile = profiles?.find((candidate) => candidate.id === member.user_id);
-    return [{ userId: member.user_id, role, name: profile?.display_name || profile?.username || '' }];
-  });
-}
+// The crowns: every DM reads the step, only the owner changes them (plan 20261221_plan_next_stage/03_roles.md)
+const crowns: CrownsData = {
+  ownerId: row.owner_id,
+  deputyId: row.deputy_owner_id,
+  dms: players.filter((player) => isCampaignDm(player.role)).map(({ id, name, avatarUrl }) => ({ id, name, avatarUrl })),
+};
 ---
 
 <CampaignAreaLayout campaign={campaign} userRole={userRole} locale={locale} title={`${t('campaignWizard.settingsTitle')}`} current="settings" width="wide">
@@ -113,7 +101,7 @@ if (hasCampaignRight(userRole, 'transfer_ownership')) {
     canDelete={hasCampaignRight(userRole, 'delete_campaign')}
     cancelHref={campaignPath(campaign.public_id)}
     storage={storage}
-    transferCandidates={transferCandidates}
+    crowns={crowns}
     assistantMembers={players.map((player) => ({ id: player.id, name: player.name }))}
     newParts={newParts}
     initialData={{

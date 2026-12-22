@@ -23,6 +23,7 @@ import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { onIdentityUnlocked } from '../../../lib/realtime/events';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { compareLabels } from '../../../lib/ui/collate';
+import { shownRole } from '../../../lib/campaign/roles';
 
 interface KeyFingerprintsProps {
   lang: Locale;
@@ -107,7 +108,7 @@ export default function KeyFingerprints({ lang, userId, campaignId }: KeyFingerp
                 {row.userId === userId && <span className="font-normal text-fg-muted"> ({t.you})</span>}
               </span>
               <span className="block text-2xs text-fg-muted">
-                {[row.role ? dictionary.roles[row.role] : null, statusText(row)].filter(Boolean).join(' · ')}
+                {[row.role ? dictionary.roles[shownRole(row.role)] : null, statusText(row)].filter(Boolean).join(' · ')}
               </span>
             </div>
             <div className="flex items-center gap-2">

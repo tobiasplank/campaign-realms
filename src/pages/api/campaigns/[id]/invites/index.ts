@@ -11,7 +11,7 @@ import { limitErrorResponse } from '../../../../../lib/storage/media';
 
 /*
  * Invites of one campaign. Runs with the user's session, so RLS on
- * campaign_invites decides access: only owners and co-owners can list or
+ * campaign_invites decides access: only DMs can list or
  * create them.
  */
 
@@ -77,7 +77,7 @@ export const POST: APIRoute = async (context) => {
   const limit = limitErrorResponse(error, context.locals.locale);
   if (limit) return limit;
   if (error || !data) {
-    // 42501: RLS rejected the insert (not an owner or co-owner).
+    // 42501: RLS rejected the insert (not a DM, or a DM invite by someone who isn't the owner).
     return json({ success: false, error: error?.code === '42501' ? 'forbidden' : 'create_failed' }, error?.code === '42501' ? 403 : 500);
   }
   return json({ success: true, invite: data }, 201);

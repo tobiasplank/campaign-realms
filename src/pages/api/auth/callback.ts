@@ -9,9 +9,11 @@ import { afterLoginPath } from '../../../lib/auth/vaultOnboarding';
 import { createSupabaseServiceClient } from '../../../lib/supabase';
 import { readProfileFlags } from '../../../lib/auth/profileFlags';
 import { getSystemSettings } from '../../../lib/settings';
+import { noteSignIn } from '../../../lib/auth/devices';
 import { errorCode } from '../../../lib/api/errors';
 
-export const GET: APIRoute = async ({ url, locals, redirect }) => {
+export const GET: APIRoute = async (context) => {
+  const { url, locals, redirect } = context;
   const code = url.searchParams.get('code');
   const next = safeRedirectPath(url.searchParams.get('next'));
   const fail = (errorCode: string) => redirect(`/login?error=${errorCode}&redirect=${encodeURIComponent(next)}`, 302);
@@ -33,6 +35,8 @@ export const GET: APIRoute = async ({ url, locals, redirect }) => {
           await locals.supabase.auth.signOut();
           return fail('authDisabled');
         }
+        // With a second factor the sign-in is complete only after mfa/challenge.ts
+        if (!flags?.mfaEnabled) await noteSignIn(context, data.user);
         return redirect(afterLoginPath(next), 302);
       }
       console.error('[auth] Code exchange failed:', errorCode(error));

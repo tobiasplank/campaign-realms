@@ -9,10 +9,10 @@ Regelbegriffe folgen der deutschen SRD-Übersetzung. Der Test
 
 | Begriff | Genus, Plural | Statt | Beispiel |
 | --- | --- | --- | --- |
-| Owner | der Owner, die Owner | Eigentümer, Besitzer | „Nur der Owner kann die Kampagne löschen.“ |
-| Co-Owner | der Co-Owner, die Co-Owner | Miteigentümer, Mitbesitzende | „Nur Owner und Co-Owner können Einladungen verwalten.“ |
+| Owner | der Owner, die Owner | Eigentümer, Besitzer | trägt die goldene Krone; ist sonst ein DM: „Nur der Owner kann die Kampagne löschen.“ |
+| Co-Owner | der Co-Owner, die Co-Owner | Miteigentümer, Mitbesitzende | trägt die silberne Krone; keine eigene Rolle, keine eigenen Rechte: „Lena ist jetzt Co-Owner.“ |
 | DM | der DM, die DMs; Genitiv des DMs | Spielleitung, Spielleiter, SL | „Dein DM gibt die Abschrift frei.“ „Wartet auf den DM.“ |
-| DM-Rolle | die DM-Rolle(n) | SL-Rolle, Spielleitungsrolle | Owner, Co-Owner und DM zusammen: „Nur DM-Rollen sehen die Notizen.“ |
+| DM-Rolle | die DM-Rolle(n) | SL-Rolle, Spielleitungsrolle | alle DMs, der Owner eingeschlossen: „Nur DM-Rollen sehen die Notizen.“ |
 | Spieler | der Spieler, die Spieler | | bleibt |
 | Gast | der Gast, die Gäste | | bleibt |
 

@@ -15,7 +15,7 @@ import StepSummary from './StepSummary';
 import StepDeletion from './StepDeletion';
 import StepStorage from './StepStorage';
 import StepSettings from './StepSettings';
-import StepTransfer from './StepTransfer';
+import StepCrowns from './StepCrowns';
 import CurrencyEditor from '../currency/CurrencyEditor';
 import ConditionEditor from '../conditions/ConditionEditor';
 import CampaignPreviewCard from './CampaignPreviewCard';
@@ -96,7 +96,7 @@ export default function CampaignWizard({
   canDelete = false,
   cancelHref,
   storage,
-  transferCandidates,
+  crowns,
   identity,
   draftKey,
   userId,
@@ -226,21 +226,21 @@ export default function CampaignWizard({
       });
     }
 
-    if (mode === 'settings' && transferCandidates && campaignId) {
+    if (mode === 'settings' && crowns && campaignId && userId) {
       list.push({
-        key: 'transfer',
-        label: t.steps.transfer,
+        key: 'crowns',
+        label: t.steps.crowns,
         placement: 'footer',
         icon: 'crown',
         hideAside: true,
         hideFooterActions: true,
         render: () => (
-          <StepTransfer
+          <StepCrowns
             campaignId={campaignId}
-            candidates={transferCandidates}
-            roleNames={dictionary.roles}
-            t={t}
-            onTransferred={() => setIsLeaving(true)}
+            userId={userId}
+            crowns={crowns}
+            dictionary={dictionary}
+            onPassed={() => setIsLeaving(true)}
             redirectHref={publicId ? campaignPath(publicId) : '/dashboard'}
           />
         ),
@@ -268,7 +268,7 @@ export default function CampaignWizard({
     }
 
     return list;
-  }, [mode, canDelete, campaignId, publicId, initial.title, t, dictionary.imageUpload, dictionary.roles, storage, transferCandidates, lang, userId, encountersOn, journalOn, assistantMembers, newParts]);
+  }, [mode, canDelete, campaignId, publicId, initial.title, t, dictionary, storage, crowns, lang, userId, encountersOn, journalOn, assistantMembers, newParts]);
 
   const handleSubmit = async () => {
     setIsSubmitting(true);

@@ -9,7 +9,8 @@ import { resolveLocale, type Locale, translate } from '../../../i18n';
 import { json, readJsonBody } from '../../../lib/http';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
 import { updateProfileAsServer } from '../../../lib/auth/profileFlags';
-import { parseVaultUpload, VAULT_BODY_MAX_BYTES, type VaultPublicKeys } from '../../../lib/crypto/vaultWire';
+import { sendSecurityMail } from '../../../lib/mail/security';
+import { parseVaultUpload, RECOVERY_VAULT, VAULT_BODY_MAX_BYTES, type VaultPublicKeys } from '../../../lib/crypto/vaultWire';
 
 const vaultError = (key: string, status: number, locale: Locale): Response =>
   json({ success: false, error: translate(locale, `identity.server.${key}`) }, status);
@@ -85,6 +86,10 @@ export const POST: APIRoute = async (context) => {
     if (!updated) return vaultError('saveFailed', 500, locale);
   }
 
+  // Without public keys an upload replaces a vault on the member's wish: a new
+  // vault password or recovery seed. With them it sets the identity up.
+  const { data: earlier } = upload.publicKeys ? { data: null } : await supabase.from('user_key_vaults').select('vault_type').eq('user_id', user.id);
+
   for (const vault of upload.vaults) {
     const { error } = await supabase.from('user_key_vaults').upsert(
       {
@@ -102,6 +107,9 @@ export const POST: APIRoute = async (context) => {
       if (error.code === '42501') return vaultError('forbidden', 403, locale);
       console.error('[vault] Saving a vault failed:', error.code);
       return vaultError('saveFailed', 500, locale);
+    }
+    if (earlier?.some((row) => row.vault_type === vault.vaultType)) {
+      void sendSecurityMail(user, vault.vaultType === RECOVERY_VAULT ? 'recoverySeed' : 'vaultPassword', { origin: context.url.origin });
     }
   }
 

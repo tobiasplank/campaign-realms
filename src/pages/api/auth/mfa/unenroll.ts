@@ -9,6 +9,7 @@ import { createSupabaseAnonClient, createSupabaseServerClient, createSupabaseSer
 import { updateProfileAsServer } from '../../../../lib/auth/profileFlags';
 import { hasMfaFactor, readSessionAssurance } from '../../../../lib/auth/mfaGate';
 import { getSystemSettings } from '../../../../lib/settings';
+import { sendSecurityMail } from '../../../../lib/mail/security';
 import { json, readJsonBody } from '../../../../lib/http';
 import { translate } from '../../../../i18n';
 
@@ -67,5 +68,6 @@ export const POST: APIRoute = async (context) => {
   const { error: metadataError } = await supabase.auth.updateUser({ data: { mfa_enabled: false } });
   if (metadataError) console.error('[auth] Saving the account metadata failed:', metadataError.status ?? 'unknown');
 
+  void sendSecurityMail(currentUser, 'mfaOff', { origin: context.url.origin });
   return json({ success: true });
 };

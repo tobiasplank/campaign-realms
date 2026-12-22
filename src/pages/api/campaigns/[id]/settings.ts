@@ -1,6 +1,6 @@
 /**
  * GET/PATCH/DELETE /api/campaigns/<id>/settings: campaign title, description,
- * languages, cover, modules and rules for owners and co-owners; deletion by
+ * languages, cover, modules and rules for DMs; deletion by
  * the owner.
  */
 import type { APIRoute } from 'astro';
@@ -16,7 +16,7 @@ import { parseJournalSettingsInput, withJournalSettings } from '../../../../lib/
 import { parseCampaignLanguages } from '../../../../lib/campaign/wizard';
 import { readJsonOrNull } from '../../../../lib/http';
 import { hasOnly, isObject, isText, isUuid } from '../../../../lib/validate';
-import { campaignRoleOf, toCampaignRole } from '../../../../lib/campaign/roles';
+import { campaignRoleOf } from '../../../../lib/campaign/roles';
 import { toCampaign } from '../../../../lib/campaign/campaign';
 import { parseAssetProxyUrl } from '../../../../lib/assets';
 import { parseMessageRetention } from '../../../../lib/campaign/messages';
@@ -157,19 +157,13 @@ export const PATCH: APIRoute = async (context) => {
     }
 
     // 3. Verify the right to manage settings
-    const isOwner = existingCampaign.owner_id === currentUser.id;
-    let userRole: CampaignRole | null = isOwner ? 'owner' : null;
-
-    if (!isOwner) {
-      const { data: memberRecord } = await db
-        .from('campaign_members')
-        .select('role')
-        .eq('campaign_id', campaignId)
-        .eq('user_id', currentUser.id)
-        .maybeSingle();
-
-      userRole = toCampaignRole(memberRecord?.role);
-    }
+    const { data: memberRecord } = await db
+      .from('campaign_members')
+      .select('role')
+      .eq('campaign_id', campaignId)
+      .eq('user_id', currentUser.id)
+      .maybeSingle();
+    const userRole = campaignRoleOf(existingCampaign.owner_id, currentUser.id, memberRecord?.role);
 
     if (!canManageCampaign(userRole)) {
       return new Response(

@@ -33,7 +33,7 @@ import { buildRefs, isFormerRef, reduceReferences } from '../rules/srd521/refere
 import type { OwnerCheckpointReason } from './checkpoints';
 import { approvalRecordWire, campaignCharacterRecordWire, characterRecordWire, type ApprovalRecord, type CampaignCharacterRecord, type CampaignRecipientKind, type CharacterRecord, type CharacterStatus, type StoredSection } from './wire';
 import { fetchWire, type ErrorFactory } from '../api/client';
-import { arr, int, looseObject, narrowed, nullable, obj, raw, record, str, type Parser } from '../api/wire';
+import { arr, bool, int, looseObject, narrowed, nullable, obj, raw, record, str, type Parser } from '../api/wire';
 import { toCampaignRole } from '../campaign/roles';
 import type { CampaignCharacterLists, CampaignPlayer } from './server';
 
@@ -459,7 +459,7 @@ export async function duplicateCharacter(
 }
 
 const campaignPlayersWire = looseObject({
-  members: arr(obj({ id: str, name: str, role: narrowed(toCampaignRole), avatarUrl: nullable(str) })),
+  members: arr(obj({ id: str, name: str, role: narrowed(toCampaignRole), deputy: bool, avatarUrl: nullable(str) })),
   records: arr(campaignCharacterRecordWire),
 });
 

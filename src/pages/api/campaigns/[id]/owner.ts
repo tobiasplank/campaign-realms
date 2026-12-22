@@ -1,60 +1,42 @@
 /**
- * POST /api/campaigns/<id>/owner: transfers ownership to a co-owner or DM, who
- * already holds the DM key.
+ * POST /api/campaigns/<id>/owner: the owner passes the gold crown on to
+ * another DM, who already holds the DM key.
+ * Body: `{ newOwnerId, previousRole, becomeDeputy }`: the role the former
+ * owner keeps, and whether they carry the silver crown afterwards. The
+ * database function checks everything and changes it in one transaction.
  */
 import type { APIRoute } from 'astro';
-import { createSupabaseServerClient } from '../../../../lib/supabase';
 import { json, readJsonObject } from '../../../../lib/http';
-import { limitErrorResponse } from '../../../../lib/storage/media';
-import { TRANSFER_PREVIOUS_ROLES } from '../../../../lib/campaign/roles';
-import { UUID } from '../../../../lib/characters/server';
-import { resolveLocale, type Locale, translate } from '../../../../i18n';
+import { isUuid } from '../../../../lib/validate';
+import { apiError, dbErrorResponse } from '../../../../lib/api/errors';
+import { contentRequest } from '../../../../lib/campaignContent/server';
+import { isTransferPreviousRole } from '../../../../lib/campaign/roles';
 
-const ERROR_DETAILS: Record<string, [key: string, status: number]> = {
+const DETAILS: Record<string, [key: string, status: number]> = {
   forbidden: ['forbidden', 403],
   invalid_target: ['invalidTarget', 400],
   invalid_role: ['invalidRole', 400],
 };
 
-const failure = (key: string, status: number, locale: Locale) =>
-  json({ success: false, error: translate(locale, `campaignWizard.transfer.errors.${key}`) }, status);
-
-/**
- * Hands the campaign to another member (plan section 6.3). Only the owner may
- * call it; the database function checks everything and changes owner and
- * roles in one transaction.
- * Body: `{ newOwnerId, previousRole }`
- */
 export const POST: APIRoute = async (context) => {
-  const locale = context.locals.locale || resolveLocale(context);
-  const supabase = createSupabaseServerClient(context);
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return failure('forbidden', 401, locale);
+  const request = await contentRequest(context);
+  if (request instanceof Response) return request;
+  const { supabase, campaignId, locale } = request;
 
-  const campaignId = context.params.id ?? '';
-  if (!UUID.test(campaignId)) return failure('invalidRequest', 400, locale);
-
-  const body = await readJsonObject(context.request, ['newOwnerId', 'previousRole'], 1_000);
-  const { newOwnerId, previousRole } = body.ok ? body.value : {};
-  if (typeof newOwnerId !== 'string' || !UUID.test(newOwnerId)) return failure('invalidTarget', 400, locale);
-  if (typeof previousRole !== 'string' || !(TRANSFER_PREVIOUS_ROLES as readonly string[]).includes(previousRole)) {
-    return failure('invalidRole', 400, locale);
-  }
+  const body = await readJsonObject(context.request, ['newOwnerId', 'previousRole', 'becomeDeputy'], 1_000);
+  if (!body.ok) return apiError(locale, 'api.invalidRequest', body.status);
+  const { newOwnerId, previousRole, becomeDeputy } = body.value;
+  if (!isUuid(newOwnerId)) return apiError(locale, 'crowns.errors.invalidTarget', 400);
+  if (!isTransferPreviousRole(previousRole)) return apiError(locale, 'crowns.errors.invalidRole', 400);
+  if (typeof becomeDeputy !== 'boolean') return apiError(locale, 'api.invalidRequest', 400);
 
   const { error } = await supabase.rpc('transfer_campaign_ownership', {
     p_campaign_id: campaignId,
     p_new_owner_id: newOwnerId,
     p_previous_role: previousRole,
+    p_become_deputy: becomeDeputy,
   });
-  if (error) {
-    const limit = limitErrorResponse(error, locale);
-    if (limit) return limit;
-    const known = error.details ? ERROR_DETAILS[error.details] : undefined;
-    if (known) return failure(known[0], known[1], locale);
-    console.error('[campaigns] Ownership transfer failed:', error.code);
-    return failure('failed', 500, locale);
-  }
-  return json({ success: true });
+  if (!error) return json({ success: true });
+  const known = error.details ? DETAILS[error.details] : undefined;
+  return known ? apiError(locale, `crowns.errors.${known[0]}`, known[1]) : dbErrorResponse(error, locale, 'crowns', 'crowns.errors.failed');
 };

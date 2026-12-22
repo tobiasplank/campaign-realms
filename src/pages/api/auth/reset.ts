@@ -10,9 +10,11 @@ import type { APIRoute } from 'astro';
 import { json, readJsonOrNull } from '../../../lib/http';
 import { afterLoginPath } from '../../../lib/auth/vaultOnboarding';
 import { hasRecentRecovery, validateNewPassword } from '../../../lib/auth/passwordReset';
+import { noteSignIn } from '../../../lib/auth/devices';
 import { errorCode } from '../../../lib/api/errors';
 
-export const POST: APIRoute = async ({ request, locals }) => {
+export const POST: APIRoute = async (context) => {
+  const { request, locals } = context;
   const { data: claimsData, error: claimsError } = await locals.supabase.auth.getClaims();
   if (claimsError || !claimsData?.claims) return json({ error: 'resetExpired' }, 401);
   if (!hasRecentRecovery(claimsData.claims.amr as Parameters<typeof hasRecentRecovery>[0])) return json({ error: 'resetExpired' }, 403);
@@ -21,7 +23,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
   const invalid = validateNewPassword(body.password, body.confirmPassword);
   if (invalid) return json({ error: invalid }, 400);
 
-  const { error } = await locals.supabase.auth.updateUser({ password: body.password as string });
+  const { data, error } = await locals.supabase.auth.updateUser({ password: body.password as string });
   if (error) {
     if (error.status === 429) return json({ error: 'rateLimited' }, 429);
     if (error.code === 'same_password') return json({ error: 'samePassword' }, 400);
@@ -29,5 +31,6 @@ export const POST: APIRoute = async ({ request, locals }) => {
     console.error('[auth] Resetting the password failed:', errorCode(error));
     return json({ error: 'serverError' }, 500);
   }
+  await noteSignIn(context, data.user);
   return json({ success: true, redirect: afterLoginPath('/dashboard') });
 };

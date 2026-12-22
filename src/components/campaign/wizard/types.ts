@@ -7,7 +7,7 @@ import type { ImageUploadValue } from '../../base/ImageUploadField';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { MessageRetention } from '../../../lib/campaign/messages';
 import type { CampaignStorageInfo } from './StepStorage';
-import type { TransferCandidate } from './StepTransfer';
+import type { CrownsData } from './StepCrowns';
 import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
 import type { UnitChoice } from '../../../lib/campaign/units';
 import type { EncounterOptions } from '../../../lib/encounters/settings';
@@ -59,8 +59,8 @@ export interface CampaignWizardProps {
   userId?: string;
   /** Quota overview (settings mode) */
   storage?: CampaignStorageInfo;
-  /** Members who can take over the campaign; set only for the owner (settings mode) */
-  transferCandidates?: TransferCandidate[];
+  /** The crowns and who can carry them (settings mode) */
+  crowns?: CrownsData;
   /** Unlocked identity (create mode): the new campaign's keys are created with it */
   identity?: Identity;
   /** Members of the campaign (settings mode): the assistant step lists their agreements */

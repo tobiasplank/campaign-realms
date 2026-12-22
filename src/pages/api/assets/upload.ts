@@ -55,7 +55,7 @@ const EXTENSIONS: Record<string, string> = {
 /**
  * Generic upload into one of the asset buckets. Form fields: `file`,
  * `bucket`, optional `campaignId` (charges the file to that campaign; only
- * owner, co-owner and DM may add campaign media).
+ * DMs may add campaign media).
  */
 const MAX_FORM_BYTES = Math.max(...Object.values(BUCKET_CONFIGS).map((config) => config.maxBytes)) + FORM_OVERHEAD_BYTES;
 
