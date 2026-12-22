@@ -80,7 +80,8 @@ export async function openConnectPage(session: Session): Promise<ConnectLink> {
       'cache-control': 'no-store',
       'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
       'x-frame-options': 'DENY',
-      'referrer-policy': 'no-referrer',
+      // Not 'no-referrer': browsers then post the form with "Origin: null", which the Origin check refuses
+      'referrer-policy': 'same-origin',
       'x-content-type-options': 'nosniff',
     });
     response.end(html);
