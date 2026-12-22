@@ -1,0 +1,4 @@
+{
+  "parts": { "assistant": "patch" },
+  "summary": "Sign in for the assistant through its link again instead of always being told the link is no longer valid"
+}
