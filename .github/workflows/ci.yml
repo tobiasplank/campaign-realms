@@ -116,3 +116,6 @@ jobs:
 
       - name: Database invariants
         run: docker exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-invariants.sql
+
+      - name: Roles and crowns
+        run: docker exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-roles.sql

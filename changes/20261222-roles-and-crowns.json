@@ -1,0 +1,18 @@
+{
+  "parts": {
+    "players": "major",
+    "dashboard": "minor",
+    "accounts": "patch",
+    "logs": "minor",
+    "design-system": "minor",
+    "content": "patch",
+    "character-sheet": "patch",
+    "realtime": "patch",
+    "assistant": "patch",
+    "encryption": "none"
+  },
+  "summary": "Every Dungeon Master manages the campaign, a gold crown marks its owner and a silver one who takes over",
+  "note": "20261222-roles-and-crowns",
+  "minClient": true,
+  "reason": "Only comments and names of roles changed around the keys; who holds which key stays the same"
+}

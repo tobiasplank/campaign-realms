@@ -5,7 +5,7 @@
  * switched on it asks the member to agree (the full text in a dialog,
  * factual, with both answers side by side) or shows the agreement with
  * "Withdraw" and who is still missing. `AssistantSettings` is the switch for
- * owners and co-owners on the settings page with the list of agreements.
+ * DMs on the settings page with the list of agreements.
  * Both read `/api/campaigns/<id>/assistant` and follow it live.
  */
 import { useCallback, useEffect, useState } from 'react';
@@ -169,7 +169,7 @@ export default function AssistantConsent({ lang, userId, campaignId, members }: 
 
 /**
  * Step "Assistant (MCP)" of the campaign settings wizard (P8.4, plan
- * 20261219_plan_ui_feedback_round.md): the switch for owners and co-owners
+ * 20261219_plan_ui_feedback_round.md): the switch for DMs
  * with the list of agreements. It saves on its own, like the currencies step.
  */
 export function AssistantSettings({ lang, userId, campaignId, members }: AssistantProps) {

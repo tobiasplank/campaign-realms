@@ -13,6 +13,7 @@
     "icons": "node scripts/generate-icons.mjs",
     "frames": "node scripts/generate-frames.mjs",
     "art": "node scripts/build-art.mjs",
+    "mails": "vitest run src/lib/mail -u",
     "db:types": "scripts/gen-types.sh",
     "srd:build": "node scripts/srd/build.mjs",
     "srd:check": "node scripts/srd/check.mjs",

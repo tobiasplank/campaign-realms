@@ -15,7 +15,7 @@ import IconBadge from '../components/base/IconBadge.astro';
 import SectionHeader from '../components/base/SectionHeader.astro';
 import CampaignCard, { type CampaignCardData } from '../components/campaign/CampaignCard.astro';
 import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
-import { canBringCharacters, isCampaignDm } from '../lib/rbac';
+import { canBringCharacters, hasCampaignRight, isCampaignDm } from '../lib/rbac';
 import type { CampaignRole } from '../types/database.types';
 import { campaignRoleOf } from '../lib/campaign/roles';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../lib/supabase';
@@ -28,6 +28,8 @@ import { loadOwnCharacters } from '../lib/characters/server';
 import { CHARACTER_SECTIONS } from '../lib/crypto/characterSections';
 import { PREMADE_CHARACTERS_PATH } from '../lib/characters/paths';
 import RollLogButton from '../components/play/RollLogButton';
+import CrownAnswer from '../components/campaign/crowns/CrownAnswer';
+import { loadOwnerCrownRequests } from '../lib/campaign/crownRequests';
 import LeftJournals from '../components/journal/LeftJournals';
 import type { LeftJournalSummary } from '../lib/journal/left';
 const { t } = Astro.locals;
@@ -91,6 +93,12 @@ const campaignLinks: CampaignLink[] = campaigns.map((campaign) => ({
   publicId: campaign.publicId,
   canBringCharacters: canBringCharacters(campaign.role),
 }));
+
+// DMs who ask for the crown of a campaign the user owns
+const crownRequests = await loadOwnerCrownRequests(
+  supabase,
+  campaigns.filter((campaign) => hasCampaignRight(campaign.role, 'transfer_ownership')).map((campaign) => ({ id: campaign.id, title: campaign.name })),
+);
 
 // Private journals of campaigns the user left, readable for 30 days (phase J2)
 let leftJournals: LeftJournalSummary[] = [];
@@ -212,6 +220,7 @@ if (!user.isAdmin) {
         </section>
       )}
     </main>
+    {crownRequests.length > 0 && <CrownAnswer client:only="react" lang={locale} requests={crownRequests} />}
     {!user.isAdmin && <RollLogButton client:only="react" userId={user.id} lang={locale} />}
   </div>
 </Layout>

@@ -50,6 +50,7 @@ interface PlayerManagementProps {
   userId: string;
   campaignId: string;
   campaignPublicId: string;
+  campaignTitle: string;
   /** DM roles check sheets and award experience; players see the parties */
   isDm: boolean;
   /** Content and rules for the sheet check (DM roles only) */
@@ -71,7 +72,7 @@ interface CharacterRow {
   problems: { list: Problem[]; messages: string[] } | null;
 }
 
-const LIVE_TABLES = ['characters', 'character_approvals', 'character_key_grants', 'campaign_content', 'campaign_party_members', 'campaign_members'] as const;
+const LIVE_TABLES = ['characters', 'character_approvals', 'character_key_grants', 'campaign_content', 'campaign_party_members', 'campaign_members', 'campaigns'] as const;
 const NO_ROWS: CharacterRow[] = [];
 
 async function openRows(
@@ -264,6 +265,9 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
             userId={props.userId}
             members={members}
             records={records}
+            parties={parties}
+            campaignTitle={props.campaignTitle}
+            lang={props.lang}
             characterName={(id) => cards.get(id)?.name ?? null}
             focus={focusMember}
             onChanged={() => void reload()}

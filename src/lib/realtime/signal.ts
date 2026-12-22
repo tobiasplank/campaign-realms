@@ -13,6 +13,7 @@ export const REALTIME_TABLES = [
   'campaigns',
   'campaign_keys',
   'campaign_members',
+  'campaign_crown_requests',
   'characters',
   'character_approvals',
   'character_key_grants',

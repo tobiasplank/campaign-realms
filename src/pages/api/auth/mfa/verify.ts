@@ -6,6 +6,7 @@ import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
 import { updateProfileAsServer } from '../../../../lib/auth/profileFlags';
 import { generateRecoveryCodes, hashRecoveryCode } from '../../../../lib/mfa/recoveryCodes';
+import { sendSecurityMail } from '../../../../lib/mail/security';
 import { readTextFields } from '../../../../lib/http';
 import { isUuid } from '../../../../lib/validate';
 import { apiError, errorCode, logApiError } from '../../../../lib/api/errors';
@@ -99,6 +100,7 @@ export const POST: APIRoute = async (context) => {
 
     const { error: metadataError } = await supabase.auth.updateUser({ data: { mfa_enabled: true } });
     if (metadataError) logApiError('mfa', 'Saving the account metadata failed', metadataError);
+    void sendSecurityMail(currentUser, 'mfaOn', { origin: context.url.origin });
 
     return new Response(
       JSON.stringify({

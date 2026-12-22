@@ -1,8 +1,8 @@
 /**
  * Campaign and DM keys (plan section 6.3, phase 8a).
  *
- * Every campaign has a campaign key (all members) and a DM key (owner,
- * co-owner, DM), each with a version. A key is handed to a member as a
+ * Every campaign has a campaign key (all members) and a DM key (DMs),
+ * each with a version. A key is handed to a member as a
  * hybrid-wrapped copy in `campaign_keys` (1181 bytes), bound by AAD to
  * campaign, kind, version and recipient, so the server can't move a copy to
  * another member, campaign or version.

@@ -11,7 +11,7 @@ import { logApiError } from '../api/errors';
 import { createSupabaseServerClient } from '../supabase';
 import { limitErrorResponse } from '../storage/media';
 import { isPublicId } from '../campaign/invites';
-import { toCampaignRole } from '../campaign/roles';
+import { campaignRoleOf, toCampaignRole } from '../campaign/roles';
 import type { CampaignRole } from '../../types/database.types';
 import { canBringCharacters, isCampaignDm } from '../rbac';
 import { parseCharacterRules } from '../campaign/rules';
@@ -303,14 +303,17 @@ export interface CampaignPlayer {
   id: string;
   name: string;
   role: CampaignRole;
+  /** Carries the silver crown: takes over when the owner is gone */
+  deputy: boolean;
   /** Proxy URL of the profile picture, null without one */
   avatarUrl: string | null;
 }
 
 /** Members (with names and roles) and every character of the campaign (sections as RLS allows) */
 export async function loadCampaignPlayers(supabase: ServerClient, campaignId: string): Promise<{ members: CampaignPlayer[]; records: CampaignCharacterRecord[] }> {
-  const [{ data: rows }, records] = await Promise.all([
+  const [{ data: rows }, { data: campaign }, records] = await Promise.all([
     supabase.from('campaign_members').select('user_id, role').eq('campaign_id', campaignId),
+    supabase.from('campaigns').select('owner_id, deputy_owner_id').eq('id', campaignId).maybeSingle(),
     loadCampaignCharacters(supabase, campaignId),
   ]);
   const ids = (rows ?? []).map((row) => row.user_id);
@@ -320,8 +323,9 @@ export async function loadCampaignPlayers(supabase: ServerClient, campaignId: st
   ]);
   const avatarOf = new Map((pictures ?? []).map((row) => [row.id, toAssetProxyUrl(row.avatar_url)]));
   const members = (rows ?? []).flatMap((row) => {
-    const role = toCampaignRole(row.role);
-    return role ? [{ id: row.user_id, name: people.get(row.user_id)?.name ?? '', role, avatarUrl: avatarOf.get(row.user_id) ?? null }] : [];
+    const role = campaignRoleOf(campaign?.owner_id ?? '', row.user_id, row.role);
+    const deputy = campaign?.deputy_owner_id === row.user_id;
+    return role ? [{ id: row.user_id, name: people.get(row.user_id)?.name ?? '', role, deputy, avatarUrl: avatarOf.get(row.user_id) ?? null }] : [];
   });
   return { members, records };
 }

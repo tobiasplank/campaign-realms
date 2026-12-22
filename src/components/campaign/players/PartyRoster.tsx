@@ -185,7 +185,7 @@ export default function PartyRoster(props: PartyRosterProps) {
         items.push({ id: 'accept', label: t.acceptRequest, icon: 'check', onSelect: () => void run(key, () => acceptPartyRequest(campaignId, party.id, characterId), formatMessage(p.accepted, { party: partyName(party) })) });
       }
       if (isDm && eligible && !leader) {
-        items.push({ id: 'lead', label: t.appoint, icon: 'crown', onSelect: () => void change(key, { action: 'appoint', partyId: party.id, characterId }, formatMessage(t.appointed, { character: name })) });
+        items.push({ id: 'lead', label: t.appoint, icon: 'flag', onSelect: () => void change(key, { action: 'appoint', partyId: party.id, characterId }, formatMessage(t.appointed, { character: name })) });
       }
       // The deputy acts for the party when the leader is away (quest acceptance)
       if ((isDm || leadsParty) && eligible && !leader && !deputy) {
@@ -231,7 +231,7 @@ export default function PartyRoster(props: PartyRosterProps) {
       <li key={key} className={`flex flex-wrap items-center gap-3 py-2.5 ${inactive ? 'opacity-60' : ''}`}>
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-fg">
-            {leader && <Icon name="crown" className="text-gold" label={t.leader} />}
+            {leader && <Icon name="flag" className="text-accent" label={t.leader} />}
             {name}
             {inactive && <Tag variant="neutral">{t.inactive}</Tag>}
             {membership?.status === 'requested' && <Tag variant="warning">{p.requested}</Tag>}
@@ -280,7 +280,7 @@ export default function PartyRoster(props: PartyRosterProps) {
         { id: 'edit', label: p.rename, icon: 'pencil', onSelect: () => setPanel({ kind: 'edit', partyId: party.id }) },
         { id: 'add', label: t.addCharacters, icon: 'plus', onSelect: () => setPanel({ kind: 'add', partyId: party.id }) },
       );
-      if (leader) items.push({ id: 'unlead', label: t.removeLeader, icon: 'crown', onSelect: () => void change(key, { action: 'appoint', partyId: party.id, characterId: null }, t.leaderRemoved) });
+      if (leader) items.push({ id: 'unlead', label: t.removeLeader, icon: 'flag', onSelect: () => void change(key, { action: 'appoint', partyId: party.id, characterId: null }, t.leaderRemoved) });
       items.push(
         inactive
           ? { id: 'active', label: t.setActive, icon: 'circle-play', onSelect: () => void change(key, { action: 'partyInactive', partyId: party.id, inactive: false }, formatMessage(t.partyActivated, { party: name })) }
@@ -305,13 +305,13 @@ export default function PartyRoster(props: PartyRosterProps) {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <h3 className="flex flex-wrap items-center gap-2 font-serif text-base font-bold text-heading">
-              <Icon name="flag" className="text-accent" />
+              <Icon name="users" className="text-accent" />
               {name}
               {inactive && <Tag variant="neutral">{t.inactive}</Tag>}
             </h3>
             {description && <p className="text-xs text-fg-muted">{description}</p>}
             <p className="flex flex-wrap items-center gap-x-2 text-xs text-fg-secondary">
-              <Icon name="crown" className={leader ? 'text-gold' : 'text-fg-faint'} />
+              <Icon name="flag" className={leader ? 'text-accent' : 'text-fg-faint'} />
               {leader ? formatMessage(settings?.leaderSource === 'dm' ? t.leaderAppointed : t.leaderElected, { character: nameOf(leader) }) : t.noLeader}
               {tally.eligible > 0 && <span className="text-fg-muted">· {formatMessage(leader ? t.votesToRemove : t.votesNeeded, { needed: tally.needed, eligible: tally.eligible })}</span>}
             </p>

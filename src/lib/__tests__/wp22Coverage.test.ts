@@ -131,7 +131,8 @@ describe('module and role narrowing', () => {
   });
 
   it('narrows roles', () => {
-    expect(toCampaignRole('co_owner')).toBe('co_owner');
+    expect(toCampaignRole('dm')).toBe('dm');
+    expect(toCampaignRole('co_owner')).toBeNull();
     expect(toCampaignRole('admin')).toBeNull();
     expect(toCampaignRole(null)).toBeNull();
     expect(toInviteRole('dm')).toBe('dm');

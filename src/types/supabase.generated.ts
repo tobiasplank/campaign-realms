@@ -40,6 +40,31 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_devices: {
+        Row: {
+          device_hash: string
+          first_seen_at: string
+          id: string
+          last_seen_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          device_hash: string
+          first_seen_at?: string
+          id?: string
+          last_seen_at?: string
+          user_id: string
+        }
+        Update: {
+          device_hash?: string
+          first_seen_at?: string
+          id?: string
+          last_seen_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       admin_audit_logs: {
         Row: {
           action: string
@@ -339,6 +364,53 @@ export type Database = {
             columns: ["content_id", "campaign_id"]
             referencedRelation: "campaign_content"
             referencedColumns: ["id", "campaign_id"]
+          },
+        ]
+      }
+      campaign_crown_requests: {
+        Row: {
+          absent_days: number
+          asked_at: string
+          campaign_id: string
+          due_at: string
+          ended_at: string | null
+          id: string
+          kind: string
+          mailed_at: string | null
+          outcome: string | null
+          requester_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          absent_days: number
+          asked_at?: string
+          campaign_id: string
+          due_at: string
+          ended_at?: string | null
+          id?: string
+          kind: string
+          mailed_at?: string | null
+          outcome?: string | null
+          requester_id: string
+        }
+        Update: {
+          absent_days?: number
+          asked_at?: string
+          campaign_id?: string
+          due_at?: string
+          ended_at?: string | null
+          id?: string
+          kind?: string
+          mailed_at?: string | null
+          outcome?: string | null
+          requester_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_crown_requests_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -1438,6 +1510,7 @@ export type Database = {
           campaign_key_version: number
           character_rules: NonNullable<Json>
           created_at: string
+          deputy_owner_id: string | null
           description: string | null
           dm_key_check: string | null
           dm_key_rotation_required: boolean
@@ -1472,6 +1545,7 @@ export type Database = {
           campaign_key_version?: number
           character_rules?: NonNullable<Json>
           created_at?: string
+          deputy_owner_id?: string | null
           description?: string | null
           dm_key_check?: string | null
           dm_key_rotation_required?: boolean
@@ -1505,6 +1579,7 @@ export type Database = {
           campaign_key_version?: number
           character_rules?: NonNullable<Json>
           created_at?: string
+          deputy_owner_id?: string | null
           description?: string | null
           dm_key_check?: string | null
           dm_key_rotation_required?: boolean
@@ -3089,6 +3164,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      campaign_crowns: { Args: { p_campaign_id: string }; Returns: Json }
       campaign_key_recipients: {
         Args: { p_campaign_id: string }
         Returns: {
@@ -3197,6 +3273,7 @@ export type Database = {
         Returns: undefined
       }
       delete_npc: { Args: { p_character_id: string }; Returns: undefined }
+      end_crown_request: { Args: { p_campaign_id: string }; Returns: string }
       end_encounter: { Args: { p_encounter_id: string }; Returns: undefined }
       enrich_campaign_log: {
         Args: {
@@ -3267,6 +3344,7 @@ export type Database = {
           wrapped_key: string
         }[]
       }
+      leave_campaign: { Args: { p_campaign_id: string }; Returns: undefined }
       left_private_journals: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -3302,6 +3380,10 @@ export type Database = {
       }
       mark_wiki_read: {
         Args: { p_campaign_id: string; p_content_id: string }
+        Returns: string
+      }
+      note_account_device: {
+        Args: { p_device_hash: string; p_user_id: string }
         Returns: string
       }
       notify_advancement: {
@@ -3340,6 +3422,13 @@ export type Database = {
         }[]
       }
       pause_encounter: { Args: { p_encounter_id: string }; Returns: undefined }
+      pending_email_change: {
+        Args: { p_token_hash: string }
+        Returns: {
+          old_email: string
+          user_id: string
+        }[]
+      }
       record_character_trade: {
         Args: {
           p_campaign_id: string
@@ -3399,6 +3488,15 @@ export type Database = {
       release_media: {
         Args: { p_bucket_id: string; p_object_path: string }
         Returns: undefined
+      }
+      request_campaign_crown: {
+        Args: { p_campaign_id: string }
+        Returns: {
+          absent_days: number
+          due_at: string
+          owner_id: string
+          request_id: string
+        }[]
       }
       request_shop_trade: {
         Args: { p_campaign_id: string; p_entry: Json; p_shop_id: string }
@@ -3460,6 +3558,10 @@ export type Database = {
         Args: { p_campaign_id: string; p_enabled: boolean }
         Returns: boolean
       }
+      set_campaign_deputy: {
+        Args: { p_campaign_id: string; p_user_id: string }
+        Returns: undefined
+      }
       set_character_inactive: {
         Args: { p_character_id: string; p_inactive: boolean }
         Returns: undefined
@@ -3496,12 +3598,17 @@ export type Database = {
         Args: { p_campaign_id: string; p_party_id: string; p_rows: Json }
         Returns: number
       }
+      start_crown_request: {
+        Args: { p_mailed: boolean; p_request_id: string }
+        Returns: boolean
+      }
       start_encounter: {
         Args: { p_campaign_id: string; p_character_ids?: string[] }
         Returns: string
       }
       transfer_campaign_ownership: {
         Args: {
+          p_become_deputy?: boolean
           p_campaign_id: string
           p_new_owner_id: string
           p_previous_role: string

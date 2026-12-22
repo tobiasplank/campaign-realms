@@ -25,9 +25,11 @@ interface DialogProps {
   frame?: boolean;
   /** Symbol before the title */
   icon?: IconName;
+  /** Color class of the symbol (default: accent) */
+  iconClassName?: string;
 }
 
-export default function Dialog({ open, title, description, onClose, closeLabel, children, footer, size = 'md', frame = false, icon }: DialogProps) {
+export default function Dialog({ open, title, description, onClose, closeLabel, children, footer, size = 'md', frame = false, icon, iconClassName = 'text-accent' }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -58,7 +60,7 @@ export default function Dialog({ open, title, description, onClose, closeLabel, 
           <header className="flex items-start justify-between gap-3 px-5 py-4 border-b border-line-subtle">
             <div className="min-w-0">
               <h2 id={titleId} className="flex items-center gap-2 font-serif text-lg font-bold text-heading">
-                {icon && <Icon name={icon} className="text-accent" />}
+                {icon && <Icon name={icon} className={iconClassName} />}
                 {title}
               </h2>
               {description && <p className="mt-0.5 text-xs text-fg-muted">{description}</p>}

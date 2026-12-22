@@ -1,6 +1,6 @@
 /**
  * Assistant consent (local MCP server for the member's own AI agent, plan
- * 20261215_plan_claude_mcp_server.md, phase M0): owners and co-owners switch
+ * 20261215_plan_claude_mcp_server.md, phase M0): DMs switch
  * it on per campaign (`campaigns.module_settings.assistant`), every member
  * agrees on their own (`campaign_assistant_consents`). The assistant serves
  * a campaign only while it is on and every current member agreed to the
@@ -77,7 +77,7 @@ export async function fetchAssistantStatus(campaignId: string): Promise<Assistan
   return (await fetchWire(`/api/campaigns/${campaignId}/assistant`, undefined, statusWire, toError, { requireSuccess: true })).status;
 }
 
-/** Agree, withdraw, or (owners and co-owners) switch the assistant on or off */
+/** Agree, withdraw, or (DMs) switch the assistant on or off */
 export async function changeAssistant(campaignId: string, action: AssistantAction): Promise<AssistantStatus> {
   const init = { method: 'POST', body: JSON.stringify({ action }) };
   return (await fetchWire(`/api/campaigns/${campaignId}/assistant`, init, statusWire, toError, { requireSuccess: true })).status;

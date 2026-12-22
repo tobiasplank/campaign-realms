@@ -38,7 +38,7 @@ export interface CampaignAttention {
 
 /**
  * Completed player characters of the campaign whose current sheet revision
- * has no approval. Characters of DM roles (owner, co-owner, DM) need no
+ * has no approval. Characters of DM roles need no
  * approval, so they never count; that covers the viewer's own characters
  * when the viewer is a DM role. With `ownerId` only that member's characters
  * (a player's own readiness line, S7).

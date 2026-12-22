@@ -1,0 +1,31 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "account",
+  "title": {
+    "en": "Mails that watch over your account",
+    "de": "E-Mails, die auf dein Konto achten"
+  },
+  "points": [
+    {
+      "en": "You get an email when someone signs in from a new device",
+      "de": "Du bekommst eine E-Mail, wenn sich jemand mit einem neuen Gerät anmeldet"
+    },
+    {
+      "en": "The same goes for changes to your email address, two-factor authentication and vault",
+      "de": "Ebenso bei Änderungen an E-Mail-Adresse, Zwei-Faktor-Authentifizierung und Tresor"
+    },
+    {
+      "en": "At your next sign-in this email comes once, even from your usual device",
+      "de": "Bei deiner nächsten Anmeldung kommt sie einmal, auch mit deinem gewohnten Gerät"
+    }
+  ],
+  "image": {
+    "en": "/releases/20261222-security-mails/mail-en.webp",
+    "de": "/releases/20261222-security-mails/mail-de.webp"
+  },
+  "alt": {
+    "en": "An email in the look of CampaignRealms about a sign-in from a new device",
+    "de": "Eine E-Mail im Aussehen von CampaignRealms über eine Anmeldung mit einem neuen Gerät"
+  }
+}

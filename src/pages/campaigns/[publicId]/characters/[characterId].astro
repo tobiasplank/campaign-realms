@@ -9,7 +9,7 @@ import CharacterReview from '../../../../components/character/CharacterReview';
 import { characterPage, loadCampaignCharacters } from '../../../../lib/characters/server';
 import { isCharacterPublicId } from '../../../../lib/characters/paths';
 import { isPublicId } from '../../../../lib/campaign/invites';
-import { toCampaignRole } from '../../../../lib/campaign/roles';
+import { campaignRoleOf, toCampaignRole } from '../../../../lib/campaign/roles';
 import { toCampaign } from '../../../../lib/campaign/campaign';
 import { parseCharacterRules } from '../../../../lib/campaign/rules';
 import { isCampaignDm } from '../../../../lib/rbac';
@@ -32,7 +32,8 @@ const { data: members } = await page.supabase
   .from('campaign_members')
   .select('user_id, role')
   .eq('campaign_id', campaign.id);
-const ownRole = toCampaignRole(members?.find((member) => member.user_id === page.userId)?.role);
+const ownRow = members?.find((member) => member.user_id === page.userId);
+const ownRole = ownRow ? campaignRoleOf(campaign.owner_id, page.userId, ownRow.role) : null;
 if (!ownRole) return new Response(null, { status: 404 });
 const otherDmExists = (members ?? []).some((member) => member.user_id !== page.userId && isCampaignDm(toCampaignRole(member.role)));
 

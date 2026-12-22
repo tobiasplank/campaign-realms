@@ -57,7 +57,7 @@ export function coreTools(context: ToolContext): Tool[] {
           if (!summary) return { text: 'No campaign with this id. Use list_campaigns.', isError: true };
           const status = await fetchAssistantStatus(summary.id);
           const text = !status.enabled
-            ? 'The assistant is switched off in this campaign. The owner or a co-owner can switch it on in the campaign settings.'
+            ? 'The assistant is switched off in this campaign. A DM can switch it on in the campaign settings.'
             : status.ready
               ? 'The assistant is active: every member agreed.'
               : `The assistant is switched on, but ${status.missing.length} of ${status.members.length} members still have to agree on the campaign dashboard.`;

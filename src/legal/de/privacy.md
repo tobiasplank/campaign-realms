@@ -36,9 +36,9 @@ Weitere Informationen: <https://www.cloudflare.com/privacypolicy/>
 
 ## 4. E-Mail-Versand über Resend
 
-Wir versenden ausschließlich E-Mails, die für dein Konto erforderlich sind: die Bestätigung deiner E-Mail-Adresse bei der Registrierung und bei einer Änderung sowie eine Benachrichtigung, wenn dein Passwort geändert wurde. Newsletter oder Werbung versenden wir nicht.
+Wir versenden ausschließlich E-Mails, die für dein Konto erforderlich sind: die Bestätigung deiner E-Mail-Adresse bei der Registrierung und bei einer Änderung sowie Benachrichtigungen zur Sicherheit deines Kontos (Anmeldung mit einem neuen Gerät, Änderungen an E-Mail-Adresse, Login-Passwort, Zwei-Faktor-Authentifizierung und Tresor) und eine Nachricht, wenn ein DM eine deiner Kampagnen übernehmen möchte, weil du länger nicht hier warst. Newsletter oder Werbung versenden wir nicht.
 
-Für den Versand setzen wir die Resend, Inc., 2261 Market Street #5039, San Francisco, CA 94114, USA („Resend“) ein. Resend erhält dafür deine E-Mail-Adresse und den Inhalt der jeweiligen E-Mail, etwa den Bestätigungslink. Der Versand erfolgt über Server in der Europäischen Union (Irland); die Messung von Öffnungen und Klicks ist deaktiviert.
+Für den Versand setzen wir die Resend, Inc., 2261 Market Street #5039, San Francisco, CA 94114, USA („Resend“) ein. Resend erhält dafür deine E-Mail-Adresse und den Inhalt der jeweiligen E-Mail, etwa den Bestätigungslink, bei Sicherheitshinweisen den Zeitpunkt und gegebenenfalls Browser und Betriebssystem oder die alte und neue E-Mail-Adresse oder, bei der Anfrage zu einer Kampagne, deinen Namen, den Titel der Kampagne, den Namen des anfragenden Mitglieds, seit wie vielen Tagen du nicht hier warst und die Frist. Der Versand erfolgt über Server in der Europäischen Union (Irland); die Messung von Öffnungen und Klicks ist deaktiviert.
 
 Rechtsgrundlage ist die Bereitstellung deines Kontos (Art. 6 Abs. 1 lit. b DSGVO). Mit Resend haben wir einen Vertrag über die Auftragsverarbeitung geschlossen. Soweit Daten in die USA übermittelt werden, stützt sich dies auf die Standardvertragsklauseln der Europäischen Kommission.
 
@@ -52,7 +52,9 @@ Die Registrierung ist nur mit einem persönlichen Registrierungslink möglich. Z
 
 Für dein Konto speichern wir deine E-Mail-Adresse, deinen Benutzernamen, optional einen Anzeigenamen und ein Profilbild, dein Passwort ausschließlich als nicht umkehrbaren Hashwert, deine Sprach- und Darstellungseinstellungen, die Zeitpunkte von Registrierung, Bestätigung und letzter Anmeldung sowie, falls eingerichtet, die Daten der Zwei-Faktor-Authentifizierung. Außerdem speichern wir die öffentlichen Teile deiner Schlüssel und deinen verschlüsselten Schlüsseltresor.
 
-Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO. Wir speichern dein Konto, bis du seine Löschung verlangst. Während der Alpha-Phase steht noch keine Löschfunktion in der Anwendung zur Verfügung; die Löschung kannst du formlos per E-Mail beantragen. Dabei werden deine Charaktere, Chatnachrichten, Mitgliedschaften sowie die Kampagnen, deren Eigentümer du bist, einschließlich ihrer Inhalte gelöscht. Inhalte, die du in Kampagnen anderer Personen angelegt hast (etwa Wiki- oder Journaleinträge), bleiben dort erhalten, werden jedoch nicht mehr deinem Konto zugeordnet.
+Damit wir dich auf eine Anmeldung mit einem neuen Gerät hinweisen können, speichern wir zu jedem Gerät, mit dem du dich angemeldet hast, eine zufällige Kennung als nicht umkehrbaren Hashwert sowie den Zeitpunkt der ersten und letzten Anmeldung. IP-Adresse, Browser und Betriebssystem speichern wir dabei nicht; die beiden letzten stehen nur in der E-Mail. Die Einträge löschen wir 400 Tage nach der letzten Anmeldung mit dem Gerät oder mit deinem Konto. Rechtsgrundlage ist unser berechtigtes Interesse an der Sicherheit der Konten (Art. 6 Abs. 1 lit. f DSGVO).
+
+Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO. Wir speichern dein Konto, bis du seine Löschung verlangst. Während der Alpha-Phase steht noch keine Löschfunktion in der Anwendung zur Verfügung; die Löschung kannst du formlos per E-Mail beantragen. Dabei werden deine Charaktere, Chatnachrichten, Mitgliedschaften sowie die Kampagnen, deren Owner du bist, einschließlich ihrer Inhalte gelöscht. Hast du in einer Kampagne einen Co-Owner bestimmt, wird sie nicht gelöscht, sondern geht an dieses Mitglied über. Inhalte, die du in Kampagnen anderer Personen angelegt hast (etwa Wiki- oder Journaleinträge), bleiben dort erhalten, werden jedoch nicht mehr deinem Konto zugeordnet.
 
 ### Ende-zu-Ende-Verschlüsselung
 
@@ -65,6 +67,8 @@ Deine Schlüssel liegen in einem Tresor, der durch dein Tresor-Passwort und dein
 ### Kampagnen und Mitspielende
 
 Inhalte, die du in einer Kampagne teilst, sind je nach gewählter Sichtbarkeit für alle Mitglieder, nur für die Spielleitung oder für ausgewählte Personen sichtbar. Über die Mitgliedschaft entscheidet die Spielleitung der Kampagne.
+
+Damit eine Kampagne nicht verwaist, prüfen wir anhand deiner letzten Aktivität (Anmeldung, Sitzung oder Besuch einer Kampagne), ob du als Owner länger nicht hier warst. Nach 14 Tagen kann dein Co-Owner, nach 30 Tagen jeder DM der Kampagne um die Übernahme bitten; ab 14 Tagen sehen die DMs, seit wie vielen Tagen du nicht hier warst. Du erhältst dazu eine E-Mail und kannst innerhalb der genannten Frist ablehnen. Rechtsgrundlage ist unser berechtigtes Interesse und das der Mitspielenden daran, dass die Kampagne weitergeführt werden kann (Art. 6 Abs. 1 lit. f DSGVO).
 
 Verlässt du eine Kampagne, bleibt dein privates Journal dieser Kampagne 30 Tage lang auf deinem Dashboard abrufbar und wird anschließend automatisch gelöscht. Chatnachrichten, Würfelwürfe und das Kampagnenprotokoll werden entsprechend den Einstellungen der Kampagne gelöscht oder, sobald ihr Speicherkontingent erschöpft ist, beginnend mit den ältesten Einträgen. Mit dem Löschen einer Kampagne werden alle ihre Inhalte gelöscht.
 
@@ -80,7 +84,7 @@ Feedback und Fehlerberichte löschen wir, sobald sie bearbeitet sind.
 
 ### Assistent (eigene KI-Agenten)
 
-Wer eine Kampagne besitzt, kann für sie einen Assistenten einschalten. Mitglieder können dann einen KI-Agenten ihrer Wahl an die Kampagne anbinden, zum Beispiel Claude von Anthropic oder einen anderen Agenten, der das Model Context Protocol (MCP) spricht. Er hilft beim Schreiben, etwa um zusammenzufassen, auszuformulieren, Notizen zu erweitern, Charakterbögen anzulegen oder vorhandene Dokumente in die Kampagne zu übernehmen. Die Verbindung ist ein Programm, das auf dem Gerät des Mitglieds läuft, das ihn nutzt. CampaignRealms bietet selbst keinen KI-Dienst an, hat keinen Vertrag mit KI-Anbietern und überträgt ihnen selbst keine Daten.
+DMs können für ihre Kampagne einen Assistenten einschalten. Mitglieder können dann einen KI-Agenten ihrer Wahl an die Kampagne anbinden, zum Beispiel Claude von Anthropic oder einen anderen Agenten, der das Model Context Protocol (MCP) spricht. Er hilft beim Schreiben, etwa um zusammenzufassen, auszuformulieren, Notizen zu erweitern, Charakterbögen anzulegen oder vorhandene Dokumente in die Kampagne zu übernehmen. Die Verbindung ist ein Programm, das auf dem Gerät des Mitglieds läuft, das ihn nutzt. CampaignRealms bietet selbst keinen KI-Dienst an, hat keinen Vertrag mit KI-Anbietern und überträgt ihnen selbst keine Daten.
 
 Nutzt ein Mitglied ihn, liest das Programm die Kampagneninhalte, die dieses Mitglied auch in der App lesen kann, entschlüsselt sie auf dessen Gerät und schickt die Teile, die eine Anfrage braucht, an den KI-Dienst, den dieses Mitglied gewählt hat und bei dem die Antwort entsteht. Darunter können Inhalte anderer Mitglieder sein, etwa Tagebucheinträge der Gruppe oder Kommentare. Unsere Server sehen dabei keinen Klartext; Rollen und Sichtbarkeit der Kampagne gelten unverändert.
 
@@ -91,6 +95,7 @@ Deshalb arbeitet der Assistent für eine Kampagne erst, wenn alle Mitglieder zug
 Wir verwenden ausschließlich Cookies und Speichertechniken des Browsers, die für die Bereitstellung des Dienstes unbedingt erforderlich sind (§ 25 Abs. 2 Nr. 2 TDDDG). Eine Einwilligung ist hierfür nicht erforderlich.
 
 - **Anmelde-Cookies** halten dich angemeldet. Sie sind für Skripte nicht auslesbar und werden bei der Abmeldung gelöscht.
+- **Geräte-Cookie** enthält eine zufällige Kennung, an der wir ein bereits bekanntes Gerät bei der Anmeldung erkennen, um dich vor fremden Anmeldungen zu warnen. Es ist für Skripte nicht auslesbar, dient keinem anderen Zweck und bleibt nach der Abmeldung höchstens 400 Tage erhalten.
 - **Sprach- und Darstellungs-Cookies** speichern deine gewählte Sprache, Schrift und Darstellung.
 - **Entsperrter Tresor:** Nach dem Entsperren werden deine Schlüssel verschlüsselt im Browserspeicher (IndexedDB) abgelegt, damit du den Tresor nicht in jedem Tab erneut entsperren musst. Sie werden bei der Abmeldung gelöscht, spätestens jedoch nach 12 Stunden oder nach 2 Stunden ohne Aktivität.
 - **Lokaler Speicher** enthält Revisionszähler, mit denen erkannt wird, ob ein verschlüsselter Inhalt durch eine ältere Fassung ersetzt wurde, sowie die Information, welche Wiki-Einträge du bereits kennst.

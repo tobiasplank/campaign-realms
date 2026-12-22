@@ -13,6 +13,8 @@ import type { InviteCoverData } from '../components/campaign/invites/InviteCover
 import { campaignBanner } from '../lib/art';
 import { toAssetProxyUrl } from '../lib/assets';
 import { CAMPAIGN_IMAGE_USES, parseImageCrops } from '../lib/images/crop';
+import CrownAnswer from '../components/campaign/crowns/CrownAnswer';
+import { loadOwnerCrownRequests } from '../lib/campaign/crownRequests';
 import SessionTimer from '../components/campaign/workspace/SessionTimer';
 import SessionEndDialog from '../components/campaign/workspace/SessionEndDialog';
 import QuestAutomat from '../components/quests/QuestAutomat';
@@ -60,7 +62,7 @@ const {
 const campaignTitle = campaign.title || t('campaignWorkspace.topBar.untitledCampaign');
 const modules = campaign.modules || DEFAULT_CAMPAIGN_MODULES;
 const boardTitle = t('campaignWorkspace.topBar.boardTitle');
-// Invites need a saved campaign and the same right the database checks (owner / co-owner).
+// Invites need a saved campaign and the same right the database checks (every DM).
 const canInvite = !!campaign.id && hasCampaignRight(userRole, 'manage_members');
 // Settings are a page of their own; same rule as the settings API.
 const settingsHref =
@@ -87,6 +89,8 @@ let runningSession: RunningSession | null = null;
 let units: UnitSystem | undefined;
 // What guests see on the invite, for the preview in the invite dialog
 let inviteCover: InviteCoverData = { src: null, crop: null, banner: null };
+// Requests for the gold crown wait only for the owner
+const crownRequests = campaign.id && hasCampaignRight(userRole, 'transfer_ownership') ? await loadOwnerCrownRequests(createSupabaseServerClient(Astro), [{ id: campaign.id, title: campaignTitle }]) : [];
 if (campaign.id) {
   const db = createSupabaseServerClient(Astro);
   const [{ data }, { data: settings }] = await Promise.all([
@@ -136,7 +140,7 @@ if (campaign.id) {
         </div>
       </div>
 
-      <!-- Right: invite button (owners / co-owners) and profile dropdown with campaign role -->
+      <!-- Right: invite button (DMs) and profile dropdown with campaign role -->
       <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
         {canInvite && (
           <button
@@ -175,6 +179,9 @@ if (campaign.id) {
       <SessionTimer client:only="react" lang={locale} campaignId={campaign.id} isDm={isCampaignDm(userRole)} initial={runningSession} />
     )}
 
+    {/* A DM asks for the owner's crown (plan 20261221_plan_next_stage/03_roles.md, section 4) */}
+    {crownRequests.length > 0 && <CrownAnswer client:only="react" lang={locale} requests={crownRequests} />}
+
     {/* "End session" on the dashboard and in the timer bar opens it */}
     {campaign.id && user?.id && isCampaignDm(userRole) && <SessionEndDialog client:load lang={locale} userId={user.id} campaignId={campaign.id} encounters={modules.encounters} />}
 
@@ -195,7 +202,7 @@ if (campaign.id) {
     <!-- Account Settings Modal for Profile Dropdown -->
     {user && <SettingsModal user={user} />}
 
-    {canInvite && <CampaignInviteModal client:load campaignId={campaign.id!} lang={locale} title={campaignTitle} cover={inviteCover} />}
+    {canInvite && <CampaignInviteModal client:load campaignId={campaign.id!} lang={locale} title={campaignTitle} cover={inviteCover} canInviteDms={hasCampaignRight(userRole, 'appoint_dms')} />}
 
     <!-- Presence: being on any campaign page counts as online for "since your last visit" -->
     {campaign.id && user && <span hidden data-campaign-presence={campaign.id} />}

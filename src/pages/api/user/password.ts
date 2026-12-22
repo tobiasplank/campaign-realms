@@ -3,6 +3,7 @@
  * on the anon client, keeping the session and its aal2 ([SEC-3]).
  */
 import type { APIRoute } from 'astro';
+import { sendSecurityMail } from '../../../lib/mail/security';
 import {
   createSupabaseServerClient,
   createSupabaseServiceClient,
@@ -169,6 +170,7 @@ export const POST: APIRoute = async (context) => {
             { status: 400, headers: { 'Content-Type': 'application/json' } }
           );
         }
+        void sendSecurityMail(currentUser, 'recoveryCodeUsed', { origin: context.url.origin });
       } else {
         const { data: factors } = await verifyClient.auth.mfa.listFactors();
         const factor = (factors?.totp ?? []).find((entry) => entry.status === 'verified') ?? activeFactors[0];

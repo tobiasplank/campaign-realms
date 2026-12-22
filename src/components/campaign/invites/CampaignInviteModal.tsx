@@ -1,5 +1,5 @@
 /**
- * CampaignInviteModal: owners and co-owners create, copy and revoke invite
+ * CampaignInviteModal: DMs create, copy and revoke invite
  * links. Opened by the window event "open-campaign-invites"; built on the
  * native `Dialog`, so focus stays inside and returns to the opener.
  */
@@ -58,9 +58,11 @@ interface Props {
   /** Title and cover as guests see them on the invite */
   title: string;
   cover: InviteCoverData;
+  /** Only the owner invites DMs */
+  canInviteDms: boolean;
 }
 
-export default function CampaignInviteModal({ campaignId, lang = 'en', title, cover }: Props) {
+export default function CampaignInviteModal({ campaignId, lang = 'en', title, cover, canInviteDms }: Props) {
   const i18n = getTranslations(lang);
   const t = i18n.invites.manage;
   const apiBase = `/api/campaigns/${campaignId}/invites`;
@@ -146,7 +148,7 @@ export default function CampaignInviteModal({ campaignId, lang = 'en', title, co
   };
 
   const dateFormat = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' });
-  const roleOptions = INVITE_ROLES.map((value) => ({ value, label: i18n.roles[value] }));
+  const roleOptions = INVITE_ROLES.filter((value) => canInviteDms || value !== 'dm').map((value) => ({ value, label: i18n.roles[value] }));
   const expiryOptions = INVITE_EXPIRY_DAYS.map((value) => ({ value, label: t.expiry[`d${value}`] }));
   const usesOptions = INVITE_MAX_USES.map((value) => ({ value, label: value === null ? t.uses.unlimited : t.uses[`u${value}`] }));
 

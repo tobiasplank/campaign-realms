@@ -13,10 +13,13 @@ import { base64ToBytes } from '../../../../lib/crypto/encoding';
 import { digestsEqual, SEED_CHALLENGE_MAX_ATTEMPTS, sha256Hex } from '../../../../lib/auth/seedReset';
 import { validateNewPassword } from '../../../../lib/auth/passwordReset';
 import { hashRecoveryCode } from '../../../../lib/mfa/recoveryCodes';
+import { noteSignIn } from '../../../../lib/auth/devices';
+import { sendSecurityMail } from '../../../../lib/mail/security';
 import { errorCode } from '../../../../lib/api/errors';
 import { objectWith, UUID } from '../../../../lib/validate';
 
-export const POST: APIRoute = async ({ request, locals }) => {
+export const POST: APIRoute = async (context) => {
+  const { request, locals } = context;
   const body = objectWith(await readJsonOrNull(request), ['challengeId', 'proof', 'password', 'confirmPassword', 'mfaCode']);
   if (!body) return json({ error: 'missingFields' }, 400);
   const { challengeId, proof, password, confirmPassword, mfaCode } = body;
@@ -64,12 +67,14 @@ export const POST: APIRoute = async ({ request, locals }) => {
     return json({ error: 'seedResetFailed' }, 403);
   }
 
+  const withRecoveryCode = /-/.test(code) || code.length >= 8;
   if (totp) {
-    const passed = /-/.test(code) || code.length >= 8 ? await redeemMfaRecoveryCode(service, userId, code) : await verifyTotp(locals.supabase, totp.id, code);
+    const passed = withRecoveryCode ? await redeemMfaRecoveryCode(service, userId, code) : await verifyTotp(locals.supabase, totp.id, code);
     if (!passed) {
       await locals.supabase.auth.signOut({ scope: 'local' });
       return json({ error: 'mfaInvalid' }, 403);
     }
+    if (withRecoveryCode && userData.user) void sendSecurityMail(userData.user, 'mfaRecovered', { origin: context.url.origin });
   }
 
   const { error: updateError } = await locals.supabase.auth.updateUser({ password: password as string });
@@ -83,6 +88,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   await locals.supabase.auth.signOut({ scope: 'others' });
   await service.from('password_seed_challenges').update({ used_at: new Date().toISOString() }).eq('id', challengeId);
+  if (userData.user) await noteSignIn(context, userData.user);
   return json({ success: true, userId });
 };
 

@@ -3,7 +3,7 @@
  * A button opens a list of actions; Escape, a click outside or choosing an
  * action closes it. Arrow keys move between the actions.
  */
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import Icon, { type IconName } from './Icon';
 
 export interface ActionMenuItem {
@@ -20,6 +20,12 @@ export interface ActionMenuItem {
   selected?: boolean;
   /** A short second line under the label (what the choice changes) */
   hint?: string;
+  /** Color class of the icon, e.g. the crowns */
+  iconClassName?: string;
+  /** A line above this entry starts a new group */
+  separated?: boolean;
+  /** Plain sentence below this entry, e.g. why a choice is missing */
+  note?: string;
 }
 
 interface ActionMenuProps {
@@ -29,13 +35,17 @@ interface ActionMenuProps {
   align?: 'left' | 'right';
   /** Shown instead of the menu while an action runs */
   busy?: boolean;
-  /** Own trigger look, e.g. the arrow half of a split button (default: three dots) */
-  /** `text`: a visible label before the icon (a dropdown such as a currency picker) */
-  trigger?: { icon: IconName; className: string; text?: string };
+  /**
+   * Own trigger look, e.g. the arrow half of a split button (default: three dots).
+   * `text`: a visible label before the icon (a dropdown such as a currency picker), `leading`: a symbol before the text
+   */
+  trigger?: { icon: IconName; className: string; text?: string; leading?: IconName };
+  /** Small title above the entries */
+  heading?: string;
   disabled?: boolean;
 }
 
-export default function ActionMenu({ label, items, align = 'right', busy = false, trigger, disabled = false }: ActionMenuProps) {
+export default function ActionMenu({ label, items, align = 'right', busy = false, trigger, heading, disabled = false }: ActionMenuProps) {
   const [open, setOpen] = useState(false);
   // The side the menu opens to; flips when the preferred side leaves the content area
   const [side, setSide] = useState(align);
@@ -110,46 +120,56 @@ export default function ActionMenu({ label, items, align = 'right', busy = false
         {trigger?.text && (
           <>
             <span className="sr-only">{label}: </span>
+            {trigger.leading && <Icon name={trigger.leading} />}
             <span>{trigger.text}</span>
           </>
         )}
         <Icon name={busy ? 'loader' : (trigger?.icon ?? 'more')} className={busy ? 'animate-spin' : undefined} />
       </button>
       {open && (
-        <div ref={list} id={menuId} role="menu" aria-label={label} className={`realm-action-menu ${side === 'right' ? 'right-0' : 'left-0'}`}>
-          {items.map((item) =>
-            item.href && !item.disabled ? (
-              <a key={item.id} role="menuitem" href={item.href} className={itemClass(item)} onClick={() => setOpen(false)}>
-                {item.icon && <Icon name={item.icon} className="opacity-80" />}
-                <span>{item.label}</span>
-              </a>
-            ) : (
-              <button
-                key={item.id}
-                type="button"
-                role={item.selected !== undefined ? 'menuitemradio' : 'menuitem'}
-                aria-checked={item.selected}
-                aria-disabled={item.disabled || undefined}
-                className={itemClass(item)}
-                onClick={() => {
-                  if (item.disabled) return;
-                  setOpen(false);
-                  item.onSelect?.();
-                }}
-              >
-                {item.icon && <Icon name={item.icon} className="opacity-80" />}
-                {item.hint ? (
-                  <span className="flex min-w-0 flex-col items-start text-left">
-                    <span>{item.label}</span>
-                    <span className="text-2xs text-fg-muted">{item.hint}</span>
-                  </span>
-                ) : (
+        <div ref={list} id={menuId} role="menu" aria-label={label} className={`realm-action-menu ${heading ? 'realm-action-menu--wide' : ''} ${side === 'right' ? 'right-0' : 'left-0'}`}>
+          {heading && <p className="px-3 pb-1 pt-1.5 text-2xs font-semibold text-fg-muted">{heading}</p>}
+          {items.map((item) => (
+            <Fragment key={item.id}>
+              {item.separated && <hr className="mx-1 my-1.5 border-line-subtle" />}
+              {item.href && !item.disabled ? (
+                <a role="menuitem" href={item.href} className={itemClass(item)} onClick={() => setOpen(false)}>
+                  {item.icon && <Icon name={item.icon} className="opacity-80" />}
                   <span>{item.label}</span>
-                )}
-                {item.selected && <Icon name="check" className="ml-auto text-accent" />}
-              </button>
-            ),
-          )}
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  role={item.selected !== undefined ? 'menuitemradio' : 'menuitem'}
+                  aria-checked={item.selected}
+                  aria-disabled={item.disabled || undefined}
+                  className={itemClass(item)}
+                  onClick={() => {
+                    if (item.disabled) return;
+                    setOpen(false);
+                    item.onSelect?.();
+                  }}
+                >
+                  {item.icon && <Icon name={item.icon} className={item.iconClassName ?? 'opacity-80'} />}
+                  {item.hint ? (
+                    <span className="flex min-w-0 flex-col items-start text-left">
+                      <span>{item.label}</span>
+                      <span className="text-2xs text-fg-muted">{item.hint}</span>
+                    </span>
+                  ) : (
+                    <span>{item.label}</span>
+                  )}
+                  {item.selected && <Icon name="check" className="ml-auto text-accent" />}
+                </button>
+              )}
+              {item.note && (
+                <p className="flex items-center gap-2 px-3 py-1.5 text-2xs text-fg-muted">
+                  <Icon name="info" />
+                  {item.note}
+                </p>
+              )}
+            </Fragment>
+          ))}
         </div>
       )}
     </div>

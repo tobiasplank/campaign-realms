@@ -1,0 +1,35 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "players",
+  "title": {
+    "en": "Simpler roles and two crowns",
+    "de": "Einfachere Rollen und zwei Kronen"
+  },
+  "points": [
+    {
+      "en": "Every Dungeon Master changes settings and modules, invites members and decides who plays or watches",
+      "de": "Jeder DM ändert Einstellungen und Module, lädt ein und entscheidet, wer mitspielt oder zuschaut"
+    },
+    {
+      "en": "The gold crown marks the owner, who appoints Dungeon Masters and passes the campaign on",
+      "de": "Die goldene Krone trägt der Owner: ernennt DMs und gibt die Kampagne weiter"
+    },
+    {
+      "en": "The silver crown marks the Co-Owner, who takes over when the owner leaves or stays away; earlier co-owners are now Dungeon Masters",
+      "de": "Die silberne Krone trägt der Co-Owner: übernimmt, wenn der Owner geht oder lange fehlt; bisherige Co-Owner sind jetzt DMs"
+    },
+    {
+      "en": "You can leave a campaign yourself, below the list of members",
+      "de": "Du kannst eine Kampagne selbst verlassen, unter der Mitgliederliste"
+    }
+  ],
+  "image": {
+    "en": "/releases/20261222-roles-and-crowns/members-en.webp",
+    "de": "/releases/20261222-roles-and-crowns/members-de.webp"
+  },
+  "alt": {
+    "en": "The list of members with a gold crown for the owner, a silver one for the Co-Owner and the open role menu",
+    "de": "Die Mitgliederliste mit goldener Krone beim Owner, silberner beim Co-Owner und dem geöffneten Rollenmenü"
+  }
+}

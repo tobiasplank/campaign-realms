@@ -36,9 +36,9 @@ More information: <https://www.cloudflare.com/privacypolicy/>
 
 ## 4. Email delivery via Resend
 
-We only send emails your account requires: confirming your email address at registration and when you change it, and a notification when your password has been changed. We do not send newsletters or advertising.
+We only send emails your account requires: confirming your email address at registration and when you change it, and notifications about the security of your account (sign-in from a new device, changes to the email address, login password, two-factor authentication and vault) and a message when a DM asks to take over one of your campaigns because you have been away for a while. We do not send newsletters or advertising.
 
-We use Resend, Inc., 2261 Market Street #5039, San Francisco, CA 94114, USA ("Resend") for delivery. Resend receives your email address and the content of the respective email, such as the confirmation link. Delivery runs on servers in the European Union (Ireland); open and click tracking is disabled.
+We use Resend, Inc., 2261 Market Street #5039, San Francisco, CA 94114, USA ("Resend") for delivery. Resend receives your email address and the content of the respective email, such as the confirmation link, for security notices the time and, where relevant, browser and operating system or the old and new email address or, for a request about a campaign, your name, the campaign's title, the name of the member asking, for how many days you have been away and the deadline. Delivery runs on servers in the European Union (Ireland); open and click tracking is disabled.
 
 The legal basis is the provision of your account (Art. 6(1)(b) GDPR). We have concluded a data processing agreement with Resend. Where data is transferred to the USA, this is based on the European Commission's Standard Contractual Clauses.
 
@@ -52,7 +52,9 @@ Registration is only possible with a personal registration link. For each link w
 
 For your account we store your email address, your username, optionally a display name and a profile picture, your password solely as an irreversible hash, your language and appearance settings, the times of registration, confirmation and last sign-in, and, if set up, the data of two-factor authentication. We also store the public parts of your keys and your encrypted key vault.
 
-The legal basis is Art. 6(1)(b) GDPR. We keep your account until you request its deletion. During the alpha phase, the application does not yet offer a delete function; you can request deletion informally by email. This deletes your characters, chat messages, memberships and the campaigns you own, including their content. Content you created in other people's campaigns (such as wiki or journal entries) remains there but is no longer associated with your account.
+So that we can tell you about a sign-in from a new device, we store for each device you signed in with a random identifier as an irreversible hash and the times of the first and last sign-in. We do not store the IP address, browser or operating system for this; the latter two appear only in the email. We delete the entries 400 days after the last sign-in with the device or together with your account. The legal basis is our legitimate interest in the security of accounts (Art. 6(1)(f) GDPR).
+
+The legal basis is Art. 6(1)(b) GDPR. We keep your account until you request its deletion. During the alpha phase, the application does not yet offer a delete function; you can request deletion informally by email. This deletes your characters, chat messages, memberships and the campaigns you own, including their content. A campaign for which you named a Co-Owner is not deleted but passes on to that member. Content you created in other people's campaigns (such as wiki or journal entries) remains there but is no longer associated with your account.
 
 ### End-to-end encryption
 
@@ -65,6 +67,8 @@ Your keys are kept in a vault protected by your vault password and your 12-word 
 ### Campaigns and fellow players
 
 Content you share in a campaign is visible, depending on the visibility you choose, to all members, only to the game master, or to selected people. The game master of a campaign decides on membership.
+
+So that no campaign is orphaned, we check from your last activity (sign-in, session or visit to a campaign) whether you, as its owner, have been away for a while. After 14 days your Co-Owner, and after 30 days any DM of the campaign, can ask to take it over; from 14 days on, the DMs see for how many days you have been away. You receive an email about it and can refuse within the stated period. The legal basis is our legitimate interest, and that of your fellow players, in the campaign being able to continue (Art. 6(1)(f) GDPR).
 
 If you leave a campaign, your private journal of that campaign remains available on your dashboard for 30 days and is then deleted automatically. Chat messages, dice rolls and the campaign log are deleted according to the campaign's settings or, once its storage quota is used up, starting with the oldest entries. Deleting a campaign deletes all of its content.
 
@@ -80,7 +84,7 @@ We delete feedback and bug reports once they have been handled.
 
 ### Assistant (own AI agents)
 
-The owner of a campaign can switch on an assistant for it. Members can then connect an AI agent of their own choice to the campaign, for example Claude by Anthropic or another agent that speaks the Model Context Protocol (MCP). It helps with writing, for example to summarize, word, extend notes, create character sheets or move existing documents into the campaign. The connection is a program that runs on the device of the member who uses it. CampaignRealms offers no AI service of its own, has no contract with AI providers and transfers no data to them itself.
+DMs can switch on an assistant for their campaign. Members can then connect an AI agent of their own choice to the campaign, for example Claude by Anthropic or another agent that speaks the Model Context Protocol (MCP). It helps with writing, for example to summarize, word, extend notes, create character sheets or move existing documents into the campaign. The connection is a program that runs on the device of the member who uses it. CampaignRealms offers no AI service of its own, has no contract with AI providers and transfers no data to them itself.
 
 When a member uses it, the program reads the campaign content this member can also read in the app, decrypts it on their device and sends the parts a request needs to the AI service this member chose, which produces the answer. This can include content other members wrote, such as party journal entries or comments. Our servers see no plaintext in the process; roles and visibility of the campaign apply unchanged.
 
@@ -91,6 +95,7 @@ Because of this, the assistant works for a campaign only after every member has 
 We only use cookies and browser storage techniques that are strictly necessary to provide the service (Section 25(2) no. 2 of the German Telecommunications Digital Services Data Protection Act, TDDDG). No consent is required for them.
 
 - **Sign-in cookies** keep you signed in. Scripts cannot read them, and they are deleted when you sign out.
+- **Device cookie** holds a random identifier by which we recognize a known device at sign-in, so we can warn you about sign-ins by others. Scripts cannot read it, it serves no other purpose and remains for at most 400 days after signing out.
 - **Language and appearance cookies** store your chosen language, font and appearance.
 - **Unlocked vault:** after unlocking, your keys are stored encrypted in browser storage (IndexedDB) so that you do not have to unlock the vault again in every tab. They are deleted when you sign out, and at the latest after 12 hours or after 2 hours of inactivity.
 - **Local storage** holds revision counters used to detect whether encrypted content was replaced by an older version, and which wiki entries you already know.

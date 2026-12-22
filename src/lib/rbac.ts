@@ -14,10 +14,10 @@ export type { CampaignRole };
 export type CampaignRight =
   /** Delete the campaign with everything in it */
   | 'delete_campaign'
-  /** Pass the campaign on to another DM role */
+  /** Pass the gold crown on to another member */
   | 'transfer_ownership'
-  /** Name co-owners; falls away when the role does (plan 03, phase 2) */
-  | 'assign_co_owner'
+  /** Give another DM the silver crown and take it back */
+  | 'assign_deputy'
   /** Appoint and remove DMs */
   | 'appoint_dms'
   /** Settings, modules, archive, the assistant switch */
@@ -35,30 +35,29 @@ export type CampaignRight =
   /** Read what the party may see */
   | 'read_campaign';
 
-/** Everyone who can hold a right: the stored roles, and the leader of a party within that party */
+/** Everyone who can hold a right: the roles with the crowned DM as `owner`, and the leader of a party within that party */
 export type RightHolder = CampaignRole | 'leader';
 
 export const CAMPAIGN_RIGHTS: Record<CampaignRight, readonly RightHolder[]> = {
   delete_campaign: ['owner'],
   transfer_ownership: ['owner'],
-  assign_co_owner: ['owner'],
-  appoint_dms: ['owner', 'co_owner'],
-  manage_settings: ['owner', 'co_owner'],
-  manage_members: ['owner', 'co_owner'],
-  run_campaign: ['owner', 'co_owner', 'dm'],
-  hand_out_storage: ['owner', 'co_owner', 'dm', 'leader'],
-  act_for_party: ['owner', 'co_owner', 'dm', 'leader'],
-  play: ['owner', 'co_owner', 'dm', 'player'],
-  read_campaign: ['owner', 'co_owner', 'dm', 'player', 'guest'],
+  assign_deputy: ['owner'],
+  appoint_dms: ['owner'],
+  manage_settings: ['owner', 'dm'],
+  manage_members: ['owner', 'dm'],
+  run_campaign: ['owner', 'dm'],
+  hand_out_storage: ['owner', 'dm', 'leader'],
+  act_for_party: ['owner', 'dm', 'leader'],
+  play: ['owner', 'dm', 'player'],
+  read_campaign: ['owner', 'dm', 'player', 'guest'],
 };
 
 /** Order of the roles in lists, strongest first */
 export const ROLE_HIERARCHY: Record<CampaignRole, number> = {
   owner: 1,
-  co_owner: 2,
-  dm: 3,
-  player: 4,
-  guest: 5,
+  dm: 2,
+  player: 3,
+  guest: 4,
 };
 
 /** What a member is besides their role */
@@ -75,7 +74,7 @@ export function hasCampaignRight(role: CampaignRole | null | undefined, right: C
   return (role ? holders.includes(role) : false) || (tags.isOwner === true && holders.includes('owner')) || (tags.leadsParty === true && holders.includes('leader'));
 }
 
-/** Settings and module options (owner and co-owners) */
+/** Settings and module options (every DM) */
 export const canManageCampaign = (role: CampaignRole | null | undefined): boolean => hasCampaignRight(role, 'manage_settings');
 
 /** The DM roles: they hold the DM key and see every secret */
@@ -84,7 +83,7 @@ export const isCampaignDm = (role: CampaignRole | null | undefined): boolean => 
 /** Roles that may bring characters into a campaign (guests watch only) */
 export const canBringCharacters = (role: CampaignRole | null | undefined): boolean => hasCampaignRight(role, 'play');
 
-/** The DM roles as stored, for database queries */
+/** The DM roles, for database queries (rows only say `dm`) */
 export const DM_ROLES: readonly CampaignRole[] = CAMPAIGN_RIGHTS.run_campaign.filter((holder) => holder !== 'leader');
 
 /**

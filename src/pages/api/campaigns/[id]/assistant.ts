@@ -3,7 +3,7 @@
  *
  * GET               status: switched on, members, agreements, ready
  * POST { action }   'consent' / 'withdraw' for the reader themselves,
- *                   'enable' / 'disable' for owners and co-owners
+ *                   'enable' / 'disable' for DMs
  *                   (RPC set_campaign_assistant, which logs and clears the
  *                   agreements when switched off)
  *

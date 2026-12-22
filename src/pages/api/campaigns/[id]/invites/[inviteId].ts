@@ -6,7 +6,7 @@ import { createSupabaseServerClient } from '../../../../../lib/supabase';
 import { json } from '../../../../../lib/http';
 import { isUuid } from '../../../../../lib/validate';
 
-/* Revokes an invite. RLS limits this to owners and co-owners of the campaign. */
+/* Revokes an invite. RLS limits this to the DMs of the campaign. */
 export const DELETE: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
   const { id: campaignId, inviteId } = context.params;

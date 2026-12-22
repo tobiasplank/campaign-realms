@@ -1,0 +1,8 @@
+{
+  "parts": {
+    "accounts": "minor",
+    "encryption": "patch"
+  },
+  "summary": "A mail tells you about every sign-in from a new device and every change to your address, second factor and vault",
+  "note": "20261222-security-mails"
+}

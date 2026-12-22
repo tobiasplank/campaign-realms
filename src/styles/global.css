@@ -191,6 +191,10 @@
     --realm-need-half: var(--realm-status-warning-text);
     --realm-need-empty: #ec6a6a;
     /* Item rarity (inventory cards): muted, natural tones */
+    /* The two crowns of a campaign: the same metals in every theme */
+    --realm-crown-gold: #e2c275;
+    --realm-crown-silver: #c3cad1;
+
     --realm-rarity-mundane: var(--realm-border-default);
     --realm-rarity-uncommon: #6fae7c;
     --realm-rarity-rare: #6b9bd1;
@@ -773,6 +777,8 @@
      ========================================================================== */
   :root[data-mode="light"],
   :root[data-mode="light"] [data-theme-preview] {
+    --realm-crown-gold: #77540f;
+    --realm-crown-silver: #56616b;
     color-scheme: light;
 
     --realm-bg-canvas: color-mix(in oklab, var(--realm-forest-mist) 18%, #f6f2e9);
@@ -1156,6 +1162,11 @@
   box-shadow: var(--realm-dropdown-shadow);
 }
 
+/* Entries with a sentence each */
+.realm-action-menu--wide {
+  width: min(21rem, 85vw);
+}
+
 .realm-action-menu__item {
   display: flex;
   width: 100%;
@@ -1180,6 +1191,39 @@
 .realm-action-menu__item--danger:focus-visible {
   color: var(--realm-status-danger-text);
   background-color: var(--realm-status-danger-bg);
+}
+
+/* ==========================================================================
+   Crowns: owner (gold) and co-owner (silver)
+   (src/components/campaign/crowns/CrownTag.tsx)
+   ========================================================================== */
+.realm-crown {
+  color: var(--realm-crown-gold);
+}
+
+.realm-crown[data-crown="silver"],
+.realm-crown--silver {
+  color: var(--realm-crown-silver);
+}
+
+.realm-crown svg *,
+svg.realm-crown * {
+  fill: color-mix(in srgb, currentColor 35%, transparent);
+}
+
+.realm-crown-tag {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.0625rem 0.5rem;
+  border: 1px solid color-mix(in srgb, currentColor 50%, transparent);
+  border-radius: 999px;
+  background-color: color-mix(in srgb, currentColor 10%, transparent);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
 }
 
 /* ==========================================================================

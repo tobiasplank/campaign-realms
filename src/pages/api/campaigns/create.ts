@@ -201,13 +201,13 @@ export const POST: APIRoute = async (context) => {
       );
     }
 
-    // 8. Add creator as Owner in campaign_members
+    // 8. The creator is the first DM; owner_id gives them the gold crown
     const { error: memberError } = await db
       .from('campaign_members')
       .insert({
         campaign_id: campaign.id,
         user_id: currentUser.id,
-        role: 'owner',
+        role: 'dm',
       });
 
     // Without the owner row the creator could not open the campaign: take it back

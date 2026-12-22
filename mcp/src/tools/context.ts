@@ -38,7 +38,7 @@ export function explain(err: unknown): string {
 
 /** Throws a readable error unless the member holds a DM role in the campaign */
 export function requireDm(open: OpenCampaign): void {
-  if (!isCampaignDm(open.summary.role)) throw new Error('Only DM roles (owner, co-owner, DM) may do this in this campaign.');
+  if (!isCampaignDm(open.summary.role)) throw new Error('Only DMs may do this in this campaign.');
 }
 
 export function requireModule(open: OpenCampaign, module: keyof OpenCampaign['summary']['modules']): void {
