@@ -1,0 +1,19 @@
+[
+  {"name": "first shape", "value": {"v": 1, "ruleset": "srd-5.2.1", "excluded": [], "overrides": {}, "characterOptions": {}}},
+  {
+    "name": "every field",
+    "value": {
+      "v": 1,
+      "ruleset": "srd-5.2.1",
+      "excluded": ["srd:spell:fireball"],
+      "overrides": {"srd:item:dagger": "00000000-0000-7000-8000-0000000000e2"},
+      "characterOptions": {
+        "00000000-0000-7000-8000-0000000000e3": {"scope": "all"},
+        "00000000-0000-7000-8000-0000000000e4": {
+          "scope": {"parties": ["00000000-0000-7000-8000-0000000000a1"], "characters": ["00000000-0000-7000-8000-0000000000c1"]},
+          "requiresApproval": true
+        }
+      }
+    }
+  }
+]

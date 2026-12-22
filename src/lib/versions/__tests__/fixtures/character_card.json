@@ -1,0 +1,31 @@
+[
+  {"name": "first shape", "value": {"version": 1, "name": "Mira", "portrait": null, "classLabel": "Fighter", "speciesLabel": "Human", "level": 3}},
+  {
+    "name": "own portrait, before crops",
+    "value": {
+      "version": 1,
+      "name": "Mira",
+      "portrait": {"path": "mira/portrait.bin", "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="},
+      "classLabel": "Fighter",
+      "speciesLabel": "Human",
+      "level": 3
+    }
+  },
+  {
+    "name": "every field",
+    "value": {
+      "version": 1,
+      "name": "Mira",
+      "portrait": {
+        "path": "mira/portrait.bin",
+        "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        "crop": {"x": 0.1, "y": 0, "width": 0.5, "height": 0.5},
+        "cropTall": {"x": 0.2, "y": 0, "width": 0.3, "height": 0.8}
+      },
+      "classLabel": "Fighter",
+      "speciesLabel": "Human",
+      "level": 3,
+      "art": "species-human-2"
+    }
+  }
+]

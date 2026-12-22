@@ -1,0 +1,7 @@
+[
+  {"name": "first shape", "value": {"v": 1, "entryId": "00000000-0000-7000-8000-000000000914", "text": "Did we ask Tam?", "audience": "all"}},
+  {
+    "name": "to a party",
+    "value": {"v": 1, "entryId": "00000000-0000-7000-8000-000000000914", "text": "Did we ask Tam?", "audience": "p:00000000-0000-7000-8000-0000000000a1"}
+  }
+]

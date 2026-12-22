@@ -1,0 +1,38 @@
+[
+  {
+    "name": "first shape",
+    "value": {
+      "version": 1,
+      "kind": "statblock",
+      "name": {"en": "Crypt Warden"},
+      "statBlock": {
+        "sizes": ["medium"],
+        "creatureType": "undead",
+        "alignment": "neutral-evil",
+        "typeLine": {"en": "Medium Undead, Neutral Evil"},
+        "armorClass": 14,
+        "initiative": 1,
+        "hitPoints": {"average": 27, "formula": "5d8+5"},
+        "speed": {"walk": 30},
+        "speedText": {"en": "30 ft."},
+        "abilities": {
+          "str": {"score": 12, "save": 1},
+          "dex": {"score": 12, "save": 1},
+          "con": {"score": 12, "save": 1},
+          "int": {"score": 12, "save": 1},
+          "wis": {"score": 12, "save": 1},
+          "cha": {"score": 12, "save": 1}
+        },
+        "details": {"senses": {"en": "Passive Perception 11"}},
+        "passivePerception": 11,
+        "challengeRating": 1,
+        "xp": 200,
+        "proficiencyBonus": 2,
+        "sections": {
+          "actions": {"entries": [{"name": {"en": "Lantern Staff"}, "text": {"en": "Melee Attack Roll: +3, reach 5 ft. Hit: 5 (1d8 + 1) Bludgeoning damage."}}]}
+        }
+      },
+      "source": "new"
+    }
+  }
+]

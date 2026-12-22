@@ -1,0 +1,53 @@
+[
+  {
+    "name": "first shape",
+    "value": {
+      "v": 1,
+      "folderId": "00000000-0000-7000-8000-000000000074",
+      "sort": 0,
+      "type": "scene",
+      "title": "At the mill",
+      "doc": {"type": "doc", "content": [{"type": "paragraph"}]},
+      "done": [],
+      "played": false,
+      "encounterId": null,
+      "placeId": null
+    }
+  },
+  {
+    "name": "every field",
+    "value": {
+      "v": 1,
+      "folderId": "00000000-0000-7000-8000-000000000074",
+      "sort": 0,
+      "type": "encounter",
+      "title": "At the mill",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {"type": "heading", "attrs": {"level": 2, "id": "a1b2c3d4"}, "content": [{"type": "text", "text": "Arrival"}]},
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "See the bridge",
+                "marks": [{"type": "planLink", "attrs": {"entry": "00000000-0000-7000-8000-000000000075", "heading": "e5f6a7b8"}}]
+              },
+              {"type": "text", "text": " soon", "marks": [{"type": "italic"}]}
+            ]
+          },
+          {
+            "type": "bulletList",
+            "content": [{"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Wheel"}]}]}]
+          }
+        ]
+      },
+      "done": ["a1b2c3d4"],
+      "played": true,
+      "encounterId": "00000000-0000-7000-8000-000000000071",
+      "placeId": "00000000-0000-7000-8000-0000000000b1",
+      "ai": "assisted"
+    }
+  }
+]

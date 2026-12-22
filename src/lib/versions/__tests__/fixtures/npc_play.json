@@ -1,0 +1,20 @@
+[
+  {"name": "first shape", "value": {"version": 1, "kind": "statblock", "damage": 0, "tempHp": 0, "tempMax": 0}},
+  {
+    "name": "every field",
+    "value": {
+      "version": 1,
+      "kind": "statblock",
+      "damage": 8,
+      "tempHp": 2,
+      "tempMax": 4,
+      "conditions": ["prone"],
+      "notes": "Guards the stairs.",
+      "legendaryActions": 1,
+      "legendaryResistances": 2,
+      "inLair": true,
+      "used": {"actions:smoke-burst": 1},
+      "encounter": {"id": "00000000-0000-7000-8000-000000000071", "seq": 9}
+    }
+  }
+]

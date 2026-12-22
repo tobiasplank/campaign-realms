@@ -1,0 +1,81 @@
+[
+  {
+    "name": "first shape",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-000000000903",
+      "name": {"en": "Reedfolk"},
+      "description": {"en": "People of the river banks."},
+      "data": {
+        "creatureType": "humanoid",
+        "sizes": ["medium"],
+        "height": {"en": "5 to 6 feet"},
+        "speed": 30,
+        "traits": [{"key": "river-born", "level": 1, "name": {"en": "River-born"}, "description": {"en": "River-born: invented text."}}]
+      }
+    }
+  },
+  {
+    "name": "every field",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-000000000903",
+      "name": {"en": "Reedfolk"},
+      "description": {"en": "People of the river banks."},
+      "data": {
+        "creatureType": "humanoid",
+        "sizes": ["medium"],
+        "height": {"en": "5 to 6 feet"},
+        "speed": 30,
+        "traits": [
+          {
+            "key": "river-born",
+            "level": 1,
+            "name": {"en": "River-born"},
+            "description": {"en": "River-born: invented text."},
+            "grants": [
+              {"type": "roll-mode", "mode": "advantage", "on": "save", "against": ["poisoned"]},
+              {"type": "hit-points", "amount": {"perLevel": 1}, "at": {"from": 3}}
+            ]
+          }
+        ],
+        "darkvision": 60,
+        "options": {
+          "river-born": [
+            {
+              "key": "spring",
+              "name": {"en": "Spring"},
+              "description": {"en": "Clear water."},
+              "damageType": "cold",
+              "resistance": "cold",
+              "darkvision": 90,
+              "speed": 35,
+              "spells": [{"level": 1, "spell": "light", "restSwap": "druid"}, {"level": 3, "spell": "fog-cloud", "free": 1}]
+            },
+            {"key": "marsh", "name": {"en": "Marsh"}, "grants": [{"type": "resistance", "damageTypes": ["poison"]}]}
+          ]
+        },
+        "restOptions": ["river-born"],
+        "spellcastingAbilities": ["int", "wis"]
+      },
+      "ai": "assisted"
+    }
+  },
+  {
+    "name": "variant of an SRD 5.1 species",
+    "value": {
+      "v": 1,
+      "lineageId": "srd:species:srd51-half-elf",
+      "name": {"en": "Half-Elf of the river"},
+      "description": {"en": "Changed for this campaign."},
+      "data": {
+        "creatureType": "humanoid",
+        "sizes": ["medium"],
+        "height": {"en": "5 to 6 feet"},
+        "speed": 30,
+        "traits": [{"key": "river-born", "level": 1, "name": {"en": "River-born"}, "description": {"en": "River-born: invented text."}}],
+        "edition": "5.1"
+      }
+    }
+  }
+]

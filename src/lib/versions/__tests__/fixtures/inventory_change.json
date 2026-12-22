@@ -1,0 +1,196 @@
+[
+  {
+    "name": "version 1: copper pieces",
+    "value": {
+      "v": 1,
+      "id": "00000000-0000-7000-8000-000000000101",
+      "characterId": "00000000-0000-7000-8000-0000000000c1",
+      "coins": 1250,
+      "items": [{"name": "Strange coin", "quantity": 1}],
+      "reason": "Bought on the road"
+    },
+    "reads": {"v": 2, "coins": {}, "legacyCopper": 1250, "items": [{"name": "Strange coin", "quantity": 1}]}
+  },
+  {
+    "name": "version 1: items only",
+    "value": {
+      "v": 1,
+      "id": "00000000-0000-7000-8000-000000000101",
+      "characterId": "00000000-0000-7000-8000-0000000000c1",
+      "coins": 0,
+      "items": [{"ref": "srd:item:rope", "quantity": 1}],
+      "reason": "Bought on the road"
+    },
+    "reads": {"v": 2, "coins": {}, "items": [{"ref": "srd:item:rope", "quantity": 1}]}
+  },
+  {
+    "name": "version 2, entry of a Dungeon Master",
+    "value": {
+      "v": 2,
+      "id": "00000000-0000-7000-8000-000000000101",
+      "characterId": "00000000-0000-7000-8000-0000000000c1",
+      "coins": {"srd:gp": -1},
+      "items": [{"ref": "srd:item:rope", "quantity": 1}],
+      "reason": "Bought on the road"
+    }
+  },
+  {
+    "name": "exchange",
+    "value": {
+      "v": 2,
+      "id": "00000000-0000-7000-8000-000000000101",
+      "characterId": "00000000-0000-7000-8000-0000000000c1",
+      "coins": {"srd:gp": -1, "srd:sp": 10},
+      "items": [],
+      "reason": "",
+      "kind": "exchange"
+    }
+  },
+  {
+    "name": "deposit, storage side",
+    "value": {
+      "v": 2,
+      "id": "00000000-0000-7000-8000-000000000101",
+      "coins": {"srd:gp": 5},
+      "items": [],
+      "reason": "Bought on the road",
+      "partyId": "00000000-0000-7000-8000-0000000000a1",
+      "kind": "deposit",
+      "transfer": {"00000000-0000-7000-8000-0000000000c1": {"coins": {"srd:gp": -5}, "items": []}}
+    }
+  },
+  {
+    "name": "withdrawal, storage side",
+    "value": {
+      "v": 2,
+      "id": "00000000-0000-7000-8000-000000000101",
+      "coins": {},
+      "items": [{"ref": "srd:item:rope", "quantity": -1}],
+      "reason": "Bought on the road",
+      "partyId": "00000000-0000-7000-8000-0000000000a1",
+      "kind": "withdrawal",
+      "transfer": {"00000000-0000-7000-8000-0000000000c1": {"coins": {}, "items": [{"ref": "srd:item:rope", "quantity": 1}]}}
+    }
+  },
+  {
+    "name": "leader",
+    "value": {
+      "v": 2,
+      "id": "00000000-0000-7000-8000-000000000101",
+      "characterId": "00000000-0000-7000-8000-0000000000c1",
+      "coins": {"srd:gp": 2},
+      "items": [],
+      "reason": "Bought on the road",
+      "kind": "leader"
+    }
+  },
+  {
+    "name": "gift to another character, before negotiated trades",
+    "value": {
+      "v": 2,
+      "id": "00000000-0000-7000-8000-000000000101",
+      "characterId": "00000000-0000-7000-8000-0000000000c1",
+      "coins": {"srd:gp": -5},
+      "items": [],
+      "reason": "Bought on the road",
+      "kind": "trade",
+      "transfer": {
+        "00000000-0000-7000-8000-0000000000c1": {"coins": {"srd:gp": -5}, "items": []},
+        "00000000-0000-7000-8000-0000000000c2": {"coins": {"srd:gp": 5}, "items": []}
+      }
+    }
+  },
+  {
+    "name": "negotiated trade",
+    "value": {
+      "v": 2,
+      "id": "00000000-0000-7000-8000-000000000101",
+      "characterId": "00000000-0000-7000-8000-0000000000c1",
+      "coins": {"srd:gp": -5},
+      "items": [],
+      "reason": "Bought on the road",
+      "kind": "trade",
+      "transfer": {
+        "00000000-0000-7000-8000-0000000000c1": {"coins": {"srd:gp": -5}, "items": []},
+        "00000000-0000-7000-8000-0000000000c2": {"coins": {"srd:gp": 5}, "items": []}
+      },
+      "offers": {
+        "00000000-0000-7000-8000-0000000000c1": {"coins": {"srd:gp": 8}, "items": []},
+        "00000000-0000-7000-8000-0000000000c2": {"coins": {"srd:gp": 3}, "items": []}
+      }
+    }
+  },
+  {
+    "name": "condition",
+    "value": {
+      "v": 2,
+      "id": "00000000-0000-7000-8000-000000000101",
+      "characterId": "00000000-0000-7000-8000-0000000000c1",
+      "coins": {},
+      "items": [{"ref": "srd:item:longsword", "quantity": -1, "condition": "good"}, {"ref": "srd:item:longsword", "quantity": 1, "condition": "worn"}],
+      "reason": "Bought on the road",
+      "kind": "condition"
+    }
+  },
+  {
+    "name": "shop order",
+    "value": {
+      "v": 2,
+      "id": "00000000-0000-7000-8000-000000000101",
+      "characterId": "00000000-0000-7000-8000-0000000000c1",
+      "coins": {"srd:gp": -1},
+      "items": [{"ref": "srd:item:rope", "quantity": 1}],
+      "reason": "Bought on the road",
+      "kind": "shop",
+      "shop": {
+        "id": "00000000-0000-7000-8000-0000000000f0",
+        "order": {
+          "buy": [{"stockId": "00000000-0000-7000-8000-0000000000f2", "quantity": 1}],
+          "sell": [{"ref": "srd:item:dagger", "condition": "worn", "quantity": 1}],
+          "haggle": {"buy:00000000-0000-7000-8000-0000000000f2": 17}
+        }
+      }
+    }
+  },
+  {
+    "name": "repair by a smith",
+    "value": {
+      "v": 2,
+      "id": "00000000-0000-7000-8000-000000000101",
+      "characterId": "00000000-0000-7000-8000-0000000000c1",
+      "coins": {"srd:gp": -1},
+      "items": [{"ref": "srd:item:longsword", "quantity": -1, "condition": "worn"}],
+      "reason": "Bought on the road",
+      "kind": "shop",
+      "shop": {
+        "id": "00000000-0000-7000-8000-0000000000f0",
+        "order": {"buy": [], "sell": [], "repair": [{"ref": "srd:item:longsword", "condition": "worn", "target": "good", "quantity": 1}], "haggle": {}}
+      }
+    }
+  },
+  {
+    "name": "use",
+    "value": {
+      "v": 2,
+      "id": "00000000-0000-7000-8000-000000000101",
+      "characterId": "00000000-0000-7000-8000-0000000000c1",
+      "coins": {},
+      "items": [{"ref": "srd:item:torch", "quantity": -1}],
+      "reason": "Bought on the road",
+      "kind": "use"
+    }
+  },
+  {
+    "name": "gift of a grant",
+    "value": {
+      "v": 2,
+      "id": "00000000-0000-7000-8000-000000000101",
+      "characterId": "00000000-0000-7000-8000-0000000000c1",
+      "coins": {"srd:gp": 5},
+      "items": [],
+      "reason": "Bought on the road",
+      "kind": "gift",
+      "gift": {"key": "background:00000000-0000-7000-8000-0000000000e7:ferry-fee", "level": 1}
+    }
+  }
+]

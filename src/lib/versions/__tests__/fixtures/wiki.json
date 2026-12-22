@@ -1,0 +1,104 @@
+[
+  {
+    "name": "first shape",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-000000000914",
+      "title": "The Old Mill",
+      "type": "authority",
+      "links": {},
+      "doc": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "It stands by the river."}]}]}
+    }
+  },
+  {
+    "name": "every field",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-000000000914",
+      "title": "The Old Mill",
+      "type": "custom",
+      "links": {
+        "locatedIn": "00000000-0000-7000-8000-0000000000b1",
+        "partOf": {"id": "00000000-0000-7000-8000-0000000000b2", "rank": "Outpost"},
+        "memberOf": ["00000000-0000-7000-8000-0000000000b3"],
+        "relations": [
+          {"id": "00000000-0000-7000-8000-0000000000d1", "kind": "hostile"},
+          {"id": "00000000-0000-7000-8000-0000000000d2", "kind": "custom", "label": "Owes money"}
+        ]
+      },
+      "doc": {
+        "type": "doc",
+        "content": [
+          {"type": "heading", "attrs": {"level": 2}, "content": [{"type": "text", "text": "History"}]},
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Read on",
+                "marks": [{"type": "bold"}, {"type": "wikiLink", "attrs": {"id": "00000000-0000-7000-8000-0000000000d1"}}]
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {"type": "text", "text": "Site", "marks": [{"type": "link", "attrs": {"href": "https://example.test/"}}]},
+              {"type": "hardBreak"},
+              {"type": "veil", "attrs": {"id": "00000000-0000-7000-8000-000000000031", "size": 2, "hint": "A name"}}
+            ]
+          },
+          {
+            "type": "bulletList",
+            "content": [{"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Wheel"}]}]}]
+          },
+          {
+            "type": "orderedList",
+            "attrs": {"start": 3},
+            "content": [{"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Door"}]}]}]
+          },
+          {"type": "blockquote", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Do not enter."}]}]},
+          {"type": "horizontalRule"},
+          {"type": "veilBlock", "attrs": {"id": "00000000-0000-7000-8000-000000000032", "size": 4}}
+        ]
+      },
+      "typeLabel": "Landmark",
+      "status": "custom",
+      "statusLabel": "Haunted",
+      "rank": "First of its kind",
+      "summary": "A mill nobody visits.",
+      "aliases": ["Mill of Tears"],
+      "audience": "p:00000000-0000-7000-8000-0000000000a1",
+      "gallery": [
+        {
+          "kind": "image",
+          "image": {
+            "path": "00000000-0000-7000-8000-000000000001/00000000-0000-7000-8000-000000000002.bin",
+            "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+            "width": 800,
+            "height": 600,
+            "alt": "The wheel"
+          }
+        },
+        {"kind": "veil", "id": "00000000-0000-7000-8000-000000000033", "hint": "A drawing"}
+      ],
+      "source": {"ref": "srd:monster:goblin-warrior", "mode": "replace", "taken": true},
+      "ai": "assisted"
+    }
+  },
+  {
+    "name": "encyclopedia entry with a campaign original",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-000000000914",
+      "title": "The Old Mill",
+      "type": "authority",
+      "links": {},
+      "doc": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "It stands by the river."}]}]},
+      "status": "missing",
+      "source": {"ref": "campaign:00000000-0000-7000-8000-0000000000e1", "mode": "after"},
+      "ai": true
+    },
+    "reads": {"source": {"ref": "campaign:00000000-0000-7000-8000-0000000000e1", "mode": "after"}, "ai": "generated"}
+  }
+]

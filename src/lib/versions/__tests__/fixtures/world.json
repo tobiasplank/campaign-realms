@@ -1,0 +1,20 @@
+[
+  {"name": "first shape", "value": {"v": 1, "title": "Reedport", "type": "city", "parentId": null, "summary": "", "wikiId": null}},
+  {
+    "name": "every field",
+    "value": {
+      "v": 1,
+      "title": "Reedport",
+      "type": "city",
+      "parentId": "00000000-0000-7000-8000-0000000000b2",
+      "summary": "A harbour of lanterns.",
+      "wikiId": "00000000-0000-7000-8000-000000000914",
+      "ai": "generated"
+    }
+  },
+  {
+    "name": "first mark of the assistant",
+    "value": {"v": 1, "title": "Reedport", "type": "city", "parentId": null, "summary": "", "wikiId": null, "ai": true},
+    "reads": {"ai": "generated"}
+  }
+]

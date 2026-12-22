@@ -1,0 +1,16 @@
+[
+  {
+    "name": "first shape",
+    "value": {"v": 1, "lineageId": "00000000-0000-7000-8000-00000000090c", "name": {"en": "The Lantern Company"}, "body": {"en": ""}}
+  },
+  {
+    "name": "of NPCs",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-00000000090c",
+      "name": {"en": "The Toll Keepers"},
+      "body": {"en": "Hold the bridge."},
+      "cast": "npc"
+    }
+  }
+]

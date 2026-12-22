@@ -1,0 +1,77 @@
+[
+  {
+    "name": "first shape",
+    "value": {
+      "v": 1,
+      "name": "Reed & Rope",
+      "description": "",
+      "worldId": null,
+      "merchant": {"worldId": null, "name": "Old Tam"},
+      "open": true,
+      "factor": 100,
+      "buyback": 50,
+      "adjustments": [],
+      "haggle": {"enabled": false, "dc": 15},
+      "stock": [{"id": "00000000-0000-7000-8000-0000000000f2", "ref": "srd:item:rope", "quantity": null}]
+    }
+  },
+  {
+    "name": "reasons of price adjustments still in the shop",
+    "value": {
+      "v": 1,
+      "name": "Reed & Rope",
+      "description": "",
+      "worldId": null,
+      "merchant": {"worldId": null, "name": "Old Tam"},
+      "open": true,
+      "factor": 100,
+      "buyback": 50,
+      "adjustments": [
+        {"id": "00000000-0000-7000-8000-0000000000f1", "target": {"kind": "category", "category": "weapon"}, "percent": 10},
+        {
+          "id": "00000000-0000-7000-8000-0000000000f3",
+          "target": {"kind": "party", "id": "00000000-0000-7000-8000-0000000000a1"},
+          "percent": -10,
+          "note": "Saved the ferry"
+        }
+      ],
+      "haggle": {"enabled": false, "dc": 15},
+      "stock": [{"id": "00000000-0000-7000-8000-0000000000f2", "ref": "srd:item:rope", "quantity": null}]
+    }
+  },
+  {
+    "name": "every field",
+    "value": {
+      "v": 1,
+      "name": "Reed & Rope",
+      "description": "Smells of tar.",
+      "worldId": "00000000-0000-7000-8000-0000000000b1",
+      "merchant": {"worldId": "00000000-0000-7000-8000-0000000000d1", "name": ""},
+      "open": true,
+      "factor": 100,
+      "buyback": 50,
+      "adjustments": [
+        {"id": "00000000-0000-7000-8000-0000000000f1", "target": {"kind": "item", "ref": "srd:item:rope"}, "percent": 10},
+        {"id": "00000000-0000-7000-8000-0000000000f4", "target": {"kind": "character", "id": "00000000-0000-7000-8000-0000000000c1"}, "percent": 10}
+      ],
+      "haggle": {"enabled": false, "dc": 15},
+      "stock": [
+        {"id": "00000000-0000-7000-8000-0000000000f2", "ref": "srd:item:dagger", "condition": "worn", "quantity": 3, "price": 180},
+        {
+          "id": "00000000-0000-7000-8000-0000000000f5",
+          "ref": "campaign:00000000-0000-7000-8000-0000000000e2@3",
+          "quantity": 1,
+          "price": 50000,
+          "name": "Lantern Spear",
+          "category": "magic"
+        }
+      ],
+      "type": "smithy",
+      "services": {"buys": ["weapon", "armor"], "repairs": ["weapon"]},
+      "smith": {"best": "good", "mode": "rolled", "percent": 100, "bonus": 5},
+      "audience": "p:00000000-0000-7000-8000-0000000000a1",
+      "ai": "assisted",
+      "show": "place"
+    }
+  }
+]

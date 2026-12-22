@@ -1,0 +1,40 @@
+[
+  {
+    "name": "first shape",
+    "value": {
+      "v": 1,
+      "spell": "srd:spell:mending",
+      "level": 0,
+      "from": "00000000-0000-7000-8000-0000000000c1",
+      "caster": "Mira",
+      "target": "Tam",
+      "at": 1797724800000
+    }
+  },
+  {
+    "name": "with a way to cast",
+    "value": {
+      "v": 1,
+      "spell": "campaign:00000000-0000-7000-8000-0000000000e6@1",
+      "level": 2,
+      "from": "00000000-0000-7000-8000-0000000000c1",
+      "caster": "Mira",
+      "target": "Tam",
+      "cast": {"kind": "slot", "level": 2},
+      "at": 1797724800000
+    }
+  },
+  {
+    "name": "cast from an item",
+    "value": {
+      "v": 1,
+      "spell": "campaign:00000000-0000-7000-8000-0000000000e6@1",
+      "level": 2,
+      "from": "00000000-0000-7000-8000-0000000000c1",
+      "caster": "Mira",
+      "target": "Tam",
+      "cast": {"kind": "item", "level": 2, "ref": "campaign:00000000-0000-7000-8000-0000000000e2@3"},
+      "at": 1797724800000
+    }
+  }
+]

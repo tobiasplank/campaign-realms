@@ -1,0 +1,24 @@
+[
+  {
+    "name": "first shape",
+    "value": {
+      "v": 1,
+      "months": [{"name": "Thaw", "days": 30}, {"name": "Reed", "days": 28}],
+      "weekdays": ["Oar", "Net", "Rest"],
+      "yearLabel": "AR",
+      "firstWeekday": 1,
+      "current": {"year": 1204, "month": 1, "day": 12}
+    }
+  },
+  {
+    "name": "without weekdays",
+    "value": {
+      "v": 1,
+      "months": [{"name": "Thaw", "days": 30}],
+      "weekdays": [],
+      "yearLabel": "",
+      "firstWeekday": 0,
+      "current": {"year": 1, "month": 0, "day": 1}
+    }
+  }
+]

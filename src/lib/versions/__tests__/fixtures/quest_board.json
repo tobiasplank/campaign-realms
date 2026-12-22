@@ -1,0 +1,7 @@
+[
+  {"name": "first shape", "value": {"v": 1, "name": "Board at the well", "worldId": "00000000-0000-7000-8000-0000000000b1", "show": "place"}},
+  {
+    "name": "for some readers",
+    "value": {"v": 1, "name": "Guild board", "worldId": null, "show": "always", "audience": "p:00000000-0000-7000-8000-0000000000a1"}
+  }
+]

@@ -1,0 +1,31 @@
+[
+  {
+    "name": "first shape",
+    "value": {
+      "version": 1,
+      "items": [{"id": "i1", "label": "Proposal", "change": {"kind": "field", "field": "species", "to": "srd:species:elf"}, "comment": ""}],
+      "message": "Two small things."
+    }
+  },
+  {
+    "name": "every kind of change",
+    "value": {
+      "version": 1,
+      "items": [
+        {
+          "id": "i1",
+          "label": "Proposal",
+          "change": {"kind": "pick", "slotId": "class.skills", "from": "athletics", "to": "stealth"},
+          "comment": "",
+          "key": "class.skills"
+        },
+        {"id": "i2", "label": "Proposal", "change": {"kind": "pick", "slotId": "class.skills", "from": null, "to": "arcana"}, "comment": ""},
+        {"id": "i3", "label": "Proposal", "change": {"kind": "level", "to": 2}, "comment": ""},
+        {"id": "i4", "label": "Proposal", "change": {"kind": "remove", "slotId": "class.skills", "picks": ["athletics"]}, "comment": ""},
+        {"id": "i5", "label": "Proposal", "change": {"kind": "note"}, "comment": ""},
+        {"id": "i6", "label": "Proposal", "change": {"kind": "companion", "creature": "srd:monster:mule", "name": "Biscuit"}, "comment": ""}
+      ],
+      "message": ""
+    }
+  }
+]

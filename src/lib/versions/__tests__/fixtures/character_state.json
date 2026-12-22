@@ -1,0 +1,179 @@
+[
+  {
+    "name": "first shape, before the maximum of temporary hit points",
+    "value": {
+      "version": 1,
+      "damage": 4,
+      "tempHp": 5,
+      "deathSaves": {"successes": 0, "failures": 0},
+      "spentSlots": [1, 0, 0, 0, 0, 0, 0, 0, 0],
+      "spentPact": 0,
+      "spentHitDice": {"10": 1},
+      "spentUses": {"second-wind": 1},
+      "inspiration": false
+    },
+    "reads": {"tempHp": 5, "tempMax": 5}
+  },
+  {
+    "name": "own counters, removed later",
+    "value": {
+      "version": 1,
+      "damage": 4,
+      "tempHp": 0,
+      "deathSaves": {"successes": 0, "failures": 0},
+      "spentSlots": [1, 0, 0, 0, 0, 0, 0, 0, 0],
+      "spentPact": 0,
+      "spentHitDice": {"10": 1},
+      "spentUses": {"second-wind": 1},
+      "inspiration": false,
+      "trackers": [{"id": "t1", "name": "Arrows", "value": 3}]
+    },
+    "reads": {"damage": 4, "tempMax": 0}
+  },
+  {
+    "name": "plain",
+    "value": {
+      "version": 1,
+      "damage": 4,
+      "tempHp": 0,
+      "tempMax": 0,
+      "deathSaves": {"successes": 0, "failures": 0},
+      "spentSlots": [1, 0, 0, 0, 0, 0, 0, 0, 0],
+      "spentPact": 0,
+      "spentHitDice": {"10": 1},
+      "spentUses": {"second-wind": 1},
+      "inspiration": false
+    }
+  },
+  {
+    "name": "every field",
+    "value": {
+      "version": 1,
+      "damage": 4,
+      "tempHp": 3,
+      "tempMax": 5,
+      "deathSaves": {"successes": 0, "failures": 0},
+      "spentSlots": [1, 0, 0, 0, 0, 0, 0, 0, 0],
+      "spentPact": 0,
+      "spentHitDice": {"10": 1},
+      "spentUses": {"second-wind": 1},
+      "inspiration": false,
+      "xp": 900,
+      "conditions": ["prone", "poisoned"],
+      "exhaustion": 1,
+      "notes": "Ask Tam about the key.",
+      "turnNote": "Drink the potion.",
+      "companions": {
+        "k1": {"damage": 2, "tempHp": 0, "tempMax": 0},
+        "s1": {"damage": 0, "tempHp": 1, "tempMax": 1, "conditions": ["prone"], "notes": "Stays at the camp."}
+      },
+      "summons": [{"id": "s1", "creature": "srd:monster:owl", "name": "Quill", "spell": "find-familiar"}],
+      "restChoices": {"class.spells": ["srd:spell:bless"]},
+      "favoriteSpells": ["srd:spell:bless"],
+      "attuned": ["campaign:00000000-0000-7000-8000-0000000000e2@3"],
+      "encounter": {
+        "id": "00000000-0000-7000-8000-000000000071",
+        "seq": 14,
+        "track": {
+          "from": 2,
+          "start": {"damage": 4, "tempHp": 0, "tempMax": 0, "deathSaves": {"successes": 0, "failures": 0}, "conditions": [], "exhaustion": 0},
+          "own": [
+            {"after": 3, "damage": -2},
+            {"after": 4, "temp": {"tempHp": 5, "tempMax": 5}},
+            {"after": 5, "saves": {"successes": 1, "failures": 0}},
+            {"after": 6, "on": ["prone"]},
+            {"after": 7, "off": ["prone"], "exhaustion": 1}
+          ],
+          "last": {"damage": 2, "tempHp": 0, "tempMax": 0, "deathSaves": {"successes": 0, "failures": 0}, "conditions": [], "exhaustion": 0}
+        }
+      },
+      "wear": {"srd:item:longsword|good": 3},
+      "repairs": {"tool:srd:item:longsword|worn": "long"},
+      "equipped": {
+        "mainHand": {"ref": "srd:item:longsword", "condition": "good", "grip": "two"},
+        "belt": {"ref": "srd:item:lamp", "fuel": 4.5},
+        "chest": {"ref": "srd:item:chain-mail"}
+      },
+      "packs": {
+        "srd:item:backpack#1": {"items": [{"ref": "srd:item:torch", "quantity": 5}, {"ref": "srd:item:rope", "condition": "worn", "quantity": 1}]},
+        "srd:item:sack#1": {"name": "Loot", "companion": "k1", "items": []}
+      },
+      "sustenance": {"food": 0.5, "water": 1, "fasting": 2},
+      "liquids": {"srd:item:waterskin": 2},
+      "stowedFuel": {"srd:item:lamp": 3},
+      "doses": {"srd:item:restorative-ointment": 2}
+    },
+    "reads": {
+      "version": 1,
+      "damage": 4,
+      "tempHp": 3,
+      "tempMax": 5,
+      "deathSaves": {"successes": 0, "failures": 0},
+      "spentSlots": [1, 0, 0, 0, 0, 0, 0, 0, 0],
+      "spentPact": 0,
+      "spentHitDice": {"10": 1},
+      "spentUses": {"second-wind": 1},
+      "inspiration": false,
+      "xp": 900,
+      "conditions": ["poisoned", "prone"],
+      "exhaustion": 1,
+      "notes": "Ask Tam about the key.",
+      "turnNote": "Drink the potion.",
+      "companions": {
+        "k1": {"damage": 2, "tempHp": 0, "tempMax": 0},
+        "s1": {"damage": 0, "tempHp": 1, "tempMax": 1, "conditions": ["prone"], "notes": "Stays at the camp."}
+      },
+      "summons": [{"id": "s1", "creature": "srd:monster:owl", "name": "Quill", "spell": "find-familiar"}],
+      "restChoices": {"class.spells": ["srd:spell:bless"]},
+      "favoriteSpells": ["srd:spell:bless"],
+      "attuned": ["campaign:00000000-0000-7000-8000-0000000000e2@3"],
+      "encounter": {
+        "id": "00000000-0000-7000-8000-000000000071",
+        "seq": 14,
+        "track": {
+          "from": 2,
+          "start": {"damage": 4, "tempHp": 0, "tempMax": 0, "deathSaves": {"successes": 0, "failures": 0}, "conditions": [], "exhaustion": 0},
+          "own": [
+            {"after": 3, "damage": -2},
+            {"after": 4, "temp": {"tempHp": 5, "tempMax": 5}},
+            {"after": 5, "saves": {"successes": 1, "failures": 0}},
+            {"after": 6, "on": ["prone"]},
+            {"after": 7, "off": ["prone"], "exhaustion": 1}
+          ],
+          "last": {"damage": 2, "tempHp": 0, "tempMax": 0, "deathSaves": {"successes": 0, "failures": 0}, "conditions": [], "exhaustion": 0}
+        }
+      },
+      "wear": {"srd:item:longsword|good": 3},
+      "repairs": {"tool:srd:item:longsword|worn": "long"},
+      "equipped": {
+        "mainHand": {"ref": "srd:item:longsword", "condition": "good", "grip": "two"},
+        "belt": {"ref": "srd:item:lamp", "fuel": 4.5},
+        "chest": {"ref": "srd:item:chain-mail"}
+      },
+      "packs": {
+        "srd:item:backpack#1": {"items": [{"ref": "srd:item:torch", "quantity": 5}, {"ref": "srd:item:rope", "condition": "worn", "quantity": 1}]},
+        "srd:item:sack#1": {"name": "Loot", "companion": "k1", "items": []}
+      },
+      "sustenance": {"food": 0.5, "water": 1, "fasting": 2},
+      "liquids": {"srd:item:waterskin": 2},
+      "stowedFuel": {"srd:item:lamp": 3},
+      "doses": {"srd:item:restorative-ointment": 2}
+    }
+  },
+  {
+    "name": "fight from before the track",
+    "value": {
+      "version": 1,
+      "damage": 4,
+      "tempHp": 0,
+      "tempMax": 0,
+      "deathSaves": {"successes": 0, "failures": 0},
+      "spentSlots": [1, 0, 0, 0, 0, 0, 0, 0, 0],
+      "spentPact": 0,
+      "spentHitDice": {"10": 1},
+      "spentUses": {"second-wind": 1},
+      "inspiration": false,
+      "encounter": {"id": "00000000-0000-7000-8000-000000000071", "seq": 9}
+    }
+  }
+]

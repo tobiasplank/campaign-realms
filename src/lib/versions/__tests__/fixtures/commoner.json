@@ -1,0 +1,103 @@
+[
+  {
+    "name": "profile, first shape",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-00000000090a",
+      "name": {"en": "Old Tam"},
+      "description": {"en": "Ferries people across."},
+      "data": {"part": "profile"}
+    }
+  },
+  {
+    "name": "profile",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-00000000090a",
+      "name": {"en": "Old Tam"},
+      "description": {"en": "Ferries people across."},
+      "data": {"part": "profile", "role": {"en": "Ferryman"}, "appearance": {"en": "Wears a reed hat."}},
+      "ai": "assisted"
+    }
+  },
+  {
+    "name": "DM part, first shape",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-00000000090a",
+      "name": {"en": "Old Tam"},
+      "description": {"en": ""},
+      "data": {"part": "gm", "profile": "00000000-0000-7000-8000-0000000000d1"}
+    }
+  },
+  {
+    "name": "DM part with a stat block",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-00000000090a",
+      "name": {"en": "Old Tam"},
+      "description": {"en": ""},
+      "data": {
+        "part": "gm",
+        "profile": "00000000-0000-7000-8000-0000000000d1",
+        "motives": {"en": "Wants to keep the ferry."},
+        "secrets": {"en": "Knows the cellar."},
+        "statBlock": {
+          "sizes": ["medium"],
+          "creatureType": "undead",
+          "alignment": "neutral-evil",
+          "typeLine": {"en": "Medium Undead, Neutral Evil"},
+          "armorClass": 14,
+          "initiative": 1,
+          "hitPoints": {"average": 27, "formula": "5d8+5"},
+          "speed": {"walk": 30},
+          "speedText": {"en": "30 ft."},
+          "abilities": {
+            "str": {"score": 12, "save": 1},
+            "dex": {"score": 12, "save": 1},
+            "con": {"score": 12, "save": 1},
+            "int": {"score": 12, "save": 1},
+            "wis": {"score": 12, "save": 1},
+            "cha": {"score": 12, "save": 1}
+          },
+          "details": {"senses": {"en": "Passive Perception 11"}},
+          "passivePerception": 11,
+          "challengeRating": 1,
+          "xp": 200,
+          "proficiencyBonus": 2,
+          "sections": {
+            "actions": {
+              "entries": [{"name": {"en": "Lantern Staff"}, "text": {"en": "Melee Attack Roll: +3, reach 5 ft. Hit: 5 (1d8 + 1) Bludgeoning damage."}}]
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "DM part with class levels",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-00000000090a",
+      "name": {"en": "Old Tam"},
+      "description": {"en": ""},
+      "data": {
+        "part": "gm",
+        "profile": "00000000-0000-7000-8000-0000000000d1",
+        "build": {
+          "version": 1,
+          "level": 1,
+          "class": "srd:class:fighter",
+          "background": "srd:background:soldier",
+          "species": "srd:species:human",
+          "abilities": {"method": "standard-array", "base": {"str": 15, "dex": 14, "con": 13, "int": 8, "wis": 10, "cha": 12}},
+          "backgroundBonus": {"str": 2, "con": 1},
+          "choices": {"class.skills": ["athletics", "perception"]},
+          "hitPoints": {"method": "average", "rolls": []},
+          "alignment": "neutral-good",
+          "purchases": [{"item": "srd:item:torch", "quantity": 5}]
+        }
+      }
+    }
+  }
+]

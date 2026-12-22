@@ -1,0 +1,15 @@
+[
+  {"name": "first shape", "value": {"v": 1, "title": "Plans", "text": "Never trust the ferryman.", "sessionId": null}},
+  {
+    "name": "quick notes of a session",
+    "value": {
+      "v": 1,
+      "title": "",
+      "text": "- Ask Tam",
+      "sessionId": "00000000-0000-7000-8000-000000000072",
+      "quick": "session:00000000-0000-7000-8000-000000000072",
+      "ai": "assisted"
+    }
+  },
+  {"name": "quick notes of a day", "value": {"v": 1, "title": "", "text": "- Buy rope", "sessionId": null, "quick": "day:2026-12-20"}}
+]

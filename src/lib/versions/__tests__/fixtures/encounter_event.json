@@ -1,0 +1,341 @@
+[
+  {"name": "start", "value": {"v": 1, "event": {"t": "start", "title": "Ambush at the mill"}}},
+  {"name": "brief, empty", "value": {"v": 1, "event": {"t": "brief"}}},
+  {
+    "name": "brief",
+    "value": {"v": 1, "event": {"t": "brief", "description": "Water drips from the vault.", "place": "Old Mill", "difficulty": "moderate"}}
+  },
+  {
+    "name": "story",
+    "value": {
+      "v": 1,
+      "event": {
+        "t": "story",
+        "slides": [
+          {
+            "image": {
+              "path": "00000000-0000-7000-8000-000000000001/00000000-0000-7000-8000-000000000002.bin",
+              "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+              "width": 1600,
+              "height": 900
+            }
+          },
+          {
+            "image": {
+              "path": "00000000-0000-7000-8000-000000000001/00000000-0000-7000-8000-000000000002.bin",
+              "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+              "width": 1600,
+              "height": 900
+            },
+            "text": "The gate opens."
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "join",
+    "value": {
+      "v": 1,
+      "event": {
+        "t": "join",
+        "combatants": [
+          {"pid": "b1", "name": "Mira", "side": "players", "kind": "pc", "characterId": "00000000-0000-7000-8000-0000000000c1"},
+          {"pid": "a1", "name": "Goblin 1", "side": "enemies", "kind": "monster"}
+        ]
+      }
+    }
+  },
+  {
+    "name": "join with picture, surprise and hidden opponents",
+    "value": {
+      "v": 1,
+      "event": {
+        "t": "join",
+        "combatants": [
+          {
+            "pid": "a1",
+            "name": "Goblin 1",
+            "side": "enemies",
+            "kind": "monster",
+            "surprised": true,
+            "image": {"srd": "monster/goblin-warrior/00000000-0000-7000-8000-000000000003.webp", "crop": {"x": 0.1, "y": 0, "width": 0.5, "height": 0.5}}
+          },
+          {"pid": "a2", "name": "", "side": "enemies", "kind": "monster", "hidden": true},
+          {
+            "pid": "a3",
+            "name": "",
+            "side": "enemies",
+            "kind": "monster",
+            "hidden": true,
+            "creatureType": "undead",
+            "image": {"art": "monster-undead"}
+          }
+        ]
+      }
+    }
+  },
+  {"name": "leave", "value": {"v": 1, "event": {"t": "leave", "pid": "a1"}}},
+  {
+    "name": "look",
+    "value": {
+      "v": 1,
+      "event": {
+        "t": "look",
+        "pid": "c1",
+        "image": {
+          "portrait": {
+            "path": "npc/tam.bin",
+            "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+            "crop": {"x": 0.1, "y": 0, "width": 0.5, "height": 0.5},
+            "cropTall": {"x": 0.2, "y": 0, "width": 0.3, "height": 0.8}
+          }
+        }
+      }
+    }
+  },
+  {"name": "look, picture hidden", "value": {"v": 1, "event": {"t": "look", "pid": "c1", "image": null}}},
+  {"name": "init", "value": {"v": 1, "event": {"t": "init", "pid": "b1", "value": 17, "dice": [15], "mod": 2}}},
+  {
+    "name": "inits",
+    "value": {
+      "v": 1,
+      "event": {"t": "inits", "rolls": [{"pid": "a1", "value": 6, "dice": [4, 11], "mod": 2}, {"pid": "a2", "value": 12, "dice": [12], "mod": 0}]}
+    }
+  },
+  {"name": "order", "value": {"v": 1, "event": {"t": "order", "pids": ["b1", "a1"]}}},
+  {"name": "turn", "value": {"v": 1, "event": {"t": "turn", "pid": "b1", "round": 1}}},
+  {"name": "health", "value": {"v": 1, "event": {"t": "health", "pid": "a1", "state": "bloodied"}}},
+  {"name": "reveal", "value": {"v": 1, "event": {"t": "reveal", "pid": "a1", "ac": 15, "hp": 4, "hpMax": 10}}},
+  {"name": "hide", "value": {"v": 1, "event": {"t": "hide", "pid": "a1"}}},
+  {"name": "unveil without a picture", "value": {"v": 1, "event": {"t": "unveil", "pid": "a2", "name": "Crypt warden"}}},
+  {"name": "unveil", "value": {"v": 1, "event": {"t": "unveil", "pid": "a2", "name": "Crypt warden", "image": {"art": "monster-undead"}}}},
+  {"name": "pchp", "value": {"v": 1, "event": {"t": "pchp", "pid": "b1", "change": "heal", "amount": 5}}},
+  {"name": "pchp, Critical Hit", "value": {"v": 1, "event": {"t": "pchp", "pid": "b1", "change": "damage", "amount": 12, "critical": true}}},
+  {"name": "pchp, death corrected", "value": {"v": 1, "event": {"t": "pchp", "pid": "b1", "change": "revive", "amount": 1, "lower": true}}},
+  {"name": "pcset", "value": {"v": 1, "event": {"t": "pcset", "pid": "b1", "hp": 10}}},
+  {
+    "name": "pcset with everything",
+    "value": {"v": 1, "event": {"t": "pcset", "pid": "b1", "hp": 0, "temp": 4, "deathSaves": {"successes": 1, "failures": 2}, "lower": true}}
+  },
+  {"name": "pcundo", "value": {"v": 1, "event": {"t": "pcundo", "event": 12}}},
+  {"name": "withdraw", "value": {"v": 1, "event": {"t": "withdraw", "event": 14}}},
+  {
+    "name": "pcstate",
+    "value": {
+      "v": 1,
+      "event": {
+        "t": "pcstate",
+        "pid": "b1",
+        "hp": 9,
+        "hpMax": 24,
+        "temp": 0,
+        "dying": false,
+        "dead": false,
+        "conditions": ["poisoned"],
+        "deathSaves": {"successes": 0, "failures": 0}
+      }
+    }
+  },
+  {
+    "name": "pcstate with the last booked event",
+    "value": {
+      "v": 1,
+      "event": {
+        "t": "pcstate",
+        "pid": "b1",
+        "hp": 9,
+        "hpMax": 24,
+        "temp": 0,
+        "dying": false,
+        "dead": false,
+        "conditions": ["poisoned"],
+        "deathSaves": {"successes": 0, "failures": 0},
+        "applied": 14
+      }
+    }
+  },
+  {
+    "name": "attack",
+    "value": {
+      "v": 1,
+      "event": {
+        "t": "attack",
+        "pid": "b1",
+        "target": "a1",
+        "name": "Longsword",
+        "mode": "normal",
+        "dice": [14],
+        "mod": 5,
+        "damage": {"formula": "1d8+3", "dice": [5], "mod": 3}
+      }
+    }
+  },
+  {
+    "name": "attack, critical with Advantage",
+    "value": {
+      "v": 1,
+      "event": {
+        "t": "attack",
+        "pid": "b1",
+        "target": "a1",
+        "name": "Longsword",
+        "mode": "advantage",
+        "dice": [20, 7],
+        "mod": 5,
+        "damage": {"formula": "1d8+3", "dice": [5, 2], "mod": 3}
+      }
+    }
+  },
+  {
+    "name": "attack without damage",
+    "value": {"v": 1, "event": {"t": "attack", "pid": "b1", "target": "a1", "name": "Longsword", "mode": "normal", "dice": [14], "mod": 5, "damage": null}}
+  },
+  {
+    "name": "attack with damage as its own step",
+    "value": {
+      "v": 1,
+      "event": {
+        "t": "attack",
+        "pid": "b1",
+        "target": "a1",
+        "name": "Longsword",
+        "mode": "normal",
+        "dice": [14],
+        "mod": 5,
+        "damage": null,
+        "later": "1d8+3",
+        "cost": "bonus",
+        "ranged": true,
+        "more": true
+      }
+    }
+  },
+  {
+    "name": "spell attack",
+    "value": {
+      "v": 1,
+      "event": {
+        "t": "attack",
+        "pid": "b1",
+        "target": "a1",
+        "name": "Witch Bolt",
+        "mode": "normal",
+        "dice": [14],
+        "mod": 5,
+        "damage": {"formula": "2d12", "dice": [4, 9], "mod": 0},
+        "level": 1,
+        "conc": true,
+        "cost": "reaction",
+        "paid": {"kind": "slot", "level": 1}
+      }
+    }
+  },
+  {
+    "name": "saveact",
+    "value": {
+      "v": 1,
+      "event": {
+        "t": "saveact",
+        "pid": "a1",
+        "targets": ["b1"],
+        "name": "Smoke burst",
+        "ability": "dex",
+        "dc": 12,
+        "half": true,
+        "damage": {"formula": "2d6", "dice": [3, 4], "mod": 0}
+      }
+    }
+  },
+  {
+    "name": "saveact with everything",
+    "value": {
+      "v": 1,
+      "event": {
+        "t": "saveact",
+        "pid": "b1",
+        "targets": ["a1", "a2"],
+        "name": "Entangle",
+        "ability": "str",
+        "dc": 13,
+        "half": false,
+        "damage": null,
+        "condition": "restrained",
+        "level": 1,
+        "conc": true,
+        "cost": "bonus",
+        "paid": {"kind": "pact"}
+      }
+    }
+  },
+  {"name": "save", "value": {"v": 1, "event": {"t": "save", "act": 21, "pid": "b1", "mode": "disadvantage", "dice": [9, 16], "mod": 1}}},
+  {"name": "effect", "value": {"v": 1, "event": {"t": "effect", "pid": "b1", "targets": [], "name": "Bless"}}},
+  {
+    "name": "effect, healing",
+    "value": {
+      "v": 1,
+      "event": {
+        "t": "effect",
+        "pid": "b1",
+        "targets": ["b1"],
+        "name": "Healing Word",
+        "heal": {"formula": "2d4+3", "dice": [2, 4], "mod": 3},
+        "level": 1,
+        "cost": "bonus",
+        "paid": {"kind": "use", "key": "healing-word", "count": 1}
+      }
+    }
+  },
+  {
+    "name": "effect, damage",
+    "value": {
+      "v": 1,
+      "event": {"t": "effect", "pid": "b1", "targets": ["a1"], "name": "Spirit thorns", "damage": {"formula": "3", "dice": [], "mod": 3}, "conc": true}
+    }
+  },
+  {"name": "resolve", "value": {"v": 1, "event": {"t": "resolve", "attack": 20, "outcome": "hit", "amount": 8}}},
+  {
+    "name": "resolve, corrected for a target",
+    "value": {"v": 1, "event": {"t": "resolve", "attack": 21, "target": "b1", "outcome": "half", "amount": 3, "override": true}}
+  },
+  {"name": "dmg", "value": {"v": 1, "event": {"t": "dmg", "attack": 20, "target": "a1", "damage": {"formula": "1d8+3", "dice": [6], "mod": 3}}}},
+  {"name": "reroll", "value": {"v": 1, "event": {"t": "reroll", "attack": 20, "target": "a1", "pid": "b1", "die": 17, "keep": "new"}}},
+  {"name": "cond", "value": {"v": 1, "event": {"t": "cond", "pid": "b1", "condition": "prone", "on": true}}},
+  {"name": "conc", "value": {"v": 1, "event": {"t": "conc", "pid": "b1", "on": false}}},
+  {"name": "concsave", "value": {"v": 1, "event": {"t": "concsave", "pid": "b1", "dc": 10, "mode": "normal", "dice": [11], "mod": 2}}},
+  {"name": "deathsave", "value": {"v": 1, "event": {"t": "deathsave", "pid": "b1", "die": 12}}},
+  {"name": "giveup", "value": {"v": 1, "event": {"t": "giveup", "pid": "b1", "on": true}}},
+  {"name": "flee", "value": {"v": 1, "event": {"t": "flee", "pid": "b1", "on": true}}},
+  {"name": "act", "value": {"v": 1, "event": {"t": "act", "pid": "b1", "action": "dash"}}},
+  {"name": "act, Help as a Bonus Action", "value": {"v": 1, "event": {"t": "act", "pid": "b1", "action": "help", "target": "c1", "cost": "bonus"}}},
+  {"name": "roll", "value": {"v": 1, "event": {"t": "roll", "label": "Luck", "roll": {"formula": "1d20", "dice": [13], "mod": 0}}}},
+  {
+    "name": "roll of a combatant",
+    "value": {"v": 1, "event": {"t": "roll", "label": "Luck", "roll": {"formula": "1d20", "dice": [13], "mod": 0}, "pid": "b1"}}
+  },
+  {"name": "chase", "value": {"v": 1, "event": {"t": "chase", "quarry": "players", "lead": 2, "strainFrom": 4}}},
+  {"name": "move", "value": {"v": 1, "event": {"t": "move", "pid": "a1", "round": 1, "move": "run", "mode": "normal", "dice": [8], "mod": 2}}},
+  {
+    "name": "move with everything",
+    "value": {
+      "v": 1,
+      "event": {
+        "t": "move",
+        "pid": "b1",
+        "round": 4,
+        "move": "hide",
+        "mode": "advantage",
+        "dice": [8, 15],
+        "mod": 4,
+        "perception": 13,
+        "speed": 30,
+        "con": {"dice": [10], "mod": 2}
+      }
+    }
+  },
+  {"name": "chaseround", "value": {"v": 1, "event": {"t": "chaseround", "round": 1, "lead": 3}}},
+  {"name": "chaseround, hidden", "value": {"v": 1, "event": {"t": "chaseround", "round": 2, "lead": 4, "hidden": true}}},
+  {"name": "chaseoff", "value": {"v": 1, "event": {"t": "chaseoff"}}},
+  {"name": "end, first shape", "value": {"v": 1, "event": {"t": "end"}}},
+  {"name": "end", "value": {"v": 1, "event": {"t": "end", "result": "victory", "xp": 450}}}
+]

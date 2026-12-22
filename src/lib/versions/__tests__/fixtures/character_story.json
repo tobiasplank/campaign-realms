@@ -1,0 +1,32 @@
+[
+  {
+    "name": "first shape",
+    "value": {
+      "version": 1,
+      "fields": {"appearance": "", "personality": "", "ideals": "", "bonds": "", "flaws": "", "backstory": "Grew up beside the mill.", "secrets": ""}
+    }
+  },
+  {
+    "name": "fields left out",
+    "value": {"version": 1, "fields": {"ideals": "Keep your word."}},
+    "reads": {"fields": {"appearance": "", "personality": "", "ideals": "Keep your word.", "bonds": "", "flaws": "", "backstory": "", "secrets": ""}}
+  },
+  {
+    "name": "with a profile",
+    "value": {
+      "version": 1,
+      "fields": {"appearance": "", "personality": "", "ideals": "", "bonds": "", "flaws": "", "backstory": "", "secrets": ""},
+      "profile": {
+        "age": "27",
+        "gender": "Woman",
+        "height": "5 ft 8 in",
+        "weight": "140 lb",
+        "eyes": "Grey",
+        "hair": "Red",
+        "skin": "Freckled",
+        "faith": "The river",
+        "lifestyle": "modest"
+      }
+    }
+  }
+]
