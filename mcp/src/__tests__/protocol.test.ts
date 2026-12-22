@@ -32,6 +32,8 @@ describe('MCP protocol (plan MCP server, M1)', () => {
 
   it('calls tools and turns failures into tool errors', async () => {
     expect(await handle(server, request('tools/call', { name: 'echo', arguments: { a: 1 } }))).toMatchObject({ result: { content: [{ text: '{"a":1}' }], isError: false } });
+    // Nothing beside the text: some clients would show the model only the structured part
+    expect(await handle(server, request('tools/call', { name: 'echo', arguments: { a: 1 } }))).toEqual({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: '{"a":1}' }], isError: false } });
     expect(await handle(server, request('tools/call', { name: 'boom' }))).toMatchObject({ result: { content: [{ text: 'nope' }], isError: true } });
     expect(await handle(server, request('tools/call', { name: 'missing' }))).toMatchObject({ error: { code: ERRORS.invalidParams } });
     expect(await handle(server, request('tools/call', { name: 'echo', arguments: [] }))).toMatchObject({ error: { code: ERRORS.invalidParams } });

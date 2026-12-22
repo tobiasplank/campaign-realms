@@ -45,6 +45,7 @@ import { newItemId, PROPOSAL_LIMITS, PROPOSAL_VERSION, type BuildChange, type Dm
 import { formerLineage } from '../../../lib/rules/srd521/references';
 import { isCharacterOptionKind } from '../../../lib/campaignContent/characterContent';
 import { createRulesLabels, type RulesLabels } from '../../character/labels';
+import { changeTitle, describeChange, proposalSteps, stepBuilds, type ItemStep } from '../../character/proposalText';
 import { useCreatureNames } from '../../character/sheet/useCreatureNames';
 import { formatMessage } from '../../../lib/ui/format';
 import { useDelayedFlag } from '../../../lib/ui/useDelayedFlag';
@@ -154,7 +155,8 @@ function formerName(problem: Problem, sheet: CharacterSheetSection, labels: Rule
   return reference ? labels.text(reference.name) : '';
 }
 
-function changeLabel(change: BuildChange, labels: RulesLabels, session: Session, t: TranslationDictionary['takeover'], creatureName: (creature: string) => string): string {
+function changeLabel(change: BuildChange, step: ItemStep | undefined, labels: RulesLabels, session: Session, dictionary: TranslationDictionary, creatureName: (creature: string) => string): string {
+  const t = dictionary.takeover;
   const offer = session.offer;
   switch (change.kind) {
     case 'field':
@@ -173,6 +175,13 @@ function changeLabel(change: BuildChange, labels: RulesLabels, session: Session,
       return t.leaveToPlayer;
     case 'companion':
       return formatMessage(t.companion, { name: change.name, creature: creatureName(change.creature) });
+    // Points of the assistant (`character_update`): the same words the player reads
+    case 'choice':
+    case 'abilities':
+    case 'background-bonus':
+    case 'story': {
+      return describeChange(change, step ? stepBuilds(step, offer.content) : [offer.resolved], { t: dictionary.proposals, storyFields: dictionary.characterWizard.detailsStep.fields, labels, creatureName });
+    }
   }
 }
 
@@ -533,6 +542,8 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
 
   const answers = new Map((opened?.answers?.answers ?? []).map((answer) => [answer.id, answer]));
   const proposalItems = toProposal(draft).items;
+  // Points build on each other: a new background first, then its equipment
+  const itemSteps = new Map(proposalSteps(session.sheet.build, proposalItems).map((step) => [step.item.id, step]));
 
   const steps: WizardStep<Draft>[] = [
     ...problems.map((problem, index): WizardStep<Draft> => {
@@ -572,10 +583,12 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
             <ol className="space-y-2">
               {proposalItems.map((item) => {
                 const answer = answers.get(item.id);
+                const step = itemSteps.get(item.id);
                 return (
                   <li key={item.id} className="rounded-lg border border-line-subtle bg-surface px-3 py-2 space-y-1">
-                    <p className="text-xs text-fg-muted">{item.label}</p>
-                    <p className="text-sm text-fg">{changeLabel(item.change, labels, session, t, creatureName)}</p>
+                    <p className="text-xs text-fg-muted">{item.label || (step && changeTitle(step, session.offer.content, labels, dictionary))}</p>
+                    <p className="text-sm text-fg">{changeLabel(item.change, step, labels, session, dictionary, creatureName)}</p>
+                    {item.change.kind === 'story' && <p className="text-xs text-fg-secondary whitespace-pre-line">{item.change.text}</p>}
                     {item.comment && <p className="text-xs text-fg-secondary whitespace-pre-line">{item.comment}</p>}
                     {answer && (
                       <p className={`flex items-center gap-1.5 text-xs ${answer.accepted ? 'text-success' : 'text-warning'}`}>

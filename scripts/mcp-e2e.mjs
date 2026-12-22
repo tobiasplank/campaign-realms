@@ -78,7 +78,9 @@ class Client {
 
   async call(name, args = {}) {
     const result = await this.request('tools/call', { name, arguments: args });
-    return { text: result.content?.map((part) => part.text).join('\n') ?? '', isError: result.isError === true, structured: result.structuredContent ?? null };
+    // A second, shorter part would hide the text from the model in some clients
+    if (result.structuredContent !== undefined) throw new Error(`${name} answered with a structured part`);
+    return { text: result.content?.map((part) => part.text).join('\n') ?? '', isError: result.isError === true };
   }
 
   close() {
@@ -90,8 +92,8 @@ class Client {
 async function signIn(client, account) {
   called.add('connect');
   const first = await client.call('connect');
-  if (first.structured?.connected) return;
-  const url = first.structured?.url;
+  if (first.text.startsWith('Connected')) return;
+  const url = first.text.match(/https?:\/\/\S+/)?.[0];
   if (!url) throw new Error('connect returned no sign-in link');
   const post = async (fields) => {
     const response = await globalThis.fetch(url, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(fields) });
@@ -102,14 +104,14 @@ async function signIn(client, account) {
   if (page.includes('one-time-code')) throw new Error('the test account has a second factor; use one without');
   await post({ vault: account.vault });
   const done = await client.call('connect');
-  if (!done.structured?.connected) throw new Error('not connected after signing in');
+  if (!done.text.startsWith('Connected')) throw new Error('not connected after signing in');
 }
 
 const results = [];
 const called = new Set();
 
 /** DM tools answer players with this; a refusal for another reason is a failure */
-const DM_ONLY = /Only DM roles/;
+const DM_ONLY = /Only DMs may do this/;
 
 /**
  * Runs one tool and checks the outcome: 'ok' (no error), 'refused' (an
@@ -122,7 +124,7 @@ async function step(client, role, tool, args, expect = 'ok') {
   try {
     outcome = await client.call(tool, args);
   } catch (err) {
-    outcome = { text: err.message, isError: true, structured: null };
+    outcome = { text: err.message, isError: true };
   }
   const pass = expect === 'ok' ? !outcome.isError : expect === 'dm-only' ? outcome.isError && DM_ONLY.test(outcome.text) : outcome.isError;
   // Only tool texts of failed steps are shown, cut short: they are messages of the server, never member content
@@ -130,13 +132,13 @@ async function step(client, role, tool, args, expect = 'ok') {
   return outcome;
 }
 
-const idOf = (outcome, key = 'id') => outcome.structured?.[key] ?? outcome.text.match(UUID)?.[0] ?? null;
+const idOf = (outcome) => outcome.text.match(UUID)?.[0] ?? null;
 
 async function runDm(client) {
   const c = { campaign: CAMPAIGN };
   await step(client, 'dm', 'list_campaigns');
   const status = await step(client, 'dm', 'campaign_status', c);
-  if (!status.structured?.ready) throw new Error('the assistant is not ready in this campaign (switched off or a member has not agreed)');
+  if (!status.text.startsWith('The assistant is active')) throw new Error('the assistant is not ready in this campaign (switched off or a member has not agreed)');
 
   await step(client, 'dm', 'world_list', c);
   const place = idOf(await step(client, 'dm', 'world_create', { ...c, title: `E2E Market ${STAMP}`, type: 'building', summary: 'Test place of the MCP run.' }));
@@ -148,7 +150,7 @@ async function runDm(client) {
   await step(client, 'dm', 'journal_append', { ...c, id: entry, text: 'A second paragraph.' });
   await step(client, 'dm', 'quick_note', { ...c, text: 'E2E quick note.' });
   const sessions = await step(client, 'dm', 'session_list', c);
-  const sessionId = sessions.structured?.sessions?.[0]?.id;
+  const sessionId = idOf(sessions);
   if (sessionId) await step(client, 'dm', 'session_report_write', { ...c, sessionId, text: 'E2E report paragraph.' });
 
   await step(client, 'dm', 'plan_list', c);
@@ -170,9 +172,12 @@ async function runDm(client) {
   await step(client, 'dm', 'rules_lookup', { query: 'prone' });
 
   await step(client, 'dm', 'homebrew_list', c);
-  const blade = idOf(await step(client, 'dm', 'homebrew_create', { ...c, kind: 'item', name: `E2E Ashwood Blade ${STAMP}`, description: 'A blade of pale wood.', template: 'longsword', data: { cost: 5000 } }));
-  await step(client, 'dm', 'homebrew_create', { ...c, kind: 'item', name: 'E2E Broken', data: { cost: -5 } }, 'refused');
-  await step(client, 'dm', 'homebrew_create', { ...c, kind: 'creature', name: `E2E Ash Wolf ${STAMP}`, template: 'wolf', data: {} }, 'ok');
+  const blade = idOf(await step(client, 'dm', 'homebrew_create', { ...c, kind: 'item', name: `E2E Ashwood Blade ${STAMP}`, basis: 'own', description: 'A blade of pale wood.', template: 'longsword', data: { cost: 5000 } }));
+  await step(client, 'dm', 'homebrew_create', { ...c, kind: 'item', name: 'E2E Broken', basis: 'own', data: { cost: -5 } }, 'refused');
+  await step(client, 'dm', 'homebrew_create', { ...c, kind: 'creature', name: `E2E Ash Wolf ${STAMP}`, template: 'wolf', data: {}, basis: 'own' }, 'ok');
+
+  await step(client, 'dm', 'homebrew_format', { kind: 'background' });
+  await step(client, 'dm', 'homebrew_create', { ...c, kind: 'language', name: `E2E Marsh Speech ${STAMP}`, basis: 'own', description: 'Slow words for wet days.', data: { rarity: 'rare', script: { en: 'Knots' } } });
 
   const shop = idOf(
     await step(client, 'dm', 'shop_create', { ...c, name: `E2E Shop ${STAMP}`, placeId: place, merchantId: person, type: 'weaponsmith', goods: [{ item: 'Langschwert', quantity: 2, base: 3 }, { item: blade ?? 'x', quantity: 1 }] }),
@@ -185,7 +190,7 @@ async function runDm(client) {
   await step(client, 'dm', 'encounter_prepare', { ...c, name: `E2E Ambush ${STAMP}`, placeId: place, opponents: [{ monster: 'Wolf', count: 2 }] });
   await step(client, 'dm', 'encounter_state', c);
 
-  await step(client, 'dm', 'campaign_roster', c);
+  const roster = await step(client, 'dm', 'campaign_roster', c);
   await step(client, 'dm', 'calendar_get', c);
   const moved = await step(client, 'dm', 'calendar_advance', { ...c, days: 1 });
   if (!moved.isError) await step(client, 'dm', 'calendar_advance', { ...c, days: -1 });
@@ -199,6 +204,15 @@ async function runDm(client) {
   });
 
   await step(client, 'dm', 'character_options', { kind: 'class' });
+  await step(client, 'dm', 'character_options', { ...c, kind: 'feat', query: 'alert' });
+  // Only the preview: without the code nothing is written, and a wrong code is refused
+  const character = roster.text.match(/@\[character:([0-9a-f-]{36})\]/)?.[1];
+  if (character) {
+    await step(client, 'dm', 'character_read', { ...c, id: character });
+    const change = { ...c, id: character, story: { ideals: `E2E ideal ${STAMP}` } };
+    await step(client, 'dm', 'character_update', change);
+    await step(client, 'dm', 'character_update', { ...change, confirm: '0000000000' }, 'refused');
+  }
   await step(client, 'dm', 'character_list');
 }
 
@@ -206,7 +220,7 @@ async function runPlayer(client) {
   const c = { campaign: CAMPAIGN };
   await step(client, 'player', 'list_campaigns');
   const status = await step(client, 'player', 'campaign_status', c);
-  if (!status.structured?.ready) throw new Error('the assistant is not ready in this campaign (switched off or a member has not agreed)');
+  if (!status.text.startsWith('The assistant is active')) throw new Error('the assistant is not ready in this campaign (switched off or a member has not agreed)');
   await step(client, 'player', 'world_list', c);
   await step(client, 'player', 'journal_list', c);
   await step(client, 'player', 'journal_write', { ...c, scope: 'private', title: `E2E Player note ${STAMP}`, text: 'Only mine.' });
@@ -224,13 +238,14 @@ async function runPlayer(client) {
     ['quest_create', { ...c, title: 'E2E nope' }],
     ['shop_create', { ...c, name: 'E2E nope' }],
     ['homebrew_list', c],
-    ['homebrew_create', { ...c, kind: 'item', name: 'E2E nope', template: 'rope' }],
+    ['homebrew_create', { ...c, kind: 'item', name: 'E2E nope', basis: 'own', template: 'rope' }],
     ['encounter_prepare', { ...c, name: 'E2E nope' }],
     ['calendar_advance', { ...c, days: 1 }],
+    ['character_update', { ...c, id: '00000000-0000-4000-8000-000000000000', xp: 1 }],
   ]) await step(client, 'player', tool, args, 'dm-only');
 
   const characters = await step(client, 'player', 'character_list');
-  const own = characters.structured?.characters?.[0]?.id ?? characters.text.match(UUID)?.[0];
+  const own = idOf(characters);
   if (own) {
     await step(client, 'player', 'character_read', { id: own, campaign: CAMPAIGN });
     await step(client, 'player', 'character_notes_append', { id: own, text: `E2E note ${STAMP}` });

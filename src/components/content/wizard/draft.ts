@@ -2,6 +2,7 @@
  * Draft state of the content wizard for every kind, and its conversion from
  * templates and stored data to payload data.
  */
+import type { EntrySource } from '../../../lib/campaignContent/payload';
 import type { CampaignContentVisibility } from '../../../types/database.types';
 import { localize, toFeatCategory, type FeatCategory, type LocalizedText } from '../../../lib/srd/content';
 import { parseContentData, type ContentDataByKind } from '../../../lib/srd/schema';
@@ -54,6 +55,8 @@ export interface ContentDraft {
   name: string;
   description: string;
   visibility: CampaignContentVisibility;
+  /** Where the content comes from; `none` when nobody said */
+  source: { kind: EntrySource['kind'] | 'none'; text: string };
   /** Slug of the SRD entry the draft started from */
   template: string | null;
   /** New content from a template: replace the SRD entry in this campaign */
@@ -78,6 +81,7 @@ export function blankDraft(kind: WizardKind, lang: string): ContentDraft {
     description: '',
     // Creatures are usually secret; everything else is meant for the party
     visibility: kind === 'creature' ? 'gm' : 'party',
+    source: { kind: 'none', text: '' },
     template: null,
     variant: false,
     creature: blankCreature(lang),

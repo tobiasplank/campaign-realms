@@ -180,6 +180,7 @@ export function StepClass(props: StepClassProps) {
             <WizardSearchHit key={entry.ref} texts={[...Object.values(entry.name), primary, saves]}>
               <OptionCard
                 title={labels.text(entry.name)}
+                origin={labels.origin(entry.ref)}
                 checked={props.data.build.class === entry.ref}
                 onSelect={() => select(entry.ref)}
                 hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
@@ -340,6 +341,7 @@ export function StepSubclass(props: StepProps) {
                     <div className="space-y-1.5">
                       <OptionCard
                         title={labels.text(entry.name)}
+                        origin={labels.origin(ref)}
                         checked={picked === ref}
                         onSelect={() => select(ref)}
                         hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
@@ -476,6 +478,7 @@ export function StepBackground(props: StepProps) {
             <WizardSearchHit key={entry.ref} texts={[...Object.values(entry.name), feat, skills, tools]}>
               <OptionCard
                 title={labels.text(entry.name)}
+                origin={labels.origin(entry.ref)}
                 checked={data.build.background === entry.ref}
                 onSelect={() => select(entry.ref)}
                 hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
@@ -535,6 +538,7 @@ export function StepSpecies(props: StepProps) {
             <OptionCard
               media={art ? <Artwork id={art} sizes="4.5rem" /> : undefined}
               title={labels.text(entry.name)}
+              origin={labels.origin(entry.ref)}
               checked={data.build.species === entry.ref}
               onSelect={() => select(entry.ref)}
               hint={entry.requiresApproval ? t.choices.needsApproval : undefined}

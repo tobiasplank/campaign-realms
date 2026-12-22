@@ -4,7 +4,8 @@
  * Commoner wizard loads it once the DM gives a commoner class levels. Pages that
  * always need it render it into the page instead (`loadWizardContent`).
  *
- * GET /api/srd/wizard
+ * GET /api/srd/wizard                in the reader's language
+ * GET /api/srd/wizard?languages=all  in every language (the assistant)
  */
 import type { APIRoute } from 'astro';
 import { resolveLocale, translate } from '../../../i18n';
@@ -20,7 +21,7 @@ export const GET: APIRoute = async (context) => {
   } = await supabase.auth.getUser();
   if (!user) return json({ success: false, error: translate(locale, 'srdEntry.errors.signInRequired') }, 401);
 
-  const sources = await loadWizardContent(supabase, locale);
+  const sources = await loadWizardContent(supabase, context.url.searchParams.get('languages') === 'all' ? null : locale);
   if (sources.length === 0) return json({ success: false, error: translate(locale, 'srdEntry.errors.loadFailed') }, 500);
   const response = json({ success: true, sources });
   // Admins may change entries: browsers check again after a few minutes

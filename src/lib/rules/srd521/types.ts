@@ -74,6 +74,11 @@ export interface CharacterBuild {
     base: AbilityScores;
     /** `rolled`: six rolls of four d6 each */
     rolls?: number[][];
+    /**
+     * `manual` only: `base` already holds the increases of the background and
+     * the species, so neither is added or asked for; feats still add theirs
+     */
+    final?: true;
   } | null;
   /** Background ability increases: +2/+1 or +1/+1/+1 */
   backgroundBonus: Partial<Record<Ability, number>>;

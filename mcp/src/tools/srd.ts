@@ -19,9 +19,8 @@ import { loadTranslations, type Locale } from '../../../src/i18n';
 import type { TranslationDictionary } from '../../../src/i18n/en';
 import { fetchSrdEntry, fetchSrdNames } from '../../../src/lib/srd/client';
 import { SRD_LIBRARY_KINDS, type SrdLibraryKind } from '../../../src/lib/campaignContent/resolve';
-import { localize } from '../../../src/lib/srd/content';
-import { fetchWizardSources } from '../../../src/lib/srd/wizardSources';
-import { createRulesContent } from '../../../src/lib/rules/srd521/content';
+import { localize, type LocalizedText } from '../../../src/lib/srd/content';
+import { srdContent } from '../rulesSource';
 import { explain, type ToolContext } from './context';
 
 const fail = (message: string): ToolResult => ({ text: message, isError: true });
@@ -104,18 +103,19 @@ function cachedHits(lang: Locale): Promise<SrdHit[]> {
   return hits;
 }
 
+/** The names of an entry, the reader's language first */
+const inOrder = (name: LocalizedText, lang: Locale): string[] => [localize(name, lang, ['en']), ...Object.values(name)].filter((value, position, all) => all.indexOf(value) === position);
+
 async function allHits(lang: Locale): Promise<SrdHit[]> {
-  // The wizard content comes in one language: English is asked for as well
-  const [index, sources, english] = await Promise.all([fetchSrdNames(true, lang), fetchWizardSources(lang), lang === 'en' ? null : fetchWizardSources('en')]);
-  const content = createRulesContent(sources);
-  const englishContent = english ? createRulesContent(english) : null;
-  const hits: SrdHit[] = index.map((entry) => ({ kind: entry.kind, slug: entry.slug, names: Object.values(entry.name), facts: factsText(entry.facts) }));
-  for (const kind of SRD_LIBRARY_KINDS.filter((item) => !INDEXED.includes(item))) {
-    for (const entry of content.list(kind)) {
-      const slug = entry.ref.replace(/^srd:[a-z]+:/, '');
-      const other = englishContent?.get(kind, entry.ref);
-      hits.push({ kind, slug, names: [...Object.values(entry.name), ...(other ? Object.values(other.name) : [])], facts: '' });
-    }
+  // The index names entries in the account's language; the rules content knows every language
+  const [index, content] = await Promise.all([fetchSrdNames(true, lang), srdContent()]);
+  const hits: SrdHit[] = index.map((entry) => {
+    const known = entry.kind === 'monster' ? undefined : content.get(entry.kind, `srd:${entry.kind}:${entry.slug}`);
+    return { kind: entry.kind, slug: entry.slug, names: [...new Set([...(known ? inOrder(known.name, lang) : []), ...Object.values(entry.name)])], facts: factsText(entry.facts) };
+  });
+  for (const kind of SRD_LIBRARY_KINDS) {
+    if (kind === 'monster' || INDEXED.includes(kind)) continue;
+    for (const entry of content.list(kind)) hits.push({ kind, slug: entry.ref.replace(/^srd:[a-z]+:/, ''), names: inOrder(entry.name, lang), facts: '' });
   }
   return hits;
 }
@@ -125,7 +125,7 @@ export function srdTools({ session }: ToolContext): Tool[] {
     {
       name: 'srd_search',
       title: 'Search the SRD',
-      description: 'Searches the System Reference Document 5.2.1 (the only game content that may be used besides the user\'s own) by name in English or German: classes, subclasses, species, backgrounds, feats, spells, items and monsters. Returns kind and slug for srd_entry and encounter_prepare.',
+      description: 'Searches the System Reference Document 5.2.1 (the game content every campaign starts with) by name in English or German: classes, subclasses, species, backgrounds, feats, spells, items and monsters. Returns kind and slug for srd_entry and encounter_prepare.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -147,9 +147,9 @@ export function srdTools({ session }: ToolContext): Tool[] {
         try {
           session.own();
           const found = searchSrd(await cachedHits(lang), query, kind, limit);
-          if (!found.length) return { text: 'Nothing in the SRD matches. It may not be SRD content; never add it from other books.' };
+          if (!found.length) return { text: 'Nothing in the SRD matches. DM roles can create it as campaign content (homebrew_create) from material the user provides; never fill it in from memory.' };
           const lines = found.map((hit) => `- ${hit.kind} ${hit.slug}: ${[...new Set(hit.names)].join(' / ')}${hit.facts ? ` (${hit.facts})` : ''}`);
-          return { text: lines.join('\n'), structured: { results: found.map((hit) => ({ kind: hit.kind, slug: hit.slug })) } };
+          return { text: lines.join('\n') };
         } catch (err) {
           return fail(explain(err));
         }
@@ -182,7 +182,7 @@ export function srdTools({ session }: ToolContext): Tool[] {
           if (!entry) return fail('No SRD entry with this kind and slug. Use srd_search.');
           const notice = `${dictionary.srdEntry.notice}${entry.modified ? ` ${dictionary.srdEntry.modified}` : ''}`;
           const description = localize(entry.description, lang);
-          return { text: [`# ${localize(entry.name, lang)} (${kind} ${slug})`, description || '(no description)', `Data: ${dataText(entry.data)}`, notice].join('\n\n'), structured: { kind, slug } };
+          return { text: [`# ${localize(entry.name, lang)} (${kind} ${slug})`, description || '(no description)', `Data: ${dataText(entry.data)}`, notice].join('\n\n') };
         } catch (err) {
           return fail(explain(err));
         }
@@ -209,7 +209,7 @@ export function srdTools({ session }: ToolContext): Tool[] {
         const found = own.filter((entry) => keys.has(`${entry.kind}:${entry.key}`));
         if (!found.length) return { text: 'No condition or standard action matches. For spells, items, monsters and class features use srd_search.' };
         const lines = found.map((entry) => `- ${entry.kind} ${entry.name}: ${entry.text}`);
-        return { text: [...lines, '', dictionary.srdEntry.notice].join('\n'), structured: { results: found.map((entry) => ({ kind: entry.kind, key: entry.key })) } };
+        return { text: [...lines, '', dictionary.srdEntry.notice].join('\n') };
       },
     },
   ];

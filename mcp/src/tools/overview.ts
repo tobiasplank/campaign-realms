@@ -19,7 +19,7 @@ import { loadShops, type OpenShop } from '../../../src/lib/shops';
 import { loadPreparedEncounters, type OpenEncounter } from '../../../src/lib/encounters/sources';
 import { loadWorldNodes, type WorldNode } from '../../../src/lib/world';
 import { localize } from '../../../src/lib/srd/content';
-import { srdContent } from './characters';
+import { srdContent } from '../rulesSource';
 import { explain, requireDm, requireModule, type ToolContext } from './context';
 import type { RulesContent } from '../../../src/lib/rules/srd521/content';
 
@@ -116,7 +116,7 @@ export function overviewTools({ session }: ToolContext): Tool[] {
             const card: CardSummary | undefined = cards.get(record.id);
             return card ? [{ id: record.id, name: card.name, level: card.level, classLabel: card.classLabel, owner: record.owner.name }] : [];
           });
-          return { text: rosterLines(members, characters), structured: { members: members.map(({ name, role }) => ({ name, role })), characters } };
+          return { text: rosterLines(members, characters) };
         } catch (err) {
           return fail(explain(err));
         }
@@ -136,7 +136,7 @@ export function overviewTools({ session }: ToolContext): Tool[] {
           const open = await session.open(publicId);
           const calendar = await loadCalendar(open.summary.id, open.keys, open.identity);
           if (!calendar) return { text: 'This campaign has no in-game calendar yet; DM roles set it up on the world page.' };
-          return { text: calendarText(calendar.payload, (await loadTranslations(lang)).calendar.formats), structured: { current: calendar.payload.current } };
+          return { text: calendarText(calendar.payload, (await loadTranslations(lang)).calendar.formats) };
         } catch (err) {
           return fail(explain(err));
         }
@@ -170,7 +170,7 @@ export function overviewTools({ session }: ToolContext): Tool[] {
           const current = movedDate(calendar.payload, input);
           const formats = (await loadTranslations(lang)).calendar.formats;
           await saveCalendar(open.summary.id, { ...calendar.payload, current }, calendar, open.keys, open.identity);
-          return { text: `The in-game date moved from ${formatGameDate(calendar.payload, calendar.payload.current, formats)} to ${formatGameDate(calendar.payload, current, formats)}.`, structured: { current } };
+          return { text: `The in-game date moved from ${formatGameDate(calendar.payload, calendar.payload.current, formats)} to ${formatGameDate(calendar.payload, current, formats)}.` };
         } catch (err) {
           return fail(explain(err));
         }
@@ -193,7 +193,7 @@ export function overviewTools({ session }: ToolContext): Tool[] {
           requireModule(open, 'shops');
           const [shops, nodes, content] = await Promise.all([loadShops(open.summary.id, open.keys, open.identity), loadWorldNodes(open.summary.id, open.keys, open.identity), srdContent()]);
           const found = shops.filter((shop) => words.every((word) => `${shop.payload.name} ${shop.payload.description}`.toLowerCase().includes(word)));
-          return { text: found.length ? found.map((shop) => shopText(shop, nodes, content, lang, details)).join('\n') : 'No matching shops.', structured: { shops: found.map((shop) => ({ id: shop.id, name: shop.payload.name })) } };
+          return { text: found.length ? found.map((shop) => shopText(shop, nodes, content, lang, details)).join('\n') : 'No matching shops.' };
         } catch (err) {
           return fail(explain(err));
         }
@@ -215,7 +215,7 @@ export function overviewTools({ session }: ToolContext): Tool[] {
           requireModule(open, 'encounters');
           const [encounters, nodes] = await Promise.all([loadPreparedEncounters(open.summary.id, open.keys, open.identity), loadWorldNodes(open.summary.id, open.keys, open.identity)]);
           const found = encounters.filter((encounter) => words.every((word) => `${encounter.payload.name} ${encounter.payload.description ?? ''}`.toLowerCase().includes(word)));
-          return { text: found.length ? found.map((encounter) => encounterText(encounter, nodes)).join('\n') : 'No matching encounters.', structured: { encounters: found.map((encounter) => ({ id: encounter.id, name: encounter.payload.name })) } };
+          return { text: found.length ? found.map((encounter) => encounterText(encounter, nodes)).join('\n') : 'No matching encounters.' };
         } catch (err) {
           return fail(explain(err));
         }

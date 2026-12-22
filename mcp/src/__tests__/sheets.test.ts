@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { appendNote, sheetText } from '../tools/sheets';
+import { appendNote } from '../tools/sheets';
+import { sheetText } from '../sheetText';
 import { fighterBuild, srd } from '../../../src/lib/rules/srd521/__tests__/fixtures';
 import { deriveCharacterSheet } from '../../../src/lib/rules/srd521/derive';
 import { emptyPlayState } from '../../../src/lib/play/state';
@@ -12,16 +13,46 @@ describe('character sheets for the assistant', () => {
     const sheet = deriveCharacterSheet(build, srd);
     const labels = createRulesLabels(await loadTranslations('en'), 'en', srd);
     const play = { ...emptyPlayState(), damage: 3, conditions: ['poisoned' as const], notes: 'Owes the miller 5 gp.' };
-    const own = { status: 'complete', notes: '', story: null, campaign: null };
+    const own = { status: 'complete', notes: '', campaign: null };
     const text = sheetText({ name: 'Brom', classLabel: 'Fighter 1', speciesLabel: 'Human', build, sheet, content: srd, labels, play, own });
     expect(text).toContain('# Brom');
-    expect(text).toContain(`Armor Class ${sheet.armorClass.value}; hit points ${sheet.hitPoints.max - 3} of ${sheet.hitPoints.max}`);
+    expect(text).toContain(`Hit points ${sheet.hitPoints.max - 3} of ${sheet.hitPoints.max}`);
     expect(text).toContain('Now: poisoned');
     expect(text).toContain('## Play notes\nOwes the miller 5 gp.');
     expect(text).toContain('in no campaign');
     const shared = sheetText({ name: 'Brom', classLabel: 'Fighter 1', speciesLabel: 'Human', build, sheet, content: srd, labels, play, own: null });
     expect(shared).not.toContain('Play notes');
     expect(shared).not.toContain('Status:');
+    expect(shared).not.toContain('Warning:');
+    const partial = sheetText({ name: 'Brom', classLabel: 'Fighter 1', speciesLabel: 'Human', build, sheet, content: srd, labels, play, own: null, missing: ['inventory'] });
+    expect(partial).toContain('Warning: The inventory could not be loaded');
+  });
+
+  it('names every choice by its slot, open ones included, with coins and spells', async () => {
+    const labels = createRulesLabels(await loadTranslations('en'), 'en', srd);
+    const first = 'class.skills';
+    const open = { ...fighterBuild(), class: 'srd:class:wizard', choices: { 'class.cantrips': ['srd:spell:light'] } };
+    const sheet = deriveCharacterSheet(open, srd);
+    const text = sheetText({
+      name: 'Ila', classLabel: 'Wizard 1', speciesLabel: 'Elf', build: open, sheet, content: srd, labels, play: null, own: null,
+      holdings: { items: [{ ref: 'srd:item:torch', quantity: 5 }, { name: 'Torn map', quantity: 1 }], coins: { 'srd:gp': 12 } },
+    });
+    expect(text).toContain(`- ${first} (`);
+    expect(text).toMatch(new RegExp(`- ${first.replaceAll('.', '\\.')} .*nothing chosen; \\d+ of \\d+ still open`));
+    expect(text).toContain('5x Torch [srd:item:torch]');
+    expect(text).toContain('1x Torn map (free text)');
+    expect(text).toContain('Coins: 12 gp');
+    expect(text).toContain('## Spells');
+    expect(text).toContain('[srd:spell:');
+  });
+
+  it('says when scores are final values', async () => {
+    const labels = createRulesLabels(await loadTranslations('en'), 'en', srd);
+    const build = fighterBuild();
+    const final = { ...build, backgroundBonus: {}, abilities: { method: 'manual' as const, base: { ...build.abilities!.base, str: 20 }, final: true as const } };
+    const text = sheetText({ name: 'Brom', classLabel: 'Fighter 1', speciesLabel: 'Human', build: final, sheet: deriveCharacterSheet(final, srd), content: srd, labels, play: null, own: null });
+    expect(text).toContain('final scores');
+    expect(text).toContain('(str) 20 = base 20;');
   });
 
   it('appends a paragraph and refuses to cut', () => {

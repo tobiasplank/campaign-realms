@@ -108,31 +108,29 @@ export function characterContentSources(
 // Unlocking (pure; the caller seals and stores the manifest)
 // ---------------------------------------------------------------------------
 
+/** Keys whose references name something the entry works without: spell lists of a class */
+const LOOSE_KEYS: ReadonlySet<string> = new Set(['spellList', 'restSwap']);
+
+/** Every campaign reference inside `data`, however deep (grants, options, equipment, gifts) */
+function campaignRefsIn(value: unknown, found: Set<string>): void {
+  if (typeof value === 'string') {
+    const ref = parseContentRef(value);
+    if (ref?.source === 'campaign') found.add(ref.contentId);
+  } else if (Array.isArray(value)) value.forEach((entry) => campaignRefsIn(entry, found));
+  else if (isObject(value)) for (const [key, entry] of Object.entries(value)) if (!LOOSE_KEYS.has(key)) campaignRefsIn(entry, found);
+}
+
 /**
  * Campaign content an entry needs to be usable: the class of a subclass, the
- * origin feat or the listed feats of a background, the campaign items among the tools and the
- * starting equipment of classes and backgrounds
+ * feats of a background, items among tools and starting equipment, and the
+ * spells, languages, items and feats its effects name. Spells and items need
+ * nothing (a spell only names the classes that may learn it).
  */
 export function contentDependencies(row: Pick<OpenEntry, 'kind' | 'payload'>): string[] {
-  const data = row.payload.data;
-  const refs: unknown[] = [];
-  if (row.kind === 'subclass') refs.push(data.class);
-  if (row.kind === 'background' && isObject(data.feat)) refs.push(data.feat.feat);
-  if (row.kind === 'background' && isObject(data.featChoice) && Array.isArray(data.featChoice.feats)) refs.push(...data.featChoice.feats);
-  if (row.kind === 'class' || row.kind === 'background') {
-    const tools = data.tools;
-    if (typeof tools === 'object' && tools !== null && 'fixed' in tools && Array.isArray(tools.fixed)) refs.push(...tools.fixed);
-    if (Array.isArray(data.startingEquipment)) {
-      for (const option of data.startingEquipment) {
-        if (typeof option !== 'object' || option === null || !('items' in option) || !Array.isArray(option.items)) continue;
-        for (const entry of option.items) if (typeof entry === 'object' && entry !== null && 'item' in entry) refs.push(entry.item);
-      }
-    }
-  }
-  return refs.flatMap((value) => {
-    const ref = parseContentRef(value);
-    return ref?.source === 'campaign' ? [ref.contentId] : [];
-  });
+  if (!['class', 'subclass', 'species', 'background', 'feat'].includes(row.kind)) return [];
+  const found = new Set<string>();
+  campaignRefsIn(row.payload.data, found);
+  return [...found];
 }
 
 /** Unlocks content for all characters of the campaign; existing rules stay as they are */

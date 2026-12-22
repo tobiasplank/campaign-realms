@@ -406,6 +406,12 @@ type FixedGrant = (
    * one of its own rolls, or makes a creature re-roll an attack against it
    */
   | { type: 'reroll'; name: LocalizedText; rolls: readonly RerollRoll[]; whose: (typeof REROLL_WHOSE)[number]; use: string; keep: (typeof REROLL_KEEPS)[number] }
+  /**
+   * Fixed ability score increases (plan 20261222_plan_assistant_reading_and_book_content.md):
+   * points per ability, never above `maximum` (default 20). On a species they
+   * replace the increases of the background (`startingIncreases` in abilities.ts).
+   */
+  | { type: 'ability-bonus'; abilities: Readonly<Partial<Record<Ability, number>>>; maximum?: number }
 ) & { at?: LevelScope };
 
 /**
@@ -668,6 +674,12 @@ export interface SpeciesData {
   restOptions?: readonly string[];
   /** Spellcasting ability can be chosen from these for trait spells */
   spellcastingAbilities?: readonly Ability[];
+  /**
+   * The species brings its own ability score increases, so the background's
+   * don't apply. Needed only where the increases are a choice; fixed ones
+   * (`ability-bonus`) replace them anyway.
+   */
+  ownAbilityIncreases?: true;
 }
 
 /**
@@ -1068,6 +1080,8 @@ const DICE = /^([1-9][0-9]?)?d(4|6|8|10|12|20)$|^1$/;
 
 /** Limits of a gift grant: coins per kind, items per line, lines, experience points */
 export const GIFT_LIMITS = { coins: 100_000, quantity: 100, lines: 10, xp: 400_000 } as const;
+/** Most points a fixed ability bonus gives one ability */
+export const ABILITY_BONUS_MAX = 10;
 /** `<currency id>:<coin id>`, as in the campaign's currency book */
 const COIN_KEY = /^[a-z0-9-]{1,40}:[a-z0-9-]{1,40}$/;
 
@@ -1077,9 +1091,11 @@ export const isDamageDice = (value: unknown): value is string => typeof value ==
 class Checker {
   readonly problems: Problems = [];
   private readonly languages: readonly string[];
+  private readonly emptyDescriptions: boolean;
 
-  constructor(languages: readonly string[]) {
+  constructor(languages: readonly string[], emptyDescriptions = false) {
     this.languages = languages;
+    this.emptyDescriptions = emptyDescriptions;
   }
 
   fail(path: string, message: string) {
@@ -1142,7 +1158,8 @@ class Checker {
       this.slug(`${path}.key`, f.key);
       this.int(`${path}.level`, f.level, 1, 20);
       this.text(`${path}.name`, f.name);
-      this.text(`${path}.description`, f.description);
+      if (!this.emptyDescriptions) this.text(`${path}.description`, f.description);
+      else if (!parseLocalizedText(f.description)) this.fail(`${path}.description`, 'not a localized text');
       if (f.grants !== undefined) this.grants(`${path}.grants`, f.grants);
     });
   }
@@ -1199,7 +1216,7 @@ class Checker {
         if (g.armor !== undefined) this.listOf(`${p}.armor`, ARMOR_TRAINING, g.armor, { min: 1 });
         if (g.weapons !== undefined) this.listOf(`${p}.weapons`, WEAPON_CATEGORIES, g.weapons, { min: 1 });
         for (const key of ['tools', 'languages'] as const) {
-          if (g[key] !== undefined) this.array(`${p}.${key}`, g[key], (sp, slug) => this.slug(sp, slug), { min: 1 });
+          if (g[key] !== undefined) this.array(`${p}.${key}`, g[key], (sp, ref) => this.ref(sp, ref), { min: 1 });
         }
         return;
       case 'choice': {
@@ -1210,12 +1227,12 @@ class Checker {
         if (g.from !== undefined) {
           if (g.choose === 'skill' || g.choose === 'expertise') this.listOf(`${p}.from`, SKILLS, g.from, { min: 1 });
           else if (g.choose === 'ability' || g.choose === 'ability-increase') this.listOf(`${p}.from`, ABILITIES, g.from, { min: 1 });
-          else this.array(`${p}.from`, g.from, (sp, slug) => this.slug(sp, slug), { min: 1 });
+          else this.array(`${p}.from`, g.from, (sp, ref) => this.ref(sp, ref), { min: 1 });
         }
         if (g.choose === 'feat') this.oneOf(`${p}.featCategory`, FEAT_CATEGORIES, g.featCategory);
         if (g.choose === 'ability' && g.from === undefined) this.fail(`${p}.from`, 'required for ability choices');
         if (g.choose === 'cantrip' || g.choose === 'spell') {
-          if (g.spellList !== undefined) this.slug(`${p}.spellList`, g.spellList);
+          if (g.spellList !== undefined) this.ref(`${p}.spellList`, g.spellList);
           else if (g.spellListFromVariant !== true) this.fail(`${p}.spellList`, 'required for spell choices');
           if (g.choose === 'spell') this.int(`${p}.spellLevel`, g.spellLevel, 1, 9);
         }
@@ -1349,6 +1366,17 @@ class Checker {
         this.text(`${p}.name`, g.name);
         this.oneOf(`${p}.ability`, ABILITIES, g.ability);
         return;
+      case 'ability-bonus': {
+        this.keys(p, g, ['abilities', 'maximum']);
+        const bonuses = isObject(g.abilities) ? Object.entries(g.abilities) : [];
+        if (bonuses.length === 0) this.fail(`${p}.abilities`, 'raises nothing');
+        for (const [ability, points] of bonuses) {
+          this.oneOf(`${p}.abilities`, ABILITIES, ability);
+          this.int(`${p}.abilities.${ability}`, points, 1, ABILITY_BONUS_MAX);
+        }
+        if (g.maximum !== undefined) this.int(`${p}.maximum`, g.maximum, 1, 30);
+        return;
+      }
       case 'resistance':
         this.listOf(`${p}.damageTypes`, DAMAGE_TYPES, g.damageTypes, { min: 1 });
         return;
@@ -1385,7 +1413,7 @@ class Checker {
   featureSpell(path: string, value: unknown) {
     this.object(path, value, (e) => {
       this.int(`${path}.level`, e.level, 1, 20);
-      this.slug(`${path}.spell`, e.spell);
+      this.ref(`${path}.spell`, e.spell);
       if (e.free !== undefined) this.freeCasts(`${path}.free`, e.free);
       if (e.restSwap !== undefined) this.ref(`${path}.restSwap`, e.restSwap);
     });
@@ -1711,6 +1739,7 @@ function checkSpecies(c: Checker, d: Unknown) {
     });
   }
   if (d.spellcastingAbilities !== undefined) c.listOf('spellcastingAbilities', ABILITIES, d.spellcastingAbilities, { min: 1 });
+  if (d.ownAbilityIncreases !== undefined && d.ownAbilityIncreases !== true) c.fail('ownAbilityIncreases', 'not true');
   if (d.restOptions !== undefined) {
     const optionKeys = isObject(d.options) ? Object.keys(d.options) : [];
     c.array('restOptions', d.restOptions, (p, trait) => {
@@ -2140,12 +2169,14 @@ export function problemFields(problems: readonly string[], limit = 5): string {
 /**
  * Checks the `data` of a content entry. `languages` lists the languages every
  * text must contain (the SRD import requires `['en', 'de']`; campaign content
- * passes its own languages). Returns the problems found; empty means valid.
+ * passes its own languages). Campaign content may leave the descriptions of
+ * traits, features and benefits empty (`emptyDescriptions`): then the sheet
+ * shows their name and effect. Returns the problems found; empty means valid.
  */
-export function validateContentData(kind: ContentKind, data: unknown, languages: readonly string[] = ['en']): string[] {
+export function validateContentData(kind: ContentKind, data: unknown, languages: readonly string[] = ['en'], options: { emptyDescriptions?: boolean } = {}): string[] {
   if (!oneOf(CONTENT_KINDS, kind)) return [`unknown kind ${String(kind)}`];
   if (!isObject(data)) return ['data: not an object'];
-  const checker = new Checker(languages);
+  const checker = new Checker(languages, options.emptyDescriptions);
   CHECKS[kind]?.(checker, data);
   return checker.problems;
 }

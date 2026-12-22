@@ -18,6 +18,7 @@ import { blankGrant, EDITABLE_GRANTS, grantPreview, isEditableGrant, usesKey, wi
 import { localize } from '../../../lib/srd/content';
 import {
   ABILITIES,
+  ABILITY_BONUS_MAX,
   CONDITIONS,
   COUNTER_RECHARGES,
   DAMAGE_TYPES,
@@ -454,6 +455,28 @@ function GrantFields({
         </div>
       );
     }
+    case 'ability-bonus':
+      return (
+        <div className="space-y-3">
+          <p className="text-2xs text-fg-faint">{t.abilityBonusHint}</p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {ABILITIES.map((ability) => (
+              <NumberField
+                key={ability}
+                label={dictionary.rules.abilities[ability]}
+                value={grant.abilities[ability] ?? null}
+                min={1}
+                max={ABILITY_BONUS_MAX}
+                optional
+                onChange={(points) => {
+                  const { [ability]: _old, ...rest } = grant.abilities;
+                  onChange({ ...grant, abilities: points ? { ...rest, [ability]: points } : rest });
+                }}
+              />
+            ))}
+          </div>
+        </div>
+      );
     case 'gift':
       return gifts ? <GiftFields grant={grant} onChange={onChange} lang={lang} dictionary={dictionary} choices={gifts} /> : null;
     case 'drawback':

@@ -34,7 +34,7 @@ export function describeNodes(nodes: readonly WorldNode[]): string {
   return nodes
     .map((node) => {
       const parent = node.payload.parentId ? byId.get(node.payload.parentId) : undefined;
-      const where = parent ? ` in "${parent.payload.title}"` : '';
+      const where = parent ? ` in "${parent.payload.title}"` : node.payload.parentId ? ` in ${node.payload.parentId}` : '';
       const summary = node.payload.summary ? ` — ${node.payload.summary}` : '';
       return `- ${node.id}: "${node.payload.title}" (${node.payload.type}, ${node.visibility})${where}${summary}`;
     })
@@ -120,7 +120,7 @@ export function worldTools({ session }: ToolContext): Tool[] {
           const nodes = (await loadWorldNodes(open.summary.id, open.keys, open.identity))
             .filter((node) => matchesKind(node.payload.type, kind))
             .filter((node) => query.split(/\s+/).filter(Boolean).every((word) => `${node.payload.title} ${node.payload.summary}`.toLowerCase().includes(word)));
-          return { text: nodes.length ? describeNodes(nodes) : 'No matching entries.', structured: { nodes: nodes.map((node) => ({ id: node.id, ...node.payload, visibility: node.visibility })) } };
+          return { text: nodes.length ? describeNodes(nodes) : 'No matching entries.' };
         } catch (err) {
           return { text: explain(err), isError: true };
         }
@@ -140,8 +140,8 @@ export function worldTools({ session }: ToolContext): Tool[] {
           requireDm(open);
           const nodes = await loadWorldNodes(open.summary.id, open.keys, open.identity);
           const { node, created } = await createWorldEntry(open, nodes, args);
-          if (!created) return { text: `Already exists: ${node.id} "${node.payload.title}" (${node.payload.type}). Use this id.`, structured: { id: node.id, created: false } };
-          return { text: `Created ${node.id} "${node.payload.title}" (${node.payload.type}, ${node.visibility}). Mention it as @[world:${node.id}].`, structured: { id: node.id, created: true } };
+          if (!created) return { text: `Already exists: ${node.id} "${node.payload.title}" (${node.payload.type}). Use this id.` };
+          return { text: `Created ${node.id} "${node.payload.title}" (${node.payload.type}, ${node.visibility}). Mention it as @[world:${node.id}].` };
         } catch (err) {
           return { text: explain(err), isError: true };
         }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bonusOf, findOption, openSteps, scoresOf } from '../tools/characters';
+import { bonusOf, findOption, openSteps, optionLines, scoresOf } from '../tools/characters';
 import { InputError } from '../input';
 import { srd } from '../../../src/lib/rules/srd521/__tests__/fixtures';
 
@@ -10,6 +10,13 @@ describe('character drafts (plan MCP server, M3)', () => {
     expect(findOption(srd, 'background', 'sage')).toBe('srd:background:sage');
     expect(findOption(srd, 'class', 'beholder')).toBeNull();
     expect(findOption(srd, 'species', 'wizard')).toBeNull();
+  });
+
+  it('lists options with reference, name and origin, narrowed by every word', () => {
+    const lines = optionLines(srd, 'background', '', 'en');
+    expect(lines.some((line) => line.startsWith('- srd:background:sage: Sage (SRD'))).toBe(true);
+    expect(optionLines(srd, 'feat', 'magic initiate', 'en')).toHaveLength(1);
+    expect(optionLines(srd, 'feat', 'magic nothing', 'en')).toEqual([]);
   });
 
   it('reads exactly six scores in range', () => {

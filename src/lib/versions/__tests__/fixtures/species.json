@@ -77,5 +77,130 @@
         "edition": "5.1"
       }
     }
+  },
+  {
+    "name": "own increases, campaign references, origin and no trait text",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-000000000903",
+      "name": {
+        "en": "Reedfolk"
+      },
+      "description": {
+        "en": "People of the river banks."
+      },
+      "data": {
+        "creatureType": "humanoid",
+        "sizes": [
+          "medium"
+        ],
+        "height": {
+          "en": "5 to 6 feet"
+        },
+        "speed": 30,
+        "traits": [
+          {
+            "key": "river-born",
+            "level": 1,
+            "name": {
+              "en": "River-born"
+            },
+            "description": {
+              "en": ""
+            },
+            "grants": [
+              {
+                "type": "ability-bonus",
+                "abilities": {
+                  "con": 2,
+                  "wis": 1
+                },
+                "maximum": 20
+              },
+              {
+                "type": "proficiency",
+                "languages": [
+                  "campaign:00000000-0000-7000-8000-0000000000e8@1"
+                ]
+              },
+              {
+                "type": "cast-spells",
+                "spells": [
+                  {
+                    "level": 1,
+                    "spell": "campaign:00000000-0000-7000-8000-0000000000e6@1",
+                    "free": 1
+                  }
+                ]
+              },
+              {
+                "type": "choice",
+                "key": "rise",
+                "choose": "ability-increase",
+                "count": 1,
+                "perAbility": 1,
+                "maximum": 20
+              }
+            ]
+          }
+        ],
+        "darkvision": 60,
+        "options": {
+          "river-born": [
+            {
+              "key": "spring",
+              "name": {
+                "en": "Spring"
+              },
+              "description": {
+                "en": "Clear water."
+              },
+              "damageType": "cold",
+              "resistance": "cold",
+              "darkvision": 90,
+              "speed": 35,
+              "spells": [
+                {
+                  "level": 1,
+                  "spell": "light",
+                  "restSwap": "druid"
+                },
+                {
+                  "level": 3,
+                  "spell": "fog-cloud",
+                  "free": 1
+                }
+              ]
+            },
+            {
+              "key": "marsh",
+              "name": {
+                "en": "Marsh"
+              },
+              "grants": [
+                {
+                  "type": "resistance",
+                  "damageTypes": [
+                    "poison"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "restOptions": [
+          "river-born"
+        ],
+        "spellcastingAbilities": [
+          "int",
+          "wis"
+        ],
+        "ownAbilityIncreases": true
+      },
+      "source": {
+        "kind": "book",
+        "text": "The Reed Almanac, page 12"
+      }
+    }
   }
 ]

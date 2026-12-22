@@ -13,6 +13,8 @@ export type SheetChange =
   /** Level of a further class; 0 when the class was added or removed */
   | { field: 'multiclass'; class: string; before: number; after: number }
   | { field: 'abilityMethod'; before: AbilityMethod | null; after: AbilityMethod | null }
+  /** Whether the entered scores already hold the increases of background and species */
+  | { field: 'finalScores'; before: boolean; after: boolean }
   | { field: 'ability'; ability: Ability; before: number | null; after: number | null }
   | { field: 'backgroundBonus'; ability: Ability; before: number; after: number }
   | { field: 'choice'; slot: string; added: string[]; removed: string[] }
@@ -61,6 +63,9 @@ export function diffBuilds(before: CharacterBuild, after: CharacterBuild): Sheet
   const methodBefore = before.abilities?.method ?? null;
   const methodAfter = after.abilities?.method ?? null;
   if (methodBefore !== methodAfter) changes.push({ field: 'abilityMethod', before: methodBefore, after: methodAfter });
+  const finalBefore = before.abilities?.final === true;
+  const finalAfter = after.abilities?.final === true;
+  if (finalBefore !== finalAfter) changes.push({ field: 'finalScores', before: finalBefore, after: finalAfter });
   for (const ability of ABILITIES) {
     const scoreBefore = before.abilities?.base[ability] ?? null;
     const scoreAfter = after.abilities?.base[ability] ?? null;

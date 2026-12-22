@@ -49,5 +49,79 @@
       },
       "ai": "assisted"
     }
+  },
+  {
+    "name": "with its origin",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-000000000906",
+      "name": {
+        "en": "Ember Dart"
+      },
+      "description": {
+        "en": "A glowing splinter flies at the target."
+      },
+      "data": {
+        "level": 2,
+        "school": "evocation",
+        "classes": [
+          "wizard",
+          "campaign:00000000-0000-7000-8000-0000000000e3@1"
+        ],
+        "castingTime": {
+          "en": "Action"
+        },
+        "ritual": false,
+        "range": {
+          "en": "60 feet"
+        },
+        "components": [
+          "V",
+          "S",
+          "M"
+        ],
+        "concentration": false,
+        "duration": {
+          "en": "Instantaneous"
+        },
+        "material": {
+          "en": "a piece of coal"
+        },
+        "repair": {
+          "stages": 2,
+          "aboveDefault": false,
+          "broken": true
+        },
+        "facts": {
+          "attack": "ranged",
+          "save": {
+            "ability": "dex",
+            "half": true
+          },
+          "damage": [
+            {
+              "dice": "2d6",
+              "type": "fire"
+            }
+          ],
+          "heal": {
+            "dice": "1d4",
+            "modifier": true
+          },
+          "conditions": [
+            "blinded"
+          ],
+          "higher": {
+            "dice": "1d6",
+            "target": "damage"
+          }
+        }
+      },
+      "ai": "assisted",
+      "source": {
+        "kind": "own",
+        "text": ""
+      }
+    }
   }
 ]

@@ -108,7 +108,6 @@ export function codexTools({ session }: ToolContext): Tool[] {
           const found = items.filter((item) => words.every((word) => `${item.payload.title} ${item.payload.summary ?? ''} ${(item.payload.aliases ?? []).join(' ')}`.toLowerCase().includes(word)));
           return {
             text: found.length ? describeArticles(found) : 'No matching articles.',
-            structured: { articles: found.map((item) => ({ id: item.id, title: item.payload.title, type: item.payload.type, visibility: item.visibility })) },
           };
         } catch (err) {
           return fail(explain(err));
@@ -130,7 +129,7 @@ export function codexTools({ session }: ToolContext): Tool[] {
           const item = (await loadWiki(open.summary.id, open.keys, open.identity)).items.find((entry) => entry.id === id);
           if (!item) return fail('No codex article with this id. Use codex_list.');
           const summary = item.payload.summary ? `\n\n${item.payload.summary}` : '';
-          return { text: `# ${item.payload.title} [${item.payload.type}, ${reach(item)}]${summary}\n\n${docToMarkdown(item.payload.doc)}`, structured: { id: item.id } };
+          return { text: `# ${item.payload.title} [${item.payload.type}, ${reach(item)}]${summary}\n\n${docToMarkdown(item.payload.doc)}` };
         } catch (err) {
           return fail(explain(err));
         }
@@ -149,7 +148,7 @@ export function codexTools({ session }: ToolContext): Tool[] {
           const open = await openCodex(session, publicId);
           const nodes = args.worldId ? await loadWorldNodes(open.summary.id, open.keys, open.identity) : [];
           const id = await writeCodexArticle(open, nodes, args);
-          return { text: `Created codex article ${id} "${args.title}" (${args.visibility})${args.worldId ? `, linked to @[world:${args.worldId}]` : ''}.`, structured: { id } };
+          return { text: `Created codex article ${id} "${args.title}" (${args.visibility})${args.worldId ? `, linked to @[world:${args.worldId}]` : ''}.` };
         } catch (err) {
           return fail(explain(err));
         }
@@ -182,7 +181,7 @@ export function codexTools({ session }: ToolContext): Tool[] {
           const recipients = await fetchWikiRecipients(open.summary.id, open.identity);
           const visibility = item.visibility === 'party' || item.visibility === 'selected' ? item.visibility : 'gm';
           await saveWikiEntry({ campaignId: open.summary.id, payload: { ...item.payload, doc, ai: nextAiStage(item.payload, stage) }, visibility, previous: item, id: item.id, reserved: wiki.fragmentIds }, recipients, open.keys, open.identity);
-          return { text: `Extended codex article ${item.id}.`, structured: { id: item.id } };
+          return { text: `Extended codex article ${item.id}.` };
         } catch (err) {
           return fail(explain(err));
         }

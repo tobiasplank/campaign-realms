@@ -1,0 +1,19 @@
+{
+  "parts": {
+    "assistant": "minor",
+    "rules-engine": "major",
+    "content": "major",
+    "character-sheet": "minor",
+    "character-wizard": "minor",
+    "players": "patch",
+    "srd-content": "none",
+    "encounters": "none",
+    "design-system": "none"
+  },
+  "summary": "The assistant reads whole character sheets, proposes changes to them and drafts backgrounds, feats, species and languages; species may raise ability scores and scores may be entered as final values",
+  "note": "20261222-assistant-sheets",
+  "minClient": true,
+  "rollback": false,
+  "rollbackReason": "Older releases can't read sheets with final ability scores, content with a book source or species increases, and proposals of the assistant",
+  "reason": "SRD data only gains optional fields and its wizard route names in every language; encounters only report sheets derived without campaign content; the design system only holds the campaign label and the pictures of the note"
+}

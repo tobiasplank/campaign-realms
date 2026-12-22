@@ -21,7 +21,7 @@ export const FORMER_PREFIX = 'former:';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** Kinds a build can reference */
-const REFERENCE_KINDS: readonly ContentKind[] = ['class', 'subclass', 'species', 'background', 'feat', 'spell', 'item'];
+const REFERENCE_KINDS: readonly ContentKind[] = ['class', 'subclass', 'species', 'background', 'feat', 'spell', 'item', 'language'];
 
 export interface CharacterReference {
   kind: ContentKind;

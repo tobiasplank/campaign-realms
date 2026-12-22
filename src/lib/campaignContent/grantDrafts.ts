@@ -12,7 +12,7 @@ import { proficiencyBonus } from '../rules/srd521/proficiency';
 import { isDamageDice, type Ability, type Amount, type Grant } from '../srd/schema';
 
 /** Grant types the editor offers, in the order of the "Add mechanic" menu */
-export const EDITABLE_GRANTS = ['uses', 'roll-mode', 'save-proficiency', 'sense', 'resistance', 'hit-points', 'temp-hit-points', 'save-dc', 'extra-damage', 'spell-slots', 'reroll', 'gift', 'drawback'] as const;
+export const EDITABLE_GRANTS = ['uses', 'roll-mode', 'save-proficiency', 'sense', 'resistance', 'hit-points', 'temp-hit-points', 'save-dc', 'extra-damage', 'spell-slots', 'reroll', 'gift', 'ability-bonus', 'drawback'] as const;
 export type EditableGrantType = (typeof EDITABLE_GRANTS)[number];
 export type EditableGrant = Extract<Grant, { type: EditableGrantType }>;
 
@@ -69,6 +69,8 @@ export function blankGrant(type: EditableGrantType, grants: readonly Grant[], la
     case 'reroll':
       // Spends uses of the same list; the first counter until the DM picks another
       return { type, name: { [lang]: '' }, rolls: ['attack', 'check', 'save'], whose: 'own', use: grants.find((grant) => grant.type === 'uses')?.key ?? '', keep: 'new' };
+    case 'ability-bonus':
+      return { type, abilities: {} };
     case 'drawback':
       return { type, text: { [lang]: '' } };
   }
@@ -101,6 +103,9 @@ export function grantProblem(grants: readonly Grant[], lang: string): GrantProbl
         break;
       case 'save-proficiency':
         if (grant.abilities.length === 0) return 'emptyList';
+        break;
+      case 'ability-bonus':
+        if (Object.keys(grant.abilities).length === 0) return 'emptyList';
         break;
       case 'resistance':
         if (grant.damageTypes.length === 0) return 'emptyList';

@@ -73,5 +73,91 @@
       },
       "companions": [{"id": "k1", "creature": "srd:monster:mule", "name": "Biscuit"}]
     }
+  },
+  {
+    "name": "final scores",
+    "value": {
+      "version": 1,
+      "build": {
+        "version": 1,
+        "level": 3,
+        "class": "campaign:00000000-0000-7000-8000-0000000000e3@2",
+        "background": "srd:background:soldier",
+        "species": "srd:species:human",
+        "abilities": {
+          "method": "manual",
+          "base": {
+            "str": 18,
+            "dex": 12,
+            "con": 14,
+            "int": 9,
+            "wis": 11,
+            "cha": 13
+          },
+          "final": true
+        },
+        "backgroundBonus": {},
+        "choices": {
+          "class.skills": [
+            "athletics"
+          ],
+          "class.feature.ability-score-improvement@4.increase": [
+            "str",
+            "str"
+          ],
+          "background.feat": [
+            "former:00000000-0000-7000-8000-0000000000e4"
+          ]
+        },
+        "hitPoints": {
+          "method": "rolled",
+          "rolls": [
+            7,
+            5
+          ]
+        },
+        "alignment": "neutral-good",
+        "purchases": [
+          {
+            "item": "srd:item:torch",
+            "quantity": 5
+          }
+        ],
+        "multiclass": [
+          {
+            "class": "srd:class:rogue",
+            "level": 1
+          }
+        ],
+        "levelOrder": [
+          "campaign:00000000-0000-7000-8000-0000000000e3@2",
+          "srd:class:rogue"
+        ]
+      },
+      "notes": "",
+      "references": {
+        "00000000-0000-7000-8000-0000000000e4": {
+          "kind": "feat",
+          "name": {
+            "en": "Lantern Bearer",
+            "de": "Laternenträger"
+          }
+        },
+        "00000000-0000-7000-8000-0000000000e5": {
+          "kind": "class",
+          "name": {
+            "en": "Warden"
+          },
+          "contentId": "00000000-0000-7000-8000-0000000000e3"
+        }
+      },
+      "companions": [
+        {
+          "id": "k1",
+          "creature": "srd:monster:mule",
+          "name": "Biscuit"
+        }
+      ]
+    }
   }
 ]

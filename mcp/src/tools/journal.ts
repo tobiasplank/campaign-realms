@@ -158,7 +158,7 @@ export function journalTools({ session }: ToolContext): Tool[] {
           const { party, own } = await loadJournal(open);
           const items = journalItems(party, own).filter((item) => words.every((word) => `${item.title} ${item.text}`.toLowerCase().includes(word)));
           const lines = items.map((item) => `- ${item.id} [${item.scope}] "${item.title || '(untitled)'}" ${item.createdAt.slice(0, 10)}: ${excerpt(item.text.replace(/\s+/g, ' '))}`);
-          return { text: lines.length ? lines.join('\n') : 'No matching entries.', structured: { entries: items.map(({ text: _text, ...rest }) => rest) } };
+          return { text: lines.length ? lines.join('\n') : 'No matching entries.' };
         } catch (err) {
           return fail(explain(err));
         }
@@ -180,7 +180,7 @@ export function journalTools({ session }: ToolContext): Tool[] {
           const { party, own } = await loadJournal(open);
           const item = journalItems(party, own).find((entry) => entry.id === id);
           if (!item) return fail('No journal entry with this id that the user can read.');
-          return { text: `# ${item.title || '(untitled)'} [${item.scope}]\n\n${item.text}`, structured: { ...item } };
+          return { text: `# ${item.title || '(untitled)'} [${item.scope}, ${item.createdAt.slice(0, 10)}]\n\n${item.text}` };
         } catch (err) {
           return fail(explain(err));
         }
@@ -200,7 +200,7 @@ export function journalTools({ session }: ToolContext): Tool[] {
           const open = await session.open(publicId);
           requireModule(open, 'journal');
           const id = await writeJournalEntry(open, args);
-          return { text: `Saved ${args.scope} entry ${id}.`, structured: { id, scope: args.scope } };
+          return { text: `Saved ${args.scope} entry ${id}.` };
         } catch (err) {
           return fail(explain(err));
         }
@@ -227,7 +227,7 @@ export function journalTools({ session }: ToolContext): Tool[] {
           requireModule(open, 'journal');
           const state = await addQuickNote(open.summary.id, note, open.identity, await quickTitles(lang), { ai: stage });
           const entry = state.entry;
-          return { text: `Added the note to the private entry ${entry?.id ?? ''} "${entry?.payload.title ?? ''}".`, structured: { id: entry?.id ?? null } };
+          return { text: `Added the note to the private entry ${entry?.id ?? ''} "${entry?.payload.title ?? ''}".` };
         } catch (err) {
           if (err instanceof JournalError && err.status === 413) return fail('Today\'s quick notes are full. Write a new private entry with journal_write instead.');
           return fail(explain(err));
@@ -259,14 +259,14 @@ export function journalTools({ session }: ToolContext): Tool[] {
             const next = appended(shared.payload.text, addition);
             if (next === null) return fail(`The entry would exceed ${JOURNAL_LIMITS.text} characters; write a new entry instead.`);
             await savePartyEntry(open.summary.id, { ...shared.payload, text: next, ai: nextAiStage(shared.payload, stage) }, shared, open.keys, open.identity);
-            return { text: `Extended party entry ${shared.id}.`, structured: { id: shared.id } };
+            return { text: `Extended party entry ${shared.id}.` };
           }
           const mine = own.find((entry) => entry.id === id);
           if (!mine) return fail('No journal entry with this id that the user can read.');
           const next = appended(mine.payload.text, addition);
           if (next === null) return fail(`The entry would exceed ${JOURNAL_LIMITS.text} characters; write a new entry instead.`);
           await savePrivateEntry(open.summary.id, { ...mine.payload, text: next, ai: nextAiStage(mine.payload, stage) }, mine, open.identity);
-          return { text: `Extended private entry ${mine.id}.`, structured: { id: mine.id } };
+          return { text: `Extended private entry ${mine.id}.` };
         } catch (err) {
           return fail(explain(err));
         }
@@ -285,7 +285,7 @@ export function journalTools({ session }: ToolContext): Tool[] {
           const open = await session.open(publicId);
           requireModule(open, 'journal');
           const [party, state] = await Promise.all([loadPartyJournal(open.summary.id, open.keys, open.identity), fetchJournalState(open.summary.id)]);
-          return { text: sessionLines(state.sessions, party.entries), structured: { sessions: state.sessions } };
+          return { text: sessionLines(state.sessions, party.entries) };
         } catch (err) {
           return fail(explain(err));
         }
@@ -316,7 +316,7 @@ export function journalTools({ session }: ToolContext): Tool[] {
           const payload = reportPayload(stored?.payload ?? null, sessionId, args);
           if (!payload) return fail(stored ? `The report would exceed ${JOURNAL_LIMITS.text} characters; write a journal entry for this session instead.` : 'The report does not fit the journal format.');
           const saved = await savePartyEntry(open.summary.id, payload, stored, open.keys, open.identity);
-          return { text: `${stored ? 'Extended' : 'Wrote'} the report ${saved.id} of session ${sessionId}.`, structured: { id: saved.id } };
+          return { text: `${stored ? 'Extended' : 'Wrote'} the report ${saved.id} of session ${sessionId}.` };
         } catch (err) {
           return fail(explain(err));
         }

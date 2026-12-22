@@ -128,7 +128,7 @@ interface OptionalFields {
     | Inside<'packs.*', Pack>;
   npc_sheet: OptionalKeys<NpcStatBlockSheet>;
   npc_play: OptionalKeys<NpcStatBlockPlay>;
-  character_proposal: OptionalKeys<DmProposal> | Inside<'items[]', ProposalItem>;
+  character_proposal: OptionalKeys<DmProposal> | Inside<'items[]', ProposalItem> | Inside<'items[].change', BuildChange>;
   proposal_answers: OptionalKeys<PlayerAnswers>;
   advancement_request: OptionalKeys<AdvancementRequest>;
   play_request: OptionalKeys<PlayRequestBody> | Inside<'roll', RollAsk>;
@@ -183,21 +183,21 @@ export interface FormatDefinition<Fields extends string = string> {
 
 /** Version 1 of a format in the file, last changed with this application version */
 const v1 = (part: PartId, file: string, version: string) => ({ part, file, writes: 1, reads: [1], changed: { version } });
-/** Rules entries share one payload; all changed when it got the assistant's mark (`ai`) */
-const ENTRY = v1('content', 'src/lib/campaignContent/payload.ts', '0.29.0-alpha');
+/** Rules entries share one payload; all changed when it got its origin (`source`) */
+const ENTRY = { ...v1('content', 'src/lib/campaignContent/payload.ts', '0.29.0-alpha'), changed: { entry: '20261222-assistant-complete-answers' } };
 
 export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } = {
   // Campaign content (kinds of `campaign_content`): rules entries of the campaign
-  class: { ...ENTRY, optional: { ai: true, 'data.spellcasting': true, 'data.multiclass': true, 'data.optionLists': true, 'data.levelUpSwaps': true, 'data.restSwaps': true } },
-  subclass: { ...ENTRY, optional: { ai: true, 'data.restSwaps': true } },
-  species: { ...ENTRY, optional: { ai: true, 'data.edition': true, 'data.darkvision': true, 'data.options': true, 'data.restOptions': true, 'data.spellcastingAbilities': true } },
-  background: { ...ENTRY, optional: { ai: true, 'data.feat': true, 'data.featChoice': true, 'data.grants': true } },
-  feat: { ...ENTRY, optional: { ai: true, 'data.levelUpSwaps': true, 'data.grants': true, 'data.category': true, 'data.prerequisite': true, 'data.variants': true } },
-  spell: { ...ENTRY, optional: { ai: true, 'data.material': true, 'data.repair': true, 'data.facts': true } },
-  item: { ...ENTRY, optional: { ai: true, 'data.edition': true, 'data.armor': true, 'data.use': true, 'data.cost': true, 'data.weight': true, 'data.groups': true, 'data.weapon': true, 'data.tool': true, 'data.base': true, 'data.bonus': true, 'data.contents': true, 'data.bundle': true, 'data.durability': true, 'data.repairs': true, 'data.spells': true, 'data.spellSaveDc': true, 'data.charges': true, 'data.magic': true, 'data.use.category': true, 'data.use.slots': true, 'data.use.consume': true, 'data.use.light': true, 'data.use.fuelFor': true, 'data.use.container': true, 'data.use.nourish': true, 'data.use.liquid': true, 'data.use.length': true } },
-  language: { ...ENTRY, optional: { ai: true, 'data.roll': true, 'data.dialects': true, 'data.script': true } },
-  creature: { ...ENTRY, optional: { ai: true, 'data.edition': true, 'data.swarmOf': true, 'data.defenses': true, 'data.languages': true, 'data.gear': true, 'data.xpLair': true } },
-  commoner: { ...ENTRY, optional: { ai: true, 'data.role': true, 'data.appearance': true, 'data.motives': true, 'data.secrets': true, 'data.statBlock': true, 'data.build': true } },
+  class: { ...ENTRY, optional: { ai: true, source: true, 'data.spellcasting': true, 'data.multiclass': true, 'data.optionLists': true, 'data.levelUpSwaps': true, 'data.restSwaps': true } },
+  subclass: { ...ENTRY, optional: { ai: true, source: true, 'data.restSwaps': true } },
+  species: { ...ENTRY, optional: { ai: true, source: true, 'data.edition': true, 'data.darkvision': true, 'data.options': true, 'data.restOptions': true, 'data.spellcastingAbilities': true, 'data.ownAbilityIncreases': true } },
+  background: { ...ENTRY, optional: { ai: true, source: true, 'data.feat': true, 'data.featChoice': true, 'data.grants': true } },
+  feat: { ...ENTRY, optional: { ai: true, source: true, 'data.levelUpSwaps': true, 'data.grants': true, 'data.category': true, 'data.prerequisite': true, 'data.variants': true } },
+  spell: { ...ENTRY, optional: { ai: true, source: true, 'data.material': true, 'data.repair': true, 'data.facts': true } },
+  item: { ...ENTRY, optional: { ai: true, source: true, 'data.edition': true, 'data.armor': true, 'data.use': true, 'data.cost': true, 'data.weight': true, 'data.groups': true, 'data.weapon': true, 'data.tool': true, 'data.base': true, 'data.bonus': true, 'data.contents': true, 'data.bundle': true, 'data.durability': true, 'data.repairs': true, 'data.spells': true, 'data.spellSaveDc': true, 'data.charges': true, 'data.magic': true, 'data.use.category': true, 'data.use.slots': true, 'data.use.consume': true, 'data.use.light': true, 'data.use.fuelFor': true, 'data.use.container': true, 'data.use.nourish': true, 'data.use.liquid': true, 'data.use.length': true } },
+  language: { ...ENTRY, optional: { ai: true, source: true, 'data.roll': true, 'data.dialects': true, 'data.script': true } },
+  creature: { ...ENTRY, optional: { ai: true, source: true, 'data.edition': true, 'data.swarmOf': true, 'data.defenses': true, 'data.languages': true, 'data.gear': true, 'data.xpLair': true } },
+  commoner: { ...ENTRY, optional: { ai: true, source: true, 'data.role': true, 'data.appearance': true, 'data.motives': true, 'data.secrets': true, 'data.statBlock': true, 'data.build': true } },
 
   // Notes, parties and campaign settings
   note: { ...v1('content', 'src/lib/campaignContent/payload.ts', '0.4.0-alpha'), optional: {} },
@@ -222,12 +222,12 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
 
   // Characters: sections, NPC stat blocks and what Dungeon Masters and players send each other
   character_card: { ...v1('rules-engine', 'src/lib/rules/srd521/parse.ts', '0.30.0-alpha'), optional: { art: true, 'portrait.crop': true, 'portrait.cropTall': true } },
-  character_sheet: { ...v1('rules-engine', 'src/lib/rules/srd521/parse.ts', '0.9.0-alpha'), optional: { references: true, companions: true, 'build.multiclass': true, 'build.levelOrder': true, 'build.abilities.rolls': true } },
+  character_sheet: { ...v1('rules-engine', 'src/lib/rules/srd521/parse.ts', '0.9.0-alpha'), changed: { entry: '20261222-assistant-complete-answers' }, optional: { references: true, companions: true, 'build.multiclass': true, 'build.levelOrder': true, 'build.abilities.rolls': true, 'build.abilities.final': true } },
   character_story: { ...v1('rules-engine', 'src/lib/rules/srd521/parse.ts', '0.17.0-alpha'), optional: { profile: true } },
   character_state: { ...v1('character-sheet', 'src/lib/play/state.ts', '0.27.0-alpha'), changed: { entry: '20261222-pause-fights' }, optional: { fights: true, repairs: true, xp: true, wear: true, notes: true, companions: true, tempMax: true, conditions: true, exhaustion: true, turnNote: true, summons: true, restChoices: true, favoriteSpells: true, attuned: true, encounter: true, equipped: true, packs: true, sustenance: true, liquids: true, stowedFuel: true, doses: true, 'companions.*.notes': true, 'companions.*.conditions': true, 'encounter.track': true, 'encounter.track.own[].damage': true, 'encounter.track.own[].exhaustion': true, 'encounter.track.own[].temp': true, 'encounter.track.own[].saves': true, 'encounter.track.own[].on': true, 'encounter.track.own[].off': true, 'equipped.*.condition': true, 'equipped.*.grip': true, 'equipped.*.fuel': true, 'packs.*.name': true, 'packs.*.companion': true } },
   npc_sheet: { ...v1('players', 'src/lib/npcs/statBlock.ts', '0.26.0-alpha'), optional: {} },
   npc_play: { ...v1('players', 'src/lib/npcs/statBlock.ts', '0.24.0-alpha'), changed: { entry: '20261222-pause-fights' }, optional: { fights: true, notes: true, conditions: true, encounter: true, legendaryActions: true, legendaryResistances: true, inLair: true, used: true } },
-  character_proposal: { ...v1('rules-engine', 'src/lib/rules/srd521/proposals.ts', '0.9.0-alpha'), optional: { 'items[].key': true } },
+  character_proposal: { ...v1('rules-engine', 'src/lib/rules/srd521/proposals.ts', '0.9.0-alpha'), changed: { entry: '20261222-assistant-complete-answers' }, optional: { 'items[].key': true, 'items[].change.reset': true } },
   proposal_answers: { ...v1('rules-engine', 'src/lib/rules/srd521/proposals.ts', '0.5.0-alpha'), optional: {} },
   advancement_request: { ...v1('character-sheet', 'src/lib/campaign/advancements.ts', '0.8.0-alpha'), optional: {} },
   play_request: { part: 'character-sheet', file: 'src/lib/play/requests.ts', writes: null, reads: [], changed: { entry: '20261222-fight-overview' }, optional: { merge: true, fight: true, 'roll.critical': true, 'roll.percent': true, 'roll.ability': true, 'roll.then': true } },
@@ -274,7 +274,7 @@ const EVENTS: Kinds<PublicEvent['t']> = {
 const GM_EVENTS: Kinds<DmEvent['t']> = { stats: true, notes: true, reward: true, hp: true, use: true, recharge: true, roll: true };
 const CHANGES: Kinds<ChangeKind> = { exchange: true, deposit: true, withdrawal: true, leader: true, trade: true, condition: true, shop: true, use: true, gift: true };
 const OCCASIONS: Kinds<RollOccasion['kind']> = { 'ability-scores': true, 'starting-hit-points': true, 'hit-points': true, sheet: true, cast: true };
-const PROPOSED: Kinds<BuildChange['kind']> = { field: true, pick: true, level: true, remove: true, note: true, companion: true };
+const PROPOSED: Kinds<BuildChange['kind']> = { field: true, pick: true, level: true, remove: true, choice: true, abilities: true, 'background-bonus': true, story: true, note: true, companion: true };
 const REQUESTS: Kinds<PlayRequestBody['kind']> = { change: true, roll: true };
 
 /** Formats that hold values of several kinds: where the kind stands, and every kind; each one needs an example */

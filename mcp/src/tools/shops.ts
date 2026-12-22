@@ -266,7 +266,7 @@ export function shopTools({ session }: ToolContext): Tool[] {
             open.keys,
             open.identity,
           );
-          return { text: `Set up shop ${id} "${payload.name}" with ${lines.length} goods${args.visibility === 'gm' ? ', hidden from players until a DM role shows it in the app' : ''}.`, structured: { id } };
+          return { text: `Set up shop ${id} "${payload.name}" with ${lines.length} goods${args.visibility === 'gm' ? ', hidden from players until a DM role shows it in the app' : ''}.` };
         } catch (err) {
           if (err instanceof InputError) return fail(err.message);
           return fail(explain(err));
@@ -305,7 +305,7 @@ export function shopTools({ session }: ToolContext): Tool[] {
             open.keys,
             open.identity,
           );
-          return { text: `Added ${lines.length} goods to shop ${shop.id} "${shop.payload.name}".`, structured: { id: shop.id } };
+          return { text: `Added ${lines.length} goods to shop ${shop.id} "${shop.payload.name}".` };
         } catch (err) {
           if (err instanceof InputError) return fail(err.message);
           return fail(explain(err));
@@ -327,7 +327,7 @@ export function shopTools({ session }: ToolContext): Tool[] {
           if (!shop) return fail('No shop with this id. Use shop_list.');
           if (!shop.secret?.payload.baseStock?.length) return fail('This shop has no default stock. Set it with shop_stock_add ("base") or in the app.');
           const changed = await restockFromBase(open.summary.id, shop.id, open.keys, open.identity);
-          return { text: changed ? `Restocked ${changed} goods of shop "${shop.payload.name}".` : `Shop "${shop.payload.name}" was already fully stocked.`, structured: { id: shop.id, changed } };
+          return { text: changed ? `Restocked ${changed} goods of shop "${shop.payload.name}".` : `Shop "${shop.payload.name}" was already fully stocked.` };
         } catch (err) {
           return fail(explain(err));
         }

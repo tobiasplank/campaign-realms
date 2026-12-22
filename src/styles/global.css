@@ -2153,6 +2153,7 @@ svg.realm-crown * {
 }
 
 .realm-option-card__badge,
+.realm-option-card__origin,
 .realm-option-card__active {
   padding: 0.125rem 0.5rem;
   border-radius: 9999px;
@@ -2162,6 +2163,11 @@ svg.realm-crown * {
   letter-spacing: 0.05em;
   border: 1px solid var(--realm-border-subtle);
   color: var(--realm-text-muted);
+}
+
+.realm-option-card__origin {
+  color: var(--realm-text-gold);
+  border-color: var(--realm-border-gold);
 }
 
 .realm-option-card__active {

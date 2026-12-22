@@ -135,6 +135,16 @@ describe('unlocking', () => {
     expect(contentDependencies({ kind: 'class', payload: payload('x', { tools: gear.tools, startingEquipment: gear.startingEquipment }) })).toEqual([HIDDEN, VARIANT]);
   });
 
+  it('finds what effects name, but not spell lists or the classes of a spell', () => {
+    const grants = [
+      { type: 'proficiency', languages: [`campaign:${LANGUAGE}@1`] },
+      { type: 'choice', key: 'a', choose: 'option', count: 1, options: [{ key: 'b', name: { de: 'x' }, grants: [{ type: 'cast-spells', spells: [{ level: 1, spell: `campaign:${FEAT}@1` }] }] }] },
+      { type: 'choice', key: 'c', choose: 'cantrip', count: 1, spellList: `campaign:${SUBCLASS}@1` },
+    ];
+    expect(contentDependencies({ kind: 'species', payload: payload('x', { traits: [{ key: 't', grants }] }) })).toEqual([LANGUAGE, FEAT]);
+    expect(contentDependencies({ kind: 'spell', payload: payload('x', { classes: [`campaign:${SUBCLASS}@1`] }) })).toEqual([]);
+  });
+
   it('keeps existing rules and removes one entry', () => {
     const start = manifest({ characterOptions: { [FEAT]: { scope: { parties: [], characters: [CHARACTER] } } } });
     const next = unlockForCharacters(start, [SUBCLASS, FEAT]);

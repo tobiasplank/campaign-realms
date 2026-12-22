@@ -6,6 +6,7 @@
  */
 import { isClassSpellSlotId, isSubclassSlotId } from '../rules/srd521/multiclass';
 import { maxPicksOf, type ResolvedBuild } from '../rules/srd521/choices';
+import { startingIncreases } from '../rules/srd521/abilities';
 import type { ChoiceSlot, Issue } from '../rules/srd521/types';
 
 /** Wizard steps the checklist names (without a key prefix) */
@@ -107,7 +108,8 @@ export function wizardChecklist(resolved: ResolvedBuild, issues: readonly Issue[
   items.push({ id: 'background', step: 'origin', task: { kind: 'background' }, state: stateOf(!!build.background, claim((issue) => issue.path === 'background')), selector: null });
   items.push({ id: 'species', step: 'species', task: { kind: 'species' }, state: stateOf(!!build.species, claim((issue) => issue.path === 'species')), selector: null });
   items.push({ id: 'method', step: 'abilities', task: { kind: 'method' }, state: stateOf(build.abilities !== null, claim((issue) => isAbilities(issue) && !isIncreases(issue))), selector: `#${ABILITY_METHOD_ANCHOR}` });
-  items.push({ id: 'increases', step: 'abilities', task: { kind: 'increases' }, state: stateOf(!!build.background, claim(isIncreases)), selector: `#${BACKGROUND_INCREASES_ANCHOR}` });
+  // A species with increases of its own and final scores leave nothing to choose here
+  if (startingIncreases(resolved) === 'background') items.push({ id: 'increases', step: 'abilities', task: { kind: 'increases' }, state: stateOf(!!build.background, claim(isIncreases)), selector: `#${BACKGROUND_INCREASES_ANCHOR}` });
   items.push({ id: 'name', step: 'details', task: { kind: 'name' }, state: name.trim() ? 'done' : 'open', selector: null });
 
   // What the engine reports beyond the tasks, once per message code and place

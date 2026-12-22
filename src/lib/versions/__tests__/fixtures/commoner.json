@@ -99,5 +99,65 @@
         }
       }
     }
+  },
+  {
+    "name": "with its origin",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-00000000090a",
+      "name": {
+        "en": "Old Tam"
+      },
+      "description": {
+        "en": ""
+      },
+      "data": {
+        "part": "gm",
+        "profile": "00000000-0000-7000-8000-0000000000d1",
+        "build": {
+          "version": 1,
+          "level": 1,
+          "class": "srd:class:fighter",
+          "background": "srd:background:soldier",
+          "species": "srd:species:human",
+          "abilities": {
+            "method": "standard-array",
+            "base": {
+              "str": 15,
+              "dex": 14,
+              "con": 13,
+              "int": 8,
+              "wis": 10,
+              "cha": 12
+            }
+          },
+          "backgroundBonus": {
+            "str": 2,
+            "con": 1
+          },
+          "choices": {
+            "class.skills": [
+              "athletics",
+              "perception"
+            ]
+          },
+          "hitPoints": {
+            "method": "average",
+            "rolls": []
+          },
+          "alignment": "neutral-good",
+          "purchases": [
+            {
+              "item": "srd:item:torch",
+              "quantity": 5
+            }
+          ]
+        }
+      },
+      "source": {
+        "kind": "own",
+        "text": ""
+      }
+    }
   }
 ]

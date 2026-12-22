@@ -2,7 +2,7 @@
  * Ability scores: generation methods, background increases and modifiers
  * (SRD 5.2.1, "Generate Your Ability Scores" and "Adjust Ability Scores").
  */
-import { ABILITIES, type Ability } from '../../srd/schema.ts';
+import { ABILITIES, type Ability, type Grant, type SpeciesData } from '../../srd/schema.ts';
 import type { ResolvedBuild } from './choices.ts';
 import type { AbilityScores, CharacterBuild, Issue } from './types.ts';
 
@@ -130,33 +130,60 @@ export function validateBackgroundBonus(
 
 const isAbility = (value: string): value is Ability => (ABILITIES as readonly string[]).includes(value);
 
+/** The species raises ability scores itself: a fixed bonus in a trait or option, or its mark */
+export function speciesRaisesAbilities(species: SpeciesData): boolean {
+  if (species.ownAbilityIncreases) return true;
+  const raises = (grants: readonly Grant[] | undefined): boolean =>
+    (grants ?? []).some((grant) => grant.type === 'ability-bonus' || (grant.type === 'choice' && (grant.options ?? []).some((option) => raises(option.grants))));
+  return species.traits.some((trait) => raises(trait.grants)) || Object.values(species.options ?? {}).some((options) => options.some((option) => raises(option.grants)));
+}
+
 /**
- * Final scores of a resolved build: base, background increase, then the
- * ability points of feats (Ability Score Improvement, Epic Boons), each up to
- * the limit of its feat.
+ * Where the increases at level 1 come from (plan
+ * 20261222_plan_assistant_reading_and_book_content.md, D3): the background
+ * (SRD 5.2.1), a species that brings its own, or nowhere because the scores
+ * were typed in as final values.
  */
-export function resolvedAbilityScores(resolved: ResolvedBuild): AbilityScores {
-  const scores = finalAbilityScores(resolved.build);
-  for (const slot of resolved.slots) {
-    if (slot.kind !== 'ability-increase') continue;
-    for (const ability of resolved.picks.get(slot.id) ?? []) {
-      if (isAbility(ability)) scores[ability] = Math.min(slot.maximum ?? SCORE_MAX, scores[ability] + 1);
+export function startingIncreases(resolved: Pick<ResolvedBuild, 'build' | 'species'>): 'background' | 'species' | 'final' {
+  if (resolved.build.abilities?.final) return 'final';
+  return resolved.species && speciesRaisesAbilities(resolved.species.data) ? 'species' : 'background';
+}
+
+/** Scores before any choice of ability points: base, background increase and fixed bonuses */
+export function startingAbilityScores(resolved: ResolvedBuild): AbilityScores {
+  const scores = finalAbilityScores(startingIncreases(resolved) === 'background' ? resolved.build : { ...resolved.build, backgroundBonus: {} });
+  for (const { grant } of resolved.grants) {
+    if (grant.type !== 'ability-bonus') continue;
+    for (const ability of ABILITIES) {
+      const points = grant.abilities[ability];
+      // A score already above the limit stays
+      if (points) scores[ability] = Math.max(scores[ability], Math.min(grant.maximum ?? ABILITY_MAXIMUM, scores[ability] + points));
     }
   }
   return scores;
 }
 
 /**
- * Scores before an ability-increase slot: base, background increase and the
+ * Final scores of a resolved build: the starting scores, then the
+ * ability points of feats (Ability Score Improvement, Epic Boons), each up to
+ * the limit of its feat.
+ */
+export function resolvedAbilityScores(resolved: ResolvedBuild): AbilityScores {
+  return abilityScoresBefore(resolved, null);
+}
+
+/**
+ * Scores before an ability-increase slot: the starting scores and the
  * ability points of the slots before it (in the order the rules apply them).
  */
-export function abilityScoresBefore(resolved: ResolvedBuild, slotId: string): AbilityScores {
-  const scores = finalAbilityScores(resolved.build);
+export function abilityScoresBefore(resolved: ResolvedBuild, slotId: string | null): AbilityScores {
+  const scores = startingAbilityScores(resolved);
   for (const slot of resolved.slots) {
     if (slot.id === slotId) break;
     if (slot.kind !== 'ability-increase') continue;
     for (const ability of resolved.picks.get(slot.id) ?? []) {
-      if (isAbility(ability)) scores[ability] = Math.min(slot.maximum ?? SCORE_MAX, scores[ability] + 1);
+      // A score already above the limit (typed in, a species' own maximum) stays
+      if (isAbility(ability)) scores[ability] = Math.max(scores[ability], Math.min(slot.maximum ?? SCORE_MAX, scores[ability] + 1));
     }
   }
   return scores;
@@ -164,7 +191,7 @@ export function abilityScoresBefore(resolved: ResolvedBuild, slotId: string): Ab
 
 /** Ability points that would raise a score above the limit of their feat */
 export function validateAbilityIncreases(resolved: ResolvedBuild, issues: Issue[]): void {
-  const scores = finalAbilityScores(resolved.build);
+  const scores = startingAbilityScores(resolved);
   for (const slot of resolved.slots) {
     if (slot.kind !== 'ability-increase') continue;
     const max = slot.maximum ?? SCORE_MAX;
@@ -173,12 +200,12 @@ export function validateAbilityIncreases(resolved: ResolvedBuild, issues: Issue[
       if (scores[ability] + 1 > max) {
         issues.push({ severity: 'error', code: 'abilities.above-maximum', path: slot.id, params: { ability, max } });
       }
-      scores[ability] = Math.min(max, scores[ability] + 1);
+      scores[ability] = Math.max(scores[ability], Math.min(max, scores[ability] + 1));
     }
   }
 }
 
-/** Final scores: base plus background increase (without feats; see resolvedAbilityScores) */
+/** Base plus background increase alone (see startingAbilityScores and resolvedAbilityScores) */
 export function finalAbilityScores(build: CharacterBuild): AbilityScores {
   const scores = {} as AbilityScores;
   for (const ability of ABILITIES) {

@@ -173,7 +173,6 @@ export function questTools({ session }: ToolContext): Tool[] {
           );
           return {
             text: quests.length ? describeQuests(quests) : 'No matching quests.',
-            structured: { quests: quests.map((quest) => ({ id: quest.id, title: quest.payload.title, status: quest.payload.status, summary: quest.payload.summary })) },
           };
         } catch (err) {
           return fail(explain(err));
@@ -196,7 +195,7 @@ export function questTools({ session }: ToolContext): Tool[] {
           requireModule(open, 'quests');
           const quest = (await loadQuests(open.summary.id, open.keys, open.identity)).find((entry) => entry.id === id);
           if (!quest) return fail('No quest with this id. Use quest_list.');
-          return { text: questText(quest), structured: { id: quest.id, status: quest.payload.status } };
+          return { text: questText(quest) };
         } catch (err) {
           return fail(explain(err));
         }
@@ -218,7 +217,7 @@ export function questTools({ session }: ToolContext): Tool[] {
           requireModule(open, 'quests');
           const nodes = await loadWorldNodes(open.summary.id, open.keys, open.identity);
           const id = await createQuestDraft(open, nodes, args);
-          return { text: `Created quest draft ${id} "${args.title}". A DM releases it to the players in the app.`, structured: { id, status: 'draft' } };
+          return { text: `Created quest draft ${id} "${args.title}". A DM releases it to the players in the app.` };
         } catch (err) {
           return fail(explain(err));
         }

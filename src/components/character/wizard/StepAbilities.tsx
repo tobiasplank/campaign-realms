@@ -7,6 +7,7 @@
  * checklist and "Next" jump to.
  */
 import Button from '../../base/Button';
+import Checkbox from '../../base/Checkbox';
 import Tag from '../../base/Tag';
 import SegmentedControl from '../../base/SegmentedControl';
 import NumberStepper from '../../base/NumberStepper';
@@ -24,6 +25,8 @@ import {
   SCORE_MAX,
   SCORE_MIN,
   STANDARD_ARRAY,
+  startingAbilityScores,
+  startingIncreases,
 } from '../../../lib/rules/srd521/abilities';
 import { ABILITY_METHODS, type AbilityMethod, type AbilityScores, type CharacterBuild } from '../../../lib/rules/srd521/types';
 import type { StepProps } from './types';
@@ -109,9 +112,13 @@ export default function StepAbilities({
   const poolOptions = [...new Set(pool)].sort((a, b) => b - a).map((value) => ({ value, label: String(value) }));
   const spent = abilities?.method === 'point-buy' ? pointBuyCost(abilities.base) : null;
 
+  // Where the increases come from: the background, the species itself, or the typed scores hold them
+  const increases = startingIncreases(resolved);
+  const starting = startingAbilityScores(resolved);
+
   // Background increases
   const allowed = resolved.background?.data.abilityScores ?? [];
-  const bonus = build.backgroundBonus;
+  const bonus = increases === 'background' ? build.backgroundBonus : {};
   const bonusMode: 'split' | 'even' = Object.values(bonus).includes(2) || allowed.length < 3 ? 'split' : 'even';
   const plusTwo = allowed.find((ability) => bonus[ability] === 2) ?? null;
   const plusOne = bonusMode === 'split' ? (allowed.find((ability) => bonus[ability] === 1) ?? null) : null;
@@ -158,7 +165,9 @@ export default function StepAbilities({
           {t.bonusTitle}
           {open.increases && <Tag variant="warning">{t.open}</Tag>}
         </h3>
-        {allowed.length === 0 ? (
+        {increases !== 'background' ? (
+          <p className="text-xs text-fg-muted">{increases === 'final' ? t.finalNote : t.speciesNote}</p>
+        ) : allowed.length === 0 ? (
           <p className="text-xs text-fg-muted">{t.noBackground}</p>
         ) : (
           <>
@@ -215,7 +224,17 @@ export default function StepAbilities({
           {formatMessage(t.pointsLeft, { points: POINT_BUY_BUDGET - spent })}
         </p>
       )}
-      {method === 'manual' && abilities && <p className="text-xs text-fg-muted">{t.manualHint}</p>}
+      {method === 'manual' && abilities && (
+        <div className="space-y-2">
+          <Checkbox
+            checked={abilities.final === true}
+            label={t.finalToggle}
+            description={t.finalToggleHint}
+            onChange={(final) => setAbilities({ method: 'manual', base: abilities.base, ...(final ? { final: true } : {}) })}
+          />
+          {!abilities.final && <p className="text-xs text-fg-muted">{t.manualHint}</p>}
+        </div>
+      )}
       {abilities && method !== 'point-buy' && method !== 'manual' && (
         <Button variant="ghost" size="sm" icon="sparkles" onClick={() => setAbilities({ ...abilities, base: assignByPriority(Object.values(abilities.base), suggestion) })}>
           {t.suggestion}
@@ -226,7 +245,8 @@ export default function StepAbilities({
         <div className="divide-y divide-line-subtle border border-line-subtle rounded-xl bg-surface-sunken/40">
           {ABILITIES.map((ability) => {
             const base = abilities.base[ability];
-            const final = base + (bonus[ability] ?? 0);
+            const final = starting[ability];
+            const other = final - base - (bonus[ability] ?? 0);
             return (
               <div key={ability} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <span className="min-w-28 text-sm font-semibold text-fg">{labels.ability(ability)}</span>
@@ -275,6 +295,7 @@ export default function StepAbilities({
                 )}
                 <span className="text-xs text-fg-muted">
                   {bonus[ability] ? <span className="mr-2 font-semibold text-accent">{formatMessage(t.increased, { value: bonus[ability] })}</span> : null}
+                  {other > 0 ? <span className="mr-2 font-semibold text-accent">{formatMessage(t.increasedOther, { value: other })}</span> : null}
                   {t.final} <span className="font-mono font-semibold text-fg">{final}</span> ({labels.modifier(abilityModifier(final))})
                 </span>
               </div>

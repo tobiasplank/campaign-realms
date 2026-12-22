@@ -71,8 +71,9 @@ export function pickText(text: LocalizedText, languages: readonly string[]): Loc
   return language ? { [language]: text[language] } : text;
 }
 
-export async function loadWizardContent(supabase: ServerClient, locale: string, kinds?: readonly string[]): Promise<ContentSource[]> {
-  const languages = locale === 'en' ? ['en'] : [locale, 'en'];
+/** The wizard's content in the language of `locale`; null keeps every language (the assistant answers in the one its reader asks for) */
+export async function loadWizardContent(supabase: ServerClient, locale: string | null, kinds?: readonly string[]): Promise<ContentSource[]> {
+  const languages = locale === null ? null : locale === 'en' ? ['en'] : [locale, 'en'];
   const tables = WIZARD_TABLES.filter(([kind]) => !kinds || kinds.includes(kind));
   const overrides = await loadSrdOverrides(supabase, tables.map(([kind]) => kind));
   const results = await Promise.all(
@@ -92,9 +93,9 @@ export async function loadWizardContent(supabase: ServerClient, locale: string, 
         const source: ContentSource = {
           kind,
           slug: parsed.slug,
-          name: pickText(entry.name, languages),
-          description: pickText(entry.description, languages),
-          data: pickLanguages(entry.data, languages),
+          name: languages ? pickText(entry.name, languages) : entry.name,
+          description: languages ? pickText(entry.description, languages) : entry.description,
+          data: languages ? pickLanguages(entry.data, languages) : entry.data,
           ...(category ? { category } : {}),
           ...(entry.modified ? { modified: true as const } : {}),
         };

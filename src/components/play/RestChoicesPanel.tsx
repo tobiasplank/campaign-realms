@@ -114,6 +114,7 @@ export default function RestChoicesPanel({ rest, build, state, onChange, onClose
                       key={value}
                       role={slot.count === 1 ? 'radio' : 'checkbox'}
                       title={labels.pick(slot, value, resolved)}
+                      origin={labels.origin(value)}
                       checked={checked}
                       disabled={!checked && (locked.has(value) || (full && slot.count !== 1))}
                       hint={!checked ? locked.get(value) : undefined}
