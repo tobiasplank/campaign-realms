@@ -18,17 +18,18 @@ import { answerProposal, fetchProposal, openProposalAsOwner, type OpenProposal }
 import { fetchOwnCharacters, newSectionHandle, openOwnSection, saveSection, saveSectionWithLog, CharacterApiError } from '../../lib/characters/client';
 import { reportSheetSave } from './logReport';
 import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
-import { acceptedCompanions, acceptedStory, applyAccepted, changesBuild, PROPOSAL_LIMITS, PROPOSAL_VERSION } from '../../lib/rules/srd521/proposals';
+import { acceptedCompanions, acceptedProfile, acceptedStory, applyAccepted, changesBuild, patchProfile, PROPOSAL_LIMITS, PROPOSAL_VERSION, type ProfilePatch } from '../../lib/rules/srd521/proposals';
 import { useCreatureNames } from './sheet/useCreatureNames';
 import { collectReferences } from '../../lib/rules/srd521/references';
 import { pruneChoices, resolveBuild } from '../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../lib/rules/srd521/content';
 import type { CharacterBuild } from '../../lib/rules/srd521/types';
-import { SECTION_VERSION, STORY_FIELDS, type CharacterSheetSection, type CharacterStorySection, type StoryField } from '../../lib/rules/srd521/parse';
+import { isEmptyProfile, SECTION_VERSION, STORY_FIELDS, type CharacterSheetSection, type CharacterStorySection, type StoryField } from '../../lib/rules/srd521/parse';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { showToast } from '../../lib/ui/toast';
 import type { RulesLabels } from './labels';
-import { changeTitle, describeChange, proposalSteps, sheetDifferences, stepBuilds, type Difference, type ItemStep } from './proposalText';
+import { profileFact } from './sheet/profileFacts';
+import { changeTitle, describeChange, profilePatchFacts, proposalSteps, sheetDifferences, stepBuilds, type Difference, type ItemStep } from './proposalText';
 
 interface ProposalPanelProps {
   characterId: string;
@@ -44,8 +45,8 @@ interface ProposalPanelProps {
 
 type Answer = { accepted: boolean | null; comment: string };
 
-/** Writes accepted story texts into the own story; the other fields and the profile stay */
-async function saveStoryTexts(characterId: string, texts: Partial<Record<StoryField, string>>, identity: Identity): Promise<void> {
+/** Writes accepted story texts and profile facts into the own story; everything else in it stays */
+async function saveStoryTexts(characterId: string, texts: Partial<Record<StoryField, string>>, facts: ProfilePatch, identity: Identity): Promise<void> {
   const record = (await fetchOwnCharacters()).find((candidate) => candidate.id === characterId);
   if (!record) throw new Error('character-missing');
   const stored = record.sections.story;
@@ -53,7 +54,9 @@ async function saveStoryTexts(characterId: string, texts: Partial<Record<StoryFi
   // A story that can't be opened is never replaced by an empty one
   if (opened && !opened.ok) throw new Error('story-locked');
   const story: CharacterStorySection = opened?.value ?? { version: SECTION_VERSION, fields: Object.fromEntries(STORY_FIELDS.map((field) => [field, ''])) as Record<StoryField, string> };
-  await saveSection(characterId, 'story', { ...story, fields: { ...story.fields, ...texts } }, opened?.handle ?? newSectionHandle(record.keyVersion), identity);
+  const { profile: former, ...rest } = story;
+  const profile = patchProfile(former, facts);
+  await saveSection(characterId, 'story', { ...rest, fields: { ...story.fields, ...texts }, ...(isEmptyProfile(profile) ? {} : { profile }) }, opened?.handle ?? newSectionHandle(record.keyVersion), identity);
 }
 
 /** A stored section with its handle (the sheet is the base the accepted points apply to) */
@@ -108,7 +111,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
     loadOwnSection(characterId, 'sheet', identity)
       .then((result) => active && result && setSheet(result.value))
       .catch((err) => console.error('[proposals] Opening the sheet failed:', err));
-    if (opened.proposal.items.some((item) => item.change.kind === 'story')) {
+    if (opened.proposal.items.some((item) => item.change.kind === 'story' || item.change.kind === 'profile')) {
       loadOwnSection(characterId, 'story', identity)
         .then((result) => active && setStory(result?.value ?? null))
         .catch((err) => console.error('[proposals] Opening the story failed:', err));
@@ -126,7 +129,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
     const out = new Set(declined.split(' '));
     return new Map(base && items ? proposalSteps(base, items, (id) => out.has(id)).map((step) => [step.item.id, step]) : []);
   }, [base, items, declined]);
-  const texts = { t, storyFields: dictionary.characterWizard.detailsStep.fields, labels, creatureName };
+  const texts = { dictionary, labels, creatureName };
 
   if (!opened || opened.status === 'draft') return null;
   const answered = opened.status === 'answered';
@@ -134,8 +137,17 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
 
   // Only an open proposal compares with the sheet: once answered, the sheet moved on (level-up plan, section 12.3)
   const differencesOf = (step: ItemStep | undefined): Difference[] => {
-    if (answered || !step || !changesBuild(step.item.change)) return [];
-    return sheetDifferences(deriveCharacterSheet(step.before, content), deriveCharacterSheet(step.after, content), labels, t.fields);
+    if (answered || !step) return [];
+    const { change } = step.item;
+    if (change.kind === 'profile') {
+      return profilePatchFacts(change.profile, dictionary).map(({ key, label, value }) => ({ label, before: profileFact(story, key, dictionary)[1] || t.storyEmpty, after: value || t.storyEmpty }));
+    }
+    if (change.kind === 'alignment') {
+      const { alignment } = step.before;
+      return [{ label: dictionary.characters.review.fields.alignment, before: dictionary.rules.alignments[alignment ?? 'none'], after: dictionary.rules.alignments[change.to] }];
+    }
+    if (!changesBuild(change)) return [];
+    return sheetDifferences(deriveCharacterSheet(step.before, content), deriveCharacterSheet(step.after, content), labels, dictionary);
   };
 
   const submit = async () => {
@@ -145,7 +157,8 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
     try {
       const accepted = new Set(Object.entries(answers).flatMap(([id, answer]) => (answer.accepted ? [id] : [])));
       const storyTexts = acceptedStory(opened.proposal, accepted);
-      if (Object.keys(storyTexts).length > 0) await saveStoryTexts(characterId, storyTexts, identity);
+      const facts = acceptedProfile(opened.proposal, accepted);
+      if (Object.keys(storyTexts).length + Object.keys(facts).length > 0) await saveStoryTexts(characterId, storyTexts, facts, identity);
       const changes = opened.proposal.items.flatMap((item) => (accepted.has(item.id) ? [item.change] : []));
       if (changes.some((change) => changesBuild(change) || change.kind === 'companion')) {
         // The latest stored revision, in case the player edited meanwhile

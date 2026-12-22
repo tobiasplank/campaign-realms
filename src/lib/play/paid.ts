@@ -13,7 +13,8 @@ import { setSpentPact, setSpentSlots, setSpentUses, SPELL_LEVELS, type Character
 export type ActionPaid = { kind: 'slot'; level: number } | { kind: 'pact' } | { kind: 'use'; key: string; count: number };
 
 const PAID_KEY_MAX = 200;
-const PAID_COUNT_MAX = 20;
+/** As many as the largest pool holds (Lay On Hands at Paladin level 20) */
+const PAID_COUNT_MAX = 100;
 
 /** What casting with an option spends; nothing for casts at will */
 export function paidForCast(option: CastOption): ActionPaid | null {
@@ -24,8 +25,8 @@ export function paidForCast(option: CastOption): ActionPaid | null {
   return { kind: 'slot', level: option.level };
 }
 
-/** One use of a limited feature (Second Wind, Rage, ...) */
-export const paidForUse = (key: string): ActionPaid => ({ kind: 'use', key, count: 1 });
+/** Uses of a limited feature: one (Second Wind, Rage, ...), or points of a pool (Lay On Hands) */
+export const paidForUse = (key: string, count = 1): ActionPaid => ({ kind: 'use', key, count });
 
 /** Strict parser of a stored cost (only known keys, levels and counts) */
 export function parseActionPaid(value: unknown): ActionPaid | null {

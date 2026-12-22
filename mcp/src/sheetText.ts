@@ -36,6 +36,8 @@ export interface SheetView {
   own: { status: string; notes: string; campaign: string | null } | null;
   /** Own characters, or shared with the reader */
   story?: CharacterStorySection | null;
+  /** Another member's story that is not shared with the reader (or was never written) */
+  storyHidden?: boolean;
   /** Coins and items now; absent: the starting equipment */
   holdings?: Holdings | null;
   /** XP and granted level from the campaign's ledger, or the player's own XP */
@@ -197,17 +199,30 @@ export function sheetText(view: SheetView): string {
     lines.push(`- ${name}: ${mod(attack.attackBonus)}, ${attack.damage}${attack.versatile ? ` (two-handed ${attack.versatile})` : ''} ${attack.damageType}${attack.proficient ? '' : ', not proficient'}${attack.mastery ? `, mastery ${attack.mastery}` : ''}`);
   }
 
+  const own = sheet.traits?.actions ?? [];
+  if (own.length) {
+    lines.push('', '## Actions of features (on the sheet and in the fight)');
+    for (const action of own) {
+      const parts = [action.cost, action.does, action.attack ? `attack ${mod(action.attack.bonus)}` : '', action.save ? `${action.save.ability} save DC ${action.save.dc}${action.save.half ? ', half on a success' : ''}` : '', action.formula ? `${action.formula}${action.damageType ? ` ${action.damageType}` : ''}` : '', action.condition ?? '', ...(action.acts ?? []), action.use ?? action.counter ? `spends ${action.spend > 1 ? `${action.spend} of ` : ''}${action.use ?? action.counter}` : ''];
+      lines.push(`- ${labels.text(action.name)}: ${list(parts)}`);
+    }
+  }
+
   const skill = (key: (typeof SKILLS)[number]) => `${labels.skill(key)} (${key}) ${mod(sheet.skills[key].bonus)}${sheet.skills[key].expertise ? ' expertise' : sheet.skills[key].proficient ? ' proficient' : ''}`;
-  const refs = (kind: 'item' | 'language', values: readonly string[]) => list(values.map((ref) => named(labels.entry(kind, ref), ref))) || 'none';
+  const refs = (kind: 'item' | 'language', values: readonly string[], added: readonly string[] = []) => list(values.map((ref) => `${named(labels.entry(kind, ref), ref)}${added.includes(ref) ? ' (added by the DM)' : ''}`)) || 'none';
+  const extra = sheet.extraTraining;
+  const byDm = (value: string, added: readonly string[] = []) => `${value}${added.includes(value) ? ' (added by the DM)' : ''}`;
+  const others = (['skills', 'expertise', 'saves'] as const).flatMap((kind) => (extra?.[kind].length ? [`${kind} ${extra[kind].join(', ')}`] : []));
   lines.push(
     '',
     '## Proficiencies',
     `- Skills: ${list(SKILLS.map(skill))}`,
-    `- Armor: ${list(sheet.proficiencies.armor) || 'none'}`,
-    `- Weapons: ${list([...sheet.proficiencies.weaponCategories, ...singleWeapons(sheet, content).map((ref) => labels.entry('item', ref))]) || 'none'}`,
+    `- Armor: ${list(sheet.proficiencies.armor.map((value) => byDm(value, extra?.armor))) || 'none'}`,
+    `- Weapons: ${list([...sheet.proficiencies.weaponCategories.map((value) => byDm(value, extra?.weaponCategories)), ...singleWeapons(sheet, content).filter((ref) => !extra?.weapons.includes(ref)).map((ref) => labels.entry('item', ref)), ...(extra?.weapons ?? []).map((ref) => `${named(labels.entry('item', ref), ref)} (added by the DM)`)]) || 'none'}`,
     `- Weapon masteries: ${refs('item', sheet.weaponMasteries)}`,
-    `- Tools: ${refs('item', sheet.proficiencies.tools)}`,
-    `- Languages: ${refs('language', sheet.proficiencies.languages)}`,
+    `- Tools: ${refs('item', sheet.proficiencies.tools, extra?.tools)}`,
+    `- Languages: ${refs('language', sheet.proficiencies.languages, extra?.languages)}`,
+    ...(others.length ? [`- Added by the DM as well: ${others.join('; ')}`] : []),
   );
 
   if (resolved.slots.length) lines.push('', '## Choices (slot id, title, picks)', ...choiceLines(resolved, labels));
@@ -236,6 +251,7 @@ export function sheetText(view: SheetView): string {
   }
   const story = view.story;
   if (story) for (const field of STORY_FIELDS) if (story.fields[field].trim()) lines.push('', `## Story: ${field}`, story.fields[field].trim());
+  if (view.storyHidden) lines.push('', '## Story', 'Not readable for you: the player has written none or has not shared it. The player shares it on the character page under "Sharing" with "Story visible to the DM" (German: "Hintergrund für den DM sichtbar"). Details such as age, height or faith belong to it. New texts and details can still be proposed with character_update.');
   const profile = Object.entries(story?.profile ?? {}).map(([key, value]) => `${key}: ${value}`);
   if (profile.length) lines.push('', '## Profile', list(profile));
   return lines.join('\n');

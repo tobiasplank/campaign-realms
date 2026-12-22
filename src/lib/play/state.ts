@@ -224,7 +224,7 @@ export function playLimits(sheet: CharacterSheet, content: RulesContent): PlayLi
   for (const cast of sheet.freeCasts ?? []) {
     if (cast.counter || uses.some((use) => use.key === cast.key)) continue;
     const spell = content.get('spell', cast.spell);
-    if (spell) uses.push({ key: cast.key, name: spell.name, max: cast.max, recharge: 'long' });
+    if (spell) uses.push({ key: cast.key, name: spell.name, max: cast.max, recharge: cast.recharge ?? 'long' });
   }
   // Limited uses of homebrew feats, backgrounds and species
   for (const use of sheet.traits?.uses ?? []) if (!uses.some((entry) => entry.key === use.key)) uses.push(use);

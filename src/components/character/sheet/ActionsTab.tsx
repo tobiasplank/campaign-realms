@@ -21,6 +21,7 @@ import type { Roller } from '../../play/useRoller';
 import WeaponCards from './WeaponCards';
 import { featureDescription, type RulesLabels } from '../labels';
 import SearchAlias from './SearchAlias';
+import TraitActions from './TraitActions';
 import { searchId, useSearchFilter, useSearchModule } from './searchContext';
 import { STANDARD_ACTIONS, type StandardAction } from '../../../lib/play/standardActions';
 import { compareLabels } from '../../../lib/ui/collate';
@@ -53,7 +54,9 @@ export default function ActionsTab({ sheet, content, labels, dictionary, roller,
     const cast = sheet.freeCasts?.find((entry) => entry.key === use.key);
     if (cast) return labels.text(content.get('spell', cast.spell)?.description);
     const name = labels.text(use.name);
-    const feature = sheet.features.find((entry) => entry.key === use.key || `${entry.key}s` === use.key) ?? sheet.features.find((entry) => labels.text(content.get(entry.source, entry.ref)?.name) === name);
+    // Uses of a feature's own grant (`grant:<entry>.<key>`), some split in two (`natural-recovery-cast`)
+    const own = use.key.startsWith('grant:') ? use.key.slice(use.key.lastIndexOf('.') + 1) : use.key;
+    const feature = sheet.features.find((entry) => entry.key === own) ?? sheet.features.find((entry) => own.startsWith(`${entry.key}-`)) ?? sheet.features.find((entry) => `${entry.key}s` === use.key) ?? sheet.features.find((entry) => labels.text(content.get(entry.source, entry.ref)?.name) === name);
     return feature ? featureDescription(feature, content, labels) : '';
   };
   return (
@@ -83,6 +86,8 @@ export default function ActionsTab({ sheet, content, labels, dictionary, roller,
           />
         </section>
       )}
+
+      {attacks && shows('attacks') && <TraitActions actions={sheet.traits?.actions ?? []} limits={play?.limits} state={play?.state} dictionary={dictionary} labels={labels} roller={roller} heading={heading} onChange={play?.onChange} />}
 
       {(sheet.traits?.extraDamage ?? []).length > 0 && shows('attacks') && (
         <section>

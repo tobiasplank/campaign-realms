@@ -47,6 +47,12 @@ export async function postSessionAction(campaignId: string, body: Record<string,
   return answer.session ?? null;
 }
 
+/** DM roles: adds a session played in the past; returns its id */
+export async function backfillSession(campaignId: string, startedAt: string, endedAt: string): Promise<string> {
+  const body = JSON.stringify({ action: 'backfill', startedAt, endedAt });
+  return (await fetchWire(sessionsUrl(campaignId), { method: 'POST', body }, looseObject({ sessionId: str }), sessionError, { requireSuccess: true })).sessionId;
+}
+
 /** DM roles: deletes an ended session (the journal's session list) */
 export async function deleteSession(campaignId: string, sessionId: string): Promise<void> {
   await fetchWire(`${sessionsUrl(campaignId)}?session=${encodeURIComponent(sessionId)}`, { method: 'DELETE' }, looseObject({}), sessionError, { requireSuccess: true });

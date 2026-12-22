@@ -24,6 +24,9 @@ describe('character sheets for the assistant', () => {
     expect(shared).not.toContain('Play notes');
     expect(shared).not.toContain('Status:');
     expect(shared).not.toContain('Warning:');
+    const hidden = sheetText({ name: 'Brom', classLabel: 'Fighter 1', speciesLabel: 'Human', build, sheet, content: srd, labels, play, own: null, storyHidden: true });
+    expect(shared).not.toContain('## Story');
+    expect(hidden).toContain('Hintergrund für den DM sichtbar');
     const partial = sheetText({ name: 'Brom', classLabel: 'Fighter 1', speciesLabel: 'Human', build, sheet, content: srd, labels, play, own: null, missing: ['inventory'] });
     expect(partial).toContain('Warning: The inventory could not be loaded');
   });

@@ -42,7 +42,7 @@ export const searchId = {
   companion: (id: string) => `companion:${id}`,
 } as const;
 
-export type TrainingKind = 'armor' | 'weapons' | 'masteries' | 'tools' | 'languages';
+export type TrainingKind = 'armor' | 'weapons' | 'masteries' | 'tools' | 'languages' | 'added';
 
 // ---------------------------------------------------------------------------
 // Context for the tab components

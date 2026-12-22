@@ -9,7 +9,7 @@
  * the feat or species), so they form their own groups instead of joining a
  * class.
  */
-import { ABILITIES, type Ability, type FeatureSpell, type FreeCasts } from '../../srd/schema.ts';
+import { ABILITIES, type Ability, type FeatureSpell, type FreeCasts, type RestKind } from '../../srd/schema.ts';
 import { abilityModifier } from './abilities.ts';
 import type { ResolvedBuild, ResolvedClass } from './choices.ts';
 import { refKey, type RulesContent } from './content.ts';
@@ -129,7 +129,7 @@ export function spellGroups(resolved: ResolvedBuild, content: RulesContent, scor
 /** Casts without a spell slot of every feature, feat and species spell */
 export function freeCasts(resolved: ResolvedBuild, content: RulesContent, bonus: number): FreeCast[] {
   const result: FreeCast[] = [];
-  const add = (spell: string | null, free: FreeCasts | undefined) => {
+  const add = (spell: string | null, free: FreeCasts | undefined, recharge: RestKind | undefined) => {
     if (!spell || free === undefined || result.some((cast) => cast.spell === spell)) return;
     if (typeof free === 'object') {
       const value = resolved.counters[free.counter];
@@ -137,19 +137,19 @@ export function freeCasts(resolved: ResolvedBuild, content: RulesContent, bonus:
       return;
     }
     const max = free === 'proficiency' ? bonus : free;
-    if (max > 0) result.push({ spell, key: `free-${refKey(spell)}`, max, counter: false });
+    if (max > 0) result.push({ spell, key: `free-${refKey(spell)}`, max, counter: false, ...(recharge === 'short' ? { recharge } : {}) });
   };
   for (const { entry, limit } of grantedSpells(resolved)) {
-    if (entry.level <= limit) add(content.resolve('spell', entry.spell), entry.free);
+    if (entry.level <= limit) add(content.resolve('spell', entry.spell), entry.free, entry.recharge);
   }
   for (const option of resolved.speciesOptions) {
     for (const entry of option.spells ?? []) {
-      if (entry.level <= resolved.build.level) add(content.resolve('spell', entry.spell), entry.free);
+      if (entry.level <= resolved.build.level) add(content.resolve('spell', entry.spell), entry.free, entry.recharge);
     }
   }
   for (const slot of resolved.slots) {
     if (!slot.freeCasts) continue;
-    for (const ref of resolved.picks.get(slot.id) ?? []) add(ref, slot.freeCasts);
+    for (const ref of resolved.picks.get(slot.id) ?? []) add(ref, slot.freeCasts, slot.recharge);
   }
   return result;
 }

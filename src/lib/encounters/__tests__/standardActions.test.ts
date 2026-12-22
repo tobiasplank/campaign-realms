@@ -30,6 +30,8 @@ describe('act events (S2)', () => {
     expect(parsePublicEvent({ t: 'act', pid: 'bram', action: 'help', target: 'b1' })).toEqual({ t: 'act', pid: 'bram', action: 'help', target: 'b1' });
     expect(parsePublicEvent({ t: 'act', pid: 'bram', action: 'hide', cost: 'bonus' })).toEqual({ t: 'act', pid: 'bram', action: 'hide', cost: 'bonus' });
     // Attack and Magic are their own events; only Help names a target; unknown keys and costs fail
+    expect(parsePublicEvent({ t: 'act', pid: 'bram', action: 'dash', cost: 'bonus', paid: { kind: 'use', key: 'x', count: 1 } })).toEqual({ t: 'act', pid: 'bram', action: 'dash', cost: 'bonus', paid: { kind: 'use', key: 'x', count: 1 } });
+    expect(parsePublicEvent({ t: 'act', pid: 'bram', action: 'dash', paid: { kind: 'use', key: 'x', count: 0 } })).toBeNull();
     expect(parsePublicEvent({ t: 'act', pid: 'bram', action: 'attack' })).toBeNull();
     expect(parsePublicEvent({ t: 'act', pid: 'bram', action: 'magic' })).toBeNull();
     expect(parsePublicEvent({ t: 'act', pid: 'bram', action: 'dash', target: 'b1' })).toBeNull();

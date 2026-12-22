@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { deriveCharacterSheet } from '../derive.ts';
 import { makeBuild, ref } from './fixtures.ts';
 import { srd } from './fixtures.ts';
+import { createRulesContent } from '../content.ts';
+import { loadSrdSources } from './fixtures.ts';
+import { parseContentData } from '../../../srd/schema.ts';
+import { emptyPlayState, longRest, playLimits, setSpentUses, shortRest } from '../../../play/state.ts';
 
 const spell = (slug: string) => ref('spell', slug);
 const base = { method: 'standard-array' as const, base: { str: 8, dex: 14, con: 13, int: 12, wis: 15, cha: 10 } };
@@ -109,3 +113,36 @@ describe('feat and species spells', () => {
     expect(tiefling.spellGroups[0].cantrips).toEqual([spell('fire-bolt'), spell('thaumaturgy')]);
   });
 });
+
+describe('free casts that come back after a Short Rest (plan 20261222_plan_assistant_gaps.md, step 4)', () => {
+  const reedfolk = {
+    creatureType: 'humanoid', sizes: ['medium'], height: { en: '5 feet' }, speed: 30,
+    traits: [{ key: 'ford', level: 1, name: { en: 'Ford' }, description: { en: 'x' }, grants: [{ type: 'cast-spells', spells: [{ level: 1, spell: 'fog-cloud', free: 1 }] }] }],
+    options: { ford: [{ key: 'spring', name: { en: 'Spring' }, spells: [{ level: 1, spell: 'misty-step', free: 1, recharge: 'short' }] }, { key: 'marsh', name: { en: 'Marsh' } }] },
+    spellcastingAbilities: ['int', 'wis'],
+  };
+  const parse = (data: unknown) => parseContentData('species', data);
+
+  it('keeps the recharge strict', () => {
+    expect(parse(reedfolk)).not.toBeNull();
+    const withSpell = (entry: object) => parse({ ...reedfolk, options: { ford: [{ ...reedfolk.options.ford[0], spells: [{ level: 1, spell: 'misty-step', ...entry }] }, reedfolk.options.ford[1]] } });
+    expect(withSpell({ free: 1, recharge: 'long' })).not.toBeNull();
+    expect(withSpell({ free: 1, recharge: 'dawn' })).toBeNull();
+    expect(withSpell({ recharge: 'short' })).toBeNull();
+    expect(withSpell({ free: { counter: 'rage' }, recharge: 'short' })).toBeNull();
+  });
+
+  it('gives only these casts back after a Short Rest', () => {
+    const data = parse(reedfolk);
+    if (!data) throw new Error('Test species does not parse');
+    const id = '00000000-0000-7000-8000-000000000904';
+    const content = createRulesContent([...loadSrdSources(), { kind: 'species', ref: `campaign:${id}@1`, name: { en: 'Reedfolk' }, description: { en: '' }, data }]);
+    const sheet = deriveCharacterSheet(makeBuild({ level: 1, class: ref('class', 'fighter'), species: `campaign:${id}@1`, abilities: base, choices: { 'species.option.ford': ['spring'], 'species.spellcasting-ability': ['wis'] } }), content);
+    const limits = playLimits(sheet, content);
+    expect(limits.uses.filter((use) => use.key.startsWith('free-')).map((use) => [use.key, use.max, use.recharge])).toEqual([['free-fog-cloud', 1, 'long'], ['free-misty-step', 1, 'short']]);
+    const spent = setSpentUses(setSpentUses(emptyPlayState(), limits, 'free-fog-cloud', 1), limits, 'free-misty-step', 1);
+    expect(shortRest(spent, limits).spentUses).toEqual({ 'free-fog-cloud': 1 });
+    expect(longRest(spent, limits).spentUses).toEqual({});
+  });
+});
+

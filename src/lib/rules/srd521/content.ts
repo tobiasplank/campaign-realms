@@ -14,6 +14,7 @@
  */
 import { isSlug, parseContentRef, srdRef, type ContentKind, type LocalizedText } from '../../srd/content.ts';
 import { validateContentData } from '../../srd/schema.ts';
+import { mapTraining } from './references.ts';
 import type { CharacterBuild, ContentEntry } from './types.ts';
 import type { AiStage } from '../../campaignContent/aiMark.ts';
 
@@ -161,5 +162,7 @@ export function withCurrentRefs(build: CharacterBuild, content: RulesContent): C
     if (next !== ref) changed = true;
     return next;
   });
-  return changed ? { ...build, ...top, ...(multiclass ? { multiclass } : {}), ...(levelOrder ? { levelOrder } : {}), choices, purchases } : build;
+  const training = build.training && mapTraining(build.training, content.current);
+  if (JSON.stringify(training) !== JSON.stringify(build.training)) changed = true;
+  return changed ? { ...build, ...(training ? { training } : {}), ...top, ...(multiclass ? { multiclass } : {}), ...(levelOrder ? { levelOrder } : {}), choices, purchases } : build;
 }

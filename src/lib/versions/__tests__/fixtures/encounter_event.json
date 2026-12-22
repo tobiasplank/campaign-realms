@@ -337,5 +337,6 @@
   {"name": "chaseround, hidden", "value": {"v": 1, "event": {"t": "chaseround", "round": 2, "lead": 4, "hidden": true}}},
   {"name": "chaseoff", "value": {"v": 1, "event": {"t": "chaseoff"}}},
   {"name": "end, first shape", "value": {"v": 1, "event": {"t": "end"}}},
-  {"name": "end", "value": {"v": 1, "event": {"t": "end", "result": "victory", "xp": 450}}}
+  {"name": "end", "value": {"v": 1, "event": {"t": "end", "result": "victory", "xp": 450}}},
+  {"name": "act that spends a use", "value": {"v": 1, "event": {"t": "act", "pid": "b1", "action": "dash", "cost": "bonus", "paid": {"kind": "use", "key": "grant:orc.adrenaline-rush", "count": 1}}}}
 ]

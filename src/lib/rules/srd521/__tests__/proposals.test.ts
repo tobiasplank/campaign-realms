@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acceptedCompanions, acceptedStory, applyAccepted, applyChange, changesBuild, parseDmProposal, parsePlayerAnswers, PROPOSAL_VERSION, type DmProposal } from '../proposals.ts';
+import { acceptedCompanions, acceptedProfile, acceptedStory, applyAccepted, applyChange, changesBuild, parseDmProposal, parsePlayerAnswers, patchProfile, PROPOSAL_VERSION, type DmProposal } from '../proposals.ts';
 import { fighterBuild, ref } from './fixtures.ts';
 
 const proposal: DmProposal = {
@@ -125,5 +125,47 @@ describe('whole sheet changes (assistant)', () => {
     expect(applyChange(build, story)).toBe(build);
     expect(changesBuild(story)).toBe(false);
     expect(acceptedStory({ version: PROPOSAL_VERSION, message: '', items }, new Set(['s1']))).toEqual({ ideals: 'New' });
+  });
+});
+
+describe('alignment, facts and proficiencies (plan 20261222_plan_assistant_gaps.md, step 2)', () => {
+  const sword = ref('item', 'longsword');
+  const parsed = (change: unknown) => parseDmProposal({ ...proposal, items: [{ id: 'x1', label: '', change, comment: '' }] })?.items[0].change ?? null;
+
+  it('parses strictly', () => {
+    for (const change of [
+      { kind: 'alignment', to: 'lawful-good' },
+      { kind: 'profile', profile: { age: '120', faith: '', lifestyle: 'modest' } },
+      { kind: 'profile', profile: { lifestyle: '' } },
+      { kind: 'training', training: { weapons: [sword], tools: [] } },
+    ]) expect(parsed(change)).toEqual(change);
+    for (const change of [
+      { kind: 'alignment', to: 'none' },
+      { kind: 'alignment', to: 'lawful-good', from: 'neutral' },
+      { kind: 'profile', profile: {} },
+      { kind: 'profile', profile: { age: 120 } },
+      { kind: 'profile', profile: { shoe: '43' } },
+      { kind: 'profile', profile: { age: 'x'.repeat(5000) } },
+      { kind: 'profile', profile: { lifestyle: 'royal' } },
+      { kind: 'training', training: {} },
+      { kind: 'training', training: { skills: ['whistling'] } },
+      { kind: 'training', training: { weapons: [sword, sword] } },
+      { kind: 'training', training: { languages: [sword] } },
+    ]) expect(parsed(change)).toBeNull();
+  });
+
+  it('replaces only the named lists and drops empty ones', () => {
+    const build = { ...fighterBuild(), training: { weapons: [sword], languages: [ref('language', 'draconic')] } };
+    expect(applyChange(build, { kind: 'training', training: { weapons: [] } }).training).toEqual({ languages: [ref('language', 'draconic')] });
+    expect('training' in applyChange(build, { kind: 'training', training: { weapons: [], languages: [] } })).toBe(false);
+    expect(applyChange(build, { kind: 'alignment', to: 'neutral' }).alignment).toBe('neutral');
+  });
+
+  it('collects accepted facts without touching the build', () => {
+    const facts: DmProposal = { ...proposal, items: [{ id: 'p1', label: '', change: { kind: 'profile', profile: { age: '120', faith: '' } }, comment: '' }, { id: 'p2', label: '', change: { kind: 'profile', profile: { age: '121' } }, comment: '' }] };
+    expect(acceptedProfile(facts, new Set(['p1']))).toEqual({ age: '120', faith: '' });
+    expect(acceptedProfile(facts, new Set(['p1', 'p2']))).toEqual({ age: '121', faith: '' });
+    expect(changesBuild(facts.items[0].change)).toBe(false);
+    expect(patchProfile({ faith: 'The Lantern', eyes: 'green', lifestyle: 'poor' }, { age: '120', faith: '', lifestyle: '' })).toEqual({ eyes: 'green', age: '120' });
   });
 });

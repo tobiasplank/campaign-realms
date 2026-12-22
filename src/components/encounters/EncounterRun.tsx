@@ -195,6 +195,8 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
       if (act.kind === 'attack') {
         const derived = pcSheets.get(characterId)!;
         setReactionPreset({ key, actor: item.pid, attack: sheetWeaponName(act.ref, derived.content, lang, dictionary.characters.play.unarmedStrike) });
+      } else if (act.kind === 'feature') {
+        setReactionPreset({ key, actor: item.pid, feature: act.ref });
       } else {
         const spell = pcSpells.get(characterId)?.find((entry) => entry.entry.ref === act.ref);
         if (spell) setReactionPreset({ key, actor: item.pid, spell: spell.name });

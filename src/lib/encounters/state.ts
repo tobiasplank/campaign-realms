@@ -500,7 +500,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
       const used = spend(event.pid, event.cost);
       const last = state.actionMarks.findLast((mark) => mark.pid === event.pid);
       if (event.t === 'attack' && event.more && last && !last.withdrawn) last.events.push(entry.seq);
-      else if (used) state.actionMarks.push({ seq: entry.seq, events: [entry.seq], pid: event.pid, byDm: isDm, cost: used, ...(event.t !== 'act' && event.paid ? { paid: event.paid } : {}) });
+      else if (used) state.actionMarks.push({ seq: entry.seq, events: [entry.seq], pid: event.pid, byDm: isDm, cost: used, ...(event.paid ? { paid: event.paid } : {}) });
     }
     switch (event.t) {
       case 'start':

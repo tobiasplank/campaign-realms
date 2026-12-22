@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deadReferences, HOMEBREW_KINDS, homebrewPayload, parseHomebrewArgs, schemaKind } from '../tools/homebrew';
+import { changedPayload, changeLines, deadReferences, HOMEBREW_KINDS, homebrewPayload, parseHomebrewArgs, parseHomebrewChange, schemaKind } from '../tools/homebrew';
 import { FORMAT_EXAMPLES, formatText, referencesOf } from '../homebrewFormat';
 import { srd } from '../../../src/lib/rules/srd521/__tests__/fixtures';
 import { InputError } from '../input';
@@ -11,10 +11,10 @@ const LONGSWORD = { cost: 1500, weight: 3, groups: ['martial-weapon'], weapon: {
 
 describe('homebrew drafts (plan MCP server, drafts only DM roles see)', () => {
   it('reads the arguments and needs data or a template', () => {
-    expect(parseHomebrewArgs({ kind: 'item', name: ' Ashwood Blade ', template: 'Longsword', data: { cost: 5000 }, basis: 'own' })).toEqual({ kind: 'item', language: 'en', name: 'Ashwood Blade', description: '', template: 'longsword', data: { cost: 5000 }, basis: 'own', source: { kind: 'own', text: '' } });
+    expect(parseHomebrewArgs({ kind: 'item', name: ' Ashwood Blade ', template: 'Longsword', data: { cost: 5000 }, basis: 'own' })).toEqual({ kind: 'item', language: 'en', name: 'Ashwood Blade', description: '', template: 'longsword', data: { cost: 5000 }, addFeatures: [], basis: 'own', source: { kind: 'own', text: '' } });
     expect(parseHomebrewArgs({ kind: 'spell', name: 'x', data: { level: 1 }, basis: 'own', language: 'de', ai: 'translated' })).toMatchObject({ language: 'de', ai: 'translated' });
     expect(() => parseHomebrewArgs({ kind: 'item', name: 'x', basis: 'own' })).toThrow(InputError);
-    expect(() => parseHomebrewArgs({ kind: 'class', name: 'x', basis: 'own', data: { a: 1 } })).toThrow(InputError);
+    expect(() => parseHomebrewArgs({ kind: 'ruleset', name: 'x', basis: 'own', data: { a: 1 } })).toThrow(InputError);
     expect(() => parseHomebrewArgs({ kind: 'item', name: 'x', template: 'long sword', basis: 'own' })).toThrow(InputError);
     expect(() => parseHomebrewArgs({ kind: 'item', name: 'x', data: [], basis: 'own' })).toThrow(InputError);
     expect(() => parseHomebrewArgs({ kind: 'item', name: 'x', data: { notes: 'y'.repeat(41_000) }, basis: 'own' })).toThrow(InputError);
@@ -78,6 +78,41 @@ describe('content from material the user provides (plan 20261222, steps 3 and 4)
   });
 });
 
+describe('classes and subclasses (plan 20261222_plan_assistant_gaps.md, section 4)', () => {
+  const fighter = srd.get('class', 'srd:class:fighter')!.data;
+  const step = { key: 'ember-step', level: 3, name: { en: 'Ember Step' }, description: { en: '' }, grants: [{ type: 'action', name: { en: 'Ember Step' }, cost: 'bonus', does: 'self' }] };
+  const levelsWith = (data: unknown, key: string) => (data as { levels: { level: number; features: string[] }[] }).levels.filter((row) => row.features.includes(key)).map((row) => row.level);
+
+  it('drafts a class from an SRD class and enters single features in the class table', () => {
+    const args = parseHomebrewArgs({ kind: 'class', name: 'Emberguard', template: 'fighter', addFeatures: [step], data: { hitDie: 8 }, basis: 'own' });
+    const { data } = homebrewPayload(args, fighter, LINEAGE, 'generated');
+    expect(data).toMatchObject({ hitDie: 8 });
+    expect(levelsWith(data, 'ember-step')).toEqual([3]);
+    // Features gained several times keep their rows
+    expect(levelsWith(data, 'ability-score-improvement')).toEqual(levelsWith(fighter, 'ability-score-improvement'));
+  });
+
+  it('moves a changed feature to its new level and replaces it by its key', () => {
+    const stored = homebrewPayload(parseHomebrewArgs({ kind: 'class', name: 'Emberguard', template: 'fighter', addFeatures: [step], basis: 'own' }), fighter, LINEAGE, 'generated');
+    const next = changedPayload('class', stored, parseHomebrewChange({ addFeatures: [{ ...step, level: 5 }] }));
+    expect(levelsWith(next.data, 'ember-step')).toEqual([5]);
+    expect((next.data.features as { key: string }[]).filter((feature) => feature.key === 'ember-step')).toHaveLength(1);
+  });
+
+  it('drafts a subclass and finds the class it names', () => {
+    const args = parseHomebrewArgs({ kind: 'subclass', name: 'Way of Embers', data: { class: 'monk', features: [step] }, basis: 'own' });
+    expect(homebrewPayload(args, null, LINEAGE, 'generated').data).toMatchObject({ class: 'monk' });
+    expect(referencesOf({ class: 'monk' })).toEqual([{ kind: 'class', ref: 'monk' }]);
+    expect(deadReferences({ class: 'embermonk' }, srd, { entries: [] })).toEqual(['class "embermonk"']);
+  });
+
+  it('refuses single features where the kind has none', () => {
+    expect(() => homebrewPayload(parseHomebrewArgs({ kind: 'item', name: 'x', template: 'longsword', addFeatures: [step], basis: 'own' }), LONGSWORD, LINEAGE, 'generated')).toThrow(/addFeatures/);
+    expect(() => parseHomebrewChange({ addFeatures: [step, step] })).toThrow(/twice/);
+    expect(() => parseHomebrewChange({ addFeatures: [{ name: 'x' }] })).toThrow(InputError);
+  });
+});
+
 describe('the AI mark of content entries', () => {
   const entry = { v: 1, lineageId: LINEAGE, name: { en: 'Ashwood Blade' }, description: { en: '' }, data: LONGSWORD };
 
@@ -87,5 +122,50 @@ describe('the AI mark of content entries', () => {
     expect(parseContentPayload('item', { ...entry, ai: 'assisted' })).toEqual({ ok: true, value: { kind: 'item', payload: { ...entry, ai: 'assisted' } } });
     expect(parseContentPayload('item', { ...entry, ai: 'mostly' }).ok).toBe(false);
     expect(parseContentPayload('item', { ...entry, ai: false }).ok).toBe(false);
+  });
+});
+
+describe('changing an entry (plan 20261222_plan_assistant_gaps.md, step 3)', () => {
+  const stored = homebrewPayload(parseHomebrewArgs({ kind: 'species', name: 'Reedfolk', description: 'River people.', data: FORMAT_EXAMPLES.species, basis: 'own' }), null, LINEAGE, 'generated');
+  const change = (input: object) => changedPayload('species', stored, parseHomebrewChange({ ...input }));
+
+  it('reads strictly', () => {
+    expect(() => parseHomebrewChange({})).toThrow(/what changes/);
+    expect(() => parseHomebrewChange({ source: 'A book' })).toThrow(/basis/);
+    expect(() => parseHomebrewChange({ basis: 'material' })).toThrow(/source/);
+    expect(() => parseHomebrewChange({ addOptions: { current: {} } })).toThrow(/list of options/);
+    expect(() => parseHomebrewChange({ addOptions: { current: [{ key: 'x' }] }, data: { options: {} } })).toThrow(/either/);
+  });
+
+  it('replaces only what is named and shows old and new values', () => {
+    const next = change({ description: 'People of the reeds.', data: { speed: 35, darkvision: null } });
+    expect(next).toMatchObject({ lineageId: LINEAGE, name: { en: 'Reedfolk' }, description: { en: 'People of the reeds.' }, ai: 'generated', source: { kind: 'own', text: '' } });
+    expect(next.data.speed).toBe(35);
+    expect(next.data.darkvision).toBeUndefined();
+    expect(next.data.traits).toEqual(stored.data.traits);
+    expect(changeLines(stored, next)).toEqual(['- description (en)', '  before: River people.', '  after: People of the reeds.', '- data.speed', '  before: 30', '  after: 35', '- data.darkvision', '  before: 60', '  after: (none)']);
+    expect(changeLines(stored, change({ data: { speed: 30 } }))).toEqual([]);
+    expect(change({ basis: 'material', source: 'Table notes, p. 3' }).source).toEqual({ kind: 'book', text: 'Table notes, p. 3' });
+    expect(changedPayload('species', { ...stored, ai: undefined }, parseHomebrewChange({ data: { speed: 35 } })).ai).toBe('assisted');
+  });
+
+  it('adds a lineage without repeating the others', () => {
+    const rapids = { key: 'rapids', name: { en: 'Rapids' }, spells: [{ level: 1, spell: 'misty-step', free: 1, recharge: 'short' }] };
+    const options = change({ addOptions: { current: [rapids] } }).data.options as Record<string, { key: string }[]>;
+    expect(options.current.map((option) => option.key)).toEqual(['spring', 'delta', 'rapids']);
+    // Only the new one shows, not the whole list twice
+    expect(changeLines(stored, change({ addOptions: { current: [rapids] } }))).toEqual(['- data.options.current.rapids', '  before: (none)', `  after: ${JSON.stringify(rapids)}`]);
+    const replaced = change({ addOptions: { current: [{ ...rapids, key: 'delta' }] } }).data.options as Record<string, { key: string }[]>;
+    expect(replaced.current.map((option) => option.key)).toEqual(['spring', 'delta']);
+    expect(() => change({ addOptions: { lineage: [rapids] } })).toThrow(/It has: ability-scores, current/);
+    expect(() => change({ addOptions: { current: [{ ...rapids, spells: [{ level: 1, spell: 'misty-step', recharge: 'short' }] }] } })).toThrow(/Nothing was written/);
+    expect(() => changedPayload('feat', stored, parseHomebrewChange({ addOptions: { current: [rapids] } }))).toThrow(/only for species/);
+  });
+
+  it('asks for the language when an entry has texts in several', () => {
+    const both = { ...stored, name: { en: 'Reedfolk', de: 'Schilfvolk' } };
+    expect(() => changedPayload('species', both, parseHomebrewChange({ name: 'x' }))).toThrow(/language/);
+    const words = { ...stored, name: { en: 'Knot Speech', de: 'Knotenschrift' }, description: { en: 'Old.', de: 'Alt.' }, data: { rarity: 'rare' } };
+    expect(changedPayload('language', words, parseHomebrewChange({ name: 'Knotensprache', language: 'de' })).name).toEqual({ en: 'Knot Speech', de: 'Knotensprache' });
   });
 });

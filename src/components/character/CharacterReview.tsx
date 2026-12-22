@@ -27,7 +27,7 @@ import type { CharacterPlayState } from '../../lib/play/state';
 import { CharacterHeader, OwnerActions } from './CharacterHeader';
 import { ApprovalLine, NoApprovalNeeded } from './CampaignSharing';
 import { PortraitImage } from './wizard/StepDetails';
-import { createRulesLabels, type RulesLabels } from './labels';
+import { createRulesLabels, trainingKindLabel, trainingLabel, type RulesLabels } from './labels';
 import { getTranslations, type Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
@@ -171,6 +171,11 @@ function ChangeList({
           fields.alignment,
           pair(change.before ? dictionary.rules.alignments[change.before] : t.none, change.after ? dictionary.rules.alignments[change.after] : t.none),
         ];
+      case 'training': {
+        const show = (refs: string[]) => refs.map((ref) => trainingLabel(change.kind, ref, labels, dictionary)).join(', ');
+        const parts = [...(change.added.length ? [formatMessage(t.added, { values: show(change.added) })] : []), ...(change.removed.length ? [formatMessage(t.removed, { values: show(change.removed) })] : [])];
+        return [`${dictionary.proposals.trainingTitle}: ${trainingKindLabel(change.kind, dictionary)}`, { text: parts.join('; ') }];
+      }
       case 'purchase':
         return [formatMessage(fields.purchase, { item: labels.entry('item', change.item) }), pair(change.before, change.after)];
       case 'notes':

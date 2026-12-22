@@ -126,7 +126,7 @@ export async function handle(server: ServerDefinition, request: Request): Promis
       });
     case 'tools/call': {
       const tool = server.tools().find((item) => item.name === params.name);
-      if (!tool) return fail(id, ERRORS.invalidParams, 'Unknown tool');
+      if (!tool) return fail(id, ERRORS.invalidParams, `Unknown tool. This server has: ${server.tools().map((item) => item.name).join(', ')}. What none of them does stays in the app.`);
       const input = params.arguments === undefined ? {} : params.arguments;
       if (!isObject(input)) return fail(id, ERRORS.invalidParams, 'Arguments must be an object');
       try {

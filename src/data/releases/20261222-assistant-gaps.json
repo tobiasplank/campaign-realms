@@ -1,0 +1,35 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "character-sheet",
+  "title": {
+    "en": "See how often you can still use a feature",
+    "de": "Sieh, wie oft du eine Fähigkeit noch einsetzen kannst"
+  },
+  "points": [
+    {
+      "en": "The sheet counts limited features such as Lay On Hands, Bardic Inspiration or a Breath Weapon and shows which rest brings them back",
+      "de": "Der Bogen zählt begrenzte Fähigkeiten wie Handauflegen, Bardische Inspiration oder die Odemwaffe und zeigt, welche Rast sie zurückbringt"
+    },
+    {
+      "en": "Dungeon Masters give their own species, feats and classes actions that you use on the sheet and in a fight",
+      "de": "DMs geben eigenen Völkern, Talenten und Klassen Aktionen, die du auf dem Bogen und im Kampf einsetzt"
+    },
+    {
+      "en": "Dungeon Masters let the assistant add sessions you played before, extend quests and change homebrew",
+      "de": "DMs lassen den Assistenten frühere Sessions nachtragen, Quests ergänzen und Homebrew ändern"
+    },
+    {
+      "en": "Download the assistant once more so that it can do all this",
+      "de": "Lade den Assistenten einmal neu herunter, damit er das alles kann"
+    }
+  ],
+  "image": {
+    "en": "/releases/20261222-assistant-gaps/uses-en.webp",
+    "de": "/releases/20261222-assistant-gaps/uses-de.webp"
+  },
+  "alt": {
+    "en": "Character sheet with the limited uses of Lay On Hands, Shield of Faith and Breath Weapon as rings",
+    "de": "Charakterbogen mit den begrenzten Nutzungen von Handauflegen, Schild des Glaubens und Odemwaffe als Ringe"
+  }
+}

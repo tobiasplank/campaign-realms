@@ -43,6 +43,7 @@ import {
   ClassProgressionFields,
   ClassSpellcastingFields,
   FeatFields,
+  counterChoices,
   FeatureListFields,
   LanguageFields,
   featureGrantProblem,
@@ -809,8 +810,8 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
       step(
         'features',
         t.steps.features,
-        <FeatureListFields features={data.class.features} onChange={(features) => setClass({ features })} levelMode={{ type: 'multi' }} dictionary={dictionary} />,
-        (draft) => featureProblem(draft.class.features, dictionary),
+        <FeatureListFields features={data.class.features} onChange={(features) => setClass({ features })} levelMode={{ type: 'multi' }} grantLang={lang} counters={counterChoices(data.class.kept.counters, lang)} dictionary={dictionary} />,
+        (draft) => featureProblem(draft.class.features, dictionary) ?? featureGrantProblem(draft.class.features, lang, dictionary),
       ),
     );
   }
@@ -829,9 +830,11 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
           features={data.subclass.features}
           onChange={(features) => setSubclass({ features })}
           levelMode={subclassLevels ? { type: 'select', levels: subclassLevels } : { type: 'single' }}
+          grantLang={lang}
+          counters={counterChoices(subclassClass?.counters ?? [], lang)}
           dictionary={dictionary}
         />,
-        (draft) => featureProblem(draft.subclass.features, dictionary, subclassLevels ?? undefined),
+        (draft) => featureProblem(draft.subclass.features, dictionary, subclassLevels ?? undefined) ?? featureGrantProblem(draft.subclass.features, lang, dictionary),
       ),
     );
   }

@@ -5,7 +5,7 @@
  */
 import { finalAbilityScores, abilityModifier, resolvedAbilityScores } from './abilities.ts';
 import { armorClass } from './armorClass.ts';
-import { resolveBuild, type ResolvedBuild } from './choices.ts';
+import { extraTraining, resolveBuild, type ResolvedBuild } from './choices.ts';
 import type { RulesContent } from './content.ts';
 import { startingEquipment } from './equipment.ts';
 import { hitDicePool, maxHitPoints } from './hitPoints.ts';
@@ -17,7 +17,7 @@ import { activeMagicItems, magicBonus } from '../../items/magic.ts';
 
 /** Whether homebrew traits add anything the sheet shows beyond the common fields */
 const hasTraits = (traits: TraitEffects) =>
-  traits.uses.length + traits.rollModes.length + traits.drawbacks.length + traits.useTempHp.length + traits.saveDcs.length + traits.spellSlots.length + traits.extraDamage.length + traits.rerolls.length + Object.keys(traits.senses).length > 0 || traits.restTempHp.short + traits.restTempHp.long > 0;
+  traits.uses.length + traits.rollModes.length + traits.drawbacks.length + traits.useTempHp.length + traits.saveDcs.length + traits.spellSlots.length + traits.extraDamage.length + traits.rerolls.length + traits.actions.length + Object.keys(traits.senses).length > 0 || traits.restTempHp.short + traits.restTempHp.long > 0;
 import type { AbilityScores, CharacterBuild, CharacterSheet, InventoryEntry, SheetConditions, Speeds } from './types.ts';
 
 /** What a campaign adds to a sheet: the carried items and the item conditions in force */
@@ -114,6 +114,7 @@ export function deriveFromResolved(resolved: ResolvedBuild, content: RulesConten
     speeds,
     size,
     darkvision,
+    ...(build.training ? { extraTraining: extraTraining(resolved, content) } : {}),
     proficiencies: {
       armor: [...proficiencies.armor],
       weaponCategories: [...proficiencies.weaponCategories],
@@ -139,6 +140,6 @@ export function deriveFromResolved(resolved: ResolvedBuild, content: RulesConten
     ...(context.worn ? { worn: context.worn } : {}),
     ...(context.attuned ? { attuned: [...context.attuned] } : {}),
     ...(conditions ? { itemConditions: conditions } : {}),
-    ...(hasTraits(traits) ? { traits: { uses: traits.uses, rollModes: traits.rollModes, senses: traits.senses, restTempHp: traits.restTempHp, useTempHp: traits.useTempHp, drawbacks: traits.drawbacks, saveDcs: traits.saveDcs, spellSlots: traits.spellSlots, extraDamage: traits.extraDamage, rerolls: traits.rerolls } } : {}),
+    ...(hasTraits(traits) ? { traits: { uses: traits.uses, rollModes: traits.rollModes, senses: traits.senses, restTempHp: traits.restTempHp, useTempHp: traits.useTempHp, drawbacks: traits.drawbacks, saveDcs: traits.saveDcs, spellSlots: traits.spellSlots, extraDamage: traits.extraDamage, rerolls: traits.rerolls, ...(traits.actions.length > 0 ? { actions: traits.actions } : {}) } } : {}),
   };
 }

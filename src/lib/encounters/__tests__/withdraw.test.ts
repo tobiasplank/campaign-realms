@@ -67,6 +67,13 @@ describe('taking back the own last action (S1)', () => {
     expect(deriveState(list, authority).accepted).not.toContain(seq);
   });
 
+  it('remembers what a standard action of a trait spent, so taking it back returns the use', () => {
+    const list = fight();
+    const paid = { kind: 'use' as const, key: 'grant:orc.adrenaline-rush', count: 1 };
+    list.push(ev({ t: 'act', pid: 'bram', action: 'dash', cost: 'bonus', paid }, PLAYER));
+    expect(lastAction(deriveState(list, authority), own)?.paid).toEqual(paid);
+  });
+
   it('takes back only the last action, one after the other', () => {
     const list = fight();
     const first = fireBolt(list, 2);

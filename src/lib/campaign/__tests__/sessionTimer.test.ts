@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { endFromClock, endFromTimer, extendedEnd, remainingParts, timerState, validPlannedEnd } from '../sessionTimer';
+import { endFromClock, endFromTimer, extendedEnd, remainingParts, timerState, validPlannedEnd, isDayOnly, isPastSession } from '../sessionTimer';
 
 const START = '2026-12-12T18:00:00.000Z';
 const at = (iso: string) => Date.parse(iso);
@@ -53,5 +53,22 @@ describe('session timer', () => {
     expect(validPlannedEnd('2026-12-12T18:30:00.000Z', at(START), now)).toBeNull();
     expect(validPlannedEnd('2026-12-13T19:00:00.000Z', at(START), now)).toBeNull();
     expect(validPlannedEnd('soon', at(START), now)).toBeNull();
+  });
+});
+
+describe('sessions of the past', () => {
+  const now = Date.parse('2026-12-22T20:00:00.000Z');
+  it('must be over and at most a day long', () => {
+    expect(isPastSession('2026-11-12T18:00:00.000Z', '2026-11-12T22:00:00.000Z', now)).toBe(true);
+    expect(isPastSession('2026-11-12T12:00:00.000Z', '2026-11-12T12:00:00.000Z', now)).toBe(true);
+    expect(isPastSession('2026-12-22T18:00:00.000Z', '2026-12-22T21:00:00.000Z', now)).toBe(false);
+    expect(isPastSession('2026-11-12T18:00:00.000Z', '2026-11-12T17:00:00.000Z', now)).toBe(false);
+    expect(isPastSession('2026-11-12T18:00:00.000Z', '2026-11-13T18:00:01.000Z', now)).toBe(false);
+    expect(isPastSession('2026-11-12', '2026-11-12', now)).toBe(false);
+    expect(isPastSession(1, 2, now)).toBe(false);
+  });
+  it('knows sessions with only a day', () => {
+    expect(isDayOnly({ startedAt: '2026-11-12T12:00:00+00:00', endedAt: '2026-11-12T12:00:00.000Z' })).toBe(true);
+    expect(isDayOnly({ startedAt: '2026-11-12T12:00:00.000Z', endedAt: null })).toBe(false);
   });
 });

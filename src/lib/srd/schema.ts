@@ -26,6 +26,7 @@ import {
   type FeatCategory,
   type LocalizedText,
 } from './content.ts';
+import { ACT_ACTIONS, ACT_TARGETED, type ActAction } from '../play/standardActions.ts';
 import { hasOnly, isObject } from '../validate.ts';
 
 // ---------------------------------------------------------------------------
@@ -317,9 +318,57 @@ export const REROLL_WHOSE = ['own', 'against'] as const;
 /** Which result stands: the new one, the better one, or the roller's choice */
 export const REROLL_KEEPS = ['new', 'better', 'choose'] as const;
 
+/** What an action of a feature costs in a turn */
+export const GRANT_ACTION_COSTS = ['action', 'bonus', 'reaction'] as const;
+/**
+ * What an action of a feature does: something for the user alone (`self`) or
+ * for a creature the user picks (`target`), healing of the user or of a
+ * creature, healing out of a pool (the uses are its points), damage without a
+ * roll, a saving throw of the targets, an attack roll, or standard actions
+ * taken at this cost (`acts`)
+ */
+export const GRANT_ACTION_KINDS = ['self', 'target', 'heal-self', 'heal', 'heal-pool', 'damage', 'save', 'attack', 'acts'] as const;
+export type GrantActionKind = (typeof GRANT_ACTION_KINDS)[number];
+/** Standard actions a feature may offer; Help picks a creature of its own */
+export const GRANT_ACTS = ACT_ACTIONS.filter((action) => !ACT_TARGETED.includes(action));
+/** Kinds that roll dice or give a number */
+export const GRANT_ACTION_ROLLS: readonly GrantActionKind[] = ['heal-self', 'heal', 'damage', 'save', 'attack'];
+
+/**
+ * An action a feature, trait or feat gives (plan 20261222_plan_assistant_gaps.md,
+ * section 4): used from the sheet and in the fight whatever it comes from.
+ * It spends `spend` (default 1) of a `uses` grant of the same list (`use`,
+ * its key) or of a class counter (`counter`), or nothing. The number is
+ * `dice` (more from the levels in `higher` on) plus `bonus`, whose ability
+ * modifiers count as they are unless `minimum` is set.
+ */
+export interface ActionGrant {
+  type: 'action';
+  name: LocalizedText;
+  cost: (typeof GRANT_ACTION_COSTS)[number];
+  does: GrantActionKind;
+  use?: string;
+  counter?: string;
+  spend?: number;
+  dice?: string;
+  higher?: readonly { level: number; dice: string }[];
+  bonus?: Amount;
+  damageType?: DamageType;
+  /** The targets save with `ability` against 8 + Proficiency Bonus + the modifier of `dc` */
+  save?: { ability: Ability; dc: Ability; half: boolean };
+  /** Condition on a failed save */
+  condition?: ActionCondition;
+  /** Attack roll: Proficiency Bonus + the ability's modifier */
+  attack?: { ability: Ability; ranged?: boolean };
+  acts?: readonly ActAction[];
+}
+/** Exhaustion has levels, so no action gives it as a condition */
+export type ActionCondition = Exclude<Condition, 'exhaustion'>;
+export const ACTION_CONDITIONS = CONDITIONS.filter((condition): condition is ActionCondition => condition !== 'exhaustion');
+
 /**
  * Grants without a choice; `at` limits them to character levels (homebrew
- * feats that give something from a level on). SRD content never sets it.
+ * feats that give something from a level on, SRD uses that change with the level).
  */
 type FixedGrant = (
   | {
@@ -412,6 +461,7 @@ type FixedGrant = (
    * replace the increases of the background (`startingIncreases` in abilities.ts).
    */
   | { type: 'ability-bonus'; abilities: Readonly<Partial<Record<Ability, number>>>; maximum?: number }
+  | ActionGrant
 ) & { at?: LevelScope };
 
 /**
@@ -436,6 +486,8 @@ export interface ChoiceGrant {
   spellLevel?: number;
   /** Spell choices: the picked spells are always prepared and cast this often per Long Rest without a spell slot (Magic Initiate) */
   freeCasts?: number;
+  /** The rest that gives `freeCasts` back; a Long Rest when missing */
+  recharge?: RestKind;
   /** weapon-mastery: only melee weapons, only proficient weapons */
   weaponRange?: 'melee' | 'ranged';
   proficientOnly?: boolean;
@@ -446,7 +498,7 @@ export interface ChoiceGrant {
 }
 
 /**
- * Casts without a spell slot per Long Rest: a number, the Proficiency Bonus,
+ * Casts without a spell slot per rest (`recharge`, a Long Rest when missing): a number, the Proficiency Bonus,
  * or the uses of a class counter (Favored Enemy, Wild Shape)
  */
 export type FreeCasts = number | 'proficiency' | { counter: string };
@@ -456,6 +508,8 @@ export interface FeatureSpell {
   level: number;
   spell: string;
   free?: FreeCasts;
+  /** The rest that gives `free` back; a counter keeps its own */
+  recharge?: RestKind;
   /** A cantrip the character may replace after a Long Rest with another cantrip of this spell list (High Elf) */
   restSwap?: string;
 }
@@ -1177,7 +1231,7 @@ class Checker {
       const gifts = value.filter((g) => isObject(g) && g.type === 'gift').map((g) => (g as Unknown).key);
       if (new Set(gifts).size !== gifts.length) this.fail(path, 'duplicate gift keys');
       value.forEach((g, index) => {
-        if (isObject(g) && (g.type === 'temp-hit-points' || g.type === 'reroll') && g.use !== undefined && !uses.includes(g.use)) this.fail(`${path}[${index}].use`, 'no uses grant with this key');
+        if (isObject(g) && (g.type === 'temp-hit-points' || g.type === 'reroll' || g.type === 'action') && g.use !== undefined && !uses.includes(g.use)) this.fail(`${path}[${index}].use`, 'no uses grant with this key');
       });
     }
   }
@@ -1205,6 +1259,66 @@ class Checker {
     if (value.from !== undefined) this.int(`${path}.from`, value.from, 1, 20);
     if (value.to !== undefined) this.int(`${path}.to`, value.to, 1, 20);
     if (isInt(value.from, 1, 20) && isInt(value.to, 1, 20) && value.from > value.to) this.fail(path, 'from after to');
+  }
+
+  private actionGrant(p: string, g: Unknown) {
+    this.keys(p, g, ['name', 'cost', 'does', 'use', 'counter', 'spend', 'dice', 'higher', 'bonus', 'damageType', 'save', 'condition', 'attack', 'acts']);
+    this.text(`${p}.name`, g.name);
+    this.oneOf(`${p}.cost`, GRANT_ACTION_COSTS, g.cost);
+    this.oneOf(`${p}.does`, GRANT_ACTION_KINDS, g.does);
+    if (g.use !== undefined) this.slug(`${p}.use`, g.use);
+    if (g.counter !== undefined) this.slug(`${p}.counter`, g.counter);
+    if (g.use !== undefined && g.counter !== undefined) this.fail(p, 'spends either use or counter');
+    if (g.spend !== undefined) {
+      this.int(`${p}.spend`, g.spend, 1, 20);
+      if (g.use === undefined && g.counter === undefined) this.fail(`${p}.spend`, 'only together with use or counter');
+    }
+    if (g.does === 'heal-pool' && ((g.use === undefined && g.counter === undefined) || g.spend !== undefined)) this.fail(p, 'a pool needs use or counter and no spend');
+    // Numbers only where the kind has one
+    if (!GRANT_ACTION_ROLLS.some((kind) => kind === g.does)) {
+      for (const key of ['dice', 'higher', 'bonus', 'damageType']) if (g[key] !== undefined) this.fail(`${p}.${key}`, `not for ${String(g.does)}`);
+    } else if (g.does !== 'save' && g.does !== 'attack' && g.dice === undefined && g.bonus === undefined) this.fail(`${p}.dice`, 'needs dice or bonus');
+    if (g.dice !== undefined && !isDamageDice(g.dice)) this.fail(`${p}.dice`, 'not dice');
+    if (g.higher !== undefined) {
+      if (g.dice === undefined) this.fail(`${p}.higher`, 'only together with dice');
+      this.array(`${p}.higher`, g.higher, (hp, entry) =>
+        this.object(hp, entry, (step) => {
+          if (!hasOnly(step, ['level', 'dice'])) this.fail(hp, 'unknown keys');
+          this.int(`${hp}.level`, step.level, 2, 20);
+          if (!isDamageDice(step.dice)) this.fail(`${hp}.dice`, 'not dice');
+        }), { min: 1 });
+    }
+    if (g.bonus !== undefined) this.amount(`${p}.bonus`, g.bonus);
+    if (g.damageType !== undefined) {
+      this.oneOf(`${p}.damageType`, DAMAGE_TYPES, g.damageType);
+      if (g.does === 'heal' || g.does === 'heal-self') this.fail(`${p}.damageType`, 'healing has no damage type');
+    }
+    if ((g.does === 'save') !== (g.save !== undefined)) this.fail(`${p}.save`, g.save === undefined ? 'required for save' : 'only for save');
+    else if (g.save !== undefined) {
+      this.object(`${p}.save`, g.save, (save) => {
+        if (!hasOnly(save, ['ability', 'dc', 'half'])) this.fail(`${p}.save`, 'unknown keys');
+        this.oneOf(`${p}.save.ability`, ABILITIES, save.ability);
+        this.oneOf(`${p}.save.dc`, ABILITIES, save.dc);
+        if (typeof save.half !== 'boolean') this.fail(`${p}.save.half`, 'not a boolean');
+      });
+    }
+    if (g.condition !== undefined) {
+      this.oneOf(`${p}.condition`, ACTION_CONDITIONS, g.condition);
+      if (g.does !== 'save') this.fail(`${p}.condition`, 'only for save');
+    }
+    if ((g.does === 'attack') !== (g.attack !== undefined)) this.fail(`${p}.attack`, g.attack === undefined ? 'required for attack' : 'only for attack');
+    else if (g.attack !== undefined) {
+      this.object(`${p}.attack`, g.attack, (attack) => {
+        if (!hasOnly(attack, ['ability', 'ranged'])) this.fail(`${p}.attack`, 'unknown keys');
+        this.oneOf(`${p}.attack.ability`, ABILITIES, attack.ability);
+        if (attack.ranged !== undefined && typeof attack.ranged !== 'boolean') this.fail(`${p}.attack.ranged`, 'not a boolean');
+      });
+    }
+    if ((g.does === 'acts') !== (g.acts !== undefined)) this.fail(`${p}.acts`, g.acts === undefined ? 'required for acts' : 'only for acts');
+    else if (g.acts !== undefined) {
+      this.listOf(`${p}.acts`, GRANT_ACTS, g.acts, { min: 1 });
+      if (g.cost === 'reaction') this.fail(`${p}.cost`, 'standard actions cost an action or a Bonus Action');
+    }
   }
 
   private grant(p: string, g: Unknown, depth: number) {
@@ -1239,6 +1353,10 @@ class Checker {
         if (g.freeCasts !== undefined) {
           if (g.choose !== 'spell') this.fail(`${p}.freeCasts`, 'only for spell choices');
           else this.int(`${p}.freeCasts`, g.freeCasts, 1, 10);
+        }
+        if (g.recharge !== undefined) {
+          if (g.freeCasts === undefined) this.fail(`${p}.recharge`, 'only together with freeCasts');
+          this.oneOf(`${p}.recharge`, REST_KINDS, g.recharge);
         }
         if (g.choose === 'ability-increase') {
           this.int(`${p}.perAbility`, g.perAbility, 1, 20);
@@ -1356,6 +1474,8 @@ class Checker {
         if (g.xp !== undefined) this.int(`${p}.xp`, g.xp, 1, GIFT_LIMITS.xp);
         return;
       }
+      case 'action':
+        return this.actionGrant(p, g);
       case 'spell-slots':
         this.keys(p, g, ['level', 'count']);
         this.int(`${p}.level`, g.level, 1, 9);
@@ -1415,6 +1535,10 @@ class Checker {
       this.int(`${path}.level`, e.level, 1, 20);
       this.ref(`${path}.spell`, e.spell);
       if (e.free !== undefined) this.freeCasts(`${path}.free`, e.free);
+      if (e.recharge !== undefined) {
+        if (e.free === undefined || isObject(e.free)) this.fail(`${path}.recharge`, 'only together with a number of free casts');
+        this.oneOf(`${path}.recharge`, REST_KINDS, e.recharge);
+      }
       if (e.restSwap !== undefined) this.ref(`${path}.restSwap`, e.restSwap);
     });
   }

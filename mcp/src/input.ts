@@ -9,9 +9,12 @@ import { AI_STAGES, type AiStage } from '../../src/lib/campaignContent/aiMark';
 
 export class InputError extends Error {}
 
-/** Rejects keys the tool doesn't know */
-export function only(input: PlainObject, keys: readonly string[]): void {
-  if (!hasOnly(input, keys)) throw new InputError(`Unknown arguments. Allowed: ${keys.join(', ')}.`);
+/** Rejects keys the tool doesn't know and names them; `hints` says for a key what to do instead */
+export function only(input: PlainObject, keys: readonly string[], hints: Readonly<Record<string, string>> = {}): void {
+  if (hasOnly(input, keys)) return;
+  const unknown = Object.keys(input).filter((key) => !keys.includes(key));
+  const advice = unknown.flatMap((key) => (Object.hasOwn(hints, key) ? [`"${key}": ${hints[key]}`] : []));
+  throw new InputError([`Nothing was done. Unknown: ${unknown.map((key) => `"${key.slice(0, 40)}"`).join(', ')}.`, ...advice, `Allowed: ${keys.join(', ')}.`].join(' '));
 }
 
 export function text(input: PlainObject, key: string, max: number, required = true): string {

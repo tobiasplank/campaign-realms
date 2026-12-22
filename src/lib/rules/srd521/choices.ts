@@ -56,7 +56,7 @@ import {
 } from '../../srd/schema.ts';
 import { refKey, withCurrentRefs, type RulesContent } from './content.ts';
 import { classSlotPrefix, initialClassLevel, multiclassesOf, subclassFeaturePrefix, subclassSlotId } from './multiclass.ts';
-import type { CharacterBuild, ChoiceSlot, ContentEntry, DerivedFeature } from './types.ts';
+import type { CharacterBuild, ChoiceSlot, ContentEntry, DerivedFeature, ExtraTraining } from './types.ts';
 
 /** A fixed grant that applies to the character */
 /** A gift grant of the build with its booking key (`<slot prefix>.<gift key>`, unique per character) */
@@ -136,8 +136,11 @@ export interface ResolvedBuild {
   equipment: { source: 'class' | 'background'; option: EquipmentOption }[];
 }
 
-/** Whether a grant's level scope includes the character level; no scope: always */
+/** Whether a grant's level scope includes the level; no scope: always */
 export const inScope = (at: LevelScope | undefined, level: number): boolean => !at || ((at.from ?? 1) <= level && level <= (at.to ?? 20));
+
+/** Source of the proficiencies a Dungeon Master added; no content has this reference */
+const DM_TRAINING = 'training';
 
 /** Maximum nesting of picked options and feats; the content schema allows depth 3 */
 const MAX_DEPTH = 4;
@@ -232,8 +235,8 @@ class Resolver {
         continue;
       }
       if (grant.type !== 'choice') {
-        // Homebrew grants limited to character levels (plan 20261215_plan_homebrew_mechanics_and_reserve.md, A1)
-        if (!inScope(grant.at, this.build.level)) continue;
+        // Grants limited to levels (plan 20261215_plan_homebrew_mechanics_and_reserve.md, A1): class levels for class features, character levels otherwise
+        if (!inScope(grant.at, ctx.level ?? this.build.level)) continue;
         // Scores typed in as final already hold what the species and the background add
         if (grant.type === 'ability-bonus' && ctx.origin && this.build.abilities?.final) continue;
         this.grants.push({ grant, ref: ctx.ref, ...(ctx.level !== undefined ? { level: ctx.level } : {}) });
@@ -261,6 +264,7 @@ class Resolver {
         if (spellList) slot.spellList = spellList;
         slot.spellLevel = grant.choose === 'cantrip' ? 0 : (grant.spellLevel ?? 1);
         if (grant.freeCasts) slot.freeCasts = grant.freeCasts;
+        if (grant.recharge) slot.recharge = grant.recharge;
       }
       if (grant.choose === 'ability-increase') {
         const perAbility = grant.perAbility ?? 1;
@@ -511,6 +515,10 @@ export function resolveBuild(stored: CharacterBuild, content: RulesContent): Res
 
   const common = content.resolve('language', 'common');
   if (common) resolver.grants.push({ grant: { type: 'proficiency', languages: [common] }, ref: common });
+  // What a Dungeon Master added counts like any other proficiency; single weapons, tools and languages follow in extraTraining
+  const { armor, weaponCategories, skills, saves } = build.training ?? {};
+  if (armor || weaponCategories || skills) resolver.grants.push({ grant: { type: 'proficiency', ...(armor ? { armor } : {}), ...(weaponCategories ? { weapons: weaponCategories } : {}), ...(skills ? { skills } : {}) }, ref: DM_TRAINING });
+  if (saves) resolver.grants.push({ grant: { type: 'save-proficiency', abilities: saves }, ref: DM_TRAINING });
   resolver.slot({ id: 'languages', kind: 'language', count: 2, options: standardLanguageRefs(content), source: 'languages' });
 
   for (const feat of resolver.feats) {
@@ -791,15 +799,34 @@ export function proficientWeaponCategories(resolved: ResolvedBuild): Set<string>
   return categories;
 }
 
+/** Added proficiencies of the build that exist: weapons, tools and languages by their current reference, the others as they are */
+export function extraTraining(resolved: ResolvedBuild, content: RulesContent): Required<ExtraTraining> {
+  const { weapons = [], tools = [], languages = [], weaponCategories = [], armor = [], skills = [], expertise = [], saves = [] } = resolved.build.training ?? {};
+  return {
+    weaponCategories,
+    armor,
+    skills,
+    expertise,
+    saves,
+    weapons: weapons.filter((ref) => content.get('item', ref)?.data.weapon),
+    tools: tools.filter((ref) => content.get('item', ref)?.data.tool),
+    languages: languages.filter((ref) => content.get('language', ref)),
+  };
+}
+
 /** Weapon items the character is proficient with */
 export function proficientWeapons(resolved: ResolvedBuild, content: RulesContent): string[] {
   const categories = proficientWeaponCategories(resolved);
+  const extra = new Set(extraTraining(resolved, content).weapons);
   const withProperty = resolved.classEntry?.data.weapons.martialWithAnyProperty ?? [];
   return content
     .list('item')
     .filter((item) => {
       const weapon = item.data.weapon;
       if (!weapon) return false;
+      // A magic version of an added weapon counts through its base
+      const base = item.data.base ? content.resolve('item', item.data.base) : null;
+      if (extra.has(item.ref) || (base !== null && extra.has(base))) return true;
       if (categories.has(weapon.category)) return true;
       return weapon.category === 'martial' && weapon.properties.some((property) => withProperty.includes(property));
     })

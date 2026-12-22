@@ -12,6 +12,7 @@ import ActionMenu, { type ActionMenuItem } from '../base/ActionMenu';
 import ConfirmButton from '../base/ConfirmButton';
 import { useConfirmation } from '../base/ConfirmBar';
 import { deleteSession } from '../../lib/campaign/sessionsClient';
+import { isDayOnly } from '../../lib/campaign/sessionTimer';
 import { ServerMessageError } from '../../lib/ui/serverMessage';
 import Icon from '../base/Icon';
 import SearchField from '../base/SearchField';
@@ -376,7 +377,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
   const exportJournal = () => {
     const now = new Date();
     // Date and time, so two sessions on one day stay apart
-    const sessionHeading = (startedAt: string) => formatMessage(t.filters.session, { date: dateFormat.format(new Date(startedAt)) });
+    const sessionHeading = (session: { startedAt: string; endedAt: string | null }) => formatMessage(t.filters.session, { date: (isDayOnly(session) ? dayFormat : dateFormat).format(new Date(session.startedAt)) });
     let sections: ExportSection[];
     if (tab === 'private') {
       sections = [
@@ -392,7 +393,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
       ];
     } else {
       const toExport = (entry: OpenJournalEntry): ExportEntry => ({
-        title: entry.payload.type === 'session' ? t.entry.sessionReport : entry.payload.title,
+        title: entry.payload.type === 'session' ? [t.entry.sessionReport, entry.payload.title].filter(Boolean).join(' · ') : entry.payload.title,
         text: plain(entry.payload.text, entry),
         createdAt: entry.record.createdAt,
         meta: [
@@ -409,7 +410,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
       });
       const oldestFirst = [...party.entries].reverse();
       sections = [...sessions].reverse().map((session) => ({
-        heading: sessionHeading(session.startedAt),
+        heading: sessionHeading(session),
         entries: [
           ...oldestFirst.filter((entry) => entry.payload.type === 'session' && entry.payload.sessionId === session.id),
           ...oldestFirst.filter((entry) => entry.payload.type === 'entry' && entry.payload.sessionId === session.id),
@@ -721,8 +722,8 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
                       {sessionMenu(session, report, count)}
                     </header>
                     <p className="flex flex-wrap gap-x-3 gap-y-1 text-2xs text-fg-muted">
-                      <span>{formatMessage(t.sessions.started, { time: dateFormat.format(new Date(session.startedAt)) })}</span>
-                      {session.endedAt && <span>{formatMessage(t.sessions.ended, { time: dateFormat.format(new Date(session.endedAt)) })}</span>}
+                      <span>{isDayOnly(session) ? t.sessions.dayOnly : formatMessage(t.sessions.started, { time: dateFormat.format(new Date(session.startedAt)) })}</span>
+                      {session.endedAt && !isDayOnly(session) && <span>{formatMessage(t.sessions.ended, { time: dateFormat.format(new Date(session.endedAt)) })}</span>}
                       <span>{formatMessage(t.sessions.entries, { count })}</span>
                     </p>
                     {editingReport ? (
@@ -733,6 +734,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
                           <p className="text-2xs font-semibold uppercase tracking-wider text-gold">{t.entry.sessionReport}</p>
                           <AiTag lang={props.lang} marked={report.payload.ai} onRemove={mayEdit(report) ? () => removePartyAi(report) : undefined} />
                         </div>
+                        {report.payload.title && <p className="font-serif text-base font-semibold text-heading">{report.payload.title}</p>}
                         {report.payload.inGameDate && <p className="text-2xs text-fg-muted">{formatMessage(t.entry.inGame, { date: report.payload.inGameDate })}</p>}
                         {report.payload.text && (
                           <VeilProvider value={veilScopeOf(report)}>

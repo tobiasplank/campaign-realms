@@ -8,8 +8,9 @@
  */
 import type { WornArmor } from '../../play/equipment.ts';
 import type { ContentKind, LocalizedText } from '../../srd/content.ts';
-import type { Ability, ChoiceKind, DamageType, ContentDataByKind, RerollRoll, Sense, Size, Skill, SpeedMode } from '../../srd/schema.ts';
-import type { GrantUse, TraitRollMode } from './grantEffects.ts';
+import { ABILITIES, ARMOR_TRAINING, SKILLS, WEAPON_CATEGORIES } from '../../srd/schema.ts';
+import type { Ability, ChoiceKind, DamageType, ContentDataByKind, RerollRoll, RestKind, Sense, Size, Skill, SpeedMode } from '../../srd/schema.ts';
+import type { GrantUse, TraitAction, TraitRollMode } from './grantEffects.ts';
 import type { ConditionStage } from '../../items/conditions.ts';
 import type { AiStage } from '../../campaignContent/aiMark.ts';
 
@@ -46,6 +47,29 @@ export interface MulticlassLevel {
   class: string;
   level: number;
 }
+
+/**
+ * Proficiencies a Dungeon Master added to a character, beyond what class,
+ * species, background and feats give (plan 20261222_plan_assistant_gaps.md,
+ * step 2 and section 4): every kind of proficiency the sheet knows. Single
+ * weapons, tools and languages are references, the others words of the rules
+ * (`TRAINING_WORDS`). The player confirms them as a proposal, and the sheet
+ * marks them. Expertise counts only with proficiency in the skill.
+ */
+export const TRAINING_REF_KINDS = ['weapons', 'tools', 'languages'] as const;
+export const TRAINING_WORDS = {
+  weaponCategories: WEAPON_CATEGORIES,
+  armor: ARMOR_TRAINING,
+  skills: SKILLS,
+  expertise: SKILLS,
+  saves: ABILITIES,
+} as const;
+export type TrainingRefKind = (typeof TRAINING_REF_KINDS)[number];
+export type TrainingWordKind = keyof typeof TRAINING_WORDS;
+export type TrainingListKind = TrainingRefKind | TrainingWordKind;
+export type ExtraTraining = { [K in TrainingRefKind]?: string[] } & { [K in TrainingWordKind]?: (typeof TRAINING_WORDS)[K][number][] };
+export const TRAINING_KINDS = ['weapons', 'weaponCategories', 'armor', 'tools', 'languages', 'skills', 'expertise', 'saves'] as const satisfies readonly TrainingListKind[];
+export const isTrainingRefKind = (kind: TrainingListKind): kind is TrainingRefKind => (TRAINING_REF_KINDS as readonly string[]).includes(kind);
 
 /** All rules decisions of a character (part of the encrypted `sheet` section) */
 export interface CharacterBuild {
@@ -89,6 +113,8 @@ export interface CharacterBuild {
   alignment: Alignment | null;
   /** Items bought with starting coins */
   purchases: { item: string; quantity: number }[];
+  /** Added by a Dungeon Master; missing when nothing was added */
+  training?: ExtraTraining;
 }
 
 /** A content entry with narrowed data, from the SRD tables or campaign content */
@@ -136,8 +162,9 @@ export interface ChoiceSlot {
   maximum?: number;
   /** Weapon mastery: only weapons the character is proficient with */
   proficientOnly?: boolean;
-  /** Spell choices: the picks are cast this often per Long Rest without a spell slot (Magic Initiate) */
+  /** Spell choices: the picks are cast this often per rest (`recharge`, a Long Rest when missing) without a spell slot (Magic Initiate) */
   freeCasts?: number;
+  recharge?: RestKind;
 }
 
 export type IssueSeverity = 'error' | 'incomplete' | 'warning';
@@ -244,7 +271,7 @@ export interface SpellGroup {
 }
 
 /**
- * Casts of a spell without a spell slot per Long Rest. `counter`: the casts
+ * Casts of a spell without a spell slot per rest. `counter`: the casts
  * spend uses of the class counter `key` (Favored Enemy, Wild Shape);
  * otherwise `key` is an own resource (`free-<spell slug>`).
  */
@@ -253,6 +280,8 @@ export interface FreeCast {
   key: string;
   max: number;
   counter: boolean;
+  /** The rest that gives an own resource back; a Long Rest when missing */
+  recharge?: RestKind;
 }
 
 /** Walking Speed and further movement modes in feet */
@@ -300,6 +329,8 @@ export interface CharacterSheet {
   speeds: Speeds;
   size: Size | null;
   darkvision: number;
+  /** The part of `proficiencies` a Dungeon Master added (build.training), as references that exist */
+  extraTraining?: Required<ExtraTraining>;
   proficiencies: {
     armor: string[];
     weaponCategories: string[];
@@ -355,4 +386,6 @@ export interface SheetTraits {
   extraDamage?: { name: LocalizedText; dice: string; damageType: DamageType; when?: LocalizedText; oncePerTurn?: boolean }[];
   /** Re-rolls of homebrew grants (plan M9), each spending one use */
   rerolls?: { name: LocalizedText; rolls: readonly RerollRoll[]; whose: 'own' | 'against'; use: string; keep: 'new' | 'better' | 'choose' }[];
+  /** Actions of features, traits and feats, from the sheet and in the fight */
+  actions?: TraitAction[];
 }

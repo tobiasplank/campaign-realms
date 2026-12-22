@@ -29,17 +29,17 @@ import { deriveState } from '../../../src/lib/encounters/state';
 import { uuidV7 } from '../../../src/lib/crypto/campaignContent';
 import { defaultConditionOf } from '../../../src/lib/items/carried';
 import { playPatch, sendPlayRequest } from '../../../src/lib/play/requests';
-import { currentHp, playLimits, setHitPointsByDm } from '../../../src/lib/play/state';
+import { currentHp, playLimits, setHitPointsByDm, setRestChoice, setSpentUses, spentUses, type CharacterPlayState } from '../../../src/lib/play/state';
 import { resolvedAbilityScores, SCORE_MAX, SCORE_MIN } from '../../../src/lib/rules/srd521/abilities';
 import { resolveBuild } from '../../../src/lib/rules/srd521/choices';
 import { deriveCharacterSheet } from '../../../src/lib/rules/srd521/derive';
-import { LIMITS, STORY_FIELDS, type StoryField } from '../../../src/lib/rules/srd521/parse';
-import { newItemId, PROPOSAL_LIMITS, PROPOSAL_VERSION, type BuildChange, type ProposalItem } from '../../../src/lib/rules/srd521/proposals';
-import type { AbilityScores } from '../../../src/lib/rules/srd521/types';
+import { LIFESTYLES, LIMITS, PROFILE_FIELDS, STORY_FIELDS, type StoryField } from '../../../src/lib/rules/srd521/parse';
+import { newItemId, PROPOSAL_LIMITS, PROPOSAL_VERSION, parseProfilePatch, type BuildChange, type ProfilePatch, type ProposalItem } from '../../../src/lib/rules/srd521/proposals';
+import { ALIGNMENTS, isTrainingRefKind, TRAINING_KINDS, TRAINING_WORDS, type AbilityScores, type ExtraTraining } from '../../../src/lib/rules/srd521/types';
 import { ABILITIES } from '../../../src/lib/srd/schema';
 import { clip, isInt, isObject, type PlainObject } from '../../../src/lib/validate';
 import { loadOwnCharacter, loadSharedCharacter, ownCharacter, type LoadedCharacter } from '../characterSource';
-import { optionList, planInventory, planSheet, type InventoryPlan, type ItemRequest, type SheetPlan, type SheetRequest } from '../characterChange';
+import { optionList, planInventory, planRestChoices, planSheet, planUses, type InventoryPlan, type ItemRequest, type RestStep, type SheetPlan, type SheetRequest, type UseStep } from '../characterChange';
 import { framed } from '../limits';
 import type { OpenCampaign } from '../session';
 import { bonusOf } from './characters';
@@ -54,12 +54,29 @@ const XP_MAX = 1_000_000;
 const HP_MAX = 1000;
 const VALUE_MAX = 200;
 const REASON_MAX = 200;
-const KEYS = ['campaign', 'id', 'language', 'abilities', 'species', 'background', 'backgroundBonus', 'choices', 'story', 'xp', 'hp', 'coins', 'items', 'message', 'confirm'] as const;
+/** What to use instead of a field this tool doesn't have */
+const HINTS: Record<string, string> = {
+  class: 'the class is changed on the character page.',
+  level: 'the level follows the Experience Points ("xp") or is granted in the app.',
+  name: 'the player renames the character in the app.',
+  weapons: 'use "proficiencies": {"weapons": [...]} for a proficiency and "items" for the weapon itself.',
+  languages: 'use "choices" for a language choice, "proficiencies" for one beyond it.',
+  skills: 'use "choices" with the slot id from character_read, e.g. "class.skills".',
+  spells: 'use "choices" with the slot ids of cantrips and spells from character_read.',
+  age: 'use "details".',
+  faith: 'use "details".',
+  height: 'use "details".',
+  weight: 'use "details".',
+};
+
+const KEYS = ['campaign', 'id', 'language', 'abilities', 'species', 'background', 'backgroundBonus', 'choices', 'story', 'alignment', 'details', 'proficiencies', 'uses', 'xp', 'hp', 'coins', 'items', 'message', 'confirm'] as const;
 
 interface UpdateRequest {
   sheet: SheetRequest;
   xp: number | null;
   hp: number | null;
+  /** What is left of limited uses, by key */
+  uses: Record<string, number>;
   coins: Record<string, number>;
   items: ItemRequest[];
   message: string;
@@ -83,6 +100,27 @@ function choicesOf(input: PlainObject): Record<string, string[]> {
       return [slot, picks];
     }),
   );
+}
+
+/** Lists of proficiencies by kind; an empty list takes the added ones back */
+function proficienciesOf(input: PlainObject): ExtraTraining {
+  const value = objectArg(input, 'proficiencies');
+  only(value, TRAINING_KINDS);
+  if (Object.keys(value).length === 0) throw new InputError(`"proficiencies" needs at least one of ${TRAINING_KINDS.join(', ')}.`);
+  return Object.fromEntries(
+    Object.entries(value).map(([kind, refs]) => {
+      if (!Array.isArray(refs) || refs.length > LIMITS.training || !refs.every((ref): ref is string => typeof ref === 'string' && ref.trim() !== '' && ref.length <= VALUE_MAX)) throw new InputError(`"proficiencies.${kind}" must be a list of at most ${LIMITS.training} references or names.`);
+      return [kind, refs];
+    }),
+  );
+}
+
+function detailsOf(input: PlainObject): ProfilePatch {
+  const value = objectArg(input, 'details');
+  only(value, [...PROFILE_FIELDS, 'lifestyle']);
+  const patch = parseProfilePatch(value);
+  if (!patch) throw new InputError(`"details" takes short texts (at most ${LIMITS.profileField} characters) for ${PROFILE_FIELDS.join(', ')}, and "lifestyle" as one of ${LIFESTYLES.join(', ')}; an empty text clears a field. Numbers are given as text, e.g. "age": "120".`);
+  return patch;
 }
 
 function itemsOf(input: PlainObject): ItemRequest[] {
@@ -111,9 +149,13 @@ export function updateRequest(input: PlainObject): UpdateRequest {
       ...(Object.keys(abilities).length > 0 ? { abilities: abilities as Partial<AbilityScores> } : {}),
       ...(input.choices === undefined ? {} : { choices: choicesOf(input) }),
       ...(Object.keys(story).length > 0 ? { story } : {}),
+      ...(input.alignment === undefined ? {} : { alignment: choice(input, 'alignment', ALIGNMENTS) }),
+      ...(input.details === undefined ? {} : { details: detailsOf(input) }),
+      ...(input.proficiencies === undefined ? {} : { proficiencies: proficienciesOf(input) }),
     },
     xp: input.xp === undefined ? null : count(input, 'xp', XP_MAX),
     hp: input.hp === undefined ? null : count(input, 'hp', HP_MAX),
+    uses: input.uses === undefined ? {} : wholeNumbers(input, 'uses', Object.keys(objectArg(input, 'uses')), 0, HP_MAX),
     coins: Object.fromEntries(Object.entries(wholeNumbers(input, 'coins', STANDARD_COINS, 0, COINS_MAX)).map(([coin, amount]) => [`srd:${coin}`, amount])),
     items: itemsOf(input),
     message: text(input, 'message', PROPOSAL_LIMITS.message, false),
@@ -124,26 +166,30 @@ export interface UpdatePlan {
   sheet: SheetPlan;
   xp: { from: number | null; to: number } | null;
   hp: { from: number; to: number } | null;
+  uses: UseStep[];
+  /** Choices a Long Rest changes, stored in the play state */
+  rest: RestStep[];
   inventory: InventoryPlan | null;
   message: string;
 }
 
 export const isEmptyPlan = (plan: UpdatePlan): boolean =>
-  plan.sheet.changes.length === 0 && !plan.xp && !plan.hp && !(plan.inventory && (plan.inventory.items.length > 0 || Object.keys(plan.inventory.coins).length > 0));
+  plan.sheet.changes.length === 0 && !plan.xp && !plan.hp && plan.uses.length === 0 && plan.rest.length === 0 && !(plan.inventory && (plan.inventory.items.length > 0 || Object.keys(plan.inventory.coins).length > 0));
 
 /** Code of a plan: character, message, new values and the values they replace */
 export const planCode = (characterId: string, plan: UpdatePlan): string =>
   createHash('sha256')
-    .update(JSON.stringify([characterId, plan.sheet.before, plan.sheet.changes, plan.xp, plan.hp, plan.inventory && [plan.inventory.coins, plan.inventory.coinsBefore, plan.inventory.items, plan.inventory.steps], plan.message]))
+    .update(JSON.stringify([characterId, plan.sheet.before, plan.sheet.changes, plan.xp, plan.hp, plan.uses, plan.rest.map((step) => [step.slot.id, step.before, step.after]), plan.inventory && [plan.inventory.coins, plan.inventory.coinsBefore, plan.inventory.items, plan.inventory.steps], plan.message]))
     .digest('hex')
     .slice(0, 10);
 
 /** What the request changes on this character; throws a readable error where it can't */
 export function planUpdate(character: LoadedCharacter, request: UpdateRequest, labels: readonly RulesLabels[]): UpdatePlan {
   const { content, holdings, rules, section, standing } = character;
-  const touchesBuild = Object.keys(request.sheet).some((key) => key !== 'story');
+  const touchesBuild = Object.keys(request.sheet).some((key) => key !== 'story' && key !== 'details') || Object.keys(request.uses).length > 0;
   if (touchesBuild && character.missing.includes('content')) throw new Error('The campaign\'s own content could not be loaded, so the sheet cannot be changed safely. Try again later.');
-  const sheet = planSheet(section.build, content, request.sheet, labels, character.story, rules ? wizardRulesOptions(rules) : {});
+  const { steps: rest, others } = planRestChoices(section.build, character.play?.restChoices, content, request.sheet.choices ?? {}, labels);
+  const sheet = planSheet(section.build, content, { ...request.sheet, ...(request.sheet.choices ? { choices: others } : {}) }, labels, character.story, rules ? wizardRulesOptions(rules) : {});
 
   let xp: UpdatePlan['xp'] = null;
   if (request.xp !== null) {
@@ -162,15 +208,18 @@ export function planUpdate(character: LoadedCharacter, request: UpdateRequest, l
     inventory = planInventory(holdings, content, request.coins, request.items, defaultConditionOf(character.ledger.conditions));
   }
 
+  const touchesPlay = request.hp !== null || Object.keys(request.uses).length > 0 || rest.length > 0;
+  const { play } = character;
+  if (touchesPlay && (!play || !character.playKey)) throw new Error('Hit points, limited uses and the lineage cantrip of this character cannot be set yet: its player must open the finished sheet once in the app.');
+  const limits = playLimits(character.sheet, content);
+  const uses = play ? planUses(limits.uses, (key) => (limits.uses.find((use) => use.key === key)?.max ?? 0) - spentUses(play, key), request.uses) : [];
   let hp: UpdatePlan['hp'] = null;
-  if (request.hp !== null) {
-    if (!character.play || !character.playKey) throw new Error('The hit points of this character cannot be set yet: its player must open the finished sheet once in the app.');
-    const limits = playLimits(character.sheet, content);
+  if (request.hp !== null && play) {
     if (request.hp > limits.maxHp) throw new InputError(`"hp" cannot be above the maximum of ${limits.maxHp} hit points the sheet has now. When the change raises the maximum, set the hit points after the player accepted it.`);
-    const from = currentHp(character.play, limits);
+    const from = currentHp(play, limits);
     if (from !== request.hp) hp = { from, to: request.hp };
   }
-  return { sheet, xp, hp, inventory, message: request.message };
+  return { sheet, xp, hp, uses, rest, inventory, message: request.message };
 }
 
 interface Words {
@@ -179,7 +228,7 @@ interface Words {
 }
 
 /** Proposals of the assistant never name a companion */
-const changeTexts = ({ dictionary, labels }: Words) => ({ t: dictionary.proposals, storyFields: dictionary.characterWizard.detailsStep.fields, labels, creatureName: (creature: string) => creature });
+const changeTexts = ({ dictionary, labels }: Words) => ({ dictionary, labels, creatureName: (creature: string) => creature });
 
 /** The points of the proposal; without words of their own, so the player reads their titles in the app's language */
 export const proposalItems = (plan: SheetPlan, random: () => number = Math.random): ProposalItem[] =>
@@ -202,6 +251,15 @@ function formerText(change: BuildChange, step: ReturnType<typeof proposalSteps>[
     }
     case 'background-bonus':
       return Object.keys(before.backgroundBonus).length > 0 ? describeChange({ kind: 'background-bonus', bonus: before.backgroundBonus }, [], changeTexts(words)) : 'nothing chosen';
+    case 'alignment':
+      return before.alignment ? words.dictionary.rules.alignments[before.alignment] : 'nothing chosen';
+    case 'training':
+      if (Object.keys(change.training).every((kind) => !before.training?.[kind as keyof ExtraTraining]?.length)) return 'nothing added by a DM';
+      return describeChange({ kind: 'training', training: Object.fromEntries(Object.keys(change.training).map((kind) => [kind, before.training?.[kind as keyof ExtraTraining] ?? []])) }, [], changeTexts(words));
+    case 'profile':
+      return character.story
+        ? describeChange({ kind: 'profile', profile: Object.fromEntries(Object.keys(change.profile).map((field) => [field, character.story?.profile?.[field as keyof ProfilePatch] ?? ''])) }, [], changeTexts(words))
+        : '(not shared with you, the player sees it beside your values)';
     case 'story':
       return character.story ? character.story.fields[change.field] || '(empty)' : '(not shared with you, the player sees it beside your text)';
     default:
@@ -224,7 +282,7 @@ export function planText(plan: UpdatePlan, character: LoadedCharacter, words: Wo
       lines.push(`- ${changeTitle(step, character.content, labels, words.dictionary)}${slot}${field}`, `  before: ${formerText(change, step, character, words)}`, `  after: ${now}`);
       if (change.kind === 'choice' && character.play?.restChoices?.[change.slotId]) lines.push('  note: the player replaced this choice after a Long Rest; the new picks show once that ends.');
     }
-    const effects = sheetDifferences(deriveCharacterSheet(sheet.before, character.content), deriveCharacterSheet(sheet.after, character.content), labels, words.dictionary.proposals.fields);
+    const effects = sheetDifferences(deriveCharacterSheet(sheet.before, character.content), deriveCharacterSheet(sheet.after, character.content), labels, words.dictionary);
     if (effects.length > 0) lines.push('', '## What this does to the sheet (without worn items)', ...effects.map((row) => `- ${row.label}: ${row.before} -> ${row.after}`));
     if (sheet.open.length > 0) {
       const resolved = resolveBuild(sheet.after, character.content);
@@ -239,12 +297,26 @@ export function planText(plan: UpdatePlan, character: LoadedCharacter, words: Wo
       direct.push('  note: the maximum changes once the player accepts, and the current hit points move with it.');
     }
   }
+  for (const step of plan.uses) direct.push(`- ${labels.text(step.name) || step.key} [${step.key}]: ${step.before} -> ${step.after} of ${step.max} left`);
+  for (const step of plan.rest) {
+    const show = (picks: readonly string[]) => picks.map((ref) => `${labels.entry('spell', ref)} [${ref}]`).join(', ') || 'nothing chosen';
+    direct.push(`- ${labels.slotTitle(step.slot)} [${step.slot.id}]: ${show(step.before)} -> ${show(step.after)}`);
+  }
   if (inventory) {
     for (const [coin, change] of Object.entries(inventory.coins)) direct.push(`- ${coin.replace(/^srd:/, '')}: ${inventory.coinsBefore[coin] ?? 0} -> ${(inventory.coinsBefore[coin] ?? 0) + change}`);
     for (const step of inventory.steps) direct.push(`- ${step.free ? `${step.line} (free text)` : `${labels.entry('item', step.line)} [${step.line}]`}: ${step.before} -> ${step.after}`);
   }
   if (direct.length > 0) lines.push('', '## Counts at once, without a confirmation by the player', ...direct);
   return lines.join('\n');
+}
+
+/** The play state with hit points, limited uses and rest choices of the plan */
+export function playAfter(play: CharacterPlayState, plan: Pick<UpdatePlan, 'hp' | 'uses' | 'rest'>, character: Pick<LoadedCharacter, 'sheet' | 'content'>): CharacterPlayState {
+  const limits = playLimits(character.sheet, character.content);
+  let next = plan.hp ? setHitPointsByDm(play, limits, { hp: plan.hp.to }) : play;
+  for (const step of plan.uses) next = setSpentUses(next, limits, step.key, step.max - step.after);
+  for (const step of plan.rest) next = setRestChoice(next, step.slot.id, step.override);
+  return next;
 }
 
 /** True while the character takes part in the fight that runs now */
@@ -296,11 +368,12 @@ async function write(plan: UpdatePlan, character: LoadedCharacter, open: OpenCam
       run: async () => recordInventoryChanges(campaignId, open.keys, open.identity, await fetchInventory(campaignId, [id]), [{ id: uuidV7(), characterId: id, coins: inventory.coins, items: inventory.items, reason }], null),
     });
   }
-  if (hp && play && playKey) {
+  const live = [...(hp ? [`hit points (${hp.to})`] : []), ...plan.uses.map((step) => `${step.key} (${step.after} of ${step.max} left)`), ...plan.rest.map((step) => `the cantrip of the lineage (${step.after.join(', ')})`)];
+  if (live.length > 0 && play && playKey) {
     steps.push({
-      what: `hit points (${hp.to}); the player's app takes them over when it is open`,
+      what: `${live.join(', ')}; the player's app takes this over when it is open`,
       run: () => {
-        const { patch, merge } = playPatch(play, setHitPointsByDm(play, playLimits(character.sheet, character.content), { hp: hp.to }));
+        const { patch, merge } = playPatch(play, playAfter(play, plan, character));
         return sendPlayRequest(playKey.key, id, playKey.keyVersion, { kind: 'change', patch, ...(Object.keys(merge).length > 0 ? { merge } : {}), at: Date.now() });
       },
     });
@@ -322,7 +395,7 @@ export function characterUpdateTools({ session }: ToolContext): Tool[] {
       name: 'character_update',
       title: 'Change a campaign character',
       description:
-        'DM roles: brings a character of the campaign to given values. Sheet values (final ability scores, species, background, choices such as skills, languages, feats, masteries, lineage, class options, cantrips and spells, story fields) become one proposal that the character\'s player accepts or declines in the app; Experience Points, hit points, coins and items count at once. Read the character first (character_read shows the slot ids of all choices, the coins and items) and find references with character_options. Leave out what stays. The first call writes nothing: it answers with old and new values, problems and a code. Show the user these values; after they agreed, call again with the same arguments and "confirm" set to the code. Class, level and approval stay in the app.',
+        'DM roles: brings a character of the campaign to given values. Sheet values (final ability scores, species, background, choices such as skills, languages, feats, masteries, lineage, class options, cantrips and spells, story fields, alignment, details such as age or faith, single proficiencies beyond class and background) become one proposal that the character\'s player accepts or declines in the app; Experience Points, hit points, limited uses (what is left), the replaceable cantrip of a lineage, coins and items count at once. Read the character first (character_read shows the slot ids of all choices, the coins and items) and find references with character_options. Leave out what stays. The first call writes nothing: it answers with old and new values, problems and a code. Show the user these values; after they agreed, call again with the same arguments and "confirm" set to the code. Class, level and approval stay in the app.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -339,10 +412,24 @@ export function characterUpdateTools({ session }: ToolContext): Tool[] {
           backgroundBonus: { type: 'object', description: '+2 and +1, or +1 to three abilities the background allows; not together with "abilities".', properties: Object.fromEntries(ABILITIES.map((ability) => [ability, { type: 'integer', enum: [1, 2] }])), additionalProperties: false },
           choices: {
             type: 'object',
-            description: 'Whole choices by slot id (character_read), e.g. {"class.skills": ["stealth", "Arcana"]}. Each list replaces all picks of that choice; an empty list opens it again. Values are stored values, references, slugs or names.',
+            description: 'Whole choices by slot id (character_read), e.g. {"class.skills": ["stealth", "Arcana"]}. Each list replaces all picks of that choice; an empty list opens it again. Values are stored values, references, slugs or names. The cantrip a High Elf may replace after a Long Rest has the id "species.option.<trait>.cantrip", counts at once and takes only spells whose classes hold the Wizard.',
             additionalProperties: { type: 'array', items: { type: 'string' } },
           },
           story: { type: 'object', description: 'New texts of story fields; each replaces the whole field.', properties: Object.fromEntries(STORY_FIELDS.map((field) => [field, { type: 'string', maxLength: LIMITS.storyField }])), additionalProperties: false },
+          alignment: { type: 'string', enum: [...ALIGNMENTS] },
+          details: {
+            type: 'object',
+            description: 'Short facts below the story, as text ("age": "120"); fields left out stay, an empty text clears one.',
+            properties: { ...Object.fromEntries(PROFILE_FIELDS.map((field) => [field, { type: 'string', maxLength: LIMITS.profileField }])), lifestyle: { type: 'string', enum: [...LIFESTYLES, ''] } },
+            additionalProperties: false,
+          },
+          proficiencies: {
+            type: 'object',
+            description: 'Proficiencies of any kind the DM grants beyond class, species, background and feats: "weapons" (single ones), "tools" and "languages" by reference or name, "weaponCategories" (simple, martial), "armor" (light, medium, heavy, shield), "skills" and "expertise" (skill keys as character_read shows them; expertise needs the proficiency too), "saves" (str, dex, con, int, wis, cha). Each list named replaces all added ones of its kind, an empty list takes them back. What the class, species or background lets the player pick goes through "choices".',
+            properties: Object.fromEntries(TRAINING_KINDS.map((kind) => [kind, { type: 'array', maxItems: LIMITS.training, items: isTrainingRefKind(kind) ? { type: 'string' } : { type: 'string', enum: [...TRAINING_WORDS[kind]] } }])),
+            additionalProperties: false,
+          },
+          uses: { type: 'object', description: 'How many of a limited use are LEFT, by the key in character_read, e.g. {"lay-on-hands": 0}. The last part of a long key is enough ("breath-weapon").', additionalProperties: { type: 'integer', minimum: 0 } },
           xp: { type: 'integer', minimum: 0, description: 'Experience Points as a total.' },
           hp: { type: 'integer', minimum: 0, description: 'Current hit points, not above the maximum.' },
           coins: { type: 'object', description: 'Coins as totals, e.g. {"gp": 25}; kinds left out stay.', properties: Object.fromEntries(STANDARD_COINS.map((coin) => [coin, { type: 'integer', minimum: 0 }])), additionalProperties: false },
@@ -370,7 +457,7 @@ export function characterUpdateTools({ session }: ToolContext): Tool[] {
       },
       writes: (input) => (input.confirm === undefined ? 0 : 5),
       async call(input) {
-        only(input, KEYS);
+        only(input, KEYS, HINTS);
         const publicId = campaignArg(input);
         const id = optionalId(input, 'id');
         if (!id) throw new InputError('"id" must be a character id from campaign_roster or character_list.');

@@ -24,7 +24,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { documentBlocks, findHeading, section, sectionRange } from './lib/sections.mjs';
-import { CLASSES, featureKeyAt } from './sources/classes.mjs';
+import { CLASS_USES, CLASSES, featureKeyAt } from './sources/classes.mjs';
 import { SUBCLASSES } from './sources/subclasses.mjs';
 import { CLASS_OPTIONS, OPTION_GRANTS } from './sources/classoptions.mjs';
 import { parseClassTable } from './lib/classtable.mjs';
@@ -277,6 +277,20 @@ const classSections = (/** @type {import('./sources/classes.mjs').ClassSource} *
 /** Class levels that grant subclass features, by class slug (from the class tables) */
 const subclassLevels = new Map();
 
+/**
+ * Uses of the class features outside the class table at a class level (CLASS_USES)
+ * @param {string} slug @param {number} level
+ */
+function featureUses(slug, level) {
+  /** @type {Record<string, number>} */
+  const uses = {};
+  for (const { key, steps, perLevel } of CLASS_USES[slug] ?? []) {
+    const count = perLevel ? perLevel * level : (steps?.filter(([from]) => from <= level).at(-1)?.[1] ?? 0);
+    if (count > 0) uses[key] = count;
+  }
+  return uses;
+}
+
 function buildClasses() {
   const englishLines = readLines(join(CACHE, 'en.xml'));
   return CLASSES.map((source) => {
@@ -297,7 +311,8 @@ function buildClasses() {
         if (name === 'Subclass feature') subclassAt.push(row.level);
         else keys.push(featureKeyAt(source, name, row.level));
       }
-      return { ...row, features: keys, ...(Object.keys(counters).length ? { counters } : {}) };
+      const all = { ...counters, ...featureUses(source.slug, row.level) };
+      return { ...row, features: keys, ...(Object.keys(all).length ? { counters: all } : {}) };
     });
     // Every feature heading must be listed in the table at its level.
     for (const feature of source.features) {
@@ -312,6 +327,7 @@ function buildClasses() {
       description: empty(),
       data: {
         ...source.data,
+        counters: [.../** @type {unknown[]} */ (source.data.counters), ...(CLASS_USES[source.slug] ?? []).map(({ key, name, recharge }) => ({ key, name, recharge }))],
         subclassFeatureLevels: [source.data.subclassLevel, ...subclassAt],
         levels,
         features,

@@ -19,7 +19,7 @@ import type { PlayLimits } from '../../../lib/play/state';
 import { searchTerm, type SearchEntry, type SearchIndex, type SearchModule, type SearchTerm } from '../../../lib/sheetSearch/search';
 import { formatMessage } from '../../../lib/ui/format';
 import { profileFact, profileFactKeys } from './profileFacts';
-import { featureName, type RulesLabels } from '../labels';
+import { featureName, trainingKindLabel, trainingLabel, type RulesLabels } from '../labels';
 import { searchId, type ModuleId, type TrainingKind } from './searchContext';
 import { STANDARD_ACTIONS } from '../../../lib/play/standardActions';
 
@@ -47,13 +47,23 @@ export interface SheetIndexInput {
 /** The training rows of the Features tab, shared with FeaturesTab */
 export function trainingRows(sheet: CharacterSheet, labels: RulesLabels, dictionary: TranslationDictionary): [TrainingKind, string, string[]][] {
   const view = dictionary.characters.view;
-  const rules = dictionary.rules;
+  // Proficiencies a Dungeon Master added say so (plan 20261222_plan_assistant_gaps.md, step 2)
+  const added = sheet.extraTraining;
+  const names = (kind: 'item' | 'language', refs: readonly string[], extra: readonly string[] = []) =>
+    refs.map((ref) => (extra.includes(ref) ? formatMessage(view.addedByDm, { name: labels.entry(kind, ref) }) : labels.entry(kind, ref)));
+  const marked = (kind: 'armor' | 'weaponCategories', value: string) => {
+    const name = trainingLabel(kind, value, labels, dictionary);
+    return (added?.[kind] as readonly string[] | undefined)?.includes(value) ? formatMessage(view.addedByDm, { name }) : name;
+  };
+  // Skills and saving throws show their proficiency where they are rolled; this row says which came from a Dungeon Master
+  const others = (['skills', 'expertise', 'saves'] as const).flatMap((kind) => (added?.[kind].length ? [`${trainingKindLabel(kind, dictionary)}: ${added[kind].map((value) => trainingLabel(kind, value, labels, dictionary)).join(', ')}`] : []));
   return [
-    ['armor', view.armor, sheet.proficiencies.armor.map((value) => rules.armorTraining[value as keyof typeof rules.armorTraining] ?? value)],
-    ['weapons', view.weapons, sheet.proficiencies.weaponCategories.map((value) => rules.weaponCategories[value as keyof typeof rules.weaponCategories] ?? value)],
+    ['armor', view.armor, sheet.proficiencies.armor.map((value) => marked('armor', value))],
+    ['weapons', view.weapons, [...sheet.proficiencies.weaponCategories.map((value) => marked('weaponCategories', value)), ...names('item', added?.weapons ?? [], added?.weapons)]],
     ['masteries', dictionary.characters.sheet.weaponMasteries, sheet.weaponMasteries.map((ref) => labels.entry('item', ref))],
-    ['tools', view.tools, sheet.proficiencies.tools.map((ref) => labels.entry('item', ref))],
-    ['languages', view.languages, sheet.proficiencies.languages.map((ref) => labels.entry('language', ref))],
+    ['tools', view.tools, names('item', sheet.proficiencies.tools, added?.tools)],
+    ['languages', view.languages, names('language', sheet.proficiencies.languages, added?.languages)],
+    ...(others.length > 0 ? [['added', dictionary.proposals.trainingTitle, others] as [TrainingKind, string, string[]]] : []),
   ];
 }
 
@@ -173,7 +183,7 @@ export function buildSheetIndex({ sheet, content, build, story, notes, playNotes
     add(searchId.feature(feature), 'features', feature.source === 'species' ? 'speciesTraits' : 'classFeatures', ({ labels }) => [featureName(feature, content, labels)]);
   }
   for (const ref of sheet.feats) add(searchId.feat(ref), 'features', 'feats', ({ labels }) => [labels.entry('feat', ref)]);
-  for (const kind of ['armor', 'weapons', 'masteries', 'tools', 'languages'] as const) {
+  for (const kind of ['armor', 'weapons', 'masteries', 'tools', 'languages', 'added'] as const) {
     add(searchId.training(kind), 'features', 'training', ({ labels, dictionary }) => {
       const row = trainingRows(sheet, labels, dictionary).find(([candidate]) => candidate === kind);
       return row && row[2].length > 0 ? [row[1], ...row[2]] : [];

@@ -9,9 +9,36 @@ import { localize, parseContentRef, type ContentKind, type LocalizedText } from 
 import type { TakenSource } from '../../lib/rules/srd521/sources';
 import { refKey, type RulesContent } from '../../lib/rules/srd521/content';
 import type { ResolvedBuild } from '../../lib/rules/srd521/choices';
-import type { ChoiceSlot, DerivedFeature, Issue } from '../../lib/rules/srd521/types';
+import { isTrainingRefKind, type ChoiceSlot, type DerivedFeature, type Issue, type TrainingListKind } from '../../lib/rules/srd521/types';
 import { formerLineage, type CharacterReferences } from '../../lib/rules/srd521/references';
 import type { BackgroundData, EquipmentOption } from '../../lib/srd/schema';
+
+/** Name of a kind of proficiency a Dungeon Master may add */
+export function trainingKindLabel(kind: TrainingListKind, dictionary: TranslationDictionary): string {
+  const { view } = dictionary.characters;
+  if (isTrainingRefKind(kind)) return view[kind];
+  return kind === 'armor' ? view.armor : view.trainingKinds[kind];
+}
+
+/** One added proficiency: the entry's name, or the word of the rules */
+export function trainingLabel(kind: TrainingListKind, value: string, labels: Pick<RulesLabels, 'entry' | 'skill' | 'ability'>, dictionary: TranslationDictionary): string {
+  switch (kind) {
+    case 'weapons':
+    case 'tools':
+      return labels.entry('item', value);
+    case 'languages':
+      return labels.entry('language', value);
+    case 'weaponCategories':
+      return lookup(dictionary.rules.weaponCategories, value);
+    case 'armor':
+      return lookup(dictionary.rules.armorTraining, value);
+    case 'skills':
+    case 'expertise':
+      return labels.skill(value);
+    case 'saves':
+      return labels.ability(value);
+  }
+}
 
 export interface RulesLabels {
   text: (value: LocalizedText | undefined) => string;

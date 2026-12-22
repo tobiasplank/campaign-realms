@@ -53,6 +53,7 @@ function buildReferences(build: CharacterBuild): string[] {
     build.species,
     ...Object.values(build.choices).flat(),
     ...build.purchases.map((purchase) => purchase.item),
+    ...Object.values(build.training ?? {}).flat(),
   ].filter((ref): ref is string => typeof ref === 'string');
 }
 

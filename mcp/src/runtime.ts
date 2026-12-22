@@ -87,7 +87,8 @@ const ID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
  * content of the assistant's kinds, private journal entries, the planning live channel, a new
  * character draft and its sections, and what DM roles write for a character
  * (`character_update`): a proposal its player confirms, an inventory entry,
- * a change of the play state, the XP ledger with its notice. Everything else stays an action of the
+ * a change of the play state, the XP ledger with its notice, and sessions
+ * played in the past. Everything else stays an action of the
  * member in the app: releasing quests and setting their status, approvals,
  * confirming loot, trades and shop decisions, keys, invites, members,
  * sessions and encounters, settings, consent, deleting anything, account and
@@ -104,11 +105,12 @@ const CONTENT_PUT = new RegExp(`^/api/campaigns/${ID}/content/${ID}$`);
  * rules content and its manifest, parties and everything else stay in the
  * app, even where the member's rights would allow them.
  */
-export const ASSISTANT_CONTENT_KINDS: ReadonlySet<string> = new Set(['world', 'journal', 'plan_folder', 'plan_entry', 'quest', 'quest_secret', 'quest_veil', 'text_fragment', 'wiki', 'calendar', 'encounter', 'shop', 'shop_secret', 'item', 'spell', 'creature', 'background', 'feat', 'species', 'language', 'advancements']);
+export const ASSISTANT_CONTENT_KINDS: ReadonlySet<string> = new Set(['world', 'journal', 'plan_folder', 'plan_entry', 'quest', 'quest_secret', 'quest_veil', 'text_fragment', 'wiki', 'calendar', 'encounter', 'shop', 'shop_secret', 'item', 'spell', 'creature', 'background', 'feat', 'species', 'class', 'subclass', 'language', 'advancements']);
 
 const PLAY_REQUESTS = new RegExp(`^/api/characters/${ID}/play-requests$`);
 const INVENTORY = new RegExp(`^/api/campaigns/${ID}/inventory$`);
 const NOTIFY = new RegExp(`^/api/campaigns/${ID}/advancement-notify$`);
+const SESSIONS = new RegExp(`^/api/campaigns/${ID}/sessions$`);
 
 export const ASSISTANT_WRITES: readonly { method: string; path: RegExp }[] = [
   { method: 'POST', path: /^\/api\/auth\/login$/ },
@@ -122,6 +124,7 @@ export const ASSISTANT_WRITES: readonly { method: string; path: RegExp }[] = [
   { method: 'POST', path: PLAY_REQUESTS },
   { method: 'POST', path: INVENTORY },
   { method: 'POST', path: NOTIFY },
+  { method: 'POST', path: SESSIONS },
 ];
 
 /** A JSON object body; anything unreadable counts as none */
@@ -160,6 +163,8 @@ export function mayRequest(method: string, url: URL, body?: unknown): boolean {
       const value = bodyObject(body);
       return value !== null && hasOnly(value, ['distributionId', 'entries']) && value.distributionId === null && Array.isArray(value.entries) && value.entries.length === 1;
     }
+    // Sessions of the past only; starting, planning and ending one stay in the app
+    if (SESSIONS.test(url.pathname)) return bodyObject(body)?.action === 'backfill';
     if (NOTIFY.test(url.pathname)) return bodyObject(body)?.kind === 'xp_awarded';
   }
   return true;
