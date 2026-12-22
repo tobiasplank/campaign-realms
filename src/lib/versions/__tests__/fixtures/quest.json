@@ -102,5 +102,42 @@
       "ai": true
     },
     "reads": {"image": {"source": "npc", "npcId": "00000000-0000-7000-8000-0000000000d1", "ink": false}, "ai": "generated"}
+  },
+  {
+    "name": "expired, with a sentence on what happened",
+    "value": {
+      "v": 1,
+      "title": "The silent mill",
+      "summary": "Nobody has seen the miller for days.",
+      "text": "Find out what happened at the mill.",
+      "status": "expired",
+      "origin": {"worldId": null, "text": "Notice at the well"},
+      "contractors": {"parties": [], "characters": []},
+      "involved": [],
+      "objectives": [{"id": "00000000-0000-7000-8000-000000000011", "text": "Reach the mill", "state": "open"}],
+      "reward": {"xp": 0, "coins": {}, "items": [], "text": ""},
+      "deadline": {"year": 1204, "month": 3, "day": 12},
+      "share": "party",
+      "paper": "charter",
+      "endNote": "The village had to help itself."
+    }
+  },
+  {
+    "name": "no longer valid",
+    "value": {
+      "v": 1,
+      "title": "The silent mill",
+      "summary": "Nobody has seen the miller for days.",
+      "text": "Find out what happened at the mill.",
+      "status": "void",
+      "origin": {"worldId": null, "text": "Notice at the well"},
+      "contractors": {"parties": [], "characters": []},
+      "involved": [],
+      "objectives": [{"id": "00000000-0000-7000-8000-000000000011", "text": "Reach the mill", "state": "open"}],
+      "reward": {"xp": 0, "coins": {}, "items": [], "text": ""},
+      "deadline": {"year": 1204, "month": 3, "day": 12},
+      "share": "party",
+      "paper": "charter"
+    }
   }
 ]

@@ -60,6 +60,7 @@ export default function ActionMenu({ label, items, align = 'right', busy = false
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
     document.addEventListener('mousedown', close);
+    list.current?.scrollIntoView({ block: 'nearest' });
     // Focus the first action so keyboard users can move on directly
     list.current?.querySelector<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])')?.focus();
     return () => document.removeEventListener('mousedown', close);
@@ -73,7 +74,10 @@ export default function ActionMenu({ label, items, align = 'right', busy = false
   };
 
   const onKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key === 'Escape') {
+    if (event.key === 'Escape' && open) {
+      // Inside a dialog Escape closes the menu first, not the dialog
+      event.preventDefault();
+      event.stopPropagation();
       setOpen(false);
       root.current?.querySelector<HTMLElement>('button')?.focus();
     } else if (event.key === 'ArrowDown') {

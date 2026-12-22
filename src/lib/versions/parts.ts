@@ -80,8 +80,11 @@ export const PARTS = {
     group: 'modules',
     nameKey: 'versions.parts.quests',
     paths: [
+      'src/components/paper/',
       'src/components/quests/',
+      'src/lib/paper/',
       'src/lib/quests/',
+      'src/styles/paper.css',
       'src/styles/quests.css',
       `${CAMPAIGN}/quests.astro`,
       `${CAMPAIGN_API}/quest-acceptances.ts`,

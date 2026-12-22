@@ -3,14 +3,15 @@
  * log entry. The status itself stays encrypted in the quest; the server
  * checks the DM role and that the quest belongs to the campaign.
  *
- * POST { questId: uuid, status: 'offered' | 'accepted' | 'completed' | 'failed' | 'abandoned' }
+ * POST { questId: uuid, status: 'offered' | 'accepted' or an ending (`QUEST_ENDINGS`) }
  */
 import type { APIRoute } from 'astro';
 import { json, readJsonOrNull } from '../../../../lib/http';
 import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
+import { QUEST_ENDINGS } from '../../../../lib/quests/quest';
 import { UUID, objectWith } from '../../../../lib/validate';
 
-const STATUSES = ['offered', 'accepted', 'completed', 'failed', 'abandoned'] as const;
+const STATUSES = ['offered', 'accepted', ...QUEST_ENDINGS] as const;
 
 export const POST: APIRoute = async (context) => {
   const request = await contentRequest(context);

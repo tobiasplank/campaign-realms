@@ -13,3 +13,13 @@ export default function WaxSeal({ fill = '#8f1c24', mark = '#c84049' }: { fill?:
     </svg>
   );
 }
+
+/** A plain disc of wax: buttons of a charter lay their icon on it */
+export function WaxDisc() {
+  return (
+    <svg viewBox="0 0 60 60" aria-hidden="true">
+      <path d={SEAL_PATH} fill="#7a141c" />
+      <circle cx="30" cy="30" r="17" fill="none" stroke="#b23a42" strokeWidth="2" />
+    </svg>
+  );
+}

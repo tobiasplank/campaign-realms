@@ -5,11 +5,12 @@
  */
 import type { ReactNode } from 'react';
 import Icon from '../base/Icon';
+import { STATUS_ICONS } from './QuestDetails';
 import QuestPaperView, { type PaperContent, type PaperLabels } from './QuestPaper';
 import { formatPurse } from '../campaign/currency/labels';
 import { formatGameDate, type CalendarPayload } from '../../lib/calendar';
 import type { CurrencyBook } from '../../lib/campaign/currency';
-import { MAIN_CATEGORY, questKindOf, questPaperOf } from '../../lib/quests/quest';
+import { MAIN_CATEGORY, questEnding, questKindOf, questPaperOf } from '../../lib/quests/quest';
 import type { OpenQuest, VeiledQuest } from '../../lib/quests';
 import type { WorldGraph } from '../../lib/world';
 import { formatMessage } from '../../lib/ui/format';
@@ -25,7 +26,7 @@ export interface PaperEntry {
   onOpen?: () => void;
 }
 
-export const paperLabels = (b: BoardLabels): PaperLabels => ({ wanted: b.wanted, wantedSub: b.wantedSub, done: b.states.done, failed: b.states.failed, sealedText: b.sealedText });
+export const paperLabels = ({ boards: b, statuses }: Dictionary['quests']): PaperLabels => ({ wanted: b.wanted, wantedSub: b.wantedSub, endings: statuses, sealedText: b.sealedText });
 
 export interface PaperScope {
   dictionary: Dictionary;
@@ -71,7 +72,7 @@ export function questPaperContent(quest: OpenQuest, scope: PaperScope): PaperCon
   const paper = questPaperOf(payload);
   return {
     paper,
-    state: status === 'completed' ? 'done' : status === 'failed' || status === 'abandoned' ? 'failed' : 'open',
+    state: questEnding(status) ?? 'open',
     kicker: [category, origin].filter(Boolean).join(' · '),
     title: payload.title,
     body: payload.summary,
@@ -85,8 +86,9 @@ export function questPaperContent(quest: OpenQuest, scope: PaperScope): PaperCon
   };
 }
 
-export function veiledPaperContent(entry: VeiledQuest, b: BoardLabels): PaperContent {
-  return { paper: 'notice', state: 'sealed', kicker: '', title: b.states.sealed, body: entry.payload.hint || b.sealedText };
+/** Someone else's quest: a sealed roll for charters, a sealed letter for everything else */
+export function veiledPaperContent(entry: VeiledQuest, { boards: b }: Dictionary['quests']): PaperContent {
+  return { paper: entry.payload.paper ?? 'letter', state: 'sealed', kicker: '', title: b.states.sealed, body: entry.payload.hint || b.sealedText };
 }
 
 function Papers({ papers, labels, lying }: { papers: PaperEntry[]; labels: PaperLabels; lying?: boolean }) {
@@ -135,7 +137,7 @@ export function QuestCloth({ title, papers, labels, empty, footer }: { title: st
 }
 
 /** Papers as a plain list (phones, or by choice) */
-export function PaperList({ papers, b }: { papers: PaperEntry[]; b: BoardLabels }) {
+export function PaperList({ papers, b, endings }: { papers: PaperEntry[]; b: BoardLabels; endings: PaperLabels['endings'] }) {
   if (papers.length === 0) return null;
   return (
     <ul className="space-y-2">
@@ -147,12 +149,12 @@ export function PaperList({ papers, b }: { papers: PaperEntry[]; b: BoardLabels 
             disabled={!entry.onOpen}
             className="realm-surface flex w-full items-start gap-3 rounded-lg border border-line-subtle p-3 text-left transition-colors hover:bg-surface-hover"
           >
-            <Icon name={entry.content.state === 'sealed' ? 'mail' : entry.content.state === 'done' ? 'check' : entry.content.state === 'failed' ? 'ban' : 'scroll-text'} className="mt-0.5 text-fg-muted" />
+            <Icon name={entry.content.state === 'sealed' ? 'mail' : entry.content.state === 'open' ? 'scroll-text' : STATUS_ICONS[entry.content.state]} className="mt-0.5 text-fg-muted" />
             <span className="min-w-0 flex-1">
               <span className="block font-medium text-heading">{entry.content.title}</span>
               {entry.content.body && <span className="block truncate text-xs text-fg-secondary">{entry.content.body}</span>}
               <span className="mt-1 block text-2xs text-fg-muted">
-                {[entry.content.state === 'sealed' ? null : b.papers[entry.content.paper], entry.content.state !== 'open' ? b.states[entry.content.state] : null, entry.content.footRight].filter(Boolean).join(' · ')}
+                {[entry.content.state === 'sealed' ? null : b.papers[entry.content.paper], entry.content.state === 'sealed' ? b.states.sealed : entry.content.state !== 'open' ? endings[entry.content.state] : null, entry.content.footRight].filter(Boolean).join(' · ')}
               </span>
             </span>
             {entry.content.badge && <span className="rounded-full bg-[#c0262e] px-2 py-0.5 text-2xs font-semibold text-white">{entry.content.badge.label}</span>}

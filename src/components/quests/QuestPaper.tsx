@@ -1,16 +1,17 @@
 /**
  * One quest as a paper on a board or on the quest bag (plan
  * 20261219_plan_ui_feedback_round, F3.2): charter, notice, wanted poster,
- * letter or note, with the states done (green stamp), failed (red stamp,
- * scorched edge) and sealed (someone else's quest: an envelope). Styles in
- * `src/styles/quests.css`; every size is in em, so boards scale them.
+ * letter or note, ended ones with their mark (`PaperMark`), someone else's
+ * as a sealed letter or a sealed roll. Styles in `src/styles/quests.css` and
+ * `paper.css`; every size is in em, so boards scale them.
  */
 import { useEffect, useState } from 'react';
 import WaxSeal from '../base/WaxSeal';
 import { loadPortraitUrl } from '../../lib/characters/client';
-import type { QuestImage, QuestPaper as PaperKind } from '../../lib/quests/quest';
+import { PaperInk, PaperMark, PaperTear } from '../paper/PaperMark';
+import type { QuestEnding, QuestImage, QuestPaper as PaperKind } from '../../lib/quests/quest';
 
-export type PaperState = 'open' | 'done' | 'failed' | 'sealed';
+export type PaperState = 'open' | QuestEnding | 'sealed';
 
 export interface PaperContent {
   paper: PaperKind;
@@ -33,8 +34,8 @@ export interface PaperContent {
 export interface PaperLabels {
   wanted: string;
   wantedSub: string;
-  done: string;
-  failed: string;
+  /** Word on the mark of each ending */
+  endings: Record<QuestEnding, string>;
   sealedText: string;
 }
 
@@ -130,18 +131,31 @@ function Sheet({ content, labels }: { content: PaperContent; labels: PaperLabels
   if (state === 'sealed') {
     return (
       <div className="realm-qp__sheet">
-        <div className="realm-qp__envelope">
-          <span className="realm-qp__seal">
-            <Seal fill="#3d3d3d" mark="#777" />
-          </span>
-        </div>
+        {paper === 'charter' ? (
+          <div className="realm-qp__roll" aria-hidden="true">
+            <i />
+            <i />
+            <span className="realm-qp__seal">
+              <Seal fill="#8f1c24" mark="#c84049" />
+            </span>
+          </div>
+        ) : (
+          <div className="realm-qp__envelope" aria-hidden="true">
+            <b className="realm-paper__pocket" />
+            <b className="realm-paper__flap--down" />
+            <span className="realm-qp__seal">
+              <Seal fill="#1f3f7a" mark="#5d86cf" />
+            </span>
+          </div>
+        )}
         <p className="realm-qp__body">{content.body || labels.sealedText}</p>
       </div>
     );
   }
-  const stamp = state === 'done' ? labels.done : state === 'failed' ? labels.failed : null;
+  const ending = state === 'open' ? null : state;
   return (
     <div className="realm-qp__sheet">
+      <PaperInk ending={ending}>
       {paper === 'wanted' ? (
         <>
           <div className="realm-qp__headline">{labels.wanted}</div>
@@ -149,7 +163,7 @@ function Sheet({ content, labels }: { content: PaperContent; labels: PaperLabels
           <WantedPortrait image={content.image} />
           <div className="realm-qp__title">{content.title}</div>
           {content.body && <p className="realm-qp__body">{content.body}</p>}
-          {content.footRight && (
+          {content.footRight && !ending && (
             <div className="realm-qp__foot">
               <b>{content.footRight}</b>
             </div>
@@ -161,9 +175,11 @@ function Sheet({ content, labels }: { content: PaperContent; labels: PaperLabels
           <PaperImage image={content.image} />
           {content.body && <p className="realm-qp__body">{content.body}</p>}
           {content.sign && <div className="realm-qp__sign">– {content.sign}</div>}
-          <span className="realm-qp__seal">
-            <Seal fill="#1f3f7a" mark="#5d86cf" />
-          </span>
+          {!ending && (
+            <span className="realm-qp__seal">
+              <Seal fill="#1f3f7a" mark="#5d86cf" />
+            </span>
+          )}
         </>
       ) : paper === 'note' ? (
         <>
@@ -177,16 +193,18 @@ function Sheet({ content, labels }: { content: PaperContent; labels: PaperLabels
           <div className="realm-qp__title">{content.title}</div>
           <PaperImage image={content.image} />
           {content.body && <p className="realm-qp__body">{content.body}</p>}
-          <Progress progress={content.progress} />
-          <Foot content={content} />
-          {paper === 'charter' && (
+          {!ending && <Progress progress={content.progress} />}
+          {!ending && <Foot content={content} />}
+          {paper === 'charter' && !ending && (
             <span className="realm-qp__seal">
               <Seal fill="#8f1c24" mark="#c84049" />
             </span>
           )}
         </>
       )}
-      {stamp && <span className="realm-qp__stamp">{stamp}</span>}
+      </PaperInk>
+      {ending && <PaperMark ending={ending} label={labels.endings[ending]} />}
+      <i className="realm-mark-old" aria-hidden="true" />
     </div>
   );
 }
@@ -206,14 +224,14 @@ interface QuestPaperProps {
 
 export default function QuestPaperView({ id, content, labels, lying = false, label, onOpen, straight = false }: QuestPaperProps) {
   const hash = paperHash(id);
+  const ending = content.state === 'open' || content.state === 'sealed' ? undefined : content.state;
   const rotation = straight ? 0 : ((hash % 9) - 4) * 0.75;
   const offset = straight ? 0 : (hash >> 4) % 3;
-  const torn = content.paper === 'notice' || content.paper === 'wanted' || content.paper === 'note' || content.state === 'failed';
+  const torn = content.paper === 'notice' || content.paper === 'wanted' || content.paper === 'note';
   const className = [
     'realm-qp',
     `realm-qp--${content.state === 'sealed' ? 'sealed' : content.paper}`,
-    content.state !== 'open' && content.state !== 'sealed' ? `realm-qp--${content.state}` : '',
-    torn ? `realm-qp--torn-${content.state === 'failed' ? 2 : (hash >> 2) % 2}` : '',
+    torn && content.state !== 'sealed' ? `realm-qp--torn-${(hash >> 2) % 2}` : '',
     lying ? 'realm-qp--lying' : '',
   ]
     .filter(Boolean)
@@ -224,18 +242,19 @@ export default function QuestPaperView({ id, content, labels, lying = false, lab
       <span className="realm-qp__nail" aria-hidden="true" />
       {content.badge && <span className={`realm-qp__badge ${content.badge.tone === 'draft' ? 'realm-qp__badge--draft' : ''}`}>{content.badge.label}</span>}
       <Sheet content={content} labels={labels} />
+      {ending === 'failed' && <PaperTear />}
       {content.forLabel && <span className="realm-qp__for">{content.forLabel}</span>}
     </>
   );
   if (!onOpen) {
     return (
-      <div className={className} style={style}>
+      <div className={className} style={style} data-end={ending}>
         {inner}
       </div>
     );
   }
   return (
-    <button type="button" className={className} style={style} onClick={onOpen} aria-label={label ?? content.title}>
+    <button type="button" className={className} style={style} data-end={ending} onClick={onOpen} aria-label={[label ?? content.title, ending && labels.endings[ending]].filter(Boolean).join(', ')}>
       {inner}
     </button>
   );

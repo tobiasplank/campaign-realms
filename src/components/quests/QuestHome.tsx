@@ -116,7 +116,7 @@ export default function QuestHome(props: HomeProps) {
 
       <SectionTitle title={b.bag} hint={props.isDm ? b.bagHintDm : b.bagHint} />
       {display === 'list' ? (
-        <PaperList papers={props.bag} b={b} />
+        <PaperList papers={props.bag} b={b} endings={labels.endings} />
       ) : (
         <QuestCloth
           title={props.bagTitle}
@@ -245,11 +245,15 @@ export default function QuestHome(props: HomeProps) {
 }
 
 /** One board (or the chronicle) on its own page */
-export function BoardPage({ board, b, labels, onBack, hint }: { board: HomeBoard; b: BoardLabels; labels: PaperLabels; onBack: () => void; hint?: string }) {
+export function BoardPage({ board, b, labels, onBack, hint, chipOrder }: { /** Chips in this order instead of by name */ chipOrder?: readonly string[]; board: HomeBoard; b: BoardLabels; labels: PaperLabels; onBack: () => void; hint?: string }) {
   const [display, setDisplay] = useDisplay();
   const [chip, setChip] = useState<string>('all');
-  const chips = useMemo(() => [...new Set(Object.values(board.categories))].sort(), [board.categories]);
-  const papers = chip === 'all' ? board.papers : board.papers.filter((entry) => board.categories[entry.id] === chip);
+  const chips = useMemo(() => {
+    const used = new Set(Object.values(board.categories));
+    return chipOrder ? chipOrder.filter((value) => used.has(value)) : [...used].sort();
+  }, [board.categories, chipOrder]);
+  // The last quest of a filtered ending may be reopened: then everything shows again
+  const papers = chip === 'all' || !chips.includes(chip) ? board.papers : board.papers.filter((entry) => board.categories[entry.id] === chip);
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -281,7 +285,7 @@ export function BoardPage({ board, b, labels, onBack, hint }: { board: HomeBoard
       ) : papers.length === 0 ? (
         <p className="text-sm text-fg-muted">{b.boardEmpty}</p>
       ) : (
-        <PaperList papers={papers} b={b} />
+        <PaperList papers={papers} b={b} endings={labels.endings} />
       )}
     </div>
   );

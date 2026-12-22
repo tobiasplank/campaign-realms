@@ -11,32 +11,25 @@ import EmptyArt from '../base/EmptyArt';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
-import ConfirmButton from '../base/ConfirmButton';
-import Icon, { type IconName } from '../base/Icon';
+import Icon from '../base/Icon';
 import SearchField from '../base/SearchField';
 import SegmentedControl from '../base/SegmentedControl';
-import SelectField from '../base/SelectField';
 import Tag from '../base/Tag';
-import AiTag from '../campaign/assistant/AiTag';
 import IdentityGate from '../identity/IdentityGate';
-import { WorldLink } from '../world/WorldPicker';
 import { useWorldGraph } from '../world/useWorldGraph';
 import { useCalendar } from '../calendar/useCalendar';
 import { createRulesLabels } from '../character/labels';
-import CoinPurse from '../campaign/currency/CoinPurse';
-import { formatPurse } from '../campaign/currency/labels';
 import QuestEditor, { type QuestDraft } from './QuestEditor';
-import QuestScroll from './QuestScroll';
+import QuestDetails, { SealedText, STATUS_ICONS, VeiledDetails } from './QuestDetails';
+import DeadlineOffer from './DeadlineOffer';
+import PaperDialog from '../paper/PaperDialog';
 import QuestHome, { BoardPage, type HomeBoard, type ShopLink } from './QuestHome';
 import PlacesManager, { placePath } from './PlacesManager';
 import { BoardDialog, NEW_BOARD, boardDraftOf, type BoardDraft } from './BoardForm';
 import { paperLabels, questPaperContent, veiledPaperContent, type PaperEntry, type PaperScope } from './QuestBoards';
-import { MentionProvider, MentionText, VeilProvider, useMentionDirectory } from '../mentions/mentions';
-import { Veil } from '../codex/WikiDocView';
+import { MentionProvider, useMentionDirectory } from '../mentions/mentions';
 import TextField from '../base/TextField';
 import { fetchRoster, EMPTY_ROSTER, type Roster } from '../../lib/campaign/roster';
-import { audienceLabel } from '../../lib/wiki/audience';
-import { passagesOf } from '../../lib/textFragments';
 import { getTranslations, type Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
@@ -51,13 +44,13 @@ import { ContentRequestError } from '../../lib/campaignContent/client';
 import { fetchUnlockRecipients } from '../../lib/campaignContent/unlocks';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
-import { activeStages, stageName, type ConditionStage } from '../../lib/items/conditions';
+import { activeStages, type ConditionStage } from '../../lib/items/conditions';
 import { loadConditionSettings } from '../../lib/items/conditionStore';
 import { storeLootPrefill } from '../../lib/items/loot';
 import { createRulesContent, type ContentSource } from '../../lib/rules/srd521/content';
 import { localize } from '../../lib/srd/content';
-import { formatGameDate } from '../../lib/calendar';
-import { parseWorldRef, worldPath } from '../../lib/world';
+import type { GameDate } from '../../lib/calendar';
+import { worldPath } from '../../lib/world';
 import { questBoardOf } from '../../lib/quests/board';
 import { EMPTY_WHEREABOUTS, placeOfCharacter } from '../../lib/world/whereabouts';
 import { deleteBoard, loadPlaces, placeKeys, type Places } from '../../lib/quests/places';
@@ -68,23 +61,25 @@ import { showToast } from '../../lib/ui/toast';
 import {
   MAIN_CATEGORY,
   OPEN_QUEST_STATUSES,
+  QUEST_ENDINGS,
   QUEST_LIMITS,
   QUEST_STATUSES,
   SIDE_CATEGORY,
-  daysLeft,
-  duePayments,
+  deadlinePassed,
   hasReward,
   isReleased,
   questCategoryOf,
+  questEnding,
   questKindOf,
   questPaperOf,
+  reopenedStatus,
   sumRewards,
   type PaidPart,
   type QuestObjective,
   type QuestPayload,
   type QuestReward,
   type QuestSettingsPayload,
-  type QuestStatus,
+  type QuestEnding,
 } from '../../lib/quests/quest';
 import {
   QuestRequestError,
@@ -105,7 +100,6 @@ import {
   type QuestBook,
   type QuestRecipients,
   type QuestVisibility,
-  type VeiledQuest,
 } from '../../lib/quests';
 
 interface QuestsAppProps {
@@ -159,19 +153,19 @@ function readView(): { view: View; board: string | null } {
 }
 
 const SEEN_KEY = (campaignId: string) => `realm-quests-seen:${campaignId}`;
+const MARKED_KEY = (campaignId: string) => `realm-quest-marks:${campaignId}`;
+
+/** A stored list of ids; anything unexpected counts as empty */
+function storedIds(key: string): Set<string> {
+  try {
+    const value: unknown = JSON.parse(window.localStorage.getItem(key) ?? '[]');
+    return new Set(Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
 
 const LIVE_TABLES = ['campaign_content', 'campaign_party_members', 'campaign_party_settings', 'campaign_quest_acceptances'] as const;
-
-export const STATUS_ICONS: Record<QuestStatus, IconName> = {
-  draft: 'pencil',
-  offered: 'scroll-text',
-  active: 'flag',
-  completed: 'check',
-  failed: 'ban',
-  abandoned: 'circle-pause',
-};
-
-const OBJECTIVE_ICONS: Record<QuestObjective['state'], IconName> = { open: 'circle', done: 'check', failed: 'ban' };
 
 export default function QuestsApp(props: QuestsAppProps) {
   const dictionary = getTranslations(props.lang);
@@ -184,7 +178,7 @@ export default function QuestsApp(props: QuestsAppProps) {
 
 function matchesFilter(quest: QuestPayload, filter: Filter): boolean {
   if (filter === 'open') return OPEN_QUEST_STATUSES.includes(quest.status);
-  if (filter === 'finished') return quest.status === 'completed' || quest.status === 'failed' || quest.status === 'abandoned';
+  if (filter === 'finished') return questEnding(quest.status) !== null;
   if (filter === 'drafts') return quest.status === 'draft';
   return true;
 }
@@ -211,6 +205,8 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
   const [shops, setShops] = useState<OpenShop[]>([]);
   const [route, setRoute] = useState(readView);
   const [seen, setSeen] = useState<ReadonlySet<string> | null>(null);
+  /** Endings whose mark this device has seen come down: `<quest id>:<ending>` */
+  const [marked, setMarked] = useState<ReadonlySet<string> | null>(null);
   const keys = context?.keys ?? null;
   const { graph, reload: reloadGraph } = useWorldGraph(props.campaignId, keys, identity, props.lang);
   const { calendar } = useCalendar(props.campaignId, keys, identity);
@@ -339,11 +335,8 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
   }, [settings, visible, veiledVisible]);
 
   useEffect(() => {
-    try {
-      setSeen(new Set(JSON.parse(window.localStorage.getItem(SEEN_KEY(props.campaignId)) ?? '[]') as string[]));
-    } catch {
-      setSeen(new Set());
-    }
+    setSeen(storedIds(SEEN_KEY(props.campaignId)));
+    setMarked(storedIds(MARKED_KEY(props.campaignId)));
   }, [props.campaignId]);
 
   const go = (view: View, board: string | null = null) => {
@@ -402,7 +395,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
   /** Quick changes from the details (status, objective states, reveal) */
   const patch = async (
     quest: OpenQuest,
-    change: { payload?: Partial<QuestPayload>; hiddenObjectives?: QuestObjective[]; paid?: PaidPart[]; visibility?: QuestVisibility },
+    change: { payload?: Partial<QuestPayload>; hiddenObjectives?: QuestObjective[]; paid?: PaidPart[]; visibility?: QuestVisibility; ignoredDeadline?: GameDate },
   ): Promise<boolean> => {
     if (!context || !recipients) return false;
     setBusy(true);
@@ -418,6 +411,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
           previous: quest,
           fragments: storedFragments(quest),
           ...(change.paid ? { paid: change.paid } : {}),
+          ...(change.ignoredDeadline ? { ignoredDeadline: change.ignoredDeadline } : {}),
         },
         recipients,
         context.keys,
@@ -444,7 +438,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
    * out (and the status set) only when the distribution is confirmed. Without
    * anything to distribute they are marked at once.
    */
-  const handOut = async (quest: OpenQuest, parts: { part: PaidPart; reward: QuestReward }[], status?: QuestStatus) => {
+  const handOut = async (quest: OpenQuest, parts: { part: PaidPart; reward: QuestReward }[], ended?: { status: QuestEnding; endNote?: string }) => {
     if (!context) return;
     const memberships = recipients?.memberships ?? context.memberships;
     const characters = rewardCharacters(quest.payload, memberships);
@@ -454,12 +448,11 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     );
     if (!props.distributeHref || !hasReward(total)) {
       const paid = [...new Set([...(quest.secret?.payload.paid ?? []), ...parts.map((entry) => entry.part)])];
-      await patch(quest, { paid, ...(status ? { payload: { status } } : {}) });
+      await patch(quest, { paid, ...(ended ? { payload: ended } : {}) });
       return;
     }
-    const booked = status === 'completed' || status === 'failed' || status === 'abandoned' || status === 'active' ? status : undefined;
     storeLootPrefill(props.campaignId, {
-      booking: { kind: 'quest', questId: quest.id, parts: parts.map((entry) => entry.part), ...(booked ? { status: booked } : {}) },
+      booking: { kind: 'quest', questId: quest.id, parts: parts.map((entry) => entry.part), ...ended },
       v: 1,
       title: formatMessage(t.rewardReason, { title: quest.payload.title }),
       characters,
@@ -522,9 +515,28 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     }
   };
 
-  const complete = async (quest: OpenQuest) => {
+  /** Ends a quest; a completed one hands out the final reward, unless it was paid before it was reopened */
+  const end = async (quest: OpenQuest, status: QuestEnding, sentence: string) => {
+    const endNote = sentence.trim() || undefined;
+    if (status !== 'completed') {
+      await patch(quest, { payload: { status, endNote } });
+      return;
+    }
     const paid = new Set(quest.secret?.payload.paid ?? []);
-    await handOut(quest, paid.has('final') ? [] : [{ part: 'final', reward: quest.payload.reward }], 'completed');
+    await handOut(quest, paid.has('final') ? [] : [{ part: 'final', reward: quest.payload.reward }], { status, endNote });
+  };
+
+  const reopen = async (quest: OpenQuest) => {
+    const accepted = acceptances.some((entry) => entry.questId === quest.id);
+    if (await patch(quest, { payload: { status: reopenedStatus(accepted) } })) showToast(t.ending.reopened);
+  };
+
+  /** A passed deadline moved on, or left as it is */
+  const extend = async (quest: OpenQuest, deadline: GameDate) => {
+    if (await patch(quest, { payload: { deadline } })) showToast(t.deadlinePassed.extended);
+  };
+  const ignoreDeadline = async (quest: OpenQuest) => {
+    if (quest.payload.deadline && (await patch(quest, { ignoredDeadline: quest.payload.deadline }))) showToast(t.deadlinePassed.ignored);
   };
 
   const remove = async (quest: OpenQuest) => {
@@ -544,7 +556,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
 
   // Boards, quest bag and places (plan 20261219_plan_ui_feedback_round, F3.2)
   const b = t.boards;
-  const labels = useMemo(() => paperLabels(b), [b]);
+  const labels = useMemo(() => paperLabels(t), [t]);
   const memberships = useMemo(() => recipients?.memberships ?? context?.memberships ?? [], [recipients, context]);
   const overview = useMemo(() => {
     if (!context || !book) return null;
@@ -586,7 +598,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     const bag = all.filter((quest) => (quest.payload.status === 'offered' || quest.payload.status === 'active') && isReleased(quest.payload, quest.visibility) && concernsMe(quest));
     const inBag = new Set(bag.map((quest) => quest.id));
     const onBoards = all.filter((quest) => !inBag.has(quest.id) && (quest.payload.status === 'offered' || (isDm && quest.payload.status === 'draft')) && typeof boardOf(quest) === 'string');
-    const finished = all.filter((quest) => quest.payload.status === 'completed' || quest.payload.status === 'failed' || quest.payload.status === 'abandoned');
+    const finished = all.filter((quest) => questEnding(quest.payload.status) !== null);
     const categoryOf = (quest: OpenQuest) => categoryName(questCategoryOf(quest.payload, book.settings));
     const makeBoard = (id: string, name: string, worldId: string | null, show: HomeBoard['show']): HomeBoard => {
       const quests = onBoards.filter((quest) => boardOf(quest) === id);
@@ -597,7 +609,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
         place: placePath(graph, worldId),
         show,
         here: worldId !== null && here.has(worldId),
-        papers: [...quests.map(entry), ...veils.map((veil) => ({ id: veil.id, content: veiledPaperContent(veil, b), label: t.veiledQuest, onOpen: () => select(veil.questId) }))],
+        papers: [...quests.map(entry), ...veils.map((veil) => ({ id: veil.id, content: veiledPaperContent(veil, t), label: t.veiledQuest, onOpen: () => select(veil.questId) }))],
         categories: Object.fromEntries(quests.map((quest) => [quest.id, categoryOf(quest)])),
         fresh: quests.filter((quest) => quest.payload.status === 'offered' && seen !== null && !seen.has(quest.id)).length,
       };
@@ -624,12 +636,13 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
       .map((shop) => ({ id: shop.id, name: shop.payload.name, detail: placePath(graph, shop.payload.worldId) ?? '', href: props.shopsHref ? `${props.shopsHref}?shop=${shop.id}` : null }));
     const firstPlace = placeName(readerPlaces[0]);
     const offered = boards.reduce((sum, board) => sum + board.papers.length, 0);
-    const looseVeils = veilBoard === null ? book.veiled.map((veil) => ({ id: veil.id, content: veiledPaperContent(veil, b), label: t.veiledQuest, onOpen: () => select(veil.questId) })) : [];
+    const looseVeils = veilBoard === null ? book.veiled.map((veil) => ({ id: veil.id, content: veiledPaperContent(veil, t), label: t.veiledQuest, onOpen: () => select(veil.questId) })) : [];
     return {
       bag: [...bag.map(entry), ...looseVeils],
       bagTitle: owners.length === 1 && !isDm ? formatMessage(b.bagOf, { name: owners[0] }) : b.bag,
       boards,
       finished: finished.map(entry),
+      endings: Object.fromEntries(finished.map((quest) => [quest.id, t.statuses[quest.payload.status]])),
       shops: shopLinks,
       shopsTitle: firstPlace && new Set(readerPlaces).size === 1 ? formatMessage(b.shopsAt, { place: firstPlace }) : b.shopsNear,
       summary: isDm
@@ -668,6 +681,14 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     );
   }
 
+  const ending = current ? questEnding(current.payload.status) : null;
+  const markKey = current && ending ? `${current.id}:${ending}` : null;
+  const markSeen = (key: string) => {
+    const next = new Set(marked ?? []);
+    next.add(key);
+    setMarked(next);
+    window.localStorage.setItem(MARKED_KEY(props.campaignId), JSON.stringify([...next].slice(-500)));
+  };
   const filters = FILTERS.filter((value) => isDm || value !== 'drafts');
   const details = (
     <>
@@ -689,7 +710,10 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
           onEdit={() => setEditing({ quest: current })}
           onRemoveAi={() => patch(current, { payload: { ai: false } })}
           onPatch={(change) => void patch(current, change)}
-          onComplete={() => void complete(current)}
+          onEnd={(ending, note) => void end(current, ending, note)}
+          onReopen={() => void reopen(current)}
+          onExtend={(deadline) => void extend(current, deadline)}
+          onIgnoreDeadline={() => void ignoreDeadline(current)}
           onDelete={() => void remove(current)}
           categoryName={categoryName}
           acceptance={acceptances.find((entry) => entry.questId === current.id) ?? null}
@@ -728,7 +752,10 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
   // Nothing at all yet: one stage with the main button in place of the list, or of an overview without boards and shops
   const noQuests = quests.length === 0 && (book?.veiled.length ?? 0) === 0;
   const onStage = noQuests && (route.view === 'list' || (shownView === 'home' && !!overview && overview.boards.length === 0 && overview.shops.length === 0));
+  // DM roles: open quests whose deadline the calendar passed, asked about on every view
+  const passed = isDm && recipients && calendar ? quests.filter((quest) => isReleased(quest.payload, quest.visibility) && deadlinePassed(quest.payload, quest.secret?.payload ?? null, calendar.payload)) : [];
   const toolbar = (
+    <>
     <div className="mb-5 flex flex-wrap items-center gap-2">
       <SegmentedControl label={b.viewLabel} value={shownView} onChange={(view) => go(view)} options={views.map((value) => ({ value, label: b.views[value as Exclude<View, 'board'>] }))} />
       {isDm && !onStage && (
@@ -737,6 +764,23 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
         </Button>
       )}
     </div>
+    {passed.length > 0 && calendar && (
+      <div className="mb-6 space-y-3">
+        {passed.map((quest) => (
+          <DeadlineOffer
+            key={quest.id}
+            text={formatMessage(t.deadlinePassed.passedOf, { title: quest.payload.title })}
+            calendar={calendar.payload}
+            dictionary={dictionary}
+            busy={busy}
+            onExpire={(note) => void end(quest, 'expired', note)}
+            onExtend={(deadline) => void extend(quest, deadline)}
+            onIgnore={() => void ignoreDeadline(quest)}
+          />
+        ))}
+      </div>
+    )}
+    </>
   );
 
   const boardDialogView = isDm && keys && (
@@ -811,7 +855,8 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
           />
         ) : route.view === 'chronicle' && overview ? (
           <BoardPage
-            board={{ id: 'chronicle', name: b.chronicleTitle, place: null, show: 'always', here: false, papers: overview.finished, categories: {}, fresh: 0 }}
+            board={{ id: 'chronicle', name: b.chronicleTitle, place: null, show: 'always', here: false, papers: overview.finished, categories: overview.endings, fresh: 0 }}
+            chipOrder={QUEST_ENDINGS.map((ending) => t.statuses[ending])}
             b={b}
             labels={labels}
             hint={overview.finished.length === 0 ? b.chronicleEmpty : b.chronicleHint}
@@ -839,17 +884,19 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
         ) : (
           <p className="text-sm text-fg-muted">{t.loading}</p>
         )}
-        <QuestScroll
+        <PaperDialog
           open={Boolean(current || currentVeil)}
           id={current?.id ?? currentVeil?.questId ?? null}
           title={current?.payload.title ?? t.veiledQuest}
-          paper={current ? questPaperOf(current.payload) : 'sealed'}
-          image={current?.payload.image}
+          look={current ? questPaperOf(current.payload) : currentVeil?.payload.paper === 'charter' ? 'sealed-charter' : 'sealed'}
+          ending={ending}
+          markFresh={markKey !== null && marked !== null && !marked.has(markKey)}
+          onMarked={() => markKey && markSeen(markKey)}
           onClose={() => select(null)}
           closeLabel={dictionary.ui.close}
         >
-          {details}
-        </QuestScroll>
+          {currentVeil ? <SealedText entry={currentVeil} t={t} /> : details}
+        </PaperDialog>
         {boardDialogView}
       </MentionProvider>
     );
@@ -928,448 +975,6 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
       </section>
     </div>
     </MentionProvider>
-  );
-}
-
-interface DetailsProps {
-  quest: OpenQuest;
-  t: Labels;
-  dictionary: Dictionary;
-  lang: Locale;
-  isDm: boolean;
-  context: QuestContext;
-  graph: ReturnType<typeof useWorldGraph>['graph'];
-  calendar: import('../../lib/calendar').CalendarPayload | null;
-  codexHref: string | null;
-  partyNames: ReadonlyMap<string, string>;
-  characterNames: ReadonlyMap<string, string>;
-  busy: boolean;
-  canDistribute: boolean;
-  onEdit: () => void;
-  /** DM roles: stores the quest without its AI mark */
-  onRemoveAi: () => Promise<boolean>;
-  onPatch: (change: { payload?: Partial<QuestPayload>; hiddenObjectives?: QuestObjective[] }) => void;
-  onComplete: () => void;
-  onDelete: () => void;
-  categoryName: (id: string) => string;
-  acceptance: QuestAcceptance | null;
-  roster: Roster;
-  memberships: QuestRecipients['memberships'];
-  /** The reader's own characters in the campaign */
-  ownCharacters: NamedOption[];
-  onRelease: () => void;
-  onAccept: (characterId: string | null, partyId: string | null) => void;
-  onWithdraw: (acceptance: QuestAcceptance) => void;
-  onHandOut: (parts: { part: PaidPart; reward: QuestReward }[]) => void;
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-2">
-      <h3 className="text-xs font-semibold uppercase tracking-wider text-fg-muted">{title}</h3>
-      {children}
-    </div>
-  );
-}
-
-function QuestDetails(props: DetailsProps) {
-  const { quest, t, dictionary, isDm, context } = props;
-  const payload = quest.payload;
-  const unknown = t.unknown;
-  const nameOfParty = (id: string) => props.partyNames.get(id) ?? unknown;
-  const nameOfCharacter = (id: string) => props.characterNames.get(id) ?? unknown;
-  const hidden = quest.secret?.payload.objectives ?? [];
-  const left = daysLeft(props.calendar, props.calendar?.current ?? null, payload.deadline);
-  const stageLabel = (id: string | undefined) => {
-    const stage = id ? context.stages.find((entry) => entry.id === id) : undefined;
-    return stage ? stageName(stage, dictionary.itemConditions.stages) : null;
-  };
-  const involvedName = (entry: QuestPayload['involved'][number]) => {
-    if (entry.ref?.startsWith('party:')) return nameOfParty(entry.ref.slice(6));
-    const worldId = parseWorldRef(entry.ref);
-    if (worldId) return props.graph?.byId.get(worldId)?.payload.title ?? (entry.name || unknown);
-    return entry.name || unknown;
-  };
-  const cycle = (objective: QuestObjective): QuestObjective => ({ ...objective, state: objective.state === 'open' ? 'done' : objective.state === 'done' ? 'failed' : 'open' });
-  const audience = payload.audience
-    ? [...(payload.audience === 'gm' ? [] : payload.audience.split(' ').map((token) => (token.startsWith('p:') ? nameOfParty(token.slice(2)) : nameOfCharacter(token.slice(2)))))].join(', ')
-    : null;
-  const released = isReleased(payload, quest.visibility);
-  const kind = questKindOf(payload);
-  const due = isDm ? duePayments(payload, quest.secret?.payload ?? null, props.acceptance !== null) : [];
-  const paid = new Set(quest.secret?.payload.paid ?? []);
-  const names = { parties: props.partyNames, characters: props.characterNames };
-  const veilScope = useMemo(
-    () => ({
-      passages: passagesOf(quest.fragments),
-      hints: payload.veils,
-      veilLabel: dictionary.secretPassages.veilLabel,
-      secretTitle: (id: string) => {
-        const fragment = quest.fragments.find((entry) => entry.id === id);
-        return fragment ? formatMessage(dictionary.secretPassages.onlyFor, { audience: audienceLabel(fragment.payload.audience, names, { dmOnly: dictionary.codex.audience.dmOnly, unknown }) }) : undefined;
-      },
-    }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts are fixed for the page
-    [quest.fragments, payload.veils, dictionary, props.partyNames, props.characterNames],
-  );
-  const rewardLines = (reward: QuestReward) => {
-    const line = [
-      ...(reward.xp > 0 ? [formatMessage(t.rewardXp, { xp: reward.xp.toLocaleString(props.lang) })] : []),
-      ...(Object.keys(reward.coins).length > 0 ? [formatPurse(reward.coins, context.book, dictionary.currencies, props.lang)] : []),
-      ...reward.items.map((item) => {
-        const stage = stageLabel(item.condition);
-        return `${item.quantity > 1 ? `${item.quantity} x ` : ''}${context.itemLabel(item.ref)}${stage ? ` (${stage})` : ''}`;
-      }),
-    ].join(', ');
-    return reward.share === 'each' && line ? formatMessage(t.rewardEach, { reward: line }) : line;
-  };
-
-  return (
-    <article className="space-y-5 rounded-lg border border-line-subtle bg-surface p-5">
-      <header className="space-y-2">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-serif text-xl font-bold text-heading">{payload.title}</h2>
-            <AiTag lang={props.lang} marked={payload.ai} onRemove={isDm ? props.onRemoveAi : undefined} />
-          </div>
-          {isDm && (
-            <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" size="sm" icon="pencil" onClick={props.onEdit} disabled={props.busy}>
-                {t.edit}
-              </Button>
-              <ConfirmButton variant="danger" size="sm" icon="trash" confirmLabel={t.confirmDelete} onConfirm={props.onDelete} disabled={props.busy}>
-                {t.delete}
-              </ConfirmButton>
-            </div>
-          )}
-        </div>
-        <p className="flex flex-wrap items-center gap-2 text-sm text-fg-secondary">
-          <Icon name={STATUS_ICONS[payload.status]} />
-          {t.statuses[payload.status]}
-          {left !== null && (payload.status === 'offered' || payload.status === 'active') && (
-            <Tag variant={left < 0 ? 'danger' : left <= 3 ? 'warning' : 'neutral'}>{left < 0 ? t.overdue : formatMessage(t.daysLeft, { count: left })}</Tag>
-          )}
-        </p>
-        <p className="flex flex-wrap items-center gap-2 text-2xs text-fg-muted">
-          <span>{t.kinds[kind]}</span>
-          <span>·</span>
-          <span>{props.categoryName(payload.category ?? MAIN_CATEGORY)}</span>
-          {isDm && !released && <Tag variant="warning">{t.notReleased}</Tag>}
-        </p>
-        {isDm && (
-          <p className="text-2xs text-fg-muted">
-            {!released
-              ? t.notReleasedHint
-              : quest.visibility === 'party'
-                ? t.visibleAll
-                : quest.visibility === 'selected' && audience
-                  ? formatMessage(t.visibleTo, { names: audience })
-                  : t.visibleDm}
-            {released && payload.veil ? ` ${t.veiledForOthers}` : ''}
-          </p>
-        )}
-        {isDm && !released && (
-          <Button variant="primary" size="sm" icon="send" onClick={props.onRelease} disabled={props.busy}>
-            {t.release}
-          </Button>
-        )}
-      </header>
-
-      {isDm && (
-        <div className="flex flex-wrap items-end gap-3 rounded-md border border-line-subtle bg-surface-sunken p-3">
-          <SelectField
-            label={t.statusLabel}
-            value={payload.status}
-            onChange={(status) => props.onPatch({ payload: { status } })}
-            options={QUEST_STATUSES.map((status) => ({ value: status, label: t.statuses[status] }))}
-            disabled={props.busy}
-          />
-          {payload.status !== 'completed' && (
-            <Button variant="primary" icon="check" onClick={props.onComplete} disabled={props.busy}>
-              {props.canDistribute && hasReward(payload.reward) ? t.completeDistribute : t.complete}
-            </Button>
-          )}
-        </div>
-      )}
-
-      {payload.summary && <p className="text-sm font-medium text-fg">{payload.summary}</p>}
-      {payload.text && (
-        <VeilProvider value={veilScope}>
-          <MentionText text={payload.text} className="text-sm text-fg" />
-        </VeilProvider>
-      )}
-
-      {released && (payload.status === 'offered' || props.acceptance) && (
-        <Acceptance
-          quest={quest}
-          t={t}
-          isDm={isDm}
-          busy={props.busy}
-          acceptance={props.acceptance}
-          roster={props.roster}
-          memberships={props.memberships}
-          ownCharacters={props.ownCharacters}
-          parties={context.parties}
-          nameOfParty={nameOfParty}
-          nameOfCharacter={nameOfCharacter}
-          onAccept={props.onAccept}
-          onWithdraw={props.onWithdraw}
-        />
-      )}
-
-      <div className="grid gap-5 sm:grid-cols-2">
-        {(payload.origin.worldId || payload.origin.text) && (
-          <Section title={t.origin}>
-            <p className="text-sm">
-              {payload.origin.worldId ? <WorldLink graph={props.graph} id={payload.origin.worldId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} /> : null}
-              {payload.origin.text && <span className="block text-fg-secondary">{payload.origin.text}</span>}
-            </p>
-          </Section>
-        )}
-        {(payload.contractors.parties.length > 0 || payload.contractors.characters.length > 0) && (
-          <Section title={t.contractors}>
-            <ul className="space-y-1 text-sm text-fg">
-              {payload.contractors.parties.map((id) => (
-                <li key={id} className="flex items-center gap-2">
-                  <Icon name="users" className="text-fg-muted" />
-                  {nameOfParty(id)}
-                </li>
-              ))}
-              {payload.contractors.characters.map((id) => (
-                <li key={id} className="flex items-center gap-2">
-                  <Icon name="user" className="text-fg-muted" />
-                  {nameOfCharacter(id)}
-                </li>
-              ))}
-            </ul>
-          </Section>
-        )}
-        {payload.involved.length > 0 && (
-          <Section title={t.involved}>
-            <ul className="space-y-1 text-sm text-fg">
-              {payload.involved.map((entry, index) => (
-                <li key={`${entry.ref ?? entry.name}-${index}`} className="flex items-center gap-2">
-                  <Icon name={entry.role === 'rival' ? 'swords' : 'heart-handshake'} className="text-fg-muted" />
-                  <span>{involvedName(entry)}</span>
-                  <span className="text-2xs text-fg-muted">{t.roles[entry.role]}</span>
-                </li>
-              ))}
-            </ul>
-          </Section>
-        )}
-        {payload.deadline && props.calendar && (
-          <Section title={t.deadline}>
-            <p className="text-sm text-fg">{formatGameDate(props.calendar, payload.deadline, dictionary.calendar.formats)}</p>
-          </Section>
-        )}
-      </div>
-
-      {(payload.objectives.length > 0 || (isDm && hidden.length > 0)) && (
-        <Section title={t.objectives}>
-          <ul className="space-y-1">
-            {payload.objectives.map((objective) => (
-              <li key={objective.id} className="flex items-start gap-2 text-sm">
-                {isDm ? (
-                  <button
-                    type="button"
-                    className="mt-0.5 text-fg-muted hover:text-accent"
-                    aria-label={formatMessage(t.objectiveCycle, { state: t.objectiveStates[objective.state] })}
-                    title={t.objectiveStates[objective.state]}
-                    disabled={props.busy}
-                    onClick={() => props.onPatch({ payload: { objectives: payload.objectives.map((entry) => (entry.id === objective.id ? cycle(entry) : entry)) } })}
-                  >
-                    <Icon name={OBJECTIVE_ICONS[objective.state]} />
-                  </button>
-                ) : (
-                  <Icon name={OBJECTIVE_ICONS[objective.state]} className="mt-0.5 text-fg-muted" aria-label={t.objectiveStates[objective.state]} />
-                )}
-                <span className="min-w-0 flex-1">
-                  <span className={objective.state === 'open' ? 'text-fg' : 'text-fg-muted line-through'}>{objective.text}</span>
-                  {objective.reward && (
-                    <span className="block text-2xs text-fg-muted">
-                      {formatMessage(t.partialReward, { reward: rewardLines(objective.reward) })}
-                      {isDm && paid.has(objective.id) ? ` · ${t.handedOut}` : ''}
-                    </span>
-                  )}
-                </span>
-              </li>
-            ))}
-            {isDm &&
-              hidden.map((objective) => (
-                <li key={objective.id} className="flex flex-wrap items-start gap-2 text-sm">
-                  <Icon name="eye-off" className="mt-0.5 text-fg-faint" aria-label={t.hiddenObjective} />
-                  <span className="flex-1 text-fg-secondary">{objective.text}</span>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    icon="eye"
-                    disabled={props.busy}
-                    onClick={() => props.onPatch({ payload: { objectives: [...payload.objectives, objective] }, hiddenObjectives: hidden.filter((entry) => entry.id !== objective.id) })}
-                  >
-                    {t.reveal}
-                  </Button>
-                </li>
-              ))}
-          </ul>
-        </Section>
-      )}
-
-      {payload.advance && (
-        <Section title={t.advance}>
-          <p className="text-sm text-fg">
-            {rewardLines(payload.advance)}
-            {isDm && paid.has('advance') ? <span className="text-2xs text-fg-muted"> · {t.handedOut}</span> : null}
-          </p>
-          <p className="text-2xs text-fg-muted">{t.advanceHint}</p>
-        </Section>
-      )}
-
-      {isDm && due.length > 0 && props.canDistribute && (
-        <div className="space-y-2 rounded-md border border-line-gold bg-surface-sunken p-3">
-          <p className="text-sm font-medium text-fg">{t.dueTitle}</p>
-          <ul className="space-y-1 text-xs text-fg-secondary">
-            {due.map((entry) => (
-              <li key={entry.part}>
-                {entry.part === 'advance' ? t.advance : formatMessage(t.dueObjective, { objective: entry.objective?.text ?? '' })}: {rewardLines(entry.reward)}
-              </li>
-            ))}
-          </ul>
-          <Button variant="primary" size="sm" icon="coins" onClick={() => props.onHandOut(due)} disabled={props.busy}>
-            {t.handOut}
-          </Button>
-        </div>
-      )}
-
-      {(hasReward(payload.reward) || payload.reward.text) && (
-        <Section title={t.reward}>
-          <ul className="space-y-1 text-sm text-fg">
-            {payload.reward.share === 'each' && hasReward(payload.reward) && <li className="text-xs font-medium text-fg-secondary">{dictionary.quests.form.shareEachHint}</li>}
-            {payload.reward.xp > 0 && <li>{formatMessage(t.rewardXp, { xp: payload.reward.xp.toLocaleString(props.lang) })}</li>}
-            {Object.keys(payload.reward.coins).length > 0 && (
-              <li>
-                <CoinPurse purse={payload.reward.coins} book={context.book} labels={dictionary.currencies} lang={props.lang} />
-              </li>
-            )}
-            {payload.reward.items.map((item, index) => {
-              const stage = stageLabel(item.condition);
-              return (
-                <li key={`${item.ref}-${index}`}>
-                  {item.quantity > 1 ? `${item.quantity} x ` : ''}
-                  {context.itemLabel(item.ref)}
-                  {stage ? ` (${stage})` : ''}
-                </li>
-              );
-            })}
-            {payload.reward.text && <li className="whitespace-pre-line text-fg-secondary">{payload.reward.text}</li>}
-          </ul>
-        </Section>
-      )}
-
-      {isDm && quest.secret?.payload.notes && (
-        <Section title={t.notes}>
-          <p className="whitespace-pre-line rounded-md border border-line-subtle bg-surface-sunken p-3 text-sm text-fg-secondary">{quest.secret.payload.notes}</p>
-        </Section>
-      )}
-    </article>
-  );
-}
-
-function Acceptance(props: {
-  quest: OpenQuest;
-  t: Labels;
-  isDm: boolean;
-  busy: boolean;
-  acceptance: QuestAcceptance | null;
-  roster: Roster;
-  memberships: QuestRecipients['memberships'];
-  ownCharacters: NamedOption[];
-  parties: NamedOption[];
-  nameOfParty: (id: string) => string;
-  nameOfCharacter: (id: string) => string;
-  onAccept: (characterId: string | null, partyId: string | null) => void;
-  onWithdraw: (acceptance: QuestAcceptance) => void;
-}) {
-  const { t, acceptance, isDm } = props;
-  const a = t.acceptance;
-  const kind = questKindOf(props.quest.payload);
-  // Parties the reader may accept for: their character leads it or is its deputy
-  const leading = useMemo(() => {
-    const own = new Set(props.ownCharacters.map((character) => character.id));
-    return props.roster.settings.flatMap((settings) => {
-      const actor = [settings.leaderCharacterId, settings.deputyCharacterId].find((id) => id && own.has(id) && props.memberships.some((row) => row.partyId === settings.partyId && row.characterId === id && row.status === 'active'));
-      return actor ? [{ partyId: settings.partyId, characterId: actor }] : [];
-    });
-  }, [props.ownCharacters, props.roster, props.memberships]);
-  const choices = kind === 'single' ? (isDm ? props.ownCharacters.length > 0 ? props.ownCharacters : [] : props.ownCharacters) : [];
-  const [character, setCharacter] = useState(choices[0]?.id ?? '');
-  const partyChoices = kind === 'party' ? (isDm ? props.parties.map((party) => ({ partyId: party.id, characterId: null as string | null })) : leading) : [];
-  const [party, setParty] = useState(partyChoices[0]?.partyId ?? '');
-
-  if (acceptance) {
-    const who = acceptance.partyId
-      ? formatMessage(a.byParty, { party: props.nameOfParty(acceptance.partyId), character: acceptance.characterId ? props.nameOfCharacter(acceptance.characterId) : a.dm })
-      : formatMessage(a.byCharacter, { character: acceptance.characterId ? props.nameOfCharacter(acceptance.characterId) : a.dm });
-    return (
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line-subtle bg-surface-sunken p-3">
-        <p className="flex items-center gap-2 text-sm text-fg">
-          <Icon name="handshake" className="text-accent" />
-          {who}
-        </p>
-        {isDm && (
-          <ConfirmButton variant="ghost" size="sm" icon="undo" confirmLabel={a.withdrawConfirm} onConfirm={() => props.onWithdraw(acceptance)} disabled={props.busy}>
-            {a.withdraw}
-          </ConfirmButton>
-        )}
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-2 rounded-md border border-line-subtle bg-surface-sunken p-3">
-      <p className="text-xs text-fg-secondary">{kind === 'single' ? a.singleHint : a.partyHint}</p>
-      {kind === 'single' && choices.length > 0 && (
-        <div className="flex flex-wrap items-end gap-2">
-          {choices.length > 1 && <SelectField label={a.character} value={character} onChange={setCharacter} options={choices.map((entry) => ({ value: entry.id, label: entry.name }))} />}
-          <Button variant="primary" size="sm" icon="handshake" onClick={() => props.onAccept(character || choices[0].id, null)} disabled={props.busy}>
-            {choices.length === 1 ? formatMessage(a.acceptAs, { character: choices[0].name }) : a.accept}
-          </Button>
-        </div>
-      )}
-      {kind === 'party' && partyChoices.length > 0 && (
-        <div className="flex flex-wrap items-end gap-2">
-          {partyChoices.length > 1 && <SelectField label={a.party} value={party} onChange={setParty} options={partyChoices.map((entry) => ({ value: entry.partyId, label: props.nameOfParty(entry.partyId) }))} />}
-          <Button
-            variant="primary"
-            size="sm"
-            icon="handshake"
-            onClick={() => {
-              const chosen = partyChoices.find((entry) => entry.partyId === party) ?? partyChoices[0];
-              props.onAccept(chosen.characterId, chosen.partyId);
-            }}
-            disabled={props.busy}
-          >
-            {partyChoices.length === 1 ? formatMessage(a.acceptFor, { party: props.nameOfParty(partyChoices[0].partyId) }) : a.accept}
-          </Button>
-        </div>
-      )}
-      {((kind === 'single' && choices.length === 0) || (kind === 'party' && partyChoices.length === 0)) && <p className="text-2xs text-fg-muted">{kind === 'single' ? a.noCharacter : a.noLead}</p>}
-    </div>
-  );
-}
-
-function VeiledDetails({ entry, t, dictionary, categoryName }: { entry: VeiledQuest; t: Labels; dictionary: Dictionary; categoryName: (id: string) => string }) {
-  return (
-    <article className="space-y-4 rounded-lg border border-dashed border-line-subtle bg-surface p-5">
-      <h2 className="flex items-center gap-2 font-serif text-xl font-bold text-fg-secondary">
-        <Icon name="eye-off" />
-        {t.veiledQuest}
-      </h2>
-      <p className="text-2xs text-fg-muted">
-        {t.kinds[entry.payload.kind]} · {categoryName(entry.payload.category)}
-      </p>
-      <Veil size={4} block seed={entry.questId} hint={entry.payload.hint || undefined} label={dictionary.secretPassages.veilLabel} />
-      <p className="text-xs text-fg-muted">{t.veiledHint}</p>
-    </article>
   );
 }
 

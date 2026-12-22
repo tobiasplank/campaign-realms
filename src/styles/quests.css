@@ -9,6 +9,7 @@
 @import '@fontsource/pirata-one/latin-400.css';
 @import '@fontsource/homemade-apple/latin-400.css';
 @import '@fontsource/caveat/latin-600.css';
+@import './paper.css';
 
 .realm-qp {
   --paper: #e6d6ad;
@@ -38,7 +39,6 @@ button.realm-qp:focus-visible { outline: 2px solid var(--color-focus, var(--colo
 }
 .realm-qp--torn-0 .realm-qp__sheet { clip-path: polygon(0.0% 0.2%,8.3% 1.2%,16.7% 1.1%,25.0% 0.4%,33.3% 0.7%,41.7% 0.6%,50.0% 0.9%,58.3% 1.1%,66.7% 0.1%,75.0% 0.0%,83.3% 1.2%,91.7% 0.6%,100.0% 1.1%,100.0% 8.3%,99.4% 16.7%,99.0% 25.0%,99.7% 33.3%,98.7% 41.7%,98.7% 50.0%,100.0% 58.3%,100.0% 66.7%,99.2% 75.0%,98.7% 83.3%,99.5% 91.7%,99.7% 100.0%,91.7% 99.4%,83.3% 100.0%,75.0% 99.7%,66.7% 99.4%,58.3% 99.3%,50.0% 99.7%,41.7% 99.7%,33.3% 99.7%,25.0% 99.4%,16.7% 99.6%,8.3% 100.0%,0.0% 98.8%,0.8% 91.7%,0.9% 83.3%,0.3% 75.0%,1.4% 66.7%,1.2% 58.3%,0.2% 50.0%,0.5% 41.7%,1.0% 33.3%,1.0% 25.0%,1.3% 16.7%,0.6% 8.3%); }
 .realm-qp--torn-1 .realm-qp__sheet { clip-path: polygon(0.0% 1.3%,8.3% 1.3%,16.7% 0.1%,25.0% 0.1%,33.3% 1.2%,41.7% 1.0%,50.0% 0.9%,58.3% 0.4%,66.7% 0.8%,75.0% 0.8%,83.3% 0.8%,91.7% 0.2%,100.0% 0.6%,99.4% 8.3%,99.0% 16.7%,98.6% 25.0%,98.7% 33.3%,99.2% 41.7%,99.4% 50.0%,99.6% 58.3%,99.9% 66.7%,100.0% 75.0%,99.3% 83.3%,99.6% 91.7%,99.5% 100.0%,91.7% 98.8%,83.3% 99.3%,75.0% 99.2%,66.7% 99.7%,58.3% 100.0%,50.0% 99.5%,41.7% 99.8%,33.3% 99.3%,25.0% 98.6%,16.7% 99.1%,8.3% 99.7%,0.0% 98.7%,1.1% 91.7%,1.0% 83.3%,1.3% 75.0%,1.1% 66.7%,1.1% 58.3%,0.5% 50.0%,1.4% 41.7%,1.3% 33.3%,0.2% 25.0%,1.1% 16.7%,1.0% 8.3%); }
-.realm-qp--torn-2 .realm-qp__sheet { clip-path: polygon(0.0% 0.6%,8.3% 1.4%,16.7% 1.0%,25.0% 1.6%,33.3% 1.6%,41.7% 0.2%,50.0% 0.0%,58.3% 2.2%,66.7% 0.7%,75.0% 0.6%,83.3% 2.6%,91.7% 1.2%,100.0% 2.2%,98.8% 8.3%,98.3% 16.7%,99.6% 25.0%,98.3% 33.3%,97.7% 41.7%,98.6% 50.0%,98.1% 58.3%,98.3% 66.7%,99.8% 75.0%,98.0% 83.3%,98.5% 91.7%,99.2% 100.0%,91.7% 99.9%,83.3% 97.7%,75.0% 98.8%,66.7% 98.1%,58.3% 97.7%,50.0% 98.1%,41.7% 97.6%,33.3% 99.0%,25.0% 97.9%,16.7% 98.8%,8.3% 97.6%,0.0% 97.7%,0.3% 91.7%,0.4% 83.3%,0.6% 75.0%,2.5% 66.7%,1.1% 58.3%,1.6% 50.0%,0.8% 41.7%,1.3% 33.3%,1.0% 25.0%,0.9% 16.7%,1.5% 8.3%); }
 .realm-qp__nail {
   position: absolute; left: 50%; top: 0.45em; z-index: 3;
   width: 0.8em; height: 0.8em; margin-left: -0.4em; border-radius: 999px;
@@ -64,17 +64,11 @@ button.realm-qp:focus-visible { outline: 2px solid var(--color-focus, var(--colo
 .realm-qp__progress i.is-on { background: #7a5524; }
 .realm-qp__seal { position: absolute; width: 2.9em; height: 2.9em; z-index: 2; }
 .realm-qp__seal svg { width: 100%; height: 100%; display: block; }
-.realm-qp__stamp {
-  position: absolute; left: 50%; top: 50%; z-index: 2;
-  transform: translate(-50%, -50%) rotate(-14deg);
-  padding: 0.1em 0.6em; border: 3px double; border-radius: 0.35em;
-  font-family: 'IM Fell English SC', Georgia, serif; font-size: 1.3em; letter-spacing: 0.1em; white-space: nowrap;
-  opacity: 0.8; mix-blend-mode: multiply;
-}
-.realm-qp--done .realm-qp__stamp { color: #2f6b3a; border-color: #2f6b3a; }
-.realm-qp--failed .realm-qp__stamp { color: #8e1b22; border-color: #8e1b22; font-size: 1.1em; }
-.realm-qp--done .realm-qp__sheet { filter: saturate(0.8) brightness(0.97); }
-.realm-qp--failed .realm-qp__sheet { box-shadow: inset 0 0 1.75em rgba(40, 15, 0, 0.75); }
+/* Ended quests: the marks of paper.css in small */
+.realm-qp .realm-mark { margin-top: 0.7em; }
+.realm-qp .realm-mark__stamp { font-size: 1.4em; }
+.realm-qp .realm-mark--abandoned .realm-mark__stamp { font-size: 1.8em; }
+.realm-qp .realm-mark--expired .realm-mark__stamp { font-size: 1.2em; }
 .realm-qp__badge {
   position: absolute; right: -0.5em; top: -0.5em; z-index: 4;
   padding: 0.12em 0.5em; border-radius: 999px; background: #c0262e; color: #fff;
@@ -109,18 +103,25 @@ button.realm-qp:focus-visible { outline: 2px solid var(--color-focus, var(--colo
 .realm-qp--letter .realm-qp__title { font-family: 'Homemade Apple', cursive; font-size: 0.95em; text-align: left; margin: 0.1em 0 0.5em; line-height: 1.4; }
 .realm-qp--letter .realm-qp__body { font-style: italic; }
 .realm-qp__sign { font-family: 'Homemade Apple', cursive; font-size: 0.8em; text-align: right; margin-top: 0.4em; }
+/* Without a sender the title ends above the seal */
+.realm-qp--letter .realm-qp__title:nth-last-child(2) { padding-bottom: 0.9em; }
 .realm-qp--letter .realm-qp__seal { left: 1.2em; bottom: -1.1em; width: 2.5em; height: 2.5em; }
 .realm-qp--note { --paper: #ddd0a8; --qp-w: 10em; }
 .realm-qp--note .realm-qp__title { font-family: 'Caveat', cursive; font-weight: 600; font-size: 1.45em; text-align: left; }
 .realm-qp--note .realm-qp__body { font-family: 'Caveat', cursive; font-size: 1.08em; line-height: 1.15; }
 .realm-qp--note .realm-qp__img { border: 0; transform: rotate(-2deg); height: 4.4em; }
 .realm-qp--sealed { --paper: #e9dfc6; --qp-w: 12.5em; }
-.realm-qp__envelope {
-  height: 8em; display: flex; align-items: center; justify-content: center;
-  background: linear-gradient(155deg, transparent 49.5%, rgba(90, 60, 25, 0.35) 50%, transparent 50.5%), linear-gradient(25deg, transparent 49.5%, rgba(90, 60, 25, 0.35) 50%, transparent 50.5%);
-}
-.realm-qp__envelope .realm-qp__seal { position: static; }
-.realm-qp--sealed .realm-qp__body { text-align: center; font-style: italic; font-size: 0.8em; }
+.realm-qp--sealed .realm-qp__sheet { padding: 0; background: none; }
+.realm-qp__envelope { position: relative; aspect-ratio: 3 / 2; background: #e4d6b4; }
+.realm-qp__envelope b { position: absolute; inset: 0; }
+.realm-qp__envelope .realm-qp__seal, .realm-qp__roll .realm-qp__seal { left: 50%; top: 62%; margin: -1.45em; }
+.realm-qp--sealed .realm-qp__body { padding: 0.5em 0.6em 0.6em; background: #e9dfc6; text-align: center; font-style: italic; font-size: 0.8em; }
+.realm-qp__roll { position: relative; height: 3.4em; margin-bottom: 0.9em; }
+.realm-qp__roll::before { content: ''; position: absolute; inset: 0.75em 0.5em; background: linear-gradient(#a58a57, #ecdcb1 40% 60%, #a58a57); }
+.realm-qp__roll i { position: absolute; left: 0; right: 0; height: 0.8em; border-radius: 0.4em; background: linear-gradient(180deg, rgba(255, 220, 160, 0.35), transparent 35%, rgba(0, 0, 0, 0.35)), linear-gradient(90deg, #3a210c, #7a4a22 8%, #8d5a2b 50%, #7a4a22 92%, #3a210c); }
+.realm-qp__roll i:first-of-type { top: 0.4em; }
+.realm-qp__roll i:last-of-type { bottom: 0.4em; }
+.realm-qp__roll .realm-qp__seal { top: 50%; }
 
 /* The board */
 .realm-board {
@@ -195,210 +196,3 @@ button.realm-qp:focus-visible { outline: 2px solid var(--color-focus, var(--colo
 }
 :root[data-reduced-motion="true"] .realm-qp { transition: none; }
 :root[data-reduced-motion="true"] button.realm-qp:hover, :root[data-reduced-motion="true"] button.realm-qp:focus-visible { transform: rotate(var(--qp-r, 0deg)); }
-
-/* ==========================================================================
-   The opened quest as a scroll (QuestScroll.tsx, plan F3.3): the closed
-   scroll appears, the seal pops off, the scroll unrolls. The resting styles
-   are the open scroll; the keyframes only fill backwards, so with reduced
-   motion (animation: none) the scroll is simply open.
-   ========================================================================== */
-.realm-scroll-dialog {
-  --scroll-in: 0.3s;
-  --seal-delay: 0.4s;
-  --seal-time: 0.45s;
-  --unroll-delay: 0.75s;
-  --unroll-time: 0.75s;
-  width: min(100% - 1.5rem, 46rem);
-  max-width: none;
-  max-height: min(100% - 1.5rem, 92dvh);
-  margin: auto;
-  padding: 0;
-  border: 0;
-  background: none;
-  overflow: visible;
-}
-.realm-scroll-dialog[open] { display: flex; flex-direction: column; }
-.realm-scroll-dialog::backdrop {
-  background-color: rgba(4, 6, 10, 0.72);
-  backdrop-filter: blur(3px);
-  animation: realm-scroll-fade var(--scroll-in) ease-out backwards;
-}
-.realm-scroll {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 0;
-  padding: 0 0.6rem;
-  animation: realm-scroll-in var(--scroll-in) cubic-bezier(0.2, 0.8, 0.3, 1.2) backwards;
-  filter: drop-shadow(0 1.2rem 1.6rem rgba(0, 0, 0, 0.55));
-}
-
-/* Wooden rods with turned knobs */
-.realm-scroll__rod {
-  position: relative;
-  z-index: 2;
-  flex: none;
-  height: 1.15rem;
-  margin: 0 -0.6rem;
-  border-radius: 0.6rem;
-  background:
-    linear-gradient(180deg, rgba(255, 220, 160, 0.35) 0%, transparent 35%, rgba(0, 0, 0, 0.35) 100%),
-    linear-gradient(90deg, #4a2c14, #7a4a22 12%, #8d5a2b 50%, #7a4a22 88%, #4a2c14);
-  box-shadow: 0 0.15rem 0.3rem rgba(0, 0, 0, 0.45);
-}
-.realm-scroll__rod::before,
-.realm-scroll__rod::after {
-  content: '';
-  position: absolute;
-  top: -0.2rem;
-  width: 1.1rem;
-  height: 1.55rem;
-  border-radius: 45%;
-  background: radial-gradient(circle at 35% 30%, #c79a5a, #6b4019 60%, #3a210c);
-}
-.realm-scroll__rod::before { left: -0.75rem; }
-.realm-scroll__rod::after { right: -0.75rem; }
-
-/* The unrolling part: a grid row growing from 0fr keeps the rods in the
-   flow, so the dialog stays centred and both rods move outwards */
-.realm-scroll__roll {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr);
-  flex: 0 1 auto;
-  min-height: 0;
-  overflow: hidden;
-  animation: realm-scroll-unroll var(--unroll-time) cubic-bezier(0.45, 0, 0.2, 1) var(--unroll-delay) backwards;
-}
-.realm-scroll__sheet {
-  /* Ink on parchment for everything inside, Tailwind utilities included */
-  --realm-text-primary: #2b1d0e;
-  --realm-text-secondary: #4a3519;
-  --realm-text-muted: #6a5232;
-  --realm-text-faint: #85704f;
-  --realm-text-heading: #3a220c;
-  --realm-text-accent: #6e2a10;
-  --realm-text-gold: #7a5512;
-  --realm-text-brand: #3a220c;
-  --realm-bg-card: rgba(255, 250, 235, 0.45);
-  --realm-bg-card-hover: rgba(255, 248, 228, 0.75);
-  --realm-bg-sunken: rgba(120, 85, 40, 0.1);
-  --realm-border-default: rgba(90, 60, 25, 0.35);
-  --realm-border-subtle: rgba(90, 60, 25, 0.22);
-  --realm-border-accent: rgba(110, 42, 16, 0.5);
-  --realm-border-accent-strong: rgba(110, 42, 16, 0.75);
-  --realm-border-gold: rgba(122, 85, 18, 0.55);
-  --color-fg: var(--realm-text-primary);
-  --color-fg-secondary: var(--realm-text-secondary);
-  --color-fg-muted: var(--realm-text-muted);
-  --color-fg-faint: var(--realm-text-faint);
-  --color-heading: var(--realm-text-heading);
-  --color-brand: var(--realm-text-brand);
-  --color-accent: var(--realm-text-accent);
-  --color-gold: var(--realm-text-gold);
-  --color-surface: var(--realm-bg-card);
-  --color-surface-hover: var(--realm-bg-card-hover);
-  --color-surface-sunken: var(--realm-bg-sunken);
-  --color-line: var(--realm-border-default);
-  --color-line-subtle: var(--realm-border-subtle);
-  --color-line-accent: var(--realm-border-accent);
-  --color-line-strong: var(--realm-border-accent-strong);
-  --color-line-gold: var(--realm-border-gold);
-  --color-danger: #8e1b22;
-  --color-danger-surface: rgba(142, 27, 34, 0.1);
-  --color-danger-line: rgba(142, 27, 34, 0.55);
-  --color-success: #2f6b3a;
-  --color-success-surface: rgba(47, 107, 58, 0.1);
-  --color-success-line: rgba(47, 107, 58, 0.5);
-  --color-warning: #8a5a00;
-  --color-warning-surface: rgba(138, 90, 0, 0.1);
-  --color-warning-line: rgba(138, 90, 0, 0.5);
-  position: relative;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 1.6rem 1.8rem 1.8rem;
-  color: var(--realm-text-primary);
-  background:
-    radial-gradient(ellipse at 50% 0%, rgba(90, 55, 15, 0.18), transparent 22%),
-    radial-gradient(ellipse at 50% 100%, rgba(90, 55, 15, 0.18), transparent 22%),
-    radial-gradient(ellipse at center, transparent 55%, rgba(110, 70, 25, 0.28) 100%),
-    #eedfb9;
-  box-shadow: inset 0.6rem 0 0.8rem -0.6rem rgba(80, 50, 15, 0.45), inset -0.6rem 0 0.8rem -0.6rem rgba(80, 50, 15, 0.45);
-  font-family: 'IM Fell English', Georgia, serif;
-}
-.realm-scroll__sheet > article { border: 0; background: none; padding: 0; }
-.realm-scroll__sheet h2 { font-family: 'IM Fell English', Georgia, serif; font-size: 1.6rem; }
-.realm-scroll[data-paper='wanted'] .realm-scroll__sheet h2 { font-family: 'Pirata One', serif; font-weight: 400; font-size: 2rem; color: #5a1a10; }
-.realm-scroll[data-paper='letter'] .realm-scroll__sheet h2 { font-family: 'Homemade Apple', cursive; font-weight: 400; font-size: 1.25rem; line-height: 1.6; }
-.realm-scroll[data-paper='note'] .realm-scroll__sheet h2 { font-family: 'Caveat', cursive; font-size: 2rem; }
-.realm-scroll[data-paper='notice'] .realm-scroll__sheet h2,
-.realm-scroll[data-paper='sealed'] .realm-scroll__sheet h2 { font-family: 'IM Fell English SC', Georgia, serif; }
-.realm-scroll__close {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  float: right;
-  margin: -0.6rem -0.8rem 0.4rem 0.6rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: 999px;
-  border: 1px solid var(--realm-border-default);
-  background: #f4e8c8;
-  color: var(--realm-text-secondary);
-}
-.realm-scroll__close:hover { color: var(--realm-text-primary); border-color: var(--realm-border-accent-strong); }
-.realm-scroll__close:focus-visible { outline: 2px solid #6e2a10; outline-offset: 2px; }
-.realm-scroll__img {
-  position: relative;
-  margin: 0 auto 1.2rem;
-  max-height: 20rem;
-  aspect-ratio: 4 / 3;
-  border: 1px solid rgba(90, 60, 25, 0.45);
-  overflow: hidden;
-}
-.realm-scroll__img img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.realm-scroll[data-paper='wanted'] .realm-scroll__img { aspect-ratio: 5 / 6; max-height: 18rem; margin-inline: auto; border: 3px solid #5d4426; }
-.realm-scroll__img--ink { mix-blend-mode: multiply; }
-.realm-scroll__img--ink img { filter: sepia(0.85) saturate(0.7) contrast(1.05) brightness(1.05); }
-.realm-scroll__img--ink::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 2rem rgba(80, 50, 15, 0.55); }
-
-/* The seal over the closed scroll; gone once it is open */
-.realm-scroll__seal {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: 4;
-  width: 3.6rem;
-  height: 3.6rem;
-  margin: -1.8rem 0 0 -1.8rem;
-  pointer-events: none;
-  opacity: 0;
-  animation: realm-scroll-seal var(--seal-time) ease-in var(--seal-delay) backwards;
-}
-.realm-scroll__seal svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0.2rem 0.25rem rgba(0, 0, 0, 0.5)); }
-
-@keyframes realm-scroll-fade { from { opacity: 0; } }
-@keyframes realm-scroll-in { from { opacity: 0; transform: scale(0.7) translateY(1.5rem); } }
-@keyframes realm-scroll-unroll { from { grid-template-rows: minmax(0, 0fr); } }
-@keyframes realm-scroll-seal {
-  0% { opacity: 1; transform: none; }
-  25% { opacity: 1; transform: scale(1.12) rotate(-6deg); }
-  100% { opacity: 0; transform: translate(1.8rem, -4rem) rotate(38deg) scale(0.85); }
-}
-
-@media (max-width: 640px) {
-  .realm-scroll-dialog { --scroll-in: 0.2s; --seal-delay: 0.22s; --seal-time: 0.3s; --unroll-delay: 0.42s; --unroll-time: 0.45s; }
-  .realm-scroll__sheet { padding: 1.2rem 1.1rem 1.4rem; }
-  .realm-scroll__img { max-height: 14rem; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .realm-scroll-dialog::backdrop, .realm-scroll, .realm-scroll__roll, .realm-scroll__seal { animation: none; }
-}
-:root[data-reduced-motion="true"] .realm-scroll-dialog::backdrop,
-:root[data-reduced-motion="true"] .realm-scroll,
-:root[data-reduced-motion="true"] .realm-scroll__roll,
-:root[data-reduced-motion="true"] .realm-scroll__seal { animation: none; }

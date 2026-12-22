@@ -24,9 +24,12 @@ import { loadFragments, saveFragments, deleteFragments, type FragmentDraft, type
 import {
   DEFAULT_QUEST_SETTINGS,
   isReleased,
+  keepsVeil,
   questCategoryOf,
+  questEnding,
   questKindOf,
   questLogStatus,
+  questPaperOf,
   type PaidPart,
   type QuestObjective,
   type QuestPayload,
@@ -35,6 +38,7 @@ import {
   type QuestStatus,
   type QuestVeilPayload,
 } from './quest';
+import type { GameDate } from '../calendar';
 
 export type QuestVisibility = Extract<CampaignContentVisibility, 'party' | 'gm' | 'selected'>;
 
@@ -126,6 +130,8 @@ export interface SaveQuestInput {
   fragments?: FragmentDraft[];
   /** Reward parts handed out; missing keeps the stored list */
   paid?: PaidPart[];
+  /** The passed deadline a DM role ignores; missing keeps the stored one */
+  ignoredDeadline?: GameDate;
   /** False when the change is logged elsewhere (acceptance) */
   logStatus?: boolean;
 }
@@ -171,6 +177,7 @@ export async function saveQuest(input: SaveQuestInput, recipients: QuestRecipien
     delete payload.audience;
     delete payload.veil;
   }
+  if (!questEnding(payload.status) || !payload.endNote?.trim()) delete payload.endNote;
   // Offered on a board shown by place: only the characters there read it (F3)
   const byPlace = released && share === 'party' && payload.status === 'offered' && payload.place !== undefined;
   if (!byPlace) delete payload.place;
@@ -191,8 +198,9 @@ export async function saveQuest(input: SaveQuestInput, recipients: QuestRecipien
   );
 
   const paid = input.paid ?? previous?.secret?.payload.paid ?? [];
-  const secret: QuestSecretPayload = { v: 1, questId: id, notes: input.notes.trim(), objectives: input.hiddenObjectives, ...(paid.length > 0 ? { paid } : {}) };
-  const empty = !secret.notes && secret.objectives.length === 0 && paid.length === 0;
+  const ignored = input.ignoredDeadline ?? previous?.secret?.payload.ignoredDeadline;
+  const secret: QuestSecretPayload = { v: 1, questId: id, notes: input.notes.trim(), objectives: input.hiddenObjectives, ...(paid.length > 0 ? { paid } : {}), ...(ignored ? { ignoredDeadline: ignored } : {}) };
+  const empty = !secret.notes && secret.objectives.length === 0 && paid.length === 0 && !ignored;
   if (previous?.secret) {
     if (empty) await deleteCampaignContent(campaignId, previous.secret.id);
     else if (JSON.stringify(previous.secret.payload) !== JSON.stringify(secret)) {
@@ -205,7 +213,9 @@ export async function saveQuest(input: SaveQuestInput, recipients: QuestRecipien
 
   // The veil for members outside the audience, only once released
   const veil: QuestVeilPayload | null =
-    released && share === 'selected' && payload.veil ? { v: 1, questId: id, category: payload.category ?? 'main', kind: questKindOf(payload), hint: payload.veil.hint } : null;
+    released && share === 'selected' && payload.veil && keepsVeil(payload.status)
+      ? { v: 1, questId: id, category: payload.category ?? 'main', kind: questKindOf(payload), hint: payload.veil.hint, ...(questPaperOf(payload) === 'charter' ? { paper: 'charter' as const } : {}) }
+      : null;
   if (veil) {
     if (!previous?.veilRow || JSON.stringify(previous.veilRow.payload) !== JSON.stringify(veil)) {
       const handle = previous?.veilRow?.handle;
@@ -358,7 +368,7 @@ export function acceptedPayload(quest: QuestPayload, acceptance: QuestAcceptance
  * is confirmed (audit WP-14); the quest is read fresh, so parts paid
  * meanwhile stay paid.
  */
-export async function bookQuestParts(campaignId: string, questId: string, parts: PaidPart[], status: QuestStatus | undefined, keys: CampaignKeys, identity: Identity): Promise<void> {
+export async function bookQuestParts(campaignId: string, questId: string, parts: PaidPart[], change: { status?: QuestStatus; endNote?: string }, keys: CampaignKeys, identity: Identity): Promise<void> {
   const book = await loadQuestBook(campaignId, keys, identity);
   const quest = book.quests.find((entry) => entry.id === questId);
   if (!quest) throw new Error('quest-missing');
@@ -367,7 +377,7 @@ export async function bookQuestParts(campaignId: string, questId: string, parts:
     {
       campaignId,
       id: quest.id,
-      payload: { ...quest.payload, ...(status ? { status } : {}) },
+      payload: { ...quest.payload, ...(change.status ? { status: change.status, endNote: change.endNote } : {}) },
       visibility: questShare(quest),
       notes: quest.secret?.payload.notes ?? '',
       hiddenObjectives: quest.secret?.payload.objectives ?? [],
