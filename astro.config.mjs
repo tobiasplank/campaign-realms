@@ -3,11 +3,15 @@ import { defineConfig } from 'astro/config';
 import node from '@astrojs/node';
 import react from '@astrojs/react';
 import tailwindcss from '@tailwindcss/vite';
+import { buildNumbers } from './scripts/versions/git.ts';
 
 // Build id the server sends on every SSE stream and the browser compares with
 // its own, so open pages hear about a deploy (session one feedback plan, S0b).
 // The deploy builds with GITHUB_SHA; every other build or dev start gets its own.
 const buildId = (process.env.GITHUB_SHA ?? '').slice(0, 12).toLowerCase() || Date.now().toString(36);
+
+// Version of the application, computed from the change entries (src/lib/versions/current.ts reads it)
+const { app } = buildNumbers(import.meta.dirname);
 
 // https://astro.build/config
 export default defineConfig({
@@ -25,7 +29,7 @@ export default defineConfig({
   }),
   vite: {
     plugins: [tailwindcss()],
-    define: { __REALM_BUILD__: JSON.stringify(buildId) },
+    define: { __REALM_BUILD__: JSON.stringify(buildId), __REALM_VERSION__: JSON.stringify(app) },
     // Top-level await: the i18n core loads the page's dictionary before islands render (fix plan WP-25)
     build: { target: 'es2022' },
   },

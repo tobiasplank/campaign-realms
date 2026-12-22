@@ -14,11 +14,13 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { deflateRawSync, crc32 } from 'node:zlib';
+import { fileURLToPath } from 'node:url';
+import { buildNumbers } from './versions/git.ts';
 
 const root = new URL('../', import.meta.url);
 const server = readFileSync(new URL('mcp/dist/realm-mcp.mjs', root));
-const version = /version: '(\d+\.\d+\.\d+)'/.exec(readFileSync(new URL('mcp/src/main.ts', root), 'utf8'))?.[1];
-if (!version) throw new Error('No server version in mcp/src/main.ts');
+// The same number the build baked into the server (mcp/vite.config.ts)
+const { app, assistantPackage: version } = buildNumbers(fileURLToPath(root));
 const out = new URL('dist/client/assistant/', root);
 mkdirSync(out, { recursive: true });
 
@@ -29,7 +31,8 @@ const manifest = {
   version,
   description: 'Reads and writes your CampaignRealms campaigns with your own keys, on your device.',
   long_description:
-    'Moves notes and documents into a campaign (places, journal entries, quests, planning, codex), extends notes and drafts characters. It signs in through a local page on this device; passwords and keys never pass through the model. It serves a campaign only while the owner switched the assistant on and every member agreed.',
+    'Moves notes and documents into a campaign (places, journal entries, quests, planning, codex), extends notes and drafts characters. It signs in through a local page on this device; passwords and keys never pass through the model. It serves a campaign only while the owner switched the assistant on and every member agreed. Part of CampaignRealms ' +
+    `${app}.`,
   author: { name: 'CampaignRealms' },
   homepage: 'https://campaign-realms.eu/assistant',
   privacy_policies: ['https://campaign-realms.eu/privacy#assistant'],
@@ -104,4 +107,4 @@ for (const [name, data] of Object.entries(outputs)) {
   sums.push(`${createHash('sha256').update(data).digest('hex')}  ${name}`);
 }
 writeFileSync(new URL('SHA256SUMS', out), `${sums.join('\n')}\n`);
-console.log(`Packed the assistant ${version}: ${Object.keys(outputs).join(', ')}`);
+console.log(`Packed the assistant ${version} of ${app}: ${Object.keys(outputs).join(', ')}`);

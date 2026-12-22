@@ -90,7 +90,8 @@ const tools = [...coreTools(context), ...worldTools(context), ...journalTools(co
 
 const server: ServerDefinition = {
   name: 'campaign-realms',
-  version: '0.1.0',
+  // Clients compare this number the usual way, so it only rises (src/lib/versions/compute.ts)
+  version: __REALM_ASSISTANT_PACKAGE__,
   instructions: INSTRUCTIONS,
   tools: () => tools,
   resources: () => [

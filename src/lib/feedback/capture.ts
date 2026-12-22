@@ -5,8 +5,7 @@
  * Nothing leaves the browser until the user sends a report; what is sent
  * goes through sanitizeBugReport first and is shown to the user.
  */
-// Named import: Vite bundles only this field of package.json
-import { version as APP_VERSION } from '../../../package.json';
+import { ownVersion } from '../versions/current';
 import { sanitizeBugReport, type BugReportInput } from './sanitize';
 
 export const BUG_REPORT_EVENT = 'realm:report-bug';
@@ -73,7 +72,7 @@ export function buildBugReport(detail: BugDetail, comment: string, locale: strin
     message: detail.message,
     stack: detail.stack ?? '',
     route: window.location.pathname,
-    version: APP_VERSION,
+    version: ownVersion(),
     userAgent: navigator.userAgent,
     locale,
     comment,

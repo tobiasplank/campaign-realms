@@ -63,6 +63,7 @@ The `.env*.example` files are templates without values. Real `.env` files are ne
 | `pnpm astro …` | Run Astro CLI commands such as `astro check` |
 | `pnpm check` | Type and template check (0 errors, 0 warnings, 0 hints) |
 | `pnpm test` | Run the Vitest suite |
+| `pnpm versions` | Show the version of the application and its parts (computed from `changes/`) |
 | `pnpm lint` | ESLint with the project's patterns |
 | `pnpm db:types` | Regenerate the database types from the local stack |
 | `pnpm dlx supabase start` / `stop` | Start or stop the local Supabase stack |

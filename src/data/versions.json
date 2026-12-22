@@ -1,0 +1,29 @@
+{
+  "commit": "4a70a4f7bd5381a3fe8410ff5ee2fff58ee0522a",
+  "app": "0.30.0-alpha",
+  "assistantPackage": "0.2.0",
+  "parts": {
+    "accounts": "0.5.0-alpha",
+    "assistant": "0.1.0-alpha",
+    "character-sheet": "0.8.0-alpha",
+    "character-wizard": "0.6.0-alpha",
+    "codex": "0.2.0-alpha",
+    "content": "0.4.1-alpha",
+    "dashboard": "0.2.0-alpha",
+    "design-system": "0.5.0-alpha",
+    "encounters": "0.7.0-alpha",
+    "encryption": "0.4.1-alpha",
+    "inventory": "0.8.0-alpha",
+    "journal": "0.1.0-alpha",
+    "logs": "0.0.3-alpha",
+    "planning": "0.0.3-alpha",
+    "players": "0.3.0-alpha",
+    "quests": "0.3.0-alpha",
+    "realtime": "0.1.0-alpha",
+    "rules-engine": "0.6.0-alpha",
+    "shops": "0.2.2-alpha",
+    "srd-content": "0.3.0-alpha",
+    "streams": "0.3.0-alpha",
+    "world": "0.1.0-alpha"
+  }
+}
