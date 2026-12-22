@@ -10,7 +10,7 @@ import PlanningApp from '../../../components/planning/PlanningApp';
 import { memberPage } from '../../../lib/campaignContent/pages';
 import { campaignPath } from '../../../lib/campaign/invites';
 import { DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
-import { isCampaignDm } from '../../../lib/rbac';
+import { DM_ROLES, isCampaignDm } from '../../../lib/rbac';
 import { toAssetProxyUrl } from '../../../lib/assets';
 const { t } = Astro.locals;
 
@@ -22,7 +22,7 @@ if (!modules.planning || !isCampaignDm(role)) return Astro.redirect(campaignPath
 const base = campaignPath(page.publicId);
 
 // DM roles who may co-edit entries live (phase R): names and avatars
-const { data: dmRows } = await page.supabase.from('campaign_members').select('user_id').eq('campaign_id', campaign.id).in('role', ['owner', 'co_owner', 'dm']);
+const { data: dmRows } = await page.supabase.from('campaign_members').select('user_id').eq('campaign_id', campaign.id).in('role', DM_ROLES);
 const dmIds = (dmRows ?? []).map((row) => row.user_id);
 const { data: profiles } = dmIds.length > 0 ? await page.supabase.from('profiles').select('id, display_name, username, avatar_url').in('id', dmIds) : { data: [] };
 const editors = (profiles ?? []).map((profile) => ({ id: profile.id, name: profile.display_name || profile.username || '', avatarUrl: toAssetProxyUrl(profile.avatar_url) }));

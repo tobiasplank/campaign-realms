@@ -2,7 +2,8 @@
  * Campaigns whose content belongs to a user's catalog (plan section 7.6):
  * every campaign the user owns or is a member of, except as a guest.
  */
-import { toCampaignRole } from '../campaign/roles';
+import { campaignRoleOf } from '../campaign/roles';
+import { hasCampaignRight } from '../rbac';
 import type { createSupabaseServerClient } from '../supabase';
 import type { CatalogCampaign } from './sync';
 
@@ -20,9 +21,9 @@ export async function loadCatalogCampaigns(supabase: ServerClient, userId: strin
 
   const campaigns: CatalogCampaign[] = [];
   for (const row of campaignRows ?? []) {
-    const role = row.owner_id === userId ? 'owner' : toCampaignRole(memberRows?.find((member) => member.campaign_id === row.id)?.role);
+    const role = campaignRoleOf(row.owner_id, userId, memberRows?.find((member) => member.campaign_id === row.id)?.role);
     // Guests hold no content keys
-    if (!role || role === 'guest') continue;
+    if (!role || !hasCampaignRight(role, 'play')) continue;
     campaigns.push({ id: row.id, publicId: row.public_id, title: row.title, role });
   }
   return campaigns;

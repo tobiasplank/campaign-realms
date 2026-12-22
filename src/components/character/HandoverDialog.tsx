@@ -22,6 +22,7 @@ import { CharacterApiError, fetchOwnCharacter } from '../../lib/characters/clien
 import { handOverCharacter, setCharacterReserve } from '../../lib/characters/handover';
 import type { CharacterRecord } from '../../lib/characters/wire';
 import { formatMessage } from '../../lib/ui/format';
+import { canBringCharacters } from '../../lib/rbac';
 import { showToast, showUndoToast } from '../../lib/ui/toast';
 
 type Labels = TranslationDictionary['characters']['handover'];
@@ -82,7 +83,7 @@ export default function HandoverDialog({ characterId, onClose, identity, campaig
     Promise.all([fetchOwnCharacter(characterId), members ? Promise.resolve(members) : fetchMemberKeys(campaignId)])
       .then(([own, list]) => {
         if (!active) return;
-        const others = list.filter((member) => member.userId !== identity.userId && member.role !== null && member.role !== 'guest');
+        const others = list.filter((member) => member.userId !== identity.userId && canBringCharacters(member.role));
         setMembers(others);
         setChoice((current) => current || (others[0] ? others[0].userId : ''));
         if (!own || own.campaignId !== campaignId || own.rekeyRequired || own.status !== 'complete') setError(t.failed);

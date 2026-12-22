@@ -47,6 +47,7 @@ import { useEncounterTitles } from '../../encounters/useEncounterTitles';
 import { loadQuestTitles, questsPath } from '../../../lib/quests';
 import { loadShopNames, shopsPath } from '../../../lib/shops';
 import { showToast } from '../../../lib/ui/toast';
+import { canBringCharacters } from '../../../lib/rbac';
 
 interface CampaignLogProps {
   lang: Locale;
@@ -188,7 +189,7 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
     }
   };
 
-  const players = props.members.filter((member) => member.role !== 'guest');
+  const players = props.members.filter((member) => canBringCharacters(member.role));
   const filtered = filter.severities.length > 0 || filter.categories.length > 0 || filter.player !== null;
   const time = new Intl.DateTimeFormat(props.lang, { dateStyle: 'medium', timeStyle: 'short' });
 

@@ -15,7 +15,7 @@ import { contentRequest, type ContentRequest } from '../../../../lib/campaignCon
 import { apiError, dbErrorResponse } from '../../../../lib/api/errors';
 import { ASSISTANT_ACTIONS, ASSISTANT_CONSENT_VERSION, assistantEnabled, assistantStatus, type AssistantStatus } from '../../../../lib/campaign/assistant';
 import { canManageCampaign } from '../../../../lib/rbac';
-import { toCampaignRole } from '../../../../lib/campaign/roles';
+import { campaignRoleOf } from '../../../../lib/campaign/roles';
 
 type Loaded = { status: AssistantStatus } | { error: Response };
 
@@ -31,7 +31,7 @@ async function loadStatus(request: ContentRequest): Promise<Loaded> {
   const own = members.data.find((member) => member.user_id === userId);
   const isOwner = campaign.data.owner_id === userId;
   if (!isOwner && !own) return { error: apiError(locale, 'api.campaign.notMember', 403) };
-  const role = isOwner ? 'owner' : toCampaignRole(own?.role);
+  const role = campaignRoleOf(campaign.data.owner_id, userId, own?.role);
   const ids = [campaign.data.owner_id, ...members.data.map((member) => member.user_id)];
   const list = consents.data.map((row) => ({ userId: row.user_id, version: row.version, createdAt: row.created_at }));
   return { status: assistantStatus(assistantEnabled(campaign.data.module_settings), ids, list, canManageCampaign(role)) };

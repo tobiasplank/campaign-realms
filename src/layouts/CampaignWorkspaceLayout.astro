@@ -20,7 +20,7 @@ import ShopAutomat from '../components/shops/ShopAutomat';
 import TransferAutomat from '../components/campaign/distribution/TransferAutomat';
 import AudienceAutomat from '../components/campaign/workspace/AudienceAutomat';
 import type { RunningSession } from '../lib/campaign/sessionTimer';
-import { canManageCampaign, hasCampaignPermission, isCampaignDm } from '../lib/rbac';
+import { canManageCampaign, hasCampaignRight, isCampaignDm } from '../lib/rbac';
 import { campaignPath } from '../lib/campaign/invites';
 import { countPlayerAttention } from '../lib/campaign/players';
 import { createSupabaseServerClient } from '../lib/supabase';
@@ -61,7 +61,7 @@ const campaignTitle = campaign.title || t('campaignWorkspace.topBar.untitledCamp
 const modules = campaign.modules || DEFAULT_CAMPAIGN_MODULES;
 const boardTitle = t('campaignWorkspace.topBar.boardTitle');
 // Invites need a saved campaign and the same right the database checks (owner / co-owner).
-const canInvite = !!campaign.id && hasCampaignPermission(userRole, 'manage_members');
+const canInvite = !!campaign.id && hasCampaignRight(userRole, 'manage_members');
 // Settings are a page of their own; same rule as the settings API.
 const settingsHref =
   campaign.public_id && canManageCampaign(userRole) ? `${campaignPath(campaign.public_id)}/settings` : undefined;

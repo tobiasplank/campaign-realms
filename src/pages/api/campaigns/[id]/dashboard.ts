@@ -15,7 +15,7 @@ import type { APIRoute } from 'astro';
 import { json, readJsonOrNull } from '../../../../lib/http';
 import { contentError, contentRequest } from '../../../../lib/campaignContent/server';
 import { listUnapprovedCharacters, loadCampaignAttention } from '../../../../lib/campaign/players';
-import { toCampaignRole } from '../../../../lib/campaign/roles';
+import { campaignRoleOf } from '../../../../lib/campaign/roles';
 import { isCampaignDm } from '../../../../lib/rbac';
 import { isUuid } from '../../../../lib/validate';
 import { errorCode } from '../../../../lib/api/errors';
@@ -34,7 +34,7 @@ export const GET: APIRoute = async (context) => {
     supabase.from('campaign_members').select('role').eq('campaign_id', campaignId).eq('user_id', userId).maybeSingle(),
   ]);
   if (!campaign || (!member && campaign.owner_id !== userId)) return contentError('notFound', 404, locale);
-  const role = campaign.owner_id === userId ? 'owner' : toCampaignRole(member?.role);
+  const role = campaignRoleOf(campaign.owner_id, userId, member?.role);
 
   const isDm = isCampaignDm(role);
   try {

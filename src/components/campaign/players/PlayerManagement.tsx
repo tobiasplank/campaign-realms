@@ -24,7 +24,7 @@ import type { ContentSource } from '../../../lib/rules/srd521/content';
 import type { Problem } from '../../../lib/rules/srd521/problems';
 import { checkCharacter, contentForCharacter, loadCampaignContext } from '../../../lib/characters/campaignCheck';
 import { approvalState, approvalTarget, openGrantedSection } from '../../../lib/characters/sharing';
-import { isCampaignDm } from '../../../lib/rbac';
+import { canBringCharacters, isCampaignDm } from '../../../lib/rbac';
 import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { createRulesLabels } from '../../character/labels';
@@ -186,7 +186,7 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
   // Characters with a level up waiting or an open entry of their player
   const advancing = useAdvancementFlags(props.campaignId, identity, props.rules, overview);
   const owners = new Set(records.map((record) => record.owner.id));
-  const without = members.filter((member) => !owners.has(member.id) && member.role !== 'guest').map((member) => ({ id: member.id, name: member.name, avatarUrl: member.avatarUrl }));
+  const without = members.filter((member) => !owners.has(member.id) && canBringCharacters(member.role)).map((member) => ({ id: member.id, name: member.name, avatarUrl: member.avatarUrl }));
   /** Member the members tab scrolls to (from "Change role" on a card) */
   const [focusMember, setFocusMember] = useState<string | null>(null);
 

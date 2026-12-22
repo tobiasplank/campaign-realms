@@ -5,7 +5,7 @@
 import type { APIRoute } from 'astro';
 import { json } from '../../../../lib/http';
 import { canBringCharacters } from '../../../../lib/rbac';
-import { toCampaignRole } from '../../../../lib/campaign/roles';
+import { campaignRoleOf } from '../../../../lib/campaign/roles';
 import { characterRequest, errorResponse, loadCampaignCharacterLists, loadCampaignCharacters, loadCampaignPlayers, UUID } from '../../../../lib/characters/server';
 import { isCharacterPublicId } from '../../../../lib/characters/paths';
 
@@ -37,7 +37,7 @@ export const GET: APIRoute = async (context) => {
     return record ? json({ success: true, record }) : errorResponse('notFound', 404, locale);
   }
 
-  const role = campaign.owner_id === userId ? 'owner' : toCampaignRole(member?.role);
+  const role = campaignRoleOf(campaign.owner_id, userId, member?.role);
   if (context.url.searchParams.get('players') === '1') {
     return json({ success: true, ...(await loadCampaignPlayers(supabase, campaignId)) });
   }

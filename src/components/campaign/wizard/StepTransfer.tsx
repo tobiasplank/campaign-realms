@@ -10,6 +10,7 @@ import OptionCard from '../../base/OptionCard';
 import SegmentedControl from '../../base/SegmentedControl';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import { CAMPAIGN_ROLE_ICONS, TRANSFER_PREVIOUS_ROLES, type TransferPreviousRole } from '../../../lib/campaign/roles';
+import { isCampaignDm } from '../../../lib/rbac';
 import type { CampaignRole } from '../../../types/database.types';
 import type { CampaignWizardText } from './types';
 import { ServerMessageError, serverMessageOf, shownMessage } from '../../../lib/ui/serverMessage';
@@ -97,7 +98,7 @@ export default function StepTransfer({ campaignId, candidates, roleNames, t, onT
               onChange={setPreviousRole}
               options={TRANSFER_PREVIOUS_ROLES.map((role) => ({ value: role, label: roleNames[role] }))}
             />
-            {(previousRole === 'player' || previousRole === 'guest') && <p className="text-xs text-warning">{text.roleHint}</p>}
+            {!isCampaignDm(previousRole) && <p className="text-xs text-warning">{text.roleHint}</p>}
           </fieldset>
 
           {error && <Alert tone="danger">{error}</Alert>}

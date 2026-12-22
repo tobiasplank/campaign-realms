@@ -7,14 +7,14 @@ import { loadReleaseNotes } from '../../../lib/releases/store';
 import CampaignWizard from '../../../components/campaign/wizard/CampaignWizard';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
 import { resolveLocale } from '../../../i18n';
-import { canManageCampaign, hasCampaignPermission } from '../../../lib/rbac';
+import { canManageCampaign, hasCampaignRight } from '../../../lib/rbac';
 import { toAssetProxyUrl } from '../../../lib/assets';
 import { campaignPath, isPublicId } from '../../../lib/campaign/invites';
 import { toCampaign } from '../../../lib/campaign/campaign';
 import { campaignUnitSystem } from '../../../lib/campaign/units';
 import { parseEncounterSettings } from '../../../lib/encounters/settings';
 import { parseJournalSettings } from '../../../lib/journal/entry';
-import { toCampaignRole, TRANSFER_TARGET_ROLES } from '../../../lib/campaign/roles';
+import { campaignRoleOf, toCampaignRole, TRANSFER_TARGET_ROLES } from '../../../lib/campaign/roles';
 import type { TransferCandidate } from '../../../components/campaign/wizard/StepTransfer';
 import type { CampaignRole } from '../../../types/database.types';
 import { campaignStorageBreakdown, limitsFor } from '../../../lib/storage/quota';
@@ -50,8 +50,7 @@ const { data: member } = await db
   .eq('user_id', currentUser.id)
   .maybeSingle();
 
-const isOwner = row.owner_id === currentUser.id;
-const userRole: CampaignRole | null = isOwner ? 'owner' : toCampaignRole(member?.role);
+const userRole: CampaignRole | null = campaignRoleOf(row.owner_id, currentUser.id, member?.role);
 
 // Same rule as the settings API: only owners and co-owners manage settings.
 if (!userRole || !canManageCampaign(userRole)) {
@@ -85,7 +84,7 @@ const newParts = (await loadReleaseNotes()).filter((note) => note.audience !== '
 
 // Ownership transfer (owner only): co-owners and DMs can take over.
 let transferCandidates: TransferCandidate[] | undefined;
-if (isOwner) {
+if (hasCampaignRight(userRole, 'transfer_ownership')) {
   const { data: members } = await db
     .from('campaign_members')
     .select('user_id, role')
@@ -111,7 +110,7 @@ if (isOwner) {
     campaignId={campaign.id}
     userId={currentUser.id}
     publicId={campaign.public_id}
-    canDelete={hasCampaignPermission(userRole, 'delete_campaign')}
+    canDelete={hasCampaignRight(userRole, 'delete_campaign')}
     cancelHref={campaignPath(campaign.public_id)}
     storage={storage}
     transferCandidates={transferCandidates}

@@ -7,26 +7,52 @@ import type { CampaignRole } from '../types/database.types';
 
 export type { CampaignRole };
 
-export type CampaignAction =
+/**
+ * What a member may do in a campaign: the one table of rights (plan
+ * documentation/20261221_plan_next_stage/03_roles.md, section 2).
+ */
+export type CampaignRight =
+  /** Delete the campaign with everything in it */
   | 'delete_campaign'
-  | 'archive_campaign'
-  | 'manage_settings'
-  | 'manage_members'
-  | 'assign_dm'
+  /** Pass the campaign on to another DM role */
+  | 'transfer_ownership'
+  /** Name co-owners; falls away when the role does (plan 03, phase 2) */
   | 'assign_co_owner'
-  | 'manage_modules'
-  | 'manage_encounters'
-  | 'manage_npcs'
-  | 'manage_maps'
-  | 'view_dm_notes'
-  | 'view_player_character_sheets'
-  | 'participate_session'
-  | 'link_character'
-  | 'party_chat'
-  | 'roll_dice'
-  | 'view_public_logs'
-  | 'view_campaign_overview';
+  /** Appoint and remove DMs */
+  | 'appoint_dms'
+  /** Settings, modules, archive, the assistant switch */
+  | 'manage_settings'
+  /** Invite members, change roles of players and guests, remove them */
+  | 'manage_members'
+  /** Secrets, encounters, NPCs, planning and campaign content (the DM key) */
+  | 'run_campaign'
+  /** Hand out from the party storage and decide on withdrawals */
+  | 'hand_out_storage'
+  /** Accept quests for the party and appoint its deputy */
+  | 'act_for_party'
+  /** Own characters, rolls, chat and journal */
+  | 'play'
+  /** Read what the party may see */
+  | 'read_campaign';
 
+/** Everyone who can hold a right: the stored roles, and the leader of a party within that party */
+export type RightHolder = CampaignRole | 'leader';
+
+export const CAMPAIGN_RIGHTS: Record<CampaignRight, readonly RightHolder[]> = {
+  delete_campaign: ['owner'],
+  transfer_ownership: ['owner'],
+  assign_co_owner: ['owner'],
+  appoint_dms: ['owner', 'co_owner'],
+  manage_settings: ['owner', 'co_owner'],
+  manage_members: ['owner', 'co_owner'],
+  run_campaign: ['owner', 'co_owner', 'dm'],
+  hand_out_storage: ['owner', 'co_owner', 'dm', 'leader'],
+  act_for_party: ['owner', 'co_owner', 'dm', 'leader'],
+  play: ['owner', 'co_owner', 'dm', 'player'],
+  read_campaign: ['owner', 'co_owner', 'dm', 'player', 'guest'],
+};
+
+/** Order of the roles in lists, strongest first */
 export const ROLE_HIERARCHY: Record<CampaignRole, number> = {
   owner: 1,
   co_owner: 2,
@@ -35,113 +61,35 @@ export const ROLE_HIERARCHY: Record<CampaignRole, number> = {
   guest: 5,
 };
 
-export const CAMPAIGN_ROLE_PERMISSIONS: Record<CampaignRole, readonly CampaignAction[]> = {
-  owner: [
-    'delete_campaign',
-    'archive_campaign',
-    'manage_settings',
-    'manage_members',
-    'assign_dm',
-    'assign_co_owner',
-    'manage_modules',
-    'manage_encounters',
-    'manage_npcs',
-    'manage_maps',
-    'view_dm_notes',
-    'view_player_character_sheets',
-    'participate_session',
-    'link_character',
-    'party_chat',
-    'roll_dice',
-    'view_public_logs',
-    'view_campaign_overview',
-  ],
-  co_owner: [
-    'archive_campaign',
-    'manage_settings',
-    'manage_members',
-    'assign_dm',
-    'manage_modules',
-    'manage_encounters',
-    'manage_npcs',
-    'manage_maps',
-    'view_dm_notes',
-    'view_player_character_sheets',
-    'participate_session',
-    'link_character',
-    'party_chat',
-    'roll_dice',
-    'view_public_logs',
-    'view_campaign_overview',
-  ],
-  dm: [
-    'manage_encounters',
-    'manage_npcs',
-    'manage_maps',
-    'view_dm_notes',
-    'view_player_character_sheets',
-    'participate_session',
-    'link_character',
-    'party_chat',
-    'roll_dice',
-    'view_public_logs',
-    'view_campaign_overview',
-  ],
-  player: [
-    'participate_session',
-    'link_character',
-    'party_chat',
-    'roll_dice',
-    'view_public_logs',
-    'view_campaign_overview',
-  ],
-  guest: [
-    'view_public_logs',
-    'view_campaign_overview',
-  ],
-} as const;
-
-/**
- * Checks if a given campaign role possesses a specific action permission.
- */
-export function hasCampaignPermission(
-  role: CampaignRole | null | undefined,
-  action: CampaignAction
-): boolean {
-  if (!role) return false;
-  const permissions = CAMPAIGN_ROLE_PERMISSIONS[role];
-  return permissions ? permissions.includes(action) : false;
+/** What a member is besides their role */
+export interface CampaignTags {
+  /** `campaigns.owner_id` names this member, whatever the role column says */
+  isOwner?: boolean;
+  /** One of their characters leads the party the question is about */
+  leadsParty?: boolean;
 }
 
-/**
- * Returns true if the role can modify general campaign settings and module options (owner or co_owner).
- */
-export function canManageCampaign(role: CampaignRole | null | undefined): boolean {
-  return role === 'owner' || role === 'co_owner';
+/** Whether a member with this role (and these tags) holds the right */
+export function hasCampaignRight(role: CampaignRole | null | undefined, right: CampaignRight, tags: CampaignTags = {}): boolean {
+  const holders = CAMPAIGN_RIGHTS[right];
+  return (role ? holders.includes(role) : false) || (tags.isOwner === true && holders.includes('owner')) || (tags.leadsParty === true && holders.includes('leader'));
 }
 
-/**
- * Returns true if the role is the primary campaign owner.
- */
-export function isCampaignOwner(role: CampaignRole | null | undefined): boolean {
-  return role === 'owner';
-}
+/** Settings and module options (owner and co-owners) */
+export const canManageCampaign = (role: CampaignRole | null | undefined): boolean => hasCampaignRight(role, 'manage_settings');
 
-/**
- * Returns true if the role has game master powers in the campaign (owner, co_owner, or dm).
- */
-export function isCampaignDm(role: CampaignRole | null | undefined): boolean {
-  return role === 'owner' || role === 'co_owner' || role === 'dm';
-}
+/** The DM roles: they hold the DM key and see every secret */
+export const isCampaignDm = (role: CampaignRole | null | undefined): boolean => hasCampaignRight(role, 'run_campaign');
+
+/** Roles that may bring characters into a campaign (guests watch only) */
+export const canBringCharacters = (role: CampaignRole | null | undefined): boolean => hasCampaignRight(role, 'play');
+
+/** The DM roles as stored, for database queries */
+export const DM_ROLES: readonly CampaignRole[] = CAMPAIGN_RIGHTS.run_campaign.filter((holder) => holder !== 'leader');
 
 /**
  * Returns true if the user has global platform administrator status.
  */
-/** Roles that may bring characters into a campaign (guests watch only) */
-export function canBringCharacters(role: CampaignRole | null | undefined): boolean {
-  return role === 'owner' || role === 'co_owner' || role === 'dm' || role === 'player';
-}
-
 export function isPlatformAdmin(user: { isAdmin?: boolean } | null | undefined): boolean {
   return Boolean(user && user.isAdmin === true);
 }

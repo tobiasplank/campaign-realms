@@ -14,6 +14,8 @@
 import type { APIRoute } from 'astro';
 import { json } from '../../../../lib/http';
 import { contentError, contentRequest } from '../../../../lib/campaignContent/server';
+import { campaignRoleOf } from '../../../../lib/campaign/roles';
+import { hasCampaignRight, isCampaignDm } from '../../../../lib/rbac';
 import type { UnlockRecipientsResponse } from '../../../../lib/campaignContent/unlocks';
 
 export const GET: APIRoute = async (context) => {
@@ -25,8 +27,9 @@ export const GET: APIRoute = async (context) => {
     supabase.from('campaigns').select('owner_id').eq('id', campaignId).maybeSingle(),
     supabase.from('campaign_members').select('role').eq('campaign_id', campaignId).eq('user_id', userId).maybeSingle(),
   ]);
-  const dm = campaign?.owner_id === userId || ['owner', 'co_owner', 'dm'].includes(member?.role ?? '');
-  if (!campaign || (!dm && member?.role !== 'player')) return contentError('forbidden', 403, locale);
+  const role = campaign ? campaignRoleOf(campaign.owner_id, userId, member?.role) : null;
+  const dm = isCampaignDm(role);
+  if (!campaign || !hasCampaignRight(role, 'play')) return contentError('forbidden', 403, locale);
 
   const [{ data: characters, error: characterError }, { data: memberships, error: membershipError }] = await Promise.all([
     supabase.from('characters').select('id, owner_id').eq('campaign_id', campaignId).eq('kind', 'pc'),

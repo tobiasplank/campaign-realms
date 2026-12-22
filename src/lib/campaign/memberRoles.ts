@@ -12,7 +12,7 @@
  * the next DM who opens it. Characters stay where they are.
  */
 import type { CampaignRole } from '../../types/database.types';
-import { hasCampaignPermission } from '../rbac';
+import { hasCampaignRight, isCampaignDm } from '../rbac';
 
 /** Roles a member can be given here, strongest first (never 'owner') */
 export const ASSIGNABLE_ROLES = ['co_owner', 'dm', 'player', 'guest'] as const satisfies readonly CampaignRole[];
@@ -25,21 +25,22 @@ export const isAssignableRole = (value: unknown): value is AssignableRole => ASS
  * may not change that member at all. Includes the member's current role.
  */
 export function assignableRoles(actor: { id: string; role: CampaignRole }, target: { id: string; role: CampaignRole }): AssignableRole[] {
-  if (!hasCampaignPermission(actor.role, 'manage_members')) return [];
+  if (!hasCampaignRight(actor.role, 'manage_members')) return [];
   if (target.role === 'owner' || target.id === actor.id) return [];
-  const namesCoOwners = hasCampaignPermission(actor.role, 'assign_co_owner');
+  const namesCoOwners = hasCampaignRight(actor.role, 'assign_co_owner');
   if (target.role === 'co_owner' && !namesCoOwners) return [];
-  return ASSIGNABLE_ROLES.filter((role) => role !== 'co_owner' || namesCoOwners);
+  const appointsDms = hasCampaignRight(actor.role, 'appoint_dms');
+  // Appointing and removing DMs is one right: without it a DM keeps the role
+  if (isCampaignDm(target.role) && !appointsDms) return [];
+  return ASSIGNABLE_ROLES.filter((role) => (role === 'co_owner' ? namesCoOwners : role !== 'dm' || appointsDms));
 }
-
-const DM_ROLES: readonly CampaignRole[] = ['owner', 'co_owner', 'dm'];
 
 /** What a change means, for the confirmation text */
 export type RoleChangeEffect = 'gains-dm' | 'loses-dm' | 'stays-dm' | 'becomes-guest' | 'becomes-player';
 
 export function roleChangeEffect(from: CampaignRole, to: AssignableRole): RoleChangeEffect {
-  const wasDm = DM_ROLES.includes(from);
-  const isDm = DM_ROLES.includes(to);
+  const wasDm = isCampaignDm(from);
+  const isDm = isCampaignDm(to);
   if (!wasDm && isDm) return 'gains-dm';
   if (wasDm && !isDm) return 'loses-dm';
   if (wasDm && isDm) return 'stays-dm';
