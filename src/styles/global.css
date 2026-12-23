@@ -3021,23 +3021,61 @@ button.realm-save-pill:hover {
   border-color: var(--realm-border-accent);
 }
 
-.realm-character-card__open::after {
+.realm-character-card__open::after,
+.realm-row-link__open::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
 }
 
-.realm-character-card__open:focus-visible {
+.realm-character-card__open:focus-visible,
+.realm-row-link__open:focus-visible {
   outline: none;
 }
 
-.realm-character-card__open:focus-visible::after {
+.realm-character-card__open:focus-visible::after,
+.realm-row-link__open:focus-visible::after {
   outline: 2px solid var(--realm-border-accent-strong);
   outline-offset: 2px;
 }
 
+/* Rows of a list (party members): the name link stretches over the row, the
+   menu sits above it. The tint reaches a little past the text. */
+.realm-row-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-inline: -0.5rem;
+  padding: 0.625rem 0.5rem;
+  border-radius: 0.625rem;
+  transition: background-color 150ms;
+}
+
+.realm-row-link:has(.realm-row-link__open):hover,
+.realm-row-link:has(.realm-row-link__open:focus-visible) {
+  background-color: var(--realm-bg-card-hover);
+}
+
+/* The picture above an adventuring party's card (3:1), out to the card's
+   edges; it fades into the card */
+.realm-party-band {
+  position: relative;
+  aspect-ratio: 3;
+  margin: -1rem -1rem 0;
+  overflow: hidden;
+  border-radius: 0.6875rem 0.6875rem 0 0;
+  mask-image: linear-gradient(to bottom, #000 60%, transparent);
+}
+
 /* DM menu: shown on hover and keyboard focus; always on touch screens */
+.realm-row-link__menu {
+  position: relative;
+  z-index: 1;
+}
+
+.realm-row-link__menu,
 .realm-character-card__menu {
   /* Keeps its space while hidden, so it never covers the text */
   flex-shrink: 0;
@@ -3045,12 +3083,25 @@ button.realm-save-pill:hover {
   transition: opacity 150ms;
 }
 
+.realm-row-link:hover .realm-row-link__menu,
+.realm-row-link:focus-within .realm-row-link__menu,
+.realm-row-hover:hover .realm-row-link__menu,
+.realm-row-hover:focus-within .realm-row-link__menu,
+.realm-row-link__menu:has([aria-expanded="true"]),
 .realm-character-card:hover .realm-character-card__menu,
-.realm-character-card:focus-within .realm-character-card__menu {
+.realm-character-card:focus-within .realm-character-card__menu,
+.realm-character-card__menu:has([aria-expanded="true"]) {
   opacity: 1;
 }
 
+/* An open menu lies above the menus of the rows below */
+.realm-row-link:has([aria-expanded="true"]),
+.realm-character-card:has([aria-expanded="true"]) {
+  z-index: 20;
+}
+
 @media (hover: none) {
+  .realm-row-link__menu,
   .realm-character-card__menu {
     opacity: 1;
   }

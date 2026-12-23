@@ -7,7 +7,7 @@
  * manage parties, characters, leaders and the inactive state; players manage
  * their own characters and vote for a leader.
  */
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import Button from '../../base/Button';
 import Checkbox from '../../base/Checkbox';
 import Icon from '../../base/Icon';
@@ -15,35 +15,33 @@ import SelectField from '../../base/SelectField';
 import Tag from '../../base/Tag';
 import ActionMenu, { type ActionMenuItem } from '../../base/ActionMenu';
 import ConfirmBar, { type Confirmation } from '../../base/ConfirmBar';
-import HandoverDialog, { changeReserve } from '../../character/HandoverDialog';
+import CharacterAvatar from '../../character/CharacterAvatar';
+import { useWikiImage } from '../../codex/WikiGallery';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CardSummary } from '../../../lib/campaign/characterCards';
-import { acceptPartyRequest, joinParty, leaveParty, type OpenParty, type PartyMembership } from '../../../lib/campaign/parties';
+import { acceptPartyRequest, joinParty, type OpenParty, type PartyMembership } from '../../../lib/campaign/parties';
 import {
   changeRoster,
-  EMPTY_ROSTER,
   eligibleOf,
-  fetchRoster,
   isCharacterInactive,
   isPartyInactive,
   settingsOf,
   tallyParty,
   voteOf,
-  type Roster,
   type RosterAction,
 } from '../../../lib/campaign/roster';
-import { campaignCharacterPath, sheetHrefs } from '../../../lib/characters/paths';
-import { campaignPlayersPath, characterReviewPath } from '../../../lib/campaign/dashboard';
+import { sheetHrefs } from '../../../lib/characters/paths';
+import { npcPath, partyAnchor } from '../../../lib/campaign/dashboard';
 import type { NpcSummary } from './useNpcSummaries';
-import { useRealtime } from '../../../lib/realtime/useRealtime';
+import { useRoster } from './useRoster';
+import { useCharacterMenu, type MenuCharacter } from './CharacterMenu';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import { scrollBehavior } from '../../../lib/ui/motion';
 import { dissolveParty, PartyForm, type PartyData } from '../workspace/CampaignParties';
 import PartyStorage from '../distribution/PartyStorage';
-import { partyAnchor } from '../../../lib/campaign/dashboard';
 
 /**
  * Links from other pages point at a party with #party-<id>. The roster
@@ -58,7 +56,8 @@ const scrollToLinked = (element: HTMLLIElement | null) => {
 };
 import type { ContentSource } from '../../../lib/rules/srd521/content';
 import type { Locale } from '../../../i18n';
-import type { PartyCast } from '../../../lib/campaignContent/payload';
+import type { PartyCast, PartyPicture } from '../../../lib/campaignContent/payload';
+import { cropFrameStyle } from '../../../lib/images/crop';
 
 interface PartyRosterProps {
   campaignId: string;
@@ -83,28 +82,9 @@ interface PartyRosterProps {
   dictionary: TranslationDictionary;
 }
 
-const ROSTER_TABLES = ['campaign_party_settings', 'campaign_party_votes', 'campaign_inactive_characters', 'campaign_party_members'] as const;
 /** Select value for "no leader" (ids are never empty) */
 const NO_LEADER = 'none';
 const NOT_VOTED = '';
-
-/** Roster state with live updates */
-function useRoster(campaignId: string): { roster: Roster; reload: () => void } {
-  const [roster, setRoster] = useState<Roster>(EMPTY_ROSTER);
-  const [run, setRun] = useState(0);
-  useEffect(() => {
-    let active = true;
-    fetchRoster(campaignId)
-      .then((next) => active && setRoster(next))
-      .catch((err) => console.error('[roster] Loading failed:', err));
-    return () => {
-      active = false;
-    };
-  }, [campaignId, run]);
-  const reload = useCallback(() => setRun((count) => count + 1), []);
-  useRealtime(campaignId, ROSTER_TABLES, reload, { throttleMs: 500 });
-  return { roster, reload };
-}
 
 export default function PartyRoster(props: PartyRosterProps) {
   const { campaignId, isDm, parties, records, cards, dictionary } = props;
@@ -113,10 +93,8 @@ export default function PartyRoster(props: PartyRosterProps) {
   const { roster, reload } = useRoster(campaignId);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<Confirmation | null>(null);
-  /** Open inline panel: party form, add characters, assign parties */
-  const [handingOver, setHandingOver] = useState<string | null>(null);
-  const h = dictionary.characters.handover;
-  const [panel, setPanel] = useState<{ kind: 'create' } | { kind: 'edit' | 'add'; partyId: string } | { kind: 'assign'; characterId: string } | null>(null);
+  /** Open inline panel of a party: its form, or adding characters */
+  const [panel, setPanel] = useState<{ kind: 'create' } | { kind: 'edit' | 'add'; partyId: string } | null>(null);
 
   const byId = new Map(records.map((record) => [record.id, record]));
   const npcById = new Map(props.npcs.map((npc) => [npc.id, npc]));
@@ -127,8 +105,24 @@ export default function PartyRoster(props: PartyRosterProps) {
     ...records.filter((record) => record.owner.id === props.userId).map((record) => record.id),
     ...props.npcs.filter((npc) => npc.controllerId === props.userId).map((npc) => npc.id),
   ]);
-  const nameOf = (id: string) => cards.get(id)?.name ?? npcById.get(id)?.name ?? (byId.has(id) ? t.unknownCharacter : dictionary.npcs.unknown);
+  const readName = (id: string) => cards.get(id)?.name ?? npcById.get(id)?.name ?? null;
+  const nameOf = (id: string) => readName(id) ?? (byId.has(id) ? t.unknownCharacter : dictionary.npcs.unknown);
   const partyName = (party: OpenParty) => parties.nameOf(party.name);
+  const menu = useCharacterMenu({
+    campaignId,
+    campaignPublicId: props.campaignPublicId,
+    identity: props.identity,
+    isDm,
+    parties,
+    roster,
+    npcIds,
+    own,
+    nameOf: readName,
+    onRosterChanged: reload,
+    onChanged: props.onChanged,
+    lang: props.lang,
+    dictionary,
+  });
 
   /** Runs an action with a busy marker and a toast; reloads parties and roster */
   const run = async (key: string, work: () => Promise<unknown>, done: string) => {
@@ -147,124 +141,67 @@ export default function PartyRoster(props: PartyRosterProps) {
   };
   const change = (key: string, action: RosterAction, done: string) => run(key, () => changeRoster(campaignId, action), done);
 
-  const characterLine = (characterId: string, membership: PartyMembership | null, party: OpenParty | null) => {
+  const characterLine = (characterId: string, membership: PartyMembership, party: OpenParty) => {
     const record = byId.get(characterId);
     const card = cards.get(characterId);
-    const mine = own.has(characterId);
     const inactive = isCharacterInactive(roster, characterId);
-    const partySettings = party ? settingsOf(roster, party.id) : null;
-    const leader = partySettings?.leaderCharacterId === characterId;
-    const deputy = partySettings?.deputyCharacterId === characterId;
-    const leadsParty = partySettings?.leaderCharacterId ? own.has(partySettings.leaderCharacterId) : false;
-    const npc = npcIds.has(characterId) ? (npcById.get(characterId) ?? null) : null;
+    const leader = settingsOf(roster, party.id)?.leaderCharacterId === characterId;
     const isNpc = npcIds.has(characterId);
-    // NPCs don't vote; DM roles may still appoint an active NPC member
-    const eligible = party
-      ? isNpc
-        ? membership?.status === 'active' && !inactive
-        : eligibleOf(party.id, parties.memberships, roster, npcIds).includes(characterId)
-      : false;
-    const key = `${party?.id ?? 'none'}:${characterId}`;
+    const npc = isNpc ? (npcById.get(characterId) ?? null) : null;
+    const key = `${party.id}:${characterId}`;
     const name = nameOf(characterId);
-
-    const sheet = record ? sheetHrefs([record], props.userId, props.campaignPublicId).get(record.id) : undefined;
-
-    const items: ActionMenuItem[] = [];
-    if (npc?.name !== undefined && npc?.name !== null) {
-      items.push({ id: 'open', label: dictionary.npcs.open, icon: 'eye', href: `${campaignPlayersPath(props.campaignPublicId)}/npcs/${npc.publicId}` });
+    // The row opens the sheet; an NPC the caller can't read has none
+    const href = record ? sheetHrefs([record], props.userId, props.campaignPublicId).get(record.id) : npc?.name ? npcPath(props.campaignPublicId, npc.publicId) : undefined;
+    const target: MenuCharacter = {
+      id: characterId,
+      publicId: record?.publicId ?? npc?.publicId ?? '',
+      name,
+      npc: isNpc,
+      mine: own.has(characterId),
+      reserve: record?.reserve === true,
+      passable: record !== undefined && record.owner.id === props.userId && record.status === 'complete' && !record.handoverPending,
+    };
+    const items = menu.items(key, target, party.id);
+    if (isDm && membership.status === 'requested') {
+      items.unshift({ id: 'accept', label: t.acceptRequest, icon: 'check', onSelect: () => void run(key, () => acceptPartyRequest(campaignId, party.id, characterId), formatMessage(p.accepted, { party: partyName(party) })) });
     }
-    if (record) {
-      items.push({
-        id: 'open',
-        label: mine ? t.openSheet : t.viewCharacter,
-        icon: 'eye',
-        href: sheet,
-      });
-      if (isDm && !mine) items.push({ id: 'propose', label: t.propose, icon: 'pencil', href: characterReviewPath(props.campaignPublicId, record.publicId) });
-    }
-    if (party && membership) {
-      if (isDm && membership.status === 'requested') {
-        items.push({ id: 'accept', label: t.acceptRequest, icon: 'check', onSelect: () => void run(key, () => acceptPartyRequest(campaignId, party.id, characterId), formatMessage(p.accepted, { party: partyName(party) })) });
-      }
-      if (isDm && eligible && !leader) {
-        items.push({ id: 'lead', label: t.appoint, icon: 'flag', onSelect: () => void change(key, { action: 'appoint', partyId: party.id, characterId }, formatMessage(t.appointed, { character: name })) });
-      }
-      // The deputy acts for the party when the leader is away (quest acceptance)
-      if ((isDm || leadsParty) && eligible && !leader && !deputy) {
-        items.push({ id: 'deputy', label: t.appointDeputy, icon: 'shield', onSelect: () => void change(key, { action: 'deputy', partyId: party.id, characterId }, formatMessage(t.deputyAppointed, { character: name })) });
-      }
-      if ((isDm || leadsParty) && deputy) {
-        items.push({ id: 'undeputy', label: t.removeDeputy, icon: 'shield', onSelect: () => void change(key, { action: 'deputy', partyId: party.id, characterId: null }, t.deputyRemoved) });
-      }
-      if (isDm || (mine && !isNpc)) {
-        const label = membership.status === 'requested' && !isDm ? t.withdrawRequest : t.removeFromParty;
-        items.push({
-          id: 'leave',
-          label,
-          icon: 'user-minus',
-          tone: 'danger',
-          onSelect: () =>
-            setConfirm({
-              key,
-              text: formatMessage(t.removeFromPartyConfirm, { character: name, party: partyName(party) }),
-              label,
-              run: () => run(key, () => leaveParty(campaignId, party.id, characterId), formatMessage(p.left, { party: partyName(party) })),
-            }),
-        });
-      }
-    }
-    if (isDm || (mine && !isNpc)) items.push({ id: 'assign', label: t.manageParties, icon: 'flag', onSelect: () => setPanel({ kind: 'assign', characterId }) });
-    if (isDm) {
-      items.push(
-        inactive
-          ? { id: 'active', label: t.setActive, icon: 'circle-play', onSelect: () => void change(key, { action: 'characterInactive', characterId, inactive: false }, formatMessage(t.characterActivated, { character: name })) }
-          : { id: 'inactive', label: t.setInactive, icon: 'circle-pause', onSelect: () => void change(key, { action: 'characterInactive', characterId, inactive: true }, formatMessage(t.characterDeactivated, { character: name })) },
-      );
-      // Leaving the campaign needs the owner's grants handled; the character page does that
-      if (record && !mine) items.push({ id: 'remove', label: t.removeFromCampaign, icon: 'log-out', tone: 'danger', href: campaignCharacterPath(props.campaignPublicId, record.publicId) });
-      // DM roles hand their own characters to players or park them in reserve
-      if (record && record.owner.id === props.userId && record.status === 'complete' && !record.handoverPending) {
-        items.push({ id: 'handover', label: h.menuHandOver, icon: 'user-check', onSelect: () => setHandingOver(record.id) });
-        items.push({ id: 'reserve', label: record.reserve ? h.menuUnreserve : h.menuReserve, icon: 'reserve', onSelect: () => void changeReserve(record.id, campaignId, !record.reserve, h, props.onChanged) });
-      }
-    }
+    const playedBy = (id: string) => formatMessage(t.playedBy, { player: props.memberNames.get(id) || t.unknownPlayer });
+    const level = (value: number | null | undefined) => (value ? formatMessage(dictionary.characters.card.level, { level: value }) : null);
+    const facts = isNpc
+      ? [
+          dictionary.npcs.npcLabel,
+          npc?.role,
+          level(npc?.level),
+          // A hidden NPC shows nothing beyond being one
+          npc?.name ? (npc.controllerId ? playedBy(npc.controllerId) : t.withDm) : null,
+          isDm && npc && !npc.revealed ? t.hidden : null,
+        ]
+      : [card?.classLabel, level(card?.level), record ? (record.reserve ? dictionary.characters.handover.reserveTag : playedBy(record.owner.id)) : null];
 
     return (
-      <li key={key} className={`flex flex-wrap items-center gap-3 py-2.5 ${inactive ? 'opacity-60' : ''}`}>
-        <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-fg">
-            {leader && <Icon name="flag" className="text-accent" label={t.leader} />}
-            {sheet ? (
-              <a href={sheet} className="realm-sheet-link" title={formatMessage(dictionary.characters.card.openNamed, { name })}>
-                {name}
-              </a>
-            ) : (
-              name
-            )}
-            {inactive && <Tag variant="neutral">{t.inactive}</Tag>}
-            {membership?.status === 'requested' && <Tag variant="warning">{p.requested}</Tag>}
-          </p>
-          <p className="text-xs text-fg-muted">
-            {(isNpc
-              ? [
-                  dictionary.npcs.npcLabel,
-                  npc?.role,
-                  // A hidden NPC shows nothing beyond being one
-                  npc?.name ? (npc.controllerId ? formatMessage(t.playedBy, { player: props.memberNames.get(npc.controllerId) || t.unknownPlayer }) : dictionary.npcs.withDm) : null,
-                ]
-              : [card?.classLabel, card ? formatMessage(dictionary.characters.card.level, { level: card.level }) : null, record ? (record.reserve ? h.reserveTag : formatMessage(t.playedBy, { player: props.memberNames.get(record.owner.id) || t.unknownPlayer })) : null]
-            )
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
-        </div>
-        <ActionMenu label={formatMessage(t.characterActions, { character: name })} items={items} busy={busy === key} />
-        {confirm?.key === key && <ConfirmBar confirm={confirm} onClose={() => setConfirm(null)} cancel={t.cancel} />}
-        {panel?.kind === 'assign' && panel.characterId === characterId && (
-          <div className="w-full rounded-lg border border-line-subtle bg-surface-sunken p-3">
-            <AssignPanel campaignId={campaignId} characterId={characterId} isDm={isDm} parties={parties} labels={p} onDone={() => setPanel(null)} close={t.close} />
+      <li key={key} className="space-y-2 py-0.5">
+        <div className={`realm-row-link ${inactive ? 'opacity-60' : ''}`}>
+          <CharacterAvatar portrait={(isNpc ? npc?.portrait : card?.portrait) ?? null} art={isNpc ? npc?.art : card?.art} />
+          <div className="min-w-0 flex-1">
+            <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-fg">
+              {leader && <Icon name="flag" className="text-accent" label={t.leader} />}
+              {href ? (
+                <a href={href} className="realm-row-link__open" title={formatMessage(isNpc ? t.npcOpen : dictionary.characters.card.openNamed, isNpc ? { character: name } : { name })}>
+                  {name}
+                </a>
+              ) : (
+                name
+              )}
+              {inactive && <Tag variant="neutral">{t.inactive}</Tag>}
+              {membership.status === 'requested' && <Tag variant="warning">{p.requested}</Tag>}
+            </p>
+            <p className="text-xs text-fg-muted">{facts.filter(Boolean).join(' · ')}</p>
           </div>
-        )}
+          <div className="realm-row-link__menu shrink-0">
+            <ActionMenu label={formatMessage(t.characterActions, { character: name })} items={items} busy={busy === key} />
+          </div>
+        </div>
+        {menu.panel(key, target, party.id)}
       </li>
     );
   };
@@ -298,7 +235,7 @@ export default function PartyRoster(props: PartyRosterProps) {
           label: p.dissolve,
           icon: 'trash',
           tone: 'danger',
-          onSelect: () => setConfirm({ key, text: formatMessage(t.dissolveConfirm, { party: name }), label: p.dissolve, run: () => run(key, () => dissolveParty(campaignId, props.identity, party.id), p.dissolved) }),
+          onSelect: () => setConfirm({ key, text: formatMessage(t.dissolveConfirm, { party: name }), label: p.dissolve, run: () => run(key, () => dissolveParty(campaignId, props.identity, party), p.dissolved) }),
         },
       );
     }
@@ -310,8 +247,9 @@ export default function PartyRoster(props: PartyRosterProps) {
         ref={scrollToLinked}
         className={`scroll-mt-24 rounded-xl border bg-surface p-4 space-y-3 ${inactive ? 'border-line-subtle opacity-75' : 'border-line'}`}
       >
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1">
+        {party.picture && <PartyBand picture={party.picture} />}
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1 space-y-1">
             <h3 className="flex flex-wrap items-center gap-2 font-serif text-base font-bold text-heading">
               <Icon name="users" className="text-accent" />
               {name}
@@ -324,8 +262,8 @@ export default function PartyRoster(props: PartyRosterProps) {
               {tally.eligible > 0 && <span className="text-fg-muted">· {formatMessage(leader ? t.votesToRemove : t.votesNeeded, { needed: tally.needed, eligible: tally.eligible })}</span>}
             </p>
             {settings?.deputyCharacterId && (
-              <p className="flex flex-wrap items-center gap-x-2 text-xs text-fg-secondary">
-                <Icon name="shield" className="text-fg-muted" />
+              <p className="flex items-start gap-x-2 text-xs text-fg-secondary">
+                <Icon name="shield" className="mt-0.5 shrink-0 text-fg-muted" />
                 {formatMessage(t.deputy, { character: nameOf(settings.deputyCharacterId) })}
               </p>
             )}
@@ -336,7 +274,7 @@ export default function PartyRoster(props: PartyRosterProps) {
         {confirm?.key === key && <ConfirmBar confirm={confirm} onClose={() => setConfirm(null)} cancel={t.cancel} />}
         {panel?.kind === 'edit' && panel.partyId === party.id && (
           <div className="rounded-lg border border-line-subtle bg-surface-sunken p-3">
-            <PartyForm campaignId={campaignId} identity={props.identity} locale={props.lang} party={party} data={parties} labels={p} onDone={() => setPanel(null)} />
+            <PartyForm campaignId={campaignId} identity={props.identity} locale={props.lang} party={party} data={parties} dictionary={dictionary} onDone={() => setPanel(null)} />
           </div>
         )}
         {panel?.kind === 'add' && panel.partyId === party.id && (
@@ -434,15 +372,22 @@ export default function PartyRoster(props: PartyRosterProps) {
       </div>
       {panel?.kind === 'create' && (
         <div className="rounded-xl border border-line-subtle bg-surface-sunken p-4">
-          <PartyForm campaignId={campaignId} identity={props.identity} locale={props.lang} party={null} cast={props.cast} data={parties} labels={p} onDone={() => setPanel(null)} />
+          <PartyForm campaignId={campaignId} identity={props.identity} locale={props.lang} party={null} cast={props.cast} data={parties} dictionary={dictionary} onDone={() => setPanel(null)} />
         </div>
       )}
       {!parties.ready && !parties.failed && <Icon name="loader" className="animate-spin text-accent" />}
       {parties.ready && shown.length === 0 && <p className="text-sm text-fg-muted">{isDm ? t.noPartiesDm : p.noParties}</p>}
       {shown.length > 0 && <ul className="grid gap-4 xl:grid-cols-2">{shown.map(partyCard)}</ul>}
-      <HandoverDialog characterId={handingOver} onClose={() => setHandingOver(null)} identity={props.identity} campaignId={campaignId} onDone={props.onChanged} dictionary={dictionary} />
+      {menu.dialogs}
     </section>
   );
+}
+
+/** The picture above a party's card; fades into the card, and shows nothing when it can't be read */
+function PartyBand({ picture }: { picture: PartyPicture }) {
+  const url = useWikiImage(picture);
+  if (url === null) return null;
+  return <div className="realm-party-band">{url && <img src={url} alt="" style={cropFrameStyle(picture.crop)} />}</div>;
 }
 
 /** DM roles add several characters to a party at once */
@@ -505,72 +450,6 @@ function AddPanel({
           {labels.addSelected}
         </Button>
       </div>
-    </div>
-  );
-}
-
-/** Join and leave parties for one character, with a close button */
-function AssignPanel({
-  campaignId,
-  characterId,
-  isDm,
-  parties,
-  labels,
-  onDone,
-  close,
-}: {
-  campaignId: string;
-  characterId: string;
-  isDm: boolean;
-  parties: PartyData;
-  labels: TranslationDictionary['parties'];
-  onDone: () => void;
-  close: ReactNode;
-}) {
-  const [busy, setBusy] = useState<string | null>(null);
-  const status = new Map(parties.memberships.filter((row) => row.characterId === characterId).map((row) => [row.partyId, row.status]));
-  const toggle = async (party: OpenParty, on: boolean) => {
-    setBusy(party.id);
-    const name = parties.nameOf(party.name);
-    try {
-      if (on) {
-        const row = await joinParty(campaignId, party.id, characterId);
-        showToast(formatMessage(row.status === 'active' ? labels.added : labels.requestSent, { party: name }));
-      } else {
-        await leaveParty(campaignId, party.id, characterId);
-        showToast(formatMessage(labels.left, { party: name }));
-      }
-      parties.reload();
-    } catch (err) {
-      console.error('[roster] Changing a membership failed:', err);
-      showToast(labels.failed, 'danger');
-    } finally {
-      setBusy(null);
-    }
-  };
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-semibold text-fg-secondary">{labels.assign}</p>
-        <Button variant="ghost" size="sm" icon="close" onClick={onDone}>
-          {close}
-        </Button>
-      </div>
-      {parties.parties.length === 0 ? (
-        <p className="text-xs text-fg-muted">{isDm ? labels.noPartiesDm : labels.noParties}</p>
-      ) : (
-        <div className="grid gap-2 sm:grid-cols-2">
-          {parties.parties.map((party) => (
-            <Checkbox
-              key={party.id}
-              label={`${parties.nameOf(party.name)}${status.get(party.id) === 'requested' ? ` (${labels.requestedShort})` : ''}`}
-              checked={status.has(party.id)}
-              disabled={busy === party.id}
-              onChange={(on) => void toggle(party, on)}
-            />
-          ))}
-        </div>
-      )}
     </div>
   );
 }

@@ -21,7 +21,7 @@ import {
   saveCampaignContent,
   type ContentHandle,
 } from '../campaignContent/client';
-import type { NotePayload, PartyCast, RulesetManifest } from '../campaignContent/payload';
+import type { NotePayload, PartyCast, PartyPicture, RulesetManifest } from '../campaignContent/payload';
 import { saveWithRetry } from '../campaignContent/library';
 import { compareLabels } from '../ui/collate';
 
@@ -39,6 +39,8 @@ export interface OpenParty {
   description: LocalizedText;
   /** Party of player characters or of NPCs, chosen where it was created */
   cast: PartyCast;
+  /** Optional picture above the party's card */
+  picture?: PartyPicture;
   handle: ContentHandle;
 }
 
@@ -61,7 +63,7 @@ export async function loadParties(campaignId: string, keys: CampaignKeys, identi
   for (const result of opened) {
     if (!result.ok || result.value.kind !== 'party') continue;
     const { payload } = result.value;
-    parties.push({ id: result.handle.id, lineageId: payload.lineageId, name: payload.name, description: payload.body, cast: payload.cast ?? 'pc', handle: result.handle });
+    parties.push({ id: result.handle.id, lineageId: payload.lineageId, name: payload.name, description: payload.body, cast: payload.cast ?? 'pc', ...(payload.picture ? { picture: payload.picture } : {}), handle: result.handle });
   }
   return parties.sort((a, b) => compareLabels(nameOf(a.name), nameOf(b.name)));
 }
@@ -69,8 +71,8 @@ export async function loadParties(campaignId: string, keys: CampaignKeys, identi
 /** Creates or renames a party; texts in other languages are kept */
 export async function saveParty(
   campaignId: string,
-  /** `cast` applies to new parties; a renamed party keeps its own */
-  input: { previous: OpenParty | null; locale: string; name: string; description: string; cast?: PartyCast },
+  /** `cast` applies to new parties; a renamed party keeps its own. `picture`: null removes it, missing keeps the one it has */
+  input: { previous: OpenParty | null; locale: string; name: string; description: string; cast?: PartyCast; picture?: PartyPicture | null },
   keys: CampaignKeys,
   identity: Identity,
 ): Promise<OpenParty> {
@@ -83,10 +85,12 @@ export async function saveParty(
   };
   const cast = previous?.cast ?? input.cast ?? 'pc';
   if (cast === 'npc') payload.cast = 'npc';
+  const picture = input.picture === undefined ? previous?.picture : (input.picture ?? undefined);
+  if (picture) payload.picture = picture;
   const handle = await saveWithRetry(() =>
     saveCampaignContent({ campaignId, kind: 'party', visibility: 'party', payload, ...(previous ? { previous: previous.handle } : {}) }, keys, identity),
   );
-  return { id: handle.id, lineageId: payload.lineageId, name: payload.name, description: payload.body, cast, handle };
+  return { id: handle.id, lineageId: payload.lineageId, name: payload.name, description: payload.body, cast, ...(picture ? { picture } : {}), handle };
 }
 
 /** Dissolves a party; its memberships go with it (foreign key cascade) */

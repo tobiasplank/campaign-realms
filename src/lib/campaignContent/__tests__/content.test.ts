@@ -198,6 +198,18 @@ describe('party payload', () => {
     expect(parseContentPayload('party', { ...base, cast: 'monsters' }).ok).toBe(false);
   });
 
+  it('may carry a picture with its visible band, notes never do', () => {
+    const picture = { path: '0193a1b2-0000-7000-8000-000000000001/0193a1b2-0000-7000-8000-000000000002.bin', key: `${'A'.repeat(43)}=`, width: 1600, height: 900 };
+    const crop = { x: 0, y: 0.2, width: 1, height: 0.5 };
+    const result = parseContentPayload('party', { ...base, picture: { ...picture, crop } });
+    expect(result.ok && result.value.kind === 'party' && result.value.payload.picture).toEqual({ ...picture, crop });
+    expect(parseContentPayload('party', { ...base, picture }).ok).toBe(true);
+    for (const broken of [{ ...picture, alt: 'x' }, { ...picture, path: '../x.bin' }, { ...picture, crop: { ...crop, width: 2 } }, { ...picture, extra: 1 }, null]) {
+      expect(parseContentPayload('party', { ...base, picture: broken }).ok).toBe(false);
+    }
+    expect(parseContentPayload('note', { ...base, picture }).ok).toBe(false);
+  });
+
   it('never accepts a cast on notes', () => {
     expect(parseContentPayload('note', { ...base, cast: 'npc' }).ok).toBe(false);
   });

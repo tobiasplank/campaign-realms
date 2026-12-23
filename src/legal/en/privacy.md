@@ -98,7 +98,7 @@ We only use cookies and browser storage techniques that are strictly necessary t
 - **Device cookie** holds a random identifier by which we recognize a known device at sign-in, so we can warn you about sign-ins by others. Scripts cannot read it, it serves no other purpose and remains for at most 400 days after signing out.
 - **Language and appearance cookies** store your chosen language, font and appearance.
 - **Unlocked vault:** after unlocking, your keys are stored encrypted in browser storage (IndexedDB) so that you do not have to unlock the vault again in every tab. They are deleted when you sign out, and at the latest after 12 hours or after 2 hours of inactivity.
-- **Local storage** holds revision counters used to detect whether encrypted content was replaced by an older version, and which wiki entries you already know.
+- **Local storage** holds revision counters used to detect whether encrypted content was replaced by an older version, and which wiki entries you already know. It also holds a copy of the appearance settings from your account. Only this browser stores the view of single pages (such as list or cards), your latest rolls, fingerprints of trusted keys and the draft of a campaign you have not created yet.
 
 We do not use analytics, advertising or tracking cookies.
 

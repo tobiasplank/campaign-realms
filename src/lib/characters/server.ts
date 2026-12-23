@@ -70,6 +70,7 @@ const CAMPAIGN_ERROR_DETAILS: Record<string, [key: string, status: number]> = {
   self_approval: ['selfApproval', 403],
   handover_recipient: ['handoverRecipient', 400],
   inventory_incomplete: ['handoverInventory', 409],
+  conversion_blocked: ['conversionBlocked', 409],
 };
 
 /** Maps database errors of character writes to HTTP responses */

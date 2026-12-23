@@ -83,6 +83,7 @@ export const LOG_EVENTS = [
   'npc.hidden',
   'npc.assigned',
   'npc.unassigned',
+  'npc.converted',
   'wiki.created',
   'wiki.changed',
   'wiki.deleted',

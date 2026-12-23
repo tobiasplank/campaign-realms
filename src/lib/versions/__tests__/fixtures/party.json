@@ -12,5 +12,36 @@
       "body": {"en": "Hold the bridge."},
       "cast": "npc"
     }
+  },
+  {
+    "name": "with a whole picture",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-00000000090c",
+      "name": {"en": "The Lantern Company"},
+      "body": {"en": ""},
+      "picture": {
+        "path": "00000000-0000-7000-8000-000000000001/00000000-0000-7000-8000-000000000002.bin",
+        "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        "width": 1200,
+        "height": 400
+      }
+    }
+  },
+  {
+    "name": "with a picture and its visible band",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-00000000090c",
+      "name": {"en": "The Lantern Company"},
+      "body": {"en": ""},
+      "picture": {
+        "path": "00000000-0000-7000-8000-000000000001/00000000-0000-7000-8000-000000000002.bin",
+        "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        "width": 1600,
+        "height": 900,
+        "crop": {"x": 0, "y": 0.2, "width": 1, "height": 0.5926}
+      }
+    }
   }
 ]

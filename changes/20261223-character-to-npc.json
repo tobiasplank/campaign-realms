@@ -1,0 +1,12 @@
+{
+  "parts": {
+    "players": "minor",
+    "character-sheet": "minor",
+    "dashboard": "minor",
+    "logs": "minor",
+    "design-system": "patch",
+    "codex": "patch"
+  },
+  "summary": "Turn an own character into an NPC, open sheets with a click on the row and use a shorter menu for characters",
+  "note": "20261223-character-to-npc"
+}

@@ -1,0 +1,39 @@
+{
+  "audience": "dm",
+  "highlight": false,
+  "area": "players",
+  "title": {
+    "en": "Turn your own character into an NPC",
+    "de": "Den eigenen Charakter in einen NPC umwandeln"
+  },
+  "points": [
+    {
+      "en": "As a DM you can turn a character of your own into an NPC. The sheet, inventory and portrait stay.",
+      "de": "Als DM kannst du einen eigenen Charakter in einen NPC umwandeln. Bogen, Inventar und Porträt bleiben erhalten."
+    },
+    {
+      "en": "On the page “Players & characters”, open the three dots beside the character and choose “Pass on or convert”.",
+      "de": "Öffne auf der Seite „Spieler & Charaktere“ die drei Punkte am Charakter und wähle „Weitergeben oder umwandeln“."
+    },
+    {
+      "en": "Afterwards only DMs read the sheet. Players see the character once you reveal it.",
+      "de": "Danach lesen nur DMs den Bogen. Spieler sehen den Charakter erst, wenn du ihn enthüllst."
+    },
+    {
+      "en": "This can't be undone. Before you confirm, a window lists what stays and what goes.",
+      "de": "Das lässt sich nicht rückgängig machen. Vor dem Bestätigen zeigt ein Fenster, was bleibt und was entfällt."
+    }
+  ],
+  "details": {
+    "en": "A character in a running or paused fight, or with an open trade, can't be turned into an NPC yet. The window then names what you have to finish first. In prepared encounters you enter the character again.",
+    "de": "Steht der Charakter in einem laufenden oder pausierten Kampf oder ist ein Tausch offen, geht die Umwandlung noch nicht. Das Fenster nennt dann, was du zuerst beenden musst. In vorbereitete Encounter trägst du den Charakter neu ein."
+  },
+  "image": {
+    "en": "/releases/20261223-character-to-npc/convert-en.webp",
+    "de": "/releases/20261223-character-to-npc/convert-de.webp"
+  },
+  "alt": {
+    "en": "Window that lists what stays, what changes and what goes when a character becomes an NPC",
+    "de": "Fenster, das zeigt, was bei der Umwandlung in einen NPC bleibt, sich ändert und entfällt"
+  }
+}

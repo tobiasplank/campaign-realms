@@ -8,6 +8,7 @@
  */
 import type { PartyCast } from '../../../lib/campaignContent/payload';
 import { useCallback, useEffect, useState } from 'react';
+import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Checkbox from '../../base/Checkbox';
 import Icon from '../../base/Icon';
@@ -35,6 +36,8 @@ import { fetchCampaignContent, openCampaignContent } from '../../../lib/campaign
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
+import { deleteWikiImage, WikiImageError } from '../../../lib/wiki/images';
+import PartyPictureField, { pictureDraft, storePartyPicture, type PictureDraft } from './PartyPictureField';
 
 type Labels = TranslationDictionary['parties'];
 
@@ -125,17 +128,18 @@ export function PartyFilter({
  * Dissolves a party: its unlocks end with it (plan section 7.9), so the
  * ruleset manifest forgets the party first; without a manifest there are none.
  */
-export async function dissolveParty(campaignId: string, identity: Identity, partyId: string): Promise<void> {
+export async function dissolveParty(campaignId: string, identity: Identity, party: Pick<OpenParty, 'id' | 'picture'>): Promise<void> {
   const keys = cachedCampaignKeys(campaignId) ?? (await ensureCampaignKeys(campaignId, identity));
   const records = await fetchCampaignContent(campaignId, ['ruleset']);
   const record = records[0];
   if (record) {
     const result = await openCampaignContent(record, keys, identity);
     if (result.ok && result.value.kind === 'ruleset') {
-      await updateRulesetManifest(campaignId, keys, identity, { manifest: result.value.payload, handle: result.handle }, (manifest) => forgetParty(manifest, partyId));
+      await updateRulesetManifest(campaignId, keys, identity, { manifest: result.value.payload, handle: result.handle }, (manifest) => forgetParty(manifest, party.id));
     }
   }
-  await deleteParty(campaignId, partyId);
+  await deleteParty(campaignId, party.id);
+  if (party.picture) await deleteWikiImage(party.picture.path);
 }
 
 /** Form to create a party or change its name and description (DM roles) */
@@ -146,7 +150,7 @@ export function PartyForm({
   party,
   cast = 'pc',
   data,
-  labels,
+  dictionary,
   onDone,
 }: {
   campaignId: string;
@@ -157,13 +161,16 @@ export function PartyForm({
   /** Cast of a new party (player characters or NPCs) */
   cast?: PartyCast;
   data: PartyData;
-  labels: Labels;
+  dictionary: TranslationDictionary;
   onDone: () => void;
 }) {
+  const labels = dictionary.parties;
   const [name, setName] = useState(party ? data.nameOf(party.name) : '');
   const [description, setDescription] = useState(party ? data.nameOf(party.description) : '');
   const [busy, setBusy] = useState(false);
   const [nameError, setNameError] = useState(false);
+  const [picture, setPicture] = useState<PictureDraft>(() => pictureDraft(party?.picture));
+  const [pictureError, setPictureError] = useState<string | null>(null);
 
   const save = async () => {
     if (!name.trim()) {
@@ -171,13 +178,26 @@ export function PartyForm({
       return;
     }
     setBusy(true);
+    setPictureError(null);
+    let stored: Awaited<ReturnType<typeof storePartyPicture>>;
+    try {
+      stored = await storePartyPicture(campaignId, picture);
+    } catch (err) {
+      console.error('[parties] Uploading a party picture failed:', err);
+      setPictureError(err instanceof WikiImageError && err.status === 413 ? labels.pictureTooLarge : labels.pictureFailed);
+      setBusy(false);
+      return;
+    }
     try {
       const keys = cachedCampaignKeys(campaignId) ?? (await ensureCampaignKeys(campaignId, identity));
-      await saveParty(campaignId, { previous: party, locale, name, description, cast }, keys, identity);
+      await saveParty(campaignId, { previous: party, locale, name, description, cast, picture: stored.picture }, keys, identity);
+      // The picture before is no longer used by anything
+      if (party?.picture && party.picture.path !== stored.picture?.path) void deleteWikiImage(party.picture.path);
       showToast(party ? labels.renamed : labels.created);
       data.reload();
       onDone();
     } catch (err) {
+      if (stored.uploaded) void deleteWikiImage(stored.uploaded);
       console.error('[parties] Saving a party failed:', err);
       showToast(labels.failed, 'danger');
     } finally {
@@ -205,6 +225,8 @@ export function PartyForm({
         }}
       />
       <TextField label={labels.description} value={description} rows={2} maxLength={PARTY_LIMITS.description} onChange={setDescription} />
+      <PartyPictureField value={picture} onChange={setPicture} disabled={busy} dictionary={dictionary} />
+      {pictureError && <Alert tone="danger">{pictureError}</Alert>}
       <div className="flex justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={onDone}>
           {labels.cancel}

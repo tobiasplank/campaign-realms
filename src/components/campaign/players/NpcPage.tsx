@@ -32,7 +32,7 @@ import type { CurrencyBook } from '../../../lib/campaign/currency';
 import type { HeldItem, Holdings, ItemChange } from '../../../lib/campaign/inventory';
 import { fetchInventory, holdingsOf, openInventory } from '../../../lib/campaign/inventoryStore';
 import { campaignPlayersPath } from '../../../lib/campaign/dashboard';
-import { fetchNpcs, npcCard, openNpcSection, openNpcSectionWith, saveNpcSection, setNpcCombat } from '../../../lib/npcs/client';
+import { fetchNpcs, openNpcSection, openNpcSectionWith, saveNpcSection, setNpcCombat } from '../../../lib/npcs/client';
 import { parseNpcStatBlockPlay, parseNpcStatBlockSheet, type NpcStatBlockPlay, type NpcStatBlockSheet } from '../../../lib/npcs/statBlock';
 import NpcStatBlockPlayCard from './NpcStatBlockPlay';
 import type { NpcCombat, NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';
@@ -60,7 +60,7 @@ const NPC_TABS: readonly NpcTab[] = ['profile', 'sheet', 'inventory'];
 const TAB_PREFIX = 'npc';
 const LIVE = ['campaign_npcs', 'campaign_inventory_entries', 'characters', 'character_key_grants'] as const;
 const STORY_INPUTS = ['appearance', 'personality', 'ideals', 'bonds', 'flaws', 'backstory'] as const;
-type StoryInput = (typeof STORY_INPUTS)[number];
+type StoryInput = (typeof STORY_INPUTS)[number] | 'secrets';
 
 interface Loaded {
   record: NpcRecord;
@@ -296,21 +296,23 @@ function ProfileForm({
   const [name, setName] = useState(card.value.name);
   const [role, setRole] = useState(card.value.classLabel);
   const [story, setStory] = useState<Record<StoryInput, string>>(
-    () => Object.fromEntries(STORY_INPUTS.map((field) => [field, loaded.story?.value.fields[field] ?? ''])) as Record<StoryInput, string>,
+    () => Object.fromEntries(STORY_FIELDS.map((field) => [field, loaded.story?.value.fields[field] ?? ''])) as Record<StoryInput, string>,
   );
+  // Secrets come only with a player character that became an NPC (FB-18)
+  const inputs: readonly StoryInput[] = loaded.story?.value.fields.secrets ? STORY_FIELDS : STORY_INPUTS;
   const [busy, setBusy] = useState(false);
 
   const cardChanged = name.trim() !== card.value.name || role.trim() !== card.value.classLabel;
-  const storyChanged = STORY_INPUTS.some((field) => story[field].trim() !== (loaded.story?.value.fields[field] ?? ''));
+  const storyChanged = inputs.some((field) => story[field].trim() !== (loaded.story?.value.fields[field] ?? ''));
 
   const save = async () => {
     setBusy(true);
     try {
       if (cardChanged) {
-        await saveNpcSection(campaignId, loaded.record.id, 'card', { ...npcCard(name.trim(), role.trim(), card.value.portrait), level: card.value.level }, card.handle, loaded.keys, identity);
+        await saveNpcSection(campaignId, loaded.record.id, 'card', { ...card.value, name: name.trim(), classLabel: role.trim() }, card.handle, loaded.keys, identity);
       }
       if (storyChanged && loaded.story) {
-        const fields = Object.fromEntries(STORY_FIELDS.map((field) => [field, field === 'secrets' ? '' : story[field as StoryInput].trim()])) as CharacterStorySection['fields'];
+        const fields = Object.fromEntries(STORY_FIELDS.map((field) => [field, story[field].trim()])) as CharacterStorySection['fields'];
         await saveNpcSection(campaignId, loaded.record.id, 'story', { ...loaded.story.value, version: SECTION_VERSION, fields }, loaded.story.handle, loaded.keys, identity);
       }
       showToast(t.profileSaved);
@@ -336,7 +338,7 @@ function ProfileForm({
         <TextField label={t.role} value={role} onChange={setRole} hint={t.roleHint} maxLength={80} />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        {STORY_INPUTS.map((field) => (
+        {inputs.map((field) => (
           <TextField key={field} label={t[field]} value={story[field]} onChange={(value) => setStory({ ...story, [field]: value })} rows={field === 'backstory' ? 6 : 3} maxLength={4000} />
         ))}
       </div>

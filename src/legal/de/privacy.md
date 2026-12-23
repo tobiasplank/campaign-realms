@@ -98,7 +98,7 @@ Wir verwenden ausschließlich Cookies und Speichertechniken des Browsers, die f�
 - **Geräte-Cookie** enthält eine zufällige Kennung, an der wir ein bereits bekanntes Gerät bei der Anmeldung erkennen, um dich vor fremden Anmeldungen zu warnen. Es ist für Skripte nicht auslesbar, dient keinem anderen Zweck und bleibt nach der Abmeldung höchstens 400 Tage erhalten.
 - **Sprach- und Darstellungs-Cookies** speichern deine gewählte Sprache, Schrift und Darstellung.
 - **Entsperrter Tresor:** Nach dem Entsperren werden deine Schlüssel verschlüsselt im Browserspeicher (IndexedDB) abgelegt, damit du den Tresor nicht in jedem Tab erneut entsperren musst. Sie werden bei der Abmeldung gelöscht, spätestens jedoch nach 12 Stunden oder nach 2 Stunden ohne Aktivität.
-- **Lokaler Speicher** enthält Revisionszähler, mit denen erkannt wird, ob ein verschlüsselter Inhalt durch eine ältere Fassung ersetzt wurde, sowie die Information, welche Wiki-Einträge du bereits kennst.
+- **Lokaler Speicher** enthält Revisionszähler, mit denen erkannt wird, ob ein verschlüsselter Inhalt durch eine ältere Fassung ersetzt wurde, sowie die Information, welche Wiki-Einträge du bereits kennst. Außerdem liegt dort eine Kopie deiner Darstellungseinstellungen aus dem Konto. Nur in diesem Browser speichern wir die Ansicht einzelner Seiten (etwa Liste oder Karten), deine letzten Würfe, Fingerabdrücke vertrauter Schlüssel und den Entwurf einer noch nicht angelegten Kampagne.
 
 Analyse-, Werbe- oder Tracking-Cookies setzen wir nicht ein.
 

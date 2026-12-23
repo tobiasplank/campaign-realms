@@ -246,6 +246,8 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
               partySection={roster('pc')}
               userId={props.userId}
               identity={identity}
+              nameOfAny={(id) => cards.get(id)?.name ?? npcs.find((npc) => npc.id === id)?.name ?? null}
+              lang={props.lang}
               onChanged={() => void reload()}
               onManageMember={(id) => {
                 setFocusMember(id);

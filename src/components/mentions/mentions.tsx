@@ -26,6 +26,7 @@ import type { VeilHints } from '../../lib/textFragments/fragment';
 import { Veil } from '../codex/WikiDocView';
 import { compareLabels } from '../../lib/ui/collate';
 import { fetchSrdNames } from '../../lib/srd/client';
+import { fetchNpcs, openNpcSection } from '../../lib/npcs/client';
 
 export const MENTION_GROUPS = ['place', 'group', 'person', 'character', 'quest', 'monster', 'spell', 'item'] as const;
 export type MentionGroup = (typeof MENTION_GROUPS)[number];
@@ -63,6 +64,9 @@ export interface MentionDirectory {
   questsHref: string | null;
   lang: string;
   dictionary: TranslationDictionary;
+  /** Names of NPCs that were player characters when a text mentioned them; loaded only when such a mention shows */
+  npcState: 'waiting' | 'idle' | 'loaded';
+  loadNpcs: () => void;
 }
 
 const MentionContext = createContext<MentionDirectory | null>(null);
@@ -103,6 +107,9 @@ export function useMentionDirectory(input: DirectoryInput): MentionDirectory {
   const { campaignId, keys, identity, lang, dictionary, graph } = input;
   const t = dictionary.mentions;
   const [characters, setCharacters] = useState<ReadonlyMap<string, string>>(input.characterNames ?? new Map());
+  const [charactersReady, setCharactersReady] = useState(input.characterNames !== undefined);
+  const [npcs, setNpcs] = useState<ReadonlyMap<string, string>>(new Map());
+  const [npcsAsked, setNpcsAsked] = useState(false);
   const [quests, setQuests] = useState<{ id: string; title: string; summary: string }[]>([]);
   const [srd, setSrd] = useState<SrdIndexEntry[]>([]);
   const [srdState, setSrdState] = useState<MentionDirectory['srdState']>('idle');
@@ -114,7 +121,11 @@ export function useMentionDirectory(input: DirectoryInput): MentionDirectory {
     }
     let active = true;
     characterNames(campaignId, input.records, identity)
-      .then((names) => active && setCharacters(names))
+      .then((names) => {
+        if (!active) return;
+        setCharacters(names);
+        setCharactersReady(true);
+      })
       .catch((err) => console.warn('[mentions] Opening character cards failed:', err));
     return () => {
       active = false;
@@ -146,6 +157,20 @@ export function useMentionDirectory(input: DirectoryInput): MentionDirectory {
       });
   }, [srdState]);
 
+  const loadNpcs = useCallback(() => {
+    if (npcsAsked || !keys) return;
+    setNpcsAsked(true);
+    (async () => {
+      const list = await fetchNpcs(campaignId);
+      const names = new Map<string, string>();
+      for (const record of list.records) {
+        const card = await openNpcSection(record, 'card', list, keys, identity).catch(() => null);
+        if (card?.ok) names.set(record.id, card.value.name);
+      }
+      setNpcs(names);
+    })().catch((err) => console.warn('[mentions] Loading NPC names failed:', err));
+  }, [npcsAsked, keys, campaignId, identity]);
+
   const targets = useMemo(() => {
     const list: MentionTarget[] = [];
     for (const node of graph?.nodes ?? []) {
@@ -176,9 +201,18 @@ export function useMentionDirectory(input: DirectoryInput): MentionDirectory {
   }, [graph, characters, quests, srd, lang, dictionary, t]);
 
   const byRef = useMemo(() => new Map(targets.map((target) => [target.ref, target])), [targets]);
-  const resolve = useCallback((ref: string) => byRef.get(ref) ?? null, [byRef]);
+  // NPCs are resolved but not offered in the picker
+  const resolve = useCallback(
+    (ref: string) => {
+      const known = byRef.get(ref);
+      if (known) return known;
+      const name = ref.startsWith('character:') ? npcs.get(ref.slice('character:'.length)) : undefined;
+      return name ? { ref, group: 'character' as const, name, detail: dictionary.npcs.npcLabel } : null;
+    },
+    [byRef, npcs, dictionary],
+  );
 
-  return { targets, resolve, loadSrd, srdState, graph, codexHref: input.codexHref, questsHref: input.questsHref, lang, dictionary };
+  return { targets, resolve, loadSrd, srdState, loadNpcs, npcState: npcsAsked ? 'loaded' : charactersReady && keys ? 'idle' : 'waiting', graph, codexHref: input.codexHref, questsHref: input.questsHref, lang, dictionary };
 }
 
 const formatCr = (value: number): string => (value === 0.125 ? '1/8' : value === 0.25 ? '1/4' : value === 0.5 ? '1/2' : String(value));
@@ -209,6 +243,12 @@ export function MentionChip({ refValue }: { refValue: string }) {
   useEffect(() => {
     if (needsSrd) loadSrd?.();
   }, [needsSrd, loadSrd]);
+  // A character nobody plays any more may have become an NPC
+  const needsNpcs = !target && refValue.startsWith('character:') && directory?.npcState === 'idle';
+  const loadNpcs = directory?.loadNpcs;
+  useEffect(() => {
+    if (needsNpcs) loadNpcs?.();
+  }, [needsNpcs, loadNpcs]);
   if (!directory || !t || !target) {
     return <span className="realm-mention realm-mention--unknown">@{t?.unknown ?? '?'}</span>;
   }
