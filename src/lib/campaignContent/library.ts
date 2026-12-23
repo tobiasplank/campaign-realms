@@ -13,9 +13,14 @@ import {
   saveCampaignContent,
   type ContentHandle,
 } from './client';
-import { emptyRulesetManifest, type NotePayload, type RulesetManifest } from './payload';
+import { emptyRulesetManifest, ENTRY_KINDS, type ContentPayload, type EntryKind, type NotePayload, type RulesetManifest } from './payload';
 import { manifestEquals, type OpenEntry } from './resolve';
 import type { ContentRecord } from './wire';
+
+/** Rules entries, notes and the manifest; every module reads its own kinds itself */
+const LIBRARY_KINDS = ['ruleset', 'note', ...ENTRY_KINDS] as const satisfies readonly CampaignContentKind[];
+
+const isEntry = (value: ContentPayload): value is Extract<ContentPayload, { kind: EntryKind }> => (ENTRY_KINDS as readonly string[]).includes(value.kind);
 
 export interface OpenNote {
   id: string;
@@ -71,12 +76,11 @@ export class LibraryError extends Error {
 }
 
 export async function loadCampaignLibrary(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<CampaignLibrary> {
-  const records = await fetchCampaignContent(campaignId);
+  const records = await fetchCampaignContent(campaignId, LIBRARY_KINDS);
   const library: CampaignLibrary = { entries: [], notes: [], ruleset: { manifest: emptyRulesetManifest(), handle: null }, unreadable: [], rollbacks: [] };
   library.ruleset = await openRuleset(records, keys, identity, library.unreadable);
   const opened = await Promise.all(
-    // Wiki entries are read by the codex (src/lib/wiki/store.ts), not the library
-    records.filter((record) => record.kind !== 'ruleset' && record.kind !== 'wiki' && record.kind !== 'wiki_fragment' && record.kind !== 'wiki_comment' && record.kind !== 'encounter' && record.kind !== 'journal' && record.kind !== 'journal_comment' && record.kind !== 'world' && record.kind !== 'calendar' && record.kind !== 'plan_folder' && record.kind !== 'plan_entry' && record.kind !== 'item_conditions' && record.kind !== 'quest' && record.kind !== 'quest_secret' && record.kind !== 'shop' && record.kind !== 'shop_secret' && record.kind !== 'quest_veil' && record.kind !== 'text_fragment' && record.kind !== 'quest_settings' && record.kind !== 'world_secret' && record.kind !== 'encounter_report' && record.kind !== 'encounter_note').map(async (record) => [record, await openCampaignContent(record, keys, identity)] as const),
+    records.filter((record) => record.kind !== 'ruleset').map(async (record) => [record, await openCampaignContent(record, keys, identity)] as const),
   );
   for (const [record, result] of opened) {
     if (!result.ok) {
@@ -87,7 +91,7 @@ export async function loadCampaignLibrary(campaignId: string, keys: CampaignKeys
     const value = result.value;
     if (value.kind === 'note') {
       library.notes.push({ id: record.id, visibility: record.visibility, payload: value.payload, handle: result.handle, updatedAt: record.updatedAt, rekeyRequired: record.rekeyRequired });
-    } else if (value.kind !== 'ruleset' && value.kind !== 'party' && value.kind !== 'advancements' && value.kind !== 'currencies' && value.kind !== 'wiki' && value.kind !== 'wiki_fragment' && value.kind !== 'wiki_comment' && value.kind !== 'encounter' && value.kind !== 'journal' && value.kind !== 'journal_comment' && value.kind !== 'world' && value.kind !== 'calendar' && value.kind !== 'plan_folder' && value.kind !== 'plan_entry' && value.kind !== 'item_conditions' && value.kind !== 'quest' && value.kind !== 'quest_secret' && value.kind !== 'shop' && value.kind !== 'shop_secret' && value.kind !== 'quest_veil' && value.kind !== 'text_fragment' && value.kind !== 'quest_settings' && value.kind !== 'world_secret' && value.kind !== 'encounter_report' && value.kind !== 'quest_board' && value.kind !== 'whereabouts' && value.kind !== 'encounter_note') {
+    } else if (isEntry(value)) {
       library.entries.push({ id: record.id, kind: record.kind, visibility: record.visibility, payload: value.payload, handle: result.handle, updatedAt: record.updatedAt, rekeyRequired: record.rekeyRequired, recipients: record.grants.filter((grant) => grant.recipientKind === 'user').map((grant) => grant.recipientId) });
     }
   }

@@ -2,7 +2,7 @@
  * Automatic booking of shop requests (phase H, decision of 12.12.: "Weg 2").
  * Mounted on every campaign page of DM roles while the shops module is on.
  * Renders nothing; once the vault is unlocked in this tab it checks open
- * requests on start, on every ledger change signal and every minute, and
+ * requests on start, on every ledger change signal and every ten minutes, and
  * books or declines them by the rules of the shop (`useDmAutomat`).
  */
 import { getTranslations, type Locale } from '../../i18n';

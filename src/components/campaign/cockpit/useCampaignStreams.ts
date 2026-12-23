@@ -20,6 +20,8 @@ const LIVE_TABLES_ENCOUNTERS = ['campaign_messages', 'campaign_keys', 'campaign_
 
 export interface CampaignStreams {
   identity: Identity | null;
+  /** The keys were looked up and aren't unlocked */
+  locked: boolean;
   /** Null while loading */
   chat: ChatEntry[] | null;
   rolls: StreamRoll[] | null;
@@ -33,6 +35,7 @@ export interface CampaignStreams {
 export function useCampaignStreams(campaignId: string, userId: string, encounters: boolean, dictionary: TranslationDictionary): CampaignStreams {
   const t = dictionary.cockpitChat;
   const [identity, setIdentity] = useState<Identity | null>(null);
+  const [locked, setLocked] = useState(false);
   const [chat, setChat] = useState<ChatEntry[] | null>(null);
   const [rolls, setRolls] = useState<StreamRoll[] | null>(null);
   const [encounter, setEncounter] = useState<LoadedEncounter | null>(null);
@@ -43,6 +46,7 @@ export function useCampaignStreams(campaignId: string, userId: string, encounter
   const checkIdentity = useCallback(() => {
     void loadIdentityState(userId).then((state) => {
       if (state.state === 'unlocked') setIdentity(state.identity);
+      setLocked(state.state !== 'unlocked');
     });
   }, [userId]);
   useEffect(() => {
@@ -86,5 +90,5 @@ export function useCampaignStreams(campaignId: string, userId: string, encounter
 
   const encounterCombatants = useMemo(() => new Map(encounter?.encounter ? deriveState(encounter.events, encounter.authority).combatants.map((item) => [item.pid, item] as const) : []), [encounter]);
 
-  return { identity, chat, rolls, encounterLines, encounterCombatants, failed, reload };
+  return { identity, locked, chat, rolls, encounterLines, encounterCombatants, failed, reload };
 }

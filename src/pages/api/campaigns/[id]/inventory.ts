@@ -4,7 +4,8 @@
  * GET  ?characters=<id>,..&parties=<id>,..  entries of these holders the
  *      caller may read (RLS: DM roles all, owners their characters, members
  *      their parties), the authors' signing keys, the owners' keys and the
- *      members of each party. ?all=1 (DM roles): every entry of the campaign.
+ *      members of each party, read in pages (`loadLedger`); a part that
+ *      fails fails the whole load. ?all=1 (DM roles): every entry of the campaign.
  * POST DM roles record changes that count at once; owners exchange their
  *      coins; members deposit and ask for withdrawals; leaders hand out from
  *      the storage; DM roles and leaders decide withdrawals; members offer
@@ -23,18 +24,15 @@
 import type { APIRoute } from 'astro';
 import { json, readJsonBody } from '../../../../lib/http';
 import { characterRequest, errorResponse, UUID } from '../../../../lib/characters/server';
-import { byteaToBase64 } from '../../../../lib/characters/wire';
 import {
   MAX_FLAGGED_WRAPS,
-  toAuthorRole,
-  toCheckState,
-  toInventoryStatus,
   type CharacterEntryWrite,
   type InventoryEntryWrite,
   type InventoryOwner,
   type InventoryResponse,
-  type StoredInventoryEntry,
 } from '../../../../lib/campaign/inventoryWire';
+import { loadLedger } from '../../../../lib/campaign/inventoryServer';
+import { allPages, idChunks } from '../../../../lib/api/paging';
 import { isCharacterEntry, isWrapped, sealedOk } from '../../../../lib/campaign/inventoryEntryCheck';
 import type { HybridPublicKeys, SigningPublicKeys } from '../../../../lib/crypto/types';
 import type { Json } from '../../../../types/database.types';
@@ -130,99 +128,75 @@ export const GET: APIRoute = async (context) => {
     return errorResponse('notFound', 404, locale);
   }
 
-  // RLS: members see the characters of their campaign
-  const { data: characters } = characterIds.length
-    ? await supabase.from('characters').select(READER_COLUMNS).eq('campaign_id', campaignId).in('id', characterIds)
-    : { data: [] as ReaderRow[] };
-  const found = (characters ?? []).map((character) => character.id);
-
-  // Owners of the active member characters of each party
-  const { data: memberRows } = partyIds.length
-    ? await supabase
-        .from('campaign_party_members')
-        .select(`party_id, character:characters!inner(${READER_COLUMNS})`)
-        .eq('campaign_id', campaignId)
-        .eq('status', 'active')
-        .in('party_id', partyIds)
-    : { data: [] as { party_id: string; character: ReaderRow }[] };
-
-  // RLS: DM roles read every row, owners the rows of their characters, members those of their parties
-  let query = supabase
-    .from('campaign_inventory_parties')
-    .select(
-      'character_id, party_id, recipient_id, wrapped_key, entry:campaign_inventory_entries!inner(id, author_id, author_role, status, distribution_id, dm_key_version, reader_key_version, dm_wrapped_key, iv, ciphertext, signature, created_at, decided_by, shop_id, check_state)',
-    )
-    .eq('campaign_id', campaignId);
-  if (pending) query = query.eq('entry.status', 'pending');
-  if (checks) query = query.eq('entry.check_state', 'waiting');
-  if (!all) {
-    const filters = [found.length ? `character_id.in.(${found.join(',')})` : null, partyIds.length ? `party_id.in.(${partyIds.join(',')})` : null].filter(Boolean);
-    if (filters.length === 0) return errorResponse('notFound', 404, locale);
-    query = query.or(filters.join(','));
-  }
-  const { data: rows, error } = await query;
-  if (error) {
+  const failed = (error: { code?: string | null }) => {
     console.error('[inventory] Loading failed:', errorCode(error));
     return errorResponse('serverError', 500, locale);
+  };
+  // RLS: members see the characters of their campaign
+  const characterParts = await Promise.all(
+    idChunks(characterIds).map((chunk) => supabase.from('characters').select(READER_COLUMNS).eq('campaign_id', campaignId).in('id', chunk)),
+  );
+  const characters: ReaderRow[] = [];
+  for (const { data, error } of characterParts) {
+    if (error) return failed(error);
+    characters.push(...data);
   }
 
-  // One entry per id: a party entry has a row per member; keep the caller's
-  const byId = new Map<string, StoredInventoryEntry>();
-  for (const row of rows ?? []) {
-    const entry = row.entry;
-    const status = toInventoryStatus(entry.status);
-    const dmWrappedKey = byteaToBase64(entry.dm_wrapped_key);
-    const iv = byteaToBase64(entry.iv);
-    const ciphertext = byteaToBase64(entry.ciphertext);
-    const signature = byteaToBase64(entry.signature);
-    if (!status || !dmWrappedKey || !iv || !ciphertext || !signature) continue;
-    const mine = row.party_id === null || row.recipient_id === userId;
-    const existing = byId.get(entry.id);
-    if (existing && (existing.readerWrappedKey || !mine)) continue;
-    byId.set(entry.id, {
-      id: entry.id,
-      characterId: row.character_id,
-      partyId: row.party_id,
-      authorId: entry.author_id,
-      authorRole: toAuthorRole(entry.author_role),
-      status,
-      distributionId: entry.distribution_id,
-      dmKeyVersion: entry.dm_key_version,
-      readerKeyVersion: entry.reader_key_version,
-      dmWrappedKey,
-      readerWrappedKey: mine ? byteaToBase64(row.wrapped_key) : null,
-      sealed: { iv, ciphertext, signature },
-      createdAt: entry.created_at,
-      decidedBy: entry.decided_by,
-      shopId: entry.shop_id,
-      checkState: toCheckState(entry.check_state),
-    });
+  // Owners of the active member characters of each party
+  const memberParts = await Promise.all(
+    idChunks(partyIds).map((chunk) =>
+      allPages('inventory', (from, to) =>
+        supabase
+          .from('campaign_party_members')
+          .select(`party_id, character:characters!inner(${READER_COLUMNS})`)
+          .eq('campaign_id', campaignId)
+          .eq('status', 'active')
+          .in('party_id', chunk)
+          .order('party_id')
+          .order('character_id')
+          .range(from, to),
+      ),
+    ),
+  );
+  const memberRows: { party_id: string; character: ReaderRow }[] = [];
+  for (const part of memberParts) {
+    if (!part) return errorResponse('serverError', 500, locale);
+    memberRows.push(...part);
   }
-  const entries = [...byId.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
 
-  const memberOwners = (memberRows ?? []).map((row) => readerOf(row.character));
-  const userIds = [...new Set([...(characters ?? []).map(readerOf), ...memberOwners, ...entries.map((entry) => entry.authorId)])];
-  const { data: profiles } = userIds.length
-    ? await supabase.from('profiles').select('id, public_key_ed25519, public_key_mldsa, public_key_x25519, public_key_mlkem').in('id', userIds)
-    : { data: [] };
+  const found = characters.map((character) => character.id);
+  if (!all && found.length + partyIds.length === 0) return errorResponse('notFound', 404, locale);
+  const only = pending ? 'pending' : checks ? 'checks' : undefined;
+  const entries = await loadLedger(supabase, campaignId, userId, all ? { all: true, only } : { characterIds: found, partyIds });
+  if (!entries) return errorResponse('serverError', 500, locale);
+
+  const memberOwners = memberRows.map((row) => readerOf(row.character));
+  const userIds = [...new Set([...characters.map(readerOf), ...memberOwners, ...entries.map((entry) => entry.authorId)])];
+  const profileParts = await Promise.all(
+    idChunks(userIds).map((chunk) => supabase.from('profiles').select('id, public_key_ed25519, public_key_mldsa, public_key_x25519, public_key_mlkem').in('id', chunk)),
+  );
   const authors: Record<string, SigningPublicKeys> = {};
   const hybrid = new Map<string, HybridPublicKeys | null>();
-  for (const profile of profiles ?? []) {
-    if (profile.public_key_ed25519 && profile.public_key_mldsa) {
-      authors[profile.id] = { ed25519PublicKey: profile.public_key_ed25519, mldsaPublicKey: profile.public_key_mldsa };
+  for (const { data: profiles, error } of profileParts) {
+    // Without its author's keys an entry can't be checked and would silently not count
+    if (error) return failed(error);
+    for (const profile of profiles) {
+      if (profile.public_key_ed25519 && profile.public_key_mldsa) {
+        authors[profile.id] = { ed25519PublicKey: profile.public_key_ed25519, mldsaPublicKey: profile.public_key_mldsa };
+      }
+      hybrid.set(
+        profile.id,
+        profile.public_key_x25519 && profile.public_key_mlkem ? { x25519PublicKey: profile.public_key_x25519, mlkemPublicKey: profile.public_key_mlkem } : null,
+      );
     }
-    hybrid.set(
-      profile.id,
-      profile.public_key_x25519 && profile.public_key_mlkem ? { x25519PublicKey: profile.public_key_x25519, mlkemPublicKey: profile.public_key_mlkem } : null,
-    );
   }
   const ownerOf = (id: string): InventoryOwner => ({ id, publicKeys: hybrid.get(id) ?? null });
   // Owners of the requested characters and of every member character of the requested parties (the leader hands out to them)
   const owners: InventoryResponse['owners'] = Object.fromEntries(
-    [...(characters ?? []), ...(memberRows ?? []).map((row) => row.character)].map((character) => [character.id, ownerOf(readerOf(character))]),
+    [...characters, ...memberRows.map((row) => row.character)].map((character) => [character.id, ownerOf(readerOf(character))]),
   );
   const members: InventoryResponse['members'] = Object.fromEntries(partyIds.map((partyId) => [partyId, [] as InventoryOwner[]]));
-  for (const row of memberRows ?? []) {
+  for (const row of memberRows) {
     const list = members[row.party_id];
     const reader = readerOf(row.character);
     if (list && !list.some((owner) => owner.id === reader)) list.push(ownerOf(reader));

@@ -2975,6 +2975,17 @@ button.realm-save-pill:hover {
   border-color: var(--realm-border-accent);
 }
 
+/* Grey bars in the place of content that is being opened (base/Placeholder.tsx) */
+.realm-placeholder {
+  display: block;
+  border-radius: 0.375rem;
+  background-color: color-mix(in srgb, var(--realm-text-muted) 22%, transparent);
+}
+
+.realm-placeholder--round {
+  border-radius: 9999px;
+}
+
 /* Character cards on the campaign dashboard: as many per row as fit, then
    the next row. The name link stretches over the whole card; party links and
    the DM menu sit above it. The member's own characters are tinted. */

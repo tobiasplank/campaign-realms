@@ -6,10 +6,10 @@
  */
 import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
-import { deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, requestContentOutline, saveCampaignContent, type ContentHandle, type ContentOutline } from '../campaignContent/client';
 import { saveWithRetry } from '../campaignContent/library';
 import type { ContentRecord } from '../campaignContent/wire';
-import { audiencePlan, fetchWikiRecipients, type WikiRecipients } from '../wiki/store';
+import { audiencePlan, fetchWikiRecipients, mayHaveAudience, type WikiRecipients } from '../wiki/store';
 import { veilIdsOf, type TextFragmentPayload } from './fragment';
 
 export * from './fragment';
@@ -113,14 +113,13 @@ const FRAGMENT_OWNERS = ['journal', 'quest'] as const;
  * not delete passages). Returns how many rows were stored or deleted.
  */
 export async function reconcileFragmentAudiences(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<number> {
-  const records = await fetchCampaignContent(campaignId, ['text_fragment']);
-  if (records.length === 0) return 0;
-  const [fragments, recipients, owners] = await Promise.all([
-    loadFragments(campaignId, keys, identity),
-    fetchWikiRecipients(campaignId, identity),
-    fetchCampaignContent(campaignId, [...FRAGMENT_OWNERS]),
-  ]);
-  const ownerIds = new Set(owners.map((record) => record.id));
+  const outline = await fetchContentOutline(campaignId);
+  if (!outline.some((row) => row.kind === 'text_fragment')) return 0;
+  const [fragments, recipients] = await Promise.all([loadFragments(campaignId, keys, identity), fetchWikiRecipients(campaignId, identity)]);
+  const ownersIn = (rows: readonly ContentOutline[]) => new Set(rows.filter((row) => (FRAGMENT_OWNERS as readonly string[]).includes(row.kind)).map((row) => row.id));
+  let ownerIds = ownersIn(outline);
+  // Never delete on the word of a shared, possibly older list: ask the server again
+  if ([...fragments.keys()].some((entryId) => !ownerIds.has(entryId))) ownerIds = ownersIn(await requestContentOutline(campaignId));
   let stored = 0;
   for (const [entryId, list] of [...fragments]) {
     if (ownerIds.has(entryId)) continue;
@@ -128,7 +127,7 @@ export async function reconcileFragmentAudiences(campaignId: string, keys: Campa
     fragments.delete(entryId);
     stored += list.length;
   }
-  if (!records.some((record) => record.visibility === 'selected' || record.rekeyRequired)) return stored;
+  if (!outline.some((row) => row.kind === 'text_fragment' && mayHaveAudience(row))) return stored;
   for (const list of fragments.values()) {
     for (const fragment of list) {
       const target = fragment.payload.held

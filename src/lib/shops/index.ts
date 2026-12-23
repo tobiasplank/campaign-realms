@@ -20,11 +20,11 @@ import type { Identity } from '../crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../campaign/keys';
 import { campaignPath } from '../campaign/invites';
 import { uuidV7 } from '../crypto/campaignContent';
-import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import { loadCampaignLibrary, saveWithRetry } from '../campaignContent/library';
 import type { ContentRecord } from '../campaignContent/wire';
 import type { CampaignContentVisibility } from '../../types/database.types';
-import { audiencePlan, fetchWikiRecipients, type WikiRecipients } from '../wiki/store';
+import { audiencePlan, fetchWikiRecipients, mayHaveAudience, type WikiRecipients } from '../wiki/store';
 import { STANDARD_CURRENCY, currencyOf, defaultCurrencyBook, purseValue, splitCoinKey, type CurrencyBook, type Purse } from '../campaign/currency';
 import { loadCurrencyBook } from '../campaign/currencyStore';
 import { fetchMemberships, partiesOf } from '../campaign/parties';
@@ -200,8 +200,7 @@ export async function updateShop(
 
 /** DM roles: brings shops with an audience in line with the current parties. Returns how many rows were stored. */
 export async function reconcileShopAudiences(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<number> {
-  const records = await fetchCampaignContent(campaignId, ['shop']);
-  if (!records.some((record) => record.visibility === 'selected' || record.rekeyRequired)) return 0;
+  if (!(await fetchContentOutline(campaignId)).some((row) => row.kind === 'shop' && mayHaveAudience(row))) return 0;
   const [shops, recipients] = await Promise.all([loadShops(campaignId, keys, identity), fetchWikiRecipients(campaignId, identity)]);
   let stored = 0;
   for (const shop of shops) {

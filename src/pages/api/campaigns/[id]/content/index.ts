@@ -4,19 +4,26 @@
  * GET  ?kind=commoner,note  the content the caller may read (RLS), with the grants
  *      of the current key version the caller may use and the authors'
  *      public signing keys. Decryption happens in the browser.
+ * GET  ?outline=1  only id, kind, visibility and pending key change of every
+ *      row the caller may read, for runs that mostly find nothing to do.
  *
  * Saving goes through PUT /api/campaigns/<id>/content/<content id>, because
  * the client chooses the id of new content (it is part of the AAD).
  */
 import type { APIRoute } from 'astro';
 import { json } from '../../../../../lib/http';
-import { contentError, contentRequest, loadCampaignContent } from '../../../../../lib/campaignContent/server';
+import { contentError, contentRequest, loadCampaignContent, loadContentOutline } from '../../../../../lib/campaignContent/server';
 import { toCampaignContentKind, type CampaignContentKind } from '../../../../../types/database.types';
 
 export const GET: APIRoute = async (context) => {
   const request = await contentRequest(context);
   if (request instanceof Response) return request;
   const { supabase, locale, campaignId } = request;
+
+  if (context.url.searchParams.get('outline') === '1') {
+    const outline = await loadContentOutline(supabase, campaignId);
+    return outline ? json({ success: true, outline }) : contentError('loadFailed', 500, locale);
+  }
 
   const kinds: CampaignContentKind[] = [];
   const filter = context.url.searchParams.get('kind');

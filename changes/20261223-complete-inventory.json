@@ -1,0 +1,5 @@
+{
+  "parts": { "inventory": "patch" },
+  "summary": "Count every inventory entry of a campaign with more than 1,000 of them",
+  "note": "20261223-faster-campaign-pages"
+}

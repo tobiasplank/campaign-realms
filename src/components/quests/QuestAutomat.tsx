@@ -4,7 +4,7 @@
  * a single quest) are withdrawn. Mounted on every campaign page of DM roles
  * while the quests module is on.
  * Renders nothing; once the vault is unlocked in this tab it checks
- * acceptances on start, on every change signal and every minute (`useDmAutomat`).
+ * acceptances on start, on every change signal and every ten minutes (`useDmAutomat`).
  */
 import { getTranslations, type Locale } from '../../i18n';
 import { processAcceptances } from '../../lib/quests';

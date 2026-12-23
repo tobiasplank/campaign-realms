@@ -3,6 +3,7 @@
  * Campaign dashboard of a member, addressed by public_id ([DB-5]).
  */
 import { CAMPAIGN_IMAGE_USES, parseImageCrops } from '../../../lib/images/crop';
+import KeptHeights from '../../../components/base/KeptHeights.astro';
 import Action from '../../../components/base/Action.astro';
 import CampaignWorkspaceLayout from '../../../layouts/CampaignWorkspaceLayout.astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
@@ -105,6 +106,13 @@ const [{ own: ownCharacters, ownApprovals, others: otherCharacters }, { members,
       // Dashboard: every character of the campaign (cards name them) and the members
       loadCampaignPlayers(supabase, campaignId),
     ]);
+
+// The islands need the member's keys, so they run in the browser only; the
+// server renders their first state (placeholders) in their place (S3).
+const common = { lang: locale, userId: currentUser.id, campaignId, campaignPublicId: campaign.public_id, isDm };
+const dashboardProps = { ...common, codex: codexOn, encounters: encountersOn, members, records };
+const characterProps = { ...common, canBring, own: ownCharacters, ownApprovals, others: otherCharacters, advancement: characterRules };
+const streamProps = { lang: locale, userId: currentUser.id, campaignId, encounters: encountersOn };
 ---
 
 <CampaignWorkspaceLayout
@@ -137,45 +145,37 @@ const [{ own: ownCharacters, ownApprovals, others: otherCharacters }, { members,
 
     <!-- Dashboard: what needs the member and what changed since the last visit -->
     {!isAdmin && (
-      <CampaignDashboard
-        client:only="react"
-        lang={locale}
-        userId={currentUser.id}
-        campaignId={campaignId}
-        campaignPublicId={campaign.public_id}
-        isDm={isDm}
-        codex={codexOn}
-        encounters={encountersOn}
-        members={members}
-        records={records}
-      />
+      <CampaignDashboard client:only="react" {...dashboardProps}>
+        <CampaignDashboard slot="fallback" {...dashboardProps} />
+      </CampaignDashboard>
     )}
+    {/* Also here: on slow lines the browser paints this part before the rest of the page arrived */}
+    {!isAdmin && <KeptHeights />}
 
     {!isAdmin && (
       <div class="@container mb-6">
         <div class="grid grid-cols-1 gap-6 @3xl:grid-cols-2">
-          <CampaignCharacters
-            client:only="react"
-            lang={locale}
-            userId={currentUser.id}
-            campaignId={campaignId}
-            campaignPublicId={campaign.public_id}
-            isDm={isDm}
-            canBring={canBring}
-            own={ownCharacters}
-            ownApprovals={ownApprovals}
-            others={otherCharacters}
-            advancement={characterRules}
-          />
+          <CampaignCharacters client:only="react" {...characterProps}>
+            <CampaignCharacters slot="fallback" {...characterProps} />
+          </CampaignCharacters>
           <div class="realm-npc-cell">
-            <CampaignNpcs client:only="react" lang={locale} userId={currentUser.id} campaignId={campaignId} campaignPublicId={campaign.public_id} isDm={isDm} />
+            <CampaignNpcs client:only="react" {...common}>
+              <CampaignNpcs slot="fallback" {...common} />
+            </CampaignNpcs>
           </div>
         </div>
       </div>
     )}
 
     <!-- Streams side by side: chat, dice stream, running encounter; "See all" opens the cockpit -->
-    {!isAdmin && <CampaignStreams client:only="react" lang={locale} userId={currentUser.id} campaignId={campaignId} encounters={encountersOn} />}
+    {!isAdmin && (
+      <CampaignStreams client:only="react" {...streamProps}>
+        <CampaignStreams slot="fallback" {...streamProps} />
+      </CampaignStreams>
+    )}
+
+    <!-- Placeholders take the heights of the last visit before the first paint -->
+    <KeptHeights />
 
     <!-- Key fingerprints: compare once to rule out swapped keys (phase 12) -->
 

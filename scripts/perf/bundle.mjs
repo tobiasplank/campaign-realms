@@ -1,0 +1,167 @@
+/**
+ * Size of every page after a build (plan
+ * documentation/20261221_plan_next_stage/04_audit_speed_and_structure.md,
+ * phase L, section 5): the scripts a page loads by itself (islands with
+ * everything they import, the interface runtime and the larger dictionary)
+ * and its stylesheets, compressed. CI runs it with `--check` after
+ * `pnpm build` and fails when a page is above its budget.
+ *
+ * Pages that were above the budget when the check was added keep the size
+ * they had as their limit (`allowed` in budgets.json): they may shrink but
+ * not grow, and a repair lowers the number with `--accept`, which never
+ * raises one. Islands that load when they come into view (`client:visible`)
+ * and parts behind `import()` don't count; islands a page shows only to some
+ * members do, so the number is the most a page loads.
+ *
+ * Run: node scripts/perf/bundle.mjs [--check] [--accept] [--files=<page>]
+ */
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, posix } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
+
+const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+const CLIENT = join(ROOT, 'dist/client');
+const BUDGETS = new URL('budgets.json', import.meta.url);
+/** A limit above the budget leaves this much room, so a shifted chunk alone fails nothing */
+const ROOM = 1.02;
+const KB = 1024;
+
+const args = process.argv.slice(2);
+const budgets = JSON.parse(readFileSync(BUDGETS, 'utf8'));
+const entryPath = join(ROOT, 'dist/server/entry.mjs');
+if (!existsSync(entryPath)) {
+  console.error('[bundle] No build found, run pnpm build first.');
+  process.exit(2);
+}
+
+/** The JSON value behind `"name":` in the server's manifest */
+function manifestPart(text, name) {
+  const start = text.indexOf(`"${name}":`) + name.length + 3;
+  if (start < name.length + 3) throw new Error(`The build has no "${name}"; did Astro change its manifest?`);
+  let depth = 0;
+  let quoted = false;
+  for (let at = start; at < text.length; at++) {
+    const char = text[at];
+    if (quoted) {
+      if (char === '\\') at++;
+      else if (char === '"') quoted = false;
+    } else if (char === '"') quoted = true;
+    else if (char === '{' || char === '[') depth++;
+    else if ((char === '}' || char === ']') && --depth === 0) return JSON.parse(text.slice(start, at + 1));
+  }
+  throw new Error(`"${name}" in the manifest does not end`);
+}
+const entry = readFileSync(entryPath, 'utf8');
+const routes = manifestPart(entry, 'routes');
+const modules = new Map(Object.entries(manifestPart(entry, 'entryModules')).map(([path, file]) => [path.replace(ROOT, ''), file]));
+
+const sizes = new Map();
+const sizeOf = (file) => {
+  if (!sizes.has(file)) sizes.set(file, gzipSync(readFileSync(join(CLIENT, file)), { level: 9 }).length);
+  return sizes.get(file);
+};
+
+/** Files a script loads at once: its imports and theirs, without `import()` */
+const STATIC = /(?:^|[;}\s])(?:import|export)\s*(?:[^"'();]*?from\s*)?["'](\.{1,2}\/[^"']+\.js)["']/g;
+const imports = new Map();
+function closure(file, seen) {
+  if (seen.has(file)) return;
+  seen.add(file);
+  if (!imports.has(file)) imports.set(file, [...readFileSync(join(CLIENT, file), 'utf8').matchAll(STATIC)].map((match) => posix.join(posix.dirname(file), match[1])));
+  for (const next of imports.get(file)) closure(next, seen);
+}
+
+/** The islands and page scripts an .astro file brings, with those of the files it uses */
+const parsed = new Map();
+function partsOf(file, seen = new Set()) {
+  if (seen.has(file)) return [];
+  seen.add(file);
+  if (!parsed.has(file)) {
+    const text = readFileSync(join(ROOT, file), 'utf8');
+    const names = new Map([...text.matchAll(/import\s+(\w+)\s+from\s+['"](\.[^'"]+)['"]/g)].map((match) => [match[1], posix.join(posix.dirname(file), match[2])]));
+    const own = [];
+    for (const [name, path] of names) {
+      const target = ['', '.tsx', '.astro'].map((end) => path + end).find((candidate) => /\.(tsx|astro)$/.test(candidate) && existsSync(join(ROOT, candidate)));
+      if (!target) continue;
+      if (target.endsWith('.astro')) own.push({ use: target });
+      else {
+        const directives = [...text.matchAll(new RegExp(`<${name}\\b[^]*?client:(only|load|idle|visible|media)`, 'g'))].map((match) => match[1]);
+        if (directives.length > 0) own.push({ from: file, island: target, visible: directives.every((directive) => directive === 'visible') });
+      }
+    }
+    for (const [path, chunk] of modules) if (path.startsWith(`${file}?`)) own.push({ script: chunk });
+    parsed.set(file, own);
+  }
+  return parsed.get(file).flatMap((part) => (part.use ? partsOf(part.use, seen) : [part]));
+}
+
+const runtime = [...modules].filter(([path]) => /@astrojs\/react(-renderer)?\/.*client/.test(path)).map(([, file]) => file);
+const dictionary = ['src/i18n/de.ts', 'src/i18n/en.ts'].map((path) => modules.get(path)).filter(Boolean).sort((a, b) => sizeOf(b) - sizeOf(a))[0];
+/** Pages only signed-out visitors open; the islands every page gets for its member don't load there */
+const GUESTS = ['/login', '/login/forgot', '/login/reset', '/register', '/register/check-email'];
+const MEMBER_PARTS = ['src/layouts/BaseDocument.astro', 'src/components/navigation/ProfileDropdown.astro', 'src/components/settings/'];
+const pages = [];
+for (const { routeData, styles } of routes) {
+  if (routeData.type !== 'page' || !routeData.component.startsWith('src/pages/') || routeData.component.startsWith('src/pages/dev/')) continue;
+  const parts = partsOf(routeData.component);
+  const files = new Set();
+  let islands = 0;
+  for (const part of parts) {
+    // Astro writes small scripts into the page itself; those have no file
+    if (part.script && existsSync(join(CLIENT, part.script))) closure(part.script, files);
+    if (!part.island || part.visible || (MEMBER_PARTS.some((path) => part.from.startsWith(path)) && GUESTS.includes(routeData.route))) continue;
+    islands++;
+    const chunk = modules.get(part.island);
+    if (chunk) closure(chunk, files);
+  }
+  if (islands > 0) for (const file of [...runtime, dictionary]) if (file) closure(file, files);
+  const css = styles.reduce((sum, style) => sum + (style.type === 'external' ? sizeOf(style.src.replace(/^\//, '')) : gzipSync(style.children ?? '').length), 0);
+  pages.push({ page: routeData.route, islands, js: [...files].reduce((sum, file) => sum + sizeOf(file), 0), css, files: [...files] });
+}
+pages.sort((a, b) => b.js - a.js);
+
+const isModule = (page) => /^\/(campaigns\/\[publicId\]|characters\/)/.test(page);
+const problems = [];
+const lines = ['| Page | Script | Budget | Limit | Styles |', '|---|---|---|---|---|'];
+const kb = (bytes) => `${Math.round(bytes / KB)} KB`;
+for (const entry of pages) {
+  const budget = (isModule(entry.page) ? budgets.modulePage : budgets.startPage) * KB;
+  const allowed = budgets.allowed[entry.page] ?? {};
+  const limit = Math.max(budget, (allowed.js ?? 0) * KB * ROOM);
+  const styleLimit = Math.max(budgets.styles * KB, (allowed.css ?? 0) * KB * ROOM);
+  if (entry.js > limit) problems.push(`${entry.page} loads ${kb(entry.js)} of script, the limit is ${kb(limit)}`);
+  if (entry.css > styleLimit) problems.push(`${entry.page} loads ${kb(entry.css)} of styles, the limit is ${kb(styleLimit)}`);
+  lines.push(`| \`${entry.page}\` | ${kb(entry.js)}${entry.js > budget ? ' (above)' : ''} | ${kb(budget)} | ${kb(limit)} | ${kb(entry.css)} |`);
+}
+
+const wanted = args.find((arg) => arg.startsWith('--files='))?.slice(8);
+if (wanted) {
+  const page = pages.find((entry) => entry.page === wanted);
+  console.log(page ? [...page.files].sort((a, b) => sizeOf(b) - sizeOf(a)).map((file) => `${kb(sizeOf(file)).padStart(7)}  ${file}`).join('\n') : `No page ${wanted}`);
+  process.exit(0);
+}
+
+if (args.includes('--accept')) {
+  // Limits only go down; a page within its budget needs none
+  const first = Object.keys(budgets.allowed).length === 0;
+  const allowed = {};
+  for (const entry of pages) {
+    const before = budgets.allowed[entry.page];
+    const keep = (bytes, budget, old) => (bytes <= budget * KB || (!first && old === undefined) ? undefined : Math.min(Math.ceil(bytes / KB), old ?? Infinity));
+    const js = keep(entry.js, isModule(entry.page) ? budgets.modulePage : budgets.startPage, before?.js);
+    const css = keep(entry.css, budgets.styles, before?.css);
+    if (js !== undefined || css !== undefined) allowed[entry.page] = { ...(js === undefined ? {} : { js }), ...(css === undefined ? {} : { css }) };
+  }
+  writeFileSync(BUDGETS, `${JSON.stringify({ ...budgets, allowed: Object.fromEntries(Object.entries(allowed).sort(([a], [b]) => a.localeCompare(b))) }, null, 2)}\n`);
+  console.log(`[bundle] ${Object.keys(allowed).length} pages keep a limit above the budget.`);
+  process.exit(0);
+}
+
+console.log(lines.join('\n'));
+if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Page sizes (compressed)\n\n${lines.join('\n')}\n`);
+if (args.includes('--check')) {
+  for (const problem of problems) console.error(`[bundle] ${problem}`);
+  if (problems.length > 0) process.exit(1);
+  console.log('[bundle] Every page is within its limit.');
+}

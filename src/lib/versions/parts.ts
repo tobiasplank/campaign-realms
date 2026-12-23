@@ -272,6 +272,7 @@ export const PARTS = {
       'src/lib/campaign/currencyStore.ts',
       'src/lib/campaign/distribution.ts',
       'src/lib/campaign/inventory.ts',
+      'src/lib/campaign/inventoryServer.ts',
       'src/lib/campaign/inventoryEntryCheck.ts',
       'src/lib/campaign/inventoryStore.ts',
       'src/lib/campaign/inventoryWire.ts',

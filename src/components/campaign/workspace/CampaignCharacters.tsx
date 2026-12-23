@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import ActionMenu, { type ActionMenuItem } from '../../base/ActionMenu';
 import Icon from '../../base/Icon';
+import { KeptArea, PlaceholderCards } from '../../base/Placeholder';
 import UnlockNotice from '../../identity/UnlockNotice';
 import { PortraitImage } from '../../character/wizard/StepDetails';
 import { getTranslations, type Locale } from '../../../i18n';
@@ -169,6 +170,18 @@ function CharacterCard({
   );
 }
 
+const cardsArea = (props: CampaignCharactersProps) => `campaign:${props.campaignPublicId}:characters`;
+
+/** The cards' place while they are opened */
+function PendingCards({ props }: { props: CampaignCharactersProps }) {
+  const count = [...props.own, ...props.others].filter((record) => record.status === 'complete').length;
+  return (
+    <KeptArea area={cardsArea(props)} ready={false} expected={count > 0} placeholder={<PlaceholderCards count={Math.max(count, 1)} />}>
+      {null}
+    </KeptArea>
+  );
+}
+
 function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps; identity: Identity; dictionary: TranslationDictionary }) {
   const t = dictionary.characters.review;
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -190,7 +203,7 @@ function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps
 
   const p = dictionary.parties;
   const parties = usePartyData(props.campaignId, identity, props.lang);
-  const { roster, reload: reloadRoster } = useRoster(props.campaignId);
+  const { roster, settled: rosterSettled, reload: reloadRoster } = useRoster(props.campaignId);
   const known = new Set([...props.own, ...props.others].map((record) => record.id));
   const nameById = new Map((rows ?? []).flatMap((row) => (row.card ? [[row.id, row.card.name] as const] : [])));
   const menu = useCharacterMenu({
@@ -220,7 +233,8 @@ function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps
   );
 
   if (failed) return <p className="text-xs text-fg-muted">{t.locked}</p>;
-  if (!rows) return <Icon name="loader" className="animate-spin text-accent" />;
+  // Parties add the filter and a line per card, the roster takes cards away: together, so nothing jumps
+  if (!rows || !(parties.ready || parties.failed) || !rosterSettled) return <PendingCards props={props} />;
 
   const members = activeFilter ? membersOf(activeFilter, parties.memberships) : null;
   // In play: not set inactive in the roster
@@ -234,29 +248,31 @@ function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps
   const opened = visible.find((row) => row.id === menu.openRow);
 
   return (
-    <div className="space-y-4">
-      {parties.parties.some((party) => party.cast === 'pc') && <PartyFilter data={parties} value={activeFilter} onChange={setFilter} labels={p} cast="pc" />}
-      {members && visible.length === 0 && <p className="text-xs text-fg-muted">{p.filterEmpty}</p>}
-      {visible.length > 0 && (
-        <ul className="realm-character-grid">
-          {visible.map((row) => (
-            <CharacterCard
-              key={row.id}
-              row={row}
-              parties={parties}
-              roster={roster}
-              playersHref={playersHref}
-              dictionary={dictionary}
-              menu={menu.items(row.id, target(row))}
-              advancing={advancing.has(row.id)}
-            />
-          ))}
-        </ul>
-      )}
-      {/* The cards are too narrow for a panel, so it opens below them */}
-      {opened && menu.panel(opened.id, target(opened))}
-      {menu.dialogs}
-    </div>
+    <KeptArea area={cardsArea(props)} ready placeholder={null}>
+      <div className="space-y-4">
+        {parties.parties.some((party) => party.cast === 'pc') && <PartyFilter data={parties} value={activeFilter} onChange={setFilter} labels={p} cast="pc" />}
+        {members && visible.length === 0 && <p className="text-xs text-fg-muted">{p.filterEmpty}</p>}
+        {visible.length > 0 && (
+          <ul className="realm-character-grid">
+            {visible.map((row) => (
+              <CharacterCard
+                key={row.id}
+                row={row}
+                parties={parties}
+                roster={roster}
+                playersHref={playersHref}
+                dictionary={dictionary}
+                menu={menu.items(row.id, target(row))}
+                advancing={advancing.has(row.id)}
+              />
+            ))}
+          </ul>
+        )}
+        {/* The cards are too narrow for a panel, so it opens below them */}
+        {opened && menu.panel(opened.id, target(opened))}
+        {menu.dialogs}
+      </div>
+    </KeptArea>
   );
 }
 
@@ -315,6 +331,7 @@ function CampaignCharactersView(props: CampaignCharactersProps) {
         </div>
       </div>
       {identity && <Lists props={props} identity={identity} dictionary={dictionary} />}
+      {!identity && !locked && hasRows && <PendingCards props={props} />}
       {!identity && locked && <UnlockNotice labels={dictionary.identity} text={t.locked} />}
     </section>
   );

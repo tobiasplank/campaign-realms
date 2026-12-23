@@ -5,7 +5,7 @@
  * (phase P5d); they also appear in "All messages". Members write in
  * "All messages" and "Chat only". Everything is decrypted in the browser.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type SubmitEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SubmitEvent } from 'react';
 import Icon from '../../base/Icon';
 import SegmentedControl from '../../base/SegmentedControl';
 import { getTranslations, type Locale } from '../../../i18n';
@@ -17,6 +17,7 @@ import OrnamentRule from '../../base/OrnamentRule';
 import { dayBreaks } from '../../../lib/ui/dayDividers';
 import RollEntry from '../streams/RollEntry';
 import EncounterLineItem from '../streams/EncounterLineItem';
+import OlderLines, { useLatest } from '../streams/OlderLines';
 import { useCampaignStreams } from './useCampaignStreams';
 import { OPEN_COCKPIT_EVENT, cockpitTabOf, type CockpitTab } from '../../../lib/ui/cockpit';
 
@@ -27,6 +28,9 @@ interface CockpitChatProps {
   /** Encounters module on: shows the "Encounter only" tab */
   encounters: boolean;
 }
+
+/** Pixels from the end that still count as reading the newest message */
+const END_MARGIN = 48;
 
 type StreamItem =
   | { kind: 'chat'; at: string; id: string; chat: ChatEntry }
@@ -41,16 +45,32 @@ export default function CockpitChat({ lang, userId, campaignId, encounters }: Co
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const list = useRef<HTMLOListElement>(null);
+  const { limit, more, restart } = useLatest();
+  /** Whether the newest message is in view; reading older ones isn't interrupted by new ones */
+  const [atEnd, setAtEnd] = useState(true);
+  const followsEnd = useRef(true);
+  const follow = useCallback((end: boolean) => {
+    followsEnd.current = end;
+    setAtEnd(end);
+  }, []);
+  /** Height of the list before older lines were added above, to stay at the same line */
+  const heightBefore = useRef<number | null>(null);
+  /** Lines and tab drawn last */
+  const drawn = useRef({ total: 0, tab });
 
   // "See all" on the dashboard opens the cockpit with its filter
   useEffect(() => {
     const open = (event: Event) => {
       const wanted = cockpitTabOf(event);
-      if (wanted && (wanted !== 'encounter' || encounters)) setTab(wanted);
+      if (wanted && (wanted !== 'encounter' || encounters)) {
+        setTab(wanted);
+        follow(true);
+        restart();
+      }
     };
     window.addEventListener(OPEN_COCKPIT_EVENT, open);
     return () => window.removeEventListener(OPEN_COCKPIT_EVENT, open);
-  }, [encounters]);
+  }, [encounters, restart, follow]);
 
   // Oldest first, like a chat
   const items = useMemo(() => {
@@ -61,13 +81,52 @@ export default function CockpitChat({ lang, userId, campaignId, encounters }: Co
     ];
     return merged.sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
   }, [chat, rolls, encounterLines]);
-  const shown = items.filter((item) => tab === 'all' || item.kind === tab);
+  const matching = useMemo(() => items.filter((item) => tab === 'all' || item.kind === tab), [items, tab]);
+  const total = matching.length;
+  const shown = matching.slice(-limit);
   const days = dayBreaks(shown, (item) => item.at, lang);
 
-  // New messages and tab changes keep the newest message in view
+  // New messages and tab changes keep the newest message in view, older lines the one being read
   useLayoutEffect(() => {
-    if (list.current) list.current.scrollTop = list.current.scrollHeight;
-  }, [shown.length, tab]);
+    const element = list.current;
+    if (!element) return;
+    const before = drawn.current;
+    drawn.current = { total, tab };
+    if (heightBefore.current !== null) {
+      element.scrollTop += element.scrollHeight - heightBefore.current;
+      heightBefore.current = null;
+    } else if (followsEnd.current || before.tab !== tab || before.total === 0) {
+      element.scrollTop = element.scrollHeight;
+    } else if (total > before.total) {
+      // The lines being read stay drawn
+      more(total - before.total);
+    }
+  }, [total, tab, limit, more]);
+
+  // The panel opens after its lines were drawn (collapsed, phones): start at the newest message
+  const loaded = identity !== null && chat !== null;
+  useEffect(() => {
+    const element = list.current;
+    if (!loaded || !element) return;
+    let height = element.clientHeight;
+    const observer = new ResizeObserver(() => {
+      if (height === 0 && element.clientHeight > 0) element.scrollTop = element.scrollHeight;
+      height = element.clientHeight;
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [loaded]);
+
+  const showOlder = () => {
+    if (!list.current?.clientHeight) return;
+    heightBefore.current = list.current.scrollHeight;
+    more();
+  };
+  const chooseTab = (next: CockpitTab) => {
+    setTab(next);
+    follow(true);
+    restart();
+  };
 
   const tabs: { value: CockpitTab; label: string }[] = [
     { value: 'all', label: t.tabs.all },
@@ -85,6 +144,7 @@ export default function CockpitChat({ lang, userId, campaignId, encounters }: Co
     try {
       await sendChatMessage(campaignId, identity, draft);
       setDraft('');
+      follow(true);
       reload();
     } catch (err) {
       console.error('[cockpit] Sending failed:', err);
@@ -98,15 +158,27 @@ export default function CockpitChat({ lang, userId, campaignId, encounters }: Co
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2.5">
-      <SegmentedControl options={tabs} value={tab} onChange={setTab} label={t.tabsLabel} className="realm-segmented--fill" />
+      <SegmentedControl options={tabs} value={tab} onChange={chooseTab} label={t.tabsLabel} className="realm-segmented--fill" />
 
       <div className="min-h-0 flex-1 overflow-hidden">
         {!identity && <p className="text-2xs text-fg-muted">{t.locked}</p>}
         {identity && failed && <p className="text-2xs text-danger">{t.loadFailed}</p>}
         {identity && !failed && chat === null && <Icon name="loader" className="animate-spin text-accent" />}
         {identity && chat !== null && (
-          // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex -- the stream scrolls on its own, so keyboard users must be able to focus it (WCAG 2.1.1)
-          <ol ref={list} className="h-full space-y-2 overflow-y-auto pr-1" aria-live="polite" aria-label={t.streamLabel} tabIndex={0}>
+          <ol
+            ref={list}
+            className="h-full space-y-2 overflow-y-auto pr-1"
+            // Older lines added while reading back are no news
+            aria-live={atEnd ? 'polite' : 'off'}
+            aria-label={t.streamLabel}
+            // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex -- the stream scrolls on its own, so keyboard users must be able to focus it (WCAG 2.1.1)
+            tabIndex={0}
+            onScroll={(event) => {
+              const element = event.currentTarget;
+              follow(element.scrollHeight - element.scrollTop - element.clientHeight < END_MARGIN);
+            }}
+          >
+            {total > shown.length && <OlderLines key={tab} label={t.older} onMore={showOlder} />}
             {shown.length === 0 && <li className="text-2xs text-fg-muted">{empty}</li>}
             {shown.map((item, index) => [
               days[index] && (

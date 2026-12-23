@@ -12,6 +12,7 @@ import type { Identity } from '../crypto/identity';
 import type { LocalizedText } from '../srd/content';
 import { PARTY_MEMBER_STATUSES, type PartyMemberStatus } from '../../types/database.types';
 import { fetchWire } from '../api/client';
+import { shared } from '../api/shared';
 import { arr, looseObject, obj, oneOf, str, type Parser } from '../api/wire';
 import { uuidV7 } from '../crypto/campaignContent';
 import {
@@ -113,8 +114,12 @@ export function forgetParty(manifest: RulesetManifest, partyId: string): Ruleset
   return changed ? { ...manifest, characterOptions } : manifest;
 }
 
+/** Who is in which party; islands of a page share one load */
 export async function fetchMemberships(campaignId: string): Promise<PartyMembership[]> {
-  return (await request(partiesUrl(campaignId), {}, looseObject({ memberships: arr(membershipWire) }))).memberships;
+  const load = shared(`memberships:${campaignId}`, { campaignId, tables: ['campaign_party_members', 'campaign_members', 'characters', 'campaign_content'] }, () =>
+    request(partiesUrl(campaignId), {}, looseObject({ memberships: arr(membershipWire) })),
+  );
+  return [...(await load).memberships];
 }
 
 /** DM roles add directly; for players the server stores a request */

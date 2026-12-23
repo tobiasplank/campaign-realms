@@ -25,6 +25,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Icon, { type IconName } from '../../base/Icon';
+import { KeptArea, PlaceholderBar, PlaceholderRows } from '../../base/Placeholder';
 import UserAvatar from '../../base/UserAvatar';
 import { usePortraitUrl } from '../../character/usePortraitUrl';
 import { artThumbUrl, portraitArt } from '../../../lib/art';
@@ -80,6 +81,8 @@ const ATTENTION_TABLES = ['campaign_party_members', 'characters', 'character_app
 const LOG_TABLES = ['campaign_logs'] as const;
 /** Titles of new wiki entries named in the dashboard row */
 const WIKI_TITLES_SHOWN = 3;
+/** Without a zone there is no block at all, so the spacing below the banner stays even */
+const ZONES_CLASS = 'mb-6 grid grid-cols-1 gap-6 empty:hidden';
 /** Groups shown before "Show all in the log" */
 const GROUPS_SHOWN = 8;
 
@@ -144,6 +147,90 @@ function Zone({ icon, title, drawing, count, action, children }: { icon: IconNam
       </div>
       {children}
     </section>
+  );
+}
+
+type ZoneName = 'attention' | 'readiness' | 'since';
+const zoneArea = (campaignPublicId: string, zone: ZoneName) => `campaign:${campaignPublicId}:${zone}`;
+
+/** A zone's frame and heading with grey bars; fills the height the zone had on the last visit */
+function ZonePlaceholder({ icon, title, drawing, children }: { icon: IconName; title: string; drawing: 1 | 2 | 3; children: ReactNode }) {
+  return (
+    <section className="realm-frame realm-frame--standard h-full p-5" data-drawing={drawing}>
+      <div className="h-full space-y-4 overflow-hidden">
+        <h3 className="flex items-center gap-2 font-serif font-bold text-heading">
+          <Icon name={icon} className="text-accent" />
+          {title}
+        </h3>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * What stands in a zone's place while it loads. Whether something is open is
+ * known only afterwards, so "Needs you" keeps its place only when it was
+ * there on the last visit; `KeptArea` knows that height.
+ */
+function zonePlaceholder(zone: ZoneName, dictionary: TranslationDictionary, players: number | null): ReactNode {
+  const t = dictionary.campaignDashboard;
+  if (zone === 'attention') {
+    return (
+      <ZonePlaceholder icon="bell" title={t.attention.heading} drawing={1}>
+        <PlaceholderRows count={3} className="h-14" />
+      </ZonePlaceholder>
+    );
+  }
+  if (zone === 'since') {
+    return (
+      <ZonePlaceholder icon="clock" title={t.since.heading} drawing={2}>
+        <PlaceholderRows count={GROUPS_SHOWN} />
+      </ZonePlaceholder>
+    );
+  }
+  return (
+    <ZonePlaceholder icon="swords" title={t.readiness.heading} drawing={3}>
+      {players !== null && (
+        <div className="flex flex-wrap gap-x-4 gap-y-3" aria-hidden="true">
+          {Array.from({ length: players }, (_, index) => (
+            <div key={index} className="flex h-24 w-24 flex-col items-center gap-2 p-1.5">
+              <PlaceholderBar className="realm-placeholder--round size-12" />
+              <PlaceholderBar className="h-2.5 w-3/4" />
+            </div>
+          ))}
+        </div>
+      )}
+      <PlaceholderRows count={1} className={players === null ? 'h-13' : undefined} />
+    </ZonePlaceholder>
+  );
+}
+
+/** Players the readiness zone shows to a DM role; null for the own line of a player */
+const playersShown = (props: CampaignDashboardProps): number | null => (props.isDm ? props.members.filter((member) => member.role === 'player').length : null);
+
+/** A zone in its place: placeholder while loading, nothing when there is nothing to show */
+function DashboardZone({ props, zone, dictionary, ready, children }: { props: CampaignDashboardProps; zone: ZoneName; dictionary: TranslationDictionary; ready: boolean; children: ReactNode }) {
+  const players = playersShown(props);
+  // Known beforehand: guests and campaigns without players have no readiness
+  const none = zone === 'readiness' && (props.isDm ? players === 0 : !props.members.some((member) => member.id === props.userId && member.role === 'player'));
+  return (
+    <KeptArea area={zoneArea(props.campaignPublicId, zone)} ready={ready} expected={zone !== 'attention' && !none} placeholder={zonePlaceholder(zone, dictionary, players)}>
+      {children}
+    </KeptArea>
+  );
+}
+
+/** All zones while the keys are looked up; the server renders it too */
+function DashboardPlaceholder({ props, dictionary }: { props: CampaignDashboardProps; dictionary: TranslationDictionary }) {
+  return (
+    <div className={ZONES_CLASS}>
+      {(['attention', 'readiness', 'since'] as const).map((zone) => (
+        <DashboardZone key={zone} props={props} zone={zone} dictionary={dictionary} ready={false}>
+          {null}
+        </DashboardZone>
+      ))}
+    </div>
   );
 }
 
@@ -417,10 +504,14 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   const [logFailed, setLogFailed] = useState(false);
   const [ledger, setLedger] = useState<OpenLedger | null>(null);
   const [requests, setRequests] = useState<OpenRequest[]>([]);
+  /** Experience requests are loaded (or can't be); players have none here */
+  const [requestsSettled, setRequestsSettled] = useState(!isDm);
   const [busy, setBusy] = useState<string | null>(null);
   const [attentionRun, setAttentionRun] = useState(0);
   const [logRun, setLogRun] = useState(0);
   const [wikiNews, setWikiNews] = useState<{ id: string; code: string; title: string }[]>([]);
+  /** The wiki was compared with the read marks (or can't be, or is off) */
+  const [wikiSettled, setWikiSettled] = useState(!props.codex);
   /** Log entries marked read after the window start */
   const [readIds, setReadIds] = useState<Set<string>>(new Set());
   const [wikiTitles, setWikiTitles] = useState<Map<string, string>>(new Map());
@@ -468,7 +559,9 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
         if (!active) return;
         setLedger(loaded);
         setRequests(open);
-      })().catch((err) => console.warn('[dashboard] Loading experience requests failed:', err));
+      })()
+        .catch((err) => console.warn('[dashboard] Loading experience requests failed:', err))
+        .finally(() => active && setRequestsSettled(true));
     }
     return () => {
       active = false;
@@ -511,7 +604,9 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
           .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
           .map((item) => ({ id: item.id, code: item.code, title: item.payload.title })),
       );
-    })().catch((err) => console.warn('[dashboard] Loading new wiki entries failed:', err));
+    })()
+      .catch((err) => console.warn('[dashboard] Loading new wiki entries failed:', err))
+      .finally(() => active && setWikiSettled(true));
     return () => {
       active = false;
     };
@@ -696,182 +791,188 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   const showReadiness = isDm ? readiness.length > 0 : ownLine !== null;
 
   const showAttention = attentionFailed || total > 0;
-  // Nothing open, nothing new and nobody to get ready: no block at all, so the spacing below the banner stays even
-  if (!showAttention && !showSince && !showReadiness) return null;
+  const checked = attentionFailed || (attention !== null && stillApproved !== null);
+  const zone = { props, dictionary };
 
   return (
-    <div className="mb-6 grid grid-cols-1 gap-6">
+    <div className={ZONES_CLASS}>
       {/* Shown only while something is open (or loading it failed) */}
-      {showAttention && (
-      <Zone drawing={1} icon="bell" title={t.attention.heading} count={total}>
-        {attentionFailed && <Alert tone="danger">{t.loadFailed}</Alert>}
-        {open && total > 0 && (
-          <ul className="space-y-2">
-            {open.partyRequests.map((request) => {
-              const key = `${request.partyId}:${request.characterId}`;
-              return (
-                <AttentionRow
-                  key={key}
-                  icon="flag"
-                  text={formatMessage(t.attention.partyRequest, { character: characterName(request.characterId), party: partyName(request.partyId) })}
-                  meta={when(request.createdAt)}
-                >
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    icon="check"
-                    busy={busy === key}
-                    disabled={busy !== null}
-                    onClick={() => void answer(key, () => acceptPartyRequest(campaignId, request.partyId, request.characterId), t.accepted)}
+      <DashboardZone {...zone} zone="attention" ready={checked && requestsSettled}>
+        {showAttention && (
+        <Zone drawing={1} icon="bell" title={t.attention.heading} count={total}>
+          {attentionFailed && <Alert tone="danger">{t.loadFailed}</Alert>}
+          {open && total > 0 && (
+            <ul className="space-y-2">
+              {open.partyRequests.map((request) => {
+                const key = `${request.partyId}:${request.characterId}`;
+                return (
+                  <AttentionRow
+                    key={key}
+                    icon="flag"
+                    text={formatMessage(t.attention.partyRequest, { character: characterName(request.characterId), party: partyName(request.partyId) })}
+                    meta={when(request.createdAt)}
                   >
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      icon="check"
+                      busy={busy === key}
+                      disabled={busy !== null}
+                      onClick={() => void answer(key, () => acceptPartyRequest(campaignId, request.partyId, request.characterId), t.accepted)}
+                    >
+                      {t.accept}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon="close"
+                      disabled={busy !== null}
+                      onClick={() => void answer(key, () => leaveParty(campaignId, request.partyId, request.characterId), t.declined)}
+                    >
+                      {t.decline}
+                    </Button>
+                  </AttentionRow>
+                );
+              })}
+              {advancement.map((request) => (
+                <AttentionRow
+                  key={request.id}
+                  icon="level-up"
+                  text={formatMessage(request.request.kind === 'xp' ? t.attention.xpRequest : t.attention.levelRequest, {
+                    character: characterName(request.request.characterId),
+                    amount: request.request.amount,
+                  })}
+                  meta={[request.request.reason, when(request.createdAt)].filter(Boolean).join(' · ')}
+                >
+                  <Button size="sm" variant="primary" icon="check" busy={busy === request.id} disabled={busy !== null} onClick={() => void answerAdvancement(request, true)}>
                     {t.accept}
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    icon="close"
-                    disabled={busy !== null}
-                    onClick={() => void answer(key, () => leaveParty(campaignId, request.partyId, request.characterId), t.declined)}
-                  >
+                  <Button size="sm" variant="ghost" icon="close" disabled={busy !== null} onClick={() => void answerAdvancement(request, false)}>
                     {t.decline}
                   </Button>
                 </AttentionRow>
-              );
-            })}
-            {advancement.map((request) => (
-              <AttentionRow
-                key={request.id}
-                icon="level-up"
-                text={formatMessage(request.request.kind === 'xp' ? t.attention.xpRequest : t.attention.levelRequest, {
-                  character: characterName(request.request.characterId),
-                  amount: request.request.amount,
-                })}
-                meta={[request.request.reason, when(request.createdAt)].filter(Boolean).join(' · ')}
-              >
-                <Button size="sm" variant="primary" icon="check" busy={busy === request.id} disabled={busy !== null} onClick={() => void answerAdvancement(request, true)}>
-                  {t.accept}
-                </Button>
-                <Button size="sm" variant="ghost" icon="close" disabled={busy !== null} onClick={() => void answerAdvancement(request, false)}>
-                  {t.decline}
-                </Button>
-              </AttentionRow>
-            ))}
-            {open.unapproved.map((item) => (
-              <AttentionRow
-                key={`review:${item.characterId}`}
-                icon="shield-check"
-                text={formatMessage(t.attention.unapproved, { character: characterName(item.characterId) })}
-                meta={when(item.at)}
-                href={campaignCharacterPath(campaignPublicId, item.publicId)}
-                linkLabel={t.review}
-              />
-            ))}
-            {open.proposals.map((item) => (
-              <AttentionRow
-                key={`proposal:${item.characterId}`}
-                icon="pencil"
-                text={formatMessage(isDm ? t.attention.proposalAnswered : t.attention.proposalSent, { character: characterName(item.characterId) })}
-                meta={when(item.at)}
-                href={isDm ? characterReviewPath(campaignPublicId, item.publicId) : characterPath(item.publicId)}
-                linkLabel={t.details}
-              />
-            ))}
-          </ul>
-        )}
-      </Zone>
-      )}
-
-      {showReadiness && (
-        <ReadinessZone
-          dictionary={dictionary}
-          lines={readiness}
-          own={ownLine}
-          members={props.members}
-          records={records}
-          cards={cards}
-          campaignPublicId={campaignPublicId}
-          characterName={characterName}
-          when={when}
-        />
-      )}
-
-      {showSince && (
-        <Zone
-          drawing={2}
-          icon="clock"
-          title={since ? t.since.heading : t.since.headingFirst}
-          action={
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="ghost" icon="check-check" busy={busy === 'read-all'} disabled={busy !== null} onClick={markAllRead}>
-                {t.since.markAllRead}
-              </Button>
-              <a href={logsHref} className="realm-btn realm-btn--ghost realm-btn--sm">
-                <Icon name="scroll-text" />
-                {t.since.openLog}
-              </a>
-            </div>
-          }
-        >
-          {since && <p className="text-2xs text-fg-muted">{formatMessage(t.since.window, { time: when(since) })}</p>}
-          {logFailed && <Alert tone="danger">{t.loadFailed}</Alert>}
-          {wikiNews.length > 0 && (
-            <div className="realm-dashboard-item">
-              <button
-                type="button"
-                className="realm-dashboard-item__read"
-                aria-label={t.since.markRead}
-                title={t.since.markRead}
-                onClick={() =>
-                  void markWikiNewsRead().catch((err) => {
-                    console.error('[dashboard] Marking wiki entries read failed:', err);
-                    showToast(t.since.markFailed, 'danger');
-                  })
-                }
-              >
-                <Icon name="book-open" className="realm-dashboard-item__icon text-accent" />
-                <Icon name="check" className="realm-dashboard-item__check" />
-              </button>
-              <a href={wikiNews.length === 1 ? `${codexHref}?entry=${wikiNews[0].code}` : `${codexHref}?new=1`} className="realm-dashboard-row min-w-0 flex-1">
-                <span className="min-w-0 flex-1 text-sm text-fg">
-                  {wikiNews.length === 1 ? t.since.wikiOne : formatMessage(t.since.wikiMany, { count: wikiNews.length })}
-                  <span className="block truncate text-xs text-fg-muted">{wikiNewsTitles}</span>
-                </span>
-                <span className="shrink-0 text-2xs text-fg-muted">{t.since.wikiCategory}</span>
-                <Icon name="chevron-right" className="shrink-0 text-fg-faint" />
-              </a>
-            </div>
-          )}
-          {groups.length > 0 && (
-            <ul className="space-y-1">
-              {groups.slice(0, GROUPS_SHOWN).map((group) => {
-                const style = SEVERITY_ICON[group.severity];
-                return (
-                  <li key={group.key} className="realm-dashboard-item">
-                    <button type="button" className="realm-dashboard-item__read" aria-label={t.since.markRead} title={t.since.markRead} onClick={() => markGroupRead(group)}>
-                      <Icon name={style.icon} className={`realm-dashboard-item__icon ${style.tone}`} />
-                      <Icon name="check" className="realm-dashboard-item__check" />
-                    </button>
-                    <a href={logGroupTarget(group, target)} className="realm-dashboard-row min-w-0 flex-1" onClick={() => markGroupRead(group)}>
-                      <span className="min-w-0 flex-1 text-sm text-fg">{groupText(group)}</span>
-                      <span className="shrink-0 text-2xs text-fg-muted">{logT.categories[group.category]}</span>
-                      <time className="shrink-0 text-2xs text-fg-faint" dateTime={group.latest}>
-                        {when(group.latest)}
-                      </time>
-                      <Icon name="chevron-right" className="shrink-0 text-fg-faint" />
-                    </a>
-                  </li>
-                );
-              })}
+              ))}
+              {open.unapproved.map((item) => (
+                <AttentionRow
+                  key={`review:${item.characterId}`}
+                  icon="shield-check"
+                  text={formatMessage(t.attention.unapproved, { character: characterName(item.characterId) })}
+                  meta={when(item.at)}
+                  href={campaignCharacterPath(campaignPublicId, item.publicId)}
+                  linkLabel={t.review}
+                />
+              ))}
+              {open.proposals.map((item) => (
+                <AttentionRow
+                  key={`proposal:${item.characterId}`}
+                  icon="pencil"
+                  text={formatMessage(isDm ? t.attention.proposalAnswered : t.attention.proposalSent, { character: characterName(item.characterId) })}
+                  meta={when(item.at)}
+                  href={isDm ? characterReviewPath(campaignPublicId, item.publicId) : characterPath(item.publicId)}
+                  linkLabel={t.details}
+                />
+              ))}
             </ul>
           )}
-          {(groups.length > GROUPS_SHOWN || hasMore) && (
-            <a href={logsHref} className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
-              {t.since.showAll}
-              <Icon name="arrow-right" />
-            </a>
-          )}
         </Zone>
-      )}
+        )}
+      </DashboardZone>
+
+      <DashboardZone {...zone} zone="readiness" ready={checked}>
+        {showReadiness && (
+          <ReadinessZone
+            dictionary={dictionary}
+            lines={readiness}
+            own={ownLine}
+            members={props.members}
+            records={records}
+            cards={cards}
+            campaignPublicId={campaignPublicId}
+            characterName={characterName}
+            when={when}
+          />
+        )}
+      </DashboardZone>
+
+      <DashboardZone {...zone} zone="since" ready={showSince || (entries !== null && wikiSettled)}>
+        {showSince && (
+          <Zone
+            drawing={2}
+            icon="clock"
+            title={since ? t.since.heading : t.since.headingFirst}
+            action={
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="ghost" icon="check-check" busy={busy === 'read-all'} disabled={busy !== null} onClick={markAllRead}>
+                  {t.since.markAllRead}
+                </Button>
+                <a href={logsHref} className="realm-btn realm-btn--ghost realm-btn--sm">
+                  <Icon name="scroll-text" />
+                  {t.since.openLog}
+                </a>
+              </div>
+            }
+          >
+            {since && <p className="text-2xs text-fg-muted">{formatMessage(t.since.window, { time: when(since) })}</p>}
+            {logFailed && <Alert tone="danger">{t.loadFailed}</Alert>}
+            {wikiNews.length > 0 && (
+              <div className="realm-dashboard-item">
+                <button
+                  type="button"
+                  className="realm-dashboard-item__read"
+                  aria-label={t.since.markRead}
+                  title={t.since.markRead}
+                  onClick={() =>
+                    void markWikiNewsRead().catch((err) => {
+                      console.error('[dashboard] Marking wiki entries read failed:', err);
+                      showToast(t.since.markFailed, 'danger');
+                    })
+                  }
+                >
+                  <Icon name="book-open" className="realm-dashboard-item__icon text-accent" />
+                  <Icon name="check" className="realm-dashboard-item__check" />
+                </button>
+                <a href={wikiNews.length === 1 ? `${codexHref}?entry=${wikiNews[0].code}` : `${codexHref}?new=1`} className="realm-dashboard-row min-w-0 flex-1">
+                  <span className="min-w-0 flex-1 text-sm text-fg">
+                    {wikiNews.length === 1 ? t.since.wikiOne : formatMessage(t.since.wikiMany, { count: wikiNews.length })}
+                    <span className="block truncate text-xs text-fg-muted">{wikiNewsTitles}</span>
+                  </span>
+                  <span className="shrink-0 text-2xs text-fg-muted">{t.since.wikiCategory}</span>
+                  <Icon name="chevron-right" className="shrink-0 text-fg-faint" />
+                </a>
+              </div>
+            )}
+            {groups.length > 0 && (
+              <ul className="space-y-1">
+                {groups.slice(0, GROUPS_SHOWN).map((group) => {
+                  const style = SEVERITY_ICON[group.severity];
+                  return (
+                    <li key={group.key} className="realm-dashboard-item">
+                      <button type="button" className="realm-dashboard-item__read" aria-label={t.since.markRead} title={t.since.markRead} onClick={() => markGroupRead(group)}>
+                        <Icon name={style.icon} className={`realm-dashboard-item__icon ${style.tone}`} />
+                        <Icon name="check" className="realm-dashboard-item__check" />
+                      </button>
+                      <a href={logGroupTarget(group, target)} className="realm-dashboard-row min-w-0 flex-1" onClick={() => markGroupRead(group)}>
+                        <span className="min-w-0 flex-1 text-sm text-fg">{groupText(group)}</span>
+                        <span className="shrink-0 text-2xs text-fg-muted">{logT.categories[group.category]}</span>
+                        <time className="shrink-0 text-2xs text-fg-faint" dateTime={group.latest}>
+                          {when(group.latest)}
+                        </time>
+                        <Icon name="chevron-right" className="shrink-0 text-fg-faint" />
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {(groups.length > GROUPS_SHOWN || hasMore) && (
+              <a href={logsHref} className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
+                {t.since.showAll}
+                <Icon name="arrow-right" />
+              </a>
+            )}
+          </Zone>
+        )}
+      </DashboardZone>
     </div>
   );
 }
@@ -879,7 +980,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
 export default function CampaignDashboard(props: CampaignDashboardProps) {
   const dictionary = getTranslations(props.lang);
   return (
-    <IdentityGate userId={props.userId} labels={dictionary.identity} compact>
+    <IdentityGate userId={props.userId} labels={dictionary.identity} compact placeholder={<DashboardPlaceholder props={props} dictionary={dictionary} />}>
       {(identity) => <DashboardView {...props} identity={identity} dictionary={dictionary} />}
     </IdentityGate>
   );

@@ -1,0 +1,24 @@
+---
+/**
+ * Gives the placeholders of a page the heights their areas had on the last
+ * visit before the first paint (src/lib/ui/keptHeights.ts, KeptArea in
+ * Placeholder.tsx); an area that showed nothing is hidden. Placed after the
+ * areas. The script can't import anything, so it reads the stored map itself.
+ */
+import { KEPT_HEIGHTS_KEY, KEPT_WIDTH_TOLERANCE } from '../../lib/ui/keptHeights';
+---
+
+<script is:inline define:vars={{ key: KEPT_HEIGHTS_KEY, tolerance: KEPT_WIDTH_TOLERANCE }}>
+  let kept = null;
+  try {
+    kept = JSON.parse(localStorage.getItem(key));
+  } catch {
+    // Storage is blocked: the placeholders keep their own size
+  }
+  for (const area of document.querySelectorAll('[data-kept-area]')) {
+    const entry = kept?.[area.dataset.keptArea];
+    if (!Array.isArray(entry) || !Number.isInteger(entry[1]) || Math.abs(entry[0] - window.innerWidth) > tolerance) continue;
+    area.style.display = entry[1] === 0 ? 'none' : '';
+    area.style.height = `${entry[1]}px`;
+  }
+</script>

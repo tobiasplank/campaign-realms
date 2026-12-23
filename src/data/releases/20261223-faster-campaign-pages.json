@@ -1,0 +1,35 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "dashboard",
+  "title": {
+    "en": "Campaign pages load faster and stay in place",
+    "de": "Kampagnenseiten laden schneller und springen nicht mehr"
+  },
+  "points": [
+    {
+      "en": "The pages of a campaign load less data than before. You notice it most in campaigns with many quests, shops and wiki entries.",
+      "de": "Kampagnenseiten laden weniger Daten als bisher. Am meisten merkst du das bei vielen Quests, Läden und Wiki-Einträgen."
+    },
+    {
+      "en": "The overview of a campaign no longer jumps while it loads. Grey bars keep the place of everything that is still on its way.",
+      "de": "Die Übersicht einer Kampagne springt beim Laden nicht mehr. Graue Balken halten den Platz für alles frei, was noch lädt."
+    },
+    {
+      "en": "The chat in the session cockpit first shows the latest 50 entries. Scroll up to load older ones.",
+      "de": "Der Chat im Session-Cockpit zeigt zuerst die letzten 50 Einträge. Scrollst du nach oben, kommen ältere dazu."
+    },
+    {
+      "en": "Inventories are complete in long campaigns too. In campaigns with more than 1,000 inventory entries, some items or coins could be missing.",
+      "de": "Inventare sind auch in langen Kampagnen vollständig. Ab 1.000 Inventareinträgen konnten bisher Gegenstände oder Münzen fehlen."
+    }
+  ],
+  "image": {
+    "en": "/releases/20261223-faster-campaign-pages/dashboard-en.webp",
+    "de": "/releases/20261223-faster-campaign-pages/dashboard-de.webp"
+  },
+  "alt": {
+    "en": "Overview of a campaign with the readiness of a player, the news since the last visit and the chat in the session cockpit",
+    "de": "Übersicht einer Kampagne mit der Bereitschaft eines Spielers, den Neuigkeiten seit dem letzten Besuch und dem Chat im Session-Cockpit"
+  }
+}
