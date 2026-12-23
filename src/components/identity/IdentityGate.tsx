@@ -20,6 +20,8 @@ interface IdentityGateProps {
   labels: IdentityLabels;
   /** Compact panel (dashboard) instead of the full-width card */
   compact?: boolean;
+  /** Shown while the keys are looked up, in the size of the content; otherwise a short line */
+  placeholder?: ReactNode;
   children: (identity: Identity) => ReactNode;
 }
 
@@ -29,7 +31,7 @@ type View =
   | { kind: 'locked' }
   | { kind: 'ready'; identity: Identity };
 
-export default function IdentityGate({ userId, labels, compact = false, children }: IdentityGateProps) {
+export default function IdentityGate({ userId, labels, compact = false, placeholder, children }: IdentityGateProps) {
   const [view, setView] = useState<View>({ kind: 'loading' });
 
   const load = useCallback(async () => {
@@ -63,6 +65,7 @@ export default function IdentityGate({ userId, labels, compact = false, children
     </div>
   );
 
+  if (view.kind === 'loading' && placeholder !== undefined) return <>{placeholder}</>;
   if (view.kind === 'loading') {
     return frame(
       <p className="flex items-center gap-2 text-sm text-fg-muted">

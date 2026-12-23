@@ -9,7 +9,7 @@ import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
 import { uuidV7 } from '../crypto/campaignContent';
 import { keyTrust } from '../crypto/keyTrust';
-import { deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, saveCampaignContent, type ContentHandle, type ContentOutline } from '../campaignContent/client';
 import { saveWithRetry } from '../campaignContent/library';
 import { keepAiMark } from '../campaignContent/aiMark';
 import { fetchUnlockRecipients, type UnlockRecipientsResponse } from '../campaignContent/unlocks';
@@ -152,6 +152,9 @@ export function audiencePlan(audience: string, recipients: WikiRecipients, recor
   const stale = !record || record.visibility !== visibility || record.rekeyRequired || (visibility === 'selected' && !sameSet(grantedUsers(record), reachable));
   return { visibility, recipients: toRecipients(reachable, recipients.publicKeys), stale };
 }
+
+/** Whether a row can be out of line with its audience: only then its text is worth loading */
+export const mayHaveAudience = (row: ContentOutline): boolean => row.visibility === 'selected' || row.rekeyRequired;
 
 // ---------------------------------------------------------------------------
 // Saving
@@ -317,11 +320,11 @@ export async function reconcileWiki(campaignId: string, items: readonly OpenWiki
 
 /**
  * DM roles: the whole run for the campaign workspace's reconciler. Skips the
- * decryption when no row can have an audience.
+ * articles when no row can have an audience.
  */
 export async function reconcileWikiAudiences(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<number> {
-  const records = await fetchCampaignContent(campaignId, ['wiki', 'wiki_fragment']);
-  if (!records.some((record) => record.kind === 'wiki_fragment' || record.visibility === 'selected' || record.rekeyRequired)) return 0;
+  const outline = await fetchContentOutline(campaignId);
+  if (!outline.some((row) => row.kind === 'wiki_fragment' || (row.kind === 'wiki' && mayHaveAudience(row)))) return 0;
   const [{ items }, recipients] = await Promise.all([loadWiki(campaignId, keys, identity), fetchWikiRecipients(campaignId, identity)]);
   return reconcileWiki(campaignId, items, recipients, keys, identity);
 }

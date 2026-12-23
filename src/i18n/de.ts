@@ -6198,6 +6198,7 @@ export const de: TranslationDictionary = {
     emptyChat: "Noch keine Chatnachrichten.",
     emptyRolls: "Noch keine Würfe. Würfe auf Charakterbögen und gewirkte Zauber erscheinen hier.",
     emptyEncounter: "Noch keine Encounter-Ereignisse.",
+    older: "Ältere anzeigen",
     encounter: {
       roundDivider: "Runde {round}",
       someone: "jemand",

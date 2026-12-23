@@ -1,0 +1,4 @@
+{
+  "parts": { "encryption": "patch" },
+  "summary": "Change the campaign key after a member leaves, also in campaigns with more than 600 contents"
+}

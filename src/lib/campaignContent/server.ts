@@ -89,6 +89,20 @@ async function loadGrants(supabase: ServerClient, campaignId: string, ids: reado
   return parts.some((part) => part === null) ? null : parts.flatMap((part) => part ?? []);
 }
 
+/** Kind, visibility and pending key change of every row the caller may read (RLS) */
+export async function loadContentOutline(supabase: ServerClient, campaignId: string): Promise<Pick<ContentRecord, 'id' | 'kind' | 'visibility' | 'rekeyRequired'>[] | null> {
+  const rows = await allPages('campaign-content', (from, to) =>
+    supabase.from('campaign_content').select('id, kind, visibility, rekey_required').eq('campaign_id', campaignId).order('id').range(from, to),
+  );
+  return (
+    rows?.flatMap((row) => {
+      const kind = toCampaignContentKind(row.kind);
+      const visibility = toCampaignContentVisibility(row.visibility);
+      return kind && visibility ? [{ id: row.id, kind, visibility, rekeyRequired: row.rekey_required }] : [];
+    }) ?? null
+  );
+}
+
 /**
  * Content of a campaign the caller may read (RLS), newest first, with the
  * grants of the current key version RLS shows the caller and the authors'

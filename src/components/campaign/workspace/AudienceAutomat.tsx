@@ -5,7 +5,10 @@
  * or leaves a party or a scope changes. Mounted on every campaign page of
  * DM roles, so party changes made anywhere are followed at once.
  * Renders nothing; runs once the vault is unlocked in this tab, on start and
- * on every change signal (`useDmAutomat`).
+ * on every change signal (`useDmAutomat`). Most runs find nothing to do: they
+ * look at the outline of the content and load texts only when a row may be out
+ * of line. Switched-off modules are skipped; their content is brought in line
+ * on the first page after they are switched on again.
  */
 import { reconcileUnlocks } from '../../../lib/campaignContent/unlocks';
 import { reconcileWikiAudiences } from '../../../lib/wiki/store';
@@ -13,16 +16,18 @@ import { reconcileQuestAudiences } from '../../../lib/quests';
 import { reconcileShopAudiences } from '../../../lib/shops';
 import { reconcilePlaces } from '../../../lib/quests/places';
 import { reconcileFragmentAudiences } from '../../../lib/textFragments';
+import type { CampaignModules } from '../../../types/database.types';
 import { useDmAutomat } from './useDmAutomat';
 
 interface AudienceAutomatProps {
   userId: string;
   campaignId: string;
+  modules: Pick<CampaignModules, 'codex' | 'quests' | 'shops' | 'journal'>;
 }
 
 const LIVE_TABLES = ['campaign_party_members', 'characters', 'campaign_content'] as const;
 
-export default function AudienceAutomat({ userId, campaignId }: AudienceAutomatProps) {
+export default function AudienceAutomat({ userId, campaignId, modules }: AudienceAutomatProps) {
   useDmAutomat(
     userId,
     campaignId,
@@ -30,20 +35,21 @@ export default function AudienceAutomat({ userId, campaignId }: AudienceAutomatP
     async (keys, identity) => {
       if (!keys.keys.dm) return;
       // Each step runs even when an earlier one failed
-      const steps: Array<[string, () => Promise<unknown>]> = [
-        ['unlocked content', () => reconcileUnlocks(campaignId, keys, identity)],
-        ['wiki audiences', () => reconcileWikiAudiences(campaignId, keys, identity)],
+      const steps: Array<[string, boolean, () => Promise<unknown>]> = [
+        ['unlocked content', true, () => reconcileUnlocks(campaignId, keys, identity)],
+        ['wiki audiences', modules.codex, () => reconcileWikiAudiences(campaignId, keys, identity)],
         // Places first: they set the audience keys the runs below follow
-        ['places', () => reconcilePlaces(campaignId, keys, identity)],
-        ['quest audiences', () => reconcileQuestAudiences(campaignId, keys, identity)],
-        ['shop audiences', () => reconcileShopAudiences(campaignId, keys, identity)],
-        ['passage audiences', () => reconcileFragmentAudiences(campaignId, keys, identity)],
+        ['places', modules.quests || modules.shops, () => reconcilePlaces(campaignId, keys, identity)],
+        ['quest audiences', modules.quests, () => reconcileQuestAudiences(campaignId, keys, identity)],
+        ['shop audiences', modules.shops, () => reconcileShopAudiences(campaignId, keys, identity)],
+        ['passage audiences', modules.quests || modules.journal, () => reconcileFragmentAudiences(campaignId, keys, identity)],
       ];
-      for (const [what, step] of steps) {
+      for (const [what, on, step] of steps) {
+        if (!on) continue;
         await step().catch((err: unknown) => console.error(`[campaign-keys] Updating ${what} failed:`, err));
       }
     },
-    { everyMinute: false, throttleMs: 3000 },
+    { repeat: false, throttleMs: 3000 },
   );
   return null;
 }

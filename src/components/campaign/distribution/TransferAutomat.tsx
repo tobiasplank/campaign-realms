@@ -32,7 +32,7 @@ export default function TransferAutomat({ lang, userId, campaignId }: TransferAu
       })
       .catch((err: unknown) => console.error('[inventory] Checking transfers failed:', err)),
   );
-  // Sheets change level or gifts only with a new approval; no minute timer, it opens every sheet
+  // Sheets change level or gifts only with a new approval; no timer, it opens every sheet
   useDmAutomat(
     userId,
     campaignId,
@@ -41,7 +41,7 @@ export default function TransferAutomat({ lang, userId, campaignId }: TransferAu
       processXpGifts(campaignId, keys, identity, { lang, newId: () => uuidV7(), now: () => new Date().toISOString() })
         .then(() => undefined)
         .catch((err: unknown) => console.error('[advancement] Booking XP gifts failed:', err)),
-    { everyMinute: false },
+    { repeat: false },
   );
   return null;
 }

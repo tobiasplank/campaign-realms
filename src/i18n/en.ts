@@ -6196,6 +6196,7 @@ export const en = {
     emptyChat: "No chat messages yet.",
     emptyRolls: "No rolls yet. Rolls on character sheets and cast spells appear here.",
     emptyEncounter: "No encounter events yet.",
+    older: "Show older",
     encounter: {
       roundDivider: "Round {round}",
       someone: "someone",

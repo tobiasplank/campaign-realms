@@ -24,9 +24,10 @@ import { KeyWrapError } from '../crypto/keyWrap';
 import { localStorageRevisionStore, type RevisionStore } from '../crypto/revisionGuard';
 import type { CampaignContentKind, CampaignContentVisibility } from '../../types/database.types';
 import { parseContentPayload, type ContentPayload } from './payload';
-import { contentRecordWire, contentRevisionWire, type ContentGrant, type ContentGrantInput, type ContentRecord, type ContentRevisionRecord, type SaveContentBody } from './wire';
+import { contentOutlineWire, contentRecordWire, contentRevisionWire, type ContentGrant, type ContentGrantInput, type ContentRecord, type ContentRevisionRecord, type SaveContentBody } from './wire';
 import { fetchWire, type ErrorFactory } from '../api/client';
 import { arr, looseObject, raw, type Parser } from '../api/wire';
+import { peekShared, share, shared } from '../api/shared';
 
 export class ContentRequestError extends Error {
   readonly status: number;
@@ -49,10 +50,51 @@ function request(url: string, init: RequestInit = {}, parser: Parser<unknown> = 
   return fetchWire(url, init, parser, contentError);
 }
 
-export async function fetchCampaignContent(campaignId: string, kinds: readonly CampaignContentKind[] = []): Promise<ContentRecord[]> {
+/** What changes content or who may read it */
+const CONTENT_TABLES = ['campaign_content', 'campaign_members', 'campaign_party_members', 'campaign_keys', 'campaigns', 'characters', 'campaign_npcs', 'campaign_encounters'] as const;
+
+async function requestContent(campaignId: string, kinds: readonly CampaignContentKind[]): Promise<ContentRecord[]> {
   const query = kinds.length ? `?kind=${kinds.join(',')}` : '';
   return (await request(contentUrl(campaignId) + query, undefined, looseObject({ content: arr(contentRecordWire) }))).content;
 }
+
+/** Newest first, as the server answers */
+const byUpdate = (a: ContentRecord, b: ContentRecord) => (a.updatedAt === b.updatedAt ? (a.id < b.id ? -1 : 1) : a.updatedAt < b.updatedAt ? 1 : -1);
+
+/**
+ * Content of the named kinds, newest first. Islands of a page share one load
+ * per kind (api/shared.ts); only kinds nobody has loaded are requested, in
+ * one request. Without kinds everything is loaded anew, which only the
+ * search index and copying need: name the kinds.
+ */
+export async function fetchCampaignContent(campaignId: string, kinds: readonly CampaignContentKind[] = []): Promise<ContentRecord[]> {
+  if (kinds.length === 0) return requestContent(campaignId, []);
+  const keyOf = (kind: CampaignContentKind) => `content:${campaignId}:${kind}`;
+  const parts: Promise<ContentRecord[]>[] = [];
+  const missing: CampaignContentKind[] = [];
+  for (const kind of new Set(kinds)) {
+    const known = peekShared<ContentRecord[]>(keyOf(kind));
+    if (known) parts.push(known);
+    else missing.push(kind);
+  }
+  if (missing.length > 0) {
+    const load = requestContent(campaignId, missing);
+    for (const kind of missing) parts.push(share(keyOf(kind), { campaignId, tables: CONTENT_TABLES }, load.then((rows) => rows.filter((row) => row.kind === kind))));
+  }
+  return (await Promise.all(parts)).flat().sort(byUpdate);
+}
+
+/** A row without its text: enough to see whether there is anything to do */
+export type ContentOutline = Pick<ContentRecord, 'id' | 'kind' | 'visibility' | 'rekeyRequired'>;
+
+/** Every row of the campaign the caller reads, without texts and keys, as it is on the server now */
+export async function requestContentOutline(campaignId: string): Promise<readonly ContentOutline[]> {
+  return (await request(`${contentUrl(campaignId)}?outline=1`, undefined, looseObject({ outline: arr(contentOutlineWire) }))).outline;
+}
+
+/** The outline, shared by everything on the page that looks for work */
+export const fetchContentOutline = (campaignId: string): Promise<readonly ContentOutline[]> =>
+  shared(`outline:${campaignId}`, { campaignId, tables: CONTENT_TABLES }, () => requestContentOutline(campaignId));
 
 export async function deleteCampaignContent(campaignId: string, contentId: string): Promise<void> {
   await request(contentUrl(campaignId, contentId), { method: 'DELETE' });

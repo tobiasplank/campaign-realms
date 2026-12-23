@@ -1,0 +1,209 @@
+{
+  "startPage": 250,
+  "modulePage": 400,
+  "styles": 40,
+  "allowed": {
+    "/": {
+      "js": 314,
+      "css": 116
+    },
+    "/404": {
+      "js": 288,
+      "css": 116
+    },
+    "/admin": {
+      "js": 319,
+      "css": 116
+    },
+    "/assistant": {
+      "js": 315,
+      "css": 116
+    },
+    "/campaigns/[publicId]": {
+      "js": 588,
+      "css": 116
+    },
+    "/campaigns/[publicId]/characters/[characterId]": {
+      "js": 655,
+      "css": 116
+    },
+    "/campaigns/[publicId]/codex": {
+      "js": 728,
+      "css": 116
+    },
+    "/campaigns/[publicId]/content": {
+      "js": 562,
+      "css": 116
+    },
+    "/campaigns/[publicId]/content/edit": {
+      "js": 591,
+      "css": 116
+    },
+    "/campaigns/[publicId]/content/new": {
+      "js": 591,
+      "css": 116
+    },
+    "/campaigns/[publicId]/encounters": {
+      "js": 665,
+      "css": 116
+    },
+    "/campaigns/[publicId]/encounters/history": {
+      "js": 665,
+      "css": 116
+    },
+    "/campaigns/[publicId]/fight": {
+      "js": 665,
+      "css": 116
+    },
+    "/campaigns/[publicId]/journal": {
+      "js": 695,
+      "css": 116
+    },
+    "/campaigns/[publicId]/logs": {
+      "js": 553,
+      "css": 116
+    },
+    "/campaigns/[publicId]/planning": {
+      "js": 751,
+      "css": 116
+    },
+    "/campaigns/[publicId]/players": {
+      "js": 593,
+      "css": 116
+    },
+    "/campaigns/[publicId]/players/[characterId]/review": {
+      "js": 570,
+      "css": 116
+    },
+    "/campaigns/[publicId]/players/distribute": {
+      "js": 577,
+      "css": 116
+    },
+    "/campaigns/[publicId]/players/npcs/[npcId]": {
+      "js": 646,
+      "css": 116
+    },
+    "/campaigns/[publicId]/players/npcs/[npcId]/sheet": {
+      "js": 556,
+      "css": 116
+    },
+    "/campaigns/[publicId]/players/npcs/[npcId]/statblock": {
+      "js": 564,
+      "css": 116
+    },
+    "/campaigns/[publicId]/quests": {
+      "js": 718,
+      "css": 128
+    },
+    "/campaigns/[publicId]/settings": {
+      "js": 579,
+      "css": 116
+    },
+    "/campaigns/[publicId]/shops": {
+      "js": 578,
+      "css": 116
+    },
+    "/campaigns/[publicId]/welcome": {
+      "css": 116
+    },
+    "/campaigns/[publicId]/world": {
+      "js": 570,
+      "css": 116
+    },
+    "/campaigns/join": {
+      "js": 315,
+      "css": 116
+    },
+    "/campaigns/new": {
+      "js": 453,
+      "css": 116
+    },
+    "/catalog": {
+      "js": 427,
+      "css": 116
+    },
+    "/characters/[publicId]": {
+      "js": 578,
+      "css": 116
+    },
+    "/characters/[publicId]/checkpoints": {
+      "js": 540,
+      "css": 116
+    },
+    "/characters/[publicId]/conform": {
+      "js": 457,
+      "css": 116
+    },
+    "/characters/[publicId]/edit": {
+      "js": 487,
+      "css": 116
+    },
+    "/characters/[publicId]/level-up": {
+      "js": 471,
+      "css": 116
+    },
+    "/characters/new": {
+      "js": 487,
+      "css": 116
+    },
+    "/characters/premade": {
+      "css": 116
+    },
+    "/dashboard": {
+      "js": 419,
+      "css": 116
+    },
+    "/imprint": {
+      "js": 314,
+      "css": 116
+    },
+    "/join/[code]": {
+      "js": 315,
+      "css": 116
+    },
+    "/login": {
+      "css": 116
+    },
+    "/login/forgot": {
+      "js": 271,
+      "css": 116
+    },
+    "/login/mfa": {
+      "js": 289,
+      "css": 116
+    },
+    "/login/reset": {
+      "css": 116
+    },
+    "/login/unlock": {
+      "js": 289,
+      "css": 116
+    },
+    "/maintenance": {
+      "js": 288,
+      "css": 116
+    },
+    "/onboarding/mfa": {
+      "js": 288,
+      "css": 116
+    },
+    "/onboarding/vault": {
+      "js": 289,
+      "css": 116
+    },
+    "/privacy": {
+      "js": 314,
+      "css": 116
+    },
+    "/register": {
+      "css": 116
+    },
+    "/register/check-email": {
+      "css": 116
+    },
+    "/versions": {
+      "js": 319,
+      "css": 116
+    }
+  }
+}

@@ -187,6 +187,14 @@ export const contentRecordWire: Parser<ContentRecord> = obj({
   grants: arr(contentGrantWire),
 });
 
+/** A row of `?outline=1` */
+export const contentOutlineWire: Parser<Pick<ContentRecord, 'id' | 'kind' | 'visibility' | 'rekeyRequired'>> = obj({
+  id: str,
+  kind: narrowed(toCampaignContentKind),
+  visibility: narrowed(toCampaignContentVisibility),
+  rekeyRequired: bool,
+});
+
 export const contentRevisionWire: Parser<ContentRevisionRecord> = obj({
   revision: int,
   visibility: narrowed(toCampaignContentVisibility),

@@ -11,6 +11,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Icon from '../../base/Icon';
+import { KeptArea, PlaceholderCards } from '../../base/Placeholder';
 import { PortraitImage } from '../../character/wizard/StepDetails';
 import { getTranslations, type Locale } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -136,6 +137,7 @@ export default function CampaignNpcs({ lang, userId, campaignId, campaignPublicI
   const [failed, setFailed] = useState(false);
   const { panel, area, grid, fit } = useFit(rows?.length ?? 0);
   const playersHref = campaignPlayersPath(campaignPublicId);
+  const cardsArea = `campaign:${campaignPublicId}:npcs`;
 
   useEffect(() => {
     let active = true;
@@ -203,14 +205,23 @@ export default function CampaignNpcs({ lang, userId, campaignId, campaignPublicI
       <div ref={area} className="min-h-0 flex-1 overflow-hidden">
         {locked && !identity && <p className="text-xs text-fg-muted">{dictionary.characters.review.locked}</p>}
         {failed && <p className="text-xs text-fg-muted">{t.failed}</p>}
-        {identity && !rows && !failed && <Icon name="loader" className="animate-spin text-accent" />}
-        {rows && rows.length === 0 && <p className="text-xs text-fg-muted">{isDm ? t.empty : t.emptyPlayer}</p>}
-        {visible.length > 0 && (
-          <ul ref={grid} className="realm-character-grid">
-            {visible.map((row) => (
-              <NpcCard key={row.record.id} row={row} href={`${playersHref}/npcs/${row.record.publicId}`} dictionary={dictionary} />
-            ))}
-          </ul>
+        {/* On wide pages the panel takes the height of the characters beside it, so only the stacked one needs its own */}
+        {!rows && !failed && !locked && (
+          <KeptArea area={cardsArea} ready={false} placeholder={<PlaceholderCards count={STACKED_ROWS} />}>
+            {null}
+          </KeptArea>
+        )}
+        {rows && (
+          <KeptArea area={cardsArea} ready placeholder={null}>
+            {rows.length === 0 && <p className="text-xs text-fg-muted">{isDm ? t.empty : t.emptyPlayer}</p>}
+            {visible.length > 0 && (
+              <ul ref={grid} className="realm-character-grid">
+                {visible.map((row) => (
+                  <NpcCard key={row.record.id} row={row} href={`${playersHref}/npcs/${row.record.publicId}`} dictionary={dictionary} />
+                ))}
+              </ul>
+            )}
+          </KeptArea>
         )}
       </div>
     </section>

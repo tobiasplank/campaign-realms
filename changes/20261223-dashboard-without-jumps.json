@@ -1,0 +1,5 @@
+{
+  "parts": { "dashboard": "patch", "streams": "patch", "players": "patch", "accounts": "patch", "design-system": "patch" },
+  "summary": "Keep every area of the campaign dashboard in its place while it loads, and draw the latest 50 lines of a chat first",
+  "note": "20261223-faster-campaign-pages"
+}

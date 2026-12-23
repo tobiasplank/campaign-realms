@@ -1,0 +1,5 @@
+{
+  "parts": { "content": "patch", "encryption": "patch", "realtime": "patch", "codex": "patch", "quests": "patch", "shops": "patch", "players": "patch", "inventory": "patch", "streams": "patch", "dashboard": "patch" },
+  "summary": "Load the keys and contents of a campaign page once instead of several times, and only the kinds the page needs",
+  "note": "20261223-faster-campaign-pages"
+}

@@ -2,12 +2,14 @@
  * Browser side of the change signals (phase F3): one EventSource per page
  * and campaign, shared by all islands. Listeners receive parsed signals;
  * after a reconnect they get a `resync` call, because signals sent while the
- * connection was down are lost.
+ * connection was down are lost. Loads that islands share (api/shared.ts)
+ * hear of every signal first.
  */
 import { ownBuild, parseBuildSignal, parseChangeSignal, type ChangeSignal, type RealtimeTable } from './signal';
 import { clientState, parseServerVersions } from '../versions/client';
 import { ownVersion } from '../versions/current';
 import { announceOutdated, isPageOutdated } from '../versions/outdated';
+import { setCampaignLive, sharedChanged } from '../api/shared';
 
 export interface RealtimeListener {
   tables: readonly RealtimeTable[];
@@ -40,6 +42,7 @@ function open(key: string, campaignId: string | null): Connection {
   const connection: Connection = { source, listeners: new Set(), wasOpen: false };
 
   source.addEventListener('open', () => {
+    if (campaignId) setCampaignLive(campaignId, true);
     // A reopened stream may have missed signals: everyone reloads once.
     if (connection.wasOpen) connection.listeners.forEach((listener) => listener.onChange(null));
     connection.wasOpen = true;
@@ -52,6 +55,7 @@ function open(key: string, campaignId: string | null): Connection {
       return;
     }
     if (!signal) return;
+    sharedChanged(signal);
     for (const listener of connection.listeners) {
       if (listener.tables.includes(signal.table)) listener.onChange(signal);
     }
@@ -81,6 +85,7 @@ function open(key: string, campaignId: string | null): Connection {
     window.dispatchEvent(new CustomEvent(REVOKED_EVENT, { detail: { campaign: campaignId } }));
   });
   source.addEventListener('error', () => {
+    if (campaignId) setCampaignLive(campaignId, false);
     // 401/403/503 close the stream for good; EventSource retries otherwise.
     if (source.readyState === EventSource.CLOSED) connections.delete(key);
   });
@@ -102,6 +107,7 @@ export function subscribeRealtime(campaignId: string | null, listener: RealtimeL
     connection.listeners.delete(listener);
     if (connection.listeners.size === 0) {
       connection.source.close();
+      if (campaignId) setCampaignLive(campaignId, false);
       if (connections.get(key) === connection) connections.delete(key);
     }
   };

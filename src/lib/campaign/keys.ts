@@ -8,7 +8,8 @@
  *      campaign's key check. A copy that fails is discarded, so another
  *      member can deliver it again.
  *   3. The caller delivers every key they hold to members still waiting.
- * Keys stay in memory for the tab; nothing is stored unencrypted.
+ * Keys stay in memory for the tab; nothing is stored unencrypted. Islands
+ * share one run (api/shared.ts) until a key or member signal arrives.
  */
 import type { Identity } from '../crypto/identity';
 import { keyTrust } from '../crypto/keyTrust';
@@ -24,6 +25,7 @@ import {
 } from '../crypto/keyWrap';
 import { CHARACTER_SECTIONS, type CharacterSectionName } from '../crypto/characterSections';
 import { fetchWire } from '../api/client';
+import { dropAllShared, dropShared, shared } from '../api/shared';
 import { arr, bool, int, looseObject, nullable, obj, oneOf, str, type Parser } from '../api/wire';
 import { hybridKeysWire } from '../crypto/keysWire';
 import { unwrapContentKey, wrapContentKey, type ContentKeyContext } from '../crypto/campaignContent';
@@ -344,11 +346,24 @@ async function deliverKeys(state: CampaignKeyState, keys: CampaignKeys['keys'], 
   return { delivered: deliveries.length, keyChanges: changed };
 }
 
+/** What changes who holds which key; content and inventory writes don't */
+const KEY_TABLES = ['campaign_keys', 'campaign_members', 'campaigns', 'characters', 'character_key_grants'] as const;
+const KEY_WRITES = ['', 'keys', 'members', 'crowns', 'characters', 'npcs'] as const;
+
 /**
  * Makes sure the caller holds the keys of a campaign and hands them on.
  * Throws CampaignKeyError when the server refuses a request.
  */
 export async function ensureCampaignKeys(campaignId: string, identity: Identity): Promise<CampaignKeys> {
+  const key = `keys:${identity.userId}:${campaignId}`;
+  const run = shared(key, { campaignId, tables: KEY_TABLES, writes: KEY_WRITES }, () => openCampaignKeys(campaignId, identity));
+  const result = await run;
+  // A missing copy or an unconfirmed key change may be settled at any moment: look again next time
+  if (result.waiting.length > 0 || result.keyChanges.length > 0) dropShared(key);
+  return result;
+}
+
+async function openCampaignKeys(campaignId: string, identity: Identity): Promise<CampaignKeys> {
   let state = await fetchCampaignKeyState(campaignId);
 
   for (let attempt = 0; attempt < MAX_ROTATE_ATTEMPTS && state.isDm; attempt += 1) {
@@ -370,16 +385,19 @@ export async function ensureCampaignKeys(campaignId: string, identity: Identity)
     const current = await openOwnKeys(state, identity);
     const currentDm = await openDmKeypair(state, current.keys, current.waiting);
     let progressed = false;
-    try {
-      for (const keyKind of due) {
-        if (await rotateKey(state, keyKind, identity, current.keys, currentDm)) {
-          rotated.push(keyKind);
-          progressed = true;
+    for (const keyKind of due) {
+      try {
+        if (!(await rotateKey(state, keyKind, identity, current.keys, currentDm))) continue;
+        rotated.push(keyKind);
+      } catch (err) {
+        if (!(err instanceof CampaignKeyError)) throw err;
+        if (err.status !== 409) {
+          // The rotation stays due; the current keys still open the campaign.
+          console.error('[campaign-keys] Rotation failed:', err.status);
+          continue;
         }
+        // Another DM rotated, or a character joined in between: fetch and retry.
       }
-    } catch (err) {
-      // Another DM rotated, or a character joined in between: fetch and retry.
-      if (!(err instanceof CampaignKeyError) || err.status !== 409) throw err;
       progressed = true;
     }
     if (!progressed) break;
@@ -427,6 +445,7 @@ function rewrapInventoryOnce(keys: CampaignKeys, identity: Identity): void {
 export function forgetCampaignKeys(): void {
   olderCache.clear();
   cache.clear();
+  dropAllShared();
 }
 
 /** Keys opened earlier in this tab, if any */

@@ -172,7 +172,7 @@ if (campaign.id) {
     </header>
 
     {campaign.id && user?.id && isCampaignDm(userRole) && modules.shops && <ShopAutomat client:only="react" lang={locale} userId={user.id} campaignId={campaign.id} />}
-    {campaign.id && user?.id && isCampaignDm(userRole) && <AudienceAutomat client:only="react" userId={user.id} campaignId={campaign.id} />}
+    {campaign.id && user?.id && isCampaignDm(userRole) && <AudienceAutomat client:only="react" userId={user.id} campaignId={campaign.id} modules={modules} />}
     {campaign.id && user?.id && isCampaignDm(userRole) && <TransferAutomat client:only="react" lang={locale} userId={user.id} campaignId={campaign.id} />}
     {campaign.id && user?.id && isCampaignDm(userRole) && modules.quests && <QuestAutomat client:only="react" lang={locale} userId={user.id} campaignId={campaign.id} />}
 

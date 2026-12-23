@@ -11,12 +11,12 @@ import type { Identity } from '../crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../campaign/keys';
 import { campaignPath } from '../campaign/invites';
 import { uuidV7 } from '../crypto/campaignContent';
-import { deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import { keepAiMark } from '../campaignContent/aiMark';
 import { saveWithRetry } from '../campaignContent/library';
 import type { ContentRecord } from '../campaignContent/wire';
 import type { CampaignContentVisibility } from '../../types/database.types';
-import { audiencePlan, fetchWikiRecipients, type WikiRecipients } from '../wiki/store';
+import { audiencePlan, fetchWikiRecipients, mayHaveAudience, type WikiRecipients } from '../wiki/store';
 import { isObject } from '../validate';
 import { fetchWire, type ErrorFactory } from '../api/client';
 import { arr, looseObject, nullable, obj, raw, str, type Parser } from '../api/wire';
@@ -280,10 +280,9 @@ export async function reconcileQuests(campaignId: string, quests: readonly OpenQ
   return stored;
 }
 
-/** The whole run for `AudienceAutomat`; skips the decryption when no quest can have an audience */
+/** The whole run for `AudienceAutomat`; leaves the quests alone when none can have an audience */
 export async function reconcileQuestAudiences(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<number> {
-  const records = await fetchCampaignContent(campaignId, ['quest']);
-  if (!records.some((record) => record.visibility === 'selected' || record.rekeyRequired)) return 0;
+  if (!(await fetchContentOutline(campaignId)).some((row) => row.kind === 'quest' && mayHaveAudience(row))) return 0;
   const [quests, recipients] = await Promise.all([loadQuests(campaignId, keys, identity), fetchWikiRecipients(campaignId, identity)]);
   return reconcileQuests(campaignId, quests, recipients, keys, identity);
 }
