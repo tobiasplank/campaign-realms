@@ -30,6 +30,7 @@ import { parseConditionSettings, type ConditionSettings } from '../items/conditi
 import { parseWorldSecret, type WorldSecretPayload } from '../world/secret';
 import { parseQuest, parseQuestSecret, parseQuestSettings, parseQuestVeil, type QuestPayload, type QuestSecretPayload, type QuestSettingsPayload, type QuestVeilPayload } from '../quests/quest';
 import { parseQuestBoard, type QuestBoardPayload } from '../quests/board';
+import { parseEncounterNote, type EncounterNotePayload } from '../encounters/note';
 import { parseWhereabouts, type WhereaboutsPayload } from '../world/whereabouts';
 import { parseTextFragment, type TextFragmentPayload } from '../textFragments/fragment';
 import { parseShop, parseShopSecret, type ShopPayload, type ShopSecretPayload } from '../shops/shop';
@@ -165,7 +166,8 @@ export type ContentPayload =
   | { kind: 'encounter_report'; payload: EncounterReport }
   /** A quest board and where parties and characters are (src/lib/quests/board.ts) */
   | { kind: 'quest_board'; payload: QuestBoardPayload }
-  | { kind: 'whereabouts'; payload: WhereaboutsPayload };
+  | { kind: 'whereabouts'; payload: WhereaboutsPayload }
+  | { kind: 'encounter_note'; payload: EncounterNotePayload };
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; problems: string[] };
 
@@ -405,6 +407,10 @@ export function parseContentPayload(kind: CampaignContentKind, value: unknown): 
   if (kind === 'whereabouts') {
     const payload = parseWhereabouts(value);
     return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['whereabouts'] };
+  }
+  if (kind === 'encounter_note') {
+    const payload = parseEncounterNote(value);
+    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['encounter_note'] };
   }
   if (kind === 'encounter_report') {
     const payload = parseEncounterReport(value);

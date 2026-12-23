@@ -34,7 +34,7 @@ import {
   type Roster,
   type RosterAction,
 } from '../../../lib/campaign/roster';
-import { characterPath, campaignCharacterPath } from '../../../lib/characters/paths';
+import { campaignCharacterPath, sheetHrefs } from '../../../lib/characters/paths';
 import { campaignPlayersPath, characterReviewPath } from '../../../lib/campaign/dashboard';
 import type { NpcSummary } from './useNpcSummaries';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
@@ -167,6 +167,8 @@ export default function PartyRoster(props: PartyRosterProps) {
     const key = `${party?.id ?? 'none'}:${characterId}`;
     const name = nameOf(characterId);
 
+    const sheet = record ? sheetHrefs([record], props.userId, props.campaignPublicId).get(record.id) : undefined;
+
     const items: ActionMenuItem[] = [];
     if (npc?.name !== undefined && npc?.name !== null) {
       items.push({ id: 'open', label: dictionary.npcs.open, icon: 'eye', href: `${campaignPlayersPath(props.campaignPublicId)}/npcs/${npc.publicId}` });
@@ -176,7 +178,7 @@ export default function PartyRoster(props: PartyRosterProps) {
         id: 'open',
         label: mine ? t.openSheet : t.viewCharacter,
         icon: 'eye',
-        href: mine ? characterPath(record.publicId) : campaignCharacterPath(props.campaignPublicId, record.publicId),
+        href: sheet,
       });
       if (isDm && !mine) items.push({ id: 'propose', label: t.propose, icon: 'pencil', href: characterReviewPath(props.campaignPublicId, record.publicId) });
     }
@@ -232,7 +234,13 @@ export default function PartyRoster(props: PartyRosterProps) {
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-fg">
             {leader && <Icon name="flag" className="text-accent" label={t.leader} />}
-            {name}
+            {sheet ? (
+              <a href={sheet} className="realm-sheet-link" title={formatMessage(dictionary.characters.card.openNamed, { name })}>
+                {name}
+              </a>
+            ) : (
+              name
+            )}
             {inactive && <Tag variant="neutral">{t.inactive}</Tag>}
             {membership?.status === 'requested' && <Tag variant="warning">{p.requested}</Tag>}
           </p>

@@ -13,11 +13,13 @@ import Heading from '../base/Heading.astro';
 import Toggle from '../base/Toggle.astro';
 import OptionCard from '../base/OptionCard.astro';
 import Icon from '../base/Icon.astro';
-import SmallFrameGroup from './SmallFrameGroup.astro';
-import SmallFrameOption from './SmallFrameOption.astro';
+import DrawingGroup from './DrawingGroup.astro';
+import DrawingOption from './DrawingOption.astro';
+import OrnamentRule from '../base/OrnamentRule.astro';
 import SegmentedControl from '../base/SegmentedControl.astro';
 import {
   BODY_FONT_OPTIONS,
+  CLASSIC_FRAME_OPTION,
   FRAME_OPTIONS,
   HEADING_FONT_OPTIONS,
   SMALL_FRAME_OPTIONS,
@@ -25,6 +27,7 @@ import {
   THEME_SMALL_FRAMES,
   THEME_SWATCH_TOKENS,
   frameFor,
+  largeFrameFor,
   resolveAppearance,
   smallFrameFor,
 } from '../../lib/appearance';
@@ -46,14 +49,19 @@ const ambientOptions = [
 
 const activeFrame = frameFor(appearance.theme, appearance.frames);
 const activeSmallFrame = smallFrameFor(appearance.theme, appearance.smallFrames, activeFrame);
-const smallOption = (id: string) => SMALL_FRAME_OPTIONS.filter((option) => option.id === id);
-/** The drawings by theme; the active theme's group stands on top, the script moves them when the theme changes */
-const smallGroups = [
-  ...THEME_OPTIONS.map((theme) => ({ id: theme.id as string, heading: tr('smallFramesFor', { theme: tr(theme.i18nKey) }), options: THEME_SMALL_FRAMES[theme.id].flatMap(smallOption) })),
-  { id: 'any', heading: tr('smallFramesForAny'), options: smallOption('compass') },
+const activeLargeFrame = largeFrameFor(appearance.theme, appearance.largeFrames, activeSmallFrame);
+const drawingOption = (id: string) => SMALL_FRAME_OPTIONS.filter((option) => option.id === id);
+/** The drawings by theme, for small and large frames alike; the active theme's group stands on top, the script moves them when the theme changes */
+const drawingGroups = [
+  ...THEME_OPTIONS.map((theme) => ({ id: theme.id as string, heading: tr('smallFramesFor', { theme: tr(theme.i18nKey) }), options: THEME_SMALL_FRAMES[theme.id].flatMap(drawingOption) })),
+  { id: 'any', heading: tr('smallFramesForAny'), options: drawingOption('compass') },
 ];
-const fitting = smallGroups.filter((group) => group.id === appearance.theme);
-const others = smallGroups.filter((group) => group.id !== appearance.theme);
+const fitting = drawingGroups.filter((group) => group.id === appearance.theme);
+const others = drawingGroups.filter((group) => group.id !== appearance.theme);
+const pickers = [
+  { size: 'large', group: 'largeFrame', heading: tr('largeFramesHeading'), description: tr('largeFramesDescription'), active: activeLargeFrame, extra: [...drawingOption('plain'), CLASSIC_FRAME_OPTION] },
+  { size: 'small', group: 'smallFrame', heading: tr('smallFramesHeading'), description: tr('smallFramesDescription'), active: activeSmallFrame, extra: drawingOption('plain') },
+] as const;
 
 const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, tr(theme.i18nKey)]));
 ---
@@ -130,7 +138,36 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
     </div>
   </Card>
 
-  <!-- 1b. Frame set of the active theme, each option with a live preview -->
+  <!-- 1b. Drawings of the large and the small frames: the active theme's three and the plain ones, the others behind "More" -->
+  {pickers.map((picker) => (
+    <Card variant="default" shape="rounded" padding="md">
+      <div class="space-y-4">
+        <div>
+          <Heading tagName="h4" tagSize="h5" variant="gold" class="!mb-0.5">{picker.heading}</Heading>
+          <p class="text-xs text-fg-muted font-sans">{picker.description}</p>
+        </div>
+
+        <div class="space-y-4" role="radiogroup" aria-label={picker.heading} data-choice-group={picker.group}>
+          <p class="text-xs font-semibold text-fg-secondary">{tr('smallFramesFitting')}</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" data-drawing-fitting>
+            {fitting.map((group) => <DrawingGroup {...group} active={picker.active} size={picker.size} />)}
+            {picker.extra.map((option) => <DrawingOption {...option} active={picker.active} size={picker.size} />)}
+          </div>
+          <details class="group/more" open={others.some((group) => group.options.some((option) => option.id === picker.active))} data-drawing-more>
+            <summary class="flex min-h-8 w-fit cursor-pointer items-center gap-1.5 text-xs font-semibold text-accent hover:underline">
+              <Icon name="chevron-right" class="transition-transform group-open/more:rotate-90" />
+              {tr('smallFramesMore')}
+            </summary>
+            <div class="space-y-4 pt-3" data-drawing-others>
+              {others.map((group) => <DrawingGroup {...group} active={picker.active} size={picker.size} />)}
+            </div>
+          </details>
+        </div>
+      </div>
+    </Card>
+  ))}
+
+  <!-- 1c. Ornament set of the active theme: dividers, initials, textures and the classic large frame -->
   <Card variant="default" shape="rounded" padding="md">
     <div class="space-y-4">
       <div>
@@ -138,7 +175,7 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
         <p class="text-xs text-fg-muted font-sans">{tr('framesDescription')}</p>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" data-choice-group="frame">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label={tr('framesHeading')} data-choice-group="frame">
         {FRAME_OPTIONS.map((frame) => (
           <OptionCard
             value={frame.id}
@@ -147,41 +184,11 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
             activeLabel={tr('activeBadge')}
             checked={frame.id === activeFrame}
           >
-            <span class="block pt-4 pb-3 px-5" data-frame-preview={frame.id} aria-hidden="true">
-              <span class="realm-frame realm-frame--hero block px-10 py-6 text-left">
-                <span class="block font-serif font-bold text-sm text-heading">{tr('framePreviewTitle')}</span>
-                <span class="block h-10"></span>
-              </span>
+            <span class="block py-3 px-5" data-frame-preview={frame.id} aria-hidden="true">
+              <OrnamentRule />
             </span>
           </OptionCard>
         ))}
-      </div>
-    </div>
-  </Card>
-
-  <!-- 1c. Drawing of the small frames: the active theme's three and "Plain", the others behind "More" -->
-  <Card variant="default" shape="rounded" padding="md">
-    <div class="space-y-4">
-      <div>
-        <Heading tagName="h4" tagSize="h5" variant="gold" class="!mb-0.5">{tr('smallFramesHeading')}</Heading>
-        <p class="text-xs text-fg-muted font-sans">{tr('smallFramesDescription')}</p>
-      </div>
-
-      <div class="space-y-4" role="radiogroup" aria-label={tr('smallFramesHeading')} data-choice-group="smallFrame">
-        <p class="text-xs font-semibold text-fg-secondary">{tr('smallFramesFitting')}</p>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" data-small-fitting>
-          {fitting.map((group) => <SmallFrameGroup {...group} active={activeSmallFrame} />)}
-          {smallOption('plain').map((option) => <SmallFrameOption {...option} active={activeSmallFrame} />)}
-        </div>
-        <details class="group/more" open={others.some((group) => group.options.some((option) => option.id === activeSmallFrame))} data-small-more>
-          <summary class="flex min-h-8 w-fit cursor-pointer items-center gap-1.5 text-xs font-semibold text-accent hover:underline">
-            <Icon name="chevron-right" class="transition-transform group-open/more:rotate-90" />
-            {tr('smallFramesMore')}
-          </summary>
-          <div class="space-y-4 pt-3" data-small-others>
-            {others.map((group) => <SmallFrameGroup {...group} active={activeSmallFrame} />)}
-          </div>
-        </details>
       </div>
     </div>
   </Card>
@@ -330,12 +337,15 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
     APPEARANCE_COOKIE_MAX_AGE,
     APPEARANCE_FIELDS,
     frameFor,
+    largeFrameFor,
     normalizeAppearance,
     smallFrameFor,
     withFrame,
+    withLargeFrame,
     withSmallFrame,
     type AppearanceKey,
     type FrameSet,
+    type LargeFrame,
     type SmallFrame,
     type AppearanceSettings,
   } from '../../lib/appearance';
@@ -370,23 +380,28 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
     showFrame();
 
     // The drawings made for the active theme stand on top, the others behind "More"
-    const smallGroup = tab.querySelector<HTMLElement>('[data-choice-group="smallFrame"]');
-    const showSmallFrame = (openMore: boolean) => {
-      const fitting = smallGroup?.querySelector('[data-small-fitting]');
-      const others = smallGroup?.querySelector('[data-small-others]');
-      if (!smallGroup || !fitting || !others) return;
-      const own = smallGroup.querySelector(`[data-small-group="${state.theme}"]`);
+    const showDrawing = (name: string, active: string) => {
+      const group = tab.querySelector<HTMLElement>(`[data-choice-group="${name}"]`);
+      const fitting = group?.querySelector('[data-drawing-fitting]');
+      const others = group?.querySelector('[data-drawing-others]');
+      if (!group || !fitting || !others) return;
+      const own = group.querySelector(`[data-drawing-group="${state.theme}"]`);
       if (own && own.parentElement !== fitting) {
-        const previous = fitting.querySelector('[data-small-group]');
+        const previous = fitting.querySelector('[data-drawing-group]');
         if (previous) others.prepend(previous);
         fitting.prepend(own);
       }
-      const active = smallFrameFor(state.theme, state.smallFrames, frameFor(state.theme, state.frames));
-      setChoice(smallGroup, active);
-      const more = smallGroup.querySelector<HTMLDetailsElement>('[data-small-more]');
-      if (openMore && more && others.querySelector(`[data-choice-value="${active}"]`)) more.open = true;
+      setChoice(group, active);
+      const more = group.querySelector<HTMLDetailsElement>('[data-drawing-more]');
+      if (more && others.querySelector(`[data-choice-value="${active}"]`)) more.open = true;
     };
-    showSmallFrame(true);
+    // The large frame follows the small one, which follows the ornament set, until the member chooses
+    const showLargeFrame = () => showDrawing('largeFrame', largeFrameFor(state.theme, state.largeFrames, smallFrameFor(state.theme, state.smallFrames, frameFor(state.theme, state.frames))));
+    const showDrawings = () => {
+      showDrawing('smallFrame', smallFrameFor(state.theme, state.smallFrames, frameFor(state.theme, state.frames)));
+      showLargeFrame();
+    };
+    showDrawings();
 
     const messages = parseMessages(tab.dataset.messages) ?? {};
 
@@ -446,11 +461,16 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
       }
       if (group === 'frame') {
         apply('frames', withFrame(state.frames, state.theme, value as FrameSet));
-        showSmallFrame(true);
+        showDrawings();
         return;
       }
       if (group === 'smallFrame') {
         apply('smallFrames', withSmallFrame(state.smallFrames, state.theme, value as SmallFrame));
+        showLargeFrame();
+        return;
+      }
+      if (group === 'largeFrame') {
+        apply('largeFrames', withLargeFrame(state.largeFrames, state.theme, value as LargeFrame));
         return;
       }
       if (!(group in APPEARANCE_FIELDS)) return;
@@ -460,7 +480,7 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
 
       if (key === 'theme') {
         showFrame();
-        showSmallFrame(true);
+        showDrawings();
         const message = themeChangedTemplate.replace('{theme}', themeLabels[value] ?? value);
         showToast(message);
       }

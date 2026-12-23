@@ -138,7 +138,7 @@ export function codexTools({ session }: ToolContext): Tool[] {
     {
       name: 'codex_write',
       title: 'Write a codex article',
-      description: `Creates a codex article (DM roles): background, history, lore, deities, peoples, or the long description of a place, organization or person. Text in Markdown (headings, lists, bold, italic, links). visibility gm: DM roles only; party: every member. worldId links the article to a world register node (create the node first with world_create). Types: ${WIKI_TYPES.join(', ')}.`,
+      description: `Creates a codex article (DM roles): background, history, lore, deities, peoples, or the long description of a place, organization or person. Text in Markdown (headings, lists, tables, bold, italic, links). visibility gm: DM roles only; party: every member. worldId links the article to a world register node (create the node first with world_create). Types: ${WIKI_TYPES.join(', ')}.`,
       inputSchema: { type: 'object', properties: { ...CAMPAIGN_PROPERTY, ...CODEX_PROPERTIES }, required: ['campaign', 'title', 'type', 'text'], additionalProperties: false },
       async call(input) {
         only(input, ['campaign', ...CODEX_ARG_KEYS]);

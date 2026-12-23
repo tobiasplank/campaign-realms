@@ -1,0 +1,35 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "planning",
+  "title": {
+    "en": "Tables in the planning and in the wiki",
+    "de": "Tabellen in der Planung und im Wiki"
+  },
+  "points": [
+    {
+      "en": "In planning entries and wiki articles you add a table with the table button above the text.",
+      "de": "In Planungseinträgen und Wiki-Artikeln fügst du über den Tabellen-Knopf oberhalb des Textes eine Tabelle ein."
+    },
+    {
+      "en": "You can also type or paste tables in Markdown format; the hint below the text shows how.",
+      "de": "Du kannst Tabellen auch im Markdown-Format tippen oder einfügen; der Hinweis unter dem Text zeigt, wie."
+    },
+    {
+      "en": "On the Planning page, the newest session plans are now at the top of the list.",
+      "de": "Auf der Seite „Planung“ stehen die neuesten Session-Pläne jetzt oben in der Liste."
+    },
+    {
+      "en": "The title of an entry has a line of its own there, so long titles can be read in full.",
+      "de": "Der Titel eines Eintrags hat dort eine eigene Zeile, sodass du auch lange Titel ganz lesen kannst."
+    }
+  ],
+  "image": {
+    "en": "/releases/20261223-planning-tables/table-en.webp",
+    "de": "/releases/20261223-planning-tables/table-de.webp"
+  },
+  "alt": {
+    "en": "Editor of a planning entry with a table of three people and buttons to add rows and columns",
+    "de": "Editor eines Planungseintrags mit einer Tabelle zu drei Personen und Knöpfen für Zeilen und Spalten"
+  }
+}

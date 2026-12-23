@@ -9,12 +9,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Icon from '../base/Icon';
 import { getTranslations, type Locale } from '../../i18n';
+import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
 import { loadIdentityState, type Identity } from '../../lib/crypto/identity';
 import { loadRunningEncounter, type LoadedEncounter } from '../../lib/encounters/client';
+import { withTitle } from '../../lib/encounters/note';
 import { fightPill } from '../../lib/encounters/pill';
 import { deriveState } from '../../lib/encounters/state';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
+import { useEncounterNotes } from './useEncounterNotes';
 
 const TABLES = ['campaign_encounters', 'campaign_encounter_events'] as const;
 const IDENTITY_CHECK_MS = 30_000;
@@ -32,6 +35,9 @@ export default function FightPill({ lang, userId, campaignId, fightHref }: Props
   const t = dictionary.pill;
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [shown, setShown] = useState<LoadedEncounter | null>(null);
+  // Only while a fight runs: it may carry another name since a pause (FB-5)
+  const [keys, setKeys] = useState<CampaignKeys | null>(null);
+  const { notes } = useEncounterNotes(campaignId, keys, identity);
   const [run, setRun] = useState(0);
   const [hidden, setHidden] = useState(() => window.sessionStorage.getItem(hiddenKey(window.location.pathname)) === '1');
 
@@ -54,7 +60,12 @@ export default function FightPill({ lang, userId, campaignId, fightHref }: Props
     if (!identity) return;
     let active = true;
     loadRunningEncounter(campaignId, identity)
-      .then((result) => active && setShown(result.encounter ? result : null))
+      .then(async (result) => {
+        const opened = result.encounter ? await ensureCampaignKeys(campaignId, identity) : null;
+        if (!active) return;
+        setKeys(opened);
+        setShown(result.encounter ? result : null);
+      })
       .catch((err: unknown) => console.error('[encounters] Loading the running fight for the pill failed:', err));
     return () => {
       active = false;
@@ -64,7 +75,7 @@ export default function FightPill({ lang, userId, campaignId, fightHref }: Props
   const reload = useCallback(() => setRun((count) => count + 1), []);
   useRealtime(campaignId, TABLES, reload, { enabled: identity !== null, throttleMs: 1000 });
 
-  const pill = useMemo(() => (shown ? fightPill(deriveState(shown.events, shown.authority), shown.authority, userId, (type) => (type ? dictionary.run.unknownKinds[type] : dictionary.run.unknownCreature)) : null), [shown, userId, dictionary]);
+  const pill = useMemo(() => (shown ? fightPill(withTitle(deriveState(shown.events, shown.authority), shown.encounter ? notes?.get(shown.encounter.id)?.note : undefined), shown.authority, userId, (type) => (type ? dictionary.run.unknownKinds[type] : dictionary.run.unknownCreature)) : null), [shown, notes, userId, dictionary]);
 
   if (!pill || hidden) return null;
   const hide = () => {

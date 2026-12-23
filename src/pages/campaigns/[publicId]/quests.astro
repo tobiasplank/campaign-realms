@@ -35,6 +35,7 @@ const [{ records }, sources] = await Promise.all([loadCampaignPlayers(page.supab
       client:only="react"
       lang={locale}
       userId={page.userId}
+      campaignPublicId={publicId}
       campaignId={campaign.id}
       isDm={isDm}
       records={records}

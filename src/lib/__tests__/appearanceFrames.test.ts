@@ -11,13 +11,16 @@ import {
   THEME_SMALL_FRAMES,
   appearanceToAttributes,
   frameFor,
+  largeFrameFor,
   normalizeAppearance,
   parseFrames,
+  parseLargeFrames,
   parseSmallFrames,
   resolveAppearance,
   serializeFrames,
   smallFrameFor,
   withFrame,
+  withLargeFrame,
   withSmallFrame,
 } from '../appearance';
 
@@ -89,5 +92,28 @@ describe('small frames', () => {
     expect(appearanceToAttributes(DEFAULT_APPEARANCE)['data-small-frame']).toBe('vines');
     const appearance = resolveAppearance(cookieJar({ 'realm-theme': 'midnight-realm', 'realm-small-frames': 'midnight-realm:ripples' }));
     expect(appearanceToAttributes(appearance)).toMatchObject({ 'data-frame': 'spiegel', 'data-small-frame': 'ripples' });
+  });
+});
+
+describe('large frames', () => {
+  it('follow the small frame until the member chooses', () => {
+    expect(largeFrameFor('deep-forest', '', 'moss')).toBe('moss');
+    expect(largeFrameFor('deep-forest', '', 'plain')).toBe('plain');
+    const large = withLargeFrame('', 'deep-forest', 'classic');
+    expect(largeFrameFor('deep-forest', large, 'moss')).toBe('classic');
+    expect(largeFrameFor('ancient-gold', large, 'cracks')).toBe('cracks');
+  });
+
+  it('keep a choice per theme and drop invalid pairs', () => {
+    expect(withLargeFrame(withLargeFrame('', 'midnight-realm', 'frost'), 'deep-forest', 'plain')).toBe('deep-forest:plain|midnight-realm:frost');
+    expect(parseLargeFrames('midnight-realm:classic|nowhere:moss|deep-forest:neon|broken')).toEqual({ 'midnight-realm': 'classic' });
+    expect(normalizeAppearance({ largeFrames: 42 }).largeFrames).toBe('');
+  });
+
+  it('render the resolved frame as data-large-frame', () => {
+    expect(appearanceToAttributes(DEFAULT_APPEARANCE)['data-large-frame']).toBe('vines');
+    const appearance = resolveAppearance(cookieJar({ 'realm-theme': 'midnight-realm', 'realm-small-frames': 'midnight-realm:ripples' }));
+    expect(appearanceToAttributes(appearance)['data-large-frame']).toBe('ripples');
+    expect(appearanceToAttributes({ ...appearance, largeFrames: 'midnight-realm:classic' })).toMatchObject({ 'data-frame': 'spiegel', 'data-small-frame': 'ripples', 'data-large-frame': 'classic' });
   });
 });

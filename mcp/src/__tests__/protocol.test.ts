@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { handle, parseRequest, ERRORS, type ServerDefinition } from '../protocol';
+import { PassThrough } from 'node:stream';
+import { isCancelled } from '../cancel';
+import { handle, parseRequest, ERRORS, serve, type ServerDefinition } from '../protocol';
 
 const server: ServerDefinition = {
   name: 'test',
@@ -37,6 +39,39 @@ describe('MCP protocol (plan MCP server, M1)', () => {
     expect(await handle(server, request('tools/call', { name: 'boom' }))).toMatchObject({ result: { content: [{ text: 'nope' }], isError: true } });
     expect(await handle(server, request('tools/call', { name: 'missing' }))).toMatchObject({ error: { code: ERRORS.invalidParams } });
     expect(await handle(server, request('tools/call', { name: 'echo', arguments: [] }))).toMatchObject({ error: { code: ERRORS.invalidParams } });
+  });
+
+  it('stops a call the client cancels and answers the others', async () => {
+    const seen: string[] = [];
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const slow: ServerDefinition = {
+      ...server,
+      tools: () => [
+        {
+          name: 'slow', title: 'Slow', description: 'd', inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+          call: async (input) => {
+            await held;
+            seen.push(`${String(input.name)} ${isCancelled() ? 'cancelled' : 'goes on'}`);
+            return { text: String(input.name) };
+          },
+        },
+      ],
+    };
+    const input = new PassThrough();
+    const output = new PassThrough();
+    serve(slow, input, output);
+    const send = (message: Record<string, unknown>) => input.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`);
+    send({ id: 7, method: 'tools/call', params: { name: 'slow', arguments: { name: 'a' } } });
+    send({ id: 8, method: 'tools/call', params: { name: 'slow', arguments: { name: 'b' } } });
+    send({ method: 'notifications/cancelled', params: { requestId: 7, reason: 'user' } });
+    send({ method: 'notifications/cancelled', params: { requestId: 99 } });
+    await new Promise((resolve) => setImmediate(resolve));
+    release();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(seen).toEqual(['a cancelled', 'b goes on']);
+    const answers = String(output.read()).trim().split('\n').map((line): unknown => JSON.parse(line));
+    expect(answers).toMatchObject([{ id: 8 }]);
   });
 
   it('reads resources and renders prompts with required arguments', async () => {

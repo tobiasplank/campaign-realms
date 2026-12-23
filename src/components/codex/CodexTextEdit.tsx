@@ -68,6 +68,7 @@ export default function CodexTextEdit({ t, dictionary, graph, campaignId, keys, 
         onChange={setDoc}
         entries={graph.items.filter((other) => other.id !== item.id)}
         labels={t.toolbar}
+        tableLabels={dictionary.ui.tables}
         clearLabel={dictionary.ui.clearSearch}
         placeholder={e.placeholder}
         veilLabel={t.secrets.veilLabel}

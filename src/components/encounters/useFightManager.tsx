@@ -11,7 +11,7 @@ import type { TranslationDictionary } from '../../i18n/en';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
 import type { PastFight } from '../../lib/encounters/client';
-import type { OpenReport } from '../../lib/encounters/reports';
+import { saveReportEdit, type OpenReport } from '../../lib/encounters/reports';
 import type { ContentSource } from '../../lib/rules/srd521/content';
 import DeleteFightDialog from './DeleteFightDialog';
 import EditFightDialog from './EditFightDialog';
@@ -47,7 +47,16 @@ export function useFightManager(input: FightManagerInput): { items: (fight: Past
       : [];
   const dialogs = keys && (
     <>
-      {editing && <EditFightDialog dictionary={dictionary} campaignId={input.campaignId} keys={keys} identity={input.identity} report={editing} onClose={() => setEditing(null)} onSaved={input.onChanged} />}
+      {editing && (
+        <EditFightDialog
+          dictionary={dictionary}
+          fight={{ title: editing.report.title, note: editing.report.note ?? '', result: editing.report.result }}
+          first={{ title: editing.report.edited?.title ?? editing.report.title, result: editing.report.edited?.result !== undefined ? editing.report.edited.result : editing.report.result }}
+          save={(edit) => saveReportEdit(input.campaignId, editing, edit, keys, input.identity)}
+          onClose={() => setEditing(null)}
+          onSaved={input.onChanged}
+        />
+      )}
       {deleting && <DeleteFightDialog {...input} keys={keys} fight={deleting.fight} title={deleting.title} onClose={() => setDeleting(null)} onDeleted={input.onChanged} />}
     </>
   );

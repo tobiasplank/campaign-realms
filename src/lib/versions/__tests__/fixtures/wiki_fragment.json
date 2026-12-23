@@ -58,5 +58,6 @@
         "height": 600
       }
     }
-  }
+  },
+  {"name": "a table", "value": {"v": 1, "entryId": "00000000-0000-7000-8000-000000000914", "audience": "gm", "veil": "hidden", "part": "block", "seq": 0, "anchor": {"path": [], "offset": 1, "before": "It ", "after": ""}, "content": [{"type": "table", "content": [{"type": "tableRow", "content": [{"type": "tableCell", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Vault"}]}]}]}]}]}}
 ]

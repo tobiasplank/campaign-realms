@@ -1,0 +1,29 @@
+---
+/**
+ * One drawing of the small or large frames in the appearance settings, with a
+ * live preview (plan 20261221_plan_next_stage/02_interface_polish.md, 2.1;
+ * large frames: 04_audit_speed_and_structure.md, FB-7).
+ */
+import OptionCard from '../base/OptionCard.astro';
+import type { LargeFrame, LargeFrameOption } from '../../lib/appearance';
+const { t } = Astro.locals;
+
+interface Props extends LargeFrameOption {
+  active: LargeFrame;
+  size: 'small' | 'large';
+}
+
+const { id, i18nKey, active, size } = Astro.props;
+---
+
+<OptionCard value={id} title={t(`settings.appearance.${i18nKey}`)} description={t(`settings.appearance.${i18nKey}Desc`)} activeLabel={t('settings.appearance.activeBadge')} checked={id === active}>
+  {size === 'small' ? (
+    <span class="block overflow-hidden px-6 py-7" data-small-preview={id} aria-hidden="true">
+      <span class="realm-frame realm-frame--standard block h-24"></span>
+    </span>
+  ) : (
+    <span class="block overflow-hidden px-7 py-8" data-large-preview={id} aria-hidden="true">
+      <span class="realm-frame realm-frame--hero block h-32"></span>
+    </span>
+  )}
+</OptionCard>

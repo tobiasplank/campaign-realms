@@ -1,0 +1,9 @@
+{
+  "parts": {
+    "encounters": "minor",
+    "content": "none"
+  },
+  "summary": "Let Dungeon Masters change the title of a paused fight and leave a note every member reads; both stay with the fight when it ends",
+  "note": "20261223-paused-fight-notes",
+  "reason": "The content part only learns the new kind of campaign content"
+}

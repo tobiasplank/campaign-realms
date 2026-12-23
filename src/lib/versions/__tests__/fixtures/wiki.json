@@ -100,5 +100,6 @@
       "ai": true
     },
     "reads": {"source": {"ref": "campaign:00000000-0000-7000-8000-0000000000e1", "mode": "after"}, "ai": "generated"}
-  }
+  },
+  {"name": "with a table", "value": {"v": 1, "lineageId": "00000000-0000-7000-8000-000000000914", "title": "The Old Mill", "type": "authority", "links": {}, "doc": {"type": "doc", "content": [{"type": "table", "content": [{"type": "tableRow", "content": [{"type": "tableHeader", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Room"}]}]}, {"type": "tableHeader", "attrs": {"align": "right"}, "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Price"}]}]}]}, {"type": "tableRow", "content": [{"type": "tableCell", "attrs": {"colspan": 2}, "content": [{"type": "paragraph"}]}]}]}]}}}
 ]

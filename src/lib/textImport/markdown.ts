@@ -3,13 +3,14 @@
  * articles (plan 20261215_plan_claude_mcp_server.md, M2): the assistant
  * writes Markdown, the apps store ProseMirror-like documents. Only the
  * subset both formats share: headings (levels 1 to 4), paragraphs with line
- * breaks, bullet and numbered lists (one level), quotes, rules, bold,
- * italic, strike and http(s) links. Everything else stays plain text. The
+ * breaks, bullet and numbered lists (one level), quotes, rules, tables,
+ * bold, italic, strike and http(s) links. Everything else stays plain text. The
  * result still goes through the module's own strict parser before saving
  * (`parsePlanDoc`, `parseWikiDoc`).
  */
 
 import { isObject, type PlainObject } from '../validate';
+import type { CellAlign } from '../wiki/tables';
 
 export interface DocMark {
   type: 'bold' | 'italic' | 'strike' | 'link';
@@ -18,7 +19,7 @@ export interface DocMark {
 
 export interface DocNode {
   type: string;
-  attrs?: { level?: number; start?: number };
+  attrs?: { level?: number; start?: number; align?: CellAlign };
   content?: DocNode[];
   text?: string;
   marks?: DocMark[];
@@ -66,6 +67,37 @@ const NUMBERED = /^\s*(\d+)[.)]\s+(.*)$/;
 const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
 const RULE = /^\s*([-*_])(\s*\1){2,}\s*$/;
 const QUOTE = /^\s*>\s?(.*)$/;
+const TABLE_DASHES = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+const CELL_BREAK = /<br\s*\/?>/i;
+
+/** Cells of a table line; `\|` is a bar inside a cell */
+function tableCells(line: string): string[] {
+  const inner = line.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '');
+  return inner.split(/(?<!\\)\|/).map((cell) => cell.trim().replaceAll('\\|', '|'));
+}
+
+/** A header line with its line of dashes and as many columns below */
+function isTableStart(lines: readonly string[], index: number): boolean {
+  const [header, dashes] = [lines[index], lines[index + 1] ?? ''];
+  return header.includes('|') && dashes.includes('|') && TABLE_DASHES.test(dashes) && tableCells(header).length === tableCells(dashes).length;
+}
+
+/** Whether a text holds a Markdown table (pasting) */
+export function hasMarkdownTable(text: string): boolean {
+  const lines = text.replace(/\r\n?/g, '\n').split('\n');
+  return lines.some((_, index) => isTableStart(lines, index));
+}
+
+function tableNode(lines: readonly string[]): DocNode {
+  const aligns = tableCells(lines[1]).map((cell): CellAlign | undefined => (cell.endsWith(':') ? (cell.startsWith(':') ? 'center' : 'right') : cell.startsWith(':') ? 'left' : undefined));
+  const row = (line: string, type: 'tableHeader' | 'tableCell'): DocNode => {
+    const cells = tableCells(line);
+    // Short lines are filled up, cells beyond the header are dropped, as Markdown does
+    const content = aligns.map((align, column): DocNode => ({ type, ...(align ? { attrs: { align } } : {}), content: [paragraph((cells[column] ?? '').split(CELL_BREAK))] }));
+    return { type: 'tableRow', content };
+  };
+  return { type: 'table', content: [row(lines[0], 'tableHeader'), ...lines.slice(2).map((line) => row(line, 'tableCell'))] };
+}
 
 export function markdownToDoc(markdown: string): Doc {
   const lines = markdown.replace(/\r\n?/g, '\n').split('\n');
@@ -113,8 +145,15 @@ export function markdownToDoc(markdown: string): Doc {
       content.push(bullet ? { type: 'bulletList', content: items } : { type: 'orderedList', ...(start !== 1 ? { attrs: { start } } : {}), content: items });
       continue;
     }
+    if (isTableStart(lines, index)) {
+      const first = index;
+      index += 2;
+      while (index < lines.length && lines[index].includes('|')) index += 1;
+      content.push(tableNode(lines.slice(first, index)));
+      continue;
+    }
     const block: string[] = [];
-    while (index < lines.length && lines[index].trim() && !HEADING.test(lines[index]) && !RULE.test(lines[index]) && !QUOTE.test(lines[index]) && !BULLET.test(lines[index]) && !NUMBERED.test(lines[index])) {
+    while (index < lines.length && lines[index].trim() && !isTableStart(lines, index) && !HEADING.test(lines[index]) && !RULE.test(lines[index]) && !QUOTE.test(lines[index]) && !BULLET.test(lines[index]) && !NUMBERED.test(lines[index])) {
       block.push(lines[index].trim());
       index += 1;
     }
@@ -155,6 +194,21 @@ function inlineMarkdown(nodes: readonly unknown[]): string {
     .join('');
 }
 
+/** A table as Markdown needs a header line; without one the first row takes its place */
+function tableMarkdown(node: PlainObject): string {
+  const rows = childrenOf(node).filter(isObject).map((row) => childrenOf(row).filter(isObject));
+  const columns = Math.max(1, ...rows.map((row) => row.length));
+  const cell = (item: PlainObject | undefined) => (item ? childrenOf(item).filter(isObject).flatMap(blockMarkdown).join('\n').replaceAll('|', '\\|').replace(/\n+/g, '<br>') : '');
+  const line = (cells: readonly string[]) => `| ${cells.join(' | ')} |`;
+  const full = (row: readonly PlainObject[]) => line(Array.from({ length: columns }, (_, index) => cell(row[index])));
+  const dashes = Array.from({ length: columns }, (_, index) => {
+    const attrs = rows[0]?.[index]?.attrs;
+    const align = isObject(attrs) ? attrs.align : undefined;
+    return align === 'center' ? ':---:' : align === 'right' ? '---:' : align === 'left' ? ':---' : '---';
+  });
+  return [full(rows[0] ?? []), line(dashes), ...rows.slice(1).map(full)].join('\n');
+}
+
 function blockMarkdown(node: PlainObject): string[] {
   const children = childrenOf(node).filter(isObject);
   switch (node.type) {
@@ -166,6 +220,8 @@ function blockMarkdown(node: PlainObject): string[] {
       return [inlineMarkdown(childrenOf(node))];
     case 'horizontalRule':
       return ['---'];
+    case 'table':
+      return [tableMarkdown(node)];
     case 'blockquote':
       return [children.flatMap(blockMarkdown).join('\n\n').split('\n').map((line) => `> ${line}`).join('\n')];
     case 'bulletList':

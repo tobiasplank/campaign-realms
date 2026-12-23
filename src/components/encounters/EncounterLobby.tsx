@@ -88,7 +88,7 @@ export default function EncounterLobby({ dictionary, state, isDm, mine, portrait
               const isPc = first.kind === 'pc';
               return (
                 <li key={first.pid} className="realm-lobby-fighter flex items-center gap-3" data-waiting={ready ? undefined : 'true'}>
-                  <CombatantAvatar combatant={first} portraits={portraits} size="md-lg" />
+                  <CombatantAvatar combatant={first} portraits={portraits} size="md-lg" sheetOf={first.name} />
                   <span className="flex min-w-0 flex-col gap-1">
                     <span className={`break-words font-serif text-lg font-semibold sm:text-2xl ${isPc && mine(first) ? 'text-accent' : 'text-heading'}`}>
                       {entry.name}

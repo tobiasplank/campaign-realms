@@ -1,0 +1,13 @@
+{
+  "parts": {
+    "planning": "major",
+    "codex": "major",
+    "assistant": "minor",
+    "design-system": "minor"
+  },
+  "summary": "Write tables in planning entries and codex articles, also as Markdown, list the newest session plans first and give the titles of entries a line of their own",
+  "note": "20261223-planning-tables",
+  "minClient": true,
+  "rollback": false,
+  "rollbackReason": "Older releases can't read planning entries and codex articles that contain a table"
+}

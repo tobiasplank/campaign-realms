@@ -1,0 +1,28 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "assistant",
+  "title": {
+    "en": "Take back changes the assistant made to a character",
+    "de": "Änderungen des Assistenten an einem Charakter zurücknehmen"
+  },
+  "points": [
+    {
+      "en": "If you connect your own AI program through the assistant, it can take back the last change it made to a character.",
+      "de": "Der Assistent, der dein KI-Programm mit der Kampagne verbindet, kann seine letzte Änderung an einem Charakter zurücknehmen."
+    },
+    {
+      "en": "If you cancel a change to a character there, nothing more is written to the sheet.",
+      "de": "Brichst du dort eine Änderung an einem Charakter ab, wird nichts mehr in den Bogen geschrieben."
+    },
+    {
+      "en": "The notice about a Dungeon Master's proposal disappears from the sheet once the player has answered it.",
+      "de": "Der Hinweis auf den Vorschlag eines DMs verschwindet vom Bogen, sobald der Spieler geantwortet hat."
+    },
+    {
+      "en": "A sheet now shows the description of a background in the version whose values it uses.",
+      "de": "Ein Bogen zeigt die Beschreibung eines Hintergrunds jetzt in der Version, deren Werte er verwendet."
+    }
+  ],
+  "art": "empty-characters"
+}

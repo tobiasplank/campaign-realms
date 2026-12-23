@@ -14,6 +14,7 @@ import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/r
 import Button from '../base/Button';
 import Icon, { type IconName } from '../base/Icon';
 import SearchField from '../base/SearchField';
+import TableTools, { insertTable, type TableLabels } from '../base/TableTools';
 import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
 import { safeHref } from '../../lib/wiki/doc';
@@ -67,11 +68,12 @@ export interface PlanTextEditorProps {
   /** The entry being edited: its own sections from the live text */
   selfId: string | null;
   labels: Labels;
+  tableLabels: TableLabels;
   clearLabel: string;
   placeholder: string;
 }
 
-function Toolbar({ editor, labels, onPlanLink, onLink }: { editor: Editor; labels: Labels; onPlanLink: () => void; onLink: () => void }) {
+function Toolbar({ editor, labels, tableLabels, onPlanLink, onLink }: { editor: Editor; labels: Labels; tableLabels: TableLabels; onPlanLink: () => void; onLink: () => void }) {
   const state = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
@@ -83,6 +85,7 @@ function Toolbar({ editor, labels, onPlanLink, onLink }: { editor: Editor; label
       bulletList: current.isActive('bulletList'),
       orderedList: current.isActive('orderedList'),
       blockquote: current.isActive('blockquote'),
+      table: current.isActive('table'),
       link: current.isActive('link') || current.isActive('planLink'),
     }),
   });
@@ -127,6 +130,7 @@ function Toolbar({ editor, labels, onPlanLink, onLink }: { editor: Editor; label
       {button('list', labels.bulletList, state.bulletList, () => editor.chain().focus().toggleBulletList().run())}
       {button('list-ordered', labels.orderedList, state.orderedList, () => editor.chain().focus().toggleOrderedList().run())}
       {button('quote', labels.quote, state.blockquote, () => editor.chain().focus().toggleBlockquote().run())}
+      {!state.table && button('table', tableLabels.insert, false, () => insertTable(editor))}
       <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
       {button('network', labels.planLink, false, onPlanLink)}
       {button('link', labels.link, false, onLink)}
@@ -135,7 +139,7 @@ function Toolbar({ editor, labels, onPlanLink, onLink }: { editor: Editor; label
   );
 }
 
-export default function PlanTextEditor({ initial, live, onChange, entries, selfId, labels, clearLabel, placeholder }: PlanTextEditorProps) {
+export default function PlanTextEditor({ initial, live, onChange, entries, selfId, labels, tableLabels, clearLabel, placeholder }: PlanTextEditorProps) {
   const changeRef = useRef(onChange);
   changeRef.current = onChange;
   const [picker, setPicker] = useState<'plan' | 'link' | null>(null);
@@ -172,8 +176,9 @@ export default function PlanTextEditor({ initial, live, onChange, entries, selfI
   return (
     <div className="space-y-2">
       <div className="rounded-lg border border-line bg-surface-sunken">
-        <div className="border-b border-line-subtle px-2 py-1.5">
-          <Toolbar editor={editor} labels={labels} onPlanLink={() => setPicker('plan')} onLink={() => setPicker('link')} />
+        <div className="space-y-1.5 border-b border-line-subtle px-2 py-1.5">
+          <Toolbar editor={editor} labels={labels} tableLabels={tableLabels} onPlanLink={() => setPicker('plan')} onLink={() => setPicker('link')} />
+          <TableTools editor={editor} labels={tableLabels} />
         </div>
         <EditorContent editor={editor} className="realm-wiki-editor realm-wiki-text" />
       </div>

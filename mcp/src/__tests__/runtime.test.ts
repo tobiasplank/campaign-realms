@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CancelledError, runCancellable } from '../cancel';
 import { APP_ONLY, CookieJar, installRuntime, MemoryStorage, mayRequest, resolveTarget } from '../runtime';
 
 const ID = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
@@ -33,7 +34,11 @@ describe('MCP runtime (plan MCP server, M1)', () => {
     const post = (path: string, body: unknown) => mayRequest('POST', at(path), JSON.stringify(body));
     expect(mayRequest('PUT', at(`/api/campaigns/${ID}/proposals`), '{}')).toBe(true);
     expect(mayRequest('POST', at(`/api/campaigns/${ID}/proposals`), '{}')).toBe(false);
+    // Only taking back the revision it sent; closing a takeover stays in the app
     expect(mayRequest('DELETE', at(`/api/campaigns/${ID}/proposals`))).toBe(false);
+    expect(mayRequest('DELETE', at(`/api/campaigns/${ID}/proposals?character=${OTHER}`))).toBe(false);
+    expect(mayRequest('DELETE', at(`/api/campaigns/${ID}/proposals?character=${OTHER}&revision=0`))).toBe(false);
+    expect(mayRequest('DELETE', at(`/api/campaigns/${ID}/proposals?character=${OTHER}&revision=3`))).toBe(true);
     const inventory = `/api/campaigns/${ID}/inventory`;
     expect(post(inventory, { distributionId: null, entries: [{}] })).toBe(true);
     for (const body of [{ distributionId: OTHER, entries: [{}] }, { distributionId: null, entries: [{}, {}] }, { distributionId: null, entries: [{}], undo: OTHER }, { exchange: {} }, { decideShop: {} }, { trade: {} }]) expect(post(inventory, body)).toBe(false);
@@ -100,6 +105,23 @@ describe('MCP runtime (plan MCP server, M1)', () => {
     await fetch(`/api/campaigns/${ID}/content/${OTHER}`, { method: 'PUT', body: JSON.stringify({ kind: 'ruleset' }) });
     await fetch(new Request(at(`/api/characters/${OTHER}`), { method: 'DELETE' }));
     expect(native).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends no write of a cancelled call, but still reads', async () => {
+    const native = vi.fn(async () => new Response('{}'));
+    installRuntime(at('/'), native);
+    const controller = new AbortController();
+    const write = () => fetch(`/api/campaigns/${ID}/journal`, { method: 'PUT', body: '{}' });
+    await runCancellable(controller.signal, async () => {
+      await write();
+      controller.abort();
+      await expect(write()).rejects.toThrow(CancelledError);
+      await fetch(`/api/campaigns/${ID}/journal`);
+    });
+    expect(native).toHaveBeenCalledTimes(2);
+    // Another call goes on
+    await write();
+    expect(native).toHaveBeenCalledTimes(3);
   });
 
   it('keeps, replaces and deletes cookies from Set-Cookie headers', () => {

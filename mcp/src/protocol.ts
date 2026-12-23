@@ -7,6 +7,7 @@
  * crash. Nothing here logs message contents (they hold campaign text).
  */
 import { isObject } from '../../src/lib/validate';
+import { runCancellable } from './cancel';
 
 export const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'] as const;
 
@@ -166,9 +167,20 @@ export async function handle(server: ServerDefinition, request: Request): Promis
   }
 }
 
-/** Reads stdin line by line and writes the answers to stdout, one per line */
+/** The request a `notifications/cancelled` names; null for any other message */
+const cancelledId = (request: Request): Id | null => {
+  if (request.id !== null || request.method !== 'notifications/cancelled') return null;
+  const id = request.params.requestId;
+  return typeof id === 'string' || typeof id === 'number' ? id : null;
+};
+
+/**
+ * Reads stdin line by line and writes the answers to stdout, one per line.
+ * A cancelled request writes nothing more (cancel.ts) and gets no answer.
+ */
 export function serve(server: ServerDefinition, input: NodeJS.ReadableStream, output: NodeJS.WritableStream): void {
   let buffer = '';
+  const running = new Map<Id, AbortController>();
   const write = (message: unknown) => output.write(`${JSON.stringify(message)}\n`);
   input.setEncoding('utf8');
   input.on('data', (chunk: string) => {
@@ -184,12 +196,19 @@ export function serve(server: ServerDefinition, input: NodeJS.ReadableStream, ou
         write(fail(request.id, request.error, 'Invalid message'));
         continue;
       }
-      void handle(server, request)
+      const { id } = request;
+      if (id === null) {
+        const cancelled = cancelledId(request);
+        if (cancelled !== null) running.get(cancelled)?.abort();
+        continue;
+      }
+      const controller = new AbortController();
+      running.set(id, controller);
+      void runCancellable(controller.signal, () => handle(server, request))
+        .catch(() => fail(id, ERRORS.internal, 'Internal error'))
         .then((answer) => {
-          if (answer) write(answer);
-        })
-        .catch(() => {
-          if (request.id !== null) write(fail(request.id, ERRORS.internal, 'Internal error'));
+          running.delete(id);
+          if (answer && !controller.signal.aborted) write(answer);
         });
     }
   });

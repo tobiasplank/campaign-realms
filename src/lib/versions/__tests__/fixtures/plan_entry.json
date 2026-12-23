@@ -49,5 +49,6 @@
       "placeId": "00000000-0000-7000-8000-0000000000b1",
       "ai": "assisted"
     }
-  }
+  },
+  {"name": "with a table", "value": {"v": 1, "folderId": "00000000-0000-7000-8000-000000000074", "sort": 0, "type": "scene", "title": "At the mill", "doc": {"type": "doc", "content": [{"type": "table", "content": [{"type": "tableRow", "content": [{"type": "tableHeader", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Room"}]}]}, {"type": "tableHeader", "attrs": {"align": "right"}, "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Price"}]}]}]}, {"type": "tableRow", "content": [{"type": "tableCell", "attrs": {"colspan": 2}, "content": [{"type": "paragraph"}]}]}]}]}, "done": [], "played": false, "encounterId": null, "placeId": null}}
 ]

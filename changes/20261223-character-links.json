@@ -1,0 +1,13 @@
+{
+  "parts": {
+    "encounters": "minor",
+    "quests": "minor",
+    "players": "minor",
+    "codex": "minor",
+    "journal": "patch",
+    "character-sheet": "minor",
+    "design-system": "patch"
+  },
+  "summary": "Open a character's sheet from its picture or name in fights, quests, mentions, the players page and the parties, with the way back to where one came from",
+  "note": "20261223-character-links"
+}

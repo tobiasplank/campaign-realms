@@ -1,0 +1,4 @@
+{
+  "parts": { "quests": "patch" },
+  "summary": "Underline the buttons on quest notes and letters with a light curve that turns into a loop when they are pointed at"
+}

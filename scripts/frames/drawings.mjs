@@ -675,3 +675,6 @@ export function smallFrames() {
     }),
   }));
 }
+
+/** For the large frames (large.mjs) */
+export { vine, moss, twig, crack, gilding, grain, frost, ripple, constellation, shards, marble, splinters, compass, rng, sizeOf, MIRROR };

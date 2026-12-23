@@ -29,6 +29,7 @@ const { members, records } = await loadCampaignPlayers(page.supabase, campaign.i
       client:only="react"
       lang={locale}
       userId={page.userId}
+      campaignPublicId={page.publicId}
       campaignId={campaign.id}
       isDm={isCampaignDm(role)}
       members={members.map((member) => ({ id: member.id, name: member.name }))}

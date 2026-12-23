@@ -14,6 +14,7 @@ import { Session, SessionError } from './session';
 import { coreTools } from './tools/core';
 import { characterTools } from './tools/characters';
 import { characterUpdateTools } from './tools/characterUpdate';
+import { characterUndoTools } from './tools/characterUndo';
 import { sheetTools } from './tools/sheets';
 import { codexTools } from './tools/codex';
 import { importTools } from './tools/importPlan';
@@ -87,7 +88,7 @@ const guarded = (tool: Tool): Tool =>
 // Keys leave memory after an hour without tool calls, also when no call comes
 setInterval(() => session.expireIdle(), 60_000).unref();
 
-const tools = [...coreTools(context), ...worldTools(context), ...journalTools(context), ...planningTools(context), ...questTools(context), ...shopTools(context), ...homebrewTools(context), ...codexTools(context), ...characterTools(context), ...sheetTools(context), ...characterUpdateTools(context), ...importTools(context), ...overviewTools(context), ...encounterTools(context), ...srdTools(context), ...streamTools(context), ...logTools(context)].map(guarded).map(noticed);
+const tools = [...coreTools(context), ...worldTools(context), ...journalTools(context), ...planningTools(context), ...questTools(context), ...shopTools(context), ...homebrewTools(context), ...codexTools(context), ...characterTools(context), ...sheetTools(context), ...characterUpdateTools(context), ...characterUndoTools(context), ...importTools(context), ...overviewTools(context), ...encounterTools(context), ...srdTools(context), ...streamTools(context), ...logTools(context)].map(guarded).map(noticed);
 
 const server: ServerDefinition = {
   name: 'campaign-realms',

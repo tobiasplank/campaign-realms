@@ -7,13 +7,16 @@
  *   created and kept when it is renamed. Sections are addressed by it.
  * - `planLink` marks point at another entry, optionally at one of its
  *   sections: `plan:<entryId>#<headingId>`.
+ *
+ * Tables have the same shape as in the wiki (lib/wiki/tables.ts).
  */
 import { safeHref } from '../wiki/doc';
+import { isCell, parseCellAttrs, type CellAttrs } from '../wiki/tables';
 import { isObject, UUID } from '../validate';
 
 export const PLAN_DOC_LIMITS = { nodes: 20_000, depth: 24, text: 200_000 } as const;
 
-const BLOCKS = ['paragraph', 'heading', 'bulletList', 'orderedList', 'blockquote', 'horizontalRule'] as const;
+const BLOCKS = ['paragraph', 'heading', 'bulletList', 'orderedList', 'blockquote', 'horizontalRule', 'table'] as const;
 const INLINES = ['text', 'hardBreak'] as const;
 export const PLAN_MARKS = ['bold', 'italic', 'underline', 'strike', 'link', 'planLink'] as const;
 export type PlanMarkType = (typeof PLAN_MARKS)[number];
@@ -26,8 +29,8 @@ export interface PlanMark {
 
 export interface PlanNode {
   type: string;
-  /** `level` and `id` of headings, `start` of ordered lists */
-  attrs?: { level?: number; id?: string; start?: number };
+  /** `level` and `id` of headings, `start` of ordered lists, spans and alignment of table cells */
+  attrs?: { level?: number; id?: string; start?: number } & CellAttrs;
   content?: PlanNode[];
   text?: string;
   marks?: PlanMark[];
@@ -40,14 +43,20 @@ export interface PlanDoc {
 
 export const HEADING_ID = /^[0-9a-z]{8}$/;
 
-/** Kind of children a node takes */
-const CHILDREN: Record<string, 'inline' | 'block' | 'listItem' | 'none'> = {
+type Children = 'inline' | 'block' | 'listItem' | 'row' | 'cell';
+
+/** Kind of children a node takes; a row may stay empty when cells above reach into it */
+const CHILDREN: Record<string, Children | 'none'> = {
   paragraph: 'inline',
   heading: 'inline',
   bulletList: 'listItem',
   orderedList: 'listItem',
   listItem: 'block',
   blockquote: 'block',
+  table: 'row',
+  tableRow: 'cell',
+  tableHeader: 'block',
+  tableCell: 'block',
   horizontalRule: 'none',
   hardBreak: 'none',
 };
@@ -92,11 +101,11 @@ export function parsePlanDoc(value: unknown): PlanDoc | null {
     return result;
   };
 
-  const parseNode = (node: unknown, allowed: 'block' | 'inline' | 'listItem', depth: number): PlanNode | null => {
+  const parseNode = (node: unknown, allowed: Children, depth: number): PlanNode | null => {
     if (!isObject(node) || typeof node.type !== 'string') return null;
     if (++counter.nodes > PLAN_DOC_LIMITS.nodes || depth > PLAN_DOC_LIMITS.depth) return null;
     const type = node.type;
-    const fits = allowed === 'block' ? (BLOCKS as readonly string[]).includes(type) : allowed === 'inline' ? (INLINES as readonly string[]).includes(type) : type === 'listItem';
+    const fits = allowed === 'block' ? (BLOCKS as readonly string[]).includes(type) : allowed === 'inline' ? (INLINES as readonly string[]).includes(type) : allowed === 'row' ? type === 'tableRow' : allowed === 'cell' ? isCell(type) : type === 'listItem';
     if (!fits) return null;
 
     if (type === 'text') {
@@ -126,13 +135,18 @@ export function parsePlanDoc(value: unknown): PlanDoc | null {
       if (!Number.isInteger(start) || (start as number) < 0 || (start as number) > 100_000) return null;
       if (start !== 1) result.attrs = { start: start as number };
     }
+    if (isCell(type)) {
+      const cell = parseCellAttrs(attrs);
+      if (!cell) return null;
+      if (Object.keys(cell).length > 0) result.attrs = cell;
+    }
 
     const kind = CHILDREN[type];
     if (kind === 'none') {
       if (node.content !== undefined && !(Array.isArray(node.content) && node.content.length === 0)) return null;
       return result;
     }
-    if (node.content === undefined || (Array.isArray(node.content) && node.content.length === 0)) return kind === 'inline' ? result : null;
+    if (node.content === undefined || (Array.isArray(node.content) && node.content.length === 0)) return kind === 'inline' || kind === 'cell' ? result : null;
     if (!Array.isArray(node.content)) return null;
     const content: PlanNode[] = [];
     for (const child of node.content) {

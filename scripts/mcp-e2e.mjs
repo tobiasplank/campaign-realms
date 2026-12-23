@@ -233,6 +233,8 @@ async function runDm(client) {
     const change = { ...c, id: character, story: { ideals: `E2E ideal ${STAMP}` }, alignment: 'neutral-good', details: { age: '31' } };
     await step(client, 'dm', 'character_update', change);
     await step(client, 'dm', 'character_update', { ...change, confirm: '0000000000' }, 'refused');
+    // Nothing was written, so there is nothing to take back
+    await step(client, 'dm', 'character_undo', { ...c, id: character });
   }
   await step(client, 'dm', 'character_list');
 }
@@ -267,6 +269,7 @@ async function runPlayer(client) {
     ['encounter_prepare', { ...c, name: 'E2E nope' }],
     ['calendar_advance', { ...c, days: 1 }],
     ['character_update', { ...c, id: '00000000-0000-4000-8000-000000000000', xp: 1 }],
+    ['character_undo', { ...c, id: '00000000-0000-4000-8000-000000000000' }],
   ]) await step(client, 'player', tool, args, 'dm-only');
 
   const characters = await step(client, 'player', 'character_list');

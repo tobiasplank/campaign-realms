@@ -55,8 +55,9 @@ describe('plan payloads', () => {
 describe('plan order', () => {
   const folder = (n: number, plannedDate: string | null, sort = 0) => ({ id: id(n), payload: { v: 1 as const, title: `F${n}`, plannedDate, sort } });
   const folders = [folder(1, null, 0), folder(2, '2026-12-20'), folder(3, '2026-12-13'), folder(4, null, -1)];
-  it('sorts folders by date, collections last', () => {
-    expect(sortFolders(folders).map((item) => item.id)).toEqual([id(3), id(2), id(4), id(1)]);
+  it('sorts folders by date with the newest first, collections last', () => {
+    expect(sortFolders(folders).map((item) => item.id)).toEqual([id(2), id(3), id(1), id(4)]);
+    expect(sortFolders([folder(1, '2026-12-13', 0), folder(2, '2026-12-13', 1)]).map((item) => item.id)).toEqual([id(2), id(1)]);
     expect(nextFolder(folders, id(3))?.id).toBe(id(2));
     expect(nextFolder(folders, id(2))).toBeNull();
     expect(nextFolder(folders, id(1))).toBeNull();

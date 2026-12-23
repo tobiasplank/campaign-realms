@@ -151,7 +151,7 @@ export function planningTools({ session }: ToolContext): Tool[] {
     {
       name: 'plan_write',
       title: 'Write a planning entry',
-      description: `DM roles: creates a planning entry (only DM roles ever read it) in a folder. Give folderId of an existing folder, or folderTitle to use or create a folder of that name (with plannedDate YYYY-MM-DD for a session, without for a collection such as "Ideas"). Types: ${PLAN_ENTRY_TYPES.join(', ')}. text is Markdown (headings, lists, bold, italic, links).`,
+      description: `DM roles: creates a planning entry (only DM roles ever read it) in a folder. Give folderId of an existing folder, or folderTitle to use or create a folder of that name (with plannedDate YYYY-MM-DD for a session, without for a collection such as "Ideas"). Types: ${PLAN_ENTRY_TYPES.join(', ')}. text is Markdown (headings, lists, tables, bold, italic, links).`,
       inputSchema: { type: 'object', properties: { ...CAMPAIGN_PROPERTY, ...PLAN_PROPERTIES }, required: ['campaign', 'type', 'title', 'text'], additionalProperties: false },
       async call(input) {
         only(input, ['campaign', ...PLAN_ARG_KEYS]);

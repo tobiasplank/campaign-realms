@@ -1,0 +1,27 @@
+[
+  {
+    "name": "first shape",
+    "value": {
+      "v": 1,
+      "encounterId": "00000000-0000-7000-8000-0000000000e1",
+      "title": "Ambush at the ford",
+      "note": "We go on right after the bridge broke."
+    }
+  },
+  {
+    "name": "only a note",
+    "value": {
+      "v": 1,
+      "encounterId": "00000000-0000-7000-8000-0000000000e1",
+      "note": "Next week."
+    }
+  },
+  {
+    "name": "only a title",
+    "value": {
+      "v": 1,
+      "encounterId": "00000000-0000-7000-8000-0000000000e1",
+      "title": "The broken bridge"
+    }
+  }
+]
