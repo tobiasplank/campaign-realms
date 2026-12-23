@@ -26,18 +26,16 @@ import { hasOnly, objectWith } from '../../../../lib/validate';
 import { limitErrorResponse } from '../../../../lib/storage/media';
 import { createSupabaseServerClient } from '../../../../lib/supabase';
 import { UUID } from '../../../../lib/characters/server';
-import { base64ByteLength, base64ToBytea, byteaToBase64, toCharacterSection } from '../../../../lib/characters/wire';
+import { base64ByteLength, base64ToBytea, byteaToBase64 } from '../../../../lib/characters/wire';
 import { HYBRID_WRAPPED_BYTES, SYMMETRIC_WRAPPED_BYTES } from '../../../../lib/crypto/keyWrap';
 import { isCampaignDm } from '../../../../lib/rbac';
 import { toCampaignRole } from '../../../../lib/campaign/roles';
-import { toCampaignKeyKind } from '../../../../types/database.types';
+import { CAMPAIGN_KEY_KINDS, toCampaignKeyKind } from '../../../../types/database.types';
+import { loadRotationGrants, parseRewrapped, ROTATION_BODY_BYTES } from '../../../../lib/campaign/keyGrantsServer';
 import type { CampaignContentGrant, CampaignGrant, CampaignKeyRecipient, CampaignKeyState } from '../../../../lib/campaign/keys';
 import { errorCode } from '../../../../lib/api/errors';
 
-/** A rotation carries every re-wrapped character and content grant (1181 bytes each for the DM key) */
-const MAX_BODY_BYTES = 2_400_000;
 const MAX_KEYS_PER_REQUEST = 50;
-const MAX_REWRAPPED_GRANTS = 600;
 const KEY_CHECK_BYTES = 32;
 /** Earlier versions sent at once, the latest first */
 const OLDER_KEYS_MAX = 200;
@@ -70,19 +68,6 @@ async function keyRequest(context: APIContext) {
 
 const isWrappedKey = (value: unknown): value is string => base64ByteLength(value, HYBRID_WRAPPED_BYTES) === HYBRID_WRAPPED_BYTES;
 const isPositiveInt = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0;
-
-/** `[{ grantId, wrappedKey }]` with wrapped keys of the expected size; null when malformed */
-function parseRewrapped(value: unknown, grantBytes: number): { grantId: string; wrappedKey: string }[] | null {
-  const list = value ?? [];
-  if (!Array.isArray(list) || list.length > MAX_REWRAPPED_GRANTS) return null;
-  const cleaned: { grantId: string; wrappedKey: string }[] = [];
-  for (const entry of list as unknown[]) {
-    const item = objectWith(entry, ['grantId', 'wrappedKey']);
-    if (!item || typeof item.grantId !== 'string' || !UUID.test(item.grantId) || base64ByteLength(item.wrappedKey, grantBytes) !== grantBytes) return null;
-    cleaned.push({ grantId: item.grantId, wrappedKey: item.wrappedKey as string });
-  }
-  return cleaned;
-}
 
 export const GET: APIRoute = async (context) => {
   const request = await keyRequest(context);
@@ -140,58 +125,17 @@ export const GET: APIRoute = async (context) => {
     });
   }
 
-  // DM roles that rotate a key need the campaign grants of the characters.
+  // DM roles that rotate a key need every campaign grant of the characters and of the content.
   const isDm = isCampaignDm(role);
   const rotation = { campaign: campaign.campaign_key_rotation_required, dm: campaign.dm_key_rotation_required };
+  const due = isDm ? CAMPAIGN_KEY_KINDS.filter((kind) => rotation[kind]) : [];
+  const loaded = await Promise.all(due.map((kind) => loadRotationGrants(supabase, campaignId, kind, versions[kind])));
   const grants: CampaignGrant[] = [];
-  if (isDm && (rotation.campaign || rotation.dm)) {
-    const kinds = [...(rotation.campaign ? ['campaign'] : []), ...(rotation.dm ? ['campaign_gm'] : [])];
-    const { data: grantRows, error: grantError } = await supabase
-      .from('character_key_grants')
-      .select('id, character_id, section, key_version, recipient_kind, campaign_key_version, wrapped_key')
-      .eq('recipient_id', campaignId)
-      .in('recipient_kind', kinds)
-      .limit(MAX_REWRAPPED_GRANTS * 2);
-    if (grantError) console.error('[campaign-keys] Grants failed:', errorCode(grantError));
-    for (const row of grantRows ?? []) {
-      const section = toCharacterSection(row.section);
-      const wrappedKey = byteaToBase64(row.wrapped_key);
-      const keyKind = row.recipient_kind === 'campaign_gm' ? 'dm' : 'campaign';
-      if (!section || !wrappedKey || row.campaign_key_version !== versions[keyKind]) continue;
-      grants.push({
-        id: row.id,
-        characterId: row.character_id,
-        section,
-        keyVersion: row.key_version,
-        recipientKind: row.recipient_kind === 'campaign_gm' ? 'campaign_gm' : 'campaign',
-        wrappedKey,
-      });
-    }
-  }
-
-  // Content grants are re-wrapped in the same rotation.
   const contentGrants: CampaignContentGrant[] = [];
-  if (isDm && (rotation.campaign || rotation.dm)) {
-    const kinds = [...(rotation.campaign ? ['campaign'] : []), ...(rotation.dm ? ['campaign_gm'] : [])];
-    const { data: grantRows, error: grantError } = await supabase
-      .from('campaign_content_key_grants')
-      .select('id, content_id, key_version, recipient_kind, campaign_key_version, wrapped_key')
-      .eq('campaign_id', campaignId)
-      .in('recipient_kind', kinds)
-      .limit(MAX_REWRAPPED_GRANTS * 2);
-    if (grantError) console.error('[campaign-keys] Content grants failed:', errorCode(grantError));
-    for (const row of grantRows ?? []) {
-      const wrappedKey = byteaToBase64(row.wrapped_key);
-      const keyKind = row.recipient_kind === 'campaign_gm' ? 'dm' : 'campaign';
-      if (!wrappedKey || row.campaign_key_version !== versions[keyKind]) continue;
-      contentGrants.push({
-        id: row.id,
-        contentId: row.content_id,
-        keyVersion: row.key_version,
-        recipientKind: row.recipient_kind === 'campaign_gm' ? 'campaign_gm' : 'campaign',
-        wrappedKey,
-      });
-    }
+  for (const part of loaded) {
+    if (!part) return fail('loadFailed', 500, locale);
+    grants.push(...part.grants);
+    contentGrants.push(...part.contentGrants);
   }
 
   const state: CampaignKeyState = {
@@ -217,7 +161,7 @@ export const POST: APIRoute = async (context) => {
   if (request instanceof Response) return request;
   const { supabase, locale, campaignId } = request;
 
-  const body = await readJsonBody(context.request, MAX_BODY_BYTES);
+  const body = await readJsonBody(context.request, ROTATION_BODY_BYTES);
   if (!body.ok) return fail(body.status === 413 ? 'tooLarge' : 'invalidRequest', body.status, locale);
   const input = objectWith(body.value, ['action', 'keyKind', 'fromVersion', 'keyCheck', 'wrappedKey', 'dmPublicKeys', 'rewrapped', 'rewrappedContent', 'keys']);
   if (!input) return fail('invalidRequest', 400, locale);

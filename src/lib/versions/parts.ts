@@ -316,6 +316,7 @@ export const PARTS = {
       'src/components/settings/KeyVaultSettingsTab.astro',
       'src/components/settings/OwnFingerprint.tsx',
       'src/components/settings/RecoverySeedRenewal.tsx',
+      'src/lib/campaign/keyGrantsServer.ts',
       'src/lib/campaign/keys.ts',
       'src/lib/campaign/memberKeys.ts',
       'src/lib/crypto/',

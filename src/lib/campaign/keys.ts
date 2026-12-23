@@ -385,16 +385,19 @@ async function openCampaignKeys(campaignId: string, identity: Identity): Promise
     const current = await openOwnKeys(state, identity);
     const currentDm = await openDmKeypair(state, current.keys, current.waiting);
     let progressed = false;
-    try {
-      for (const keyKind of due) {
-        if (await rotateKey(state, keyKind, identity, current.keys, currentDm)) {
-          rotated.push(keyKind);
-          progressed = true;
+    for (const keyKind of due) {
+      try {
+        if (!(await rotateKey(state, keyKind, identity, current.keys, currentDm))) continue;
+        rotated.push(keyKind);
+      } catch (err) {
+        if (!(err instanceof CampaignKeyError)) throw err;
+        if (err.status !== 409) {
+          // The rotation stays due; the current keys still open the campaign.
+          console.error('[campaign-keys] Rotation failed:', err.status);
+          continue;
         }
+        // Another DM rotated, or a character joined in between: fetch and retry.
       }
-    } catch (err) {
-      // Another DM rotated, or a character joined in between: fetch and retry.
-      if (!(err instanceof CampaignKeyError) || err.status !== 409) throw err;
       progressed = true;
     }
     if (!progressed) break;
