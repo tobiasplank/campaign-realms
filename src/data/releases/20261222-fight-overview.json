@@ -3,25 +3,25 @@
   "highlight": true,
   "area": "encounters",
   "title": {
-    "en": "Fights at a glance",
-    "de": "Kämpfe auf einen Blick"
+    "en": "All fights as cards on the Encounters page",
+    "de": "Alle Kämpfe als Karten auf der Seite „Encounters“"
   },
   "points": [
     {
-      "en": "Every fight is a card with its strongest opponent, its state and the characters in it",
-      "de": "Jeder Kampf ist eine Karte mit dem stärksten Gegner, dem Stand und den Charakteren"
+      "en": "Each card shows the strongest opponent, the characters in the fight and whether it is running, paused or over.",
+      "de": "Jede Karte zeigt den stärksten Gegner, die Charaktere im Kampf und ob er läuft, pausiert oder vorbei ist."
     },
     {
-      "en": "The end screen shows the result with a large picture: victory, defeat or draw",
-      "de": "Der Endbildschirm zeigt das Ergebnis mit großem Bild: Sieg, Niederlage oder Unentschieden"
+      "en": "After a fight, a page shows whether it ended in victory, defeat or a draw.",
+      "de": "Nach einem Kampf zeigt eine Seite, ob er mit Sieg, Niederlage oder Unentschieden endete."
     },
     {
-      "en": "Dungeon Masters change the title and result of past fights and add a note",
-      "de": "DMs ändern Titel und Ergebnis vergangener Kämpfe und ergänzen eine Notiz"
+      "en": "Under \"Past fights\", Dungeon Masters change the title and result of a fight and add a note for everyone.",
+      "de": "Unter „Vergangene Kämpfe“ ändern DMs Titel und Ergebnis eines Kampfes und ergänzen eine Notiz für alle."
     },
     {
-      "en": "Dungeon Masters delete past fights, one or several at once; hit points stay correct",
-      "de": "DMs löschen vergangene Kämpfe, einzeln oder mehrere auf einmal; die Trefferpunkte bleiben richtig"
+      "en": "There they also delete one or several fights; the characters keep their current hit points.",
+      "de": "Dort löschen sie auch einen oder mehrere Kämpfe; die Charaktere behalten ihre aktuellen Trefferpunkte."
     }
   ],
   "image": {

@@ -3,17 +3,17 @@
   "highlight": false,
   "area": "journal",
   "title": {
-    "en": "Set who signs journal entries",
-    "de": "Festlegen, wer als wer schreibt"
+    "en": "Set how players sign journal entries",
+    "de": "Festlegen, wie Spieler Journaleinträge unterschreiben"
   },
   "points": [
     {
-      "en": "Sign as player, character or free choice",
-      "de": "Als Spieler, Charakter oder nach Wahl"
+      "en": "In the campaign settings under Journal you decide whether players write as themselves, as their character or as they like.",
+      "de": "In den Kampagnen-Einstellungen unter „Journal“ legst du fest, ob Spieler als sie selbst, als Charakter oder nach Wahl schreiben."
     },
     {
-      "en": "Delete ended sessions with their report",
-      "de": "Beendete Sessions samt Bericht löschen"
+      "en": "In the journal's list of sessions you delete ended sessions; their report is deleted with them.",
+      "de": "In der Sessionliste des Journals löschst du beendete Sessions; ihr Bericht wird mitgelöscht."
     }
   ],
   "image": {

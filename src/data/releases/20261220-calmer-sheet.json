@@ -3,21 +3,21 @@
   "highlight": false,
   "area": "character-sheet",
   "title": {
-    "en": "A calmer character sheet",
-    "de": "Ruhigerer Charakterbogen"
+    "en": "A character sheet that is easier to read",
+    "de": "Der Charakterbogen ist leichter zu lesen"
   },
   "points": [
     {
-      "en": "Approval as one short line",
-      "de": "Freigabe als eine kurze Zeile"
+      "en": "One line at the top of the sheet tells you whether a Dungeon Master has approved your character.",
+      "de": "Eine Zeile oben auf dem Bogen sagt dir, ob ein DM deinen Charakter freigegeben hat."
     },
     {
-      "en": "Proficient saving throws carry a gold mark",
-      "de": "Geübte Rettungswürfe tragen eine goldene Marke"
+      "en": "A gold mark shows which saving throws your character is proficient in.",
+      "de": "Eine goldene Marke zeigt, in welchen Rettungswürfen dein Charakter geübt ist."
     },
     {
-      "en": "Plain cards and tiles",
-      "de": "Schlichte Karten und Kacheln"
+      "en": "Cards and tiles have a plain background, so you read numbers and names faster.",
+      "de": "Karten und Kacheln haben einen einfarbigen Hintergrund, damit du Zahlen und Namen schneller liest."
     }
   ],
   "image": {

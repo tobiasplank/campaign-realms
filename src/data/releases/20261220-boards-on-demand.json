@@ -8,12 +8,16 @@
   },
   "points": [
     {
-      "en": "Also right while writing a quest",
-      "de": "Auch direkt beim Schreiben einer Quest"
+      "en": "On the Quests page you create a notice board and choose its place and who can see it.",
+      "de": "Auf der Seite „Quests“ legst du ein Anschlagbrett an und wählst seinen Ort und wer es sehen kann."
     },
     {
-      "en": "Quests without a board go to characters or parties",
-      "de": "Quests ohne Brett gehen an Charaktere oder Gruppen"
+      "en": "If a board is missing while you write a quest, you create it right in the quest form.",
+      "de": "Fehlt dir beim Schreiben einer Quest ein Brett, legst du es direkt im Formular der Quest an."
+    },
+    {
+      "en": "A quest without a board is handed over directly to the characters or parties you choose.",
+      "de": "Eine Quest ohne Brett übergibst du direkt an die Charaktere oder Gruppen, die du auswählst."
     }
   ],
   "image": {

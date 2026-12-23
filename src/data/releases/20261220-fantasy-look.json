@@ -3,25 +3,25 @@
   "highlight": true,
   "area": "design",
   "title": {
-    "en": "Painted pictures and ornamented frames",
-    "de": "Gemalte Bilder und verzierte Rahmen"
+    "en": "Painted pictures and frames for your campaign",
+    "de": "Gemalte Bilder und Rahmen für deine Kampagne"
   },
   "points": [
     {
-      "en": "Every theme brings its own texture and frames",
-      "de": "Jedes Farbschema bringt eigene Texturen und Rahmen mit"
+      "en": "Under Appearance & language in your settings you choose a theme and the frames drawn around large areas.",
+      "de": "In deinen Einstellungen unter „Erscheinungsbild & Sprache“ wählst du ein Farbschema und die Rahmen um große Bereiche."
     },
     {
-      "en": "Seven painted banners for your campaign",
-      "de": "Sieben gemalte Banner für deine Kampagne"
+      "en": "In the campaign settings you choose one of seven painted banners or upload a picture of your own.",
+      "de": "In den Kampagnen-Einstellungen wählst du eines von sieben gemalten Bannern oder lädst ein eigenes Bild hoch."
     },
     {
-      "en": "Emblems for classes, portraits for species",
-      "de": "Wappen für Klassen, Porträts für Spezies"
+      "en": "While creating a character you choose a painted portrait of its species, until you upload your own picture.",
+      "de": "Beim Erstellen eines Charakters wählst du ein gemaltes Porträt seiner Spezies, bis du ein eigenes Bild hochlädst."
     },
     {
-      "en": "Opponents can stay hidden in the fog until revealed",
-      "de": "Gegner können bis zum Aufdecken im Nebel bleiben"
+      "en": "In a fight, Dungeon Masters can hide opponents; players see their name and picture only once they are revealed.",
+      "de": "Im Kampf können DMs Gegner verbergen; Spieler sehen Name und Bild erst, wenn sie aufgedeckt werden."
     }
   ],
   "art": "auth-tavern"

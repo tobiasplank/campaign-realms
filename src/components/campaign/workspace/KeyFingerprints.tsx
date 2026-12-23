@@ -10,7 +10,7 @@ import Button from '../../base/Button';
 import DetailDrawer from '../../base/DetailDrawer';
 import Icon from '../../base/Icon';
 import Tag from '../../base/Tag';
-import IdentityGate from '../../identity/IdentityGate';
+import UnlockNotice from '../../identity/UnlockNotice';
 import FingerprintDisplay from '../../identity/FingerprintDisplay';
 import { getTranslations, type Locale } from '../../../i18n';
 import { formatMessage } from '../../../lib/ui/format';
@@ -129,7 +129,6 @@ export default function KeyFingerprints({ lang, userId, campaignId }: KeyFingerp
           userId={userId}
           campaignId={campaignId}
           identity={identity}
-          onIdentity={setIdentity}
           onClose={() => setOpened(null)}
           onChanged={() => setRun((count) => count + 1)}
           lang={lang}
@@ -144,7 +143,6 @@ function CompareDrawer({
   userId,
   campaignId,
   identity,
-  onIdentity,
   onClose,
   onChanged,
   lang,
@@ -153,7 +151,6 @@ function CompareDrawer({
   userId: string;
   campaignId: string;
   identity: Identity | null;
-  onIdentity: (identity: Identity) => void;
   onClose: () => void;
   onChanged: () => void;
   lang: Locale;
@@ -209,20 +206,9 @@ function CompareDrawer({
         {mine ? (
           <FingerprintDisplay digits={mine} label={t.yours} />
         ) : (
-          <div className="space-y-2">
-            <p className="text-xs text-fg-muted">{t.unlock}</p>
-            <IdentityGate userId={userId} labels={dictionary.identity} compact>
-              {(unlocked) => <ReportIdentity identity={unlocked} onIdentity={onIdentity} />}
-            </IdentityGate>
-          </div>
+          <UnlockNotice labels={dictionary.identity} text={t.unlock} />
         )}
       </div>
     </DetailDrawer>
   );
-}
-
-/** Hands the identity unlocked inside the drawer to the section */
-function ReportIdentity({ identity, onIdentity }: { identity: Identity; onIdentity: (identity: Identity) => void }) {
-  useEffect(() => onIdentity(identity), [identity, onIdentity]);
-  return null;
 }

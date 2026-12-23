@@ -139,7 +139,10 @@ const smallFrames = SMALL_FRAMES;
     <script>
       // Page names for "Back to ..." links on the next page (src/lib/ui/backTarget.ts)
       import { rememberPageName } from '../lib/ui/backTarget';
+      import { watchPageUse } from '../lib/ui/unlockStep';
       rememberPageName();
+      // Work on this page keeps it from leaving for the unlock step
+      watchPageUse();
     </script>
   </body>
 </html>

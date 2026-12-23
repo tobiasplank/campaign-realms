@@ -606,7 +606,6 @@ export const de: TranslationDictionary = {
       renewSeedHint: "Wörter verloren, oder könnte jemand sie gesehen haben? Erstelle einen neuen Wiederherstellungs-Seed. Der alte gilt dann sofort nicht mehr.",
       renewSeedButton: "Neuen Wiederherstellungs-Seed erstellen",
       renewSeedConfirm: "Alter Seed wird ungültig. Erstellen?",
-      renewSeedCancel: "Abbrechen",
       renewSeedFailed: "Der neue Wiederherstellungs-Seed konnte nicht gespeichert werden. Dein alter Seed gilt weiter.",
       renewSeedDone: "Neuer Wiederherstellungs-Seed gespeichert. Der alte gilt nicht mehr.",
     },
@@ -739,6 +738,7 @@ export const de: TranslationDictionary = {
     title: "Plattform-Kontrollzentrum",
     subtitle: "Globale Notfall-Sicherheitskontrollen, Infrastruktur-Quotas und manipulationssicheres Audit-Log.",
     badge: "Globale Administration",
+    sections: "Bereiche der Administration",
     tabs: {
       versions: "Versionen",
       releases: "Versionsnotizen",
@@ -1709,6 +1709,10 @@ export const de: TranslationDictionary = {
     noRecoveryVault: "Für deine Schlüssel gibt es keinen Tresor für die Wiederherstellungsphrase.",
     backToUnlock: "Zurück zum Tresor-Passwort",
     unlockLater: "Später entsperren",
+    lockedText: "Deine Schlüssel sind gesperrt. Entsperre sie mit deinem Tresor-Passwort, um deine Charaktere und Kampagneninhalte zu lesen.",
+    lockedNewTab: "Dafür öffnet sich ein neuer Tab, damit deine Eingaben hier erhalten bleiben. Danach geht es auf dieser Seite von selbst weiter.",
+    unlockedClose: "Deine Schlüssel sind entsperrt. Du kannst diesen Tab schließen, die andere Seite macht von selbst weiter.",
+    notKept: "Dein Browser blockiert den Speicher, der deine Schlüssel entsperrt hält. Deshalb würde jede Seite erneut fragen. Erlaube Websitedaten für diese Seite oder verlasse den privaten Modus und entsperre dann noch einmal.",
     sessionHint: "Bleibt in diesem Browser entsperrt, bis du dich abmeldest, höchstens 12 Stunden oder 2 Stunden ohne Aktivität.",
     server: {
       unauthenticated: "Bitte melde dich erneut an.",
@@ -3068,7 +3072,6 @@ export const de: TranslationDictionary = {
       saveFailed: "Die Kampagnenschlüssel konnten nicht gespeichert werden.",
     },
     status: {
-      unlock: "Schlüssel entsperren",
       reasons: {
         create: "Für diese Kampagne gibt es noch keine Schlüssel. Entsperre deine Schlüssel, um sie anzulegen, damit Mitglieder verschlüsselte Inhalte erhalten können.",
         rotate: "Ein Mitglied hat die Kampagne verlassen oder die DM-Rolle verloren. Entsperre deine Schlüssel, um die Kampagnenschlüssel zu ersetzen, damit neue Inhalte für diese Person nicht mehr lesbar sind.",
@@ -3500,7 +3503,6 @@ export const de: TranslationDictionary = {
       playedBy: "Gespielt von {name}",
       you: "Du",
       locked: "Deine Kampagnenschlüssel sind noch nicht verfügbar.",
-      unlock: "Schlüssel entsperren",
       status: { pending: "Wartet auf Freigabe", approved: "Freigegeben", changed: "Geändert seit Freigabe", selfApproved: "Selbst freigegeben", draft: "Entwurf" },
       sheetLocked: "Du kannst diesen Charakterbogen nicht öffnen.",
       rulesHeading: "Regelprüfung",

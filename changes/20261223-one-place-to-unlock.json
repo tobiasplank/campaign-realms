@@ -1,0 +1,13 @@
+{
+  "parts": {
+    "accounts": "patch",
+    "encryption": "patch",
+    "players": "patch",
+    "dashboard": "patch",
+    "encounters": "patch",
+    "quests": "patch",
+    "design-system": "patch"
+  },
+  "summary": "Unlock the vault only on its own page with a way back, open details above a quest, hide paused fights on other pages and list the admin sections at the left",
+  "note": "20261223-one-place-to-unlock"
+}

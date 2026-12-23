@@ -3,17 +3,17 @@
   "highlight": false,
   "area": "app",
   "title": {
-    "en": "Outdated pages speak up",
-    "de": "Veraltete Seiten sagen Bescheid"
+    "en": "A message when a page is too old to save",
+    "de": "Ein Hinweis, wenn eine Seite zu alt zum Speichern ist"
   },
   "points": [
     {
-      "en": "A bar tells you when to reload",
-      "de": "Eine Leiste sagt dir, wann du neu laden musst"
+      "en": "If a page was open during an update, a bar tells you to reload it before you can save again.",
+      "de": "War eine Seite während eines Updates offen, sagt dir eine Leiste, dass du sie vor dem nächsten Speichern neu laden musst."
     },
     {
-      "en": "Copy unsaved text first",
-      "de": "Ungespeicherten Text vorher kopieren"
+      "en": "If you have typed something that is not saved yet, you can copy it from there first.",
+      "de": "Hast du etwas getippt, das noch nicht gespeichert ist, kannst du es dort vorher kopieren."
     }
   ],
   "image": {

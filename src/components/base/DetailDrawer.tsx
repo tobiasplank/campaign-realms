@@ -4,8 +4,13 @@
  * small ones. The page is neither dimmed nor blocked: clicking another
  * entry while it is open shows that one. A press outside, Escape and the
  * close button close it; focus moves into the panel and back to the opener.
+ *
+ * A modal dialog covers everything outside it, whatever its z-index. Opened
+ * from one (a quest paper, a wizard dialog), the drawer is therefore placed
+ * inside that dialog and shown as a popover, which puts it above the dialog
+ * and frees it from the dialog's size and animation.
  */
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import Icon from './Icon';
 
@@ -21,42 +26,61 @@ interface DetailDrawerProps {
   footer?: ReactNode;
 }
 
+/** The modal dialog on top, if any */
+const topDialog = (): Element | null => [...document.querySelectorAll('dialog:modal')].at(-1) ?? null;
+
 export default function DetailDrawer({ open, title, subtitle, onClose, closeLabel, children, footer }: DetailDrawerProps) {
   const titleId = useId();
+  const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  // Where the open drawer lives: the page, or the dialog it was opened from
+  const [host, setHost] = useState<Element | null>(null);
   const opener = useRef<Element | null>(null);
   // A new onClose on every render must not move the focus back to the panel
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
 
+  useLayoutEffect(() => {
+    setHost(open ? (topDialog() ?? document.body) : null);
+  }, [open]);
+
   useEffect(() => {
-    if (!open) return;
+    if (!host) return;
+    const dialog = host === document.body ? null : host;
     opener.current = document.activeElement;
+    if (dialog) root.current?.showPopover();
     panel.current?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closeRef.current();
+      // Escape answers the topmost layer only: a dialog above the drawer first, the drawer before its own dialog
+      if (event.key !== 'Escape' || topDialog() !== dialog) return;
+      if (dialog) event.preventDefault();
+      closeRef.current();
     };
+    const onHostClose = () => closeRef.current();
     // A press outside closes it (the page stays usable: pressing another entry closes this one and its click opens that one).
     // Presses in other layers opened on top (dialogs, menus, toasts) do not count as outside.
     const onPress = (event: PointerEvent) => {
       const target = event.target;
       if (!(target instanceof Element) || panel.current?.contains(target)) return;
-      if (target.closest('dialog, [role="dialog"], [role="menu"], [role="listbox"], .realm-toaster')) return;
+      const layer = target.closest('dialog, [role="dialog"], [role="menu"], [role="listbox"], .realm-toaster');
+      if (layer && layer !== dialog) return;
       closeRef.current();
     };
     document.addEventListener('keydown', onKey);
     document.addEventListener('pointerdown', onPress);
+    dialog?.addEventListener('close', onHostClose);
     return () => {
+      dialog?.removeEventListener('close', onHostClose);
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('pointerdown', onPress);
       if (opener.current instanceof HTMLElement) opener.current.focus();
     };
-  }, [open]);
+  }, [host]);
 
-  if (!open || typeof document === 'undefined') return null;
+  if (!open || !host) return null;
 
   return createPortal(
-    <div className="realm-drawer" data-open="true">
+    <div ref={root} className="realm-drawer" data-open="true" popover={host === document.body ? undefined : 'manual'}>
       <div ref={panel} className="realm-drawer__panel" role="dialog" aria-modal="false" aria-labelledby={titleId} tabIndex={-1}>
         <header className="realm-drawer__header">
           <div className="min-w-0">
@@ -73,6 +97,6 @@ export default function DetailDrawer({ open, title, subtitle, onClose, closeLabe
         {footer && <footer className="realm-drawer__footer">{footer}</footer>}
       </div>
     </div>,
-    document.body,
+    host,
   );
 }

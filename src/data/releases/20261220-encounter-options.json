@@ -3,21 +3,21 @@
   "highlight": false,
   "area": "encounters",
   "title": {
-    "en": "Set loot and reaction time",
-    "de": "Beute und Reaktionszeit einstellen"
+    "en": "Set loot and reaction time for fights",
+    "de": "Beute und Reaktionszeit für Kämpfe einstellen"
   },
   "points": [
     {
-      "en": "Choose the loot mode while creating an encounter",
-      "de": "Beutemodus beim Erstellen eines Encounters wählen"
+      "en": "When you create an encounter, you choose how its loot is made, for example automatically or put together by you.",
+      "de": "Beim Erstellen eines Encounters wählst du, wie die Beute entsteht, zum Beispiel automatisch oder von dir zusammengestellt."
     },
     {
-      "en": "Reaction time and fight history in the campaign settings",
-      "de": "Reaktionszeit und Kampfverlauf in den Kampagneneinstellungen"
+      "en": "In the campaign settings under Encounters you set how long players may take to react and how many past fights are kept.",
+      "de": "In den Kampagnen-Einstellungen unter „Encounters“ legst du die Zeit für Reaktionen und die Zahl aufbewahrter Kämpfe fest."
     },
     {
-      "en": "Switch hidden rolls during the fight",
-      "de": "Verdeckte Würfe im Kampf umschalten"
+      "en": "During a fight you switch \"Hidden rolls\" on, and players no longer see your free dice rolls.",
+      "de": "Im Kampf schaltest du „Verdeckte Würfe“ ein, dann sehen Spieler deine freien Würfe nicht mehr."
     }
   ],
   "image": {

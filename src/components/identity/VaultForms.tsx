@@ -1,7 +1,7 @@
 /**
- * Building blocks of the vault flows, shared by IdentityGate (inline in a
- * page), the vault onboarding after registration (/onboarding/vault) and the
- * unlock step after login (/login/unlock).
+ * Building blocks of the vault flows, shared by the vault onboarding after
+ * registration (/onboarding/vault) and the unlock step (/login/unlock). The
+ * vault password is never asked for anywhere else (FB-1).
  */
 import { useState, type SubmitEvent, type ReactNode } from 'react';
 import Alert from '../base/Alert';

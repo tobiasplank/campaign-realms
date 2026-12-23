@@ -3,25 +3,25 @@
   "highlight": true,
   "area": "players",
   "title": {
-    "en": "Simpler roles and two crowns",
-    "de": "Einfachere Rollen und zwei Kronen"
+    "en": "Simpler roles, and crowns for owner and Co-Owner",
+    "de": "Einfachere Rollen und Kronen für Owner und Co-Owner"
   },
   "points": [
     {
-      "en": "Every Dungeon Master changes settings and modules, invites members and decides who plays or watches",
-      "de": "Jeder DM ändert Einstellungen und Module, lädt ein und entscheidet, wer mitspielt oder zuschaut"
+      "en": "Every Dungeon Master can change the campaign settings, invite members and decide who plays or only watches.",
+      "de": "Jeder DM kann die Kampagnen-Einstellungen ändern, Mitglieder einladen und entscheiden, wer mitspielt oder zuschaut."
     },
     {
-      "en": "The gold crown marks the owner, who appoints Dungeon Masters and passes the campaign on",
-      "de": "Die goldene Krone trägt der Owner: ernennt DMs und gibt die Kampagne weiter"
+      "en": "The gold crown in the list of members marks the owner, who appoints Dungeon Masters and can pass the campaign on.",
+      "de": "Die goldene Krone in der Mitgliederliste zeigt den Owner; nur der Owner ernennt DMs und kann die Kampagne weitergeben."
     },
     {
-      "en": "The silver crown marks the Co-Owner, who takes over when the owner leaves or stays away; earlier co-owners are now Dungeon Masters",
-      "de": "Die silberne Krone trägt der Co-Owner: übernimmt, wenn der Owner geht oder lange fehlt; bisherige Co-Owner sind jetzt DMs"
+      "en": "The silver crown marks the Co-Owner, a Dungeon Master who takes over if the owner leaves or is away for long.",
+      "de": "Die silberne Krone zeigt den Co-Owner, einen DM, der übernimmt, wenn der Owner geht oder lange fehlt."
     },
     {
-      "en": "You can leave a campaign yourself, below the list of members",
-      "de": "Du kannst eine Kampagne selbst verlassen, unter der Mitgliederliste"
+      "en": "Below the list of members there is a button to leave the campaign yourself.",
+      "de": "Unter der Mitgliederliste gibt es einen Knopf, mit dem du die Kampagne selbst verlässt."
     }
   ],
   "image": {

@@ -11,10 +11,9 @@
  * the member's keys are unlocked.
  */
 import { useCallback, useEffect, useState } from 'react';
-import Button from '../../base/Button';
 import ActionMenu, { type ActionMenuItem } from '../../base/ActionMenu';
 import Icon from '../../base/Icon';
-import IdentityGate from '../../identity/IdentityGate';
+import UnlockNotice from '../../identity/UnlockNotice';
 import { PortraitImage } from '../../character/wizard/StepDetails';
 import { getTranslations, type Locale } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -303,7 +302,6 @@ function CampaignCharactersView(props: CampaignCharactersProps) {
   const t = dictionary.characters.review;
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [locked, setLocked] = useState(false);
-  const [unlocking, setUnlocking] = useState(false);
   const hasRows = own.length + others.length > 0;
 
   useEffect(() => {
@@ -325,8 +323,6 @@ function CampaignCharactersView(props: CampaignCharactersProps) {
       stop();
     };
   }, [userId, hasRows]);
-
-  const lists = (unlocked: Identity) => <Lists props={props} identity={unlocked} dictionary={dictionary} />;
 
   return (
     <section className="@container p-5 realm-frame realm-frame--standard space-y-4" data-drawing="2">
@@ -354,20 +350,8 @@ function CampaignCharactersView(props: CampaignCharactersProps) {
           </a>
         </div>
       </div>
-      {identity && lists(identity)}
-      {!identity && locked && !unlocking && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-fg-muted">{t.locked}</p>
-          <Button variant="secondary" size="sm" icon="lock-open" onClick={() => setUnlocking(true)}>
-            {t.unlock}
-          </Button>
-        </div>
-      )}
-      {!identity && unlocking && (
-        <IdentityGate userId={userId} labels={dictionary.identity} compact>
-          {lists}
-        </IdentityGate>
-      )}
+      {identity && <Lists props={props} identity={identity} dictionary={dictionary} />}
+      {!identity && locked && <UnlockNotice labels={dictionary.identity} text={t.locked} />}
     </section>
   );
 }

@@ -3,17 +3,21 @@
   "highlight": false,
   "area": "codex",
   "title": {
-    "en": "The codex is now the wiki",
-    "de": "Kodex heißt jetzt Wiki"
+    "en": "The codex is now called wiki, with a menu at every entry",
+    "de": "Der Kodex heißt jetzt Wiki, mit einem Menü an jedem Eintrag"
   },
   "points": [
     {
-      "en": "A menu at every entry",
-      "de": "Ein Menü an jedem Eintrag"
+      "en": "You find the articles and rules of your campaign in the navigation under Wiki & rules.",
+      "de": "Die Artikel und Regeln deiner Kampagne findest du in der Navigation unter „Wiki & Regeln“."
     },
     {
-      "en": "Also in the journal, at sessions and at notice boards",
-      "de": "Auch im Journal, bei Sessions und an Anschlagbrettern"
+      "en": "The button with three dots at an article opens a menu with everything you can do with it, such as edit or delete.",
+      "de": "Der Knopf mit den drei Punkten an einem Artikel öffnet ein Menü mit allem, was du damit tun kannst, etwa Bearbeiten."
+    },
+    {
+      "en": "Journal entries, sessions and notice boards have the same menu.",
+      "de": "Journaleinträge, Sessions und Anschlagbretter haben dasselbe Menü."
     }
   ],
   "image": {

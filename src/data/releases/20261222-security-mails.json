@@ -3,21 +3,21 @@
   "highlight": false,
   "area": "account",
   "title": {
-    "en": "Mails that watch over your account",
-    "de": "E-Mails, die auf dein Konto achten"
+    "en": "Emails about the security of your account",
+    "de": "E-Mails zur Sicherheit deines Kontos"
   },
   "points": [
     {
-      "en": "You get an email when someone signs in from a new device",
-      "de": "Du bekommst eine E-Mail, wenn sich jemand mit einem neuen Gerät anmeldet"
+      "en": "You get an email when someone signs in to your account from a new device.",
+      "de": "Du bekommst eine E-Mail, wenn sich jemand mit einem neuen Gerät in deinem Konto anmeldet."
     },
     {
-      "en": "The same goes for changes to your email address, two-factor authentication and vault",
-      "de": "Ebenso bei Änderungen an E-Mail-Adresse, Zwei-Faktor-Authentifizierung und Tresor"
+      "en": "You also get one when your email address, two-factor authentication or vault is changed.",
+      "de": "Du bekommst auch eine, wenn deine E-Mail-Adresse, die Zwei-Faktor-Authentifizierung oder dein Tresor geändert wird."
     },
     {
-      "en": "At your next sign-in this email comes once, even from your usual device",
-      "de": "Bei deiner nächsten Anmeldung kommt sie einmal, auch mit deinem gewohnten Gerät"
+      "en": "At your next sign-in the email comes once even from your usual device, because it is not known yet.",
+      "de": "Bei deiner nächsten Anmeldung kommt sie einmal auch für dein gewohntes Gerät, weil es noch nicht bekannt ist."
     }
   ],
   "image": {

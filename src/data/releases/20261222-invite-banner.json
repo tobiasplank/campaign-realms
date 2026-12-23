@@ -3,17 +3,17 @@
   "highlight": false,
   "area": "players",
   "title": {
-    "en": "Invites show the campaign's picture",
+    "en": "Invitations show the campaign's picture",
     "de": "Einladungen zeigen das Bild der Kampagne"
   },
   "points": [
     {
-      "en": "The same picture as later in the campaign",
-      "de": "Dasselbe Bild wie später in der Kampagne"
+      "en": "If you open an invitation link, you see the picture of the campaign you are invited to.",
+      "de": "Öffnest du einen Einladungslink, siehst du das Bild der Kampagne, in die du eingeladen bist."
     },
     {
-      "en": "Dungeon Masters see a preview in the invite dialog",
-      "de": "Die Spielleitung sieht im Einladungsdialog eine Vorschau"
+      "en": "When Dungeon Masters create an invitation, the dialog shows a preview of what the invited person will see.",
+      "de": "Erstellen DMs eine Einladung, zeigt der Dialog eine Vorschau davon, was die eingeladene Person sehen wird."
     }
   ],
   "image": {

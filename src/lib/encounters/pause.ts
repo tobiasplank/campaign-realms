@@ -83,7 +83,3 @@ export function settledBeforePause(state: Pick<EncounterState, 'pcEffects' | 'pa
 /** A paused fight shows how old it is from this age on */
 const OLD_PAUSE_MS = 90 * 24 * 3600 * 1000;
 export const isOldPause = (pausedAt: string, now: number): boolean => now - Date.parse(pausedAt) >= OLD_PAUSE_MS;
-
-/** The pill on other pages reminds of a pause this long; afterwards the encounters page shows it */
-const RECENT_PAUSE_MS = 12 * 3600 * 1000;
-export const isRecentPause = (pausedAt: string, now: number): boolean => now - Date.parse(pausedAt) < RECENT_PAUSE_MS;

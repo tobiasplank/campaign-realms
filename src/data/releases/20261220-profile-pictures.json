@@ -3,17 +3,17 @@
   "highlight": false,
   "area": "account",
   "title": {
-    "en": "Your own profile picture",
-    "de": "Eigenes Profilbild"
+    "en": "Upload your own profile picture",
+    "de": "Ein eigenes Profilbild hochladen"
   },
   "points": [
     {
-      "en": "Upload it in the account settings",
-      "de": "In den Kontoeinstellungen hochladen"
+      "en": "In your settings under Account & security you upload a picture and choose the part that is shown.",
+      "de": "In deinen Einstellungen unter „Konto & Sicherheit“ lädst du ein Bild hoch und wählst den Ausschnitt."
     },
     {
-      "en": "Your campaigns show it next to your name",
-      "de": "Deine Kampagnen zeigen es neben deinem Namen"
+      "en": "The members of your campaigns see it next to your name.",
+      "de": "Die Mitglieder deiner Kampagnen sehen es neben deinem Namen."
     }
   ],
   "image": {

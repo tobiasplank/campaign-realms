@@ -3,17 +3,17 @@
   "highlight": false,
   "area": "dashboard",
   "title": {
-    "en": "See who is online",
-    "de": "Sehen, wer online ist"
+    "en": "See who is online before the session",
+    "de": "Vor der Session sehen, wer online ist"
   },
   "points": [
     {
-      "en": "A badge at every picture",
-      "de": "Ein Abzeichen an jedem Bild"
+      "en": "On the campaign overview a green dot at the profile picture means online, a grey ring means offline.",
+      "de": "In der Übersicht der Kampagne heißt ein grüner Punkt am Profilbild online und ein grauer Ring offline."
     },
     {
-      "en": "The list names only what is still open",
-      "de": "Die Liste nennt nur, was noch offen ist"
+      "en": "Below, the list names for each player only what is still missing before you can start, such as an approval.",
+      "de": "Die Liste darunter nennt zu jedem Spieler nur, was vor dem Start noch fehlt, zum Beispiel eine Freigabe."
     }
   ],
   "image": {

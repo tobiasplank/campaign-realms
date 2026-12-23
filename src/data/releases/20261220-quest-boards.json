@@ -3,17 +3,17 @@
   "highlight": true,
   "area": "quests",
   "title": {
-    "en": "Quests on the notice board",
-    "de": "Quests am Anschlagbrett"
+    "en": "Notice boards for quests",
+    "de": "Anschlagbretter für Quests"
   },
   "points": [
     {
-      "en": "Notes hang at the places that offer them",
-      "de": "Aushänge hängen an den Orten, die sie anbieten"
+      "en": "Quests can hang on notice boards that belong to a place; you see a board when your character is at that place.",
+      "de": "Quests hängen an Anschlagbrettern, die zu einem Ort gehören; du siehst ein Brett, wenn dein Charakter dort ist."
     },
     {
-      "en": "An opened quest unrolls as a scroll",
-      "de": "Eine geöffnete Quest entrollt sich als Schriftrolle"
+      "en": "Click a notice to read the whole quest with its objectives and reward and to accept it.",
+      "de": "Klick auf einen Aushang, um die ganze Quest mit Zielen und Belohnung zu lesen und sie anzunehmen."
     }
   ],
   "art": "empty-quests"

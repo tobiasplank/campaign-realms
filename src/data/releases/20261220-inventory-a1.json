@@ -3,21 +3,21 @@
   "highlight": true,
   "area": "inventory",
   "title": {
-    "en": "Equipment around the portrait",
-    "de": "Ausrüstung rund um das Porträt"
+    "en": "Put on equipment around the portrait",
+    "de": "Ausrüstung rund um das Porträt anlegen"
   },
   "points": [
     {
-      "en": "Drag items straight onto a slot",
-      "de": "Gegenstände direkt auf einen Platz ziehen"
+      "en": "In the Inventory tab of your sheet there are slots around the portrait; drag an item onto one to put it on.",
+      "de": "Im Reiter „Inventar“ deines Bogens liegen Plätze um das Porträt; zieh einen Gegenstand darauf, um ihn anzulegen."
     },
     {
-      "en": "List view with kind, count and weight",
-      "de": "Listenansicht mit Art, Anzahl und Gewicht"
+      "en": "You can switch the items from cards to a list that shows kind, count and weight.",
+      "de": "Du kannst die Gegenstände von Karten auf eine Liste umstellen, die Art, Anzahl und Gewicht zeigt."
     },
     {
-      "en": "The Long Rest ends the day",
-      "de": "Die Lange Rast beendet den Tag"
+      "en": "The sheet counts what your character eats and drinks in a day, and a Long Rest ends that day.",
+      "de": "Der Bogen zählt, was dein Charakter am Tag isst und trinkt, und eine Lange Rast beendet diesen Tag."
     }
   ],
   "image": {

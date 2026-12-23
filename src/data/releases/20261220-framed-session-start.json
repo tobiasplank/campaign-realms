@@ -3,17 +3,17 @@
   "highlight": false,
   "area": "dashboard",
   "title": {
-    "en": "Session start in a frame",
-    "de": "Sessionstart im Zierrahmen"
+    "en": "Start a session with fewer steps",
+    "de": "Eine Session mit weniger Schritten starten"
   },
   "points": [
     {
-      "en": "The end time is already set sensibly",
-      "de": "Die Endzeit ist schon sinnvoll eingestellt"
+      "en": "When you start a session on the campaign overview, the dialog already suggests an end time that you can change.",
+      "de": "Startest du in der Übersicht der Kampagne eine Session, schlägt der Dialog schon eine Endzeit vor, die du ändern kannst."
     },
     {
-      "en": "Invitations open in the frame too",
-      "de": "Auch Einladungen öffnen sich im Rahmen"
+      "en": "The dialogs for starting a session and for invitations have the same frame as the rest of your theme.",
+      "de": "Die Dialoge für den Sessionstart und für Einladungen haben denselben Rahmen wie der Rest deines Farbschemas."
     }
   ],
   "image": {

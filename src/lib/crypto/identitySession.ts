@@ -12,7 +12,7 @@
  *   once (BroadcastChannel).
  *
  * Without IndexedDB (private mode, blocked storage) the identity stays in
- * memory for the current page only.
+ * memory for the current page only; the unlock step says so (`keepsIdentity`).
  */
 import { decryptJson, encryptJson } from './aes';
 import { parseHybridPrivateKeys } from './vaultWire';
@@ -169,6 +169,15 @@ export async function saveIdentitySession(userId: string, privateKeys: HybridPri
     broadcast({ type: 'unlocked', userId });
   } catch {
     // Storage unavailable: the identity lasts for this page only.
+  }
+}
+
+/** Whether the unlocked identity outlives this page: false when the browser blocks its storage */
+export async function keepsIdentity(userId: string): Promise<boolean> {
+  try {
+    return (await readRecord())?.userId === userId && (await sessionKey(false)) !== null;
+  } catch {
+    return false;
   }
 }
 

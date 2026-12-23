@@ -4,24 +4,24 @@
   "area": "character-sheet",
   "title": {
     "en": "See how often you can still use a feature",
-    "de": "Sieh, wie oft du eine Fähigkeit noch einsetzen kannst"
+    "de": "Sieh, wie oft du ein Merkmal noch einsetzen kannst"
   },
   "points": [
     {
-      "en": "The sheet counts limited features such as Lay On Hands, Bardic Inspiration or a Breath Weapon and shows which rest brings them back",
-      "de": "Der Bogen zählt begrenzte Fähigkeiten wie Handauflegen, Bardische Inspiration oder die Odemwaffe und zeigt, welche Rast sie zurückbringt"
+      "en": "Your sheet counts features with limited uses, such as Lay On Hands, and shows which rest brings them back.",
+      "de": "Dein Bogen zählt Merkmale mit begrenzten Nutzungen, etwa Handauflegen, und zeigt, welche Rast sie zurückbringt."
     },
     {
-      "en": "Dungeon Masters give their own species, feats and classes actions that you use on the sheet and in a fight",
-      "de": "DMs geben eigenen Völkern, Talenten und Klassen Aktionen, die du auf dem Bogen und im Kampf einsetzt"
+      "en": "Dungeon Masters add actions to their own species, feats and classes; you use them on the sheet and in a fight.",
+      "de": "DMs geben eigenen Spezies, Talenten und Klassen Aktionen; du setzt sie auf dem Bogen und im Kampf ein."
     },
     {
-      "en": "Dungeon Masters let the assistant add sessions you played before, extend quests and change homebrew",
-      "de": "DMs lassen den Assistenten frühere Sessions nachtragen, Quests ergänzen und Homebrew ändern"
+      "en": "Dungeon Masters can ask the assistant to add past sessions, extend quests and change homebrew.",
+      "de": "DMs können den Assistenten bitten, frühere Sessions nachzutragen, Quests zu ergänzen und Homebrew zu ändern."
     },
     {
-      "en": "Download the assistant once more so that it can do all this",
-      "de": "Lade den Assistenten einmal neu herunter, damit er das alles kann"
+      "en": "If you use the assistant, download it once more, otherwise it can't do this yet.",
+      "de": "Wenn du den Assistenten nutzt, lade ihn einmal neu herunter, sonst kann er das noch nicht."
     }
   ],
   "image": {
