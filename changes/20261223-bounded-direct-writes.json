@@ -1,0 +1,8 @@
+{
+  "parts": {
+    "accounts": "patch",
+    "dashboard": "patch",
+    "character-sheet": "patch"
+  },
+  "summary": "Hold the limits of names, profile pictures and campaign settings in the database as well, and hide play requests from senders who left the campaign"
+}

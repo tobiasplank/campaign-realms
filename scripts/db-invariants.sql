@@ -17,6 +17,12 @@ declare
   anon_functions constant text[] := array['check_registration_invite', 'registration_invite_target'];
   -- [DB-1] profile columns users may change themselves
   profile_writable constant text[] := array['avatar_url', 'display_name', 'updated_at', 'username'];
+  -- [DB-1] campaign columns DM roles may change themselves (the settings)
+  campaign_writable constant text[] := array[
+    'character_rules', 'description', 'languages', 'log_retention_days', 'log_retention_mode', 'log_retention_sessions',
+    'message_retention_days', 'message_retention_mode', 'message_retention_sessions', 'module_settings', 'modules',
+    'thumbnail_crops', 'thumbnail_url', 'title', 'updated_at'
+  ];
   problems text[] := '{}';
   item record;
 begin
@@ -139,6 +145,25 @@ begin
   ) then
     problems := problems || '[DB-1] profiles lacks the protect_profile_columns trigger'::text;
   end if;
+
+  -- [DB-1] DM roles change only the settings of a campaign, never its address, owner, crowns or keys
+  for item in
+    select column_name from information_schema.columns
+    where table_schema = 'public' and table_name = 'campaigns'
+      and has_column_privilege('authenticated', 'public.campaigns', column_name, 'UPDATE')
+      and column_name <> all (campaign_writable)
+  loop
+    problems := problems || format('[DB-1] authenticated may update campaigns.%s', item.column_name);
+  end loop;
+
+  -- [DB-1] own-row policies of campaign tables ask for the membership as well
+  for item in
+    select p.tablename, p.policyname from pg_policies p
+    where p.schemaname = 'public' and p.qual ~ 'sender_id' and p.qual !~ 'is_campaign_member|has_campaign_role|is_campaign_dm'
+      and exists (select 1 from information_schema.columns c where c.table_schema = 'public' and c.table_name = p.tablename and c.column_name = 'campaign_id')
+  loop
+    problems := problems || format('[DB-1] policy %s on %s lacks the membership check', item.policyname, item.tablename);
+  end loop;
 
   if cardinality(problems) > 0 then
     raise exception E'% database invariant(s) violated:\n%', cardinality(problems), array_to_string(problems, E'\n');
