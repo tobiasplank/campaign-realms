@@ -5,6 +5,7 @@
  * decrypted in the browser.
  */
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
+import { later } from '../base/Later';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
@@ -17,12 +18,18 @@ import Tag from '../base/Tag';
 import AiTag from '../campaign/assistant/AiTag';
 import TextField from '../base/TextField';
 import IdentityGate from '../identity/IdentityGate';
-import CalendarPanel from '../calendar/CalendarPanel';
 import WhereaboutsEditor from './WhereaboutsEditor';
 import WorldPicker, { WorldBreadcrumb } from './WorldPicker';
 import { useWorldGraph } from './useWorldGraph';
 import { PersonLinkFields, PersonLinkSummary, fightHref, rememberFightLabel, usePersonLinks, type PersonLinkData } from './PersonLinks';
 import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/campaign';
+import '../../i18n/parts/codex';
+import '../../i18n/parts/identity';
+import '../../i18n/parts/journal';
+import '../../i18n/parts/quests';
+import '../../i18n/parts/shops';
+import '../../i18n/parts/world';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
@@ -40,6 +47,9 @@ import { deleteWorldNode, descendantIds, planWikiImport, saveWorldNode, saveWorl
 import { WORLD_LIMITS, WORLD_PERSON_TYPES, WORLD_TYPES, type WorldType } from '../../lib/world/node';
 import type { WorldSecretPayload } from '../../lib/world/secret';
 import EmptyArt from '../base/EmptyArt';
+
+// Loaded when they are shown (fix plan S8)
+const CalendarPanel = later(() => import('../calendar/CalendarPanel'), { spinner: true });
 
 type PersonLinkValue = Pick<WorldSecretPayload, 'npcId' | 'statBlock'>;
 const isPersonType = (type: WorldType): boolean => (WORLD_PERSON_TYPES as readonly string[]).includes(type);

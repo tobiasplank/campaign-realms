@@ -4,6 +4,7 @@
  * imports the other.
  */
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/encounters';
 import type { AttackRecord } from '../../lib/encounters/state';
 import { formatMessage } from '../../lib/ui/format';
 

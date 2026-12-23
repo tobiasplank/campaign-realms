@@ -8,6 +8,8 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import Icon from '../base/Icon';
 import type { IconName } from '../../lib/icons/registry.generated';
+import '../../styles/play.css';
+import '../../styles/sheet.css';
 
 /** A number that edits in place: applies while typing, arrows step it */
 export function InlineNumber({

@@ -16,6 +16,10 @@ import Tag from '../../base/Tag';
 import Toggle from '../../base/Toggle';
 import IdentityGate from '../../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/identity';
+import '../../../i18n/parts/items';
+import '../../../i18n/parts/vocabulary';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
@@ -73,7 +77,7 @@ function bonusSummary(stage: ConditionStage, t: Labels): string {
 /** The quality bonus of one stage by rarity: damage for weapons, Armor Class for armor and Shields */
 function BonusDialog({ stage, label, dictionary, onChange, onClose }: { stage: ConditionStage; label: string; dictionary: TranslationDictionary; onChange: (bonus: ConditionStage['bonus']) => void; onClose: () => void }) {
   const t = dictionary.itemConditions;
-  const tierName = (tier: ItemTier) => (tier === 'mundane' ? t.bonusMundane : dictionary.contentWizard.vocabulary.rarities[tier]);
+  const tierName = (tier: ItemTier) => (tier === 'mundane' ? t.bonusMundane : dictionary.vocabulary.rarities[tier]);
   const set = (kind: 'damage' | 'armor', tier: ItemTier, amount: number) => {
     const table: TierBonus = { ...(stage.bonus?.[kind] ?? {}) };
     if (amount > 0) table[tier] = amount;

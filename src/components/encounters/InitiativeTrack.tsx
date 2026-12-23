@@ -12,9 +12,12 @@ import { useEffect, useRef } from 'react';
 import Icon from '../base/Icon';
 import CombatantAvatar from './CombatantAvatar';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/encounters';
+import '../../i18n/parts/vocabulary';
 import { formatMessage } from '../../lib/ui/format';
 import { scrollBehavior } from '../../lib/ui/motion';
 import type { Combatant, EncounterState } from '../../lib/encounters/state';
+import '../../styles/fight.css';
 
 interface InitiativeTrackProps {
   dictionary: TranslationDictionary;
@@ -27,7 +30,7 @@ interface InitiativeTrackProps {
 
 export default function InitiativeTrack({ dictionary, lang, state, next, portraits, onSelect }: InitiativeTrackProps) {
   const t = dictionary.encounters.run;
-  const names = dictionary.contentWizard.vocabulary.conditions;
+  const names = dictionary.vocabulary.conditions;
   const list = new Intl.ListFormat(lang, { type: 'conjunction' });
   const track = useRef<HTMLOListElement>(null);
   useEffect(() => {

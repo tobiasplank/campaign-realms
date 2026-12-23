@@ -7,6 +7,9 @@
 import { abilityModifier } from '../../lib/rules/srd521/abilities';
 import SrdNotice from './SrdNotice';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
+import '../../i18n/parts/characters';
+import '../../i18n/parts/vocabulary';
 import { localize, type LocalizedText } from '../../lib/srd/content';
 import { ABILITIES, MONSTER_DETAILS, MONSTER_SECTIONS, type MonsterData } from '../../lib/srd/schema';
 import { formatMessage } from '../../lib/ui/format';

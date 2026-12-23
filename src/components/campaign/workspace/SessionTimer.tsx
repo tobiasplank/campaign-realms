@@ -11,13 +11,15 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import Button from '../../base/Button';
 import Icon from '../../base/Icon';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/campaign';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import { remainingParts, timerState, type RunningSession } from '../../../lib/campaign/sessionTimer';
 import { fetchRunningSession, postSessionAction } from '../../../lib/campaign/sessionsClient';
 import { shownMessage } from '../../../lib/ui/serverMessage';
-import { OPEN_SESSION_END_EVENT } from './SessionEndDialog';
+import { OPEN_SESSION_END_EVENT } from '../../../lib/ui/campaignEvents';
+import '../../../styles/campaign.css';
 
 interface SessionTimerProps {
   lang: Locale;

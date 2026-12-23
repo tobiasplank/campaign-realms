@@ -11,6 +11,7 @@
  *
  * Results are shared as they are: callers must not change them.
  */
+import { dropEarly } from './early';
 import type { ChangeSignal, RealtimeTable } from '../realtime/signal';
 
 /** Longest use of a load, in case a signal got lost */
@@ -100,6 +101,7 @@ export function setCampaignLive(campaignId: string, open: boolean): void {
 
 /** A change signal arrived; runs before the islands hear of it, so their reload asks the server */
 export function sharedChanged(signal: ChangeSignal): void {
+  dropEarly();
   drop((load) => (signal.campaign === null || load.campaignId === signal.campaign) && load.tables.includes(signal.table));
 }
 
@@ -113,6 +115,7 @@ const CAMPAIGN_ROUTE = /^\/api\/campaigns\/([0-9a-f-]{36})(?:\/([a-z-]+))?/;
 export function sharedWritten(url: string, ok: boolean): void {
   const [, campaignId, route = ''] = CAMPAIGN_ROUTE.exec(url) ?? [];
   if (ok && UNRELATED_WRITES.includes(route)) return;
+  dropEarly();
   drop((load) => {
     if (campaignId && load.campaignId !== campaignId) return false;
     return !ok || !campaignId || !load.writes || load.writes.includes(route);

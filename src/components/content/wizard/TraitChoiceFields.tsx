@@ -10,6 +10,7 @@ import Tag from '../../base/Tag';
 import TextField from '../../base/TextField';
 import Toggle from '../../base/Toggle';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/content';
 import { blankSpeciesOption, MIN_TRAIT_OPTIONS, type SpeciesOptionForm, type TraitChoiceForm } from '../../../lib/campaignContent/optionDrafts';
 import GrantEditor, { type GiftChoices } from './GrantEditor';
 

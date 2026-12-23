@@ -10,7 +10,8 @@ import DistributionWizard from '../../../../components/campaign/distribution/Dis
 import { memberPage } from '../../../../lib/campaignContent/pages';
 import { hasCampaignRight, isCampaignDm } from '../../../../lib/rbac';
 import { loadCampaignPlayers, UUID } from '../../../../lib/characters/server';
-import { loadWizardContent } from '../../../../lib/srd/load';
+import { SOURCE_PARTS } from '../../../../lib/srd/rulesFiles';
+import { pageRulesFiles } from '../../../../lib/srd/rulesFilesServer';
 import { campaignPath } from '../../../../lib/campaign/invites';
 const { t } = Astro.locals;
 
@@ -41,7 +42,7 @@ if (!hasCampaignRight(page.role, 'hand_out_storage', { leadsParty: leaderPartyId
 const npcParam = Astro.url.searchParams.get('npc');
 const preselectNpc = npcParam && UUID.test(npcParam) ? npcParam : null;
 
-const [{ members, records }, sources] = await Promise.all([loadCampaignPlayers(page.supabase, campaign.id), loadWizardContent(page.supabase, locale)]);
+const [{ members, records }, rulesFiles] = await Promise.all([loadCampaignPlayers(page.supabase, campaign.id), pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS)]);
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={t('distribution.wizardTitle')} current="players" width="wide">
@@ -51,7 +52,7 @@ const [{ members, records }, sources] = await Promise.all([loadCampaignPlayers(p
     userId={page.userId}
     campaignId={campaign.id}
     rules={page.workspace.character_rules}
-    sources={sources}
+    rulesFiles={rulesFiles}
     members={members}
     records={records}
     isDm={isDm && !leaderPartyId}

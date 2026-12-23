@@ -7,6 +7,7 @@
 import { useState, type CSSProperties } from 'react';
 import { formatMessage } from '../../lib/ui/format';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../styles/play.css';
 
 /** Above this many segments the gaps would swallow the ring, so it is drawn whole */
 const SEGMENT_LIMIT = 12;

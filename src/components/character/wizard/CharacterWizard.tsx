@@ -14,6 +14,7 @@
  *   points; the DM approval follows in phase 8.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { withRules } from '../../base/withRules';
 import Alert from '../../base/Alert';
 import Icon from '../../base/Icon';
 import Toggle from '../../base/Toggle';
@@ -27,6 +28,12 @@ import { createRulesLabels, type RulesLabels } from '../labels';
 import { StepDetails } from './StepDetails';
 import type { CharacterDraft, StepProps } from './types';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/advancing';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/campaign';
+import '../../../i18n/parts/characterWizard';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/identity';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
 import { useDelayedFlag } from '../../../lib/ui/useDelayedFlag';
@@ -723,7 +730,7 @@ function Body({
   );
 }
 
-export default function CharacterWizard({ userId, ...props }: CharacterWizardProps) {
+function CharacterWizard({ userId, ...props }: CharacterWizardProps) {
   const dictionary = getTranslations(props.lang);
   const campaignId = props.campaign?.id ?? props.record?.campaignId ?? null;
   // A draft opened without `?campaign=` goes back to the campaign it was started for;
@@ -760,3 +767,5 @@ export default function CharacterWizard({ userId, ...props }: CharacterWizardPro
     </IdentityGate>
   );
 }
+
+export default withRules(CharacterWizard);

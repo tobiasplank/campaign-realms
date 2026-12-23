@@ -28,6 +28,7 @@ import { QUICK_NOTE_MAX, bulletsOf } from '../../../lib/journal/entry';
 import { JournalError, addQuickNote, loadQuickNotes, type QuickNotesState, type QuickNotesTitles } from '../../../lib/journal/store';
 import { showToast } from '../../../lib/ui/toast';
 import Icon from '../../base/Icon';
+import '../../../styles/campaign.css';
 
 const LEGACY_KEY = 'realm_dm_quick_notes';
 /** Bullets shown in the block */

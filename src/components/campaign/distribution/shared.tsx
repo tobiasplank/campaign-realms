@@ -6,6 +6,7 @@ import Button from '../../base/Button';
 import NumberField from '../../base/NumberField';
 import SegmentedControl from '../../base/SegmentedControl';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/items';
 import type { Locale } from '../../../i18n';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { CampaignKeys } from '../../../lib/campaign/keys';

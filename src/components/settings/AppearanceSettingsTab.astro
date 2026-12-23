@@ -403,6 +403,15 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
     };
     showDrawings();
 
+    // The previews need every drawing; the page itself loads only the chosen ones (BaseDocument.astro)
+    const pickers = tab.querySelectorAll('[data-choice-group="largeFrame"], [data-choice-group="smallFrame"]');
+    const nearPreviews = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      nearPreviews.disconnect();
+      document.dispatchEvent(new Event('realm:all-frames'));
+    }, { rootMargin: '600px' });
+    pickers.forEach((picker) => nearPreviews.observe(picker));
+
     const messages = parseMessages(tab.dataset.messages) ?? {};
 
     async function saveLanguage(value: string) {

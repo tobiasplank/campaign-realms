@@ -25,6 +25,9 @@ import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/characters';
+import '../../i18n/parts/encounters';
+import '../../i18n/parts/vocabulary';
 import { formatMessage } from '../../lib/ui/format';
 import { castOptions, castWith, type CastOption } from '../../lib/play/spellbook';
 import { setSpentUses, spentUses } from '../../lib/play/state';
@@ -41,6 +44,8 @@ import { ATTACK_NAME_MAX } from '../../lib/encounters/events';
 import type { OwnPlay, PlayBlock } from './CharacterLink';
 import { turnMovement } from '../../lib/encounters/movement';
 import { formatMeasure } from '../../lib/ui/units';
+import '../../styles/play.css';
+import '../../styles/fight.css';
 
 /** Opposing sides: the players' side against the enemies; neutral against everyone */
 const opposes = (actor: Combatant, other: Combatant) =>
@@ -254,7 +259,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   const opponents = pool.filter((item) => opposes(actor, item));
 
   const signed = (value: number) => (value >= 0 ? `+${value}` : String(value));
-  const masteryName = (item: AttackOption) => (item.mastery ? dictionary.contentWizard.vocabulary.masteries[item.mastery] : null);
+  const masteryName = (item: AttackOption) => (item.mastery ? dictionary.vocabulary.masteries[item.mastery] : null);
   /** `withCost` false on the cards, whose section already names the cost (S2) */
   const summary = (item: AttackOption, withCost = true): string => {
     const name = masteryName(item);

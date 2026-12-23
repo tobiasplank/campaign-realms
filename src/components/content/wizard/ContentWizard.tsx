@@ -15,6 +15,7 @@
  * - Nothing is saved before the last step; payloads are checked with the
  *   strict parser first.
  */
+import { withSrdNames } from '../../base/withRules';
 import { grantProblem } from '../../../lib/campaignContent/grantDrafts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { keepAiMark, type AiStage } from '../../../lib/campaignContent/aiMark';
@@ -62,6 +63,12 @@ import { clearEditTarget, getEditTarget, setEditTarget, stashDraft, takeStashedD
 import { statBlockChoices } from './statBlockRefs';
 import type { SrdName } from '../../../lib/srd/load';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/content';
+import '../../../i18n/parts/identity';
+import '../../../i18n/parts/items';
+import '../../../i18n/parts/library';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
@@ -1064,7 +1071,7 @@ function Loader({ props, identity }: { props: ContentWizardProps; identity: Iden
   return <Editor props={props} identity={identity} session={state.session} dictionary={dictionary} />;
 }
 
-export default function ContentWizard(props: ContentWizardProps) {
+function ContentWizard(props: ContentWizardProps) {
   const dictionary = getTranslations(props.lang);
   // Taken once: the handoff is read and removed on first use
   const [withPrefill] = useState<ContentWizardProps>(() => {
@@ -1078,3 +1085,5 @@ export default function ContentWizard(props: ContentWizardProps) {
     </IdentityGate>
   );
 }
+
+export default withSrdNames(ContentWizard);

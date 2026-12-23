@@ -6,6 +6,7 @@
 import NumberField from '../../base/NumberField';
 import SelectField from '../../base/SelectField';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/characters';
 import { ABILITIES, type Ability, type Amount } from '../../../lib/srd/schema';
 
 type Labels = TranslationDictionary['contentWizard']['grants'];

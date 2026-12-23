@@ -12,6 +12,9 @@ import { useMemo, useState } from 'react';
 import Icon from '../base/Icon';
 import OrnamentRule from '../base/OrnamentRule';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/campaign';
+import '../../i18n/parts/characters';
+import '../../i18n/parts/encounters';
 import { settledBeforePause } from '../../lib/encounters/pause';
 import { naturalOf, type AttackOutcome } from '../../lib/encounters/events';
 import { fightLog, LOG_FILTERS, logActions, type LogAction, type LogFilter } from '../../lib/encounters/fightLog';
@@ -21,6 +24,8 @@ import { formatMessage } from '../../lib/ui/format';
 import CombatantAvatar from './CombatantAvatar';
 import { LOG_ICONS } from './logSymbols';
 import { resultText } from './resultText';
+import '../../styles/play.css';
+import '../../styles/campaign.css';
 
 /** Actions the log shows at most */
 const LOG_SIZE = 20;

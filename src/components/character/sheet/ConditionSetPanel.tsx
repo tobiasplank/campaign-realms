@@ -11,6 +11,8 @@ import NumberField from '../../base/NumberField';
 import SelectField from '../../base/SelectField';
 import Tag from '../../base/Tag';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/items';
 import { stageName, type ConditionStage } from '../../../lib/items/conditions';
 import { stageShift } from '../../../lib/items/care';
 import { formatMessage } from '../../../lib/ui/format';

@@ -9,6 +9,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import Icon from '../../base/Icon';
 import SegmentedControl from '../../base/SegmentedControl';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/campaign';
 import { CHAT_TEXT_MAX, sendChatMessage, type ChatEntry } from '../../../lib/campaign/chat';
 import type { StreamRoll } from '../../../lib/campaign/rollStream';
 import type { EventLine } from '../../../lib/encounters/describe';
@@ -20,6 +21,7 @@ import EncounterLineItem from '../streams/EncounterLineItem';
 import OlderLines, { useLatest } from '../streams/OlderLines';
 import { useCampaignStreams } from './useCampaignStreams';
 import { OPEN_COCKPIT_EVENT, cockpitTabOf, type CockpitTab } from '../../../lib/ui/cockpit';
+import '../../../styles/campaign.css';
 
 interface CockpitChatProps {
   lang: Locale;

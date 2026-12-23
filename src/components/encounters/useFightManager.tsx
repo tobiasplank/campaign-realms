@@ -5,17 +5,21 @@
  * the history.
  */
 import { useState, type ReactNode } from 'react';
+import { later } from '../base/Later';
 import type { ActionMenuItem } from '../base/ActionMenu';
 import type { Locale } from '../../i18n';
+import '../../i18n/parts/encounters';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
 import type { PastFight } from '../../lib/encounters/client';
 import { saveReportEdit, type OpenReport } from '../../lib/encounters/reports';
 import type { ContentSource } from '../../lib/rules/srd521/content';
-import DeleteFightDialog from './DeleteFightDialog';
-import EditFightDialog from './EditFightDialog';
 import type { CharacterPicture } from './useCharacterPortraits';
+
+// Loaded when they are shown (fix plan S8)
+const DeleteFightDialog = later(() => import('./DeleteFightDialog'));
+const EditFightDialog = later(() => import('./EditFightDialog'));
 
 export interface FightManagerInput {
   dictionary: TranslationDictionary;

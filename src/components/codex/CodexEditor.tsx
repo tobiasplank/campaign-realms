@@ -13,6 +13,7 @@ import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
 import type { Locale } from '../../i18n';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';

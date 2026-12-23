@@ -16,6 +16,9 @@ import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import Tag from '../base/Tag';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
+import '../../i18n/parts/encounters';
+import '../../i18n/parts/items';
 import { STANDARD_COINS } from '../../lib/campaign/currency';
 import { difficultyOf, partyBudget } from '../../lib/encounters/difficulty';
 import { generateLoot } from '../../lib/encounters/lootGenerator';
@@ -24,6 +27,8 @@ import { cleanLines, LOOT_LINES_MAX, LOOT_MODES, LOOT_QUANTITY_MAX, XP_MAX, type
 import { formatMessage } from '../../lib/ui/format';
 import type { LootContext } from './useLootContext';
 import { SOURCE_ICONS } from './ParticipantBoard';
+import '../../styles/play.css';
+import '../../styles/fight.css';
 
 const MATCHES = 8;
 

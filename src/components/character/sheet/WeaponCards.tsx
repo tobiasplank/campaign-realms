@@ -21,6 +21,12 @@ import { InfoMarker } from './InfoDot';
 import Button from '../../base/Button';
 import SegmentedControl from '../../base/SegmentedControl';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/assistant';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/content';
+import '../../../i18n/parts/items';
+import '../../../i18n/parts/vocabulary';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { UNARMED_STRIKE, weaponAttacks, type WeaponAttack } from '../../../lib/play/attacks';
@@ -36,6 +42,8 @@ import SearchAlias from './SearchAlias';
 import { searchId, useSearchFilter } from './searchContext';
 import { formatMeasure } from '../../../lib/ui/units';
 import { useSheetFight } from '../../play/SheetFight';
+import '../../../styles/play.css';
+import '../../../styles/sheet.css';
 
 type Hands = 'none' | 'main' | 'off' | 'both';
 
@@ -176,7 +184,7 @@ function WeaponCard({
   const blocked = attack.unusable ? conditionTexts.unusable : mustHold && hands === 'none' ? play.holdToAttack : ammoLeft === 0 ? formatMessage(play.noAmmo, { ammo: ammoName ?? '' }) : null;
   const twoHanded = hands === 'both' && handed === 'versatile' && attack.versatile;
   const damage = twoHanded ? attack.versatile! : attack.damage;
-  const damageType = dictionary.contentWizard.vocabulary.damageTypes[attack.damageType];
+  const damageType = dictionary.vocabulary.damageTypes[attack.damageType];
   const handedText = handed ? play.handed[handed] : null;
 
   const rollAttack = () => {
@@ -258,7 +266,7 @@ function WeaponCard({
 function WeaponDetails({ attack, sheet, content, labels, dictionary }: { attack: WeaponAttack; sheet: CharacterSheet; content: RulesContent; labels: RulesLabels; dictionary: TranslationDictionary }) {
   const info = dictionary.characters.info;
   const w = info.weapon;
-  const vocabulary = dictionary.contentWizard.vocabulary;
+  const vocabulary = dictionary.vocabulary;
   const rolls = dictionary.characters.rolls;
   const item = attack.ref === UNARMED_STRIKE ? null : content.get('item', attack.ref);
   const weapon = item?.data.weapon;

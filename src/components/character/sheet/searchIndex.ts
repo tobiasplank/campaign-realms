@@ -9,6 +9,9 @@
 import { hasSpells, sheetSpellRefs } from '../../../lib/rules/srd521/featureSpells';
 import { OTHER_SENSES } from '../../../lib/rules/srd521/grantEffects';
 import type { Locale } from '../../../i18n';
+import '../../../i18n/parts/characterWizard';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/vocabulary';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { ABILITIES, SKILLS } from '../../../lib/srd/schema';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
@@ -121,7 +124,7 @@ export function buildSheetIndex({ sheet, content, build, story, notes, playNotes
   if (sheet.darkvision > 0) add(searchId.sense('darkvision'), 'abilities', 'senses', ({ dictionary }) => [dictionary.characters.sheet.darkvision]);
   for (const sense of OTHER_SENSES) if (sheet.traits?.senses[sense]) add(searchId.sense(sense), 'abilities', 'senses', ({ dictionary }) => [dictionary.characters.sheet[sense]]);
   add(searchId.resistances, 'abilities', 'defenses', ({ dictionary }) => {
-    const types = dictionary.contentWizard.vocabulary.damageTypes;
+    const types = dictionary.vocabulary.damageTypes;
     return [dictionary.characters.sheet.resistances, ...sheet.resistances.map((type) => types[type as keyof typeof types])];
   });
   add(searchId.vulnerabilities, 'abilities', 'weaknesses', ({ dictionary }) => [dictionary.characters.sheet.vulnerabilities]);

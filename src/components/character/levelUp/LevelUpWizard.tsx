@@ -11,6 +11,7 @@
  * changing the class of an earlier level never leaves stale picks behind.
  * The plan is kept in sessionStorage until the level up is saved.
  */
+import { withRules } from '../../base/withRules';
 import { apiFetch } from '../../../lib/api/request';
 import { EntryNotice } from '../../content/SrdNotice';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -36,6 +37,11 @@ import { RollStreamProvider, useRollStream } from '../../play/RollStream';
 import type { CharacterDraft, StepProps } from '../wizard/types';
 import { createRulesLabels, featureDescription, featureName, type RulesLabels } from '../labels';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/advancing';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/campaign';
+import '../../../i18n/parts/characterWizard';
+import '../../../i18n/parts/identity';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { CharacterRecord } from '../../../lib/characters/wire';
@@ -751,7 +757,7 @@ function Loader({ record, identity, ...rest }: Omit<Parameters<typeof Editor>[0]
   return <Editor {...rest} record={record} identity={identity} opened={opened} standing={standing} />;
 }
 
-export default function LevelUpWizard({ lang, userId, sources, record, campaign }: LevelUpWizardProps) {
+function LevelUpWizard({ lang, userId, sources, record, campaign }: LevelUpWizardProps) {
   const dictionary = getTranslations(lang);
   return (
     <IdentityGate userId={userId} labels={dictionary.identity}>
@@ -764,3 +770,4 @@ export default function LevelUpWizard({ lang, userId, sources, record, campaign 
   );
 }
 
+export default withRules(LevelUpWizard);

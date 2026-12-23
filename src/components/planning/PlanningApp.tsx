@@ -7,6 +7,7 @@
  * share the folders.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { later } from '../base/Later';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
@@ -21,9 +22,13 @@ import IdentityGate from '../identity/IdentityGate';
 import WorldPicker, { WorldLink } from '../world/WorldPicker';
 import { useWorldGraph } from '../world/useWorldGraph';
 import PlanDocView from './PlanDocView';
-import PlanTextEditor from './PlanTextEditor';
-import LivePlanText, { type PlanEditor } from './LivePlanText';
+import type { PlanEditor } from './LivePlanText';
 import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/base';
+import '../../i18n/parts/codex';
+import '../../i18n/parts/identity';
+import '../../i18n/parts/planning';
+import '../../i18n/parts/world';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
@@ -56,6 +61,11 @@ import { shownMessage } from '../../lib/ui/serverMessage';
 import { scrollBehavior } from '../../lib/ui/motion';
 import { fetchSessionFolders, postSessionAction, type LinkedSession } from '../../lib/campaign/sessionsClient';
 import EmptyArt from '../base/EmptyArt';
+import '../../styles/writing.css';
+
+// Loaded when they are shown (fix plan S8)
+const PlanTextEditor = later(() => import('./PlanTextEditor'), { spinner: true });
+const LivePlanText = later(() => import('./LivePlanText'), { spinner: true });
 
 interface PlanningAppProps {
   lang: Locale;

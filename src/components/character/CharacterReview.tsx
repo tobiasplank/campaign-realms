@@ -7,6 +7,7 @@
  * approval. DM roles approve the current revision with their signature.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { withRules } from '../base/withRules';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
@@ -29,6 +30,11 @@ import { ApprovalLine, NoApprovalNeeded } from './CampaignSharing';
 import { PortraitImage } from './wizard/StepDetails';
 import { createRulesLabels, trainingKindLabel, trainingLabel, type RulesLabels } from './labels';
 import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/base';
+import '../../i18n/parts/characterWizard';
+import '../../i18n/parts/characters';
+import '../../i18n/parts/identity';
+import '../../i18n/parts/players';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
 import { queueToast, showToast } from '../../lib/ui/toast';
@@ -59,7 +65,11 @@ import { useRealtime } from '../../lib/realtime/useRealtime';
 import DetailDrawer from '../base/DetailDrawer';
 import ProposalNotice from './ProposalNotice';
 import { useCreatureNames } from './sheet/useCreatureNames';
-import AssignCompanion from './AssignCompanion';
+import { later } from '../base/Later';
+import '../../styles/sheet.css';
+
+// Loaded when it is shown (fix plan S8)
+const AssignCompanion = later(() => import('./AssignCompanion'), { spinner: true });
 
 interface CharacterReviewProps {
   lang: Locale;
@@ -649,7 +659,7 @@ const OTHER_MEMBER_HIDDEN_TABS = ['persona', 'inventory'] as const;
 
 const REVIEW_TABLES = ['characters', 'character_approvals', 'character_key_grants'] as const;
 
-export default function CharacterReview({ lang, userId, sources, ...initialProps }: CharacterReviewProps) {
+function CharacterReview({ lang, userId, sources, ...initialProps }: CharacterReviewProps) {
   const dictionary = getTranslations(lang);
   const [record, setRecord] = useState(initialProps.record);
   const props = { ...initialProps, record };
@@ -671,3 +681,5 @@ export default function CharacterReview({ lang, userId, sources, ...initialProps
     </IdentityGate>
   );
 }
+
+export default withRules(CharacterReview);

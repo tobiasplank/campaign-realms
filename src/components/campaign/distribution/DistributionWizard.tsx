@@ -11,6 +11,7 @@
  * distribution id); Experience Points into the advancement ledger.
  */
 import { useEffect, useMemo, useState } from 'react';
+import { withRules } from '../../base/withRules';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Icon from '../../base/Icon';
@@ -31,6 +32,11 @@ import { coinAbbr, coinName, currencyName, formatPurse } from '../currency/label
 import { usePartyData } from '../workspace/CampaignParties';
 import { ShareControls, SharePreview, itemsText, shareModeOf, signedPurse, type Recipient, type ShareChoice } from './shared';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/identity';
+import '../../../i18n/parts/items';
+import '../../../i18n/parts/npcs';
+import '../../../i18n/parts/players';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
 import { uuidV7 } from '../../../lib/crypto/campaignContent';
@@ -75,6 +81,7 @@ import { lootCondition, matchGear, mergeLoot, takeLootPrefill, type LootPrefill 
 import { bookLoot } from '../../../lib/items/lootBooking';
 import { trinketOf } from '../../../lib/encounters/trinkets';
 import { localize } from '../../../lib/srd/content';
+import '../../../styles/campaign.css';
 
 export interface DistributionWizardProps {
   lang: Locale;
@@ -234,7 +241,7 @@ const positive = (purse: Record<string, number | null>): Purse =>
   Object.fromEntries(Object.entries(purse).filter((entry): entry is [string, number] => typeof entry[1] === 'number' && entry[1] > 0));
 const negate = (purse: Purse): Purse => Object.fromEntries(Object.entries(purse).map(([key, count]) => [key, -count]));
 
-export default function DistributionWizard(props: DistributionWizardProps) {
+function DistributionWizard(props: DistributionWizardProps) {
   const dictionary = getTranslations(props.lang);
   return (
     <IdentityGate userId={props.userId} labels={dictionary.identity}>
@@ -1201,3 +1208,5 @@ function applyHoldings(before: Holdings, change: InventoryChange, book: Currency
   };
   return applyInventoryChanges({ items: [], coins: 0 }, [seed, change], book, defaultCondition);
 }
+
+export default withRules(DistributionWizard);

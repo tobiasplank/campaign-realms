@@ -18,6 +18,10 @@ import ConfirmBar, { type Confirmation } from '../../base/ConfirmBar';
 import CharacterAvatar from '../../character/CharacterAvatar';
 import { useWikiImage } from '../../codex/WikiGallery';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/campaign';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/npcs';
+import '../../../i18n/parts/players';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CardSummary } from '../../../lib/campaign/characterCards';
@@ -58,6 +62,7 @@ import type { ContentSource } from '../../../lib/rules/srd521/content';
 import type { Locale } from '../../../i18n';
 import type { PartyCast, PartyPicture } from '../../../lib/campaignContent/payload';
 import { cropFrameStyle } from '../../../lib/images/crop';
+import '../../../styles/campaign.css';
 
 interface PartyRosterProps {
   campaignId: string;

@@ -11,6 +11,7 @@
  * <html lang>, which the layout sets.
  */
 import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/base';
 import { formatMessage } from './format';
 
 export type Unit = 'foot' | 'pound' | 'pint' | 'gallon';

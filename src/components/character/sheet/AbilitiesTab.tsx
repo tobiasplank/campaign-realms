@@ -11,6 +11,9 @@ import InfoDot, { InfoMarker } from './InfoDot';
 import Icon from '../../base/Icon';
 import SegmentedControl from '../../base/SegmentedControl';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/vocabulary';
 import { ABILITIES, SKILLS, type Ability, type Skill } from '../../../lib/srd/schema';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
@@ -21,6 +24,8 @@ import SearchAlias from './SearchAlias';
 import { searchId, useSearchFilter, useSearchModule } from './searchContext';
 import { formatMeasure } from '../../../lib/ui/units';
 import { OTHER_SENSES, type TraitRollMode } from '../../../lib/rules/srd521/grantEffects';
+import '../../../styles/play.css';
+import '../../../styles/sheet.css';
 
 export type SkillOrder = 'alpha' | 'ability';
 
@@ -218,7 +223,7 @@ function Fact({ id, term, value }: { id: string; term: string; value: string }) 
 /** Where homebrew traits give Advantage or Disadvantage, one phrase per trait ("on Stealth checks") */
 function rollModePhrases(modes: readonly TraitRollMode[], mode: TraitRollMode['mode'], labels: RulesLabels, dictionary: TranslationDictionary, lang: string): string[] {
   const t = dictionary.characters.sheet.rollOn;
-  const conditions = dictionary.contentWizard.vocabulary.conditions;
+  const conditions = dictionary.vocabulary.conditions;
   const list = new Intl.ListFormat(lang, { type: 'conjunction' });
   return modes
     .filter((entry) => entry.mode === mode)
@@ -248,7 +253,7 @@ function TraitLines({ term, lines }: { term: string; lines: readonly string[] })
 export default function AbilitiesTab(props: AbilitiesTabProps) {
   const { sheet, labels, dictionary, roller } = props;
   const t = dictionary.characters.sheet;
-  const damageTypes = dictionary.contentWizard.vocabulary.damageTypes;
+  const damageTypes = dictionary.vocabulary.damageTypes;
   const feet = (value: number) => formatMeasure(value, 'foot');
   const shows = useSearchModule();
   const facts = (['senses', 'defenses', 'weaknesses'] as const).filter(shows);

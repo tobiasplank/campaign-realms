@@ -4,7 +4,7 @@
  * resolves campaign titles, usernames and public ids when it reads them.
  */
 import { campaignPath } from '../campaign/invites';
-import { isLogSeverity, type LogSeverity } from '../campaign/logs';
+import { isLogSeverity, type LogSeverity } from '../campaign/logSeverity';
 import { isObject, UUID } from '../validate';
 import { arr, bool, int, looseObject, narrowed, nullable, obj, oneOf, str, type Parser } from '../api/wire';
 

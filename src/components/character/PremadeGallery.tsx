@@ -4,11 +4,16 @@
  * saved character is encrypted and owned by the player like any other.
  */
 import { useMemo, useState } from 'react';
+import { withRules } from '../base/withRules';
 import DetailDrawer from '../base/DetailDrawer';
 import Icon from '../base/Icon';
 import CharacterSheetView, { AbilityGrid } from './CharacterSheetView';
 import { createRulesLabels } from './labels';
 import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/advancing';
+import '../../i18n/parts/base';
+import '../../i18n/parts/characterWizard';
+import '../../i18n/parts/characters';
 import { formatMessage } from '../../lib/ui/format';
 import { localize } from '../../lib/srd/content';
 import { createRulesContent, type ContentSource } from '../../lib/rules/srd521/content';
@@ -38,7 +43,7 @@ export function premadeWizardPath(slug: string, campaignPublicId: string | null)
   return `${NEW_CHARACTER_PATH}?${params.toString()}`;
 }
 
-export default function PremadeGallery({ lang, sources, premades, campaign }: PremadeGalleryProps) {
+function PremadeGallery({ lang, sources, premades, campaign }: PremadeGalleryProps) {
   const dictionary = getTranslations(lang);
   const t = dictionary.premade;
   const content = useMemo(() => createRulesContent(sources), [sources]);
@@ -149,3 +154,4 @@ export default function PremadeGallery({ lang, sources, premades, campaign }: Pr
   );
 }
 
+export default withRules(PremadeGallery);

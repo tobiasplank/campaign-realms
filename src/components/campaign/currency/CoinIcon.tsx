@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import Icon from '../../base/Icon';
 import type { CoinIcon as CoinIconValue } from '../../../lib/campaign/currency';
 import { loadCoinImageUrl } from '../../../lib/campaign/currencyStore';
+import '../../../styles/play.css';
 
 interface CoinIconProps {
   icon: CoinIconValue;

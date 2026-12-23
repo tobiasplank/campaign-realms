@@ -10,6 +10,7 @@
 import type { ReactNode } from 'react';
 import Icon, { type IconName } from '../../base/Icon';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/campaign';
 import { formatMessage } from '../../../lib/ui/format';
 import { useCampaignStreams } from '../cockpit/useCampaignStreams';
 import { openCockpit, type CockpitTab } from '../../../lib/ui/cockpit';
@@ -19,6 +20,7 @@ import { dayBreaks } from '../../../lib/ui/dayDividers';
 import EncounterLineItem from './EncounterLineItem';
 import OlderLines, { useLatest } from './OlderLines';
 import { PlaceholderRows } from '../../base/Placeholder';
+import '../../../styles/campaign.css';
 
 interface CampaignStreamsProps {
   lang: Locale;

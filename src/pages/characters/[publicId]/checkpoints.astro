@@ -7,7 +7,8 @@ import CharacterCheckpoints from '../../../components/character/CharacterCheckpo
 import { characterPage, loadCheckpoints, loadOwnCharacters } from '../../../lib/characters/server';
 import { CHARACTER_SECTIONS } from '../../../lib/crypto/characterSections';
 import { isCharacterPublicId } from '../../../lib/characters/paths';
-import { loadWizardContent } from '../../../lib/srd/load';
+import { SOURCE_PARTS } from '../../../lib/srd/rulesFiles';
+import { pageRulesFiles } from '../../../lib/srd/rulesFilesServer';
 import { parseCharacterRules } from '../../../lib/campaign/rules';
 import { resolveLocale } from '../../../i18n';
 const { t } = Astro.locals;
@@ -23,8 +24,8 @@ const [record] = await loadOwnCharacters(page.supabase, page.userId, { sections:
 if (!record) return new Response(null, { status: 404 });
 
 const locale = Astro.locals.locale || resolveLocale(Astro);
-const [sources, checkpoints, campaignRow] = await Promise.all([
-  loadWizardContent(page.supabase, locale),
+const [rulesFiles, checkpoints, campaignRow] = await Promise.all([
+  pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS),
   loadCheckpoints(page.supabase, page.userId, record.id),
   record.campaignId
     ? page.supabase.from('campaigns').select('character_rules').eq('id', record.campaignId).maybeSingle().then(({ data }) => data)
@@ -34,5 +35,5 @@ const campaignRules = campaignRow ? parseCharacterRules(campaignRow.character_ru
 ---
 
 <WizardLayout title={`${t('characters.checkpoints.heading')} | ${t('nav.brand')}`}>
-  <CharacterCheckpoints client:only="react" lang={locale} userId={page.userId} sources={sources} record={record} checkpoints={checkpoints} campaignRules={campaignRules} />
+  <CharacterCheckpoints client:only="react" lang={locale} userId={page.userId} rulesFiles={rulesFiles} record={record} checkpoints={checkpoints} campaignRules={campaignRules} />
 </WizardLayout>

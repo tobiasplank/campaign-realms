@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Icon from '../base/Icon';
 import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/encounters';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
 import { loadIdentityState, type Identity } from '../../lib/crypto/identity';
 import { withTitle } from '../../lib/encounters/note';
@@ -17,6 +18,7 @@ import { stateOf } from '../../lib/encounters/openedFights';
 import { useRunningFight } from '../../lib/encounters/useRunningFight';
 import { formatMessage } from '../../lib/ui/format';
 import { useEncounterNotes } from './useEncounterNotes';
+import '../../styles/campaign.css';
 
 const IDENTITY_CHECK_MS = 30_000;
 const hiddenKey = (path: string) => `realm:fight-pill-hidden:${path}`;

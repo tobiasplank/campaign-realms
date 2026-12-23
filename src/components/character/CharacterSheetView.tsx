@@ -8,6 +8,8 @@
 import { SheetSrdNotice } from '../content/SrdNotice';
 import type { ReactNode } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/characterWizard';
+import '../../i18n/parts/characters';
 import { hasSpells } from '../../lib/rules/srd521/featureSpells';
 import { ABILITIES, SKILLS, type Ability, type Skill } from '../../lib/srd/schema';
 import type { RulesContent } from '../../lib/rules/srd521/content';
@@ -21,6 +23,8 @@ import InfoDot from './sheet/InfoDot';
 import { searchId, useSearchFilter } from './sheet/searchContext';
 import { trainingRows } from './sheet/searchIndex';
 import { formatMeasure } from '../../lib/ui/units';
+import '../../styles/play.css';
+import '../../styles/sheet.css';
 
 interface SheetProps {
   sheet: CharacterSheet;

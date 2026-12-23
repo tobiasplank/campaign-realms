@@ -4,6 +4,7 @@
  * campaign, variants reset to their original, own content deleted.
  */
 import { useMemo, useState } from 'react';
+import { later } from '../base/Later';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Icon, { type IconName } from '../base/Icon';
@@ -14,7 +15,6 @@ import SearchField from '../base/SearchField';
 import SegmentedControl from '../base/SegmentedControl';
 import UnlockEditor, { useUnlockTargets } from './UnlockEditor';
 import EntryDetail from './EntryDetail';
-import HistoryPanel from './HistoryPanel';
 import AiTag from '../campaign/assistant/AiTag';
 import { setEditTarget } from './wizard/handoff';
 import { formatChallengeRating } from './StatBlock';
@@ -30,6 +30,13 @@ import { loadCampaignLibrary, saveWithRetry } from '../../lib/campaignContent/li
 import { showToast } from '../../lib/ui/toast';
 import type { CharacterOptionRule } from '../../lib/campaignContent/payload';
 import { excludeSrdEntries, forgetContent, LIBRARY_KINDS, type LibraryKind, type ResolvedEntry, type ResolvedSource } from '../../lib/campaignContent/resolve';
+import '../../i18n/parts/base';
+import '../../i18n/parts/characters';
+import '../../i18n/parts/content';
+import '../../i18n/parts/library';
+
+// Loaded when they are shown (fix plan S8)
+const HistoryPanel = later(() => import('./HistoryPanel'), { spinner: true });
 
 const PAGE_SIZE = 50;
 

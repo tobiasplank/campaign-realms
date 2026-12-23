@@ -7,6 +7,8 @@
  * The advance, partial rewards and the final reward open the distribution
  * wizard with the contractors.
  */
+import { withRules } from '../base/withRules';
+import { later } from '../base/Later';
 import EmptyArt from '../base/EmptyArt';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Alert from '../base/Alert';
@@ -21,7 +23,7 @@ import { useWorldGraph } from '../world/useWorldGraph';
 import { useCharacterPortraits } from '../encounters/useCharacterPortraits';
 import { useCalendar } from '../calendar/useCalendar';
 import { createRulesLabels } from '../character/labels';
-import QuestEditor, { type QuestDraft } from './QuestEditor';
+import type { QuestDraft } from './QuestEditor';
 import QuestDetails, { SealedText, STATUS_ICONS, VeiledDetails } from './QuestDetails';
 import DeadlineOffer from './DeadlineOffer';
 import PaperDialog from '../paper/PaperDialog';
@@ -33,6 +35,9 @@ import { MentionProvider, useMentionDirectory } from '../mentions/mentions';
 import TextField from '../base/TextField';
 import { fetchRoster, EMPTY_ROSTER, type Roster } from '../../lib/campaign/roster';
 import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/base';
+import '../../i18n/parts/identity';
+import '../../i18n/parts/quests';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
@@ -104,6 +109,9 @@ import {
   type QuestVisibility,
 } from '../../lib/quests';
 
+// Loaded when they are shown (fix plan S8)
+const QuestEditor = later(() => import('./QuestEditor'), { spinner: true });
+
 interface QuestsAppProps {
   lang: Locale;
   userId: string;
@@ -170,7 +178,7 @@ function storedIds(key: string): Set<string> {
 
 const LIVE_TABLES = ['campaign_content', 'campaign_party_members', 'campaign_party_settings', 'campaign_quest_acceptances'] as const;
 
-export default function QuestsApp(props: QuestsAppProps) {
+function QuestsApp(props: QuestsAppProps) {
   const dictionary = getTranslations(props.lang);
   return (
     <IdentityGate userId={props.userId} labels={dictionary.identity}>
@@ -1027,3 +1035,5 @@ function CategoryManager({ settings, t, categoryName, busy, onSave, onCancel }: 
     </div>
   );
 }
+
+export default withRules(QuestsApp);

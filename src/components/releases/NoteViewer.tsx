@@ -10,11 +10,13 @@ import Dialog from '../base/Dialog';
 import Icon from '../base/Icon';
 import NoteView from './NoteView';
 import { getTranslations, translate, type Locale } from '../../i18n';
+import '../../i18n/parts/versions';
 import { areaKey } from '../../lib/releases/areas';
 import type { NoteStep } from '../../lib/releases/versionsPage';
 import { NOTE_OPEN_ATTRIBUTE } from '../../lib/releases/wire';
 import { formatMessage } from '../../lib/ui/format';
 import { versionLabel } from '../../lib/versions/display';
+import '../../styles/releases.css';
 
 interface Props {
   lang: Locale;

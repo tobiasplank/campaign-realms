@@ -2,6 +2,7 @@
  * CampaignWizard: create a campaign or edit its settings.
  * Describes its steps as data for the shared Wizard (src/components/base/wizard).
  */
+import { later } from '../../base/Later';
 import { CAMPAIGN_IMAGE_USES, parseImageCrops } from '../../../lib/images/crop';
 import { useEffect, useMemo, useState } from 'react';
 import Button from '../../base/Button';
@@ -16,11 +17,11 @@ import StepDeletion from './StepDeletion';
 import StepStorage from './StepStorage';
 import StepSettings from './StepSettings';
 import StepCrowns from './StepCrowns';
-import CurrencyEditor from '../currency/CurrencyEditor';
-import ConditionEditor from '../conditions/ConditionEditor';
 import CampaignPreviewCard from './CampaignPreviewCard';
 import { AssistantSettings } from '../assistant/AssistantConsent';
 import { getTranslations } from '../../../i18n';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/campaignWizard';
 import { campaignPath } from '../../../lib/campaign/invites';
 import { DEFAULT_CAMPAIGN_MODULES, parseModulesInput } from '../../../lib/campaign/modules';
 import { saveCampaign, validateCampaignBasics } from '../../../lib/campaign/wizard';
@@ -33,6 +34,10 @@ import { isObject } from '../../../lib/validate';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import type { CampaignWizardFormData, CampaignWizardProps } from './types';
 import { queueToast } from '../../../lib/ui/toast';
+
+// Loaded when they are shown (fix plan S8)
+const ConditionEditor = later(() => import('../conditions/ConditionEditor'), { spinner: true });
+const CurrencyEditor = later(() => import('../currency/CurrencyEditor'), { spinner: true });
 
 type Data = CampaignWizardFormData;
 

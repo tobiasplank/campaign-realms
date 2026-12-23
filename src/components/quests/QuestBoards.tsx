@@ -15,6 +15,9 @@ import type { OpenQuest, VeiledQuest } from '../../lib/quests';
 import type { WorldGraph } from '../../lib/world';
 import { formatMessage } from '../../lib/ui/format';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/items';
+import '../../i18n/parts/quests';
+import '../../i18n/parts/world';
 
 type Dictionary = TranslationDictionary;
 export type BoardLabels = Dictionary['quests']['boards'];

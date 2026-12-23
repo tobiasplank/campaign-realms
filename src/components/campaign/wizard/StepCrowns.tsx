@@ -8,6 +8,7 @@ import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/crowns';
 import { CROWN_TERMS, setDeputy } from '../../../lib/campaign/crowns';
 import { formatMessage } from '../../../lib/ui/format';
 import { shownMessage } from '../../../lib/ui/serverMessage';

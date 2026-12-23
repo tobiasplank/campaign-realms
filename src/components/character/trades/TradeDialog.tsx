@@ -14,6 +14,9 @@ import OptionCard from '../../base/OptionCard';
 import SearchField from '../../base/SearchField';
 import TextField from '../../base/TextField';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/items';
+import '../../../i18n/parts/players';
 import type { CurrencyBook } from '../../../lib/campaign/currency';
 import type { HeldItem, Holdings, TransferLine } from '../../../lib/campaign/inventory';
 import { isEmptyOffer, type ItemFilter } from '../../../lib/campaign/offerPicker';
@@ -22,6 +25,7 @@ import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import type { InventoryLedgerView, Negotiation } from '../useInventoryLedger';
 import OfferPicker from './OfferPicker';
+import '../../../styles/sheet.css';
 
 type View = { kind: 'list' } | { kind: 'target' } | { kind: 'offer'; target: Target } | { kind: 'table'; tradeId: string };
 type Target = { kind: 'pc' | 'npc'; id: string; name: string; giftOnly?: true } | { kind: 'party'; id: string; name: string };

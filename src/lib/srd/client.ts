@@ -30,7 +30,7 @@ const localizedWire: Parser<LocalizedText> = narrowed(parseLocalizedText);
 const dataWire: Parser<SrdData> = narrowed((value) => (isSrdData(value) ? value : null));
 const trueWire: Parser<true> = narrowed((value) => (value === true ? true : null));
 
-const indexEntryWire: Parser<SrdIndexEntry> = obj(
+export const indexEntryWire: Parser<SrdIndexEntry> = obj(
   {
     kind: oneOf(SRD_LIBRARY_KINDS),
     slug: str,

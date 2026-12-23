@@ -9,18 +9,18 @@ import CampaignAreaLayout from '../../../../layouts/CampaignAreaLayout.astro';
 import ModuleHeader from '../../../../components/campaign/workspace/ModuleHeader.astro';
 import ContentManager from '../../../../components/content/ContentManager';
 import { contentPage } from '../../../../lib/campaignContent/pages';
-import { loadSrdIndex } from '../../../../lib/srd/load';
+import { pageRulesFiles } from '../../../../lib/srd/rulesFilesServer';
 const { t } = Astro.locals;
 
 const page = await contentPage(Astro);
 if (page instanceof Response) return page;
 const { campaign, locale, publicId } = page;
-const srd = await loadSrdIndex(page.supabase, locale);
+const rulesFiles = await pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, ['names']);
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('contentManager.pageTitle')}`} current="content" width="wide">
   <div class="space-y-6">
     <ModuleHeader area="content" title={t('contentManager.heading')} intro={t('contentManager.intro')} />
-    <ContentManager client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} publicId={publicId} srd={srd} />
+    <ContentManager client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} publicId={publicId} rulesFiles={rulesFiles} />
   </div>
 </CampaignAreaLayout>

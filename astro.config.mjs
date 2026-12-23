@@ -38,6 +38,7 @@ export default defineConfig({
       __REALM_MIGRATION__: JSON.stringify(latestMigration(import.meta.dirname)),
     },
     // Top-level await: the i18n core loads the page's dictionary before islands render (fix plan WP-25)
-    build: { target: 'es2022' },
+    // One list of browsers for the styles of pages and of parts loaded later, otherwise both ship their own copy of a file
+    build: { target: 'es2022', cssTarget: ['chrome111', 'edge111', 'firefox114', 'safari16.4'] },
   },
 });

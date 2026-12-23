@@ -17,6 +17,8 @@ import SegmentedControl from '../../base/SegmentedControl';
 import SelectField from '../../base/SelectField';
 import IdentityGate from '../../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/identity';
+import '../../../i18n/parts/logs';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
 import {

@@ -12,6 +12,9 @@ import { useCharacterMenu, type MenuCharacter } from './CharacterMenu';
 import { useRoster } from './useRoster';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/campaign';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/players';
 import { formatMessage } from '../../../lib/ui/format';
 import type { Problem } from '../../../lib/rules/srd521/problems';
 import { isCharacterInactive } from '../../../lib/campaign/roster';
@@ -20,6 +23,8 @@ import { PartyLine, type usePartyData } from '../workspace/CampaignParties';
 import ViewToggle, { useOverviewView } from './ViewToggle';
 import { PortraitImage } from '../../character/wizard/StepDetails';
 import type { PortraitRef } from '../../../lib/rules/srd521/parse';
+import '../../../styles/play.css';
+import '../../../styles/campaign.css';
 
 export type ApprovalStatus = 'draft' | 'pending' | 'changed' | 'approved';
 

@@ -13,6 +13,8 @@ import Icon from '../../base/Icon';
 import SplitButton from '../../base/SplitButton';
 import type { ActionMenuItem } from '../../base/ActionMenu';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/vocabulary';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import { spellAt, spellFacts, type SpellAtLevel, type SpellFacts } from '../../../lib/rules/srd521/spellFacts';
 import type { CastChoice, CastOption, CastingStats, SpellbookEntry } from '../../../lib/play/spellbook';
@@ -30,6 +32,8 @@ import { castAnnouncement } from '../../../lib/campaign/rollStream';
 import { showRollToast } from '../../../lib/ui/toast';
 import { useRollStream } from '../../play/RollStream';
 import { useSheetFight } from '../../play/SheetFight';
+import '../../../styles/play.css';
+import '../../../styles/sheet.css';
 
 type Labels = TranslationDictionary['characters']['spellbook'];
 
@@ -61,10 +65,10 @@ export function areaText(area: SpellFacts['area'], t: Labels, locale: string): s
 export function effectText(at: SpellAtLevel, facts: SpellFacts, dictionary: TranslationDictionary, healMod: number): string | null {
   const t = dictionary.characters.spellbook.card;
   const rolls = dictionary.characters.rolls;
-  const types = dictionary.contentWizard.vocabulary.damageTypes;
+  const types = dictionary.vocabulary.damageTypes;
   if (at.damage.length > 0) return at.damage.map((entry) => (entry.type ? `${localDice(entry.dice, rolls)} ${types[entry.type]}` : localDice(entry.dice, rolls))).join(' + ');
   if (at.heal) return at.heal.modifier ? formatMessage(t.healMod, { dice: localDice(at.heal.dice, rolls), mod: healMod }) : formatMessage(t.heal, { dice: localDice(at.heal.dice, rolls) });
-  if (facts.conditions.length > 0) return facts.conditions.map((condition) => dictionary.contentWizard.vocabulary.conditions[condition]).join(', ');
+  if (facts.conditions.length > 0) return facts.conditions.map((condition) => dictionary.vocabulary.conditions[condition]).join(', ');
   return null;
 }
 

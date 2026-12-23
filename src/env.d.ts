@@ -42,5 +42,7 @@ declare namespace App {
       unseenReleases: string[];
     } | null;
     supabase: SupabaseClient<Database>;
+    /** Addresses the page asks for before its scripts run (src/lib/api/early.ts) */
+    early?: string[];
   }
 }

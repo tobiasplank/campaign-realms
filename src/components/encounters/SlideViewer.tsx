@@ -7,9 +7,11 @@ import { useEffect, useState } from 'react';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/encounters';
 import type { Slide, SlideImage } from '../../lib/encounters/prepared';
 import { loadWikiImageUrl } from '../../lib/wiki/images';
 import { formatMessage } from '../../lib/ui/format';
+import '../../styles/fight.css';
 
 /** A decrypted slide image; a quiet placeholder while it loads or when it can't be read */
 export function SlidePicture({ image, alt, className }: { image: SlideImage; alt: string; className?: string }) {

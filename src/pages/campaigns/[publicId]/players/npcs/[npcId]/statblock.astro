@@ -8,7 +8,8 @@ import CampaignAreaLayout from '../../../../../../layouts/CampaignAreaLayout.ast
 import NpcStatBlockEditor from '../../../../../../components/campaign/players/NpcStatBlockEditor';
 import { memberPage } from '../../../../../../lib/campaignContent/pages';
 import { isCampaignDm } from '../../../../../../lib/rbac';
-import { loadSrdIndex, loadSrdLanguageNames } from '../../../../../../lib/srd/load';
+import { loadSrdLanguageNames } from '../../../../../../lib/srd/load';
+import { pageRulesFiles } from '../../../../../../lib/srd/rulesFilesServer';
 import { campaignPath } from '../../../../../../lib/campaign/invites';
 const { t } = Astro.locals;
 
@@ -19,10 +20,9 @@ const npcId = Astro.params.npcId ?? '';
 const back = `${campaignPath(publicId)}/players?tab=npcs`;
 if (!isCampaignDm(page.role) || !/^[0-9a-z]{6,20}$/i.test(npcId)) return Astro.redirect(back);
 // Items and languages for the gear and languages lines of the stat block
-const [index, srdLanguages] = await Promise.all([loadSrdIndex(page.supabase, locale), loadSrdLanguageNames(page.supabase, locale)]);
-const srd = index.filter((entry) => entry.kind === 'item');
+const [rulesFiles, srdLanguages] = await Promise.all([pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, ['names']), loadSrdLanguageNames(page.supabase, locale)]);
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={t('players.tabs.npcs')} current="players" width="wide">
-  <NpcStatBlockEditor client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} campaignPublicId={publicId} npcPublicId={npcId} srd={srd} srdLanguages={srdLanguages} />
+  <NpcStatBlockEditor client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} campaignPublicId={publicId} npcPublicId={npcId} rulesFiles={rulesFiles} srdKinds={['item']} srdLanguages={srdLanguages} />
 </CampaignAreaLayout>

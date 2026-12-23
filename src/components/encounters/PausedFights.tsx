@@ -14,6 +14,8 @@ import { useConfirmation } from '../base/ConfirmBar';
 import EditFightDialog from './EditFightDialog';
 import FightCard, { FightSides } from './FightCard';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
+import '../../i18n/parts/encounters';
 import type { Locale } from '../../i18n';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
@@ -25,6 +27,7 @@ import { isOldPause } from '../../lib/encounters/pause';
 import { stateOf } from '../../lib/encounters/openedFights';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
+import '../../styles/fight.css';
 
 interface PausedFightsProps {
   dictionary: TranslationDictionary;

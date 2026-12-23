@@ -7,6 +7,8 @@
 import { useRef, useState } from 'react';
 import Button from '../base/Button';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/characters';
+import '../../i18n/parts/encounters';
 import { formatMessage } from '../../lib/ui/format';
 import { AmountField } from '../play/PlayPanel';
 

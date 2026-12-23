@@ -12,6 +12,7 @@ import Tabs, { tabPanelProps } from '../base/Tabs';
 import Tag from '../base/Tag';
 import Toggle from '../base/Toggle';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
 import { formatMessage } from '../../lib/ui/format';
 import { ENCYCLOPEDIA_TYPES, GROUP_TYPES, PLACE_TYPES, WIKI_STATUSES, WIKI_TYPES } from '../../lib/wiki/entry';
 import { searchWiki, wikiTree, type WikiGraph, type WikiItem, type WikiTreeNode } from '../../lib/wiki/graph';

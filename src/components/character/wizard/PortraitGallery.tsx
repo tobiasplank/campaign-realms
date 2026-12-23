@@ -10,6 +10,7 @@ import Icon from '../../base/Icon';
 import { speciesPortraits } from '../../../lib/art';
 import { formatMessage } from '../../../lib/ui/format';
 import type { StepProps } from './types';
+import '../../../styles/sheet.css';
 
 interface Props {
   open: boolean;

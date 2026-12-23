@@ -18,6 +18,8 @@ import Icon from '../../base/Icon';
 import Toggle from '../../base/Toggle';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/assistant';
+import '../../../i18n/parts/base';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { changeAssistant, fetchAssistantStatus, type AssistantAction, type AssistantStatus } from '../../../lib/campaign/assistant';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
@@ -31,7 +33,7 @@ interface Member {
   name: string;
 }
 
-interface AssistantProps {
+export interface AssistantProps {
   lang: Locale;
   userId: string;
   campaignId: string;

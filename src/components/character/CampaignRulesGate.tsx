@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Alert from '../base/Alert';
 import Icon from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/characterWizard';
 import type { Identity } from '../../lib/crypto/identity';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { loadCampaignLibrary } from '../../lib/campaignContent/library';

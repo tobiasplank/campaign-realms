@@ -23,6 +23,8 @@ import EncounterSummary from './EncounterSummary';
 import { STATUS_ICONS } from './FightCard';
 import { pastTitle, useFightManager, type FightManagerInput } from './useFightManager';
 import type { FightHistory as History } from './useFightReports';
+import '../../i18n/parts/base';
+import '../../i18n/parts/encounters';
 
 const FIGHT_PARAM = 'fight';
 

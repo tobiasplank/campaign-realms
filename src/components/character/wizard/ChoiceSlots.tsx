@@ -27,6 +27,7 @@ import SpellPicker from './SpellPicker';
 import { blockingSource, takenOptions } from '../../../lib/rules/srd521/sources';
 import { isSlotOpen, slotAnchorId } from '../../../lib/characters/wizardChecklist';
 import type { StepProps } from './types';
+import '../../../i18n/parts/base';
 
 interface ChoiceSlotsProps extends StepProps {
   slots: ChoiceSlot[];

@@ -6,6 +6,7 @@
  * books or declines them by the rules of the shop (`useDmAutomat`).
  */
 import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/shops';
 import { processShopRequests } from '../../lib/shops';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';

@@ -18,14 +18,18 @@ import { applySrdOverride, mergeLocalizedText, overrideChangesEntry, overriddenF
 
 type ServerClient = ReturnType<typeof createSupabaseServerClient>;
 
+/** Told when a table could not be read, so nobody keeps what is incomplete (rulesFilesServer.ts) */
+type OnMissing = () => void;
+
 /** Admin overrides of these kinds by `<kind>:<slug>`; empty when they can't be read (the SRD original is shown) */
-export async function loadSrdOverrides(supabase: ServerClient, kinds?: readonly ContentKind[]): Promise<Map<string, SrdOverride>> {
+export async function loadSrdOverrides(supabase: ServerClient, kinds?: readonly ContentKind[], onMissing?: OnMissing): Promise<Map<string, SrdOverride>> {
   let query = supabase.from('srd_overrides').select('kind, slug, name, description, data, image, revision, updated_at').eq('ruleset', SRD_RULESET);
   if (kinds) query = query.in('kind', [...kinds]);
   const { data, error } = await query;
   const overrides = new Map<string, SrdOverride>();
   if (error) {
     logApiError('srd', 'Loading the overrides failed', error);
+    onMissing?.();
     return overrides;
   }
   for (const row of data ?? []) {
@@ -72,16 +76,17 @@ export function pickText(text: LocalizedText, languages: readonly string[]): Loc
 }
 
 /** The wizard's content in the language of `locale`; null keeps every language (the assistant answers in the one its reader asks for) */
-export async function loadWizardContent(supabase: ServerClient, locale: string | null, kinds?: readonly string[]): Promise<ContentSource[]> {
+export async function loadWizardContent(supabase: ServerClient, locale: string | null, kinds?: readonly string[], onMissing?: OnMissing): Promise<ContentSource[]> {
   const languages = locale === null ? null : locale === 'en' ? ['en'] : [locale, 'en'];
   const tables = WIZARD_TABLES.filter(([kind]) => !kinds || kinds.includes(kind));
-  const overrides = await loadSrdOverrides(supabase, tables.map(([kind]) => kind));
+  const overrides = await loadSrdOverrides(supabase, tables.map(([kind]) => kind), onMissing);
   const results = await Promise.all(
     tables.map(async ([kind, table]) => {
       const columns = table === 'feats' || table === 'items' ? 'id, ruleset, slug, name, description, data, category' : 'id, ruleset, slug, name, description, data';
       const { data, error } = await supabase.from(table).select(columns).eq('ruleset', SRD_RULESET).order('slug');
       if (error) {
-        console.error(`[srd] Loading ${table} failed:`, error.code);
+        logApiError('srd', `Loading ${table} failed`, error);
+        onMissing?.();
         return [];
       }
       const rows: readonly unknown[] = data ?? [];
@@ -152,15 +157,16 @@ const indexRows = (data: readonly unknown[] | null): IndexRow[] => parseRows(dat
  * Names and list facts of all SRD entries a campaign can remove or
  * override (the DM content area). Names keep the user's language and English.
  */
-export async function loadSrdIndex(supabase: ServerClient, locale: string, kinds?: readonly string[]): Promise<SrdIndexEntry[]> {
+export async function loadSrdIndex(supabase: ServerClient, locale: string, kinds?: readonly string[], onMissing?: OnMissing): Promise<SrdIndexEntry[]> {
   const languages = locale === 'en' ? ['en'] : [locale, 'en'];
   const tables = INDEX_TABLES.filter(([kind]) => !kinds || kinds.includes(kind));
-  const overrides = await loadSrdOverrides(supabase, tables.map(([kind]) => kind));
+  const overrides = await loadSrdOverrides(supabase, tables.map(([kind]) => kind), onMissing);
   const results = await Promise.all(
     tables.map(async ([kind, table, extra]) => {
       const { data, error } = await supabase.from(table).select(`slug, name${extra}`).eq('ruleset', SRD_RULESET).order('slug');
       if (error) {
         logApiError('srd', `Loading the ${table} index failed`, error);
+        onMissing?.();
         return [];
       }
       return indexRows(data).flatMap((row): SrdIndexEntry[] => {

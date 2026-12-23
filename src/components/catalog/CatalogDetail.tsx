@@ -12,6 +12,7 @@ import Toggle from '../base/Toggle';
 import { fieldLabel } from '../content/fieldLabels';
 import { fetchSrdTemplate } from '../content/wizard/TemplatePicker';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/library';
 import { formatMessage } from '../../lib/ui/format';
 import type { Identity } from '../../lib/crypto/identity';
 import { campaignPath } from '../../lib/campaign/invites';

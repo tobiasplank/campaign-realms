@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom';
 import Button from '../../base/Button';
 import SegmentedControl from '../../base/SegmentedControl';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/characters';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { ChoiceSlot } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
@@ -19,6 +20,7 @@ import type { RulesLabels } from '../labels';
 import { spellLevelLabel } from '../wizard/SpellPicker';
 import SpellFilterBar from './SpellFilterBar';
 import { compareSpells, emptySpellFilter, matchesSpell, type SpellFilter } from './spellFilters';
+import '../../../styles/sheet.css';
 
 
 export interface PrepareSlot {

@@ -11,9 +11,12 @@ import { useState } from 'react';
 import Icon, { type IconName } from '../../base/Icon';
 import UserAvatar from '../../base/UserAvatar';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/campaign';
 import type { StreamRoll } from '../../../lib/campaign/rollStream';
 import { formatMessage } from '../../../lib/ui/format';
 import { rollView, type RollView, type ShownDie } from './rollLine';
+import '../../../styles/play.css';
+import '../../../styles/campaign.css';
 
 /** A roll mounted this soon after it was made counts as live and animates */
 const LIVE_MS = 8000;

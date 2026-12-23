@@ -10,6 +10,7 @@ import DocTable from '../base/DocTable';
 import { safeHref } from '../../lib/wiki/doc';
 import { planNodeText, sectionAnchor, type PlanDoc, type PlanMark, type PlanNode } from '../../lib/planning/doc';
 import type { Backlink } from '../../lib/planning/entry';
+import '../../styles/writing.css';
 
 export interface PlanDocViewProps {
   entryId: string;

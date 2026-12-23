@@ -13,6 +13,7 @@ import OptionCard from '../base/OptionCard';
 import SpellPicker from '../character/wizard/SpellPicker';
 import type { RulesLabels } from '../character/labels';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/characters';
 import { resolveBuild } from '../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../lib/rules/srd521/content';
 import { restChanges, restOverride, restSwapSlots, withRestChoices, type RestSwap } from '../../lib/rules/srd521/restChoices';

@@ -10,6 +10,7 @@
  * yet unlocked for the character is unlocked for it when sending.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { withRules } from '../../base/withRules';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import ConfirmButton from '../../base/ConfirmButton';
@@ -23,6 +24,10 @@ import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { WizardStep } from '../../base/wizard/types';
 import IdentityGate from '../../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/identity';
+import '../../../i18n/parts/players';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
@@ -700,7 +705,7 @@ function Loader({ identity, dictionary, props }: { identity: Identity; dictionar
   return <Takeover session={load.session} identity={identity} dictionary={dictionary} props={props} />;
 }
 
-export default function CharacterTakeover(props: CharacterTakeoverProps) {
+function CharacterTakeover(props: CharacterTakeoverProps) {
   const dictionary = getTranslations(props.lang);
   return (
     <IdentityGate userId={props.userId} labels={dictionary.identity}>
@@ -708,3 +713,5 @@ export default function CharacterTakeover(props: CharacterTakeoverProps) {
     </IdentityGate>
   );
 }
+
+export default withRules(CharacterTakeover);

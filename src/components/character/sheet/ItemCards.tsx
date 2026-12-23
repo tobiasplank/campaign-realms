@@ -16,10 +16,16 @@ import SearchField from '../../base/SearchField';
 import SelectField from '../../base/SelectField';
 import SegmentedControl from '../../base/SegmentedControl';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/items';
+import '../../../i18n/parts/vocabulary';
 import { CARD_KINDS, CARD_STATES, DEFAULT_CARD_QUERY, filterCards, type CardFacts, type CardKind, type CardQuery } from '../../../lib/items/cards';
 import type { Handedness, WornItem } from '../../../lib/play/equipment';
 import { formatMessage } from '../../../lib/ui/format';
 import { DRAG_TYPE } from './PaperDoll';
+import '../../../styles/play.css';
+import '../../../styles/sheet.css';
 
 export interface ItemCard extends CardFacts {
   /** The rules item line (null for free-text items, which can't be worn) */
@@ -67,7 +73,7 @@ interface ItemCardsProps {
 
 export default function ItemCards({ cards, dictionary, lang, draggable, onDragStart, onDragEnd, onDetails, onRepair, onRemove, stateFilter = true }: ItemCardsProps) {
   const t = dictionary.characters.equipment;
-  const rarities = dictionary.contentWizard.vocabulary.rarities;
+  const rarities = dictionary.vocabulary.rarities;
   const rarityName = (rarity: ItemCard['rarity']) => (rarity === 'mundane' ? t.mundane : rarities[rarity]);
   const [query, setQuery] = useState<CardQuery>(DEFAULT_CARD_QUERY);
   const [magic, setMagic] = useState(false);

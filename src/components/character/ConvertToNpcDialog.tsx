@@ -10,6 +10,7 @@ import Button from '../base/Button';
 import Dialog from '../base/Dialog';
 import Icon from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/characters';
 import type { Identity } from '../../lib/crypto/identity';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { CharacterApiError, fetchOwnCharacter } from '../../lib/characters/client';

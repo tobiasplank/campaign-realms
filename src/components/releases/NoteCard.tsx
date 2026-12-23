@@ -10,6 +10,7 @@ import { artFor } from '../../lib/art';
 import { NOTE_OPEN_ATTRIBUTE } from '../../lib/releases/wire';
 import { imageFor, type ReleaseSlide } from '../../lib/releases/notes';
 import type { Locale } from '../../i18n';
+import '../../styles/releases.css';
 
 interface Props {
   /** Opens the large view; without it the card is a mere preview */

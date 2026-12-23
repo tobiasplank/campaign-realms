@@ -5,6 +5,7 @@
  * F-A10-5, fix plan WP-25).
  */
 import { loadTranslations, LOCALES } from '../../i18n';
+import '../../i18n/parts/items';
 import type { MaterialTexts } from './materials';
 
 export async function materialTexts(): Promise<Record<string, MaterialTexts>> {

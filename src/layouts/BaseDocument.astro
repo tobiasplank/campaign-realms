@@ -11,13 +11,25 @@
  *   avoids a flash when the cookie is older than the latest local change.
  * - `data-mode` resolves 'system' with the OS color scheme; without one
  *   it stays dark (plan 20261215_plan_system_preferences.md).
+ * - Loads only the frame drawings in force, each from its own stylesheet
+ *   (src/lib/frameFiles.ts); the head script adds another one when the
+ *   device's choice differs or a member picks it.
+ * - Asks for the heading font and the page's first data
+ *   (`Astro.locals.early`, src/lib/api/early.ts) before anything else.
  */
 import '@fontsource-variable/inter';
 import '@fontsource-variable/cinzel';
 import '@fontsource-variable/eb-garamond';
 import '@fontsource-variable/alegreya';
 import '../styles/global.css';
-import { APPEARANCE_COOKIE_MAX_AGE, APPEARANCE_FIELDS, DEFAULT_FRAMES, DEFAULT_SMALL_FRAMES, FRAME_SETS, LARGE_FRAMES, SMALL_FRAMES, appearanceToAttributes, resolveAppearance, type AppearanceKey } from '../lib/appearance';
+import alegreyaFont from '@fontsource-variable/alegreya/files/alegreya-latin-wght-normal.woff2?url';
+import cinzelFont from '@fontsource-variable/cinzel/files/cinzel-latin-wght-normal.woff2?url';
+import garamondFont from '@fontsource-variable/eb-garamond/files/eb-garamond-latin-wght-normal.woff2?url';
+import interFont from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
+import { APPEARANCE_COOKIE_MAX_AGE, APPEARANCE_FIELDS, DEFAULT_FRAMES, DEFAULT_SMALL_FRAMES, FRAME_SETS, LARGE_FRAMES, SMALL_FRAMES, appearanceToAttributes, resolveAppearance, type AppearanceKey, type HeadingFontSetting } from '../lib/appearance';
+import { FRAME_FILES, frameFilesFor } from '../lib/frameFiles';
+import { CLIENT_HEADER } from '../lib/versions/client';
+import { ownVersion } from '../lib/versions/current';
 import type { Locale } from '../i18n';
 import type { UnitSystem } from '../lib/ui/units';
 import OutdatedBar from '../components/base/OutdatedBar.astro';
@@ -49,6 +61,14 @@ const frameSets = FRAME_SETS;
 const defaultSmallFrames = DEFAULT_SMALL_FRAMES;
 const smallFrames = SMALL_FRAMES;
 const largeFrames = LARGE_FRAMES;
+const frameFiles = FRAME_FILES;
+const shownFrames = frameFilesFor(appearanceAttributes);
+// The page's largest text is mostly a heading, so its font doesn't wait for the stylesheets
+const headingFonts: Record<HeadingFontSetting, string | null> = { alegreya: alegreyaFont, cinzel: cinzelFont, garamond: garamondFont, inter: interFont, serif: null };
+const headingFont = headingFonts[appearance.headingFont];
+const early = Astro.locals.early ?? [];
+const pageVersion = ownVersion();
+const clientHeader = CLIENT_HEADER;
 ---
 
 <!doctype html>
@@ -60,7 +80,21 @@ const largeFrames = LARGE_FRAMES;
     <link rel="icon" href="/favicon.ico" />
     <meta name="generator" content={Astro.generator} />
     <title>{title}</title>
-    <script is:inline define:vars={{ appearanceFields, cookieMaxAge, defaultFrames, frameSets, defaultSmallFrames, smallFrames, largeFrames }}>
+    {headingFont && <link rel="preload" as="font" type="font/woff2" href={headingFont} crossorigin />}
+    {early.length > 0 && (
+      <script is:inline define:vars={{ early, pageVersion, clientHeader }}>
+        // What the page asks for first, before its scripts are here (src/lib/api/early.ts)
+        window.realmEarly = {};
+        for (const url of early) {
+          window.realmEarly[url] = {
+            askedAt: Date.now(),
+            // eslint-disable-next-line no-restricted-syntax -- runs before the modules; `apiFetch` hands the answer on
+            answer: fetch(url, { headers: { Accept: 'application/json', [clientHeader]: pageVersion } }).catch(() => null),
+          };
+        }
+      </script>
+    )}
+    <script is:inline define:vars={{ appearanceFields, cookieMaxAge, defaultFrames, frameSets, defaultSmallFrames, smallFrames, largeFrames, frameFiles, shownFrames }}>
       try {
         // Heading font values stored by earlier versions
         const legacyHeadingFonts = { sans: 'inter' };
@@ -122,14 +156,33 @@ const largeFrames = LARGE_FRAMES;
           show('data-frame', frame);
           const small = chosen('data-small-frames', smallFrames, defaultSmallFrames[frame]);
           show('data-small-frame', small);
-          show('data-large-frame', chosen('data-large-frames', largeFrames, small));
+          const large = chosen('data-large-frames', largeFrames, small);
+          show('data-large-frame', large);
+          // As frameFilesFor in src/lib/frameFiles.ts
+          load('small-' + small);
+          load(large === 'classic' ? 'large-classic-' + frame : 'large-' + large);
+          load('set-' + frame);
         };
+        // The drawings the server did not expect; until one is there the frame is a plain line
+        const loaded = new Set(shownFrames);
+        const load = (name) => {
+          if (!frameFiles[name] || loaded.has(name)) return;
+          loaded.add(name);
+          const link = document.createElement('link');
+          link.rel = 'stylesheet';
+          link.setAttribute('blocking', 'render');
+          link.href = frameFiles[name];
+          document.head.append(link);
+        };
+        // The previews in the appearance settings show every drawing
+        document.addEventListener('realm:all-frames', () => Object.keys(frameFiles).forEach(load));
         resolveFrame();
         new MutationObserver(resolveFrame).observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-frames', 'data-small-frames', 'data-large-frames'] });
       } catch {
         // The frame set rendered by the server stays
       }
     </script>
+    {shownFrames.map((name) => <link rel="stylesheet" href={frameFiles[name]} />)}
     <slot name="head" />
   </head>
   <body class={bodyClass}>

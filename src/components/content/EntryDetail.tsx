@@ -12,6 +12,9 @@ import Icon from '../base/Icon';
 import StatBlock from './StatBlock';
 import SrdNotice from './SrdNotice';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/content';
+import '../../i18n/parts/library';
+import '../../i18n/parts/vocabulary';
 import { localize, parseContentRef, parseLocalizedText, type LocalizedText } from '../../lib/srd/content';
 import { parseContentData, type CommonerGmData, type CommonerProfileData } from '../../lib/srd/schema';
 import { fetchSrdEntry } from '../../lib/srd/client';
@@ -21,7 +24,9 @@ import { formatMessage } from '../../lib/ui/format';
 import type { EntryPayload, EntrySource } from '../../lib/campaignContent/payload';
 import type { CampaignLibrary } from '../../lib/campaignContent/library';
 import { parseCharacterBuild } from '../../lib/rules/srd521/parse';
-import { CommonerSheet } from './wizard/commonerBuild';
+import { later } from '../base/Later';
+
+const CommonerSheet = later(() => import('./CommonerSheet'), { spinner: true });
 
 interface DetailContent {
   name: LocalizedText;
@@ -119,7 +124,7 @@ export default function EntryDetail({ entry, payload, gmPayload, locale, diction
   // Campaign and SRD languages: kind, script and dialects (plan M7)
   const language = entry.kind === 'language' ? parseContentData('language', content.data) : null;
   const languageTexts = dictionary.contentWizard.language;
-  const vocabulary = dictionary.contentWizard.vocabulary;
+  const vocabulary = dictionary.vocabulary;
   return (
     <div className="space-y-3">
       {magic && (

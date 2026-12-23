@@ -12,7 +12,8 @@ import PlayerManagement from '../../../../components/campaign/players/PlayerMana
 import { memberPage } from '../../../../lib/campaignContent/pages';
 import { canBringCharacters, isCampaignDm } from '../../../../lib/rbac';
 import { loadCampaignPlayers } from '../../../../lib/characters/server';
-import { loadWizardContent } from '../../../../lib/srd/load';
+import { SOURCE_PARTS } from '../../../../lib/srd/rulesFiles';
+import { pageRulesFiles } from '../../../../lib/srd/rulesFilesServer';
 const { t } = Astro.locals;
 
 const page = await memberPage(Astro);
@@ -20,7 +21,7 @@ if (page instanceof Response) return page;
 const { campaign, locale, publicId } = page;
 const isDm = isCampaignDm(page.role);
 // Rules content: the sheet check (DM roles) and item names in party storages
-const [{ members, records }, sources] = await Promise.all([loadCampaignPlayers(page.supabase, campaign.id), loadWizardContent(page.supabase, locale)]);
+const [{ members, records }, rulesFiles] = await Promise.all([loadCampaignPlayers(page.supabase, campaign.id), pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS)]);
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('players.pageTitle')}`} current="players" width="wide">
@@ -34,7 +35,7 @@ const [{ members, records }, sources] = await Promise.all([loadCampaignPlayers(p
       campaignPublicId={publicId}
       campaignTitle={campaign.title}
       isDm={isDm}
-      sources={sources}
+      rulesFiles={rulesFiles}
       rules={page.workspace.character_rules}
       canBring={canBringCharacters(page.role)}
       members={members}

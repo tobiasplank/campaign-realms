@@ -9,6 +9,7 @@ import { useRef, useState } from 'react';
 import UserAvatar from '../base/UserAvatar';
 import Icon from '../base/Icon';
 import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/settings';
 import { compressSquareToWebP, isImageFile } from '../../lib/images/compressor';
 
 const AVATAR_SIZE = 256;

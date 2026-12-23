@@ -9,7 +9,8 @@ import CampaignAreaLayout from '../../../../../layouts/CampaignAreaLayout.astro'
 import NpcPage from '../../../../../components/campaign/players/NpcPage';
 import { memberPage } from '../../../../../lib/campaignContent/pages';
 import { isCampaignDm } from '../../../../../lib/rbac';
-import { loadWizardContent } from '../../../../../lib/srd/load';
+import { SOURCE_PARTS } from '../../../../../lib/srd/rulesFiles';
+import { pageRulesFiles } from '../../../../../lib/srd/rulesFilesServer';
 import { campaignPath } from '../../../../../lib/campaign/invites';
 const { t } = Astro.locals;
 
@@ -18,7 +19,7 @@ if (page instanceof Response) return page;
 const { campaign, locale, publicId } = page;
 const npcId = Astro.params.npcId ?? '';
 if (!/^[0-9a-z]{6,20}$/i.test(npcId)) return Astro.redirect(`${campaignPath(publicId)}/players?tab=npcs`);
-const sources = await loadWizardContent(page.supabase, locale);
+const rulesFiles = await pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS);
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={t('players.tabs.npcs')} current="players" width="wide">
@@ -30,6 +31,6 @@ const sources = await loadWizardContent(page.supabase, locale);
     campaignPublicId={publicId}
     npcPublicId={npcId}
     isDm={isCampaignDm(page.role)}
-    sources={sources}
+    rulesFiles={rulesFiles}
   />
 </CampaignAreaLayout>

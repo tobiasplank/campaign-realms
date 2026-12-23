@@ -10,6 +10,7 @@ import type { CSSProperties } from 'react';
 import Icon from '../../base/Icon';
 import type { IconName } from '../../../lib/icons/registry.generated';
 import type { conditionLevel } from '../../../lib/items/conditions';
+import '../../../styles/sheet.css';
 
 export default function ConditionRing({ level, icon, label }: { level: ReturnType<typeof conditionLevel>; icon: IconName; label?: string }) {
   const kind = level?.kind ?? 'none';

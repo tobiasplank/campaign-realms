@@ -16,6 +16,11 @@ import SelectField from '../base/SelectField';
 import Tag from '../base/Tag';
 import Toggle from '../base/Toggle';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
+import '../../i18n/parts/campaign';
+import '../../i18n/parts/characters';
+import '../../i18n/parts/encounters';
+import '../../i18n/parts/vocabulary';
 import type { Locale } from '../../i18n';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import EncounterLobby from './EncounterLobby';
@@ -67,6 +72,8 @@ import GroupHp from './GroupHp';
 import Checkbox from '../base/Checkbox';
 import { PursuitPanel, PursuitStart } from './EncounterPursuit';
 import type { ChaseValues, PursuitQuarry, PursuitSettings } from '../../lib/encounters/pursuit';
+import '../../styles/play.css';
+import '../../styles/fight.css';
 
 interface EncounterRunProps {
   dictionary: TranslationDictionary;
@@ -530,7 +537,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
   /** Phones: "End turn" waits at the bottom of the screen instead of the header (G8) */
   const turnBar = !lobby && !chasing && !state.ended && !!state.turn && !!next && (isDm || myTurn);
   /** Players outside their turn: their own characters at a glance (G8) */
-  const conditionNames = dictionary.contentWizard.vocabulary.conditions;
+  const conditionNames = dictionary.vocabulary.conditions;
   const andList = new Intl.ListFormat(lang, { type: 'conjunction' });
   const ownCard = (item: Combatant) => {
     const armor = item.characterId ? pcArmor.get(item.characterId) : undefined;

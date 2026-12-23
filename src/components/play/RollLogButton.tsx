@@ -13,6 +13,7 @@ import Checkbox from '../base/Checkbox';
 import FloatingActionButton from '../base/FloatingActionButton';
 import Icon from '../base/Icon';
 import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/characters';
 import type { TranslationDictionary } from '../../i18n/en';
 import { DIE_SIZES, localDice, type DieSize } from '../../lib/play/dice';
 import { addTrayDie, trayCounts } from '../../lib/play/diceTray';
@@ -21,6 +22,8 @@ import { useRollLog } from './useRollLog';
 import { formatMessage } from '../../lib/ui/format';
 import { showUndoToast } from '../../lib/ui/toast';
 import { rollDetail, useRoller } from './useRoller';
+import '../../styles/play.css';
+import '../../styles/campaign.css';
 
 interface RollLogButtonProps {
   userId: string;

@@ -13,6 +13,9 @@ import Dialog from '../base/Dialog';
 import Icon from '../base/Icon';
 import NumberStepper from '../base/NumberStepper';
 import type { Locale } from '../../i18n';
+import '../../i18n/parts/base';
+import '../../i18n/parts/encounters';
+import '../../i18n/parts/vocabulary';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { fetchCampaignRecords } from '../../lib/characters/client';
@@ -31,6 +34,7 @@ import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import CombatantAvatar from './CombatantAvatar';
 import type { CharacterPicture } from './useCharacterPortraits';
+import '../../styles/play.css';
 
 const BOOKING_TABLES = ['campaign_encounter_bookings'] as const;
 
@@ -291,7 +295,7 @@ interface PersonRowProps {
 
 function PersonRow({ dictionary, id, name, person, status, portraits, values, editing, busy, onEdit, onChange, onTake }: PersonRowProps) {
   const t = dictionary.encounters.manage;
-  const conditionNames = dictionary.contentWizard.vocabulary.conditions;
+  const conditionNames = dictionary.vocabulary.conditions;
   const result = person?.values?.result;
   const after = values ?? result?.after;
   const labels: Record<ResultField, string> = { hp: t.hp, temp: t.temp, conditions: t.conditions, deathSaves: t.deathSaves, exhaustion: t.exhaustion };
@@ -353,7 +357,7 @@ function PersonRow({ dictionary, id, name, person, status, portraits, values, ed
 
 function ValuesForm({ dictionary, values, hpMax, onChange }: { dictionary: TranslationDictionary; values: ResultValues; hpMax: number; onChange: (values: ResultValues) => void }) {
   const t = dictionary.encounters.manage;
-  const conditionNames = dictionary.contentWizard.vocabulary.conditions;
+  const conditionNames = dictionary.vocabulary.conditions;
   const number = (field: 'hp' | 'temp' | 'successes' | 'failures' | 'exhaustion', label: string, max: number) => (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <span className="text-xs font-semibold text-fg">{label}</span>

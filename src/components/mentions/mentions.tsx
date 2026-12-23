@@ -9,8 +9,13 @@ import DetailDrawer from '../base/DetailDrawer';
 import Icon, { type IconName } from '../base/Icon';
 import { useSheetHref } from '../character/SheetLink';
 import SearchField from '../base/SearchField';
-import EntryDetail from '../content/EntryDetail';
+import { later } from '../base/Later';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/campaign';
+import '../../i18n/parts/characters';
+import '../../i18n/parts/codex';
+import '../../i18n/parts/npcs';
+import '../../i18n/parts/world';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
@@ -27,6 +32,10 @@ import { Veil } from '../codex/WikiDocView';
 import { compareLabels } from '../../lib/ui/collate';
 import { fetchSrdNames } from '../../lib/srd/client';
 import { fetchNpcs, openNpcSection } from '../../lib/npcs/client';
+import '../../styles/writing.css';
+
+/** Only the details of SRD entries need it, and it brings the character sheet */
+const EntryDetail = later(() => import('../content/EntryDetail'), { spinner: true });
 
 export const MENTION_GROUPS = ['place', 'group', 'person', 'character', 'quest', 'monster', 'spell', 'item'] as const;
 export type MentionGroup = (typeof MENTION_GROUPS)[number];

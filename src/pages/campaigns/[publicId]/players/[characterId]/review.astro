@@ -10,7 +10,8 @@ import { contentPage } from '../../../../../lib/campaignContent/pages';
 import { loadCampaignCharacters } from '../../../../../lib/characters/server';
 import { isCharacterPublicId } from '../../../../../lib/characters/paths';
 import { parseCharacterRules } from '../../../../../lib/campaign/rules';
-import { loadWizardContent } from '../../../../../lib/srd/load';
+import { SOURCE_PARTS } from '../../../../../lib/srd/rulesFiles';
+import { pageRulesFiles } from '../../../../../lib/srd/rulesFilesServer';
 import { loadCatalogCampaigns } from '../../../../../lib/catalog/server';
 const { t } = Astro.locals;
 
@@ -20,9 +21,9 @@ const { campaign, locale, publicId } = page;
 const characterPublicId = Astro.params.characterId?.toLowerCase();
 if (!isCharacterPublicId(characterPublicId)) return new Response(null, { status: 404 });
 
-const [[record], sources, { data: rules }, catalogCampaigns] = await Promise.all([
+const [[record], rulesFiles, { data: rules }, catalogCampaigns] = await Promise.all([
   loadCampaignCharacters(page.supabase, campaign.id, { publicId: characterPublicId }),
-  loadWizardContent(page.supabase, locale),
+  pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS),
   page.supabase.from('campaigns').select('character_rules').eq('id', campaign.id).maybeSingle(),
   loadCatalogCampaigns(page.supabase, page.userId),
 ]);
@@ -37,7 +38,7 @@ if (!record) return new Response(null, { status: 404 });
     campaignId={campaign.id}
     campaignPublicId={publicId}
     playersHref={`/campaigns/${publicId}/players`}
-    sources={sources}
+    rulesFiles={rulesFiles}
     rules={parseCharacterRules(rules?.character_rules)}
     record={record}
     catalogCampaigns={catalogCampaigns.filter((entry) => entry.id !== campaign.id)}

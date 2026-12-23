@@ -6,6 +6,9 @@
  */
 import Button from '../../base/Button';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/encounters';
+import '../../../i18n/parts/vocabulary';
 import { localDice } from '../../../lib/play/dice';
 import { heal, setSpentUses, spentUses, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
 import type { TraitAction } from '../../../lib/rules/srd521/grantEffects';
@@ -13,6 +16,7 @@ import { formatMessage } from '../../../lib/ui/format';
 import { useSheetFight } from '../../play/SheetFight';
 import type { Roller } from '../../play/useRoller';
 import type { RulesLabels } from '../labels';
+import '../../../styles/play.css';
 
 interface TraitActionsProps {
   actions: readonly TraitAction[];
@@ -28,7 +32,7 @@ interface TraitActionsProps {
 export default function TraitActions({ actions, limits, state, dictionary, labels, roller, heading, onChange }: TraitActionsProps) {
   const t = dictionary.characters.sheet.traitActions;
   const fight = dictionary.encounters.attack;
-  const words = dictionary.contentWizard.vocabulary;
+  const words = dictionary.vocabulary;
   const running = useSheetFight();
   if (actions.length === 0) return null;
   const roll = (action: TraitAction, name: string, formula: string) => {

@@ -13,6 +13,7 @@ import type { EventLine, LineSymbol } from '../../../lib/encounters/describe';
 import type { Combatant } from '../../../lib/encounters/state';
 import type { CharacterPicture } from '../../encounters/useCharacterPortraits';
 import { formatMessage } from '../../../lib/ui/format';
+import '../../../styles/campaign.css';
 
 const NO_PORTRAITS: ReadonlyMap<string, CharacterPicture> = new Map();
 

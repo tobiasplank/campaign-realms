@@ -18,6 +18,8 @@ import { replaceMentions } from '../../lib/mentions';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/identity';
+import '../../i18n/parts/journal';
 import type { TranslationDictionary } from '../../i18n/en';
 
 interface LeftJournalsProps {

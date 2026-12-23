@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Button from '../base/Button';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/encounters';
 import { upNext, type Combatant, type EncounterState } from '../../lib/encounters/state';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';

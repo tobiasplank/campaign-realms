@@ -6,6 +6,8 @@
  * see cash and the trade journal and undo trades.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { withRules } from '../base/withRules';
+import { later } from '../base/Later';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
@@ -20,12 +22,17 @@ import { storeLootPrefill } from '../../lib/items/loot';
 import { useWorldGraph } from '../world/useWorldGraph';
 import { createRulesLabels } from '../character/labels';
 import { formatPurse } from '../campaign/currency/labels';
-import ShopEditor, { type ShopDraft } from './ShopEditor';
+import type { ShopDraft } from './ShopEditor';
 import ShopCart from './ShopCart';
 import ShopDecisions from './ShopDecisions';
 import AiTag from '../campaign/assistant/AiTag';
 import { keepAiMark } from '../../lib/campaignContent/aiMark';
 import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/codex';
+import '../../i18n/parts/identity';
+import '../../i18n/parts/items';
+import '../../i18n/parts/shops';
+import '../../i18n/parts/world';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
@@ -51,6 +58,9 @@ import { itemInfoOf, plunderShop, type ItemInfo } from '../../lib/shops/order';
 import type { RepairRecord, ShopCategory, ShopEvent } from '../../lib/shops/shop';
 import { deleteShop, fetchShopRecipients, loadShops, previewUndo, restockFromBase, saveShop, undoShopTrade, updateShop, type OpenShop, type ShopRecipients, type UndoPreview } from '../../lib/shops';
 import EmptyArt from '../base/EmptyArt';
+
+// Loaded when they are shown (fix plan S8)
+const ShopEditor = later(() => import('./ShopEditor'), { spinner: true });
 
 interface ShopsAppProps {
   lang: Locale;
@@ -99,7 +109,7 @@ export interface ShopContext {
 
 const LIVE_TABLES = ['campaign_content', 'campaign_party_members'] as const;
 
-export default function ShopsApp(props: ShopsAppProps) {
+function ShopsApp(props: ShopsAppProps) {
   const dictionary = getTranslations(props.lang);
   return (
     <IdentityGate userId={props.userId} labels={dictionary.identity}>
@@ -636,3 +646,5 @@ function ShopJournal(props: JournalProps) {
     </section>
   );
 }
+
+export default withRules(ShopsApp);

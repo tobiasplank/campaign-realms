@@ -18,6 +18,9 @@ import { formatMessage } from '../../../lib/ui/format';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { ChoiceSlot, ContentEntry } from '../../../lib/rules/srd521/types';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/characterWizard';
+import '../../../i18n/parts/characters';
 import type { RulesLabels } from '../labels';
 import { compareLabels } from '../../../lib/ui/collate';
 

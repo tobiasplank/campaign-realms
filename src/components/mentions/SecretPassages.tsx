@@ -11,8 +11,11 @@ import Checkbox from '../base/Checkbox';
 import DetailDrawer from '../base/DetailDrawer';
 import TextField from '../base/TextField';
 import AudiencePicker, { type AudienceOptions } from '../codex/AudiencePicker';
-import MentionTextEditor, { type EditorSecrets } from './MentionTextEditor';
+import MentionField from './MentionField';
+import type { EditorSecrets } from './MentionTextEditor';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/campaign';
+import '../../i18n/parts/codex';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
 import { formatMessage } from '../../lib/ui/format';
 import { FRAGMENT_LIMITS, revealPassage, veilToken, type VeilHints } from '../../lib/textFragments/fragment';
@@ -151,7 +154,7 @@ export function useSecretPassages(options: {
         <div className="space-y-4">
           <p className="text-2xs text-fg-muted">{options.intro ?? t.intro}</p>
           {error && <Alert tone="danger">{t.empty}</Alert>}
-          <MentionTextEditor label={t.text} value={editing.text} onChange={(text) => setEditing({ ...editing, text })} maxLength={FRAGMENT_LIMITS.text} compact />
+          <MentionField label={t.text} value={editing.text} onChange={(text) => setEditing({ ...editing, text })} maxLength={FRAGMENT_LIMITS.text} compact />
           <div className="space-y-1.5">
             <p className="text-xs font-medium text-fg-secondary">{t.audience}</p>
             <AudiencePicker value={editing.audience} onChange={(audience) => setEditing({ ...editing, audience })} options={options.audiences} t={options.dictionary.codex.audience} hint={options.audienceHint} />

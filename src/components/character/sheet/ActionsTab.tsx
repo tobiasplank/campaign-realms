@@ -11,6 +11,9 @@ import RulesText from '../../base/RulesText';
 import { formatMessage } from '../../../lib/ui/format';
 import { InfoMarker } from './InfoDot';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/vocabulary';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { setEquipped, spentUses, type CharacterPlayState, type PlayLimits, type PlayResource } from '../../../lib/play/state';
@@ -25,6 +28,8 @@ import TraitActions from './TraitActions';
 import { searchId, useSearchFilter, useSearchModule } from './searchContext';
 import { STANDARD_ACTIONS, type StandardAction } from '../../../lib/play/standardActions';
 import { compareLabels } from '../../../lib/ui/collate';
+import '../../../styles/play.css';
+import '../../../styles/sheet.css';
 
 interface ActionsTabProps {
   sheet: CharacterSheet;
@@ -95,7 +100,7 @@ export default function ActionsTab({ sheet, content, labels, dictionary, roller,
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {(sheet.traits?.extraDamage ?? []).map((damage, index) => {
               const name = labels.text(damage.name);
-              const type = dictionary.contentWizard.vocabulary.damageTypes[damage.damageType];
+              const type = dictionary.vocabulary.damageTypes[damage.damageType];
               return (
                 <li key={`${name}.${index}`} className="realm-tile flex flex-wrap items-center gap-3 p-3">
                   <div className="min-w-0 flex-1">

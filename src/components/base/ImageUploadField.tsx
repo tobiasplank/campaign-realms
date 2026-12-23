@@ -8,12 +8,12 @@
  * With `cropUses`, the visible part per use is chosen without changing the
  * file (phase F8); a new upload starts without crops.
  */
+import { later } from './Later';
 import { apiFetch } from '../../lib/api/request';
 import { useId, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import Icon from './Icon';
 import Button from './Button';
 import Alert from './Alert';
-import ImageCropEditor from './ImageCropEditor';
 import { cropStyle, type ImageCrops, type ImageUse } from '../../lib/images/crop';
 import {
   compressWithDualVariants,
@@ -23,6 +23,9 @@ import {
 import { formatBytes } from '../../lib/storage/quota';
 import type { TranslationDictionary } from '../../i18n/en';
 import { readAnswer } from '../../lib/api/client';
+
+// Loaded when they are shown (fix plan S8)
+const ImageCropEditor = later(() => import('./ImageCropEditor'), { spinner: true });
 
 export interface ImageUploadValue {
   url: string;

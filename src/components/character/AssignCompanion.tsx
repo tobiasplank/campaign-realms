@@ -8,6 +8,7 @@
 import { useState } from 'react';
 import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/characters';
 import type { Identity } from '../../lib/crypto/identity';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { fetchProposal, openProposalAsDm, saveProposal } from '../../lib/characters/proposals';

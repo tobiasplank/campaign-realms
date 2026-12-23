@@ -11,6 +11,8 @@ import Button from '../../base/Button';
 import DetailDrawer from '../../base/DetailDrawer';
 import Icon, { type IconName } from '../../base/Icon';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/characterWizard';
 import { focusTarget } from '../../../lib/ui/focusTarget';
 import { formatMessage } from '../../../lib/ui/format';
 import type { ChecklistState } from '../../../lib/characters/wizardChecklist';

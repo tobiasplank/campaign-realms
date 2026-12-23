@@ -8,10 +8,14 @@
 import Button from '../base/Button';
 import Icon from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/characters';
+import '../../i18n/parts/encounters';
 import { naturalOf } from '../../lib/encounters/events';
 import type { AttackRecord } from '../../lib/encounters/state';
 import { formatMessage } from '../../lib/ui/format';
 import { resultText } from './resultText';
+import '../../styles/fight.css';
+import '../../styles/campaign.css';
 
 interface ActionResultProps {
   record: AttackRecord;

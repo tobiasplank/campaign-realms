@@ -7,6 +7,7 @@
 import Button from '../base/Button';
 import Tag from '../base/Tag';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/encounters';
 import { formatMessage } from '../../lib/ui/format';
 import { LEGENDARY_ACTIONS, LEGENDARY_RESISTANCE } from '../../lib/encounters/events';
 import type { Combatant, TrackedResource } from '../../lib/encounters/state';

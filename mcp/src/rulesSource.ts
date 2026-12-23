@@ -13,7 +13,7 @@ import type { OpenCampaign } from './session';
 
 let sourcesCache: ReturnType<typeof fetchWizardSources> | null = null;
 export const srdSources = (): ReturnType<typeof fetchWizardSources> =>
-  (sourcesCache ??= fetchWizardSources('all').catch((err: unknown) => {
+  (sourcesCache ??= fetchWizardSources().catch((err: unknown) => {
     sourcesCache = null;
     throw err;
   }));

@@ -11,7 +11,7 @@ import { type Locale } from '../../../i18n';
 import Alert from '../../base/Alert.astro';
 import Button from '../../base/Button.astro';
 import Icon from '../../base/Icon.astro';
-import SessionStartDialog from './SessionStartDialog';
+import SessionStart from './SessionStart';
 import { SESSION_EXTEND_STEPS } from '../../../lib/campaign/sessionTimer';
 const { t } = Astro.locals;
 
@@ -88,7 +88,7 @@ const plannedText = running && plannedEndAt ? t('campaignSessions.plannedEnd', {
     </div>
   )}
   {canControl && <Alert id="session-control-alert" hidden />}
-  {canControl && <SessionStartDialog client:load campaignId={campaignId} lang={locale} userId={Astro.locals.user?.id} fightHref={fightHref} />}
+  {canControl && <SessionStart client:load campaignId={campaignId} lang={locale} userId={Astro.locals.user?.id} fightHref={fightHref} />}
 </div>
 
 <script>

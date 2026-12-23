@@ -7,7 +7,8 @@ import CharacterPage from '../../../components/character/CharacterPage';
 import { characterPage, loadApprovals, loadOwnCharacters } from '../../../lib/characters/server';
 import { CHARACTER_SECTIONS } from '../../../lib/crypto/characterSections';
 import { isCharacterPublicId } from '../../../lib/characters/paths';
-import { loadWizardContent } from '../../../lib/srd/load';
+import { SOURCE_PARTS } from '../../../lib/srd/rulesFiles';
+import { pageRulesFiles } from '../../../lib/srd/rulesFilesServer';
 import { parseCharacterRules } from '../../../lib/campaign/rules';
 import { toCampaignRole } from '../../../lib/campaign/roles';
 import { campaignUnitSystem } from '../../../lib/campaign/units';
@@ -26,8 +27,8 @@ const [record] = await loadOwnCharacters(page.supabase, page.userId, { sections:
 if (!record) return new Response(null, { status: 404 });
 
 const locale = Astro.locals.locale || resolveLocale(Astro);
-const [sources, campaignRow, approvals, ownRole] = await Promise.all([
-  loadWizardContent(page.supabase, locale),
+const [rulesFiles, campaignRow, approvals, ownRole] = await Promise.all([
+  pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS),
   record.campaignId
     ? page.supabase.from('campaigns').select('id, public_id, title, character_rules, module_settings').eq('id', record.campaignId).maybeSingle().then(({ data }) => data)
     : Promise.resolve(null),
@@ -53,5 +54,5 @@ const campaign =
 ---
 
 <WizardLayout title={`${t('dashboard.charactersHeading')} | ${t('nav.brand')}`} units={campaignUnitSystem(campaignRow?.module_settings)}>
-  <CharacterPage client:only="react" lang={locale} userId={page.userId} sources={sources} record={record} campaign={campaign} approvals={approvals.get(record.id) ?? []} />
+  <CharacterPage client:only="react" lang={locale} userId={page.userId} rulesFiles={rulesFiles} record={record} campaign={campaign} approvals={approvals.get(record.id) ?? []} />
 </WizardLayout>

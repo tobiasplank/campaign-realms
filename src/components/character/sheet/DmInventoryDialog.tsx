@@ -12,6 +12,9 @@ import NumberStepper from '../../base/NumberStepper';
 import SearchField from '../../base/SearchField';
 import TextField from '../../base/TextField';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/items';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { RulesLabels } from '../labels';
 import { coinKey, purseDelta, type CurrencyBook, type Purse } from '../../../lib/campaign/currency';
@@ -19,6 +22,7 @@ import { INVENTORY_LIMITS, type ItemChange } from '../../../lib/campaign/invento
 import { coinName, currencyName } from '../../campaign/currency/labels';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
+import '../../../styles/campaign.css';
 
 const MATCHES_SHOWN = 8;
 

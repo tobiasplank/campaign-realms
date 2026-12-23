@@ -11,6 +11,8 @@ import DetailDrawer from '../../base/DetailDrawer';
 import SpellPicker from '../wizard/SpellPicker';
 import type { RulesLabels } from '../labels';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/characters';
 import { resolveBuild } from '../../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import { copyCost, copySpell, spellbookClasses, type SpellbookClass } from '../../../lib/rules/srd521/spellbook';

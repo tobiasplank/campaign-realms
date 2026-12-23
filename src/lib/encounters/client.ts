@@ -5,6 +5,7 @@
  * already opened on this page are kept (openedFights.ts); a load asks for the
  * later ones only.
  */
+import { runningFightPath } from './titles';
 import { decryptCampaignMessage, encryptCampaignMessage } from '../crypto/campaignCrypto';
 import type { Identity } from '../crypto/identity';
 import { freeTurn } from '../crypto/turns';
@@ -111,7 +112,7 @@ export class EncounterError extends Error {
 /** What to tell the member: the server's text (paused, another fight runs, ...) or `fallback` */
 export const encounterErrorText = (err: unknown, fallback: string): string => (err instanceof EncounterError && err.shown ? err.shown : fallback);
 
-const url = (campaignId: string, query = '') => `/api/campaigns/${campaignId}/encounters${query}`;
+const url = (campaignId: string, query = '') => `${runningFightPath(campaignId)}${query}`;
 
 const request = <T>(campaignId: string, init: RequestInit | undefined, parser: Parser<T>, query = ''): Promise<T> =>
   fetchWire(url(campaignId, query), init, parser, (status, message) => new EncounterError(status, message ?? 'request failed', message ?? null), { requireSuccess: true });

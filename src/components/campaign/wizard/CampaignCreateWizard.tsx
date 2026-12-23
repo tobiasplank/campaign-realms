@@ -6,6 +6,7 @@
 import IdentityGate from '../../identity/IdentityGate';
 import CampaignWizard from './CampaignWizard';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/identity';
 
 interface CampaignCreateWizardProps {
   lang: Locale;

@@ -11,6 +11,8 @@ import Button from '../../base/Button';
 import Icon from '../../base/Icon';
 import Tag from '../../base/Tag';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/items';
+import '../../../i18n/parts/players';
 import type { Locale } from '../../../i18n';
 import type { Identity } from '../../../lib/crypto/identity';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';

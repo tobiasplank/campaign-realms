@@ -12,6 +12,8 @@ import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
 import Icon from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/characters';
+import '../../styles/sheet.css';
 
 export function CharacterHeader({
   portrait,

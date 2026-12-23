@@ -16,9 +16,13 @@ import ConfirmButton from '../../base/ConfirmButton';
 import DetailDrawer from '../../base/DetailDrawer';
 import Icon from '../../base/Icon';
 import SearchField from '../../base/SearchField';
+import RollButton from './RollButton';
 import TextField from '../../base/TextField';
 import StatBlock, { formatChallengeRating } from '../../content/StatBlock';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/vocabulary';
 import { loadMonsterIndex, loadStatBlock, type CreatureStatBlock, type MonsterIndexEntry } from '../../../lib/companions/creatures';
 import { activeConditions } from '../../../lib/play/conditions';
 import {
@@ -47,6 +51,8 @@ import { useRoller } from '../../play/useRoller';
 import { searchId, useSearchFilter } from './searchContext';
 import SearchAlias from './SearchAlias';
 import EmptyArt from '../../base/EmptyArt';
+import '../../../styles/play.css';
+import '../../../styles/sheet.css';
 
 const signed = (value: number) => (value >= 0 ? `+${value}` : `-${Math.abs(value)}`);
 /** Most creatures listed in the picker at once */
@@ -233,7 +239,7 @@ export function CompanionPicker({
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const creatureTypes = dictionary.contentWizard.vocabulary.creatureTypes as Record<string, string>;
+  const creatureTypes = dictionary.vocabulary.creatureTypes as Record<string, string>;
 
   useEffect(() => {
     let active = true;
@@ -638,36 +644,4 @@ function CompanionCard({
       )}
     </article>
   );
-}
-
-/** A value that rolls when the character is playable, plain text otherwise */
-export function RollButton({
-  enabled,
-  label,
-  rollLabel,
-  onRoll,
-  muted = false,
-  children,
-}: {
-  enabled: boolean;
-  label: string;
-  rollLabel: string;
-  onRoll: () => void;
-  muted?: boolean;
-  children: ReactNode;
-}) {
-  const className = `font-mono text-sm font-semibold px-1.5 rounded ${muted ? 'text-fg-secondary' : 'text-fg'}`;
-  if (!enabled) return <span className={className} title={label}>{children}</span>;
-  return (
-    <button type="button" className={`realm-rollable ${className}`} title={label} aria-label={formatMessage(rollLabel, { label })} onClick={onRoll}>
-      {children}
-    </button>
-  );
-}
-
-/** Names of a companion and its creature in every language, for the sheet search */
-export function companionSearchNames(companion: Companion, index: readonly MonsterIndexEntry[] | null): string[] {
-  const slug = creatureSlug(companion.creature);
-  const entry = index?.find((candidate) => candidate.slug === slug);
-  return [companion.name, ...(entry ? Object.values(entry.name) : [])];
 }

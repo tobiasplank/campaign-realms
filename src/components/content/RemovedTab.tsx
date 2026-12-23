@@ -8,6 +8,7 @@ import Tag from '../base/Tag';
 import type { ContentWorkspace } from './workspace';
 import { localize } from '../../lib/srd/content';
 import { restoreSrdEntries, srdKey, type SrdIndexEntry } from '../../lib/campaignContent/resolve';
+import '../../i18n/parts/library';
 
 interface RemovedTabProps {
   workspace: ContentWorkspace;

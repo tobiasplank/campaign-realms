@@ -6,6 +6,7 @@
 import FullPicture from './FullPicture';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { DialogSlide } from '../../lib/releases/notes';
+import '../../styles/releases.css';
 
 interface Props {
   slide: DialogSlide & { details?: string };

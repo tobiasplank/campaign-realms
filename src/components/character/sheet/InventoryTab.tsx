@@ -22,12 +22,17 @@ import Icon from '../../base/Icon';
 import RulesText from '../../base/RulesText';
 import SearchField from '../../base/SearchField';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/assistant';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/items';
+import '../../../i18n/parts/vocabulary';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
 import { ATTUNEMENT_MAX, nextDose } from '../../../lib/play/state';
 import type { ToggleCondition } from '../../../lib/play/conditions';
-import { averageOfDice } from '../../../lib/campaignContent/drafts';
+import { averageOfDice } from '../../../lib/rules/srd521/monsters';
 import { applyInventoryChanges, copperToCoins, type HeldItem, type TransferLine } from '../../../lib/campaign/inventory';
 import { useItemCareContext } from '../useItemCare';
 import RepairDrawer from './RepairDrawer';
@@ -61,6 +66,8 @@ import TradeDialog, { TradeList } from '../trades/TradeDialog';
 import DmInventoryDialog from './DmInventoryDialog';
 import { formatMeasure } from '../../../lib/ui/units';
 import { StatCapsule } from '../../play/Vitals';
+import '../../../styles/play.css';
+import '../../../styles/sheet.css';
 
 interface InventoryTabProps {
   sheet: CharacterSheet;
@@ -954,7 +961,7 @@ function ConsumablesDialog({
                     {healing && <span className="block text-2xs text-fg-muted">{formatMessage(e.heals, { dice: healing })}</span>}
                     {curesOf(itemOf(entry.ref)).length > 0 && (
                       <span className="block text-2xs text-fg-muted">
-                        {formatMessage(e.cures, { conditions: new Intl.ListFormat(lang, { type: 'conjunction' }).format(curesOf(itemOf(entry.ref)).map((condition) => dictionary.contentWizard.vocabulary.conditions[condition])) })}
+                        {formatMessage(e.cures, { conditions: new Intl.ListFormat(lang, { type: 'conjunction' }).format(curesOf(itemOf(entry.ref)).map((condition) => dictionary.vocabulary.conditions[condition])) })}
                       </span>
                     )}
                     {doses?.[entry.ref] !== undefined && <span className="block text-2xs text-fg-muted">{formatMessage(e.dosesOpen, { count: doses[entry.ref] })}</span>}

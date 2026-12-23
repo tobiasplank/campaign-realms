@@ -4,6 +4,8 @@
  * key, languages show their name.
  */
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/content';
+import '../../i18n/parts/library';
 import type { FieldPath } from '../../lib/campaignContent/diff';
 
 export function fieldLabel(path: FieldPath, dictionary: TranslationDictionary): string {

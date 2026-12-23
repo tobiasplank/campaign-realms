@@ -11,6 +11,7 @@ import Button from '../../base/Button';
 import ConfirmButton from '../../base/ConfirmButton';
 import Dialog from '../../base/Dialog';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/crowns';
 import { endCrownRequest, formatDeadline, passCrown, type OwnerCrownRequest } from '../../../lib/campaign/crowns';
 import { formatMessage } from '../../../lib/ui/format';
 import { shownMessage } from '../../../lib/ui/serverMessage';

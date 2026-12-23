@@ -11,8 +11,11 @@
 import { useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import Icon, { type IconName } from '../../base/Icon';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/characters';
 import { formatMessage } from '../../../lib/ui/format';
 import { formatMeasure, formatUnits } from '../../../lib/ui/units';
+import '../../../styles/play.css';
+import '../../../styles/sheet.css';
 
 interface NeedsBarsProps {
   food: number;

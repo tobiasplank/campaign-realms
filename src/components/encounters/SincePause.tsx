@@ -9,6 +9,8 @@ import { useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/encounters';
+import '../../i18n/parts/vocabulary';
 import type { Locale } from '../../i18n';
 import { groupChanges, hasLeft, sincePause } from '../../lib/encounters/pause';
 import { lastPause, type Authority, type EncounterState } from '../../lib/encounters/state';
@@ -37,7 +39,7 @@ interface SincePauseProps {
 
 export default function SincePause({ encounterId, state, authority, busy, lang, dictionary, onRemove }: SincePauseProps) {
   const t = dictionary.encounters.pause.summary;
-  const names = dictionary.contentWizard.vocabulary.conditions;
+  const names = dictionary.vocabulary.conditions;
   const [seen, setSeen] = useState(() => seenPause(encounterId));
   const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
   const pause = state.pauses.at(-1);

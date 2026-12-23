@@ -17,8 +17,11 @@ import ConditionsBar from '../../play/ConditionsBar';
 import { AmountField, HitPointPill, RollModeSwitch, TempHitPointPill, Uses } from '../../play/PlayPanel';
 import { usePlayState, type PlayStateWriter } from '../../play/usePlayState';
 import { useRoller } from '../../play/useRoller';
-import { RollButton } from '../../character/sheet/CompanionsTab';
+import RollButton from '../../character/sheet/RollButton';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/npcs';
 import type { SectionHandle } from '../../../lib/characters/client';
 import { activeConditions } from '../../../lib/play/conditions';
 import {
@@ -53,6 +56,7 @@ import { localize } from '../../../lib/srd/content';
 import { ABILITIES, MONSTER_SECTIONS } from '../../../lib/srd/schema';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
+import '../../../styles/play.css';
 
 /** An entry name without its usage note: "Fire Breath (Recharge 5–6)" becomes "Fire Breath" */
 const plainName = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, '');

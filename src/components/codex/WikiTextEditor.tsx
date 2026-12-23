@@ -28,6 +28,7 @@ import { cleanVeilHint, parseWikiDoc, safeHref, VEIL_HINT_MAX, veilVariant, type
 import type { WikiItem } from '../../lib/wiki/graph';
 import { tableExtensions } from '../../lib/wiki/tableEditing';
 import AudiencePicker, { type AudienceOptions } from './AudiencePicker';
+import '../../styles/writing.css';
 
 type Labels = TranslationDictionary['codex']['toolbar'];
 type CodexLabels = TranslationDictionary['codex'];

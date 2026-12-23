@@ -17,6 +17,8 @@ import TextField from '../base/TextField';
 import { NoteCard } from '../releases/NoteCard';
 import NoteView from '../releases/NoteView';
 import { getTranslations, translate, type Locale } from '../../i18n';
+import '../../i18n/parts/base';
+import '../../i18n/parts/versions';
 import { fetchWire } from '../../lib/api/client';
 import { apiFetch } from '../../lib/api/request';
 import { arr, bool, int, looseObject, narrowed, nullable, obj, str, type Parser } from '../../lib/api/wire';

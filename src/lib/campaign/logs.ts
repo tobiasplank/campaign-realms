@@ -14,14 +14,14 @@ import type { Identity } from '../crypto/identity';
 import { multiclassesOf } from '../rules/srd521/multiclass';
 import type { CharacterBuild } from '../rules/srd521/types';
 import { ensureCampaignKeys } from './keys';
+import { LOG_SEVERITIES, isLogSeverity, type LogSeverity } from './logSeverity';
 import { isObject, UUID } from '../validate';
 import { fetchWire } from '../api/client';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../ui/format';
 import { arr, bool, int, looseObject, nullable, obj, oneOf, record, str, type Parser } from '../api/wire';
 
-export const LOG_SEVERITIES = ['error', 'warning', 'info'] as const;
-export type LogSeverity = (typeof LOG_SEVERITIES)[number];
+export { LOG_SEVERITIES, isLogSeverity, type LogSeverity };
 
 export const LOG_CATEGORIES = ['character', 'approval', 'proposal', 'advancement', 'membership', 'party', 'inventory', 'npc', 'wiki', 'encounter', 'journal', 'item', 'quest', 'shop'] as const;
 export type LogCategory = (typeof LOG_CATEGORIES)[number];
@@ -129,7 +129,6 @@ export const LOG_PAGE_SIZE = 50;
 export const LOG_MAX_OFFSET = 20_000;
 
 const includes = <T extends string>(list: readonly T[], value: unknown): value is T => list.includes(value as T);
-export const isLogSeverity = (value: unknown): value is LogSeverity => includes(LOG_SEVERITIES, value);
 export const isLogCategory = (value: unknown): value is LogCategory => includes(LOG_CATEGORIES, value);
 export const isLogEvent = (value: unknown): value is LogEvent => includes(LOG_EVENTS, value);
 export const isLogNotifyLevel = (value: unknown): value is LogNotifyLevel => includes(LOG_NOTIFY_LEVELS, value);

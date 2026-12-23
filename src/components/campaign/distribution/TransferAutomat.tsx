@@ -7,6 +7,7 @@
  * Mounted on every campaign page of DM roles; renders nothing (`useDmAutomat`).
  */
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/players';
 import { processTransferChecks } from '../../../lib/campaign/transferChecks';
 import { processXpGifts } from '../../../lib/campaign/xpGifts';
 import { uuidV7 } from '../../../lib/crypto/campaignContent';

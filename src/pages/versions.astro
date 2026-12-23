@@ -22,6 +22,7 @@ import { builtReleases, ownVersion } from '../lib/versions/current';
 import { versionLabel } from '../lib/versions/display';
 import { parseVersionHistory } from '../lib/versions/history';
 import { formatVersion } from '../lib/versions/version';
+import '../styles/releases.css';
 const { t, locale, user, supabase } = Astro.locals;
 if (!user) return Astro.redirect('/login?redirect=' + encodeURIComponent(Astro.url.pathname));
 

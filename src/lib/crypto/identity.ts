@@ -21,7 +21,6 @@ import {
   unlockVaultWithPassword,
   unlockVaultWithRecoverySeed,
 } from './vault';
-import { generateRecoveryMnemonic } from './recoverySeed';
 import { parseVaultResponse, PASSWORD_VAULT, RECOVERY_VAULT, type VaultRow } from './vaultWire';
 import type { HybridPrivateKeys, HybridPublicKeys, SigningPrivateKeys, SigningPublicKeys } from './types';
 
@@ -239,6 +238,7 @@ export async function recoverIdentityWithSeed(
  * shown once and never leave the browser.
  */
 export async function renewRecoverySeed(identity: Identity): Promise<string> {
+  const { generateRecoveryMnemonic } = await import('./recoverySeed');
   const mnemonic = generateRecoveryMnemonic(128);
   const recoveryVault = await reencryptRecoveryVault(mnemonic, identity.privateKeys);
   await postVault({ vaults: [{ vaultType: RECOVERY_VAULT, ...recoveryVault }] });

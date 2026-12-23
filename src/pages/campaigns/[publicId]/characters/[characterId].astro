@@ -13,7 +13,8 @@ import { campaignRoleOf, toCampaignRole } from '../../../../lib/campaign/roles';
 import { toCampaign } from '../../../../lib/campaign/campaign';
 import { parseCharacterRules } from '../../../../lib/campaign/rules';
 import { isCampaignDm } from '../../../../lib/rbac';
-import { loadWizardContent } from '../../../../lib/srd/load';
+import { SOURCE_PARTS } from '../../../../lib/srd/rulesFiles';
+import { pageRulesFiles } from '../../../../lib/srd/rulesFilesServer';
 import { resolveLocale } from '../../../../i18n';
 const { t } = Astro.locals;
 
@@ -43,7 +44,7 @@ if (!record) return new Response(null, { status: 404 });
 const ownerIsDm = isCampaignDm(toCampaignRole(members?.find((member) => member.user_id === record.owner.id)?.role));
 
 const locale = Astro.locals.locale || resolveLocale(Astro);
-const sources = await loadWizardContent(page.supabase, locale);
+const rulesFiles = await pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS);
 ---
 
 <CampaignAreaLayout campaign={toCampaign(campaign)} userRole={ownRole} locale={locale} title={`${t('characters.review.heading')}`} width="wide">
@@ -51,7 +52,7 @@ const sources = await loadWizardContent(page.supabase, locale);
     client:only="react"
     lang={locale}
     userId={page.userId}
-    sources={sources}
+    rulesFiles={rulesFiles}
     record={record}
     campaignPublicId={campaignPublicId}
     isDm={isCampaignDm(ownRole)}

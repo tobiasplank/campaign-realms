@@ -12,12 +12,14 @@
  * languages of the app (searchIndex.ts), hides entries and modules without
  * a hit, counts hits per tab and switches to the first tab with hits.
  */
+import { later } from '../../base/Later';
 import { SheetSrdNotice } from '../../content/SrdNotice';
 import { itemSpellGrants } from '../../../lib/play/spellbook';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import SearchField from '../../base/SearchField';
 import Tabs, { panelId, tabPanelProps, type TabItem } from '../../base/Tabs';
 import { useAllTranslations } from '../../../i18n/useAllTranslations';
+import '../../../i18n/parts/characters';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterStorySection } from '../../../lib/rules/srd521/parse';
@@ -29,20 +31,23 @@ import { formatMessage } from '../../../lib/ui/format';
 import type { Roller } from '../../play/useRoller';
 import { createRulesLabels, type RulesLabels } from '../labels';
 import AbilitiesTab from './AbilitiesTab';
-import ActionsTab from './ActionsTab';
-import FeaturesTab from './FeaturesTab';
-import InventoryTab from './InventoryTab';
 import type { InventoryLedgerView } from '../useInventoryLedger';
-import PersonaTab from './PersonaTab';
 import { SheetSearchContext } from './searchContext';
-import CompanionsTab, { companionSearchNames, type CompanionEdit } from './CompanionsTab';
-import { useMonsterIndex } from './useCreatureNames';
+import type { CompanionEdit } from './CompanionsTab';
+import { companionSearchNames, useMonsterIndex } from './useCreatureNames';
 import type { Companion } from '../../../lib/rules/srd521/companions';
 import { summonSpellOf, type SummonSpell } from '../../../lib/play/summons';
 import { hasSpells, sheetSpellRefs } from '../../../lib/rules/srd521/featureSpells';
 import { buildSheetIndex } from './searchIndex';
-import SpellbookTab from './SpellbookTab';
 import type { SpellbookEdit } from './CopySpell';
+
+// Loaded when they are shown (fix plan S8)
+const ActionsTab = later(() => import('./ActionsTab'), { start: 'seen', spinner: true, ahead: true, className: 'mt-5' });
+const SpellbookTab = later(() => import('./SpellbookTab'), { start: 'seen', spinner: true, ahead: true, className: 'mt-5' });
+const InventoryTab = later(() => import('./InventoryTab'), { start: 'seen', spinner: true, ahead: true, className: 'mt-5' });
+const FeaturesTab = later(() => import('./FeaturesTab'), { start: 'seen', spinner: true, ahead: true, className: 'mt-5' });
+const PersonaTab = later(() => import('./PersonaTab'), { start: 'seen', spinner: true, ahead: true, className: 'mt-5' });
+const CompanionsTab = later(() => import('./CompanionsTab'), { start: 'seen', spinner: true, ahead: true, className: 'mt-5' });
 
 export const SHEET_TABS = ['abilities', 'actions', 'spells', 'inventory', 'features', 'persona', 'companions'] as const;
 export type SheetTab = (typeof SHEET_TABS)[number];

@@ -15,12 +15,16 @@ import { formatMessage } from '../../../lib/ui/format';
 import { InfoMarker } from './InfoDot';
 import { PLAY_NOTES_MAX } from '../../../lib/play/state';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/characterWizard';
+import '../../../i18n/parts/characters';
 import { STORY_FIELDS, type CharacterStorySection } from '../../../lib/rules/srd521/parse';
 import type { CharacterBuild } from '../../../lib/rules/srd521/types';
 import type { RulesLabels } from '../labels';
 import SearchAlias from './SearchAlias';
 import { profileFacts } from './profileFacts';
 import { searchId, useSearchFilter, useSearchModule } from './searchContext';
+import '../../../styles/play.css';
 
 interface PersonaTabProps {
   build: CharacterBuild | null;

@@ -8,9 +8,11 @@
  */
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/characters';
 import { sheetHrefs } from '../../lib/characters/paths';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import { formatMessage } from '../../lib/ui/format';
+import '../../styles/play.css';
 
 interface SheetTargets {
   hrefs: ReadonlyMap<string, string>;

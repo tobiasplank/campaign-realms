@@ -7,11 +7,17 @@
  * decrypted in the browser.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { withRules } from '../base/withRules';
+import { later } from '../base/Later';
 import Alert from '../base/Alert';
 import Icon from '../base/Icon';
 import { SheetLinkProvider } from '../character/SheetLink';
 import IdentityGate from '../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/base';
+import '../../i18n/parts/characters';
+import '../../i18n/parts/encounters';
+import '../../i18n/parts/identity';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignCharacterRecord, CharacterRecord } from '../../lib/characters/wire';
@@ -64,21 +70,17 @@ import { useRunningFight } from '../../lib/encounters/useRunningFight';
 import { storeLootPrefill } from '../../lib/items/loot';
 import { fetchCampaignContent, openCampaignContent } from '../../lib/campaignContent/client';
 import { usePartyData } from '../campaign/workspace/CampaignParties';
-import EncounterWizard, { type Surprise } from './EncounterWizard';
+import type { Surprise } from './EncounterWizard';
 import EncounterList from './EncounterList';
-import ParticipantDetails from './ParticipantDetails';
 import { useWorldGraph } from '../world/useWorldGraph';
 import { useLootContext } from './useLootContext';
 import { deleteWikiImage } from '../../lib/wiki/images';
 import { parseWorldRef } from '../../lib/world';
 import { COMBATANTS_MAX, initChunks, joinChunks, PLACE_MAX, statsChunks, type EncounterResult } from '../../lib/encounters/events';
 import { clip } from '../../lib/validate';
-import EncounterRun from './EncounterRun';
 import EncounterSummary, { addEndMark, useEndMarks } from './EncounterSummary';
-import ParticipantPicker from './ParticipantPicker';
 import { useNpcBooking } from './useNpcBooking';
 import { useCharacterSheets } from './useCharacterSheets';
-import FightHistory from './FightHistory';
 import RecentFights from './RecentFights';
 import PausedFights from './PausedFights';
 import RunningFight from './RunningFight';
@@ -86,6 +88,13 @@ import { usePreparedFacts } from './usePreparedFacts';
 import { useEncounterNotes, useSpentNotes } from './useEncounterNotes';
 import { usePausedFights, type OpenPausedFight } from './usePausedFights';
 import { useFightHistory, useReportWriter, type FightHistory as PastFights } from './useFightReports';
+
+// Loaded when they are shown (fix plan S8)
+const EncounterRun = later(() => import('./EncounterRun'), { spinner: true });
+const EncounterWizard = later(() => import('./EncounterWizard'), { spinner: true });
+const FightHistory = later(() => import('./FightHistory'), { spinner: true });
+const ParticipantPicker = later(() => import('./ParticipantPicker'), { spinner: true });
+const ParticipantDetails = later(() => import('./ParticipantDetails'), { spinner: true });
 
 interface EncountersAppProps {
   lang: Locale;
@@ -996,8 +1005,12 @@ function HistoryEncounters({ identity, dictionary, ...props }: EncountersAppProp
   return <FightHistory dictionary={dictionary} lang={props.lang} campaignId={props.campaignId} keys={keys} identity={identity} sources={props.sources} isDm={props.isDm} onChanged={reload} history={history} failed={failed || keysFailed} portraits={portraits} listHref={listHref(props.campaignBase)} />;
 }
 
-export default function EncountersApp(props: EncountersAppProps) {
+function EncountersApp(props: EncountersAppProps) {
   const dictionary = getTranslations(props.lang);
+  // The fight page opens the fight in any case: its file comes while the keys and events load
+  useEffect(() => {
+    if (props.view === 'fight') EncounterRun.preload();
+  }, [props.view]);
   return (
     <IdentityGate userId={props.userId} labels={dictionary.identity}>
       {(identity) => (
@@ -1014,3 +1027,5 @@ export default function EncountersApp(props: EncountersAppProps) {
     </IdentityGate>
   );
 }
+
+export default withRules(EncountersApp);
