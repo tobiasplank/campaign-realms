@@ -15,8 +15,9 @@ import { openOwnSection } from '../characters/client';
 import { openGrantedSection } from '../characters/sharing';
 import type { CampaignCharacterRecord, CharacterRecord } from '../characters/wire';
 import type { Identity } from '../crypto/identity';
+import { freeTurn } from '../crypto/turns';
 import { createRulesContent, type ContentSource } from '../rules/srd521/content';
-import { countingChanges, fetchInventory, openInventory, type OpenedEntry } from '../campaign/inventoryStore';
+import { countingChanges, fetchInventory, InventoryError, openInventory, type InventoryReader, type OpenedEntry } from '../campaign/inventoryStore';
 import { loadCurrencyBook } from '../campaign/currencyStore';
 import { defaultCurrencyBook } from '../campaign/currency';
 import { loadConditionSettings } from '../items/conditionStore';
@@ -38,6 +39,8 @@ export interface InitiativeInput {
   own: readonly CharacterRecord[];
   /** Characters of the campaign as DM roles see them; empty for players */
   shared: readonly CampaignCharacterRecord[];
+  /** 'own': characters of others are derived without their ledger, for values it can't change (level, class) */
+  ledgers?: 'all' | 'own';
   /** Told when sheets are derived without a part that failed to load (the assistant says so) */
   onGap?: (gap: SheetGap) => void;
 }
@@ -76,6 +79,7 @@ export async function loadCharacterSheets(input: InitiativeInput): Promise<Map<s
   const result = new Map<string, DerivedSheet>();
   if (builds.size === 0) return result;
 
+  const own = input.own.map((record) => record.id);
   // Without campaign content the SRD alone counts, as on the character page
   const [campaign, ledgers] = await Promise.all([
     Promise.all([loadCampaignLibrary(input.campaignId, input.keys, input.identity), fetchMemberships(input.campaignId)]).catch((err: unknown) => {
@@ -83,13 +87,14 @@ export async function loadCharacterSheets(input: InitiativeInput): Promise<Map<s
       input.onGap?.('content');
       return null;
     }),
-    loadLedgers(input, [...builds.keys()]).catch((err: unknown) => {
+    loadLedgers(input, input.ledgers === 'own' ? own.filter((id) => builds.has(id)) : [...builds.keys()]).catch((err: unknown) => {
       console.error('[encounters] Reading the inventory failed:', err);
       input.onGap?.('inventory');
       return null;
     }),
   ]);
   for (const [characterId, build] of builds) {
+    await freeTurn();
     try {
       let content: RulesContent;
       if (campaign) {
@@ -108,13 +113,34 @@ export async function loadCharacterSheets(input: InitiativeInput): Promise<Map<s
   return result;
 }
 
+/** Ledgers loaded at the same time; more would hold up the page's other requests on a phone */
+const LEDGER_LANES = 2;
+
 /** The ledger of each character the reader may read: own ones as owner, the others as DM role */
-async function loadLedgers(input: InitiativeInput, characterIds: readonly string[]): Promise<(characterId: string) => CarriedSource> {
+async function loadLedgers(input: InitiativeInput, characterIds: readonly string[]): Promise<(characterId: string) => CarriedSource | undefined> {
   const ownIds = new Set(input.own.map((record) => record.id));
   const own = characterIds.filter((id) => ownIds.has(id));
   const shared = characterIds.filter((id) => !ownIds.has(id));
-  const open = async (ids: readonly string[], dm: boolean): Promise<OpenedEntry[]> =>
-    ids.length === 0 ? [] : (await openInventory(input.campaignId, await fetchInventory(input.campaignId, ids), dm ? { kind: 'dm', keys: input.keys } : { kind: 'owner', identity: input.identity })).entries;
+  // One answer per character: a long ledger is read in pieces, so the page can answer in between
+  const open = async (ids: readonly string[], dm: boolean): Promise<OpenedEntry[]> => {
+    const reader: InventoryReader = dm ? { kind: 'dm', keys: input.keys } : { kind: 'owner', identity: input.identity };
+    const waiting = [...ids];
+    const opening: ReturnType<typeof openInventory>[] = [];
+    const lane = async () => {
+      for (let id = waiting.shift(); id !== undefined; id = waiting.shift()) {
+        const response = await fetchInventory(input.campaignId, [id]).catch((err: unknown) => {
+          // A character that left meanwhile must not cost the others their ledger
+          if (err instanceof InventoryError && err.status === 404) return null;
+          throw err;
+        });
+        // The next one loads while this one is opened
+        if (response) opening.push(openInventory(input.campaignId, response, reader));
+      }
+    };
+    await Promise.all(Array.from({ length: LEDGER_LANES }, lane));
+    // Both sides of a trade have to be known before anything counts
+    return (await Promise.all(opening)).flatMap((opened) => opened.entries);
+  };
   const [ownEntries, sharedEntries, book, conditions] = await Promise.all([
     open(own, false),
     open(shared, true),
@@ -125,5 +151,6 @@ async function loadLedgers(input: InitiativeInput, characterIds: readonly string
       .then((loaded) => loaded.settings)
       .catch(() => defaultConditionSettings()),
   ]);
-  return (characterId) => ({ changes: countingChanges(ownIds.has(characterId) ? ownEntries : sharedEntries, characterId, book, conditions), book, conditions });
+  const read = new Set(characterIds);
+  return (characterId) => !read.has(characterId) ? undefined : ({ changes: countingChanges(ownIds.has(characterId) ? ownEntries : sharedEntries, characterId, book, conditions), book, conditions });
 }

@@ -53,7 +53,8 @@ import { hasLeft, settledBeforePause } from '../../lib/encounters/pause';
 import { bookedThrough } from '../../lib/encounters/pcSync';
 import { UpNextSignalToggle, useUpNext } from './UpNext';
 import PcChanges from './PcChanges';
-import { decidedResult, deriveState, lastPause, nextTurn, pursuitExhaustion, type AttackRecord, type Combatant, type EncounterState } from '../../lib/encounters/state';
+import { stateOf } from '../../lib/encounters/openedFights';
+import { decidedResult, lastPause, nextTurn, pursuitExhaustion, type AttackRecord, type Combatant, type EncounterState } from '../../lib/encounters/state';
 import Alert from '../base/Alert';
 import DetailDrawer from '../base/DetailDrawer';
 import ProgressBar from '../base/ProgressBar';
@@ -136,7 +137,7 @@ function storedMod(characterId: string): number {
 export default function EncounterRun({ dictionary, lang, campaignId, userId, isDm, keys, initiativeMods, pcAttacks, pcArmor, pcSpeed, pcSheets, reactionSeconds, hiddenRolls, onHiddenRolls, pcSaves, pcSpells, pcFeatures, pcChase, ownPlay, blockedPlay, portraits, pictureFor, title, loaded, onChanged, addPanel, onLoot, countXp }: EncounterRunProps) {
   const t = dictionary.encounters.run;
   const sides = dictionary.encounters.sides;
-  const full = useMemo(() => deriveState(loaded.events, loaded.authority), [loaded]);
+  const full = useMemo(() => stateOf(loaded), [loaded]);
   /** Players see hidden opponents only as unknown, or with their creature type (G7, phase 8) */
   const state = useMemo(() => (isDm ? full : playerView(full, (type) => (type ? t.unknownKinds[type] : t.unknownCreature))), [full, isDm, t]);
   /** Attacks per Attack action of the characters whose sheets the reader holds (Extra Attack, G4) */

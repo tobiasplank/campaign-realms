@@ -1,0 +1,31 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "encounters",
+  "title": {
+    "en": "Fights and character sheets no longer freeze while they load",
+    "de": "Kämpfe und Charakterbögen frieren beim Laden nicht mehr ein"
+  },
+  "points": [
+    {
+      "en": "In a fight, a roll, a hit or the next turn appears about twice as fast for everyone at the table.",
+      "de": "Im Kampf erscheinen Würfe, Treffer und der nächste Zug bei allen am Tisch etwa doppelt so schnell."
+    },
+    {
+      "en": "In long campaigns, fights, the Encounters page and character sheets react while the inventory loads. Before, they could freeze for seconds.",
+      "de": "Kämpfe, die Seite „Encounters“ und Charakterbögen reagieren auch, während das Inventar lädt. Bisher standen sie oft sekundenlang still."
+    },
+    {
+      "en": "During a fight, open pages load only what is new. This saves mobile data when you play on your phone.",
+      "de": "Während eines Kampfes laden offene Seiten nur noch, was neu ist. Das spart Datenvolumen, wenn du am Handy spielst."
+    }
+  ],
+  "image": {
+    "en": "/releases/20261223-faster-fights/fight-en.webp",
+    "de": "/releases/20261223-faster-fights/fight-de.webp"
+  },
+  "alt": {
+    "en": "A running fight with the initiative order, the creature whose turn it is and the combat log",
+    "de": "Ein laufender Kampf mit der Initiative-Reihenfolge, der Kreatur am Zug und dem Aktionsprotokoll"
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "parts": { "encounters": "patch", "streams": "patch", "dashboard": "patch" },
+  "summary": "Follow a fight without delay: pages load only what is new since the last action instead of the whole fight",
+  "note": "20261223-faster-fights"
+}

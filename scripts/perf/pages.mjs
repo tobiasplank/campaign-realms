@@ -93,6 +93,8 @@ async function visit({ context, profile }, path, fresh, act) {
   const began = Date.now();
   cdp.on('Network.requestWillBeSent', ({ requestId, request, type }) => {
     if (request.url.startsWith('data:') || request.url.startsWith('blob:') || request.url.includes('/api/events') || request.url.includes('live')) return;
+    // The end of a worker's script is reported to the worker, not to the page
+    if (/\.worker[^/]*\.js/.test(request.url)) return;
     open.set(requestId, { url: request.url.replace(FRONT, ''), type, at: Date.now() - began });
     last = Date.now();
   });

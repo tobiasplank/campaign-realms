@@ -10,13 +10,13 @@ import { loadIdentityState, type Identity } from '../../../lib/crypto/identity';
 import { loadChat, type ChatEntry } from '../../../lib/campaign/chat';
 import { loadRolls, type StreamRoll } from '../../../lib/campaign/rollStream';
 import { describeEncounter, type EventLine } from '../../../lib/encounters/describe';
-import { loadRunningEncounter, type LoadedEncounter } from '../../../lib/encounters/client';
-import { deriveState, type Combatant } from '../../../lib/encounters/state';
+import { stateOf } from '../../../lib/encounters/openedFights';
+import type { Combatant } from '../../../lib/encounters/state';
+import { useRunningFight } from '../../../lib/encounters/useRunningFight';
 import { onIdentityUnlocked } from '../../../lib/realtime/events';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 
 const LIVE_TABLES = ['campaign_messages', 'campaign_keys'] as const;
-const LIVE_TABLES_ENCOUNTERS = ['campaign_messages', 'campaign_keys', 'campaign_encounters', 'campaign_encounter_events'] as const;
 
 export interface CampaignStreams {
   identity: Identity | null;
@@ -38,7 +38,8 @@ export function useCampaignStreams(campaignId: string, userId: string, encounter
   const [locked, setLocked] = useState(false);
   const [chat, setChat] = useState<ChatEntry[] | null>(null);
   const [rolls, setRolls] = useState<StreamRoll[] | null>(null);
-  const [encounter, setEncounter] = useState<LoadedEncounter | null>(null);
+  const fight = useRunningFight(campaignId, encounters ? identity : null);
+  const encounter = fight.loaded;
   const [failed, setFailed] = useState(false);
   const [run, setRun] = useState(0);
   const reload = useCallback(() => setRun((count) => count + 1), []);
@@ -54,24 +55,16 @@ export function useCampaignStreams(campaignId: string, userId: string, encounter
     return onIdentityUnlocked(checkIdentity);
   }, [checkIdentity]);
 
-  useRealtime(campaignId, encounters ? LIVE_TABLES_ENCOUNTERS : LIVE_TABLES, reload, { enabled: identity !== null, throttleMs: 300 });
+  useRealtime(campaignId, LIVE_TABLES, reload, { enabled: identity !== null, throttleMs: 300 });
 
   useEffect(() => {
     if (!identity) return;
     let active = true;
-    // A failing encounter request must not hide the chat
-    const running = encounters
-      ? loadRunningEncounter(campaignId, identity).catch((err: unknown) => {
-          console.error('[cockpit] Loading the encounter failed:', err);
-          return null;
-        })
-      : Promise.resolve(null);
-    Promise.all([loadChat(campaignId, identity), loadRolls(campaignId, identity), running])
-      .then(([loadedChat, loadedRolls, loadedEncounter]) => {
+    Promise.all([loadChat(campaignId, identity), loadRolls(campaignId, identity)])
+      .then(([loadedChat, loadedRolls]) => {
         if (!active) return;
         setChat(loadedChat);
         setRolls(loadedRolls);
-        setEncounter(loadedEncounter);
         setFailed(false);
       })
       .catch((err) => {
@@ -81,14 +74,17 @@ export function useCampaignStreams(campaignId: string, userId: string, encounter
     return () => {
       active = false;
     };
-  }, [campaignId, identity, run, encounters]);
+  }, [campaignId, identity, run]);
 
   const encounterLines = useMemo(
     () => (encounter?.encounter ? describeEncounter(encounter.events, encounter.authority, t.encounter, dictionary.encounters.run.health, dictionary.encounters.attack.outcomes, dictionary.contentWizard.vocabulary.conditions, dictionary.rules.abilities, dictionary.characters.sheet.actions, (type) => (type ? dictionary.encounters.run.unknownKinds[type] : dictionary.encounters.run.unknownCreature)) : []),
     [encounter, t.encounter, dictionary.encounters.run, dictionary.encounters.attack.outcomes, dictionary.contentWizard.vocabulary.conditions, dictionary.rules.abilities, dictionary.characters.sheet.actions],
   );
 
-  const encounterCombatants = useMemo(() => new Map(encounter?.encounter ? deriveState(encounter.events, encounter.authority).combatants.map((item) => [item.pid, item] as const) : []), [encounter]);
+  const encounterCombatants = useMemo(() => new Map(encounter?.encounter ? stateOf(encounter).combatants.map((item) => [item.pid, item] as const) : []), [encounter]);
 
-  return { identity, locked, chat, rolls, encounterLines, encounterCombatants, failed, reload };
+  // The fight's lines come with the first chat, so the list is drawn once; a failing fight must not hide the chat
+  const ready = !encounters || fight.loaded !== null || fight.failed;
+
+  return { identity, locked, chat: ready ? chat : null, rolls: ready ? rolls : null, encounterLines, encounterCombatants, failed, reload };
 }

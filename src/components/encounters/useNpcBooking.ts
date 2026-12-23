@@ -13,7 +13,8 @@ import type { Identity } from '../../lib/crypto/identity';
 import { loadPausedEncounters, openFights, type LoadedEncounter } from '../../lib/encounters/client';
 import { npcRulesContent } from '../../lib/encounters/npcCombat';
 import { bookNpcBuild, bookNpcStatBlock, npcChanges } from '../../lib/encounters/npcSync';
-import { deriveState, type EncounterState } from '../../lib/encounters/state';
+import { stateOf } from '../../lib/encounters/openedFights';
+import type { EncounterState } from '../../lib/encounters/state';
 import { fetchNpcs, openNpcSection, openNpcSectionWith, saveNpcSection } from '../../lib/npcs/client';
 import { parseNpcStatBlockPlay, parseNpcStatBlockSheet } from '../../lib/npcs/statBlock';
 import { creatureMaxHp } from '../../lib/play/companions';
@@ -76,7 +77,7 @@ export function useNpcBooking({ campaignId, identity, keys, loaded, sources, ena
     };
 
     const bookFight = async (encounterId: string, fight: LoadedEncounter) => {
-      const derived = deriveState(fight.events, fight.authority);
+      const derived = stateOf(fight);
       for (const [npcId, seq] of npcChanges(derived)) {
         const key = `${encounterId}:${npcId}`;
         if (seq <= (scheduled.current.get(key) ?? 0)) continue;

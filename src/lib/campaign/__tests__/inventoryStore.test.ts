@@ -9,6 +9,7 @@ import { deriveDmKeypair } from '../../crypto/campaignKeys';
 import { generateHybridKeypair, serializePublicKeys } from '../../crypto/hybridKem';
 import { sealInventoryChange, wrapInventoryKeyFor } from '../../crypto/inventory';
 import { generateSigningKeypair, serializeSigningPrivateKeys, serializeSigningPublicKeys } from '../../crypto/signing';
+import { dropAllShared } from '../../api/shared';
 import { isBrokenDmWrap, InventoryError, openInventory } from '../inventoryStore';
 import type { InventoryResponse, StoredInventoryEntry } from '../inventoryWire';
 
@@ -87,6 +88,33 @@ describe('openInventory as DM reader', () => {
     const result = await openInventory(CAMPAIGN, response, { kind: 'dm', keys });
     expect(result.unreadable).toBe(1);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('opens an entry once, and again when its content is another or the keys went', async () => {
+    const { stored, keys, author } = await setup();
+    const entry = await stored('01a25000-0000-7000-8000-00000000000a', 'good');
+    const response: InventoryResponse = { entries: [entry], authors: { [AUTHOR]: author }, owners: {}, members: {} };
+    const first = (await openInventory(CAMPAIGN, response, { kind: 'dm', keys })).entries[0];
+    // Status comes from the new answer, the change from the first opening
+    const second = (await openInventory(CAMPAIGN, { ...response, entries: [{ ...entry, status: 'pending' }] }, { kind: 'dm', keys })).entries[0];
+    expect(second.change).toBe(first.change);
+    expect(second.entry.status).toBe('pending');
+    // A known id doesn't vouch for other content, another holder or another author
+    const forged = await stored('01a25000-0000-7000-8000-00000000000a', 'bad-signature');
+    expect((await openInventory(CAMPAIGN, { ...response, entries: [forged] }, { kind: 'dm', keys })).unreadable).toBe(1);
+    expect((await openInventory(CAMPAIGN, { ...response, entries: [{ ...entry, characterId: ids[0] }] }, { kind: 'dm', keys })).unreadable).toBe(1);
+    expect((await openInventory(CAMPAIGN, { ...response, authors: { [AUTHOR]: serializeSigningPublicKeys(generateSigningKeypair()) } }, { kind: 'dm', keys })).unreadable).toBe(1);
+    dropAllShared();
+    expect((await openInventory(CAMPAIGN, response, { kind: 'dm', keys })).entries[0].change).not.toBe(first.change);
+  });
+
+  it('tries an entry again after it did not open', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ success: true, flagged: 1 }), { status: 200 })));
+    const { stored, keys, author } = await setup();
+    const entry = await stored('01a25000-0000-7000-8000-00000000000b', 'good');
+    const response: InventoryResponse = { entries: [{ ...entry, dmWrappedKey: 'AAAA' }], authors: { [AUTHOR]: author }, owners: {}, members: {} };
+    expect((await openInventory(CAMPAIGN, response, { kind: 'dm', keys })).unreadable).toBe(1);
+    expect((await openInventory(CAMPAIGN, { ...response, entries: [entry] }, { kind: 'dm', keys })).entries).toHaveLength(1);
   });
 
   it('tells broken wraps from other failures', () => {

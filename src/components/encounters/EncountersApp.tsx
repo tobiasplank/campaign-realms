@@ -16,7 +16,7 @@ import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignCharacterRecord, CharacterRecord } from '../../lib/characters/wire';
 import type { ContentSource } from '../../lib/rules/srd521/content';
-import { loadCharacterSheets, type DerivedSheet } from '../../lib/encounters/initiative';
+import type { DerivedSheet } from '../../lib/encounters/initiative';
 import { sheetSaves, sheetSpellActions, type SpellAction } from '../../lib/encounters/actions';
 import { sheetFeatureActions, type FeatureAction } from '../../lib/encounters/features';
 import { itemSpellGrants } from '../../lib/play/spellbook';
@@ -45,7 +45,7 @@ import {
   type OpenEncounter,
   type SourceOption,
 } from '../../lib/encounters/sources';
-import { appendEvents, EventCheckError, launchEncounter, loadRunningEncounter, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
+import { appendEvents, EventCheckError, launchEncounter, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { buildLaunch, rewardPlan } from '../../lib/encounters/launch';
 import { computeReward, factsKey, opponentGroups, opponentsXp, rewardXp } from '../../lib/encounters/reward';
 import { difficultyOf, partyBudget, type Difficulty } from '../../lib/encounters/difficulty';
@@ -58,7 +58,9 @@ import { loadOpponentFacts } from '../../lib/encounters/opponents';
 import type { MonsterData } from '../../lib/srd/schema';
 import { withTitle } from '../../lib/encounters/note';
 import type { OpenNote } from '../../lib/encounters/notes';
-import { deriveState, type Combatant, type EncounterState } from '../../lib/encounters/state';
+import { stateOf } from '../../lib/encounters/openedFights';
+import type { Combatant, EncounterState } from '../../lib/encounters/state';
+import { useRunningFight } from '../../lib/encounters/useRunningFight';
 import { storeLootPrefill } from '../../lib/items/loot';
 import { fetchCampaignContent, openCampaignContent } from '../../lib/campaignContent/client';
 import { usePartyData } from '../campaign/workspace/CampaignParties';
@@ -75,6 +77,7 @@ import EncounterRun from './EncounterRun';
 import EncounterSummary, { addEndMark, useEndMarks } from './EncounterSummary';
 import ParticipantPicker from './ParticipantPicker';
 import { useNpcBooking } from './useNpcBooking';
+import { useCharacterSheets } from './useCharacterSheets';
 import FightHistory from './FightHistory';
 import RecentFights from './RecentFights';
 import PausedFights from './PausedFights';
@@ -112,7 +115,6 @@ interface EncountersAppProps {
 }
 
 const PREPARED_TABLES = ['campaign_content'] as const;
-const RUNNING_TABLES = ['campaign_encounters', 'campaign_encounter_events', 'campaign_keys'] as const;
 
 /** What the DM page shows besides the list: the wizard for a new, an existing or a quick encounter (`?encounter=`) */
 type Editing = { id: string | null } | { quick: true; extra?: PreparedParticipant; pursuit?: true } | null;
@@ -138,22 +140,6 @@ function urlFor(editing: Editing): string {
   if (!editing) return base;
   const value = 'quick' in editing ? (editing.pursuit ? 'quick-pursuit' : 'quick') : (editing.id ?? 'new');
   return `${base}?${ENCOUNTER_PARAM}=${value}`;
-}
-
-/** Character sheets the reader can open, derived (initiative, hit points) */
-function useCharacterSheets(props: EncountersAppProps, identity: Identity, keys: CampaignKeys | null): ReadonlyMap<string, DerivedSheet> {
-  const [sheets, setSheets] = useState<ReadonlyMap<string, DerivedSheet>>(new Map());
-  useEffect(() => {
-    if (!keys) return;
-    let active = true;
-    loadCharacterSheets({ campaignId: props.campaignId, keys, identity, sources: props.sources, own: props.ownRecords, shared: props.isDm ? props.records : [] })
-      .then((loaded) => active && setSheets(loaded))
-      .catch((err) => console.error('[encounters] Reading the sheets failed:', err));
-    return () => {
-      active = false;
-    };
-  }, [props.campaignId, props.sources, props.ownRecords, props.records, props.isDm, identity, keys]);
-  return sheets;
 }
 
 /** Weapon attacks, spells, saves and armor class from the derived sheets (phase P6c, E5) */
@@ -223,7 +209,7 @@ function OwnCharacterLinks({ props, identity, dictionary, sheets, loaded, paused
     () =>
       new Set(
         [...(loaded?.encounter ? [loaded] : []), ...(paused ?? []).flatMap((fight) => (fight.loaded ? [fight.loaded] : []))].flatMap((fight) =>
-          deriveState(fight.events, fight.authority).combatants.flatMap((item) => (item.characterId ? [item.characterId] : [])),
+          stateOf(fight).combatants.flatMap((item) => (item.characterId ? [item.characterId] : [])),
         ).concat(unbookedCharacters(loaded)),
       ),
     [loaded, paused],
@@ -239,32 +225,6 @@ function OwnCharacterLinks({ props, identity, dictionary, sheets, loaded, paused
       })}
     </>
   );
-}
-
-/** The running encounter, reloaded live */
-function useRunningEncounter(campaignId: string, identity: Identity) {
-  const [loaded, setLoaded] = useState<LoadedEncounter | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [run, setRun] = useState(0);
-  useEffect(() => {
-    let active = true;
-    loadRunningEncounter(campaignId, identity)
-      .then((result) => {
-        if (!active) return;
-        setLoaded(result);
-        setFailed(false);
-      })
-      .catch((err) => {
-        console.error('[encounters] Loading the running encounter failed:', err);
-        if (active) setFailed(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [campaignId, identity, run]);
-  const reload = useCallback(() => setRun((count) => count + 1), []);
-  useRealtime(campaignId, RUNNING_TABLES, reload, { throttleMs: 250 });
-  return { loaded, failed, reload };
 }
 
 /** The report of the fight that just ended, once stored: DM roles may have changed title and result since. Until then the note of the open fight counts */
@@ -318,13 +278,14 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
     [keys, props.campaignId, identity],
   );
   const { graph, reload: reloadGraph } = useWorldGraph(props.campaignId, keys, identity, props.lang);
-  const running = useRunningEncounter(props.campaignId, identity);
+  const running = useRunningFight(props.campaignId, identity);
   const paused = usePausedFights(props.campaignId, identity, running.loaded);
   const { notes, reload: reloadNotes } = useEncounterNotes(props.campaignId, keys, identity);
   // Items and stages for the loot step and for the loot of a won fight
   const lootContext = useLootContext(props.campaignId, editing || running.loaded?.encounter ? keys : null, identity, props.sources, dictionary, props.lang);
   useNpcBooking({ campaignId: props.campaignId, identity, keys, loaded: running.loaded, sources: props.sources, enabled: true });
-  const sheets = useCharacterSheets(props, identity, keys);
+  // The list needs only levels; the start form and the wizard come before a start
+  const { sheets, load: loadSheets } = useCharacterSheets(props, identity, keys, props.view === 'fight' || editing !== null || starting !== null);
   const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
   const [ownPlay, reportPlay, blockedPlay] = useOwnPlay();
   const combat = useSheetCombat(sheets, dictionary, props.lang, ownPlay);
@@ -561,7 +522,14 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   const creatures = useMemo(() => new Map<string, Partial<MonsterData>>(options.creature.flatMap((option) => (option.statBlock ? [[option.ref, option.statBlock.data] as const] : []))), [options.creature]);
   const preparedFacts = usePreparedFacts({ prepared: props.view === 'list' && sources && keys ? prepared : null, creatures, levelsOf, imagesFor });
 
-  const launchContext = (surprised: Surprise, npcStats: ReadonlyMap<string, CombatStats>, images: ReadonlyMap<string, CombatantImage>) => ({
+  /** The sheets with what everyone carries, for initiative; a failure starts the fight without them */
+  const completeSheets = () =>
+    loadSheets().catch((err: unknown) => {
+      console.error('[encounters] Reading the sheets failed:', err);
+      return sheets;
+    });
+
+  const launchContext = (surprised: Surprise, npcStats: ReadonlyMap<string, CombatStats>, images: ReadonlyMap<string, CombatantImage>, complete: ReadonlyMap<string, DerivedSheet>) => ({
     npcStats,
     images,
     names,
@@ -572,7 +540,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
     characters: new Set(props.records.map((record) => record.id)),
     surprised: new Set<EncounterSide>(surprised === 'none' ? [] : [surprised]),
     unknownName: t.unknownParticipant,
-    characterInitMods: initiativeMods,
+    characterInitMods: new Map([...complete].map(([id, derived]) => [id, derived.sheet.initiative])),
     locale: props.lang,
   });
 
@@ -593,15 +561,16 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
     if (!keys) return;
     setBusy(true);
     try {
-      const [npcStats, images, difficulty] = await Promise.all([
+      const [npcStats, images, complete, difficulty] = await Promise.all([
         npcStatsFor(payload.participants),
         imagesFor(payload.participants),
+        completeSheets(),
         difficultyFor(payload).catch((err: unknown) => {
           console.error('[encounters] Working out the difficulty failed:', err);
           return null;
         }),
       ]);
-      const built = await buildLaunch(payload.participants, launchContext(surprised, npcStats, images));
+      const built = await buildLaunch(payload.participants, launchContext(surprised, npcStats, images, complete));
       // Hidden opponents join without name and picture (G7); with the kind shown players see their creature type
       const kinds = payload.hideOpponents && payload.hideKind ? await loadCreatureTypes(payload.participants, creatureType) : null;
       const launch = payload.hideOpponents && !payload.pursuit ? { ...built, ...concealOpponents(built.combatants, built.stats, kinds ? (source) => kinds.get(source) ?? null : undefined) } : built;
@@ -646,12 +615,12 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   const addToRunning = async (option: SourceOption, label?: string, fromLink = false) => {
     const encounter = running.loaded?.encounter;
     if (!keys || !encounter || !running.loaded) return;
-    const state = deriveState(running.loaded.events, running.loaded.authority);
+    const state = stateOf(running.loaded);
     const present = new Set(state.combatants.flatMap((item) => (item.characterId ? [item.characterId] : [])));
     const participant: PreparedParticipant = { key: participantKey(), source: option.source, ref: option.ref, count: 1, side: option.source === 'pc' || option.source === 'party' ? 'players' : 'enemies', ...(label ? { label } : {}) };
     try {
-      const [npcStats, images] = await Promise.all([npcStatsFor([participant]), imagesFor([participant])]);
-      const launch = await buildLaunch([participant], launchContext('none', npcStats, images), present);
+      const [npcStats, images, complete] = await Promise.all([npcStatsFor([participant]), imagesFor([participant]), completeSheets()]);
+      const launch = await buildLaunch([participant], launchContext('none', npcStats, images, complete), present);
       if (launch.combatants.length === 0) {
         showToast(t.alreadyIn);
         return;
@@ -711,7 +680,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   // On the fight page a fight paused since then comes first
   const outpaced = props.view === 'fight' && !!finished && (running.loaded?.paused ?? []).some((item) => Date.parse(item.pausedAt) > Date.parse(finished.endedAt));
   const past = useFightHistory(props.campaignId, props.view === 'list' || finished ? keys : null, identity, false);
-  const endedState = useMemo(() => (finished && running.loaded ? deriveState(running.loaded.events, running.loaded.authority) : null), [finished, running.loaded]);
+  const endedState = useMemo(() => (finished && running.loaded ? stateOf(running.loaded) : null), [finished, running.loaded]);
   const { state: finishedState, note, changed } = useMemo(() => withReport(endedState, past.history, notes, finished?.id), [endedState, past.history, notes, finished?.id]);
   useSpentNotes(props.campaignId, notes, running.loaded, past.history, props.history !== 0);
   useReportWriter(props.campaignId, keys, identity, finished?.id ?? null, props.history !== 0);
@@ -773,9 +742,9 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
           {running.loaded.paused.length === 0 && <NoFight t={t} href={listHref(props.campaignBase)} />}
         </div>
       );
-    const banner = live && props.view === 'list' ? <RunningFight dictionary={dictionary} campaignId={props.campaignId} userId={props.userId} encounterId={live.encounter.id} state={withTitle(deriveState(live.events, live.authority), notes?.get(live.encounter.id)?.note)} authority={live.authority} portraits={portraits} href={fightHref(props.campaignBase)} onChanged={running.reload} /> : null;
+    const banner = live && props.view === 'list' ? <RunningFight dictionary={dictionary} campaignId={props.campaignId} userId={props.userId} encounterId={live.encounter.id} state={withTitle(stateOf(live), notes?.get(live.encounter.id)?.note)} authority={live.authority} portraits={portraits} href={fightHref(props.campaignBase)} onChanged={running.reload} /> : null;
     if (live && props.view === 'fight') {
-      const state = deriveState(live.events, live.authority);
+      const state = stateOf(live);
       // Characters and NPCs are single persons: once in the encounter, they can't be added again
       const taken = new Set(
         state.combatants.flatMap((item) => (item.characterId ? [sourceKey('pc', item.characterId)] : item.npcId ? [sourceKey('npc', item.npcId)] : [])),
@@ -908,7 +877,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
 
 function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps & { identity: Identity; dictionary: TranslationDictionary }) {
   const t = dictionary.encounters;
-  const running = useRunningEncounter(props.campaignId, identity);
+  const running = useRunningFight(props.campaignId, identity);
   const [hiddenRolls] = useHiddenRolls(props.campaignId, props.hiddenRolls, t.settings.failed);
   const [keys, setKeys] = useState<CampaignKeys | null>(null);
   useEffect(() => {
@@ -916,7 +885,7 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
       .then(setKeys)
       .catch((err) => console.error('[encounters] Opening the keys failed:', err));
   }, [props.campaignId, identity]);
-  const sheets = useCharacterSheets(props, identity, keys);
+  const { sheets } = useCharacterSheets(props, identity, keys, true);
   const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
   const [ownPlay, reportPlay, blockedPlay] = useOwnPlay();
   const combat = useSheetCombat(sheets, dictionary, props.lang, ownPlay);
@@ -931,7 +900,7 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
   // Opponents still hidden when the fight ended stay unknown to players
   const past = useFightHistory(props.campaignId, props.view === 'list' || finished ? keys : null, identity, false);
   const endedState = useMemo(
-    () => (finished && running.loaded ? playerView(deriveState(running.loaded.events, running.loaded.authority), (type) => (type ? dictionary.encounters.run.unknownKinds[type] : dictionary.encounters.run.unknownCreature)) : null),
+    () => (finished && running.loaded ? playerView(stateOf(running.loaded), (type) => (type ? dictionary.encounters.run.unknownKinds[type] : dictionary.encounters.run.unknownCreature)) : null),
     [finished, running.loaded, dictionary],
   );
   const { state: finishedState, note, changed } = useMemo(() => withReport(endedState, past.history, notes, finished?.id), [endedState, past.history, notes, finished?.id]);

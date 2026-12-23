@@ -75,9 +75,17 @@ export function dropShared(key: string): void {
   loads.delete(key);
 }
 
+const forgetters: (() => void)[] = [];
+
+/** Runs `clear` with `dropAllShared`: for opened data an area keeps beside the shared loads */
+export function onForgetShared(clear: () => void): void {
+  forgetters.push(clear);
+}
+
 /** The vault was locked or the member signed out */
 export function dropAllShared(): void {
   loads.clear();
+  for (const clear of forgetters) clear();
 }
 
 /** The live stream of a campaign opened or was lost. After a gap everything loads again. */

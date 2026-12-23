@@ -12,7 +12,7 @@ import {
   serializePrivateKeys,
   serializePublicKeys,
 } from './hybridKem';
-import { deriveLegacyVaultKey, deriveVaultKeyArgon2id, KdfUnavailableError } from './kdf';
+import { deriveLegacyVaultKey, deriveVaultKeyArgon2id, KdfUnavailableError } from './vaultKdf';
 import { generateSigningKeypair, serializeSigningPrivateKeys, serializeSigningPublicKeys, signingPublicKeysFromPrivate } from './signing';
 import { cryptoMemoryStore } from './memoryStore';
 import { deriveVaultKeyFromMnemonic, generateRecoveryMnemonic } from './recoverySeed';

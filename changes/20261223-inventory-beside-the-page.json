@@ -1,0 +1,5 @@
+{
+  "parts": { "inventory": "patch", "encounters": "patch", "encryption": "patch" },
+  "summary": "Keep fights, sheets and the unlock step responsive while inventories open and the vault key is worked out",
+  "note": "20261223-faster-fights"
+}

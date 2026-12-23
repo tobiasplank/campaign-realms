@@ -17,6 +17,7 @@ import { decryptAesGcm, encryptAesGcm } from './aes';
 import { base64ToBytes, bytesToBase64, bytesToUtf8, toBufferSource, utf8ToBytes } from './encoding';
 import { isCiphertextTierSize, padPlaintext, unpadPlaintext } from './padding';
 import { HYBRID_SIGNATURE_BYTES, signHybrid, verifyHybrid } from './signing';
+import { freeTurn } from './turns';
 import type { SigningPrivateKeys, SigningPublicKeys } from './types';
 import { isObject } from '../validate';
 
@@ -122,6 +123,7 @@ export async function openSection(
   if (envelope.keyVersion !== ctx.keyVersion || envelope.revision !== ctx.revision) throw new SectionError('context-mismatch');
   const aad = sectionAad(ctx);
   const message = joinFields([aad, base64ToBytes(envelope.iv), base64ToBytes(envelope.ct)]);
+  await freeTurn();
   if (!verifyHybrid('character-section', message, base64ToBytes(envelope.sig), ownerKeys)) throw new SectionError('signature-invalid');
   let padded: Uint8Array;
   try {

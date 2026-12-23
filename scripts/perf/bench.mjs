@@ -18,11 +18,11 @@ const VAULT = need('PERF_VAULT');
 const { large } = readState();
 const app = await openApp();
 const runtime = installRuntime(app.version);
-const [identityLib, memory, keysLib, client, sharing, wiki, quests, inventory, kdf, encounters, state, fightLog, conceal, report, currency, conditions, carried, rulesContent, derive, choices] = await Promise.all(
+const [identityLib, memory, keysLib, client, sharing, wiki, quests, inventory, kdf, encounters, state, fightLog, conceal, report, currency, conditions, carried, rulesContent, derive, choices, shared] = await Promise.all(
   [
     'src/lib/crypto/identity.ts', 'src/lib/crypto/memoryStore.ts', 'src/lib/campaign/keys.ts', 'src/lib/characters/client.ts', 'src/lib/characters/sharing.ts', 'src/lib/wiki/store.ts', 'src/lib/quests/index.ts',
-    'src/lib/campaign/inventoryStore.ts', 'src/lib/crypto/kdf.ts', 'src/lib/encounters/client.ts', 'src/lib/encounters/state.ts', 'src/lib/encounters/fightLog.ts', 'src/lib/encounters/conceal.ts', 'src/lib/encounters/report.ts',
-    'src/lib/campaign/currency.ts', 'src/lib/items/conditions.ts', 'src/lib/items/carried.ts', 'src/lib/rules/srd521/content.ts', 'src/lib/rules/srd521/derive.ts', 'src/lib/rules/srd521/choices.ts',
+    'src/lib/campaign/inventoryStore.ts', 'src/lib/crypto/vaultKdf.ts', 'src/lib/encounters/client.ts', 'src/lib/encounters/state.ts', 'src/lib/encounters/fightLog.ts', 'src/lib/encounters/conceal.ts', 'src/lib/encounters/report.ts',
+    'src/lib/campaign/currency.ts', 'src/lib/items/conditions.ts', 'src/lib/items/carried.ts', 'src/lib/rules/srd521/content.ts', 'src/lib/rules/srd521/derive.ts', 'src/lib/rules/srd521/choices.ts', 'src/lib/api/shared.ts',
   ].map(app.load),
 );
 const { act } = createMembers({ runtime, identityLib, memory, keysLib, password: PASSWORD, vault: VAULT });
@@ -47,7 +47,7 @@ try {
   const dm = await act(DM);
 
   // Keys
-  await measure('Argon2id, vault password', () => kdf.deriveVaultKeyArgon2id(VAULT, new Uint8Array(16)), { runs: 7, warm: 1, note: 'on the main thread' });
+  await measure('Argon2id, vault password', () => kdf.deriveVaultKeyArgon2id(VAULT, new Uint8Array(16)), { runs: 7, warm: 1, note: 'without a worker' });
   const keyState = await fetch(`/api/campaigns/${id}/keys`).then((response) => response.text());
   await measure('ensureCampaignKeys with request', () => keysLib.ensureCampaignKeys(id, dm), { note: `answer ${Math.round(keyState.length / 1024)} KB` });
   const keys = await keysLib.ensureCampaignKeys(id, dm);
@@ -71,11 +71,11 @@ try {
   const top = large.heroes.find((hero) => hero.level === 20);
   const all = await inventory.fetchInventory(id, large.heroes.map((hero) => hero.id));
   const own = await inventory.fetchInventory(id, [top.id]);
-  await measure(`Ledger: open ${own.entries.length} entries of one character`, () => inventory.openInventory(id, own, { kind: 'dm', keys }), { runs: 3, warm: 1, note: 'one after the other' });
-  await measure(`Ledger: open all ${all.entries.length} entries`, () => inventory.openInventory(id, all, { kind: 'dm', keys }), { runs: 3, warm: 0, note: 'one after the other' });
+  await measure(`Ledger: open ${own.entries.length} entries of one character`, () => (shared.dropAllShared(), inventory.openInventory(id, own, { kind: 'dm', keys })), { runs: 3, warm: 1, note: 'one after the other, without workers' });
+  await measure(`Ledger: open all ${all.entries.length} entries`, () => (shared.dropAllShared(), inventory.openInventory(id, all, { kind: 'dm', keys })), { runs: 3, warm: 0, note: 'one after the other, without workers' });
 
   // Fight
-  await measure('Fight: load and open 1,500 events', () => encounters.loadRunningEncounter(id, dm), { runs: 7, note: 'answer from memory' });
+  await measure('Fight: load and open 1,500 events', () => (shared.dropAllShared(), encounters.loadRunningEncounter(id, dm)), { runs: 7, note: 'answer from memory' });
   const loaded = await encounters.loadRunningEncounter(id, dm);
   const first = state.deriveState(loaded.events, loaded.authority);
   const heroesOf = Object.fromEntries(loaded.authority.owners);
@@ -111,3 +111,5 @@ try {
 } finally {
   await app.close();
 }
+// Something of the application keeps the process alive
+process.exit();

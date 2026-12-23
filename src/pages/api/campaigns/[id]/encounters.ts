@@ -16,6 +16,10 @@
  *                        afterwards, S1b; hit points of a paused fight)
  *                        Always with the ended encounters the caller's own
  *                        characters haven't taken over yet (`unbooked`; phase 3)
+ *       ?known=<id>&after=<seq>  the page holds that encounter's events up to
+ *                        this number: only later ones are sent, when it is
+ *                        the encounter shown (`after` in the answer says so,
+ *                        0 when all are sent)
  *       ?history=1       the ended encounters the campaign keeps (module
  *                        option `history`): ids, start and end (S1b); for DM
  *                        roles also those the clean-up keeps because somebody
@@ -155,6 +159,10 @@ export const GET: APIRoute = async (context) => {
 
   const wanted = context.url.searchParams.get('encounter');
   if (wanted !== null && !UUID.test(wanted)) return contentError('invalidRequest', 400, locale);
+  const known = context.url.searchParams.get('known');
+  const knownAfter = context.url.searchParams.get('after');
+  if ((known === null) !== (knownAfter === null)) return contentError('invalidRequest', 400, locale);
+  if (known !== null && knownAfter !== null && (!UUID.test(known) || !/^\d{1,7}$/.test(knownAfter) || !isInt(Number(knownAfter), 0, SEQ_MAX))) return contentError('invalidRequest', 400, locale);
 
   const [{ data: encounter, error }, { data: pausedRows, error: pausedError }, { data: members }, { data: characters }, { data: unbookedRows, error: unbookedError }] = await Promise.all([
     supabase.from('campaign_encounters').select('id, started_at, started_by').eq('campaign_id', campaignId).eq('status', 'running').maybeSingle(),
@@ -189,11 +197,12 @@ export const GET: APIRoute = async (context) => {
   let pauses: PauseWire[] = [];
   if (wanted && !ended && !wantedPaused) return contentError('notFound', 404, locale);
   const shown = wanted ?? encounter?.id ?? ended?.id;
+  const after = shown && shown === known ? Number(knownAfter) : 0;
   if (shown) {
     // A fight over several evenings has more events than one page of rows
     const [data, { data: pauseRows, error: pausesError }] = await Promise.all([
       allPages('encounters', (from, to) =>
-        supabase.from('campaign_encounter_events').select('seq, author_id, scope, key_version, iv, ciphertext, created_at').eq('encounter_id', shown).order('seq').range(from, to),
+        supabase.from('campaign_encounter_events').select('seq, author_id, scope, key_version, iv, ciphertext, created_at').eq('encounter_id', shown).gt('seq', after).order('seq').range(from, to),
       ),
       supabase.from('campaign_encounter_pauses').select('seq, paused_at, resumed_at, dm_ids, owners').eq('encounter_id', shown).order('seq'),
     ]);
@@ -217,6 +226,7 @@ export const GET: APIRoute = async (context) => {
     paused,
     unbooked,
     pauses,
+    after,
     events,
     dmIds: members.filter((member) => {
       const role = toCampaignRole(member.role);

@@ -14,7 +14,7 @@ vi.mock('hash-wasm', async (original) => {
 
 import { encryptJson } from '../aes';
 import { bytesToBase64 } from '../encoding';
-import { deriveLegacyVaultKey } from '../kdf';
+import { deriveLegacyVaultKey } from '../vaultKdf';
 import { isKdfUnavailable, openPasswordVault, reencryptPasswordVault } from '../vault';
 
 const keys = { x25519PrivateKey: 'eA==', mlkemSecretKey: 'eQ==' };

@@ -14,7 +14,8 @@ import { OWN_CHANGES_MAX, type EncounterTrack } from '../play/encounterTrack';
 import type { EncounterEvent, PcHitPoints } from './events';
 import { markerOf, withMarker } from './markers';
 import { ownChange, pcTrack, trackFields, withTrackFields } from './pcTrack';
-import { deriveState, type Authority } from './state';
+import { stateOf } from './openedFights';
+import type { Authority } from './state';
 
 export interface BookedChanges {
   state: CharacterPlayState;
@@ -37,7 +38,7 @@ export function bookEncounterChanges(
   characterId: string,
   open?: ReadonlySet<string>,
 ): BookedChanges {
-  const derived = deriveState(events, authority);
+  const derived = stateOf({ events, authority });
   const own = derived.combatants.filter((item) => item.characterId === characterId);
   const pids = new Set(own.map((item) => item.pid));
   const effects = derived.pcEffects.filter((effect) => pids.has(effect.pid));
