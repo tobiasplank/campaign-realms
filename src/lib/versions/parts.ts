@@ -412,6 +412,7 @@ export const PART_IDS: readonly PartId[] = Object.keys(PARTS).filter(isPartId);
 
 /** Files every part uses; they count for the part that causes the change and need no entry of their own */
 export const SHARED_PATHS: readonly string[] = [
+  'public/releases/',
   'src/data/releases/',
   'src/data/version-history.json',
   'src/data/versions.json',

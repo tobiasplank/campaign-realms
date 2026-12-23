@@ -212,6 +212,8 @@ async function runDm(client) {
   await step(client, 'dm', 'encounter_state', c);
 
   const roster = await step(client, 'dm', 'campaign_roster', c);
+  const fighter = roster.text.match(/@\[character:([0-9a-f-]{36})\]/)?.[1];
+  if (fighter) await step(client, 'dm', 'encounter_prepare', { ...c, name: `E2E Duel ${STAMP}`, opponents: [{ monster: 'Wolf' }], participants: [{ kind: 'character', who: fighter }] });
   await step(client, 'dm', 'calendar_get', c);
   const moved = await step(client, 'dm', 'calendar_advance', { ...c, days: 1 });
   if (!moved.isError) await step(client, 'dm', 'calendar_advance', { ...c, days: -1 });

@@ -7,9 +7,11 @@
  * like on the encounter page; players read it through `playerView`. Hit
  * points of player characters show to every member, as in the app's target
  * picker; those of monsters and NPCs and Armor Class only to DM roles.
- * Prepared encounters are built only from SRD monsters and the campaign's
- * own creatures, checked by `parseEncounterPayload` and stored through
- * `savePreparedEncounter`; loot and difficulty are set in the app's wizard.
+ * Prepared encounters are built only from SRD monsters, the campaign's own
+ * creatures and its characters, NPCs and parties (plan
+ * 20261221_plan_next_stage/04_audit_speed_and_structure.md, FB-19), checked
+ * by `parseEncounterPayload` and stored through `savePreparedEncounter`;
+ * loot and difficulty are set in the app's wizard.
  */
 import type { Tool, ToolResult } from '../protocol';
 import { AI_PROPERTY, aiArg, CAMPAIGN_PROPERTY, campaignArg, choice, count, InputError, only, optionalId, text, textList } from '../input';
@@ -22,13 +24,19 @@ import { playerView } from '../../../src/lib/encounters/conceal';
 import { describeEncounter } from '../../../src/lib/encounters/describe';
 import { formatMessage } from '../../../src/lib/ui/format';
 import { deriveState, type Combatant, type EncounterState } from '../../../src/lib/encounters/state';
-import { ENCOUNTER_DESCRIPTION_MAX, ENCOUNTER_NAME_MAX, ENCOUNTER_NOTES_MAX, ENCOUNTER_PARTICIPANTS_MAX, ENCOUNTER_TAG_MAX, ENCOUNTER_TAGS_MAX, PARTICIPANT_COUNT_MAX, PARTICIPANT_LABEL_MAX, parseEncounterPayload, participantKey, type EncounterPayload, type PreparedParticipant } from '../../../src/lib/encounters/prepared';
-import { savePreparedEncounter } from '../../../src/lib/encounters/sources';
+import { defaultSide, ENCOUNTER_DESCRIPTION_MAX, ENCOUNTER_NAME_MAX, ENCOUNTER_NOTES_MAX, ENCOUNTER_PARTICIPANTS_MAX, ENCOUNTER_SIDES, ENCOUNTER_TAG_MAX, ENCOUNTER_TAGS_MAX, PARTICIPANT_COUNT_MAX, PARTICIPANT_LABEL_MAX, parseEncounterPayload, participantKey, type EncounterPayload, type EncounterSide, type PreparedParticipant } from '../../../src/lib/encounters/prepared';
+import { savePreparedEncounter, sourceKey } from '../../../src/lib/encounters/sources';
 import { encountersPath } from '../../../src/lib/encounters/titles';
 import { loadMonsterIndex } from '../../../src/lib/companions/creatures';
 import { fetchCampaignContent } from '../../../src/lib/campaignContent/client';
+import { characterNames } from '../../../src/lib/campaign/characterCards';
+import { loadParties } from '../../../src/lib/campaign/parties';
+import { fetchCampaignRecords } from '../../../src/lib/characters/client';
+import { npcNames } from '../../../src/lib/npcs/client';
+import { localize } from '../../../src/lib/srd/content';
 import { loadWorldNodes, type WorldNode } from '../../../src/lib/world';
 import { isObject, type PlainObject } from '../../../src/lib/validate';
+import type { OpenCampaign } from '../session';
 import { explain, requireDm, requireModule, type ToolContext } from './context';
 
 const fail = (message: string): ToolResult => ({ text: message, isError: true });
@@ -98,6 +106,19 @@ export interface OpponentArg {
   label?: string;
 }
 
+/** Who the assistant may enter besides creatures, by the payload's source */
+const PERSON_KINDS = { character: 'pc', npc: 'npc', party: 'party' } as const;
+type PersonKind = keyof typeof PERSON_KINDS;
+const PERSON_KIND_NAMES = ['character', 'npc', 'party'] as const satisfies readonly PersonKind[];
+
+export interface ParticipantArg {
+  kind: PersonKind;
+  /** Name or id */
+  who: string;
+  side: EncounterSide;
+  label?: string;
+}
+
 export interface PrepareArgs {
   name: string;
   description: string;
@@ -105,10 +126,25 @@ export interface PrepareArgs {
   placeId: string | null;
   tags: string[];
   opponents: OpponentArg[];
+  participants: ParticipantArg[];
   ai: AiStage;
 }
 
-const PREPARE_KEYS = ['name', 'description', 'dmNotes', 'placeId', 'tags', 'opponents', 'ai'] as const;
+const PREPARE_KEYS = ['name', 'description', 'dmNotes', 'placeId', 'tags', 'opponents', 'participants', 'ai'] as const;
+
+function participantArgs(input: PlainObject): ParticipantArg[] {
+  const raw = input.participants ?? [];
+  if (!Array.isArray(raw) || raw.length > ENCOUNTER_PARTICIPANTS_MAX) throw new InputError(`"participants" must be a list of at most ${ENCOUNTER_PARTICIPANTS_MAX} entries.`);
+  return raw.map((item: unknown): ParticipantArg => {
+    if (!isObject(item)) throw new InputError('Every participant must be an object with "kind" and "who".');
+    only(item, ['kind', 'who', 'side', 'label'], { count: 'a character, NPC or party takes part once; several creatures of one kind go into "opponents".' });
+    const kind = choice(item, 'kind', PERSON_KIND_NAMES);
+    const label = text(item, 'label', PARTICIPANT_LABEL_MAX, false);
+    // The fight always shows characters under their own name
+    if (label && kind !== 'npc') throw new InputError('"label" is only for NPCs; characters and parties keep their names.');
+    return { kind, who: text(item, 'who', 120), side: choice(item, 'side', ENCOUNTER_SIDES, defaultSide(PERSON_KINDS[kind])), ...(label ? { label } : {}) };
+  });
+}
 
 export function parsePrepareArgs(input: PlainObject): PrepareArgs {
   const raw = input.opponents ?? [];
@@ -128,6 +164,7 @@ export function parsePrepareArgs(input: PlainObject): PrepareArgs {
     placeId: optionalId(input, 'placeId'),
     tags: textList(input, 'tags', ENCOUNTER_TAGS_MAX, ENCOUNTER_TAG_MAX),
     opponents,
+    participants: participantArgs(input),
     ai: aiArg(input) ?? 'generated',
   };
 }
@@ -147,6 +184,46 @@ export function opponentParticipant(opponent: OpponentArg, monsters: readonly Mo
   const found = monsters.find((monster) => monster.slug === wanted) ?? monsters.find((monster) => monster.names.some((name) => fold(name) === wanted));
   if (!found) throw new InputError(`"${opponent.monster}" is neither an SRD monster nor a creature of this campaign. Use the SRD name (for example "Goblin Warrior") or create the creature in the app first.`);
   return { ...base, source: 'srd', ref: found.slug };
+}
+
+/** Names by id of what can take part, per kind; parties may be named in several languages */
+export type PersonNames = Record<PersonKind, ReadonlyMap<string, readonly string[]>>;
+
+const PERSON_WORDS: Record<PersonKind, string> = { character: 'finished character', npc: 'NPC', party: 'party' };
+const NAMES_SHOWN = 30;
+
+/** The participants for characters, NPCs and parties, found by id or by a name only one of them has; each takes part once */
+export function personParticipants(wanted: readonly ParticipantArg[], names: PersonNames, newKey: () => string): PreparedParticipant[] {
+  const taken = new Set<string>();
+  return wanted.map((item) => {
+    const known = names[item.kind];
+    const word = PERSON_WORDS[item.kind];
+    const matches = known.has(item.who) ? [item.who] : [...known].filter(([, own]) => own.some((name) => fold(name) === fold(item.who))).map(([id]) => id);
+    if (matches.length > 1) throw new InputError(`More than one ${word} is called "${item.who}". Use the id: ${matches.join(', ')}.`);
+    const [ref] = matches;
+    if (ref === undefined) {
+      const offered = [...known.values()].slice(0, NAMES_SHOWN).map((own) => own.map((name) => `"${name}"`).join(' / '));
+      throw new InputError(`No ${word} of this campaign is called "${item.who}". ${offered.length > 0 ? `There are: ${offered.join(', ')}${known.size > NAMES_SHOWN ? ', ...' : ''}.` : 'There is none yet.'}`);
+    }
+    const source = PERSON_KINDS[item.kind];
+    if (taken.has(sourceKey(source, ref))) throw new InputError(`"${known.get(ref)?.[0] ?? item.who}" is entered twice; a character, NPC or party takes part once.`);
+    taken.add(sourceKey(source, ref));
+    return { key: newKey(), source, ref, count: 1, side: item.side, ...(item.label ? { label: item.label } : {}) };
+  });
+}
+
+/** Only the kinds that were asked for are loaded; characters as the app's picker offers them (finished ones) */
+async function loadPersonNames(open: OpenCampaign, wanted: readonly ParticipantArg[]): Promise<PersonNames> {
+  const asks = (kind: PersonKind) => wanted.some((item) => item.kind === kind);
+  const none = new Map<string, string[]>();
+  const single = (names: ReadonlyMap<string, string>) => new Map([...names].map(([ref, name]) => [ref, [name]]));
+  const { id } = open.summary;
+  const [character, npc, party] = await Promise.all([
+    asks('character') ? fetchCampaignRecords(id).then((records) => characterNames(id, records.filter((record) => record.status === 'complete'), open.identity)).then(single) : none,
+    asks('npc') ? npcNames(id, open.keys, open.identity).then(single) : none,
+    asks('party') ? loadParties(id, open.keys, open.identity, (name) => localize(name, 'en')).then((parties) => new Map(parties.map((item) => [item.id, Object.values(item.name)]))) : none,
+  ]);
+  return { character, npc, party };
 }
 
 /** The stored payload, checked as readers check it */
@@ -171,7 +248,7 @@ export function encounterTools({ session, origin }: ToolContext): Tool[] {
     {
       name: 'encounter_prepare',
       title: 'Prepare an encounter',
-      description: 'DM roles: prepares an encounter with a name, the description players see in the lobby, DM notes, a place from the world register, tags and opponents (SRD monsters by name or slug, or campaign creatures by id). It is only stored; loot, difficulty, pictures and starting the fight are done by the DM in the app. The assistant never runs fights.',
+      description: 'DM roles: prepares an encounter with a name, the description players see in the lobby, DM notes, a place from the world register, tags, opponents (SRD monsters by name or slug, or campaign creatures by id) and participants (player characters, NPCs and adventuring parties of the campaign, by name or id). It is only stored; loot, difficulty, pictures and starting the fight are done by the DM in the app. The assistant never runs fights.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -196,6 +273,22 @@ export function encounterTools({ session, origin }: ToolContext): Tool[] {
               additionalProperties: false,
             },
           },
+          participants: {
+            type: 'array',
+            maxItems: ENCOUNTER_PARTICIPANTS_MAX,
+            description: 'Characters, NPCs and parties of the campaign that take part, each once. A party brings all its members, so do not enter them again.',
+            items: {
+              type: 'object',
+              properties: {
+                kind: { type: 'string', enum: [...PERSON_KIND_NAMES] },
+                who: { type: 'string', description: 'Name as the app shows it, or the id (characters: campaign_roster).' },
+                side: { type: 'string', enum: [...ENCOUNTER_SIDES], description: 'Default players for characters and parties, enemies for NPCs.' },
+                label: { type: 'string', maxLength: PARTICIPANT_LABEL_MAX, description: 'NPCs only: name shown instead of the own one.' },
+              },
+              required: ['kind', 'who'],
+              additionalProperties: false,
+            },
+          },
           ...AI_PROPERTY,
         },
         required: ['campaign', 'name'],
@@ -209,15 +302,16 @@ export function encounterTools({ session, origin }: ToolContext): Tool[] {
           const open = await session.open(publicId);
           requireDm(open);
           requireModule(open, 'encounters');
-          const [index, creatureRows, nodes] = await Promise.all([loadMonsterIndex(), fetchCampaignContent(open.summary.id, ['creature']), loadWorldNodes(open.summary.id, open.keys, open.identity)]);
+          const [index, creatureRows, nodes, names] = await Promise.all([loadMonsterIndex(), fetchCampaignContent(open.summary.id, ['creature']), loadWorldNodes(open.summary.id, open.keys, open.identity), loadPersonNames(open, args.participants)]);
           if (args.opponents.length > 0 && index.length === 0) return fail('The SRD monster list could not be loaded. Try again.');
           const monsters = index.map((entry) => ({ slug: entry.slug, names: Object.values(entry.name) }));
           const creatures = new Set(creatureRows.map((row) => row.id));
-          const participants = args.opponents.map((opponent) => opponentParticipant(opponent, monsters, creatures, participantKey()));
-          const payload = preparedPayload(args, participants, nodes);
+          const opponents = args.opponents.map((opponent) => opponentParticipant(opponent, monsters, creatures, participantKey()));
+          const persons = personParticipants(args.participants, names, participantKey);
+          const payload = preparedPayload(args, [...opponents, ...persons], nodes);
           const saved = await savePreparedEncounter(open.summary.id, payload, null, open.keys, open.identity);
           const link = `${origin}${encountersPath(publicId)}?encounter=${saved.id}`;
-          return { text: `Prepared encounter ${saved.id} "${payload.name}" with ${participants.length} opponent group(s). The DM checks loot and difficulty and starts it in the app: ${link}` };
+          return { text: `Prepared encounter ${saved.id} "${payload.name}" with ${opponents.length} opponent group(s) and ${persons.length} other participant(s) (characters, NPCs, parties). The DM checks loot and difficulty and starts it in the app: ${link}` };
         } catch (err) {
           return fail(explain(err));
         }
