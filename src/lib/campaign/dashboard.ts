@@ -70,6 +70,8 @@ export interface TargetContext {
 export const campaignLogsPath = (campaignPublicId: string): string => `${campaignPath(campaignPublicId)}/logs`;
 export const campaignPlayersPath = (campaignPublicId: string): string => `${campaignPath(campaignPublicId)}/players`;
 /** Element id of a party on the players page, for links from elsewhere */
+/** An NPC's page, by the character's public id */
+export const npcPath = (campaignPublicId: string, characterPublicId: string): string => `${campaignPlayersPath(campaignPublicId)}/npcs/${characterPublicId}`;
 export const partyAnchor = (partyId: string): string => `party-${partyId}`;
 export const characterReviewPath = (campaignPublicId: string, characterPublicId: string): string =>
   `${campaignPlayersPath(campaignPublicId)}/${characterPublicId}/review`;

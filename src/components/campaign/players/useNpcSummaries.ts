@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import type { Identity } from '../../../lib/crypto/identity';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { fetchNpcs, openNpcSection } from '../../../lib/npcs/client';
+import type { PortraitRef } from '../../../lib/rules/srd521/parse';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 
 export interface NpcSummary {
@@ -16,6 +17,11 @@ export interface NpcSummary {
   /** Null when the caller can't open the card */
   name: string | null;
   role: string;
+  portrait: PortraitRef | null;
+  /** Painted species portrait shown without an own portrait */
+  art?: string;
+  /** Class level; null for NPCs without class levels */
+  level: number | null;
   controllerId: string | null;
   canPlay: boolean;
   revealed: boolean;
@@ -39,6 +45,9 @@ export function useNpcSummaries(campaignId: string, identity: Identity): NpcSumm
             publicId: record.publicId,
             name: card?.ok ? card.value.name : null,
             role: card?.ok ? card.value.classLabel : '',
+            portrait: card?.ok ? card.value.portrait : null,
+            ...(card?.ok && card.value.art ? { art: card.value.art } : {}),
+            level: card?.ok && record.settings.combat === 'build' ? card.value.level : null,
             controllerId: record.settings.controllerId,
             canPlay: record.settings.canPlay,
             revealed: record.settings.revealed,

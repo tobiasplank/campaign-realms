@@ -3243,6 +3243,15 @@ export type Database = {
         Args: { p_bucket_id: string; p_object_path: string }
         Returns: undefined
       }
+      convert_character_to_npc: {
+        Args: {
+          p_character_id: string
+          p_grants: Json
+          p_key_version: number
+          p_sections: Json
+        }
+        Returns: string
+      }
       create_character_checkpoint: {
         Args: { p_character_id: string; p_reason: string }
         Returns: string
@@ -3408,6 +3417,13 @@ export type Database = {
       notify_character_leveled: {
         Args: { p_character_id: string }
         Returns: undefined
+      }
+      npc_conversion_blockers: {
+        Args: { p_character_id: string }
+        Returns: {
+          reason: string
+          ref_id: string
+        }[]
       }
       npc_inventory_missing: {
         Args: { p_character_id: string }

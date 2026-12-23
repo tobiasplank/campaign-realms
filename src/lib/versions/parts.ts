@@ -144,6 +144,7 @@ export const PARTS = {
       'src/lib/campaign/invites.ts',
       'src/lib/campaign/memberRoles.ts',
       'src/lib/campaign/parties.ts',
+      'src/lib/campaign/partyRoles.ts',
       'src/lib/campaign/players.ts',
       'src/lib/campaign/roles.ts',
       'src/lib/campaign/roster.ts',

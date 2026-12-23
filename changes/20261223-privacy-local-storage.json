@@ -1,0 +1,6 @@
+{
+  "parts": {
+    "accounts": "patch"
+  },
+  "summary": "Say in the privacy policy everything the browser stores on the device"
+}

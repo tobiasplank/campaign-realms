@@ -43,6 +43,8 @@ import { parseCharacterBuild } from '../rules/srd521/parse';
 import type { Json } from '../../types/supabase.generated';
 import type { CampaignContentKind } from '../../types/database.types';
 import { isObject } from '../validate';
+import { parseImageCrop, type ImageCrop } from '../images/crop';
+import { parseWikiImage, type WikiImage } from '../wiki/images';
 import { readAiMark, type AiMarked } from './aiMark';
 import { parseEncounterReport, type EncounterReport } from '../encounters/report';
 
@@ -106,6 +108,24 @@ export interface NotePayload {
   body: LocalizedText;
   /** Parties only: who the party is for; missing means player characters */
   cast?: PartyCast;
+  /** Parties only: the picture above the party's card */
+  picture?: PartyPicture;
+}
+
+/** An encrypted upload like the images of the codex, with the visible band */
+export interface PartyPicture extends Omit<WikiImage, 'alt'> {
+  crop?: ImageCrop;
+}
+
+export function parsePartyPicture(value: unknown): PartyPicture | null {
+  if (!isObject(value) || 'alt' in value) return null;
+  const { crop, ...rest } = value;
+  const image = parseWikiImage(rest);
+  if (!image) return null;
+  const { path, key, width, height } = image;
+  if (crop === undefined) return { path, key, width, height };
+  const parsed = parseImageCrop(crop);
+  return parsed && { path, key, width, height, crop: parsed };
 }
 
 export const PARTY_CASTS = ['pc', 'npc'] as const;
@@ -231,15 +251,17 @@ function parseEntry(kind: EntryKind, value: Unknown): ParseResult<EntryPayload> 
 function parseNote(value: Unknown, party = false): ParseResult<NotePayload> {
   const problems: string[] = [];
   const fields = ['v', 'lineageId', 'name', 'body'];
-  // Parties may name their cast; notes never do
-  if (!hasExactly(value, party && 'cast' in value ? [...fields, 'cast'] : fields)) problems.push('payload: unexpected fields');
+  // Parties may name their cast and carry a picture; notes never do
+  if (!hasExactly(value, fields, party ? ['cast', 'picture'] : [])) problems.push('payload: unexpected fields');
   if (typeof value.lineageId !== 'string' || !UUID.test(value.lineageId)) problems.push('lineageId: invalid');
   const cast = value.cast;
   if (cast !== undefined && !(PARTY_CASTS as readonly unknown[]).includes(cast)) problems.push('cast: invalid');
+  const picture = value.picture === undefined ? null : parsePartyPicture(value.picture);
+  if (value.picture !== undefined && !picture) problems.push('picture: invalid');
   const name = text(problems, 'name', value.name, MAX_NAME_CHARS);
   const body = text(problems, 'body', value.body, MAX_NOTE_CHARS, name ? Object.keys(name) : undefined);
   if (problems.length > 0 || !name || !body) return { ok: false, problems };
-  return { ok: true, value: { v: PAYLOAD_VERSION, lineageId: value.lineageId as string, name, body, ...(cast === 'npc' ? { cast: 'npc' as const } : {}) } };
+  return { ok: true, value: { v: PAYLOAD_VERSION, lineageId: value.lineageId as string, name, body, ...(cast === 'npc' ? { cast: 'npc' as const } : {}), ...(picture ? { picture } : {}) } };
 }
 
 function parseIdList(problems: string[], path: string, value: unknown): string[] {

@@ -20,9 +20,10 @@ export interface ImageCrop {
 /**
  * Uses of an image and their aspect ratios (width / height). `portrait`: the
  * upright character portrait in the middle of the paper doll; `note`: the
- * screenshot of a release note, cut before the upload
+ * screenshot of a release note, cut before the upload; `party`: the band on
+ * top of an adventuring party's card
  */
-export const IMAGE_USE_ASPECTS = { banner: 8, card: 16 / 9, avatar: 1, portrait: 3 / 4, note: 16 / 10 } as const;
+export const IMAGE_USE_ASPECTS = { banner: 8, card: 16 / 9, avatar: 1, portrait: 3 / 4, note: 16 / 10, party: 3 } as const;
 export type ImageUse = keyof typeof IMAGE_USE_ASPECTS;
 
 /** Uses of the campaign image (`campaigns.thumbnail_crops`) */

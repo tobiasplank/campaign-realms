@@ -19,6 +19,7 @@ import type { Identity } from '../../../lib/crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { showToast } from '../../../lib/ui/toast';
+import CharacterAvatar from '../../character/CharacterAvatar';
 import { formatMessage } from '../../../lib/ui/format';
 import { campaignPlayersPath } from '../../../lib/campaign/dashboard';
 import { loadCampaignLibrary } from '../../../lib/campaignContent/library';
@@ -317,8 +318,9 @@ export default function NpcOverview({ campaignId, campaignPublicId, lang, isDm, 
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {shown.map((row) => (
             <li key={row.record.id} className="rounded-xl border border-line realm-surface p-4 space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 space-y-0.5">
+              <div className="flex items-start gap-3">
+                <CharacterAvatar portrait={row.card?.portrait ?? null} art={row.card?.art} />
+                <div className="min-w-0 flex-1 space-y-0.5">
                   <p className="font-semibold text-fg truncate">{nameLink(row)}</p>
                   {row.card?.classLabel && <p className="text-xs text-fg-muted">{row.card.classLabel}</p>}
                   <p className="flex items-center gap-1.5 text-xs text-fg-secondary">

@@ -1,0 +1,11 @@
+{
+  "parts": {
+    "players": "major",
+    "content": "minor"
+  },
+  "summary": "Give an adventuring party a picture of its own and show the portraits of its members",
+  "note": "20261223-party-pictures",
+  "minClient": true,
+  "rollback": false,
+  "rollbackReason": "Older releases can't read adventuring parties that have a picture"
+}

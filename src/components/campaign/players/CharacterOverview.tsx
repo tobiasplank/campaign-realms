@@ -8,13 +8,15 @@ import UserAvatar from '../../base/UserAvatar';
 import Icon from '../../base/Icon';
 import Tag from '../../base/Tag';
 import ActionMenu from '../../base/ActionMenu';
-import HandoverDialog, { changeReserve } from '../../character/HandoverDialog';
+import { useCharacterMenu, type MenuCharacter } from './CharacterMenu';
+import { useRoster } from './useRoster';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
 import type { Problem } from '../../../lib/rules/srd521/problems';
+import { isCharacterInactive } from '../../../lib/campaign/roster';
 import { campaignCharacterPath } from '../../../lib/characters/paths';
-import { PartyAssign, PartyLine, type usePartyData } from '../workspace/CampaignParties';
+import { PartyLine, type usePartyData } from '../workspace/CampaignParties';
 import ViewToggle, { useOverviewView } from './ViewToggle';
 import { PortraitImage } from '../../character/wizard/StepDetails';
 import type { PortraitRef } from '../../../lib/rules/srd521/parse';
@@ -59,7 +61,10 @@ interface Props {
   newCharacterHref: string | null;
   userId: string;
   identity: Identity;
-  /** Reloads the list after a handover or a reserve change */
+  /** Name of any character or NPC of the campaign, null when it can't be read */
+  nameOfAny: (characterId: string) => string | null;
+  lang: string;
+  /** Reloads the list after a handover, a reserve change or a conversion */
   onChanged: () => void;
   dictionary: TranslationDictionary;
 }
@@ -74,14 +79,13 @@ export function AdvancementMarker({ label }: { label: string }) {
   );
 }
 
-export default function CharacterOverview({ characters: all, without, onManageMember, isDm, campaignId, campaignPublicId, parties, advancing, partySection, newCharacterHref, userId, identity, onChanged, dictionary }: Props) {
+export default function CharacterOverview({ characters: all, without, onManageMember, isDm, campaignId, campaignPublicId, parties, advancing, partySection, newCharacterHref, userId, identity, nameOfAny, lang, onChanged, dictionary }: Props) {
   // With a party section the list below it holds the characters in no party
   const inParty = new Set(parties.memberships.map((membership) => membership.characterId));
   const unparted = partySection ? all.filter((character) => !inParty.has(character.id)) : all;
   // Characters in reserve form their own group below
   const characters = unparted.filter((character) => !character.reserve);
   const reserved = unparted.filter((character) => character.reserve);
-  const [handingOver, setHandingOver] = useState<string | null>(null);
   const h = dictionary.characters.handover;
   const t = dictionary.players;
   const [view, setView] = useOverviewView('realm.players.characters.view');
@@ -92,39 +96,53 @@ export default function CharacterOverview({ characters: all, without, onManageMe
   const classLevel = (character: OverviewCharacter) =>
     [character.classLabel, character.level ? formatMessage(dictionary.characters.card.level, { level: character.level }) : null].filter(Boolean).join(' · ');
 
-  const actions = (character: OverviewCharacter) => {
+  const { roster, reload } = useRoster(campaignId);
+  const known = new Set(all.map((character) => character.id));
+  const menu = useCharacterMenu({
+    campaignId,
+    campaignPublicId,
+    identity,
+    isDm,
+    parties,
+    roster,
+    npcIds: new Set(parties.memberships.map((row) => row.characterId).filter((id) => !known.has(id))),
+    own: new Set(all.filter((character) => character.ownerId === userId).map((character) => character.id)),
+    nameOf: nameOfAny,
+    onRosterChanged: reload,
+    onChanged,
+    lang,
+    dictionary,
+  });
+  const target = (character: OverviewCharacter): MenuCharacter => ({
+    id: character.id,
+    publicId: character.publicId,
+    name: nameOf(character),
+    npc: false,
+    mine: character.ownerId === userId,
+    reserve: character.reserve === true,
+    passable: character.ownerId === userId && character.handOverable === true,
+  });
+  const actionMenu = (character: OverviewCharacter) => <ActionMenu label={formatMessage(dictionary.roster.characterActions, { character: nameOf(character) })} items={menu.items(character.id, target(character))} />;
+  const openLink = (character: OverviewCharacter, className: string) => (
+    <a href={campaignCharacterPath(campaignPublicId, character.publicId)} className={className} title={formatMessage(dictionary.characters.card.openNamed, { name: nameOf(character) })}>
+      {nameOf(character)}
+    </a>
+  );
+  const inactiveTag = (character: OverviewCharacter) => isCharacterInactive(roster, character.id) && <Tag variant="neutral">{dictionary.roster.inactive}</Tag>;
+
+  /** DM roles: the open points of a sheet and the way to take it over; nothing without open points */
+  const openPoints = (character: OverviewCharacter) => {
     const count = character.problems?.list.length ?? 0;
+    if (!isDm || count === 0) return null;
     return (
-      <div className="flex flex-wrap items-center gap-2">
-        {isDm && (
-          <button type="button" className="realm-details-link" aria-expanded={open === character.id} onClick={() => toggle(character.id)}>
-            {count > 0 ? formatMessage(t.problemCount, { count }) : t.more}
-          </button>
-        )}
-        {isDm && count > 0 && (
-          <a className="realm-btn realm-btn--primary realm-btn--sm" href={`/campaigns/${campaignPublicId}/players/${character.publicId}/review`}>
-            <Icon name="list-checks" />
-            {t.takeOver}
-          </a>
-        )}
-        <a className="realm-btn realm-btn--secondary realm-btn--sm" href={campaignCharacterPath(campaignPublicId, character.publicId)}>
-          <Icon name="eye" />
-          {isDm ? t.review : dictionary.characters.card.open}
+      <div className="relative z-10 flex flex-wrap items-center gap-2">
+        <button type="button" className="realm-details-link" aria-expanded={open === character.id} onClick={() => toggle(character.id)}>
+          {formatMessage(t.problemCount, { count })}
+        </button>
+        <a className="realm-btn realm-btn--primary realm-btn--sm" href={`/campaigns/${campaignPublicId}/players/${character.publicId}/review`}>
+          <Icon name="list-checks" />
+          {t.takeOver}
         </a>
-        {isDm && character.ownerId === userId && character.handOverable && (
-          <ActionMenu
-            label={formatMessage(dictionary.roster.characterActions, { character: nameOf(character) })}
-            items={[
-              { id: 'handover', label: h.menuHandOver, icon: 'user-check', onSelect: () => setHandingOver(character.id) },
-              {
-                id: 'reserve',
-                label: character.reserve ? h.menuUnreserve : h.menuReserve,
-                icon: 'reserve',
-                onSelect: () => void changeReserve(character.id, campaignId, !character.reserve, h, onChanged),
-              },
-            ]}
-          />
-        )}
       </div>
     );
   };
@@ -150,25 +168,16 @@ export default function CharacterOverview({ characters: all, without, onManageMe
 
   const details = (character: OverviewCharacter) => {
     const problems = character.problems;
-    const count = problems?.list.length ?? 0;
+    if (!problems || problems.list.length === 0) return null;
     return (
-      <div className="rounded-lg border border-line-subtle bg-surface-sunken p-3 space-y-3">
-        {problems && count > 0 && (
-          <ol className="space-y-1.5">
-            {problems.list.map((problem, index) => (
-              <li key={`${problem.issue.code}|${problem.issue.path ?? ''}|${index}`} className="flex flex-wrap items-baseline gap-2 text-sm">
-                <span className="text-2xs font-semibold uppercase tracking-wider text-fg-faint">{t.stages[problem.stage]}</span>
-                <span className="text-fg">{problems.messages[index]}</span>
-              </li>
-            ))}
-          </ol>
-        )}
-        {problems && count === 0 && <p className="text-xs text-fg-muted">{t.noProblems}</p>}
-        <div>
-          <p className="text-xs font-semibold text-fg-secondary mb-2">{dictionary.parties.assign}</p>
-          <PartyAssign campaignId={campaignId} characterId={character.id} isDm data={parties} labels={dictionary.parties} />
-        </div>
-      </div>
+      <ol className="space-y-1.5 rounded-lg border border-line-subtle bg-surface-sunken p-3">
+        {problems.list.map((problem, index) => (
+          <li key={`${problem.issue.code}|${problem.issue.path ?? ''}|${index}`} className="flex flex-wrap items-baseline gap-2 text-sm">
+            <span className="text-2xs font-semibold uppercase tracking-wider text-fg-faint">{t.stages[problem.stage]}</span>
+            <span className="text-fg">{problems.messages[index]}</span>
+          </li>
+        ))}
+      </ol>
     );
   };
 
@@ -191,10 +200,11 @@ export default function CharacterOverview({ characters: all, without, onManageMe
             <tbody>
               {characters.map((character) => (
                 <Fragment key={character.id}>
-                  <tr className="border-t border-line-subtle align-top">
+                  <tr className="realm-row-hover border-t border-line-subtle align-top">
                     <td className="px-4 py-3 font-semibold text-fg whitespace-nowrap">
                       <span className="inline-flex items-center gap-2">
-                        {nameOf(character)}
+                        {openLink(character, 'realm-sheet-link')}
+                        {inactiveTag(character)}
                         {advancing.has(character.id) && <AdvancementMarker label={t.advancement} />}
                       </span>
                     </td>
@@ -204,12 +214,18 @@ export default function CharacterOverview({ characters: all, without, onManageMe
                       <PartyLine characterId={character.id} data={parties} labels={dictionary.parties} />
                     </td>
                     {isDm && <td className="px-4 py-3">{status(character)}</td>}
-                    <td className="px-4 py-3">{actions(character)}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center justify-end gap-2">
+                        {openPoints(character)}
+                        <div className="realm-row-link__menu">{actionMenu(character)}</div>
+                      </div>
+                    </td>
                   </tr>
-                  {isDm && open === character.id && (
+                  {(open === character.id || menu.openRow === character.id) && (
                     <tr>
-                      <td colSpan={6} className="px-4 pb-3">
-                        {details(character)}
+                      <td colSpan={6} className="space-y-3 px-4 pb-3">
+                        {open === character.id && details(character)}
+                        {menu.panel(character.id, target(character))}
                       </td>
                     </tr>
                   )}
@@ -222,13 +238,12 @@ export default function CharacterOverview({ characters: all, without, onManageMe
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {characters.map((character) => (
             <li key={character.id} className="rounded-xl border border-line realm-surface p-4 space-y-3">
-              <div className="flex items-start gap-3">
-                <a href={campaignCharacterPath(campaignPublicId, character.publicId)} className="realm-sheet-link shrink-0" data-picture title={formatMessage(dictionary.characters.card.openNamed, { name: nameOf(character) })} aria-label={formatMessage(dictionary.characters.card.openNamed, { name: nameOf(character) })}>
-                  <PortraitImage portrait={character.portrait} art={character.art} alt="" className="w-14 h-14" />
-                </a>
+              <div className="realm-row-link" data-card>
+                <PortraitImage portrait={character.portrait} art={character.art} alt="" className="w-14 h-14 shrink-0 self-start" />
                 <div className="min-w-0 flex-1 space-y-0.5">
                   <p className="flex min-w-0 flex-wrap items-center gap-x-2 font-semibold text-fg">
-                    <span className="truncate">{nameOf(character)}</span>
+                    {openLink(character, 'realm-row-link__open truncate')}
+                    {inactiveTag(character)}
                     {advancing.has(character.id) && <AdvancementMarker label={t.advancement} />}
                   </p>
                   <p className="truncate text-xs text-fg-muted">{classLevel(character)}</p>
@@ -239,9 +254,11 @@ export default function CharacterOverview({ characters: all, without, onManageMe
                   <PartyLine characterId={character.id} data={parties} labels={dictionary.parties} />
                   {status(character) && <div className="pt-1">{status(character)}</div>}
                 </div>
+                <div className="realm-row-link__menu shrink-0 self-start">{actionMenu(character)}</div>
               </div>
-              {actions(character)}
-              {isDm && open === character.id && details(character)}
+              {openPoints(character)}
+              {open === character.id && details(character)}
+              {menu.panel(character.id, target(character))}
             </li>
           ))}
         </ul>
@@ -307,7 +324,7 @@ export default function CharacterOverview({ characters: all, without, onManageMe
           </ul>
         </section>
       )}
-      <HandoverDialog characterId={handingOver} onClose={() => setHandingOver(null)} identity={identity} campaignId={campaignId} onDone={onChanged} dictionary={dictionary} />
+      {menu.dialogs}
     </div>
   );
 }

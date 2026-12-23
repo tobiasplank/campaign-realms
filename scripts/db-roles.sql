@@ -1,6 +1,7 @@
 -- Roles and crowns in the database (plan 20261221_plan_next_stage/03_roles.md,
 -- phase 2): who may do what, the silver crown and every deadline of a
--- take-over. Works on accounts and campaigns of its own and rolls everything
+-- take-over; and an own character of a DM that becomes an NPC
+-- (04_audit_speed_and_structure.md, FB-18). Works on accounts and campaigns of its own and rolls everything
 -- back. CI runs it after scripts/db-invariants.sql; locally:
 --
 --   podman exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-roles.sql
@@ -324,6 +325,78 @@ begin
     raise exception 'without a silver crown the campaign goes with its owner';
   end if;
   raise notice 'Roles and crowns hold.';
+end
+$test$;
+
+-- A DM's own character becomes an NPC (FB-18, 20261223180000)
+do $test$
+declare
+  v_camp uuid;
+  v_char uuid;
+  v_theirs uuid;
+  v_party uuid := gen_random_uuid();
+  v_fight uuid;
+  v_name text;
+  v_sections jsonb;
+  v_grants jsonb;
+  v_convert text;
+begin
+  insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
+  values (pg_temp.uid('dm'), 'Conversion test', 1, decode(repeat('00', 32), 'hex'), 1, decode(repeat('00', 32), 'hex'), repeat('A', 43) || '=', repeat('A', 1579) || '=')
+  returning id into v_camp;
+  insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, pg_temp.uid('dm'), 'dm'), (v_camp, pg_temp.uid('player'), 'player') on conflict do nothing;
+  insert into public.characters (owner_id, campaign_id, status) values (pg_temp.uid('dm'), v_camp, 'complete') returning id into v_char;
+  insert into public.characters (owner_id, campaign_id, status) values (pg_temp.uid('player'), v_camp, 'complete') returning id into v_theirs;
+  foreach v_name in array array['card', 'sheet'] loop
+    insert into public.character_sections (character_id, owner_id, section, key_version, revision, iv, ciphertext, owner_signature)
+    values (v_char, pg_temp.uid('dm'), v_name, 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01');
+    insert into public.character_key_grants (character_id, owner_id, section, key_version, recipient_kind, recipient_id, wrapped_key)
+    values (v_char, pg_temp.uid('dm'), v_name, 1, 'owner', pg_temp.uid('dm'), decode(repeat('00', 1181), 'hex'));
+  end loop;
+  select jsonb_agg(jsonb_build_object('section', n.name, 'revision', case when n.name in ('card', 'sheet') then 2 else 1 end,
+           'iv', encode(decode(repeat('11', 12), 'hex'), 'base64'), 'ciphertext', encode(decode(repeat('11', 1024), 'hex'), 'base64'), 'signature', 'Ag==')),
+         jsonb_agg(jsonb_build_object('section', n.name, 'campaignKeyVersion', 1, 'wrappedKey', encode(decode(repeat('11', 1181), 'hex'), 'base64')))
+    into v_sections, v_grants
+    from unnest(array['card', 'sheet', 'story', 'state']) as n(name);
+  v_convert := format('select public.convert_character_to_npc(%L, 2, %L, %L)', v_char, v_sections, v_grants);
+
+  perform pg_temp.expect('a player converts the DM''s character', pg_temp.try_as('player', v_convert), '42501');
+  perform pg_temp.expect('a player looks at the blockers', pg_temp.try_as('player', format('select * from public.npc_conversion_blockers(%L)', v_char)), '42501');
+  perform pg_temp.expect('a player converts an own character', pg_temp.try_as('player', replace(v_convert, v_char::text, v_theirs::text)), '42501');
+  perform pg_temp.expect('a DM converts a player''s character', pg_temp.try_as('dm', replace(v_convert, v_char::text, v_theirs::text)), '42501');
+  perform pg_temp.expect('an old key version', pg_temp.try_as('dm', format('select public.convert_character_to_npc(%L, 1, %L, %L)', v_char, v_sections, v_grants)), '40001 key_version_conflict');
+  perform pg_temp.expect('a section is missing', pg_temp.try_as('dm', format('select public.convert_character_to_npc(%L, 2, %L, %L)', v_char, v_sections - 3, v_grants - 3)), '23514 sections_incomplete');
+
+  -- An open fight, then its result, stand in the way
+  insert into public.campaign_encounters (campaign_id, status, started_by, tracks_bookings, last_seq) values (v_camp, 'running', pg_temp.uid('dm'), true, 5) returning id into v_fight;
+  perform pg_temp.expect('a fight without the character', pg_temp.try_as('dm', format('select * from public.npc_conversion_blockers(%L)', v_char)), 'nothing');
+  insert into public.campaign_encounter_bookings (encounter_id, character_id, campaign_id) values (v_fight, v_char, v_camp);
+  perform pg_temp.expect('in a running fight', pg_temp.try_as('dm', v_convert), '40001 conversion_blocked');
+  update public.campaign_encounters set status = 'paused', paused_at = now() where id = v_fight;
+  perform pg_temp.expect('in a paused fight', (select reason from private.npc_conversion_blockers(v_char)), 'fight_paused');
+  update public.campaign_encounters set status = 'ended', paused_at = null, ended_at = now() where id = v_fight;
+  perform pg_temp.expect('a result nobody took over', (select reason from private.npc_conversion_blockers(v_char)), 'fight_result');
+  update public.campaign_encounter_bookings set booked_seq = 5 where encounter_id = v_fight;
+  perform pg_temp.expect('the result is taken over', pg_temp.try_as('dm', format('select * from public.npc_conversion_blockers(%L)', v_char)), 'nothing');
+
+  -- The conversion keeps the party and an appointed leadership, and ends the rest
+  insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+  select v_party, v_camp, pg_temp.uid('dm'), 'party', 'party', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01';
+  insert into public.campaign_party_members (campaign_id, party_id, character_id, status) values (v_camp, v_party, v_char, 'active');
+  insert into public.campaign_party_settings (party_id, campaign_id, leader_character_id, leader_source, leader_since, deputy_character_id) values (v_party, v_camp, v_char, 'dm', now(), v_char)
+    on conflict (party_id) do update set leader_character_id = v_char, leader_source = 'dm', deputy_character_id = v_char;
+  -- Sections take one save per second: these were stored a while ago
+  set local session_replication_role = replica;
+  update public.character_sections set updated_at = now() - interval '1 minute' where character_id = v_char;
+  set local session_replication_role = origin;
+  perform pg_temp.expect('the conversion', pg_temp.try_as('dm', v_convert), 'ok');
+  perform pg_temp.expect('an NPC with class levels, hidden', (select c.kind || ' ' || n.combat || ' ' || n.revealed from public.characters c join public.campaign_npcs n on n.character_id = c.id where c.id = v_char), 'npc build false');
+  perform pg_temp.expect('keys only for the DM key', (select string_agg(distinct g.recipient_kind || g.key_version, ',') || count(*) from public.character_key_grants g where g.character_id = v_char), 'campaign_gm24');
+  perform pg_temp.expect('sealed by the DM', (select count(*)::text from public.character_sections s where s.character_id = v_char and s.signed_by = pg_temp.uid('dm') and s.key_version = 2), '4');
+  perform pg_temp.expect('still in the party and its leader, no deputy', (select count(*) || ' ' || (s.leader_character_id = v_char) || ' ' || (s.deputy_character_id is null) from public.campaign_party_members m join public.campaign_party_settings s using (party_id) where m.character_id = v_char group by s.leader_character_id, s.deputy_character_id), '1 true true');
+  perform pg_temp.expect('in the log', (select count(*)::text from public.campaign_logs l where l.campaign_id = v_camp and l.event = 'npc.converted'), '1');
+  perform pg_temp.expect('no way back and no second time', pg_temp.try_as('dm', v_convert), '42501');
+  raise notice 'The way from character to NPC holds.';
 end
 $test$;
 

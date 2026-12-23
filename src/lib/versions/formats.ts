@@ -24,7 +24,7 @@ import type { Coin, CurrencyBook } from '../campaign/currency';
 import type { ChangeKind, InventoryChange, ItemChange } from '../campaign/inventory';
 import type { LogDetails } from '../campaign/logs';
 import type { CastRepair, RollMessage, RollOccasion } from '../campaign/rollStream';
-import type { CharacterOptionRule, EntryKind, EntryPayload, NotePayload, RulesetManifest } from '../campaignContent/payload';
+import type { CharacterOptionRule, EntryKind, EntryPayload, NotePayload, PartyPicture, RulesetManifest } from '../campaignContent/payload';
 import type { CalendarPayload } from '../calendar/index';
 import type { CatalogIndex } from '../catalog/model';
 import type { CharacterSectionName } from '../crypto/characterSections';
@@ -86,8 +86,8 @@ interface OptionalFields {
   language: EntryFields<'language'>;
   creature: EntryFields<'creature'>;
   commoner: EntryFields<'commoner'>;
-  note: Exclude<OptionalKeys<NotePayload>, 'cast'>;
-  party: OptionalKeys<NotePayload>;
+  note: Exclude<OptionalKeys<NotePayload>, 'cast' | 'picture'>;
+  party: OptionalKeys<NotePayload> | Inside<'picture', PartyPicture>;
   ruleset: OptionalKeys<RulesetManifest> | Inside<'characterOptions.*', CharacterOptionRule>;
   advancements: OptionalKeys<AdvancementLedger> | Inside<'log[]', LedgerEntry>;
   currencies: OptionalKeys<CurrencyBook> | Inside<'currencies[].coins[]', Coin>;
@@ -208,7 +208,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
 
   // Notes, parties and campaign settings
   note: { ...v1('content', 'src/lib/campaignContent/payload.ts', '0.4.0-alpha'), optional: {} },
-  party: { ...v1('content', 'src/lib/campaignContent/payload.ts', '0.15.0-alpha'), optional: { cast: true } },
+  party: { ...v1('content', 'src/lib/campaignContent/payload.ts', '0.15.0-alpha'), changed: { entry: '20261223-party-pictures' }, optional: { cast: true, picture: true, 'picture.crop': true } },
   ruleset: { ...v1('content', 'src/lib/campaignContent/payload.ts', '0.4.0-alpha'), optional: { 'characterOptions.*.requiresApproval': true } },
   advancements: { ...v1('character-sheet', 'src/lib/campaign/advancements.ts', '0.23.0-alpha'), optional: { gifts: true, 'log[].request': true } },
   currencies: { ...v1('inventory', 'src/lib/campaign/currency.ts', '0.11.0-alpha'), optional: { 'currencies[].coins[].archived': true, 'currencies[].coins[].noChange': true } },

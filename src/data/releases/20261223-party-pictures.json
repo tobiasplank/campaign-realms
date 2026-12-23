@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "players",
+  "title": {
+    "en": "Portraits and a picture for your adventuring party",
+    "de": "Porträts und ein Bild für eure Abenteurergruppe"
+  },
+  "points": [
+    {
+      "en": "The list of an adventuring party now shows the portrait of every character.",
+      "de": "In der Liste einer Abenteurergruppe steht jetzt das Porträt jedes Charakters."
+    },
+    {
+      "en": "A click on a row opens the character's sheet.",
+      "de": "Ein Klick auf eine Zeile öffnet den Bogen des Charakters."
+    },
+    {
+      "en": "The three dots with all other actions appear when you point at the row. On touch screens they always show.",
+      "de": "Die drei Punkte mit allen weiteren Aktionen erscheinen, wenn du auf die Zeile zeigst. Auf Touchgeräten sind sie immer da."
+    },
+    {
+      "en": "DMs can add a picture to a party: choose “Edit” in the party's menu on the page “Players & characters”.",
+      "de": "DMs können einer Gruppe ein Bild geben: im Menü der Gruppe auf der Seite „Spieler & Charaktere“ unter „Bearbeiten“."
+    }
+  ],
+  "details": {
+    "en": "The picture is optional. You choose which part of it shows, and every member of the campaign sees it above the party's card. The menu of a character has fewer entries now: the role in the party, the parties, active or inactive, and passing the character on.",
+    "de": "Das Bild ist freiwillig. Du wählst den sichtbaren Ausschnitt, und alle Mitglieder der Kampagne sehen es über der Karte der Gruppe. Das Menü eines Charakters hat jetzt weniger Einträge: die Rolle in der Gruppe, die Gruppen, aktiv oder inaktiv und das Weitergeben."
+  },
+  "image": {
+    "en": "/releases/20261223-party-pictures/party-en.webp",
+    "de": "/releases/20261223-party-pictures/party-de.webp"
+  },
+  "alt": {
+    "en": "Card of an adventuring party with a picture of a coast and the portraits of its characters",
+    "de": "Karte einer Abenteurergruppe mit dem Bild einer Küste und den Porträts ihrer Charaktere"
+  }
+}
