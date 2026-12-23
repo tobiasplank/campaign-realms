@@ -104,6 +104,35 @@ begin
   perform pg_temp.expect('co_owner row', pg_temp.role_of('dm'), 'dm');
   perform pg_temp.expect('no silver crown by itself', pg_temp.deputy(), null);
 
+  -- Bounds of direct writes (20261223140000): the routes check the same
+  perform pg_temp.expect('a DM changes the title', pg_temp.try_as('dm', format('update public.campaigns set title = ''Roles test'', languages = ''{de,en}'', updated_at = now() where id = %L', v_camp)), 'ok');
+  foreach v_name in array array['public_id = ''0123456789''', 'created_at = now()', 'fallback_banner = ''banner-x''', 'is_archived = true', 'owner_id = owner_id'] loop
+    perform pg_temp.expect('a DM sets ' || v_name, pg_temp.try_as('dm', format('update public.campaigns set %s where id = %L', v_name, v_camp)), '42501');
+  end loop;
+  foreach v_name in array array['languages = ''{}''', 'languages = ''{de,NULL}''', 'languages = ''{german}''', 'languages = array_fill(''de''::text, array[11])',
+    'thumbnail_url = ''https://example.test/a.webp''', 'thumbnail_url = repeat(''a'', 500000)', 'modules = ''[]''', 'modules = jsonb_build_object(''a'', repeat(''a'', 3000))'] loop
+    perform pg_temp.expect('a DM sets ' || v_name, left(pg_temp.try_as('dm', format('update public.campaigns set %s where id = %L', v_name, v_camp)), 5), '23514');
+  end loop;
+  perform pg_temp.expect('an own name', pg_temp.try_as('player', format('update public.profiles set username = ''rolestest-p_1'', display_name = ''Ada'' where id = %L', pg_temp.uid('player'))), 'ok');
+  perform pg_temp.expect('an own picture', pg_temp.try_as('player', format('update public.profiles set avatar_url = ''/api/assets/user-avatars/%s/a.webp'' where id = %L', pg_temp.uid('player'), pg_temp.uid('player'))), 'ok');
+  foreach v_name in array array['username = ''visit example.test now''', 'username = ''ab''', 'display_name = repeat(''a'', 33)', 'avatar_url = ''https://example.test/a.png''',
+    format('avatar_url = ''/api/assets/user-avatars/%s/a.webp''', pg_temp.uid('dm'))] loop
+    perform pg_temp.expect('a member sets ' || v_name, left(pg_temp.try_as('player', format('update public.profiles set %s where id = %L', v_name, pg_temp.uid('player'))), 5), '23514');
+  end loop;
+
+  -- Play requests: readable for the owner and the sender while they are members
+  insert into public.characters (owner_id, campaign_id) values (pg_temp.uid('player2'), v_camp) returning id into v_id;
+  insert into public.character_play_requests (campaign_id, character_id, sender_id, kind, key_version, iv, ciphertext)
+    values (v_camp, v_id, pg_temp.uid('dm2'), 'change', 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1040), 'hex'));
+  perform pg_temp.expect('the sender reads the request', pg_temp.try_as('dm2', 'select 1 from public.character_play_requests'), 'ok');
+  perform pg_temp.expect('the owner reads the request', pg_temp.try_as('player2', 'select 1 from public.character_play_requests'), 'ok');
+  perform pg_temp.expect('another member does not', pg_temp.try_as('player', 'select 1 from public.character_play_requests'), 'nothing');
+  delete from public.campaign_members where campaign_id = v_camp and user_id = pg_temp.uid('dm2');
+  perform pg_temp.expect('a sender who left does not', pg_temp.try_as('dm2', 'select 1 from public.character_play_requests'), 'nothing');
+  perform pg_temp.expect('nor withdraws it', pg_temp.try_as('dm2', 'delete from public.character_play_requests'), 'nothing');
+  insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, pg_temp.uid('dm2'), 'dm');
+  delete from public.characters where id = v_id;
+
   -- Past sessions (20261223110000): DM roles only, over, without overlap, never by a plain insert, kept for good
   foreach v_name in array array['owner', 'dm', 'player', 'guest', 'stranger'] loop
     perform pg_temp.expect(v_name || ' adds a past session',
@@ -144,10 +173,10 @@ begin
       case when v_name in ('owner', 'dm') then 'ok' else '42501' end);
     perform pg_temp.expect(v_name || ' takes the crown by hand',
       pg_temp.try_as(v_name, format('update public.campaigns set owner_id = %L where id = %L', pg_temp.uid(v_name), v_camp)),
-      case v_name when 'owner' then 'ok' when 'dm' then '42501' else 'nothing' end);
+      '42501');
     perform pg_temp.expect(v_name || ' writes the silver crown by hand',
       pg_temp.try_as(v_name, format('update public.campaigns set deputy_owner_id = %L where id = %L', pg_temp.uid('dm2'), v_camp)),
-      case when v_name in ('owner', 'dm') then '42501' else 'nothing' end);
+      '42501');
     if v_name <> 'owner' then
       perform pg_temp.expect(v_name || ' deletes the campaign', pg_temp.try_as(v_name, format('delete from public.campaigns where id = %L', v_camp)), 'nothing');
       perform pg_temp.expect(v_name || ' gives the silver crown',
