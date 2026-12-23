@@ -423,6 +423,7 @@ export const SHARED_PATHS: readonly string[] = [
   'src/lib/campaign/__tests__/',
   'src/lib/http.ts',
   'src/lib/securityHeaders.ts',
+  'src/lib/staticPaths.ts',
   'src/lib/supabase.ts',
   'src/lib/validate.ts',
   'src/lib/versions/',

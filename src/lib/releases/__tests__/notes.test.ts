@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { INVALID_RELEASE_FILES, noteIdOf, ONLINE_NOTES, RELEASE_PROPOSALS } from '../catalog';
 import {
+  DETAILS_MAX,
   DIALOG_SLIDES_MAX,
   imageFor,
   imagePathsOf,
@@ -75,6 +76,15 @@ describe('parseNoteContent', () => {
     ]) {
       expect(parseNoteContent(raw(wrong)), JSON.stringify(wrong)).toBeNull();
     }
+  });
+
+  it('takes an explanation in both languages, or none', () => {
+    expect(parseNoteContent(raw())).not.toHaveProperty('details');
+    expect(parseNoteContent(raw({ details: text('First.\n\nSecond.') }))?.details?.en).toBe('First.\n\nSecond.');
+    expect(parseNoteContent(raw({ details: { en: 'Only English', de: '' } }))).toBeNull();
+    expect(parseNoteContent(raw({ details: { en: 'Only English', de: '' } }), { draft: true })?.details?.de).toBe('');
+    expect(parseNoteContent(raw({ details: text('x'.repeat(DETAILS_MAX + 1)) }))).toBeNull();
+    expect(parseNoteContent(raw({ details: 'text' }), { draft: true })).toBeNull();
   });
 
   it('rejects pictures from elsewhere, without a description, or beside a painting', () => {

@@ -86,6 +86,10 @@ export const POST: APIRoute = async (context) => {
           headers: { 'Content-Type': 'application/json' },
         });
       }
+      // Answered before the password is checked, so it also shows after a wrong one
+      if (error?.code === 'user_banned') {
+        return new Response(JSON.stringify({ error: 'userBanned' }), { status: 403, headers: { 'Content-Type': 'application/json' } });
+      }
       return new Response(
         JSON.stringify({ error: 'invalidCredentials' }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }

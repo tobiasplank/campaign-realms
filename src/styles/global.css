@@ -2317,11 +2317,6 @@ svg.realm-crown * {
   background-color: var(--realm-bg-sunken);
 }
 
-/* Screenshots say most at their top */
-.realm-whats-new__media > img {
-  object-position: top;
-}
-
 .realm-whats-new__media picture,
 .realm-whats-new__media img {
   display: block;
@@ -2363,6 +2358,11 @@ svg.realm-crown * {
   object-fit: cover;
 }
 
+/* Screenshots start at their top left corner */
+.realm-note-media > img {
+  object-position: left top;
+}
+
 article > .realm-note-media {
   border-width: 0 0 1px;
   border-radius: 0;
@@ -2381,39 +2381,157 @@ article > .realm-note-media {
   gap: 0.75rem 1.5rem;
 }
 
-.realm-note-row > summary {
+.realm-note-row {
   display: flex;
   align-items: center;
   gap: 1rem;
+  height: 100%;
   border-radius: 0.5rem;
-  cursor: pointer;
-  list-style: none;
 }
 
-.realm-note-row > summary::-webkit-details-marker {
-  display: none;
-}
-
-.realm-note-row > summary > .realm-note-media {
+.realm-note-row > .realm-note-media {
   flex: none;
   width: min(9rem, 40%);
 }
 
-/* Open, the large picture below replaces the small one */
-.realm-note-row[open] > summary > .realm-note-media {
-  display: none;
+/* A card or row that opens the large view: the button of its title covers it */
+.realm-note-card {
+  position: relative;
+  transition: border-color 150ms ease, background-color 150ms ease;
 }
 
-.realm-note-row > summary:hover {
+.realm-note-card:hover {
+  border-color: var(--realm-border-accent);
   background-color: var(--realm-bg-card-hover);
 }
 
-.realm-note-row > summary:focus-visible {
+.realm-note-open {
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.realm-note-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 0.5rem;
+}
+
+.realm-note-open:focus-visible {
+  outline: none;
+}
+
+.realm-note-open:focus-visible::after {
+  box-shadow: var(--realm-focus-ring);
+}
+
+/* Large view (NoteViewer.tsx): the whole picture left, the text right */
+.realm-dialog--wide {
+  width: min(100% - 1.5rem, 72rem);
+  max-height: min(100% - 1.5rem, 94dvh);
+}
+
+.realm-dialog--wide .realm-dialog__panel > header > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
+
+.realm-dialog--wide .realm-dialog__panel > footer {
+  flex-wrap: nowrap;
+}
+
+@media (max-width: 30rem) {
+  .realm-dialog--wide .realm-dialog__panel > footer {
+    gap: 0.5rem;
+    padding-inline: 0.75rem;
+  }
+
+  .realm-dialog--wide .realm-dialog__panel > footer .realm-btn {
+    padding-inline: 0.625rem;
+  }
+}
+
+.realm-note-view {
+  display: grid;
+  gap: 1.25rem 1.75rem;
+  align-items: start;
+}
+
+@media (min-width: 60rem) {
+  .realm-dialog--wide .realm-note-view {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  }
+}
+
+.realm-note-picture {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--realm-border-subtle);
+  border-radius: 0.75rem;
+  background-color: var(--realm-bg-sunken);
+  cursor: zoom-in;
+}
+
+.realm-note-picture:hover {
+  border-color: var(--realm-border-accent);
+}
+
+.realm-note-picture:focus-visible {
   outline: none;
   box-shadow: var(--realm-focus-ring);
 }
 
-/* Editor of the release notes: list, form and preview side by side; on narrow screens one after the other */
+.realm-note-picture img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.realm-note-picture__hint {
+  position: absolute;
+  right: 0.625rem;
+  bottom: 0.625rem;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  border: 1px solid var(--realm-border-default);
+  border-radius: 9999px;
+  background-color: var(--realm-bg-card);
+  color: var(--realm-text-primary);
+  font-size: var(--text-2xs);
+}
+
+/* The picture alone, as large as the window allows */
+.realm-note-full {
+  width: fit-content;
+  max-width: calc(100% - 1.5rem);
+  max-height: calc(100% - 1.5rem);
+  border-radius: 0.5rem;
+}
+
+.realm-note-full button {
+  display: block;
+  cursor: zoom-out;
+}
+
+.realm-note-full img {
+  display: block;
+  width: auto;
+  min-width: min(100vw - 2rem, 60vw);
+  height: auto;
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100dvh - 2rem);
+}
+
+/* Editor of the release notes: an open note takes the list's place, so form
+   and preview get the width; very wide windows show the list beside them */
 .realm-note-editor,
 .realm-note-form {
   display: grid;
@@ -2422,12 +2540,14 @@ article > .realm-note-media {
 }
 
 @media (min-width: 64rem) {
+  .realm-note-form {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 110rem) {
   .realm-note-editor[data-open] {
     grid-template-columns: 18rem minmax(0, 1fr);
-  }
-
-  .realm-note-form {
-    grid-template-columns: minmax(0, 1fr) 17rem;
   }
 
   .realm-note-form .realm-note-back {
@@ -2435,7 +2555,7 @@ article > .realm-note-media {
   }
 }
 
-@media (max-width: 63.99rem) {
+@media (max-width: 109.99rem) {
   .realm-note-editor[data-open] > nav {
     display: none;
   }
@@ -6547,77 +6667,96 @@ textarea.realm-input {
   container: realm-inventory / inline-size;
 }
 
+/* The cards keep 1.5rem distance: ornaments reach up to 22px outside */
 .realm-inventory-main {
   display: grid;
-  gap: 1.25rem;
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
 }
 
+.realm-inventory-supplies {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Side by side the equipment sets the height; the item list scrolls inside its card */
 @container realm-inventory (min-width: 70rem) {
   .realm-inventory-main {
-    grid-template-columns: fit-content(36rem) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .realm-inventory-main:has(.realm-doll) > .realm-inventory-items {
+    contain: size;
+  }
+
+  .realm-inventory-main:has(.realm-doll) :is(.realm-inventory-items, .realm-inventory-items > .realm-loose, .realm-items) {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .realm-inventory-main:has(.realm-doll) :is(.realm-loose, .realm-items, .realm-items__scroll) {
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* The padding keeps focus rings of the cards inside the scroll area */
+  .realm-inventory-main:has(.realm-doll) .realm-items__scroll {
+    overflow-y: auto;
+    margin: 0 -0.25rem var(--realm-frame-inset, 0);
+    padding: 0.25rem 0.5rem 0.25rem 0.25rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--realm-border-default) transparent;
   }
 }
 
-/* Paper doll (A1): five sockets on each side of a portrait in an arch, the
-   hands below it, Armor Class, attunement and weight in a narrow column at
-   the right. The sides are five equal rows each, so the rows line up. */
+/* Paper doll (A1, plan 04 FB-4): five sockets on each side of a portrait in an
+   arch. The five rows are shared: the portrait takes four, the hands stand
+   between boots and bracers in the fifth. Armor Class, attunement and weight
+   follow as a row. */
 .realm-doll {
   display: grid;
-  grid-template-columns: auto minmax(12rem, 20rem) auto minmax(10.5rem, 13rem);
-  grid-template-areas:
-    'left portrait right aside'
-    '. hands . aside';
+  grid-template-columns: 6.75rem minmax(14rem, 26rem) 6.75rem;
+  grid-template-rows: repeat(5, auto) auto;
   justify-content: center;
-  gap: 1rem 1.5rem;
+  gap: 0.5rem 1rem;
 }
 
 .realm-doll__center {
   display: contents;
 }
 
+.realm-doll__side {
+  display: grid;
+  grid-row: 1 / 6;
+  grid-template-rows: subgrid;
+}
+
 .realm-doll__side--left {
-  grid-area: left;
+  grid-column: 1;
 }
 
 .realm-doll__side--right {
-  grid-area: right;
+  grid-column: 3;
 }
 
 .realm-doll__hands {
-  grid-area: hands;
   display: flex;
-  justify-content: center;
-  gap: 1.5rem;
+  grid-area: 5 / 2 / 6 / 3;
+  justify-content: space-evenly;
+  gap: 0.5rem;
 }
 
 .realm-doll__aside {
-  grid-area: aside;
-  align-self: start;
   display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  min-width: 0;
+  flex-flow: row wrap;
+  grid-area: 6 / 1 / 7 / 4;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
 }
 
-/* Beside the items: the column moves under the doll as a row */
-@container realm-inventory (min-width: 70rem) {
-  .realm-doll {
-    grid-template-columns: auto minmax(12rem, 15rem) auto;
-    grid-template-areas:
-      'left portrait right'
-      '. hands .'
-      'aside aside aside';
-  }
-
-  .realm-doll__aside {
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
-
-  .realm-doll__aside > .realm-capsule {
-    flex: 1 1 10rem;
-  }
+.realm-doll__aside > .realm-capsule {
+  flex: 1 1 9rem;
 }
 
 /* Portrait veil: on hover or focus the portrait disappears under a dark
@@ -6676,15 +6815,9 @@ textarea.realm-input {
   }
 }
 
-.realm-doll__side {
-  display: grid;
-  grid-template-rows: repeat(5, minmax(0, 1fr));
-  gap: 0.5rem;
-}
-
 /* The portrait in a tall arch with a gold outline; the socket rows set its height */
 .realm-doll__portrait {
-  grid-area: portrait;
+  grid-area: 1 / 2 / 5 / 3;
   position: relative;
   overflow: hidden;
   display: flex;
@@ -6756,7 +6889,7 @@ textarea.realm-input {
   align-items: center;
   justify-content: flex-start;
   gap: 0.3rem;
-  width: 7.25rem;
+  width: 6.75rem;
 }
 
 .realm-socket__label {
@@ -6797,8 +6930,8 @@ textarea.realm-input {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 5.75rem;
-  height: 5.75rem;
+  width: 5.25rem;
+  height: 5.25rem;
   border: 2px solid color-mix(in srgb, var(--color-gold) 22%, var(--realm-border-subtle));
   border-radius: 1rem;
   background: radial-gradient(circle at 50% 35%, var(--realm-bg-card), var(--realm-bg-sunken) 75%);
@@ -6894,24 +7027,39 @@ textarea.realm-input {
   border-color: var(--realm-text-gold);
 }
 
-/* Narrow tabs: portrait and hands on top, the two socket columns side by side below */
+/* Narrow tabs: portrait on top, the two socket columns side by side, the hands below them */
 @container realm-inventory (max-width: 48rem) {
   .realm-doll {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas:
-      'portrait portrait'
-      'hands hands'
-      'left right'
-      'aside aside';
+    grid-template-rows: auto repeat(5, auto) auto auto;
     justify-items: center;
   }
 
   .realm-doll__portrait {
+    grid-area: 1 / 1 / 2 / 3;
     width: min(100%, 16rem);
     min-height: 15rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .realm-doll__side {
+    grid-row: 2 / 7;
+  }
+
+  .realm-doll__side--right {
+    grid-column: 2;
+  }
+
+  .realm-doll__hands {
+    display: grid;
+    grid-area: 7 / 1 / 8 / 3;
+    grid-template-columns: subgrid;
+    justify-items: center;
+    width: 100%;
   }
 
   .realm-doll__aside {
+    grid-area: 8 / 1 / 9 / 3;
     width: 100%;
   }
 }
@@ -7243,23 +7391,13 @@ button.realm-pack-list__name:focus-visible {
   background: var(--realm-bg-card-hover);
 }
 
-/* Food, water and weight bars beside the paper doll (NeedsBars.tsx); they fill from the bottom */
-/* Load and supplies (NeedsBars.tsx, phase F2): weight bar, loaf and water skin */
+/* Load and supplies (NeedsBars.tsx): three bars that share the height of the card */
 .realm-needs {
   display: flex;
+  flex: 1;
   flex-direction: column;
+  justify-content: space-between;
   gap: 0.75rem;
-}
-
-/* The load bar takes the width; the vessels and the buttons sit small at its right */
-.realm-carry {
-  flex: 1 1 12rem;
-  min-width: 0;
-}
-
-.realm-needs__vessels {
-  display: flex;
-  gap: 0.5rem;
 }
 
 .realm-carry__head {
@@ -7298,221 +7436,6 @@ button.realm-pack-list__name:focus-visible {
   margin-top: 0.3rem;
   font-size: 0.8125rem;
   color: var(--color-fg-muted);
-}
-
-.realm-needs__row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1rem 1.25rem;
-}
-
-.realm-needs__actions {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.375rem;
-}
-
-/* Narrow: Eat and Drink side by side beside the vessels */
-@container realm-inventory (max-width: 30rem) {
-  .realm-needs__actions {
-    flex-direction: row;
-  }
-}
-
-.realm-need.realm-need--vessel {
-  --realm-vessel: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M6 34C6 19 18 10 32 10S58 19 58 34V50C58 54 55 57 51 57H13C9 57 6 54 6 50Z'/%3E%3C/svg%3E");
-  flex: 0 0 auto;
-  width: 5.25rem;
-  gap: 0.1rem;
-  text-align: center;
-}
-
-.realm-need--skin {
-  --realm-vessel: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M25 3H39V14C50 18 57 28 57 40C57 52 46 61 32 61S7 52 7 40C7 28 14 18 25 14Z'/%3E%3C/svg%3E");
-}
-
-.realm-need--vessel .realm-need__rail {
-  flex: none;
-  height: 2.75rem;
-}
-
-.realm-need--vessel .realm-need__rail::before {
-  content: '';
-  position: absolute;
-  inset: -2px;
-  background: color-mix(in srgb, var(--color-gold) 75%, transparent);
-  mask: var(--realm-vessel) center / contain no-repeat;
-}
-
-.realm-need--vessel .realm-need__track,
-.realm-need--vessel .realm-need__rail[data-settable]:hover .realm-need__track,
-.realm-need--vessel .realm-need__rail[data-settable]:focus-visible .realm-need__track,
-.realm-need--vessel[data-dragging] .realm-need__track {
-  width: 100%;
-  border: 0;
-  border-radius: 0;
-  mask: var(--realm-vessel) center / contain no-repeat;
-}
-
-.realm-need--vessel .realm-need__fill {
-  border-radius: 0;
-}
-
-.realm-need--vessel .realm-need__value {
-  margin-top: 0.2rem;
-  font-family: var(--realm-font-narrative);
-  font-variant-numeric: lining-nums tabular-nums;
-  font-size: 0.875rem;
-  font-weight: 700;
-  color: var(--color-heading);
-}
-
-.realm-need__caption {
-  font-size: 0.8125rem;
-  color: var(--color-fg-muted);
-  white-space: nowrap;
-}
-
-.realm-need {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.375rem;
-  width: 2.75rem;
-}
-
-
-.realm-need__rail {
-  position: relative;
-  flex: 1;
-  display: flex;
-  justify-content: center;
-  width: 100%;
-  touch-action: none;
-}
-
-.realm-need__track {
-  position: relative;
-  width: 1.25rem;
-  overflow: hidden;
-  border: 1px solid var(--realm-border-default);
-  border-radius: 999px;
-  background: var(--realm-bg-sunken);
-}
-
-.realm-need__fill {
-  position: absolute;
-  inset: auto 0 0 0;
-  border-radius: 999px;
-  background: linear-gradient(to top, var(--realm-border-accent), var(--realm-text-accent));
-}
-
-/* Half the daily need: below it the SRD consequences apply */
-.realm-need__half {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 50%;
-  border-top: 1px dashed var(--realm-border-default);
-}
-
-.realm-need[data-state='low'] .realm-need__fill {
-  background: linear-gradient(to top, var(--realm-status-warning-border), var(--realm-status-warning-text));
-}
-
-.realm-need[data-state='over'] .realm-need__fill {
-  background: linear-gradient(to top, var(--realm-status-danger-border), var(--realm-status-danger-text));
-}
-
-.realm-need__icon {
-  color: var(--realm-text-muted);
-}
-
-.realm-need__value {
-  font-size: 0.8125rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--realm-text-secondary);
-}
-
-/* Food and water fade from the theme color (full) over yellow (half) to red (empty).
-   --need-level is the filled share, 0 to 100, set inline from the value. */
-.realm-need[data-graded] {
-  --need-color: color-mix(
-    in oklab,
-    color-mix(in oklab, var(--realm-need-full) calc(clamp(0, (var(--need-level) - 50) * 2, 100) * 1%), var(--realm-need-half)) calc(clamp(0, var(--need-level) * 2, 100) * 1%),
-    var(--realm-need-empty)
-  );
-}
-
-.realm-need[data-graded] .realm-need__fill {
-  background: linear-gradient(to top, color-mix(in oklab, var(--need-color) 45%, var(--realm-bg-canvas)), var(--need-color));
-}
-
-/* Nothing eaten or drunk yet: icon and percentage turn red */
-.realm-need[data-state='empty'] .realm-need__icon,
-.realm-need[data-state='empty'] .realm-need__value {
-  color: var(--realm-need-empty);
-}
-
-.realm-need__rail[data-settable] {
-  cursor: ns-resize;
-}
-
-.realm-need__rail[data-settable]:focus-visible {
-  outline: none;
-}
-
-/* On hover, focus or while dragging: the bar widens, shows its 5 % sections and the handle */
-.realm-need__sections {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  background-image: repeating-linear-gradient(to top, transparent 0, transparent calc(5% - 1px), var(--realm-border-default) calc(5% - 1px), var(--realm-border-default) 5%);
-  transition: opacity 150ms;
-  pointer-events: none;
-}
-
-/* Sits on the value line and reaches down over the fill's rounded top, so the edge reads flat */
-.realm-need__thumb {
-  position: absolute;
-  left: 50%;
-  width: 2.5rem;
-  height: 1.25rem;
-  border: 1px solid var(--realm-border-default);
-  border-radius: 999px;
-  /* Light handle with two grip nubs in the middle */
-  background:
-    radial-gradient(circle at calc(50% - 0.25rem) 50%, var(--realm-text-muted) 0 0.125rem, transparent 0.15rem),
-    radial-gradient(circle at calc(50% + 0.25rem) 50%, var(--realm-text-muted) 0 0.125rem, transparent 0.15rem),
-    var(--realm-text-primary);
-  box-shadow: var(--realm-dropdown-shadow);
-  opacity: 0;
-  transform: translate(-50%, calc(100% - 0.25rem));
-  transition: opacity 150ms;
-  pointer-events: none;
-}
-
-.realm-need__rail[data-settable]:hover .realm-need__track,
-.realm-need__rail[data-settable]:focus-visible .realm-need__track,
-.realm-need[data-dragging] .realm-need__track {
-  width: 1.75rem;
-  border-color: var(--realm-border-accent);
-}
-
-.realm-need__rail[data-settable]:hover .realm-need__sections,
-.realm-need__rail[data-settable]:focus-visible .realm-need__sections,
-.realm-need[data-dragging] .realm-need__sections,
-.realm-need__rail[data-settable]:hover .realm-need__thumb,
-.realm-need__rail[data-settable]:focus-visible .realm-need__thumb,
-.realm-need[data-dragging] .realm-need__thumb {
-  opacity: 1;
-}
-
-.realm-need__track {
-  transition: border-color 150ms;
 }
 
 /* Item cards: the name button covers the card, so a click anywhere opens the details */
@@ -7593,8 +7516,9 @@ button.realm-pack-list__name:focus-visible {
   border-top: 1px solid var(--realm-border-subtle);
 }
 
-/* Fill level in the item details (water, fuel, pack load); fades like the food and water bars.
-   Settable ones show 5 % sections and a light handle on hover, focus or while dragging. */
+/* Fill level (food and water of the day; water, fuel and pack load in the item details): fades
+   from the theme color (full) over yellow (half) to red (empty). --need-level is the filled
+   share, 0 to 100, set inline from the value. Settable ones show 5 % sections and a light handle on hover, focus or while dragging. */
 .realm-fill-slider {
   --need-color: color-mix(
     in oklab,
@@ -7634,6 +7558,27 @@ button.realm-pack-list__name:focus-visible {
   background: linear-gradient(to right, color-mix(in oklab, var(--need-color) 45%, var(--realm-bg-canvas)), var(--need-color));
 }
 
+.realm-fill__icon {
+  color: var(--color-gold);
+}
+
+/* Water is blue at every level */
+.realm-fill[data-tone="water"] .realm-fill__icon {
+  color: var(--realm-status-info-text);
+}
+
+.realm-fill[data-tone="water"] .realm-fill-slider {
+  --need-color: var(--realm-status-info-text);
+}
+
+/* Half the daily need: below it the SRD consequences apply */
+.realm-fill-slider__half {
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 2px;
+  background: color-mix(in srgb, var(--color-gold) 60%, transparent);
+}
+
 .realm-fill-slider__sections {
   position: absolute;
   inset: 0;
@@ -7643,7 +7588,7 @@ button.realm-pack-list__name:focus-visible {
   pointer-events: none;
 }
 
-/* Same light handle with two nubs as the food and water bars, turned on its side */
+/* Light handle with two grip nubs; it reaches over the fill's rounded end, so the edge reads flat */
 .realm-fill-slider__thumb {
   position: absolute;
   top: 50%;

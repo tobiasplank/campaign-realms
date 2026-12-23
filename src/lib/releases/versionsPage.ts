@@ -5,7 +5,8 @@
  * existed as short points, and the first steps before that. Pure.
  */
 import { isMemberPart, RELEASE_AREAS, type ReleaseArea } from './areas';
-import type { LocalizedText, ReleaseNote } from './notes';
+import { slideFor, type DialogSlide, type LocalizedText, type ReleaseNote } from './notes';
+import type { Locale } from '../../i18n';
 import type { BuiltRelease } from '../versions/current';
 import type { HistoricVersion } from '../versions/history';
 import { PART_IDS } from '../versions/parts';
@@ -57,3 +58,19 @@ export function versionsPage(notes: readonly ReleaseNote[], built: readonly Buil
   });
   return { blocks, beginnings: area ? [] : history.filter((row) => !row.online), areas: RELEASE_AREAS.filter((entry) => found.has(entry)) };
 }
+
+/** One step of the large view: a note, or one of the slides of a note from before the console */
+export interface NoteStep extends DialogSlide {
+  version: string;
+  date: string;
+  area: ReleaseArea;
+  details?: string;
+}
+
+/** Every note on the page in its order (large cards first), in the reader's language */
+export const noteSteps = (blocks: readonly VersionBlock[], locale: Locale): NoteStep[] =>
+  blocks.flatMap(({ version, date, highlights, others }) =>
+    [...highlights, ...others].flatMap((note) =>
+      note.slides.map((slide) => ({ ...slideFor(note.id, slide, locale), version, date, area: note.area, ...(slide.details ? { details: slide.details[locale] } : {}) })),
+    ),
+  );

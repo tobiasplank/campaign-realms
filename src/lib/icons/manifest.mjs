@@ -103,6 +103,8 @@ export const ICON_MANIFEST = {
   files: 'lucide:files',
   close: 'lucide:x',
   'arrow-left': 'lucide:arrow-left',
+  maximize: 'lucide:maximize-2',
+  crop: 'lucide:crop',
   'arrow-right': 'lucide:arrow-right',
   swap: 'lucide:arrow-left-right',
   'chevron-left': 'lucide:chevron-left',

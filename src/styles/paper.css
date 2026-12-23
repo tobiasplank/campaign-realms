@@ -14,6 +14,14 @@
   --paper-worn: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%22160%22%3E%3Cfilter%20id%3D%22s%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.32%22%20numOctaves%3D%223%22%20seed%3D%227%22%2F%3E%3CfeColorMatrix%20values%3D%220%200%200%200%200%200%200%200%200%200%200%200%200%200%200%200%200%200%20-7%205.7%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%22100%25%22%20height%3D%22100%25%22%20filter%3D%22url%28%23s%29%22%2F%3E%3C%2Fsvg%3E");
 }
 
+/* Seals: red wax, blue wax for letters, darker discs behind the icons of a charter's buttons */
+.realm-wax { --wax-body: #8f1c24; --wax-mark: #c84049; }
+.realm-wax--blue { --wax-body: #1f3f7a; --wax-mark: #5d86cf; }
+.realm-wax--disc { --wax-body: #7a141c; --wax-mark: #b23a42; }
+.realm-wax__body { fill: var(--wax-body); }
+.realm-wax__ring { fill: none; stroke: var(--wax-mark); stroke-width: 2; }
+.realm-wax__mark { fill: var(--wax-mark); }
+
 .realm-paper-dialog {
   --paper-max-h: calc(100dvh - 2rem);
   width: fit-content;

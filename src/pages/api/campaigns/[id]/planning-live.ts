@@ -14,6 +14,7 @@ import type { APIRoute } from 'astro';
 import { json, readJsonBody } from '../../../../lib/http';
 import { contentError, contentRequest, type ContentRequest } from '../../../../lib/campaignContent/server';
 import { broadcastLive, listenLive, realtimeAvailable } from '../../../../lib/realtime/hub';
+import { trackStream } from '../../../../lib/realtime/openStreams';
 import { isCampaignDm } from '../../../../lib/rbac';
 import { toCampaignRole } from '../../../../lib/campaign/roles';
 import { LIVE_LIMITS, WindowLimiter, parseLivePacket, parseRelayedPacket } from '../../../../lib/planning/live';
@@ -50,11 +51,13 @@ export const GET: APIRoute = async (context) => {
   const encoder = new TextEncoder();
   let closed = false;
   let stop: (() => void) | null = null;
+  let forget: (() => void) | null = null;
   let heartbeat: ReturnType<typeof setInterval> | null = null;
   const teardown = () => {
     closed = true;
     stop?.();
-    stop = null;
+    forget?.();
+    stop = forget = null;
     if (heartbeat) clearInterval(heartbeat);
   };
 
@@ -68,14 +71,16 @@ export const GET: APIRoute = async (context) => {
           teardown();
         }
       };
-      context.request.signal.addEventListener('abort', () => {
+      const end = () => {
         teardown();
         try {
           controller.close();
         } catch {
           // Already closed.
         }
-      });
+      };
+      context.request.signal.addEventListener('abort', end);
+      forget = trackStream(request.userId, end);
       write('retry: 3000\n\n');
       stop = listenLive(`planning:${request.campaignId}`, (payload) => {
         const packet = parseRelayedPacket(payload);
@@ -90,12 +95,7 @@ export const GET: APIRoute = async (context) => {
             write(': keep-alive\n\n');
             return;
           }
-          teardown();
-          try {
-            controller.close();
-          } catch {
-            // Already closed.
-          }
+          end();
         });
       }, HEARTBEAT_MS);
     },

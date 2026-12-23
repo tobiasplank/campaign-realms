@@ -13,6 +13,9 @@ import { createSupabaseServiceClient } from '../supabase';
 import { readProfileFlags, type ProfileFlags } from './profileFlags';
 import { hasMfaFactor, readSessionAssurance, type SessionAssurance } from './mfaGate';
 
+/** Ban length the sign-in service takes (it knows no "forever"): a hundred years; lifted with `none` */
+export const BAN_FOREVER = '876000h';
+
 type ServiceClient = SupabaseClient<Database>;
 
 export type AdminDenial = 'unauthenticated' | 'unavailable' | 'forbidden' | 'mfaSetupRequired' | 'mfaRequired';

@@ -93,7 +93,7 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
   );
 
   return (
-    <div className="space-y-3">
+    <div className="realm-items space-y-3">
       <div className="flex flex-wrap items-end gap-2">
         <SearchField label={t.search} hideLabel value={query.text} onChange={(text) => set('text', text)} placeholder={t.search} clearLabel={dictionary.ui.clearSearch} className="flex-1 min-w-52" />
         {stateFilter && <SelectField label={t.filterState} value={query.state} onChange={(state) => set('state', state)} options={CARD_STATES.map((state) => ({ value: state, label: t.states[state] }))} className="w-36" />}
@@ -126,6 +126,7 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
           {heldKinds.map((kind) => chip(query.kind === kind, t.chips[kind], () => set('kind', query.kind === kind ? 'all' : kind), kind))}
         </div>
       )}
+      <div className="realm-items__scroll">
       {shown.length === 0 ? (
         <p className="py-6 text-center text-xs text-fg-muted">{t.noMatches}</p>
       ) : view === 'list' ? (
@@ -154,7 +155,7 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
               >
                 <div className="flex items-start justify-between gap-2">
                   {card.level ? (
-                    <ConditionRing level={card.level} icon={KIND_ICONS[card.kind]} label={card.condition ?? undefined} />
+                    <ConditionRing level={card.level} icon={KIND_ICONS[card.kind]} label={card.condition ? formatMessage(dictionary.itemConditions.stageHouseRule, { stage: card.condition }) : undefined} />
                   ) : (
                     <span className="realm-item-card__icon" aria-hidden="true">
                       <Icon name={KIND_ICONS[card.kind]} />
@@ -224,6 +225,7 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
           })}
         </ul>
       )}
+      </div>
     </div>
   );
 }

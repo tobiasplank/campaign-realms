@@ -157,7 +157,7 @@ export function PaperList({ papers, b, endings }: { papers: PaperEntry[]; b: Boa
                 {[entry.content.state === 'sealed' ? null : b.papers[entry.content.paper], entry.content.state === 'sealed' ? b.states.sealed : entry.content.state !== 'open' ? endings[entry.content.state] : null, entry.content.footRight].filter(Boolean).join(' · ')}
               </span>
             </span>
-            {entry.content.badge && <span className="rounded-full bg-[#c0262e] px-2 py-0.5 text-2xs font-semibold text-white">{entry.content.badge.label}</span>}
+            {entry.content.badge && <span className="realm-qp-list__badge rounded-full px-2 py-0.5 text-2xs font-semibold">{entry.content.badge.label}</span>}
           </button>
         </li>
       ))}

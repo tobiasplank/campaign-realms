@@ -30,13 +30,16 @@ interface ImageCropEditorProps<U extends ImageUse> {
   value: ImageCrops<U>;
   onChange: (value: ImageCrops<U>) => void;
   labels: TranslationDictionary['imageUpload'];
+  /** Without the small preview, when the view shows the result itself; `hint` then says what happens with the crop */
+  bare?: boolean;
+  hint?: string;
 }
 
 const ZOOM_STEP = 1.15;
 const MOVE_STEP = 0.01;
 const CORNERS: CropCorner[] = ['nw', 'ne', 'sw', 'se'];
 
-export default function ImageCropEditor<U extends ImageUse>({ src, alt, uses, value, onChange, labels }: ImageCropEditorProps<U>) {
+export default function ImageCropEditor<U extends ImageUse>({ src, alt, uses, value, onChange, labels, bare = false, hint = labels.cropHint }: ImageCropEditorProps<U>) {
   const [use, setUse] = useState<U>(uses[0]);
   const [imageAspect, setImageAspect] = useState<number | null>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -103,7 +106,7 @@ export default function ImageCropEditor<U extends ImageUse>({ src, alt, uses, va
       {uses.length > 1 && (
         <SegmentedControl<U> label={labels.cropUse} options={uses.map((entry) => ({ value: entry, label: labels.uses[entry] }))} value={use} onChange={setUse} />
       )}
-      <p className="text-2xs text-fg-muted">{labels.cropHint}</p>
+      <p className="text-2xs text-fg-muted">{hint}</p>
       <div className="flex flex-wrap items-start gap-4">
         <div
           ref={stage}
@@ -159,7 +162,7 @@ export default function ImageCropEditor<U extends ImageUse>({ src, alt, uses, va
             </div>
           )}
         </div>
-        <div className="space-y-2">
+        {!bare && <div className="space-y-2">
           <span className="block text-2xs font-semibold text-fg-secondary">{labels.cropPreview}</span>
           <div
             className={`relative overflow-hidden border border-line-subtle bg-surface-sunken ${use === 'avatar' ? 'h-24 w-24 rounded-xl' : 'w-48 rounded-lg'}`}
@@ -167,7 +170,7 @@ export default function ImageCropEditor<U extends ImageUse>({ src, alt, uses, va
           >
             <img src={src} alt="" style={cropFrameStyle(crop)} />
           </div>
-        </div>
+        </div>}
       </div>
       <div className="flex flex-wrap gap-2">
         <Button type="button" size="sm" variant="secondary" icon="minus" disabled={!crop || zoomed <= 1.001} onClick={() => zoom(1 / ZOOM_STEP)}>

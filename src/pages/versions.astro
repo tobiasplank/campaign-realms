@@ -3,18 +3,20 @@
  * Versions (plan 20261221_plan_next_stage/01_versioning.md, phase 3): what
  * changed when, newest first, as short points with a picture. `?area=` narrows
  * the list. Rendered on the server; only published notes for the reader's
- * roles show, and entries without a note say nothing here.
+ * roles show, and entries without a note say nothing here. A click on a note
+ * opens it in the large view (NoteViewer, plan 04, FB-2).
  */
 import WizardLayout from '../layouts/WizardLayout.astro';
 import Artwork from '../components/base/Artwork';
 import Icon from '../components/base/Icon.astro';
 import { NoteCard, NoteRow } from '../components/releases/NoteCard';
+import NoteViewer from '../components/releases/NoteViewer';
 import history from '../data/version-history.json';
 import { isArtId } from '../lib/art';
 import { areaKey, RELEASE_AREAS } from '../lib/releases/areas';
 import { readerSees } from '../lib/releases/notes';
 import { loadReleaseNotes, readerOf } from '../lib/releases/store';
-import { versionsPage } from '../lib/releases/versionsPage';
+import { noteSteps, versionsPage } from '../lib/releases/versionsPage';
 import { compareLabels } from '../lib/ui/collate';
 import { builtReleases, ownVersion } from '../lib/versions/current';
 import { versionLabel } from '../lib/versions/display';
@@ -87,7 +89,7 @@ const options = areas.map((entry) => ({ value: entry, label: t(areaKey(entry)) }
             {block.highlights.length > 0 && (
               <ul class="realm-note-grid">
                 {block.highlights.map((note) => (
-                  <li><NoteCard slides={note.slides} area={t(areaKey(note.area))} locale={locale} /></li>
+                  <li><NoteCard id={note.id} slides={note.slides} area={t(areaKey(note.area))} locale={locale} /></li>
                 ))}
               </ul>
             )}
@@ -96,7 +98,7 @@ const options = areas.map((entry) => ({ value: entry, label: t(areaKey(entry)) }
                 {block.highlights.length > 0 && <h3 class="text-sm font-semibold text-heading">{t('versions.page.also')}</h3>}
                 <ul class="realm-note-rows">
                   {block.others.map((note) => (
-                    <li><NoteRow slides={note.slides} area={t(areaKey(note.area))} locale={locale} /></li>
+                    <li><NoteRow id={note.id} slides={note.slides} area={t(areaKey(note.area))} locale={locale} /></li>
                   ))}
                 </ul>
               </div>
@@ -123,6 +125,7 @@ const options = areas.map((entry) => ({ value: entry, label: t(areaKey(entry)) }
         </div>
       </details>
     )}
+    <NoteViewer client:load lang={locale} steps={noteSteps(blocks, locale)} />
   </div>
 </WizardLayout>
 

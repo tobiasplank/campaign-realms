@@ -1,0 +1,35 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "inventory",
+  "title": {
+    "en": "See equipment and items side by side",
+    "de": "Ausrüstung und Gegenstände nebeneinander sehen"
+  },
+  "points": [
+    {
+      "en": "In the Inventory tab of the character sheet, equipment and items stand side by side on wide screens.",
+      "de": "Im Tab „Inventar“ des Charakterbogens stehen Ausrüstung und Gegenstände auf breiten Bildschirmen nebeneinander."
+    },
+    {
+      "en": "The item list scrolls inside its card, so you can drag an item onto a slot without moving the page.",
+      "de": "Die Gegenstandsliste scrollt in ihrer Karte. So ziehst du einen Gegenstand auf ein Feld, ohne die Seite zu bewegen."
+    },
+    {
+      "en": "Three bars above show the load, today's food and today's water, and you set food and water right on the bar.",
+      "de": "Drei Balken darüber zeigen Traglast, Essen und Wasser von heute. Essen und Wasser stellst du direkt am Balken ein."
+    }
+  ],
+  "details": {
+    "en": "Drag the bar for food or water to the amount your character had today, or select it and use the arrow keys. The mark in the middle shows half of what your character needs in a day.\n\nFood and water count until the next Long Rest, which ends the day. To use up a ration or a potion from your items, click the portrait and choose it there.",
+    "de": "Ziehe den Balken für Essen oder Wasser auf die Menge, die dein Charakter heute hatte, oder wähle ihn aus und nimm die Pfeiltasten. Der Strich in der Mitte zeigt die Hälfte dessen, was dein Charakter am Tag braucht.\n\nEssen und Wasser zählen bis zur nächsten Langen Rast, die den Tag beendet. Willst du eine Ration oder einen Trank aus deinen Gegenständen verbrauchen, klicke auf das Porträt und wähle dort aus."
+  },
+  "image": {
+    "en": "/releases/20261223-calmer-inventory/inventory-en.webp",
+    "de": "/releases/20261223-calmer-inventory/inventory-de.webp"
+  },
+  "alt": {
+    "en": "Inventory with the equipment around the portrait on the left and the item cards on the right",
+    "de": "Inventar mit der Ausrüstung um das Porträt links und den Gegenstandskarten rechts"
+  }
+}

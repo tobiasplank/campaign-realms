@@ -5,7 +5,8 @@
  * the pure rules for which notes a member sees.
  *
  * A note is a title, up to four short points and a picture, named
- * `<YYYYMMDD>-<slug>`. The build brings proposals (src/data/releases/); a
+ * `<YYYYMMDD>-<slug>`; the optional `details` explain in a few sentences how
+ * it works and show only in the large view of the versions page. The build brings proposals (src/data/releases/); a
  * platform admin checks, changes and publishes them in the admin console, and
  * only published notes reach members (table `release_notes`). The notes that
  * were online before that (src/data/releases/online/) keep their longer texts
@@ -39,6 +40,8 @@ export const SEEN_MAX = 60;
 export const TITLE_MAX = 80;
 export const POINT_MAX = 140;
 export const ALT_MAX = 160;
+/** A few sentences; an empty line starts a new paragraph */
+export const DETAILS_MAX = 1200;
 const BODY_MAX = 600;
 
 export type LocalizedText = Record<Locale, string>;
@@ -49,6 +52,8 @@ export interface ReleaseSlide {
   title: LocalizedText;
   /** Short points, never running text */
   points: LocalizedText[];
+  /** How it works, for the large view */
+  details?: LocalizedText;
   /** Only notes from before the admin console wrote them */
   body?: LocalizedText;
   /** A default artwork (public/art) or a screenshot */
@@ -77,6 +82,8 @@ export interface NoteContent {
   area: ReleaseArea;
   title: LocalizedText;
   points: LocalizedText[];
+  /** How it works, for the large view */
+  details?: LocalizedText;
   art?: ArtId;
   image?: LocalizedImage;
   alt?: LocalizedText;
@@ -122,7 +129,7 @@ function parsePicture(fields: Record<string, unknown>, complete = true): Picture
  * point and a picture.
  */
 export function parseNoteContent(value: unknown, { draft = false } = {}): NoteContent | null {
-  const fields = objectWith(value, ['version', 'audience', 'highlight', 'area', 'title', 'points', 'art', 'image', 'alt']);
+  const fields = objectWith(value, ['version', 'audience', 'highlight', 'area', 'title', 'points', 'details', 'art', 'image', 'alt']);
   if (!fields || !isOneOf(RELEASE_AUDIENCES, fields.audience) || !isOneOf(RELEASE_AREAS, fields.area) || typeof fields.highlight !== 'boolean') return null;
   const version = fields.version ?? null;
   if (version !== null && (typeof version !== 'string' || !parseVersion(version))) return null;
@@ -130,9 +137,11 @@ export function parseNoteContent(value: unknown, { draft = false } = {}): NoteCo
   if (!title || !Array.isArray(fields.points) || fields.points.length > POINTS_MAX || (!draft && fields.points.length === 0)) return null;
   const points = fields.points.map((point) => parseText(point, POINT_MAX, !draft));
   if (!points.every((point) => point !== null)) return null;
+  const details = 'details' in fields ? parseText(fields.details, DETAILS_MAX, !draft) : undefined;
+  if (details === null) return null;
   const picture = parsePicture(fields, !draft);
   if (!picture || (!draft && !picture.art && !picture.image)) return null;
-  return { version, audience: fields.audience, highlight: fields.highlight, area: fields.area, title, points, ...picture };
+  return { version, audience: fields.audience, highlight: fields.highlight, area: fields.area, title, points, ...(details && { details }), ...picture };
 }
 
 export function noteOf(id: string, { version, audience, highlight, area, ...slide }: NoteContent): ReleaseNote {
@@ -248,6 +257,16 @@ export interface DialogSlide {
   alt?: string;
 }
 
+/** A slide in the reader's language; drafts may have empty points */
+export const slideFor = (noteId: string, slide: ReleaseSlide, locale: Locale): DialogSlide => ({
+  noteId,
+  title: slide.title[locale],
+  points: slide.points.map((point) => point[locale]).filter(Boolean),
+  ...(slide.body ? { body: slide.body[locale] } : {}),
+  ...(slide.art ? { art: slide.art } : {}),
+  ...(slide.image ? { image: imageFor(slide.image, locale), alt: slide.alt?.[locale] } : {}),
+});
+
 export interface ReleaseDialog {
   slides: DialogSlide[];
   /** Titles of further notes that didn't fit */
@@ -269,14 +288,7 @@ export function releaseDialog(notes: readonly ReleaseNote[], locale: Locale): Re
       continue;
     }
     for (const slide of note.slides) {
-      slides.push({
-        noteId: note.id,
-        title: slide.title[locale],
-        points: slide.points.map((point) => point[locale]),
-        ...(slide.body ? { body: slide.body[locale] } : {}),
-        ...(slide.art ? { art: slide.art } : {}),
-        ...(slide.image ? { image: imageFor(slide.image, locale), alt: slide.alt?.[locale] } : {}),
-      });
+      slides.push(slideFor(note.id, slide, locale));
     }
   }
   return { slides, more };

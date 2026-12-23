@@ -1,31 +1,39 @@
 /**
  * Admin console: release notes (plan 20261221_plan_next_stage/01_versioning.md,
  * phase 3). Admins check the proposals a build brings, change or write notes
- * in both languages and publish them; members see nothing before that.
+ * in both languages and publish them; members see nothing before that. A
+ * screenshot is cut to its visible part before the upload, and both previews
+ * show it while the frame moves (plan 04, section 11: FB-14).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
+import ImageCropEditor from '../base/ImageCropEditor';
 import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import Tag from '../base/Tag';
 import TextField from '../base/TextField';
 import { NoteCard } from '../releases/NoteCard';
+import NoteView from '../releases/NoteView';
 import { getTranslations, translate, type Locale } from '../../i18n';
 import { fetchWire } from '../../lib/api/client';
+import { apiFetch } from '../../lib/api/request';
 import { arr, bool, int, looseObject, narrowed, nullable, obj, str, type Parser } from '../../lib/api/wire';
 import { ART_CATALOG, artFor, isArtId, type ArtId } from '../../lib/art';
-import { compressImageToWebP } from '../../lib/images/compressor';
+import { compressCropToWebP } from '../../lib/images/compressor';
+import { defaultCrop, IMAGE_USE_ASPECTS, type ImageCrops } from '../../lib/images/crop';
 import { areaKey, RELEASE_AREAS } from '../../lib/releases/areas';
 import {
   ALT_MAX,
+  DETAILS_MAX,
   imageFor,
   newNoteId,
   parseNoteContent,
   POINT_MAX,
   POINTS_MAX,
   RELEASE_AUDIENCES,
+  slideFor,
   TITLE_MAX,
   type AdminNote,
   type LocalizedText,
@@ -41,7 +49,9 @@ type Labels = ReturnType<typeof getTranslations>['versions']['notes'];
 
 const LANGUAGES = ['de', 'en'] as const satisfies readonly Locale[];
 const URL = '/api/admin/releases';
-const SCREENSHOT = { maxWidth: 1280, maxHeight: 1280, quality: 0.85 };
+const SCREENSHOT_WIDTH = 1600;
+/** The previews follow the frame after this pause */
+const PREVIEW_MS = 120;
 const ART_IDS = Object.keys(ART_CATALOG).filter((id): id is ArtId => isArtId(id) && !id.endsWith('-light') && artFor(id) !== null);
 
 const contentWire = (draft: boolean) => nullable(narrowed((value) => parseNoteContent(value, { draft })));
@@ -159,11 +169,23 @@ interface EditorProps {
   onRemoved: (id: string, note: AdminNote | null) => void;
 }
 
+/** A chosen screenshot before its upload */
+interface Cut {
+  file: File;
+  url: string;
+  language: Locale;
+  crops: ImageCrops<'note'>;
+}
+
+const CUT_USES = ['note'] as const;
+
 function NoteEditor({ t, lang, note, versions, taken, onBack, onStored, onRemoved }: EditorProps) {
   const [content, setContent] = useState<NoteContent>(() => (note ? contentOf(note) : emptyNote()));
   const [language, setLanguage] = useState<Locale>(lang);
   const [revision, setRevision] = useState(note?.revision ?? 0);
   const [busy, setBusy] = useState<'draft' | 'publish' | 'upload' | 'remove' | null>(null);
+  const [cut, setCut] = useState<Cut | null>(null);
+  const [cutPreview, setCutPreview] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
   /** A new note gets its id with the first upload or save and keeps it */
   const id = useRef(note?.id ?? null);
@@ -180,10 +202,13 @@ function NoteEditor({ t, lang, note, versions, taken, onBack, onStored, onRemove
     return [
       ...(content.title[locale].trim() ? [] : [formatMessage(t.fields.title, at)]),
       ...(content.points.length > 0 && content.points.every((point) => point[locale].trim()) ? [] : [formatMessage(t.fields.points, at)]),
+      // An explanation is optional, but then it stands in both languages
+      ...(content.details && !content.details[locale].trim() ? [formatMessage(t.fields.details, at)] : []),
       ...(content.image && !content.alt?.[locale].trim() ? [formatMessage(t.fields.alt, at)] : []),
     ];
   });
   if (!content.image && !content.art) missing.push(t.fields.picture);
+  if (cut) missing.push(t.fields.crop);
 
   const ownId = (): string => (id.current ??= newNoteId(content.title.en || content.title.de, new Date().toISOString().slice(0, 10), taken) ?? newNoteId('note', new Date().toISOString().slice(0, 10), taken) ?? '');
 
@@ -202,17 +227,69 @@ function NoteEditor({ t, lang, note, versions, taken, onBack, onStored, onRemove
     }
   };
 
-  const upload = async (picked: File | undefined) => {
-    if (!picked) return;
+  /** Opens the frame on a picture, at its top left corner like the cards show it */
+  const startCut = async (picked: File) => {
+    try {
+      const bitmap = await createImageBitmap(picked);
+      const crop = defaultCrop(bitmap.width / bitmap.height, IMAGE_USE_ASPECTS.note);
+      bitmap.close();
+      setCut({ file: picked, url: window.URL.createObjectURL(picked), language, crops: { note: { ...crop, x: 0, y: 0 } } });
+    } catch (err) {
+      console.error('[admin-releases] Opening a screenshot failed:', err);
+      showToast(t.errors.invalidImage, 'danger');
+    }
+  };
+
+  const cutAgain = async (address: string) => {
+    try {
+      const answer = await apiFetch(address);
+      if (!answer.ok) throw new Error(`status ${answer.status}`);
+      const blob = await answer.blob();
+      await startCut(new File([blob], 'screenshot', { type: blob.type }));
+    } catch (err) {
+      console.error('[admin-releases] Loading a screenshot failed:', err);
+      showToast(t.errors.invalidImage, 'danger');
+    }
+  };
+
+  const crop = cut?.crops.note;
+  const cutFile = cut?.file;
+  useEffect(() => {
+    if (!cutFile || !crop) {
+      setCutPreview(null);
+      return;
+    }
+    let made: string | null = null;
+    let stopped = false;
+    const timer = setTimeout(() => {
+      compressCropToWebP(cutFile, crop, SCREENSHOT_WIDTH)
+        .then((result) => {
+          if (stopped) return;
+          made = window.URL.createObjectURL(result);
+          setCutPreview(made);
+        })
+        .catch((err: unknown) => console.error('[admin-releases] Previewing a screenshot failed:', err));
+    }, PREVIEW_MS);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      if (made) window.URL.revokeObjectURL(made);
+    };
+  }, [cutFile, crop]);
+
+  const cutUrl = cut?.url;
+  useEffect(() => (cutUrl ? () => window.URL.revokeObjectURL(cutUrl) : undefined), [cutUrl]);
+
+  const upload = async () => {
+    if (!cut || !crop) return;
     setBusy('upload');
     try {
-      const compressed = await compressImageToWebP(picked, SCREENSHOT);
-      window.URL.revokeObjectURL(compressed.previewUrl);
       const form = new FormData();
       form.set('id', ownId());
-      form.set('file', compressed.file);
+      form.set('file', await compressCropToWebP(cut.file, crop, SCREENSHOT_WIDTH));
       const { image } = await send(URL, { method: 'POST', body: form }, looseObject({ image: str }));
-      setContent((before) => ({ ...before, art: undefined, image: { ...before.image, [language]: image }, alt: before.alt ?? { ...EMPTY_TEXT } }));
+      setContent((before) => ({ ...before, art: undefined, image: { ...before.image, [cut.language]: image }, alt: before.alt ?? { ...EMPTY_TEXT } }));
+      setCut(null);
     } catch (err) {
       console.error('[admin-releases] Uploading a screenshot failed:', err);
       showToast(shownMessage(err, t.errors.uploadFailed), 'danger');
@@ -235,7 +312,14 @@ function NoteEditor({ t, lang, note, versions, taken, onBack, onStored, onRemove
     }
   };
 
+  const changeDetails = (value: string) => {
+    const details = write(content.details, value);
+    change({ details: details.en.trim() || details.de.trim() ? details : undefined });
+  };
+
   const shown = imageFor(content.image, language);
+  /** What members would see with the frame as it stands */
+  const preview: NoteContent = cut && cutPreview ? { ...content, art: undefined, image: { [language]: cutPreview }, alt: content.alt ?? EMPTY_TEXT } : content;
   const versionOptions = [{ value: '', label: t.noVersion }, ...versions.map((version) => ({ value: version, label: versionLabel(version, (path, params) => translate(lang, path, params)) }))];
   const artOptions = [
     { value: '', label: t.noPainting },
@@ -260,6 +344,7 @@ function NoteEditor({ t, lang, note, versions, taken, onBack, onStored, onRemove
                 label={formatMessage(t.point, { n: index + 1 })}
                 hideLabel
                 className="min-w-0 flex-1"
+                rows={2}
                 value={point[language]}
                 maxLength={POINT_MAX}
                 onChange={(value) => change({ points: content.points.map((entry, i) => (i === index ? write(entry, value) : entry)) })}
@@ -275,6 +360,7 @@ function NoteEditor({ t, lang, note, versions, taken, onBack, onStored, onRemove
             </Button>
           )}
         </fieldset>
+        <TextField label={t.details} hint={t.detailsHint} rows={7} value={content.details?.[language] ?? ''} maxLength={DETAILS_MAX} showCounter onChange={changeDetails} />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <SelectField label={t.version} value={content.version ?? ''} options={versionOptions} onChange={(value) => change({ version: value || null })} />
           <SelectField label={t.area} value={content.area} options={areas} onChange={(area) => change({ area })} />
@@ -293,17 +379,40 @@ function NoteEditor({ t, lang, note, versions, taken, onBack, onStored, onRemove
           <legend className="text-sm font-medium text-fg">{t.picture}</legend>
           <p className="text-2xs text-fg-muted">{t.pictureHint}</p>
           {!shown && !content.art && <p className="text-sm text-fg-muted">{t.noPicture}</p>}
-          <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(event) => { void upload(event.target.files?.[0]); event.target.value = ''; }} />
+          <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(event) => {
+            const picked = event.target.files?.[0];
+            if (picked) void startCut(picked);
+            event.target.value = '';
+          }} />
           <div className="flex flex-wrap items-end gap-3">
-            <Button icon="upload" busy={busy === 'upload'} disabled={busy !== null} onClick={() => file.current?.click()}>
-              {busy === 'upload' ? t.uploading : t.upload}
+            <Button icon="upload" disabled={busy !== null} onClick={() => file.current?.click()}>
+              {t.upload}
             </Button>
-            {content.image && (
+            {shown && !cut && (
+              <Button icon="crop" disabled={busy !== null} onClick={() => void cutAgain(shown)}>
+                {t.changeCrop}
+              </Button>
+            )}
+            {content.image && !cut && (
               <Button variant="ghost" icon="trash" onClick={() => change({ image: undefined, alt: undefined })}>
                 {t.removePicture}
               </Button>
             )}
           </div>
+          {cut && (
+            <div className="space-y-3 rounded-lg border border-line-subtle p-4">
+              <h4 className="text-sm font-semibold text-fg">{t.crop}</h4>
+              <ImageCropEditor src={cut.url} alt="" uses={CUT_USES} value={cut.crops} onChange={(crops) => setCut({ ...cut, crops: crops.note ? crops : cut.crops })} labels={getTranslations(lang).imageUpload} bare hint={t.cropHint} />
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button variant="ghost" disabled={busy !== null} onClick={() => setCut(null)}>
+                  {t.cancelCrop}
+                </Button>
+                <Button variant="primary" icon="upload" busy={busy === 'upload'} disabled={busy !== null} onClick={() => void upload()}>
+                  {busy === 'upload' ? t.uploading : t.uploadCrop}
+                </Button>
+              </div>
+            </div>
+          )}
           <SelectField
             label={t.painting}
             value={content.art ?? ''}
@@ -336,8 +445,14 @@ function NoteEditor({ t, lang, note, versions, taken, onBack, onStored, onRemove
         </div>
       </div>
       <div className="min-w-0 space-y-2">
-        <p className="text-xs text-fg-muted">{t.preview}</p>
-        <NoteCard slides={[content]} area={translate(lang, areaKey(content.area))} locale={language} />
+        <p className="text-xs text-fg-muted">{t.previewLarge}</p>
+        <div className="rounded-xl border border-line bg-surface p-4 sm:p-5">
+          <NoteView slide={{ ...slideFor('', preview, language), details: preview.details?.[language] }} area={translate(lang, areaKey(content.area))} labels={getTranslations(lang).versions.view} />
+        </div>
+        <p className="pt-2 text-xs text-fg-muted">{t.previewCard}</p>
+        <div className="max-w-xs">
+          <NoteCard slides={[preview]} area={translate(lang, areaKey(content.area))} locale={language} />
+        </div>
       </div>
     </div>
   );

@@ -47,7 +47,7 @@ function Rods() {
 
 const Seal = ({ blue = false, className }: { blue?: boolean; className: string }) => (
   <span className={`realm-paper__seal ${className}`} aria-hidden="true">
-    {blue ? <WaxSeal fill="#1f3f7a" mark="#5d86cf" /> : <WaxSeal />}
+    <WaxSeal blue={blue} />
   </span>
 );
 

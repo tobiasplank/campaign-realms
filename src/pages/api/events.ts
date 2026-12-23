@@ -6,6 +6,7 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient } from '../../lib/supabase';
 import { listen, realtimeAvailable } from '../../lib/realtime/hub';
+import { trackStream } from '../../lib/realtime/openStreams';
 import { isUuid } from '../../lib/validate';
 import { ownBuild } from '../../lib/realtime/signal';
 import { serverVersions } from '../../lib/versions/current';
@@ -51,13 +52,15 @@ export const GET: APIRoute = async (context) => {
   let closed = false;
   let stopUser: (() => void) | null = null;
   let stopCampaign: (() => void) | null = null;
+  let forget: (() => void) | null = null;
   let heartbeat: ReturnType<typeof setInterval> | null = null;
 
   const teardown = () => {
     closed = true;
     stopUser?.();
     stopCampaign?.();
-    stopUser = stopCampaign = null;
+    forget?.();
+    stopUser = stopCampaign = forget = null;
     if (heartbeat) clearInterval(heartbeat);
   };
 
@@ -73,14 +76,16 @@ export const GET: APIRoute = async (context) => {
       };
       const send = (event: string, data: unknown) => write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 
-      context.request.signal.addEventListener('abort', () => {
+      const end = () => {
         teardown();
         try {
           controller.close();
         } catch {
           // Already closed.
         }
-      });
+      };
+      context.request.signal.addEventListener('abort', end);
+      forget = trackStream(user.id, end);
 
       // Tell the client how long to wait before reconnecting.
       write('retry: 5000\n\n');

@@ -1,7 +1,7 @@
 /** The versions page (plan 20261221_plan_next_stage/01_versioning.md, phase 3) */
 import { describe, expect, it } from 'vitest';
 import type { ReleaseNote } from '../notes';
-import { versionsPage } from '../versionsPage';
+import { noteSteps, versionsPage } from '../versionsPage';
 import type { HistoricVersion } from '../../versions/history';
 
 const text = (value: string) => ({ en: value, de: value });
@@ -37,5 +37,13 @@ describe('versionsPage', () => {
     expect(page.blocks.map((block) => [block.version, block.highlights.length + block.others.length])).toEqual([['0.31.0-alpha', 1], ['0.30.0-alpha', 1]]);
     expect(page.beginnings).toEqual([]);
     expect([...page.areas].sort()).toEqual(['inventory', 'quests', 'shops']);
+  });
+
+  it('steps through every note of the page, large cards first, in one language', () => {
+    const more: ReleaseNote = { ...note('b', '0.31.0-alpha', 'inventory', true), slides: [{ title: { en: 'Two', de: 'Zwei' }, points: [], details: { en: 'How', de: 'Wie' } }, { title: text('More'), points: [] }] };
+    const steps = noteSteps(versionsPage([notes[0], more, notes[2]], built, history, null).blocks, 'de');
+    expect(steps.map((step) => [step.noteId, step.title, step.version])).toEqual([['b', 'Zwei', '0.31.0-alpha'], ['b', 'More', '0.31.0-alpha'], ['c', 'c', '0.31.0-alpha'], ['a', 'a', '0.30.0-alpha']]);
+    expect(steps[0].details).toBe('Wie');
+    expect(steps[1]).not.toHaveProperty('details');
   });
 });

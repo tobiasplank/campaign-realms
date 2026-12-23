@@ -20,7 +20,8 @@ interface DialogProps {
   closeLabel: string;
   children: ReactNode;
   footer?: ReactNode;
-  size?: 'md' | 'lg';
+  /** `wide`: a large view with a picture beside its text */
+  size?: 'md' | 'lg' | 'wide';
   /** Ornaments of the chosen frame set around the panel */
   frame?: boolean;
   /** Symbol before the title */
@@ -44,7 +45,7 @@ export default function Dialog({ open, title, description, onClose, closeLabel, 
     // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-noninteractive-element-interactions -- a click on the backdrop closes; the native dialog closes with Escape
     <dialog
       ref={ref}
-      className={['realm-dialog', size === 'lg' && 'realm-dialog--lg', frame && 'realm-dialog--framed'].filter(Boolean).join(' ')}
+      className={['realm-dialog', size !== 'md' && `realm-dialog--${size}`, frame && 'realm-dialog--framed'].filter(Boolean).join(' ')}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();

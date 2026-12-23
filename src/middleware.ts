@@ -13,6 +13,7 @@ import { getSystemSettings } from './lib/settings';
 import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, resolveLocale, translator } from './i18n';
 import type { LocaleSetting } from './i18n/negotiate';
 import { json, safeRedirectPath } from './lib/http';
+import { isStaticPath } from './lib/staticPaths';
 import { needsVaultOnboarding, VAULT_ONBOARDING_PATH, VAULT_UNLOCK_PATH } from './lib/auth/vaultOnboarding';
 import { PASSWORD_RESET_PATH } from './lib/auth/passwordReset';
 import { withSecurityHeaders } from './lib/securityHeaders';
@@ -62,11 +63,15 @@ const guard = defineMiddleware(async (context, next) => {
     unseenReleases: string[];
   } | null = null;
 
+  // The sign-in service refuses the session of a suspended account by itself
+  let refusedAsBanned = false;
+
   try {
     const {
       data: { user: authUser },
       error,
     } = await supabase.auth.getUser();
+    refusedAsBanned = error?.code === 'user_banned';
 
     if (!error && authUser) {
       let username = authUser.user_metadata?.username || authUser.user_metadata?.user_name;
@@ -134,7 +139,7 @@ const guard = defineMiddleware(async (context, next) => {
   syncLocaleCookie(context.cookies, user?.preferences.language);
 
   // 1. Check if user is banned
-  if (user && user.isBanned) {
+  if (user?.isBanned || refusedAsBanned) {
     // Allow logout API so client can cleanly terminate session
     if (pathname === '/api/auth/logout') {
       return next();
@@ -154,7 +159,7 @@ const guard = defineMiddleware(async (context, next) => {
     // Sign out user and redirect to login with banned message
     await supabase.auth.signOut();
     context.locals.user = null;
-    return context.redirect('/login?error=banned');
+    return context.redirect('/login?error=userBanned');
   }
 
   // 2. Fetch platform system settings
@@ -199,7 +204,7 @@ const guard = defineMiddleware(async (context, next) => {
   // 4. MFA: accounts with a verified factor need an aal2 session for pages and
   // API routes alike; with the platform setting, accounts without one set it up
   // first (WP-02). The assurance level comes from the session, not the profile.
-  const isStaticAsset = pathname.startsWith('/_') || (!pathname.startsWith('/api/') && pathname.includes('.'));
+  const isStaticAsset = isStaticPath(pathname);
   const assurance = user && !isStaticAsset ? await readSessionAssurance(supabase) : null;
   const mfa = mfaGate(pathname, assurance, settings.mfa_enforced_globally);
   if (mfa !== 'pass') {
@@ -277,7 +282,7 @@ const guard = defineMiddleware(async (context, next) => {
   }
 
   // Skip redirect logic for other API routes and static assets
-  if (pathname.startsWith('/api/') || pathname.startsWith('/_') || pathname.includes('.')) {
+  if (pathname.startsWith('/api/') || isStaticAsset) {
     return next();
   }
 
