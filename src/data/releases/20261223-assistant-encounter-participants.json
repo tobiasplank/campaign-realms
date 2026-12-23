@@ -1,0 +1,31 @@
+{
+  "audience": "dm",
+  "highlight": false,
+  "area": "assistant",
+  "title": {
+    "en": "Let the assistant enter characters into encounters",
+    "de": "Den Assistenten Charaktere in Encounter eintragen lassen"
+  },
+  "points": [
+    {
+      "en": "The assistant connects your own AI program to the campaign and can prepare an encounter for you.",
+      "de": "Der Assistent verbindet dein eigenes KI-Programm mit der Kampagne und kann einen Encounter für dich vorbereiten."
+    },
+    {
+      "en": "Besides monsters it now also enters characters, NPCs and parties. Tell it their names and the side they fight on.",
+      "de": "Er trägt jetzt neben Monstern auch Charaktere, NPCs und Gruppen ein. Nenne ihm die Namen und die Seite, auf der sie kämpfen."
+    },
+    {
+      "en": "You find the encounter on the Encounters page. There you check it, change it and start the fight.",
+      "de": "Du findest den Encounter auf der Seite „Encounters“. Dort prüfst und änderst du ihn und startest den Kampf."
+    }
+  ],
+  "image": {
+    "en": "/releases/20261223-assistant-encounter-participants/participants-en.webp",
+    "de": "/releases/20261223-assistant-encounter-participants/participants-de.webp"
+  },
+  "alt": {
+    "en": "Participants of an encounter: a party, a character and an NPC on our side, wolves on the other",
+    "de": "Teilnehmende eines Encounters: eine Gruppe, ein Charakter und ein NPC auf unserer Seite, Wölfe auf der anderen"
+  }
+}

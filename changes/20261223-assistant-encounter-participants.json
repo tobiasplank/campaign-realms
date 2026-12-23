@@ -1,0 +1,7 @@
+{
+  "parts": {
+    "assistant": "minor"
+  },
+  "note": "20261223-assistant-encounter-participants",
+  "summary": "Let the assistant enter characters, NPCs and parties into the encounters it prepares"
+}
