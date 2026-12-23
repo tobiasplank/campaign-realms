@@ -3,25 +3,25 @@
   "highlight": true,
   "area": "quests",
   "title": {
-    "en": "Quests on paper",
-    "de": "Quests auf Papier"
+    "en": "Quests look like letters, notes and charters",
+    "de": "Quests sehen aus wie Briefe, Zettel und Urkunden"
   },
   "points": [
     {
-      "en": "Charters unroll, letters come out of their envelope and notes are smoothed out: every paper opens in its own way",
-      "de": "Urkunden entrollen sich, Briefe kommen aus dem Umschlag, Zettel werden glattgestrichen: Jedes Papier öffnet sich auf seine Art"
+      "en": "Dungeon Masters choose for each quest what paper it is written on; you see it when you open the quest.",
+      "de": "DMs wählen für jede Quest, auf welchem Papier sie steht; du siehst es, wenn du die Quest öffnest."
     },
     {
-      "en": "Quests end in five ways, each with its mark: completed, failed, dropped, void or expired",
-      "de": "Quests enden auf fünf Arten, jede mit eigenem Zeichen: erledigt, gescheitert, verworfen, ungültig oder verfallen"
+      "en": "A quest can end as completed, failed, dropped, void or expired, and its paper shows which.",
+      "de": "Eine Quest kann erledigt, gescheitert, verworfen, ungültig oder verfallen sein, und ihr Papier zeigt es."
     },
     {
-      "en": "The chronicle keeps all ended quests and filters them by how they ended",
-      "de": "Die Chronik sammelt alle beendeten Quests und filtert sie nach ihrem Ende"
+      "en": "On the Quests page the Chronicle lists all ended quests, and you can filter them by how they ended.",
+      "de": "Auf der Seite „Quests“ listet die Chronik alle beendeten Quests, und du kannst sie nach ihrem Ende filtern."
     },
     {
-      "en": "Dungeon Masters add a sentence on how it ended, reopen quests and decide what a passed deadline means",
-      "de": "DMs schreiben einen Satz zum Ende, öffnen Quests wieder und entscheiden, was eine abgelaufene Frist bedeutet"
+      "en": "Dungeon Masters add a sentence about the end, reopen a quest and decide what happens after a missed deadline.",
+      "de": "DMs ergänzen einen Satz zum Ende, öffnen eine Quest wieder und entscheiden, was nach einer verpassten Frist passiert."
     }
   ],
   "image": {

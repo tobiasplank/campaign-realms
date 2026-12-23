@@ -1654,6 +1654,18 @@ svg.realm-crown * {
   pointer-events: none;
 }
 
+/* Inside a dialog it is a popover: undo the browser's box around it */
+.realm-drawer[popover] {
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+
 .realm-drawer__panel {
   pointer-events: auto;
   position: absolute;
@@ -2442,7 +2454,7 @@ article > .realm-note-media {
 }
 
 /* Presence badge of UserAvatar (top right): online a green disc, offline a
-   grey disc with a hollow circle, so the state never rests on color alone */
+   grey ring, so the state never rests on color alone */
 .realm-presence {
   border: 2px solid var(--realm-bg-card);
   border-radius: 9999px;
@@ -2450,15 +2462,9 @@ article > .realm-note-media {
 }
 
 .realm-presence[data-presence="offline"] {
-  background-color: var(--realm-text-muted);
-}
-
-.realm-presence[data-presence="offline"]::after {
-  content: "";
-  position: absolute;
-  inset: 22%;
-  border: 1.5px solid var(--realm-bg-card);
-  border-radius: 9999px;
+  /* A gradient is centered to the pixel at every size: a hole in the middle, a
+     ring at least 2px wide around it */
+  background: radial-gradient(circle closest-side, var(--realm-bg-card) calc(100% - 2.5px), var(--realm-text-muted) calc(100% - 2px));
 }
 
 /* Profile menu: marker of unseen notes */
@@ -2541,6 +2547,45 @@ article > .realm-note-media {
 .realm-tab--pill[aria-selected="true"] {
   background-color: var(--realm-bg-card-hover);
   border-color: var(--realm-border-accent);
+}
+
+/* Admin console: its sections as a column beside the content, a row on narrow screens */
+.realm-admin {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+}
+
+.realm-admin__nav {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--realm-border-subtle);
+}
+
+@media (min-width: 64rem) {
+  .realm-admin {
+    grid-template-columns: 15rem minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .realm-admin__nav {
+    position: sticky;
+    top: calc(var(--realm-top-inset, 0px) + 5.5rem);
+    flex-direction: column;
+    gap: 0.25rem;
+    max-height: calc(100dvh - var(--realm-top-inset, 0px) - 7rem);
+    overflow: hidden auto;
+    padding: 0 1rem 0 0;
+    border-right: 1px solid var(--realm-border-subtle);
+    border-bottom: 0;
+  }
+
+  .realm-admin__nav .realm-tab {
+    flex: none;
+    text-align: left;
+  }
 }
 
 /* React tab bar (src/components/base/Tabs.tsx): scrolls sideways when the tabs don't fit */
@@ -5021,6 +5066,8 @@ textarea.realm-input {
 }
 .realm-mention:hover,
 .realm-mention:focus-visible { color: var(--realm-text-accent-hover); background-color: var(--realm-bg-card-hover); }
+/* On the baseline the symbol would hang above the name */
+.realm-mention > .realm-icon { align-self: center; }
 .realm-mention--unknown { border-style: dashed; border-color: var(--realm-border-subtle); color: var(--realm-text-muted); cursor: default; }
 .realm-mention--secret { border-style: dashed; border-color: var(--realm-wiki-secret-line); background-color: var(--realm-wiki-secret-bg); }
 .realm-mention__secret { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }

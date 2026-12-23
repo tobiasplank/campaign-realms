@@ -9,8 +9,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import Alert from '../../base/Alert';
-import Button from '../../base/Button';
-import IdentityGate from '../../identity/IdentityGate';
+import UnlockNotice from '../../identity/UnlockNotice';
 import { getTranslations, type Locale } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
@@ -105,7 +104,6 @@ export default function CampaignKeyStatus({ lang, userId, campaignId, campaignPu
   const labels = dictionary.campaignKeys.status;
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [reason, setReason] = useState<Reason>(null);
-  const [unlocking, setUnlocking] = useState(false);
   const [stateRun, setStateRun] = useState(0);
 
   // While locked, keep the reason current (e.g. a key arrived to receive).
@@ -145,18 +143,9 @@ export default function CampaignKeyStatus({ lang, userId, campaignId, campaignPu
 
   return (
     <div className="mb-6 space-y-3">
-      {unlocking ? (
-        <IdentityGate userId={userId} labels={dictionary.identity} compact>
-          {(unlocked) => <Runner campaignId={campaignId} campaignPublicId={campaignPublicId} identity={unlocked} labels={labels} />}
-        </IdentityGate>
-      ) : (
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl border border-line-accent realm-surface">
-          <p className="text-sm text-fg-secondary max-w-2xl">{labels.reasons[reason]}</p>
-          <Button variant="primary" size="sm" icon="lock-open" onClick={() => setUnlocking(true)}>
-            {labels.unlock}
-          </Button>
-        </div>
-      )}
+      <div className="px-4 py-3 rounded-xl border border-line-accent realm-surface">
+        <UnlockNotice labels={dictionary.identity} text={labels.reasons[reason]} variant="primary" />
+      </div>
     </div>
   );
 }

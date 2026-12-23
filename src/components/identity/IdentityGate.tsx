@@ -1,17 +1,19 @@
 /**
  * IdentityGate: renders its children only once the user's encryption keys
- * are unlocked in this browser. Otherwise it offers to create the keys or to
- * unlock them with the vault password (or restore them with the seed). The
- * forms live in VaultForms.tsx and are shared with /onboarding/vault and
- * /login/unlock.
+ * are unlocked in this browser. Otherwise the page goes to the unlock step
+ * (/login/unlock, which passes accounts without keys on to
+ * /onboarding/vault) and comes back afterwards; where it must not leave, a
+ * notice leads there (src/lib/ui/unlockStep.ts). No password field here.
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
-import { notifyIdentityUnlocked, onIdentityUnlocked } from '../../lib/realtime/events';
-import { loadIdentityState, type Identity, type IdentityState } from '../../lib/crypto/identity';
-import { VaultCreateForm, VaultSeedPanel, VaultUnlockForm, type IdentityLabels } from './VaultForms';
+import { onIdentityUnlocked } from '../../lib/realtime/events';
+import { loadIdentityState, type Identity } from '../../lib/crypto/identity';
+import { forgetUnlockRedirect, redirectToUnlock } from '../../lib/ui/unlockStep';
+import UnlockNotice from './UnlockNotice';
+import type { IdentityLabels } from './VaultForms';
 
 interface IdentityGateProps {
   userId: string;
@@ -24,8 +26,7 @@ interface IdentityGateProps {
 type View =
   | { kind: 'loading' }
   | { kind: 'error' }
-  | { kind: 'state'; state: Exclude<IdentityState, { state: 'unlocked' }> }
-  | { kind: 'seed'; identity: Identity; mnemonic: string }
+  | { kind: 'locked' }
   | { kind: 'ready'; identity: Identity };
 
 export default function IdentityGate({ userId, labels, compact = false, children }: IdentityGateProps) {
@@ -35,7 +36,12 @@ export default function IdentityGate({ userId, labels, compact = false, children
     setView({ kind: 'loading' });
     try {
       const state = await loadIdentityState(userId);
-      setView(state.state === 'unlocked' ? { kind: 'ready', identity: state.identity } : { kind: 'state', state });
+      if (state.state === 'unlocked') {
+        forgetUnlockRedirect();
+        setView({ kind: 'ready', identity: state.identity });
+      } else if (!redirectToUnlock()) {
+        setView({ kind: 'locked' });
+      }
     } catch {
       setView({ kind: 'error' });
     }
@@ -46,13 +52,8 @@ export default function IdentityGate({ userId, labels, compact = false, children
   }, [load]);
 
   // Unlocked by another island or another tab of this browser
-  const waiting = view.kind === 'state';
+  const waiting = view.kind === 'locked';
   useEffect(() => (waiting ? onIdentityUnlocked(() => void load()) : undefined), [waiting, load]);
-
-  const ready = (identity: Identity) => {
-    setView({ kind: 'ready', identity });
-    notifyIdentityUnlocked();
-  };
 
   if (view.kind === 'ready') return <>{children(view.identity)}</>;
 
@@ -82,15 +83,5 @@ export default function IdentityGate({ userId, labels, compact = false, children
     );
   }
 
-  if (view.kind === 'seed') {
-    return frame(<VaultSeedPanel mnemonic={view.mnemonic} labels={labels} onDone={() => ready(view.identity)} />);
-  }
-
-  if (view.state.state === 'missing') {
-    return frame(
-      <VaultCreateForm userId={userId} labels={labels} onCreated={(identity, mnemonic) => setView({ kind: 'seed', identity, mnemonic })} />,
-    );
-  }
-
-  return frame(<VaultUnlockForm userId={userId} state={view.state} labels={labels} onUnlocked={ready} />);
+  return frame(<UnlockNotice labels={labels} variant="primary" />);
 }

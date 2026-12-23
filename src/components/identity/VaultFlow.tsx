@@ -4,13 +4,18 @@
  *   the vault, store the recovery seed, then continue to the target.
  * - `unlock` (/login/unlock): step after login. Unlock the vault for this
  *   browser (or restore it with the seed), or continue without unlocking.
+ *   Every page with locked keys leads here (src/lib/ui/unlockStep.ts); in a
+ *   tab of its own (`ownTab`) it closes itself afterwards.
  * Both skip themselves when nothing is left to do.
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
 import { loadIdentityState, type IdentityState } from '../../lib/crypto/identity';
+import { keepsIdentity } from '../../lib/crypto/identitySession';
+import { onIdentityUnlocked } from '../../lib/realtime/events';
+import { forgetUnlockRedirect } from '../../lib/ui/unlockStep';
 import { VaultCreateForm, VaultSeedPanel, VaultUnlockForm, type IdentityLabels } from './VaultForms';
 
 interface VaultFlowProps {
@@ -19,6 +24,8 @@ interface VaultFlowProps {
   labels: IdentityLabels;
   /** Where to go afterwards (already checked by safeRedirectPath) */
   redirect: string;
+  /** Opened beside a page with unsaved work: close this tab instead of going on */
+  ownTab?: boolean;
 }
 
 type View =
@@ -26,20 +33,31 @@ type View =
   | { kind: 'error' }
   | { kind: 'create' }
   | { kind: 'seed'; mnemonic: string }
+  | { kind: 'done' }
+  | { kind: 'not-kept' }
   | { kind: 'unlock'; state: Extract<IdentityState, { state: 'locked' }> };
 
-const go = (path: string) => window.location.assign(path);
+/** The step leaves no entry in the history, so "back" never leads into it */
+const go = (path: string) => window.location.replace(path);
 
-export default function VaultFlow({ mode, userId, labels, redirect }: VaultFlowProps) {
+export default function VaultFlow({ mode, userId, labels, redirect, ownTab = false }: VaultFlowProps) {
   const [view, setView] = useState<View>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
+
+  const finish = useCallback(async () => {
+    if (!(await keepsIdentity(userId))) return setView({ kind: 'not-kept' });
+    forgetUnlockRedirect();
+    if (!ownTab) return go(redirect);
+    setView({ kind: 'done' });
+    window.close();
+  }, [userId, ownTab, redirect]);
 
   useEffect(() => {
     let cancelled = false;
     loadIdentityState(userId)
       .then((state) => {
         if (cancelled) return;
-        if (state.state === 'unlocked') return go(redirect);
+        if (state.state === 'unlocked') return void finish();
         if (state.state === 'missing') {
           if (mode === 'unlock') return go(`/onboarding/vault?redirect=${encodeURIComponent(redirect)}`);
           return setView({ kind: 'create' });
@@ -54,7 +72,11 @@ export default function VaultFlow({ mode, userId, labels, redirect }: VaultFlowP
     return () => {
       cancelled = true;
     };
-  }, [mode, userId, redirect, attempt]);
+  }, [mode, userId, redirect, attempt, finish]);
+
+  // Unlocked in another tab meanwhile: nothing left to ask
+  const asking = view.kind === 'unlock';
+  useEffect(() => (asking ? onIdentityUnlocked(() => void finish()) : undefined), [asking, finish]);
 
   if (view.kind === 'loading') {
     return (
@@ -72,6 +94,19 @@ export default function VaultFlow({ mode, userId, labels, redirect }: VaultFlowP
         <Button variant="secondary" size="sm" icon="rotate-ccw" onClick={() => setAttempt((count) => count + 1)}>
           {labels.retry}
         </Button>
+      </div>
+    );
+  }
+
+  if (view.kind === 'done') return <Alert tone="success">{labels.unlockedClose}</Alert>;
+
+  if (view.kind === 'not-kept') {
+    return (
+      <div className="space-y-4">
+        <Alert tone="warning">{labels.notKept}</Alert>
+        <a href={redirect} className="realm-btn realm-btn--secondary realm-btn--sm">
+          {labels.continue}
+        </a>
       </div>
     );
   }
@@ -101,11 +136,13 @@ export default function VaultFlow({ mode, userId, labels, redirect }: VaultFlowP
       userId={userId}
       state={view.state}
       labels={labels}
-      onUnlocked={() => go(redirect)}
+      onUnlocked={() => void finish()}
       footer={
-        <a href={redirect} className="text-xs text-fg-muted underline-offset-2 hover:underline hover:text-fg">
-          {labels.unlockLater}
-        </a>
+        !ownTab && (
+          <a href={redirect} className="text-xs text-fg-muted underline-offset-2 hover:underline hover:text-fg">
+            {labels.unlockLater}
+          </a>
+        )
       }
     />
   );

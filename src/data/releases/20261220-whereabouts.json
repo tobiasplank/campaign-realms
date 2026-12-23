@@ -3,17 +3,21 @@
   "highlight": false,
   "area": "world",
   "title": {
-    "en": "Whereabouts in one place",
-    "de": "Aufenthaltsorte an einer Stelle"
+    "en": "Set where parties and characters are",
+    "de": "Festlegen, wo Gruppen und Charaktere sind"
   },
   "points": [
     {
-      "en": "Set them on the world page or in the cockpit",
-      "de": "Auf der Weltseite oder im Cockpit festlegen"
+      "en": "On the World page under Whereabouts you set the place where each party or single character is right now.",
+      "de": "Auf der Seite „Welt“ legst du unter „Aufenthaltsorte“ fest, wo jede Gruppe und jeder einzelne Charakter gerade ist."
     },
     {
-      "en": "Notice boards and shops follow",
-      "de": "Anschlagbretter und Läden folgen"
+      "en": "During a session you change it in the sidebar of the campaign with \"Set whereabouts\".",
+      "de": "Während einer Session änderst du es in der Seitenleiste der Kampagne mit „Aufenthaltsorte setzen“."
+    },
+    {
+      "en": "Players then see the notice boards and shops of the place where their character is.",
+      "de": "Spieler sehen dann die Anschlagbretter und Läden des Ortes, an dem ihr Charakter ist."
     }
   ],
   "image": {

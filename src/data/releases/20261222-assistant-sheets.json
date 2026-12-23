@@ -8,20 +8,20 @@
   },
   "points": [
     {
-      "en": "The assistant reads whole character sheets: scores, skills, spells, feats and equipment",
-      "de": "Der Assistent liest ganze Charakterbögen: Werte, Fertigkeiten, Zauber, Talente und Ausrüstung"
+      "en": "The assistant, which connects your own AI program to the campaign, now reads whole character sheets.",
+      "de": "Der Assistent, der dein eigenes KI-Programm mit der Kampagne verbindet, liest jetzt ganze Charakterbögen."
     },
     {
-      "en": "Dungeon Masters let it propose changes to a sheet; the player sees every effect and accepts or declines each point",
-      "de": "DMs lassen ihn Änderungen an einem Bogen vorschlagen; der Spieler sieht jede Wirkung und nimmt jeden Punkt an oder lehnt ihn ab"
+      "en": "Dungeon Masters have it propose changes to a sheet; the player accepts or declines each point.",
+      "de": "DMs lassen ihn Änderungen an einem Bogen vorschlagen; der Spieler nimmt jeden Punkt an oder lehnt ihn ab."
     },
     {
-      "en": "It drafts backgrounds, feats, species and languages for your campaign; once a Dungeon Master unlocks them, characters can choose them",
-      "de": "Er entwirft Hintergründe, Talente, Spezies und Sprachen für eure Kampagne; sobald ein DM sie freischaltet, können Charaktere sie wählen"
+      "en": "It drafts backgrounds, feats, species and languages; characters can choose them once a Dungeon Master unlocks them.",
+      "de": "Er entwirft Hintergründe, Talente, Spezies und Sprachen; Charaktere können sie wählen, sobald ein DM sie freischaltet."
     },
     {
-      "en": "Bring a character from paper: enter its final ability scores and nothing is added on top",
-      "de": "Übernimm einen Charakter vom Papierbogen: Trage seine Endwerte ein, und nichts wird mehr dazugerechnet"
+      "en": "When you copy a character from paper, you can enter its final ability scores; nothing is added to them.",
+      "de": "Überträgst du einen Charakter vom Papier, kannst du seine fertigen Attributswerte eintragen; es kommt nichts dazu."
     }
   ],
   "image": {

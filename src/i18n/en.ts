@@ -604,7 +604,6 @@ export const en = {
       renewSeedHint: "Lost the words, or someone else may have seen them? Create a new recovery seed. The old one stops working at once.",
       renewSeedButton: "Create new recovery seed",
       renewSeedConfirm: "Old seed stops working. Create?",
-      renewSeedCancel: "Cancel",
       renewSeedFailed: "The new recovery seed could not be saved. Your old seed still works.",
       renewSeedDone: "New recovery seed saved. The old one no longer works.",
     },
@@ -737,6 +736,7 @@ export const en = {
     title: "Platform control center",
     subtitle: "Global emergency controls, infrastructure quotas, and tamper-evident audit logs.",
     badge: "Global administration",
+    sections: "Admin sections",
     tabs: {
       versions: "Versions",
       releases: "Release notes",
@@ -1707,6 +1707,10 @@ export const en = {
     noRecoveryVault: "Your keys have no recovery seed vault.",
     backToUnlock: "Back to the vault password",
     unlockLater: "Unlock later",
+    lockedText: "Your keys are locked. Unlock them with your vault password to read your characters and campaign content.",
+    lockedNewTab: "This opens a new tab, so nothing you entered here is lost. This page goes on by itself afterwards.",
+    unlockedClose: "Your keys are unlocked. You can close this tab; the other page goes on by itself.",
+    notKept: "Your browser blocks the storage that keeps your keys unlocked, so every page would ask again. Allow website data for this site or leave private mode, then unlock again.",
     sessionHint: "Stays unlocked in this browser until you sign out, for at most 12 hours, or 2 hours without activity.",
     server: {
       unauthenticated: "Please sign in again.",
@@ -3066,7 +3070,6 @@ export const en = {
       saveFailed: "The campaign keys could not be saved.",
     },
     status: {
-      unlock: "Unlock keys",
       reasons: {
         create: "This campaign has no encryption keys yet. Unlock your keys to create them, so members can receive encrypted content.",
         rotate: "A member left the campaign or lost a DM role. Unlock your keys to replace the campaign keys, so they can no longer read new content.",
@@ -3498,7 +3501,6 @@ export const en = {
       playedBy: "Played by {name}",
       you: "You",
       locked: "Your campaign keys are not available yet.",
-      unlock: "Unlock keys",
       status: { pending: "Waiting for approval", approved: "Approved", changed: "Changed since approval", selfApproved: "Self-approved", draft: "Draft" },
       sheetLocked: "You can't open this character sheet.",
       rulesHeading: "Rules check",

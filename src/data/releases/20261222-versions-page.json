@@ -3,21 +3,17 @@
   "highlight": true,
   "area": "app",
   "title": {
-    "en": "All versions at a glance",
-    "de": "Alle Versionen auf einen Blick"
+    "en": "A page with the news of all versions",
+    "de": "Eine Seite mit den Neuerungen aller Versionen"
   },
   "points": [
     {
-      "en": "Every change with a picture",
-      "de": "Jede Änderung mit Bild"
+      "en": "Open \"What's new\" in the profile menu and choose \"All versions\" to read what changed in each version.",
+      "de": "Öffne im Profilmenü „Was ist neu“ und wähle „Alle Versionen“, um zu lesen, was sich in jeder Version geändert hat."
     },
     {
-      "en": "Filter by area",
-      "de": "Nach Bereich filtern"
-    },
-    {
-      "en": "Open it from the profile menu",
-      "de": "Im Profilmenü öffnen"
+      "en": "You can filter the page by area, for example to see only the news about quests.",
+      "de": "Du kannst die Seite nach Bereichen filtern, zum Beispiel nur Neues zu Quests ansehen."
     }
   ],
   "image": {

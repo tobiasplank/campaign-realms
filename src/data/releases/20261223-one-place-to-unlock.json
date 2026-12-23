@@ -1,0 +1,35 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "app",
+  "title": {
+    "en": "Links in quests open again, and one page to unlock",
+    "de": "Links in Quests öffnen sich wieder, und eine Seite zum Entsperren"
+  },
+  "points": [
+    {
+      "en": "If you click a place or person in an open quest, its description now appears in a panel beside the quest.",
+      "de": "Klickst du in einer geöffneten Quest auf einen Ort oder eine Person, erscheint die Beschreibung jetzt daneben."
+    },
+    {
+      "en": "If your data is locked, you enter your vault password on one page only and then return to where you were.",
+      "de": "Sind deine Daten gesperrt, gibst du dein Tresor-Passwort nur noch auf einer Seite ein und kommst dann zurück."
+    },
+    {
+      "en": "If you had already typed something, that page opens in a new tab, so your text is not lost.",
+      "de": "Hattest du schon etwas getippt, öffnet sich diese Seite in einem neuen Tab, damit dein Text nicht verloren geht."
+    },
+    {
+      "en": "The notice about a fight appears on other pages only while the fight is running, no longer while it is paused.",
+      "de": "Der Hinweis auf einen Kampf erscheint auf anderen Seiten nur, solange der Kampf läuft, nicht mehr in der Pause."
+    }
+  ],
+  "image": {
+    "en": "/releases/20261223-one-place-to-unlock/panel-en.webp",
+    "de": "/releases/20261223-one-place-to-unlock/panel-de.webp"
+  },
+  "alt": {
+    "en": "An open quest on paper with the description of a village in a panel beside it",
+    "de": "Eine geöffnete Quest auf Papier und daneben die Beschreibung eines Dorfs"
+  }
+}

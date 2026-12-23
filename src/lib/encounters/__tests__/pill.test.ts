@@ -33,14 +33,12 @@ function fight(): EncounterEvent[] {
 describe('fightPill', () => {
   it('names the fight, round and turn, and marks the own character next and on turn', () => {
     const list = fight();
-    expect(fightPill(deriveState(list, authority), authority, PLAYER)).toEqual({ title: 'Ambush', round: 0, turnName: null, ownTurn: false, ownNext: false, paused: false });
+    expect(fightPill(deriveState(list, authority), authority, PLAYER)).toEqual({ title: 'Ambush', round: 0, turnName: null, ownTurn: false, ownNext: false });
     list.push(ev({ t: 'turn', pid: 'g1', round: 1 }));
     expect(fightPill(deriveState(list, authority), authority, PLAYER)).toMatchObject({ round: 1, turnName: 'Goblin', ownTurn: false, ownNext: true });
     expect(fightPill(deriveState(list, authority), authority, OTHER)).toMatchObject({ ownTurn: false, ownNext: false });
     list.push(ev({ t: 'turn', pid: 'bram', round: 1 }));
     expect(fightPill(deriveState(list, authority), authority, PLAYER)).toMatchObject({ turnName: 'Bram', ownTurn: true, ownNext: false });
-    // While paused nobody acts, whoever's turn it is
-    expect(fightPill(deriveState(list, authority), authority, PLAYER, undefined, true)).toMatchObject({ turnName: 'Bram', ownTurn: false, ownNext: false, paused: true });
   });
 
   it('shows nothing without a fight or after its end', () => {

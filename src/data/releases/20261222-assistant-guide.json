@@ -3,25 +3,25 @@
   "highlight": false,
   "area": "assistant",
   "title": {
-    "en": "A clearer way to the assistant",
-    "de": "Der Assistent, einfacher eingerichtet"
+    "en": "Set up the assistant step by step",
+    "de": "Den Assistenten Schritt für Schritt einrichten"
   },
   "points": [
     {
-      "en": "The guide shows only the steps for your program and system",
-      "de": "Die Anleitung zeigt nur die Schritte für dein Programm und dein System"
+      "en": "The assistant connects your own AI program to your campaign; the guide shows the steps for your program and system.",
+      "de": "Der Assistent verbindet dein KI-Programm mit deiner Kampagne; die Anleitung zeigt die Schritte für dein Programm."
     },
     {
-      "en": "It also explains how to update the assistant",
-      "de": "Sie erklärt auch, wie du den Assistenten aktualisierst"
+      "en": "The same guide explains how to replace an older assistant with the new version.",
+      "de": "Dieselbe Anleitung erklärt, wie du einen älteren Assistenten durch die neue Version ersetzt."
     },
     {
-      "en": "Once everyone in a campaign has agreed, you find it beside the notifications",
-      "de": "Haben in einer Kampagne alle zugestimmt, findest du ihn neben den Benachrichtigungen"
+      "en": "Once all members of a campaign have agreed, you open the guide with the symbol left of the bell.",
+      "de": "Haben alle Mitglieder einer Kampagne zugestimmt, öffnest du die Anleitung über das Symbol links neben der Glocke."
     },
     {
-      "en": "Signing in works again: download the assistant once more for this",
-      "de": "Die Anmeldung klappt wieder: Lade den Assistenten dafür einmal neu herunter"
+      "en": "If signing in to the assistant failed before, download it once more; the new version fixes this.",
+      "de": "Ist die Anmeldung im Assistenten bisher gescheitert, lade ihn neu herunter; die neue Version behebt das."
     }
   ],
   "image": {

@@ -3,17 +3,17 @@
   "highlight": false,
   "area": "players",
   "title": {
-    "en": "Change roles in the members tab",
-    "de": "Rollen im Mitglieder-Tab ändern"
+    "en": "Change roles in the list of members",
+    "de": "Rollen in der Mitgliederliste ändern"
   },
   "points": [
     {
-      "en": "For owners and co-owners",
-      "de": "Für Owner und Co-Owner"
+      "en": "On the page Players & characters, in the Members tab, you change whether someone plays along or only watches as a guest.",
+      "de": "Auf der Seite „Spieler & Charaktere“ änderst du im Reiter „Mitglieder“, ob jemand mitspielt oder als Gast nur zuschaut."
     },
     {
-      "en": "A question explains the effect first",
-      "de": "Eine Rückfrage erklärt vorher die Wirkung"
+      "en": "Before the change, a question tells you what the member can do with the new role and what no longer.",
+      "de": "Vor der Änderung sagt dir eine Rückfrage, was das Mitglied mit der neuen Rolle darf und was nicht mehr."
     }
   ],
   "image": {

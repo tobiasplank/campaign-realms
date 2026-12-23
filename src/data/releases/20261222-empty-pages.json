@@ -3,17 +3,17 @@
   "highlight": false,
   "area": "app",
   "title": {
-    "en": "Empty pages with large pictures",
-    "de": "Leere Seiten mit großen Bildern"
+    "en": "Empty pages show you how to begin",
+    "de": "Leere Seiten zeigen dir, wie du anfängst"
   },
   "points": [
     {
-      "en": "The first step is right below the picture",
-      "de": "Der erste Schritt steht direkt unter dem Bild"
+      "en": "If a page has no entries yet, it explains what it is for and has the button for the first entry.",
+      "de": "Hat eine Seite noch keine Einträge, erklärt sie, wofür sie da ist, und hat den Knopf für den ersten Eintrag."
     },
     {
-      "en": "In quests, shops, world, wiki, journal and planning",
-      "de": "In Quests, Läden, Welt, Wiki, Journal und Planung"
+      "en": "You find this with a painted picture in quests, shops, world, wiki, journal and planning.",
+      "de": "Das findest du mit einem gemalten Bild in Quests, Läden, Welt, Wiki, Journal und Planung."
     }
   ],
   "image": {

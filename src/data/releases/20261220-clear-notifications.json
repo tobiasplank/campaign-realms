@@ -8,12 +8,12 @@
   },
   "points": [
     {
-      "en": "Remove one or all at once",
-      "de": "Einzeln oder alle auf einmal entfernen"
+      "en": "Open the bell at the top right and remove a single notification with the cross beside it, or all of them with \"Clear all\".",
+      "de": "Öffne die Glocke oben rechts und entferne eine Nachricht mit dem Kreuz daneben oder alle mit „Alle entfernen“."
     },
     {
-      "en": "Undo brings them back",
-      "de": "„Rückgängig“ holt sie zurück"
+      "en": "If you removed one by mistake, \"Undo\" in the message at the bottom brings it back.",
+      "de": "Hast du eine aus Versehen entfernt, holt „Rückgängig“ in der Meldung unten sie zurück."
     }
   ],
   "image": {

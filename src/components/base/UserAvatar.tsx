@@ -3,7 +3,7 @@
  * documentation/20261219_plan_ui_feedback_round.md, 2.1). Falls back to the
  * first letter of the name on a tinted disc. Optional status ring (ready,
  * waiting …), a presence badge at the top right (online: green disc,
- * offline: grey disc with a hollow circle; plan
+ * offline: grey ring; plan
  * 20261220_plan_session_and_sheet_polish.md, phase 2) and a small character
  * portrait in the lower right corner ("goobi plays Thorin").
  *

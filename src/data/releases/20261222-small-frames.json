@@ -3,25 +3,25 @@
   "highlight": true,
   "area": "design",
   "title": {
-    "en": "Choose your small frames",
-    "de": "Kleine Rahmen selbst wählen"
+    "en": "Choose the frames of cards and lists",
+    "de": "Die Rahmen von Karten und Listen auswählen"
   },
   "points": [
     {
-      "en": "Vines, frost, a constellation and ten more drawings",
-      "de": "Ranken, Frost, Sternbild und zehn weitere Zeichnungen"
+      "en": "In your settings under Appearance & language you choose one of 13 drawings for the frames of cards and lists.",
+      "de": "In deinen Einstellungen unter „Erscheinungsbild & Sprache“ wählst du eine von 13 Zeichnungen für Karten und Listen."
     },
     {
-      "en": "Every theme remembers your choice",
-      "de": "Jedes Farb-Theme merkt sich deine Wahl"
+      "en": "The choice counts for the theme you use right now; every theme can have its own drawing.",
+      "de": "Die Wahl gilt für das Farbschema, das du gerade nutzt; jedes Farbschema kann eine eigene Zeichnung haben."
     },
     {
-      "en": "Or plain, without any drawing",
-      "de": "Oder schlicht, ganz ohne Zeichnung"
+      "en": "If you want no drawing at all, choose \"Plain\".",
+      "de": "Möchtest du gar keine Zeichnung, wähle „Schlicht“."
     },
     {
-      "en": "Clearer dividers between days and rounds",
-      "de": "Klarere Trenner zwischen Tagen und Runden"
+      "en": "In chat and logs, a line with the date or round now separates the days and the rounds of a fight.",
+      "de": "In Chat und Protokollen trennt jetzt eine Linie mit Datum oder Runde die Tage und die Runden eines Kampfes."
     }
   ],
   "image": {

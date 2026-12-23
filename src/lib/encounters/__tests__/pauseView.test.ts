@@ -8,7 +8,7 @@ import { en } from '../../../i18n/en';
 import type { DmEvent, EncounterEvent, PcHitPoints, PublicEvent } from '../events';
 import { describeEncounter } from '../describe';
 import { fightLog, logActions } from '../fightLog';
-import { groupChanges, isOldPause, isRecentPause, openItems, settledBeforePause, sincePause } from '../pause';
+import { groupChanges, isOldPause, openItems, settledBeforePause, sincePause } from '../pause';
 import { reactionStart, reactionTriggers } from '../reactions';
 import { deriveState, type Authority, type EncounterPause } from '../state';
 
@@ -87,10 +87,8 @@ describe('since the pause', () => {
     expect(settledBeforePause(deriveState(events, roles(pause(events.length))), record)).toBe(true);
   });
 
-  it('knows recent and old pauses', () => {
+  it('knows old pauses', () => {
     const now = Date.parse('2026-12-22T12:00:00Z');
-    expect(isRecentPause('2026-12-22T01:00:00Z', now)).toBe(true);
-    expect(isRecentPause('2026-12-21T12:00:00Z', now)).toBe(false);
     expect(isOldPause('2026-09-24T00:00:00Z', now)).toBe(false);
     expect(isOldPause('2026-09-20T00:00:00Z', now)).toBe(true);
   });

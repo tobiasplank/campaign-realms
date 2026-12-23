@@ -313,7 +313,7 @@ const adminMessages = Object.fromEntries(
     </AppNavbar>
 
     <!-- Main Content Area -->
-    <main class="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-8" data-admin-root data-i18n={JSON.stringify(adminMessages)}>
+    <main class="flex-1 max-w-screen-2xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-8" data-admin-root data-i18n={JSON.stringify(adminMessages)}>
 
       <!-- Hero Header Banner -->
       <Card variant="hero" shape="rounded" padding="lg">
@@ -350,13 +350,15 @@ const adminMessages = Object.fromEntries(
         </div>
       </Card>
 
-      <!-- Navigation Tabs -->
-      <div class="flex items-center gap-2 border-b border-line-subtle pb-2 overflow-x-auto scrollbar-none" role="tablist" data-admin-tabs>
+      <!-- Sections: a column at the left on wide screens, a row that scrolls sideways below -->
+      <div class="realm-admin">
+      <div class="realm-admin__nav scrollbar-none" role="tablist" aria-label={t('admin.sections')} data-admin-tabs>
         {adminTabs.map((tab) => (
           <TabButton tab={tab.id} icon={tab.icon} label={t(`admin.tabs.${tab.id}`)} variant="pill" active={tab.id === 'metrics'} controls={`tab-${tab.id}`} />
         ))}
       </div>
 
+      <div class="min-w-0">
       <!-- Tab 0: Platform Metrics Overview (Default Active Tab) -->
       <section id="tab-metrics" class="admin-tab-content space-y-6" role="tabpanel" data-tab-pane="metrics">
         <div class="space-y-1">
@@ -369,7 +371,7 @@ const adminMessages = Object.fromEntries(
         </div>
 
         <!-- Metric overview cards -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           {metricCards.map((card) => <MetricCard {...card} />)}
         </div>
 
@@ -804,6 +806,8 @@ const adminMessages = Object.fromEntries(
           </div>
         </Card>
       </section>
+      </div>
+      </div>
     </main>
   </div>
 </Layout>
