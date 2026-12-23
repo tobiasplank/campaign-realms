@@ -5,7 +5,7 @@
  */
 import { generateRawAesKey } from '../crypto/aes';
 import { uuidV7 } from '../crypto/campaignContent';
-import { InventoryCryptoError, inventoryHolder, openInventoryChange, sealInventoryChange, unwrapInventoryKey, wrapInventoryKeyFor, type InventoryContext } from '../crypto/inventory';
+import { InventoryCryptoError, inventoryHolder, sealInventoryChange, unwrapInventoryKey, wrapInventoryKeyFor, type InventoryContext } from '../crypto/inventory';
 import type { Identity } from '../crypto/identity';
 import type { HybridPublicKeys } from '../crypto/types';
 import type { CampaignKeys } from './keys';
@@ -30,7 +30,10 @@ import type { CurrencyBook } from './currency';
 import type { CharacterSheet } from '../rules/srd521/types';
 import { activeStages, defaultStage, type ConditionSettings } from '../items/conditions';
 import { inventoryResponseWire, MAX_FLAGGED_WRAPS, missingWrapsWire, staleEntriesWire } from './inventoryWire';
+import type { OpenProblem, OpenResult, OpenTask } from './inventoryOpen';
+import { openTasks } from './inventoryWorkers';
 import { fetchWire } from '../api/client';
+import { onForgetShared } from '../api/shared';
 import { arr, bool, int, looseObject, nullable, str, type Parser } from '../api/wire';
 import type {
   CharacterEntryWrite,
@@ -92,19 +95,33 @@ export const partyHolder = (partyId: string) => inventoryHolder({ partyId });
 
 const contextOf = (campaignId: string, entry: Pick<StoredInventoryEntry, 'characterId' | 'partyId'>): InventoryContext => ({ campaignId, holder: entryHolder(entry) });
 
-async function entryKey(campaignId: string, entry: StoredInventoryEntry, reader: InventoryReader): Promise<Uint8Array> {
-  const ctx = contextOf(campaignId, entry);
+const openingKeys = (reader: InventoryReader) => (reader.kind === 'dm' ? reader.keys.dmKeypair?.privateKeys : reader.identity.privateKeys);
+
+/** The entry's key as it is wrapped for this reader, or why there is none */
+function wrapOf(entry: StoredInventoryEntry, reader: InventoryReader): Pick<OpenTask, 'recipient' | 'keyVersion' | 'wrappedKey'> | InventoryError {
   if (reader.kind === 'dm') {
-    if (!reader.keys.dmKeypair || reader.keys.keys.dm?.version !== entry.dmKeyVersion) throw new InventoryError(409, 'dm-key-version');
-    try {
-      return await unwrapInventoryKey(entry.dmWrappedKey, ctx, 'dm', entry.dmKeyVersion, reader.keys.dmKeypair.privateKeys);
-    } catch {
-      throw new InventoryError(422, DM_WRAP_BROKEN);
-    }
+    if (!reader.keys.dmKeypair || reader.keys.keys.dm?.version !== entry.dmKeyVersion) return new InventoryError(409, 'dm-key-version');
+    return { recipient: 'dm', keyVersion: entry.dmKeyVersion, wrappedKey: entry.dmWrappedKey };
   }
-  if (!entry.readerWrappedKey) throw new InventoryError(409, 'no-key');
-  const recipient = entry.partyId ? { member: reader.identity.userId } : ('owner' as const);
-  return unwrapInventoryKey(entry.readerWrappedKey, ctx, recipient, entry.readerKeyVersion, reader.identity.privateKeys);
+  if (!entry.readerWrappedKey) return new InventoryError(409, 'no-key');
+  return { recipient: entry.partyId ? { member: reader.identity.userId } : 'owner', keyVersion: entry.readerKeyVersion, wrappedKey: entry.readerWrappedKey };
+}
+
+/** What opening an entry needs, or why this reader can't try */
+function taskOf(campaignId: string, response: InventoryResponse, entry: StoredInventoryEntry, reader: InventoryReader): OpenTask | InventoryError {
+  const author = response.authors[entry.authorId];
+  if (!author) return new InventoryError(422, 'author-keys-missing');
+  const wrap = wrapOf(entry, reader);
+  return wrap instanceof InventoryError ? wrap : { ...wrap, ctx: contextOf(campaignId, entry), sealed: entry.sealed, author };
+}
+
+/** The key of an entry, to wrap it for someone else */
+async function entryKey(campaignId: string, entry: StoredInventoryEntry, reader: InventoryReader): Promise<Uint8Array> {
+  const wrap = wrapOf(entry, reader);
+  const privateKeys = openingKeys(reader);
+  if (wrap instanceof InventoryError) throw wrap;
+  if (!privateKeys) throw new InventoryError(409, 'no-key');
+  return unwrapInventoryKey(wrap.wrappedKey, contextOf(campaignId, entry), wrap.recipient, wrap.keyVersion, privateKeys);
 }
 
 const DM_WRAP_BROKEN = 'dm-wrap-broken';
@@ -137,11 +154,62 @@ function reportBrokenDmWraps(campaignId: string, entryIds: readonly string[]): v
 }
 
 /**
+ * Entries this page opened (package S5): content never changes, so nobody
+ * checks and decrypts it twice; what may change (status, decisions) is read
+ * from the answer every time. `mark` ties the content to its signature,
+ * holder and author. Gone with the keys.
+ */
+const openedChanges = new Map<string, { mark: string; change: Promise<InventoryChange> }>();
+onForgetShared(() => openedChanges.clear());
+
+/** The Ed25519 half of the signature names the content; copied, so the long text isn't kept */
+const markOf = (task: OpenTask): string => [...`${task.ctx.holder}|${task.author.ed25519PublicKey}|${task.sealed.signature.slice(0, 88)}`].join('');
+
+/** The error `openInventory` reports for what `openTasks` could not open */
+function openError(problem: OpenProblem, reader: InventoryReader): Error {
+  if (problem !== 'wrap') return new InventoryCryptoError(problem);
+  return new InventoryError(422, reader.kind === 'dm' ? DM_WRAP_BROKEN : 'wrap-broken');
+}
+
+function changeOf(result: OpenResult, holder: string, reader: InventoryReader): InventoryChange {
+  if (!result.ok) throw openError(result.problem, reader);
+  const change = parseInventoryChange(result.value);
+  if (!change || holderKey(change) !== holder) throw new InventoryError(422, 'damaged');
+  return change;
+}
+
+/** The change of every entry, or why it doesn't open; entries another part of the page opens right now are waited for */
+async function openChanges(campaignId: string, response: InventoryResponse, reader: InventoryReader): Promise<(InventoryChange | Error)[]> {
+  const fresh: { task: OpenTask; key: string; mark: string }[] = [];
+  const waiting = response.entries.map((entry): Promise<InventoryChange> | InventoryError | number => {
+    const task = taskOf(campaignId, response, entry, reader);
+    if (task instanceof InventoryError) return task;
+    const key = `${campaignId}:${entry.id}`;
+    const mark = markOf(task);
+    const known = openedChanges.get(key);
+    return known?.mark === mark ? known.change : fresh.push({ task, key, mark }) - 1;
+  });
+  const privateKeys = openingKeys(reader);
+  const opening = fresh.length > 0 && privateKeys ? openTasks(fresh.map((item) => item.task), privateKeys) : Promise.resolve([]);
+  const started = fresh.map(({ task, key, mark }, index) => {
+    const change = opening.then((results) => changeOf(results[index], task.ctx.holder, reader));
+    openedChanges.set(key, { mark, change });
+    // A wrong wrap may be replaced, so only what opened is kept
+    change.catch(() => {
+      if (openedChanges.get(key)?.change === change) openedChanges.delete(key);
+    });
+    return change;
+  });
+  const settled = await Promise.allSettled(waiting.map((item) => (typeof item === 'number' ? started[item] : item instanceof InventoryError ? Promise.reject(item) : item)));
+  return settled.map((item) => (item.status === 'fulfilled' ? item.value : item.reason instanceof Error ? item.reason : new InventoryError(422, 'damaged')));
+}
+
+/**
  * Opens the entries the reader can open. Entries with a broken signature,
  * an unreadable key or content that doesn't match their holder are left
  * out and counted in `unreadable`; `unreadableHolders` names their holders.
  * DM readers report entries whose DM wrap is broken, so the holder's
- * browser wraps them again.
+ * browser wraps them again. Changes are shared between callers: read only.
  */
 export async function openInventory(
   campaignId: string,
@@ -152,22 +220,18 @@ export async function openInventory(
   let unreadable = 0;
   const holders = new Set<string>();
   const broken: string[] = [];
-  for (const entry of response.entries) {
-    const ctx = contextOf(campaignId, entry);
-    const author = response.authors[entry.authorId];
-    try {
-      if (!author) throw new InventoryError(422, 'author-keys-missing');
-      const key = await entryKey(campaignId, entry, reader);
-      const change = parseInventoryChange(await openInventoryChange(key, ctx, entry.sealed, author));
-      if (!change || holderKey(change) !== ctx.holder) throw new InventoryError(422, 'damaged');
+  const changes = await openChanges(campaignId, response, reader);
+  response.entries.forEach((entry, index) => {
+    const change = changes[index];
+    if (!(change instanceof Error)) {
       opened.push({ entry, change });
-    } catch (err) {
-      unreadable += 1;
-      holders.add(ctx.holder);
-      if (reader.kind === 'dm' && isBrokenDmWrap(err)) broken.push(entry.id);
-      console.warn('[inventory] An entry could not be opened:', entry.id, err);
+      return;
     }
-  }
+    unreadable += 1;
+    holders.add(entryHolder(entry));
+    if (reader.kind === 'dm' && isBrokenDmWrap(change)) broken.push(entry.id);
+    console.warn('[inventory] An entry could not be opened:', entry.id, change);
+  });
   if (broken.length > 0) reportBrokenDmWraps(campaignId, broken);
   return { entries: opened, unreadable, unreadableHolders: [...holders] };
 }

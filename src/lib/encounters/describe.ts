@@ -6,7 +6,8 @@
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../ui/format';
 import { rolledTotal, type EncounterEvent, type PublicEvent } from './events';
-import { deriveState, type Authority } from './state';
+import { stateOf } from './openedFights';
+import type { Authority } from './state';
 import { symbolOf, type LogSymbol } from './fightLog';
 import { unknownNames } from './conceal';
 import type { CreatureType } from '../srd/schema';
@@ -44,7 +45,7 @@ export function describeEncounter(
   actions: Record<string, { name: string }> = {},
   unknown?: (creatureType: CreatureType | null) => string,
 ): EventLine[] {
-  const derived = deriveState(events, authority);
+  const derived = stateOf({ events, authority });
   const accepted = new Set(derived.accepted);
   const attacks = new Map(derived.attacks.map((record) => [record.seq, record]));
   const recordOf = (seq: number, target?: string) => derived.attacks.find((record) => record.seq === seq && (target === undefined || record.target === target));

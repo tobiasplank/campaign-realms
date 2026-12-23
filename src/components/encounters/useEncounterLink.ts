@@ -14,18 +14,17 @@
  * once the play state is stored, the browser confirms them, and only then
  * their marker goes.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
-import { appendEvents, confirmBooking, loadPausedEncounters, loadRunningEncounter, loadUnbookedEncounters, openFights, type LoadedEncounter, type PausedFight, type UnbookedFight } from '../../lib/encounters/client';
+import { appendEvents, confirmBooking, loadPausedEncounters, loadUnbookedEncounters, openFights, type LoadedEncounter, type PausedFight, type UnbookedFight } from '../../lib/encounters/client';
 import { bookEncounterChanges, bookedThrough, pcHitPoints, sameHitPoints } from '../../lib/encounters/pcSync';
 import { withoutClosedFights } from '../../lib/encounters/markers';
-import { deriveState } from '../../lib/encounters/state';
+import { stateOf } from '../../lib/encounters/openedFights';
+import { useRunningFight } from '../../lib/encounters/useRunningFight';
 import type { CharacterPlayState, PlayLimits } from '../../lib/play/state';
-import { useRealtime } from '../../lib/realtime/useRealtime';
 import { showToast } from '../../lib/ui/toast';
 
-const LINK_TABLES = ['campaign_encounters', 'campaign_encounter_events', 'campaign_encounter_bookings'] as const;
 const REPORT_DELAY_MS = 1500;
 
 export interface EncounterLinkTarget {
@@ -57,33 +56,29 @@ export function useEncounterLink({ link, state, update, limits, enabled: writabl
   const enabled = writable && watching;
   const [fights, setFights] = useState<{ loaded: LoadedEncounter; paused: PausedFight[]; unbooked: UnbookedFight[] } | null>(null);
   const loaded = fights?.loaded ?? null;
-  const [run, setRun] = useState(0);
+  const { loaded: current, reload } = useRunningFight(campaignId, identity);
   const reporting = useRef(false);
   const latest = useRef(state);
   latest.current = state;
 
-  const reload = useCallback(() => setRun((count) => count + 1), []);
-  useRealtime(campaignId, LINK_TABLES, reload, { enabled: watching, throttleMs: 500 });
-
   useEffect(() => {
-    if (!watching || !campaignId || !identity) return;
+    if (!campaignId || !identity || !current) return;
     let active = true;
-    loadRunningEncounter(campaignId, identity)
-      // Only the page that books needs the events of paused fights and of ended ones the character hasn't taken over
-      .then(async (result) => {
-        if (!enabled) return { loaded: result, paused: [], unbooked: [] };
-        const own = result.unbooked.filter((item) => item.characterId === characterId);
-        const [paused, unbooked] = await Promise.all([loadPausedEncounters(campaignId, result.paused, identity), loadUnbookedEncounters(campaignId, own, identity)]);
-        return { loaded: result, paused, unbooked };
-      })
+    // Only the page that books needs the events of paused fights and of ended ones the character hasn't taken over
+    (async (result: LoadedEncounter) => {
+      if (!enabled) return { loaded: result, paused: [], unbooked: [] };
+      const own = result.unbooked.filter((item) => item.characterId === characterId);
+      const [paused, unbooked] = await Promise.all([loadPausedEncounters(campaignId, result.paused, identity), loadUnbookedEncounters(campaignId, own, identity)]);
+      return { loaded: result, paused, unbooked };
+    })(current)
       .then((result) => active && setFights(result))
-      .catch((err) => console.error('[encounters] Loading the running encounter failed:', err));
+      .catch((err) => console.error('[encounters] Loading the fights to take over failed:', err));
     return () => {
       active = false;
     };
-  }, [campaignId, characterId, identity, watching, enabled, run]);
+  }, [campaignId, characterId, identity, enabled, current]);
 
-  const derived = useMemo(() => (loaded?.encounter ? deriveState(loaded.events, loaded.authority) : null), [loaded]);
+  const derived = useMemo(() => (loaded?.encounter ? stateOf(loaded) : null), [loaded]);
   const fighting = !!derived && !derived.ended && derived.combatants.some((item) => item.characterId === characterId);
 
   // Book what DM roles changed

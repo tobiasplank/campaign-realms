@@ -17,6 +17,7 @@ import { decryptAesGcm, encryptAesGcm, generateRawAesKey } from './aes';
 import { base64ToBytes, bytesToBase64, bytesToUtf8, utf8ToBytes } from './encoding';
 import { padPlaintext, unpadPlaintext } from './padding';
 import { signHybrid, verifyHybrid } from './signing';
+import { freeTurn } from './turns';
 import { joinFields, parseSectionEnvelope, type SectionEnvelope } from './characterSections';
 import { KeyWrapError, openKeyHybrid, openKeySymmetric, sealKeyHybrid, sealKeySymmetric } from './keyWrap';
 import type { HybridPrivateKeys, HybridPublicKeys, SigningPrivateKeys, SigningPublicKeys } from './types';
@@ -110,6 +111,7 @@ export async function openContent(
   if (envelope.keyVersion !== ctx.keyVersion || envelope.revision !== ctx.revision) throw new ContentError('context-mismatch');
   const aad = contentAad(ctx);
   const message = joinFields([aad, base64ToBytes(envelope.iv), base64ToBytes(envelope.ct)]);
+  await freeTurn();
   if (!verifyHybrid('campaign-content', message, base64ToBytes(envelope.sig), authorKeys)) throw new ContentError('signature-invalid');
   let padded: Uint8Array;
   try {

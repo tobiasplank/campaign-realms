@@ -21,7 +21,7 @@ import type { Identity } from '../../lib/crypto/identity';
 import { deleteEncounter, encounterErrorText, handOverResult, loadBookings, loadEndedEncounter, type BookingState, type FightBookings, type PastFight } from '../../lib/encounters/client';
 import { loadCharacterSheets } from '../../lib/encounters/initiative';
 import { changedFields, fightResult, resultRequest, type FightResult, type ResultField, type ResultValues } from '../../lib/encounters/result';
-import { deriveState } from '../../lib/encounters/state';
+import { stateOf } from '../../lib/encounters/openedFights';
 import { EXHAUSTION_MAX, TOGGLE_CONDITIONS } from '../../lib/play/conditions';
 import { envelopeFor } from '../../lib/play/requests';
 import { PLAY_LIMITS, playLimits, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
@@ -58,7 +58,7 @@ interface DeleteFightDialogProps {
 async function loadPeople({ campaignId, keys, identity, sources, fight }: Pick<DeleteFightDialogProps, 'campaignId' | 'keys' | 'identity' | 'sources' | 'fight'>, characterIds: readonly string[]): Promise<Map<string, Person>> {
   const [ended, all] = await Promise.all([loadEndedEncounter(campaignId, fight.id, identity), fetchCampaignRecords(campaignId)]);
   const records = all.filter((record) => characterIds.includes(record.id));
-  const fighters = deriveState(ended.events, ended.authority).combatants;
+  const fighters = stateOf(ended).combatants;
   const sheets = await loadCharacterSheets({ campaignId, keys, identity, sources, own: [], shared: records });
   const people = new Map<string, Person>();
   for (const record of records) {

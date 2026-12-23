@@ -15,7 +15,8 @@ import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { postSessionAction } from '../../../lib/campaign/sessionsClient';
 import { loadIdentityState, type Identity } from '../../../lib/crypto/identity';
 import { appendEvents, encounterErrorText, endEncounter, fetchRunningId, loadRunningEncounter } from '../../../lib/encounters/client';
-import { decidedResult, deriveState, type EncounterState } from '../../../lib/encounters/state';
+import { stateOf } from '../../../lib/encounters/openedFights';
+import { decidedResult, type EncounterState } from '../../../lib/encounters/state';
 import { formatMessage } from '../../../lib/ui/format';
 import { shownMessage } from '../../../lib/ui/serverMessage';
 import { showToast } from '../../../lib/ui/toast';
@@ -43,7 +44,7 @@ async function findFight(campaignId: string, userId: string): Promise<RunningFig
     const vault = await loadIdentityState(userId);
     if (vault.state !== 'unlocked') return { id, opened: null };
     const loaded = await loadRunningEncounter(campaignId, vault.identity);
-    return loaded.encounter ? { id: loaded.encounter.id, opened: { state: deriveState(loaded.events, loaded.authority), identity: vault.identity } } : null;
+    return loaded.encounter ? { id: loaded.encounter.id, opened: { state: stateOf(loaded), identity: vault.identity } } : null;
   } catch (err) {
     console.error('[sessions] Opening the running fight failed:', err);
     return { id, opened: null };

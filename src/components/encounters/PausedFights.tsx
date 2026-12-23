@@ -22,7 +22,7 @@ import { cardSides } from '../../lib/encounters/card';
 import { playerView } from '../../lib/encounters/conceal';
 import { saveEncounterNote, type OpenNote } from '../../lib/encounters/notes';
 import { isOldPause } from '../../lib/encounters/pause';
-import { deriveState } from '../../lib/encounters/state';
+import { stateOf } from '../../lib/encounters/openedFights';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 
@@ -98,7 +98,7 @@ export default function PausedFights({ dictionary, lang, campaignId, keys, ident
       {isDm && running && <p className="text-xs text-fg-muted">{t.blocked}</p>}
       <ul className="realm-fight-grid">
         {fights.map((fight) => {
-          const full = fight.loaded ? deriveState(fight.loaded.events, fight.loaded.authority) : null;
+          const full = fight.loaded ? stateOf(fight.loaded) : null;
           const state = full && (isDm ? full : playerView(full, (type) => (type ? dictionary.encounters.run.unknownKinds[type] : dictionary.encounters.run.unknownCreature)));
           const note = notes?.get(fight.id)?.note;
           const title = note?.title || state?.title || dictionary.encounters.run.untitled;

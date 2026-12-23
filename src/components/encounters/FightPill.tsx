@@ -6,20 +6,18 @@
  * it) and reloads on the encounter signals. Hidden per page for this tab.
  * Paused fights have no pill; it comes back when the fight goes on.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Icon from '../base/Icon';
 import { getTranslations, type Locale } from '../../i18n';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
 import { loadIdentityState, type Identity } from '../../lib/crypto/identity';
-import { loadRunningEncounter, type LoadedEncounter } from '../../lib/encounters/client';
 import { withTitle } from '../../lib/encounters/note';
 import { fightPill } from '../../lib/encounters/pill';
-import { deriveState } from '../../lib/encounters/state';
-import { useRealtime } from '../../lib/realtime/useRealtime';
+import { stateOf } from '../../lib/encounters/openedFights';
+import { useRunningFight } from '../../lib/encounters/useRunningFight';
 import { formatMessage } from '../../lib/ui/format';
 import { useEncounterNotes } from './useEncounterNotes';
 
-const TABLES = ['campaign_encounters', 'campaign_encounter_events'] as const;
 const IDENTITY_CHECK_MS = 30_000;
 const hiddenKey = (path: string) => `realm:fight-pill-hidden:${path}`;
 
@@ -34,11 +32,9 @@ export default function FightPill({ lang, userId, campaignId, fightHref }: Props
   const dictionary = getTranslations(lang).encounters;
   const t = dictionary.pill;
   const [identity, setIdentity] = useState<Identity | null>(null);
-  const [shown, setShown] = useState<LoadedEncounter | null>(null);
-  // Only while a fight runs: it may carry another name since a pause (FB-5)
+  const { loaded } = useRunningFight(campaignId, identity);
   const [keys, setKeys] = useState<CampaignKeys | null>(null);
-  const { notes } = useEncounterNotes(campaignId, keys, identity);
-  const [run, setRun] = useState(0);
+  const { notes } = useEncounterNotes(campaignId, loaded?.encounter ? keys : null, identity);
   const [hidden, setHidden] = useState(() => window.sessionStorage.getItem(hiddenKey(window.location.pathname)) === '1');
 
   useEffect(() => {
@@ -56,26 +52,21 @@ export default function FightPill({ lang, userId, campaignId, fightHref }: Props
     };
   }, [identity, userId]);
 
+  // The key for the name the fight may carry since a pause (FB-5)
+  const running = loaded?.encounter?.id;
   useEffect(() => {
-    if (!identity) return;
+    if (!identity || !running) return;
     let active = true;
-    loadRunningEncounter(campaignId, identity)
-      .then(async (result) => {
-        const opened = result.encounter ? await ensureCampaignKeys(campaignId, identity) : null;
-        if (!active) return;
-        setKeys(opened);
-        setShown(result.encounter ? result : null);
-      })
-      .catch((err: unknown) => console.error('[encounters] Loading the running fight for the pill failed:', err));
+    ensureCampaignKeys(campaignId, identity)
+      .then((opened) => active && setKeys(opened))
+      .catch((err: unknown) => console.error('[encounters] Opening the keys for the pill failed:', err));
     return () => {
       active = false;
     };
-  }, [campaignId, identity, run]);
+  }, [campaignId, identity, running]);
+  const shown = loaded?.encounter ? loaded : null;
 
-  const reload = useCallback(() => setRun((count) => count + 1), []);
-  useRealtime(campaignId, TABLES, reload, { enabled: identity !== null, throttleMs: 1000 });
-
-  const pill = useMemo(() => (shown ? fightPill(withTitle(deriveState(shown.events, shown.authority), shown.encounter ? notes?.get(shown.encounter.id)?.note : undefined), shown.authority, userId, (type) => (type ? dictionary.run.unknownKinds[type] : dictionary.run.unknownCreature)) : null), [shown, notes, userId, dictionary]);
+  const pill = useMemo(() => (shown ? fightPill(withTitle(stateOf(shown), shown.encounter ? notes?.get(shown.encounter.id)?.note : undefined), shown.authority, userId, (type) => (type ? dictionary.run.unknownKinds[type] : dictionary.run.unknownCreature)) : null), [shown, notes, userId, dictionary]);
 
   if (!pill || hidden) return null;
   const hide = () => {
