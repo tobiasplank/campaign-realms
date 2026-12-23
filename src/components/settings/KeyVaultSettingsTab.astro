@@ -6,8 +6,7 @@
  */
 import SettingsSection from './SettingsSection.astro';
 import { type Locale } from '../../i18n';
-import OwnFingerprint from './OwnFingerprint';
-import RecoverySeedRenewal from './RecoverySeedRenewal';
+import { OwnFingerprint, RecoverySeedRenewal } from './KeyParts';
 const { t } = Astro.locals;
 
 interface Props {
@@ -47,7 +46,7 @@ const tr = (key: string, params?: Record<string, string | number>) => t(`setting
   <!-- Own key fingerprint (phase 12): members compare it with what their browser shows -->
   {user?.id && (
     <SettingsSection title={t('fingerprints.ownTitle')} subtitle={t('fingerprints.ownText')} icon="fingerprint">
-      <OwnFingerprint client:only="react" lang={locale} userId={user.id} />
+      <OwnFingerprint client:visible lang={locale} userId={user.id} />
     </SettingsSection>
   )}
 
@@ -60,7 +59,7 @@ const tr = (key: string, params?: Record<string, string | number>) => t(`setting
       iconTone="gold"
       headingVariant="gold"
     >
-      <RecoverySeedRenewal client:only="react" lang={locale} userId={user.id} />
+      <RecoverySeedRenewal client:visible lang={locale} userId={user.id} />
     </SettingsSection>
   )}
 </div>

@@ -11,6 +11,7 @@ import type { TranslationDictionary } from '../../i18n/en';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { collabColorIndex } from '../../lib/planning/live';
 import { formatMessage } from '../../lib/ui/format';
+import '../../styles/writing.css';
 
 export interface PlanEditor {
   id: string;

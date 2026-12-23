@@ -10,6 +10,7 @@ import { useState } from 'react';
 import Tag from '../../base/Tag';
 import ConfirmButton from '../../base/ConfirmButton';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/assistant';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { AiMarked } from '../../../lib/campaignContent/aiMark';
 import { showToast } from '../../../lib/ui/toast';

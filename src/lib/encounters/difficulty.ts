@@ -5,7 +5,7 @@
  * characters. Opponents count with the XP of their stat block, or the XP of
  * their challenge rating when the stat block has none.
  */
-import { challengeDefaults } from '../campaignContent/drafts';
+import { challengeDefaults } from '../rules/srd521/monsters';
 
 /** Low, Moderate and High budget per character, levels 1 to 20 (SRD 5.2.1) */
 export const XP_BUDGET_PER_CHARACTER: readonly (readonly [number, number, number])[] = [

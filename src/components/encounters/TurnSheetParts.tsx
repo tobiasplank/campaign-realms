@@ -7,6 +7,7 @@
  */
 import { useMemo } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/encounters';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
 import { createRulesLabels } from '../character/labels';
 import ActionsTab from '../character/sheet/ActionsTab';

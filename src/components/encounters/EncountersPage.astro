@@ -13,8 +13,10 @@ import type { MemberPage } from '../../lib/campaignContent/pages';
 import { campaignPath } from '../../lib/campaign/invites';
 import { isCampaignDm } from '../../lib/rbac';
 import { loadCampaignPlayers, loadOwnCharacters } from '../../lib/characters/server';
-import { loadWizardContent } from '../../lib/srd/load';
+import { SOURCE_PARTS } from '../../lib/srd/rulesFiles';
+import { pageRulesFiles } from '../../lib/srd/rulesFilesServer';
 import { parseEncounterSettings } from '../../lib/encounters/settings';
+import { runningFightPath } from '../../lib/encounters/titles';
 
 interface Props {
   page: MemberPage;
@@ -27,10 +29,10 @@ const { campaign, locale, publicId, role } = page;
 const isDm = isCampaignDm(role);
 const xpUsed = page.workspace.character_rules?.advancement === 'xp';
 // The sheets give initiative modifiers; the play states take hit point changes (P6b)
-const [{ records: allRecords }, own, sources, moduleRow] = await Promise.all([
+const [{ records: allRecords }, own, rulesFiles, moduleRow] = await Promise.all([
   loadCampaignPlayers(page.supabase, campaign.id),
   loadOwnCharacters(page.supabase, page.userId, { sections: ['sheet', 'state'] }),
-  loadWizardContent(page.supabase, locale),
+  pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS),
   page.supabase.from('campaigns').select('module_settings').eq('id', campaign.id).maybeSingle(),
 ]);
 const { lootMode, reactionSeconds, history, hiddenRolls } = parseEncounterSettings(moduleRow.data?.module_settings);
@@ -39,6 +41,8 @@ const records = allRecords.filter((record) => record.status === 'complete');
 const ownRecords = own.filter((record) => record.campaignId === campaign.id && record.status === 'complete');
 const campaignBase = campaignPath(publicId);
 const fight = view === 'fight';
+// The fight is what this page shows; its events leave with the first requests (src/lib/api/early.ts)
+if (fight) (Astro.locals.early ??= []).push(runningFightPath(campaign.id));
 const historyView = view === 'history';
 const titleKey = fight ? 'encounters.stage.pageTitle' : historyView ? 'encounters.history.pageTitle' : 'encounters.pageTitle';
 ---
@@ -63,6 +67,6 @@ const titleKey = fight ? 'encounters.stage.pageTitle' : historyView ? 'encounter
         />
       )
     }
-    <EncountersApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} campaignPublicId={publicId} campaignBase={campaignBase} view={view} isDm={isDm} records={records} ownRecords={ownRecords} sources={sources} xpUsed={xpUsed} lootMode={lootMode} reactionSeconds={reactionSeconds} history={history} hiddenRolls={hiddenRolls} />
+    <EncountersApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} campaignPublicId={publicId} campaignBase={campaignBase} view={view} isDm={isDm} records={records} ownRecords={ownRecords} rulesFiles={rulesFiles} xpUsed={xpUsed} lootMode={lootMode} reactionSeconds={reactionSeconds} history={history} hiddenRolls={hiddenRolls} />
   </div>
 </CampaignAreaLayout>

@@ -7,6 +7,8 @@
  * the server only stores ciphertext and the ruleset manifest's envelope.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { withSrdNames } from '../base/withRules';
+import { later } from '../base/Later';
 import Alert from '../base/Alert';
 import Icon from '../base/Icon';
 import Button from '../base/Button';
@@ -14,9 +16,9 @@ import SegmentedControl from '../base/SegmentedControl';
 import IdentityGate from '../identity/IdentityGate';
 import HomebrewPacks from './HomebrewPacks';
 import LibraryTab from './LibraryTab';
-import NotesTab from './NotesTab';
-import RemovedTab from './RemovedTab';
 import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/identity';
+import '../../i18n/parts/library';
 import { formatMessage } from '../../lib/ui/format';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
@@ -26,6 +28,10 @@ import type { RulesetManifest } from '../../lib/campaignContent/payload';
 import type { ContentWorkspace } from './workspace';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { onCampaignKeysChanged } from '../../lib/realtime/events';
+
+// Loaded when they are shown (fix plan S8)
+const NotesTab = later(() => import('./NotesTab'), { spinner: true });
+const RemovedTab = later(() => import('./RemovedTab'), { spinner: true });
 
 interface ContentManagerProps {
   lang: Locale;
@@ -130,7 +136,7 @@ function Manager({ lang, campaignId, publicId, srd, identity }: Omit<ContentMana
   );
 }
 
-export default function ContentManager(props: ContentManagerProps) {
+function ContentManager(props: ContentManagerProps) {
   const dictionary = getTranslations(props.lang);
   return (
     <IdentityGate userId={props.userId} labels={dictionary.identity}>
@@ -138,3 +144,5 @@ export default function ContentManager(props: ContentManagerProps) {
     </IdentityGate>
   );
 }
+
+export default withSrdNames(ContentManager);

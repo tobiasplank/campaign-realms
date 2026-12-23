@@ -11,6 +11,7 @@ import Button from '../base/Button';
 import Icon from '../base/Icon';
 import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/encounters';
 import { setTurnNote, TURN_NOTE_MAX } from '../../lib/play/state';
 import { showToast } from '../../lib/ui/toast';
 import type { OwnPlay } from './CharacterLink';

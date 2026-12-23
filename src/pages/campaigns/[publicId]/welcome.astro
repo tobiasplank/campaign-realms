@@ -23,6 +23,8 @@ import { toCampaignRole } from '../../../lib/campaign/roles';
 import { canBringCharacters } from '../../../lib/rbac';
 import { parseCharacterRules } from '../../../lib/campaign/rules';
 import { resolveLocale, getTranslations } from '../../../i18n';
+import '../../../styles/play.css';
+import '../../../styles/campaign.css';
 const { t } = Astro.locals;
 
 const page = await characterPage(Astro);

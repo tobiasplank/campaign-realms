@@ -14,6 +14,8 @@ import Icon from '../../base/Icon';
 import { KeptArea, PlaceholderCards } from '../../base/Placeholder';
 import { PortraitImage } from '../../character/wizard/StepDetails';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/npcs';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { loadIdentityState, type Identity } from '../../../lib/crypto/identity';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
@@ -23,6 +25,7 @@ import type { NpcRecord } from '../../../lib/npcs/wire';
 import type { CharacterCardSection } from '../../../lib/rules/srd521/parse';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { onCampaignKeysChanged, onIdentityUnlocked } from '../../../lib/realtime/events';
+import '../../../styles/campaign.css';
 
 interface CampaignNpcsProps {
   lang: Locale;

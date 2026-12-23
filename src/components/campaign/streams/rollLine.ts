@@ -4,6 +4,8 @@
  * dashboard stream board.
  */
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/campaign';
+import '../../../i18n/parts/characters';
 import { rollTotal, type StreamRoll } from '../../../lib/campaign/rollStream';
 import { formatMessage } from '../../../lib/ui/format';
 import { localDice } from '../../../lib/play/dice';

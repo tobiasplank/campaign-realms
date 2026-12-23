@@ -10,6 +10,9 @@ import SelectField from '../../base/SelectField';
 import TextField from '../../base/TextField';
 import Button from '../../base/Button';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/content';
+import '../../../i18n/parts/vocabulary';
 import { withActionKind, withText, type EditableGrant } from '../../../lib/campaignContent/grantDrafts';
 import {
   ABILITIES,
@@ -44,7 +47,7 @@ const HIGHER_MAX = 6;
 export default function ActionFields({ grant, all, onChange, lang, dictionary, counters = [] }: ActionFieldsProps) {
   const t = dictionary.contentWizard.grants;
   const a = t.action;
-  const words = dictionary.contentWizard.vocabulary;
+  const words = dictionary.vocabulary;
   const abilities = ABILITIES.map((value) => ({ value, label: dictionary.rules.abilities[value] }));
   const uses = all.flatMap((entry) => (entry.type === 'uses' ? [entry] : []));
   const rolls = GRANT_ACTION_ROLLS.includes(grant.does);

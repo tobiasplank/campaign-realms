@@ -4,6 +4,7 @@
  * ([A11Y-3]; plan 20261221_plan_next_stage/03_roles.md, section 3).
  */
 import Icon from '../../base/Icon';
+import '../../../styles/campaign.css';
 
 export type CrownKind = 'gold' | 'silver';
 

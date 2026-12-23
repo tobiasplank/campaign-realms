@@ -15,6 +15,7 @@ import { campOf } from '../../lib/encounters/prepared';
 import type { Combatant } from '../../lib/encounters/state';
 import { artThumbUrl, monsterArt } from '../../lib/art';
 import type { CharacterPicture } from './useCharacterPortraits';
+import '../../styles/fight.css';
 
 interface CombatantAvatarProps {
   combatant: Pick<Combatant, 'kind' | 'side' | 'image' | 'characterId' | 'health'> & { hidden?: boolean };

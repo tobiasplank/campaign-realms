@@ -7,6 +7,7 @@
  * acceptances on start, on every change signal and every ten minutes (`useDmAutomat`).
  */
 import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/quests';
 import { processAcceptances } from '../../lib/quests';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';

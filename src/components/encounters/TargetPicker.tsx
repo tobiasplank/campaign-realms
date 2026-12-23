@@ -8,9 +8,11 @@
  */
 import type { CharacterPicture } from './useCharacterPortraits';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/encounters';
 import { formatMessage } from '../../lib/ui/format';
 import type { Combatant } from '../../lib/encounters/state';
 import CombatantAvatar from './CombatantAvatar';
+import '../../styles/fight.css';
 
 interface TargetPickerProps {
   dictionary: TranslationDictionary;

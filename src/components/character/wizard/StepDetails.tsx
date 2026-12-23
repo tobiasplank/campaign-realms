@@ -19,6 +19,9 @@ import { cropStyle } from '../../../lib/images/crop';
 import { portraitArt } from '../../../lib/art';
 import type { CharacterDraft, StepProps } from './types';
 import { usePortraitUpload } from './usePortraitUpload';
+import '../../../styles/sheet.css';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/characters';
 
 type PortraitUpload = ReturnType<typeof usePortraitUpload>;
 

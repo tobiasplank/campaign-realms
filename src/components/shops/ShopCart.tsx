@@ -13,6 +13,8 @@ import { useRoller } from '../play/useRoller';
 import { formatPurse } from '../campaign/currency/labels';
 import { priceLabel, stageLabel, type ShopContext, type ShopLabels } from './ShopsApp';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
+import '../../i18n/parts/items';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CharacterRecord } from '../../lib/characters/wire';
 import type { ContentSource } from '../../lib/rules/srd521/content';

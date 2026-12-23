@@ -12,6 +12,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/items';
 import type { RulesContent } from '../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../lib/rules/srd521/types';
 import { durabilityOf, wearPoints } from '../../lib/rules/srd521/durability';

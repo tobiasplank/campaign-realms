@@ -41,6 +41,9 @@ import type { StepProps } from './types';
 import { useRollStream } from '../../play/RollStream';
 import { diceFormula } from '../../../lib/campaign/rollStream';
 import { formatMeasure } from '../../../lib/ui/units';
+import '../../../styles/sheet.css';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/characters';
 
 
 /** A fair roll of one die (crypto random) */

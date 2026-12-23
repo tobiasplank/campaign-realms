@@ -23,6 +23,8 @@ import SplitButton from '../base/SplitButton';
 import StepSlider from '../base/StepSlider';
 import Toggle from '../base/Toggle';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
+import '../../i18n/parts/characters';
 import {
   applyDamage,
   applyDeathSave,
@@ -53,6 +55,7 @@ import type { RulesLabels } from '../character/labels';
 import type { Roller } from './useRoller';
 import { localDice } from '../../lib/play/dice';
 import { endDay } from '../../lib/play/sustenance';
+import '../../styles/play.css';
 
 export type PlayLabels = TranslationDictionary['characters']['play'];
 

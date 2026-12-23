@@ -15,6 +15,8 @@ import SearchField from '../base/SearchField';
 import SelectField from '../base/SelectField';
 import { InfoMarker } from '../character/sheet/InfoDot';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
+import '../../i18n/parts/encounters';
 import {
   campOf,
   defaultSide,
@@ -31,6 +33,8 @@ import {
 } from '../../lib/encounters/prepared';
 import { sourceKey, type SourceOption } from '../../lib/encounters/sources';
 import { formatMessage } from '../../lib/ui/format';
+import '../../styles/play.css';
+import '../../styles/fight.css';
 
 const SHOWN = 40;
 

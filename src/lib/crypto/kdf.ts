@@ -5,6 +5,9 @@
 
 import { toBufferSource, utf8ToBytes } from './encoding';
 
+/** Length of a vault key from a password */
+export const ARGON2_KEY_BYTES = 32;
+
 const HKDF_ALGORITHM = 'HKDF';
 const SHA256 = 'SHA-256';
 

@@ -9,6 +9,7 @@ import ConfirmButton from '../base/ConfirmButton';
 import Icon from '../base/Icon';
 import { fieldLabel } from './fieldLabels';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/library';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
 import { formatMessage } from '../../lib/ui/format';

@@ -12,7 +12,7 @@ import { campaignPath } from '../../../lib/campaign/invites';
 import { DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
 import { isCampaignDm } from '../../../lib/rbac';
 import { loadCampaignPlayers } from '../../../lib/characters/server';
-import { loadWizardContent } from '../../../lib/srd/load';
+import { pageRulesFiles } from '../../../lib/srd/rulesFilesServer';
 // Boards, papers and their decorative fonts load only here
 import '../../../styles/quests.css';
 const { t } = Astro.locals;
@@ -25,7 +25,7 @@ if (!modules.quests) return Astro.redirect(campaignPath(publicId));
 const isDm = isCampaignDm(role);
 const base = campaignPath(publicId);
 // Character names come from the cards; items name rewards
-const [{ records }, sources] = await Promise.all([loadCampaignPlayers(page.supabase, campaign.id), loadWizardContent(page.supabase, locale, ['item'])]);
+const [{ records }, rulesFiles] = await Promise.all([loadCampaignPlayers(page.supabase, campaign.id), pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, ['items'])]);
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('quests.pageTitle')} current="quests" width="wide">
@@ -39,7 +39,7 @@ const [{ records }, sources] = await Promise.all([loadCampaignPlayers(page.supab
       campaignId={campaign.id}
       isDm={isDm}
       records={records}
-      sources={sources}
+      rulesFiles={rulesFiles}
       codexHref={modules.codex ? `${base}/codex` : null}
       distributeHref={isDm ? `${base}/players/distribute` : null}
       questsHref={`${base}/quests`}

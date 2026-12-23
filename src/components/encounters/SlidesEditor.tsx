@@ -8,11 +8,14 @@ import { useRef, useState } from 'react';
 import Button from '../base/Button';
 import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/encounters';
 import { SLIDE_TEXT_MAX, SLIDES_MAX, type Slide } from '../../lib/encounters/prepared';
 import { uploadWikiImage, WikiImageError } from '../../lib/wiki/images';
 import { showToast } from '../../lib/ui/toast';
 import { formatMessage } from '../../lib/ui/format';
 import { SlidePicture } from './SlideViewer';
+import '../../styles/play.css';
+import '../../styles/fight.css';
 
 interface SlidesEditorProps {
   dictionary: TranslationDictionary;

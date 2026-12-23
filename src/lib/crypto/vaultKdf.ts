@@ -4,8 +4,8 @@
  *   documentation/20261223_audit_2a_fixplan.md, finding A2-P-9)
  * - PBKDF2 (only to open old vaults, see deriveLegacyVaultKey)
  */
-import { argon2Key, ARGON2_KEY_BYTES } from './argon2';
 import { toBufferSource, utf8ToBytes } from './encoding';
+import { ARGON2_KEY_BYTES } from './kdf';
 import { workerCalls } from './workerCalls';
 
 /** The device can't run Argon2id (too little memory, or WebAssembly blocked) */
@@ -41,6 +41,8 @@ export async function deriveVaultKeyArgon2id(
     if (deriving === 0) beside.stop();
     if (key instanceof Uint8Array && key.length === ARGON2_KEY_BYTES) return key;
   }
+  // The calculation is large and seldom needed; not loading it says nothing about the device
+  const { argon2Key } = await import('./argon2');
   try {
     return await argon2Key(input);
   } catch {

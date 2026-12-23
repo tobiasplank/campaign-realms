@@ -22,6 +22,7 @@ import { parsePlanDoc, planHeadings, type PlanDoc } from '../../lib/planning/doc
 import { HEADINGS, LIVE_FIELD, planExtensions, seedDoc } from '../../lib/planning/liveText';
 import type { OpenPlanEntry } from '../../lib/planning/store';
 import type { LiveStart } from './usePlanLive';
+import '../../styles/writing.css';
 
 type Labels = TranslationDictionary['planning']['editor'];
 

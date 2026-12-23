@@ -13,7 +13,7 @@ import SelectField from '../base/SelectField';
 import TextField from '../base/TextField';
 import AudiencePicker from '../codex/AudiencePicker';
 import WorldPicker from '../world/WorldPicker';
-import MentionTextEditor from '../mentions/MentionTextEditor';
+import MentionField from '../mentions/MentionField';
 import { useSecretPassages } from '../mentions/SecretPassages';
 import RewardFields, { rewardState, toReward, type RewardState } from './RewardFields';
 import PaperFields, { DIRECT, type PaperValue } from './PaperFields';
@@ -24,6 +24,10 @@ import { audienceLabel } from '../../lib/wiki/audience';
 import type { FragmentDraft } from '../../lib/textFragments';
 import type { QuestContext } from './QuestsApp';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/codex';
+import '../../i18n/parts/items';
+import '../../i18n/parts/quests';
+import '../../i18n/parts/world';
 import type { Identity } from '../../lib/crypto/identity';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
 import { clampDate, type CalendarPayload, type GameDate } from '../../lib/calendar';
@@ -231,7 +235,7 @@ export default function QuestEditor(props: QuestEditorProps) {
       <Fieldset legend={f.basics}>
         <TextField label={f.title} value={title} onChange={setTitle} required maxLength={QUEST_LIMITS.title} />
         <TextField label={f.summary} value={summary} onChange={setSummary} maxLength={QUEST_LIMITS.summary} hint={f.summaryHint} />
-        <MentionTextEditor label={f.text} value={text} onChange={setText} maxLength={QUEST_LIMITS.text} secrets={passages.secrets} hint={f.textHint} />
+        <MentionField label={f.text} value={text} onChange={setText} maxLength={QUEST_LIMITS.text} secrets={passages.secrets} hint={f.textHint} />
         {passages.drawer}
         <SelectField label={t.statusLabel} value={status} onChange={setStatus} options={QUEST_STATUSES.map((value) => ({ value, label: t.statuses[value] }))} hint={f.statusHint} />
         {questEnding(status) && <TextField label={t.ending.note} value={endNote} onChange={setEndNote} maxLength={QUEST_LIMITS.endNote} hint={t.ending.noteHint} />}

@@ -11,6 +11,9 @@ import SelectField from '../../base/SelectField';
 import TextField from '../../base/TextField';
 import Toggle from '../../base/Toggle';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/content';
+import '../../../i18n/parts/vocabulary';
 import { blankSpellFacts, type SpellFactsForm } from '../../../lib/campaignContent/drafts';
 import { ABILITIES, CONDITIONS, DAMAGE_TYPES, type Ability, type DamageType } from '../../../lib/srd/schema';
 import CheckboxGroup from './CheckboxGroup';
@@ -27,7 +30,7 @@ interface SpellFactsFieldsProps {
 
 export default function SpellFactsFields({ facts, onChange, dictionary }: SpellFactsFieldsProps) {
   const t = dictionary.contentWizard.spell.facts;
-  const damageTypes = dictionary.contentWizard.vocabulary.damageTypes;
+  const damageTypes = dictionary.vocabulary.damageTypes;
   const set = (patch: Partial<SpellFactsForm>) => facts && onChange({ ...facts, ...patch });
   return (
     <fieldset className="space-y-4 border-t border-line-subtle pt-4">
@@ -78,7 +81,7 @@ export default function SpellFactsFields({ facts, onChange, dictionary }: SpellF
           <CheckboxGroup
             legend={t.conditions}
             values={facts.conditions}
-            options={CONDITIONS.map((value) => ({ value, label: dictionary.contentWizard.vocabulary.conditions[value] }))}
+            options={CONDITIONS.map((value) => ({ value, label: dictionary.vocabulary.conditions[value] }))}
             onChange={(conditions) => set({ conditions })}
           />
           <div className="grid gap-4 sm:grid-cols-[8rem_minmax(0,1fr)]">

@@ -14,6 +14,7 @@ import Tag from '../base/Tag';
 import TextField from '../base/TextField';
 import { fieldLabel } from '../content/fieldLabels';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/library';
 import { formatMessage } from '../../lib/ui/format';
 import type { Identity } from '../../lib/crypto/identity';
 import { isCampaignDm } from '../../lib/rbac';

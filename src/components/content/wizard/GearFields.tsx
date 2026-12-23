@@ -9,6 +9,8 @@ import Checkbox from '../../base/Checkbox';
 import ComboboxField, { type ComboboxOption } from '../../base/ComboboxField';
 import NumberField from '../../base/NumberField';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/content';
 import type { CampaignLibrary } from '../../../lib/campaignContent/library';
 import type { SrdIndexEntry } from '../../../lib/campaignContent/resolve';
 import type { StatBlockChoices } from './statBlockRefs';

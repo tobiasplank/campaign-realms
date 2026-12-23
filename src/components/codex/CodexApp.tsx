@@ -7,10 +7,13 @@
  * and ?view=<view>.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { later } from '../base/Later';
 import Alert from '../base/Alert';
 import Icon from '../base/Icon';
 import IdentityGate from '../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/codex';
+import '../../i18n/parts/identity';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
@@ -26,8 +29,6 @@ import { deleteWikiEntry, fetchWikiRecipients, loadWiki, saveWikiEntry, type Ope
 import type { EntryActions } from './EntryMenu';
 import { showToast } from '../../lib/ui/toast';
 import type { AudienceOptions } from './AudiencePicker';
-import CodexEditor from './CodexEditor';
-import CodexTextEdit from './CodexTextEdit';
 import WikiComments from './WikiComments';
 import { commentsOf, type OpenWikiComment } from '../../lib/wiki/comments';
 import { editorsOf, fetchWikiEditors, type WikiEditors } from '../../lib/wiki/editors';
@@ -38,6 +39,10 @@ import SelectField from '../base/SelectField';
 import CodexEntry from './CodexEntry';
 import CodexHome from './CodexHome';
 import { parseRoute, routeQuery, type CodexRoute, type SecretView } from './shared';
+
+// Loaded when they are shown (fix plan S8)
+const CodexEditor = later(() => import('./CodexEditor'), { spinner: true });
+const CodexTextEdit = later(() => import('./CodexTextEdit'), { spinner: true });
 
 interface CodexAppProps {
   lang: Locale;

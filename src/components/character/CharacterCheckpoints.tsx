@@ -6,6 +6,7 @@
  * sections; the server only sees sizes and timestamps.
  */
 import { useEffect, useMemo, useState } from 'react';
+import { withRules } from '../base/withRules';
 import Alert from '../base/Alert';
 import BackLink from '../base/BackLink';
 import Button from '../base/Button';
@@ -20,6 +21,10 @@ import { PortraitImage } from './wizard/StepDetails';
 import { createRulesLabels } from './labels';
 import { reportSheetSave } from './logReport';
 import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/base';
+import '../../i18n/parts/characterWizard';
+import '../../i18n/parts/characters';
+import '../../i18n/parts/identity';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
 import { queueToast, showToast } from '../../lib/ui/toast';
@@ -32,6 +37,7 @@ import { CHECKPOINT_SECTIONS, MAX_CHECKPOINTS, type CheckpointSection, type Stor
 import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
 import { toConformRules, toRulesOptions, type CampaignCharacterRules } from '../../lib/campaign/rules';
 import type { ContentSource, RulesContent } from '../../lib/rules/srd521/content';
+import '../../styles/sheet.css';
 
 interface CharacterCheckpointsProps {
   lang: Locale;
@@ -342,7 +348,7 @@ function Checkpoints({
   );
 }
 
-export default function CharacterCheckpoints({ lang, userId, sources, record, checkpoints, campaignRules }: CharacterCheckpointsProps) {
+function CharacterCheckpoints({ lang, userId, sources, record, checkpoints, campaignRules }: CharacterCheckpointsProps) {
   const dictionary = getTranslations(lang);
   return (
     <IdentityGate userId={userId} labels={dictionary.identity}>
@@ -360,3 +366,5 @@ function withCurrentPicture(restored: SectionValues['card'], current: SectionVal
   const { art: _art, ...rest } = restored;
   return { ...rest, portrait: current.portrait, ...(current.art ? { art: current.art } : {}) };
 }
+
+export default withRules(CharacterCheckpoints);

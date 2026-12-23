@@ -12,7 +12,8 @@ import ContentWizard from '../../../../components/content/wizard/ContentWizard';
 import { contentAreaPath, contentPage } from '../../../../lib/campaignContent/pages';
 import { templateKindOf, WIZARD_KINDS, type WizardKind } from '../../../../lib/campaignContent/drafts';
 import { isSlug } from '../../../../lib/srd/content';
-import { loadSrdIndex, loadSrdLanguageNames } from '../../../../lib/srd/load';
+import { loadSrdLanguageNames } from '../../../../lib/srd/load';
+import { pageRulesFiles } from '../../../../lib/srd/rulesFilesServer';
 import { safeRedirectPath } from '../../../../lib/http';
 const { t } = Astro.locals;
 
@@ -43,8 +44,8 @@ const needed = new Set<string>([
   ...(statBlocks || gear ? ['item'] : []),
   ...(kind === 'item' ? ['spell'] : []),
 ]);
-const [index, srdLanguages] = await Promise.all([loadSrdIndex(page.supabase, locale), statBlocks ? loadSrdLanguageNames(page.supabase, locale) : Promise.resolve([])]);
-const srd = index.filter((entry) => needed.has(entry.kind));
+const [rulesFiles, srdLanguages] = await Promise.all([pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, ['names']), statBlocks ? loadSrdLanguageNames(page.supabase, locale) : Promise.resolve([])]);
+const srdKinds = [...needed];
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t(`contentWizard.titles.new.${kind}`)}`} current="content" width="wide">
@@ -55,7 +56,8 @@ const srd = index.filter((entry) => needed.has(entry.kind));
     campaignId={campaign.id}
     kind={kind}
     mode={{ type: 'new', template, variant }}
-    srd={srd}
+    rulesFiles={rulesFiles}
+    srdKinds={srdKinds}
     srdLanguages={srdLanguages}
     cancelHref={returnHref ?? contentAreaPath(publicId)}
     returnHref={returnHref}

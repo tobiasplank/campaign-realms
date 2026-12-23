@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import Alert from '../../base/Alert';
 import UnlockNotice from '../../identity/UnlockNotice';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/identity';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
 import { loadIdentityState, type Identity } from '../../../lib/crypto/identity';

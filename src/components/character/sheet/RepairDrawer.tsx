@@ -10,6 +10,8 @@ import Button from '../../base/Button';
 import DetailDrawer from '../../base/DetailDrawer';
 import Tag from '../../base/Tag';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/items';
 import type { RepairOption } from '../../../lib/items/care';
 import type { MaterialChoice } from '../../../lib/items/materials';
 import { formatMessage } from '../../../lib/ui/format';

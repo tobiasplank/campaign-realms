@@ -15,7 +15,6 @@ import {
 import { deriveLegacyVaultKey, deriveVaultKeyArgon2id, KdfUnavailableError } from './vaultKdf';
 import { generateSigningKeypair, serializeSigningPrivateKeys, serializeSigningPublicKeys, signingPublicKeysFromPrivate } from './signing';
 import { cryptoMemoryStore } from './memoryStore';
-import { deriveVaultKeyFromMnemonic, generateRecoveryMnemonic } from './recoverySeed';
 import type {
   HybridKeypair,
   HybridPrivateKeys,
@@ -63,6 +62,7 @@ export async function createNewIdentityVault(
   const encryptedByPassword = await encryptJson(passwordVaultKey, privateKeys);
 
   // 2. Recovery Seed Vault (BIP-39 Mnemonic)
+  const { deriveVaultKeyFromMnemonic, generateRecoveryMnemonic } = await import('./recoverySeed');
   const mnemonic = generateRecoveryMnemonic(128); // 12 words
   const recoverySalt = crypto.getRandomValues(new Uint8Array(32));
   const recoveryVaultKey = await deriveVaultKeyFromMnemonic(mnemonic, '', recoverySalt);
@@ -153,6 +153,7 @@ export async function unlockVaultWithRecoverySeed(
   publicKeys: HybridPublicKeys
 ): Promise<HybridPrivateKeys> {
   const salt = base64ToBytes(vaultRecord.kdfSalt);
+  const { deriveVaultKeyFromMnemonic } = await import('./recoverySeed');
   const vaultKey = await deriveVaultKeyFromMnemonic(mnemonic, '', salt);
 
   const privateKeys = await openVaultRecord(vaultKey, vaultRecord.encryptedPrivateKey);
@@ -211,6 +212,7 @@ export async function reencryptRecoveryVault(
   privateKeys: HybridPrivateKeys
 ): Promise<{ encryptedPrivateKey: string; kdfSalt: string; iterations: number }> {
   const salt = crypto.getRandomValues(new Uint8Array(32));
+  const { deriveVaultKeyFromMnemonic } = await import('./recoverySeed');
   const vaultKey = await deriveVaultKeyFromMnemonic(mnemonic, '', salt);
   const encrypted = await encryptJson(vaultKey, privateKeys);
   return { encryptedPrivateKey: JSON.stringify(encrypted), kdfSalt: bytesToBase64(salt), iterations: 1 };

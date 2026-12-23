@@ -4,6 +4,7 @@
  * Where the play state is stored is up to the page (`store`).
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { later } from '../base/Later';
 import { ItemCareContext, useItemCare } from '../character/useItemCare';
 import { RepairOffersContext, useRepairLink, useRepairOffers } from '../character/useRepairOffers';
 import { castOptions, castWith, itemSpellGrants, optionFor, spellbookEntries, type CastWay } from '../../lib/play/spellbook';
@@ -16,6 +17,8 @@ import type { RulesLabels } from '../character/labels';
 import type { CompanionEdit } from '../character/sheet/CompanionsTab';
 import type { SpellbookEdit } from '../character/sheet/CopySpell';
 import type { Locale } from '../../i18n';
+import '../../i18n/parts/characters';
+import '../../i18n/parts/encounters';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { SectionHandle, SectionValues } from '../../lib/characters/client';
 import type { RulesContent } from '../../lib/rules/srd521/content';
@@ -32,7 +35,6 @@ import { localize } from '../../lib/srd/content';
 import { rerollChoices, spendReroll } from '../../lib/play/rerolls';
 import { activeConditions, speedWithConditions } from '../../lib/play/conditions';
 import PlayPanel, { RollModeSwitch } from './PlayPanel';
-import RestChoicesPanel from './RestChoicesPanel';
 import ConditionsBar from './ConditionsBar';
 import { usePlayState, type PlayStateStore, type PlayStateWriter } from './usePlayState';
 import { useEncounterLink, type EncounterLinkTarget } from '../encounters/useEncounterLink';
@@ -43,6 +45,9 @@ import { useRoller, type Roller, type RollConditions, type SheetRerolls } from '
 import { useOwnerPlayRequests, type PlayRequestLink } from './usePlayRequests';
 import RollAskDialog from './RollAskDialog';
 import type { RollAsk } from '../../lib/play/requests';
+
+// Loaded when they are shown (fix plan S8)
+const RestChoicesPanel = later(() => import('./RestChoicesPanel'), { spinner: true });
 
 /** The opened sections the playable sheet needs */
 export interface PlayOpened {

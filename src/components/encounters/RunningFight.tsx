@@ -8,6 +8,7 @@ import { useState } from 'react';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/encounters';
 import { cardSides } from '../../lib/encounters/card';
 import { encounterErrorText, pauseEncounter } from '../../lib/encounters/client';
 import { fightPill } from '../../lib/encounters/pill';

@@ -13,6 +13,8 @@ import SelectField from '../../base/SelectField';
 import CoinIcon from '../../campaign/currency/CoinIcon';
 import { coinAbbr, coinName, purseLines } from '../../campaign/currency/labels';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/items';
 import type { CurrencyBook } from '../../../lib/campaign/currency';
 import type { HeldItem, Holdings, TransferLine } from '../../../lib/campaign/inventory';
 import { countOf, ITEM_FILTERS, ITEM_SORTS, lineKey, pickItems, withCoinCount, withItemCount, type ItemFilter, type ItemSort } from '../../../lib/campaign/offerPicker';

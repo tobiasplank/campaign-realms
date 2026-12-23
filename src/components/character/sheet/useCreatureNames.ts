@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from 'react';
 import { loadMonsterIndex, type MonsterIndexEntry } from '../../../lib/companions/creatures';
-import { creatureSlug } from '../../../lib/rules/srd521/companions';
+import { creatureSlug, type Companion } from '../../../lib/rules/srd521/companions';
 import { localize } from '../../../lib/srd/content';
 
 export function useMonsterIndex(enabled: boolean): MonsterIndexEntry[] | null {
@@ -28,4 +28,11 @@ export function useCreatureNames(enabled: boolean, lang: string): (creature: str
     const entry = index?.find((candidate) => candidate.slug === slug);
     return entry ? localize(entry.name, lang, ['en']) : slug;
   };
+}
+
+/** Names of a companion and its creature in every language, for the sheet search */
+export function companionSearchNames(companion: Companion, index: readonly MonsterIndexEntry[] | null): string[] {
+  const slug = creatureSlug(companion.creature);
+  const entry = index?.find((candidate) => candidate.slug === slug);
+  return [companion.name, ...(entry ? Object.values(entry.name) : [])];
 }

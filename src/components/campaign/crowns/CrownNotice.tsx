@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import Button from '../../base/Button';
 import type { Locale } from '../../../i18n';
+import '../../../i18n/parts/crowns';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { CROWN_TERMS, crownNotice, endCrownRequest, formatDeadline, requestCrown, requestDay, type Crowns } from '../../../lib/campaign/crowns';
 import { formatMessage } from '../../../lib/ui/format';

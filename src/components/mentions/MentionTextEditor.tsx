@@ -14,6 +14,8 @@ import Button from '../base/Button';
 import Icon from '../base/Icon';
 import { MENTION_ICONS, MentionPicker, searchMentions, useMentions, type MentionGroup, type MentionTarget } from './mentions';
 import { isMentionRef, mentionDocToText, mentionQuery, mentionToken, textToMentionDoc } from '../../lib/mentions';
+import '../../styles/writing.css';
+import '../../i18n/parts/campaign';
 
 /**
  * Secret passages in the editor (phase Q2, src/lib/textFragments): the
@@ -99,7 +101,9 @@ const MentionNode = Node.create({
   },
 });
 
-interface MentionTextEditorProps {
+export type EditorStart = 'write' | 'mention' | 'secret';
+
+export interface MentionTextEditorProps {
   label: string;
   value: string;
   onChange: (value: string) => void;
@@ -112,6 +116,8 @@ interface MentionTextEditorProps {
   className?: string;
   /** DM roles: secret passages */
   secrets?: EditorSecrets;
+  /** What the member asked for before the editor was there (MentionField.tsx): the cursor, the mention list or a secret passage */
+  startWith?: EditorStart;
 }
 
 interface PickerState {
@@ -129,7 +135,7 @@ export default function MentionTextEditor(props: MentionTextEditorProps) {
   const changeRef = useRef(props.onChange);
   changeRef.current = props.onChange;
   const emitted = useRef(props.value);
-  const [picker, setPicker] = useState<PickerState | null>(null);
+  const [picker, setPicker] = useState<PickerState | null>(() => (props.startWith === 'mention' ? { query: '', range: null } : null));
   const [group, setGroup] = useState<MentionGroup | 'all'>('all');
   const [active, setActive] = useState(0);
   const [length, setLength] = useState(props.value.length);
@@ -145,6 +151,7 @@ export default function MentionTextEditor(props: MentionTextEditorProps) {
 
   const editor = useEditor({
     immediatelyRender: false,
+    autofocus: props.startWith === 'write' ? 'end' : false,
     extensions: [
       StarterKit.configure({
         heading: false,
@@ -240,6 +247,14 @@ export default function MentionTextEditor(props: MentionTextEditorProps) {
       editor.chain().focus().insertContentAt({ from, to }, [{ type: 'mention', attrs: { ref: `veil:${id}` } }]).run();
     });
   }
+
+  // Once, when the editor is there
+  const secretAsked = useRef(props.startWith === 'secret');
+  useEffect(() => {
+    if (!editor || !secretAsked.current) return;
+    secretAsked.current = false;
+    requestSecret();
+  });
 
   function pick(target: MentionTarget) {
     if (!editor) return;

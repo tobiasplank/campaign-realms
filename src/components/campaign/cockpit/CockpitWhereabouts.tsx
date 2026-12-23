@@ -11,6 +11,8 @@ import Icon from '../../base/Icon';
 import WhereaboutsEditor from '../../world/WhereaboutsEditor';
 import { useWorldGraph } from '../../world/useWorldGraph';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/campaign';
+import '../../../i18n/parts/world';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { loadIdentityState, type Identity } from '../../../lib/crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';

@@ -11,6 +11,8 @@ import Icon from '../base/Icon';
 import SelectField from '../base/SelectField';
 import Tag from '../base/Tag';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/encounters';
+import '../../i18n/parts/vocabulary';
 import { formatMessage } from '../../lib/ui/format';
 import { TOGGLE_CONDITIONS, type ToggleCondition } from '../../lib/play/conditions';
 import type { Combatant } from '../../lib/encounters/state';
@@ -33,7 +35,7 @@ interface CombatantStatusProps {
 
 export default function CombatantStatus({ item, dictionary, editable, rolls, busy, onCondition, onConcentration, onConcentrationSave, onDeathSave, concentrationToggle = true }: CombatantStatusProps) {
   const t = dictionary.encounters.status;
-  const names = dictionary.contentWizard.vocabulary.conditions;
+  const names = dictionary.vocabulary.conditions;
   const [adding, setAdding] = useState('');
   const dying = item.pc?.dying === true;
   const saves = item.pc?.deathSaves;

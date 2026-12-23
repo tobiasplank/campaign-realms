@@ -7,6 +7,7 @@ import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
 import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/library';
 import { formatMessage } from '../../lib/ui/format';
 import { addCollection, removeCollection, renameCollection, type CatalogIndex } from '../../lib/catalog/model';
 

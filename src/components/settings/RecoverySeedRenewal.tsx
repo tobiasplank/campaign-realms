@@ -8,6 +8,8 @@ import ConfirmButton from '../base/ConfirmButton';
 import UnlockNotice from '../identity/UnlockNotice';
 import { VaultSeedPanel } from '../identity/VaultForms';
 import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/identity';
+import '../../i18n/parts/settings';
 import { loadIdentityState, renewRecoverySeed, type Identity } from '../../lib/crypto/identity';
 import { onIdentityUnlocked } from '../../lib/realtime/events';
 import { showToast } from '../../lib/ui/toast';

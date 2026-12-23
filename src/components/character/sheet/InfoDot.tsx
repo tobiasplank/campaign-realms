@@ -8,6 +8,8 @@
  * the reader sees where a click shows the details. Styled in global.css.
  */
 import Icon from '../../base/Icon';
+import '../../../styles/play.css';
+import '../../../styles/sheet.css';
 
 export function InfoMarker({ className }: { className?: string }) {
   return (

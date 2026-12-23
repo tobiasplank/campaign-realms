@@ -7,6 +7,7 @@
  * at the bottom right.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { withRules } from '../base/withRules';
 import Alert from '../base/Alert';
 import BackLink from '../base/BackLink';
 import Icon from '../base/Icon';
@@ -22,6 +23,14 @@ import RekeyNotice from './RekeyNotice';
 import { CampaignApproval } from './CampaignSharing';
 import { createRulesLabels } from './labels';
 import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/advancing';
+import '../../i18n/parts/base';
+import '../../i18n/parts/campaign';
+import '../../i18n/parts/characterWizard';
+import '../../i18n/parts/characters';
+import '../../i18n/parts/dashboards';
+import '../../i18n/parts/identity';
+import '../../i18n/parts/players';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
 import type { Identity } from '../../lib/crypto/identity';
@@ -64,6 +73,7 @@ import InspirationPortrait from '../play/InspirationPortrait';
 import RollLogButton from '../play/RollLogButton';
 import { PlaySession, PlayableSheet, type PlaySessionValue } from '../play/PlayableSheet';
 import type { PlayStateWriter } from '../play/usePlayState';
+import '../../styles/sheet.css';
 
 interface CharacterPageProps {
   lang: Locale;
@@ -523,7 +533,7 @@ function View({
 
 const APPROVAL_TABLES = ['character_approvals'] as const;
 
-export default function CharacterPage({ lang, userId, sources, record, campaign, approvals: initialApprovals }: CharacterPageProps) {
+function CharacterPage({ lang, userId, sources, record, campaign, approvals: initialApprovals }: CharacterPageProps) {
   const dictionary = getTranslations(lang);
   const [approvals, setApprovals] = useState(initialApprovals);
 
@@ -556,3 +566,5 @@ export default function CharacterPage({ lang, userId, sources, record, campaign,
     </>
   );
 }
+
+export default withRules(CharacterPage);

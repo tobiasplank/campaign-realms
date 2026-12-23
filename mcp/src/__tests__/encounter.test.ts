@@ -17,7 +17,7 @@ const launch: JoinedCombatant[] = [
   { pid: 'w1', name: 'Wolf 1', side: 'enemies', kind: 'monster' },
   { pid: 'w2', name: 'Wolf 2', side: 'enemies', kind: 'monster' },
 ];
-const words: StateWords = { health: en.encounters.run.health, conditions: en.contentWizard.vocabulary.conditions };
+const words: StateWords = { health: en.encounters.run.health, conditions: en.vocabulary.conditions };
 
 function fight(): EncounterEvent[] {
   const hidden = concealOpponents(launch.slice(0, 2), [{ pid: 'w1', ac: 13, hpMax: 11, initMod: 2 }]);

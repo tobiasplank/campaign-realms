@@ -76,7 +76,7 @@ export interface RuleEntry {
 
 /** Conditions and standard actions as the character sheet explains them */
 export function ruleEntries(dictionary: TranslationDictionary): RuleEntry[] {
-  const names: Record<string, string> = { ...dictionary.contentWizard.vocabulary.conditions, exhaustion: dictionary.characters.conditions.exhaustion };
+  const names: Record<string, string> = { ...dictionary.vocabulary.conditions, exhaustion: dictionary.characters.conditions.exhaustion };
   const conditions = Object.entries(dictionary.characters.conditions.rules).map(([key, text]): RuleEntry => ({ kind: 'condition', key, name: names[key] ?? key, text }));
   const actions = Object.entries(dictionary.characters.sheet.actions).map(([key, action]): RuleEntry => ({ kind: 'action', key, name: action.name, text: action.summary }));
   return [...conditions, ...actions];

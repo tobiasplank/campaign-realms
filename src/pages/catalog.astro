@@ -8,7 +8,7 @@ import WizardLayout from '../layouts/WizardLayout.astro';
 import Icon from '../components/base/Icon.astro';
 import Catalog from '../components/catalog/Catalog';
 import { createSupabaseServerClient } from '../lib/supabase';
-import { loadSrdIndex } from '../lib/srd/load';
+import { pageRulesFiles } from '../lib/srd/rulesFilesServer';
 import { loadCatalogCampaigns } from '../lib/catalog/server';
 import { resolveLocale, type Locale } from '../i18n';
 const { t } = Astro.locals;
@@ -20,7 +20,7 @@ const locale = (Astro.locals.locale || resolveLocale(Astro)) as Locale;
 const supabase = createSupabaseServerClient(Astro);
 
 const campaigns = await loadCatalogCampaigns(supabase, user.id);
-const srd = await loadSrdIndex(supabase, locale);
+const rulesFiles = await pageRulesFiles({ supabase, locals: Astro.locals }, locale, ['names']);
 ---
 
 <WizardLayout title={`${t('catalog.pageTitle')} | ${t('nav.brand')}`}>
@@ -33,6 +33,6 @@ const srd = await loadSrdIndex(supabase, locale);
       <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('catalog.heading')}</h1>
       <p class="max-w-3xl text-sm text-fg-secondary">{t('catalog.intro')}</p>
     </header>
-    <Catalog client:only="react" lang={locale} userId={user.id} campaigns={campaigns} srd={srd} />
+    <Catalog client:only="react" lang={locale} userId={user.id} campaigns={campaigns} rulesFiles={rulesFiles} />
   </div>
 </WizardLayout>

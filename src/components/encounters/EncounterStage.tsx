@@ -11,6 +11,7 @@ import DetailDrawer from '../base/DetailDrawer';
 import Icon, { type IconName } from '../base/Icon';
 import { formatMessage } from '../../lib/ui/format';
 import { parseStagePanels, STAGE_PANELS_DEFAULT, STAGE_STORAGE_KEY, STAGE_WIDE_MIN, type StagePanel, type StagePanels } from '../../lib/encounters/stage';
+import '../../styles/fight.css';
 
 export interface StageSide {
   title: string;

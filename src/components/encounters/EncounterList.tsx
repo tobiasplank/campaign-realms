@@ -16,6 +16,9 @@ import SelectField from '../base/SelectField';
 import { WorldBreadcrumb } from '../world/WorldPicker';
 import AiTag from '../campaign/assistant/AiTag';
 import type { Locale } from '../../i18n';
+import '../../i18n/parts/base';
+import '../../i18n/parts/encounters';
+import '../../i18n/parts/world';
 import type { TranslationDictionary } from '../../i18n/en';
 import { descendantIds, parseWorldRef, type WorldGraph } from '../../lib/world';
 import { campCounts, type PreparedParticipant } from '../../lib/encounters/prepared';
@@ -26,6 +29,8 @@ import type { OpenEncounter } from '../../lib/encounters/sources';
 import { formatMessage } from '../../lib/ui/format';
 import type { Surprise } from './EncounterWizard';
 import { compareLabels } from '../../lib/ui/collate';
+import '../../styles/play.css';
+import '../../styles/fight.css';
 
 type Status = 'all' | 'open' | 'played';
 type Sort = 'changed' | 'name' | 'played';

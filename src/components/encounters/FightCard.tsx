@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 import Icon, { type IconName } from '../base/Icon';
 import { usePortraitUrl } from '../character/usePortraitUrl';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/encounters';
 import { artFor, artSrcSet, artUrl, monsterArt } from '../../lib/art';
 import { srdImageUrl } from '../../lib/assets';
 import type { FightOutcome } from '../../lib/encounters/card';
@@ -17,6 +18,7 @@ import type { Combatant } from '../../lib/encounters/state';
 import { formatMessage } from '../../lib/ui/format';
 import CombatantAvatar from './CombatantAvatar';
 import type { CharacterPicture } from './useCharacterPortraits';
+import '../../styles/fight.css';
 
 export type FightStatus = 'running' | 'paused' | 'prepared' | FightOutcome;
 

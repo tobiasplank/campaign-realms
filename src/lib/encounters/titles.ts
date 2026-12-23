@@ -13,6 +13,8 @@ import { arr, int, looseObject, obj, str } from '../api/wire';
 
 const startsWire = looseObject({ starts: arr(obj({ encounterId: str, keyVersion: int, iv: str, ciphertext: str })) });
 
+/** Route of the running fight with all its events; the fight page asks for it early (src/lib/api/early.ts) */
+export const runningFightPath = (campaignId: string): string => `/api/campaigns/${campaignId}/encounters`;
 export const encountersPath = (campaignPublicId: string): string => `${campaignPath(campaignPublicId)}/encounters`;
 
 export async function loadEncounterTitles(campaignId: string, identity: Identity): Promise<Map<string, string>> {

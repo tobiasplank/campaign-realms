@@ -6,9 +6,11 @@
  * last one stops it; loads never overlap. Islands use `useRunningFight`.
  */
 import type { Identity } from '../crypto/identity';
+import { waitsEarly } from '../api/early';
 import { subscribeRealtime } from '../realtime/client';
 import type { RealtimeTable } from '../realtime/signal';
 import { loadRunningEncounter, type LoadedEncounter } from './client';
+import { runningFightPath } from './titles';
 
 const TABLES: readonly RealtimeTable[] = ['campaign_encounters', 'campaign_encounter_events', 'campaign_encounter_bookings', 'campaign_keys', 'campaign_members'];
 /** Several events of one action arrive together */
@@ -37,6 +39,13 @@ const keyOf = (campaignId: string, userId: string) => `${userId}:${campaignId}`;
 function start(campaignId: string, identity: Identity): LiveFight {
   let running = false;
   let again = false;
+  // The fight page asks for the first answer in its head, before the stream opens: what came in between is asked for once more
+  const early = waitsEarly(runningFightPath(campaignId));
+  let opened = false;
+  let loadedOnce = false;
+  const catchUp = () => {
+    if (early && opened && loadedOnce) load();
+  };
   let timer: ReturnType<typeof setTimeout> | null = null;
   const run = async () => {
     running = true;
@@ -49,6 +58,10 @@ function start(campaignId: string, identity: Identity): LiveFight {
         fight.snapshot = { ...fight.snapshot, failed: true };
       }
       for (const listener of [...fight.listeners]) listener();
+      if (!loadedOnce) {
+        loadedOnce = true;
+        catchUp();
+      }
     } while (again && fight.listeners.size > 0);
     running = false;
   };
@@ -63,6 +76,10 @@ function start(campaignId: string, identity: Identity): LiveFight {
         timer = null;
         load();
       }, COLLECT_MS);
+    },
+    onOpen: () => {
+      opened = true;
+      catchUp();
     },
   });
   const fight: LiveFight = {

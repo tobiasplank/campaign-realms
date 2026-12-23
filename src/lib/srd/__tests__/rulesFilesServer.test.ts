@@ -1,0 +1,65 @@
+/** The rules files are built once per version, follow admin changes and are never kept incomplete */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { createSupabaseServerClient } from '../../supabase';
+
+type Answer = { data: unknown[] | null; error: { code: string } | null };
+
+const tables: Record<string, Answer> = {};
+const asked: string[] = [];
+
+/** Every filter returns the query itself, which answers with the table's rows */
+function query(table: string) {
+  const chain = {
+    select: () => chain,
+    eq: () => chain,
+    in: () => chain,
+    order: () => chain,
+    then: (resolve: (answer: Answer) => unknown) => {
+      asked.push(table);
+      return Promise.resolve(tables[table] ?? { data: [], error: null }).then(resolve);
+    },
+  };
+  return chain;
+}
+const supabase = { from: query } as unknown as ReturnType<typeof createSupabaseServerClient>;
+
+const item = (name: string) => ({ id: 'i', ruleset: 'srd-5.2.1', slug: 'rope', name: { en: name, de: 'Seil' }, description: { en: 'A rope' }, data: {}, category: 'gear' });
+
+beforeEach(() => {
+  vi.resetModules();
+  for (const table of Object.keys(tables)) delete tables[table];
+  asked.length = 0;
+  tables.items = { data: [item('Rope')], error: null };
+});
+
+const load = () => import('../rulesFilesServer');
+
+describe('rules files', () => {
+  it('builds a part once and names it by its content', async () => {
+    const { rulesFile, rulesFileAddresses } = await load();
+    const [address] = await rulesFileAddresses(supabase, 'de', ['items']);
+    const file = await rulesFile(supabase, 'items', 'de');
+    expect(address).toBe(`/api/srd/rules/items?lang=de&v=${file.version}`);
+    expect(JSON.parse(file.body)).toMatchObject({ success: true, sources: [{ kind: 'item', slug: 'rope', name: { de: 'Seil' } }] });
+    expect(asked.filter((table) => table === 'items')).toHaveLength(1);
+    expect((await rulesFile(supabase, 'items', 'en')).version).not.toBe(file.version);
+  });
+
+  it('builds again after an admin change', async () => {
+    const { rulesFile } = await load();
+    const before = await rulesFile(supabase, 'items', 'en');
+    tables.srd_overrides = { data: [{ kind: 'item', slug: 'rope', name: null, description: { en: 'A better rope' }, data: null, image: null, revision: 2, updated_at: '2026-12-23T10:00:00Z' }], error: null };
+    const after = await rulesFile(supabase, 'items', 'en');
+    expect(after.version).not.toBe(before.version);
+    expect(after.body).toContain('A better rope');
+  });
+
+  it('never keeps a part with a table that could not be read', async () => {
+    const { rulesFile } = await load();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    tables.items = { data: null, error: { code: '57014' } };
+    expect(JSON.parse((await rulesFile(supabase, 'items', 'en')).body)).toMatchObject({ sources: [] });
+    tables.items = { data: [item('Rope')], error: null };
+    expect((await rulesFile(supabase, 'items', 'en')).body).toContain('Rope');
+  });
+});

@@ -21,6 +21,10 @@ import Icon from '../../base/Icon';
 import DetailDrawer from '../../base/DetailDrawer';
 import { AiStageTag } from '../../campaign/assistant/AiTag';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/assistant';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/items';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterBuild, CharacterSheet } from '../../../lib/rules/srd521/types';
 import { setFavoriteSpell, setRestChoice, setSpentPact, setSpentSlots, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
@@ -45,6 +49,7 @@ import { repairPowerOf, type RepairSpell } from '../../../lib/items/care';
 import { useItemCareContext } from '../useItemCare';
 import SpellPreparePanel, { type PrepareSlot } from './SpellPreparePanel';
 import { compareSpells, emptySpellFilter, matchesSpell, type SpellFilter } from './spellFilters';
+import '../../../styles/sheet.css';
 
 interface SpellbookTabProps {
   sheet: CharacterSheet;

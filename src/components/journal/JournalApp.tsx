@@ -25,7 +25,7 @@ import { SheetLinkProvider } from '../character/SheetLink';
 import IdentityGate from '../identity/IdentityGate';
 import WorldPicker, { WorldLink } from '../world/WorldPicker';
 import { useWorldGraph } from '../world/useWorldGraph';
-import MentionTextEditor from '../mentions/MentionTextEditor';
+import MentionField from '../mentions/MentionField';
 import { MentionProvider, MentionText, VeilProvider, useMentionDirectory, type VeilScope } from '../mentions/mentions';
 import { useSecretPassages } from '../mentions/SecretPassages';
 import type { AudienceOptions } from '../codex/AudiencePicker';
@@ -41,6 +41,11 @@ import { downloadText, exportFileName, journalMarkdown, type ExportEntry, type E
 import { worldPath } from '../../lib/world';
 import type { WorldGraph } from '../../lib/world';
 import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/campaign';
+import '../../i18n/parts/codex';
+import '../../i18n/parts/identity';
+import '../../i18n/parts/journal';
+import '../../i18n/parts/world';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
@@ -903,7 +908,7 @@ function EntryForm(props: {
         <WorldPicker label={t.form.place} graph={props.world} value={placeId} onChange={setPlaceId} kind="place" labels={props.worldLabels} types={props.typeLabels} create={props.worldCreate} />
       )}
       {hasHidden && <Alert tone="info">{t.secrets.authorNotice}</Alert>}
-      <MentionTextEditor
+      <MentionField
         label={editing.kind === 'report' ? t.sessions.reportText : t.form.text}
         value={text}
         onChange={setText}
@@ -1014,7 +1019,7 @@ function JournalComments(props: {
       )}
       {error && <Alert tone="danger">{error}</Alert>}
       <div className="flex flex-wrap items-end gap-2">
-        <MentionTextEditor label={t.comments.label} value={text} onChange={setText} maxLength={JOURNAL_LIMITS.comment} compact className="min-w-0 flex-1" />
+        <MentionField waits label={t.comments.label} value={text} onChange={setText} maxLength={JOURNAL_LIMITS.comment} compact className="min-w-0 flex-1" />
         <Button size="sm" icon="send" busy={busy} disabled={!text.trim()} onClick={() => void submit()}>
           {t.comments.submit}
         </Button>

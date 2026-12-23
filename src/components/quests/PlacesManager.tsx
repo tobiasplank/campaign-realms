@@ -13,6 +13,7 @@ import Icon from '../base/Icon';
 import SegmentedControl from '../base/SegmentedControl';
 import type { NamedOption } from './QuestsApp';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/quests';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { OpenShop } from '../../lib/shops';

@@ -11,6 +11,9 @@ import RulesText from '../../base/RulesText';
 import { AiStageTag } from '../../campaign/assistant/AiTag';
 import type { AiStage } from '../../../lib/campaignContent/aiMark';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/assistant';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/characters';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterSheet, DerivedFeature } from '../../../lib/rules/srd521/types';
 import { featureDescription, featureName, type RulesLabels } from '../labels';
@@ -19,6 +22,8 @@ import { InfoMarker } from './InfoDot';
 import SearchAlias from './SearchAlias';
 import { searchId, useSearchFilter } from './searchContext';
 import { trainingRows } from './searchIndex';
+import '../../../styles/play.css';
+import '../../../styles/sheet.css';
 
 interface FeaturesTabProps {
   sheet: CharacterSheet;

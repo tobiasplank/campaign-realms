@@ -10,6 +10,7 @@
  */
 import type { RulesLabels } from './labels';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/logs';
 import type { Identity } from '../../lib/crypto/identity';
 import { buildChanges, enrichLog, type LogDetails, type LogSlotChange } from '../../lib/campaign/logs';
 import { resolveBuild, type ResolvedBuild } from '../../lib/rules/srd521/choices';

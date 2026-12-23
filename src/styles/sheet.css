@@ -1,0 +1,2029 @@
+/* Character sheet and wizard: inventory, paper doll, spellbook, actions.
+   Loaded only with the components that use these classes: each of them imports
+   this file itself (src/styles/__tests__/areas.test.ts checks it, plan
+   20261223_audit_2a_fixplan.md, S6). Loaded after global.css, so a rule here
+   wins over an equally strong one there. */
+
+/* Clickable portrait (character wizard, details step) */
+/* Painted species portraits in the species step (plan 20261220, phase 8) */
+.realm-portrait-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.realm-portrait-choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  width: 7rem;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  border: 1px solid var(--realm-border-control);
+  background: var(--realm-bg-sunken);
+  color: var(--realm-text-muted);
+  cursor: pointer;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.realm-portrait-choice .realm-art {
+  width: 100%;
+  height: 100%;
+}
+
+.realm-portrait-choice:hover {
+  border-color: var(--realm-border-accent-strong);
+}
+
+.realm-portrait-choice:focus-visible {
+  outline: 2px solid var(--realm-focus-ring);
+  outline-offset: 2px;
+}
+
+.realm-portrait-choice[aria-checked="true"] {
+  border-color: var(--realm-border-gold);
+  box-shadow: 0 0 0 2px var(--realm-border-accent-strong);
+}
+
+.realm-portrait-choice__mark {
+  position: absolute;
+  top: 0.375rem;
+  right: 0.375rem;
+  padding: 0.125rem;
+  border-radius: 999px;
+  background: var(--realm-bg-card);
+  color: var(--realm-text-accent);
+}
+
+@media (max-width: 26rem) {
+  .realm-portrait-choices { gap: 0.5rem; }
+  .realm-portrait-choice { width: 5rem; }
+}
+
+.realm-portrait-picker {
+  position: relative;
+  display: inline-flex;
+  border-radius: 0.75rem;
+  cursor: pointer;
+}
+
+.realm-portrait-picker:disabled {
+  cursor: progress;
+}
+
+.realm-portrait-picker__overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.5rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--realm-border-accent-strong);
+  background-color: var(--realm-overlay-backdrop);
+  color: var(--realm-text-primary);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  text-align: center;
+  opacity: 0;
+  transition: opacity 150ms;
+}
+
+.realm-portrait-picker:hover .realm-portrait-picker__overlay,
+.realm-portrait-picker:focus-visible .realm-portrait-picker__overlay,
+.realm-portrait-picker:disabled .realm-portrait-picker__overlay {
+  opacity: 1;
+}
+
+.realm-portrait-picker:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--realm-bg-canvas), 0 0 0 4px var(--realm-border-accent-strong);
+}
+
+/* Saving throws as wide pills, three per row (AbilitiesTab.tsx) */
+.realm-save-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.625rem 1rem;
+  /* Same tile as the rest of the sheet (.realm-tile) */
+  border-radius: 0.75rem;
+  border: 1px solid var(--realm-border-control);
+  background: var(--realm-bg-sunken);
+  font-size: var(--text-xs);
+  color: var(--realm-text-primary);
+}
+
+/* Beats the smaller radius of .realm-rollable */
+button.realm-save-pill {
+  border-radius: 0.75rem;
+  cursor: pointer;
+  transition: background 120ms, border-color 120ms;
+}
+
+button.realm-save-pill:hover {
+  background: var(--realm-bg-card-hover);
+  border-color: var(--realm-border-accent-strong);
+}
+
+/* A value on the sheet that rolls when clicked */
+.realm-rollable {
+  border-radius: 0.375rem;
+  cursor: pointer;
+  transition: background 120ms, color 120ms;
+}
+
+.realm-rollable:hover {
+  background: var(--realm-bg-card-hover);
+  color: var(--realm-text-primary);
+}
+
+.realm-rollable:focus-visible {
+  outline: 2px solid var(--realm-border-accent-strong);
+  outline-offset: 1px;
+}
+
+/* Floating island of the character checkpoint view: metadata and actions stay in reach while scrolling the sheet */
+.realm-checkpoint-island {
+  position: sticky;
+  /* Below the sticky app navbar */
+  top: calc(4.75rem + var(--realm-top-inset));
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.625rem 0.875rem;
+  border-radius: 1rem;
+  border: 1px solid var(--realm-border-accent);
+  background: color-mix(in srgb, var(--realm-bg-canvas) 86%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 12px 32px -12px color-mix(in srgb, var(--realm-bg-canvas) 80%, transparent);
+}
+
+/* Skills of the character sheet: newspaper columns (read down, then on in
+   the next column) with a rule between them; two columns from sm, three from lg */
+.realm-ruled-columns {
+  column-gap: 2rem;
+  column-rule: 1px solid var(--realm-border-subtle);
+}
+
+@media (min-width: 40rem) {
+  .realm-ruled-columns {
+    column-count: 2;
+  }
+}
+
+@media (min-width: 64rem) {
+  .realm-ruled-columns {
+    column-count: 3;
+  }
+}
+
+.realm-ruled-columns > li,
+.realm-ruled-columns__group {
+  break-inside: avoid;
+}
+
+/* Padding, not margin: a margin at the top of a column would push it down */
+.realm-ruled-columns > li {
+  padding-block: 0.125rem;
+}
+
+.realm-ruled-columns__group {
+  padding-bottom: 1rem;
+}
+
+.realm-trade-pill__count {
+  min-width: 1.25rem;
+  padding-inline: 0.375rem;
+  border-radius: 9999px;
+  background: var(--realm-text-accent);
+  color: var(--realm-bg-canvas);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  text-align: center;
+}
+
+.realm-trade-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--realm-border-subtle);
+  border-radius: 0.75rem;
+  background: var(--realm-bg-card);
+  transition: border-color 150ms, background-color 150ms;
+}
+
+.realm-trade-row:hover,
+.realm-trade-row:focus-visible {
+  border-color: var(--realm-border-accent);
+}
+
+.realm-trade-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background: var(--realm-text-accent);
+}
+
+.realm-trade-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--realm-border-subtle);
+  border-radius: 0.75rem;
+  background: var(--realm-bg-card);
+}
+
+.realm-trade-side[data-confirmed] {
+  border-color: var(--realm-status-success-border);
+}
+
+/* Inventory tab (F2): coins, load, equipment, items and containers as framed cards */
+.realm-inventory-card {
+  padding: 1.25rem 1.5rem;
+}
+
+@media (max-width: 639px) {
+  .realm-inventory-card {
+    padding: 1rem;
+  }
+}
+
+.realm-doll__aside > .realm-capsule {
+  height: auto;
+  min-height: 3.6rem;
+  flex-shrink: 0;
+}
+
+/* The labels wrap instead of being cut off in the narrow column */
+.realm-doll__aside .realm-capsule__label {
+  white-space: normal;
+  line-height: 1.25;
+}
+
+/* Attunement as three diamonds, lit per attuned item */
+.realm-attune-marks {
+  display: flex;
+  gap: 0.35rem;
+  margin-bottom: 0.2rem;
+}
+
+.realm-attune-marks > span {
+  width: 0.7rem;
+  height: 0.7rem;
+  transform: rotate(45deg);
+  border: 1px solid color-mix(in srgb, var(--color-gold) 70%, transparent);
+  background: transparent;
+}
+
+.realm-attune-marks > span[data-on] {
+  background: var(--color-gold);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--color-gold) 60%, transparent);
+}
+
+/* Inventory tab (plan 20261220, 4.1): equipment and items side by side once the tab is wide enough */
+.realm-inventory {
+  container: realm-inventory / inline-size;
+}
+
+/* The cards keep 1.5rem distance: ornaments reach up to 22px outside */
+.realm-inventory-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+.realm-inventory-supplies {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Side by side the equipment sets the height; the item list scrolls inside its card */
+@container realm-inventory (min-width: 70rem) {
+  .realm-inventory-main {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .realm-inventory-main:has(.realm-doll) > .realm-inventory-items {
+    contain: size;
+  }
+
+  .realm-inventory-main:has(.realm-doll) :is(.realm-inventory-items, .realm-inventory-items > .realm-loose, .realm-items) {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .realm-inventory-main:has(.realm-doll) :is(.realm-loose, .realm-items, .realm-items__scroll) {
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* The padding keeps focus rings of the cards inside the scroll area */
+  .realm-inventory-main:has(.realm-doll) .realm-items__scroll {
+    overflow-y: auto;
+    margin: 0 -0.25rem var(--realm-frame-inset, 0);
+    padding: 0.25rem 0.5rem 0.25rem 0.25rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--realm-border-default) transparent;
+  }
+}
+
+/* Paper doll (A1, plan 04 FB-4): five sockets on each side of a portrait in an
+   arch. The five rows are shared: the portrait takes four, the hands stand
+   between boots and bracers in the fifth. Armor Class, attunement and weight
+   follow as a row. */
+.realm-doll {
+  display: grid;
+  grid-template-columns: 6.75rem minmax(14rem, 26rem) 6.75rem;
+  grid-template-rows: repeat(5, auto) auto;
+  justify-content: center;
+  gap: 0.5rem 1rem;
+}
+
+.realm-doll__center {
+  display: contents;
+}
+
+.realm-doll__side {
+  display: grid;
+  grid-row: 1 / 6;
+  grid-template-rows: subgrid;
+}
+
+.realm-doll__side--left {
+  grid-column: 1;
+}
+
+.realm-doll__side--right {
+  grid-column: 3;
+}
+
+.realm-doll__hands {
+  display: flex;
+  grid-area: 5 / 2 / 6 / 3;
+  justify-content: space-evenly;
+  gap: 0.5rem;
+}
+
+.realm-doll__aside {
+  display: flex;
+  flex-flow: row wrap;
+  grid-area: 6 / 1 / 7 / 4;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.realm-doll__aside > .realm-capsule {
+  flex: 1 1 9rem;
+}
+
+/* Portrait veil: on hover or focus the portrait disappears under a dark
+   veil built like the wiki veils (.realm-veil): many densely set spots that
+   cover everything and flow slowly. Colors come from the portrait
+   (--aura-1 to --aura-5, set on hover), darkened with the canvas color;
+   without a picture the veil colors. */
+.realm-doll-aura {
+  --aura-1: var(--realm-veil-violet);
+  --aura-2: var(--realm-veil-amber);
+  --aura-3: var(--realm-veil-teal);
+  --aura-4: var(--realm-veil-rose);
+  --aura-5: var(--realm-veil-indigo);
+  --aura-a: color-mix(in srgb, var(--aura-1) 58%, var(--realm-bg-canvas));
+  --aura-b: color-mix(in srgb, var(--aura-2) 58%, var(--realm-bg-canvas));
+  --aura-c: color-mix(in srgb, var(--aura-3) 48%, var(--realm-bg-canvas));
+  --aura-d: color-mix(in srgb, var(--aura-4) 58%, var(--realm-bg-canvas));
+  --aura-e: color-mix(in srgb, var(--aura-5) 48%, var(--realm-bg-canvas));
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 500ms ease;
+  background-color: var(--aura-c);
+  background-image:
+    radial-gradient(circle at 6% 22%, var(--aura-a) 0, transparent 28%),
+    radial-gradient(circle at 18% 78%, var(--aura-b) 0, transparent 26%),
+    radial-gradient(circle at 31% 34%, var(--aura-d) 0, transparent 24%),
+    radial-gradient(circle at 42% 88%, var(--aura-a) 0, transparent 26%),
+    radial-gradient(circle at 50% 18%, var(--aura-e) 0, transparent 24%),
+    radial-gradient(circle at 61% 62%, var(--aura-b) 0, transparent 28%),
+    radial-gradient(circle at 72% 12%, var(--aura-a) 0, transparent 22%),
+    radial-gradient(circle at 80% 80%, var(--aura-d) 0, transparent 26%),
+    radial-gradient(circle at 91% 38%, var(--aura-b) 0, transparent 24%),
+    radial-gradient(circle at 24% 52%, var(--aura-e) 0, transparent 22%),
+    radial-gradient(circle at 68% 40%, var(--aura-d) 0, transparent 20%),
+    radial-gradient(circle at 96% 92%, var(--aura-a) 0, transparent 22%),
+    radial-gradient(circle at 36% 6%, var(--aura-b) 0, transparent 22%),
+    radial-gradient(circle at 4% 96%, var(--aura-d) 0, transparent 24%),
+    linear-gradient(160deg, var(--aura-c), var(--aura-e) 50%, var(--aura-c));
+  background-size: 170% 170%;
+  animation: realm-veil-flow 16s ease-in-out infinite alternate;
+  animation-play-state: paused;
+}
+
+.realm-doll__portrait:hover .realm-doll-aura,
+.realm-doll__portrait:focus-visible .realm-doll-aura {
+  opacity: 1;
+  animation-play-state: running;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .realm-doll-aura {
+    animation: none;
+  }
+}
+
+/* The portrait in a tall arch with a gold outline; the socket rows set its height */
+.realm-doll__portrait {
+  grid-area: 1 / 2 / 5 / 3;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 20rem;
+  border: 2px solid color-mix(in srgb, var(--color-gold) 55%, transparent);
+  border-radius: 50% 50% 1rem 1rem / 8rem 8rem 1rem 1rem;
+  background: radial-gradient(ellipse at 50% 30%, var(--realm-bg-card), var(--realm-bg-sunken) 80%);
+  box-shadow:
+    inset 0 0 0 4px var(--realm-bg-sunken),
+    inset 0 0 0 5px color-mix(in srgb, var(--color-gold) 25%, transparent);
+  cursor: pointer;
+  transition: border-color 150ms, opacity 150ms;
+}
+
+.realm-doll__portrait:hover,
+.realm-doll__portrait:focus-visible {
+  border-color: var(--realm-border-accent-strong);
+}
+
+/* Shown only on hover or keyboard focus: the portrait opens the consumables */
+.realm-doll__portrait-hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: inherit;
+  color: var(--realm-text-heading);
+  font-size: 0.875rem;
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity 150ms;
+  pointer-events: none;
+}
+
+.realm-doll__portrait-hint svg {
+  width: 2rem;
+  height: 2rem;
+  color: var(--realm-text-gold);
+}
+
+.realm-doll__portrait:hover .realm-doll__portrait-hint,
+.realm-doll__portrait:focus-visible .realm-doll__portrait-hint {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .realm-doll__portrait-hint {
+    display: none;
+  }
+}
+
+/* The slot columns set the height; the portrait fills it */
+.realm-doll__image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.realm-socket {
+  --realm-rarity: var(--realm-border-default);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.3rem;
+  width: 6.75rem;
+}
+
+.realm-socket__label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-fg-muted);
+}
+
+.realm-socket__name,
+.realm-socket__note {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  line-height: 1.25;
+  text-align: center;
+  color: var(--color-fg);
+}
+
+/* Item names take two lines at most */
+.realm-socket__name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.realm-socket__note {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-fg-muted);
+}
+
+/* The socket: a square setting with a recessed face and a gold edge */
+.realm-doll-slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 5.25rem;
+  height: 5.25rem;
+  border: 2px solid color-mix(in srgb, var(--color-gold) 22%, var(--realm-border-subtle));
+  border-radius: 1rem;
+  background: radial-gradient(circle at 50% 35%, var(--realm-bg-card), var(--realm-bg-sunken) 75%);
+  box-shadow: inset 0 2px 10px rgb(0 0 0 / 0.45);
+  transition: border-color 150ms, background-color 150ms, opacity 150ms, box-shadow 150ms;
+}
+
+.realm-socket__icon {
+  width: 2.25rem;
+  height: 2.25rem;
+  color: var(--color-fg-faint);
+  opacity: 0.6;
+}
+
+.realm-doll-slot:hover,
+.realm-doll-slot:focus-visible {
+  border-color: var(--realm-border-accent);
+}
+
+.realm-doll-slot[data-filled] {
+  border-color: var(--realm-rarity);
+  box-shadow:
+    inset 0 2px 10px rgb(0 0 0 / 0.45),
+    0 0 14px color-mix(in srgb, var(--realm-rarity) 30%, transparent);
+}
+
+.realm-doll-slot[data-filled] .realm-socket__icon {
+  width: 3rem;
+  height: 3rem;
+  color: color-mix(in srgb, var(--realm-rarity) 70%, var(--color-heading));
+  opacity: 1;
+}
+
+.realm-doll-slot[data-rarity='mundane'] { --realm-rarity: color-mix(in srgb, var(--color-gold) 55%, var(--realm-border-default)); }
+.realm-doll-slot[data-rarity='common'] { --realm-rarity: var(--realm-rarity-common, var(--realm-rarity-mundane)); }
+.realm-doll-slot[data-rarity='uncommon'] { --realm-rarity: var(--realm-rarity-uncommon); }
+.realm-doll-slot[data-rarity='rare'] { --realm-rarity: var(--realm-rarity-rare); }
+.realm-doll-slot[data-rarity='very-rare'] { --realm-rarity: var(--realm-rarity-very-rare); }
+.realm-doll-slot[data-rarity='legendary'] { --realm-rarity: var(--realm-rarity-legendary); }
+.realm-doll-slot[data-rarity='artifact'] { --realm-rarity: var(--realm-rarity-artifact); }
+
+/* Small slot icon at the bottom left of a filled socket */
+.realm-socket__slot-icon {
+  position: absolute;
+  left: 0.3rem;
+  bottom: 0.3rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 999px;
+  background: var(--realm-bg-canvas);
+  color: var(--color-fg-secondary);
+  font-size: 0.75rem;
+}
+
+/* Attuned: a diamond at the top right */
+.realm-socket__attuned {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  width: 0.7rem;
+  height: 0.7rem;
+  transform: rotate(45deg);
+  border-radius: 0.1rem;
+  background: var(--color-accent);
+  box-shadow: 0 0 6px var(--color-accent);
+}
+
+/* Off hand taken by a weapon held in both hands */
+.realm-doll-slot[data-linked] {
+  border-style: dashed;
+  opacity: 0.7;
+}
+
+/* While dragging: slots the item fits glow, the rest fade */
+.realm-doll-slot[data-fits='yes'],
+.realm-doll__portrait[data-fits='yes'] {
+  border-style: solid;
+  border-color: var(--realm-border-gold);
+  box-shadow: 0 0 1.25rem var(--realm-border-gold);
+}
+
+.realm-doll-slot[data-fits='no'],
+.realm-doll__portrait[data-fits='no'] {
+  opacity: 0.45;
+}
+
+.realm-doll-slot[data-over],
+.realm-doll__portrait[data-over] {
+  background: var(--realm-bg-card-hover);
+  border-color: var(--realm-text-gold);
+}
+
+/* Narrow tabs: portrait on top, the two socket columns side by side, the hands below them */
+@container realm-inventory (max-width: 48rem) {
+  .realm-doll {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto repeat(5, auto) auto auto;
+    justify-items: center;
+  }
+
+  .realm-doll__portrait {
+    grid-area: 1 / 1 / 2 / 3;
+    width: min(100%, 16rem);
+    min-height: 15rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .realm-doll__side {
+    grid-row: 2 / 7;
+  }
+
+  .realm-doll__side--right {
+    grid-column: 2;
+  }
+
+  .realm-doll__hands {
+    display: grid;
+    grid-area: 7 / 1 / 8 / 3;
+    grid-template-columns: subgrid;
+    justify-items: center;
+    width: 100%;
+  }
+
+  .realm-doll__aside {
+    grid-area: 8 / 1 / 9 / 3;
+    width: 100%;
+  }
+}
+
+@container realm-inventory (max-width: 26rem) {
+  .realm-socket {
+    width: 6rem;
+  }
+
+  .realm-doll-slot {
+    width: 5rem;
+    height: 5rem;
+  }
+}
+
+/* Item cards fill the width of their card: as many columns as fit */
+.realm-item-grid {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+}
+
+/* Item cards: border and label follow the rarity (tokens --realm-rarity-*) */
+.realm-item-card {
+  --realm-rarity: var(--realm-rarity-mundane);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--realm-border-subtle);
+  border-left: 3px solid var(--realm-rarity);
+  border-radius: 0.75rem;
+  /* The deep tile of the sheet (.realm-tile); the inventory around stays as it is */
+  background: var(--realm-bg-sunken);
+  transition: background-color 150ms, border-color 150ms;
+}
+
+.realm-item-card[draggable] {
+  cursor: grab;
+}
+
+.realm-item-card:has(.realm-item-card__open):hover {
+  background: var(--realm-bg-card-hover);
+  border-color: var(--realm-border-accent);
+  border-left-color: var(--realm-rarity);
+}
+
+.realm-item-card[draggable]:hover {
+  background: var(--realm-bg-card-hover);
+}
+
+.realm-item-card[data-worn] {
+  border-color: var(--realm-border-accent);
+  border-left-color: var(--realm-rarity);
+}
+
+.realm-item-card[data-rarity='uncommon'] { --realm-rarity: var(--realm-rarity-uncommon); }
+.realm-item-card[data-rarity='rare'] { --realm-rarity: var(--realm-rarity-rare); }
+.realm-item-card[data-rarity='very-rare'] { --realm-rarity: var(--realm-rarity-very-rare); }
+.realm-item-card[data-rarity='legendary'] { --realm-rarity: var(--realm-rarity-legendary); }
+.realm-item-card[data-rarity='artifact'] { --realm-rarity: var(--realm-rarity-artifact); }
+
+.realm-item-card:not([data-rarity='mundane']) {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--realm-rarity) 12%, transparent), transparent 60%), var(--realm-bg-card);
+}
+
+.realm-item-card__rarity {
+  flex-shrink: 0;
+  font-size: 0.8125rem;
+  color: var(--realm-rarity);
+}
+
+.realm-item-card[data-rarity='mundane'] .realm-item-card__rarity {
+  color: var(--realm-text-faint);
+}
+
+/* Kind symbol of an item card (B3): a small square tinted by the rarity */
+.realm-item-card__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--realm-rarity) 55%, var(--realm-border-subtle));
+  background: color-mix(in srgb, var(--realm-rarity) 14%, var(--realm-bg-sunken));
+  color: color-mix(in srgb, var(--realm-rarity) 70%, var(--color-fg));
+  font-size: 1.1rem;
+}
+
+/* Packing list (B2): a table grouped by kind, each group under a gold rule */
+.realm-pack-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.realm-pack-list__heading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+  font-family: var(--realm-font-heading);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--color-gold);
+}
+
+.realm-pack-list__heading::after {
+  content: '';
+  flex: 1;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-gold) 35%, var(--realm-border-subtle));
+}
+
+.realm-pack-list ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.realm-pack-list__row {
+  --realm-rarity: var(--realm-rarity-mundane);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 10rem) 2.5rem 5rem 2rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.375rem 0.5rem;
+  border-radius: 0.5rem;
+  background: var(--realm-bg-sunken);
+  font-size: 0.875rem;
+}
+
+.realm-pack-list__row[data-rarity='uncommon'] { --realm-rarity: var(--realm-rarity-uncommon); }
+.realm-pack-list__row[data-rarity='rare'] { --realm-rarity: var(--realm-rarity-rare); }
+.realm-pack-list__row[data-rarity='very-rare'] { --realm-rarity: var(--realm-rarity-very-rare); }
+.realm-pack-list__row[data-rarity='legendary'] { --realm-rarity: var(--realm-rarity-legendary); }
+.realm-pack-list__row[data-rarity='artifact'] { --realm-rarity: var(--realm-rarity-artifact); }
+
+.realm-pack-list__icon {
+  width: 2rem;
+  height: 2rem;
+  font-size: 1rem;
+}
+
+.realm-pack-list__main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  min-width: 0;
+}
+
+.realm-pack-list__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--color-fg);
+  text-align: left;
+}
+
+button.realm-pack-list__name:hover,
+button.realm-pack-list__name:focus-visible {
+  color: var(--color-heading);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.realm-pack-list__worn {
+  color: var(--color-accent);
+}
+
+/* Rarity after the name, with a diamond in its color */
+.realm-pack-list__rarity {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.8125rem;
+  color: var(--realm-rarity);
+}
+
+.realm-pack-list__rarity::before {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  transform: rotate(45deg);
+  background: currentColor;
+}
+
+.realm-pack-list__type,
+.realm-pack-list__amount {
+  font-size: 0.8125rem;
+  color: var(--color-fg-muted);
+}
+
+.realm-pack-list__type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.realm-pack-list__qty,
+.realm-pack-list__amount {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.realm-pack-list__qty {
+  color: var(--color-fg-secondary);
+}
+
+/* Narrow: kind and amount move under the name */
+@container realm-inventory (max-width: 40rem) {
+  .realm-pack-list__row {
+    grid-template-columns: auto minmax(0, 1fr) auto 2rem;
+    grid-template-areas:
+      'icon main qty menu'
+      'icon type amount menu';
+    row-gap: 0.1rem;
+  }
+
+  .realm-pack-list__icon { grid-area: icon; }
+  .realm-pack-list__main { grid-area: main; }
+  .realm-pack-list__type { grid-area: type; }
+  .realm-pack-list__qty { grid-area: qty; }
+  .realm-pack-list__amount { grid-area: amount; }
+  .realm-pack-list__menu { grid-area: menu; }
+}
+
+/* Packs under the paper doll (PacksPanel.tsx): drop targets for item cards */
+/* Fill bar of a container (E1) */
+.realm-pack__fill {
+  height: 0.4rem;
+  border-radius: 999px;
+  background: var(--realm-bg-sunken);
+  overflow: hidden;
+}
+
+.realm-pack__fill > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--color-gold) 60%, transparent), var(--color-gold));
+}
+
+.realm-pack__fill[data-over] > span {
+  background: var(--color-danger);
+}
+
+.realm-pack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--realm-border-subtle);
+  border-radius: 0.75rem;
+  background: var(--realm-bg-card);
+  transition: border-color 150ms, box-shadow 150ms, opacity 150ms;
+}
+
+.realm-pack__empty {
+  padding: 0.75rem;
+  border: 1px dashed var(--realm-border-default);
+  border-radius: 0.5rem;
+  color: var(--realm-text-faint);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.realm-pack__line {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.25rem 0.25rem 0.625rem;
+  border: 1px solid var(--realm-border-default);
+  border-radius: 999px;
+  background: var(--realm-bg-sunken);
+  font-size: 0.875rem;
+  cursor: grab;
+}
+
+.realm-pack__out {
+  display: inline-flex;
+  padding: 0.125rem;
+  border-radius: 999px;
+  color: var(--realm-text-muted);
+}
+
+.realm-pack__out:hover,
+.realm-pack__out:focus-visible {
+  color: var(--realm-text-primary);
+  background: var(--realm-bg-card-hover);
+}
+
+/* The loose item list takes pack lines back */
+.realm-loose {
+  position: relative;
+  border: 1px dashed transparent;
+  border-radius: 0.875rem;
+  transition: border-color 150ms;
+}
+
+.realm-loose__hint {
+  margin-bottom: 0.5rem;
+  color: var(--realm-text-gold);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.realm-pack[data-fits='yes'],
+.realm-loose[data-fits='yes'] {
+  border-style: solid;
+  border-color: var(--realm-border-gold);
+  box-shadow: 0 0 1rem color-mix(in srgb, var(--realm-border-gold) 45%, transparent);
+}
+
+.realm-pack[data-fits='no'] {
+  opacity: 0.45;
+}
+
+.realm-pack[data-over],
+.realm-loose[data-over] {
+  background: var(--realm-bg-card-hover);
+}
+
+/* Load and supplies (NeedsBars.tsx): three bars that share the height of the card */
+.realm-needs {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.realm-carry__head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.realm-carry__bar {
+  position: relative;
+  height: 0.75rem;
+  margin-top: 0.5rem;
+  overflow: hidden;
+  border-radius: 999px;
+  border: 1px solid var(--realm-border-default);
+  background: var(--realm-bg-sunken);
+}
+
+.realm-carry__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--realm-border-accent), var(--realm-text-accent));
+  transition: width 300ms;
+}
+
+.realm-carry[data-over] .realm-carry__fill {
+  background: linear-gradient(90deg, var(--realm-status-danger-border), var(--realm-status-danger-text));
+}
+
+.realm-carry__scale {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.3rem;
+  font-size: 0.8125rem;
+  color: var(--color-fg-muted);
+}
+
+/* Item cards: the name button covers the card, so a click anywhere opens the details */
+.realm-item-card {
+  position: relative;
+}
+
+.realm-item-card__open {
+  text-align: left;
+  font: inherit;
+  color: inherit;
+}
+
+.realm-item-card__open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.realm-item-card__open:focus-visible {
+  outline: none;
+}
+
+.realm-item-card:has(.realm-item-card__open:focus-visible) {
+  outline: 2px solid var(--realm-border-accent-strong);
+  outline-offset: 2px;
+}
+
+.realm-item-card__action {
+  position: relative;
+  z-index: 1;
+}
+
+.realm-item-card:has(.realm-item-card__open) {
+  cursor: pointer;
+}
+
+.realm-item-card:has(.realm-item-card__open):hover {
+  background-color: var(--realm-bg-card-hover);
+}
+
+.realm-pack__name {
+  color: var(--realm-text-primary);
+  text-align: left;
+}
+
+.realm-pack__name:hover,
+.realm-pack__name:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Facts at the top of the item details */
+.realm-item-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.375rem 1rem;
+  font-size: 0.875rem;
+}
+
+.realm-item-facts > div {
+  display: contents;
+}
+
+.realm-item-facts dt {
+  color: var(--realm-text-muted);
+}
+
+.realm-item-facts dd {
+  color: var(--realm-text-primary);
+}
+
+/* Packs sit below the item cards, set apart by a rule */
+.realm-packs {
+  margin-top: 0.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--realm-border-subtle);
+}
+
+/* Fill level (food and water of the day; water, fuel and pack load in the item details): fades
+   from the theme color (full) over yellow (half) to red (empty). --need-level is the filled
+   share, 0 to 100, set inline from the value. Settable ones show 5 % sections and a light handle on hover, focus or while dragging. */
+.realm-fill-slider {
+  --need-color: color-mix(
+    in oklab,
+    color-mix(in oklab, var(--realm-need-full) calc(clamp(0, (var(--need-level) - 50) * 2, 100) * 1%), var(--realm-need-half)) calc(clamp(0, var(--need-level) * 2, 100) * 1%),
+    var(--realm-need-empty)
+  );
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 1.5rem;
+  touch-action: none;
+}
+
+.realm-fill-slider[data-settable] {
+  cursor: ew-resize;
+}
+
+.realm-fill-slider:focus-visible {
+  outline: none;
+}
+
+.realm-fill-slider__track {
+  position: relative;
+  width: 100%;
+  height: 0.875rem;
+  overflow: hidden;
+  border: 1px solid var(--realm-border-subtle);
+  border-radius: 999px;
+  background: var(--realm-bg-sunken);
+  transition: border-color 150ms;
+}
+
+.realm-fill-slider__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  background: linear-gradient(to right, color-mix(in oklab, var(--need-color) 45%, var(--realm-bg-canvas)), var(--need-color));
+}
+
+.realm-fill__icon {
+  color: var(--color-gold);
+}
+
+/* Water is blue at every level */
+.realm-fill[data-tone="water"] .realm-fill__icon {
+  color: var(--realm-status-info-text);
+}
+
+.realm-fill[data-tone="water"] .realm-fill-slider {
+  --need-color: var(--realm-status-info-text);
+}
+
+/* Half the daily need: below it the SRD consequences apply */
+.realm-fill-slider__half {
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 2px;
+  background: color-mix(in srgb, var(--color-gold) 60%, transparent);
+}
+
+.realm-fill-slider__sections {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background-image: repeating-linear-gradient(to right, transparent 0, transparent calc(5% - 1px), var(--realm-border-default) calc(5% - 1px), var(--realm-border-default) 5%);
+  transition: opacity 150ms;
+  pointer-events: none;
+}
+
+/* Light handle with two grip nubs; it reaches over the fill's rounded end, so the edge reads flat */
+.realm-fill-slider__thumb {
+  position: absolute;
+  top: 50%;
+  width: 1.25rem;
+  height: 1.5rem;
+  border: 1px solid var(--realm-border-default);
+  border-radius: 999px;
+  background:
+    radial-gradient(circle at 50% calc(50% - 0.25rem), var(--realm-text-muted) 0 0.125rem, transparent 0.15rem),
+    radial-gradient(circle at 50% calc(50% + 0.25rem), var(--realm-text-muted) 0 0.125rem, transparent 0.15rem),
+    var(--realm-text-primary);
+  box-shadow: var(--realm-dropdown-shadow);
+  opacity: 0;
+  transform: translate(calc(-100% + 0.25rem), -50%);
+  transition: opacity 150ms;
+  pointer-events: none;
+}
+
+.realm-fill-slider[data-settable]:hover .realm-fill-slider__track,
+.realm-fill-slider[data-settable]:focus-visible .realm-fill-slider__track,
+.realm-fill-slider[data-dragging] .realm-fill-slider__track {
+  border-color: var(--realm-border-accent);
+}
+
+.realm-fill-slider[data-settable]:hover .realm-fill-slider__sections,
+.realm-fill-slider[data-settable]:focus-visible .realm-fill-slider__sections,
+.realm-fill-slider[data-dragging] .realm-fill-slider__sections,
+.realm-fill-slider[data-settable]:hover .realm-fill-slider__thumb,
+.realm-fill-slider[data-settable]:focus-visible .realm-fill-slider__thumb,
+.realm-fill-slider[data-dragging] .realm-fill-slider__thumb {
+  opacity: 1;
+}
+
+/* Count of an item card: minus, count and plus in one row at the bottom right, shown on hover or
+   focus (always on touch screens). It sits above the stretched details button; one row high, so it
+   never reaches the "i" at the top right of a short card. */
+.realm-item-count {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  z-index: 2;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  overflow: hidden;
+  border: 1px solid var(--realm-border-default);
+  border-radius: 0.625rem;
+  background: var(--realm-dropdown-bg);
+  box-shadow: var(--realm-dropdown-shadow);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms;
+}
+
+.realm-item-card:hover .realm-item-count,
+.realm-item-card:focus-within .realm-item-count,
+.realm-item-count[data-changed] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: none) {
+  .realm-item-count {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.realm-item-count[data-changed] {
+  border-color: var(--realm-border-gold);
+}
+
+.realm-item-count__step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--realm-text-secondary);
+  transition: background-color 120ms, color 120ms;
+}
+
+.realm-item-count__step:hover:not(:disabled) {
+  background: var(--realm-bg-card-hover);
+  color: var(--realm-text-primary);
+}
+
+.realm-item-count__step:disabled {
+  color: var(--realm-text-faint);
+  cursor: not-allowed;
+}
+
+.realm-item-count__step:focus-visible,
+.realm-item-count__input:focus-visible {
+  outline: 2px solid var(--realm-border-accent-strong);
+  outline-offset: -2px;
+}
+
+.realm-item-count__input {
+  width: 2.5rem;
+  padding: 0;
+  border-inline: 1px solid var(--realm-border-subtle);
+  background: var(--realm-bg-sunken);
+  color: var(--realm-text-primary);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.realm-item-count__input::-webkit-inner-spin-button,
+.realm-item-count__input::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+/* Condition ring around an item icon (ConditionRing.tsx): theme color when
+   the item is in its default condition, a second ring in the gold accent
+   when it is better, yellow to red (shrinking) when worn, grey when it can't
+   be used. --cond-fill is the filled share (0 to 100), --need-level the tone. */
+.realm-cond-ring {
+  --need-color: color-mix(
+    in oklab,
+    color-mix(in oklab, var(--realm-need-full) calc(clamp(0, (var(--need-level) - 50) * 2, 100) * 1%), var(--realm-need-half)) calc(clamp(0, var(--need-level) * 2, 100) * 1%),
+    var(--realm-need-empty)
+  );
+  position: relative;
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 3px;
+  border-radius: 9999px;
+  /* Lost share first, so the ring empties clockwise like the hit point ring */
+  background: conic-gradient(var(--realm-border-subtle) calc((100 - var(--cond-fill)) * 1%), var(--need-color) 0);
+}
+
+.realm-cond-ring[data-kind='none'] {
+  background: var(--realm-border-subtle);
+}
+
+.realm-cond-ring[data-kind='above'] {
+  background: var(--realm-text-gold);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--realm-text-gold) 60%, transparent);
+  animation: realm-cond-glow 2.4s ease-in-out infinite;
+}
+
+.realm-cond-ring[data-kind='above'] .realm-cond-ring__face {
+  color: var(--realm-text-gold);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .realm-cond-ring[data-kind='above'] {
+    animation: none;
+  }
+}
+
+.realm-cond-ring[data-kind='unusable'] {
+  background: var(--realm-text-faint);
+}
+
+.realm-cond-ring__face {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(var(--realm-bg-sunken), var(--realm-bg-sunken)), var(--realm-bg-canvas);
+  color: var(--realm-text-secondary);
+}
+
+.realm-cond-ring[data-kind='unusable'] .realm-cond-ring__face {
+  color: var(--realm-text-faint);
+}
+
+/* Items that can't be used (broken): greyed out with diagonal stripes */
+.realm-unusable {
+  position: relative;
+  filter: grayscale(1);
+  opacity: 0.7;
+}
+
+.realm-unusable::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  /* Behind the content (the grayscale filter makes the card a stacking context),
+     so no child needs its own positioning and covered cards stay clickable */
+  z-index: -1;
+  border-radius: inherit;
+  background: repeating-linear-gradient(135deg, transparent 0 10px, color-mix(in srgb, var(--realm-text-faint) 22%, transparent) 10px 14px);
+  pointer-events: none;
+}
+
+/* Weapon cards in the Actions tab (WeaponCards.tsx) */
+.realm-weapon-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 0.875rem;
+  border: 1px solid var(--realm-border-subtle);
+  border-radius: 0.75rem;
+  /* The deep tiles of the rest of the sheet (ability checks, stats, senses) */
+  background: var(--realm-bg-sunken);
+}
+
+.realm-weapon-card[data-held] {
+  border-color: var(--realm-border-accent);
+}
+
+.realm-weapon-card__hands {
+  position: relative;
+  align-self: flex-start;
+}
+
+/* Standard actions in the Actions tab: the whole row opens the details */
+.realm-action-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.375rem;
+  padding-block: 0.25rem;
+  padding-right: 0.5rem;
+  border-radius: 0.5rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.realm-action-row:hover {
+  background: var(--realm-bg-card-hover);
+}
+
+.realm-action-row:focus-visible {
+  outline: 2px solid var(--realm-border-accent-strong);
+  outline-offset: 1px;
+}
+
+/* Small "i" for details (InfoDot.tsx) and its placement in a host */
+.realm-info-dot {
+  display: inline-grid;
+  transition: opacity 120ms, transform 180ms ease, color 120ms, background 120ms, box-shadow 120ms;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border-radius: 9999px;
+  color: var(--realm-text-faint);
+  cursor: pointer;
+}
+
+.realm-info-dot:focus-visible {
+  outline: 2px solid var(--realm-border-accent-strong);
+  outline-offset: 1px;
+}
+
+.realm-info-host--left > .realm-info-dot {
+  top: 50%;
+  left: var(--info-inset);
+  transform: translateY(-50%);
+}
+
+.realm-info-host--left > :not(.realm-info-dot) {
+  padding-left: calc(var(--info-inset) + 1.875rem);
+}
+
+/* Tight rows (skills, standard actions) */
+.realm-info-host.realm-info-host--tight {
+  --info-inset: 0rem;
+  --info-rest: 0.375rem;
+}
+
+/* On the Armor Class shield: inside the crest's top right (CoreStats.tsx) */
+.realm-info-host--shield > .realm-info-dot {
+  top: 1rem;
+  right: 0.6875rem;
+}
+
+/* In a stat capsule: at its right end inside the pill, level with the value
+   (short), so the longer label below keeps the capsule's full width */
+.realm-info-host--capsule > .realm-info-dot {
+  top: 0.375rem;
+  right: 0.5rem;
+}
+
+/* The "i" lights up where a click shows the details: on its own hover for
+   values that roll, on the whole surface for surfaces that open as a whole */
+.realm-info-dot--marker {
+  cursor: inherit;
+  pointer-events: none;
+}
+
+/* Fewer "i" on screen: with a mouse, each shows only while its surface is
+   hovered or holds the focus (touch screens keep them visible) */
+@media (hover: hover) {
+  .realm-info-dot {
+    opacity: 0;
+    transition: opacity 120ms, transform 180ms ease, color 120ms, background 120ms, box-shadow 120ms;
+  }
+
+  /* A hidden "i" on the left takes no room: the content slides aside when it appears */
+  .realm-info-host--left > :not(.realm-info-dot) {
+    padding-left: var(--info-rest);
+    transition: padding-left 180ms ease;
+  }
+
+  .realm-info-host--left:is(:hover, :focus-within) > :not(.realm-info-dot) {
+    padding-left: calc(var(--info-inset) + 1.875rem);
+  }
+
+  .realm-info-host--left > .realm-info-dot {
+    transform: translate(-0.375rem, -50%);
+  }
+
+  .realm-info-host--left:is(:hover, :focus-within) > .realm-info-dot {
+    transform: translate(0, -50%);
+  }
+}
+
+/* Spellbook tab: casting values and slots stay in view, cards by level, a prepare bar on the right */
+.realm-spellbook {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+}
+
+.realm-spellbook__bar {
+  position: sticky;
+  /* Below the sticky app navbar */
+  top: 4.75rem;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--realm-border-subtle);
+  border-radius: 0.875rem;
+  background: color-mix(in srgb, var(--realm-bg-canvas) 88%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+.realm-spellbook__stat-group {
+  display: flex;
+  align-items: stretch;
+  gap: 0.375rem;
+}
+
+.realm-spell-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 0.875rem;
+  border: 1px solid var(--realm-border-subtle);
+  border-radius: 0.75rem;
+  /* The deep tiles of the rest of the sheet (ability checks, stats, senses) */
+  background: var(--realm-bg-sunken);
+}
+
+/* Stronger than .realm-cover in play.css, whichever file comes first */
+.realm-spell-card.realm-cover {
+  transition: background 120ms, border-color 120ms, box-shadow 120ms;
+}
+
+/* Hover: the card lifts like other sheet surfaces; a click opens its details (.realm-cover) */
+.realm-spell-card:hover,
+.realm-spell-card:focus-within {
+  background-color: var(--realm-bg-card-hover);
+  border-color: var(--realm-border-accent);
+}
+
+/* Always prepared: the gold accent, so subclass and feature spells stand out */
+.realm-spell-card[data-always] {
+  border-color: var(--realm-border-gold);
+  box-shadow: inset 3px 0 0 var(--realm-border-gold);
+}
+
+.realm-spell-card[data-always]:is(:hover, :focus-within) {
+  border-color: var(--realm-border-gold);
+  box-shadow:
+    inset 3px 0 0 var(--realm-border-gold),
+    0 0 0 1px var(--realm-border-gold);
+}
+
+.realm-spell-card[data-book]:is(:hover, :focus-within) {
+  opacity: 1;
+}
+
+/* Counts toward the prepared spells: an accent stripe, like the gold of always prepared ones */
+.realm-spell-card[data-counted] {
+  box-shadow: inset 3px 0 0 var(--realm-border-accent);
+}
+
+/* Favorite star (the player's own mark): filled and gold while active */
+.realm-fav {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+  color: var(--realm-text-faint);
+  transition: color 120ms, background 120ms;
+}
+
+.realm-fav:hover {
+  color: var(--realm-text-gold);
+  background: var(--realm-bg-card-hover);
+}
+
+.realm-fav:focus-visible {
+  outline: 2px solid var(--realm-border-accent-strong);
+  outline-offset: 1px;
+}
+
+.realm-fav[aria-pressed='true'] {
+  color: var(--realm-text-gold);
+}
+
+/* Heading of the favorites group: a filled gold star */
+.realm-fav-mark {
+  color: var(--realm-text-gold);
+}
+
+.realm-fav-mark,
+.realm-fav-mark * {
+  fill: currentColor;
+}
+
+/* The icon's path carries fill="none": the rule beats that attribute */
+.realm-fav[aria-pressed='true'] svg,
+.realm-fav[aria-pressed='true'] svg * {
+  fill: currentColor;
+}
+
+.realm-spell-card[data-book] {
+  opacity: 0.75;
+  border-style: dashed;
+}
+
+.realm-spell-card__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.375rem 0.75rem;
+  font-size: 0.875rem;
+}
+
+@media (min-width: 640px) {
+  .realm-spell-card__facts {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.realm-spell-card__facts dt {
+  font-size: 0.8125rem;
+  color: var(--realm-text-muted);
+}
+
+.realm-spell-card__facts dd {
+  font-weight: 600;
+  color: var(--realm-text-primary);
+}
+
+.realm-spell-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 52;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: min(24rem, 100%);
+  overflow-y: auto;
+  padding: 1.25rem;
+  border-left: 1px solid var(--realm-border-accent);
+  /* Opaque like the detail drawer: nothing of the page shows through */
+  background: linear-gradient(var(--realm-dropdown-bg), var(--realm-dropdown-bg)), var(--realm-bg-canvas);
+  box-shadow: var(--realm-dropdown-shadow);
+  animation: realm-drawer-in 180ms ease-out;
+}
+
+.realm-spell-panel__row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--realm-border-subtle);
+  border-radius: 0.5rem;
+  background: var(--realm-bg-sunken);
+}
+
+/* Learned spells not prepared (a Wizard's spellbook): a quiet list apart
+   from the castable cards */
+.realm-spellbook__learned {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  padding: 1rem;
+  border: 1px dashed var(--realm-border-subtle);
+  border-radius: 0.875rem;
+  background: var(--realm-bg-sunken);
+}
+
+/* Feature cards (FeaturesTab.tsx): a tile with title, source and the start of the text */
+.realm-feature-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.75rem 0.875rem;
+}
+
+/* Feats: the gold of the sheet's feat entries */
+.realm-feature-card[data-gold] {
+  box-shadow: inset 3px 0 0 var(--realm-border-gold);
+}
+
+/* Only where the texture carries the look (plan 20261220_plan_session_and_sheet_polish.md, 3.7):
+   medallions, vital capsules, saving throws and equipment slots; tiles and cards stay plain.
+   Medallions take their own tile size, so each shows part of the pattern (3.5). */
+:root:not([data-frame="schlicht"]) .realm-medal__ring {
+  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--color-accent) 8%, transparent), transparent 70%), var(--realm-texture-medal), var(--realm-bg-sunken);
+}
+
+/* Rarity keeps its gradient on item cards, without the texture */
+.realm-item-card:not([data-rarity='mundane']) {
+  background-image: linear-gradient(135deg, color-mix(in srgb, var(--realm-rarity) 12%, transparent), transparent 60%);
+}
+
+/* ---------------------------------------------------------------------------
+ * Sheet head (phase F2): hero frame with portrait and name, Armor Class as a
+ * coat of arms, hit points as a potion, small values as capsules
+ * (CharacterHeader.tsx, CoreStats.tsx, play/Vitals.tsx)
+ * ------------------------------------------------------------------------- */
+.realm-sheet-head {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.5rem 1.25rem calc(1.5rem + var(--realm-frame-foot, 0px));
+}
+
+@media (min-width: 640px) {
+  .realm-sheet-head {
+    padding: 2rem 2.25rem calc(1.5rem + var(--realm-frame-foot, 0px));
+  }
+}
+
+.realm-sheet-head__main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.5rem 2rem;
+}
+
+.realm-sheet-head__vitals {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.realm-sheet-head__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--realm-border-subtle);
+}
+
+.realm-vitals__capsules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(10.5rem, 1fr));
+  grid-auto-rows: 3.6rem;
+  gap: 0.3rem 0.5rem;
+}
+
+@media (max-width: 639px) {
+  .realm-vitals__capsules {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Ability medallions (AbilityGrid, phase F2): ring with the modifier, ribbon with the score */
+.realm-medal {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 0.25rem 0;
+  background: none;
+  border: 0;
+  text-align: center;
+}
+
+button.realm-medal {
+  cursor: pointer;
+}
+
+.realm-medal__abbr {
+  margin-bottom: 0.35rem;
+  font-family: var(--realm-font-heading);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--color-gold);
+}
+
+.realm-medal__ring {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 4.75rem;
+  height: 4.75rem;
+  border-radius: 999px;
+  border: 3px solid color-mix(in srgb, var(--color-gold) 50%, var(--realm-bg-sunken));
+  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--realm-bg-card) 70%, var(--color-accent) 8%), var(--realm-bg-sunken) 70%);
+  box-shadow:
+    inset 0 0 0 4px var(--realm-bg-sunken),
+    inset 0 0 0 5px color-mix(in srgb, var(--color-gold) 28%, transparent),
+    0 4px 12px rgb(0 0 0 / 0.35);
+  transition: border-color 120ms, box-shadow 120ms;
+}
+
+.realm-medal__mod {
+  font-size: 1.9rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--color-heading);
+}
+
+.realm-medal__banner {
+  position: relative;
+  min-width: 3.25rem;
+  margin-top: -0.9rem;
+  padding: 0.1rem 0.9rem;
+  background: linear-gradient(var(--realm-gold-light, var(--color-gold)), var(--color-gold));
+  color: #1d1606;
+  font-size: 0.9rem;
+  font-weight: 700;
+  clip-path: polygon(0 0, 100% 0, 88% 50%, 100% 100%, 0 100%, 12% 50%);
+}
+
+/* Light mode darkens the text gold; the banner turns solid with light digits (F5 contrast) */
+:root[data-mode="light"] .realm-medal__banner {
+  background: var(--color-gold);
+  color: #fffaf0;
+}
+
+button.realm-medal:hover .realm-medal__ring {
+  border-color: var(--color-gold);
+  box-shadow:
+    inset 0 0 0 4px var(--realm-bg-sunken),
+    inset 0 0 0 5px color-mix(in srgb, var(--color-gold) 45%, transparent),
+    0 0 16px color-mix(in srgb, var(--color-gold) 30%, transparent);
+}
+
+button.realm-medal:focus-visible {
+  outline: none;
+}
+
+button.realm-medal:focus-visible .realm-medal__ring {
+  outline: 2px solid var(--realm-border-accent-strong);
+  outline-offset: 3px;
+}
+
+/* Saving throw marker in the shape of the frame set: a small gold mark on
+   proficient saves only (its presence, not its color, carries the state);
+   plain saves keep its room empty so the names line up */
+.realm-save-marker {
+  flex-shrink: 0;
+  width: 0.95rem;
+  height: 0.95rem;
+  background: var(--color-gold);
+  mask: var(--realm-save-mark) center / contain no-repeat;
+  visibility: hidden;
+}
+
+.realm-save-pill--proficient .realm-save-marker {
+  visibility: visible;
+}
+
+/* Spell slots as rune stones (SpellbookTab, phase F2): octagons in the accent color, spent ones dark */
+.realm-runes {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  gap: 0.6rem 1.25rem;
+  margin-top: 1rem;
+}
+
+.realm-runes__row {
+  display: contents;
+}
+
+.realm-runes__label {
+  font-family: var(--realm-font-heading);
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--color-heading);
+  white-space: nowrap;
+}
+
+.realm-runes__stones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.realm-runes__count {
+  font-size: 0.8rem;
+  color: var(--color-fg-muted);
+  white-space: nowrap;
+}
+
+.realm-rune {
+  --realm-octagon: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  clip-path: var(--realm-octagon);
+  background: color-mix(in srgb, var(--color-gold) 35%, var(--realm-bg-sunken));
+  cursor: pointer;
+  transition: background 150ms, filter 150ms;
+}
+
+.realm-rune::before {
+  content: '';
+  position: absolute;
+  inset: 1.5px;
+  clip-path: var(--realm-octagon);
+  background: var(--realm-bg-sunken);
+}
+
+.realm-rune svg {
+  position: relative;
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: none;
+  stroke: color-mix(in srgb, var(--color-gold) 55%, transparent);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.realm-rune[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--color-accent) 70%, white);
+}
+
+.realm-rune[aria-pressed='true']::before {
+  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--color-accent) 75%, white), var(--color-accent));
+}
+
+.realm-rune[aria-pressed='true'] svg {
+  stroke: color-mix(in srgb, var(--realm-bg-sunken) 80%, transparent);
+}
+
+.realm-rune:hover {
+  filter: brightness(1.15);
+}
+
+.realm-rune:focus-visible {
+  outline: none;
+  filter: drop-shadow(0 0 4px var(--realm-border-accent-strong)) brightness(1.2);
+}
+
+.realm-spellbook__capsule {
+  width: 13rem;
+  height: 3.6rem;
+}
+
+/* ==========================================================================
+   Rarity shimmer (plan F4): a slow glint runs over rare and rarer items
+   every few seconds (inventory cards, worn items in the doll)
+   ========================================================================== */
+.realm-item-card:is([data-rarity='rare'], [data-rarity='very-rare'], [data-rarity='legendary'], [data-rarity='artifact'])::before,
+.realm-doll-slot:is([data-rarity='rare'], [data-rarity='very-rare'], [data-rarity='legendary'], [data-rarity='artifact'])::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 42%, color-mix(in srgb, var(--realm-rarity) 30%, transparent) 50%, transparent 58%) no-repeat;
+  background-size: 250% 100%;
+  background-position: 160% 0;
+  animation: realm-rarity-shine 7s ease-in-out infinite;
+}
+.realm-item-card[data-rarity='very-rare']::before,
+.realm-doll-slot[data-rarity='very-rare']::before { animation-delay: 1.3s; }
+.realm-item-card:is([data-rarity='legendary'], [data-rarity='artifact'])::before,
+.realm-doll-slot:is([data-rarity='legendary'], [data-rarity='artifact'])::before { animation-duration: 5s; animation-delay: 2.1s; }
+@media (prefers-reduced-motion: reduce) {
+  .realm-item-card::before, .realm-doll-slot::before { animation: none !important; display: none; }
+}
+:root[data-reduced-motion="true"] .realm-item-card::before,
+:root[data-reduced-motion="true"] .realm-doll-slot::before { display: none; }
+@keyframes realm-cond-glow {
+  50% {
+    box-shadow: 0 0 18px color-mix(in srgb, var(--realm-text-gold) 85%, transparent);
+  }
+}
+@keyframes realm-rarity-shine {
+  0%, 55% { background-position: 160% 0; }
+  85%, 100% { background-position: -60% 0; }
+}

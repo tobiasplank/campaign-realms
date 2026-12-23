@@ -14,11 +14,15 @@ import NumberStepper from '../base/NumberStepper';
 import SearchField from '../base/SearchField';
 import Toggle from '../base/Toggle';
 import { useAllTranslations } from '../../i18n/useAllTranslations';
+import '../../i18n/parts/base';
+import '../../i18n/parts/characters';
+import '../../i18n/parts/vocabulary';
 import type { TranslationDictionary } from '../../i18n/en';
 import { EXHAUSTION_MAX, TOGGLE_CONDITIONS, type ActiveCondition, type ToggleCondition } from '../../lib/play/conditions';
 import { searchWords, wordMatches } from '../../lib/sheetSearch/search';
 import type { Condition } from '../../lib/srd/schema';
 import { formatMessage } from '../../lib/ui/format';
+import '../../styles/play.css';
 
 const isToggle = (condition: Condition): condition is ToggleCondition => condition !== 'exhaustion';
 
@@ -40,7 +44,7 @@ interface ConditionsBarProps {
 
 export default function ConditionsBar({ set: setList, onSet, exhaustion: exhaustionControl, active, dictionary, disabled = false, title, hint, panel = false }: ConditionsBarProps) {
   const t = dictionary.characters.conditions;
-  const names = dictionary.contentWizard.vocabulary.conditions;
+  const names = dictionary.vocabulary.conditions;
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState<Condition | null>(null);
   const [query, setQuery] = useState('');
@@ -54,7 +58,7 @@ export default function ConditionsBar({ set: setList, onSet, exhaustion: exhaust
   const searchable = useMemo(
     () =>
       new Map(
-        TOGGLE_CONDITIONS.map((condition) => [condition, languages.flatMap(({ dictionary: each }) => searchWords(each.contentWizard.vocabulary.conditions[condition]))]),
+        TOGGLE_CONDITIONS.map((condition) => [condition, languages.flatMap(({ dictionary: each }) => searchWords(each.vocabulary.conditions[condition]))]),
       ),
     [languages],
   );

@@ -7,6 +7,8 @@
  * changed and stores the index again when anything differs.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { withSrdNames } from '../base/withRules';
+import { later } from '../base/Later';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
@@ -18,9 +20,12 @@ import Toggle from '../base/Toggle';
 import IdentityGate from '../identity/IdentityGate';
 import { searchable } from '../content/workspace';
 import DetailDrawer from '../base/DetailDrawer';
-import CatalogDetail from './CatalogDetail';
 import CollectionManager from './CollectionManager';
 import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/base';
+import '../../i18n/parts/content';
+import '../../i18n/parts/identity';
+import '../../i18n/parts/library';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
 import { localize } from '../../lib/srd/content';
@@ -28,6 +33,9 @@ import type { Identity } from '../../lib/crypto/identity';
 import { LIBRARY_KINDS, type SrdIndexEntry } from '../../lib/campaignContent/resolve';
 import { groupCatalog, type CatalogGroup, type CatalogIndex, type CatalogKind } from '../../lib/catalog/model';
 import { loadStoredIndex, saveIndex, syncCatalog, type CampaignSource, type CatalogCampaign } from '../../lib/catalog/sync';
+
+// Loaded when they are shown (fix plan S8)
+const CatalogDetail = later(() => import('./CatalogDetail'), { spinner: true });
 
 const PAGE_SIZE = 50;
 const CATALOG_KINDS: readonly CatalogKind[] = [...LIBRARY_KINDS, 'note'];
@@ -318,7 +326,7 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
   );
 }
 
-export default function Catalog(props: CatalogProps) {
+function Catalog(props: CatalogProps) {
   const dictionary = getTranslations(props.lang);
   return (
     <IdentityGate userId={props.userId} labels={dictionary.identity}>
@@ -326,3 +334,5 @@ export default function Catalog(props: CatalogProps) {
     </IdentityGate>
   );
 }
+
+export default withSrdNames(Catalog);

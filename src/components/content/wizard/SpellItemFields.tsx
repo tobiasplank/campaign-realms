@@ -11,6 +11,11 @@ import Button from '../../base/Button';
 import Tag from '../../base/Tag';
 import Toggle from '../../base/Toggle';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/content';
+import '../../../i18n/parts/items';
+import '../../../i18n/parts/vocabulary';
 import { formatMessage } from '../../../lib/ui/format';
 import { refKey } from '../../../lib/rules/srd521/content';
 import {
@@ -168,7 +173,7 @@ interface ItemFieldsProps {
 
 export function ItemBasicsFields({ form, onChange, dictionary, spells = [], bases = [], lang = 'en' }: ItemFieldsProps & { spells?: readonly ComboboxOption[]; bases?: readonly ItemBaseOption[]; lang?: string }) {
   const t = dictionary.contentWizard.item;
-  const vocabulary = dictionary.contentWizard.vocabulary;
+  const vocabulary = dictionary.vocabulary;
   return (
     <div className="space-y-5">
       <SegmentedControl
@@ -268,7 +273,7 @@ function ItemBaseField({ form, onChange, dictionary, bases, lang }: ItemFieldsPr
 
 export function ItemPropertiesFields({ form, onChange, dictionary }: ItemFieldsProps) {
   const t = dictionary.contentWizard.item;
-  const vocabulary = dictionary.contentWizard.vocabulary;
+  const vocabulary = dictionary.vocabulary;
   const rules = dictionary.rules;
   const weapon = form.weapon;
   const armor = form.armor;
@@ -370,7 +375,7 @@ function ItemUseFields({ form, onChange, dictionary }: ItemFieldsProps) {
           <ComboboxField
             label={t.cures}
             searchLabel={t.cures}
-            options={CURABLE_CONDITIONS.map((condition) => ({ value: condition, label: dictionary.contentWizard.vocabulary.conditions[condition] }))}
+            options={CURABLE_CONDITIONS.map((condition) => ({ value: condition, label: dictionary.vocabulary.conditions[condition] }))}
             value={form.useCures}
             onChange={(cures) => onChange({ useCures: CURABLE_CONDITIONS.filter((condition) => cures.includes(condition)) })}
             clearLabel={dictionary.ui.clearSearch}

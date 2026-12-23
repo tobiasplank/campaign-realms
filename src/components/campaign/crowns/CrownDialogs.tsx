@@ -16,6 +16,7 @@ import SegmentedControl from '../../base/SegmentedControl';
 import SelectField from '../../base/SelectField';
 import UserAvatar from '../../base/UserAvatar';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/crowns';
 import { CROWN_TERMS, passCrown, setDeputy } from '../../../lib/campaign/crowns';
 import { TRANSFER_PREVIOUS_ROLES, type TransferPreviousRole } from '../../../lib/campaign/roles';
 import { formatMessage } from '../../../lib/ui/format';

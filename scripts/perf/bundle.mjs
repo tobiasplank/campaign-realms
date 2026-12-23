@@ -2,8 +2,8 @@
  * Size of every page after a build (plan
  * documentation/20261221_plan_next_stage/04_audit_speed_and_structure.md,
  * phase L, section 5): the scripts a page loads by itself (islands with
- * everything they import, the interface runtime and the larger dictionary)
- * and its stylesheets, compressed. CI runs it with `--check` after
+ * everything they import, the interface runtime and their texts in the larger language)
+ * and its stylesheets with the largest frame drawings, compressed. CI runs it with `--check` after
  * `pnpm build` and fails when a page is above its budget.
  *
  * Pages that were above the budget when the check was added keep the size
@@ -15,7 +15,7 @@
  *
  * Run: node scripts/perf/bundle.mjs [--check] [--accept] [--files=<page>]
  */
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
@@ -79,7 +79,16 @@ function partsOf(file, seen = new Set()) {
   seen.add(file);
   if (!parsed.has(file)) {
     const text = readFileSync(join(ROOT, file), 'utf8');
-    const names = new Map([...text.matchAll(/import\s+(\w+)\s+from\s+['"](\.[^'"]+)['"]/g)].map((match) => [match[1], posix.join(posix.dirname(file), match[2])]));
+    const names = new Map(
+      [...text.matchAll(/import\s+(\w+|\{[^}]*\})\s+from\s+['"](\.[^'"]+)['"]/g)].flatMap((match) =>
+        match[1]
+          .replace(/[{}]/g, '')
+          .split(',')
+          .map((name) => name.trim())
+          .filter((name) => /^[A-Z]\w*$/.test(name))
+          .map((name) => [name, posix.join(posix.dirname(file), match[2])]),
+      ),
+    );
     const own = [];
     for (const [name, path] of names) {
       const target = ['', '.tsx', '.astro'].map((end) => path + end).find((candidate) => /\.(tsx|astro)$/.test(candidate) && existsSync(join(ROOT, candidate)));
@@ -97,10 +106,24 @@ function partsOf(file, seen = new Set()) {
 }
 
 const runtime = [...modules].filter(([path]) => /@astrojs\/react(-renderer)?\/.*client/.test(path)).map(([, file]) => file);
-const dictionary = ['src/i18n/de.ts', 'src/i18n/en.ts'].map((path) => modules.get(path)).filter(Boolean).sort((a, b) => sizeOf(b) - sizeOf(a))[0];
+/** The parts of the dictionary (src/i18n/load.ts) with the larger of their languages, by the names a script loads them with */
+const texts = [...modules].flatMap(([path, file]) => {
+  const part = /^src\/i18n\/de\/(\w+)\.ts$/.exec(path)?.[1];
+  const english = modules.get(`src/i18n/en/${part}.ts`);
+  return part && english ? [{ name: posix.basename(file), file: sizeOf(english) > sizeOf(file) ? english : file }] : [];
+});
+if (texts.length === 0) throw new Error('The build has no texts of src/i18n/de/; did the dictionary move?');
+/** The texts the scripts of a page wait for */
+const textsOf = (files) => {
+  const sources = [...files].map((file) => readFileSync(join(CLIENT, file), 'utf8'));
+  return texts.filter(({ name }) => sources.some((source) => source.includes(name))).map(({ file }) => file);
+};
 /** Pages only signed-out visitors open; the islands every page gets for its member don't load there */
 const GUESTS = ['/login', '/login/forgot', '/login/reset', '/register', '/register/check-email'];
 const MEMBER_PARTS = ['src/layouts/BaseDocument.astro', 'src/components/navigation/ProfileDropdown.astro', 'src/components/settings/'];
+/** The frame drawings a page loads beside its styles (src/lib/frameFiles.ts): the largest of each kind */
+const drawings = readdirSync(join(CLIENT, '_astro')).filter((file) => file.endsWith('.css'));
+const frames = ['small', 'large', 'set'].reduce((sum, kind) => sum + Math.max(0, ...drawings.filter((file) => file.startsWith(`${kind}-`)).map((file) => sizeOf(`_astro/${file}`))), 0);
 const pages = [];
 for (const { routeData, styles } of routes) {
   if (routeData.type !== 'page' || !routeData.component.startsWith('src/pages/') || routeData.component.startsWith('src/pages/dev/')) continue;
@@ -115,8 +138,9 @@ for (const { routeData, styles } of routes) {
     const chunk = modules.get(part.island);
     if (chunk) closure(chunk, files);
   }
-  if (islands > 0) for (const file of [...runtime, dictionary]) if (file) closure(file, files);
-  const css = styles.reduce((sum, style) => sum + (style.type === 'external' ? sizeOf(style.src.replace(/^\//, '')) : gzipSync(style.children ?? '').length), 0);
+  if (islands > 0) for (const file of runtime) closure(file, files);
+  for (const file of textsOf(files)) closure(file, files);
+  const css = styles.reduce((sum, style) => sum + (style.type === 'external' ? sizeOf(style.src.replace(/^\//, '')) : gzipSync(style.children ?? '').length), frames);
   pages.push({ page: routeData.route, islands, js: [...files].reduce((sum, file) => sum + sizeOf(file), 0), css, files: [...files] });
 }
 pages.sort((a, b) => b.js - a.js);

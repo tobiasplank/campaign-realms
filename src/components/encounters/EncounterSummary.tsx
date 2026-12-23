@@ -7,6 +7,7 @@
 import type { CharacterPicture } from './useCharacterPortraits';
 import { useCallback, useMemo, useState } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/encounters';
 import { formatMessage } from '../../lib/ui/format';
 import { lobbyEntries } from '../../lib/encounters/lobby';
 import type { Combatant, EncounterState } from '../../lib/encounters/state';
@@ -16,6 +17,7 @@ import ConfirmButton from '../base/ConfirmButton';
 import Icon from '../base/Icon';
 import Artwork from '../base/Artwork';
 import CombatantAvatar from './CombatantAvatar';
+import '../../styles/fight.css';
 
 const MARK_PREFIX = 'realm:encounter-end:';
 type EndMark = 'closed' | 'distributed';

@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import Icon from '../base/Icon';
 import StatBlock from '../content/StatBlock';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/encounters';
 import { loadStatBlock, type CreatureStatBlock } from '../../lib/companions/creatures';
 import type { SourceOption } from '../../lib/encounters/sources';
 import { SOURCE_ICONS } from './ParticipantBoard';

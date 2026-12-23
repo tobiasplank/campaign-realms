@@ -9,6 +9,8 @@
 import { useState } from 'react';
 import Button from '../base/Button';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/campaign';
+import '../../i18n/parts/encounters';
 import type { RerollEvent } from '../../lib/encounters/events';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
 import type { AttackRecord, Combatant } from '../../lib/encounters/state';

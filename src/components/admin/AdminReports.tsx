@@ -12,6 +12,7 @@ import SelectField from '../base/SelectField';
 import Tag from '../base/Tag';
 import TextField from '../base/TextField';
 import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/base';
 import type { AdminBugReport, AdminFeedback, ReportStatus } from '../../lib/feedback/admin';
 import { showToast } from '../../lib/ui/toast';
 import { fetchWire } from '../../lib/api/client';

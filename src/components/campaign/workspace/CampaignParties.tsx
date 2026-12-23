@@ -15,6 +15,7 @@ import Icon from '../../base/Icon';
 import Tag from '../../base/Tag';
 import TextField from '../../base/TextField';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/campaign';
 import type { Identity } from '../../../lib/crypto/identity';
 import { cachedCampaignKeys, ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { localize, type LocalizedText } from '../../../lib/srd/content';

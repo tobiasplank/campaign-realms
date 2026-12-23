@@ -4,6 +4,8 @@
  * The rules engine itself never returns texts (see Issue in types.ts).
  */
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/characterWizard';
+import '../../i18n/parts/characters';
 import { formatMessage } from '../../lib/ui/format';
 import { localize, parseContentRef, type ContentKind, type LocalizedText } from '../../lib/srd/content';
 import type { TakenSource } from '../../lib/rules/srd521/sources';

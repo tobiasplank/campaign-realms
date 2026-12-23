@@ -16,6 +16,8 @@ import SpellPicker from '../wizard/SpellPicker';
 import { classOption } from '../wizard/ChoiceSlots';
 import type { RulesLabels } from '../labels';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/advancing';
+import '../../../i18n/parts/base';
 import type { LevelUpPlan, LevelUpSwap, LevelUpSwapSlot } from '../../../lib/rules/srd521/advancement';
 import type { ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../../lib/rules/srd521/content';

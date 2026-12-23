@@ -11,6 +11,7 @@ import Button from '../../base/Button';
 import Dialog from '../../base/Dialog';
 import { OpenItems } from '../../encounters/PauseDialog';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/campaign';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { postSessionAction } from '../../../lib/campaign/sessionsClient';
 import { loadIdentityState, type Identity } from '../../../lib/crypto/identity';
@@ -20,8 +21,7 @@ import { decidedResult, type EncounterState } from '../../../lib/encounters/stat
 import { formatMessage } from '../../../lib/ui/format';
 import { shownMessage } from '../../../lib/ui/serverMessage';
 import { showToast } from '../../../lib/ui/toast';
-
-export const OPEN_SESSION_END_EVENT = 'open-session-end';
+import { OPEN_SESSION_END_EVENT } from '../../../lib/ui/campaignEvents';
 
 interface Props {
   lang: Locale;

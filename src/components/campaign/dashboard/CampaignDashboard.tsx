@@ -32,6 +32,9 @@ import { artThumbUrl, portraitArt } from '../../../lib/art';
 import type { PortraitRef } from '../../../lib/rules/srd521/parse';
 import IdentityGate from '../../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/dashboards';
+import '../../../i18n/parts/identity';
+import '../../../i18n/parts/logs';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
@@ -60,6 +63,7 @@ import { useEncounterTitles } from '../../encounters/useEncounterTitles';
 import { campaignPath } from '../../../lib/campaign/invites';
 import { fetchWire, type ErrorFactory } from '../../../lib/api/client';
 import { arr, looseObject, nullable, obj, raw, str, type Parser } from '../../../lib/api/wire';
+import '../../../styles/campaign.css';
 
 interface CampaignDashboardProps {
   lang: Locale;

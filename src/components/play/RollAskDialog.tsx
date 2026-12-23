@@ -7,10 +7,13 @@
 import Button from '../base/Button';
 import Dialog from '../base/Dialog';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
+import '../../i18n/parts/characters';
 import { formatMessage } from '../../lib/ui/format';
 import { RollModeSwitch } from './PlayPanel';
 import type { Roller } from './useRoller';
 import type { AskedRoll } from './usePlayRequests';
+import '../../styles/play.css';
 
 const signed = (value: number) => (value >= 0 ? `+${value}` : String(value));
 

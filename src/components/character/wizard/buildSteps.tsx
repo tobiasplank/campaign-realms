@@ -13,6 +13,7 @@ import Button from '../../base/Button';
 import Icon from '../../base/Icon';
 import type { WizardStep, WizardStepContext } from '../../base/wizard/types';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/characterWizard';
 import { formatMessage } from '../../../lib/ui/format';
 import { focusTarget } from '../../../lib/ui/focusTarget';
 import { isClassOptionSlot, isClassSpellSlot, isSlotOpen, isSubclassSlot, issueTarget as targetOf, wizardChecklist, type ChecklistItem } from '../../../lib/characters/wizardChecklist';

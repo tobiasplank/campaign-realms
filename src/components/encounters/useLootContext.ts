@@ -6,6 +6,8 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/encounters';
+import '../../i18n/parts/items';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
 import type { ContentSource } from '../../lib/rules/srd521/content';

@@ -13,6 +13,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/items';
 import type { Identity } from '../../lib/crypto/identity';
 import type { RulesContent } from '../../lib/rules/srd521/content';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';

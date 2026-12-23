@@ -12,6 +12,11 @@ import TextField from '../base/TextField';
 import SelectField from '../base/SelectField';
 import WorldPicker, { WorldBreadcrumb } from '../world/WorldPicker';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
+import '../../i18n/parts/codex';
+import '../../i18n/parts/encounters';
+import '../../i18n/parts/items';
+import '../../i18n/parts/world';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
 import { parseWorldRef, worldRef, type WorldGraph } from '../../lib/world';
@@ -44,6 +49,8 @@ import { loadOpponentFacts } from '../../lib/encounters/opponents';
 import type { OpponentFacts } from '../../lib/encounters/reward';
 import { difficultyOf, partyBudget } from '../../lib/encounters/difficulty';
 import type { MonsterData } from '../../lib/srd/schema';
+import '../../styles/play.css';
+import '../../styles/fight.css';
 
 export type Surprise = 'none' | EncounterSide;
 

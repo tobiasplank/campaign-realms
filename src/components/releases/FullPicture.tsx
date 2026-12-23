@@ -9,6 +9,7 @@ import Icon from '../base/Icon';
 import { artFor } from '../../lib/art';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { DialogSlide } from '../../lib/releases/notes';
+import '../../styles/releases.css';
 
 interface Props {
   slide: Pick<DialogSlide, 'art' | 'image' | 'alt'>;

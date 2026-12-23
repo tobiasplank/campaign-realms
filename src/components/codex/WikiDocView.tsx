@@ -7,6 +7,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { docHeadings, safeHref, veilVariant, type WikiDoc, type WikiMark, type WikiNode } from '../../lib/wiki/doc';
 import Bubble from '../base/Bubble';
 import DocTable from '../base/DocTable';
+import '../../styles/writing.css';
 
 export interface WikiDocViewProps {
   doc: WikiDoc;

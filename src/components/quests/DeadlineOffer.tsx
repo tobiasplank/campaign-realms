@@ -13,6 +13,8 @@ import PaperButton, { PaperAsk } from '../paper/PaperButton';
 import { absoluteDay, addDays, clampDate, type CalendarPayload, type GameDate } from '../../lib/calendar';
 import { QUEST_LIMITS } from '../../lib/quests/quest';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/quests';
+import '../../i18n/parts/world';
 
 /** Day, month and year of the campaign calendar */
 export function GameDateFields({ calendar, value, onChange, dictionary }: { calendar: CalendarPayload; value: GameDate; onChange: (date: GameDate) => void; dictionary: TranslationDictionary }) {

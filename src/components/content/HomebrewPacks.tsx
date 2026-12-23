@@ -13,6 +13,7 @@ import { MATERIAL_PACK, missingMaterials } from '../../lib/items/materials';
 import { addMaterialPack } from '../../lib/items/materialStore';
 import { materialTexts } from '../../lib/items/materialTexts';
 import type { ContentWorkspace } from './workspace';
+import '../../i18n/parts/library';
 
 export default function HomebrewPacks({ workspace, onAdded }: { workspace: ContentWorkspace; onAdded: () => void }) {
   const t = workspace.dictionary.contentManager.packs;

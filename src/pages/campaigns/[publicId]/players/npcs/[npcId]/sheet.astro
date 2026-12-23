@@ -7,7 +7,8 @@ import CampaignAreaLayout from '../../../../../../layouts/CampaignAreaLayout.ast
 import NpcSheetWizard from '../../../../../../components/campaign/players/NpcSheetWizard';
 import { memberPage } from '../../../../../../lib/campaignContent/pages';
 import { isCampaignDm } from '../../../../../../lib/rbac';
-import { loadWizardContent } from '../../../../../../lib/srd/load';
+import { SOURCE_PARTS } from '../../../../../../lib/srd/rulesFiles';
+import { pageRulesFiles } from '../../../../../../lib/srd/rulesFilesServer';
 import { campaignPath } from '../../../../../../lib/campaign/invites';
 const { t } = Astro.locals;
 
@@ -17,9 +18,9 @@ const { campaign, locale, publicId } = page;
 const npcId = Astro.params.npcId ?? '';
 const back = `${campaignPath(publicId)}/players?tab=npcs`;
 if (!isCampaignDm(page.role) || !/^[0-9a-z]{6,20}$/i.test(npcId)) return Astro.redirect(back);
-const sources = await loadWizardContent(page.supabase, locale);
+const rulesFiles = await pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS);
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={t('players.tabs.npcs')} current="players" width="wide">
-  <NpcSheetWizard client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} campaignPublicId={publicId} npcPublicId={npcId} sources={sources} />
+  <NpcSheetWizard client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} campaignPublicId={publicId} npcPublicId={npcId} rulesFiles={rulesFiles} />
 </CampaignAreaLayout>

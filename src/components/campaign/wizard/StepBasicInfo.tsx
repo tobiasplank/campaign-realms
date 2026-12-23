@@ -17,6 +17,7 @@ import {
 } from '../../../lib/campaign/wizard';
 import type { CampaignStepProps } from './types';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../styles/campaign.css';
 
 interface StepBasicInfoProps extends CampaignStepProps {
   imageLabels: TranslationDictionary['imageUpload'];

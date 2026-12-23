@@ -7,6 +7,7 @@
 import type { ReactNode } from 'react';
 import Icon from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../styles/play.css';
 
 interface InspirationPortraitProps {
   active: boolean;

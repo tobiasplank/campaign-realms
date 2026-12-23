@@ -8,7 +8,8 @@ import { characterPage, loadOwnCharacters } from '../../../lib/characters/server
 import { CHARACTER_SECTIONS } from '../../../lib/crypto/characterSections';
 import { characterPath, isCharacterPublicId } from '../../../lib/characters/paths';
 import { parseCharacterRules } from '../../../lib/campaign/rules';
-import { loadWizardContent } from '../../../lib/srd/load';
+import { SOURCE_PARTS } from '../../../lib/srd/rulesFiles';
+import { pageRulesFiles } from '../../../lib/srd/rulesFilesServer';
 import { resolveLocale } from '../../../i18n';
 const { t } = Astro.locals;
 
@@ -24,8 +25,8 @@ if (!record) return new Response(null, { status: 404 });
 if (record.status !== 'complete' || record.rekeyRequired) return Astro.redirect(characterPath(record.publicId));
 
 const locale = Astro.locals.locale || resolveLocale(Astro);
-const [sources, campaignRow] = await Promise.all([
-  loadWizardContent(page.supabase, locale),
+const [rulesFiles, campaignRow] = await Promise.all([
+  pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS),
   record.campaignId
     ? page.supabase.from('campaigns').select('id, character_rules').eq('id', record.campaignId).maybeSingle().then(({ data }) => data)
     : Promise.resolve(null),
@@ -35,5 +36,5 @@ const campaign = campaignRow && rules ? { id: campaignRow.id, advancement: rules
 ---
 
 <WizardLayout title={`${t('levelUp.pageTitle')} | ${t('nav.brand')}`}>
-  <LevelUpWizard client:only="react" lang={locale} userId={page.userId} sources={sources} record={record} campaign={campaign} />
+  <LevelUpWizard client:only="react" lang={locale} userId={page.userId} rulesFiles={rulesFiles} record={record} campaign={campaign} />
 </WizardLayout>

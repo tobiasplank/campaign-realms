@@ -3,10 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Identity } from '../../crypto/identity';
 
 const mocks = vi.hoisted(() => ({ load: vi.fn(), signal: null as (() => void) | null, stopped: 0 }));
+const early = vi.hoisted(() => ({ waits: false }));
+vi.mock('../../api/early', () => ({ waitsEarly: () => early.waits }));
 vi.mock('../client', () => ({ loadRunningEncounter: mocks.load }));
 vi.mock('../../realtime/client', () => ({
-  subscribeRealtime: (_campaign: string, listener: { onChange: () => void }) => {
+  subscribeRealtime: (_campaign: string, listener: { onChange: () => void; onOpen?: () => void }) => {
     mocks.signal = listener.onChange;
+    listener.onOpen?.();
     return () => void mocks.stopped++;
   },
 }));
@@ -41,6 +44,15 @@ describe('the live fight of a page', () => {
     expect(mocks.load).toHaveBeenCalledTimes(1);
     expect([a.listener.mock.calls.length, b.listener.mock.calls.length]).toEqual([1, 1]);
     expect(fightSnapshot('c', 'me')).toEqual({ loaded: { run: 1 }, failed: false });
+  });
+
+  it('asks once more after an answer from before the stream', async () => {
+    early.waits = true;
+    watch();
+    await settle();
+    early.waits = false;
+    expect(mocks.load).toHaveBeenCalledTimes(2);
+    expect(fightSnapshot('c', 'me').loaded).toEqual({ run: 2 });
   });
 
   it('collects the signals of one action', async () => {

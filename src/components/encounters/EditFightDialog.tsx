@@ -9,12 +9,15 @@ import Button from '../base/Button';
 import Dialog from '../base/Dialog';
 import Icon from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
+import '../../i18n/parts/encounters';
 import { outcomeOf } from '../../lib/encounters/card';
 import { TITLE_MAX, type EncounterResult } from '../../lib/encounters/events';
 import { REPORT_NOTE_MAX } from '../../lib/encounters/report';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { STATUS_ICONS } from './FightCard';
+import '../../styles/play.css';
 
 const RESULTS: readonly (EncounterResult | null)[] = ['victory', 'defeat', null];
 

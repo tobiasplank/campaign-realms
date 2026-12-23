@@ -6,6 +6,9 @@
 import Button from '../base/Button';
 import Dialog from '../base/Dialog';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
+import '../../i18n/parts/campaign';
+import '../../i18n/parts/encounters';
 import { openItems } from '../../lib/encounters/pause';
 import type { EncounterState } from '../../lib/encounters/state';
 import { formatMessage } from '../../lib/ui/format';

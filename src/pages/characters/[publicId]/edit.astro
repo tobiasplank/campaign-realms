@@ -7,7 +7,8 @@ import CharacterWizard from '../../../components/character/wizard/CharacterWizar
 import { characterPage, loadOwnCharacters, loadWizardCampaign } from '../../../lib/characters/server';
 import { CHARACTER_SECTIONS } from '../../../lib/crypto/characterSections';
 import { characterPath, isCharacterPublicId } from '../../../lib/characters/paths';
-import { loadWizardContent } from '../../../lib/srd/load';
+import { SOURCE_PARTS } from '../../../lib/srd/rulesFiles';
+import { pageRulesFiles } from '../../../lib/srd/rulesFilesServer';
 import { parseCharacterRules } from '../../../lib/campaign/rules';
 import { resolveLocale } from '../../../i18n';
 const { t } = Astro.locals;
@@ -23,8 +24,8 @@ if (!record) return new Response(null, { status: 404 });
 
 const locale = Astro.locals.locale || resolveLocale(Astro);
 // A draft started from a campaign keeps `?campaign=`; assigned characters stay where they are.
-const [sources, campaign, assigned] = await Promise.all([
-  loadWizardContent(page.supabase, locale),
+const [rulesFiles, campaign, assigned] = await Promise.all([
+  pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS),
   record.campaignId ? Promise.resolve(null) : loadWizardCampaign(page.supabase, page.userId, Astro.url.searchParams.get('campaign')),
   // Rules of the campaign the character plays in: saved sheets are checked for the campaign log
   record.campaignId ? page.supabase.from('campaigns').select('id, title, character_rules').eq('id', record.campaignId).maybeSingle() : Promise.resolve(null),
@@ -35,5 +36,5 @@ const assignedCampaign = assigned?.data ? { id: assigned.data.id, title: assigne
 ---
 
 <WizardLayout wide title={`${t('characterWizard.editTitle')} | ${t('nav.brand')}`}>
-  <CharacterWizard client:only="react" lang={locale} userId={page.userId} sources={sources} record={record} campaign={campaign} assignedRules={assignedRules} assignedCampaign={assignedCampaign} cancelHref={characterPath(record.publicId)} />
+  <CharacterWizard client:only="react" lang={locale} userId={page.userId} rulesFiles={rulesFiles} record={record} campaign={campaign} assignedRules={assignedRules} assignedCampaign={assignedCampaign} cancelHref={characterPath(record.publicId)} />
 </WizardLayout>

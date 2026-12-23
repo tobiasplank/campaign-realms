@@ -13,6 +13,9 @@ import SelectField from '../../base/SelectField';
 import Tag from '../../base/Tag';
 import TextField from '../../base/TextField';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/content';
+import '../../../i18n/parts/vocabulary';
 import { formatMessage } from '../../../lib/ui/format';
 import { FEAT_CATEGORIES, localize } from '../../../lib/srd/content';
 import { ABILITIES, ARMOR_TRAINING, CREATURE_TYPES, SIZES, SKILLS, WEAPON_CATEGORIES, type Ability, type ClassCounter } from '../../../lib/srd/schema';
@@ -399,7 +402,7 @@ export function SpeciesFields({ form, onChange, dictionary }: FieldsProps<Specie
         <SelectField
           label={dictionary.contentWizard.creature.creatureType}
           value={form.creatureType}
-          options={CREATURE_TYPES.map((type) => ({ value: type, label: dictionary.contentWizard.vocabulary.creatureTypes[type] }))}
+          options={CREATURE_TYPES.map((type) => ({ value: type, label: dictionary.vocabulary.creatureTypes[type] }))}
           onChange={(creatureType) => onChange({ creatureType })}
         />
         <TextField label={t.height} hint={t.heightHint} value={form.height} onChange={(height) => onChange({ height })} required maxLength={200} />

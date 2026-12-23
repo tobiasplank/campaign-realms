@@ -6,6 +6,9 @@
  * bundles this file.
  */
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/characterWizard';
+import '../../i18n/parts/characters';
+import '../../i18n/parts/logs';
 import { ABILITIES, type Ability } from '../../lib/srd/schema';
 import type { ContentKind } from '../../lib/srd/content';
 import { resolveBuild, type ResolvedBuild } from '../../lib/rules/srd521/choices';

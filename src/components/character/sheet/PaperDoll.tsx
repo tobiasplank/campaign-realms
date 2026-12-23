@@ -26,6 +26,9 @@ import Icon, { type IconName } from '../../base/Icon';
 import SearchField from '../../base/SearchField';
 import SegmentedControl from '../../base/SegmentedControl';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/items';
 import type { HeldItem } from '../../../lib/campaign/inventory';
 import { bothHands, canRefuel, equip, fitsSlot, handednessOf, isConsumable, parseDraggedLine, setFuel, setGrip, unequip, type EquipmentSlot, type Equipped, type WornItem } from '../../../lib/play/equipment';
 import { itemUse } from '../../../lib/items/use';
@@ -35,6 +38,8 @@ import { formatMessage } from '../../../lib/ui/format';
 import { compareLabels } from '../../../lib/ui/collate';
 import { cardKind, cardRarity } from '../../../lib/items/cards';
 import { KIND_ICONS } from './itemIcons';
+import '../../../styles/play.css';
+import '../../../styles/sheet.css';
 
 /** Data type of a dragged inventory line */
 export const DRAG_TYPE = 'application/x-realm-item';

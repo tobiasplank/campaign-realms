@@ -21,6 +21,8 @@ import Checkbox from '../../base/Checkbox';
 import SegmentedControl from '../../base/SegmentedControl';
 import SelectField from '../../base/SelectField';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/campaign';
+import '../../../i18n/parts/encounters';
 import { endFromClock, endFromTimer } from '../../../lib/campaign/sessionTimer';
 import { formatMessage } from '../../../lib/ui/format';
 import { postSessionAction } from '../../../lib/campaign/sessionsClient';
@@ -29,8 +31,8 @@ import { loadIdentityState } from '../../../lib/crypto/identity';
 import { encounterErrorText, loadRunningEncounter, resumeEncounter } from '../../../lib/encounters/client';
 import { loadEncounterTitles } from '../../../lib/encounters/titles';
 import { queueToast } from '../../../lib/ui/toast';
-
-export const OPEN_SESSION_START_EVENT = 'open-session-start';
+import { OPEN_SESSION_START_EVENT } from '../../../lib/ui/campaignEvents';
+import '../../../styles/campaign.css';
 
 type Mode = 'clock' | 'timer' | 'open';
 type DialPart = 'hour' | 'minute';

@@ -6,6 +6,7 @@
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/content';
 import { localize, type ContentKind } from '../../../lib/srd/content';
 import { parseContentData, type ContentDataByKind } from '../../../lib/srd/schema';
 import { fetchSrdEntry } from '../../../lib/srd/client';

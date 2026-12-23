@@ -57,6 +57,7 @@ import { parseCharacterBuild } from '../rules/srd521/parse';
 import type { CharacterBuild } from '../rules/srd521/types';
 import type { RepairMaterial } from '../rules/srd521/repair';
 import type { CounterRecharge, MagicItemKind, MaterialGrade } from '../srd/schema';
+import { averageOfDice, challengeDefaults } from '../rules/srd521/monsters';
 import { recordOf } from '../validate';
 
 // ---------------------------------------------------------------------------
@@ -66,26 +67,8 @@ import { recordOf } from '../validate';
 /** Challenge ratings in order, as stored (fractions as decimals) */
 export const CHALLENGE_RATINGS = [0, 0.125, 0.25, 0.5, ...Array.from({ length: 30 }, (_, i) => i + 1)] as const;
 
-const XP_BY_CR: Record<number, number> = {
-  0: 10, 0.125: 25, 0.25: 50, 0.5: 100, 1: 200, 2: 450, 3: 700, 4: 1100, 5: 1800, 6: 2300, 7: 2900, 8: 3900, 9: 5000, 10: 5900,
-  11: 7200, 12: 8400, 13: 10000, 14: 11500, 15: 13000, 16: 15000, 17: 18000, 18: 20000, 19: 22000, 20: 25000, 21: 33000,
-  22: 41000, 23: 50000, 24: 62000, 25: 75000, 26: 90000, 27: 105000, 28: 120000, 29: 135000, 30: 155000,
-};
-
-/** XP and proficiency bonus of a challenge rating (SRD 5.2.1, "Monsters") */
-export function challengeDefaults(cr: number): { xp: number; proficiencyBonus: number } {
-  return { xp: XP_BY_CR[cr] ?? 0, proficiencyBonus: cr < 5 ? 2 : Math.min(9, Math.floor((cr - 1) / 4) + 2) };
-}
-
+export { averageOfDice, challengeDefaults };
 export { abilityModifier } from '../rules/srd521/abilities';
-
-/** "18d12+126": average of the dice plus the modifier, rounded down; null if not hit dice */
-export function averageOfDice(formula: string): number | null {
-  const match = formula.replace(/\s+/g, '').match(/^([1-9][0-9]?)d(4|6|8|10|12|20)([+-][0-9]{1,3})?$/);
-  if (!match) return null;
-  const [, count, sides, modifier] = match;
-  return Math.max(1, Math.floor((Number(count) * (Number(sides) + 1)) / 2) + Number(modifier ?? 0));
-}
 
 /** Speed words per language; other languages use English */
 const SPEED_WORDS: Record<string, { unit: (feet: number) => string; modes: Record<SpeedMode, string>; hover: string }> = {

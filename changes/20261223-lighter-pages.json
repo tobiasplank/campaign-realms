@@ -1,0 +1,28 @@
+{
+  "parts": {
+    "codex": "patch",
+    "encounters": "patch",
+    "journal": "patch",
+    "planning": "patch",
+    "quests": "patch",
+    "shops": "patch",
+    "dashboard": "patch",
+    "players": "patch",
+    "world": "patch",
+    "logs": "patch",
+    "content": "patch",
+    "streams": "patch",
+    "character-sheet": "patch",
+    "character-wizard": "patch",
+    "inventory": "patch",
+    "rules-engine": "patch",
+    "srd-content": "patch",
+    "realtime": "patch",
+    "encryption": "patch",
+    "accounts": "patch",
+    "design-system": "patch",
+    "assistant": "patch"
+  },
+  "summary": "Load only the styles, texts and scripts a page shows, and the rules data once instead of on every page",
+  "note": "20261223-lighter-pages"
+}

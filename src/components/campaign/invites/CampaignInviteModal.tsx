@@ -12,6 +12,8 @@ import EmptyArt from '../../base/EmptyArt';
 import Icon from '../../base/Icon';
 import SegmentedControl from '../../base/SegmentedControl';
 import { getTranslations } from '../../../i18n';
+import '../../../i18n/parts/campaign';
+import '../../../i18n/parts/crowns';
 import InviteCover, { type InviteCoverData } from './InviteCover';
 import {
   DEFAULT_INVITE_EXPIRY_DAYS,
@@ -24,6 +26,7 @@ import {
 import { CAMPAIGN_ROLE_ICONS } from '../../../lib/campaign/roles';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
+import { OPEN_INVITES_EVENT } from '../../../lib/ui/campaignEvents';
 import type { CampaignInvite, InviteRole } from '../../../types/database.types';
 import { fetchWire, type ErrorFactory } from '../../../lib/api/client';
 import { arr, int, looseObject, nullable, obj, oneOf, raw, str, type Parser } from '../../../lib/api/wire';
@@ -96,8 +99,8 @@ export default function CampaignInviteModal({ campaignId, lang = 'en', title, co
 
   useEffect(() => {
     const open = () => setIsOpen(true);
-    window.addEventListener('open-campaign-invites', open);
-    return () => window.removeEventListener('open-campaign-invites', open);
+    window.addEventListener(OPEN_INVITES_EVENT, open);
+    return () => window.removeEventListener(OPEN_INVITES_EVENT, open);
   }, []);
 
   useEffect(() => {

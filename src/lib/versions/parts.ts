@@ -35,6 +35,7 @@ export const PARTS = {
       'src/lib/mentions/',
       'src/lib/textFragments/',
       'src/lib/wiki/',
+      'src/styles/writing.css',
       `${CAMPAIGN}/codex.astro`,
       `${CAMPAIGN_API}/wiki-editors.ts`,
       `${CAMPAIGN_API}/wiki-reads.ts`,
@@ -46,6 +47,7 @@ export const PARTS = {
     paths: [
       'src/components/encounters/',
       'src/lib/encounters/',
+      'src/styles/fight.css',
       `${CAMPAIGN}/encounters.astro`,
       `${CAMPAIGN}/encounters/`,
       `${CAMPAIGN}/fight.astro`,
@@ -120,6 +122,7 @@ export const PARTS = {
       'src/pages/api/campaigns/upload-thumbnail.ts',
       'src/pages/campaigns/new.astro',
       'src/pages/dashboard.astro',
+      'src/styles/campaign.css',
       `${CAMPAIGN}/index.astro`,
       `${CAMPAIGN}/settings.astro`,
       `${CAMPAIGN}/welcome.astro`,
@@ -181,7 +184,7 @@ export const PARTS = {
   logs: {
     group: 'areas',
     nameKey: 'versions.parts.logs',
-    paths: ['src/components/campaign/logs/', 'src/lib/campaign/logs.ts', `${CAMPAIGN}/logs.astro`, `${CAMPAIGN_API}/logs/`],
+    paths: ['src/components/campaign/logs/', 'src/lib/campaign/logSeverity.ts', 'src/lib/campaign/logs.ts', `${CAMPAIGN}/logs.astro`, `${CAMPAIGN_API}/logs/`],
   },
   content: {
     group: 'areas',
@@ -230,6 +233,8 @@ export const PARTS = {
       'src/lib/sheetSearch/',
       'src/pages/api/characters/',
       'src/pages/characters/',
+      'src/styles/play.css',
+      'src/styles/sheet.css',
       `${CAMPAIGN}/characters/`,
       `${CAMPAIGN_API}/advancement-notify.ts`,
       `${CAMPAIGN_API}/character-rules.ts`,
@@ -373,6 +378,7 @@ export const PARTS = {
       'src/pages/register.astro',
       'src/pages/register/',
       'src/pages/versions.astro',
+      'src/styles/releases.css',
     ],
   },
   'design-system': {
@@ -385,6 +391,7 @@ export const PARTS = {
       'src/layouts/',
       'src/lib/appearance.ts',
       'src/lib/art/',
+      'src/lib/frameFiles.ts',
       'src/lib/icons/',
       'src/lib/images/',
       'src/lib/ui/',
@@ -436,6 +443,7 @@ export const SHARED_PATHS: readonly string[] = [
   'src/lib/versions/',
   'src/middleware.ts',
   'src/pages/api/assets/',
+  'src/styles/__tests__/',
   'src/styles/global.css',
   'src/types/',
 ];

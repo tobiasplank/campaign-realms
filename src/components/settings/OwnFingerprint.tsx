@@ -7,6 +7,7 @@ import Button from '../base/Button';
 import UnlockNotice from '../identity/UnlockNotice';
 import FingerprintDisplay from '../identity/FingerprintDisplay';
 import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/identity';
 import { fingerprintGroups, hasFullKeys, keyFingerprint } from '../../lib/crypto/fingerprint';
 import { loadIdentityState, type Identity } from '../../lib/crypto/identity';
 import { onIdentityUnlocked } from '../../lib/realtime/events';

@@ -6,13 +6,17 @@
  * row itself.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { later } from '../../base/Later';
 import Button from '../../base/Button';
 import OptionCard from '../../base/OptionCard';
 import type { ActionMenuItem } from '../../base/ActionMenu';
 import type { IconName } from '../../base/Icon';
 import HandoverDialog, { changeReserve } from '../../character/HandoverDialog';
-import ConvertToNpcDialog, { type ConvertTarget } from '../../character/ConvertToNpcDialog';
+import type { ConvertTarget } from '../../character/ConvertToNpcDialog';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/campaign';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/players';
 import type { Identity } from '../../../lib/crypto/identity';
 import { partiesOf } from '../../../lib/campaign/parties';
 import { changeRoster, isCharacterInactive, type Roster } from '../../../lib/campaign/roster';
@@ -21,6 +25,9 @@ import { characterReviewPath } from '../../../lib/campaign/dashboard';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import { PartyAssign, type PartyData } from '../workspace/CampaignParties';
+
+// Loaded when they are shown (fix plan S8)
+const ConvertToNpcDialog = later(() => import('../../character/ConvertToNpcDialog'));
 
 export interface MenuCharacter {
   id: string;
@@ -167,7 +174,7 @@ export function useCharacterMenu(options: CharacterMenuOptions): CharacterMenu {
   const dialogs = (
     <>
       <HandoverDialog characterId={handingOver} onClose={() => setHandingOver(null)} identity={identity} campaignId={campaignId} onDone={onChanged} dictionary={dictionary} />
-      <ConvertToNpcDialog target={converting} onClose={() => setConverting(null)} identity={identity} campaignId={campaignId} nameOf={nameOf} onDone={onChanged} lang={lang} dictionary={dictionary} />
+      {converting && <ConvertToNpcDialog target={converting} onClose={() => setConverting(null)} identity={identity} campaignId={campaignId} nameOf={nameOf} onDone={onChanged} lang={lang} dictionary={dictionary} />}
     </>
   );
 

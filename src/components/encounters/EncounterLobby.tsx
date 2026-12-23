@@ -17,12 +17,15 @@ import Artwork from '../base/Artwork';
 import { artFor } from '../../lib/art';
 import Tag from '../base/Tag';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
+import '../../i18n/parts/encounters';
 import type { Camp } from '../../lib/encounters/prepared';
 import { entryReady, lobbyEntries } from '../../lib/encounters/lobby';
 import type { Combatant, EncounterState } from '../../lib/encounters/state';
 import { formatMessage } from '../../lib/ui/format';
 import SlideViewer from './SlideViewer';
 import CombatantAvatar from './CombatantAvatar';
+import '../../styles/fight.css';
 
 interface EncounterLobbyProps {
   dictionary: TranslationDictionary;

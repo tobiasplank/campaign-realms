@@ -10,11 +10,16 @@ import InfoDot from './InfoDot';
 import DetailDrawer from '../../base/DetailDrawer';
 import { ArmorShield, StatCapsule } from '../../play/Vitals';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/items';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
 import type { Roller } from '../../play/useRoller';
 import type { RulesLabels } from '../labels';
 import { formatMeasure } from '../../../lib/ui/units';
+import '../../../styles/play.css';
+import '../../../styles/sheet.css';
 
 interface CoreStatsProps {
   sheet: CharacterSheet;

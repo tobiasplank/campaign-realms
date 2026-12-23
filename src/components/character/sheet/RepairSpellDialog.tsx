@@ -16,6 +16,9 @@ import Button from '../../base/Button';
 import Dialog from '../../base/Dialog';
 import Icon from '../../base/Icon';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/items';
 import { castAnnouncement } from '../../../lib/campaign/rollStream';
 import { openCharacterCards } from '../../../lib/campaign/characterCards';
 import { fetchCampaignCharacterLists } from '../../../lib/characters/client';
@@ -29,6 +32,7 @@ import type { ItemCare } from '../useItemCare';
 import type { RulesLabels } from '../labels';
 import { offerRepair, useRepairLink, type RepairChoice, type RepairOffers } from '../useRepairOffers';
 import { useRollStream, useStreamCharacterName } from '../../play/RollStream';
+import '../../../styles/play.css';
 
 interface ItemListProps {
   care: ItemCare;

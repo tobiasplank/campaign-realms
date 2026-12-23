@@ -6,6 +6,10 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/campaign';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/encounters';
+import '../../../i18n/parts/vocabulary';
 import { loadIdentityState, type Identity } from '../../../lib/crypto/identity';
 import { loadChat, type ChatEntry } from '../../../lib/campaign/chat';
 import { loadRolls, type StreamRoll } from '../../../lib/campaign/rollStream';
@@ -77,8 +81,8 @@ export function useCampaignStreams(campaignId: string, userId: string, encounter
   }, [campaignId, identity, run]);
 
   const encounterLines = useMemo(
-    () => (encounter?.encounter ? describeEncounter(encounter.events, encounter.authority, t.encounter, dictionary.encounters.run.health, dictionary.encounters.attack.outcomes, dictionary.contentWizard.vocabulary.conditions, dictionary.rules.abilities, dictionary.characters.sheet.actions, (type) => (type ? dictionary.encounters.run.unknownKinds[type] : dictionary.encounters.run.unknownCreature)) : []),
-    [encounter, t.encounter, dictionary.encounters.run, dictionary.encounters.attack.outcomes, dictionary.contentWizard.vocabulary.conditions, dictionary.rules.abilities, dictionary.characters.sheet.actions],
+    () => (encounter?.encounter ? describeEncounter(encounter.events, encounter.authority, t.encounter, dictionary.encounters.run.health, dictionary.encounters.attack.outcomes, dictionary.vocabulary.conditions, dictionary.rules.abilities, dictionary.characters.sheet.actions, (type) => (type ? dictionary.encounters.run.unknownKinds[type] : dictionary.encounters.run.unknownCreature)) : []),
+    [encounter, t.encounter, dictionary.encounters.run, dictionary.encounters.attack.outcomes, dictionary.vocabulary.conditions, dictionary.rules.abilities, dictionary.characters.sheet.actions],
   );
 
   const encounterCombatants = useMemo(() => new Map(encounter?.encounter ? stateOf(encounter).combatants.map((item) => [item.pid, item] as const) : []), [encounter]);

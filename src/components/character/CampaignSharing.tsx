@@ -13,6 +13,7 @@ import Icon from '../base/Icon';
 import type { IconName } from '../../lib/icons/registry.generated';
 import Toggle from '../base/Toggle';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/characters';
 import { formatMessage } from '../../lib/ui/format';
 import type { Identity } from '../../lib/crypto/identity';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';

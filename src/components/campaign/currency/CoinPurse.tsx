@@ -14,6 +14,7 @@ import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import CoinIcon from './CoinIcon';
 import { coinAbbr, coinName, currencyName, formatPurse, purseLines } from './labels';
+import '../../../styles/play.css';
 
 interface CoinPurseProps {
   purse: Purse;

@@ -14,6 +14,9 @@ import NumberField from '../../base/NumberField';
 import SelectField from '../../base/SelectField';
 import TextField from '../../base/TextField';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/content';
+import '../../../i18n/parts/vocabulary';
 import { blankGrant, EDITABLE_GRANTS, grantPreview, isEditableGrant, usesKey, withText, type EditableGrant, type EditableGrantType, type PreviewAmount } from '../../../lib/campaignContent/grantDrafts';
 import { localize } from '../../../lib/srd/content';
 import {
@@ -284,7 +287,7 @@ function GrantFields({
                 <CheckboxGroup
                   legend={t.conditions}
                   values={grant.against ?? []}
-                  options={CONDITIONS.map((value) => ({ value, label: dictionary.contentWizard.vocabulary.conditions[value] }))}
+                  options={CONDITIONS.map((value) => ({ value, label: dictionary.vocabulary.conditions[value] }))}
                   onChange={(against) => onChange({ ...grant, against })}
                 />
               )}
@@ -307,7 +310,7 @@ function GrantFields({
         <CheckboxGroup
           legend={t.damageTypes}
           values={grant.damageTypes}
-          options={DAMAGE_TYPES.map((value) => ({ value, label: dictionary.contentWizard.vocabulary.damageTypes[value] }))}
+          options={DAMAGE_TYPES.map((value) => ({ value, label: dictionary.vocabulary.damageTypes[value] }))}
           onChange={(damageTypes) => onChange({ ...grant, damageTypes })}
         />
       );
@@ -356,7 +359,7 @@ function GrantFields({
             <SelectField<DamageType>
               label={t.damageType}
               value={grant.damageType}
-              options={DAMAGE_TYPES.map((value) => ({ value, label: dictionary.contentWizard.vocabulary.damageTypes[value] }))}
+              options={DAMAGE_TYPES.map((value) => ({ value, label: dictionary.vocabulary.damageTypes[value] }))}
               onChange={(damageType) => onChange({ ...grant, damageType })}
             />
           </div>

@@ -7,8 +7,10 @@
 import Button from '../base/Button';
 import Icon from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/encounters';
 import { formatMessage } from '../../lib/ui/format';
 import type { ReactionTrigger } from '../../lib/encounters/reactions';
+import '../../styles/fight.css';
 
 interface ReactionPromptProps {
   dictionary: TranslationDictionary;

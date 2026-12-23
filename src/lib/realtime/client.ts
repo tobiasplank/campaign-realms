@@ -14,6 +14,8 @@ import { setCampaignLive, sharedChanged } from '../api/shared';
 export interface RealtimeListener {
   tables: readonly RealtimeTable[];
   onChange: (signal: ChangeSignal | null) => void;
+  /** The stream is open for the first time, or already was: earlier changes were not heard */
+  onOpen?: () => void;
 }
 
 interface Connection {
@@ -45,6 +47,7 @@ function open(key: string, campaignId: string | null): Connection {
     if (campaignId) setCampaignLive(campaignId, true);
     // A reopened stream may have missed signals: everyone reloads once.
     if (connection.wasOpen) connection.listeners.forEach((listener) => listener.onChange(null));
+    else connection.listeners.forEach((listener) => listener.onOpen?.());
     connection.wasOpen = true;
   });
   source.addEventListener('change', (event) => {
@@ -103,6 +106,7 @@ export function subscribeRealtime(campaignId: string | null, listener: RealtimeL
   const key = campaignId ?? 'user';
   const connection = connections.get(key) ?? open(key, campaignId);
   connection.listeners.add(listener);
+  if (connection.wasOpen) listener.onOpen?.();
   return () => {
     connection.listeners.delete(listener);
     if (connection.listeners.size === 0) {

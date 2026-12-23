@@ -10,12 +10,15 @@
  * in the browser.
  */
 import { useCallback, useEffect, useState } from 'react';
+import { withRules } from '../../base/withRules';
+import { later } from '../../base/Later';
 import Alert from '../../base/Alert';
 import Icon from '../../base/Icon';
 import Tabs, { tabPanelProps, type TabItem } from '../../base/Tabs';
-import MembersPanel from './MembersPanel';
 import IdentityGate from '../../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/identity';
+import '../../../i18n/parts/players';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
 import { formatMessage } from '../../../lib/ui/format';
@@ -28,13 +31,10 @@ import { canBringCharacters, isCampaignDm } from '../../../lib/rbac';
 import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { createRulesLabels } from '../../character/labels';
-import KeyFingerprints from '../workspace/KeyFingerprints';
 import { useAdvancementFlags } from './useAdvancementFlags';
 import { campaignPlayersPath } from '../../../lib/campaign/dashboard';
-import DistributionHistory from '../distribution/DistributionHistory';
 import { usePartyData } from '../workspace/CampaignParties';
 import CharacterOverview, { type OverviewCharacter } from './CharacterOverview';
-import NpcOverview from './NpcOverview';
 import PartyRoster from './PartyRoster';
 import { openCharacterCards, type CardSummary } from '../../../lib/campaign/characterCards';
 import { useNpcSummaries } from './useNpcSummaries';
@@ -44,6 +44,12 @@ import type { PartyCast } from '../../../lib/campaignContent/payload';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CampaignPlayer } from '../../../lib/characters/server';
 import type { CharacterCardSection, CharacterSheetSection } from '../../../lib/rules/srd521/parse';
+
+// Loaded when they are shown (fix plan S8)
+const MembersPanel = later(() => import('./MembersPanel'), { spinner: true });
+const NpcOverview = later(() => import('./NpcOverview'), { spinner: true });
+const DistributionHistory = later(() => import('../distribution/DistributionHistory'), { spinner: true });
+const KeyFingerprints = later(() => import('../workspace/KeyFingerprints'), { spinner: true });
 
 interface PlayerManagementProps {
   lang: Locale;
@@ -350,7 +356,7 @@ function useTab(available: readonly PlayerTab[]): [PlayerTab, (tab: PlayerTab) =
   return [available.includes(tab) ? tab : 'characters', change];
 }
 
-export default function PlayerManagement(props: PlayerManagementProps) {
+function PlayerManagement(props: PlayerManagementProps) {
   const dictionary = getTranslations(props.lang);
   return (
     <IdentityGate userId={props.userId} labels={dictionary.identity}>
@@ -358,3 +364,5 @@ export default function PlayerManagement(props: PlayerManagementProps) {
     </IdentityGate>
   );
 }
+
+export default withRules(PlayerManagement);

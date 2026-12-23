@@ -3,6 +3,8 @@
  * faith) as label/value pairs for the Persona tab and the sheet search.
  */
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/characterWizard';
+import '../../../i18n/parts/characters';
 import { PROFILE_FIELDS, type CharacterStorySection, type ProfileField } from '../../../lib/rules/srd521/parse';
 
 export type ProfileFactKey = ProfileField | 'lifestyle';

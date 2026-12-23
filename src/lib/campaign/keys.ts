@@ -12,6 +12,7 @@
  * share one run (api/shared.ts) until a key or member signal arrives.
  */
 import type { Identity } from '../crypto/identity';
+import { campaignKeysUrl } from './invites';
 import { keyTrust } from '../crypto/keyTrust';
 import { campaignKeyCheck, deriveDmKeypair, generateCampaignKey, unwrapCampaignKey, unwrapOlderCampaignKey, wrapCampaignKey, type DmKeypair } from '../crypto/campaignKeys';
 import type { HybridPublicKeys } from '../crypto/types';
@@ -108,7 +109,6 @@ export class CampaignKeyError extends Error {
 
 const MAX_KEYS_PER_REQUEST = 50;
 const MAX_ROTATE_ATTEMPTS = 3;
-const keysUrl = (campaignId: string) => `/api/campaigns/${campaignId}/keys`;
 const cache = new Map<string, CampaignKeys>();
 
 const request = <T>(url: string, init: RequestInit, parser: Parser<T>): Promise<T> =>
@@ -133,7 +133,7 @@ const keyStateWire: Parser<CampaignKeyState> = obj({
 });
 
 export async function fetchCampaignKeyState(campaignId: string): Promise<CampaignKeyState> {
-  return (await request(keysUrl(campaignId), {}, looseObject({ state: keyStateWire }))).state;
+  return (await request(campaignKeysUrl(campaignId), {}, looseObject({ state: keyStateWire }))).state;
 }
 
 /** Older versions opened in this tab, by `<user>:<campaign>` */
@@ -149,7 +149,7 @@ export async function loadOlderCampaignKeys(campaignId: string, identity: Identi
   const cacheKey = `${identity.userId}:${campaignId}`;
   const cached = olderCache.get(cacheKey);
   if (cached) return cached;
-  const { older } = await request(`${keysUrl(campaignId)}?older=1`, {}, looseObject({ older: arr(obj({ keyKind: keyKindWire, keyVersion: int, wrappedKey: str })) }));
+  const { older } = await request(`${campaignKeysUrl(campaignId)}?older=1`, {}, looseObject({ older: arr(obj({ keyKind: keyKindWire, keyVersion: int, wrappedKey: str })) }));
   const keys = new Map<string, Uint8Array>();
   for (const copy of older) {
     try {
@@ -188,7 +188,7 @@ async function createKey(
   const key = generateCampaignKey();
   const dmKeypair = keyKind === 'dm' ? await deriveDmKeypair(key, state.campaignId, ctx.keyVersion) : null;
   const { rewrapped, rewrappedContent } = rewrap ? await rewrap(key, dmKeypair) : { rewrapped: [], rewrappedContent: [] };
-  await request(keysUrl(state.campaignId), {
+  await request(campaignKeysUrl(state.campaignId), {
     method: 'POST',
     body: JSON.stringify({
       action: 'rotate',
@@ -296,7 +296,7 @@ async function openOwnKeys(state: CampaignKeyState, identity: Identity): Promise
     } catch (err) {
       if (!(err instanceof KeyWrapError)) throw err;
       // A wrong or damaged copy: drop it so another member delivers a new one.
-      await request(keysUrl(state.campaignId), { method: 'DELETE', body: JSON.stringify({ keyKind, keyVersion: version }) }, done).catch(() => undefined);
+      await request(campaignKeysUrl(state.campaignId), { method: 'DELETE', body: JSON.stringify({ keyKind, keyVersion: version }) }, done).catch(() => undefined);
       waiting.push(keyKind);
     }
   }
@@ -338,7 +338,7 @@ async function deliverKeys(state: CampaignKeyState, keys: CampaignKeys['keys'], 
     });
   }
   for (let index = 0; index < deliveries.length; index += MAX_KEYS_PER_REQUEST) {
-    await request(keysUrl(state.campaignId), {
+    await request(campaignKeysUrl(state.campaignId), {
       method: 'POST',
       body: JSON.stringify({ action: 'distribute', keys: deliveries.slice(index, index + MAX_KEYS_PER_REQUEST) }),
     }, done);

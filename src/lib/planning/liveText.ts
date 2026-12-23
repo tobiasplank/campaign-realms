@@ -14,6 +14,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { safeHref } from '../wiki/doc';
 import { tableExtensions } from '../wiki/tableEditing';
 import { newHeadingId, type PlanDoc } from './doc';
+import '../../styles/writing.css';
 
 export const HEADINGS = [1, 2, 3, 4] as const;
 /** Yjs field the editor binds to */

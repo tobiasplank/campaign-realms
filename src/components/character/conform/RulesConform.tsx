@@ -11,6 +11,7 @@
  * and continues in the character wizard (which assigns it when complete).
  */
 import { useEffect, useMemo, useState } from 'react';
+import { withRules } from '../../base/withRules';
 import Alert from '../../base/Alert';
 import BackLink from '../../base/BackLink';
 import Button from '../../base/Button';
@@ -25,6 +26,13 @@ import { createRulesLabels, type RulesLabels } from '../labels';
 import { reportSheetSave } from '../logReport';
 import { RollStreamProvider, useRollStream } from '../../play/RollStream';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/advancing';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/campaign';
+import '../../../i18n/parts/characterWizard';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/dashboards';
+import '../../../i18n/parts/identity';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { ABILITIES } from '../../../lib/srd/schema';
 import type { Identity } from '../../../lib/crypto/identity';
@@ -364,7 +372,7 @@ function Loader(props: Omit<Parameters<typeof Editor>[0], 'opened'>) {
   );
 }
 
-export default function RulesConform({ lang, userId, sources, record, campaign, joining }: RulesConformProps) {
+function RulesConform({ lang, userId, sources, record, campaign, joining }: RulesConformProps) {
   const dictionary = getTranslations(lang);
   return (
     <IdentityGate userId={userId} labels={dictionary.identity}>
@@ -376,3 +384,5 @@ export default function RulesConform({ lang, userId, sources, record, campaign, 
     </IdentityGate>
   );
 }
+
+export default withRules(RulesConform);

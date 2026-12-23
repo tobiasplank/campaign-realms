@@ -7,6 +7,7 @@
  * permission).
  */
 import { useEffect, useMemo, useState } from 'react';
+import { withRules } from '../../base/withRules';
 import Alert from '../../base/Alert';
 import Icon from '../../base/Icon';
 import Wizard, { type WizardNotice } from '../../base/wizard/Wizard';
@@ -19,6 +20,11 @@ import type { CharacterDraft } from '../../character/wizard/types';
 import { BuildIssues, stepLabelsOf, useBuildSteps } from '../../character/wizard/buildSteps';
 import { RollStreamProvider } from '../../play/RollStream';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/campaign';
+import '../../../i18n/parts/characterWizard';
+import '../../../i18n/parts/identity';
+import '../../../i18n/parts/npcs';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
 import { formatMessage } from '../../../lib/ui/format';
@@ -59,7 +65,7 @@ interface Loaded {
 
 const emptyStory = () => Object.fromEntries(STORY_FIELDS.map((field) => [field, ''])) as Record<StoryField, string>;
 
-export default function NpcSheetWizard(props: NpcSheetWizardProps) {
+function NpcSheetWizard(props: NpcSheetWizardProps) {
   const dictionary = getTranslations(props.lang);
   return (
     <IdentityGate userId={props.userId} labels={dictionary.identity}>
@@ -238,3 +244,5 @@ function Editor(props: NpcSheetWizardProps & { identity: Identity; dictionary: T
     </RollStreamProvider>
   );
 }
+
+export default withRules(NpcSheetWizard);

@@ -6,8 +6,11 @@ import SearchField from '../../base/SearchField';
 import SelectField from '../../base/SelectField';
 import Button from '../../base/Button';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/characters';
 import { SPELL_SCHOOLS } from '../../../lib/srd/schema';
 import { SPELL_FLAGS, SPELL_SORTS, emptySpellFilter, filterActive, type SpellFilter, type SpellFlag } from './spellFilters';
+import '../../../styles/play.css';
 
 interface SpellFilterBarProps {
   filter: SpellFilter;

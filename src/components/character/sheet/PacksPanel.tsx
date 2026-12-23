@@ -12,11 +12,14 @@ import Icon from '../../base/Icon';
 import TextField from '../../base/TextField';
 import SearchField from '../../base/SearchField';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/characters';
 import type { Container, Pack, PackLine } from '../../../lib/play/packs';
 import { parseDraggedLine, type DraggedLine } from '../../../lib/play/equipment';
 import { formatMessage } from '../../../lib/ui/format';
 import { DRAG_TYPE } from './PaperDoll';
 import { formatMeasure } from '../../../lib/ui/units';
+import '../../../styles/sheet.css';
 
 export type { DraggedLine };
 

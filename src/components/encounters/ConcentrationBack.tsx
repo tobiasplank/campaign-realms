@@ -9,6 +9,8 @@ import { useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/encounters';
+import '../../i18n/parts/vocabulary';
 import { formatMessage } from '../../lib/ui/format';
 import type { ConditionMark, EncounterState } from '../../lib/encounters/state';
 import type { ToggleCondition } from '../../lib/play/conditions';
@@ -22,7 +24,7 @@ interface ConcentrationBackProps {
 
 export default function ConcentrationBack({ state, busy, dictionary, onCondition }: ConcentrationBackProps) {
   const t = dictionary.encounters.run.concBack;
-  const names = dictionary.contentWizard.vocabulary.conditions;
+  const names = dictionary.vocabulary.conditions;
   const [done, setDone] = useState<ReadonlySet<string>>(new Set());
   const back = state.combatants.flatMap((item) => (item.concBack && item.concentrating && !done.has(`${item.pid}:${item.concBack.at}`) ? [{ item, span: item.concBack }] : []));
   if (back.length === 0) return null;

@@ -8,7 +8,6 @@ import BaseDocument from './BaseDocument.astro';
 import { type Locale } from '../i18n';
 import DmRibbon from '../components/campaign/workspace/DmRibbon.astro';
 import DmWidgetSidebar from '../components/campaign/workspace/DmWidgetSidebar.astro';
-import CampaignInviteModal from '../components/campaign/invites/CampaignInviteModal';
 import type { InviteCoverData } from '../components/campaign/invites/InviteCover';
 import { campaignBanner } from '../lib/art';
 import { toAssetProxyUrl } from '../lib/assets';
@@ -16,14 +15,10 @@ import { CAMPAIGN_IMAGE_USES, parseImageCrops } from '../lib/images/crop';
 import CrownAnswer from '../components/campaign/crowns/CrownAnswer';
 import { loadOwnerCrownRequests } from '../lib/campaign/crownRequests';
 import SessionTimer from '../components/campaign/workspace/SessionTimer';
-import SessionEndDialog from '../components/campaign/workspace/SessionEndDialog';
-import QuestAutomat from '../components/quests/QuestAutomat';
-import ShopAutomat from '../components/shops/ShopAutomat';
-import TransferAutomat from '../components/campaign/distribution/TransferAutomat';
-import AudienceAutomat from '../components/campaign/workspace/AudienceAutomat';
+import WorkspaceParts from '../components/campaign/workspace/WorkspaceParts';
 import type { RunningSession } from '../lib/campaign/sessionTimer';
 import { canManageCampaign, hasCampaignRight, isCampaignDm } from '../lib/rbac';
-import { campaignPath } from '../lib/campaign/invites';
+import { campaignKeysUrl, campaignPath } from '../lib/campaign/invites';
 import { countPlayerAttention } from '../lib/campaign/players';
 import { createSupabaseServerClient } from '../lib/supabase';
 import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
@@ -33,9 +28,10 @@ import type { Campaign, CampaignRole } from '../types/database.types';
 import type { RibbonArea } from '../lib/campaign/modules';
 import type { UnitSystem } from '../lib/ui/units';
 import { campaignUnitSystem } from '../lib/campaign/units';
-import { AssistantMenu } from '../components/campaign/assistant/AssistantConsent';
+import { AssistantMenu } from '../components/campaign/assistant/AssistantParts';
 import { assistantEnabled } from '../lib/campaign/assistant';
-import FightPill from '../components/encounters/FightPill';
+import '../styles/play.css';
+import '../styles/campaign.css';
 const { t } = Astro.locals;
 
 interface Props {
@@ -96,6 +92,8 @@ let inviteCover: InviteCoverData = { src: null, crop: null, banner: null };
 // Requests for the gold crown wait only for the owner
 const crownRequests = campaign.id && hasCampaignRight(userRole, 'transfer_ownership') ? await loadOwnerCrownRequests(createSupabaseServerClient(Astro), [{ id: campaign.id, title: campaignTitle }]) : [];
 if (campaign.id) {
+  // Every page of a campaign starts by opening its keys; platform admins hold none
+  if (!user?.isAdmin) (Astro.locals.early ??= []).push(campaignKeysUrl(campaign.id));
   const db = createSupabaseServerClient(Astro);
   const [{ data }, { data: settings }] = await Promise.all([
     db.from('campaign_sessions').select('id, started_at, planned_end_at').eq('campaign_id', campaign.id).is('ended_at', null).maybeSingle(),
@@ -171,14 +169,17 @@ if (campaign.id) {
       </div>
     </header>
 
-    {campaign.id && user?.id && isCampaignDm(userRole) && modules.shops && <ShopAutomat client:only="react" lang={locale} userId={user.id} campaignId={campaign.id} />}
-    {campaign.id && user?.id && isCampaignDm(userRole) && <AudienceAutomat client:only="react" userId={user.id} campaignId={campaign.id} modules={modules} />}
-    {campaign.id && user?.id && isCampaignDm(userRole) && <TransferAutomat client:only="react" lang={locale} userId={user.id} campaignId={campaign.id} />}
-    {campaign.id && user?.id && isCampaignDm(userRole) && modules.quests && <QuestAutomat client:only="react" lang={locale} userId={user.id} campaignId={campaign.id} />}
-
-    {/* The running fight on every other campaign page (plan 20261219_plan_ui_feedback_round.md, 8.1) */}
-    {campaign.id && user?.id && modules.encounters && encountersHref && current !== 'encounters' && (
-      <FightPill client:only="react" lang={locale} userId={user.id} campaignId={campaign.id} fightHref={encountersHref.replace(/\/encounters$/, '/fight')} />
+    {campaign.id && user?.id && (
+      <WorkspaceParts
+        client:only="react"
+        lang={locale}
+        userId={user.id}
+        campaignId={campaign.id}
+        isDm={isCampaignDm(userRole)}
+        modules={modules}
+        fightHref={modules.encounters && encountersHref && current !== 'encounters' ? encountersHref.replace(/\/encounters$/, '/fight') : undefined}
+        invite={canInvite ? { title: campaignTitle, cover: inviteCover, canInviteDms: hasCampaignRight(userRole, 'appoint_dms') } : undefined}
+      />
     )}
 
     {campaign.id && (
@@ -187,9 +188,6 @@ if (campaign.id) {
 
     {/* A DM asks for the owner's crown (plan 20261221_plan_next_stage/03_roles.md, section 4) */}
     {crownRequests.length > 0 && <CrownAnswer client:only="react" lang={locale} requests={crownRequests} />}
-
-    {/* "End session" on the dashboard and in the timer bar opens it */}
-    {campaign.id && user?.id && isCampaignDm(userRole) && <SessionEndDialog client:load lang={locale} userId={user.id} campaignId={campaign.id} encounters={modules.encounters} />}
 
     <!-- Main Workspace Viewport -->
     <div class="flex-1 flex overflow-hidden relative">
@@ -207,8 +205,6 @@ if (campaign.id) {
 
     <!-- Account Settings Modal for Profile Dropdown -->
     {user && <SettingsModal user={user} />}
-
-    {canInvite && <CampaignInviteModal client:load campaignId={campaign.id!} lang={locale} title={campaignTitle} cover={inviteCover} canInviteDms={hasCampaignRight(userRole, 'appoint_dms')} />}
 
     <!-- Presence: being on any campaign page counts as online for "since your last visit" -->
     {campaign.id && user && <span hidden data-campaign-presence={campaign.id} />}

@@ -11,6 +11,9 @@ import SelectField from '../../base/SelectField';
 import TextField from '../../base/TextField';
 import { formatChallengeRating } from '../StatBlock';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/content';
+import '../../../i18n/parts/vocabulary';
 import { formatMessage } from '../../../lib/ui/format';
 import {
   ABILITIES,
@@ -60,9 +63,9 @@ const useSync = ({ form, onChange, lang, refs }: CreatureFieldsProps) => (patch:
 const signed = (value: number) => (value >= 0 ? `+${value}` : `−${Math.abs(value)}`);
 
 export function alignmentLabel(dictionary: TranslationDictionary, alignment: Alignment): string {
-  if (alignment === 'unaligned') return dictionary.contentWizard.vocabulary.unaligned;
-  if (alignment === 'any') return dictionary.contentWizard.vocabulary.anyAlignment;
-  if (alignment === 'any-non-good') return dictionary.contentWizard.vocabulary.anyNonGoodAlignment;
+  if (alignment === 'unaligned') return dictionary.vocabulary.unaligned;
+  if (alignment === 'any') return dictionary.vocabulary.anyAlignment;
+  if (alignment === 'any-non-good') return dictionary.vocabulary.anyNonGoodAlignment;
   return dictionary.rules.alignments[alignment];
 }
 
@@ -86,7 +89,7 @@ export function CreatureTypeFields(props: CreatureFieldsProps) {
         <SelectField
           label={t.creatureType}
           value={form.creatureType}
-          options={CREATURE_TYPES.map((type) => ({ value: type, label: dictionary.contentWizard.vocabulary.creatureTypes[type] }))}
+          options={CREATURE_TYPES.map((type) => ({ value: type, label: dictionary.vocabulary.creatureTypes[type] }))}
           onChange={(creatureType) => onChange({ creatureType })}
         />
         <SelectField<Size | 'none'>
@@ -238,7 +241,7 @@ function CreatureDetailLines(props: CreatureFieldsProps) {
   const { form, lang, dictionary, refs, onCreateItem } = props;
   const sync = useSync(props);
   const t = dictionary.contentWizard.creature;
-  const vocabulary = dictionary.contentWizard.vocabulary;
+  const vocabulary = dictionary.vocabulary;
   const damageOptions: ComboboxOption[] = DAMAGE_TYPES.map((type) => ({ value: type, label: vocabulary.damageTypes[type] })).sort((a, b) => compareLabels(a.label, b.label, lang));
   const conditionOptions: ComboboxOption[] = CONDITIONS.map((condition) => ({ value: condition, label: vocabulary.conditions[condition] })).sort((a, b) => compareLabels(a.label, b.label, lang));
 

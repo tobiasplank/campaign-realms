@@ -14,6 +14,8 @@
  */
 import { useCallback, useMemo, useState } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/characters';
+import '../../i18n/parts/vocabulary';
 import { combinedMode, rollAdjustment, type ActiveCondition, type RollAdjustment } from '../../lib/play/conditions';
 import { cryptoRng, parseDice, rollD20, rollFormula, type RollMode } from '../../lib/play/dice';
 import type { Ability, Condition, Skill } from '../../lib/srd/schema';
@@ -89,7 +91,7 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
   const labels = dictionary.characters.rolls;
   const play = dictionary.characters.play;
   const texts = dictionary.characters.conditions;
-  const conditionNames = dictionary.contentWizard.vocabulary.conditions;
+  const conditionNames = dictionary.vocabulary.conditions;
   const [mode, setMode] = useState<RollMode>('normal');
   const stream = useRollStream();
 

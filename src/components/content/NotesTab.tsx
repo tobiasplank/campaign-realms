@@ -20,6 +20,7 @@ import { deleteCampaignContent, saveCampaignContent } from '../../lib/campaignCo
 import type { NotePayload } from '../../lib/campaignContent/payload';
 import { forgetContent } from '../../lib/campaignContent/resolve';
 import { saveWithRetry, type OpenNote } from '../../lib/campaignContent/library';
+import '../../i18n/parts/library';
 
 type NoteVisibility = 'gm' | 'party';
 

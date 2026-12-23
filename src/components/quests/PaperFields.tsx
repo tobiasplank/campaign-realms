@@ -19,6 +19,7 @@ import { QUEST_ENDINGS, QUEST_PAPERS, type QuestImage, type QuestPaper } from '.
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/quests';
 
 /** Board choice: '-' handed over directly, else a board id (there is no general board) */
 export const DIRECT = '-';

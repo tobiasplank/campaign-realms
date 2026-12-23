@@ -6,6 +6,8 @@
  * campaign changed (variants), and the image credit.
  */
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/assistant';
+import '../../i18n/parts/base';
 import { formatMessage } from '../../lib/ui/format';
 import type { SrdEdition } from '../../lib/srd/schema';
 import type { RulesContent } from '../../lib/rules/srd521/content';

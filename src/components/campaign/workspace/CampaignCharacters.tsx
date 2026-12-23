@@ -17,6 +17,12 @@ import { KeptArea, PlaceholderCards } from '../../base/Placeholder';
 import UnlockNotice from '../../identity/UnlockNotice';
 import { PortraitImage } from '../../character/wizard/StepDetails';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/campaign';
+import '../../../i18n/parts/characterWizard';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/identity';
+import '../../../i18n/parts/npcs';
+import '../../../i18n/parts/players';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
 import { loadIdentityState, type Identity } from '../../../lib/crypto/identity';
@@ -39,6 +45,7 @@ import { useCharacterMenu, type MenuCharacter } from '../players/CharacterMenu';
 import { useRoster } from '../players/useRoster';
 import { useAdvancementFlags } from '../players/useAdvancementFlags';
 import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
+import '../../../styles/campaign.css';
 
 interface CampaignCharactersProps {
   lang: Locale;

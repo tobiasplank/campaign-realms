@@ -8,6 +8,7 @@ import Alert from '../base/Alert';
 import Button from '../base/Button';
 import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { ContentRequestError } from '../../lib/campaignContent/client';
 import type { Identity } from '../../lib/crypto/identity';

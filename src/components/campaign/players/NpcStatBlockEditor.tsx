@@ -7,6 +7,7 @@
  * language of the original.
  */
 import { useEffect, useMemo, useState } from 'react';
+import { withSrdNames } from '../../base/withRules';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Icon from '../../base/Icon';
@@ -21,6 +22,12 @@ import { searchable } from '../../content/workspace';
 import { CreatureAbilityFields, creatureProblem, CreatureSectionFields, CreatureTypeFields, CreatureVitalsFields } from '../../content/wizard/CreatureFields';
 import { statBlockChoices } from '../../content/wizard/statBlockRefs';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/characterWizard';
+import '../../../i18n/parts/content';
+import '../../../i18n/parts/identity';
+import '../../../i18n/parts/npcs';
+import '../../../i18n/parts/vocabulary';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
 import { formatMessage } from '../../../lib/ui/format';
@@ -88,7 +95,7 @@ const SOURCE_ORDER: Record<Candidate['source'], number> = { npc: 0, creature: 1,
 
 const validMonster = (data: unknown): data is MonsterData => validateContentData('monster', data, []).length === 0;
 
-export default function NpcStatBlockEditor(props: NpcStatBlockEditorProps) {
+function NpcStatBlockEditor(props: NpcStatBlockEditorProps) {
   const dictionary = getTranslations(props.lang);
   return (
     <IdentityGate userId={props.userId} labels={dictionary.identity}>
@@ -472,3 +479,4 @@ function BasePicker({
   );
 }
 
+export default withSrdNames(NpcStatBlockEditor);

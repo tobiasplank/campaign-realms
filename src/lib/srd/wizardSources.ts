@@ -1,41 +1,32 @@
 /**
- * The SRD rules content of the character wizard, fetched on demand from
- * /api/srd/wizard by islands that need it only sometimes (Commoner class
- * levels, the shop automat deriving a customer's starting equipment).
+ * The SRD rules content for code that needs it only sometimes (Commoner
+ * class levels, the shop automat deriving a customer's starting equipment)
+ * and whose page doesn't name the files: it asks for their addresses first.
+ * The assistant reads every language at once from /api/srd/wizard.
  */
 import type { ContentSource } from '../rules/srd521/content';
 import { fetchWire } from '../api/client';
-import { arr, bool, looseObject, narrowed, obj, oneOf, raw, str, type Parser } from '../api/wire';
-import { CONTENT_KINDS, parseLocalizedText } from './content';
+import { arr, looseObject, str } from '../api/wire';
+import { readRulesSources, sourceWire } from './rulesFiles';
 
-/** Shape only: `createRulesContent` checks every entry's data and rejects what fails */
-const sourceWire: Parser<ContentSource> = obj(
-  { kind: oneOf(CONTENT_KINDS), name: narrowed(parseLocalizedText), data: raw },
-  {
-    slug: str,
-    ref: str,
-    description: narrowed(parseLocalizedText),
-    category: str,
-    requiresApproval: bool,
-    lineageId: str,
-    modified: narrowed((value) => (value === true ? true : null)),
-  },
-);
-
-/** Loaded once per page; the SRD only changes with a new seed */
+/** Loaded once per page */
 let cachedSources: Promise<ContentSource[]> | null = null;
 
+const httpError = (status: number) => new Error(`HTTP ${status}`);
+
 /**
- * One fetch of the sources; `all` with every language, whatever the account
- * chose (the assistant names things in the language it is asked for, plan
+ * One fetch of the sources in every language, whatever the account chose
+ * (the assistant names things in the language it is asked for, plan
  * 20261215_plan_claude_mcp_server.md)
  */
-export async function fetchWizardSources(languages?: 'all'): Promise<ContentSource[]> {
-  return (await fetchWire(languages ? '/api/srd/wizard?languages=all' : '/api/srd/wizard', undefined, looseObject({ sources: arr(sourceWire) }), (status) => new Error(`HTTP ${status}`))).sources;
+export async function fetchWizardSources(): Promise<ContentSource[]> {
+  return (await fetchWire('/api/srd/wizard?languages=all', undefined, looseObject({ sources: arr(sourceWire) }), httpError)).sources;
 }
 
 export function loadWizardSources(): Promise<ContentSource[]> {
-  cachedSources ??= fetchWizardSources().catch((err: unknown) => {
+  cachedSources ??= fetchWire('/api/srd/rules', undefined, looseObject({ files: arr(str) }), httpError)
+    .then(({ files }) => readRulesSources(files))
+    .catch((err: unknown) => {
       cachedSources = null;
       throw err;
     });

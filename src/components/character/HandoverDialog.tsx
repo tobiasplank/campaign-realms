@@ -14,6 +14,7 @@ import Dialog from '../base/Dialog';
 import SelectField from '../base/SelectField';
 import Icon from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/characters';
 import type { Identity } from '../../lib/crypto/identity';
 import { keyTrust } from '../../lib/crypto/keyTrust';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';

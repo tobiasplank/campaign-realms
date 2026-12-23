@@ -14,6 +14,7 @@ import { PaperList, QuestBoard, QuestCloth, type BoardLabels, type PaperEntry } 
 import type { PaperLabels } from './QuestPaper';
 import type { ShowRule } from '../../lib/quests/board';
 import { formatMessage } from '../../lib/ui/format';
+import '../../styles/play.css';
 
 export interface HomeBoard {
   id: string;

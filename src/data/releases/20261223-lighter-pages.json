@@ -1,0 +1,31 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "app",
+  "title": {
+    "en": "Pages load less data on your phone",
+    "de": "Seiten laden am Handy weniger Daten"
+  },
+  "points": [
+    {
+      "en": "Every page now loads only what it shows. Editors and other windows, for example for a quest, load when you open them.",
+      "de": "Jede Seite lädt nur noch, was sie zeigt. Editoren und andere Fenster, etwa für eine Quest, laden erst, wenn du sie öffnest."
+    },
+    {
+      "en": "Your device keeps classes, spells, items and other rules data after the first visit. Before, many pages loaded them every time.",
+      "de": "Dein Gerät behält Klassen, Zauber, Gegenstände und andere Regeldaten nach dem ersten Laden. Bisher luden viele Seiten sie jedes Mal neu."
+    },
+    {
+      "en": "This saves mobile data when you play on your phone. The pages look and work as before.",
+      "de": "Das spart Datenvolumen, wenn du am Handy spielst. Aussehen und Bedienung der Seiten bleiben gleich."
+    }
+  ],
+  "image": {
+    "en": "/releases/20261223-lighter-pages/phones-en.webp",
+    "de": "/releases/20261223-lighter-pages/phones-de.webp"
+  },
+  "alt": {
+    "en": "Three pages on a phone: the premade characters, a character sheet and the steps for creating a character",
+    "de": "Drei Seiten am Handy: die vorgefertigten Charaktere, ein Charakterbogen und die Schritte beim Erstellen eines Charakters"
+  }
+}

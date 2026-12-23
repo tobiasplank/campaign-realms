@@ -7,11 +7,9 @@
 import { type Locale } from '../../../i18n';
 import { isCampaignDm } from '../../../lib/rbac';
 import Icon from '../../base/Icon.astro';
-import CockpitChat from '../cockpit/CockpitChat';
-import CockpitNotes from '../cockpit/CockpitNotes';
-import CockpitPlan from '../cockpit/CockpitPlan';
-import CockpitWhereabouts from '../cockpit/CockpitWhereabouts';
+import { CockpitChat, CockpitNotes, CockpitPlan, CockpitWhereabouts } from '../cockpit/CockpitParts';
 import type { CampaignRole } from '../../../types/database.types';
+import '../../../styles/campaign.css';
 const { t } = Astro.locals;
 
 interface Props {

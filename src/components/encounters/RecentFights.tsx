@@ -13,6 +13,8 @@ import { formatMessage } from '../../lib/ui/format';
 import FightCard, { FightSides } from './FightCard';
 import { pastTitle, useFightManager, type FightManagerInput } from './useFightManager';
 import type { FightHistory } from './useFightReports';
+import '../../styles/fight.css';
+import '../../i18n/parts/encounters';
 
 const SHOWN = 4;
 

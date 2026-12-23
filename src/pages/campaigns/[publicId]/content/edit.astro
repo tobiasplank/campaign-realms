@@ -7,7 +7,8 @@
 import CampaignAreaLayout from '../../../../layouts/CampaignAreaLayout.astro';
 import ContentWizard from '../../../../components/content/wizard/ContentWizard';
 import { contentAreaPath, contentPage } from '../../../../lib/campaignContent/pages';
-import { loadSrdIndex, loadSrdLanguageNames } from '../../../../lib/srd/load';
+import { loadSrdLanguageNames } from '../../../../lib/srd/load';
+import { pageRulesFiles } from '../../../../lib/srd/rulesFilesServer';
 const { t } = Astro.locals;
 
 const page = await contentPage(Astro);
@@ -15,9 +16,9 @@ if (page instanceof Response) return page;
 const { campaign, locale, publicId } = page;
 // The stored row decides the kind: monsters for commoner stat blocks, classes and feats for references
 // Items and languages for the gear and languages of stat blocks (phase F7)
-const [index, srdLanguages] = await Promise.all([loadSrdIndex(page.supabase, locale), loadSrdLanguageNames(page.supabase, locale)]);
+const [rulesFiles, srdLanguages] = await Promise.all([pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, ['names']), loadSrdLanguageNames(page.supabase, locale)]);
 // Spells for the spells magic items cast
-const srd = index.filter((entry) => entry.kind === 'monster' || entry.kind === 'class' || entry.kind === 'feat' || entry.kind === 'item' || entry.kind === 'spell');
+const srdKinds = ['monster', 'class', 'feat', 'item', 'spell'];
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('contentManager.pageTitle')}`} current="content" width="wide">
@@ -28,7 +29,8 @@ const srd = index.filter((entry) => entry.kind === 'monster' || entry.kind === '
     campaignId={campaign.id}
     kind={null}
     mode={{ type: 'edit' }}
-    srd={srd}
+    rulesFiles={rulesFiles}
+    srdKinds={srdKinds}
     srdLanguages={srdLanguages}
     cancelHref={contentAreaPath(publicId)}
   />

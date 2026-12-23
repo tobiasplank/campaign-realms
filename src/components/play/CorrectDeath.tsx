@@ -14,6 +14,8 @@ import Dialog from '../base/Dialog';
 import Icon from '../base/Icon';
 import NumberStepper from '../base/NumberStepper';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
+import '../../i18n/parts/characters';
 import { correctDeath, deadOfExhaustion, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';

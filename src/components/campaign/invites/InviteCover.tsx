@@ -8,6 +8,8 @@ import Artwork from '../../base/Artwork';
 import Icon from '../../base/Icon';
 import type { BannerPreset } from '../../../lib/art';
 import { cropStyle, type ImageCrop } from '../../../lib/images/crop';
+import '../../../styles/play.css';
+import '../../../styles/campaign.css';
 
 export interface InviteCoverData {
   /** Proxied cover URL, null without a cover */

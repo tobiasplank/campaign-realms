@@ -6,6 +6,7 @@ import { cropFrameStyle } from '../../../lib/images/crop';
 import Icon from '../../base/Icon';
 import { AVAILABLE_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
 import type { CampaignWizardFormData, CampaignWizardText, WizardMode } from './types';
+import '../../../styles/play.css';
 
 interface CampaignPreviewCardProps {
   data: CampaignWizardFormData;

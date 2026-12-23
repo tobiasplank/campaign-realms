@@ -4,6 +4,7 @@
  * carries through the distribution wizard; the assigned member reads both.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { withRules } from '../../base/withRules';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Icon from '../../base/Icon';
@@ -24,6 +25,9 @@ import { createRulesContent, type RulesContent } from '../../../lib/rules/srd521
 import { deriveCharacterSheet } from '../../../lib/rules/srd521/derive';
 import type { CharacterPlayState } from '../../../lib/play/state';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/identity';
+import '../../../i18n/parts/items';
+import '../../../i18n/parts/npcs';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
@@ -79,7 +83,7 @@ interface Loaded {
   labelOf: (item: HeldItem | ItemChange) => string;
 }
 
-export default function NpcPage(props: NpcPageProps) {
+function NpcPage(props: NpcPageProps) {
   const dictionary = getTranslations(props.lang);
   return (
     <IdentityGate userId={props.userId} labels={dictionary.identity}>
@@ -465,3 +469,5 @@ function NpcSheetTab({
     </div>
   );
 }
+
+export default withRules(NpcPage);

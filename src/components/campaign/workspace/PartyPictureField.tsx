@@ -5,15 +5,18 @@
  * no file behind.
  */
 import { useEffect, useRef, useState } from 'react';
+import { later } from '../../base/Later';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
-import ImageCropEditor from '../../base/ImageCropEditor';
 import { useWikiImage } from '../../codex/WikiGallery';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { PartyPicture } from '../../../lib/campaignContent/payload';
 import { isImageFile } from '../../../lib/images/compressor';
 import type { ImageCrop } from '../../../lib/images/crop';
 import { uploadWikiImage } from '../../../lib/wiki/images';
+
+// Loaded when they are shown (fix plan S8)
+const ImageCropEditor = later(() => import('../../base/ImageCropEditor'), { spinner: true });
 
 /** What the form holds: the stored picture, a chosen file, or none */
 export interface PictureDraft {
