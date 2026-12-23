@@ -10,6 +10,7 @@ import Artwork from '../base/Artwork';
 import { artFor } from '../../lib/art';
 import Button from '../base/Button';
 import Dialog from '../base/Dialog';
+import FullPicture from './FullPicture';
 import { getTranslations, type Locale } from '../../i18n';
 import { fetchWire } from '../../lib/api/client';
 import { looseObject } from '../../lib/api/wire';
@@ -128,13 +129,17 @@ export default function WhatsNew({ lang, autoOpen, pending }: Props) {
     >
       {slide ? (
         <div className="space-y-4">
-          {((slide.art && artFor(slide.art)) || slide.image) && (
-            // The dialog carries the frame
-            <div className="realm-whats-new__media" data-fit={contain ? 'contain' : undefined}>
-              {/* Drawings of empty states run out through their brush edge and keep their own colours */}
-              {slide.art && <Artwork id={slide.art} tint={!contain} brush={contain} eager sizes="(min-width: 48rem) 44rem, 100vw" />}
-              {slide.image && <img src={slide.image} alt={slide.alt ?? ''} loading="eager" decoding="async" />}
-            </div>
+          {slide.image ? (
+            <FullPicture slide={slide} labels={getTranslations(lang).versions.view} />
+          ) : (
+            slide.art &&
+            artFor(slide.art) && (
+              // The dialog carries the frame
+              <div className="realm-whats-new__media" data-fit={contain ? 'contain' : undefined}>
+                {/* Drawings of empty states run out through their brush edge and keep their own colours */}
+                <Artwork id={slide.art} tint={!contain} brush={contain} eager sizes="(min-width: 48rem) 44rem, 100vw" />
+              </div>
+            )
           )}
           <div aria-live="polite" className="space-y-2">
             <h3 className="font-serif text-xl font-bold text-heading">{slide.title}</h3>

@@ -75,6 +75,7 @@ button.realm-qp:focus-visible { outline: 2px solid var(--color-focus, var(--colo
   font-family: var(--font-sans); font-size: 0.65em; font-weight: 700; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
 }
 .realm-qp__badge--draft { background: #4b4b4b; }
+.realm-qp-list__badge { background: #c0262e; color: #fff; }
 .realm-qp__for {
   position: absolute; right: -0.5em; bottom: -0.7em; z-index: 4;
   padding: 0.1em 0.5em; border-radius: 999px; background: var(--color-accent); color: var(--color-canvas, #111);
@@ -99,6 +100,8 @@ button.realm-qp:focus-visible { outline: 2px solid var(--color-focus, var(--colo
 .realm-qp--wanted .realm-qp__foot { justify-content: center; }
 .realm-qp--wanted .realm-qp__foot b { font-size: 1.3em; }
 .realm-qp__silhouette { width: 100%; height: 100%; display: block; background: radial-gradient(circle at 50% 38%, #cdb98d, #a88d5c); }
+.realm-qp__silhouette-ground { fill: #a99a78; }
+.realm-qp__silhouette-figure { fill: #6b4a2a; }
 .realm-qp--letter { --paper: #f0e6cf; --qp-w: 14em; }
 .realm-qp--letter .realm-qp__title { font-family: 'Homemade Apple', cursive; font-size: 0.95em; text-align: left; margin: 0.1em 0 0.5em; line-height: 1.4; }
 .realm-qp--letter .realm-qp__body { font-style: italic; }

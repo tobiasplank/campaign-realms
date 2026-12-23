@@ -23,6 +23,7 @@ import { parseRepairAnswerBody, parseRepairOfferBody } from '../../items/repairO
 import { parseCockpitNotes, parseJournalPrivate } from '../../journal/entry';
 import { parseNpcStatBlockPlay, parseNpcStatBlockSheet } from '../../npcs/statBlock';
 import { openPlayRequest, sealPlayRequest, type PlayRequestBody } from '../../play/requests';
+import { parseNoteContent } from '../../releases/notes';
 import { parseDmProposal, parsePlayerAnswers } from '../../rules/srd521/proposals';
 import { isObject, isText } from '../../validate';
 import { FORMAT_KINDS, FORMATS, type FormatId } from '../formats';
@@ -86,6 +87,7 @@ const PARSERS: Record<Exclude<FormatId, CampaignContentKind | `character_${Chara
   // The vault row stores the envelope as text
   key_vault: (value) => parseVaultEnvelope(JSON.stringify(value)),
   vault_keys: parseHybridPrivateKeys,
+  release_note: (value) => parseNoteContent(value),
 };
 
 function wrapped(event: unknown): unknown {

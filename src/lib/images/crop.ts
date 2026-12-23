@@ -17,9 +17,12 @@ export interface ImageCrop {
   height: number;
 }
 
-/** Uses of an image and their aspect ratios (width / height) */
-/** `portrait`: the upright character portrait in the middle of the paper doll */
-export const IMAGE_USE_ASPECTS = { banner: 8, card: 16 / 9, avatar: 1, portrait: 3 / 4 } as const;
+/**
+ * Uses of an image and their aspect ratios (width / height). `portrait`: the
+ * upright character portrait in the middle of the paper doll; `note`: the
+ * screenshot of a release note, cut before the upload
+ */
+export const IMAGE_USE_ASPECTS = { banner: 8, card: 16 / 9, avatar: 1, portrait: 3 / 4, note: 16 / 10 } as const;
 export type ImageUse = keyof typeof IMAGE_USE_ASPECTS;
 
 /** Uses of the campaign image (`campaigns.thumbnail_crops`) */

@@ -1,17 +1,14 @@
 /**
- * Load and supplies of the inventory tab (phase F2, compact since plan
- * 20261220 4.2): the carried weight against the carrying capacity as a
- * labelled bar across the card, and at its right food and water of the day
- * against what the character needs (SRD "Malnutrition", "Dehydration") as a
- * small loaf and water skin that fill from the bottom. "Eat" and "Drink"
- * open the consumables; the day ends with the Long Rest (`longRestEndingDay`),
- * which applies the SRD consequences. Food and water are sliders: a click or drag sets
- * the value at that height, arrow keys move it in steps (5 % of the need;
- * food, a pint of water). On hover they split into 5 % sections with a
- * handle that is dragged from the bottom up.
+ * Load and supplies of the inventory tab (phase F2; three equal bars since
+ * plan 20261221_plan_next_stage/04, FB-4): the carried weight against the
+ * carrying capacity, then food and water of the day against what the character
+ * needs (SRD "Malnutrition", "Dehydration") with a mark at half, below which
+ * the SRD consequences apply. The day ends with the Long Rest
+ * (`longRestEndingDay`). Food and water are sliders: a click or drag sets the
+ * value, arrow keys move it in steps (5 % of the need). Eating and drinking
+ * something carried goes through the portrait of the paper doll.
  */
 import { useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
-import Button from '../../base/Button';
 import Icon, { type IconName } from '../../base/Icon';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
@@ -29,17 +26,14 @@ interface NeedsBarsProps {
   lang: string;
   onSetFood?: (pounds: number) => void;
   onSetWater?: (gallons: number) => void;
-  /** Opens the consumables to eat or drink something */
-  onUse?: () => void;
 }
 
-export default function NeedsBars({ food, foodNeed, water, waterNeed, weight, capacity, fasting, dictionary, lang, onSetFood, onSetWater, onUse }: NeedsBarsProps) {
+export default function NeedsBars({ food, foodNeed, water, waterNeed, weight, capacity, fasting, dictionary, lang, onSetFood, onSetWater }: NeedsBarsProps) {
   const t = dictionary.characters.needs;
   const over = weight > capacity;
   const load = capacity > 0 ? Math.min(100, (weight / capacity) * 100) : 0;
   return (
     <div className="realm-needs">
-      <div className="realm-needs__row">
       {/* Carried weight against the carrying capacity, as a labelled bar */}
       <div className="realm-carry" data-over={over || undefined}>
         <p className="realm-carry__head">
@@ -64,65 +58,41 @@ export default function NeedsBars({ food, foodNeed, water, waterNeed, weight, ca
           <span>{formatMeasure(capacity, 'pound', lang)}</span>
         </div>
       </div>
-      <div className="realm-needs__vessels">
-        <NeedBar
-          shape="loaf"
-          label={t.food}
-          caption={t.foodToday}
-          hint={t.setHint}
-          icon="utensils"
-          value={food}
-          max={foodNeed}
-          text={(eaten) => formatMessage(t.foodText, { eaten: formatMeasure(eaten, 'pound', lang), need: formatMeasure(foodNeed, 'pound', lang) })}
-          state={(eaten) => needState(eaten, foodNeed)}
-          onSet={onSetFood}
-          shown={null}
-        />
-        <NeedBar
-          shape="skin"
-          label={t.water}
-          caption={t.waterToday}
-          hint={t.setHint}
-          icon="droplet"
-          value={water}
-          max={waterNeed}
-          text={(drunk) => formatMessage(t.waterText, { drunk: formatMeasure(drunk, 'gallon', lang), need: formatMeasure(waterNeed, 'gallon', lang) })}
-          state={(drunk) => needState(drunk, waterNeed)}
-          onSet={onSetWater}
-          shown={null}
-        />
-      </div>
-      {onUse && (
-        <div className="realm-needs__actions">
-          <Button size="sm" variant="secondary" icon="utensils" onClick={onUse}>
-            {t.eat}
-          </Button>
-          <Button size="sm" variant="secondary" icon="droplet" onClick={onUse}>
-            {t.drink}
-          </Button>
-        </div>
-      )}
-      </div>
+      <FillSlider
+        label={t.foodToday}
+        icon="utensils"
+        half
+        hint={t.setHint}
+        value={food}
+        max={foodNeed}
+        text={(eaten) => formatMessage(t.ofNeed, { amount: formatUnits(eaten, 'pound', lang), need: formatMeasure(foodNeed, 'pound', lang) })}
+        onSet={onSetFood}
+      />
+      <FillSlider
+        label={t.waterToday}
+        icon="droplet"
+        tone="water"
+        half
+        hint={t.setHint}
+        value={water}
+        max={waterNeed}
+        text={(drunk) => formatMessage(t.ofNeed, { amount: formatUnits(drunk, 'gallon', lang), need: formatMeasure(waterNeed, 'gallon', lang) })}
+        onSet={onSetWater}
+      />
       {fasting > 0 && <p className="text-2xs text-warning">{formatMessage(t.fasting, { days: fasting })}</p>}
-      {onUse && <p className="text-2xs text-fg-muted">{t.dayHint}</p>}
+      {onSetFood && <p className="text-2xs text-fg-muted">{t.dayHint}</p>}
     </div>
   );
 }
-
-type NeedState = 'empty' | 'low' | 'ok' | 'over';
-
-/** Nothing yet, below half the need (SRD consequences) or enough */
-const needState = (value: number, need: number): NeedState => (value <= 0 ? 'empty' : value < need / 2 ? 'low' : 'ok');
 
 /** Sections a settable bar splits into on hover: 5 % each */
 const SECTIONS = 20;
 
 /**
- * Slider behavior shared by the food and water bars and the fill sliders in
- * the item details: pointer drag or click in 5 % steps (saved when the
+ * Slider behavior of a settable fill level: pointer drag or click in 5 % steps (saved when the
  * pointer is let go), arrow keys, Page keys, Home and End.
  */
-function useFillSlider(value: number, max: number, orientation: 'vertical' | 'horizontal', onSet?: (value: number) => void) {
+function useFillSlider(value: number, max: number, onSet?: (value: number) => void) {
   const [draft, setDraft] = useState<number | null>(null);
   const shownValue = draft ?? value;
   const percent = max > 0 ? Math.min(100, (shownValue / max) * 100) : 0;
@@ -130,8 +100,7 @@ function useFillSlider(value: number, max: number, orientation: 'vertical' | 'ho
   const snap = (next: number) => Math.max(0, Math.min(max, Math.round(next / step) * step));
   const fromPointer = (event: PointerEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
-    const share = orientation === 'vertical' ? (rect.bottom - event.clientY) / rect.height : (event.clientX - rect.left) / rect.width;
-    return snap(share * max);
+    return snap(((event.clientX - rect.left) / rect.width) * max);
   };
   const commit = (next: number) => {
     setDraft(null);
@@ -141,7 +110,7 @@ function useFillSlider(value: number, max: number, orientation: 'vertical' | 'ho
     ? {
         role: 'slider' as const,
         tabIndex: 0,
-        'aria-orientation': orientation,
+        'aria-orientation': 'horizontal' as const,
         onPointerDown: (event: PointerEvent<HTMLDivElement>) => {
           event.currentTarget.setPointerCapture(event.pointerId);
           setDraft(fromPointer(event));
@@ -166,17 +135,35 @@ function useFillSlider(value: number, max: number, orientation: 'vertical' | 'ho
   return { shownValue, percent, dragging: draft !== null, sliderProps };
 }
 
+interface FillSliderProps {
+  label: string;
+  value: number;
+  max: number;
+  text: (value: number) => string;
+  onSet?: (value: number) => void;
+  icon?: IconName;
+  /** Water stays blue at every level; everything else fades from full to empty */
+  tone?: 'water';
+  /** A mark at half */
+  half?: boolean;
+  /** How to set it, on hover */
+  hint?: string;
+}
+
 /**
- * A horizontal fill level for the item details (water in a vessel, fuel in a
- * lamp, load in a pack). With `onSet` it works like the food and water bars:
- * on hover it splits into 5 % sections with a handle to drag.
+ * A horizontal fill level: food and water of the day, and in the item details
+ * water in a vessel, fuel in a lamp, load in a pack. With `onSet` it splits
+ * into 5 % sections on hover, with a handle to drag.
  */
-export function FillSlider({ label, value, max, text, onSet }: { label: string; value: number; max: number; text: (value: number) => string; onSet?: (value: number) => void }) {
-  const { shownValue, percent, dragging, sliderProps } = useFillSlider(value, max, 'horizontal', onSet);
+export function FillSlider({ label, value, max, text, onSet, icon, tone, half = false, hint }: FillSliderProps) {
+  const { shownValue, percent, dragging, sliderProps } = useFillSlider(value, max, onSet);
   return (
-    <div className="space-y-2">
+    <div className="realm-fill space-y-1" data-tone={tone}>
       <div className="flex items-baseline justify-between gap-2 text-xs">
-        <span className="font-medium text-fg">{label}</span>
+        <span className="flex items-center gap-2 font-medium text-fg">
+          {icon && <Icon name={icon} className="realm-fill__icon" />}
+          {label}
+        </span>
         <span className="text-fg-muted tabular-nums">{text(shownValue)}</span>
       </div>
       <div
@@ -184,6 +171,7 @@ export function FillSlider({ label, value, max, text, onSet }: { label: string; 
         data-settable={onSet ? true : undefined}
         data-dragging={dragging || undefined}
         style={{ '--need-level': percent } as CSSProperties}
+        title={onSet && hint}
         aria-label={label}
         aria-valuemin={0}
         aria-valuemax={max}
@@ -193,72 +181,11 @@ export function FillSlider({ label, value, max, text, onSet }: { label: string; 
       >
         <span className="realm-fill-slider__track">
           <span className="realm-fill-slider__fill" style={{ width: `${percent}%` }} />
+          {half && <span className="realm-fill-slider__half" aria-hidden="true" />}
           {onSet && <span className="realm-fill-slider__sections" aria-hidden="true" />}
         </span>
         {onSet && <span className="realm-fill-slider__thumb" style={{ left: `${percent}%` }} aria-hidden="true" />}
       </div>
-    </div>
-  );
-}
-
-/**
- * One bar. With `onSet` it is a vertical slider: on hover it shows its
- * sections and a handle; dragging the handle (or clicking) moves it from the
- * bottom up in 5 % steps, arrow keys too. The value is saved when the
- * pointer is let go.
- */
-function NeedBar({
-  label,
-  hint,
-  icon,
-  value,
-  max,
-  text,
-  state,
-  onSet,
-  shown,
-  shape,
-  caption,
-}: {
-  /** Drawn as a loaf of bread or a water skin that fills from the bottom */
-  shape?: 'loaf' | 'skin';
-  /** Line under the value ("Food today") */
-  caption?: string;
-  label: string;
-  hint: string;
-  icon: IconName;
-  value: number;
-  max: number;
-  text: (value: number) => string;
-  /** State for a value, so colors follow the handle while dragging */
-  state: (value: number) => NeedState;
-  onSet?: (value: number) => void;
-  /** Text under the bar instead of the percentage */
-  shown: string | null;
-}) {
-  const { shownValue, percent, dragging, sliderProps: slider } = useFillSlider(value, max, 'vertical', onSet);
-  return (
-    <div className={shape ? `realm-need realm-need--vessel realm-need--${shape}` : 'realm-need'} data-state={state(shownValue)} data-graded={onSet ? true : undefined} style={onSet ? ({ '--need-level': percent } as CSSProperties) : undefined} data-dragging={dragging || undefined} title={onSet ? `${text(shownValue)} · ${hint}` : text(shownValue)}>
-      <div
-        className="realm-need__rail"
-        data-settable={onSet ? true : undefined}
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={max}
-        aria-valuenow={Math.round(shownValue * 100) / 100}
-        aria-valuetext={text(shownValue)}
-        {...slider}
-      >
-        <span className="realm-need__track">
-          <span className="realm-need__fill" style={{ height: `${percent}%` }} />
-          {onSet && <span className="realm-need__sections" aria-hidden="true" />}
-          {onSet && <span className="realm-need__half" aria-hidden="true" />}
-        </span>
-        {onSet && <span className="realm-need__thumb" style={{ bottom: `${percent}%` }} aria-hidden="true" />}
-      </div>
-      {!shape && <Icon name={icon} className="realm-need__icon" />}
-      <span className="realm-need__value">{shown ?? `${Math.round(percent)} %`}</span>
-      {caption && <span className="realm-need__caption">{caption}</span>}
     </div>
   );
 }

@@ -1,0 +1,9 @@
+{
+  "parts": {
+    "encryption": "patch",
+    "accounts": "patch",
+    "realtime": "patch",
+    "planning": "patch"
+  },
+  "summary": "Say when a device has too little memory to open the vault, and end the sessions and live connections of a suspended account at once"
+}

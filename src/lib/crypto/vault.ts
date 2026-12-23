@@ -12,7 +12,7 @@ import {
   serializePrivateKeys,
   serializePublicKeys,
 } from './hybridKem';
-import { deriveVaultKeyArgon2id } from './kdf';
+import { deriveLegacyVaultKey, deriveVaultKeyArgon2id, KdfUnavailableError } from './kdf';
 import { generateSigningKeypair, serializeSigningPrivateKeys, serializeSigningPublicKeys, signingPublicKeysFromPrivate } from './signing';
 import { cryptoMemoryStore } from './memoryStore';
 import { deriveVaultKeyFromMnemonic, generateRecoveryMnemonic } from './recoverySeed';
@@ -95,7 +95,35 @@ export async function openVaultRecord(vaultKey: Uint8Array | CryptoKey, encrypte
 }
 
 /**
- * Unlocks the Identity Vault using the user's login password
+ * Opens the password vault. `legacy` marks a vault from a device where
+ * Argon2id failed before 2026-12-23 (stored with a PBKDF2 key): the caller
+ * writes it again. Without Argon2id a vault that isn't legacy can't be opened
+ * and the error says so, instead of calling the password wrong.
+ */
+export async function openPasswordVault(
+  password: string,
+  vaultRecord: { encryptedPrivateKey: string; kdfSalt: string; iterations?: number }
+): Promise<{ privateKeys: HybridPrivateKeys; legacy: boolean }> {
+  const salt = base64ToBytes(vaultRecord.kdfSalt);
+  let failure: unknown;
+  try {
+    const vaultKey = await deriveVaultKeyArgon2id(password, salt, vaultRecord.iterations ?? 3);
+    return { privateKeys: await openVaultRecord(vaultKey, vaultRecord.encryptedPrivateKey), legacy: false };
+  } catch (err) {
+    failure = err;
+  }
+  try {
+    return { privateKeys: await openVaultRecord(await deriveLegacyVaultKey(password, salt), vaultRecord.encryptedPrivateKey), legacy: true };
+  } catch {
+    throw failure;
+  }
+}
+
+/** Whether an error says that this device can't derive vault keys */
+export const isKdfUnavailable = (err: unknown): boolean => err instanceof KdfUnavailableError;
+
+/**
+ * Unlocks the Identity Vault using the vault password
  */
 export async function unlockVaultWithPassword(
   userId: string,
@@ -106,15 +134,10 @@ export async function unlockVaultWithPassword(
     iterations?: number;
   },
   publicKeys: HybridPublicKeys
-): Promise<HybridPrivateKeys> {
-  const salt = base64ToBytes(vaultRecord.kdfSalt);
-  const iterations = vaultRecord.iterations ?? 3;
-  const vaultKey = await deriveVaultKeyArgon2id(password, salt, iterations);
-
-  const privateKeys = await openVaultRecord(vaultKey, vaultRecord.encryptedPrivateKey);
-
-  cryptoMemoryStore.setIdentity(userId, privateKeys, publicKeys);
-  return privateKeys;
+): Promise<{ privateKeys: HybridPrivateKeys; legacy: boolean }> {
+  const opened = await openPasswordVault(password, vaultRecord);
+  cryptoMemoryStore.setIdentity(userId, opened.privateKeys, publicKeys);
+  return opened;
 }
 
 /**

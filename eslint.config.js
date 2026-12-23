@@ -14,6 +14,9 @@ import astro from 'eslint-plugin-astro';
 
 /** Palette utilities and arbitrary pixel sizes inside class strings (THEME-2, TYPE-1) */
 const PALETTE = String.raw`\b(text|bg|border|from|to|via|ring|fill|stroke)-(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b`;
+/** Raw colors: `bg-[#...]` in class strings, and the values of fill, stroke and the like (THEME-2) */
+const ARBITRARY_COLOR = String.raw`-\[(#[0-9a-fA-F]{3,8}|(rgb|hsl|oklch)a?\()`;
+const RAW_COLOR = String.raw`^(#[0-9a-fA-F]{3,8}$|(rgb|hsl|oklch)a?\()`;
 const ARBITRARY_TEXT_SIZE = String.raw`\btext-\[\d+(px|rem)\]`;
 
 const projectRules = {
@@ -21,6 +24,9 @@ const projectRules = {
     'error',
     { selector: `Literal[value=/${PALETTE}/]`, message: 'Use the semantic theme utilities (THEME-2).' },
     { selector: `TemplateElement[value.raw=/${PALETTE}/]`, message: 'Use the semantic theme utilities (THEME-2).' },
+    { selector: `Literal[value=/${ARBITRARY_COLOR}/]`, message: 'Colors live in the stylesheets as custom properties (THEME-2).' },
+    { selector: `TemplateElement[value.raw=/${ARBITRARY_COLOR}/]`, message: 'Colors live in the stylesheets as custom properties (THEME-2).' },
+    { selector: `JSXAttribute[name.name=/^(fill|stroke|color|stopColor|stop-color|floodColor)$/] Literal[value=/${RAW_COLOR}/]`, message: 'Colors live in the stylesheets as custom properties (THEME-2).' },
     { selector: `Literal[value=/${ARBITRARY_TEXT_SIZE}/]`, message: 'Use the type scale (TYPE-1).' },
     { selector: `TemplateElement[value.raw=/${ARBITRARY_TEXT_SIZE}/]`, message: 'Use the type scale (TYPE-1).' },
     { selector: 'Literal[value=/\\p{Extended_Pictographic}/u]', message: 'No emojis; use <Icon> (ICON-1).' },

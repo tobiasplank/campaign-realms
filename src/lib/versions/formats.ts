@@ -12,6 +12,9 @@
  * all of them with today's parsers. A new content kind, character section or
  * event type without an entry fails `pnpm check` as well.
  *
+ * `release_note` is the one format here that is stored in plaintext: admins
+ * write it, and a note its parser refuses would vanish for members.
+ *
  * Only types are imported, like in parts.ts.
  */
 import type { CampaignContentKind } from '../../types/database.types';
@@ -46,6 +49,7 @@ import type { QuestObjective, QuestPayload, QuestReward, QuestSecretPayload, Que
 import type { CharacterCardSection, CharacterSheetSection, CharacterStorySection, PortraitRef } from '../rules/srd521/parse';
 import type { BuildChange, DmProposal, PlayerAnswers, ProposalItem } from '../rules/srd521/proposals';
 import type { CharacterBuild } from '../rules/srd521/types';
+import type { NoteContent } from '../releases/notes';
 import type { ShopOrder } from '../shops/order';
 import type { RepairRecord, ShopEvent, ShopPayload, ShopSecretPayload, StockLine, TradeLine } from '../shops/shop';
 import type { CommonerData, ContentDataByKind, ItemUse } from '../srd/schema';
@@ -156,6 +160,7 @@ interface OptionalFields {
   catalog_index: OptionalKeys<CatalogIndex> | 'hashScheme';
   key_vault: Exclude<OptionalKeys<AesEncryptedPayload>, 'tag'>;
   vault_keys: OptionalKeys<HybridPrivateKeys>;
+  release_note: OptionalKeys<NoteContent>;
 }
 
 type OtherFormat = Exclude<keyof OptionalFields, CampaignContentKind | `character_${CharacterSectionName}`>;
@@ -266,6 +271,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   catalog_index: { ...v1('content', 'src/lib/catalog/model.ts', '0.4.0-alpha'), optional: { hashScheme: true }, ignoresUnknown: true },
   key_vault: { part: 'encryption', file: 'src/lib/crypto/vaultWire.ts', writes: null, reads: [], changed: { version: '0.0.1-alpha' }, optional: {} },
   vault_keys: { part: 'encryption', file: 'src/lib/crypto/vaultWire.ts', writes: null, reads: [], changed: { version: '0.1.0-alpha' }, optional: { ed25519PrivateKey: true, mldsaSecretKey: true } },
+  release_note: { part: 'accounts', file: 'src/lib/releases/notes.ts', writes: null, reads: [], changed: { entry: '20261223-large-release-notes' }, optional: { details: true, art: true, image: true, alt: true } },
 };
 
 type Kinds<T extends string> = Record<T, true>;

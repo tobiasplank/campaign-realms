@@ -1,0 +1,72 @@
+[
+  {
+    "name": "with a painting",
+    "value": {
+      "version": "0.38.0-alpha",
+      "audience": "all",
+      "highlight": true,
+      "area": "encounters",
+      "title": {
+        "en": "Pause a fight",
+        "de": "Einen Kampf pausieren"
+      },
+      "points": [
+        {
+          "en": "Dungeon Masters pause a running fight and continue it later.",
+          "de": "DMs pausieren einen laufenden Kampf und setzen ihn später fort."
+        }
+      ],
+      "art": "banner-forest"
+    }
+  },
+  {
+    "name": "with a screenshot",
+    "value": {
+      "version": null,
+      "audience": "all",
+      "highlight": true,
+      "area": "encounters",
+      "title": {
+        "en": "Pause a fight",
+        "de": "Einen Kampf pausieren"
+      },
+      "points": [
+        {
+          "en": "Dungeon Masters pause a running fight and continue it later.",
+          "de": "DMs pausieren einen laufenden Kampf und setzen ihn später fort."
+        }
+      ],
+      "image": {
+        "en": "/releases/20261222-pause-fights/paused-en.webp"
+      },
+      "alt": {
+        "en": "The list of paused fights",
+        "de": "Die Liste der pausierten Kämpfe"
+      }
+    }
+  },
+  {
+    "name": "with an explanation",
+    "value": {
+      "version": "0.38.0-alpha",
+      "audience": "all",
+      "highlight": true,
+      "area": "encounters",
+      "title": {
+        "en": "Pause a fight",
+        "de": "Einen Kampf pausieren"
+      },
+      "points": [
+        {
+          "en": "Dungeon Masters pause a running fight and continue it later.",
+          "de": "DMs pausieren einen laufenden Kampf und setzen ihn später fort."
+        }
+      ],
+      "details": {
+        "en": "Paused fights stand on the Encounters page.\n\nThe same turn continues afterwards.",
+        "de": "Pausierte Kämpfe stehen auf der Seite „Encounters“.\n\nDanach geht derselbe Zug weiter."
+      },
+      "art": "banner-forest"
+    }
+  }
+]

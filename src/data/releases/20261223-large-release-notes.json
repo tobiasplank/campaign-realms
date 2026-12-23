@@ -1,0 +1,35 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "app",
+  "title": {
+    "en": "Read release notes in a large view",
+    "de": "Versionsnotizen in einer großen Ansicht lesen"
+  },
+  "points": [
+    {
+      "en": "Click a note on the Versions page to open it in a large view with its picture and an explanation.",
+      "de": "Klicke auf der Seite „Versionen“ auf eine Notiz, um sie groß mit Bild und Erklärung zu öffnen."
+    },
+    {
+      "en": "Use Back and Next or the arrow keys to go through the notes of all versions.",
+      "de": "Mit „Zurück“ und „Weiter“ oder den Pfeiltasten gehst du durch die Notizen aller Versionen."
+    },
+    {
+      "en": "Click the picture to see it in full size.",
+      "de": "Ein Klick auf das Bild zeigt es in voller Größe."
+    }
+  ],
+  "details": {
+    "en": "You open the Versions page from your profile menu at the top right. It lists every version of CampaignRealms with its notes, the newest first.\n\nEach note names what changed and where you find it. New notes also have an explanation like this one below their short points. Close the large view with Escape, and you are back at the note you opened.",
+    "de": "Die Seite „Versionen“ öffnest du über dein Profilmenü oben rechts. Sie zeigt alle Versionen von CampaignRealms mit ihren Notizen, die neueste zuerst.\n\nJede Notiz nennt, was sich geändert hat und wo du es findest. Neue Notizen haben unter den kurzen Punkten auch eine Erklärung wie diese hier. Mit Escape schließt du die große Ansicht und bist wieder bei der Notiz, die du geöffnet hast."
+  },
+  "image": {
+    "en": "/releases/20261223-large-release-notes/view-en.webp",
+    "de": "/releases/20261223-large-release-notes/view-de.webp"
+  },
+  "alt": {
+    "en": "Large view of a release note with its picture on the left and points and explanation on the right",
+    "de": "Große Ansicht einer Versionsnotiz mit dem Bild links und Punkten und Erklärung rechts"
+  }
+}

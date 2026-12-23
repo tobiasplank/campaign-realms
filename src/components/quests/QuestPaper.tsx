@@ -39,10 +39,6 @@ export interface PaperLabels {
   sealedText: string;
 }
 
-export function Seal({ fill, mark }: { fill: string; mark: string }) {
-  return <WaxSeal fill={fill} mark={mark} />;
-}
-
 /** A stable number from an id: rotations, torn edges and offsets */
 export function paperHash(id: string): number {
   let hash = 0;
@@ -97,8 +93,8 @@ function WantedPortrait({ image }: { image: QuestImage | null | undefined }) {
         <img src={url} alt="" />
       ) : (
         <svg viewBox="0 0 80 90" preserveAspectRatio="xMidYMid slice" className="realm-qp__silhouette" aria-hidden="true">
-          <rect width="80" height="90" fill="#a99a78" />
-          <path d="M40 16c11 0 17 8 17 18 0 8-3 13-7 17l2 4c14 4 24 12 26 35H2c2-23 12-31 26-35l2-4c-4-4-7-9-7-17 0-10 6-18 17-18z" fill="#6b4a2a" />
+          <rect className="realm-qp__silhouette-ground" width="80" height="90" />
+          <path d="M40 16c11 0 17 8 17 18 0 8-3 13-7 17l2 4c14 4 24 12 26 35H2c2-23 12-31 26-35l2-4c-4-4-7-9-7-17 0-10 6-18 17-18z" className="realm-qp__silhouette-figure" />
         </svg>
       )}
     </div>
@@ -136,7 +132,7 @@ function Sheet({ content, labels }: { content: PaperContent; labels: PaperLabels
             <i />
             <i />
             <span className="realm-qp__seal">
-              <Seal fill="#8f1c24" mark="#c84049" />
+              <WaxSeal />
             </span>
           </div>
         ) : (
@@ -144,7 +140,7 @@ function Sheet({ content, labels }: { content: PaperContent; labels: PaperLabels
             <b className="realm-paper__pocket" />
             <b className="realm-paper__flap--down" />
             <span className="realm-qp__seal">
-              <Seal fill="#1f3f7a" mark="#5d86cf" />
+              <WaxSeal blue />
             </span>
           </div>
         )}
@@ -177,7 +173,7 @@ function Sheet({ content, labels }: { content: PaperContent; labels: PaperLabels
           {content.sign && <div className="realm-qp__sign">– {content.sign}</div>}
           {!ending && (
             <span className="realm-qp__seal">
-              <Seal fill="#1f3f7a" mark="#5d86cf" />
+              <WaxSeal blue />
             </span>
           )}
         </>
@@ -197,7 +193,7 @@ function Sheet({ content, labels }: { content: PaperContent; labels: PaperLabels
           {!ending && <Foot content={content} />}
           {paper === 'charter' && !ending && (
             <span className="realm-qp__seal">
-              <Seal fill="#8f1c24" mark="#c84049" />
+              <WaxSeal />
             </span>
           )}
         </>

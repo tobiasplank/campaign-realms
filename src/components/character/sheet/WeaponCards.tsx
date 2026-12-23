@@ -196,7 +196,7 @@ function WeaponCard({
   return (
     <li className={`realm-weapon-card realm-cover${attack.unusable ? ' realm-unusable' : ''}`} data-held={hands !== 'none' || unarmed || undefined}>
       <div className="flex items-start gap-3">
-        <ConditionRing level={level} icon={unarmed ? 'slot-gloves' : ranged ? 'crosshair' : 'slot-weapon'} label={stage ?? undefined} />
+        <ConditionRing level={level} icon={unarmed ? 'slot-gloves' : ranged ? 'crosshair' : 'slot-weapon'} label={stage ? formatMessage(dictionary.itemConditions.stageHouseRule, { stage }) : undefined} />
         <div className="min-w-0 flex-1">
           {/* The whole card opens the details; hands and rolls stay usable (.realm-cover__keep) */}
           <button type="button" className="realm-cover__open text-sm text-fg" aria-haspopup="dialog" aria-label={formatMessage(dictionary.characters.info.details, { name })} onClick={onDetails}>
@@ -270,7 +270,7 @@ function WeaponDetails({ attack, sheet, content, labels, dictionary }: { attack:
     ...(attack.versatile ? [[w.versatile, localDice(attack.versatile, rolls)] as [string, string]] : []),
     ...(weapon ? [[w.category, dictionary.contentWizard.item.weaponCategories[weapon.category]] as [string, string]] : []),
     ...(weapon ? [[w.range, weapon.distance ? formatMessage(w.rangeValue, { normal: formatMeasure(weapon.distance[0], 'foot'), long: formatMeasure(weapon.distance[1], 'foot') }) : w.melee] as [string, string]] : []),
-    ...(stage ? [[dictionary.itemConditions.condition, stage] as [string, string]] : []),
+    ...(stage ? [[dictionary.itemConditions.conditionHouseRule, stage] as [string, string]] : []),
     ...(attack.damagePercent < 100 ? [[w.damage, formatMessage(dictionary.itemConditions.damageAfter, { percent: attack.damagePercent })] as [string, string]] : []),
   ];
   return (

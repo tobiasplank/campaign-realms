@@ -3,9 +3,10 @@
  * the audit log.
  */
 import type { APIRoute } from 'astro';
-import { adminRequest } from '../../../../lib/auth/admin';
+import { adminRequest, BAN_FOREVER } from '../../../../lib/auth/admin';
 import { logAdminAction, getClientIp } from '../../../../lib/audit';
 import { errorCode } from '../../../../lib/api/errors';
+import { closeStreamsOf } from '../../../../lib/realtime/openStreams';
 import { hasOnly, isObject, isText, isUuid } from '../../../../lib/validate';
 import { readJsonOrNull } from '../../../../lib/http';
 
@@ -87,9 +88,11 @@ export const POST: APIRoute = async ({ request, locals }) => {
       );
     }
 
-    // Revoke sessions globally
-    const { error: signOutError } = await db.auth.admin.signOut(targetUserId, 'global');
-    if (signOutError) console.warn('[Admin Ban] Session sign-out failed:', errorCode(signOutError));
+    // The profile flag stops every request from here on; the sign-in service
+    // also stops renewing the account's sessions, and open live streams end now
+    const { error: authError } = await db.auth.admin.updateUserById(targetUserId, { ban_duration: BAN_FOREVER });
+    if (authError) console.error('[Admin Ban] Ending the sessions failed:', errorCode(authError));
+    closeStreamsOf(targetUserId);
 
     // Audit log
     await logAdminAction({

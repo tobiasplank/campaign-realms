@@ -1,0 +1,8 @@
+{
+  "parts": {
+    "inventory": "minor",
+    "character-sheet": "patch"
+  },
+  "summary": "Set food, water and load on three even bars, and see the equipment and the items side by side in cards of equal height",
+  "note": "20261223-calmer-inventory"
+}

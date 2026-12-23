@@ -1,0 +1,11 @@
+{
+  "parts": {
+    "character-sheet": "patch",
+    "inventory": "patch",
+    "encounters": "patch",
+    "quests": "patch",
+    "content": "none"
+  },
+  "summary": "Mark item conditions and the wish to flee as house rules where players meet them",
+  "reason": "In content only a comment changed"
+}

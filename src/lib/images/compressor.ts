@@ -3,6 +3,7 @@
  * Converts user uploads (PNG, JPEG, etc.) to modern WebP format
  * using Browser Canvas / OffscreenCanvas API before upload.
  */
+import type { ImageCrop } from './crop';
 
 export interface CompressionOptions {
   maxWidth?: number;
@@ -260,6 +261,18 @@ export async function compressSquareToWebP(file: File, size: number, quality = 0
   });
   const extension = blob.type === 'image/webp' ? '.webp' : '.jpg';
   return new File([blob], `avatar${extension}`, { type: blob.type, lastModified: Date.now() });
+}
+
+/** Cuts `crop` out of an image and scales it down to `maxWidth` (screenshots of release notes) */
+export async function compressCropToWebP(file: File, crop: ImageCrop, maxWidth: number, quality = 0.85): Promise<File> {
+  if (!isImageFile(file)) {
+    throw new Error('Provided file is not a supported image format.');
+  }
+  const { sourceImage, originalWidth, originalHeight } = await loadSourceImage(file);
+  const source = { x: crop.x * originalWidth, y: crop.y * originalHeight, width: crop.width * originalWidth, height: crop.height * originalHeight };
+  const { width, height } = calculateTargetDimensions(Math.round(source.width), Math.round(source.height), maxWidth, maxWidth);
+  const blob = await renderCanvasToBlob(sourceImage, width, height, 'image/webp', quality, source);
+  return new File([blob], `crop.${blob.type === 'image/webp' ? 'webp' : 'jpg'}`, { type: blob.type, lastModified: Date.now() });
 }
 
 /**

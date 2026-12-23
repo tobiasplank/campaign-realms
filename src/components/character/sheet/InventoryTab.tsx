@@ -476,9 +476,9 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   };
 
   return (
-    <section className="realm-inventory space-y-5">
-      {/* Coins and trades side by side on wide screens, stacked on narrow ones */}
-      <div className="grid items-start gap-5 lg:grid-cols-2">
+    <section className="realm-inventory space-y-6">
+      {/* Coins with trades and the load side by side and equally high on wide screens, stacked on narrow ones */}
+      <div className="grid gap-6 lg:grid-cols-2">
         {(hasCoins || ledger) && visible(searchId.coins) && (
           <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card space-y-4 lg:only:col-span-2">
             <div className="flex flex-wrap items-center gap-2">
@@ -522,7 +522,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
           </div>
         )}
         {equipment && (
-          <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card space-y-4 lg:only:col-span-2" data-drawing="2">
+          <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card realm-inventory-supplies space-y-4 lg:only:col-span-2" data-drawing="2">
             <h3 className="font-serif text-lg font-bold text-heading">{dictionary.characters.needs.heading}</h3>
             <NeedsBars
               food={equipment.sustenance?.food ?? 0}
@@ -534,7 +534,6 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
               fasting={equipment.sustenance?.fasting ?? 0}
               dictionary={dictionary}
               lang={lang}
-              onUse={() => setUsingOpen(true)}
               onSetFood={(food) => equipment.onLife({ sustenance: { ...(equipment.sustenance ?? EMPTY_SUSTENANCE), food } })}
               onSetWater={(water) => equipment.onLife({ sustenance: { ...(equipment.sustenance ?? EMPTY_SUSTENANCE), water } })}
             />
@@ -542,7 +541,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         )}
       </div>
 
-      {/* Equipment and items: beside each other where the tab is wide enough, so items can be dragged onto the slots without scrolling */}
+      {/* Equipment and items: beside each other where the tab is wide enough, so items can be dragged onto the slots without scrolling the page; the item list then scrolls inside its card, which is as high as the equipment */}
       <div className="realm-inventory-main">
       <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card realm-inventory-equipment space-y-4" data-drawing="3">
         <h3 className="font-serif text-lg font-bold text-heading">{t.equipment}</h3>
@@ -611,7 +610,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         {ledger && ledger.unreadable > 0 && <p className="text-2xs text-warning">{formatMessage(t.campaignInventoryUnreadable, { count: ledger.unreadable })}</p>}
       </div>
 
-      <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card space-y-4">
+      <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card realm-inventory-items space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-serif text-lg font-bold text-heading">{e.itemsHeading}</h3>
           {ledger?.dmChange && (

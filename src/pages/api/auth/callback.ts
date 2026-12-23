@@ -39,12 +39,15 @@ export const GET: APIRoute = async (context) => {
         if (!flags?.mfaEnabled) await noteSignIn(context, data.user);
         return redirect(afterLoginPath(next), 302);
       }
+      if (error?.code === 'user_banned') return fail('userBanned');
       console.error('[auth] Code exchange failed:', errorCode(error));
     } catch (err) {
       console.error('[auth] Code exchange failed:', errorCode(err));
     }
   }
 
+  // Suspended accounts are refused by the sign-in service itself
+  if (url.searchParams.get('error_code') === 'user_banned') return fail('userBanned');
   // Providers report a cancelled consent as ?error=access_denied
   return fail(url.searchParams.get('error') === 'access_denied' ? 'oauthCancelled' : 'oauthFailed');
 };

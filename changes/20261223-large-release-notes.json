@@ -1,0 +1,8 @@
+{
+  "parts": {
+    "accounts": "minor",
+    "design-system": "patch"
+  },
+  "summary": "Open release notes in a large view with an explanation, step through all versions with the arrow keys, and crop screenshots in the admin console",
+  "note": "20261223-large-release-notes"
+}

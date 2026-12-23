@@ -38,6 +38,8 @@ function errorFor(labels: IdentityLabels, err: unknown): string {
       return labels.noRecoveryVault;
     case 'seed-outdated':
       return labels.seedOutdated;
+    case 'device-unable':
+      return labels.deviceUnable;
     default:
       return labels.loadFailed;
   }

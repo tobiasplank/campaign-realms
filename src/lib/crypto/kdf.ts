@@ -2,7 +2,7 @@
  * Key Derivation Functions (KDF)
  * - HKDF-SHA256 (for Hybrid Post-Quantum combiner)
  * - Argon2id (for password-derived Vault keys)
- * - PBKDF2 (native fallback)
+ * - PBKDF2 (only to open old vaults, see deriveLegacyVaultKey)
  */
 
 import { argon2id } from 'hash-wasm';
@@ -56,8 +56,18 @@ export async function combineHybridSecrets(
   return await hkdfSha256(combinedIkm, salt, infoBytes, 32);
 }
 
+/** The device can't run Argon2id (too little memory, or WebAssembly blocked) */
+export class KdfUnavailableError extends Error {
+  constructor() {
+    super('Argon2id is not available');
+    this.name = 'KdfUnavailableError';
+  }
+}
+
 /**
- * Derives a 256-bit symmetric vault key from a user password using Argon2id
+ * Derives a 256-bit symmetric vault key from a user password using Argon2id.
+ * A failure is reported, never answered with a key of another method: such a
+ * vault would not open on other devices (audit 2a, A2-F-2).
  */
 export async function deriveVaultKeyArgon2id(
   password: string,
@@ -66,7 +76,7 @@ export async function deriveVaultKeyArgon2id(
   memorySizeKb: number = 65536 // 64 MB
 ): Promise<Uint8Array> {
   try {
-    const rawKey = await argon2id({
+    return await argon2id({
       password,
       salt,
       iterations,
@@ -75,39 +85,18 @@ export async function deriveVaultKeyArgon2id(
       parallelism: 1,
       outputType: 'binary',
     });
-    return rawKey;
   } catch {
-    // Graceful fallback to PBKDF2 if Argon2id WASM cannot allocate or fails in constrained env
-    return await deriveVaultKeyPbkdf2(password, salt, 100000);
+    throw new KdfUnavailableError();
   }
 }
 
 /**
- * Native SubtleCrypto PBKDF2 derivation fallback
+ * The key of vaults written before 2026-12-23 on devices where Argon2id
+ * failed. Only opens such a vault once more, so nobody is locked out; no
+ * vault is ever written with it.
  */
-export async function deriveVaultKeyPbkdf2(
-  password: string,
-  salt: Uint8Array,
-  iterations: number = 100000
-): Promise<Uint8Array> {
-  const keyMaterial = await crypto.subtle.importKey(
-    'raw',
-    toBufferSource(utf8ToBytes(password)),
-    { name: 'PBKDF2' },
-    false,
-    ['deriveBits']
-  );
-
-  const derivedBits = await crypto.subtle.deriveBits(
-    {
-      name: 'PBKDF2',
-      salt: toBufferSource(salt),
-      iterations,
-      hash: SHA256,
-    },
-    keyMaterial,
-    256
-  );
-
+export async function deriveLegacyVaultKey(password: string, salt: Uint8Array): Promise<Uint8Array> {
+  const keyMaterial = await crypto.subtle.importKey('raw', toBufferSource(utf8ToBytes(password)), { name: 'PBKDF2' }, false, ['deriveBits']);
+  const derivedBits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: toBufferSource(salt), iterations: 100000, hash: SHA256 }, keyMaterial, 256);
   return new Uint8Array(derivedBits);
 }

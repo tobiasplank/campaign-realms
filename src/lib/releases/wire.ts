@@ -11,6 +11,9 @@ export const WHATS_NEW_OPEN_EVENT = 'realm:whats-new';
 /** The dialog stored the waiting notes as seen; the menu drops its marker */
 export const WHATS_NEW_SEEN_EVENT = 'realm:whats-new-seen';
 
+/** Marks the button that opens a note in the large view, with the note's id */
+export const NOTE_OPEN_ATTRIBUTE = 'data-note-open';
+
 const artId = narrowed((value): ArtId | null => (isArtId(value) ? value : null));
 
 export const releaseDialogWire = looseObject({

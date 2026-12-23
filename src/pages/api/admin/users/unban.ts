@@ -4,6 +4,7 @@
 import type { APIRoute } from 'astro';
 import { adminRequest } from '../../../../lib/auth/admin';
 import { logAdminAction, getClientIp } from '../../../../lib/audit';
+import { errorCode } from '../../../../lib/api/errors';
 import { hasOnly, isObject, isUuid } from '../../../../lib/validate';
 import { readJsonOrNull } from '../../../../lib/http';
 
@@ -34,6 +35,16 @@ export const POST: APIRoute = async ({ request, locals }) => {
       return new Response(
         JSON.stringify({ success: false, error: 'userNotFound', message: locals.t('api.admin.userNotFound') }),
         { status: 404, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // First the sign-in service: an account must not look free and still be refused there
+    const { error: authError } = await db.auth.admin.updateUserById(targetUserId, { ban_duration: 'none' });
+    if (authError) {
+      console.error('[Admin Unban] Lifting the ban failed:', errorCode(authError));
+      return new Response(
+        JSON.stringify({ success: false, error: 'unbanFailed', message: locals.t('api.admin.saveFailed') }),
+        { status: 500, headers: { 'Content-Type': 'application/json' } }
       );
     }
 

@@ -13,6 +13,7 @@ import { restoreIdentitySession, saveIdentitySession } from './identitySession';
 import {
   createNewIdentityVault,
   ensureSigningKeys,
+  isKdfUnavailable,
   planSeedRecovery,
   reencryptPasswordVault,
   reencryptRecoveryVault,
@@ -40,7 +41,7 @@ export interface Identity {
 }
 
 export class IdentityError extends Error {
-  readonly code: 'request-failed' | 'wrong-password' | 'no-password-vault' | 'wrong-seed' | 'no-recovery-vault' | 'seed-outdated';
+  readonly code: 'request-failed' | 'wrong-password' | 'no-password-vault' | 'wrong-seed' | 'no-recovery-vault' | 'seed-outdated' | 'device-unable';
 
   constructor(code: IdentityError['code']) {
     super(`Identity: ${code}`);
@@ -94,13 +95,18 @@ export async function loadIdentityState(userId: string): Promise<IdentityState> 
   };
 }
 
+/** Names a device that can't derive vault keys; other errors pass */
+function rethrowUnable(err: unknown): never {
+  throw isKdfUnavailable(err) ? new IdentityError('device-unable') : err;
+}
+
 /**
  * Creates the identity with a password vault and a recovery seed vault.
  * Returns the identity and the 12-word recovery seed, which the user must
  * write down: it is shown once and never stored in plaintext.
  */
 export async function createIdentity(userId: string, password: string): Promise<{ identity: Identity; mnemonic: string }> {
-  const bundle = await createNewIdentityVault(password);
+  const bundle = await createNewIdentityVault(password).catch(rethrowUnable);
   const publicKeys = { ...bundle.publicKeys, keyVersion: 1 };
   await postVault({
     publicKeys,
@@ -115,7 +121,7 @@ export async function createIdentity(userId: string, password: string): Promise<
     ],
   });
   // The private keys are in the password vault; decrypting it once proves the upload is usable.
-  const privateKeys = await unlockVaultWithPassword(userId, password, bundle.passwordVault, publicKeys);
+  const { privateKeys } = await unlockVaultWithPassword(userId, password, bundle.passwordVault, publicKeys);
   await saveIdentitySession(userId, privateKeys, publicKeys);
   const identity = currentIdentity(userId);
   if (!identity) throw new IdentityError('request-failed');
@@ -129,8 +135,9 @@ export async function unlockIdentity(
 ): Promise<Identity> {
   if (!state.passwordVault) throw new IdentityError('no-password-vault');
   let privateKeys: HybridPrivateKeys;
+  let legacy: boolean;
   try {
-    privateKeys = await unlockVaultWithPassword(
+    ({ privateKeys, legacy } = await unlockVaultWithPassword(
       userId,
       password,
       {
@@ -139,9 +146,9 @@ export async function unlockIdentity(
         iterations: state.passwordVault.kdf_iterations ?? undefined,
       },
       state.publicKeys,
-    );
-  } catch {
-    throw new IdentityError('wrong-password');
+    ));
+  } catch (err) {
+    throw new IdentityError(isKdfUnavailable(err) ? 'device-unable' : 'wrong-password');
   }
 
   let publicKeys = state.publicKeys;
@@ -152,9 +159,18 @@ export async function unlockIdentity(
   if (upgrade) {
     privateKeys = upgrade.privateKeys;
     publicKeys = { ...publicKeys, ...upgrade.signingPublicKeys };
-    const passwordVault = await reencryptPasswordVault(password, privateKeys);
+    const passwordVault = await reencryptPasswordVault(password, privateKeys).catch(rethrowUnable);
     await postVault({ publicKeys, vaults: [{ vaultType: PASSWORD_VAULT, ...passwordVault }] });
     cryptoMemoryStore.setIdentity(userId, privateKeys, publicKeys);
+  } else if (legacy) {
+    // Written with the weak key of a device without Argon2id: stored again
+    // with the right one. Where that still fails, the vault stays as it is.
+    try {
+      const passwordVault = await reencryptPasswordVault(password, privateKeys);
+      await postVault({ publicKeys, vaults: [{ vaultType: PASSWORD_VAULT, ...passwordVault }] });
+    } catch (err) {
+      console.warn('[identity] Renewing the vault failed:', err instanceof Error ? err.name : 'unknown');
+    }
   }
 
   await saveIdentitySession(userId, privateKeys, publicKeys);
@@ -206,7 +222,7 @@ export async function recoverIdentityWithSeed(
     publicKeys = { ...publicKeys, ...plan.signingPublicKeys };
     vaults.push({ vaultType: RECOVERY_VAULT, ...(await reencryptRecoveryVault(words, privateKeys)) });
   }
-  vaults.push({ vaultType: PASSWORD_VAULT, ...(await reencryptPasswordVault(newPassword, privateKeys)) });
+  vaults.push({ vaultType: PASSWORD_VAULT, ...(await reencryptPasswordVault(newPassword, privateKeys).catch(rethrowUnable)) });
   await postVault({ publicKeys, vaults });
   cryptoMemoryStore.setIdentity(userId, privateKeys, publicKeys);
 
