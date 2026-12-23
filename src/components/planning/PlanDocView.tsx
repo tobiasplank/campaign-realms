@@ -6,6 +6,7 @@
  */
 import { Fragment, type ReactNode } from 'react';
 import Checkbox from '../base/Checkbox';
+import DocTable from '../base/DocTable';
 import { safeHref } from '../../lib/wiki/doc';
 import { planNodeText, sectionAnchor, type PlanDoc, type PlanMark, type PlanNode } from '../../lib/planning/doc';
 import type { Backlink } from '../../lib/planning/entry';
@@ -135,6 +136,8 @@ function renderBlock(node: PlanNode, index: number, props: PlanDocViewProps): Re
       return <blockquote key={index}>{blocks()}</blockquote>;
     case 'horizontalRule':
       return <hr key={index} />;
+    case 'table':
+      return <DocTable key={index} node={node} renderBlock={(child, childIndex) => renderBlock(child, childIndex, props)} />;
     default:
       return null;
   }

@@ -5,7 +5,8 @@
  *                         sent) with the keys the browser needs to verify
  * PUT    DM roles write the DM part (create or next revision) and the status
  * POST   the owner answers the current revision
- * DELETE ?character=<id>  DM roles close the takeover
+ * DELETE ?character=<id>  DM roles close the takeover; with &revision=<n> they
+ *                         take back that revision while it waits for its answer
  *
  * Contents are end-to-end encrypted; the server checks sizes only.
  */
@@ -184,8 +185,11 @@ export const DELETE: APIRoute = async (context) => {
   const campaignId = context.params.id ?? '';
   const characterId = context.url.searchParams.get('character') ?? '';
   if (!UUID.test(campaignId) || !UUID.test(characterId)) return errorResponse('notFound', 404, locale);
-  const { error, count } = await supabase.from('character_proposals').delete({ count: 'exact' }).eq('character_id', characterId).eq('campaign_id', campaignId);
+  const revision = context.url.searchParams.get('revision');
+  if (revision !== null && !/^[1-9]\d{0,8}$/.test(revision)) return errorResponse('invalidRequest', 400, locale);
+  const closing = supabase.from('character_proposals').delete({ count: 'exact' }).eq('character_id', characterId).eq('campaign_id', campaignId);
+  const { error, count } = await (revision === null ? closing : closing.eq('revision', Number(revision)).eq('status', 'sent'));
   if (error) return characterWriteError(error, locale);
-  if (count === 0) return errorResponse('notFound', 404, locale);
+  if (count === 0) return revision === null ? errorResponse('notFound', 404, locale) : errorResponse('revisionConflict', 409, locale);
   return json({ success: true });
 };

@@ -20,11 +20,13 @@ import StarterKit from '@tiptap/starter-kit';
 import Button from '../base/Button';
 import Icon, { type IconName } from '../base/Icon';
 import SearchField from '../base/SearchField';
+import TableTools, { insertTable, type TableLabels } from '../base/TableTools';
 import TextField from '../base/TextField';
 import Toggle from '../base/Toggle';
 import type { TranslationDictionary } from '../../i18n/en';
 import { cleanVeilHint, parseWikiDoc, safeHref, VEIL_HINT_MAX, veilVariant, type WikiDoc, type WikiVeil } from '../../lib/wiki/doc';
 import type { WikiItem } from '../../lib/wiki/graph';
+import { tableExtensions } from '../../lib/wiki/tableEditing';
 import AudiencePicker, { type AudienceOptions } from './AudiencePicker';
 
 type Labels = TranslationDictionary['codex']['toolbar'];
@@ -45,6 +47,7 @@ export interface WikiTextEditorProps {
   /** Entries a wiki link may point to */
   entries: readonly WikiItem[];
   labels: Labels;
+  tableLabels: TableLabels;
   clearLabel: string;
   placeholder: string;
   /** Present for editors who may mark secret passages */
@@ -175,7 +178,7 @@ const VeilBlock = Node.create<VeilOptions>({
 
 const HEADINGS = [1, 2, 3, 4, 5, 6] as const;
 
-function Toolbar({ editor, labels, onWikiLink, onLink, onSecret }: { editor: Editor; labels: Labels; onWikiLink: () => void; onLink: () => void; onSecret?: () => void }) {
+function Toolbar({ editor, labels, tableLabels, onWikiLink, onLink, onSecret }: { editor: Editor; labels: Labels; tableLabels: TableLabels; onWikiLink: () => void; onLink: () => void; onSecret?: () => void }) {
   const state = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
@@ -187,6 +190,7 @@ function Toolbar({ editor, labels, onWikiLink, onLink, onSecret }: { editor: Edi
       bulletList: current.isActive('bulletList'),
       orderedList: current.isActive('orderedList'),
       blockquote: current.isActive('blockquote'),
+      table: current.isActive('table'),
       link: current.isActive('link') || current.isActive('wikiLink'),
       secret: current.isActive('secret'),
     }),
@@ -232,6 +236,7 @@ function Toolbar({ editor, labels, onWikiLink, onLink, onSecret }: { editor: Edi
       {button('list', labels.bulletList, state.bulletList, () => editor.chain().focus().toggleBulletList().run())}
       {button('list-ordered', labels.orderedList, state.orderedList, () => editor.chain().focus().toggleOrderedList().run())}
       {button('quote', labels.quote, state.blockquote, () => editor.chain().focus().toggleBlockquote().run())}
+      {!state.table && button('table', tableLabels.insert, false, () => insertTable(editor))}
       <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
       {button('book-open', labels.wikiLink, false, onWikiLink)}
       {button('link', labels.link, false, onLink)}
@@ -246,7 +251,7 @@ function Toolbar({ editor, labels, onWikiLink, onLink, onSecret }: { editor: Edi
   );
 }
 
-export default function WikiTextEditor({ initial, onChange, entries, labels, clearLabel, placeholder, secrets, veilLabel }: WikiTextEditorProps) {
+export default function WikiTextEditor({ initial, onChange, entries, labels, tableLabels, clearLabel, placeholder, secrets, veilLabel }: WikiTextEditorProps) {
   const entriesRef = useRef(entries);
   entriesRef.current = entries;
   const changeRef = useRef(onChange);
@@ -264,6 +269,7 @@ export default function WikiTextEditor({ initial, onChange, entries, labels, cle
         codeBlock: false,
         link: { openOnClick: false, autolink: true, protocols: ['http', 'https', 'mailto'], isAllowedUri: (url) => safeHref(url) !== null },
       }),
+      ...tableExtensions(),
       WikiLink.configure({
         resolve: (name) => {
           const wanted = name.toLowerCase();
@@ -289,12 +295,13 @@ export default function WikiTextEditor({ initial, onChange, entries, labels, cle
   return (
     <div className="space-y-2">
       <div className="rounded-lg border border-line bg-surface-sunken">
-        <div className="border-b border-line-subtle px-2 py-1.5">
-          <Toolbar editor={editor} labels={labels} onWikiLink={() => setPicker('wiki')} onLink={() => setPicker('link')} onSecret={onSecret} />
+        <div className="space-y-1.5 border-b border-line-subtle px-2 py-1.5">
+          <Toolbar editor={editor} labels={labels} tableLabels={tableLabels} onWikiLink={() => setPicker('wiki')} onLink={() => setPicker('link')} onSecret={onSecret} />
+          <TableTools editor={editor} labels={tableLabels} />
         </div>
         <BubbleMenu editor={editor} shouldShow={({ editor: current, from, to }) => from !== to && current.isFocused}>
           <div className="rounded-lg border border-line bg-surface px-2 py-1 shadow-lg">
-            <Toolbar editor={editor} labels={labels} onWikiLink={() => setPicker('wiki')} onLink={() => setPicker('link')} onSecret={onSecret} />
+            <Toolbar editor={editor} labels={labels} tableLabels={tableLabels} onWikiLink={() => setPicker('wiki')} onLink={() => setPicker('link')} onSecret={onSecret} />
           </div>
         </BubbleMenu>
         <EditorContent editor={editor} className="realm-wiki-editor realm-wiki-text" />

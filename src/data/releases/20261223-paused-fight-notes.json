@@ -1,0 +1,35 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "encounters",
+  "title": {
+    "en": "Leave a note on a paused fight",
+    "de": "Eine Notiz an einem pausierten Kampf hinterlassen"
+  },
+  "points": [
+    {
+      "en": "Dungeon Masters change the title of a paused fight on the Encounters page and write a note.",
+      "de": "DMs ändern auf der Seite „Encounters“ den Titel eines pausierten Kampfes und schreiben eine Notiz dazu."
+    },
+    {
+      "en": "You find both in the menu with the three dots on the fight's card, under Edit.",
+      "de": "Beides findest du im Menü mit den drei Punkten auf der Karte des Kampfes unter „Bearbeiten“."
+    },
+    {
+      "en": "All members read the note, for example what happened last and how the fight goes on.",
+      "de": "Alle Mitglieder lesen die Notiz, zum Beispiel, was zuletzt geschah und wie es weitergeht."
+    },
+    {
+      "en": "When the fight ends, its title and note stay in the fight history.",
+      "de": "Endet der Kampf, bleiben Titel und Notiz im Kampfverlauf stehen."
+    }
+  ],
+  "image": {
+    "en": "/releases/20261223-paused-fight-notes/note-en.webp",
+    "de": "/releases/20261223-paused-fight-notes/note-de.webp"
+  },
+  "alt": {
+    "en": "Card of a paused fight with its title, the characters and a note about what comes next",
+    "de": "Karte eines pausierten Kampfes mit Titel, Charakteren und einer Notiz, wie es weitergeht"
+  }
+}

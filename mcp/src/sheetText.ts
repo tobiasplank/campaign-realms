@@ -127,16 +127,18 @@ function spellLines(view: SheetView, play: CharacterPlayState | null): string[] 
 }
 
 function inventoryLines(view: SheetView): string[] {
-  const { labels, sheet, play } = view;
+  const { labels, sheet, play, content } = view;
+  // Lines keep the version from when they were written; the values shown are those of the current one
+  const item = (ref: string) => named(labels.entry('item', ref), content.current(ref));
   const holdings = view.holdings ?? null;
-  const worn = Object.entries(play?.equipped ?? {}).flatMap(([slot, item]) => (item ? [`${slot}: ${named(labels.entry('item', item.ref), item.ref)}`] : []));
+  const worn = Object.entries(play?.equipped ?? {}).flatMap(([slot, held]) => (held ? [`${slot}: ${item(held.ref)}`] : []));
   const items = holdings
-    ? holdings.items.map((item) => ('ref' in item ? `- ${item.quantity}x ${named(labels.entry('item', item.ref), item.ref)}` : `- ${item.quantity}x ${item.name} (free text)`) + (item.condition ? `, condition ${item.condition}` : ''))
-    : sheet.equipment.items.map((item) => `- ${item.quantity}x ${named(labels.entry('item', item.item), item.item)}`);
+    ? holdings.items.map((line) => ('ref' in line ? `- ${line.quantity}x ${item(line.ref)}` : `- ${line.quantity}x ${line.name} (free text)`) + (line.condition ? `, condition ${line.condition}` : ''))
+    : sheet.equipment.items.map((line) => `- ${line.quantity}x ${item(line.item)}`);
   const coins = holdings
     ? list(Object.entries(holdings.coins).map(([key, count]) => `${count} ${key.startsWith('srd:') ? key.slice(4) : key}`)) || 'none'
     : `${labels.gp(sheet.equipment.coins)} from the starting equipment`;
-  return ['', '## Equipment', ...(items.length ? items : ['- none']), `Coins: ${coins}`, ...(worn.length ? [`Worn or held: ${list(worn)}`] : []), ...(play?.attuned?.length ? [`Attuned: ${list(play.attuned.map((ref) => named(labels.entry('item', ref), ref)))}`] : [])];
+  return ['', '## Equipment', ...(items.length ? items : ['- none']), `Coins: ${coins}`, ...(worn.length ? [`Worn or held: ${list(worn)}`] : []), ...(play?.attuned?.length ? [`Attuned: ${list(play.attuned.map(item))}`] : [])];
 }
 
 /** Weapons beyond the named categories; magic weapons count through their base */
@@ -148,11 +150,13 @@ const singleWeapons = (sheet: CharacterSheet, content: RulesContent): string[] =
 
 /** The sheet as Markdown for the model (pure, tested) */
 export function sheetText(view: SheetView): string {
-  const { sheet, labels, build, content } = view;
+  const { sheet, labels, content } = view;
   const mod = labels.modifier;
   const limits = playLimits(sheet, content);
   const play = view.play ? normalizePlayState(view.play, limits) : null;
-  const resolved = resolveBuild(build, content);
+  const resolved = resolveBuild(view.build, content);
+  // The build may name an older version of campaign content than the one whose values count (FB-17)
+  const { build } = resolved;
   const lines: string[] = [`# ${view.name}`];
   if (view.missing?.length) lines.push(...view.missing.map((gap) => `Warning: ${GAPS[gap]}`));
   lines.push(list([`Level ${sheet.level}`, view.classLabel, view.speciesLabel, build.background ? labels.entry('background', build.background) : 'no background', build.alignment ?? '']));

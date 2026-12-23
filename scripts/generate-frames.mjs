@@ -1,9 +1,11 @@
 // @ts-check
 /**
  * Generates src/styles/frames.generated.css: the ornaments of the frame sets
- * (plan 20261219, phase 5) for large areas and the initial, and the small
- * frames of cards and lists with their pictures in src/styles/frames/
- * (plan 20261221_plan_next_stage/02_interface_polish.md, phase 2.1).
+ * (plan 20261219, phase 5) for the initial, list rules and the classic large
+ * frame, the small frames of cards and lists (plan
+ * 20261221_plan_next_stage/02_interface_polish.md, phase 2.1) and the large
+ * frames grown from them (04_audit_speed_and_structure.md, FB-7), both with
+ * their pictures in src/styles/frames/.
  *
  * Every ornament is an SVG used as a CSS mask, so its color comes from the
  * theme tokens and a frame set switches without new markup:
@@ -11,9 +13,10 @@
  *   - `::after` the second layer (leaves and crystals in the accent color,
  *     the discs under the runic circles in the surface color).
  * Modules only set the level (`realm-frame realm-frame--hero|standard|list`,
- * `realm-initial`). Heroes and initials take the set from `data-frame` on
- * <html>, cards and lists the drawing from `data-small-frame`; neighbouring
- * cards name another version of it with `data-drawing="2"` or `"3"`.
+ * `realm-initial`). Initials take the set from `data-frame` on <html>, heroes
+ * the drawing from `data-large-frame` (`classic`: the set's own frame), cards
+ * and lists from `data-small-frame`; neighbouring cards name another version
+ * of it with `data-drawing="2"` or `"3"`.
  * The vines are drawn from fixed seeds, so they look the same on every build.
  *
  * Usage: pnpm frames
@@ -22,6 +25,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PAD, smallFrames } from './frames/drawings.mjs';
+import { LARGE_PAD, largeFrames } from './frames/large.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -192,6 +196,7 @@ const GOLD = 'var(--color-gold)';
  * @property {string} radius Corner radius of the surface
  * @property {string} background Background of the surface
  * @property {string} [shadow] Box shadow of the surface
+ * @property {string} [foot] Extra room below the content, clear of ornaments that grow inwards
  * @property {number} [media] Inset of a picture at the top of the surface (`realm-frame__media`), clear of shaped corners
  */
 
@@ -398,6 +403,7 @@ function levelCss(selectors, l) {
   const pseudo = (/** @type {string} */ name) => selectors.map((s) => `${s}${name}`).join(',\n');
   return `${selector} {
   --realm-frame-inset: ${l.media ?? 8}px;
+  --realm-frame-foot: ${l.foot ?? '0px'};
   border: ${l.border};
   border-radius: ${l.radius};
   background: ${l.background};
@@ -418,10 +424,20 @@ ${pseudo('::after')} {
 }
 
 /**
- * Previews of a set inside the page (`data-frame-preview`, appearance
- * settings): stronger than the active set's selectors, so they win.
+ * Large areas with the frame of the active set, and with a drawing or none.
+ * Previews inside the page (`data-large-preview`, appearance settings) show
+ * the smaller ornaments and are stronger than the page's own choice.
  */
-const PREVIEW = ':root:root:root [data-frame-preview]';
+const HERO = '.realm-frame--hero';
+/** @param {string} set */
+const CLASSIC = (set) => `:root[data-large-frame="classic"][data-frame="${set}"] ${HERO}`;
+/** @param {string} set */
+const CLASSIC_PREVIEW = (set) => `:root:root:root[data-frame="${set}"] [data-large-preview="classic"] ${HERO}`;
+/** @param {string} id */
+const LARGE = (id) => `:root[data-large-frame="${id}"] ${HERO}`;
+/** @param {string} id */
+const LARGE_PREVIEW = (id) => `:root:root:root [data-large-preview="${id}"] ${HERO}`;
+const PLAIN = [LARGE('plain'), LARGE_PREVIEW('plain'), CLASSIC('schlicht'), CLASSIC_PREVIEW('schlicht')];
 
 const LIST_RULES = {
   ranken: 'linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-gold) 35%, transparent), transparent) top / 100% 1px no-repeat',
@@ -444,8 +460,6 @@ const SMALL = ':root .realm-frame:is(.realm-frame--standard, .realm-frame--list)
  * (`data-small-preview`, appearance settings) sets them for itself.
  */
 function smallCss() {
-  rmSync(PICTURES, { recursive: true, force: true });
-  mkdirSync(PICTURES, { recursive: true });
   let out = '';
   for (const { id, versions } of smallFrames()) {
     out += `:root[data-small-frame="${id}"],\n[data-small-preview="${id}"] {\n`;
@@ -464,21 +478,53 @@ function smallCss() {
   return out;
 }
 
+/** The large drawings: smaller ones on phones and in previews */
+function largeCss() {
+  let out = '';
+  for (const { id, wide, phone } of largeFrames()) {
+    const level = (/** @type {typeof wide} */ layers, /** @type {string} */ size) => {
+      const masks = (/** @type {'gold' | 'accent'} */ name) =>
+        layers[name].map(({ corner, w, h, offset, svg }) => {
+          const file = `large-${id}-${size}-${name}-${corner}.svg`;
+          writeFileSync(resolve(PICTURES, file), svg);
+          const position = POSITION[/** @type {keyof typeof POSITION} */ (corner)].replace(/(\w+) (\w+)/, `$1 ${offset}px $2 ${offset}px`);
+          return layer(`url("./frames/${file}")`, position, `${w}px ${h}px`);
+        });
+      return {
+        out: LARGE_PAD,
+        gold: masks('gold'),
+        second: masks('accent'),
+        secondColor: 'var(--color-accent)',
+        border: '1px solid color-mix(in srgb, var(--color-gold) 34%, var(--color-line))',
+        radius: '0.75rem',
+        background: SURFACE,
+        shadow: VIGNETTE,
+        foot: '0.6rem',
+      };
+    };
+    out += `/* ${id} */\n${levelCss([LARGE(id), LARGE_PREVIEW(id)], level(phone, 'phone'))}`;
+    out += `@media (min-width: 640px) {\n${levelCss([LARGE(id)], level(wide, 'wide')).replace(/^/gm, '  ').replace(/^ +$/gm, '')}}\n\n`;
+  }
+  return out;
+}
+
+rmSync(PICTURES, { recursive: true, force: true });
+mkdirSync(PICTURES, { recursive: true });
+
 let css = `/* AUTO-GENERATED by scripts/generate-frames.mjs. Do not edit by hand; run "pnpm frames". */
-/* Large areas (realm-frame--hero) and the initial (realm-initial) per frame
-   set (data-frame on <html>); small screens use smaller ornaments. "schlicht"
-   keeps the plain island. Cards and lists (realm-frame--standard/list) carry a
-   drawing of their own (data-small-frame), "plain" none. */
+/* The initial (realm-initial) and list rules per frame set (data-frame on
+   <html>). Large areas (realm-frame--hero) carry a drawing (data-large-frame),
+   "classic" the frame of the set, "plain" none; small screens use smaller
+   ornaments. Cards and lists (realm-frame--standard/list) carry a drawing of
+   their own (data-small-frame), "plain" none. */
 
 .realm-frame {
   position: relative;
   isolation: isolate;
 }
 
-:root:not([data-frame="schlicht"]) .realm-frame--hero::before,
-:root:not([data-frame="schlicht"]) .realm-frame--hero::after,
-${PREVIEW}:not([data-frame-preview="schlicht"]) .realm-frame--hero::before,
-${PREVIEW}:not([data-frame-preview="schlicht"]) .realm-frame--hero::after,
+${HERO}::before,
+${HERO}::after,
 ${SMALL}::before,
 ${SMALL}::after {
   content: "";
@@ -503,22 +549,21 @@ ${SMALL}::after {
   overflow: hidden;
 }
 
-/* The plain set: an opaque island with a quiet border */
-:root[data-frame="schlicht"] .realm-frame--hero,
-${PREVIEW}[data-frame-preview="schlicht"] .realm-frame--hero {
+/* Plain: an opaque island with a quiet border */
+${PLAIN.join(',\n')} {
   --realm-frame-inset: 0px;
+  --realm-frame-foot: 0px;
   border: 1px solid var(--color-line);
   border-radius: 0.75rem;
   background: ${SURFACE};
   box-shadow: none;
 }
 
-:root[data-frame="schlicht"] .realm-frame__media {
+${PLAIN.map((selector) => `${selector} .realm-frame__media`).join(',\n')} {
   border-radius: 0.75rem 0.75rem 0 0;
 }
 
-${PREVIEW}[data-frame-preview="schlicht"] .realm-frame--hero::before,
-${PREVIEW}[data-frame-preview="schlicht"] .realm-frame--hero::after {
+${PLAIN.flatMap((selector) => [`${selector}::before`, `${selector}::after`]).join(',\n')} {
   content: none;
 }
 
@@ -526,11 +571,12 @@ ${PREVIEW}[data-frame-preview="schlicht"] .realm-frame--hero::after {
 
 for (const [set, levels] of Object.entries(SETS)) {
   css += `/* ---- ${set} ---- */\n`;
-  // Previews of a set (settings) show the smaller ornaments, whatever the active set is
-  css += levelCss([`:root[data-frame="${set}"] .realm-frame--hero`, `${PREVIEW}[data-frame-preview="${set}"] .realm-frame--hero`], levels.phone);
-  css += `@media (min-width: 640px) {\n${levelCss([`:root[data-frame="${set}"] .realm-frame--hero`], levels.hero).replace(/^/gm, '  ').replace(/^ +$/gm, '')}}\n`;
+  css += levelCss([CLASSIC(set), CLASSIC_PREVIEW(set)], levels.phone);
+  css += `@media (min-width: 640px) {\n${levelCss([CLASSIC(set)], levels.hero).replace(/^/gm, '  ').replace(/^ +$/gm, '')}}\n`;
   css += `:root[data-frame="${set}"] .realm-list-rule > * + * {\n  background: ${LIST_RULES[/** @type {keyof typeof LIST_RULES} */ (set)]};\n}\n\n`;
 }
+
+css += `/* ---- Large frames: the small drawings grown ---- */\n${largeCss()}`;
 
 css += `/* ---- Small frames: a quiet line, the drawing on one large and one small corner ---- */
 :root,

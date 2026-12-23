@@ -61,7 +61,7 @@ export function FightSides({ party, opponents, unknown, portraits, dictionary }:
       {party.length > 0 && (
         <span className="realm-fight-card__faces" title={party.map((item) => item.name).join(', ')}>
           {party.slice(0, FACES).map((item) => (
-            <CombatantAvatar key={item.pid} combatant={{ ...item, image: null }} portraits={portraits} size="sm" />
+            <CombatantAvatar key={item.pid} combatant={{ ...item, image: null }} portraits={portraits} size="sm" sheetOf={item.name} />
           ))}
           <span className="sr-only">{formatMessage(t.party, { names: party.map((item) => item.name).join(', ') })}</span>
         </span>

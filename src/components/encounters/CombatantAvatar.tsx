@@ -8,6 +8,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import EntityAvatar, { type EntityAvatarSize } from '../base/EntityAvatar';
+import SheetLink from '../character/SheetLink';
 import { usePortraitUrl } from '../character/usePortraitUrl';
 import { srdImageUrl } from '../../lib/assets';
 import { campOf } from '../../lib/encounters/prepared';
@@ -20,9 +21,11 @@ interface CombatantAvatarProps {
   portraits: ReadonlyMap<string, CharacterPicture>;
   size?: EntityAvatarSize;
   className?: string;
+  /** Name of a character whose sheet a click opens (FB-12); never inside another button or link */
+  sheetOf?: string;
 }
 
-export default function CombatantAvatar({ combatant, portraits, size = 'sm', className = '' }: CombatantAvatarProps) {
+export default function CombatantAvatar({ combatant, portraits, size = 'sm', className = '', sheetOf }: CombatantAvatarProps) {
   const { image } = combatant;
   const unveiling = useUnveiling(combatant.hidden === true);
   const picture = combatant.characterId ? (portraits.get(combatant.characterId) ?? null) : null;
@@ -34,10 +37,17 @@ export default function CombatantAvatar({ combatant, portraits, size = 'sm', cla
   const typeArt = !picture && image && 'art' in image ? monsterArt(image.art.replace(/^monster-/, '')) : null;
   if (typeArt) src = artThumbUrl(typeArt);
   const crop = portrait ? portrait.crop : image && 'srd' in image ? image.crop : null;
-  return (
+  const avatar = (
     <span className={`realm-combatant-avatar ${className}`} data-camp={campOf(combatant.side)} data-defeated={combatant.health === 'defeated' ? 'true' : undefined} data-unveiling={unveiling ? 'true' : undefined}>
       <EntityAvatar src={src} crop={crop} size={size} shape="square" fallback={combatant.kind === 'pc' ? 'emblem-character' : combatant.kind === 'npc' || combatant.hidden ? 'emblem-silhouette' : 'paw-print'} />
     </span>
+  );
+  return sheetOf === undefined ? (
+    avatar
+  ) : (
+    <SheetLink characterId={combatant.characterId} name={sheetOf} picture>
+      {avatar}
+    </SheetLink>
   );
 }
 

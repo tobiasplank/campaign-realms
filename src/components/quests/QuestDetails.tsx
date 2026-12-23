@@ -7,6 +7,9 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ActionMenuItem } from '../base/ActionMenu';
+import SheetLink from '../character/SheetLink';
+import CombatantAvatar from '../encounters/CombatantAvatar';
+import type { CharacterPicture } from '../encounters/useCharacterPortraits';
 import Icon, { type IconName } from '../base/Icon';
 import SelectField from '../base/SelectField';
 import Tag from '../base/Tag';
@@ -86,6 +89,7 @@ interface DetailsProps {
   codexHref: string | null;
   partyNames: ReadonlyMap<string, string>;
   characterNames: ReadonlyMap<string, string>;
+  portraits: ReadonlyMap<string, CharacterPicture>;
   busy: boolean;
   canDistribute: boolean;
   onEdit: () => void;
@@ -117,6 +121,11 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       {children}
     </div>
   );
+}
+
+/** A character's picture; a click opens its sheet (FB-12) */
+function CharacterFace({ characterId, name, portraits }: { characterId: string; name: string; portraits: ReadonlyMap<string, CharacterPicture> }) {
+  return <CombatantAvatar combatant={{ kind: 'pc', side: 'players', image: null, characterId, health: 'unhurt' }} portraits={portraits} size="sm" sheetOf={name} />;
 }
 
 function Picture({ image }: { image: QuestImage }) {
@@ -317,15 +326,24 @@ export default function QuestDetails(props: DetailsProps) {
             <Section title={t.contractors}>
               <ul className="space-y-1 text-sm text-fg">
                 {payload.contractors.parties.map((id) => (
-                  <li key={id} className="flex items-center gap-2">
+                  <li key={id} className="flex flex-wrap items-center gap-2">
                     <Icon name="users" className="text-fg-muted" />
                     {nameOfParty(id)}
+                    <span className="flex flex-wrap gap-1">
+                      {props.memberships
+                        .filter((member) => member.partyId === id && member.status === 'active' && props.characterNames.has(member.characterId))
+                        .map((member) => (
+                          <CharacterFace key={member.characterId} characterId={member.characterId} name={nameOfCharacter(member.characterId)} portraits={props.portraits} />
+                        ))}
+                    </span>
                   </li>
                 ))}
                 {payload.contractors.characters.map((id) => (
                   <li key={id} className="flex items-center gap-2">
-                    <Icon name="user" className="text-fg-muted" />
-                    {nameOfCharacter(id)}
+                    <CharacterFace characterId={id} name={nameOfCharacter(id)} portraits={props.portraits} />
+                    <SheetLink characterId={id} name={nameOfCharacter(id)}>
+                      {nameOfCharacter(id)}
+                    </SheetLink>
                   </li>
                 ))}
               </ul>

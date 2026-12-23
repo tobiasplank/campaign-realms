@@ -75,6 +75,8 @@ interface EncounterRunProps {
   userId: string;
   isDm: boolean;
   keys: CampaignKeys;
+  /** The name a DM role gave the fight while it was paused (FB-5) */
+  title?: string;
   loaded: LoadedEncounter & { encounter: NonNullable<LoadedEncounter['encounter']> };
   onChanged: () => void;
   /** DM roles: after ending, opens the distribution with the loot of the defeated opponents (phase L4) */
@@ -131,7 +133,7 @@ function storedMod(characterId: string): number {
   }
 }
 
-export default function EncounterRun({ dictionary, lang, campaignId, userId, isDm, keys, initiativeMods, pcAttacks, pcArmor, pcSpeed, pcSheets, reactionSeconds, hiddenRolls, onHiddenRolls, pcSaves, pcSpells, pcFeatures, pcChase, ownPlay, blockedPlay, portraits, pictureFor, loaded, onChanged, addPanel, onLoot, countXp }: EncounterRunProps) {
+export default function EncounterRun({ dictionary, lang, campaignId, userId, isDm, keys, initiativeMods, pcAttacks, pcArmor, pcSpeed, pcSheets, reactionSeconds, hiddenRolls, onHiddenRolls, pcSaves, pcSpells, pcFeatures, pcChase, ownPlay, blockedPlay, portraits, pictureFor, title, loaded, onChanged, addPanel, onLoot, countXp }: EncounterRunProps) {
   const t = dictionary.encounters.run;
   const sides = dictionary.encounters.sides;
   const full = useMemo(() => deriveState(loaded.events, loaded.authority), [loaded]);
@@ -539,7 +541,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
     ].filter((value): value is string => value !== null);
     return (
       <li key={item.pid} className="flex items-start gap-3 rounded-lg border border-line-subtle bg-surface-sunken px-3 py-2">
-        <CombatantAvatar combatant={item} portraits={portraits} size="md" />
+        <CombatantAvatar combatant={item} portraits={portraits} size="md" sheetOf={item.name} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-fg">{item.name}</p>
           <p className="text-xs text-fg-secondary">{values.join(' · ')}</p>
@@ -614,7 +616,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
         <span className="w-10 shrink-0 text-center font-mono text-lg font-bold text-gold" title={item.dice.length > 0 ? formatMessage(t.diceTitle, { dice: item.dice.join(', '), mod: item.initMod }) : undefined}>
           {item.initiative ?? '–'}
         </span>
-        <CombatantAvatar combatant={item} portraits={portraits} size={featured ? 'lg' : 'md'} />
+        <CombatantAvatar combatant={item} portraits={portraits} size={featured ? 'lg' : 'md'} sheetOf={item.name} />
         <div className="min-w-32 flex-1">
           <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-fg">
             {active && <Icon name="chevron-right" className="text-accent" />}
@@ -858,7 +860,7 @@ export default function EncounterRun({ dictionary, lang, campaignId, userId, isD
         <div className="space-y-1">
           <h2 id="running-encounter" className="flex items-center gap-2 font-serif text-xl font-semibold text-heading">
             <Icon name="swords" className="text-accent" />
-            {state.title || t.untitled}
+            {title || state.title || t.untitled}
           </h2>
           <p className="text-sm text-fg-secondary">
             {chasing ? dictionary.encounters.pursuit.title : state.round > 0 ? formatMessage(t.round, { round: state.round }) : t.notStarted}

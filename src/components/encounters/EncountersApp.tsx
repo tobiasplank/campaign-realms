@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import Icon from '../base/Icon';
+import { SheetLinkProvider } from '../character/SheetLink';
 import IdentityGate from '../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -55,6 +56,8 @@ import { DEFAULT_PURSUIT, sheetChase, type ChaseValues } from '../../lib/encount
 import type { LootMode } from '../../lib/encounters/prepared';
 import { loadOpponentFacts } from '../../lib/encounters/opponents';
 import type { MonsterData } from '../../lib/srd/schema';
+import { withTitle } from '../../lib/encounters/note';
+import type { OpenNote } from '../../lib/encounters/notes';
 import { deriveState, type Combatant, type EncounterState } from '../../lib/encounters/state';
 import { storeLootPrefill } from '../../lib/items/loot';
 import { fetchCampaignContent, openCampaignContent } from '../../lib/campaignContent/client';
@@ -77,6 +80,7 @@ import RecentFights from './RecentFights';
 import PausedFights from './PausedFights';
 import RunningFight from './RunningFight';
 import { usePreparedFacts } from './usePreparedFacts';
+import { useEncounterNotes, useSpentNotes } from './useEncounterNotes';
 import { usePausedFights, type OpenPausedFight } from './usePausedFights';
 import { useFightHistory, useReportWriter, type FightHistory as PastFights } from './useFightReports';
 
@@ -84,6 +88,7 @@ interface EncountersAppProps {
   lang: Locale;
   userId: string;
   campaignId: string;
+  campaignPublicId: string;
   /** `/campaigns/<public_id>`, for the fight, list and distribution pages */
   campaignBase: string;
   /** 'list': prepared encounters and the end screen; 'fight': the running fight (S1); 'history': ended fights (S1b) */
@@ -262,9 +267,11 @@ function useRunningEncounter(campaignId: string, identity: Identity) {
   return { loaded, failed, reload };
 }
 
-/** The report of the fight that just ended, once stored: DM roles may have changed title and result since */
-function withReport(state: EncounterState | null, history: PastFights | null, encounterId: string | undefined) {
+/** The report of the fight that just ended, once stored: DM roles may have changed title and result since. Until then the note of the open fight counts */
+function withReport(state: EncounterState | null, history: PastFights | null, notes: ReadonlyMap<string, OpenNote> | null, encounterId: string | undefined) {
   const report = encounterId ? history?.reports.get(encounterId)?.report : undefined;
+  const open = encounterId ? notes?.get(encounterId)?.note : undefined;
+  if (state && !report && open) return { state: withTitle(state, open), note: open.note, changed: open.title !== undefined };
   return { state: state && report ? { ...state, title: report.title, result: report.result } : state, note: report?.note, changed: report?.edited !== undefined };
 }
 
@@ -313,6 +320,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   const { graph, reload: reloadGraph } = useWorldGraph(props.campaignId, keys, identity, props.lang);
   const running = useRunningEncounter(props.campaignId, identity);
   const paused = usePausedFights(props.campaignId, identity, running.loaded);
+  const { notes, reload: reloadNotes } = useEncounterNotes(props.campaignId, keys, identity);
   // Items and stages for the loot step and for the loot of a won fight
   const lootContext = useLootContext(props.campaignId, editing || running.loaded?.encounter ? keys : null, identity, props.sources, dictionary, props.lang);
   useNpcBooking({ campaignId: props.campaignId, identity, keys, loaded: running.loaded, sources: props.sources, enabled: true });
@@ -704,7 +712,8 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
   const outpaced = props.view === 'fight' && !!finished && (running.loaded?.paused ?? []).some((item) => Date.parse(item.pausedAt) > Date.parse(finished.endedAt));
   const past = useFightHistory(props.campaignId, props.view === 'list' || finished ? keys : null, identity, false);
   const endedState = useMemo(() => (finished && running.loaded ? deriveState(running.loaded.events, running.loaded.authority) : null), [finished, running.loaded]);
-  const { state: finishedState, note, changed } = useMemo(() => withReport(endedState, past.history, finished?.id), [endedState, past.history, finished?.id]);
+  const { state: finishedState, note, changed } = useMemo(() => withReport(endedState, past.history, notes, finished?.id), [endedState, past.history, notes, finished?.id]);
+  useSpentNotes(props.campaignId, notes, running.loaded, past.history, props.history !== 0);
   useReportWriter(props.campaignId, keys, identity, finished?.id ?? null, props.history !== 0);
   const [distributing, setDistributing] = useState(false);
   const distribute = (state: EncounterState) => {
@@ -744,6 +753,10 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
         dictionary={dictionary}
         lang={props.lang}
         campaignId={props.campaignId}
+        keys={keys}
+        identity={identity}
+        notes={notes}
+        onNoted={reloadNotes}
         isDm
         fights={paused}
         running={live !== null}
@@ -760,7 +773,7 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
           {running.loaded.paused.length === 0 && <NoFight t={t} href={listHref(props.campaignBase)} />}
         </div>
       );
-    const banner = live && props.view === 'list' ? <RunningFight dictionary={dictionary} campaignId={props.campaignId} userId={props.userId} encounterId={live.encounter.id} state={deriveState(live.events, live.authority)} authority={live.authority} portraits={portraits} href={fightHref(props.campaignBase)} onChanged={running.reload} /> : null;
+    const banner = live && props.view === 'list' ? <RunningFight dictionary={dictionary} campaignId={props.campaignId} userId={props.userId} encounterId={live.encounter.id} state={withTitle(deriveState(live.events, live.authority), notes?.get(live.encounter.id)?.note)} authority={live.authority} portraits={portraits} href={fightHref(props.campaignBase)} onChanged={running.reload} /> : null;
     if (live && props.view === 'fight') {
       const state = deriveState(live.events, live.authority);
       // Characters and NPCs are single persons: once in the encounter, they can't be added again
@@ -793,10 +806,11 @@ function DmEncounters({ identity, dictionary, ...props }: EncountersAppProps & {
           portraits={portraits}
           pictureFor={pictureFor}
           loaded={live}
+          title={notes?.get(live.encounter.id)?.note.title}
           onChanged={running.reload}
           onLoot={(state, result) => {
             addEndMark(live.encounter.id, 'distributed');
-            return prepareLoot(state, result);
+            return prepareLoot(withTitle(state, notes?.get(live.encounter.id)?.note), result);
           }}
           countXp={countXp}
           addPanel={<ParticipantPicker t={t} ui={dictionary.ui} editionLabel={dictionary.srdEntry.edition51} options={options} taken={taken} onAdd={(option) => void addToRunning(option)} />}
@@ -908,6 +922,7 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
   const combat = useSheetCombat(sheets, dictionary, props.lang, ownPlay);
   const portraits = useCharacterPortraits(props.records, keys);
   const paused = usePausedFights(props.campaignId, identity, running.loaded);
+  const { notes, reload: reloadNotes } = useEncounterNotes(props.campaignId, keys, identity);
   // The end screen of the encounter that ended last (G7)
   const finished = running.loaded?.encounter ? null : (running.loaded?.ended ?? null);
   const endMarks = useEndMarks(finished?.id ?? null);
@@ -919,7 +934,7 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
     () => (finished && running.loaded ? playerView(deriveState(running.loaded.events, running.loaded.authority), (type) => (type ? dictionary.encounters.run.unknownKinds[type] : dictionary.encounters.run.unknownCreature)) : null),
     [finished, running.loaded, dictionary],
   );
-  const { state: finishedState, note, changed } = useMemo(() => withReport(endedState, past.history, finished?.id), [endedState, past.history, finished?.id]);
+  const { state: finishedState, note, changed } = useMemo(() => withReport(endedState, past.history, notes, finished?.id), [endedState, past.history, notes, finished?.id]);
 
   // Players have nothing else on the list page: a running fight takes them to its page (S1)
   const toFight = props.view === 'list' && !!running.loaded?.encounter;
@@ -938,6 +953,10 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
             dictionary={dictionary}
             lang={props.lang}
             campaignId={props.campaignId}
+            keys={keys}
+            identity={identity}
+            notes={notes}
+            onNoted={reloadNotes}
             isDm={false}
             fights={paused}
             running={false}
@@ -977,6 +996,7 @@ function PlayerEncounters({ identity, dictionary, ...props }: EncountersAppProps
         blockedPlay={blockedPlay}
         portraits={portraits}
         loaded={{ ...running.loaded, encounter: running.loaded.encounter }}
+        title={notes?.get(running.loaded.encounter.id)?.note.title}
         onChanged={running.reload}
       />
       </>
@@ -1011,15 +1031,17 @@ export default function EncountersApp(props: EncountersAppProps) {
   const dictionary = getTranslations(props.lang);
   return (
     <IdentityGate userId={props.userId} labels={dictionary.identity}>
-      {(identity) =>
-        props.view === 'history' ? (
-          <HistoryEncounters {...props} identity={identity} dictionary={dictionary} />
-        ) : props.isDm ? (
-          <DmEncounters {...props} identity={identity} dictionary={dictionary} />
-        ) : (
-          <PlayerEncounters {...props} identity={identity} dictionary={dictionary} />
-        )
-      }
+      {(identity) => (
+        <SheetLinkProvider records={props.records} userId={props.userId} campaignPublicId={props.campaignPublicId} dictionary={dictionary}>
+          {props.view === 'history' ? (
+            <HistoryEncounters {...props} identity={identity} dictionary={dictionary} />
+          ) : props.isDm ? (
+            <DmEncounters {...props} identity={identity} dictionary={dictionary} />
+          ) : (
+            <PlayerEncounters {...props} identity={identity} dictionary={dictionary} />
+          )}
+        </SheetLinkProvider>
+      )}
     </IdentityGate>
   );
 }

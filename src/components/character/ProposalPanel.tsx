@@ -4,7 +4,8 @@
  * rules engine), the player accepts or declines it with an optional
  * comment. Sending applies the accepted points as a new revision of the
  * sheet, written and signed by the player's own client, and returns the
- * answers to the DM. Then the normal DM approval follows.
+ * answers to the DM. Then the normal DM approval follows. An answered
+ * proposal is gone from this page; DM roles still read it in the takeover.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../base/Alert';
@@ -88,7 +89,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
   const load = useCallback(async () => {
     try {
       const response = await fetchProposal(campaignId, characterId);
-      const next = response.proposal && response.proposal.status !== 'draft' ? await openProposalAsOwner(response, ctx, identity) : null;
+      const next = response.proposal?.status === 'sent' ? await openProposalAsOwner(response, ctx, identity) : null;
       setOpened(next);
       if (next) {
         const previous = new Map((next.answers?.answers ?? []).map((answer) => [answer.id, answer]));
@@ -131,13 +132,11 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
   }, [base, items, declined]);
   const texts = { dictionary, labels, creatureName };
 
-  if (!opened || opened.status === 'draft') return null;
-  const answered = opened.status === 'answered';
+  if (!opened) return null;
   const allDecided = opened.proposal.items.every((item) => answers[item.id]?.accepted !== null && answers[item.id]?.accepted !== undefined);
 
-  // Only an open proposal compares with the sheet: once answered, the sheet moved on (level-up plan, section 12.3)
   const differencesOf = (step: ItemStep | undefined): Difference[] => {
-    if (answered || !step) return [];
+    if (!step) return [];
     const { change } = step.item;
     if (change.kind === 'profile') {
       return profilePatchFacts(change.profile, dictionary).map(({ key, label, value }) => ({ label, before: profileFact(story, key, dictionary)[1] || t.storyEmpty, after: value || t.storyEmpty }));
@@ -232,7 +231,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
           <Icon name="message-square" className="text-gold" />
           {t.heading}
         </h2>
-        <p className="text-sm text-fg-secondary">{answered ? t.answeredText : t.text}</p>
+        <p className="text-sm text-fg-secondary">{t.text}</p>
       </div>
       {opened.proposal.message && <p className="text-sm text-fg whitespace-pre-line rounded-lg bg-surface-sunken p-3">{opened.proposal.message}</p>}
       {error && <Alert tone="danger">{error}</Alert>}
@@ -271,65 +270,53 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
               )}
               {change.kind === 'story' && (
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {!answered && (
-                    <div className="space-y-1">
-                      <p className="text-xs text-fg-muted">{t.storyOwn}</p>
-                      <p className="text-sm text-fg-secondary whitespace-pre-line">{story?.fields[change.field].trim() || t.storyEmpty}</p>
-                    </div>
-                  )}
+                  <div className="space-y-1">
+                    <p className="text-xs text-fg-muted">{t.storyOwn}</p>
+                    <p className="text-sm text-fg-secondary whitespace-pre-line">{story?.fields[change.field].trim() || t.storyEmpty}</p>
+                  </div>
                   <div className="space-y-1">
                     <p className="text-xs text-fg-muted">{t.storyProposed}</p>
                     <p className="text-sm text-fg whitespace-pre-line">{change.text.trim() || t.storyEmpty}</p>
                   </div>
                 </div>
               )}
-              {!answered ? (
-                <div className="flex flex-wrap items-end gap-3">
-                  <SegmentedControl<'accept' | 'decline' | null>
-                    label={t.decision}
-                    value={answer.accepted === null ? null : answer.accepted ? 'accept' : 'decline'}
-                    onChange={(value) => setAnswers((current) => ({ ...current, [item.id]: { ...answer, accepted: value === 'accept' } }))}
-                    options={[
-                      { value: 'accept', label: t.accept },
-                      { value: 'decline', label: t.decline },
-                    ]}
+              <div className="flex flex-wrap items-end gap-3">
+                <SegmentedControl<'accept' | 'decline' | null>
+                  label={t.decision}
+                  value={answer.accepted === null ? null : answer.accepted ? 'accept' : 'decline'}
+                  onChange={(value) => setAnswers((current) => ({ ...current, [item.id]: { ...answer, accepted: value === 'accept' } }))}
+                  options={[
+                    { value: 'accept', label: t.accept },
+                    { value: 'decline', label: t.decline },
+                  ]}
+                />
+                <div className="flex-1 min-w-48">
+                  <TextField
+                    label={t.comment}
+                    value={answer.comment}
+                    maxLength={PROPOSAL_LIMITS.comment}
+                    onChange={(comment) => setAnswers((current) => ({ ...current, [item.id]: { ...answer, comment } }))}
                   />
-                  <div className="flex-1 min-w-48">
-                    <TextField
-                      label={t.comment}
-                      value={answer.comment}
-                      maxLength={PROPOSAL_LIMITS.comment}
-                      onChange={(comment) => setAnswers((current) => ({ ...current, [item.id]: { ...answer, comment } }))}
-                    />
-                  </div>
                 </div>
-              ) : (
-                <p className={`flex items-center gap-1.5 text-xs ${answer.accepted ? 'text-success' : 'text-warning'}`}>
-                  <Icon name={answer.accepted ? 'check' : 'close'} />
-                  {answer.accepted ? t.accepted : t.declined}
-                  {answer.comment && <span className="text-fg-secondary">: {answer.comment}</span>}
-                </p>
-              )}
+              </div>
             </li>
           );
         })}
       </ol>
-      {!answered && (
-        <div className="flex flex-wrap justify-end gap-3">
-          {opened.proposal.items.length > 1 && (
-            <Button
-              variant="secondary"
-              disabled={busy}
-              onClick={() => setAnswers((current) => Object.fromEntries(opened.proposal.items.map((item) => [item.id, { accepted: true, comment: current[item.id]?.comment ?? '' }])))}
-            >
-              {t.acceptAll}
-            </Button>
-          )}
-          <Button variant="primary" icon="check" busy={busy} disabled={!allDecided || !sheet} onClick={() => void submit()}>
-            {t.submit}
+      <div className="flex flex-wrap justify-end gap-3">
+        {opened.proposal.items.length > 1 && (
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() => setAnswers((current) => Object.fromEntries(opened.proposal.items.map((item) => [item.id, { accepted: true, comment: current[item.id]?.comment ?? '' }])))}
+          >
+            {t.acceptAll}
           </Button>
-        </div>
-      )}
+        )}
+        <Button variant="primary" icon="check" busy={busy} disabled={!allDecided || !sheet} onClick={() => void submit()}>
+          {t.submit}
+        </Button>
+      </div>
     </section>
   );
 }

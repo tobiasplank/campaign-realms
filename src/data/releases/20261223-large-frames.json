@@ -1,0 +1,31 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "design",
+  "title": {
+    "en": "Choose the large frames",
+    "de": "Die großen Rahmen auswählen"
+  },
+  "points": [
+    {
+      "en": "Large frames surround the campaign banner and the top of a character sheet.",
+      "de": "Große Rahmen umgeben das Kampagnenbanner und den oberen Teil eines Charakterbogens."
+    },
+    {
+      "en": "In your settings under Appearance & language you choose one of 13 drawings or keep the previous frame, \"Classic\".",
+      "de": "In deinen Einstellungen unter „Erscheinungsbild & Sprache“ wählst du eine von 13 Zeichnungen oder „Klassisch“, den bisherigen Rahmen."
+    },
+    {
+      "en": "The choice counts for the theme you use right now. Without a choice, the large frame matches the small one.",
+      "de": "Die Wahl gilt für das Farbschema, das du gerade nutzt. Ohne Wahl passt der große Rahmen zum kleinen."
+    }
+  ],
+  "image": {
+    "en": "/releases/20261223-large-frames/frames-en.webp",
+    "de": "/releases/20261223-large-frames/frames-de.webp"
+  },
+  "alt": {
+    "en": "Appearance settings with four drawings for large frames: vines, moss and ferns, twigs, plain",
+    "de": "Einstellungen zum Erscheinungsbild mit vier großen Rahmen: Ranken, Moos und Farne, Zweige, Schlicht"
+  }
+}

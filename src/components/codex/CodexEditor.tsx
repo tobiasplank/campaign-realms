@@ -344,6 +344,7 @@ export default function CodexEditor({ t, dictionary, lang, graph, campaignId, ke
           onChange={(doc) => update({ doc })}
           entries={others}
           labels={t.toolbar}
+          tableLabels={dictionary.ui.tables}
           clearLabel={dictionary.ui.clearSearch}
           placeholder={e.placeholder}
           veilLabel={secretView.veilLabel}

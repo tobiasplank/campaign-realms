@@ -139,7 +139,7 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
           <ul className="grid gap-2 sm:grid-cols-2">
             {summary.characters.map(({ combatant, outcome, xp }) => (
               <li key={combatant.pid} className="flex items-center gap-3 rounded-lg border border-line-subtle bg-surface-sunken px-3 py-2">
-                <CombatantAvatar combatant={combatant} portraits={portraits} size="md" />
+                <CombatantAvatar combatant={combatant} portraits={portraits} size="md" sheetOf={combatant.name} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-fg">{combatant.name}</p>
                   <p className={`text-xs ${outcome === 'standing' ? 'text-fg-secondary' : 'text-warning'}`}>{t.outcome[outcome]}</p>

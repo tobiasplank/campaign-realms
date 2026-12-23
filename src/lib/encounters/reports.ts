@@ -11,6 +11,8 @@ import type { CampaignKeys } from '../campaign/keys';
 import { ContentRequestError, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import { loadEndedEncounter } from './client';
 import { playerView } from './conceal';
+import { reportWithNote } from './note';
+import { loadEncounterNotes } from './notes';
 import { buildReport, editReport, type EncounterReport, type ReportEdit } from './report';
 import { deriveState } from './state';
 
@@ -38,7 +40,9 @@ export async function storeReport(campaignId: string, encounterId: string, keys:
   const loaded = await loadEndedEncounter(campaignId, encounterId, identity);
   if (loaded.events.length === 0) return 'no-events';
   // What players saw: opponents still hidden stay out, DM-only values never enter a report
-  const report = buildReport(playerView(deriveState(loaded.events, loaded.authority)));
+  // The title and note the open fight had go into it (FB-5)
+  const noted = (await loadEncounterNotes(campaignId, keys, identity)).get(encounterId);
+  const report = reportWithNote(buildReport(playerView(deriveState(loaded.events, loaded.authority))), noted?.note);
   try {
     await saveCampaignContent({ campaignId, kind: 'encounter_report', visibility: 'party', payload: report, id: encounterId }, keys, identity);
     return 'stored';

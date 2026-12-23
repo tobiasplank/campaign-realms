@@ -288,7 +288,11 @@ const ITEMS: Array<[IconName, string, string]> = [
   };
   const setTheme = (theme: string) => root.setAttribute('data-theme', theme);
   // The frame set applies to the active theme, like the appearance setting stores it
-  const setFrame = (frame: string) => root.setAttribute('data-frames', `${root.dataset.theme}:${frame}`);
+  const setFrame = (frame: string) => {
+    root.setAttribute('data-frames', `${root.dataset.theme}:${frame}`);
+    // The large frame shows the set's own one here
+    root.setAttribute('data-large-frames', `${root.dataset.theme}:classic`);
+  };
   const setMode = (mode: string) => {
     root.setAttribute('data-color-mode', mode);
     root.setAttribute('data-mode', mode);

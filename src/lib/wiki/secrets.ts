@@ -14,6 +14,7 @@ import { cleanVeilHint, isAudienceKey, nodeText, parseWikiDoc, WIKI_VEILS, type 
 import { parseRelations, type WikiGallerySlot, type WikiPayload, type WikiRelation } from './entry';
 import { parseWikiImage, type WikiImage } from './images';
 import { isObject, UUID } from '../validate';
+import { isTableFrame } from './tables';
 
 const CONTEXT = 32;
 /** Inline placeholders and line breaks count as one character */
@@ -196,6 +197,8 @@ export function splitWikiDoc(doc: WikiDoc, newId: () => string, reserved: Readon
       return copy;
     }
     if (!node.content) return node;
+    // Rows and cells stay where they are; only what stands inside a cell is cut out
+    if (isTableFrame(node.type)) return { ...node, content: node.content.map((child, index) => descend(child, [...path, index])) };
     const content = blocks(node.content, path);
     if (content.length > 0) return { ...node, content };
     // A container must keep content; an empty line stands in
@@ -283,13 +286,13 @@ function textblocks(doc: WikiDoc): { path: number[]; node: WikiNode }[] {
   return result;
 }
 
-/** Every block container (doc, quotes, lists, list items) with its path */
+/** Every block container (doc, quotes, lists, list items, table cells) with its path */
 function containers(doc: WikiDoc): { path: number[]; node: WikiNode | WikiDoc }[] {
   const result: { path: number[]; node: WikiNode | WikiDoc }[] = [{ path: [], node: doc }];
   const visit = (nodes: readonly WikiNode[] | undefined, path: number[]) => {
     (nodes ?? []).forEach((node, index) => {
       if (isTextblock(node) || !node.content) return;
-      result.push({ path: [...path, index], node });
+      if (!isTableFrame(node.type)) result.push({ path: [...path, index], node });
       visit(node.content, [...path, index]);
     });
   };
@@ -334,7 +337,7 @@ function findBlock(doc: WikiDoc, anchor: WikiAnchor): { path: number[]; offset: 
     return contextFits(before, after, anchor);
   };
   const node = nodeAt(doc, anchor.path);
-  if (node && (node.type === 'doc' || (!isTextblock(node) && node.content)) && fits(node, anchor.offset)) return { path: anchor.path, offset: anchor.offset };
+  if (node && (node.type === 'doc' || (!isTextblock(node) && !isTableFrame(node.type) && node.content)) && fits(node, anchor.offset)) return { path: anchor.path, offset: anchor.offset };
   if (!anchor.before && !anchor.after) return null;
   for (const container of containers(doc)) {
     const children = container.node.content ?? [];

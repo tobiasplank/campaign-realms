@@ -6,6 +6,7 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { docHeadings, safeHref, veilVariant, type WikiDoc, type WikiMark, type WikiNode } from '../../lib/wiki/doc';
 import Bubble from '../base/Bubble';
+import DocTable from '../base/DocTable';
 
 export interface WikiDocViewProps {
   doc: WikiDoc;
@@ -182,6 +183,8 @@ export default function WikiDocView(props: WikiDocViewProps) {
         return <blockquote key={index}>{children()}</blockquote>;
       case 'horizontalRule':
         return <hr key={index} />;
+      case 'table':
+        return <DocTable key={index} node={node} renderBlock={renderBlock} />;
       case 'veilBlock':
         return <Veil key={index} size={node.attrs?.size ?? 1} block seed={node.attrs?.id} hint={node.attrs?.hint} label={props.veilLabel} />;
       default:

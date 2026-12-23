@@ -11,6 +11,7 @@
  * The first call only answers with old and new values and a code; the call
  * with this code writes. The code holds the values that were read, so a
  * repeated call or a sheet that changed meanwhile never writes by accident.
+ * What was written is noted for `character_undo` (characterUndo.ts).
  */
 import { createHash } from 'node:crypto';
 import type { Tool, ToolResult } from '../protocol';
@@ -42,6 +43,8 @@ import { loadOwnCharacter, loadSharedCharacter, ownCharacter, type LoadedCharact
 import { optionList, planInventory, planRestChoices, planSheet, planUses, type InventoryPlan, type ItemRequest, type RestStep, type SheetPlan, type SheetRequest, type UseStep } from '../characterChange';
 import { framed } from '../limits';
 import type { OpenCampaign } from '../session';
+import { isCancelled } from '../cancel';
+import { touched, type UndoRecord } from '../undo';
 import { bonusOf } from './characters';
 import { explain, requireDm, type ToolContext } from './context';
 
@@ -320,7 +323,7 @@ export function playAfter(play: CharacterPlayState, plan: Pick<UpdatePlan, 'hp' 
 }
 
 /** True while the character takes part in the fight that runs now */
-async function isFighting(open: OpenCampaign, characterId: string): Promise<boolean> {
+export async function isFighting(open: OpenCampaign, characterId: string): Promise<boolean> {
   if (!open.summary.modules.encounters) return false;
   const loaded = await loadRunningEncounter(open.summary.id, open.identity);
   if (!loaded.encounter) return false;
@@ -335,8 +338,8 @@ async function freeProposal(open: OpenCampaign, characterId: string) {
   return response;
 }
 
-/** Writes the plan in order; a failure says what was written before it */
-async function write(plan: UpdatePlan, character: LoadedCharacter, open: OpenCampaign): Promise<string[]> {
+/** Writes the plan in order; a failure says what was written before it. Every part is noted for the undo before it is sent. */
+async function write(plan: UpdatePlan, character: LoadedCharacter, open: OpenCampaign, record: UndoRecord): Promise<string[]> {
   const { id } = character;
   const campaignId = open.summary.id;
   const done: string[] = [];
@@ -350,6 +353,7 @@ async function write(plan: UpdatePlan, character: LoadedCharacter, open: OpenCam
         const ctx = { characterId: id, campaignId };
         // An answered proposal is replaced; without its key the new one gets its own
         const former = await openProposalAsDm(response, ctx, open.keys).catch(() => null);
+        record.proposal = (response.proposal?.revision ?? 0) + 1;
         await saveProposal(response, ctx, open.keys, open.identity, { version: PROPOSAL_VERSION, items: proposalItems(plan.sheet), message: plan.message }, 'sent', former?.key ?? null);
       },
     });
@@ -359,13 +363,21 @@ async function write(plan: UpdatePlan, character: LoadedCharacter, open: OpenCam
   if (xp && rules) {
     steps.push({
       what: `Experience Points (${xp.to})`,
-      run: () => setXpTotal({ campaignId, characterId: id, ownerId: character.ownerId, level: character.section.build.level, rules, total: xp.to, reason }, open.keys, open.identity),
+      run: async () => {
+        const change = { from: xp.from ?? 0, to: xp.to, done: false };
+        record.xp = change;
+        await setXpTotal({ campaignId, characterId: id, ownerId: character.ownerId, level: character.section.build.level, rules, total: xp.to, reason }, open.keys, open.identity);
+        change.done = true;
+      },
     });
   }
   if (inventory && (inventory.items.length > 0 || Object.keys(inventory.coins).length > 0)) {
     steps.push({
       what: 'coins and items',
-      run: async () => recordInventoryChanges(campaignId, open.keys, open.identity, await fetchInventory(campaignId, [id]), [{ id: uuidV7(), characterId: id, coins: inventory.coins, items: inventory.items, reason }], null),
+      run: async () => {
+        record.inventory = { id: uuidV7(), coins: inventory.coins, items: inventory.items };
+        await recordInventoryChanges(campaignId, open.keys, open.identity, await fetchInventory(campaignId, [id]), [{ ...record.inventory, characterId: id, reason }], null);
+      },
     });
   }
   const live = [...(hp ? [`hit points (${hp.to})`] : []), ...plan.uses.map((step) => `${step.key} (${step.after} of ${step.max} left)`), ...plan.rest.map((step) => `the cantrip of the lineage (${step.after.join(', ')})`)];
@@ -373,7 +385,8 @@ async function write(plan: UpdatePlan, character: LoadedCharacter, open: OpenCam
     steps.push({
       what: `${live.join(', ')}; the player's app takes this over when it is open`,
       run: () => {
-        const { patch, merge } = playPatch(play, playAfter(play, plan, character));
+        record.play = { before: play, after: playAfter(play, plan, character) };
+        const { patch, merge } = playPatch(play, record.play.after);
         return sendPlayRequest(playKey.key, id, playKey.keyVersion, { kind: 'change', patch, ...(Object.keys(merge).length > 0 ? { merge } : {}), at: Date.now() });
       },
     });
@@ -383,7 +396,7 @@ async function write(plan: UpdatePlan, character: LoadedCharacter, open: OpenCam
       await step.run();
       done.push(step.what);
     } catch (err) {
-      throw new Error(`Could not write ${step.what}: ${explain(err)} ${done.length > 0 ? `Already written: ${done.join('; ')}.` : 'Nothing was written.'} Read the character again before another try.`, { cause: err });
+      throw new Error(`Could not write ${step.what}: ${explain(err)} ${done.length > 0 ? `Already written: ${done.join('; ')}.` : 'Nothing was written.'} Read the character again before another try${done.length > 0 ? ', or take it back with character_undo' : ''}.`, { cause: err });
     }
   }
   return done;
@@ -395,7 +408,7 @@ export function characterUpdateTools({ session }: ToolContext): Tool[] {
       name: 'character_update',
       title: 'Change a campaign character',
       description:
-        'DM roles: brings a character of the campaign to given values. Sheet values (final ability scores, species, background, choices such as skills, languages, feats, masteries, lineage, class options, cantrips and spells, story fields, alignment, details such as age or faith, single proficiencies beyond class and background) become one proposal that the character\'s player accepts or declines in the app; Experience Points, hit points, limited uses (what is left), the replaceable cantrip of a lineage, coins and items count at once. Read the character first (character_read shows the slot ids of all choices, the coins and items) and find references with character_options. Leave out what stays. The first call writes nothing: it answers with old and new values, problems and a code. Show the user these values; after they agreed, call again with the same arguments and "confirm" set to the code. Class, level and approval stay in the app.',
+        'DM roles: brings a character of the campaign to given values. Sheet values (final ability scores, species, background, choices such as skills, languages, feats, masteries, lineage, class options, cantrips and spells, story fields, alignment, details such as age or faith, single proficiencies beyond class and background) become one proposal that the character\'s player accepts or declines in the app; Experience Points, hit points, limited uses (what is left), the replaceable cantrip of a lineage, coins and items count at once. Read the character first (character_read shows the slot ids of all choices, the coins and items) and find references with character_options. Leave out what stays. The first call writes nothing: it answers with old and new values, problems and a code. Show the user these values; after they agreed, call again with the same arguments and "confirm" set to the code. Class, level and approval stay in the app. When the user cancels this call or wants the change back, character_undo takes back what was written.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -464,33 +477,48 @@ export function characterUpdateTools({ session }: ToolContext): Tool[] {
         const lang: Locale = choice(input, 'language', ['en', 'de'] as const, 'en');
         const confirm = text(input, 'confirm', 20, false);
         const request = updateRequest(input);
+        // Noted before anything is loaded: an undo that follows a cancelled call must never reach the change before it
+        let settle = () => {};
+        const record: UndoRecord = { campaign: publicId, characterId: id, settled: new Promise((resolve) => (settle = resolve)) };
+        if (confirm) session.undo.add(record);
+        const refuse = (message: string): ToolResult => {
+          session.undo.drop(record);
+          return fail(message);
+        };
         try {
           const open = await session.open(publicId);
           requireDm(open);
           const own = await ownCharacter(id);
-          if (own && own.campaignId !== open.summary.id) return fail('This character does not play in this campaign.');
+          if (own && own.campaignId !== open.summary.id) return refuse('This character does not play in this campaign.');
           const character = own ? await loadOwnCharacter(session, own, lang) : await loadSharedCharacter(open, id, lang);
           const other: Locale = lang === 'en' ? 'de' : 'en';
           const [dictionary, otherDictionary] = await Promise.all([loadTranslations(lang), loadTranslations(other)]);
           const words: Words = { dictionary, labels: character.labels };
           const plan = planUpdate(character, request, [character.labels, createRulesLabels(otherDictionary, other, character.content, character.section.references)]);
-          if (isEmptyPlan(plan)) return { text: 'Nothing to change: the character already has these values.' };
+          if (isEmptyPlan(plan)) {
+            session.undo.drop(record);
+            return { text: 'Nothing to change: the character already has these values.' };
+          }
           if (plan.sheet.problems.length > 0) {
             // The rules allow no manual scores for new characters; a DM who sets them decides that here
             const blocking = plan.sheet.problems.filter((issue) => issue.code !== 'abilities.method-not-allowed');
-            if (blocking.length > 0) return fail(`Nothing was written. The change breaks rules of the sheet:\n${blocking.map((issue) => `- ${issue.path}: ${character.labels.issue(issue)}`).join('\n')}`);
+            if (blocking.length > 0) return refuse(`Nothing was written. The change breaks rules of the sheet:\n${blocking.map((issue) => `- ${issue.path}: ${character.labels.issue(issue)}`).join('\n')}`);
           }
-          if (plan.sheet.changes.length > PROPOSAL_LIMITS.items) return fail(`One proposal holds at most ${PROPOSAL_LIMITS.items} points. Split the change.`);
+          if (plan.sheet.changes.length > PROPOSAL_LIMITS.items) return refuse(`One proposal holds at most ${PROPOSAL_LIMITS.items} points. Split the change.`);
           if (plan.sheet.changes.length > 0) await freeProposal(open, id);
-          if (plan.hp && (await isFighting(open, id))) return fail('The character is in the running fight, where hit points belong to the fight. Set them there in the app or after the fight.');
+          if (plan.hp && (await isFighting(open, id))) return refuse('The character is in the running fight, where hit points belong to the fight. Set them there in the app or after the fight.');
           const code = planCode(id, plan);
           const values = framed(planText(plan, character, words));
           if (!confirm) return { text: `${values}\n\nNothing was written yet. Show the user these values. When they agree, call character_update again with the same arguments and "confirm": "${code}".` };
-          if (confirm !== code) return fail(`Nothing was written: the code does not fit these arguments, or the character changed since. The values now:\n${values}\n\nShow them to the user again; the new code is "${code}".`);
-          const done = await write(plan, character, open);
-          return { text: `Written: ${done.join('; ')}.` };
+          if (confirm !== code) return refuse(`Nothing was written: the code does not fit these arguments, or the character changed since. The values now:\n${values}\n\nShow them to the user again; the new code is "${code}".`);
+          const done = await write(plan, character, open, record);
+          return { text: `Written: ${done.join('; ')}. character_undo takes this back in one step.` };
         } catch (err) {
+          // Failed before anything was sent; after a cancelled call the note stays, so the undo stops at it
+          if (!isCancelled() && !touched(record)) session.undo.drop(record);
           return fail(explain(err));
+        } finally {
+          settle();
         }
       },
     },

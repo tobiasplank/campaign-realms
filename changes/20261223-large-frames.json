@@ -1,0 +1,10 @@
+{
+  "parts": {
+    "design-system": "minor",
+    "accounts": "minor",
+    "dashboard": "patch",
+    "character-sheet": "patch"
+  },
+  "summary": "Give the campaign banner and the sheet's head large frames drawn like the small ones and let members choose them per color theme",
+  "note": "20261223-large-frames"
+}

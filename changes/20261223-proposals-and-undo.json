@@ -1,0 +1,9 @@
+{
+  "parts": {
+    "assistant": "minor",
+    "character-sheet": "patch",
+    "players": "patch"
+  },
+  "note": "20261223-proposals-and-undo",
+  "summary": "Hide a Dungeon Master's proposal once it is answered, and let the assistant cancel a character change without writing and take back the last one"
+}

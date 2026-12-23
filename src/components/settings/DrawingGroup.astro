@@ -1,0 +1,24 @@
+---
+/**
+ * The drawings made for one theme. In the grid of the active theme the group
+ * dissolves into its cards (`display: contents`); behind "More" it is a grid
+ * with a heading of its own (`.realm-drawing-group` in global.css).
+ */
+import DrawingOption from './DrawingOption.astro';
+import type { LargeFrame, LargeFrameOption } from '../../lib/appearance';
+
+interface Props {
+  id: string;
+  heading: string;
+  options: readonly LargeFrameOption[];
+  active: LargeFrame;
+  size: 'small' | 'large';
+}
+
+const { id, heading, options, active, size } = Astro.props;
+---
+
+<div class="realm-drawing-group" data-drawing-group={id}>
+  <p class="realm-drawing-group__heading">{heading}</p>
+  {options.map((option) => <DrawingOption {...option} active={active} size={size} />)}
+</div>

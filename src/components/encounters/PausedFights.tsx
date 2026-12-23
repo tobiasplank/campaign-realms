@@ -2,7 +2,8 @@
  * Paused fights on the encounters and the fight page (plan
  * 20261221_plan_next_stage/02_interface_polish.md, 4.1 and 4.5) as cards:
  * title, round and characters; players see nothing new about opponents (D12).
- * DM roles resume a fight or end it for good.
+ * DM roles resume a fight, end it for good or give it another title and a
+ * note everyone reads (FB-5).
  */
 import { useState } from 'react';
 import type { CharacterPicture } from './useCharacterPortraits';
@@ -10,12 +11,16 @@ import type { OpenPausedFight } from './usePausedFights';
 import ActionMenu from '../base/ActionMenu';
 import Button from '../base/Button';
 import { useConfirmation } from '../base/ConfirmBar';
+import EditFightDialog from './EditFightDialog';
 import FightCard, { FightSides } from './FightCard';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Locale } from '../../i18n';
+import type { CampaignKeys } from '../../lib/campaign/keys';
+import type { Identity } from '../../lib/crypto/identity';
 import { encounterErrorText, endEncounter, resumeEncounter } from '../../lib/encounters/client';
 import { cardSides } from '../../lib/encounters/card';
 import { playerView } from '../../lib/encounters/conceal';
+import { saveEncounterNote, type OpenNote } from '../../lib/encounters/notes';
 import { isOldPause } from '../../lib/encounters/pause';
 import { deriveState } from '../../lib/encounters/state';
 import { formatMessage } from '../../lib/ui/format';
@@ -25,6 +30,11 @@ interface PausedFightsProps {
   dictionary: TranslationDictionary;
   lang: Locale;
   campaignId: string;
+  keys: CampaignKeys;
+  identity: Identity;
+  /** Titles and notes DM roles gave them; null while loading */
+  notes: ReadonlyMap<string, OpenNote> | null;
+  onNoted: () => void;
   isDm: boolean;
   fights: readonly OpenPausedFight[] | null;
   /** A fight runs: no other can go on */
@@ -36,9 +46,10 @@ interface PausedFightsProps {
   onChanged: () => void;
 }
 
-export default function PausedFights({ dictionary, lang, campaignId, isDm, fights, running, portraits, notice = false, onResumed, onChanged }: PausedFightsProps) {
+export default function PausedFights({ dictionary, lang, campaignId, keys, identity, notes, onNoted, isDm, fights, running, portraits, notice = false, onResumed, onChanged }: PausedFightsProps) {
   const t = dictionary.encounters.pause;
   const [busy, setBusy] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ id: string; original: string } | null>(null);
   const { ask, bar } = useConfirmation(dictionary.ui.cancel);
   if (!fights || fights.length === 0) return null;
   const day = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' });
@@ -89,7 +100,8 @@ export default function PausedFights({ dictionary, lang, campaignId, isDm, fight
         {fights.map((fight) => {
           const full = fight.loaded ? deriveState(fight.loaded.events, fight.loaded.authority) : null;
           const state = full && (isDm ? full : playerView(full, (type) => (type ? dictionary.encounters.run.unknownKinds[type] : dictionary.encounters.run.unknownCreature)));
-          const title = state?.title || dictionary.encounters.run.untitled;
+          const note = notes?.get(fight.id)?.note;
+          const title = note?.title || state?.title || dictionary.encounters.run.untitled;
           const sides = state && cardSides(state.combatants);
           const old = isDm && isOldPause(fight.pausedAt, now);
           return (
@@ -123,7 +135,10 @@ export default function PausedFights({ dictionary, lang, campaignId, isDm, fight
                       <ActionMenu
                         label={formatMessage(t.menu, { title })}
                         busy={busy === fight.id}
-                        items={[{ id: 'end', label: t.end, icon: 'flag', tone: 'danger', onSelect: () => ask({ key: fight.id, text: t.endText, label: t.end, run: () => end(fight.id) }) }]}
+                        items={[
+                          ...(state && notes ? [{ id: 'edit', label: dictionary.encounters.manage.edit, icon: 'pencil' as const, onSelect: () => setEditing({ id: fight.id, original: state.title }) }] : []),
+                          { id: 'end', label: t.end, icon: 'flag', tone: 'danger', onSelect: () => ask({ key: fight.id, text: t.endText, label: t.end, run: () => end(fight.id) }) },
+                        ]}
                       />
                     </>
                   ) : (
@@ -131,12 +146,23 @@ export default function PausedFights({ dictionary, lang, campaignId, isDm, fight
                   )
                 }
               >
+                {note?.note && <p className="whitespace-pre-line break-words rounded-lg border border-line-subtle bg-surface-sunken px-3 py-2 text-sm text-fg">{note.note}</p>}
                 {bar(fight.id)}
               </FightCard>
             </li>
           );
         })}
       </ul>
+      {editing && (
+        <EditFightDialog
+          dictionary={dictionary}
+          fight={{ title: notes?.get(editing.id)?.note.title ?? editing.original, note: notes?.get(editing.id)?.note.note ?? '' }}
+          first={{ title: editing.original }}
+          save={(edit) => saveEncounterNote({ campaignId, encounterId: editing.id, original: editing.original, edit, stored: notes?.get(editing.id), keys, identity })}
+          onClose={() => setEditing(null)}
+          onSaved={onNoted}
+        />
+      )}
     </section>
   );
 }

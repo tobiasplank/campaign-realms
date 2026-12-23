@@ -548,6 +548,29 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
   // Points build on each other: a new background first, then its equipment
   const itemSteps = new Map(proposalSteps(session.sheet.build, proposalItems).map((step) => [step.item.id, step]));
 
+  // Accepted points are on the sheet already and leave the draft; their answers stay readable here
+  const acceptedItems = (opened?.proposal.items ?? []).filter((item) => answers.get(item.id)?.accepted);
+  const acceptedSteps = new Map(proposalSteps(session.sheet.build, acceptedItems).map((step) => [step.item.id, step]));
+
+  const point = (item: ProposalItem, step: ItemStep | undefined) => {
+    const answer = answers.get(item.id);
+    return (
+      <li key={item.id} className="rounded-lg border border-line-subtle bg-surface px-3 py-2 space-y-1">
+        <p className="text-xs text-fg-muted">{item.label || (step && changeTitle(step, session.offer.content, labels, dictionary))}</p>
+        <p className="text-sm text-fg">{changeLabel(item.change, step, labels, session, dictionary, creatureName)}</p>
+        {item.change.kind === 'story' && <p className="text-xs text-fg-secondary whitespace-pre-line">{item.change.text}</p>}
+        {item.comment && <p className="text-xs text-fg-secondary whitespace-pre-line">{item.comment}</p>}
+        {answer && (
+          <p className={`flex items-center gap-1.5 text-xs ${answer.accepted ? 'text-success' : 'text-warning'}`}>
+            <Icon name={answer.accepted ? 'check' : 'close'} />
+            {answer.accepted ? t.accepted : t.declined}
+            {answer.comment && <span className="text-fg-secondary">: {answer.comment}</span>}
+          </p>
+        )}
+      </li>
+    );
+  };
+
   const steps: WizardStep<Draft>[] = [
     ...problems.map((problem, index): WizardStep<Draft> => {
       const target = targets.get(problemKey(problem)) ?? { kind: 'note' };
@@ -580,29 +603,17 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
           <WizardStepHeader title={t.sendTitle} description={t.sendText} />
           {opened?.status === 'sent' && <Alert tone="info">{t.waitingForPlayer}</Alert>}
           {opened?.staleAnswers && <Alert tone="info">{t.staleAnswers}</Alert>}
+          {acceptedItems.length > 0 && (
+            <section className="space-y-2">
+              <h3 className="text-sm font-semibold text-fg">{t.acceptedPoints}</h3>
+              <ol className="space-y-2">{acceptedItems.map((item) => point(item, acceptedSteps.get(item.id)))}</ol>
+            </section>
+          )}
           {proposalItems.length === 0 ? (
-            <p className="text-sm text-fg-muted">{t.nothingToSend}</p>
+            <p className="text-sm text-fg-muted">{acceptedItems.length > 0 ? t.allAccepted : t.nothingToSend}</p>
           ) : (
             <ol className="space-y-2">
-              {proposalItems.map((item) => {
-                const answer = answers.get(item.id);
-                const step = itemSteps.get(item.id);
-                return (
-                  <li key={item.id} className="rounded-lg border border-line-subtle bg-surface px-3 py-2 space-y-1">
-                    <p className="text-xs text-fg-muted">{item.label || (step && changeTitle(step, session.offer.content, labels, dictionary))}</p>
-                    <p className="text-sm text-fg">{changeLabel(item.change, step, labels, session, dictionary, creatureName)}</p>
-                    {item.change.kind === 'story' && <p className="text-xs text-fg-secondary whitespace-pre-line">{item.change.text}</p>}
-                    {item.comment && <p className="text-xs text-fg-secondary whitespace-pre-line">{item.comment}</p>}
-                    {answer && (
-                      <p className={`flex items-center gap-1.5 text-xs ${answer.accepted ? 'text-success' : 'text-warning'}`}>
-                        <Icon name={answer.accepted ? 'check' : 'close'} />
-                        {answer.accepted ? t.accepted : t.declined}
-                        {answer.comment && <span className="text-fg-secondary">: {answer.comment}</span>}
-                      </p>
-                    )}
-                  </li>
-                );
-              })}
+              {proposalItems.map((item) => point(item, itemSteps.get(item.id)))}
             </ol>
           )}
           <TextField label={t.message} value={draft.message} rows={3} maxLength={PROPOSAL_LIMITS.message} onChange={(message) => setDraft((current) => ({ ...current, message }))} />

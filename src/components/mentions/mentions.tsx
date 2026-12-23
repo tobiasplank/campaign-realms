@@ -7,6 +7,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import DetailDrawer from '../base/DetailDrawer';
 import Icon, { type IconName } from '../base/Icon';
+import { useSheetHref } from '../character/SheetLink';
 import SearchField from '../base/SearchField';
 import EntryDetail from '../content/EntryDetail';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -230,6 +231,7 @@ export function MentionChip({ refValue }: { refValue: string }) {
 function MentionDetails({ target, directory, onClose }: { target: MentionTarget; directory: MentionDirectory; onClose: () => void }) {
   const t = directory.dictionary.mentions;
   const ref = parseMentionRef(target.ref);
+  const sheet = useSheetHref(ref?.kind === 'character' ? ref.id : null);
   let body: ReactNode = <p className="text-sm text-fg-secondary">{target.detail}</p>;
   if (ref?.kind === 'world') {
     const node = directory.graph?.byId.get(ref.id);
@@ -256,6 +258,13 @@ function MentionDetails({ target, directory, onClose }: { target: MentionTarget;
           </a>
         )}
       </div>
+    );
+  } else if (sheet) {
+    body = (
+      <a className="inline-flex items-center gap-1 text-sm text-accent hover:underline" href={sheet}>
+        <Icon name="user-check" />
+        {formatMessage(directory.dictionary.characters.card.openNamed, { name: target.name })}
+      </a>
     );
   } else if (ref?.kind === 'srd') {
     const entry: ResolvedEntry = { key: target.ref, kind: ref.srdKind, source: 'srd', name: { en: target.name }, facts: {}, srdKey: target.ref };

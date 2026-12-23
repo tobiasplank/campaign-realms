@@ -146,7 +146,8 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
   const folders = useMemo(() => sortFolders(load?.folders ?? []), [load]);
   const allEntries = useMemo(() => load?.entries ?? [], [load]);
   const links = useMemo(() => backlinks(allEntries), [allEntries]);
-  const folder = folders.find((item) => item.id === folderId) ?? folders[0] ?? null;
+  // Without a choice: the plan being played, else the newest
+  const folder = folders.find((item) => item.id === folderId) ?? folders.find((item) => item.id === sessions.running?.planFolderId) ?? folders[0] ?? null;
   const entries = useMemo(() => (folder ? sortEntries(allEntries.filter((entry) => entry.payload.folderId === folder.id)) : []), [allEntries, folder]);
   const searchHits = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -282,7 +283,7 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
         >
           <Icon name={runningFolder === item.id ? 'circle-play' : item.payload.plannedDate ? 'calendar' : 'files'} className={runningFolder === item.id ? 'text-accent' : 'text-fg-muted'} />
           <span className="min-w-0 flex-1">
-            <span className="block truncate">{item.payload.title}</span>
+            <span className="block break-words">{item.payload.title}</span>
             {item.payload.plannedDate && <span className="block text-2xs text-fg-muted">{folderDate(item.payload.plannedDate)}</span>}
           </span>
           <span className="text-2xs text-fg-faint">{count}</span>
@@ -477,10 +478,11 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
                 const encounter = entry.payload.encounterId ? encounters.find((item) => item.id === entry.payload.encounterId) : null;
                 return (
                   <li key={entry.id} id={`plan-${entry.id.slice(-12)}`} className={`scroll-mt-24 rounded-xl border bg-surface p-5 ${entry.payload.played ? 'border-line-subtle' : 'border-line'}`}>
-                    <div className="flex flex-wrap items-start gap-3">
+                    {/* The title has the whole width and wraps; what one can do stands below it (FB-21) */}
+                    <div className="space-y-2">
                       <button
                         type="button"
-                        className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                        className="flex w-full min-w-0 items-start gap-2 text-left"
                         aria-expanded={!isCollapsed}
                         onClick={() =>
                           setCollapsed((set) => {
@@ -491,14 +493,16 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
                           })
                         }
                       >
-                        <Icon name={isCollapsed ? 'chevron-right' : 'chevron-down'} className="text-fg-muted" />
-                        <Icon name={ENTRY_ICONS[entry.payload.type]} className="text-gold" />
-                        <span className={`truncate font-serif text-lg font-semibold ${entry.payload.played ? 'text-fg-muted' : 'text-heading'}`}>{entry.payload.title}</span>
-                        <span className="shrink-0 text-2xs text-fg-muted">{t.types[entry.payload.type]}</span>
-                        <AiTag lang={props.lang} marked={entry.payload.ai} />
-                        {state.total > 0 && <span className="shrink-0 text-2xs text-fg-faint">{formatMessage(t.progress, { done: state.done, total: state.total })}</span>}
+                        <Icon name={isCollapsed ? 'chevron-right' : 'chevron-down'} className="mt-1 shrink-0 text-fg-muted" />
+                        <Icon name={ENTRY_ICONS[entry.payload.type]} className="mt-1 shrink-0 text-gold" />
+                        <span className={`min-w-0 break-words font-serif text-lg font-semibold ${entry.payload.played ? 'text-fg-muted' : 'text-heading'}`}>{entry.payload.title}</span>
                       </button>
                       <div className="flex flex-wrap items-center gap-1">
+                        <span className="mr-auto flex flex-wrap items-center gap-2 text-2xs text-fg-muted">
+                          {t.types[entry.payload.type]}
+                          <AiTag lang={props.lang} marked={entry.payload.ai} />
+                          {state.total > 0 && <span>{formatMessage(t.progress, { done: state.done, total: state.total })}</span>}
+                        </span>
                         <AiRemoveButton
                           lang={props.lang}
                           marked={entry.payload.ai}
@@ -509,34 +513,36 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
                             await reload();
                           }}
                         />
-                        <Checkbox checked={entry.payload.played} onChange={(played) => void updateEntry(entry.id, (payload) => ({ ...payload, played }))} label={t.played} />
-                        <Button size="sm" variant="ghost" icon="arrow-up" disabled={index === 0} aria-label={t.moveUp} onClick={() => {
-                          const sort = moveSort(entries, entry.id, -1);
-                          if (sort !== null) void updateEntry(entry.id, (payload) => ({ ...payload, sort }));
-                        }} />
-                        <Button size="sm" variant="ghost" icon="arrow-down" disabled={index === entries.length - 1} aria-label={t.moveDown} onClick={() => {
-                          const sort = moveSort(entries, entry.id, 1);
-                          if (sort !== null) void updateEntry(entry.id, (payload) => ({ ...payload, sort }));
-                        }} />
-                        <Button size="sm" variant="ghost" icon="pencil" aria-label={formatMessage(t.editNamed, { name: entry.payload.title })} onClick={() => setEditing({ entry })} />
-                        <ConfirmButton
-                          size="sm"
-                          variant="ghost"
-                          icon="trash"
-                          confirmLabel={t.deleteConfirm}
-                          ariaLabel={formatMessage(t.deleteNamed, { name: entry.payload.title })}
-                          onConfirm={async () => {
-                            try {
-                              await deletePlanItem(props.campaignId, entry.id);
-                              await reload();
-                            } catch (err) {
-                              console.error('[planning] Deleting an entry failed:', err);
-                              showToast(t.deleteFailed, 'danger');
-                            }
-                          }}
-                        >
-                          {t.delete}
-                        </ConfirmButton>
+                        <div className="flex items-center gap-1">
+                          <Checkbox checked={entry.payload.played} onChange={(played) => void updateEntry(entry.id, (payload) => ({ ...payload, played }))} label={t.played} />
+                          <Button size="sm" variant="ghost" icon="arrow-up" disabled={index === 0} aria-label={t.moveUp} onClick={() => {
+                            const sort = moveSort(entries, entry.id, -1);
+                            if (sort !== null) void updateEntry(entry.id, (payload) => ({ ...payload, sort }));
+                          }} />
+                          <Button size="sm" variant="ghost" icon="arrow-down" disabled={index === entries.length - 1} aria-label={t.moveDown} onClick={() => {
+                            const sort = moveSort(entries, entry.id, 1);
+                            if (sort !== null) void updateEntry(entry.id, (payload) => ({ ...payload, sort }));
+                          }} />
+                          <Button size="sm" variant="ghost" icon="pencil" aria-label={formatMessage(t.editNamed, { name: entry.payload.title })} onClick={() => setEditing({ entry })} />
+                          <ConfirmButton
+                            size="sm"
+                            variant="ghost"
+                            icon="trash"
+                            confirmLabel={t.deleteConfirm}
+                            ariaLabel={formatMessage(t.deleteNamed, { name: entry.payload.title })}
+                            onConfirm={async () => {
+                              try {
+                                await deletePlanItem(props.campaignId, entry.id);
+                                await reload();
+                              } catch (err) {
+                                console.error('[planning] Deleting an entry failed:', err);
+                                showToast(t.deleteFailed, 'danger');
+                              }
+                            }}
+                          >
+                            {t.delete}
+                          </ConfirmButton>
+                        </div>
                       </div>
                     </div>
                     {!isCollapsed && (
@@ -752,11 +758,12 @@ function EntryForm(props: {
           entries={props.entries}
           selfId={entryId}
           labels={t.editor}
+          tableLabels={dictionary.ui.tables}
           clearLabel={t.clearSearch}
           placeholder={t.editor.placeholder}
         />
       ) : (
-        <PlanTextEditor initial={doc} onChange={setDoc} entries={props.entries} selfId={entryId} labels={t.editor} clearLabel={t.clearSearch} placeholder={t.editor.placeholder} />
+        <PlanTextEditor initial={doc} onChange={setDoc} entries={props.entries} selfId={entryId} labels={t.editor} tableLabels={dictionary.ui.tables} clearLabel={t.clearSearch} placeholder={t.editor.placeholder} />
       )}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="primary" icon="save" busy={busy}>

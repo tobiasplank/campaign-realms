@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { appendNote } from '../tools/sheets';
 import { sheetText } from '../sheetText';
-import { fighterBuild, srd } from '../../../src/lib/rules/srd521/__tests__/fixtures';
+import { fighterBuild, loadSrdSources, srd } from '../../../src/lib/rules/srd521/__tests__/fixtures';
+import { createRulesContent } from '../../../src/lib/rules/srd521/content';
 import { deriveCharacterSheet } from '../../../src/lib/rules/srd521/derive';
 import { emptyPlayState } from '../../../src/lib/play/state';
 import { createRulesLabels } from '../../../src/components/character/labels';
@@ -47,6 +48,24 @@ describe('character sheets for the assistant', () => {
     expect(text).toContain('Coins: 12 gp');
     expect(text).toContain('## Spells');
     expect(text).toContain('[srd:spell:');
+  });
+
+  it('names the version of campaign content whose values it shows (FB-17)', async () => {
+    const id = '0190f5f4-1c2b-7cde-8f00-0123456789ab';
+    const soldier = srd.get('background', 'soldier')!;
+    const dagger = srd.get('item', 'dagger')!;
+    const blade = '0190f5f4-1c2b-7cde-8f00-0123456789ac';
+    const content = createRulesContent([
+      ...loadSrdSources(),
+      { kind: 'background', ref: `campaign:${id}@3`, name: { en: 'Lamplighter' }, data: soldier.data },
+      { kind: 'item', ref: `campaign:${blade}@2`, name: { en: 'Ash Blade' }, data: dagger.data },
+    ]);
+    const labels = createRulesLabels(await loadTranslations('en'), 'en', content);
+    const build = { ...fighterBuild(), background: `campaign:${id}@2` };
+    const text = sheetText({ name: 'Brom', classLabel: 'Fighter 1', speciesLabel: 'Human', build, sheet: deriveCharacterSheet(build, content), content, labels, play: null, own: null, holdings: { items: [{ ref: `campaign:${blade}@1`, quantity: 1 }], coins: {} } });
+    expect(text).toContain(`- Background: Lamplighter [campaign:${id}@3]`);
+    expect(text).toContain(`1x Ash Blade [campaign:${blade}@2]`);
+    expect(text).not.toContain(`${id}@2`);
   });
 
   it('says when scores are final values', async () => {

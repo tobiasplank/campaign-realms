@@ -92,7 +92,7 @@ interface Sorted<T> {
   payload: T;
 }
 
-/** Dated folders by date (then order), collections after them by order */
+/** Dated folders with the newest date first, collections after them; among equals the one made last comes first (FB-20) */
 export function sortFolders<T extends Sorted<PlanFolderPayload>>(folders: readonly T[]): T[] {
   return [...folders].sort((a, b) => {
     const left = a.payload.plannedDate;
@@ -100,9 +100,9 @@ export function sortFolders<T extends Sorted<PlanFolderPayload>>(folders: readon
     if (left !== right) {
       if (left === null) return 1;
       if (right === null) return -1;
-      return left < right ? -1 : 1;
+      return left < right ? 1 : -1;
     }
-    return a.payload.sort - b.payload.sort || a.id.localeCompare(b.id);
+    return b.payload.sort - a.payload.sort || b.id.localeCompare(a.id);
   });
 }
 
@@ -128,7 +128,7 @@ export const endSort = (entries: readonly Sorted<PlanEntryPayload>[]): number =>
 export function nextFolder<T extends Sorted<PlanFolderPayload>>(folders: readonly T[], id: string): T | null {
   const dated = sortFolders(folders).filter((folder) => folder.payload.plannedDate !== null);
   const index = dated.findIndex((folder) => folder.id === id);
-  return index >= 0 ? (dated[index + 1] ?? null) : null;
+  return index > 0 ? dated[index - 1] : null;
 }
 
 /** Entries of a folder that still wait to be played */

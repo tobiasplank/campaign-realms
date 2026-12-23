@@ -15,8 +15,10 @@ import Icon from '../base/Icon';
 import SearchField from '../base/SearchField';
 import SegmentedControl from '../base/SegmentedControl';
 import Tag from '../base/Tag';
+import { SheetLinkProvider } from '../character/SheetLink';
 import IdentityGate from '../identity/IdentityGate';
 import { useWorldGraph } from '../world/useWorldGraph';
+import { useCharacterPortraits } from '../encounters/useCharacterPortraits';
 import { useCalendar } from '../calendar/useCalendar';
 import { createRulesLabels } from '../character/labels';
 import QuestEditor, { type QuestDraft } from './QuestEditor';
@@ -106,6 +108,7 @@ interface QuestsAppProps {
   lang: Locale;
   userId: string;
   campaignId: string;
+  campaignPublicId: string;
   isDm: boolean;
   records: CampaignCharacterRecord[];
   /** SRD items for reward choices and labels */
@@ -171,7 +174,11 @@ export default function QuestsApp(props: QuestsAppProps) {
   const dictionary = getTranslations(props.lang);
   return (
     <IdentityGate userId={props.userId} labels={dictionary.identity}>
-      {(identity) => <Quests {...props} identity={identity} dictionary={dictionary} />}
+      {(identity) => (
+        <SheetLinkProvider records={props.records} userId={props.userId} campaignPublicId={props.campaignPublicId} dictionary={dictionary}>
+          <Quests {...props} identity={identity} dictionary={dictionary} />
+        </SheetLinkProvider>
+      )}
     </IdentityGate>
   );
 }
@@ -211,6 +218,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
   const { graph, reload: reloadGraph } = useWorldGraph(props.campaignId, keys, identity, props.lang);
   const { calendar } = useCalendar(props.campaignId, keys, identity);
   const knownNames = useMemo(() => (context ? new Map(context.characters.map((character) => [character.id, character.name])) : undefined), [context]);
+  const portraits = useCharacterPortraits(props.records, keys);
   const mentions = useMentionDirectory({
     campaignId: props.campaignId,
     keys,
@@ -705,6 +713,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
           codexHref={props.codexHref}
           partyNames={partyNames}
           characterNames={characterNameMap}
+          portraits={portraits}
           busy={busy || (isDm && !recipients)}
           canDistribute={props.distributeHref !== null}
           onEdit={() => setEditing({ quest: current })}

@@ -11,10 +11,11 @@
  * the DM chose to show a veil.
  */
 import { isObject, UUID } from '../validate';
+import { isCell, parseCellAttrs, type CellAttrs } from './tables';
 
 export const WIKI_DOC_LIMITS = { nodes: 20_000, depth: 24, text: 200_000, href: 2_000 } as const;
 
-export const BLOCK_NODES = ['paragraph', 'heading', 'bulletList', 'orderedList', 'listItem', 'blockquote', 'horizontalRule', 'veilBlock'] as const;
+export const BLOCK_NODES = ['paragraph', 'heading', 'bulletList', 'orderedList', 'listItem', 'blockquote', 'horizontalRule', 'veilBlock', 'table'] as const;
 export const INLINE_NODES = ['text', 'hardBreak', 'veil'] as const;
 export const MARKS = ['bold', 'italic', 'underline', 'strike', 'link', 'wikiLink', 'secret'] as const;
 export type WikiMarkType = (typeof MARKS)[number];
@@ -57,8 +58,8 @@ export type VeilSize = (typeof VEIL_SIZES)[number];
 
 export interface WikiNode {
   type: string;
-  /** `level` of headings, `start` of ordered lists, `id` (fragment) and `size` of veils */
-  attrs?: { level?: number; start?: number; id?: string; size?: VeilSize; hint?: string };
+  /** `level` of headings, `start` of ordered lists, `id` (fragment) and `size` of veils, spans and alignment of table cells */
+  attrs?: { level?: number; start?: number; id?: string; size?: VeilSize; hint?: string } & CellAttrs;
   content?: WikiNode[];
   text?: string;
   marks?: WikiMark[];
@@ -82,8 +83,10 @@ export function safeHref(value: unknown): string | null {
   }
 }
 
-/** Children each node may hold */
-const CHILDREN: Record<string, 'block' | 'inline' | 'listItem' | 'none'> = {
+type Children = 'block' | 'inline' | 'listItem' | 'row' | 'cell';
+
+/** Children each node may hold; a table row may stay empty when cells above reach into it */
+const CHILDREN: Record<string, Children | 'none'> = {
   doc: 'block',
   paragraph: 'inline',
   heading: 'inline',
@@ -91,6 +94,10 @@ const CHILDREN: Record<string, 'block' | 'inline' | 'listItem' | 'none'> = {
   orderedList: 'listItem',
   listItem: 'block',
   blockquote: 'block',
+  table: 'row',
+  tableRow: 'cell',
+  tableHeader: 'block',
+  tableCell: 'block',
   horizontalRule: 'none',
   text: 'none',
   hardBreak: 'none',
@@ -153,7 +160,7 @@ export function parseWikiDoc(value: unknown, options: ParseWikiDocOptions = {}):
     return result;
   };
 
-  const parseNode = (node: unknown, allowed: 'block' | 'inline' | 'listItem', depth: number): WikiNode | null => {
+  const parseNode = (node: unknown, allowed: Children, depth: number): WikiNode | null => {
     if (!isObject(node) || typeof node.type !== 'string') return null;
     if (++counter.nodes > WIKI_DOC_LIMITS.nodes || depth > WIKI_DOC_LIMITS.depth) return null;
     const type = node.type;
@@ -162,7 +169,11 @@ export function parseWikiDoc(value: unknown, options: ParseWikiDocOptions = {}):
         ? (BLOCK_NODES as readonly string[]).includes(type) && type !== 'listItem'
         : allowed === 'inline'
           ? (INLINE_NODES as readonly string[]).includes(type)
-          : type === 'listItem' || type === 'veilBlock';
+          : allowed === 'row'
+            ? type === 'tableRow'
+            : allowed === 'cell'
+              ? isCell(type)
+              : type === 'listItem' || type === 'veilBlock';
     if (!fits) return null;
 
     if (type === 'text') {
@@ -196,6 +207,11 @@ export function parseWikiDoc(value: unknown, options: ParseWikiDocOptions = {}):
       if (!Number.isInteger(start) || (start as number) < 0 || (start as number) > 100_000) return null;
       if (start !== 1) result.attrs = { start: start as number };
     }
+    if (isCell(type)) {
+      const cell = parseCellAttrs(attrs);
+      if (!cell) return null;
+      if (Object.keys(cell).length > 0) result.attrs = cell;
+    }
 
     const kind = CHILDREN[type];
     if (kind === 'none') {
@@ -204,10 +220,10 @@ export function parseWikiDoc(value: unknown, options: ParseWikiDocOptions = {}):
     }
     if (node.content === undefined) {
       // Lists and quotes need content; empty paragraphs and headings are fine
-      return kind === 'inline' ? result : null;
+      return kind === 'inline' || kind === 'cell' ? result : null;
     }
     if (!Array.isArray(node.content)) return null;
-    if (node.content.length === 0) return kind === 'inline' ? result : null;
+    if (node.content.length === 0) return kind === 'inline' || kind === 'cell' ? result : null;
     const content: WikiNode[] = [];
     for (const child of node.content) {
       const parsed = parseNode(child, kind, depth + 1);

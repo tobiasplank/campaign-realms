@@ -33,3 +33,7 @@ export const isCharacterPublicId = isPublicId;
 /** A character as members of its campaign see it (review and approval) */
 export const campaignCharacterPath = (campaignPublicId: string, characterPublicId: string): string =>
   `/campaigns/${campaignPublicId}/characters/${characterPublicId}`;
+
+/** Where the sheet of each of a campaign's characters opens for this reader: the own sheet, or the campaign's view of others (FB-12) */
+export const sheetHrefs = (records: readonly { id: string; publicId: string; owner: { id: string } }[], userId: string, campaignPublicId: string): Map<string, string> =>
+  new Map(records.map((record) => [record.id, record.owner.id === userId ? characterPath(record.publicId) : campaignCharacterPath(campaignPublicId, record.publicId)]));

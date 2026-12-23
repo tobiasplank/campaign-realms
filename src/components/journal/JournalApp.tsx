@@ -21,6 +21,7 @@ import Tabs, { tabPanelProps } from '../base/Tabs';
 import Tag from '../base/Tag';
 import AiTag from '../campaign/assistant/AiTag';
 import TextField from '../base/TextField';
+import { SheetLinkProvider } from '../character/SheetLink';
 import IdentityGate from '../identity/IdentityGate';
 import WorldPicker, { WorldLink } from '../world/WorldPicker';
 import { useWorldGraph } from '../world/useWorldGraph';
@@ -86,6 +87,7 @@ interface JournalAppProps {
   lang: Locale;
   userId: string;
   campaignId: string;
+  campaignPublicId: string;
   isDm: boolean;
   members: JournalMember[];
   /** Characters of the campaign (names come from their encrypted cards) */
@@ -1026,7 +1028,11 @@ export default function JournalApp(props: JournalAppProps) {
   const dictionary = getTranslations(props.lang);
   return (
     <IdentityGate userId={props.userId} labels={dictionary.identity}>
-      {(identity) => <Journal {...props} identity={identity} dictionary={dictionary} />}
+      {(identity) => (
+        <SheetLinkProvider records={props.records} userId={props.userId} campaignPublicId={props.campaignPublicId} dictionary={dictionary}>
+          <Journal {...props} identity={identity} dictionary={dictionary} />
+        </SheetLinkProvider>
+      )}
     </IdentityGate>
   );
 }

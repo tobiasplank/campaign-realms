@@ -31,9 +31,9 @@ export const DENSITIES = ['comfortable', 'compact'] as const;
 export type DensitySetting = (typeof DENSITIES)[number];
 
 /**
- * Frame sets: the ornaments of large areas, dividers, list rules and
- * initials (`data-frame` on <html>, global.css reacts). `schlicht` turns
- * every ornament off. Each theme has a default set; a choice is kept per
+ * Frame sets: the marks of dividers, list rules, textures and initials, and
+ * the `classic` large frame (`data-frame` on <html>, global.css reacts).
+ * `schlicht` turns every ornament off. Each theme has a default set; a choice is kept per
  * theme, so switching back to a theme brings back the set chosen for it.
  */
 export const FRAME_SETS = ['ranken', 'gold', 'spiegel', 'kristall', 'zirkel', 'schlicht'] as const;
@@ -127,6 +127,42 @@ export const smallFrameFor = (theme: RealmTheme, smallFrames: string, set: Frame
 /** Stores `drawing` for `theme`, keeping the other themes' choices */
 export const withSmallFrame = (smallFrames: string, theme: RealmTheme, drawing: SmallFrame): string => serializeSmallFrames({ ...parseSmallFrames(smallFrames), [theme]: drawing });
 
+/**
+ * Large frames (campaign banner, head of the character sheet): the small
+ * drawings grown (`data-large-frame` on <html>, scripts/frames/large.mjs),
+ * `plain` none, `classic` the frame of the active set. Kept per theme;
+ * without a choice the large frame follows the small one (plan
+ * 20261221_plan_next_stage/04_audit_speed_and_structure.md, FB-7).
+ */
+export const LARGE_FRAMES = [...SMALL_FRAMES, 'classic'] as const;
+export type LargeFrame = (typeof LARGE_FRAMES)[number];
+
+export type LargeFrameChoices = Partial<Record<RealmTheme, LargeFrame>>;
+
+/** Reads stored choices ("deep-forest:moss|ancient-gold:classic", cookie-safe); invalid pairs are dropped */
+export function parseLargeFrames(raw: string): LargeFrameChoices {
+  const choices: LargeFrameChoices = {};
+  for (const pair of raw.split('|')) {
+    const [theme, drawing] = pair.split(':');
+    const known = THEMES.find((id) => id === theme);
+    const large = LARGE_FRAMES.find((id) => id === drawing);
+    if (known && large) choices[known] = large;
+  }
+  return choices;
+}
+
+/** The canonical stored form: themes in their fixed order; choices only, because the default follows the small frame */
+export const serializeLargeFrames = (choices: LargeFrameChoices): string =>
+  THEMES.filter((theme) => choices[theme])
+    .map((theme) => `${theme}:${choices[theme]}`)
+    .join('|');
+
+/** The large frame in force for a theme whose cards carry the drawing `small` */
+export const largeFrameFor = (theme: RealmTheme, largeFrames: string, small: SmallFrame): LargeFrame => parseLargeFrames(largeFrames)[theme] ?? small;
+
+/** Stores `drawing` for `theme`, keeping the other themes' choices */
+export const withLargeFrame = (largeFrames: string, theme: RealmTheme, drawing: LargeFrame): string => serializeLargeFrames({ ...parseLargeFrames(largeFrames), [theme]: drawing });
+
 export interface AppearanceSettings {
   theme: RealmTheme;
   colorMode: ColorModeSetting;
@@ -139,6 +175,8 @@ export interface AppearanceSettings {
   frames: string;
   /** Drawing of the small frames per theme (`serializeSmallFrames`); the empty string follows the frame set */
   smallFrames: string;
+  /** Large frame per theme (`serializeLargeFrames`); the empty string follows the small frame */
+  largeFrames: string;
 }
 
 export type AppearanceKey = keyof AppearanceSettings;
@@ -157,6 +195,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
   reducedMotion: false,
   frames: '',
   smallFrames: '',
+  largeFrames: '',
 };
 
 /** Cookie / localStorage key and <html> data attribute for each setting. */
@@ -170,6 +209,7 @@ export const APPEARANCE_FIELDS: Record<AppearanceKey, { storageKey: string; attr
   reducedMotion: { storageKey: 'realm-reduced-motion', attribute: 'data-reduced-motion' },
   frames: { storageKey: 'realm-frames', attribute: 'data-frames' },
   smallFrames: { storageKey: 'realm-small-frames', attribute: 'data-small-frames' },
+  largeFrames: { storageKey: 'realm-large-frames', attribute: 'data-large-frames' },
 };
 
 /** Cookie lifetime for persisted appearance choices: one year. */
@@ -185,7 +225,7 @@ const LEGACY_THEMES: Record<string, RealmTheme> = {
   'crimson-dungeon': 'amethyst-sanctum',
 };
 
-const ALLOWED_VALUES: Record<Exclude<AppearanceKey, 'reducedMotion' | 'frames' | 'smallFrames'>, readonly string[]> = {
+const ALLOWED_VALUES: Record<Exclude<AppearanceKey, 'reducedMotion' | 'frames' | 'smallFrames' | 'largeFrames'>, readonly string[]> = {
   theme: THEMES,
   colorMode: COLOR_MODES,
   ambientGlow: AMBIENT_GLOWS,
@@ -203,6 +243,7 @@ function parseValue<K extends AppearanceKey>(key: K, raw: unknown): AppearanceSe
   if (typeof raw !== 'string') return undefined;
   if (key === 'frames') return serializeFrames(parseFrames(raw)) as AppearanceSettings[K];
   if (key === 'smallFrames') return serializeSmallFrames(parseSmallFrames(raw)) as AppearanceSettings[K];
+  if (key === 'largeFrames') return serializeLargeFrames(parseLargeFrames(raw)) as AppearanceSettings[K];
   const value =
     key === 'headingFont'
       ? (LEGACY_HEADING_FONTS[raw] ?? raw)
@@ -211,7 +252,7 @@ function parseValue<K extends AppearanceKey>(key: K, raw: unknown): AppearanceSe
       : key === 'bodyFont' && raw === 'garamond'
         ? 'system'
         : raw;
-  return ALLOWED_VALUES[key as Exclude<AppearanceKey, 'reducedMotion' | 'frames' | 'smallFrames'>].includes(value)
+  return ALLOWED_VALUES[key as Exclude<AppearanceKey, 'reducedMotion' | 'frames' | 'smallFrames' | 'largeFrames'>].includes(value)
     ? (value as AppearanceSettings[K])
     : undefined;
 }
@@ -274,8 +315,9 @@ export const resolvedMode = (mode: ColorModeSetting, prefersLight = false): 'dar
 
 /**
  * Data attributes for the <html> element, plus the resolved ones global.css
- * reacts to: `data-mode` (color mode) `data-frame` (the theme's frame set)
- * and `data-small-frame` (the drawing of cards and lists).
+ * reacts to: `data-mode` (color mode), `data-frame` (the theme's frame set),
+ * `data-small-frame` (the drawing of cards and lists) and `data-large-frame`
+ * (the frame of the campaign banner and the sheet's head).
  */
 export function appearanceToAttributes(appearance: AppearanceSettings): Record<string, string> {
   const attributes: Record<string, string> = {};
@@ -285,7 +327,9 @@ export function appearanceToAttributes(appearance: AppearanceSettings): Record<s
   attributes['data-mode'] = resolvedMode(appearance.colorMode);
   const frame = frameFor(appearance.theme, appearance.frames);
   attributes['data-frame'] = frame;
-  attributes['data-small-frame'] = smallFrameFor(appearance.theme, appearance.smallFrames, frame);
+  const small = smallFrameFor(appearance.theme, appearance.smallFrames, frame);
+  attributes['data-small-frame'] = small;
+  attributes['data-large-frame'] = largeFrameFor(appearance.theme, appearance.largeFrames, small);
   return attributes;
 }
 
@@ -347,6 +391,14 @@ export interface SmallFrameOption {
 }
 
 export const SMALL_FRAME_OPTIONS: SmallFrameOption[] = SMALL_FRAMES.map((id) => ({ id, i18nKey: `smallFrame${id[0].toUpperCase()}${id.slice(1)}` }));
+
+export interface LargeFrameOption {
+  id: LargeFrame;
+  /** i18n key below settings.appearance: the small drawing's name, or "largeFrameClassic" */
+  i18nKey: string;
+}
+
+export const CLASSIC_FRAME_OPTION: LargeFrameOption = { id: 'classic', i18nKey: 'largeFrameClassic' };
 
 export const BODY_FONT_OPTIONS: FontOption<BodyFontSetting>[] = [
   { id: 'inter', familyToken: '--realm-font-family-inter', i18nKey: 'fontInter' },

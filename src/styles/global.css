@@ -2143,24 +2143,24 @@ svg.realm-crown * {
 
 /* Drawings of the small frames by theme (SmallFrameGroup.astro): part of the
    grid on top, a grid with a heading behind "More" */
-.realm-small-group {
+.realm-drawing-group {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
   gap: 0.75rem;
 }
 
-.realm-small-group__heading {
+.realm-drawing-group__heading {
   grid-column: 1 / -1;
   font-size: var(--text-xs);
   font-weight: 600;
   color: var(--realm-text-secondary);
 }
 
-[data-small-fitting] > .realm-small-group {
+[data-drawing-fitting] > .realm-drawing-group {
   display: contents;
 }
 
-[data-small-fitting] > .realm-small-group > .realm-small-group__heading {
+[data-drawing-fitting] > .realm-drawing-group > .realm-drawing-group__heading {
   display: none;
 }
 
@@ -5028,6 +5028,24 @@ textarea.realm-input {
   border-top: 1px solid var(--realm-border-subtle);
   margin: 1.5em 0;
 }
+/* Tables (DocTable, and the editor's own markup): wide ones scroll inside their box */
+.realm-doc-table { overflow-x: auto; }
+.realm-wiki-editor .ProseMirror table { display: block; overflow-x: auto; }
+.realm-wiki-editor .ProseMirror * + .tableWrapper,
+.realm-wiki-editor .ProseMirror .tableWrapper + * { margin-top: 0.75em; }
+.realm-wiki-text table { border-collapse: collapse; line-height: 1.5; }
+.realm-wiki-text :is(th, td) {
+  min-width: 5rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--realm-border-default);
+  text-align: left;
+  vertical-align: top;
+}
+.realm-wiki-text th { background: var(--realm-bg-sunken); color: var(--realm-text-heading); font-weight: 600; }
+.realm-wiki-text :is(th, td).text-center { text-align: center; }
+.realm-wiki-text :is(th, td).text-right { text-align: right; }
+.realm-wiki-text :is(th, td) > * + * { margin-top: 0.35em; }
+.realm-wiki-editor .selectedCell { background: var(--realm-bg-card-hover); }
 .realm-wiki-text strong { font-weight: 700; color: var(--realm-text-heading); }
 .realm-wiki-text a,
 .realm-wiki-text .realm-wiki-link {
@@ -6108,6 +6126,43 @@ textarea.realm-input {
 
 .realm-lobby-fighter[data-waiting='true'] .realm-combatant-avatar {
   opacity: 0.75;
+}
+
+/* A character's picture or name that opens its sheet (SheetLink, FB-12) */
+.realm-sheet-link {
+  color: inherit;
+  border-radius: 0.375rem;
+  text-decoration: none;
+}
+
+.realm-sheet-link:hover {
+  color: var(--realm-text-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.realm-sheet-link[data-picture] {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.realm-sheet-link[data-picture]::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.realm-sheet-link[data-picture]:hover::after {
+  box-shadow: 0 0 0 2px var(--realm-border-accent-strong);
+}
+
+.realm-sheet-link:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--realm-border-accent-strong);
+  outline-offset: 3px;
 }
 
 /* "End turn" at the bottom of a running fight on phones (G8); the header keeps it elsewhere */
@@ -8693,31 +8748,36 @@ button.realm-spellbook__stat {
 :root[data-theme="amethyst-sanctum"], [data-theme-preview="amethyst-sanctum"] { --realm-texture: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2244%22%20height%3D%2238%22%3E%3Cpath%20d%3D%22M0%200H44L22%2038Z%22%20fill%3D%22%23d9c2ff%22%20fill-opacity%3D%22.035%22%2F%3E%3Cpath%20d%3D%22M0%200H44L22%2038ZM0%2038H44L22%200Z%22%20fill%3D%22none%22%20stroke%3D%22%23d9c2ff%22%20stroke-opacity%3D%22.08%22%2F%3E%3C%2Fsvg%3E"); --realm-texture-medal: var(--realm-texture); }
 
 /* Divider marks per frame set (masks: the gold layer, then the accent layer) */
-:root[data-frame="ranken"] {
+:root[data-frame="ranken"],
+[data-frame-preview="ranken"] {
   --realm-rule-mark: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2270%22%20height%3D%2224%22%20viewBox%3D%220%200%2070%2024%22%3E%3Cpath%20d%3D%22M2%2012C14%204%2022%2020%2035%2012S56%204%2068%2012%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.3%22%20fill%3D%22none%22%2F%3E%3Ccircle%20cx%3D%2235%22%20cy%3D%2212%22%20r%3D%222.4%22%2F%3E%3C%2Fsvg%3E");
   --realm-rule-mark-accent: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2270%22%20height%3D%2224%22%20viewBox%3D%220%200%2070%2024%22%3E%3Cpath%20d%3D%22M0%200c3-5%209-6%2012-3-3%204-8%206-12%203Z%22%20transform%3D%22translate(14%209)%20rotate(-40)%20scale(1)%22%2F%3E%3Cpath%20d%3D%22M0%200c3-5%209-6%2012-3-3%204-8%206-12%203Z%22%20transform%3D%22translate(26%2016)%20rotate(30)%20scale(0.9)%22%2F%3E%3Cpath%20d%3D%22M0%200c3-5%209-6%2012-3-3%204-8%206-12%203Z%22%20transform%3D%22translate(44%208)%20rotate(-30)%20scale(0.9)%22%2F%3E%3Cpath%20d%3D%22M0%200c3-5%209-6%2012-3-3%204-8%206-12%203Z%22%20transform%3D%22translate(55%2014)%20rotate(35)%20scale(1)%22%2F%3E%3C%2Fsvg%3E");
   --realm-rule-mark-width: 70px;
   --realm-rule-mark-height: 24px;
 }
-:root[data-frame="gold"] {
+:root[data-frame="gold"],
+[data-frame-preview="gold"] {
   --realm-rule-mark: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2276%22%20height%3D%2224%22%20viewBox%3D%220%200%2076%2024%22%3E%3Cpath%20d%3D%22M38%2012C30%204%2020%206%2022%2012s8%204%208%200-6-3-5%200M38%2012C46%204%2056%206%2054%2012s-8%204-8%200%206-3%205%200M38%2012C30%2020%2020%2018%2022%2012M38%2012C46%2020%2056%2018%2054%2012%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.2%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M38%206%2042%2012%2038%2018%2034%2012Z%22%2F%3E%3Cpath%20d%3D%22M2%2012H18M58%2012H74%22%20stroke%3D%22%23000%22%20stroke-width%3D%221%22%2F%3E%3C%2Fsvg%3E");
   --realm-rule-mark-accent: var(--realm-rule-mark-empty);
   --realm-rule-mark-width: 76px;
   --realm-rule-mark-height: 24px;
 }
-:root[data-frame="spiegel"] {
+:root[data-frame="spiegel"],
+[data-frame-preview="spiegel"] {
   --realm-rule-mark: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2270%22%20height%3D%2224%22%20viewBox%3D%220%200%2070%2024%22%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2212%22%20r%3D%221.3%22%2F%3E%3Ccircle%20cx%3D%2222%22%20cy%3D%2212%22%20r%3D%221.6%22%2F%3E%3Ccircle%20cx%3D%2256%22%20cy%3D%2212%22%20r%3D%221.3%22%2F%3E%3Ccircle%20cx%3D%2248%22%20cy%3D%2212%22%20r%3D%221.6%22%2F%3E%3Cpath%20d%3D%22M35%202L37.4%209.6%2045%2012%2037.4%2014.4%2035%2022%2032.6%2014.4%2025%2012%2032.6%209.6Z%22%2F%3E%3C%2Fsvg%3E");
   --realm-rule-mark-accent: var(--realm-rule-mark-empty);
   --realm-rule-mark-width: 70px;
   --realm-rule-mark-height: 24px;
 }
-:root[data-frame="kristall"] {
+:root[data-frame="kristall"],
+[data-frame-preview="kristall"] {
   --realm-rule-mark: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2260%22%20height%3D%2226%22%20viewBox%3D%220%200%2060%2026%22%3E%3Cpath%20d%3D%22M2%2021H16M44%2021H58%22%20stroke%3D%22%23000%22%20stroke-width%3D%221%22%2F%3E%3C%2Fsvg%3E");
   --realm-rule-mark-accent: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2260%22%20height%3D%2226%22%20viewBox%3D%220%200%2060%2026%22%3E%3Cg%20fill-opacity%3D%22.55%22%20stroke%3D%22%23000%22%20stroke-width%3D%221%22%3E%3Cpath%20d%3D%22M30%201%2035%208%2033%2022%2027%2022%2025%208Z%22%2F%3E%3Cpath%20d%3D%22M20%208%2024%2011%2024%2020%2020%2020%2018%2012Z%22%2F%3E%3Cpath%20d%3D%22M40%208%2036%2011%2036%2020%2040%2020%2042%2012Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
   --realm-rule-mark-width: 60px;
   --realm-rule-mark-height: 26px;
 }
-:root[data-frame="zirkel"] {
+:root[data-frame="zirkel"],
+[data-frame-preview="zirkel"] {
   --realm-rule-mark: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2226%22%20viewBox%3D%220%200%2064%2026%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23000%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2213%22%20r%3D%229%22%20stroke-width%3D%221.2%22%2F%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2213%22%20r%3D%226.2%22%20stroke-width%3D%22.6%22%2F%3E%3Cpath%20d%3D%22M41%2013L43.5%2013%22%20stroke-width%3D%22.9%22%2F%3E%3Cpath%20d%3D%22M38.4%2019.4L40.1%2021.1%22%20stroke-width%3D%22.9%22%2F%3E%3Cpath%20d%3D%22M32%2022L32%2024.5%22%20stroke-width%3D%22.9%22%2F%3E%3Cpath%20d%3D%22M25.6%2019.4L23.9%2021.1%22%20stroke-width%3D%22.9%22%2F%3E%3Cpath%20d%3D%22M23%2013L20.5%2013%22%20stroke-width%3D%22.9%22%2F%3E%3Cpath%20d%3D%22M25.6%206.6L23.9%204.9%22%20stroke-width%3D%22.9%22%2F%3E%3Cpath%20d%3D%22M32%204L32%201.5%22%20stroke-width%3D%22.9%22%2F%3E%3Cpath%20d%3D%22M38.4%206.6L40.1%204.9%22%20stroke-width%3D%22.9%22%2F%3E%3Cpath%20d%3D%22M27.5%2013C29.5%2010%2034.5%2010%2036.5%2013%2034.5%2016%2029.5%2016%2027.5%2013Z%22%20stroke-width%3D%22.9%22%2F%3E%3Cpath%20d%3D%22M2%2013H18M46%2013H62%22%20stroke-width%3D%221%22%2F%3E%3C%2Fg%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2213%22%20r%3D%221.4%22%2F%3E%3C%2Fsvg%3E");
   --realm-rule-mark-accent: var(--realm-rule-mark-empty);
   --realm-rule-mark-width: 64px;
@@ -8725,7 +8785,8 @@ button.realm-spellbook__stat {
 }
 
 /* The `schlicht` set keeps the diamond (T1) */
-:root[data-frame="schlicht"] {
+:root[data-frame="schlicht"],
+[data-frame-preview="schlicht"] {
   --realm-rule-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cpath d='M7 1 13 7 7 13 1 7Z'/%3E%3C/svg%3E");
   --realm-rule-mark-accent: var(--realm-rule-mark-empty);
   --realm-rule-mark-width: 14px;
@@ -8868,12 +8929,12 @@ body {
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
-  padding: 1.5rem 1.25rem;
+  padding: 1.5rem 1.25rem calc(1.5rem + var(--realm-frame-foot, 0px));
 }
 
 @media (min-width: 640px) {
   .realm-sheet-head {
-    padding: 2rem 2.25rem 1.5rem;
+    padding: 2rem 2.25rem calc(1.5rem + var(--realm-frame-foot, 0px));
   }
 }
 

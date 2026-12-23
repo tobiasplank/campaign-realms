@@ -1,0 +1,31 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "players",
+  "title": {
+    "en": "Open character sheets from their pictures",
+    "de": "Charakterbögen über die Bilder öffnen"
+  },
+  "points": [
+    {
+      "en": "In quests, fights and on the Players & Characters page, a click on a character's picture opens the sheet.",
+      "de": "In Quests, in Kämpfen und auf der Seite „Spieler & Charaktere“ öffnet ein Klick auf das Bild den Bogen."
+    },
+    {
+      "en": "At the top left of the sheet, \"Back to\" leads you to the page you came from, for example the same open quest.",
+      "de": "Oben links im Bogen führt „Zurück zu“ auf die Seite, von der du kamst, zum Beispiel in dieselbe geöffnete Quest."
+    },
+    {
+      "en": "Quests now show the pictures of the characters who take them on.",
+      "de": "Quests zeigen jetzt die Bilder der Charaktere, die sie übernehmen."
+    }
+  ],
+  "image": {
+    "en": "/releases/20261223-character-links/quest-en.webp",
+    "de": "/releases/20261223-character-links/quest-de.webp"
+  },
+  "alt": {
+    "en": "An open quest on paper with the pictures and names of its three contractors",
+    "de": "Eine geöffnete Quest auf Papier mit den Bildern und Namen ihrer drei Auftragnehmer"
+  }
+}

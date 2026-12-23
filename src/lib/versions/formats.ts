@@ -28,6 +28,7 @@ import type { CharacterSectionName } from '../crypto/characterSections';
 import type { AesEncryptedPayload, HybridPrivateKeys } from '../crypto/types';
 import type { AttackOption, DmEvent, JoinedCombatant, PublicEvent, ResourceEntry, RewardGroup, StatsEntry } from '../encounters/events';
 import type { EncounterLoot, EncounterPayload, LootLine, PreparedParticipant, Slide } from '../encounters/prepared';
+import type { EncounterNotePayload } from '../encounters/note';
 import type { EncounterReport, ReportFighter, ReportLine } from '../encounters/report';
 import type { ConditionSettings, ConditionStage, RepairRules } from '../items/conditions';
 import type { RepairAnswerBody, RepairOfferBody } from '../items/repairOffers';
@@ -96,6 +97,7 @@ interface OptionalFields {
     | Inside<'loot', EncounterLoot>
     | Inside<'loot.items[]', LootLine>;
   encounter_report: OptionalKeys<EncounterReport> | Inside<'edited', NonNullable<EncounterReport['edited']>> | Inside<'fighters[]', ReportFighter> | Inside<'lines[]', ReportLine> | Inside<'acts[]', NonNullable<EncounterReport['acts']>[number]>;
+  encounter_note: OptionalKeys<EncounterNotePayload>;
   journal: OptionalKeys<JournalEntryPayload>;
   journal_comment: OptionalKeys<JournalCommentPayload>;
   world: OptionalKeys<WorldNodePayload>;
@@ -210,6 +212,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   // Encounters
   encounter: { ...v1('encounters', 'src/lib/encounters/prepared.ts', '0.30.0-alpha'), optional: { description: true, ai: true, xp: true, dmNotes: true, location: true, tags: true, slides: true, loot: true, lootMode: true, playedAt: true, pursuit: true, hideOpponents: true, hideKind: true, 'participants[].xp': true, 'participants[].loot': true, 'participants[].label': true, 'slides[].text': true, 'loot.items': true, 'loot.coins': true, 'loot.items[].condition': true } },
   encounter_report: { ...v1('encounters', 'src/lib/encounters/report.ts', '0.30.0-alpha'), changed: { entry: '20261222-fight-overview' }, optional: { escaped: true, acts: true, place: true, note: true, edited: true, 'edited.title': true, 'edited.result': true, 'fighters[].image': true, 'fighters[].characterId': true, 'fighters[].pc': true, 'fighters[].gaveUp': true, 'lines[].heals': true, 'lines[].save': true, 'acts[].target': true } },
+  encounter_note: { part: 'encounters', file: 'src/lib/encounters/note.ts', writes: 1, reads: [1], changed: { entry: '20261223-paused-fight-notes' }, optional: { title: true, note: true } },
   encounter_event: { ...v1('encounters', 'src/lib/encounters/events.ts', '0.30.0-alpha'), changed: { entry: '20261222-assistant-gaps' }, optional: { 'brief.description': true, 'brief.place': true, 'brief.difficulty': true, 'unveil.image': true, 'pchp.critical': true, 'pchp.lower': true, 'pcset.deathSaves': true, 'pcset.temp': true, 'pcset.lower': true, 'pcstate.applied': true, 'attack.level': true, 'attack.cost': true, 'attack.paid': true, 'attack.later': true, 'attack.conc': true, 'attack.ranged': true, 'attack.more': true, 'saveact.level': true, 'saveact.cost': true, 'saveact.condition': true, 'saveact.paid': true, 'saveact.conc': true, 'effect.level': true, 'effect.cost': true, 'effect.paid': true, 'effect.damage': true, 'effect.conc': true, 'effect.heal': true, 'resolve.target': true, 'resolve.override': true, 'act.cost': true, 'act.target': true, 'act.paid': true, 'roll.pid': true, 'move.speed': true, 'move.perception': true, 'move.con': true, 'chaseround.hidden': true, 'end.xp': true, 'end.result': true, 'join.combatants[].creatureType': true, 'join.combatants[].image': true, 'join.combatants[].characterId': true, 'join.combatants[].hidden': true, 'join.combatants[].surprised': true, 'story.slides[].text': true } },
   encounter_event_gm: { ...v1('encounters', 'src/lib/encounters/events.ts', '0.30.0-alpha'), optional: { 'roll.pid': true, 'reward.xp': true, 'reward.items': true, 'reward.coins': true, 'stats.entries[].name': true, 'stats.entries[].source': true, 'stats.entries[].image': true, 'stats.entries[].npcId': true, 'stats.entries[].temp': true, 'stats.entries[].saves': true, 'stats.entries[].hp': true, 'stats.entries[].chase': true, 'stats.entries[].attacks': true, 'stats.entries[].conSave': true, 'stats.entries[].multi': true, 'stats.entries[].resources': true, 'stats.entries[].attacks[].concentration': true, 'stats.entries[].attacks[].cost': true, 'stats.entries[].attacks[].condition': true, 'stats.entries[].attacks[].save': true, 'stats.entries[].attacks[].ranged': true, 'stats.entries[].attacks[].effect': true, 'stats.entries[].attacks[].heal': true, 'stats.entries[].attacks[].mastery': true, 'stats.entries[].resources[].name': true, 'stats.entries[].resources[].min': true, 'stats.entries[].resources[].spent': true, 'reward.groups[].xp': true, 'reward.groups[].loot': true } },
 
@@ -235,8 +238,8 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   repair_answer: { ...v1('inventory', 'src/lib/items/repairOffers.ts', '0.19.0-alpha'), optional: { item: true, line: true } },
 
   // Codex, journal, world and planning
-  wiki: { ...v1('codex', 'src/lib/wiki/entry.ts', '0.29.0-alpha'), optional: { ai: true, typeLabel: true, status: true, statusLabel: true, rank: true, summary: true, aliases: true, audience: true, gallery: true, source: true, 'links.locatedIn': true, 'links.partOf': true, 'links.memberOf': true, 'links.relations': true, 'source.taken': true } },
-  wiki_fragment: { ...v1('codex', 'src/lib/wiki/secrets.ts', '0.12.0-alpha'), optional: { relations: true, hint: true, image: true } },
+  wiki: { ...v1('codex', 'src/lib/wiki/entry.ts', '0.29.0-alpha'), changed: { entry: '20261223-planning-tables' }, optional: { ai: true, typeLabel: true, status: true, statusLabel: true, rank: true, summary: true, aliases: true, audience: true, gallery: true, source: true, 'links.locatedIn': true, 'links.partOf': true, 'links.memberOf': true, 'links.relations': true, 'source.taken': true } },
+  wiki_fragment: { ...v1('codex', 'src/lib/wiki/secrets.ts', '0.12.0-alpha'), changed: { entry: '20261223-planning-tables' }, optional: { relations: true, hint: true, image: true } },
   wiki_comment: { ...v1('codex', 'src/lib/wiki/comments.ts', '0.12.0-alpha'), optional: {}, ignoresUnknown: true },
   text_fragment: { ...v1('codex', 'src/lib/textFragments/fragment.ts', '0.14.0-alpha'), optional: { held: true, also: true } },
   journal: { ...v1('journal', 'src/lib/journal/entry.ts', '0.29.0-alpha'), optional: { ai: true, placeId: true, veils: true } },
@@ -248,7 +251,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   whereabouts: { ...v1('world', 'src/lib/world/whereabouts.ts', '0.30.0-alpha'), optional: {} },
   calendar: { ...v1('world', 'src/lib/calendar/index.ts', '0.14.0-alpha'), optional: {} },
   plan_folder: { ...v1('planning', 'src/lib/planning/entry.ts', '0.14.0-alpha'), optional: {} },
-  plan_entry: { ...v1('planning', 'src/lib/planning/entry.ts', '0.29.0-alpha'), optional: { ai: true } },
+  plan_entry: { ...v1('planning', 'src/lib/planning/entry.ts', '0.29.0-alpha'), changed: { entry: '20261223-planning-tables' }, optional: { ai: true } },
 
   // Shops and inventory
   shop: { ...v1('shops', 'src/lib/shops/shop.ts', '0.30.0-alpha'), optional: { ai: true, type: true, audience: true, show: true, services: true, smith: true, 'stock[].name': true, 'stock[].category': true, 'stock[].condition': true, 'stock[].price': true, 'adjustments[].note': true } },

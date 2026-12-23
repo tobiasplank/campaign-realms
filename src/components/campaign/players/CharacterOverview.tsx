@@ -223,7 +223,9 @@ export default function CharacterOverview({ characters: all, without, onManageMe
           {characters.map((character) => (
             <li key={character.id} className="rounded-xl border border-line realm-surface p-4 space-y-3">
               <div className="flex items-start gap-3">
-                <PortraitImage portrait={character.portrait} art={character.art} alt={nameOf(character)} className="w-14 h-14 shrink-0" />
+                <a href={campaignCharacterPath(campaignPublicId, character.publicId)} className="realm-sheet-link shrink-0" data-picture title={formatMessage(dictionary.characters.card.openNamed, { name: nameOf(character) })} aria-label={formatMessage(dictionary.characters.card.openNamed, { name: nameOf(character) })}>
+                  <PortraitImage portrait={character.portrait} art={character.art} alt="" className="w-14 h-14" />
+                </a>
                 <div className="min-w-0 flex-1 space-y-0.5">
                   <p className="flex min-w-0 flex-wrap items-center gap-x-2 font-semibold text-fg">
                     <span className="truncate">{nameOf(character)}</span>

@@ -12,6 +12,7 @@ import { Placeholder } from '@tiptap/extensions';
 import { Plugin } from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
 import { safeHref } from '../wiki/doc';
+import { tableExtensions } from '../wiki/tableEditing';
 import { newHeadingId, type PlanDoc } from './doc';
 
 export const HEADINGS = [1, 2, 3, 4] as const;
@@ -92,6 +93,7 @@ export function planExtensions(placeholder: string, live: boolean): AnyExtension
       ...(live ? { undoRedo: false as const } : {}),
       link: { openOnClick: false, autolink: true, protocols: ['http', 'https', 'mailto'], isAllowedUri: (url) => safeHref(url) !== null },
     }),
+    ...tableExtensions(),
     HeadingIds,
     PlanLink,
     Placeholder.configure({ placeholder }),

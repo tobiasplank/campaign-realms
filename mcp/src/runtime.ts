@@ -12,6 +12,7 @@
 import { hasOnly, isObject } from '../../src/lib/validate';
 import { CLIENT_HEADER, OUTDATED_CODE, OUTDATED_STATUS } from '../../src/lib/versions/client';
 import { ownVersion } from '../../src/lib/versions/current';
+import { CancelledError, isCancelled } from './cancel';
 
 /** Cookie jar of one session: name to value, in memory only */
 export class CookieJar {
@@ -87,8 +88,8 @@ const ID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
  * content of the assistant's kinds, private journal entries, the planning live channel, a new
  * character draft and its sections, and what DM roles write for a character
  * (`character_update`): a proposal its player confirms, an inventory entry,
- * a change of the play state, the XP ledger with its notice, and sessions
- * played in the past. Everything else stays an action of the
+ * a change of the play state, the XP ledger with its notice, taking back a
+ * proposal of its own nobody answered, and sessions played in the past. Everything else stays an action of the
  * member in the app: releasing quests and setting their status, approvals,
  * confirming loot, trades and shop decisions, keys, invites, members,
  * sessions and encounters, settings, consent, deleting anything, account and
@@ -107,6 +108,7 @@ const CONTENT_PUT = new RegExp(`^/api/campaigns/${ID}/content/${ID}$`);
  */
 export const ASSISTANT_CONTENT_KINDS: ReadonlySet<string> = new Set(['world', 'journal', 'plan_folder', 'plan_entry', 'quest', 'quest_secret', 'quest_veil', 'text_fragment', 'wiki', 'calendar', 'encounter', 'shop', 'shop_secret', 'item', 'spell', 'creature', 'background', 'feat', 'species', 'class', 'subclass', 'language', 'advancements']);
 
+const PROPOSALS = new RegExp(`^/api/campaigns/${ID}/proposals$`);
 const PLAY_REQUESTS = new RegExp(`^/api/characters/${ID}/play-requests$`);
 const INVENTORY = new RegExp(`^/api/campaigns/${ID}/inventory$`);
 const NOTIFY = new RegExp(`^/api/campaigns/${ID}/advancement-notify$`);
@@ -120,7 +122,8 @@ export const ASSISTANT_WRITES: readonly { method: string; path: RegExp }[] = [
   { method: 'POST', path: new RegExp(`^/api/campaigns/${ID}/planning-live$`) },
   { method: 'POST', path: /^\/api\/characters$/ },
   { method: 'PUT', path: new RegExp(`^/api/characters/${ID}/sections/[a-z_]+$`) },
-  { method: 'PUT', path: new RegExp(`^/api/campaigns/${ID}/proposals$`) },
+  { method: 'PUT', path: PROPOSALS },
+  { method: 'DELETE', path: PROPOSALS },
   { method: 'POST', path: PLAY_REQUESTS },
   { method: 'POST', path: INVENTORY },
   { method: 'POST', path: NOTIFY },
@@ -150,6 +153,8 @@ export function mayRequest(method: string, url: URL, body?: unknown): boolean {
   if (verb === 'GET' || verb === 'HEAD') return true;
   if (!ASSISTANT_WRITES.some((allowed) => allowed.method === verb && allowed.path.test(url.pathname))) return false;
   if (verb === 'PUT' && CONTENT_PUT.test(url.pathname)) return ASSISTANT_CONTENT_KINDS.has(contentKind(body) ?? '');
+  // Taking back needs the revision that was sent, so an answered or changed proposal always stays
+  if (verb === 'DELETE') return /^[1-9]\d{0,8}$/.test(url.searchParams.get('revision') ?? '');
   // New characters are drafts of the member's own: never parked in a campaign's reserve (handing over stays in the app)
   if (verb === 'POST' && url.pathname === '/api/characters') {
     const value = bodyObject(body);
@@ -197,6 +202,7 @@ export function installRuntime(base: URL, nativeFetch: typeof fetch = globalThis
     const url = resolveTarget(input, base);
     const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
     if (!mayRequest(method, url, init?.body)) return Response.json({ success: false, error: APP_ONLY }, { status: 403 });
+    if (method.toUpperCase() !== 'GET' && method.toUpperCase() !== 'HEAD' && isCancelled()) throw new CancelledError();
     const headers = new Headers(input instanceof Request ? input.headers : undefined);
     new Headers(init?.headers).forEach((value, key) => headers.set(key, value));
     if (jar.size > 0) headers.set('cookie', jar.header());

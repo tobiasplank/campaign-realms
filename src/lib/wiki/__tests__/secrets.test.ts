@@ -137,3 +137,38 @@ describe('splitWikiExtras / mergeWikiExtras', () => {
     expect(split.fragments[0].id).toBe(F3);
   });
 });
+
+describe('secret passages in tables (FB-22)', () => {
+  const cell = (...content: WikiNode[]): WikiNode => ({ type: 'tableCell', content });
+  const row = (...content: WikiNode[]): WikiNode => ({ type: 'tableRow', content });
+  const table = (...content: WikiNode[]): WikiNode => ({ type: 'table', content });
+
+  it('keeps rows and cells in place when a whole cell or row is secret', () => {
+    for (const veil of ['hidden', 'veiled'] as const) {
+      const original = doc(
+        table(
+          row(cell(paragraph(text('Guard'))), cell(paragraph(text('2 cp')))),
+          row(cell(paragraph(text('Spymaster', [secret(F1, P1, veil)]))), cell(paragraph(text('100 gp', [secret(F1, P1, veil)])))),
+          row(cell(paragraph(text('Cook'))), cell(paragraph(text('owes a '), text('dragon', [secret(F2, P1, veil)])))),
+        ),
+      );
+      const { main, fragments } = splitWikiDoc(original, newId);
+      expect(JSON.stringify(main)).not.toMatch(/Spymaster|100 gp|dragon/);
+      expect(main.content[0].content!.map((line) => line.content!.map((item) => item.type))).toEqual(Array(3).fill(['tableCell', 'tableCell']));
+      expect(parseWikiDoc(main)).toEqual(main);
+      expect(fragments).toHaveLength(3);
+      const merged = mergeWikiDoc(main, fragments);
+      expect(merged.moved).toEqual([]);
+      expect(docText(merged.doc)).toBe(docText(original));
+      expect(parseWikiDoc(merged.doc, { secrets: true })).not.toBeNull();
+    }
+  });
+
+  it('cuts a table that is secret as a whole out as one block', () => {
+    const original = doc(paragraph(text('Before')), table(row(cell(paragraph(text('Vault', [secret(F1)]))))), paragraph(text('After')));
+    const { main, fragments } = splitWikiDoc(original, newId);
+    expect(docText(main)).toBe('Before After');
+    expect(parseWikiFragment(fragmentPayload('01a24300-0000-7000-8000-0000000000ee', fragments[0]))).not.toBeNull();
+    expect(mergeWikiDoc(main, fragments).doc).toEqual(original);
+  });
+});

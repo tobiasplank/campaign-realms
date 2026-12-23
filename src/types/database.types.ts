@@ -100,6 +100,8 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'quest_board',
   /** Where parties and characters are (plan F3, one row, DM roles write) */
   'whereabouts',
+  /** Title and note of a fight that hasn't ended (audit plan FB-5, DM roles write) */
+  'encounter_note',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 

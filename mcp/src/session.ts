@@ -17,6 +17,7 @@ import { loadIdentityState, unlockIdentity, type Identity } from '../../src/lib/
 import type { CampaignModules, CampaignRole } from '../../src/types/database.types';
 import type { Runtime } from './runtime';
 import { IDLE_MS } from './limits';
+import { UndoLog } from './undo';
 
 export type SessionPhase = 'signed-out' | 'second-factor' | 'locked' | 'ready';
 
@@ -60,6 +61,9 @@ export class Session {
   private identity: Identity | null = null;
   private readonly opened = new Map<string, OpenCampaign>();
   private lastUse = 0;
+
+  /** What the assistant changed on characters since signing in, for `character_undo` */
+  readonly undo = new UndoLog();
 
   /** True after the server ended the session (password change, sign-out elsewhere, ban) */
   ended = false;
@@ -131,6 +135,7 @@ export class Session {
     this.userId = null;
     this.identity = null;
     this.opened.clear();
+    this.undo.clear();
     this.phase = 'signed-out';
   }
 
