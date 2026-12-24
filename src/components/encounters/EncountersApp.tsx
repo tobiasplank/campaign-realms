@@ -6,7 +6,8 @@
  * Prepared encounters are DM-only campaign content; running encounters are
  * encrypted events. Everything is decrypted in the browser.
  *
- * This file opens the reader's identity and picks the page (fix plan
+ * This file opens the reader's identity and picks the page, which loads on its
+ * own (laterViews.tsx) (fix plan
  * documentation/20261223_audit_2a_fixplan.md, S9): DM roles DmEncounters.tsx,
  * players PlayerEncounters.tsx, ended fights HistoryEncounters.tsx.
  */
@@ -19,18 +20,12 @@ import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
 import '../../i18n/parts/identity';
-import DmEncounters from './DmEncounters';
 import type { EncountersAppProps } from './encounterPages';
-import EncounterRun from './EncounterRunLater';
-import HistoryEncounters from './HistoryEncounters';
-import PlayerEncounters from './PlayerEncounters';
+import { DmEncounters, HistoryEncounters, PlayerEncounters, preloadViews } from './laterViews';
 
 function EncountersApp(props: EncountersAppProps) {
   const dictionary = getTranslations(props.lang);
-  // The fight page opens the fight in any case: its file comes while the keys and events load
-  useEffect(() => {
-    if (props.view === 'fight') EncounterRun.preload();
-  }, [props.view]);
+  useEffect(() => preloadViews(props.view, props.isDm), [props.view, props.isDm]);
   return (
     <IdentityGate userId={props.userId} labels={dictionary.identity}>
       {(identity) => (

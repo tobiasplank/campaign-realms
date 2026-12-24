@@ -6,6 +6,13 @@
  * papers it builds on.
  */
 
+/* What stands outside a sealed one: two lines on the flap, above the seal */
+.realm-qp__written {
+  position: absolute; inset: 0.55em 14% auto; max-height: 2.4em; overflow: hidden;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  font-size: 0.95em; font-style: italic; line-height: 1.2; text-align: center; overflow-wrap: anywhere; color: #4a3720;
+}
+
 /* ---------- Open papers ---------- */
 .realm-paper--deed { --paper-w: 40rem; }
 .realm-paper--page { --paper-w: 29rem; }

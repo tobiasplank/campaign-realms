@@ -20,8 +20,7 @@ import type { Identity } from '../../../lib/crypto/identity';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { loadCurrencyBook } from '../../../lib/campaign/currencyStore';
 import type { CurrencyBook, Purse } from '../../../lib/campaign/currency';
-import type { HeldItem, Holdings, ItemChange } from '../../../lib/campaign/inventory';
-import { negateLine } from '../../../lib/campaign/inventory';
+import { holdingsCover, negateLine, type HeldItem, type Holdings, type ItemChange } from '../../../lib/campaign/inventory';
 import {
   decidePartyRequest,
   entryValid,
@@ -44,6 +43,7 @@ import CoinPurse from '../currency/CoinPurse';
 import { formatPurse } from '../currency/labels';
 import { itemsText, loadItemLabels } from './shared';
 import TransferForm from './TransferForm';
+import { activeStages, defaultStage } from '../../../lib/items/conditions';
 import { loadConditionSettings } from '../../../lib/items/conditionStore';
 
 const PartyDocuments = later(() => import('../../documents/PartyDocuments'), { start: 'seen' });
@@ -70,7 +70,12 @@ interface Loaded {
   holdings: Holdings;
   book: CurrencyBook;
   labelOf: (item: HeldItem | ItemChange) => string;
+  /** Stage of items without one while conditions are on */
+  stage: string | null;
 }
+
+/** Whether the storage still holds everything a request takes: two may ask for the same piece */
+const covers = ({ holdings, stage }: Loaded, request: OpenedEntry): boolean => holdingsCover(holdings, request.change, stage);
 
 const LIVE = ['campaign_inventory_entries', 'campaign_party_members'] as const;
 
@@ -86,27 +91,29 @@ export default function PartyStorage(props: PartyStorageProps) {
   useRealtime(campaignId, LIVE, reload, { throttleMs: 1500 });
   const shared = useRef(false);
 
+  const load = async (): Promise<Loaded> => {
+    const keys = await ensureCampaignKeys(campaignId, identity);
+    const reader: InventoryReader = isDm ? { kind: 'dm', keys } : { kind: 'owner', identity };
+    const [response, { book }, labelOf, conditions] = await Promise.all([
+      fetchInventory(campaignId, [], [partyId]),
+      loadCurrencyBook(campaignId, keys, identity),
+      loadItemLabels(campaignId, keys, identity, props.sources, dictionary, lang),
+      loadConditionSettings(campaignId, keys, identity)
+        .then((loaded) => loaded.settings)
+        .catch(() => null),
+    ]);
+    const { entries } = await openInventory(campaignId, response, reader);
+    // Members who joined later get the keys of older entries (best effort, once per view)
+    if (!shared.current) {
+      shared.current = true;
+      void shareWithNewMembers(campaignId, partyId, reader, response).catch((err) => console.warn('[party storage] Sharing failed:', err));
+    }
+    return { entries, holdings: holdingsOf(entries, partyHolder(partyId), book, undefined, conditions), book, labelOf, stage: defaultStage(activeStages(conditions))?.id ?? null };
+  };
+
   useEffect(() => {
     let active = true;
-    (async (): Promise<Loaded> => {
-      const keys = await ensureCampaignKeys(campaignId, identity);
-      const reader: InventoryReader = isDm ? { kind: 'dm', keys } : { kind: 'owner', identity };
-      const [response, { book }, labelOf, conditions] = await Promise.all([
-        fetchInventory(campaignId, [], [partyId]),
-        loadCurrencyBook(campaignId, keys, identity),
-        loadItemLabels(campaignId, keys, identity, props.sources, dictionary, lang),
-        loadConditionSettings(campaignId, keys, identity)
-          .then((loaded) => loaded.settings)
-          .catch(() => null),
-      ]);
-      const { entries } = await openInventory(campaignId, response, reader);
-      // Members who joined later get the keys of older entries (best effort, once per view)
-      if (!shared.current) {
-        shared.current = true;
-        void shareWithNewMembers(campaignId, partyId, reader, response).catch((err) => console.warn('[party storage] Sharing failed:', err));
-      }
-      return { entries, holdings: holdingsOf(entries, partyHolder(partyId), book, undefined, conditions), book, labelOf };
-    })()
+    load()
       .then((next) => {
         if (!active) return;
         setLoaded(next);
@@ -130,6 +137,26 @@ export default function PartyStorage(props: PartyStorageProps) {
       reload();
     } catch (err) {
       console.error('[party storage] Action failed:', err);
+      showToast(t.actionFailed, 'danger');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  // Read again right before: another request may have been approved meanwhile
+  const approve = async (distributionId: string) => {
+    setBusy(`ok:${distributionId}`);
+    try {
+      const now = await load();
+      setLoaded(now);
+      const request = now.entries.find(({ entry }) => entry.distributionId === distributionId && entry.partyId && entry.status === 'pending');
+      if (!request) return;
+      if (!covers(now, request)) return showToast(t.notEnough, 'warning');
+      await decidePartyRequest(campaignId, distributionId, 'applied');
+      showToast(t.approved);
+      setLoaded(await load());
+    } catch (err) {
+      console.error('[party storage] Approving failed:', err);
       showToast(t.actionFailed, 'danger');
     } finally {
       setBusy(null);
@@ -167,7 +194,7 @@ export default function PartyStorage(props: PartyStorageProps) {
     <div className="space-y-3 rounded-lg border border-line-subtle bg-surface-sunken p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-2 text-xs font-semibold text-fg-secondary">
-          <Icon name="package" />
+          <Icon name="emblem-chest" size={32} className="text-gold" />
           {t.heading}
         </p>
         <div className="flex flex-wrap gap-2">
@@ -244,11 +271,12 @@ export default function PartyStorage(props: PartyStorageProps) {
                   <span className="text-fg">
                     {formatMessage(t.requestBy, { character: props.nameOf(characterId), what })}
                     {opened.change.reason && <span className="block text-2xs text-fg-muted">{opened.change.reason}</span>}
+                    {!covers(loaded, opened) && <span className="block text-2xs text-warning">{t.notEnough}</span>}
                   </span>
                   <span className="flex flex-wrap gap-2">
                     {decides && (
                       <>
-                        <Button size="sm" variant="primary" icon="check" busy={busy === `ok:${distributionId}`} disabled={busy !== null} onClick={() => void act(`ok:${distributionId}`, () => decidePartyRequest(campaignId, distributionId, 'applied'), t.approved)}>
+                        <Button size="sm" variant="primary" icon="check" busy={busy === `ok:${distributionId}`} disabled={busy !== null || !covers(loaded, opened)} onClick={() => void approve(distributionId)}>
                           {t.approve}
                         </Button>
                         <Button size="sm" variant="ghost" icon="close" disabled={busy !== null} onClick={() => void act(`no:${distributionId}`, () => decidePartyRequest(campaignId, distributionId, 'declined'), t.declined)}>

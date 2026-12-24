@@ -34,7 +34,7 @@ import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { createRulesLabels } from '../../character/labels';
 import { useAdvancementFlags } from './useAdvancementFlags';
 import { campaignPlayersPath } from '../../../lib/campaign/dashboard';
-import { usePartyData } from '../workspace/CampaignParties';
+import { usePartyData } from '../workspace/usePartyData';
 import CharacterOverview, { type OverviewCharacter } from './CharacterOverview';
 import PartyRoster from './PartyRoster';
 import { openCharacterCards, type CardSummary } from '../../../lib/campaign/characterCards';

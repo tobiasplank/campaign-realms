@@ -1,0 +1,4 @@
+{
+  "parts": { "inventory": "patch" },
+  "summary": "Let members ask for items with a condition from a party storage, and approve only what the storage still holds"
+}
