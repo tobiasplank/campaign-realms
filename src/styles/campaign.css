@@ -217,6 +217,8 @@ svg.realm-crown * {
   border-right: 1px solid var(--realm-navbar-border);
   user-select: none;
   transition: width 250ms;
+  /* More entries than a low window holds */
+  overflow: hidden auto;
 }
 
 .realm-ribbon[data-collapsed="true"] {
@@ -240,17 +242,20 @@ svg.realm-crown * {
   transition: color 150ms, background-color 150ms, border-color 150ms;
 }
 
-.realm-ribbon__item:hover {
+/* aria-current="page": the area the page shows */
+.realm-ribbon__item:hover,
+.realm-ribbon__item[aria-current="page"] {
   color: var(--realm-text-brand-hover);
   background-color: var(--realm-bg-card-hover);
   border-color: var(--realm-border-accent);
 }
 
-/* The area the page shows (aria-current="page") */
+/* Low windows (laptops): every entry stays in sight as long as possible */
+@media (min-width: 40rem) and (max-height: 50rem) {
+  .realm-ribbon__item { min-height: 2.375rem; }
+}
+
 .realm-ribbon__item[aria-current="page"] {
-  color: var(--realm-text-brand-hover);
-  background-color: var(--realm-bg-card-hover);
-  border-color: var(--realm-border-accent);
   font-weight: 600;
 }
 
@@ -1287,53 +1292,6 @@ svg.realm-crown * {
 .realm-stream-badge[data-tone='miss'] {
   color: var(--color-fg-muted);
   font-weight: 600;
-}
-
-/* Default banners in the campaign wizard (StepBasicInfo) */
-.realm-banner-presets {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
-  gap: 0.6rem;
-}
-
-.realm-banner-preset {
-  position: relative;
-  border-radius: 0.6rem;
-  overflow: hidden;
-  border: 1px solid var(--color-line);
-  aspect-ratio: 12 / 5;
-  cursor: pointer;
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-
-.realm-banner-preset .realm-art {
-  position: absolute;
-  inset: 0;
-}
-
-.realm-banner-preset span {
-  position: absolute;
-  left: 0.55rem;
-  bottom: 0.35rem;
-  font-family: var(--font-serif);
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: #f8f4e8;
-  text-shadow: 0 1px 4px rgb(0 0 0 / 0.9);
-}
-
-.realm-banner-preset:hover {
-  border-color: var(--color-gold);
-}
-
-.realm-banner-preset[aria-pressed="true"] {
-  border-color: var(--color-gold);
-  box-shadow: 0 0 0 2px var(--color-gold);
-}
-
-.realm-banner-preset:focus-visible {
-  outline: 2px solid var(--color-gold);
-  outline-offset: 2px;
 }
 
 /* A campaign without a cover shows a painted banner in the cover's place (CampaignCard, welcome page, invite) */

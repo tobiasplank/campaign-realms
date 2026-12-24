@@ -1,0 +1,5 @@
+{
+  "parts": { "world": "major", "encryption": "patch", "assistant": "patch" },
+  "summary": "Keep places and articles that only Dungeon Masters read out of the world entries players receive",
+  "minClient": true
+}

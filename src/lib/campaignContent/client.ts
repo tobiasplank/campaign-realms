@@ -85,13 +85,17 @@ export async function fetchCampaignContent(campaignId: string, kinds: readonly C
 export type ContentOutline = Pick<ContentRecord, 'id' | 'kind' | 'visibility' | 'rekeyRequired'>;
 
 /** Every row of the campaign the caller reads, without texts and keys, as it is on the server now */
-export async function requestContentOutline(campaignId: string): Promise<readonly ContentOutline[]> {
-  return (await request(`${contentUrl(campaignId)}?outline=1`, undefined, looseObject({ outline: arr(contentOutlineWire) }))).outline;
+export async function requestContentOutline(campaignId: string, kind?: CampaignContentKind): Promise<readonly ContentOutline[]> {
+  return (await request(`${contentUrl(campaignId)}?outline=1${kind ? `&kind=${kind}` : ''}`, undefined, looseObject({ outline: arr(contentOutlineWire) }))).outline;
 }
 
-/** The outline, shared by everything on the page that looks for work */
-export const fetchContentOutline = (campaignId: string): Promise<readonly ContentOutline[]> =>
-  shared(`outline:${campaignId}`, { campaignId, tables: CONTENT_TABLES }, () => requestContentOutline(campaignId));
+/**
+ * The outline, shared by everything on the page that looks for work. Who needs
+ * one kind only names it: a large campaign has thousands of rows, and the
+ * database checks the rights of each.
+ */
+export const fetchContentOutline = (campaignId: string, kind?: CampaignContentKind): Promise<readonly ContentOutline[]> =>
+  shared(kind ? `outline:${campaignId}:${kind}` : `outline:${campaignId}`, { campaignId, tables: CONTENT_TABLES }, () => requestContentOutline(campaignId, kind));
 
 export async function deleteCampaignContent(campaignId: string, contentId: string): Promise<void> {
   await request(contentUrl(campaignId, contentId), { method: 'DELETE' });
