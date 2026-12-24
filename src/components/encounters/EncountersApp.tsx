@@ -20,17 +20,20 @@ import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
 import '../../i18n/parts/identity';
+import DmEncounters from './DmEncounters';
 import type { EncountersAppProps } from './encounterPages';
 import EncounterRun from './EncounterRunLater';
 
-// A reader needs one of them: its file comes while the keys load
-const DmEncounters = later(() => import('./DmEncounters'), { spinner: true });
+// DM roles, whose page is the largest, need neither of them; for the others the file comes while the keys load
 const PlayerEncounters = later(() => import('./PlayerEncounters'), { spinner: true });
 const HistoryEncounters = later(() => import('./HistoryEncounters'), { spinner: true });
 
 function EncountersApp(props: EncountersAppProps) {
   const dictionary = getTranslations(props.lang);
-  useEffect(() => (props.view === 'history' ? HistoryEncounters : props.isDm ? DmEncounters : PlayerEncounters).preload(), [props.view, props.isDm]);
+  useEffect(() => {
+    if (props.view === 'history') HistoryEncounters.preload();
+    else if (!props.isDm) PlayerEncounters.preload();
+  }, [props.view, props.isDm]);
   // The fight page opens the fight in any case: its file comes while the keys and events load
   useEffect(() => {
     if (props.view === 'fight') EncounterRun.preload();
