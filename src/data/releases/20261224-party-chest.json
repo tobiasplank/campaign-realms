@@ -16,17 +16,17 @@
       "de": "Jeder Gegenstand in der Truhe hat eine Karte mit Symbol oder Bild, Anzahl, Gewicht und Seltenheit."
     },
     {
-      "en": "A click on an item shows its description. There you can also ask to take it out for your character.",
-      "de": "Ein Klick auf einen Gegenstand zeigt seine Beschreibung. Dort kannst du ihn auch für deinen Charakter anfragen."
+      "en": "Coins show as stacks with their total value, as in your inventory. With several currencies you can switch between them.",
+      "de": "Münzen siehst du als Stapel mit Gesamtwert, wie in deinem Inventar. Bei mehreren Währungen kannst du zwischen ihnen wechseln."
     },
     {
-      "en": "Open requests, deposits that wait for the DM's check and the inventory of NPCs show their items in the same way.",
-      "de": "Offene Anfragen, Einlagen, die auf die Prüfung des DMs warten, und das Inventar von NPCs zeigen ihre Gegenstände genauso."
+      "en": "A click on an item shows its description. There you can also ask to take it out for your character.",
+      "de": "Ein Klick auf einen Gegenstand zeigt seine Beschreibung. Dort kannst du ihn auch für deinen Charakter anfragen."
     }
   ],
   "details": {
-    "en": "The DM or the party leader approves requests. If the chest no longer holds enough of an item, the request can't be approved and says so. The details of an item in your own inventory now show its rarity too.",
-    "de": "Der DM oder der Anführer der Gruppe gibt Anfragen frei. Ist von einem Gegenstand nicht mehr genug in der Truhe, lässt sich die Anfrage nicht freigeben und sagt das auch. Auch in deinem eigenen Inventar steht die Seltenheit jetzt in den Einzelheiten eines Gegenstands."
+    "en": "Open requests, deposits that wait for the DM's check and the inventory of NPCs show their items in the same way. The DM or the party leader approves requests. If the chest no longer holds enough of an item, the request can't be approved and says so. The details of an item in your own inventory now show its rarity too.",
+    "de": "Offene Anfragen, Einlagen, die auf die Prüfung des DMs warten, und das Inventar von NPCs zeigen ihre Gegenstände genauso. Der DM oder der Anführer der Gruppe gibt Anfragen frei. Ist von einem Gegenstand nicht mehr genug in der Truhe, lässt sich die Anfrage nicht freigeben und sagt das auch. Auch in deinem eigenen Inventar steht die Seltenheit jetzt in den Einzelheiten eines Gegenstands."
   },
   "image": {
     "en": "/releases/20261224-party-chest/chest-en.webp",
