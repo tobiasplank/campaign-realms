@@ -11,7 +11,7 @@ import Button from '../../base/Button';
 import OptionCard from '../../base/OptionCard';
 import type { ActionMenuItem } from '../../base/ActionMenu';
 import type { IconName } from '../../base/Icon';
-import HandoverDialog, { changeReserve } from '../../character/HandoverDialog';
+import { changeReserve } from '../../character/changeReserve';
 import type { ConvertTarget } from '../../character/ConvertToNpcDialog';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/campaign';
@@ -27,6 +27,7 @@ import { showToast } from '../../../lib/ui/toast';
 import { PartyAssign, type PartyData } from '../workspace/CampaignParties';
 
 // Loaded when they are shown (fix plan S8)
+const HandoverDialog = later(() => import('../../character/HandoverDialog'));
 const ConvertToNpcDialog = later(() => import('../../character/ConvertToNpcDialog'));
 
 export interface MenuCharacter {
@@ -173,7 +174,7 @@ export function useCharacterMenu(options: CharacterMenuOptions): CharacterMenu {
 
   const dialogs = (
     <>
-      <HandoverDialog characterId={handingOver} onClose={() => setHandingOver(null)} identity={identity} campaignId={campaignId} onDone={onChanged} dictionary={dictionary} />
+      {handingOver && <HandoverDialog characterId={handingOver} onClose={() => setHandingOver(null)} identity={identity} campaignId={campaignId} onDone={onChanged} dictionary={dictionary} />}
       {converting && <ConvertToNpcDialog target={converting} onClose={() => setConverting(null)} identity={identity} campaignId={campaignId} nameOf={nameOf} onDone={onChanged} lang={lang} dictionary={dictionary} />}
     </>
   );

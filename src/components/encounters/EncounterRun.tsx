@@ -44,7 +44,6 @@ import InitiativeTrack from './InitiativeTrack';
 import OwedSaves from './OwedSaves';
 import { OwnCards, TurnStats } from './OwnFighters';
 import ReactionPrompt from './ReactionPrompt';
-import RerollOffers from './RerollOffers';
 import SincePause from './SincePause';
 import { TurnNoteReminder } from './TurnNote';
 import TurnSheetParts from './TurnSheetParts';
@@ -63,6 +62,7 @@ const PursuitView = later(() => import('./PursuitView'), { spinner: true });
 const PursuitSetup = later(() => import('./PursuitSetup'));
 const GrabSaves = later(() => import('./GrabSaves'));
 const InitiativeDialog = later(() => import('./InitiativeDialog'));
+const RerollOffers = later(() => import('./RerollOffers'));
 const PauseDialog = later(() => import('./PauseDialog'));
 const FightDecided = later(() => import('./FightDecided'), { ahead: true });
 // So are fights with factions
