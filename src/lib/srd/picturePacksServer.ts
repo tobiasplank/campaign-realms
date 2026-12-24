@@ -28,6 +28,8 @@ const QUALITY = 75;
 const FORMAT = JSON.stringify([1, EDGE, EDGE_MAX, QUALITY]);
 /** Files read from the bucket at a time */
 const READS = 6;
+/** Longest wait for a file: packs are made one after another, so one that hangs would hold up all of them */
+const READ_WITHIN_MS = 15_000;
 /** A pack with a file that couldn't be read is tried again after this time, then after twice as long each time, up to the longest */
 const RETRY_MS = 60_000;
 const RETRY_MAX_MS = 3_600_000;
@@ -108,15 +110,15 @@ async function build(service: ServiceClient, kind: PictureKind, images: readonly
         images.slice(at, at + READS).map(async (image) => {
           const kept = known.get(image.path);
           if (kept) return kept;
-          const { data, error } = await service.storage.from(SRD_IMAGE_BUCKET).download(image.path);
-          if (error || !data) {
-            logApiError('srd', 'Reading a picture failed', error);
-            return null;
-          }
           try {
+            const { data, error } = await service.storage.from(SRD_IMAGE_BUCKET).download(image.path, undefined, { signal: AbortSignal.timeout(READ_WITHIN_MS) });
+            if (error || !data) {
+              logApiError('srd', 'Reading a picture failed', error);
+              return null;
+            }
             return { path: image.path, bytes: new Uint8Array(await smallPicture(new Uint8Array(await data.arrayBuffer()), kind, image)) };
           } catch (err) {
-            console.error('[srd] Making a picture smaller failed:', errorCode(err));
+            console.error('[srd] Reading a picture or making it smaller failed:', errorCode(err));
             return null;
           }
         }),

@@ -86,6 +86,8 @@ export function useCharacterMenu(options: CharacterMenuOptions): CharacterMenu {
   const [open, setOpen] = useState<{ row: string; kind: PanelKind } | null>(null);
   const [handingOver, setHandingOver] = useState<string | null>(null);
   const [converting, setConverting] = useState<ConvertTarget | null>(null);
+  /** The menu button behind the open panel; a dialog opened from the panel gives the focus back to it */
+  const menuButton = useRef<HTMLElement | null>(null);
   const close = () => setOpen(null);
 
   const rolesOf = (character: MenuCharacter, partyId?: string): PartyRoleChoice[] =>
@@ -109,7 +111,11 @@ export function useCharacterMenu(options: CharacterMenuOptions): CharacterMenu {
     if ((isDm || (character.mine && !character.npc)) && parties.ready) list.push({ id: 'parties', label: t.manageParties, icon: 'users', onSelect: () => setOpen({ row, kind: 'parties' }) });
     if (isDm && !character.npc && !character.mine) list.push({ id: 'propose', label: t.propose, icon: 'pencil', href: characterReviewPath(options.campaignPublicId, character.publicId) });
     if (isDm) list.push(inactive ? { id: 'active', label: t.setActive, icon: 'circle-play', onSelect: () => void setInactive(character, false) } : { id: 'inactive', label: t.setInactive, icon: 'circle-pause', onSelect: () => void setInactive(character, true) });
-    if (isDm && character.passable) list.push({ id: 'pass', label: t.passOn, icon: 'user-check', onSelect: () => setOpen({ row, kind: 'pass' }) });
+    const passOn = () => {
+      menuButton.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setOpen({ row, kind: 'pass' });
+    };
+    if (isDm && character.passable) list.push({ id: 'pass', label: t.passOn, icon: 'user-check', onSelect: passOn });
     return list;
   };
 
@@ -123,6 +129,7 @@ export function useCharacterMenu(options: CharacterMenuOptions): CharacterMenu {
           icon={icon}
           onClick={() => {
             close();
+            menuButton.current?.focus({ preventScroll: true });
             run();
           }}
         >

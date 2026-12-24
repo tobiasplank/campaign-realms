@@ -134,6 +134,26 @@ describe('packs on the server', () => {
     expect(most).toBe(1);
   });
 
+  it('gives up on a file that hangs, so the other packs go on', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const limits: number[] = [];
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      limits.push(ms);
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(), 5);
+      return controller.signal;
+    });
+    const hanging = {
+      storage: { from: () => ({ download: (_path: string, _options: unknown, { signal }: { signal: AbortSignal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted')))) }) },
+    } as unknown as NonNullable<ReturnType<typeof createSupabaseServiceClient>>;
+    const stuck = picturePack(serverWith([row('spell', 'web')]), hanging, 'spell', packOf('web'));
+    const next = picturePack(serverWith([row('spell', 'jump')]), serviceWith(picture).service, 'spell', packOf('jump'));
+    expect((await stuck)?.complete).toBe(false);
+    expect((await next)?.complete).toBe(true);
+    expect(limits[0]).toBe(15_000);
+    vi.restoreAllMocks();
+  });
+
   it('tries only the missing picture again, once for all, after a minute and then later each time', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);

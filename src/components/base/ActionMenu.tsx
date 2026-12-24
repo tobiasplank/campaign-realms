@@ -147,6 +147,8 @@ export default function ActionMenu({ label, items, align = 'right', busy = false
                   onClick={() => {
                     if (item.disabled) return;
                     setOpen(false);
+                    // The entry is gone in a moment: what it opens gives the focus back to the button
+                    root.current?.querySelector<HTMLElement>('button')?.focus();
                     item.onSelect?.();
                   }}
                 >
