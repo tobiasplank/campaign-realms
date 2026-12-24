@@ -18,7 +18,7 @@ import { checkTransfer, decideConditionRequest, entryHolder, entryValid, openCon
 import { showToast } from '../../../lib/ui/toast';
 import type { CampaignPlayer } from '../../../lib/characters/server';
 import { formatMessage } from '../../../lib/ui/format';
-import type { PartyData } from '../workspace/CampaignParties';
+import type { PartyData } from '../workspace/usePartyData';
 import { itemsText, signedPurse } from './shared';
 import { waitingTransfers } from '../../../lib/campaign/transferChecks';
 import { holderNames, type DistributionLedger } from './useDistributionLedger';
