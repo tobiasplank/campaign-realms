@@ -8,6 +8,8 @@ import { clip } from '../validate';
 import type { CampaignKeys } from '../campaign/keys';
 import type { Identity } from '../crypto/identity';
 import { deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { LIBRARY_CONTENT } from '../campaignContent/kinds';
+import { ENCOUNTER_CONTENT } from './kinds';
 import type { CampaignCharacterRecord } from '../characters/wire';
 import { characterNames } from '../campaign/characterCards';
 import { fetchNpcs, openNpcSection } from '../npcs/client';
@@ -157,7 +159,7 @@ export async function loadEncounterSources(
   const creatures: SourceOption[] = [];
   await Promise.all(
     creatureRows.map(async (record) => {
-      const opened = await openCampaignContent(record, keys, identity).catch(() => null);
+      const opened = await openCampaignContent(LIBRARY_CONTENT, record, keys, identity).catch(() => null);
       if (opened?.ok && opened.value.kind === 'creature') {
         const challenge = Number(opened.value.payload.data.challengeRating);
         const values = combatStatsOf(opened.value.payload.data);
@@ -214,7 +216,7 @@ export async function loadPreparedEncounters(campaignId: string, keys: CampaignK
   const records = await fetchCampaignContent(campaignId, ['encounter']);
   const opened = await Promise.all(
     records.map(async (record): Promise<OpenEncounter | null> => {
-      const result = await openCampaignContent(record, keys, identity).catch(() => null);
+      const result = await openCampaignContent(ENCOUNTER_CONTENT, record, keys, identity).catch(() => null);
       return result?.ok && result.value.kind === 'encounter' ? { id: record.id, payload: result.value.payload, handle: result.handle, updatedAt: record.updatedAt } : null;
     }),
   );
@@ -224,7 +226,7 @@ export async function loadPreparedEncounters(campaignId: string, keys: CampaignK
 /** `previous` is the stored encounter; its assistant mark stays on edits (D5) */
 export function savePreparedEncounter(campaignId: string, payload: EncounterPayload, previous: Pick<OpenEncounter, 'handle' | 'payload'> | null, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
   const marked = keepAiMark(payload, previous?.payload);
-  return saveWithRetry(() => saveCampaignContent({ campaignId, kind: 'encounter', visibility: 'gm', payload: marked, previous: previous?.handle }, keys, identity));
+  return saveWithRetry(() => saveCampaignContent(ENCOUNTER_CONTENT, { campaignId, kind: 'encounter', visibility: 'gm', payload: marked, previous: previous?.handle }, keys, identity));
 }
 
 export const deletePreparedEncounter = (campaignId: string, id: string): Promise<void> => deleteCampaignContent(campaignId, id);

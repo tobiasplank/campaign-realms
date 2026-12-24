@@ -16,6 +16,7 @@
 import { parseContentRef } from '../srd/content';
 import { diffFields, flattenFields, sameValue, type FieldPath, type FieldValue } from '../campaignContent/diff';
 import type { CampaignContentKind, CampaignContentVisibility } from '../../types/database.types';
+import type { CatalogRowKind } from './model';
 
 // ---------------------------------------------------------------------------
 // Campaign references
@@ -53,7 +54,7 @@ export function remapCampaignRefs<T>(value: T, map: ReadonlyMap<string, string>)
 
 export interface CopyRow {
   id: string;
-  kind: Exclude<CampaignContentKind, 'ruleset'>;
+  kind: CatalogRowKind;
   visibility: CampaignContentVisibility;
   creatorId: string | null;
   payload: { lineageId: string; name: Record<string, string>; data?: Record<string, unknown> } & Record<string, unknown>;

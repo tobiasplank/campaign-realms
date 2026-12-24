@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { LocalizedText } from '../../srd/content';
 import { validateContentData, type ItemData, type MonsterData, type SpellData } from '../../srd/schema';
 import { createEmptyBuild } from '../../rules/srd521/index';
-import { parseContentPayload } from '../payload';
+import { LIBRARY_CONTENT } from '../kinds';
+import { parseContentPayload } from '../registry';
 import {
   averageOfDice,
   blankCreature,
@@ -267,7 +268,7 @@ describe('commoner forms', () => {
     const data = commonerGmData({ ...blankCommoner(), build }, profile, 'en');
     expect(data.build).toEqual(build);
     expect(commonerFromData(null, data, null, 'en').build).toEqual(build);
-    const payload = (gm: object) => parseContentPayload('commoner', { v: 1, lineageId: profile, name: { en: 'Sergeant' }, description: { en: '' }, data: gm });
+    const payload = (gm: object) => parseContentPayload(LIBRARY_CONTENT, 'commoner', { v: 1, lineageId: profile, name: { en: 'Sergeant' }, description: { en: '' }, data: gm });
     expect(payload(data).ok).toBe(true);
     expect(payload({ ...data, build: { ...build, level: 99 } }).ok).toBe(false);
     expect(payload({ ...data, statBlock: {} }).ok).toBe(false);

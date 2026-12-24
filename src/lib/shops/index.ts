@@ -21,6 +21,7 @@ import { ensureCampaignKeys, type CampaignKeys } from '../campaign/keys';
 import { campaignPath } from '../campaign/invites';
 import { uuidV7 } from '../crypto/campaignContent';
 import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { SHOP_CONTENT } from './kinds';
 import { loadCampaignLibrary, saveWithRetry } from '../campaignContent/library';
 import type { ContentRecord } from '../campaignContent/wire';
 import type { CampaignContentVisibility } from '../../types/database.types';
@@ -74,7 +75,7 @@ export async function loadShops(campaignId: string, keys: CampaignKeys, identity
   const secrets = new Map<string, NonNullable<OpenShop['secret']>>();
   await Promise.all(
     records.map(async (record) => {
-      const opened = await openCampaignContent(record, keys, identity).catch(() => null);
+      const opened = await openCampaignContent(SHOP_CONTENT, record, keys, identity).catch(() => null);
       if (!opened?.ok) return;
       if (opened.value.kind === 'shop') shops.push({ id: record.id, visibility: record.visibility, payload: opened.value.payload, updatedAt: record.updatedAt, handle: opened.handle, record });
       else if (opened.value.kind === 'shop_secret' && !secrets.has(opened.value.payload.shopId)) {
@@ -118,6 +119,7 @@ export async function saveShop(input: SaveShopInput, recipients: ShopRecipients,
   }
   await saveWithRetry(() =>
     saveCampaignContent(
+      SHOP_CONTENT,
       { campaignId, kind: 'shop', visibility, payload, ...(previous ? { previous: previous.handle } : { id }), ...(shopRecipients ? { recipients: shopRecipients } : {}) },
       keys,
       identity,
@@ -136,10 +138,10 @@ export async function saveShop(input: SaveShopInput, recipients: ShopRecipients,
   if (previous?.secret) {
     if (JSON.stringify(previous.secret.payload) !== JSON.stringify(secret)) {
       const handle = previous.secret.handle;
-      await saveWithRetry(() => saveCampaignContent({ campaignId, kind: 'shop_secret', visibility: 'gm', payload: secret, previous: handle }, keys, identity));
+      await saveWithRetry(() => saveCampaignContent(SHOP_CONTENT, { campaignId, kind: 'shop_secret', visibility: 'gm', payload: secret, previous: handle }, keys, identity));
     }
   } else {
-    await saveWithRetry(() => saveCampaignContent({ campaignId, kind: 'shop_secret', visibility: 'gm', payload: secret, id: uuidV7() }, keys, identity));
+    await saveWithRetry(() => saveCampaignContent(SHOP_CONTENT, { campaignId, kind: 'shop_secret', visibility: 'gm', payload: secret, id: uuidV7() }, keys, identity));
   }
 
   if (previous && previous.payload.worldId !== payload.worldId && payload.worldId) await logShopEvent(campaignId, id, 'shop.moved', null);
@@ -183,12 +185,12 @@ export async function updateShop(
     const next = change(current.payload, secret);
     try {
       if (JSON.stringify(next.shop) !== JSON.stringify(current.payload)) {
-        await saveWithRetry(() => saveCampaignContent({ campaignId, kind: 'shop', visibility: current.visibility, payload: next.shop, previous: current.handle }, keys, identity));
+        await saveWithRetry(() => saveCampaignContent(SHOP_CONTENT, { campaignId, kind: 'shop', visibility: current.visibility, payload: next.shop, previous: current.handle }, keys, identity));
       }
       if (JSON.stringify(next.secret) !== JSON.stringify(secret)) {
         const handle = current.secret?.handle;
         await saveWithRetry(() =>
-          saveCampaignContent({ campaignId, kind: 'shop_secret', visibility: 'gm', payload: next.secret, ...(handle ? { previous: handle } : { id: uuidV7() }) }, keys, identity),
+          saveCampaignContent(SHOP_CONTENT, { campaignId, kind: 'shop_secret', visibility: 'gm', payload: next.secret, ...(handle ? { previous: handle } : { id: uuidV7() }) }, keys, identity),
         );
       }
       return;
@@ -209,6 +211,7 @@ export async function reconcileShopAudiences(campaignId: string, keys: CampaignK
     if (!target.stale) continue;
     await saveWithRetry(() =>
       saveCampaignContent(
+        SHOP_CONTENT,
         { campaignId, kind: 'shop', visibility: target.visibility, payload: shop.payload, previous: shop.handle, rekey: true, ...(target.visibility === 'selected' ? { recipients: target.recipients } : {}) },
         keys,
         identity,

@@ -8,6 +8,7 @@
 import { useCallback } from 'react';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { fetchCampaignContent, openCampaignContent } from '../../lib/campaignContent/client';
+import { LIBRARY_CONTENT } from '../../lib/campaignContent/kinds';
 import type { EncounterResult } from '../../lib/encounters/events';
 import { loadOpponentFacts } from '../../lib/encounters/opponents';
 import { computeReward, rewardXp } from '../../lib/encounters/reward';
@@ -33,7 +34,7 @@ export function useFightLoot({ campaignId, campaignBase, identity }: OpenEncount
       if (creatureIds.size > 0) {
         const rows = (await fetchCampaignContent(campaignId, ['creature'])).filter((row) => creatureIds.has(row.id));
         for (const row of rows) {
-          const opened = await openCampaignContent(row, campaignKeys, identity).catch(() => null);
+          const opened = await openCampaignContent(LIBRARY_CONTENT, row, campaignKeys, identity).catch(() => null);
           if (opened?.ok && opened.value.kind === 'creature') creatures.set(row.id, opened.value.payload.data as Partial<MonsterData>);
         }
       }

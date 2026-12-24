@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { docHeadings, docText, docWikiLinks, parseWikiDoc, safeHref } from '../doc';
 import { cleanWikiPayload, newWikiPayload, parseWikiPayload, type WikiPayload } from '../entry';
 import { ancestors, buildWikiGraph, searchWiki, wikiCode, wikiTree, type WikiItem } from '../graph';
-import { parseContentPayload } from '../../campaignContent/payload';
+import { parseContentPayload } from '../../campaignContent/registry';
+import { WIKI_CONTENT } from '../kinds';
 
 const ID = (n: number) => `01a26${String(n).padStart(3, '0')}-0000-7000-8000-${String(n).padStart(12, '0')}`;
 
@@ -57,7 +58,7 @@ describe('wiki payloads', () => {
   it('round-trips and is accepted as campaign content', () => {
     const value = payload('Eastbrook', { locatedIn: ID(1), relations: [{ id: ID(3), kind: 'hostile' }] }, { type: 'city', status: 'custom', statusLabel: 'Besieged', aliases: ['The Brook'] });
     expect(parseWikiPayload(JSON.parse(JSON.stringify(value)))).toEqual(value);
-    expect(parseContentPayload('wiki', value).ok).toBe(true);
+    expect(parseContentPayload(WIKI_CONTENT, 'wiki', value).ok).toBe(true);
     expect(parseWikiPayload({ ...value, ai: true })?.ai).toBe('generated');
     expect(parseWikiPayload({ ...value, ai: 'true' })).toBeNull();
   });

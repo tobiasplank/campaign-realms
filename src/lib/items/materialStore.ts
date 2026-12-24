@@ -7,13 +7,14 @@
 import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
 import { fetchCampaignContent, openCampaignContent, saveCampaignContent } from '../campaignContent/client';
+import { LIBRARY_CONTENT } from '../campaignContent/kinds';
 import { saveWithRetry } from '../campaignContent/library';
 import { materialPayload, missingMaterials, type MaterialTexts } from './materials';
 
 /** Items of the campaign that are repair materials, as stored */
 export async function loadCampaignItems(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<{ data: Record<string, unknown> }[]> {
   const records = await fetchCampaignContent(campaignId, ['item']);
-  const opened = await Promise.all(records.map((record) => openCampaignContent(record, keys, identity).catch(() => null)));
+  const opened = await Promise.all(records.map((record) => openCampaignContent(LIBRARY_CONTENT, record, keys, identity).catch(() => null)));
   return opened.flatMap((result) => (result?.ok && result.value.kind === 'item' ? [{ data: result.value.payload.data }] : []));
 }
 
@@ -21,7 +22,7 @@ export async function loadCampaignItems(campaignId: string, keys: CampaignKeys, 
 export async function addMaterialPack(campaignId: string, keys: CampaignKeys, identity: Identity, texts: Record<string, MaterialTexts>): Promise<number> {
   const missing = missingMaterials(await loadCampaignItems(campaignId, keys, identity));
   for (const definition of missing) {
-    await saveWithRetry(() => saveCampaignContent({ campaignId, kind: 'item', visibility: 'party', payload: materialPayload(definition, texts) }, keys, identity));
+    await saveWithRetry(() => saveCampaignContent(LIBRARY_CONTENT, { campaignId, kind: 'item', visibility: 'party', payload: materialPayload(definition, texts) }, keys, identity));
   }
   return missing.length;
 }

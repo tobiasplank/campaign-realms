@@ -13,7 +13,8 @@ import {
 } from '../entry';
 import { derivePrivateJournalKey, openPrivateEntry, sealPrivateEntry } from '../privateCrypto';
 import { bytesToBase64 } from '../../crypto/encoding';
-import { parseContentPayload } from '../../campaignContent/payload';
+import { parseContentPayload } from '../../campaignContent/registry';
+import { JOURNAL_CONTENT } from '../kinds';
 
 const SESSION = '01900000-0000-7000-8000-000000000001';
 const CHARACTER = '01900000-0000-7000-8000-000000000002';
@@ -64,9 +65,9 @@ describe('journal payloads', () => {
   });
 
   it('is wired into the campaign content parser', () => {
-    expect(parseContentPayload('journal', entry()).ok).toBe(true);
-    expect(parseContentPayload('journal_comment', { v: 1, entryId: ENTRY, text: 'Hi' }).ok).toBe(true);
-    expect(parseContentPayload('journal', { v: 1 }).ok).toBe(false);
+    expect(parseContentPayload(JOURNAL_CONTENT, 'journal', entry()).ok).toBe(true);
+    expect(parseContentPayload(JOURNAL_CONTENT, 'journal_comment', { v: 1, entryId: ENTRY, text: 'Hi' }).ok).toBe(true);
+    expect(parseContentPayload(JOURNAL_CONTENT, 'journal', { v: 1 }).ok).toBe(false);
   });
 });
 

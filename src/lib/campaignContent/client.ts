@@ -23,7 +23,7 @@ import {
 import { KeyWrapError } from '../crypto/keyWrap';
 import { localStorageRevisionStore, type RevisionStore } from '../crypto/revisionGuard';
 import type { CampaignContentKind, CampaignContentVisibility } from '../../types/database.types';
-import { parseContentPayload, type ContentPayload } from './payload';
+import { parseContentPayload, type ContentIn, type ContentKinds, type KindIn } from './registry';
 import { contentOutlineWire, contentRecordWire, contentRevisionWire, type ContentGrant, type ContentGrantInput, type ContentRecord, type ContentRevisionRecord, type SaveContentBody } from './wire';
 import { fetchWire, type ErrorFactory } from '../api/client';
 import { arr, looseObject, raw, type Parser } from '../api/wire';
@@ -54,8 +54,7 @@ function request(url: string, init: RequestInit = {}, parser: Parser<unknown> = 
 const CONTENT_TABLES = ['campaign_content', 'campaign_members', 'campaign_party_members', 'campaign_keys', 'campaigns', 'characters', 'campaign_npcs', 'campaign_encounters'] as const;
 
 async function requestContent(campaignId: string, kinds: readonly CampaignContentKind[]): Promise<ContentRecord[]> {
-  const query = kinds.length ? `?kind=${kinds.join(',')}` : '';
-  return (await request(contentUrl(campaignId) + query, undefined, looseObject({ content: arr(contentRecordWire) }))).content;
+  return (await request(`${contentUrl(campaignId)}?kind=${kinds.join(',')}`, undefined, looseObject({ content: arr(contentRecordWire) }))).content;
 }
 
 /** Newest first, as the server answers */
@@ -64,11 +63,9 @@ const byUpdate = (a: ContentRecord, b: ContentRecord) => (a.updatedAt === b.upda
 /**
  * Content of the named kinds, newest first. Islands of a page share one load
  * per kind (api/shared.ts); only kinds nobody has loaded are requested, in
- * one request. Without kinds everything is loaded anew, which only the
- * search index and copying need: name the kinds.
+ * one request.
  */
-export async function fetchCampaignContent(campaignId: string, kinds: readonly CampaignContentKind[] = []): Promise<ContentRecord[]> {
-  if (kinds.length === 0) return requestContent(campaignId, []);
+export async function fetchCampaignContent(campaignId: string, kinds: readonly CampaignContentKind[]): Promise<ContentRecord[]> {
   const keyOf = (kind: CampaignContentKind) => `content:${campaignId}:${kind}`;
   const parts: Promise<ContentRecord[]>[] = [];
   const missing: CampaignContentKind[] = [];
@@ -115,8 +112,8 @@ export interface ContentHandle {
   revision: number;
 }
 
-export type OpenContentResult =
-  | { ok: true; value: ContentPayload; handle: ContentHandle; rollback: boolean }
+export type OpenContentResult<M extends ContentKinds> =
+  | { ok: true; value: ContentIn<M>; handle: ContentHandle; rollback: boolean }
   | { ok: false; reason: 'no-key' | 'unsigned' | 'damaged' };
 
 const revisionStore: RevisionStore = localStorageRevisionStore('campaign-realms.content-revision.');
@@ -163,7 +160,8 @@ const contextOf = (record: ContentRecord): ContentContext => ({
   revision: record.envelope.revision,
 });
 
-export async function openCampaignContent(record: ContentRecord, keys: CampaignKeys, identity: Identity): Promise<OpenContentResult> {
+/** Opens a row with the parsers of `kinds`; a row of a kind missing there counts as damaged */
+export async function openCampaignContent<M extends ContentKinds>(kinds: M, record: ContentRecord, keys: CampaignKeys, identity: Identity): Promise<OpenContentResult<M>> {
   const signingKeys = record.author?.signingKeys;
   if (!signingKeys) return { ok: false, reason: 'unsigned' };
   const key = await openContentKey(record, keys, identity);
@@ -175,7 +173,7 @@ export async function openCampaignContent(record: ContentRecord, keys: CampaignK
     if (err instanceof ContentError) return { ok: false, reason: 'damaged' };
     throw err;
   }
-  const parsed = parseContentPayload(record.kind, raw);
+  const parsed = parseContentPayload(kinds, record.kind, raw);
   if (!parsed.ok) return { ok: false, reason: 'damaged' };
   // Recorded only after the signature was verified
   const rollback = checkContentRevision(record.id, record.envelope.revision);
@@ -205,9 +203,9 @@ export interface ContentRecipient {
   publicKeys: HybridPublicKeys;
 }
 
-export interface SaveContentInput {
+export interface SaveContentInput<K extends CampaignContentKind> {
   campaignId: string;
-  kind: CampaignContentKind;
+  kind: K;
   visibility: CampaignContentVisibility;
   /** Checked with the strict parser before anything is sealed */
   payload: unknown;
@@ -279,8 +277,8 @@ export async function buildContentGrants(
  * version with a complete grant set; anything else keeps the key.
  * Returns the handle of the stored revision.
  */
-export async function saveCampaignContent(input: SaveContentInput, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
-  if (!parseContentPayload(input.kind, input.payload).ok) throw new ContentSaveError('invalid-payload');
+export async function saveCampaignContent<M extends ContentKinds>(kinds: M, input: SaveContentInput<KindIn<M>>, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
+  if (!parseContentPayload(kinds, input.kind, input.payload).ok) throw new ContentSaveError('invalid-payload');
   const previous = input.previous;
   const needsNewKey = !previous || input.rekey || previous.visibility !== input.visibility || (input.visibility === 'selected' && input.recipients !== undefined);
   const id = previous?.id ?? input.id ?? uuidV7();
@@ -305,14 +303,14 @@ export async function fetchContentRevisions(campaignId: string, contentId: strin
   return (await request(`${contentUrl(campaignId, contentId)}/revisions`, undefined, looseObject({ revisions: arr(contentRevisionWire) }))).revisions;
 }
 
-export type OpenRevisionResult = { ok: true; revision: number; savedAt: string; authorName: string | null; value: ContentPayload } | { ok: false; revision: number; reason: 'no-key' | 'unsigned' | 'damaged' };
+export type OpenRevisionResult<M extends ContentKinds> = { ok: true; revision: number; savedAt: string; authorName: string | null; value: ContentIn<M> } | { ok: false; revision: number; reason: 'no-key' | 'unsigned' | 'damaged' };
 
 /**
  * Opens an older version with the key of the current one. Versions of an
  * older key version can't be opened: their grants are gone (and the server
  * deletes them with the grants).
  */
-export async function openContentRevision(record: ContentRevisionRecord, current: ContentHandle): Promise<OpenRevisionResult> {
+export async function openContentRevision<M extends ContentKinds>(kinds: M, record: ContentRevisionRecord, current: ContentHandle): Promise<OpenRevisionResult<M>> {
   const signingKeys = record.author?.signingKeys;
   if (!signingKeys) return { ok: false, revision: record.revision, reason: 'unsigned' };
   if (record.envelope.keyVersion !== current.keyVersion) return { ok: false, revision: record.revision, reason: 'no-key' };
@@ -331,7 +329,7 @@ export async function openContentRevision(record: ContentRevisionRecord, current
     if (err instanceof ContentError) return { ok: false, revision: record.revision, reason: 'damaged' };
     throw err;
   }
-  const parsed = parseContentPayload(current.kind, raw);
+  const parsed = parseContentPayload(kinds, current.kind, raw);
   if (!parsed.ok) return { ok: false, revision: record.revision, reason: 'damaged' };
   return { ok: true, revision: record.revision, savedAt: record.savedAt, authorName: record.author?.name ?? null, value: parsed.value };
 }

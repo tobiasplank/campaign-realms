@@ -83,8 +83,10 @@ import { localize, parseContentRef, type ContentKind } from '../../../lib/srd/co
 import type { ContentDataByKind, CommonerGmData, CommonerProfileData } from '../../../lib/srd/schema';
 import type { CampaignContentVisibility } from '../../../types/database.types';
 import { saveCampaignContent, type ContentHandle } from '../../../lib/campaignContent/client';
+import { LIBRARY_CONTENT } from '../../../lib/campaignContent/kinds';
 import { loadCampaignLibrary, saveWithRetry, updateRulesetManifest, type CampaignLibrary } from '../../../lib/campaignContent/library';
-import { parseContentPayload, SOURCE_KINDS, SOURCE_TEXT_MAX, type EntryPayload } from '../../../lib/campaignContent/payload';
+import { SOURCE_KINDS, SOURCE_TEXT_MAX, type EntryPayload } from '../../../lib/campaignContent/payload';
+import { parseContentPayload } from '../../../lib/campaignContent/registry';
 import { restoreSrdEntries, srdKey, type SrdIndexEntry } from '../../../lib/campaignContent/resolve';
 import { contentDependencies, isCharacterOptionKind, setCharacterOption, unlockForCharacters } from '../../../lib/campaignContent/characterContent';
 import type { CharacterOptionRule } from '../../../lib/campaignContent/payload';
@@ -907,7 +909,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
       main = keepAiMark({ ...entryPayload(lineageId, data.name, data.description, draftData(kind, data, lang), lang), ...source }, stored.current);
     }
     const problems = [main, ...(gm ? [gm] : [])].flatMap((payload) => {
-      const result = parseContentPayload(kind, payload);
+      const result = parseContentPayload(LIBRARY_CONTENT, kind, payload);
       return result.ok ? [] : result.problems;
     });
     return problems.length > 0 ? { problems } : { main, gm };
@@ -943,6 +945,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
       const previous = current?.main ?? null;
       const main = await saveWithRetry(() =>
         saveCampaignContent(
+          LIBRARY_CONTENT,
           { campaignId: props.campaignId, kind, visibility, payload: payloads.main, ...(previous ? { previous } : { id: profileId }) },
           keys,
           identity,
@@ -955,7 +958,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
         const previousGm = current?.gm ?? null;
         const gmPayload = payloads.gm;
         const gm = await saveWithRetry(() =>
-          saveCampaignContent({ campaignId: props.campaignId, kind, visibility: 'gm', payload: gmPayload, ...(previousGm ? { previous: previousGm } : {}) }, keys, identity),
+          saveCampaignContent(LIBRARY_CONTENT, { campaignId: props.campaignId, kind, visibility: 'gm', payload: gmPayload, ...(previousGm ? { previous: previousGm } : {}) }, keys, identity),
         );
         stored.current = { ...stored.current, gm };
       }

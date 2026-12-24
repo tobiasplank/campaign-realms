@@ -17,6 +17,7 @@ import '../../i18n/parts/codex';
 import '../../i18n/parts/encounters';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { fetchCampaignContent, openCampaignContent } from '../../lib/campaignContent/client';
+import { WIKI_CONTENT } from '../../lib/wiki/kinds';
 import type { Identity } from '../../lib/crypto/identity';
 import { becomesOurs, type FactionSource } from '../../lib/encounters/factionDraft';
 import { FACTION_TONES, type PreparedFaction } from '../../lib/encounters/factions';
@@ -59,7 +60,7 @@ function useArticlePictures({ campaignId, keys, identity, graph }: Pick<FactionP
       const records = (await fetchCampaignContent(campaignId, ['wiki'])).filter((record) => wanted.has(record.id));
       const found = await Promise.all(
         records.map(async (record): Promise<[string, ArticlePicture][]> => {
-          const opened = await openCampaignContent(record, keys, identity).catch(() => null);
+          const opened = await openCampaignContent(WIKI_CONTENT, record, keys, identity).catch(() => null);
           if (!opened?.ok || opened.value.kind !== 'wiki') return [];
           const slot = opened.value.payload.gallery?.find((item) => item.kind === 'image' && !item.secret);
           if (slot?.kind !== 'image') return [];

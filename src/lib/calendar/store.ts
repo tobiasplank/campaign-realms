@@ -6,6 +6,7 @@
 import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
 import { fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { CALENDAR_CONTENT } from './kinds';
 import { saveWithRetry } from '../campaignContent/library';
 import type { CalendarPayload } from '.';
 
@@ -18,7 +19,7 @@ export interface OpenCalendar {
 export async function loadCalendar(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<OpenCalendar | null> {
   const records = (await fetchCampaignContent(campaignId, ['calendar'])).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   for (const record of records) {
-    const opened = await openCampaignContent(record, keys, identity).catch(() => null);
+    const opened = await openCampaignContent(CALENDAR_CONTENT, record, keys, identity).catch(() => null);
     if (opened?.ok && opened.value.kind === 'calendar') return { payload: opened.value.payload, handle: opened.handle, rekeyRequired: record.rekeyRequired };
   }
   return null;
@@ -27,7 +28,7 @@ export async function loadCalendar(campaignId: string, keys: CampaignKeys, ident
 /** Stores the calendar (DM roles); returns it opened for the next save */
 export async function saveCalendar(campaignId: string, payload: CalendarPayload, previous: OpenCalendar | null, keys: CampaignKeys, identity: Identity): Promise<OpenCalendar> {
   const handle = await saveWithRetry(() =>
-    saveCampaignContent({ campaignId, kind: 'calendar', visibility: 'party', payload, ...(previous ? { previous: previous.handle, rekey: previous.rekeyRequired } : {}) }, keys, identity),
+    saveCampaignContent(CALENDAR_CONTENT, { campaignId, kind: 'calendar', visibility: 'party', payload, ...(previous ? { previous: previous.handle, rekey: previous.rekeyRequired } : {}) }, keys, identity),
   );
   return { payload, handle, rekeyRequired: false };
 }

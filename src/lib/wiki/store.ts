@@ -10,6 +10,7 @@ import type { CampaignKeys } from '../campaign/keys';
 import { uuidV7 } from '../crypto/campaignContent';
 import { keyTrust } from '../crypto/keyTrust';
 import { deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, saveCampaignContent, type ContentHandle, type ContentOutline } from '../campaignContent/client';
+import { WIKI_CONTENT } from './kinds';
 import { saveWithRetry } from '../campaignContent/library';
 import { keepAiMark } from '../campaignContent/aiMark';
 import { fetchUnlockRecipients, type UnlockRecipientsResponse } from '../campaignContent/unlocks';
@@ -88,7 +89,7 @@ export async function loadWiki(campaignId: string, keys: CampaignKeys, identity:
   let unreadable = 0;
   await Promise.all(
     records.map(async (record) => {
-      const opened = await openCampaignContent(record, keys, identity).catch(() => null);
+      const opened = await openCampaignContent(WIKI_CONTENT, record, keys, identity).catch(() => null);
       if (!opened?.ok) {
         // Rows without a key are entries and passages the reader may not see
         if (!opened || opened.reason !== 'no-key') unreadable++;
@@ -205,6 +206,7 @@ export async function saveWikiEntry(input: SaveWikiInput, recipients: WikiRecipi
   const unchanged = previous !== null && !previous.record.rekeyRequired && visibility === previous.record.visibility && !entryRecipients && canonical(payload) === canonical(previous.stored);
   const handle = unchanged ? previous.handle : await saveWithRetry(() =>
     saveCampaignContent(
+      WIKI_CONTENT,
       {
         campaignId,
         kind: 'wiki',
@@ -228,6 +230,7 @@ export async function saveWikiEntry(input: SaveWikiInput, recipients: WikiRecipi
     if (!changed && !target.stale) continue;
     await saveWithRetry(() =>
       saveCampaignContent(
+        WIKI_CONTENT,
         {
           campaignId,
           kind: 'wiki_fragment',
@@ -261,7 +264,7 @@ export async function saveWikiText(campaignId: string, item: OpenWikiItem, patch
   if (!doc) throw new Error('The text holds secret passages');
   const payload = cleanWikiPayload({ ...item.stored, summary: patch.summary, doc }, item.id);
   const visibility = item.record.visibility;
-  return saveWithRetry(() => saveCampaignContent({ campaignId, kind: 'wiki', visibility, payload, previous: item.handle }, keys, identity));
+  return saveWithRetry(() => saveCampaignContent(WIKI_CONTENT, { campaignId, kind: 'wiki', visibility, payload, previous: item.handle }, keys, identity));
 }
 
 /** Removes an entry with its passages, comments (those the DM sees: all) and image files */
@@ -286,6 +289,7 @@ export async function reconcileWiki(campaignId: string, items: readonly OpenWiki
         const payload = item.stored;
         await saveWithRetry(() =>
           saveCampaignContent(
+            WIKI_CONTENT,
             { campaignId, kind: 'wiki', visibility: target.visibility, payload, previous: item.handle, rekey: true, ...(target.visibility === 'selected' ? { recipients: target.recipients } : {}) },
             keys,
             identity,
@@ -299,6 +303,7 @@ export async function reconcileWiki(campaignId: string, items: readonly OpenWiki
       if (!target.stale) continue;
       await saveWithRetry(() =>
         saveCampaignContent(
+          WIKI_CONTENT,
           {
             campaignId,
             kind: 'wiki_fragment',

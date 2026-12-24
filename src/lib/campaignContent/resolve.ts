@@ -10,7 +10,7 @@
  */
 import { parseContentRef, type ContentKind, type LocalizedText } from '../srd/content';
 import type { CampaignContentKind, CampaignContentVisibility } from '../../types/database.types';
-import type { EntryPayload, RulesetManifest } from './payload';
+import type { EntryKind, EntryPayload, RulesetManifest } from './payload';
 
 /** Kinds of the effective content: SRD kinds (creatures count as monsters) and commoners */
 export const LIBRARY_KINDS = ['class', 'subclass', 'species', 'background', 'feat', 'spell', 'item', 'language', 'monster', 'commoner'] as const;
@@ -45,7 +45,7 @@ export interface SrdIndexEntry {
 /** A decrypted content row of an entry kind */
 export interface OpenEntry {
   id: string;
-  kind: CampaignContentKind;
+  kind: EntryKind;
   visibility: CampaignContentVisibility;
   payload: EntryPayload;
   updatedAt: string;

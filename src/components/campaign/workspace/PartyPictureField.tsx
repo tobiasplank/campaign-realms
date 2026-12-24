@@ -10,7 +10,7 @@ import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import { useWikiImage } from '../../codex/WikiGallery';
 import type { TranslationDictionary } from '../../../i18n/en';
-import type { PartyPicture } from '../../../lib/campaignContent/payload';
+import type { PartyPicture } from '../../../lib/campaign/party';
 import { isImageFile } from '../../../lib/images/compressor';
 import type { ImageCrop } from '../../../lib/images/crop';
 import { uploadWikiImage } from '../../../lib/wiki/images';

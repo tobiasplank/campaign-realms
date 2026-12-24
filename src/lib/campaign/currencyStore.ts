@@ -16,6 +16,7 @@ import { base64ToBytes, bytesToBase64 } from '../crypto/encoding';
 import type { Identity } from '../crypto/identity';
 import { decryptPortrait, encryptPortrait } from '../crypto/keyWrap';
 import { fetchCampaignContent, openCampaignContent, saveCampaignContent, ContentRequestError, type ContentHandle } from '../campaignContent/client';
+import { CURRENCY_CONTENT } from './currencyKinds';
 import { saveWithRetry } from '../campaignContent/library';
 import type { CampaignKeys } from './keys';
 import { defaultCurrencyBook, type CurrencyBook } from './currency';
@@ -31,7 +32,7 @@ export interface OpenCurrencyBook {
 export async function loadCurrencyBook(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<OpenCurrencyBook> {
   const [record] = await fetchCampaignContent(campaignId, ['currencies']);
   if (!record) return { book: defaultCurrencyBook(), handle: null, unreadable: false };
-  const opened = await openCampaignContent(record, keys, identity);
+  const opened = await openCampaignContent(CURRENCY_CONTENT, record, keys, identity);
   if (!opened.ok || opened.value.kind !== 'currencies') return { book: defaultCurrencyBook(), handle: null, unreadable: true };
   return { book: opened.value.payload, handle: opened.handle, unreadable: false };
 }
@@ -41,7 +42,7 @@ export async function saveCurrencyBook(campaignId: string, keys: CampaignKeys, i
   if (current.unreadable) throw new ContentRequestError(409, 'book unreadable');
   const previous = current.handle;
   const handle = await saveWithRetry(() =>
-    saveCampaignContent({ campaignId, kind: 'currencies', visibility: 'party', payload: book, ...(previous ? { previous } : {}) }, keys, identity),
+    saveCampaignContent(CURRENCY_CONTENT, { campaignId, kind: 'currencies', visibility: 'party', payload: book, ...(previous ? { previous } : {}) }, keys, identity),
   );
   return { book, handle, unreadable: false };
 }

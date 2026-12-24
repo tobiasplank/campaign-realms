@@ -19,6 +19,7 @@ import { formatMessage } from '../../lib/ui/format';
 import type { Identity } from '../../lib/crypto/identity';
 import { isCampaignDm } from '../../lib/rbac';
 import { ContentRequestError, ContentSaveError, fetchContentRevisions, openContentRevision, saveCampaignContent } from '../../lib/campaignContent/client';
+import { LIBRARY_CONTENT } from '../../lib/campaignContent/kinds';
 import { loadCampaignLibrary, saveWithRetry, type CampaignLibrary } from '../../lib/campaignContent/library';
 import type { FieldPath, FieldValue } from '../../lib/campaignContent/diff';
 import type { CatalogEntry, CatalogGroup } from '../../lib/catalog/model';
@@ -208,7 +209,7 @@ function TransferSection({ dictionary, identity, sources, own, library, title, m
       const current = rowsOf(from).find((row) => row.id === member.contentId);
       if (!current) throw new Error('source row missing');
       const records = await fetchContentRevisions(member.campaignId, member.contentId);
-      const opened = await Promise.all(records.map((record) => openContentRevision(record, current.handle)));
+      const opened = await Promise.all(records.map((record) => openContentRevision(LIBRARY_CONTENT, record, current.handle)));
       const versions = opened.flatMap((version) => (version.ok && version.value.kind !== 'ruleset' ? [{ revision: version.revision, payload: comparable(version.value.payload) }] : []));
       const sourceRows = rowsOf(from);
       const targets = await Promise.all(
@@ -296,7 +297,7 @@ function TransferSection({ dictionary, identity, sources, own, library, title, m
       try {
         if (!keys) throw new Error('campaign keys missing');
         const payload = applyFields(row.payload, chosen(target));
-        const handle = await saveWithRetry(() => saveCampaignContent({ campaignId: target.member.campaignId, kind: row.kind, visibility: row.visibility, payload, previous: row.handle }, keys, identity));
+        const handle = await saveWithRetry(() => saveCampaignContent(LIBRARY_CONTENT, { campaignId: target.member.campaignId, kind: row.kind, visibility: row.visibility, payload, previous: row.handle }, keys, identity));
         done += 1;
         lines.push({ ok: true, text: formatMessage(t.resultSaved, { campaign, revision: handle.revision }) });
       } catch (err) {

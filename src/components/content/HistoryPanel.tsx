@@ -14,9 +14,11 @@ import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
 import { formatMessage } from '../../lib/ui/format';
 import { fetchContentRevisions, openContentRevision, saveCampaignContent, type ContentHandle, type OpenRevisionResult } from '../../lib/campaignContent/client';
+import { LIBRARY_CONTENT } from '../../lib/campaignContent/kinds';
 import { saveWithRetry } from '../../lib/campaignContent/library';
 import { diffFields, fieldText, type FieldValue } from '../../lib/campaignContent/diff';
-import type { EntryPayload } from '../../lib/campaignContent/payload';
+import type { EntryKind, EntryPayload } from '../../lib/campaignContent/payload';
+import type { ContentIn } from '../../lib/campaignContent/registry';
 import { showToast } from '../../lib/ui/toast';
 
 /** `plan_limits.max_revisions_per_item` of the free plan */
@@ -35,7 +37,10 @@ interface HistoryPanelProps {
   onRestored: (payload: EntryPayload, handle: ContentHandle) => void;
 }
 
-type State = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; versions: OpenRevisionResult[] };
+/** A stored version of a rules entry; notes and the manifest have no history here */
+type EntryVersion = Extract<ContentIn<typeof LIBRARY_CONTENT>, { kind: EntryKind }>;
+
+type State = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; versions: OpenRevisionResult<typeof LIBRARY_CONTENT>[] };
 
 export default function HistoryPanel({ campaignId, handle, current, keys, identity, dictionary, locale, onRestored }: HistoryPanelProps) {
   const t = dictionary.contentHistory;
@@ -49,7 +54,7 @@ export default function HistoryPanel({ campaignId, handle, current, keys, identi
     let active = true;
     setState({ kind: 'loading' });
     fetchContentRevisions(campaignId, handle.id)
-      .then((records) => Promise.all(records.map((record) => openContentRevision(record, handle))))
+      .then((records) => Promise.all(records.map((record) => openContentRevision(LIBRARY_CONTENT, record, handle))))
       .then((versions) => {
         if (!active) return;
         setState({ kind: 'ready', versions });
@@ -65,12 +70,12 @@ export default function HistoryPanel({ campaignId, handle, current, keys, identi
   // eslint-disable-next-line react-hooks/exhaustive-deps -- reload after every new revision of the row
   }, [campaignId, handle.id, handle.revision]);
 
-  const restore = async (payload: EntryPayload, revision: number) => {
+  const restore = async ({ kind, payload }: EntryVersion, revision: number) => {
     setBusy(true);
     setMessage(null);
     try {
       const next = await saveWithRetry(() =>
-        saveCampaignContent({ campaignId, kind: handle.kind, visibility: handle.visibility, payload, previous: handle }, keys, identity),
+        saveCampaignContent(LIBRARY_CONTENT, { campaignId, kind, visibility: handle.visibility, payload, previous: handle }, keys, identity),
       );
       onRestored(payload, next);
       showToast(formatMessage(t.restored, { revision, current: next.revision }));
@@ -125,8 +130,9 @@ export default function HistoryPanel({ campaignId, handle, current, keys, identi
               const version = state.versions.find((candidate) => candidate.revision === selected);
               if (!version) return null;
               if (!version.ok) return <Alert tone="warning">{version.reason === 'no-key' ? t.unreadable : t.damaged}</Alert>;
-              if (version.value.kind === 'note' || version.value.kind === 'ruleset' || version.value.kind === 'party' || version.value.kind === 'advancements' || version.value.kind === 'currencies' || version.value.kind === 'wiki' || version.value.kind === 'wiki_fragment' || version.value.kind === 'wiki_comment' || version.value.kind === 'encounter' || version.value.kind === 'journal' || version.value.kind === 'journal_comment' || version.value.kind === 'world' || version.value.kind === 'calendar' || version.value.kind === 'plan_folder' || version.value.kind === 'plan_entry' || version.value.kind === 'item_conditions' || version.value.kind === 'quest' || version.value.kind === 'quest_secret' || version.value.kind === 'shop' || version.value.kind === 'shop_secret' || version.value.kind === 'quest_veil' || version.value.kind === 'text_fragment' || version.value.kind === 'quest_settings' || version.value.kind === 'world_secret' || version.value.kind === 'encounter_report' || version.value.kind === 'quest_board' || version.value.kind === 'whereabouts' || version.value.kind === 'encounter_note') return null;
-              const payload = version.value.payload;
+              if (version.value.kind === 'note' || version.value.kind === 'ruleset') return null;
+              const entry = version.value;
+              const payload = entry.payload;
               const changes = diffFields(payload, current);
               return (
                 <>
@@ -157,7 +163,7 @@ export default function HistoryPanel({ campaignId, handle, current, keys, identi
                   )}
                   {changes.length > 0 && (
                     <div className="flex flex-wrap items-center gap-3">
-                      <ConfirmButton variant="secondary" icon="rotate-ccw" confirmLabel={t.restoreConfirm} busy={busy} disabled={busy} onConfirm={() => restore(payload, version.revision)}>
+                      <ConfirmButton variant="secondary" icon="rotate-ccw" confirmLabel={t.restoreConfirm} busy={busy} disabled={busy} onConfirm={() => restore(entry, version.revision)}>
                         {t.restore}
                       </ConfirmButton>
                       <p className="text-2xs text-fg-muted">{t.restoreHint}</p>

@@ -60,7 +60,7 @@ const scrollToLinked = (element: HTMLLIElement | null) => {
 };
 import type { ContentSource } from '../../../lib/rules/srd521/content';
 import type { Locale } from '../../../i18n';
-import type { PartyCast, PartyPicture } from '../../../lib/campaignContent/payload';
+import type { PartyCast, PartyPicture } from '../../../lib/campaign/party';
 import { cropFrameStyle } from '../../../lib/images/crop';
 import '../../../styles/campaign.css';
 

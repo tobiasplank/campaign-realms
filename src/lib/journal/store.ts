@@ -9,6 +9,7 @@ import type { CampaignKeys } from '../campaign/keys';
 import { uuidV7 } from '../crypto/campaignContent';
 import { localStorageRevisionStore } from '../crypto/revisionGuard';
 import { deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { JOURNAL_CONTENT } from './kinds';
 import { saveWithRetry } from '../campaignContent/library';
 import { keepAiMark, nextAiStage, type AiStage } from '../campaignContent/aiMark';
 import type { ContentRecord } from '../campaignContent/wire';
@@ -111,7 +112,7 @@ export async function loadPartyJournal(campaignId: string, keys: CampaignKeys, i
   let unreadable = 0;
   await Promise.all(
     records.map(async (record) => {
-      const opened = await openCampaignContent(record, keys, identity).catch(() => null);
+      const opened = await openCampaignContent(JOURNAL_CONTENT, record, keys, identity).catch(() => null);
       if (!opened?.ok) {
         if (!opened || opened.reason !== 'no-key') unreadable++;
         return;
@@ -128,14 +129,14 @@ export async function loadPartyJournal(campaignId: string, keys: CampaignKeys, i
 /** Stores a new party entry or a new version of an open one */
 export function savePartyEntry(campaignId: string, payload: JournalEntryPayload, previous: OpenJournalEntry | null, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
   return saveWithRetry(() =>
-    saveCampaignContent({ campaignId, id: previous?.id ?? uuidV7(), kind: 'journal', visibility: 'party', payload: keepAiMark(payload, previous?.payload), previous: previous?.handle }, keys, identity),
+    saveCampaignContent(JOURNAL_CONTENT, { campaignId, id: previous?.id ?? uuidV7(), kind: 'journal', visibility: 'party', payload: keepAiMark(payload, previous?.payload), previous: previous?.handle }, keys, identity),
   );
 }
 
 export function saveJournalComment(campaignId: string, entryId: string, text: string, previous: OpenJournalComment | null, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
   const payload: JournalCommentPayload = { v: 1, entryId, text: text.trim().slice(0, JOURNAL_LIMITS.comment) };
   return saveWithRetry(() =>
-    saveCampaignContent({ campaignId, id: previous?.id ?? uuidV7(), kind: 'journal_comment', visibility: 'party', payload, previous: previous?.handle }, keys, identity),
+    saveCampaignContent(JOURNAL_CONTENT, { campaignId, id: previous?.id ?? uuidV7(), kind: 'journal_comment', visibility: 'party', payload, previous: previous?.handle }, keys, identity),
   );
 }
 

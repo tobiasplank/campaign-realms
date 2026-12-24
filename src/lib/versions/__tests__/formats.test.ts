@@ -13,7 +13,8 @@ import { parseChatPayload } from '../../campaign/chat';
 import { parseInventoryChange } from '../../campaign/inventory';
 import { parseLogDetails } from '../../campaign/logs';
 import { parseRollMessage } from '../../campaign/rollStream';
-import { parseContentPayload } from '../../campaignContent/payload';
+import { ALL_CONTENT } from '../../campaignContent/__tests__/allKinds';
+import { parseContentPayload } from '../../campaignContent/registry';
 import { parseCatalogIndex } from '../../catalog/model';
 import { parseSectionValue } from '../../characters/client';
 import { CHARACTER_SECTIONS, type CharacterSectionName } from '../../crypto/characterSections';
@@ -53,7 +54,7 @@ function examplesOf(format: string): Example[] {
 type Parser = (value: unknown) => unknown;
 
 const content = (kind: CampaignContentKind): Parser => (value) => {
-  const result = parseContentPayload(kind, value);
+  const result = parseContentPayload(ALL_CONTENT, kind, value);
   return result.ok ? result.value.payload : null;
 };
 const section = (name: CharacterSectionName): Parser => (value) => parseSectionValue(name, value);

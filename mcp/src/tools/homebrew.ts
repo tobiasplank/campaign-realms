@@ -26,8 +26,10 @@ import { nextAiStage, type AiStage } from '../../../src/lib/campaignContent/aiMa
 import { contentDependencies } from '../../../src/lib/campaignContent/characterContent';
 import { isObject, type PlainObject } from '../../../src/lib/validate';
 import type { Locale } from '../../../src/i18n';
-import { parseContentPayload, PAYLOAD_VERSION, SOURCE_TEXT_MAX, type EntryPayload, type EntrySource } from '../../../src/lib/campaignContent/payload';
+import { SOURCE_TEXT_MAX, type EntryPayload, type EntrySource } from '../../../src/lib/campaignContent/payload';
+import { parseContentPayload, PAYLOAD_VERSION } from '../../../src/lib/campaignContent/registry';
 import { saveCampaignContent } from '../../../src/lib/campaignContent/client';
+import { LIBRARY_CONTENT } from '../../../src/lib/campaignContent/kinds';
 import { loadCampaignLibrary, saveWithRetry, type CampaignLibrary } from '../../../src/lib/campaignContent/library';
 import { fetchSrdEntry } from '../../../src/lib/srd/client';
 import { campaignRef, localize, parseContentRef } from '../../../src/lib/srd/content';
@@ -139,7 +141,7 @@ export function homebrewPayload(args: HomebrewArgs, template: unknown, lineageId
     ai: args.ai ?? stage,
     source: args.source,
   };
-  const result = parseContentPayload(args.kind, payload);
+  const result = parseContentPayload(LIBRARY_CONTENT, args.kind, payload);
   if (!result.ok) {
     const shown = result.problems.slice(0, PROBLEMS_SHOWN);
     throw new InputError(`The ${args.kind} does not fit the ${schemaKind(args.kind)} schema: ${shown.join('; ')}${result.problems.length > shown.length ? ' ...' : ''}. See homebrew_format and srd_entry of a similar ${schemaKind(args.kind)}; texts inside data are objects by language, e.g. {"${args.language}": "..."}.`);
@@ -233,7 +235,7 @@ export function changedPayload(kind: HomebrewKind, stored: EntryPayload, change:
     ai: nextAiStage(stored, change.ai ?? 'assisted'),
     ...(change.source ? { source: change.source } : {}),
   };
-  const result = parseContentPayload(kind, payload);
+  const result = parseContentPayload(LIBRARY_CONTENT, kind, payload);
   if (!result.ok) throw new InputError(`Nothing was written. With this change the ${kind} does not fit its schema: ${result.problems.slice(0, PROBLEMS_SHOWN).join('; ')}. See homebrew_format; "data" replaces whole fields, so give a list or map completely (homebrew_read shows it).`);
   return payload;
 }
@@ -419,7 +421,7 @@ export function homebrewTools({ session }: ToolContext): Tool[] {
           const values = framed([`# ${localize(entry.payload.name, 'en')} (${entry.kind})`, ...lines].join('\n'));
           if (!confirm) return { text: `${values}\n${notes}\n\nNothing was written yet. Show the user these values. When they agree, call homebrew_update again with the same arguments and "confirm": "${code}".` };
           if (confirm !== code) return fail(`Nothing was written: the code does not fit these arguments, or the entry changed since. The values now:\n${values}\n\nShow them to the user again; the new code is "${code}".`);
-          const handle = await saveWithRetry(() => saveCampaignContent({ campaignId: open.summary.id, kind: entry.kind, visibility: entry.handle.visibility, payload, previous: entry.handle }, open.keys, open.identity));
+          const handle = await saveWithRetry(() => saveCampaignContent(LIBRARY_CONTENT, { campaignId: open.summary.id, kind: entry.kind, visibility: entry.handle.visibility, payload, previous: entry.handle }, open.keys, open.identity));
           return { text: `Changed ${entry.kind} ${entry.id}, now version ${handle.revision} (reference ${variantOf(library, entry.id) ?? campaignRef(handle.id, handle.revision)}). ${notes}` };
         } catch (err) {
           return fail(err instanceof InputError ? err.message : explain(err));
@@ -478,7 +480,7 @@ export function homebrewTools({ session }: ToolContext): Tool[] {
             const dead = deadReferences(payload.data, srd, await loadCampaignLibrary(open.summary.id, open.keys, open.identity));
             if (dead.length) return fail(`These references lead nowhere: ${dead.join(', ')}. Use slugs from srd_search or references from homebrew_list; create what is missing first.`);
           }
-          await saveWithRetry(() => saveCampaignContent({ campaignId: open.summary.id, kind: args.kind, visibility: 'gm', payload, id }, open.keys, open.identity));
+          await saveWithRetry(() => saveCampaignContent(LIBRARY_CONTENT, { campaignId: open.summary.id, kind: args.kind, visibility: 'gm', payload, id }, open.keys, open.identity));
           const empty = args.description ? '' : ' It has no description yet; tell the user what is missing for one.';
           return { text: `Drafted ${args.kind} ${id} "${args.name}" (reference ${campaignRef(id, 1)}).${empty} Only DM roles see it; the DM checks it in the content area and unlocks it there, together with the campaign content it needs.` };
         } catch (err) {

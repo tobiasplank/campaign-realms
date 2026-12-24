@@ -40,7 +40,7 @@ import { openCharacterCards, type CardSummary } from '../../../lib/campaign/char
 import { useNpcSummaries } from './useNpcSummaries';
 import { NEW_CHARACTER_PATH } from '../../../lib/characters/paths';
 import { fetchCampaignPlayers } from '../../../lib/characters/client';
-import type { PartyCast } from '../../../lib/campaignContent/payload';
+import type { PartyCast } from '../../../lib/campaign/party';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CampaignPlayer } from '../../../lib/characters/server';
 import type { CharacterCardSection, CharacterSheetSection } from '../../../lib/rules/srd521/parse';

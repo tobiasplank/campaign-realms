@@ -6,6 +6,7 @@ import type { CampaignKeys } from '../campaign/keys';
 import { uuidV7 } from '../crypto/campaignContent';
 import { keyTrust } from '../crypto/keyTrust';
 import { deleteCampaignContent, saveCampaignContent, type ContentHandle, type ContentRecipient } from '../campaignContent/client';
+import { WIKI_CONTENT } from './kinds';
 import { saveWithRetry } from '../campaignContent/library';
 import { fetchUnlockRecipients } from '../campaignContent/unlocks';
 import { audienceUsers, toRecipients } from './audience';
@@ -34,7 +35,7 @@ export async function saveWikiComment(
   const changed = !previous || previous.payload.audience !== input.audience;
 
   if (input.audience === 'all') {
-    return saveWithRetry(() => saveCampaignContent({ campaignId: input.campaignId, id: previous?.id ?? uuidV7(), kind: 'wiki_comment', visibility: 'party', payload, previous: previous?.handle }, keys, identity));
+    return saveWithRetry(() => saveCampaignContent(WIKI_CONTENT, { campaignId: input.campaignId, id: previous?.id ?? uuidV7(), kind: 'wiki_comment', visibility: 'party', payload, previous: previous?.handle }, keys, identity));
   }
 
   // Selected: the author and, for a party, the players of its active members
@@ -53,6 +54,7 @@ export async function saveWikiComment(
   }
   return saveWithRetry(() =>
     saveCampaignContent(
+      WIKI_CONTENT,
       { campaignId: input.campaignId, id: previous?.id ?? uuidV7(), kind: 'wiki_comment', visibility: 'selected', payload, previous: previous?.handle, recipients },
       keys,
       identity,

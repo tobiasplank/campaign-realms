@@ -6,6 +6,7 @@
 import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
 import { deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { PLANNING_CONTENT } from './kinds';
 import { saveWithRetry } from '../campaignContent/library';
 import { keepAiMark } from '../campaignContent/aiMark';
 import { uuidV7 } from '../crypto/campaignContent';
@@ -37,7 +38,7 @@ export async function loadPlanning(campaignId: string, keys: CampaignKeys, ident
   let unreadable = 0;
   await Promise.all(
     records.map(async (record) => {
-      const opened = await openCampaignContent(record, keys, identity).catch(() => null);
+      const opened = await openCampaignContent(PLANNING_CONTENT, record, keys, identity).catch(() => null);
       if (!opened?.ok) {
         if (!opened || opened.reason !== 'no-key') unreadable++;
         return;
@@ -53,7 +54,7 @@ export async function loadPlanning(campaignId: string, keys: CampaignKeys, ident
 async function save<T>(campaignId: string, kind: 'plan_folder' | 'plan_entry', payload: T, previous: OpenPlanItem<T> | null, keys: CampaignKeys, identity: Identity, newId?: string): Promise<OpenPlanItem<T>> {
   const id = previous?.id ?? newId ?? uuidV7();
   const handle = await saveWithRetry(() =>
-    saveCampaignContent({ campaignId, kind, visibility: 'gm', payload, ...(previous ? { previous: previous.handle, rekey: previous.rekeyRequired } : { id }) }, keys, identity),
+    saveCampaignContent(PLANNING_CONTENT, { campaignId, kind, visibility: 'gm', payload, ...(previous ? { previous: previous.handle, rekey: previous.rekeyRequired } : { id }) }, keys, identity),
   );
   return { id, payload, handle, rekeyRequired: false, updatedAt: new Date().toISOString() };
 }

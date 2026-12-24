@@ -22,7 +22,9 @@ import {
   saveCampaignContent,
   type ContentHandle,
 } from '../campaignContent/client';
-import type { NotePayload, PartyCast, PartyPicture, RulesetManifest } from '../campaignContent/payload';
+import { PARTY_CONTENT } from './partyKinds';
+import type { RulesetManifest } from '../campaignContent/payload';
+import type { PartyCast, PartyPayload, PartyPicture } from './party';
 import { saveWithRetry } from '../campaignContent/library';
 import { compareLabels } from '../ui/collate';
 
@@ -59,7 +61,7 @@ const membershipWire: Parser<PartyMembership> = obj({ partyId: str, characterId:
 /** Parties the caller can open, sorted by name in `locale` */
 export async function loadParties(campaignId: string, keys: CampaignKeys, identity: Identity, nameOf: (text: LocalizedText) => string): Promise<OpenParty[]> {
   const records = await fetchCampaignContent(campaignId, ['party']);
-  const opened = await Promise.all(records.map((record) => openCampaignContent(record, keys, identity)));
+  const opened = await Promise.all(records.map((record) => openCampaignContent(PARTY_CONTENT, record, keys, identity)));
   const parties: OpenParty[] = [];
   for (const result of opened) {
     if (!result.ok || result.value.kind !== 'party') continue;
@@ -78,7 +80,7 @@ export async function saveParty(
   identity: Identity,
 ): Promise<OpenParty> {
   const { previous, locale } = input;
-  const payload: NotePayload = {
+  const payload: PartyPayload = {
     v: 1,
     lineageId: previous?.lineageId ?? uuidV7(),
     name: { ...previous?.name, [locale]: input.name.trim().slice(0, MAX_PARTY_NAME) },
@@ -89,7 +91,7 @@ export async function saveParty(
   const picture = input.picture === undefined ? previous?.picture : (input.picture ?? undefined);
   if (picture) payload.picture = picture;
   const handle = await saveWithRetry(() =>
-    saveCampaignContent({ campaignId, kind: 'party', visibility: 'party', payload, ...(previous ? { previous: previous.handle } : {}) }, keys, identity),
+    saveCampaignContent(PARTY_CONTENT, { campaignId, kind: 'party', visibility: 'party', payload, ...(previous ? { previous: previous.handle } : {}) }, keys, identity),
   );
   return { id: handle.id, lineageId: payload.lineageId, name: payload.name, description: payload.body, cast, ...(picture ? { picture } : {}), handle };
 }
