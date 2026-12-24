@@ -12,7 +12,7 @@ import Icon from '../../base/Icon';
 import Tabs, { tabPanelProps, type TabItem } from '../../base/Tabs';
 import TextField from '../../base/TextField';
 import IdentityGate from '../../identity/IdentityGate';
-import CoinPurse from '../currency/CoinPurse';
+import PurseView from '../currency/PurseView';
 import { itemTexts, type ItemTexts } from '../distribution/shared';
 import SegmentedControl from '../../base/SegmentedControl';
 import { createRulesLabels } from '../../character/labels';
@@ -254,7 +254,7 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
               )}
             </div>
             {empty && <p className="text-sm text-fg-muted">{t.inventoryEmpty}</p>}
-            {Object.keys(holdings.coins).length > 0 && <CoinPurse purse={holdings.coins} book={book} labels={dictionary.currencies} lang={lang} />}
+            {Object.keys(holdings.coins).length > 0 && <PurseView coins={holdings.coins} book={book} labels={dictionary.currencies} lang={lang} />}
             <HeldItems items={holdings.items} texts={texts} book={book} dictionary={dictionary} lang={lang} />
           </div>
         )}

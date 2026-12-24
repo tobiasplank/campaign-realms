@@ -47,7 +47,8 @@ import { CoinStacks, ExchangeForm } from '../../campaign/currency/CoinPurse';
 import { itemsText } from '../../campaign/distribution/shared';
 import { openItemRequests } from '../../../lib/campaign/itemRequests';
 import type { TextItem } from '../../../lib/campaign/textReplace';
-import { currencyName, formatPurse, purseLines } from '../../campaign/currency/labels';
+import { formatPurse } from '../../campaign/currency/labels';
+import { CurrencyMenu, useCurrencyChoice } from '../../campaign/currency/PurseView';
 import Tag from '../../base/Tag';
 import { showToast, showUndoToast } from '../../../lib/ui/toast';
 import type { InventoryLedgerView } from '../useInventoryLedger';
@@ -168,6 +169,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const skipped = new Set<string>();
   const { items, coins } = applyInventoryChanges(sheet.equipment, ledger?.changes ?? [], book, defaultCondition, skipped);
   const hasCoins = Object.keys(coins).length > 0;
+  const currency = useCurrencyChoice(coins, book);
   // Search ids belong to the lines of the starting equipment; lines from the ledger have none
   const baseIndex = new Map(sheet.equipment.items.map((entry, index) => [entry.item, index]));
   const visible = useSearchFilter();
@@ -181,7 +183,6 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const requests = useMemo(() => openItemRequests(ledger?.requestEntries ?? []), [ledger?.requestEntries]);
   const [exchanging, setExchanging] = useState(false);
   const [dmEditing, setDmEditing] = useState(false);
-  const [currencyChoice, setCurrencyChoice] = useState<string | null>(null);
   const [dragging, setDragging] = useState<DraggedLine | null>(null);
   const [usingOpen, setUsingOpen] = useState(false);
   const care = useItemCareContext();
@@ -343,14 +344,6 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     ];
   });
 
-  // Coins of one currency at a time; the choice falls back to the first held currency
-  const coinLines = purseLines(coins, book);
-  const heldCurrencies = [...new Set(coinLines.map((line) => line.currency?.id ?? ''))];
-  const currencies = book.currencies.filter((currency) => !currency.coins.every((coin) => coin.archived) || heldCurrencies.includes(currency.id));
-  const currencyId = currencyChoice && currencies.some((currency) => currency.id === currencyChoice) ? currencyChoice : (heldCurrencies[0] ?? currencies[0]?.id ?? '');
-  const currentCurrency = currencies.find((currency) => currency.id === currencyId) ?? null;
-  const shownCoins = Object.fromEntries(Object.entries(coins).filter(([key]) => key.startsWith(`${currencyId}:`)));
-  const hasShownCoins = Object.values(shownCoins).some((count) => count > 0);
   const canTrade = ledger !== null && (ledger.partners.length > 0 || ledger.parties.length > 0 || ledger.trades.length > 0 || ledger.negotiations.length > 0);
 
   // Using up a consumable: one fewer in a campaign; a healing potion rolls and heals
@@ -511,21 +504,14 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
           <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card space-y-4 lg:only:col-span-2">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="font-serif text-lg font-bold text-heading mr-1">{t.coins}</h3>
-              {currencies.length > 0 && currentCurrency && (
-                <ActionMenu
-                  label={dictionary.currencies.chooseCurrency}
-                  align="left"
-                  trigger={{ icon: 'chevron-down', className: 'realm-btn realm-btn--ghost realm-btn--sm', text: currencyName(currentCurrency, dictionary.currencies) }}
-                  items={currencies.map((currency) => ({ id: currency.id, label: currencyName(currency, dictionary.currencies), selected: currency.id === currencyId, onSelect: () => setCurrencyChoice(currency.id) }))}
-                />
-              )}
+              <CurrencyMenu choice={currency} labels={dictionary.currencies} />
               {ledger && ledger.actor === 'owner' && hasCoins && (
                 <Button variant="ghost" size="sm" icon="swap" aria-expanded={exchanging} onClick={() => setExchanging((open) => !open)}>
                   {dictionary.currencies.exchange}
                 </Button>
               )}
             </div>
-            {hasShownCoins ? <CoinStacks purse={shownCoins} book={book} labels={dictionary.currencies} lang={lang} currencyId={currencyId} /> : <p className="text-xs text-fg-muted">{t.noCoins}</p>}
+            {currency.shown ? <CoinStacks purse={currency.shown} book={book} labels={dictionary.currencies} lang={lang} /> : <p className="text-xs text-fg-muted">{dictionary.currencies.noCoins}</p>}
             {ledger && canTrade && (
               <div className="flex flex-wrap justify-end gap-2 border-t border-line-subtle pt-3">
                 <Button

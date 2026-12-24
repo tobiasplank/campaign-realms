@@ -195,6 +195,7 @@ export const texts = {
   },
   currencies: {
     totalValue: "Total value",
+    noCoins: "No coins of this currency.",
     chooseCurrency: "Currency",
     standardName: "Standard coins (SRD)",
     coins: {

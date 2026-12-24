@@ -542,7 +542,6 @@ export const texts: typeof english = {
       featureSource: "{source} · Stufe {level}",
       featSource: "Talent",
       coins: "Geld",
-      noCoins: "Keine Münzen dieser Währung.",
       copySpell: {
         open: "Zauber abschreiben",
         openFor: "Zauber abschreiben ({class})",

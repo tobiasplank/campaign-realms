@@ -36,7 +36,8 @@ import type { ContentSource } from '../../../lib/rules/srd521/content';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
-import CoinPurse from '../currency/CoinPurse';
+import { CoinStacks } from '../currency/CoinPurse';
+import PurseView from '../currency/PurseView';
 import { loadItemTexts, type ItemTexts } from './shared';
 import { later } from '../../base/Later';
 import TransferForm from './TransferForm';
@@ -211,7 +212,7 @@ export default function PartyStorage(props: PartyStorageProps) {
       </div>
 
       {empty && <p className="text-2xs text-fg-muted">{t.empty}</p>}
-      {Object.keys(holdings.coins).length > 0 && <CoinPurse purse={holdings.coins} book={book} labels={dictionary.currencies} lang={lang} />}
+      {Object.keys(holdings.coins).length > 0 && <PurseView coins={holdings.coins} book={book} labels={dictionary.currencies} lang={lang} />}
       <HeldItems items={holdings.items} countText={t.inStorage} withdraw={{ characters: ownCharacters, onWithdraw: requestWithdrawal }} {...shownWith} />
 
       {ownCharacters.length > 0 && <p className="text-2xs text-fg-muted">{t.depositHint}</p>}
@@ -243,7 +244,7 @@ export default function PartyStorage(props: PartyStorageProps) {
               return (
                 <li key={opened.entry.id} className="space-y-2 rounded-md border border-line-subtle bg-surface p-2 text-xs text-fg">
                   <p>{formatMessage(t.depositFrom, { character: props.nameOf(characterId) })}</p>
-                  {Object.keys(given.coins).length > 0 && <CoinPurse purse={given.coins} book={book} labels={dictionary.currencies} lang={lang} />}
+                  {Object.keys(given.coins).length > 0 && <CoinStacks purse={given.coins} book={book} labels={dictionary.currencies} lang={lang} />}
                   <HeldItems items={given.items} {...shownWith} />
                 </li>
               );
@@ -263,7 +264,7 @@ export default function PartyStorage(props: PartyStorageProps) {
               return (
                 <li key={opened.entry.id} className="space-y-2 rounded-md border border-line-subtle bg-surface p-2 text-xs text-fg">
                   <p>{formatMessage(t.requestFrom, { character: props.nameOf(characterId) })}</p>
-                  {Object.keys(line.coins).length > 0 && <CoinPurse purse={line.coins} book={book} labels={dictionary.currencies} lang={lang} />}
+                  {Object.keys(line.coins).length > 0 && <CoinStacks purse={line.coins} book={book} labels={dictionary.currencies} lang={lang} />}
                   <HeldItems items={line.items} {...shownWith} />
                   {opened.change.reason && <p className="text-2xs text-fg-muted">{opened.change.reason}</p>}
                   {!covers(loaded, opened) && <p className="text-2xs text-warning">{t.notEnough}</p>}

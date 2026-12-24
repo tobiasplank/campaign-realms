@@ -540,7 +540,6 @@ export const texts = {
       featureSource: "{source} · Level {level}",
       featSource: "Feat",
       coins: "Coins",
-      noCoins: "No coins of this currency.",
       copySpell: {
         open: "Copy a spell",
         openFor: "Copy a spell ({class})",
