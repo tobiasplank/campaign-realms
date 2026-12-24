@@ -46,6 +46,12 @@ export default function PaperDialog({ open, id, ...props }: PaperDialogProps) {
     if (!open) setClosing(false);
   }, [open]);
 
+  // Another paper in the open dialog (a broken seal) takes the focused button away
+  useEffect(() => {
+    const dialog = ref.current;
+    if (open && dialog && !dialog.contains(document.activeElement)) dialog.querySelector('button')?.focus();
+  }, [open, id]);
+
   const latestClose = useRef(onClose);
   useEffect(() => {
     latestClose.current = onClose;

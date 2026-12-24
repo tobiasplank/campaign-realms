@@ -4,7 +4,7 @@
  * roles get a list with folders and templates, write, give and take back.
  * An open document lies in front of either (`?document=<id>`).
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import type { ActionMenuItem } from '../base/ActionMenu';
 import Button from '../base/Button';
@@ -125,6 +125,18 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
     if (loaded) window.dispatchEvent(new Event(SEEN_EVENT));
   }, [loaded, documents, seen]);
 
+  // Dialogs and the editor take the button that opened them along: focus goes back to the document's own
+  const worked = selected ?? giving ?? filing?.[0]?.id ?? (editing ? (editing.document?.id ?? 'new') : null);
+  const lastWorked = useRef<string | null>(null);
+  const waiting = busy || worked !== null || filing !== null;
+  useEffect(() => {
+    if (worked) lastWorked.current = worked;
+    if (waiting || !lastWorked.current) return;
+    const button = window.document.querySelector<HTMLElement>(`[data-document="${lastWorked.current}"] button`);
+    if (window.document.activeElement === window.document.body) button?.focus({ preventScroll: true });
+    lastWorked.current = null;
+  }, [worked, waiting]);
+
   const texts = useMemo(() => new Map((documents ?? []).map((document) => [document.id, searchText(document, t.kinds[document.payload.kind], nameOf)])), [documents, t, nameOf]);
 
   if (state.failed && !documents) return <Alert tone="danger">{t.loadFailed}</Alert>;
@@ -200,6 +212,7 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
     const save = async (draft: DocumentDraft, give: boolean) => {
       const id = await state.save(draft, editing.document, isTemplate ? t.templateSaved : t.saved);
       if (!id) return;
+      lastWorked.current = id;
       setEditing(null);
       if (give) setGiving(id);
     };
@@ -275,9 +288,11 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
   );
 
   const create = (
-    <Button variant={isDm ? 'primary' : 'secondary'} icon="plus" onClick={() => begin(emptyDraft())}>
-      {isDm ? t.create : t.write}
-    </Button>
+    <span data-document="new">
+      <Button variant={isDm ? 'primary' : 'secondary'} icon="plus" onClick={() => begin(emptyDraft())}>
+        {isDm ? t.create : t.write}
+      </Button>
+    </span>
   );
 
   if (documents.length === 0) {
@@ -348,16 +363,17 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
               {shown.map((document) => {
                 const inside = document.inside.state === 'open' ? document.inside : null;
                 return (
-                  <SmallDocument
-                    key={document.id}
-                    id={document.id}
-                    outside={document.payload}
-                    inside={inside?.row.payload ?? null}
-                    excerpt={inside ? excerptOf(plainPage(inside.row.payload.pages[0], passagesOf(inside.fragments), nameOf)) : ''}
-                    isNew={isNew(document)}
-                    dictionary={dictionary}
-                    onOpen={() => select(document.id)}
-                  />
+                  <div key={document.id} className="contents" data-document={document.id}>
+                    <SmallDocument
+                      id={document.id}
+                      outside={document.payload}
+                      inside={inside?.row.payload ?? null}
+                      excerpt={inside ? excerptOf(plainPage(inside.row.payload.pages[0], passagesOf(inside.fragments), nameOf)) : ''}
+                      isNew={isNew(document)}
+                      dictionary={dictionary}
+                      onOpen={() => select(document.id)}
+                    />
+                  </div>
                 );
               })}
             </div>

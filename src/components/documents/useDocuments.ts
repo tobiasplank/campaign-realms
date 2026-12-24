@@ -12,6 +12,7 @@ import { characterNames } from '../../lib/campaign/characterCards';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
 import { loadParties } from '../../lib/campaign/parties';
 import { ContentRequestError } from '../../lib/campaignContent/client';
+import { fetchCampaignRecords } from '../../lib/characters/client';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
 import type { Identity } from '../../lib/crypto/identity';
@@ -25,6 +26,9 @@ import { showToast } from '../../lib/ui/toast';
 import type { WikiRecipients } from '../../lib/wiki/store';
 
 const LIVE_TABLES = ['campaign_content', 'campaign_document_seals', 'campaign_party_members'] as const;
+
+/** Characters come and go, and a member who leaves changes the campaign's keys and every wrapped card */
+const PEOPLE_TABLES = ['characters', 'character_key_grants', 'campaign_members', 'campaign_keys'] as const;
 
 export interface NamedOption {
   id: string;
@@ -48,8 +52,9 @@ export interface Giving {
   sealed: boolean;
 }
 
-export function useDocuments({ lang, campaignId, identity, dictionary, isDm, records, members }: Input) {
+export function useDocuments({ lang, campaignId, identity, dictionary, isDm, records: firstRecords, members }: Input) {
   const t = dictionary.documents;
+  const [records, setRecords] = useState(firstRecords);
   const [keys, setKeys] = useState<CampaignKeys | null>(null);
   const [parties, setParties] = useState<NamedOption[]>([]);
   const [characters, setCharacters] = useState<NamedOption[]>([]);
@@ -69,7 +74,11 @@ export function useDocuments({ lang, campaignId, identity, dictionary, isDm, rec
       if (!active) return;
       const byName = (a: NamedOption, b: NamedOption) => compareLabels(a.name, b.name, lang);
       setParties(groups.map((party) => ({ id: party.id, name: localize(party.name, lang, ['en']) })).sort(byName));
-      setCharacters([...names].map(([id, name]) => ({ id, name })).sort(byName));
+      // A card whose key is being renewed can't be opened for a moment: its character keeps the name
+      setCharacters((before) => {
+        const known = new Map([...before.map(({ id, name }) => [id, name] as const), ...names]);
+        return records.flatMap(({ id }) => (known.has(id) ? [{ id, name: known.get(id) ?? '' }] : [])).sort(byName);
+      });
       setKeys(campaignKeys);
     })().catch((err) => {
       console.error('[documents] Opening the documents failed:', err);
@@ -96,6 +105,7 @@ export function useDocuments({ lang, campaignId, identity, dictionary, isDm, rec
   }, [reload]);
   useEffect(refresh, [refresh]);
   useRealtime(campaignId, LIVE_TABLES, refresh, { enabled: keys !== null, throttleMs: 1000 });
+  useRealtime(campaignId, PEOPLE_TABLES, () => void fetchCampaignRecords(campaignId).then(setRecords, (err: unknown) => console.error('[documents] Loading the characters failed:', err)), { throttleMs: 1500 });
 
   const names = useMemo(() => ({ parties: new Map(parties.map((party) => [party.id, party.name])), characters: new Map(characters.map((character) => [character.id, character.name])) }), [parties, characters]);
   const ownCharacterIds = useMemo(() => records.filter((record) => record.owner.id === identity.userId).map((record) => record.id), [records, identity.userId]);

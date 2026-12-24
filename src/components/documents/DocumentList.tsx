@@ -174,7 +174,7 @@ function Row({ document, dictionary, holdersOf, personName, mainOf, menuOf, dele
   const deletion = deletionOf(document);
   const items: ActionMenuItem[] = [...menuOf(document), ...(deletion ? [{ id: 'delete', label: t.actions.delete, icon: 'trash' as const, tone: 'danger' as const, separated: true, onSelect: () => setAsking(true) }] : [])];
   return (
-    <li className="realm-surface rounded-lg border border-line-subtle p-3">
+    <li data-document={document.id} className="realm-surface rounded-lg border border-line-subtle p-3">
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className="group flex min-w-0 flex-1 basis-56 items-center gap-3 text-left" onClick={() => onOpen(document.id)}>
           <KindIcon kind={payload.kind} />

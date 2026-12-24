@@ -5,7 +5,7 @@
  * write plain papers of their own. Pictures are compressed and encrypted in
  * the browser like those of quests.
  */
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
@@ -102,6 +102,11 @@ function Editor(props: DocumentEditorProps & { onTemplate: (draft: DocumentDraft
   const [picking, setPicking] = useState(false);
   const [uploading, setUploading] = useState(false);
   const file = useRef<HTMLInputElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The button that opened the editor is gone
+  useEffect(() => {
+    if (window.document.activeElement === window.document.body) heading.current?.focus();
+  }, []);
 
   const setOutside = (change: Partial<DocumentDraft['outside']>) => setDraft((now) => ({ ...now, outside: { ...now.outside, ...change } }));
   const setInside = (change: Partial<DocumentDraft['inside']>) => setDraft((now) => ({ ...now, inside: { ...now.inside, ...change } }));
@@ -165,7 +170,7 @@ function Editor(props: DocumentEditorProps & { onTemplate: (draft: DocumentDraft
         <Button variant="ghost" size="sm" icon="arrow-left" onClick={props.onCancel} disabled={busy}>
           {e.back}
         </Button>
-        <h2 className="font-serif text-xl font-bold text-heading">{title}</h2>
+        <h2 ref={heading} tabIndex={-1} className="font-serif text-xl font-bold text-heading">{title}</h2>
         <span className="flex flex-wrap gap-2 sm:ml-auto">
           {isDm && !isTemplate ? (
             <>
