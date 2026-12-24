@@ -24,8 +24,10 @@ export const REALM_ICONS = {
   encounters: icon('<path d="M12 21c-3.6-1.7-5.5-4.3-5.5-8V8.5L12 6.5l5.5 2V13c0 3.7-1.9 6.3-5.5 8z"/><path d="M3 3l5 5M21 3l-5 5"/><path d="M2.5 6.5l2-2M21.5 6.5l-2-2"/><path d="M12 10v6M9.5 12.5h5"/>'),
   // Diary with bookmark
   journal: icon('<rect x="5" y="3" width="13" height="18" rx="1.5"/><path d="M8 3v18"/><path d="M14 3v6l1.5-1.2L17 9V3"/><path d="M11 13.5a2.5 2.5 0 1 0 3.5 2.3 2 2 0 0 1-3.5-2.3z"/>'),
-  // Map
-  world: icon('<path d="M3 6.5l5.5-2.5 7 2.5 5.5-2.5v13.5l-5.5 2.5-7-2.5L3 20z"/><path d="M8.5 4v13.5M15.5 6.5V20"/><path d="M10.5 10l3 3M13.5 10l-3 3"/>'),
+  // Globe
+  world: icon('<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.6 2.5 3.9 5.5 3.9 9s-1.3 6.5-3.9 9c-2.6-2.5-3.9-5.5-3.9-9S9.4 5.5 12 3z"/>'),
+  // Folded map
+  maps: icon('<path d="M3 6.5l5.5-2.5 7 2.5 5.5-2.5v13.5l-5.5 2.5-7-2.5L3 20z"/><path d="M8.5 4v13.5M15.5 6.5V20"/><path d="M10.5 10l3 3M13.5 10l-3 3"/>'),
   // Hourglass
   planning: icon('<path d="M6 3h12M6 21h12"/><path d="M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/><path d="M9.5 18.5c1-.9 1.8-1.3 2.5-1.3s1.5.4 2.5 1.3"/><path d="M10 7.5h4"/>'),
   // Scroll with seal

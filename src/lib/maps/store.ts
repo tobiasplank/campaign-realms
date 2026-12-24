@@ -1,38 +1,69 @@
 /**
- * Creating and deleting whole maps (plan 09, phase 2): the picture's files
- * and the encrypted payload that names them. A new map is seen by DM roles
- * only until one of them shows it.
+ * Creating and deleting whole maps (plan 09, phase 2): the picture's files and
+ * the encrypted payload that names them. Every file carries the id of its map
+ * from the upload on, so the database deletes files with their map and finds
+ * those whose map was never saved. A new map is seen by DM roles only until
+ * one of them shows it.
  */
 import type { CampaignKeys } from '../campaign/keys';
-import { ContentRequestError, ContentSaveError, deleteCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { ContentRequestError, ContentSaveError, deleteCampaignContent, requestContentOutline, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { uuidV7 } from '../crypto/campaignContent';
 import type { Identity } from '../crypto/identity';
 import { deleteMapFiles } from './client';
 import { MAP_CONTENT } from './kinds';
 import type { MapPayload } from './map';
-import { uploadMapPicture, type MapUploadOptions } from './upload';
+import { deleteSecrets, knownFrom, saveMarks, type OpenMap } from './marksStore';
+import { MapUploadError, uploadMapPicture, type MapUploadOptions } from './upload';
+
+/** The nightly check deletes files without a map after a day (private.reconcile_media); half of it is left for saving */
+const UPLOAD_ENDS_AFTER_MS = 12 * 60 * 60 * 1000;
 
 export interface NewMap {
   campaignId: string;
   title: string;
   folder: string;
+  /** Place of the world register the map shows */
+  placeId: string | null;
   picture: Blob;
 }
 
 /** True when nothing was stored for certain; without an answer the map may exist and needs its files */
 const surelyNotStored = (err: unknown): boolean => err instanceof ContentSaveError || (err instanceof ContentRequestError && err.status >= 400 && err.status < 500);
 
-export async function createMap({ campaignId, title, folder, picture }: NewMap, keys: CampaignKeys, identity: Identity, options?: MapUploadOptions): Promise<{ map: MapPayload; handle: ContentHandle }> {
-  const map: MapPayload = { v: 1, title, folder, placeId: null, picture: await uploadMapPicture(campaignId, picture, options), grid: null, cell: null, north: 0, links: [] };
+/** `placed` is false when the map was stored without its place, which can be chosen again */
+export async function createMap({ campaignId, title, folder, placeId, picture }: NewMap, keys: CampaignKeys, identity: Identity, options?: MapUploadOptions): Promise<{ map: MapPayload; handle: ContentHandle; placed: boolean }> {
+  const started = Date.now();
+  const id = uuidV7();
+  const stored = await uploadMapPicture({ campaignId, mapId: id }, picture, options);
+  const takeBack = () => deleteMapFiles(campaignId, stored.files.map((file) => file.path)).catch(() => undefined);
+  // A device that slept for a day: its first files may be gone by now
+  if (Date.now() - started > UPLOAD_ENDS_AFTER_MS) {
+    await takeBack();
+    throw new MapUploadError('failed');
+  }
+  const map: MapPayload = { v: 1, title, folder, placeId: null, picture: stored, grid: null, cell: null, north: 0, links: [] };
+  let handle: ContentHandle;
   try {
-    return { map, handle: await saveCampaignContent(MAP_CONTENT, { campaignId, kind: 'map', visibility: 'gm', payload: map }, keys, identity) };
+    handle = await saveCampaignContent(MAP_CONTENT, { campaignId, kind: 'map', visibility: 'gm', payload: map, id }, keys, identity);
   } catch (err) {
-    if (surelyNotStored(err)) await deleteMapFiles(campaignId, map.picture.files.map((file) => file.path)).catch(() => undefined);
+    if (surelyNotStored(err)) await takeBack();
     throw err;
+  }
+  if (placeId === null) return { map, handle, placed: true };
+  // Apart from the map, because a place players must not know goes into the DM part
+  try {
+    const known = knownFrom(await requestContentOutline(campaignId));
+    const open = { id, map: { payload: map, handle, rekeyRequired: false, savedAt: new Date().toISOString() }, secret: null, secretIds: [] };
+    await saveMarks(campaignId, open, { placeId, places: [], links: [] }, known, keys, identity);
+    return { map, handle, placed: true };
+  } catch (err) {
+    console.error('[maps] Storing the place of a new map failed:', err instanceof Error ? err.name : 'unknown');
+    return { map, handle, placed: false };
   }
 }
 
-/** The map first: files without a map only take room, a map without files would be broken */
-export async function deleteMap(campaignId: string, mapId: string, map: MapPayload): Promise<void> {
-  await deleteCampaignContent(campaignId, mapId);
-  await deleteMapFiles(campaignId, map.picture.files.map((file) => file.path));
+/** The database takes the files along; the DM part goes last, so a map never loses its marks */
+export async function deleteMap(campaignId: string, { id, secretIds }: Pick<OpenMap, 'id' | 'secretIds'>): Promise<void> {
+  await deleteCampaignContent(campaignId, id);
+  await deleteSecrets(campaignId, secretIds);
 }

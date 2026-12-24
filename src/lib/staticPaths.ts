@@ -7,7 +7,7 @@
  */
 
 /** Folders served from `public/` and the packed assistant */
-const FOLDERS = ['/art/', '/releases/', '/assistant/'];
+const FOLDERS = ['/art/', '/maps/', '/releases/', '/assistant/'];
 const FILE = /\.(?:avif|css|gif|ico|jpe?g|js|json|map|mjs|mcpb|png|svg|txt|webmanifest|webp|woff2?|xml|zip)$/i;
 
 export function isStaticPath(pathname: string): boolean {

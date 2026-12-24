@@ -2,14 +2,21 @@
  * Maps (plan 09, phases 2 and 3): the encrypted payload of campaign content
  * of kind 'map' and its strict parser. Whoever may read the map gets its
  * key and with it every tile; fog (phase 4) keeps the key in the DM part.
- * Links a member must not see belong into the DM part as well, never here.
+ * Places and links players must not know stand in the DM part
+ * (kind 'map_secret'), never here; `marks.ts` parts them.
  */
 import { BASE64, hasOnly, isInt, isObject, isOneOf, isText, isUuid, objectWith } from '../validate';
+import { isAudienceKey } from '../wiki/doc';
 import { GRID_SHAPES, type MapGrid } from './grid';
 import { LOCK_BYTES } from './tileKeys';
-import { MAP_EDGE_MAX, packPlan } from './tiles';
+import { MAP_EDGE_MAX, packPlan, type MapSize } from './tiles';
 
-export const MAP_LIMITS = { title: 120, folder: 60, linkLabel: 80, links: 200, tileBytes: 2 * 1024 * 1024 } as const;
+export const MAP_LIMITS = { title: 120, folder: 60, linkLabel: 80, links: 200, places: 300, tileBytes: 2 * 1024 * 1024 } as const;
+/**
+ * `MAP_LIMITS` counts visible and hidden marks together (`tooManyMarks`). The DM part holds twice as many: two DM
+ * roles adding marks at the same time can pass the limit, and hiding must still find room for every mark.
+ */
+export const HIDDEN_LIMITS = { links: 2 * MAP_LIMITS.links, places: 2 * MAP_LIMITS.places } as const;
 
 export const GRID_COLORS = ['light', 'dark', 'gold'] as const;
 /** Units a cell can be measured in; displays convert them (`formatMeasure`) */
@@ -47,6 +54,17 @@ export interface MapLink {
   label: string;
 }
 
+/** A place of the world register on the map; name, picture and text come from there */
+export interface MapPlace {
+  id: string;
+  x: number;
+  y: number;
+  /** World node; a map shows a place once */
+  nodeId: string;
+  /** The place has a map of its own; readers who can't see it learn that there is one (set by `reconcileMapMarks`) */
+  ownMap?: true;
+}
+
 export interface MapPayload {
   v: 1;
   title: string;
@@ -59,6 +77,20 @@ export interface MapPayload {
   cell: { value: number; unit: (typeof CELL_UNITS)[number] } | null;
   /** Degrees the north is turned clockwise from the top */
   north: number;
+  links: MapLink[];
+  /** Places players know; missing when there are none */
+  places?: MapPlace[];
+  /** Audience key of the parties and characters who see it, when not everyone does */
+  audience?: string;
+}
+
+/** What only DM roles know of a map, one row per map */
+export interface MapSecretPayload {
+  v: 1;
+  mapId: string;
+  /** Place the whole map shows, while players must not know it */
+  placeId: string | null;
+  places: MapPlace[];
   links: MapLink[];
 }
 
@@ -93,13 +125,36 @@ function parseGrid(value: unknown): MapGridSettings | null {
   return { shape: raw.shape, size: raw.size, originX: raw.originX, originY: raw.originY, color: raw.color, opacity: raw.opacity, shown: raw.shown };
 }
 
-function parseLink(value: unknown, picture: MapPicture): MapLink | null {
+function parseLink(value: unknown, picture: MapSize): MapLink | null {
   const raw = objectWith(value, ['id', 'x', 'y', 'mapId', 'label']);
   if (!raw || !isUuid(raw.id) || !isUuid(raw.mapId) || !between(raw.x, 0, picture.width) || !between(raw.y, 0, picture.height) || !isText(raw.label, MAP_LIMITS.linkLabel)) return null;
   return { id: raw.id.toLowerCase(), x: raw.x, y: raw.y, mapId: raw.mapId.toLowerCase(), label: raw.label.trim() };
 }
 
-const KEYS = ['v', 'title', 'folder', 'placeId', 'picture', 'grid', 'cell', 'north', 'links'];
+function parsePlace(value: unknown, picture: MapSize): MapPlace | null {
+  const raw = objectWith(value, ['id', 'x', 'y', 'nodeId', 'ownMap']);
+  if (!raw || !isUuid(raw.id) || !isUuid(raw.nodeId) || (raw.ownMap !== undefined && raw.ownMap !== true) || !between(raw.x, 0, picture.width) || !between(raw.y, 0, picture.height)) return null;
+  return { id: raw.id.toLowerCase(), x: raw.x, y: raw.y, nodeId: raw.nodeId.toLowerCase(), ...(raw.ownMap ? { ownMap: true as const } : {}) };
+}
+
+/** A list without two entries of the same key, or null */
+function parseList<T>(value: unknown, max: number, parse: (entry: unknown) => T | null, keysOf: (entry: T) => string[]): T[] | null {
+  if (!Array.isArray(value) || value.length > max) return null;
+  const list: T[] = [];
+  const seen = new Set<string>();
+  for (const entry of value) {
+    const parsed = parse(entry);
+    if (!parsed || keysOf(parsed).some((key) => seen.has(key))) return null;
+    for (const key of keysOf(parsed)) seen.add(key);
+    list.push(parsed);
+  }
+  return list;
+}
+
+const parseLinks = (value: unknown, size: MapSize, max: number = MAP_LIMITS.links) => parseList(value, max, (entry) => parseLink(entry, size), (link) => [link.id]);
+const parsePlaces = (value: unknown, size: MapSize, max: number = MAP_LIMITS.places) => parseList(value, max, (entry) => parsePlace(entry, size), (place) => [place.id, place.nodeId]);
+
+const KEYS = ['v', 'title', 'folder', 'placeId', 'picture', 'grid', 'cell', 'north', 'links', 'places', 'audience'];
 
 export function parseMap(value: unknown): MapPayload | null {
   if (!isObject(value) || value.v !== 1 || !hasOnly(value, KEYS)) return null;
@@ -115,12 +170,20 @@ export function parseMap(value: unknown): MapPayload | null {
     if (!raw || !between(raw.value, 0.01, 100_000) || !isOneOf(CELL_UNITS, raw.unit)) return null;
     cell = { value: raw.value, unit: raw.unit };
   }
-  if (!Array.isArray(value.links) || value.links.length > MAP_LIMITS.links) return null;
-  const links: MapLink[] = [];
-  for (const entry of value.links) {
-    const link = parseLink(entry, picture);
-    if (!link || links.some((other) => other.id === link.id)) return null;
-    links.push(link);
-  }
-  return { v: 1, title: value.title.trim(), folder: value.folder.trim(), placeId: value.placeId === null ? null : value.placeId.toLowerCase(), picture, grid, cell, north: value.north, links };
+  const links = parseLinks(value.links, picture);
+  const places = value.places === undefined ? [] : parsePlaces(value.places, picture);
+  if (!links || !places || (value.audience !== undefined && !isAudienceKey(value.audience))) return null;
+  return { v: 1, title: value.title.trim(), folder: value.folder.trim(), placeId: value.placeId === null ? null : value.placeId.toLowerCase(), picture, grid, cell, north: value.north, links, ...(places.length > 0 ? { places } : {}), ...(isAudienceKey(value.audience) ? { audience: value.audience } : {}) };
+}
+
+/** Its marks may lie anywhere a map can reach: the size stands in the map only */
+const ANYWHERE: MapSize = { width: MAP_EDGE_MAX, height: MAP_EDGE_MAX };
+
+export function parseMapSecret(value: unknown): MapSecretPayload | null {
+  const raw = objectWith(value, ['v', 'mapId', 'placeId', 'places', 'links']);
+  if (!raw || raw.v !== 1 || !isUuid(raw.mapId) || (raw.placeId !== null && !isUuid(raw.placeId))) return null;
+  const places = parsePlaces(raw.places, ANYWHERE, HIDDEN_LIMITS.places);
+  const links = parseLinks(raw.links, ANYWHERE, HIDDEN_LIMITS.links);
+  if (!places || !links) return null;
+  return { v: 1, mapId: raw.mapId.toLowerCase(), placeId: raw.placeId === null ? null : raw.placeId.toLowerCase(), places, links };
 }

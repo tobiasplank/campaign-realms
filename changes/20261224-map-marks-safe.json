@@ -1,0 +1,8 @@
+{
+  "parts": {
+    "maps": "none",
+    "dashboard": "none"
+  },
+  "summary": "Hiding a place on a map never fails for lack of room, and DM roles learn of maps that could not be followed",
+  "reason": "Groundwork without a page: nobody can open or upload a map yet"
+}
