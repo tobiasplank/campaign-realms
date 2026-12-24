@@ -35,10 +35,16 @@ interface Props {
   journalHref?: string;
   /** Link to the world register (every member, always there) */
   worldHref?: string;
+  /** Link to the maps (every member, when the module is on) */
+  mapsHref?: string;
   /** Link to the planning (DM roles, when the module is on) */
   planningHref?: string;
-  /** Link to quests and documents (every member, while one of the modules is on) */
-  papersHref?: string;
+  /** Link to the quests (every member, when the module is on) */
+  questsHref?: string;
+  /** Link to the documents (every member, when the module is on) */
+  documentsHref?: string;
+  /** The reader is a player, whose browser counts the documents they have not opened yet (`UnreadDocuments`) */
+  countsDocuments?: boolean;
   /** Link to the shops (every member, when the module is on) */
   shopsHref?: string;
 }
@@ -56,8 +62,11 @@ const {
   encountersHref,
   journalHref,
   worldHref,
+  mapsHref,
   planningHref,
-  papersHref,
+  questsHref,
+  documentsHref,
+  countsDocuments = false,
   shopsHref,
 } = Astro.props;
 
@@ -101,9 +110,20 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`);
     )}
     {modules.codex && codexHref && <RibbonItem icon={AREA_EMBLEMS.codex} label={tr('codex')} href={codexHref} current={current === 'codex'} />}
     {modules.journal && journalHref && <RibbonItem icon={AREA_EMBLEMS.journal} label={tr('journal')} href={journalHref} current={current === 'journal'} />}
-    {papersHref && <RibbonItem icon={AREA_EMBLEMS.quests} label={tr(modules.quests && modules.handouts ? 'papers' : modules.quests ? 'quests' : 'handouts')} href={papersHref} current={current === 'quests'} />}
+    {modules.quests && questsHref && <RibbonItem icon={AREA_EMBLEMS.quests} label={tr('quests')} href={questsHref} current={current === 'quests'} />}
+    {modules.handouts && documentsHref && (
+      <RibbonItem
+        id="ribbon-documents"
+        icon={AREA_EMBLEMS.documents}
+        label={tr('handouts')}
+        href={documentsHref}
+        current={current === 'documents'}
+        badgeTemplate={countsDocuments ? t('documents.unreadCount') : undefined}
+      />
+    )}
     {modules.shops && shopsHref && <RibbonItem icon={AREA_EMBLEMS.shops} label={tr('shops')} href={shopsHref} current={current === 'shops'} />}
     {worldHref && <RibbonItem icon={AREA_EMBLEMS.world} label={tr('world')} href={worldHref} current={current === 'world'} />}
+    {modules.battlemaps && mapsHref && <RibbonItem icon={AREA_EMBLEMS.maps} label={tr('maps')} href={mapsHref} current={current === 'maps'} />}
     {modules.planning && planningHref && <RibbonItem icon={AREA_EMBLEMS.planning} label={tr('planning')} href={planningHref} current={current === 'planning'} />}
   </div>
 

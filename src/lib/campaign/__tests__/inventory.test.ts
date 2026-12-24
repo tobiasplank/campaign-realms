@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyInventoryChanges, changeAllowed, conditionMoveAllowed, giftsToBook, holdingsCover, itemKey, parseInventoryChange, piecesOf, textMark, toStoredChange, type CountedChange, type HeldItem, type InventoryChange } from '../inventory';
+import { applyInventoryChanges, changeAllowed, conditionMoveAllowed, giftsToBook, holdingsCover, itemKey, parseInventoryChange, piecesOf, textMark, toStoredChange, withKnownDetails, type CountedChange, type HeldItem, type InventoryChange } from '../inventory';
 import { countingChanges, entryValid, openTrades, type OpenedEntry } from '../inventoryStore';
 import { defaultCurrencyBook } from '../currency';
 import { defaultConditionSettings } from '../../items/conditions';
@@ -244,6 +244,21 @@ describe('party transfers', () => {
     // The storage gains more than the character gives
     expect(changeAllowed(storage({ 'srd:gp': 50 }, 'deposit', { [CHARACTER]: { coins: { 'srd:gp': -5 }, items: [] } }), 'owner', book)).toBe(false);
     expect(changeAllowed(storage({ 'srd:gp': -5 }, 'withdrawal', { [CHARACTER]: { coins: { 'srd:gp': 5 }, items: [] } }), 'owner', book)).toBe(true);
+  });
+
+  it('shows a request for one of two text items of the same name with its own description', () => {
+    const held: HeldItem[] = [
+      { name: 'Old letter', quantity: 1, text: 'From the miller' },
+      { name: 'Old letter', quantity: 1, text: 'From the duke' },
+    ];
+    const wanted = piecesOf(held[1], 1);
+    const stored = toStoredChange({ ...change(ID_A, {}, [{ ...wanted, quantity: -1 }]), kind: 'withdrawal', transfer: { [CHARACTER]: { coins: {}, items: [wanted] } } });
+    const [bare] = stored.transfer![CHARACTER].items;
+    expect(bare).not.toHaveProperty('text');
+    expect(withKnownDetails([bare], held)).toEqual([{ name: 'Old letter', quantity: 1, text: 'From the duke' }]);
+    // Nobody holds it any more: the mark stays, so the view can say that the text is missing
+    expect(withKnownDetails([bare], [held[0]])).toEqual([bare]);
+    expect(withKnownDetails([{ name: 'Old letter', quantity: 1 }], held)).toEqual([{ name: 'Old letter', quantity: 1 }]);
   });
 
   it('takes the very line that is held: with its condition or its details', () => {

@@ -1,0 +1,4 @@
+{
+  "parts": { "inventory": "patch" },
+  "summary": "Show the coins of the party chest and of NPCs as in the inventory, one currency at a time"
+}

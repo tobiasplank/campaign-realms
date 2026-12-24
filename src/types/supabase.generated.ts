@@ -2339,6 +2339,7 @@ export type Database = {
         Row: {
           bucket_id: string
           byte_size: number
+          content_id: string | null
           created_at: string
           id: string
           object_path: string
@@ -2352,6 +2353,7 @@ export type Database = {
         Insert: {
           bucket_id: string
           byte_size: number
+          content_id?: string | null
           created_at?: string
           id?: string
           object_path: string
@@ -2364,6 +2366,7 @@ export type Database = {
         Update: {
           bucket_id?: string
           byte_size?: number
+          content_id?: string | null
           created_at?: string
           id?: string
           object_path?: string
@@ -3659,6 +3662,7 @@ export type Database = {
           p_bucket_id: string
           p_byte_size: number
           p_campaign_id?: string
+          p_content_id?: string
           p_object_path: string
           p_user_id: string
         }

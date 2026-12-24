@@ -112,6 +112,8 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'text_item_notes',
   /** A map: name, grid, scale and the places and key of its picture files (plan 09, DM roles write) */
   'map',
+  /** Places and links of a map players must not know (plan 09, DM roles only) */
+  'map_secret',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 

@@ -9,7 +9,8 @@
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import FloatingActionButton from '../base/FloatingActionButton';
-import { later, whenIdle } from '../base/Later';
+import { later } from '../base/Later';
+import { whenIdle } from '../../lib/ui/whenIdle';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/characters';
 import type { TranslationDictionary } from '../../i18n/en';

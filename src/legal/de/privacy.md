@@ -64,6 +64,8 @@ Deine Schlüssel liegen in einem Tresor, der durch dein Tresor-Passwort und dein
 
 **Nicht Ende-zu-Ende-verschlüsselt** und daher für uns einsehbar sind: die Angaben deines Kontos, Titel, Beschreibung, Sprachen und Bild einer Kampagne, Mitgliedschaften in Kampagnen und Gruppen einschließlich der Rollen, Einladungen, Art, Größe und Zeitpunkte verschlüsselter Inhalte, die Ereignisse des Kampagnenprotokolls (wer wann welche Art von Aktion ausgeführt hat), Benachrichtigungen (Art und Zeitpunkt) sowie der belegte Speicherplatz. Diese Daten benötigen wir, um Zugriffsrechte, Speichergrenzen und Live-Aktualisierungen umzusetzen.
 
+Bei Dokumenten sehen wir außerdem, wer ein Dokument geschrieben und zuletzt geändert hat, welche Mitglieder es oder eine geheime Stelle gerade lesen können und wann sie den Schlüssel dafür bekommen haben, ob und wann es versiegelt wurde und wer das Siegel wann gebrochen hat. Aus den Zeitpunkten lässt sich schließen, welche geheimen Stellen zu einem Dokument gehören. Titel, Text und die Namen von Charakteren sehen wir nicht.
+
 ### Kampagnen und Mitspielende
 
 Inhalte, die du in einer Kampagne teilst, sind je nach gewählter Sichtbarkeit für alle Mitglieder, nur für die Spielleitung oder für ausgewählte Personen sichtbar. Über die Mitgliedschaft entscheidet die Spielleitung der Kampagne.
@@ -98,7 +100,7 @@ Wir verwenden ausschließlich Cookies und Speichertechniken des Browsers, die f�
 - **Geräte-Cookie** enthält eine zufällige Kennung, an der wir ein bereits bekanntes Gerät bei der Anmeldung erkennen, um dich vor fremden Anmeldungen zu warnen. Es ist für Skripte nicht auslesbar, dient keinem anderen Zweck und bleibt nach der Abmeldung höchstens 400 Tage erhalten.
 - **Sprach- und Darstellungs-Cookies** speichern deine gewählte Sprache, Schrift und Darstellung.
 - **Entsperrter Tresor:** Nach dem Entsperren werden deine Schlüssel verschlüsselt im Browserspeicher (IndexedDB) abgelegt, damit du den Tresor nicht in jedem Tab erneut entsperren musst. Sie werden bei der Abmeldung gelöscht, spätestens jedoch nach 12 Stunden oder nach 2 Stunden ohne Aktivität.
-- **Lokaler Speicher** enthält Revisionszähler, mit denen erkannt wird, ob ein verschlüsselter Inhalt durch eine ältere Fassung ersetzt wurde, sowie die Information, welche Wiki-Einträge du bereits kennst. Außerdem liegt dort eine Kopie deiner Darstellungseinstellungen aus dem Konto. Nur in diesem Browser speichern wir die Ansicht einzelner Seiten (etwa Liste oder Karten), die Höhe einzelner Bereiche beim letzten Besuch (damit die Seite beim Laden nicht springt), deine letzten Würfe, Fingerabdrücke vertrauter Schlüssel und den Entwurf einer noch nicht angelegten Kampagne.
+- **Lokaler Speicher** enthält Revisionszähler, mit denen erkannt wird, ob ein verschlüsselter Inhalt durch eine ältere Fassung ersetzt wurde, sowie die Information, welche Wiki-Einträge und Dokumente du bereits kennst. Außerdem liegt dort eine Kopie deiner Darstellungseinstellungen aus dem Konto. Nur in diesem Browser speichern wir die Ansicht einzelner Seiten (etwa Liste oder Karten), die Höhe einzelner Bereiche beim letzten Besuch (damit die Seite beim Laden nicht springt), deine letzten Würfe, Fingerabdrücke vertrauter Schlüssel und den Entwurf einer noch nicht angelegten Kampagne.
 
 Analyse-, Werbe- oder Tracking-Cookies setzen wir nicht ein.
 
