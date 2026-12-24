@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "documents",
+  "title": {
+    "en": "Pass documents on",
+    "de": "Dokumente weitergeben"
+  },
+  "points": [
+    {
+      "en": "If only your character holds a document, you can pass it on. Open it on the “Documents” page and choose “Pass on”.",
+      "de": "Hält nur dein Charakter ein Dokument, kannst du es weitergeben. Öffne es auf der Seite „Dokumente“ und wähle „Weitergeben“."
+    },
+    {
+      "en": "You give it to another character of your party or put it into the party chest. There everyone in the party can take it, without the DM.",
+      "de": "Du gibst es einem Charakter deiner Gruppe oder legst es in die Gruppentruhe. Dort kann es jede Person der Gruppe nehmen, auch ohne DM."
+    },
+    {
+      "en": "You can also burn a document. DMs can still read it and give it back to you.",
+      "de": "Du kannst ein Dokument auch verbrennen. DMs können es weiterhin lesen und dir wiedergeben."
+    },
+    {
+      "en": "Text you type while a text field is still loading is no longer lost.",
+      "de": "Text, den du tippst, während ein Textfeld noch lädt, geht nicht mehr verloren."
+    }
+  ],
+  "details": {
+    "en": "Whoever gets a document has it at once and doesn't have to accept it. You no longer have it afterwards. A sealed document can be passed on unopened. You find “Burn” in the menu of an opened document. The documents in the party chest are shown on the “Players & characters” page in the card of your party. DMs see on every document who passed it on, took it or burnt it.",
+    "de": "Wer ein Dokument bekommt, hat es sofort und muss es nicht annehmen. Du hast es danach nicht mehr. Ein versiegeltes Dokument kannst du ungeöffnet weitergeben. „Verbrennen“ findest du im Menü eines geöffneten Dokuments. Die Dokumente in der Gruppentruhe stehen auf der Seite „Spieler & Charaktere“ in der Karte deiner Gruppe. DMs sehen an jedem Dokument, wer es weitergegeben, genommen oder verbrannt hat."
+  },
+  "image": {
+    "en": "/releases/20261225-document-handover/handover-en.webp",
+    "de": "/releases/20261225-document-handover/handover-de.webp"
+  },
+  "alt": {
+    "en": "The dialog for passing on a deed of sale, with the character Tamsin Birkner chosen and the party chest below",
+    "de": "Das Fenster zum Weitergeben eines Kaufvertrags, ausgewählt ist der Charakter Tamsin Birkner, darunter steht die Gruppentruhe"
+  }
+}

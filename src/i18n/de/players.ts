@@ -493,6 +493,7 @@ export const texts: typeof english = {
     moreOf: "Mehr",
     heading: "Gruppentruhe",
     empty: "Die Truhe ist leer.",
+    noItems: "Keine Gegenstände in der Truhe.",
     loading: "Truhe wird geladen...",
     failed: "Die Truhe konnte nicht geladen werden.",
     coins: "Münzen",

@@ -1,0 +1,8 @@
+{
+  "parts": {
+    "accounts": "none",
+    "encounters": "patch"
+  },
+  "summary": "Stop the loading sign behind the message when a view of a fight could not be loaded, and load the styles of the sign-in, legal and admin pages only there",
+  "reason": "The sign-in, legal and admin pages look the same, their styles only moved into files of their own"
+}

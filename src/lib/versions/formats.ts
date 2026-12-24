@@ -31,6 +31,7 @@ import type { CatalogIndex } from '../catalog/model';
 import type { CharacterSectionName } from '../crypto/characterSections';
 import type { AesEncryptedPayload, HybridPrivateKeys } from '../crypto/types';
 import type { DocumentPayload, DocumentSecretPayload, DocumentTextPayload } from '../documents/document';
+import type { DocumentPlacePayload } from '../documents/place';
 import type { AttackOption, DmEvent, JoinedCombatant, PublicEvent, ResourceEntry, PlaceEntry, RewardGroup, RunEntry, RunnerEntry, SightEntry, StatsEntry } from '../encounters/events';
 import type { EncounterLoot, EncounterPayload, LootLine, PreparedParticipant, Slide } from '../encounters/prepared';
 import type { ChaseValues, PursuitSettings } from '../encounters/pursuit';
@@ -41,7 +42,7 @@ import type { ChaseEnd } from '../encounters/stateTypes';
 import type { ConditionSettings, ConditionStage, RepairRules } from '../items/conditions';
 import type { LeftText, PreparedText, TextItemNotes } from '../items/textNotes';
 import type { RepairAnswerBody, RepairOfferBody } from '../items/repairOffers';
-import type { MapGridSettings, MapLink, MapPayload } from '../maps/map';
+import type { MapGridSettings, MapLink, MapPayload, MapPlace, MapSecretPayload } from '../maps/map';
 import type { CockpitNotesPayload, JournalCommentPayload, JournalEntryPayload, JournalPrivatePayload } from '../journal/entry';
 import type { NpcStatBlockPlay, NpcStatBlockSheet } from '../npcs/statBlock';
 import type { PlanEntryPayload, PlanFolderPayload } from '../planning/entry';
@@ -120,7 +121,8 @@ interface OptionalFields {
   calendar: OptionalKeys<CalendarPayload>;
   plan_folder: OptionalKeys<PlanFolderPayload>;
   plan_entry: OptionalKeys<PlanEntryPayload>;
-  map: OptionalKeys<MapPayload> | Inside<'grid', MapGridSettings> | Inside<'links[]', MapLink>;
+  map: OptionalKeys<MapPayload> | Inside<'grid', MapGridSettings> | Inside<'links[]', MapLink> | Inside<'places[]', MapPlace>;
+  map_secret: OptionalKeys<MapSecretPayload>;
   text_item_notes: OptionalKeys<TextItemNotes> | Inside<'prepared[]', PreparedText> | Inside<'left[]', LeftText>;
   item_conditions: OptionalKeys<ConditionSettings> | Inside<'stages[]', ConditionStage> | Inside<'repair', RepairRules>;
   quest: OptionalKeys<QuestPayload> | Inside<'objectives[]', QuestObjective> | RewardFields<'reward'>;
@@ -131,6 +133,7 @@ interface OptionalFields {
   document: OptionalKeys<DocumentPayload>;
   document_text: OptionalKeys<DocumentTextPayload>;
   document_secret: OptionalKeys<DocumentSecretPayload>;
+  document_place: OptionalKeys<DocumentPlacePayload>;
   shop: OptionalKeys<ShopPayload> | Inside<'stock[]', StockLine> | Inside<'adjustments[]', ShopPayload['adjustments'][number]>;
   shop_secret: OptionalKeys<ShopSecretPayload> | Inside<'journal[]', ShopEvent> | Inside<'journal[].sold[]', TradeLine> | Inside<'journal[].repaired[]', RepairRecord>;
   text_fragment: OptionalKeys<TextFragmentPayload>;
@@ -240,7 +243,8 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   encounter_event_gm: { ...v1('encounters', 'src/lib/encounters/eventParse.ts', '0.30.0-alpha'), changed: { entry: '20261224-pursuit-track' }, optional: { 'planned.distance': true, 'planned.surroundings': true, 'stats.entries[].chase.grab': true, 'stats.entries[].attacks[].reach': true, 'stats.entries[].attacks[].range': true, 'factions.relations': true, 'factions.factions[].image': true, 'roll.pid': true, 'reward.xp': true, 'reward.items': true, 'reward.coins': true, 'stats.entries[].name': true, 'stats.entries[].source': true, 'stats.entries[].image': true, 'stats.entries[].npcId': true, 'stats.entries[].temp': true, 'stats.entries[].saves': true, 'stats.entries[].hp': true, 'stats.entries[].chase': true, 'stats.entries[].chase.exhaustion': true, 'stats.entries[].chase.breath': true, 'stats.entries[].attacks': true, 'stats.entries[].conSave': true, 'stats.entries[].multi': true, 'stats.entries[].resources': true, 'stats.entries[].attacks[].concentration': true, 'stats.entries[].attacks[].cost': true, 'stats.entries[].attacks[].condition': true, 'stats.entries[].attacks[].save': true, 'stats.entries[].attacks[].ranged': true, 'stats.entries[].attacks[].effect': true, 'stats.entries[].attacks[].heal': true, 'stats.entries[].attacks[].mastery': true, 'stats.entries[].resources[].name': true, 'stats.entries[].resources[].min': true, 'stats.entries[].resources[].spent': true, 'reward.groups[].xp': true, 'reward.groups[].loot': true } },
 
   // Maps
-  map: { part: 'maps', file: 'src/lib/maps/map.ts', writes: 1, reads: [1], changed: { entry: '20261224-map-files' }, optional: {} },
+  map: { part: 'maps', file: 'src/lib/maps/map.ts', writes: 1, reads: [1], changed: { entry: '20261224-maps-page' }, optional: { places: true, audience: true, 'places[].ownMap': true } },
+  map_secret: { part: 'maps', file: 'src/lib/maps/map.ts', writes: 1, reads: [1], changed: { entry: '20261224-map-foundation' }, optional: {} },
 
   // Quests
   quest: { ...v1('quests', 'src/lib/quests/quest.ts', '0.30.0-alpha'), changed: { entry: '20261222-quest-papers' }, optional: { ai: true, category: true, kind: true, audience: true, veil: true, image: true, veils: true, share: true, advance: true, paper: true, board: true, place: true, endNote: true, 'objectives[].reward': true, 'reward.share': true, 'reward.items[].condition': true } },
@@ -253,6 +257,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   document: { part: 'documents', file: 'src/lib/documents/document.ts', writes: 1, reads: [1], changed: { entry: '20261224-documents' }, optional: { wear: true, seal: true, ai: true } },
   document_text: { part: 'documents', file: 'src/lib/documents/document.ts', writes: 1, reads: [1], changed: { entry: '20261224-documents' }, optional: { sign: true, signatures: true, lines: true, sum: true, image: true, hand: true, ink: true, veils: true, puzzle: true, copy: true, ai: true } },
   document_secret: { part: 'documents', file: 'src/lib/documents/document.ts', writes: 1, reads: [1], changed: { entry: '20261224-documents' }, optional: { template: true } },
+  document_place: { part: 'documents', file: 'src/lib/documents/place.ts', writes: 1, reads: [1], changed: { entry: '20261225-document-handover' }, optional: {} },
 
   // Characters: sections, NPC stat blocks and what Dungeon Masters and players send each other
   character_card: { ...v1('rules-engine', 'src/lib/rules/srd521/parse.ts', '0.30.0-alpha'), optional: { art: true, 'portrait.crop': true, 'portrait.cropTall': true } },

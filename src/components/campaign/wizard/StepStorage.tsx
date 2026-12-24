@@ -65,6 +65,16 @@ export default function StepStorage({ storage, lang, t }: StepStorageProps) {
           total={storage.limits.mediaBytes}
           valueLabel={value(storage.usage.mediaBytes, storage.limits.mediaBytes)}
         />
+        {storage.usage.mapBytes > 0 && (
+          <MeterRow
+            icon="map"
+            label={s.maps}
+            tone="gold"
+            current={storage.usage.mapBytes}
+            total={storage.limits.mapBytes}
+            valueLabel={value(storage.usage.mapBytes, storage.limits.mapBytes)}
+          />
+        )}
       </div>
       <p className="text-xs text-fg-muted">{s.note}</p>
     </div>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BUILT_IN_IDS, builtInDraft, copyDraft, draftOf, emptyDraft, fitDraft, textTooLong } from '../draft';
 import { SEEN_MAX, parseSeen, rememberSeen, seenKey, unreadIds } from '../seen';
-import { carriedDocuments, holdersOf, matchesSearch, plainPage, searchText } from '../view';
+import { carriedDocuments, chestDocuments, holdersOf, matchesSearch, plainPage, searchText } from '../view';
 import type { OpenDocument } from '../index';
 import { parseDocument, parseDocumentText } from '../document';
 import { en } from '../../../i18n/en';
@@ -80,6 +80,16 @@ describe('lists of documents', () => {
     expect(holdersOf(open({ users: ['u1', 'u3'] }), recipients)).toEqual({ parties: [], characters: ['mira', 'tolin'] });
     expect(holdersOf(open({ users: ['u1'] }), recipients)).toEqual({ parties: [], characters: ['mira'] });
     expect(holdersOf(open(), recipients)).toEqual({ parties: [], characters: [] });
+    const placed = (users: string[], holder: string | null) => ({ ...open({ users }), place: { payload: { v: 1, documentId: ID, holder, step: 'given', from: null } } }) as unknown as OpenDocument;
+    const [MIRA, BRAM, FOXES] = ['mira', 'bram', 'foxes'];
+    // What the last step says counts while it fits: a false claim changes nothing
+    expect(holdersOf(placed(['u1'], `p:${FOXES}`), recipients)).toEqual({ parties: [FOXES], characters: [] });
+    expect(holdersOf(placed(['u1'], `c:${BRAM}`), recipients)).toEqual({ parties: [], characters: [MIRA] });
+    expect(holdersOf(placed(['u3'], `p:${FOXES}`), recipients)).toEqual({ parties: [], characters: ['tolin'] });
+    const two = { ...recipients, characters: [...recipients.characters, { characterId: 'nuri', ownerId: 'u1' }] };
+    expect(carriedDocuments([placed(['u1'], 'c:nuri')], MIRA, two)).toEqual([]);
+    expect(carriedDocuments([open({ users: ['u1'] })], MIRA, two)).toHaveLength(1);
+    expect(chestDocuments([placed(['u1'], `p:${FOXES}`), placed(['u1'], `c:${MIRA}`)], FOXES, recipients)).toHaveLength(1);
     // On a sheet: what its player holds, nothing from the storage; a player reads only their own
     const [stored, held, kept] = [open({ users: ['u1', 'u2'] }), open({ users: ['u1'] }), open()];
     expect(carriedDocuments([stored, held, kept], 'mira', recipients)).toEqual([held]);

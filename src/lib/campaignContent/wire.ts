@@ -13,7 +13,7 @@ import {
   type CampaignContentKind,
   type CampaignContentVisibility,
 } from '../../types/database.types';
-import { isObject } from '../validate';
+import { isObject, isUuid } from '../validate';
 
 /** 256 KiB ciphertext in base64 plus signature and up to 200 grants of 1.2 KB */
 export const MAX_CONTENT_BODY_BYTES = 700_000;
@@ -103,7 +103,32 @@ export interface SaveContentBody {
   visibility: CampaignContentVisibility;
   envelope: ContentEnvelope;
   grants: ContentGrantInput[];
+  /** Kinds of `namesHolders`, and only they: members who hold the row as the page knows it */
+  holders?: string[];
+  /**
+   * The outside of a document, and only it: id of its inside, which the server
+   * knows only encrypted otherwise. Missing where nobody can vouch that both
+   * belong together (`reconcileDocumentKeys`); the server then keeps what it knows.
+   */
+  textId?: string;
 }
+
+/**
+ * Members pass documents on without a DM role, so a save says who holds the
+ * row on its page. When that has changed the server refuses, otherwise a page
+ * that is out of date would hand the new key to a former holder.
+ */
+export const namesHolders = (kind: CampaignContentKind): boolean => kind === 'document' || kind === 'document_text';
+
+/** The body of a save; `holders` of the row as the page knows it, for the kinds that name them */
+export const toSaveBody = ({ kind, visibility, textId }: Pick<SaveContentBody, 'kind' | 'visibility' | 'textId'>, envelope: ContentEnvelope, grants: ContentGrantInput[], holders: readonly string[] = []): SaveContentBody => ({
+  kind,
+  visibility,
+  envelope,
+  grants,
+  ...(namesHolders(kind) ? { holders: [...holders] } : {}),
+  ...(textId ? { textId } : {}),
+});
 
 const isPositiveInt = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0;
 
@@ -144,7 +169,12 @@ export function parseSaveContentBody(value: unknown): SaveContentBody | null {
   const grants = parseGrantInputs(record.grants ?? []);
   if (!kind || !visibility || !envelope || !grants) return null;
   if ((kind === 'ruleset' || kind === 'advancements' || kind === 'currencies') && visibility !== 'party') return null;
-  return { kind, visibility, envelope, grants };
+  const { holders, textId } = record;
+  if (kind !== 'document' && textId !== undefined) return null;
+  if (!namesHolders(kind)) return holders === undefined ? { kind, visibility, envelope, grants } : null;
+  if (!Array.isArray(holders) || holders.length > MAX_CONTENT_GRANTS || !holders.every(isUuid)) return null;
+  if (textId === undefined) return { kind, visibility, envelope, grants, holders };
+  return isUuid(textId) ? { kind, visibility, envelope, grants, holders, textId } : null;
 }
 
 /** Arguments of public.save_campaign_content */

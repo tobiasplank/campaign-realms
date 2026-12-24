@@ -1,0 +1,10 @@
+{
+  "parts": {
+    "maps": "none",
+    "dashboard": "none",
+    "encryption": "none",
+    "design-system": "none"
+  },
+  "summary": "DM roles learn of every hidden place players still see on a map, with a way out, and broken saves are tried again",
+  "reason": "Not on a page yet: nobody can open or upload a map"
+}

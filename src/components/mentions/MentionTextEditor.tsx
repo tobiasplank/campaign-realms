@@ -5,7 +5,7 @@
  * show as chips with the name the reader resolves; the stored text never
  * holds a name.
  */
-import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Node, mergeAttributes, type Range } from '@tiptap/core';
 import { Placeholder } from '@tiptap/extensions';
 import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, type NodeViewProps } from '@tiptap/react';
@@ -13,7 +13,7 @@ import StarterKit from '@tiptap/starter-kit';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
 import { MENTION_ICONS, MentionPicker, searchMentions, useMentions, type MentionGroup, type MentionTarget } from './mentions';
-import { isMentionRef, mentionDocToText, mentionQuery, mentionToken, textToMentionDoc } from '../../lib/mentions';
+import { isMentionRef, mentionDocPosition, mentionDocToText, mentionQuery, mentionToken, textToMentionDoc } from '../../lib/mentions';
 import '../../styles/writing.css';
 import '../../i18n/parts/campaign';
 
@@ -118,6 +118,8 @@ export interface MentionTextEditorProps {
   secrets?: EditorSecrets;
   /** What the member asked for before the editor was there (MentionField.tsx): the cursor, the mention list or a secret passage */
   startWith?: EditorStart;
+  /** With 'write': where the cursor stood in the plain text; without it goes to the end */
+  startAt?: number;
 }
 
 interface PickerState {
@@ -150,8 +152,8 @@ export default function MentionTextEditor(props: MentionTextEditorProps) {
   }, [picker, directory]);
 
   const editor = useEditor({
-    immediatelyRender: false,
-    autofocus: props.startWith === 'write' ? 'end' : false,
+    // Only ever drawn in the browser (MentionField.tsx), and there at once: see the handover of the cursor below
+    immediatelyRender: true,
     extensions: [
       StarterKit.configure({
         heading: false,
@@ -229,16 +231,25 @@ export default function MentionTextEditor(props: MentionTextEditorProps) {
     },
   });
 
+  // The plain field leaves the page in this very step: focused any later, the next keys would go nowhere
+  const cursorAsked = useRef(props.startWith === 'write');
+  useLayoutEffect(() => {
+    if (!cursorAsked.current) return;
+    cursorAsked.current = false;
+    editor.commands.setTextSelection(mentionDocPosition(props.value, props.startAt ?? props.value.length));
+    editor.view.focus();
+  });
+
   // A value set from outside (form reset) replaces the content
   useEffect(() => {
-    if (!editor || props.value === emitted.current) return;
+    if (props.value === emitted.current) return;
     emitted.current = props.value;
     editor.commands.setContent(textToMentionDoc(props.value), { emitUpdate: false });
     setLength(props.value.length);
   }, [editor, props.value]);
 
   function requestSecret() {
-    if (!editor || !props.secrets) return;
+    if (!props.secrets) return;
     const { from, to } = editor.state.selection;
     const content = editor.state.doc.slice(from, to).content.toJSON() as { type: string }[] | null;
     const blocks = (content ?? []).some((node) => node.type === 'paragraph') ? content ?? [] : [{ type: 'paragraph', content: content ?? [] }];
@@ -248,16 +259,15 @@ export default function MentionTextEditor(props: MentionTextEditorProps) {
     });
   }
 
-  // Once, when the editor is there
+  // Once, at the start
   const secretAsked = useRef(props.startWith === 'secret');
   useEffect(() => {
-    if (!editor || !secretAsked.current) return;
+    if (!secretAsked.current) return;
     secretAsked.current = false;
     requestSecret();
   });
 
   function pick(target: MentionTarget) {
-    if (!editor) return;
     const range = state.current.picker?.range;
     const chain = editor.chain().focus();
     if (range) chain.deleteRange(range);
@@ -287,13 +297,9 @@ export default function MentionTextEditor(props: MentionTextEditorProps) {
         </span>
       </div>
       <div className="rounded-lg border border-line bg-surface-sunken focus-within:border-line-strong">
-        {editor ? (
-          <SecretsContext.Provider value={props.secrets ?? null}>
+        <SecretsContext.Provider value={props.secrets ?? null}>
           <EditorContent editor={editor} className={`realm-mention-editor text-sm text-fg ${props.compact ? 'realm-mention-editor--compact' : ''}`} />
-          </SecretsContext.Provider>
-        ) : (
-          <div className={`realm-mention-editor ${props.compact ? 'min-h-14' : 'min-h-32'}`} />
-        )}
+        </SecretsContext.Provider>
       </div>
       {picker && labels && (
         <MentionPicker

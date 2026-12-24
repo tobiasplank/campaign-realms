@@ -326,6 +326,11 @@
     --realm-collab-6: color-mix(in oklab, var(--realm-text-gold), #dc2626 50%);
     --realm-collab-label-text: var(--realm-bg-canvas);
 
+    /* Script on maps: the picture under it doesn't change with theme and mode, so neither does the script */
+    --realm-map-name: #f7f0dc;
+    --realm-map-name-active: #f2cf73;
+    --realm-map-name-rim: rgb(18 16 12 / 0.85);
+
     /* Coins (currency.ts tones): metal colors of the built-in coin icons.
        Gold follows the theme's gold; the others are metals and stay
        readable on every dark palette. */
@@ -1041,86 +1046,6 @@
   color: var(--realm-text-accent);
 }
 
-/* Legal pages (imprint, privacy policy): Markdown body from src/legal/ */
-.realm-legal {
-  color: var(--realm-text-secondary);
-  font-size: var(--text-sm);
-  line-height: 1.7;
-}
-
-.realm-legal h2 {
-  margin-top: 2.25rem;
-  margin-bottom: 0.75rem;
-  font-family: var(--font-serif);
-  font-size: 1.375rem;
-  color: var(--realm-text-heading);
-}
-
-.realm-legal h3 {
-  margin-top: 1.5rem;
-  margin-bottom: 0.5rem;
-  font-family: var(--font-serif);
-  font-size: 1.125rem;
-  color: var(--realm-text-heading);
-}
-
-.realm-legal > :first-child {
-  margin-top: 0;
-}
-
-.realm-legal p,
-.realm-legal ul,
-.realm-legal blockquote,
-.realm-legal address {
-  margin-bottom: 0.875rem;
-}
-
-.realm-legal ul {
-  list-style: disc;
-  padding-left: 1.25rem;
-}
-
-.realm-legal li + li {
-  margin-top: 0.375rem;
-}
-
-.realm-legal strong {
-  color: var(--realm-text-primary);
-}
-
-.realm-legal a {
-  color: var(--realm-text-accent);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  overflow-wrap: anywhere;
-}
-
-.realm-legal address {
-  font-style: normal;
-}
-
-.realm-legal blockquote {
-  border-left: 3px solid var(--realm-border-gold);
-  padding-left: 1rem;
-  color: var(--realm-text-muted);
-}
-
-.realm-legal-contact {
-  margin-bottom: 0.875rem;
-  color: var(--realm-text-primary);
-}
-
-.realm-legal-contact p,
-.realm-legal-contact address {
-  margin-bottom: 0.5rem;
-}
-
-.realm-legal-missing {
-  border-left: 3px solid var(--realm-border-gold);
-  padding-left: 1rem;
-  color: var(--realm-text-gold);
-}
-
 .realm-dropdown-trigger {
   background-color: var(--realm-dropdown-trigger-bg);
   border: 1px solid var(--realm-dropdown-trigger-border);
@@ -1709,6 +1634,22 @@
   transition: opacity 180ms ease-in, transform 180ms ease-in;
 }
 
+/* Toasts and notes on a map lie over pictures: the tint of their tone needs a solid ground */
+.realm-map__notes .realm-alert[data-tone="success"],
+.realm-toast[data-tone="success"] {
+  background: linear-gradient(var(--realm-status-success-bg), var(--realm-status-success-bg)) var(--realm-bg-card);
+}
+
+.realm-map__notes .realm-alert[data-tone="warning"],
+.realm-toast[data-tone="warning"] {
+  background: linear-gradient(var(--realm-status-warning-bg), var(--realm-status-warning-bg)) var(--realm-bg-card);
+}
+
+.realm-map__notes .realm-alert[data-tone="danger"],
+.realm-toast[data-tone="danger"] {
+  background: linear-gradient(var(--realm-status-danger-bg), var(--realm-status-danger-bg)) var(--realm-bg-card);
+}
+
 .realm-toast .realm-alert__message {
   flex: 1;
 }
@@ -1739,6 +1680,25 @@
   color: inherit;
   opacity: 0.75;
   cursor: pointer;
+}
+
+/* Long messages: the text beside icon and close button, the buttons below it */
+.realm-toast[data-stacked] {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.realm-toast[data-stacked] .realm-alert__message {
+  flex-basis: calc(100% - 5rem);
+}
+
+.realm-toast[data-stacked] .realm-toast__action {
+  order: 1;
+}
+
+.realm-toast[data-stacked] .realm-toast__action:first-of-type,
+.realm-toast[data-stacked] [hidden] + .realm-toast__action {
+  margin-left: 1.5rem;
 }
 
 .realm-toast__close:hover,
@@ -2138,45 +2098,6 @@
 .realm-tab--pill[aria-selected="true"] {
   background-color: var(--realm-bg-card-hover);
   border-color: var(--realm-border-accent);
-}
-
-/* Admin console: its sections as a column beside the content, a row on narrow screens */
-.realm-admin {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 2rem;
-}
-
-.realm-admin__nav {
-  display: flex;
-  gap: 0.5rem;
-  overflow-x: auto;
-  padding-bottom: 0.5rem;
-  border-bottom: 1px solid var(--realm-border-subtle);
-}
-
-@media (min-width: 64rem) {
-  .realm-admin {
-    grid-template-columns: 15rem minmax(0, 1fr);
-    align-items: start;
-  }
-
-  .realm-admin__nav {
-    position: sticky;
-    top: calc(var(--realm-top-inset, 0px) + 5.5rem);
-    flex-direction: column;
-    gap: 0.25rem;
-    max-height: calc(100dvh - var(--realm-top-inset, 0px) - 7rem);
-    overflow: hidden auto;
-    padding: 0 1rem 0 0;
-    border-right: 1px solid var(--realm-border-subtle);
-    border-bottom: 0;
-  }
-
-  .realm-admin__nav .realm-tab {
-    flex: none;
-    text-align: left;
-  }
 }
 
 /* React tab bar (src/components/base/Tabs.tsx): scrolls sideways when the tabs don't fit */
@@ -3394,10 +3315,10 @@ textarea.realm-input {
 }
 
 /* Theme textures (seamless tiles, at most about 12 % light, so text keeps a contrast well above 7:1): forest leaves, wind and roots, gold wood grain, midnight star dust, amethyst crystal facets. Used only on small elements (capsules, item cards, sockets, containers), never on large surfaces. */
-:root, [data-theme-preview="deep-forest"] { --realm-texture: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22180%22%20height%3D%22180%22%3E%3Cpath%20d%3D%22M0%2046C30%2034%2060%2034%2090%2046C120%2058%20150%2058%20180%2046%22%20fill%3D%22none%22%20stroke%3D%22%239be2b0%22%20stroke-opacity%3D%22.10%22%20stroke-width%3D%221%22%2F%3E%3Cpath%20d%3D%22M0%20132C30%20144%2060%20144%2090%20132C120%20120%20150%20120%20180%20132%22%20fill%3D%22none%22%20stroke%3D%22%239be2b0%22%20stroke-opacity%3D%22.07%22%20stroke-width%3D%221%22%2F%3E%3Cpath%20d%3D%22M120%20160c-6-10-4-20%206-26m-6%2026c4-6%2012-8%2018-6m-18%206c-8-4-14-2-18%204%22%20fill%3D%22none%22%20stroke%3D%22%239be2b0%22%20stroke-opacity%3D%22.10%22%20stroke-width%3D%22.9%22%20stroke-linecap%3D%22round%22%2F%3E%3Cg%20transform%3D%22translate%2832%2078%29%20rotate%28-20%29%20scale%281%29%22%3E%3Cpath%20d%3D%22M0%200C5-9%2016-11%2022-6C16%202%207%205%200%200Z%22%20fill%3D%22%239be2b0%22%20fill-opacity%3D%22.13%22%2F%3E%3Cpath%20d%3D%22M1%200C8-3%2014-5%2020-6%22%20fill%3D%22none%22%20stroke%3D%22%239be2b0%22%20stroke-opacity%3D%22.16%22%20stroke-width%3D%22.7%22%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate%28118%2024%29%20rotate%2835%29%20scale%280.85%29%22%3E%3Cpath%20d%3D%22M0%200C5-9%2016-11%2022-6C16%202%207%205%200%200Z%22%20fill%3D%22%239be2b0%22%20fill-opacity%3D%22.13%22%2F%3E%3Cpath%20d%3D%22M1%200C8-3%2014-5%2020-6%22%20fill%3D%22none%22%20stroke%3D%22%239be2b0%22%20stroke-opacity%3D%22.16%22%20stroke-width%3D%22.7%22%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate%28150%2092%29%20rotate%28160%29%20scale%281.1%29%22%3E%3Cpath%20d%3D%22M0%200C5-9%2016-11%2022-6C16%202%207%205%200%200Z%22%20fill%3D%22%239be2b0%22%20fill-opacity%3D%22.13%22%2F%3E%3Cpath%20d%3D%22M1%200C8-3%2014-5%2020-6%22%20fill%3D%22none%22%20stroke%3D%22%239be2b0%22%20stroke-opacity%3D%22.16%22%20stroke-width%3D%22.7%22%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate%2858%20150%29%20rotate%2895%29%20scale%280.9%29%22%3E%3Cpath%20d%3D%22M0%200C5-9%2016-11%2022-6C16%202%207%205%200%200Z%22%20fill%3D%22%239be2b0%22%20fill-opacity%3D%22.13%22%2F%3E%3Cpath%20d%3D%22M1%200C8-3%2014-5%2020-6%22%20fill%3D%22none%22%20stroke%3D%22%239be2b0%22%20stroke-opacity%3D%22.16%22%20stroke-width%3D%22.7%22%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate%2892%20100%29%20rotate%28-70%29%20scale%280.75%29%22%3E%3Cpath%20d%3D%22M0%200C5-9%2016-11%2022-6C16%202%207%205%200%200Z%22%20fill%3D%22%239be2b0%22%20fill-opacity%3D%22.13%22%2F%3E%3Cpath%20d%3D%22M1%200C8-3%2014-5%2020-6%22%20fill%3D%22none%22%20stroke%3D%22%239be2b0%22%20stroke-opacity%3D%22.16%22%20stroke-width%3D%22.7%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"); --realm-texture-medal: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2244%22%20height%3D%2244%22%3E%3Cg%20transform%3D%22translate%288%2030%29%20rotate%28-28%29%22%3E%3Cpath%20d%3D%22M0%200C5-9%2016-11%2022-6C16%202%207%205%200%200Z%22%20fill%3D%22%239be2b0%22%20fill-opacity%3D%22.13%22%2F%3E%3Cpath%20d%3D%22M1%200C8-3%2014-5%2020-6%22%20fill%3D%22none%22%20stroke%3D%22%239be2b0%22%20stroke-opacity%3D%22.16%22%20stroke-width%3D%22.7%22%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate%2830%2012%29%20rotate%28150%29%20scale%280.7%29%22%3E%3Cpath%20d%3D%22M0%200C5-9%2016-11%2022-6C16%202%207%205%200%200Z%22%20fill%3D%22%239be2b0%22%20fill-opacity%3D%22.13%22%2F%3E%3Cpath%20d%3D%22M1%200C8-3%2014-5%2020-6%22%20fill%3D%22none%22%20stroke%3D%22%239be2b0%22%20stroke-opacity%3D%22.16%22%20stroke-width%3D%22.7%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"); }
-:root[data-theme="ancient-gold"], [data-theme-preview="ancient-gold"] { --realm-texture: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22200%22%20height%3D%22200%22%3E%3Cfilter%20id%3D%22n%22%20x%3D%220%22%20y%3D%220%22%20width%3D%22100%25%22%20height%3D%22100%25%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%220.012%200.22%22%20numOctaves%3D%223%22%20seed%3D%2211%22%20stitchTiles%3D%22stitch%22%2F%3E%3CfeColorMatrix%20values%3D%220%200%200%200%200.95%20%200%200%200%200%200.82%20%200%200%200%200%200.54%20%200%200%200%200.24%20-0.09%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%22100%25%22%20height%3D%22100%25%22%20filter%3D%22url%28%23n%29%22%2F%3E%3C%2Fsvg%3E"); --realm-texture-medal: var(--realm-texture); }
-:root[data-theme="midnight-realm"], [data-theme-preview="midnight-realm"] { --realm-texture: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%22160%22%3E%3Ccircle%20cx%3D%2252.5%22%20cy%3D%2225.5%22%20r%3D%220.9%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.20%22%2F%3E%3Ccircle%20cx%3D%2285.6%22%20cy%3D%2259.0%22%20r%3D%220.5%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.29%22%2F%3E%3Ccircle%20cx%3D%227.8%22%20cy%3D%2269.6%22%20r%3D%220.5%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.20%22%2F%3E%3Ccircle%20cx%3D%2268.2%22%20cy%3D%22131.0%22%20r%3D%220.6%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.23%22%2F%3E%3Ccircle%20cx%3D%2299.9%22%20cy%3D%22149.8%22%20r%3D%220.8%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.27%22%2F%3E%3Ccircle%20cx%3D%22154.3%22%20cy%3D%229.3%22%20r%3D%221.0%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.24%22%2F%3E%3Ccircle%20cx%3D%2224.5%22%20cy%3D%2220.4%22%20r%3D%220.7%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.36%22%2F%3E%3Ccircle%20cx%3D%2230.2%22%20cy%3D%2292.7%22%20r%3D%220.9%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.26%22%2F%3E%3Ccircle%20cx%3D%2287.4%22%20cy%3D%2211.8%22%20r%3D%220.5%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.23%22%2F%3E%3Ccircle%20cx%3D%22108.1%22%20cy%3D%2268.7%22%20r%3D%220.7%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.31%22%2F%3E%3Ccircle%20cx%3D%2272.7%22%20cy%3D%2248.8%22%20r%3D%221.0%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.33%22%2F%3E%3Ccircle%20cx%3D%2240.1%22%20cy%3D%2291.6%22%20r%3D%220.8%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.37%22%2F%3E%3Ccircle%20cx%3D%22115.8%22%20cy%3D%2246.9%22%20r%3D%221.1%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.21%22%2F%3E%3Ccircle%20cx%3D%2267.2%22%20cy%3D%22120.1%22%20r%3D%220.6%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.29%22%2F%3E%3Ccircle%20cx%3D%228.1%22%20cy%3D%22106.2%22%20r%3D%221.0%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.31%22%2F%3E%3Ccircle%20cx%3D%22138.6%22%20cy%3D%2250.9%22%20r%3D%220.9%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.31%22%2F%3E%3Ccircle%20cx%3D%2292.5%22%20cy%3D%2273.2%22%20r%3D%221.0%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.39%22%2F%3E%3Ccircle%20cx%3D%2276.0%22%20cy%3D%22105.6%22%20r%3D%220.5%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.33%22%2F%3E%3Ccircle%20cx%3D%22103.0%22%20cy%3D%22156.9%22%20r%3D%221.0%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.24%22%2F%3E%3Ccircle%20cx%3D%2262.2%22%20cy%3D%22106.3%22%20r%3D%220.5%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.28%22%2F%3E%3Ccircle%20cx%3D%2228.2%22%20cy%3D%2220.3%22%20r%3D%220.5%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.35%22%2F%3E%3Ccircle%20cx%3D%2222.2%22%20cy%3D%2240.6%22%20r%3D%220.7%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.37%22%2F%3E%3Ccircle%20cx%3D%2214.6%22%20cy%3D%2272.1%22%20r%3D%220.8%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.37%22%2F%3E%3Ccircle%20cx%3D%22129.8%22%20cy%3D%22136.8%22%20r%3D%220.7%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.27%22%2F%3E%3Ccircle%20cx%3D%2258.0%22%20cy%3D%22139.9%22%20r%3D%221.1%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.21%22%2F%3E%3Ccircle%20cx%3D%2229.5%22%20cy%3D%2238.2%22%20r%3D%220.6%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.29%22%2F%3E%3Ccircle%20cx%3D%2293.9%22%20cy%3D%2243.0%22%20r%3D%220.5%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.27%22%2F%3E%3Ccircle%20cx%3D%2259.6%22%20cy%3D%2290.3%22%20r%3D%221.1%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.33%22%2F%3E%3Ccircle%20cx%3D%2282.4%22%20cy%3D%2298.3%22%20r%3D%220.9%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.19%22%2F%3E%3Ccircle%20cx%3D%22142.3%22%20cy%3D%22123.7%22%20r%3D%221.0%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.36%22%2F%3E%3Ccircle%20cx%3D%2263.2%22%20cy%3D%2264.2%22%20r%3D%220.6%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.32%22%2F%3E%3Ccircle%20cx%3D%2211.7%22%20cy%3D%2212.5%22%20r%3D%220.6%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.22%22%2F%3E%3Ccircle%20cx%3D%2255.0%22%20cy%3D%2210.2%22%20r%3D%220.5%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.21%22%2F%3E%3Ccircle%20cx%3D%2217.8%22%20cy%3D%2258.7%22%20r%3D%220.5%22%20fill%3D%22%23cfe1ff%22%20fill-opacity%3D%220.37%22%2F%3E%3C%2Fsvg%3E"); --realm-texture-medal: var(--realm-texture); }
-:root[data-theme="amethyst-sanctum"], [data-theme-preview="amethyst-sanctum"] { --realm-texture: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2244%22%20height%3D%2238%22%3E%3Cpath%20d%3D%22M0%200H44L22%2038Z%22%20fill%3D%22%23d9c2ff%22%20fill-opacity%3D%22.035%22%2F%3E%3Cpath%20d%3D%22M0%200H44L22%2038ZM0%2038H44L22%200Z%22%20fill%3D%22none%22%20stroke%3D%22%23d9c2ff%22%20stroke-opacity%3D%22.08%22%2F%3E%3C%2Fsvg%3E"); --realm-texture-medal: var(--realm-texture); }
+:root, [data-theme-preview="deep-forest"] { --realm-texture: url("./textures/deep-forest.svg"); --realm-texture-medal: url("./textures/deep-forest-medal.svg"); }
+:root[data-theme="ancient-gold"], [data-theme-preview="ancient-gold"] { --realm-texture: url("./textures/ancient-gold.svg"); --realm-texture-medal: var(--realm-texture); }
+:root[data-theme="midnight-realm"], [data-theme-preview="midnight-realm"] { --realm-texture: url("./textures/midnight-realm.svg"); --realm-texture-medal: var(--realm-texture); }
+:root[data-theme="amethyst-sanctum"], [data-theme-preview="amethyst-sanctum"] { --realm-texture: url("./textures/amethyst-sanctum.svg"); --realm-texture-medal: var(--realm-texture); }
 
 /* Divider marks per frame set (masks: the gold layer, then the accent layer) */
 :root[data-frame="ranken"],
@@ -3611,108 +3532,6 @@ body {
   mix-blend-mode: color;
   opacity: 0.3;
   pointer-events: none;
-}
-
-/* Sign-in pages (AuthLayout): scene beside the form, a strip above it on small screens */
-.realm-auth {
-  min-height: 100dvh;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.realm-auth__scene {
-  position: relative;
-  margin: 0;
-  height: 11rem;
-}
-
-.realm-auth__scene .realm-art {
-  position: absolute;
-  inset: 0;
-}
-
-.realm-auth__scene::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, transparent 55%, var(--color-canvas));
-  pointer-events: none;
-}
-
-.realm-auth__caption {
-  display: none;
-}
-
-.realm-auth__side {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 1.5rem 1rem 3rem;
-}
-
-@media (min-width: 64rem) {
-  .realm-auth:has(> .realm-auth__scene) {
-    grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
-  }
-
-  .realm-auth__scene {
-    position: sticky;
-    top: 0;
-    height: 100dvh;
-  }
-
-  /* The scene runs out into the page: a soft fade over the last quarter,
-     its line made uneven by a brush-like mask */
-  .realm-auth__scene .realm-art {
-    --realm-brush-side: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 400' preserveAspectRatio='none'%3E%3Cfilter id='f' x='-50%25' y='-10%25' width='200%25' height='120%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.02' numOctaves='4' seed='7' result='n'/%3E%3CfeDisplacementMap in='SourceGraphic' in2='n' scale='30' xChannelSelector='R' yChannelSelector='G' result='d'/%3E%3CfeGaussianBlur in='d' stdDeviation='10 6'/%3E%3C/filter%3E%3Crect x='-60' y='-40' width='240' height='480' fill='white' filter='url%28%23f%29'/%3E%3C/svg%3E");
-    -webkit-mask-image: var(--realm-brush-side), linear-gradient(90deg, black 76%, transparent);
-    mask-image: var(--realm-brush-side), linear-gradient(90deg, black 76%, transparent);
-    -webkit-mask-size: 100% 100%;
-    mask-size: 100% 100%;
-    -webkit-mask-repeat: no-repeat;
-    mask-repeat: no-repeat;
-    -webkit-mask-composite: source-in;
-    mask-composite: intersect;
-  }
-
-  .realm-auth__scene::after {
-    display: none;
-  }
-
-  .realm-auth__caption {
-    display: block;
-    position: absolute;
-    z-index: 1;
-    left: 2.5rem;
-    bottom: 2.25rem;
-    width: max-content;
-    font-family: var(--font-narrative);
-    font-style: italic;
-    font-size: 1.2rem;
-    line-height: 1.45;
-    color: #f1ead2;
-    text-shadow:
-      0 1px 2px rgb(0 0 0 / 0.9),
-      0 2px 8px rgb(0 0 0 / 0.85),
-      0 0 24px rgb(0 0 0 / 0.75),
-      0 0 48px rgb(0 0 0 / 0.5);
-    max-width: min(34rem, calc(100% - 6.5rem));
-  }
-
-  /* A soft dark veil behind the quote keeps it readable on bright scenes */
-  .realm-auth__caption::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    inset: -2.5rem -4rem -2.5rem -3rem;
-    background: radial-gradient(closest-side, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.5) 55%, transparent);
-    pointer-events: none;
-  }
-
-  .realm-auth__side {
-    padding: 3rem 2rem;
-  }
 }
 
 /* The sealed letter above the join form (campaigns/join.astro) */
