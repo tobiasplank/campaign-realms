@@ -1,5 +1,5 @@
 {
-  "parts": { "encounters": "major" },
-  "summary": "Show the surroundings of the encounter's place behind a pursuit, a cave for a cave and a town for a street",
+  "parts": { "encounters": "major", "design-system": "minor" },
+  "summary": "Show the surroundings of the encounter's place behind a pursuit, with new paintings for villages, outposts, buildings, markets, swamps and roads",
   "minClient": true
 }
