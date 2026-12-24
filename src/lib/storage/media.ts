@@ -9,8 +9,7 @@
 import { type Locale, translate } from '../../i18n';
 import { json } from '../http';
 import type { createSupabaseServiceClient } from '../supabase';
-import { isAllowedAssetBucket, type AllowedAssetBucket, type USER_AVATAR_BUCKET } from '../assets';
-import { allPages } from '../api/paging';
+import type { AllowedAssetBucket, USER_AVATAR_BUCKET } from '../assets';
 import { isRateLimitError, parseQuotaError, type QuotaKind } from './quota';
 
 export type ServiceClient = NonNullable<ReturnType<typeof createSupabaseServiceClient>>;
@@ -57,7 +56,7 @@ export async function uploadMedia(service: ServiceClient, upload: MediaUpload): 
   return { ok: true };
 }
 
-/** Files one request to the storage service deletes; a campaign's maps can have thousands */
+/** Files one request to the storage service deletes */
 const DELETE_CHUNK = 100;
 
 /** Deletes files and releases their quota; missing files are ignored. False when some files stayed. */
@@ -75,27 +74,6 @@ export async function deleteMedia(service: ServiceClient, bucket: AllowedAssetBu
     await Promise.all(chunk.map((path) => service.rpc('release_media', { p_bucket_id: bucket, p_object_path: path })));
   }
   return complete;
-}
-
-export type MediaGroups = Map<AllowedAssetBucket, string[]>;
-
-/** The stored files of a campaign by bucket; read before the campaign row is deleted (the cascade removes the media rows) */
-export async function campaignMedia(service: ServiceClient, campaignId: string): Promise<MediaGroups> {
-  const rows = await allPages('media', (from, to) =>
-    service.from('media_objects').select('bucket_id, object_path').eq('subject_type', 'campaign').eq('subject_id', campaignId).order('id').range(from, to),
-  );
-  const byBucket: MediaGroups = new Map();
-  for (const row of rows ?? []) {
-    const bucket = row.bucket_id;
-    if (!isAllowedAssetBucket(bucket)) continue;
-    byBucket.set(bucket, [...(byBucket.get(bucket) ?? []), row.object_path]);
-  }
-  return byBucket;
-}
-
-/** Deletes files listed by `campaignMedia` */
-export async function deleteMediaGroups(service: ServiceClient, groups: MediaGroups): Promise<void> {
-  await Promise.all([...groups].map(([bucket, paths]) => deleteMedia(service, bucket, paths)));
 }
 
 /** A file and its preview variant (`<stem>-thumb.<ext>`), as stored by the thumbnail upload */

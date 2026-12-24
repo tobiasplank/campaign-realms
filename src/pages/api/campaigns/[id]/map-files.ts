@@ -46,13 +46,13 @@ export const GET: APIRoute = async (context) => {
         .order('id')
         .range(from, to),
     ),
-    supabase.from('storage_usage').select('map_bytes').eq('subject_type', 'campaign').eq('subject_id', campaignId).maybeSingle(),
+    supabase.from('campaign_map_usage').select('bytes').eq('campaign_id', campaignId).maybeSingle(),
     supabase.from('plan_limits').select('campaign_map_bytes').eq('plan', 'free').maybeSingle(),
   ]);
   if (!files || usage.error || !limits.data) return contentError('loadFailed', 500, locale);
   return json({
     success: true,
-    used: usage.data?.map_bytes ?? 0,
+    used: usage.data?.bytes ?? 0,
     limit: limits.data.campaign_map_bytes,
     files: files.map((file) => ({ path: file.object_path, bytes: file.byte_size, storedAt: file.created_at })),
   });

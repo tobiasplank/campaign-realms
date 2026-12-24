@@ -1,5 +1,5 @@
 {
-  "parts": { "maps": "none", "accounts": "none", "content": "none" },
+  "parts": { "maps": "none", "dashboard": "none", "accounts": "none", "content": "none" },
   "summary": "Store map pictures cut into encrypted tiles, with 200 MB of their own per campaign",
-  "reason": "Groundwork without a page: members can't open or upload maps yet; platform admins get one more limit to set"
+  "reason": "Groundwork without a page: members can't open or upload maps yet; platform admins get one more limit to set, and files of a deleted campaign are deleted again when the first try fails"
 }
