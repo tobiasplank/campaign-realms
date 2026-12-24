@@ -227,6 +227,8 @@ export type ChaseMark = { seq: number } & (
   | { kind: 'slip'; pid: string; mode: AttackMode; total: number }
   | { kind: 'seen'; pid: string }
   | { kind: 'end'; rounds: number; runners: ChaseEnd[] }
+  /** Fights on after the pursuit, at once or later: its end no longer says how it came out of the fight */
+  | { kind: 'back'; pid: string }
 );
 
 /** A Grapple or a Shove (plan 20261221/05, phase 4) */

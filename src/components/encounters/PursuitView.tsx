@@ -192,7 +192,7 @@ export default function PursuitView({ fight, panel, asked, log, prompts, adding,
       ) : (
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3 lg:grid-cols-[minmax(0,1fr)_21rem]">
           {decided ? (
-            <PursuitDecided fight={fight} decided={decided} />
+            <PursuitDecided fight={fight} decided={decided} onFight={() => setEnding(true)} />
           ) : closing ? (
             <PursuitClosing key={state.round} fight={fight} />
           ) : (

@@ -740,7 +740,12 @@ export const texts = {
       rejoinNamed: "Fight on with {name}",
       gaveUp: "Gave up",
       away: "Escaped",
+      caughtOut: "Caught",
+      out: "Not in the fight",
       comeBack: "Back into the fight",
+      comeBackNamed: "Bring {name} back into the fight",
+      comeBackWith: "With initiative {value}",
+      comeBackRoll: "Roll again",
       decided: {
         victory: "All opponents are defeated.",
         victoryHint: "End the fight as a victory? With the distribution you confirm the loot before the players get it.",

@@ -45,6 +45,8 @@ function markLines(texts: ChaseLogTexts, mark: ChaseMark): string[] {
       return [formatMessage(t.slip[mark.mode], { total: mark.total })];
     case 'seen':
       return [t.seen];
+    case 'back':
+      return [t.back];
     case 'fate':
       return [t.fates[mark.fate]];
     case 'end': {

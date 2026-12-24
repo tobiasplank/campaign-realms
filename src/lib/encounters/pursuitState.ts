@@ -80,14 +80,8 @@ export function quarryFate(state: EncounterState, pid: string): RunnerFate | nul
   return state.holds.some((hold) => hold.target === pid) || (item && !canMove(item)) ? 'caught' : null;
 }
 
-/** What a DM role picks for a quarry when it ends the pursuit */
+/** What a DM role picks for a quarry when it ends the pursuit; `open`: it fights on */
 export type EndChoice = Extract<RunnerFate, 'escaped' | 'caught'> | 'open';
-
-/** What the end dialog offers for a quarry; the last one leaves its end as it stands: a stored one (out of breath, turned back) or open */
-export function endOptions(state: EncounterState, pid: string): { standing: RunnerFate | 'open'; options: readonly (RunnerFate | 'open')[] } {
-  const standing = quarryFate(state, pid) ?? 'open';
-  return { standing, options: ['escaped', 'caught', standing === 'escaped' || standing === 'caught' ? 'open' : standing] };
-}
 
 /**
  * The event that ends the pursuit: what the DM role picked, and how it stands
@@ -126,4 +120,14 @@ export function trackEnds(state: EncounterState): ChaseEnd[] {
     const round = Math.max(1, (runner.out ?? state.round) - track.since + 1);
     return [{ pid: runner.pid, side: quarry ? ('quarry' as const) : ('pursuer' as const), fate, ...(fate ? { round } : {}) }];
   });
+}
+
+/** How the pursuits on the distance track ended for everyone who didn't fight on: the last one counts */
+export function chaseEnds({ chaseMarks }: Pick<EncounterState, 'chaseMarks'>): Map<string, ChaseEnd> {
+  const ends = new Map<string, ChaseEnd>();
+  for (const mark of chaseMarks) {
+    if (mark.kind === 'end') for (const runner of mark.runners) ends.set(runner.pid, runner);
+    else if (mark.kind === 'back') ends.delete(mark.pid);
+  }
+  return ends;
 }

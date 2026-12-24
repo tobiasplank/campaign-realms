@@ -1,13 +1,16 @@
 /**
  * Ending a pursuit by hand (plan
  * documentation/20261221_plan_next_stage/05_pursuits_and_factions.md, phase
- * 4, house rule): DM roles say how it ended for whoever fled, then go back
- * to the fight or end the encounter.
+ * 5, house rule): DM roles say what became of whoever fled. Ending it is the
+ * way out; "Back to the fight" stands there only once someone fights on, and
+ * only those and the pursuers go back.
  */
 import { useState } from 'react';
 import '../../i18n/parts/base';
 import '../../i18n/parts/chase';
-import { chaseEnding, endOptions, type EndChoice } from '../../lib/encounters/pursuitState';
+import { rollInitiative } from '../../lib/encounters/events';
+import { chaseEnding, quarryFate, type EndChoice } from '../../lib/encounters/pursuitState';
+import { fightersAfter, returnToFight } from '../../lib/encounters/returnToFight';
 import { formatMessage } from '../../lib/ui/format';
 import Button from '../base/Button';
 import Dialog from '../base/Dialog';
@@ -16,26 +19,35 @@ import CombatantAvatar from './CombatantAvatar';
 import type { Fight } from './fightActions';
 import '../../styles/fight.css';
 
+const CHOICES: readonly EndChoice[] = ['escaped', 'caught', 'open'];
+
 export default function PursuitEnd({ fight, onClose }: { fight: Fight; onClose: () => void }) {
-  const { dictionary, state, portraits, busy, send, end } = fight;
+  const { dictionary, lang, full, portraits, busy, send, end, sheetMod } = fight;
   const t = dictionary.chase.end;
-  const { track } = state;
+  const { track, holds } = full;
   const [chosen, setChosen] = useState<ReadonlyMap<string, EndChoice>>(new Map());
+  const [reroll, setReroll] = useState(false);
   if (!track) return null;
-  const quarry = state.combatants.filter((item) => track.pursuits.some((pursuit) => pursuit.quarry.includes(item.pid)));
-  const labels = { ...dictionary.chase.result.groups, ...t.fates };
-  const choose = (pid: string, fate: EndChoice | 'breathless' | 'stopped') =>
-    setChosen((all) => {
-      const next = new Map(all);
-      // A stored end is kept by picking nothing
-      if (fate === 'breathless' || fate === 'stopped') next.delete(pid);
-      else next.set(pid, fate);
-      return next;
-    });
-  const finish = async (encounter: boolean) => {
-    if (!(await send('chaseoff', [{ scope: 'all', event: chaseEnding(state, chosen) }]))) return;
+  const quarry = full.combatants.filter((item) => track.pursuits.some((pursuit) => pursuit.quarry.includes(item.pid)));
+  /** What was picked, or what the pursuit settled already */
+  const outcomeOf = (pid: string): EndChoice | null => {
+    const fate = chosen.get(pid) ?? quarryFate(full, pid);
+    return fate === 'escaped' || fate === 'caught' || fate === 'open' ? fate : null;
+  };
+  const statusOf = (pid: string) => dictionary.chase.status[track.runners.find((runner) => runner.pid === pid)?.fate ?? (holds.some((hold) => hold.target === pid) ? 'held' : 'running')];
+  const list = (items: readonly { name: string }[]) => new Intl.ListFormat(lang, { type: 'conjunction' }).format(items.map((item) => item.name));
+  const fights = quarry.some((item) => outcomeOf(item.pid) === 'open');
+  const fighters = fightersAfter(full, chosen);
+  const outside = full.combatants.filter((item) => !fighters.includes(item));
+  const undecided = quarry.filter((item) => outcomeOf(item.pid) === null);
+  const back = async () => {
+    const events = returnToFight(full, chosen, reroll ? (item) => rollInitiative(sheetMod(item) ?? item.initMod) : null);
+    if (await send('chaseoff', events.map((event) => ({ scope: 'all' as const, event })))) onClose();
+  };
+  const finish = async () => {
+    if (!(await send('chaseoff', [{ scope: 'all', event: chaseEnding(full, chosen) }]))) return;
     onClose();
-    if (encounter) await end();
+    await end();
   };
   return (
     <Dialog
@@ -51,29 +63,49 @@ export default function PursuitEnd({ fight, onClose }: { fight: Fight; onClose: 
           <Button variant="ghost" onClick={onClose}>
             {t.goOn}
           </Button>
-          <Button variant="secondary" icon="flag" disabled={busy !== null} onClick={() => void finish(true)}>
-            {t.encounter}
-          </Button>
-          <Button variant="primary" icon="swords" disabled={busy !== null} onClick={() => void finish(false)}>
-            {t.fight}
-          </Button>
+          {fights ? (
+            <Button variant="primary" icon="swords" disabled={busy !== null} onClick={() => void back()}>
+              {t.fight}
+            </Button>
+          ) : (
+            <Button variant="primary" icon="flag" disabled={busy !== null} onClick={() => void finish()}>
+              {t.pursuit}
+            </Button>
+          )}
         </>
       }
     >
       <div className="space-y-4">
         <ul className="space-y-2">
-          {quarry.map((item) => {
-            const { standing, options } = endOptions(state, item.pid);
-            return (
+          {quarry.map((item) => (
             <li key={item.pid} className="realm-start-row">
               <CombatantAvatar combatant={item} portraits={portraits} size="sm" plain />
-              <strong className="min-w-24 flex-1 break-words text-fg">{item.name}</strong>
-              <SegmentedControl label={formatMessage(t.outcome, { name: item.name })} value={chosen.get(item.pid) ?? standing} options={options.map((value) => ({ value, label: labels[value] }))} onChange={(fate) => choose(item.pid, fate)} />
+              <span className="min-w-24 flex-1">
+                <strong className="block break-words text-fg">{item.name}</strong>
+                <span className="block text-xs text-fg-secondary">{statusOf(item.pid)}</span>
+              </span>
+              <SegmentedControl<EndChoice | null> label={formatMessage(t.outcome, { name: item.name })} value={outcomeOf(item.pid)} options={CHOICES.map((value) => ({ value, label: t.fates[value] }))} onChange={(fate) => fate && setChosen((all) => new Map(all).set(item.pid, fate))} />
             </li>
-            );
-          })}
+          ))}
         </ul>
-        <p className="text-sm text-fg-secondary">{t.hint}</p>
+        {fights && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <span className="text-sm font-semibold text-fg">{t.initiative}</span>
+            <SegmentedControl label={t.initiative} value={reroll ? 'reroll' : 'keep'} options={[{ value: 'keep', label: t.keep }, { value: 'reroll', label: t.reroll }]} onChange={(value) => setReroll(value === 'reroll')} />
+            {reroll && <span className="text-xs text-fg-secondary">{t.rerollHint}</span>}
+          </div>
+        )}
+        <div className="space-y-1 text-sm text-fg-secondary" role="status">
+          {fights ? (
+            <>
+              <p>{formatMessage(t.inFight, { names: list(fighters) })}</p>
+              {outside.length > 0 && <p>{formatMessage(t.outside, { names: list(outside) })}</p>}
+            </>
+          ) : (
+            <p>{t.over}</p>
+          )}
+          {!fights && undecided.length > 0 && <p>{formatMessage(t.undecided, { names: list(undecided) })}</p>}
+        </div>
       </div>
     </Dialog>
   );

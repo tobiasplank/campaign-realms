@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EncounterEvent, PublicEvent } from '../events';
 import { DEFAULT_PURSUIT_RULES as rules, roundRules } from '../pursuitRules';
-import { chaseEnding, endOptions, type EndChoice } from '../pursuitState';
+import { chaseEnding, type EndChoice } from '../pursuitState';
 import { deriveState } from '../state';
 
 const DM = 'dm-user';
@@ -53,11 +53,8 @@ describe('ending a pursuit from a window that lags behind', () => {
     expect(chaseEnding(alone)).toEqual({ t: 'chaseoff', fates: [{ pid: 'mira', fate: 'escaped' }] });
   });
 
-  it('offers a stored end instead of calling it open, and keeps it unless something else is picked', () => {
+  it('keeps a stored end unless something else is picked', () => {
     const turned = [...chase, placed('mira', 'stopped'), placed('tam', 'caught')];
-    expect(endOptions(state(...turned), 'mira')).toEqual({ standing: 'stopped', options: ['escaped', 'caught', 'stopped'] });
-    expect(endOptions(state(...turned), 'tam')).toEqual({ standing: 'caught', options: ['escaped', 'caught', 'open'] });
-    expect(endOptions(state(...chase), 'mira')).toEqual({ standing: 'open', options: ['escaped', 'caught', 'open'] });
     expect(endings(...turned, chaseEnding(state(...turned)))).toEqual({ mira: 'stopped', tam: 'caught' });
   });
 
