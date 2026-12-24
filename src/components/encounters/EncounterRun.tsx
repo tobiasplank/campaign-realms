@@ -38,13 +38,11 @@ import type * as Pursuit from './EncounterPursuit';
 import EncounterStage from './EncounterStage';
 import { fightActions } from './fightActions';
 import FightCombatants from './FightCombatants';
-import FightDecided from './FightDecided';
 import FightHeader from './FightHeader';
 import FightLog, { logCount } from './FightLog';
 import InitiativeTrack from './InitiativeTrack';
 import OwedSaves from './OwedSaves';
 import { OwnCards, TurnStats } from './OwnFighters';
-import PauseDialog from './PauseDialog';
 import ReactionPrompt from './ReactionPrompt';
 import RerollOffers from './RerollOffers';
 import SincePause from './SincePause';
@@ -65,6 +63,8 @@ const PursuitView = later(() => import('./PursuitView'), { spinner: true });
 const PursuitSetup = later(() => import('./PursuitSetup'));
 const GrabSaves = later(() => import('./GrabSaves'));
 const InitiativeDialog = later(() => import('./InitiativeDialog'));
+const PauseDialog = later(() => import('./PauseDialog'));
+const FightDecided = later(() => import('./FightDecided'), { ahead: true });
 // So are fights with factions
 const FactionLegend = later(() => import('./FactionLegend'));
 const FactionsDialog = later(() => import('./FactionsDialog'));
@@ -129,7 +129,7 @@ export default function EncounterRun(props: EncounterRunProps) {
   const dialogs = (
     <>
       {isDm && relating && <FactionsDialog dictionary={dictionary} state={full} busy={busy !== null} onSend={(events) => send('factions', events)} onClose={() => setRelating(false)} />}
-      {isDm && <PauseDialog open={pausing} state={state} dictionary={dictionary} busy={busy === 'pause'} onClose={() => setPausing(false)} onPause={() => void pause(() => setPausing(false))} />}
+      {isDm && pausing && <PauseDialog open state={state} dictionary={dictionary} busy={busy === 'pause'} onClose={() => setPausing(false)} onPause={() => void pause(() => setPausing(false))} />}
       {initiative.call && <InitiativeDialog dictionary={dictionary} call={initiative.call} state={state} portraits={portraits} lang={lang} sheetMod={sheetMod} mods={mods} onMod={(pid, value) => setMods((all) => ({ ...all, [pid]: value }))} busy={busy !== null} onRoll={rollOwnMissing} onClose={initiative.close} />}
     </>
   );

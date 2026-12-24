@@ -29,6 +29,7 @@ function query(table: string) {
     eq: () => chain,
     in: () => chain,
     order: () => chain,
+    range: () => chain,
     then: (resolve: (answer: { data: unknown[]; error: null }) => unknown) => Promise.resolve({ data: table === 'spells' ? rows : table === 'srd_overrides' ? overrides : [], error: null }).then(resolve),
   };
   return chain;

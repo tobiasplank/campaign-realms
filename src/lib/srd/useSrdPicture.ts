@@ -5,17 +5,8 @@
  * on what someone owns ([SEC-1]).
  */
 import { useEffect, useSyncExternalStore } from 'react';
+import { whenIdle } from '../ui/whenIdle';
 import type { PictureKind } from './pictureKinds';
-
-/** Longest wait for a quiet moment, so the page's own work goes first */
-const IDLE_WITHIN_MS = 8000;
-/** Where the browser can't say when it is quiet (Safari) */
-const START_AFTER_MS = 1500;
-
-function whenQuiet(start: () => void): void {
-  if ('requestIdleCallback' in window) window.requestIdleCallback(start, { timeout: IDLE_WITHIN_MS });
-  else setTimeout(start, START_AFTER_MS);
-}
 
 /** Parts of the loaded packs; only shown ones become images */
 const pictures = new Map<string, Uint8Array<ArrayBuffer>>();
@@ -48,7 +39,8 @@ export function useSrdPictures(kind: PictureKind | null): void {
   useEffect(() => {
     if (!kind || asked.has(kind)) return;
     asked.add(kind);
-    whenQuiet(() => void load(kind));
+    // Not cancelled when the view goes: other views of the page wait for the same packs
+    whenIdle(() => void load(kind));
   }, [kind]);
 }
 

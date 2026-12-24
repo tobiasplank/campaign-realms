@@ -14,6 +14,8 @@ import { picturePack } from '../../../../../lib/srd/picturePacksServer';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../../lib/supabase';
 
 const VERSION = /^[\w-]{16}$/;
+/** How long browsers keep a pack: for good, or a while when pictures are missing in it; not when it has another version than its address */
+const keep = (current: boolean, complete: boolean) => (!current ? 'private, no-cache' : complete ? 'private, max-age=31536000, immutable' : 'private, max-age=900');
 
 export const GET: APIRoute = async (context) => {
   const locale = context.locals.locale || resolveLocale(context);
@@ -38,7 +40,7 @@ export const GET: APIRoute = async (context) => {
       headers: {
         'Content-Type': 'application/octet-stream',
         'Content-Length': String(file.body.length),
-        'Cache-Control': file.complete && file.version === version ? 'private, max-age=31536000, immutable' : 'private, no-cache',
+        'Cache-Control': keep(file.version === version, file.complete),
       },
     });
   } catch (err) {

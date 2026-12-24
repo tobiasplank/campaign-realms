@@ -9,11 +9,12 @@ import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 import type { createSupabaseServerClient, createSupabaseServiceClient } from '../supabase';
 import { errorCode, logApiError } from '../api/errors';
+import { allPages } from '../api/paging';
 import { SRD_IMAGE_BUCKET } from '../assets';
 import { SRD_RULESET } from './content';
 import { parseSrdImage, type SrdImage } from './overrides';
 import { isPictureKind, PICTURE_KINDS, type PictureKind } from './pictureKinds';
-import { PACK_COUNT, packAddress, writePack, type PackedPicture } from './picturePacks';
+import { PACK_COUNT, packAddress, parsePack, writePack, type PackedPicture } from './picturePacks';
 
 type ServerClient = ReturnType<typeof createSupabaseServerClient>;
 type ServiceClient = NonNullable<ReturnType<typeof createSupabaseServiceClient>>;
@@ -27,8 +28,9 @@ const QUALITY = 75;
 const FORMAT = JSON.stringify([1, EDGE, EDGE_MAX, QUALITY]);
 /** Files read from the bucket at a time */
 const READS = 6;
-/** A pack with a file that couldn't be read is tried again after this time */
+/** A pack with a file that couldn't be read is tried again after this time, then after twice as long each time, up to the longest */
 const RETRY_MS = 60_000;
+const RETRY_MAX_MS = 3_600_000;
 
 export const packOf = (slug: string): number => createHash('sha256').update(slug).digest()[0] % PACK_COUNT;
 
@@ -37,10 +39,12 @@ const packKey = (kind: PictureKind, pack: number) => `${kind}/${pack}`;
 
 /** The pictures of every pack as they are now; throws when they can't be read */
 async function packImages(supabase: ServerClient): Promise<PackImages> {
-  const { data, error } = await supabase.from('srd_overrides').select('kind, slug, image').eq('ruleset', SRD_RULESET).in('kind', [...PICTURE_KINDS]).not('image', 'is', null).order('kind').order('slug');
-  if (error) throw error;
+  const rows = await allPages('srd', (from, to) =>
+    supabase.from('srd_overrides').select('kind, slug, image').eq('ruleset', SRD_RULESET).in('kind', [...PICTURE_KINDS]).not('image', 'is', null).order('kind').order('slug').range(from, to),
+  );
+  if (!rows) throw new Error('the pictures could not be read');
   const packs = new Map<string, SrdImage[]>();
-  for (const { kind, slug, image } of data ?? []) {
+  for (const { kind, slug, image } of rows) {
     const parsed = parseSrdImage(image);
     if (!parsed || !isPictureKind(kind)) continue;
     const key = packKey(kind, packOf(slug));
@@ -72,19 +76,38 @@ export function smallPicture(bytes: Uint8Array, kind: PictureKind, image: SrdIma
   return sharp(bytes).rotate().resize(edge, edge, { fit: 'outside', withoutEnlargement: true }).webp({ quality: QUALITY }).toBuffer();
 }
 
+interface PackFile {
+  body: Uint8Array<ArrayBuffer>;
+  complete: boolean;
+}
+
 interface Built {
   version: string;
-  builtAt: number;
-  file: Promise<{ body: Uint8Array<ArrayBuffer>; complete: boolean }>;
+  file: Promise<PackFile>;
+  /** An incomplete pack is made again after this time */
+  retryAt: number;
+  wait: number;
 }
 const built = new Map<string, Built>();
 
-async function build(service: ServiceClient, kind: PictureKind, images: readonly SrdImage[]) {
+/** Packs are made one after another, whoever asks: making pictures smaller keeps the processor busy */
+let line: Promise<unknown> = Promise.resolve();
+function inLine<T>(work: () => Promise<T>): Promise<T> {
+  const result = line.then(work);
+  line = result.catch(() => undefined);
+  return result;
+}
+
+/** `before`: the same pack without the pictures that couldn't be read then; only those are read again */
+async function build(service: ServiceClient, kind: PictureKind, images: readonly SrdImage[], before?: PackFile): Promise<PackFile> {
+  const known = new Map((before && parsePack(before.body))?.map((picture) => [picture.path, picture]));
   const pictures: (PackedPicture | null)[] = [];
   for (let at = 0; at < images.length; at += READS) {
     pictures.push(
       ...(await Promise.all(
         images.slice(at, at + READS).map(async (image) => {
+          const kept = known.get(image.path);
+          if (kept) return kept;
           const { data, error } = await service.storage.from(SRD_IMAGE_BUCKET).download(image.path);
           if (error || !data) {
             logApiError('srd', 'Reading a picture failed', error);
@@ -105,17 +128,31 @@ async function build(service: ServiceClient, kind: PictureKind, images: readonly
 }
 
 /** A pack as it is now; browsers may keep it for good when it is `complete` and has the version they asked for */
-export async function picturePack(supabase: ServerClient, service: ServiceClient, kind: PictureKind, pack: number): Promise<{ body: Uint8Array<ArrayBuffer>; version: string; complete: boolean } | null> {
+export async function picturePack(supabase: ServerClient, service: ServiceClient, kind: PictureKind, pack: number): Promise<(PackFile & { version: string }) | null> {
   const key = packKey(kind, pack);
   const images = (await packImages(supabase)).get(key);
   if (!images) return null;
   const version = versionOf(images);
   let entry = built.get(key);
-  if (entry?.version !== version || (Date.now() - entry.builtAt > RETRY_MS && !(await entry.file).complete)) {
-    const started: Built = { version, builtAt: Date.now(), file: build(service, kind, images) };
-    started.file.catch(() => built.get(key) === started && built.delete(key));
+  if (entry?.version !== version) {
+    const started: Built = { version, retryAt: 0, wait: RETRY_MS, file: inLine(() => build(service, kind, images)) };
+    started.file.then(
+      () => (started.retryAt = Date.now() + started.wait),
+      () => built.get(key) === started && built.delete(key),
+    );
     built.set(key, started);
     entry = started;
   }
-  return { ...(await entry.file), version };
+  const current = entry;
+  const file = await current.file;
+  if (!file.complete && Date.now() >= current.retryAt) {
+    // Nobody waits for the second try: this answer and those until it ends are the pack as it is
+    current.retryAt = Infinity;
+    current.wait = Math.min(RETRY_MAX_MS, current.wait * 2);
+    void inLine(() => build(service, kind, images, file))
+      .then((again) => (current.file = Promise.resolve(again)))
+      .catch((err: unknown) => console.error('[srd] Making a picture pack again failed:', errorCode(err)))
+      .finally(() => (current.retryAt = Date.now() + current.wait));
+  }
+  return { ...file, version };
 }

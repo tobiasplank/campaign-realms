@@ -53,8 +53,10 @@ interface Row {
 }
 const row = (kind: string, slug: string, file = id): Row => ({ kind, slug, image: { path: pathOf(kind, slug, file), width: 800, height: 600 } });
 
+/** Answers at most 1000 rows, as PostgREST does */
 function serverWith(rows: readonly Row[]) {
-  const chain = { select: () => chain, eq: () => chain, in: () => chain, not: () => chain, order: () => chain, then: (resolve: (answer: unknown) => unknown) => Promise.resolve({ data: rows, error: null }).then(resolve) };
+  let asked = [0, 999];
+  const chain = { select: () => chain, eq: () => chain, in: () => chain, not: () => chain, order: () => chain, range: (from: number, to: number) => ((asked = [from, to]), chain), then: (resolve: (answer: unknown) => unknown) => Promise.resolve({ data: rows.slice(asked[0], Math.min(asked[1] + 1, asked[0] + 1000)), error: null }).then(resolve) };
   return { from: () => chain } as unknown as ReturnType<typeof createSupabaseServerClient>;
 }
 
@@ -101,6 +103,68 @@ describe('packs on the server', () => {
     const file = await picturePack(serverWith([row('monster', 'wolf')]), service, 'monster', packOf('wolf'));
     expect(file?.complete).toBe(false);
     expect(parsePack(file!.body)).toEqual([]);
+    vi.restoreAllMocks();
+  });
+
+  it('reads every picture when there are more than one answer holds', async () => {
+    const items = Array.from({ length: 1000 }, (_, index) => row('item', `item-${index}`));
+    const spells = Array.from({ length: 100 }, (_, index) => row('spell', `spell-${index}`));
+    const addresses = await picturePackAddresses(serverWith([...items, ...spells]));
+    expect(addresses.filter((address) => address.includes('/spell/'))).toHaveLength(PACK_COUNT);
+    const { service, calls } = serviceWith(async () => null);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await picturePack(serverWith([...items, ...spells]), service, 'spell', 0);
+    expect(calls).toHaveLength(spells.filter(({ slug }) => packOf(slug) === 0).length);
+    vi.restoreAllMocks();
+  });
+
+  it('makes one pack at a time, once for everyone who asks', async () => {
+    let running = 0;
+    let most = 0;
+    const { service, calls } = serviceWith(async () => {
+      most = Math.max(most, ++running);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      running--;
+      return picture();
+    });
+    const rows = [row('item', 'rope'), row('monster', 'bear')];
+    const ask = (kind: 'item' | 'monster', slug: string) => picturePack(serverWith(rows), service, kind, packOf(slug));
+    await Promise.all(Array.from({ length: 20 }, (_, index) => (index % 2 ? ask('item', 'rope') : ask('monster', 'bear'))));
+    expect(calls).toHaveLength(2);
+    expect(most).toBe(1);
+  });
+
+  it('tries only the missing picture again, once for all, after a minute and then later each time', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    const slugs = Array.from({ length: 200 }, (_, index) => `gem-${index}`).filter((slug) => packOf(slug) === packOf('gem-0')).slice(0, 2);
+    const gone = pathOf('item', slugs[1]);
+    let there = false;
+    const { service, calls } = serviceWith(async (path) => (path === gone && !there ? null : picture()));
+    const ask = () => picturePack(serverWith(slugs.map((slug) => row('item', slug))), service, 'item', packOf('gem-0'));
+    const settled = () => new Promise((resolve) => setTimeout(resolve, 50));
+    expect((await ask())?.complete).toBe(false);
+    expect(calls).toHaveLength(2);
+    now.mockReturnValue(1_000_000 + 59_000);
+    await ask();
+    expect(calls).toHaveLength(2);
+    now.mockReturnValue(1_000_000 + 60_000);
+    const answers = await Promise.all(Array.from({ length: 20 }, ask));
+    expect(answers.every((answer) => answer?.complete === false)).toBe(true);
+    await settled();
+    expect(calls.slice(2)).toEqual([gone]);
+    there = true;
+    now.mockReturnValue(1_000_000 + 60_000 + 119_000);
+    await ask();
+    await settled();
+    expect(calls).toHaveLength(3);
+    now.mockReturnValue(1_000_000 + 60_000 + 120_000);
+    await ask();
+    await settled();
+    const whole = await ask();
+    expect(whole?.complete).toBe(true);
+    expect(parsePack(whole!.body)).toHaveLength(2);
+    expect(calls).toHaveLength(4);
     vi.restoreAllMocks();
   });
 
