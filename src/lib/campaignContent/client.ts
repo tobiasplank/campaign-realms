@@ -224,6 +224,8 @@ export interface SaveContentInput<K extends CampaignContentKind> {
   recipients?: ContentRecipient[];
   /** Forces a new content key, e.g. after a member left (rekey_required) */
   rekey?: boolean;
+  /** The outside of a document names its inside to the server */
+  textId?: string;
 }
 
 export class ContentSaveError extends Error {
@@ -296,7 +298,7 @@ export async function saveCampaignContent<M extends ContentKinds>(kinds: M, inpu
   const ctx: ContentContext = { campaignId: input.campaignId, contentId: id, kind: input.kind, visibility: input.visibility, keyVersion, revision };
   const envelope = await sealContent(key, ctx, input.payload, identity.signingKeys);
   const grants = needsNewKey ? await buildContentGrants(key, id, keyVersion, input.visibility, keys, input.recipients) : [];
-  const body: SaveContentBody = { kind: input.kind, visibility: input.visibility, envelope, grants, ...(namesHolders(input.kind) ? { holders: [...(previous?.holders ?? [])] } : {}) };
+  const body: SaveContentBody = { kind: input.kind, visibility: input.visibility, envelope, grants, ...(namesHolders(input.kind) ? { holders: [...(previous?.holders ?? [])] } : {}), ...(input.textId ? { textId: input.textId } : {}) };
   await request(contentUrl(input.campaignId, id), { method: 'PUT', body: JSON.stringify(body) });
   checkContentRevision(id, revision);
   const holders = needsNewKey ? grants.flatMap((grant) => (grant.recipientKind === 'user' ? [grant.recipientId] : [])) : previous.holders;

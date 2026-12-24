@@ -8,7 +8,7 @@
  *         The database enforces DM roles, the revision chain, the key
  *         versions of every grant, size tiers, quotas and the rate limit; the
  *         route checks shape and sizes only. Outside and inside of a document
- *         also name their `holders` and go through public.save_campaign_document,
+ *         also name their `holders`, the outside also its inside (`textId`), and go through public.save_campaign_document,
  *         which refuses when a member passed the document on meanwhile.
  * DELETE  removes the row with its history and grants (DM roles).
  */
@@ -47,7 +47,7 @@ export const PUT: APIRoute = async (context) => {
   }
 
   const args = toSaveArgs(campaignId, contentId, input);
-  const { data, error } = input.holders ? await supabase.rpc('save_campaign_document', { ...args, p_holders: input.holders }) : await supabase.rpc('save_campaign_content', args);
+  const { data, error } = input.holders ? await supabase.rpc('save_campaign_document', { ...args, p_holders: input.holders, ...(input.textId ? { p_text_id: input.textId } : {}) }) : await supabase.rpc('save_campaign_content', args);
   if (error) return contentWriteError(error, locale);
   return json({ success: true, revision: data });
 };

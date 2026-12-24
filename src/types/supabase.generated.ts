@@ -3782,6 +3782,7 @@ export type Database = {
           p_kind: string
           p_revision: number
           p_signature: string
+          p_text_id?: string
           p_visibility: string
         }
         Returns: number

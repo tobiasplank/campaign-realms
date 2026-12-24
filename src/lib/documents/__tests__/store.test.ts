@@ -233,8 +233,8 @@ describe('bringing documents in line', () => {
     }
   };
   /** A row that says who carries it */
-  const place = (id: string, documentId: string, holder: string | null, users: string[], createdAt = at(GIVING_MS)) => {
-    server.records.push({ ...heldBy(...users), id, kind: 'document_place', createdAt, updatedAt: createdAt });
+  const place = (id: string, documentId: string, holder: string | null, users: string[], createdAt = at(GIVING_MS), creatorId: string | null = 'dm') => {
+    server.records.push({ ...heldBy(...users), id, kind: 'document_place', createdAt, updatedAt: createdAt, creatorId });
     server.opened[id] = { ok: true, value: { kind: 'document_place', payload: { v: 1, documentId, holder, step: 'stored', from: null } }, handle: {} };
   };
   const run = (check = true) => reconcileDocuments('c', noKeys, me, check, NOW);
@@ -332,6 +332,38 @@ describe('bringing documents in line', () => {
     place('pb', 'b', `p:${P}`, ['mira'], at(1000));
     expect(await run()).toBe(false);
     expect(steps).toEqual(['delete:pa-old']);
+  });
+
+  it('follows no row that a member wrote for another document', async () => {
+    // Tam has it alone; Mira wrote its id into the place of a letter of her own
+    add('a', ['tam'], ['tam']);
+    place('pa', 'a', `c:${Y}`, ['tam'], at(2 * GIVING_MS), null);
+    add('m', ['mira'], ['mira']);
+    place('pm', 'a', `p:${P}`, ['mira'], at(GIVING_MS), null);
+    const step = (documentId: string, placeId: string) => ({ documentId, placeId, by: 'mira', at: at(GIVING_MS) });
+    server.steps = [step('a', 'pa'), step('m', 'pm')];
+    expect(await run()).toBe(true);
+    // Nor one a Dungeon Master took back
+    server.records.length = 0;
+    add('b', [], []);
+    add('m', ['mira'], ['mira']);
+    place('pm', 'b', `p:${P}`, ['mira'], at(GIVING_MS), null);
+    server.steps = [{ ...step('b', 'pm'), placeId: null }, step('m', 'pm')];
+    expect(await run()).toBe(true);
+    expect(steps).toEqual([]);
+  });
+
+  it('follows the row of the last step, and clears what it stored when the document goes', async () => {
+    add('a', ['mira'], ['mira']);
+    place('pa', 'a', `p:${P}`, ['mira'], at(GIVING_MS), null);
+    server.steps = [{ documentId: 'a', placeId: 'pa', by: 'mira', at: at(GIVING_MS) }];
+    expect(await run()).toBe(true);
+    expect(steps[0]).toBe('document_place:selected:rekey:mira:tam');
+    // The step stored a row that names another document
+    const [document] = assembleDocuments({ outsides: [outside('m', 'tm')], insides: [inside('tm', 'm')], secrets: [], places: [] }, { ...notes(), steps: [{ documentId: 'm', placeId: 'pm', by: 'mira', at: at(0) }] }, new Map());
+    steps.length = 0;
+    await deleteDocument('c', document);
+    expect(steps).toEqual(['delete:pm', 'delete:tm', 'delete:m']);
   });
 
   it('puts what a party got before there were places into its chest', async () => {

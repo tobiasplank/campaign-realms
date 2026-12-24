@@ -22,7 +22,7 @@ import { audiencePlan, fetchWikiRecipients, type WikiRecipients } from '../wiki/
 import { uuidV7 } from '../crypto/campaignContent';
 import type { DocumentPayload, DocumentSecretPayload, DocumentTextPayload } from './document';
 import { DOCUMENT_CONTENT } from './kinds';
-import { claimedHolder, inChest, partyPlayers, stepOf, type DocumentPlacePayload, type DocumentStep } from './place';
+import { claimedHolder, countsAsPlace, inChest, partyPlayers, stepOf, type DocumentPlacePayload, type DocumentStep } from './place';
 import { breakSeal, fetchDocumentNotes, isWhole, sealDocument, type DocumentNotes, type DocumentSeal, type SealedKey } from './seals';
 import { holdersOf } from './view';
 
@@ -66,9 +66,12 @@ export function assembleDocuments(rows: DocumentRows, { seals, steps, sealedKeys
   const insides = new Map(rows.insides.map((row) => [row.id, row]));
   const sealOf = new Map(seals.map((seal) => [seal.textId, seal]));
   const secrets = new Map(rows.secrets.map((row) => [row.payload.documentId, row]));
-  const places = new Map<string, OpenRow<DocumentPlacePayload>[]>();
-  for (const row of [...rows.places].sort((a, b) => b.record.createdAt.localeCompare(a.record.createdAt))) places.set(row.payload.documentId, [...(places.get(row.payload.documentId) ?? []), row]);
   const stepOfDocument = new Map(steps.map((step) => [step.documentId, step]));
+  const places = new Map<string, OpenRow<DocumentPlacePayload>[]>();
+  for (const row of [...rows.places].sort((a, b) => b.record.createdAt.localeCompare(a.record.createdAt))) {
+    const { documentId } = row.payload;
+    if (countsAsPlace(row, stepOfDocument.get(documentId))) places.set(documentId, [...(places.get(documentId) ?? []), row]);
+  }
   return rows.outsides
     .map((outside): OpenDocument => {
       const { textId } = outside.payload;
@@ -200,7 +203,7 @@ export async function saveDocument(input: SaveDocumentInput, recipients: WikiRec
 
   const outside: DocumentPayload = keepAiMark({ ...input.outside, v: 1, textId }, previous?.payload);
   if (!previous || JSON.stringify(previous.payload) !== JSON.stringify(outside)) {
-    await saveWithRetry(() => saveCampaignContent(DOCUMENT_CONTENT, { campaignId, kind: 'document', payload: outside, ...target(previous, id) }, keys, identity));
+    await saveWithRetry(() => saveCampaignContent(DOCUMENT_CONTENT, { campaignId, kind: 'document', textId, payload: outside, ...target(previous, id) }, keys, identity));
   }
   return id;
 }
@@ -233,7 +236,8 @@ async function savePlace(campaignId: string, payload: DocumentPlacePayload, to: 
   await saveWithRetry(() => saveCampaignContent(DOCUMENT_CONTENT, { campaignId, kind: 'document_place', payload, ...target, ...(previous ? { previous, rekey: true } : { id: uuidV7() }) }, keys, identity));
 }
 
-const placeIds = (document: OpenDocument): string[] => [...(document.place ? [document.place.id] : []), ...document.olderPlaces];
+/** The row of the last step too: one that names another document counts nowhere, and would stay for good */
+const placeIds = (document: OpenDocument): string[] => [...new Set([document.place?.id, ...document.olderPlaces, document.step?.placeId].filter((id) => id != null))];
 
 /** Rows of steps before the last one: they mean nothing any more */
 async function dropPlaces(campaignId: string, ids: readonly string[]): Promise<void> {
@@ -277,7 +281,7 @@ async function shareDocument(campaignId: string, document: OpenDocument, audienc
   const { row } = document.inside;
   let stored = 0;
   const share = async (kind: 'document' | 'document_text', payload: DocumentPayload | DocumentTextPayload, previous: ContentHandle, visibility: 'gm' | 'selected', to: ContentRecipient[]): Promise<ContentHandle> => {
-    const handle = await saveWithRetry(() => saveCampaignContent(DOCUMENT_CONTENT, { campaignId, kind, visibility, payload, previous, rekey: true, ...(visibility === 'selected' ? { recipients: to } : {}) }, keys, identity));
+    const handle = await saveWithRetry(() => saveCampaignContent(DOCUMENT_CONTENT, { campaignId, kind, visibility, payload, previous, rekey: true, ...(kind === 'document' ? { textId: document.payload.textId } : {}), ...(visibility === 'selected' ? { recipients: to } : {}) }, keys, identity));
     stored++;
     return handle;
   };
@@ -331,7 +335,7 @@ export async function reconcileDocumentKeys(campaignId: string, keys: CampaignKe
     // A holder whose changed key nobody has confirmed yet would lose the document for good: later
     if (to.length < new Set(holders).size) continue;
     await saveWithRetry(() =>
-      saveCampaignContent(DOCUMENT_CONTENT, { campaignId, kind: opened.value.kind, visibility: to.length > 0 ? 'selected' : 'gm', payload: opened.value.payload, previous: opened.handle, rekey: true, ...(to.length > 0 ? { recipients: to } : {}) }, keys, identity),
+      saveCampaignContent(DOCUMENT_CONTENT, { campaignId, kind: opened.value.kind, visibility: to.length > 0 ? 'selected' : 'gm', payload: opened.value.payload, previous: opened.handle, rekey: true, ...(opened.value.kind === 'document' ? { textId: opened.value.payload.textId } : {}), ...(to.length > 0 ? { recipients: to } : {}) }, keys, identity),
     );
     stored++;
   }

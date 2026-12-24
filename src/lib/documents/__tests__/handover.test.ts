@@ -148,7 +148,8 @@ describe('saving a document', () => {
   it('names its holders, and nothing else does', () => {
     const body = (kind: string, more: object = {}) => ({ kind, visibility: 'gm', envelope: { v: 1, iv: btoa('i'.repeat(12)), ct: btoa('c'.repeat(1024)), sig: btoa('s'.repeat(HYBRID_SIGNATURE_BYTES)), keyVersion: 1, revision: 2 }, grants: [], ...more });
     expect(parseSaveContentBody(body('quest'))).not.toBeNull();
-    expect(parseSaveContentBody(body('document', { holders: [U1] }))?.holders).toEqual([U1]);
-    for (const bad of [body('document'), body('document_text', { holders: ['x'] }), body('quest', { holders: [] })]) expect(parseSaveContentBody(bad)).toBeNull();
+    expect(parseSaveContentBody(body('document', { holders: [U1], textId: TEXT }))).toMatchObject({ holders: [U1], textId: TEXT });
+    expect(parseSaveContentBody(body('document_text', { holders: [] }))).not.toBeNull();
+    for (const bad of [body('document', { textId: TEXT }), body('document', { holders: [] }), body('document', { holders: [], textId: 'x' }), body('document_text', { holders: [], textId: TEXT }), body('quest', { textId: TEXT }), body('document_text', { holders: ['x'] }), body('quest', { holders: [] })]) expect(parseSaveContentBody(bad)).toBeNull();
   });
 });

@@ -772,12 +772,12 @@ begin
     on conflict do nothing;
 
   -- Saves of documents name who holds them on the page
-  create function pg_temp.save_paper(p_camp uuid, p_id uuid, p_kind text, p_visibility text, p_key integer, p_revision integer, p_holders uuid[], p_users uuid[]) returns text language sql as $f$
-    select format('select public.save_campaign_document(%L, %L, %L, %L, %s, %s, decode(repeat(''00'', 12), ''hex''), decode(repeat(''00'', 1024), ''hex''), decode(repeat(''00'', 3500), ''hex''), %L, %L)',
+  create function pg_temp.save_paper(p_camp uuid, p_id uuid, p_kind text, p_visibility text, p_key integer, p_revision integer, p_holders uuid[], p_users uuid[], p_text uuid default null) returns text language sql as $f$
+    select format('select public.save_campaign_document(%L, %L, %L, %L, %s, %s, decode(repeat(''00'', 12), ''hex''), decode(repeat(''00'', 1024), ''hex''), decode(repeat(''00'', 3500), ''hex''), %L, %L, %L)',
       p_camp, p_id, p_kind, p_visibility, p_key, p_revision, p_holders,
       case when p_users is null then '[]'::jsonb else
         jsonb_build_array(jsonb_build_object('recipientKind', 'campaign_gm', 'recipientId', p_camp, 'campaignKeyVersion', 1, 'wrappedKey', 'AAAA'))
-        || coalesce((select jsonb_agg(jsonb_build_object('recipientKind', 'user', 'recipientId', u, 'wrappedKey', 'AAAA')) from unnest(p_users) u), '[]') end)
+        || coalesce((select jsonb_agg(jsonb_build_object('recipientKind', 'user', 'recipientId', u, 'wrappedKey', 'AAAA')) from unnest(p_users) u), '[]') end, p_text)
   $f$;
   -- A step with every key it needs; p_gm false leaves out the DM key of the place, p_skip the inside
   create function pg_temp.pass(p_camp uuid, p_doc uuid, p_text uuid, p_key integer, p_to uuid[], p_gm boolean default true, p_skip boolean default false, p_place uuid default gen_random_uuid()) returns text language sql as $f$
@@ -836,6 +836,23 @@ begin
   perform pg_temp.expect('only table, operation and campaign', (select count(*)::text from realtime.messages m where (m.payload - 'id' - 'table' - 'op') <> jsonb_build_object('campaign', v_camp)), '0');
   delete from realtime.messages;
   perform pg_temp.expect('and back', pg_temp.try_as('player2', pg_temp.pass(v_camp, v_doc, v_text, 1, array[v_player])), 'ok');
+
+  -- One paper's outside never moves with another one's inside
+  v_letter := gen_random_uuid();
+  perform pg_temp.expect('an outside for the inside of a DM', pg_temp.try_as('player', pg_temp.save_paper(v_camp, v_letter, 'document', 'selected', 1, 1, null, array[v_player], v_text)), 'ok');
+  perform pg_temp.expect('takes nothing along', pg_temp.try_as('player', pg_temp.pass(v_camp, v_letter, v_text, 1, array[v_player])), '42501');
+  perform pg_temp.expect('an inside of the player', pg_temp.try_as('player', pg_temp.save_paper(v_camp, v_letter_text, 'document_text', 'selected', 1, 1, null, array[v_player])), 'ok');
+  perform pg_temp.later(v_camp);
+  perform pg_temp.expect('goes with one outside', pg_temp.try_as('player', pg_temp.save_paper(v_camp, v_letter, 'document', 'selected', 1, 2, array[v_player], null, v_letter_text)), 'ok');
+  v_place := gen_random_uuid();
+  perform pg_temp.expect('a second outside', pg_temp.try_as('player', pg_temp.save_paper(v_camp, v_place, 'document', 'selected', 1, 1, null, array[v_player], v_letter_text)), 'ok');
+  perform pg_temp.expect('gets nothing', pg_temp.try_as('player', pg_temp.pass(v_camp, v_place, v_letter_text, 1, array[v_player])), '42501');
+  perform pg_temp.expect('the first moves', pg_temp.try_as('player', pg_temp.pass(v_camp, v_letter, v_letter_text, 1, array[v_player])), 'ok');
+  delete from public.campaign_content c using public.campaign_document_steps s where s.document_id = v_letter and c.id = s.place_id;
+  delete from public.campaign_content where id in (v_letter, v_letter_text, v_place);
+  v_letter := gen_random_uuid();
+  v_letter_text := gen_random_uuid();
+  perform pg_temp.later(v_camp);
 
   -- One gives it to two: the storage of a party
   perform pg_temp.expect('into a storage', pg_temp.try_as('player', pg_temp.pass(v_camp, v_doc, v_text, 1, array[v_player, v_other])), 'ok');
@@ -907,13 +924,19 @@ begin
 
   -- A receiver who leaves takes the grant along, not the mark
   v_letter := gen_random_uuid();
+  delete from realtime.messages;
   perform pg_temp.expect('another letter', pg_temp.try_as('player', pg_temp.save_paper(v_camp, v_letter, 'document', 'selected', 1, 1, null, array[v_player, v_other])), 'ok');
+  perform pg_temp.expect('its receiver hears of it at once', (select count(*)::text from realtime.messages where topic = 'user:' || v_other), '2');
   perform pg_temp.later(v_camp);
 
   -- Secret passages: only the own keys, only passages
   perform pg_temp.expect('a passage for both', pg_temp.try_as('dm', pg_temp.save_doc(v_camp, v_passage, 'text_fragment', 'selected', 1, 1, array[v_player, v_other])), 'ok');
   perform pg_temp.expect('a stranger drops keys', pg_temp.try_as('stranger', format('select public.drop_own_passages(%L, array[%L]::uuid[])', v_camp, v_passage)), '42501');
   perform pg_temp.expect('player2 drops the own keys', pg_temp.try_as('player2', format('select public.drop_own_passages(%L, array[%L, %L]::uuid[])', v_camp, v_passage, v_letter)), 'ok');
+  for i in 1..19 loop
+    perform pg_temp.expect('drop ' || i, pg_temp.try_as('player2', format('select public.drop_own_passages(%L, array[]::uuid[])', v_camp)), 'ok');
+  end loop;
+  perform pg_temp.expect('too many of them', pg_temp.try_as('player2', format('select public.drop_own_passages(%L, array[]::uuid[])', v_camp)), 'PT429 document_steps');
   perform pg_temp.expect('player keeps the key of the passage', pg_temp.holders(v_passage), 'player');
   perform pg_temp.expect('nothing but passages', pg_temp.holders(v_letter), 'player,player2');
 

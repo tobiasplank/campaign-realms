@@ -73,6 +73,15 @@ export interface DocumentStep {
   placeId: string | null;
 }
 
+/**
+ * Whether a row may say where a document is. Its writer chooses the document
+ * it names, so a member could name one they no longer hold, and the page of a
+ * Dungeon Master would hand it out again. A row of a member counts only for
+ * the document the server noted it with. The other rows come from DM roles:
+ * only theirs name a creator, whoever renews the key of a row later.
+ */
+export const countsAsPlace = (row: { id: string; record: { creatorId: string | null } }, step: Pick<DocumentStep, 'placeId'> | undefined): boolean => row.record.creatorId !== null || step?.placeId === row.id;
+
 export interface MemberStep {
   step: PlaceStep;
   by: string | null;

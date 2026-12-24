@@ -123,6 +123,46 @@ create policy campaign_content_key_grants_delete_document on public.campaign_con
   );
 
 -- ============================================================
+-- Which outside and inside are one document
+-- ============================================================
+
+-- The outside names its inside, but encrypted. Without a note of its own the
+-- server would let a member who holds two papers together with others take the
+-- inside of one along with the outside of the other, and nobody would see it.
+create table private.document_pairs (
+  document_id uuid primary key references public.campaign_content (id) on delete cascade,
+  text_id uuid not null unique references public.campaign_content (id) on delete cascade
+);
+alter table private.document_pairs enable row level security;
+revoke all on private.document_pairs from public, anon, authenticated;
+
+-- Notes a pair once and for all, when both have the same writer and neither
+-- belongs to another part; answers whether the two are a pair. Documents from
+-- before this migration are noted with their next save or their first step.
+create function private.pair_document(p_document_id uuid, p_text_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into private.document_pairs (document_id, text_id)
+  select d.id, t.id
+    from public.campaign_content d
+    join public.campaign_content t on t.campaign_id = d.campaign_id and t.creator_id is not distinct from d.creator_id
+   where d.id = p_document_id
+     and d.kind = 'document'
+     and t.id = p_text_id
+     and t.kind = 'document_text'
+     and (d.creator_id = (select auth.uid())
+       or private.has_campaign_role(d.campaign_id, array['owner', 'co_owner', 'dm'])
+       or (private.holds_content_key(d.id) and private.holds_content_key(t.id)))
+  on conflict do nothing;
+  return exists (select 1 from private.document_pairs p where p.document_id = p_document_id and p.text_id = p_text_id);
+end;
+$$;
+
+-- ============================================================
 -- Who took the last step
 -- ============================================================
 
@@ -173,13 +213,37 @@ create policy campaign_document_steps_select_holders on public.campaign_document
 create table private.document_step_counts (
   campaign_id uuid not null references public.campaigns (id) on delete cascade,
   user_id uuid not null references public.profiles (id) on delete cascade,
+  action text not null check (action in ('step', 'passages')),
   since timestamptz not null default now(),
   steps integer not null default 1,
-  primary key (campaign_id, user_id)
+  primary key (campaign_id, user_id, action)
 );
 create index document_step_counts_user_idx on private.document_step_counts (user_id);
 alter table private.document_step_counts enable row level security;
 revoke all on private.document_step_counts from public, anon, authenticated;
+
+-- Twenty a minute of each action. The row of the count is the lock, so
+-- parallel calls count one after the other.
+create function private.count_document_step(p_campaign_id uuid, p_action text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_steps integer;
+begin
+  insert into private.document_step_counts as n (campaign_id, user_id, action)
+  values (p_campaign_id, (select auth.uid()), p_action)
+  on conflict (campaign_id, user_id, action) do update
+    set steps = case when n.since < now() - interval '1 minute' then 1 else n.steps + 1 end,
+        since = case when n.since < now() - interval '1 minute' then now() else n.since end
+  returning n.steps into v_steps;
+  if v_steps > 20 then
+    raise exception 'rate_limited' using errcode = 'PT429', detail = 'document_steps';
+  end if;
+end;
+$$;
 
 -- ============================================================
 -- Signals only for those it concerns
@@ -290,6 +354,34 @@ begin
 end;
 $$;
 
+-- A new row is announced before its keys are there, so its receivers hear of it here
+create function private.announce_new_document(p_content_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_content record;
+  v_user uuid;
+begin
+  select c.id, c.campaign_id, c.kind into v_content
+    from public.campaign_content c
+   where c.id = p_content_id and c.kind in ('document', 'document_text') and c.creator_id = (select auth.uid());
+  if not found then
+    return;
+  end if;
+  foreach v_user in array private.content_holders(p_content_id) loop
+    continue when v_user = (select auth.uid());
+    perform realtime.send(jsonb_build_object('table', 'campaign_content', 'op', 'INSERT', 'campaign', v_content.campaign_id), 'change', 'user:' || v_user::text, true);
+    if v_content.kind = 'document' then
+      perform realtime.send(jsonb_build_object('table', 'campaign_document_steps', 'op', 'INSERT', 'campaign', v_content.campaign_id), 'change', 'user:' || v_user::text, true);
+    end if;
+  end loop;
+end;
+$$;
+
+-- p_text_id: the inside, with every save of an outside
 create function public.save_campaign_document(
   p_campaign_id uuid,
   p_content_id uuid,
@@ -301,7 +393,8 @@ create function public.save_campaign_document(
   p_ciphertext bytea,
   p_signature bytea,
   p_holders uuid[],
-  p_grants jsonb default '[]'::jsonb
+  p_grants jsonb default '[]'::jsonb,
+  p_text_id uuid default null
 )
 returns integer
 language plpgsql
@@ -330,6 +423,12 @@ begin
 
   if v_before is distinct from private.content_holders(p_content_id) then
     perform private.note_document_given(p_content_id);
+  end if;
+  if p_kind = 'document' and p_text_id is not null then
+    perform private.pair_document(p_content_id, p_text_id);
+  end if;
+  if p_revision = 1 then
+    perform private.announce_new_document(p_content_id);
   end if;
   return v_revision;
 end;
@@ -372,7 +471,6 @@ declare
   v_receivers uuid[];
   v_holders uuid[];
   v_old_place uuid;
-  v_steps integer;
 begin
   if v_user is null or not private.has_campaign_role(p_campaign_id, array['owner', 'co_owner', 'dm', 'player']) then
     raise exception 'Not a player of this campaign' using errcode = '42501';
@@ -396,16 +494,7 @@ begin
     raise exception 'The documents are switched off' using errcode = '42501';
   end if;
 
-  -- The row of the count is the lock, so parallel steps count one after the other
-  insert into private.document_step_counts as n (campaign_id, user_id)
-  values (p_campaign_id, v_user)
-  on conflict (campaign_id, user_id) do update
-    set steps = case when n.since < now() - interval '1 minute' then 1 else n.steps + 1 end,
-        since = case when n.since < now() - interval '1 minute' then now() else n.since end
-  returning n.steps into v_steps;
-  if v_steps > 20 then
-    raise exception 'rate_limited' using errcode = 'PT429', detail = 'document_steps';
-  end if;
+  perform private.count_document_step(p_campaign_id, 'step');
 
   -- Always in the order of the ids; whoever comes second finds the new holders
   for v_row in
@@ -430,6 +519,9 @@ begin
      -- A DM role is just giving it, or that broke off
      or v_holders <> private.content_holders(p_text_id) then
     raise exception 'handover_conflict' using errcode = '40001', detail = 'handover_conflict';
+  end if;
+  if not private.pair_document(p_document_id, p_text_id) then
+    raise exception 'The parts of two documents' using errcode = '42501';
   end if;
   if cardinality(v_holders) > 1 and v_receivers <> array[v_user] then
     raise exception 'Several members hold this document' using errcode = '42501', detail = 'document_shared';
@@ -521,6 +613,7 @@ begin
   if p_passage_ids is null or cardinality(p_passage_ids) > 200 then
     raise exception 'Malformed passages' using errcode = '22023';
   end if;
+  perform private.count_document_step(p_campaign_id, 'passages');
   with gone as (
     delete from public.campaign_content_key_grants g
      using public.campaign_content c
@@ -542,10 +635,10 @@ $$;
 -- Rights
 -- ============================================================
 
-revoke all on function public.save_campaign_document(uuid, uuid, text, text, integer, integer, bytea, bytea, bytea, uuid[], jsonb) from public, anon;
+revoke all on function public.save_campaign_document(uuid, uuid, text, text, integer, integer, bytea, bytea, bytea, uuid[], jsonb, uuid) from public, anon;
 revoke all on function public.pass_campaign_document(uuid, uuid, integer, uuid, integer, uuid, bytea, bytea, bytea, uuid[], jsonb) from public, anon;
 revoke all on function public.drop_own_passages(uuid, uuid[]) from public, anon;
-grant execute on function public.save_campaign_document(uuid, uuid, text, text, integer, integer, bytea, bytea, bytea, uuid[], jsonb) to authenticated;
+grant execute on function public.save_campaign_document(uuid, uuid, text, text, integer, integer, bytea, bytea, bytea, uuid[], jsonb, uuid) to authenticated;
 grant execute on function public.pass_campaign_document(uuid, uuid, integer, uuid, integer, uuid, bytea, bytea, bytea, uuid[], jsonb) to authenticated;
 grant execute on function public.drop_own_passages(uuid, uuid[]) to authenticated;
 
@@ -555,6 +648,11 @@ revoke all on function private.is_later_content_key(uuid, integer) from public, 
 revoke all on function private.holds_content_key(uuid) from public, anon;
 revoke all on function private.content_holders(uuid) from public, anon;
 revoke all on function private.note_document_given(uuid) from public, anon;
+revoke all on function private.pair_document(uuid, uuid) from public, anon;
+revoke all on function private.count_document_step(uuid, text) from public, anon, authenticated;
+revoke all on function private.announce_new_document(uuid) from public, anon;
+grant execute on function private.pair_document(uuid, uuid) to authenticated;
+grant execute on function private.announce_new_document(uuid) to authenticated;
 grant execute on function private.is_later_content_key(uuid, integer) to authenticated;
 grant execute on function private.holds_content_key(uuid) to authenticated;
 grant execute on function private.content_holders(uuid) to authenticated;

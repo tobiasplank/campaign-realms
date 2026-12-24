@@ -105,6 +105,8 @@ export interface SaveContentBody {
   grants: ContentGrantInput[];
   /** Kinds of `namesHolders`, and only they: members who hold the row as the page knows it */
   holders?: string[];
+  /** The outside of a document, and only it: id of its inside, which the server knows only encrypted otherwise */
+  textId?: string;
 }
 
 /**
@@ -153,10 +155,12 @@ export function parseSaveContentBody(value: unknown): SaveContentBody | null {
   const grants = parseGrantInputs(record.grants ?? []);
   if (!kind || !visibility || !envelope || !grants) return null;
   if ((kind === 'ruleset' || kind === 'advancements' || kind === 'currencies') && visibility !== 'party') return null;
-  const { holders } = record;
+  const { holders, textId } = record;
+  if ((kind === 'document') !== (textId !== undefined)) return null;
   if (!namesHolders(kind)) return holders === undefined ? { kind, visibility, envelope, grants } : null;
   if (!Array.isArray(holders) || holders.length > MAX_CONTENT_GRANTS || !holders.every(isUuid)) return null;
-  return { kind, visibility, envelope, grants, holders };
+  if (textId === undefined) return { kind, visibility, envelope, grants, holders };
+  return isUuid(textId) ? { kind, visibility, envelope, grants, holders, textId } : null;
 }
 
 /** Arguments of public.save_campaign_content */
