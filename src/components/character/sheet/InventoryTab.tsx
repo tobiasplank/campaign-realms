@@ -849,6 +849,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
       <DetailDrawer
         open={item !== null}
         title={item ? labels.text(item.name) : ''}
+        picture={item && detailRef && <EntityAvatar src={detailImage && srdImageUrl(detailImage.path)} crop={detailImage?.crops?.avatar} size="md" shape="square" fallback={KIND_ICONS[cardKind(detailRef, item.data)]} />}
         subtitle={detail?.slot ? formatMessage(e.wornIn, { slot: e.slots[detail.slot] }) : undefined}
         onClose={close}
         closeLabel={dictionary.ui.close}
@@ -898,12 +899,6 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         {item && detailRef && (
           <div className="space-y-4">
             <AiStageTag labels={dictionary.assistant} marked={item.ai} />
-            {detailImage && (
-              <div className="flex items-center gap-4">
-                <EntityAvatar src={srdImageUrl(detailImage.path)} crop={detailImage.crops?.avatar} size="xl" shape="square" fallback={KIND_ICONS[cardKind(detailRef, item.data)]} />
-                {detailImage.credit && <p className="min-w-0 break-words text-2xs text-fg-muted">{detailImage.credit}</p>}
-              </div>
-            )}
             <dl className="realm-item-facts">
               {itemFacts(detailRef, detail?.condition, item).map(([label, value]) => (
                 <div key={label}>
@@ -948,6 +943,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
               })()}
             {equipment && attunedOf(detailRef) !== null && <AttunementPanel itemRef={detailRef} attuned={equipment.attuned} onAttune={equipment.onAttune} dictionary={dictionary} />}
             {labels.text(item.description) && <RulesText text={labels.text(item.description)} />}
+            {detailImage?.credit && <p className="break-words text-2xs text-fg-muted">{detailImage.credit}</p>}
           </div>
         )}
       </DetailDrawer>
