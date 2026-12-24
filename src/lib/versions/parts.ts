@@ -100,7 +100,7 @@ export const PARTS = {
   documents: {
     group: 'modules',
     nameKey: 'versions.parts.documents',
-    paths: ['src/components/documents/', 'src/lib/documents/', 'src/styles/documents.css', `${CAMPAIGN}/documents.astro`, `${CAMPAIGN_API}/documents.ts`],
+    paths: ['src/components/documents/', 'src/lib/documents/', 'src/styles/documents.css', 'src/styles/documents.late.css', `${CAMPAIGN}/documents.astro`, `${CAMPAIGN_API}/documents.ts`],
   },
   shops: {
     group: 'modules',
@@ -132,6 +132,7 @@ export const PARTS = {
       'src/pages/campaigns/new.astro',
       'src/pages/dashboard.astro',
       'src/styles/campaign.css',
+      'src/styles/banners.css',
       `${CAMPAIGN}/index.astro`,
       `${CAMPAIGN}/settings.astro`,
       `${CAMPAIGN}/welcome.astro`,
@@ -290,6 +291,7 @@ export const PARTS = {
       'src/components/campaign/distribution/',
       'src/components/campaign/shared/',
       'src/components/character/trades/',
+      'src/styles/held-items.late.css',
       'src/components/character/useGiftBooking.ts',
       'src/components/character/useInventoryLedger.ts',
       'src/components/character/useItemCare.ts',
@@ -499,6 +501,7 @@ export const AREA_PARTS: Record<RibbonArea, PartId> = {
   world: 'world',
   planning: 'planning',
   quests: 'quests',
+  documents: 'documents',
   shops: 'shops',
   content: 'content',
   settings: 'dashboard',

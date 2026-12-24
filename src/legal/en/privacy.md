@@ -64,6 +64,8 @@ Your keys are kept in a vault protected by your vault password and your 12-word 
 
 **Not end-to-end encrypted**, and therefore visible to us, are: your account details, the title, description, languages and image of a campaign, memberships in campaigns and parties including roles, invitations, the kind, size and times of encrypted content, the events of the campaign log (who performed which kind of action when), notifications (kind and time) and the storage used. We need this data to enforce access rights, storage limits and live updates.
 
+For documents we also see who wrote and last changed a document, which members can currently read it or a secret passage and when they received the key for it, whether and when it was sealed, and who broke the seal and when. The times allow conclusions about which secret passages belong to a document. We do not see titles, texts or the names of characters.
+
 ### Campaigns and fellow players
 
 Content you share in a campaign is visible, depending on the visibility you choose, to all members, only to the game master, or to selected people. The game master of a campaign decides on membership.
@@ -98,7 +100,7 @@ We only use cookies and browser storage techniques that are strictly necessary t
 - **Device cookie** holds a random identifier by which we recognize a known device at sign-in, so we can warn you about sign-ins by others. Scripts cannot read it, it serves no other purpose and remains for at most 400 days after signing out.
 - **Language and appearance cookies** store your chosen language, font and appearance.
 - **Unlocked vault:** after unlocking, your keys are stored encrypted in browser storage (IndexedDB) so that you do not have to unlock the vault again in every tab. They are deleted when you sign out, and at the latest after 12 hours or after 2 hours of inactivity.
-- **Local storage** holds revision counters used to detect whether encrypted content was replaced by an older version, and which wiki entries you already know. It also holds a copy of the appearance settings from your account. Only this browser stores the view of single pages (such as list or cards), the height of single areas on your last visit (so the page does not jump while it loads), your latest rolls, fingerprints of trusted keys and the draft of a campaign you have not created yet.
+- **Local storage** holds revision counters used to detect whether encrypted content was replaced by an older version, and which wiki entries and documents you already know. It also holds a copy of the appearance settings from your account. Only this browser stores the view of single pages (such as list or cards), the height of single areas on your last visit (so the page does not jump while it loads), your latest rolls, fingerprints of trusted keys and the draft of a campaign you have not created yet.
 
 We do not use analytics, advertising or tracking cookies.
 

@@ -33,7 +33,7 @@ import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
 import '../../i18n/parts/vocabulary';
 import { formatMessage } from '../../lib/ui/format';
-import { srdImageUrl } from '../../lib/assets';
+import { useSrdPictures } from '../../lib/srd/useSrdPicture';
 import { castOptions, castWith, type CastOption } from '../../lib/play/spellbook';
 import { setSpentUses, spentUses } from '../../lib/play/state';
 import { poolHealing, type FeatureAction } from '../../lib/encounters/features';
@@ -60,8 +60,10 @@ const costOf = (item: AttackOption): ActionCost => item.cost ?? 'action';
 export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks, pcAttackCount, pcSpells, pcSheets, lang, pcFeatures, pcSpeed, pcChase, exhaustionNow, distance, ownPlay, blockedPlay, portraits, busy, onSend, preset, sheetParts, reactionMode = false }: ActionPanelProps) {
   const t = dictionary.encounters.attack;
   const economy = t.economy;
-  const actors = state.combatants.filter(canAttackWith);
+  const actors = state.combatants.filter((item) => !item.away && canAttackWith(item));
   const preferred = actors.find((item) => item.pid === state.turn) ?? actors[0];
+  // Whether or not one of the spells has a picture ([SEC-1])
+  useSrdPictures('spell');
   const [actorPid, setActorPid] = useState(preset && actors.some((item) => item.pid === preset.actor) ? preset.actor : (preferred?.pid ?? ''));
   const presetRef = useRef(preset);
   const [choice, setChoice] = useState<Choice | null>(null);
@@ -367,7 +369,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
       <ActionCard
         key={`s${index}`}
         icon={SCHOOL_ICONS[item.school]}
-        picture={item.image && { src: srdImageUrl(item.image.path), crop: item.image.crops?.avatar }}
+        picture={item.image}
         label={item.name}
         detail={detail}
         pressed={!queue && choice.from === 'spell' && choice.index === index}

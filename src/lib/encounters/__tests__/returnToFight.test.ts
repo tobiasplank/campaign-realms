@@ -73,11 +73,11 @@ describe('back from a pursuit into the fight', () => {
   });
 
   it('begins the next round when the last one was closing', () => {
-    const events: PublicEvent[] = [...chase, { t: 'turn', pid: 'guard', round: 1 }, { t: 'roundend', round: 1 }];
+    const events: PublicEvent[] = [...chase, { t: 'turn', pid: 'guard', round: 2 }, { t: 'roundend', round: 2 }];
     const before = state(...events);
     expect(before.track?.closing).toBeTruthy();
     const after = state(...events, ...returnToFight(before, picks(['tam', 'open']), null));
-    expect([after.turn, after.round]).toEqual(['tam', 2]);
+    expect([after.turn, after.round]).toEqual(['tam', 3]);
   });
 
   it('says nothing without a pursuit', () => {

@@ -84,7 +84,7 @@ export default function PursuitEnd({ fight, onClose }: { fight: Fight; onClose: 
                 <strong className="block break-words text-fg">{item.name}</strong>
                 <span className="block text-xs text-fg-secondary">{statusOf(item.pid)}</span>
               </span>
-              <SegmentedControl<EndChoice | null> label={formatMessage(t.outcome, { name: item.name })} value={outcomeOf(item.pid)} options={CHOICES.map((value) => ({ value, label: t.fates[value] }))} onChange={(fate) => fate && setChosen((all) => new Map(all).set(item.pid, fate))} />
+              <SegmentedControl<EndChoice | null> className="realm-start-row__choice" label={formatMessage(t.outcome, { name: item.name })} value={outcomeOf(item.pid)} options={CHOICES.map((value) => ({ value, label: t.fates[value] }))} onChange={(fate) => fate && setChosen((all) => new Map(all).set(item.pid, fate))} />
             </li>
           ))}
         </ul>

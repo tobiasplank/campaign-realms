@@ -15,6 +15,7 @@ const AudienceAutomat = later(() => import('./AudienceAutomat'), { start: 'idle'
 const TransferAutomat = later(() => import('../distribution/TransferAutomat'), { start: 'idle' });
 const QuestAutomat = later(() => import('../../quests/QuestAutomat'), { start: 'idle' });
 const ShopAutomat = later(() => import('../../shops/ShopAutomat'), { start: 'idle' });
+const UnreadDocuments = later(() => import('../../documents/UnreadDocuments'), { start: 'idle' });
 const FightPill = later(() => import('../../encounters/FightPill'), { start: 'idle' });
 const SessionEndDialog = later(() => import('./SessionEndDialog'), { start: 'event', event: OPEN_SESSION_END_EVENT });
 const CampaignInviteModal = later(() => import('../invites/CampaignInviteModal'), { start: 'event', event: OPEN_INVITES_EVENT });
@@ -27,11 +28,13 @@ interface Props {
   modules: CampaignModules;
   /** The fight page, where the pill leads; missing on the fight's own pages */
   fightHref?: string;
+  /** Players: the documents they wrote, which are never new to them */
+  ownDocuments?: readonly string[];
   /** Members who may invite: what the invite shows */
   invite?: { title: string; cover: InviteCoverData; canInviteDms: boolean };
 }
 
-export default function WorkspaceParts({ lang, userId, campaignId, isDm, modules, fightHref, invite }: Props) {
+export default function WorkspaceParts({ lang, userId, campaignId, isDm, modules, fightHref, ownDocuments, invite }: Props) {
   const own = { lang, userId, campaignId };
   return (
     <>
@@ -45,6 +48,7 @@ export default function WorkspaceParts({ lang, userId, campaignId, isDm, modules
         </>
       )}
       {fightHref && <FightPill {...own} fightHref={fightHref} />}
+      {ownDocuments && <UnreadDocuments campaignId={campaignId} own={ownDocuments} />}
       {invite && <CampaignInviteModal campaignId={campaignId} lang={lang} {...invite} />}
     </>
   );

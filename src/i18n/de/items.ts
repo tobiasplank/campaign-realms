@@ -197,6 +197,8 @@ export const texts: typeof english = {
   },
   currencies: {
     totalValue: "Gesamtwert",
+    otherCoins: "Auch Münzen anderer Währungen vorhanden: {currencies}",
+    noCoins: "Keine Münzen dieser Währung.",
     chooseCurrency: "Währung",
     standardName: "Standardmünzen (SRD)",
     coins: {

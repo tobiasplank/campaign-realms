@@ -19,6 +19,7 @@ import { pageLocale } from '../../i18n/load';
 import { latePart } from '../../lib/ui/latePart';
 import { showLastingToast } from '../../lib/ui/toast';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
+import { whenIdle } from '../../lib/ui/whenIdle';
 
 interface Options<P> {
   /**
@@ -42,19 +43,6 @@ interface Options<P> {
 
 /** A part with a way to fetch its file before it is rendered, for pages that surely need it, and to ask whether it is there */
 export type LaterPart<P> = ComponentType<P> & { preload: () => void; ready: () => boolean };
-
-/** Longest wait for a quiet moment */
-const IDLE_MS = 4000;
-
-/** Runs once the page has nothing else to do; returns how to cancel it */
-export function whenIdle(run: () => void): () => void {
-  if (typeof window.requestIdleCallback !== 'function') {
-    const timer = window.setTimeout(run, IDLE_MS / 2);
-    return () => window.clearTimeout(timer);
-  }
-  const handle = window.requestIdleCallback(run, { timeout: IDLE_MS });
-  return () => window.cancelIdleCallback(handle);
-}
 
 function whenSeen(place: Element, run: () => void): () => void {
   const observer = new IntersectionObserver((entries) => {

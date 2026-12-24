@@ -64,3 +64,12 @@ export function holdersOf(document: Pick<OpenDocument, 'record'>, recipients: Pi
   }
   return { parties: [], characters: recipients.characters.filter((entry) => readers.has(entry.ownerId)).map((entry) => entry.characterId) };
 }
+
+/**
+ * The documents on the sheet of a character. A player reads only what they
+ * hold (`reader`), so all of it lies there; DM roles see the papers its player
+ * holds (`recipients`, null while they load). What is in the storage of a
+ * whole party lies on no sheet for them.
+ */
+export const carriedDocuments = <T extends Pick<OpenDocument, 'record'>>(documents: readonly T[], characterId: string, recipients: Pick<WikiRecipients, 'characters' | 'memberships'> | 'reader' | null): T[] =>
+  documents.filter((document) => recipients === 'reader' || (recipients !== null && holdersOf(document, recipients).characters.includes(characterId)));

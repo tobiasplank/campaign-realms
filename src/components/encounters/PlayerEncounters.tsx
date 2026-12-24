@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Alert from '../base/Alert';
 import Icon from '../base/Icon';
-import { whenIdle } from '../base/Later';
+import { whenIdle } from '../../lib/ui/whenIdle';
 import '../../i18n/parts/encounters';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
 import { useRunningFight } from '../../lib/encounters/useRunningFight';

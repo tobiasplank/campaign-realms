@@ -9,7 +9,7 @@ import Button from '../../base/Button';
 import NumberField from '../../base/NumberField';
 import SelectField from '../../base/SelectField';
 import type { TranslationDictionary } from '../../../i18n/en';
-import { activeCoins, exchangeCoins, purseValue, splitCoinKey, type CurrencyBook, type Purse } from '../../../lib/campaign/currency';
+import { activeCoins, exchangeCoins, mainCoin, purseValue, splitCoinKey, totalText, type CurrencyBook, type Purse } from '../../../lib/campaign/currency';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import CoinIcon from './CoinIcon';
@@ -22,13 +22,11 @@ interface CoinPurseProps {
   labels: TranslationDictionary['currencies'];
   lang: string;
   onExchange?: (coins: Purse) => Promise<void>;
-  /** Only the coins of this currency (the inventory's currency picker) */
-  currencyId?: string;
 }
 
-export default function CoinPurse({ purse, book, labels: t, lang, onExchange, currencyId: only }: CoinPurseProps) {
+export default function CoinPurse({ purse, book, labels: t, lang, onExchange }: CoinPurseProps) {
   const [exchanging, setExchanging] = useState(false);
-  const lines = purseLines(purse, book).filter((line) => only === undefined || (line.currency?.id ?? '') === only);
+  const lines = purseLines(purse, book);
   const currencies = [...new Set(lines.map((line) => line.currency?.id ?? ''))];
   const grouped = currencies.length > 1;
 
@@ -170,16 +168,15 @@ const discsFor = (count: number) => Math.min(7, Math.max(1, Math.ceil(Math.log2(
  * coin held, largest first, the count and name below. Empty kinds are left
  * out. Below the stacks the total value in the main coin of each currency.
  */
-export function CoinStacks({ purse, book, labels: t, lang, currencyId: only }: Omit<CoinPurseProps, 'onExchange'>) {
-  const lines = purseLines(purse, book).filter((line) => only === undefined || (line.currency?.id ?? '') === only);
+export function CoinStacks({ purse, book, labels: t, lang, noTotal = false }: Omit<CoinPurseProps, 'onExchange'> & { noTotal?: boolean }) {
+  const lines = purseLines(purse, book);
   const currencies = [...new Map(lines.flatMap((line) => (line.currency ? [[line.currency.id, line.currency] as const] : []))).values()];
   const totals = currencies.map((currency) => {
     const held: Purse = Object.fromEntries(lines.filter((line) => line.currency?.id === currency.id).map((line) => [line.key, line.count]));
-    // The standard gold piece, else the most valuable coin
-    const main = currency.coins.find((coin) => coin.id === 'gp') ?? [...currency.coins].sort((a, b) => b.value - a.value)[0];
+    const main = mainCoin(currency);
     if (!main) return null;
     const value = purseValue(held, currency) / main.value;
-    return { key: currency.id, name: currencies.length > 1 ? currencyName(currency, t) : null, text: `${value.toLocaleString(lang, { maximumFractionDigits: 2, minimumFractionDigits: Number.isInteger(value) ? 0 : 2 })} ${coinAbbr(currency, main, t)}` };
+    return { key: currency.id, name: currencies.length > 1 ? currencyName(currency, t) : null, text: `${totalText(value, lang)} ${coinAbbr(currency, main, t)}` };
   });
   return (
     <div className="space-y-4">
@@ -200,7 +197,7 @@ export function CoinStacks({ purse, book, labels: t, lang, currencyId: only }: O
           );
         })}
       </ul>
-      {totals.some(Boolean) && (
+      {!noTotal && totals.some(Boolean) && (
         <dl className="space-y-0.5">
           {totals.map(
             (total) =>

@@ -434,6 +434,19 @@
   }
 }
 
+/* Three choices of equal width in one line on phones */
+@media (max-width: 39.99rem) {
+  .realm-start-row__choice {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .realm-start-row__choice > * {
+    padding-inline: 0.25rem;
+  }
+}
+
 .realm-start-row__distance:empty {
   min-width: 0;
 }

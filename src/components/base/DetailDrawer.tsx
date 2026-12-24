@@ -19,6 +19,8 @@ interface DetailDrawerProps {
   title: string;
   /** Short line under the title, e.g. "Level 2 evocation" */
   subtitle?: string;
+  /** Own line between title and subtitle, e.g. the rarity */
+  note?: ReactNode;
   /** Small picture or symbol left of the title */
   picture?: ReactNode;
   onClose: () => void;
@@ -31,7 +33,7 @@ interface DetailDrawerProps {
 /** The modal dialog on top, if any */
 const topDialog = (): Element | null => [...document.querySelectorAll('dialog:modal')].at(-1) ?? null;
 
-export default function DetailDrawer({ open, title, subtitle, picture, onClose, closeLabel, children, footer }: DetailDrawerProps) {
+export default function DetailDrawer({ open, title, subtitle, note, picture, onClose, closeLabel, children, footer }: DetailDrawerProps) {
   const titleId = useId();
   const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -91,6 +93,7 @@ export default function DetailDrawer({ open, title, subtitle, picture, onClose, 
               <h2 id={titleId} className="break-words font-serif text-lg font-bold text-heading hyphens-auto">
                 {title}
               </h2>
+              {note}
               {subtitle && <p className="text-xs text-fg-muted">{subtitle}</p>}
             </div>
           </div>
