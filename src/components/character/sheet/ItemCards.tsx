@@ -71,9 +71,11 @@ interface ItemCardsProps {
   onRemove?: (card: ItemCard, count: number) => void;
   /** Offer the worn/carried filter; off when worn items live in the paper doll slots instead of the cards */
   stateFilter?: boolean;
+  /** List items before the cards, e.g. requests that wait for a DM role */
+  extra?: React.ReactNode;
 }
 
-export default function ItemCards({ cards, dictionary, lang, draggable, onDragStart, onDragEnd, onDetails, onRepair, onRemove, stateFilter = true }: ItemCardsProps) {
+export default function ItemCards({ cards, dictionary, lang, draggable, onDragStart, onDragEnd, onDetails, onRepair, onRemove, stateFilter = true, extra }: ItemCardsProps) {
   const t = dictionary.characters.equipment;
   const rarities = dictionary.vocabulary.rarities;
   const rarityName = (rarity: ItemCard['rarity']) => (rarity === 'mundane' ? t.mundane : rarities[rarity]);
@@ -135,6 +137,7 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
         </div>
       )}
       <div className="realm-items__scroll">
+      {extra && <ul className="realm-item-grid mb-3">{extra}</ul>}
       {shown.length === 0 ? (
         <p className="py-6 text-center text-xs text-fg-muted">{t.noMatches}</p>
       ) : view === 'list' ? (
@@ -161,7 +164,8 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
                 }
                 onDragEnd={dragOk ? onDragEnd : undefined}
               >
-                <div className="flex items-start justify-between gap-2">
+                {/* The rarity takes its own line where the name would have no room beside it */}
+                <div className={`flex items-start justify-between gap-2 ${card.rarity === 'mundane' ? '' : 'flex-wrap'}`}>
                   {card.level ? (
                     <ConditionRing level={card.level} icon={KIND_ICONS[card.kind]} label={card.condition ? formatMessage(dictionary.itemConditions.stageHouseRule, { stage: card.condition }) : undefined} />
                   ) : (
@@ -169,7 +173,7 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
                       <Icon name={KIND_ICONS[card.kind]} />
                     </span>
                   )}
-                  <p className="min-w-0 flex-1 text-sm font-semibold text-fg">
+                  <p className={`flex-1 break-words text-sm font-semibold text-fg ${card.rarity === 'mundane' ? 'min-w-0' : 'min-w-28'}`}>
                     {card.quantity > 1 && !card.measured && <span className="mr-1.5 font-mono text-fg-muted">{card.quantity}×</span>}
                     {opens(card) ? (
                       // Covers the whole card (::after): one click anywhere shows the details

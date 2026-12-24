@@ -102,5 +102,5 @@ export function logGroupTarget(group: LogGroup, ctx: TargetContext): string {
 
 /** Number of open items, as the zone heading shows it */
 export function attentionCount(attention: CampaignAttention, advancementRequests = 0): number {
-  return attention.partyRequests.length + attention.unapproved.length + attention.proposals.length + advancementRequests;
+  return attention.partyRequests.length + attention.itemRequests.length + attention.unapproved.length + attention.proposals.length + advancementRequests;
 }

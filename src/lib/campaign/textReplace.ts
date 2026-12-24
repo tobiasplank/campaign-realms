@@ -40,9 +40,9 @@ export function undoDraft(exchange: ChangeDraft, item: TextItem): ChangeDraft {
   return { id: undoIdOf(id), ...holder, coins, reason, kind, items: [{ ...came, quantity: -came.quantity }, { name: item.name, quantity: came.quantity, ...textDetails(item), ...stage }] };
 }
 
-/** What a text item was exchanged for, read from a stored change; null for everything else */
+/** What a text item was exchanged for, also in answer to a request, read from a stored change; null for everything else */
 export function exchangeOf(change: InventoryChange): { from: ItemChange; to: ItemChange } | null {
-  if (change.kind !== 'replace') return null;
+  if (change.kind !== 'replace' && change.kind !== 'answer') return null;
   const from = change.items.find((item) => item.quantity < 0);
   const to = change.items.find((item) => item.quantity > 0);
   return from && to ? { from, to } : null;
@@ -57,6 +57,8 @@ export interface HeldText {
   item: TextItem;
   /** Pieces of it are in an open offer: until it is decided nobody exchanges or removes the item */
   offered?: true;
+  /** Open offers between characters that hold it; a DM role may end them */
+  trades?: readonly string[];
 }
 
 /** Everyone else who carries a text item of the same name */
@@ -76,7 +78,8 @@ export interface ReplacedNotice {
 export function replacedNotices(changes: readonly InventoryChange[], skipped: ReadonlySet<string>, at: ReadonlyMap<string, string>, now: number): ReplacedNotice[] {
   const inForce = new Set(changes.map((change) => change.id).filter((id) => !skipped.has(id)));
   return changes.flatMap((change) => {
-    const exchange = inForce.has(change.id) && !inForce.has(undoIdOf(change.id)) ? exchangeOf(change) : null;
+    // An answer has a notice of its own (itemRequests.ts)
+    const exchange = change.kind === 'replace' && inForce.has(change.id) && !inForce.has(undoIdOf(change.id)) ? exchangeOf(change) : null;
     if (!exchange || !('name' in exchange.from) || !('ref' in exchange.to) || now - Date.parse(at.get(change.id) ?? '') > REPLACED_NOTICE_MS) return [];
     return [{ id: change.id, name: exchange.from.name, ref: exchange.to.ref }];
   });

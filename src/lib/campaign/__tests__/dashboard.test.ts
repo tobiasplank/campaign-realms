@@ -99,10 +99,10 @@ describe('attentionCount', () => {
     const at = '2026-12-11T10:00:00.000Z';
     expect(
       attentionCount(
-        { partyRequests: [{ partyId: 'p', characterId: 'c', createdAt: at }], unapproved: [{ characterId: 'c', publicId: 'x', at }], proposals: [] },
+        { partyRequests: [{ partyId: 'p', characterId: 'c', createdAt: at }], itemRequests: [{ characterId: 'c', createdAt: at }], unapproved: [{ characterId: 'c', publicId: 'x', at }], proposals: [] },
         2,
       ),
-    ).toBe(4);
+    ).toBe(5);
   });
 });
 

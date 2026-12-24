@@ -411,6 +411,9 @@ declare
   v_write text;
   v_undo text;
   v_role text;
+  v_way text;
+  v_dist uuid;
+  v_answer text;
 begin
   insert into public.campaigns (owner_id, title) values (v_owner, 'Text items test') returning id into v_camp;
   insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, v_owner, 'dm'), (v_camp, v_player, 'player'), (v_camp, pg_temp.uid('player2'), 'player'), (v_camp, pg_temp.uid('guest'), 'guest')
@@ -489,6 +492,78 @@ begin
   end loop;
   delete from public.campaign_inventory_entries where campaign_id = v_camp and author_role = 'owner' and distribution_id is not null;
   perform pg_temp.expect('undo after a DM entry only', pg_temp.try_as('player', v_undo), 'ok');
+
+  -- Requests for items (phase 6, migration 20261224200000): the owner asks, ten at most, one decision
+  delete from public.campaign_inventory_entries where campaign_id = v_camp;
+  v_write := replace(v_write, 'record_own_inventory_text', 'request_item');
+  perform pg_temp.expect('a player asks for an item', pg_temp.try_as('player', v_write), 'ok');
+  perform pg_temp.expect('it waits', (select e.status || ' ' || e.author_role || ' ' || e.is_request from public.campaign_inventory_entries e where e.campaign_id = v_camp), 'pending owner true');
+  perform pg_temp.expect('another player asks for this character', pg_temp.try_as('player2', v_write), '42501');
+  perform pg_temp.expect('a DM asks in the player''s name', pg_temp.try_as('dm', v_write), '42501');
+  perform pg_temp.expect('a stranger asks', pg_temp.try_as('stranger', v_write), '42501');
+  update public.campaign_members set role = 'guest' where campaign_id = v_camp and user_id = v_player;
+  perform pg_temp.expect('a player who became a guest asks', pg_temp.try_as('player', v_write), '42501');
+  update public.campaign_members set role = 'player' where campaign_id = v_camp and user_id = v_player;
+  update public.campaigns set character_rules = character_rules || '{"itemRequests": false}' where id = v_camp;
+  perform pg_temp.expect('requests switched off', pg_temp.try_as('player', v_write), '42501 item_requests_off');
+  update public.campaigns set character_rules = character_rules || '{"itemRequests": true}' where id = v_camp;
+  for i in 2..10 loop
+    perform pg_temp.expect('request ' || i, pg_temp.try_as('player', v_write), 'ok');
+  end loop;
+  perform pg_temp.expect('the eleventh open request', pg_temp.try_as('player', v_write), '23505 item_requests_full');
+
+  select e.distribution_id into v_dist from public.campaign_inventory_entries e where e.campaign_id = v_camp and e.is_request order by e.created_at, e.id limit 1;
+  v_answer := format('select public.decide_item_request(%L, %L, ''applied'', %s)', v_camp, v_dist, substring(v_write from 'E?''\{.*\}'''));
+  perform pg_temp.expect('the player grants it', pg_temp.try_as('player', v_answer), '42501');
+  perform pg_temp.expect('an answer for another character', pg_temp.try_as('dm', replace(v_answer, v_char::text, gen_random_uuid()::text)), '22023 holder');
+  perform pg_temp.expect('a yes without an answer', pg_temp.try_as('dm', format('select public.decide_item_request(%L, %L, ''applied'')', v_camp, v_dist)), '22023 decision');
+  perform pg_temp.expect('another player withdraws it', pg_temp.try_as('player2', format('select public.decide_item_request(%L, %L, ''withdrawn'')', v_camp, v_dist)), '42501');
+  perform pg_temp.expect('a DM grants it', pg_temp.try_as('dm', v_answer), 'ok');
+  perform pg_temp.expect('a second yes', pg_temp.try_as('dm', v_answer), 'P0002 request_not_found');
+  perform pg_temp.expect('one answer is stored', (select count(*)::text from public.campaign_inventory_entries e where e.distribution_id = v_dist and e.author_role = 'dm' and e.status = 'applied'), '1');
+  perform pg_temp.expect('the player withdraws an answered one', pg_temp.try_as('player', format('select public.decide_item_request(%L, %L, ''withdrawn'')', v_camp, v_dist)), 'P0002 request_not_found');
+  perform pg_temp.expect('room for a new one', pg_temp.try_as('player', v_write), 'ok');
+  select e.distribution_id into v_dist from public.campaign_inventory_entries e where e.campaign_id = v_camp and e.is_request and e.status = 'pending' limit 1;
+  perform pg_temp.expect('the player withdraws an open one', pg_temp.try_as('player', format('select public.decide_item_request(%L, %L, ''withdrawn'')', v_camp, v_dist)), 'ok');
+  perform pg_temp.expect('nothing comes of it', (select count(*)::text from public.campaign_inventory_entries e where e.distribution_id = v_dist), '1');
+
+  -- A character that leaves in any way takes its open requests along
+  foreach v_way in array array['taken out', 'member gone', 'deleted', 'campaign gone'] loop
+    begin
+      perform pg_temp.expect('open before ' || v_way, (select (count(*) > 0)::text from public.campaign_inventory_entries e where e.campaign_id = v_camp and e.is_request and e.status = 'pending'), 'true');
+      if v_way = 'taken out' then
+        update public.characters set campaign_id = null where id = v_char;
+      elsif v_way = 'member gone' then
+        delete from public.campaign_members where campaign_id = v_camp and user_id = v_player;
+      elsif v_way = 'deleted' then
+        delete from public.characters where id = v_char;
+      else
+        delete from public.campaigns where id = v_camp;
+      end if;
+      perform pg_temp.expect('open after ' || v_way, (select count(*)::text from public.campaign_inventory_entries e where e.campaign_id = v_camp and e.is_request and e.status = 'pending'), '0');
+      if v_way <> 'campaign gone' then
+        perform pg_temp.expect('answers stay after ' || v_way, (select count(*)::text from public.campaign_inventory_entries e where e.campaign_id = v_camp and e.author_role = 'dm' and e.status = 'applied'), '1');
+      end if;
+      -- Each way starts from the same campaign
+      raise exception 'back' using errcode = 'RB001';
+    exception when sqlstate 'RB001' then null;
+    end;
+  end loop;
+
+  -- An open offer (migration 20261224210000): a DM ends it, other players don't
+  with written as (
+    insert into public.campaign_inventory_entries (campaign_id, author_id, author_role, status, distribution_id, dm_key_version, dm_wrapped_key, iv, ciphertext, signature)
+    select campaign_id, author_id, 'owner', 'pending', gen_random_uuid(), dm_key_version, dm_wrapped_key, iv, ciphertext, signature from public.campaign_inventory_entries where campaign_id = v_camp limit 1
+    returning id, distribution_id
+  ), sides as (
+    insert into public.campaign_inventory_parties (entry_id, campaign_id, character_id, recipient_id, wrapped_key, must_confirm)
+    select w.id, v_camp, v_char, v_player, decode(repeat('00', 1181), 'hex'), true from written w
+  )
+  select w.distribution_id into v_dist from written w;
+  perform pg_temp.expect('another player ends an offer', pg_temp.try_as('player2', format('select public.decide_character_trade(%L, ''withdrawn'')', v_dist)), '42501');
+  perform pg_temp.expect('a DM accepts it for a player', pg_temp.try_as('dm', format('select public.decide_character_trade(%L, ''applied'')', v_dist)), '42501');
+  perform pg_temp.expect('a DM ends it', pg_temp.try_as('dm', format('select public.decide_character_trade(%L, ''withdrawn'')', v_dist)), 'ok');
+  perform pg_temp.expect('it is over', (select e.status from public.campaign_inventory_entries e where e.distribution_id = v_dist), 'withdrawn');
   raise notice 'Text items of players hold.';
 end
 $test$;

@@ -179,11 +179,15 @@ export default function DistributionHistory({ campaignId, ledger: loaded, reload
       ) : (
         <ul className="divide-y divide-line-subtle rounded-xl border border-line-subtle realm-surface">
           {list.slice(0, shown).map((group) => {
-            const first = group.entries[0];
-            const kind = first.entry.authorRole === 'dm' && first.change.kind !== 'replace' ? 'dm' : (first.change.kind ?? 'dm');
+            // A request that was granted shows what came, any other one what was asked for
+            const answer = group.entries.find((opened) => opened.change.kind === 'answer');
+            const granted = answer !== undefined && answer.change.items.length > 0;
+            const sides = answer ? group.entries.filter((opened) => (opened === answer) === granted) : group.entries;
+            const first = sides[0] ?? group.entries[0];
+            const kind = first.entry.authorRole === 'dm' && first.change.kind !== 'replace' && first.change.kind !== 'answer' ? 'dm' : (first.change.kind ?? 'dm');
             const status = first.entry.status;
-            const mismatch = group.entries.some((opened) => !entryValid(opened, loaded.entries, loaded.book));
-            const reason = group.entries.find((opened) => opened.change.reason)?.change.reason;
+            const mismatch = group.entries.some((opened) => opened.change.kind !== 'ask' && !entryValid(opened, loaded.entries, loaded.book));
+            const reasons = answer ? group.entries.flatMap((opened) => (opened.change.reason ? [`${memberName(opened.entry.authorId)}: ${opened.change.reason}`] : [])) : group.entries.flatMap((opened) => (opened.change.reason ? [opened.change.reason] : [])).slice(0, 1);
             return (
               <li key={group.id} className="space-y-2 px-4 py-3">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -198,9 +202,13 @@ export default function DistributionHistory({ campaignId, ledger: loaded, reload
                     </span>
                   )}
                 </div>
-                {reason && <p className="text-xs text-fg-secondary">{reason}</p>}
+                {reasons.map((reason) => (
+                  <p key={reason} className="text-xs text-fg-secondary">
+                    {reason}
+                  </p>
+                ))}
                 <ul className="space-y-1">
-                  {group.entries.map((opened) => {
+                  {sides.map((opened) => {
                     const coins = signedPurse(opened.change.coins, loaded.book, c, lang);
                     const items = itemsText(opened.change.items, loaded.labelOf, lang, true);
                     return (

@@ -1,6 +1,6 @@
 /** Shared input checks (audit fix plan WP-11). */
 import { describe, expect, it } from 'vitest';
-import { BASE64, escapeLike, hasOnly, isInt, isObject, isOneOf, isText, isUuid, objectWith, recordOf } from '../validate';
+import { clip, BASE64, escapeLike, hasOnly, isInt, isObject, isOneOf, isText, isUuid, objectWith, recordOf } from '../validate';
 
 describe('validate', () => {
   it('accepts UUIDs in either case and rejects anything else', () => {
@@ -70,5 +70,19 @@ describe('recordOf', () => {
     expect(record).toEqual(source);
     expect(record).not.toBe(source);
     expect(record.nested).toBe(source.nested);
+  });
+});
+
+describe('clip', () => {
+  it('trims, cuts and never ends in whitespace', () => {
+    expect(clip('  Old key  ', 120)).toBe('Old key');
+    expect(clip('Old key', 4)).toBe('Old');
+  });
+
+  it('never leaves half of a character that takes two places', () => {
+    const dragon = '\u{1F409}';
+    expect(clip(`abc${dragon}`, 4)).toBe('abc');
+    expect(clip(`abc${dragon}`, 5)).toBe(`abc${dragon}`);
+    expect(clip(`abc ${dragon}`, 5)).toBe('abc');
   });
 });
