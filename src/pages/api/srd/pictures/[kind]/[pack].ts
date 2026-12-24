@@ -3,7 +3,7 @@
  * Its address carries the version, so browsers keep it for good; a page from
  * before a change gets today's pack, which is not kept.
  *
- * GET /api/srd/pictures/<item|spell|monster|wide>/<0 to 7>?v=<version>
+ * GET /api/srd/pictures/<item|spell|monster|spell-large|monster-large|wide>/<0 to 7>?v=<version>
  */
 import type { APIRoute } from 'astro';
 import { resolveLocale, translate } from '../../../../../i18n';

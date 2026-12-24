@@ -3,9 +3,15 @@ export const PICTURE_KINDS = ['item', 'spell', 'monster'] as const;
 export type PictureKind = (typeof PICTURE_KINDS)[number];
 export const isPictureKind = (value: unknown): value is PictureKind => PICTURE_KINDS.some((kind) => kind === value);
 
-/** What packs hold: the pictures of a kind, or the whole default pictures of monsters (`wide`), which only the cards of fights show */
-export const PACK_KINDS = [...PICTURE_KINDS, 'wide'] as const;
+/**
+ * What packs hold: the pictures of a kind for lists; the same ones larger, for
+ * the few views that show them at 96 px (items never do); and the pictures of
+ * monsters for the cards of fights (`wide`)
+ */
+export const PACK_KINDS = [...PICTURE_KINDS, 'spell-large', 'monster-large', 'wide'] as const;
 export type PackKind = (typeof PACK_KINDS)[number];
+/** The larger pictures of a kind */
+export const LARGE: Partial<Record<PackKind, PackKind>> = { spell: 'spell-large', monster: 'monster-large' };
 export const isPackKind = (value: unknown): value is PackKind => PACK_KINDS.some((kind) => kind === value);
 
 /**

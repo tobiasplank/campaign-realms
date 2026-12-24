@@ -15,18 +15,22 @@ import type { ContentKind } from './content';
 import type { SrdImage } from './overrides';
 import { defaultPicturePath, isPictureKind, type PictureKind } from './pictureKinds';
 
-/** Edge of the square files */
-const EDGE = 288;
+/** Edge of the square files for lists; the larger ones only say more of the same picture */
+const EDGE = 160;
+/** `small` for lists, `large` for spells and monsters, `wide` for monsters on the cards of fights */
+export type PictureFile = 'small' | 'large' | 'wide';
 
 export interface DefaultPicture {
   slug: string;
   /** Changes with the files */
   version: string;
+  /** There is also a larger square */
+  large?: boolean;
   /** There is also the whole picture, for the cards of fights */
   wide?: boolean;
 }
 
-const pictures = new Map<string, DefaultPicture>(Object.entries<Omit<DefaultPicture, 'slug'>>(list).map(([name, { version, wide }]) => [name, { slug: name.slice(name.indexOf('/') + 1), version, wide }]));
+const pictures = new Map<string, DefaultPicture>(Object.entries<Omit<DefaultPicture, 'slug'>>(list).map(([name, { version, large, wide }]) => [name, { slug: name.slice(name.indexOf('/') + 1), version, large, wide }]));
 
 /** Every default picture of a kind, by slug in a fixed order */
 export const defaultPicturesOf = (kind: PictureKind): DefaultPicture[] => [...pictures].flatMap(([name, picture]) => (name.startsWith(`${kind}/`) ? [picture] : []));
@@ -50,6 +54,6 @@ function pictureFolder(): string {
   throw new Error('the default pictures are missing');
 }
 
-/** The file of a default picture (AVIF) */
-export const readDefaultPicture = async (kind: PictureKind, slug: string, wide: boolean): Promise<Uint8Array<ArrayBuffer>> =>
-  new Uint8Array(await readFile(join(pictureFolder(), kind, `${slug}${wide ? '.wide' : ''}.avif`)));
+/** A file of a default picture (AVIF) */
+export const readDefaultPicture = async (kind: PictureKind, slug: string, file: PictureFile): Promise<Uint8Array<ArrayBuffer>> =>
+  new Uint8Array(await readFile(join(pictureFolder(), kind, `${slug}${file === 'small' ? '' : `.${file}`}.avif`)));

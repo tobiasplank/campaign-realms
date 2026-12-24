@@ -50,7 +50,7 @@ function OpponentPicture({ image }: { image: CombatantImage }) {
   const srd = 'srd' in image ? image.srd : null;
   // Default pictures are painted wide for the card, the creature on the right; lists show a square of them
   const wide = srd !== null && isDefaultPicture(srd);
-  const srdUrl = useSrdPicture(wide ? 'wide' : 'monster', srd);
+  const srdUrl = useSrdPicture('wide', srd);
   const art = 'art' in image ? monsterArt(image.art.replace(/^monster-/, '')) : null;
   if (art && artFor(art)) {
     return <img src={artUrl(art)} srcSet={artSrcSet(art, 'webp')} sizes="(min-width: 40rem) 30rem, 80vw" alt="" loading="lazy" decoding="async" style={{ '--fight-focus': `${FOCUS.art}%` } as React.CSSProperties} />;
@@ -102,9 +102,8 @@ interface FightCardProps {
 }
 
 export default function FightCard({ id, dictionary, status, title, marks, place, meta, image, sides, actions, children, wide = false }: FightCardProps) {
-  // Every card asks for both, whoever stands on it ([SEC-1])
-  const pictures = useSrdPictures('monster');
-  useSrdPictures('wide');
+  // Every card asks, whoever stands on it ([SEC-1])
+  const pictures = useSrdPictures('wide');
   const silhouette = image === null || (image !== undefined && 'srd' in image && !pictures);
   return (
     <article id={id} className="realm-fight-card realm-surface" data-wide={wide || undefined} data-status={status ?? undefined}>

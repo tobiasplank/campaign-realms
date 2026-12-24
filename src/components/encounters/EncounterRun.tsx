@@ -27,6 +27,7 @@ import { factionMarkText, factionNews, revealFaction } from '../../lib/encounter
 import { decidedResult } from '../../lib/encounters/state';
 import { attacksPerAction } from '../../lib/play/attacks';
 import { formatMessage } from '../../lib/ui/format';
+import { useSrdPictures } from '../../lib/srd/useSrdPicture';
 import { showToast } from '../../lib/ui/toast';
 import RollLogButton from '../play/RollLogButton';
 import ActionResult from './ActionResult';
@@ -71,6 +72,8 @@ const FactionLegend = later(() => import('./FactionLegend'));
 const FactionsDialog = later(() => import('./FactionsDialog'));
 
 export default function EncounterRun(props: EncounterRunProps) {
+  // The lobby and the turn show large pictures; asked for whoever fights ([SEC-1])
+  useSrdPictures('monster-large');
   const { dictionary, lang, userId, isDm, pcAttacks, pcSpeed, pcSheets, hiddenRolls, pcFeatures, pcChase, ownPlay, blockedPlay, portraits, loaded, addPanel, onLoot } = props;
   const base = useFightState(props);
   const fight = { ...base, ...fightActions(base) };

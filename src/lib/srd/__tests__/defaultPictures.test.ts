@@ -24,7 +24,7 @@ describe('delivered files', () => {
     const pictures = defaultPicturesOf(kind);
     expect(pictures.length).toBeGreaterThan(0);
     expect(pictures.filter(({ slug }) => !known.has(slug))).toEqual([]);
-    const wanted = pictures.flatMap(({ slug, wide }) => [`${slug}.avif`, ...(wide ? [`${slug}.wide.avif`] : [])]);
+    const wanted = pictures.flatMap(({ slug, large, wide }) => [`${slug}.avif`, ...(large ? [`${slug}.large.avif`] : []), ...(wide ? [`${slug}.wide.avif`] : [])]);
     expect(readdirSync(join(folder, kind)).sort()).toEqual(wanted.sort());
   });
 
@@ -39,11 +39,14 @@ describe('delivered files', () => {
     for (const picture of Object.values(list)) expect(picture).toMatchObject({ version: expect.stringMatching(/^[0-9a-f]{12}$/), sheet: expect.any(String), model: expect.any(String), painted: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
   });
 
-  it('stand with a wide one for every monster, in the sizes the views need', async () => {
-    expect(defaultPicturesOf('monster').every(({ wide }) => wide)).toBe(true);
+  it('stand with a larger one for spells and monsters and a wide one for monsters, in the sizes the views need', async () => {
+    expect(defaultPicturesOf('monster').every(({ large, wide }) => large && wide)).toBe(true);
+    expect(defaultPicturesOf('spell').every(({ large, wide }) => large && !wide)).toBe(true);
+    expect(defaultPicturesOf('item').some(({ large, wide }) => large || wide)).toBe(false);
     const { slug } = defaultPicturesOf('monster')[0];
-    expect(await sharp(await readDefaultPicture('monster', slug, false)).metadata()).toMatchObject({ width: 288, height: 288 });
-    expect(await sharp(await readDefaultPicture('monster', slug, true)).metadata()).toMatchObject({ width: 683, height: 384 });
+    expect(await sharp(await readDefaultPicture('monster', slug, 'small')).metadata()).toMatchObject({ width: 160, height: 160 });
+    expect(await sharp(await readDefaultPicture('monster', slug, 'large')).metadata()).toMatchObject({ width: 288, height: 288 });
+    expect(await sharp(await readDefaultPicture('monster', slug, 'wide')).metadata()).toMatchObject({ width: 683, height: 384 });
   });
 
   it('are not among the public files, where an address would name the entry', () => {
@@ -78,16 +81,20 @@ describe('packs with default pictures', () => {
 
   it('hold them without asking the storage, and name none in an address', async () => {
     expect(await pathsIn([], 'item', 'longsword')).toContain(defaultPicturePath('item', 'longsword'));
-    expect(await pathsIn([], 'wide', 'goblin-warrior')).toContain(defaultPicturePath('monster', 'goblin-warrior'));
+    for (const kind of ['monster', 'monster-large', 'wide'] as const) expect(await pathsIn([], kind, 'goblin-warrior')).toContain(defaultPicturePath('monster', 'goblin-warrior'));
     expect(download).not.toHaveBeenCalled();
     expect((await picturePackAddresses(serverWith([]))).join()).not.toMatch(/longsword|goblin/);
   });
 
   it("hold an admin's picture instead, while the wide one stays for stored fights", async () => {
     const rows = [{ kind: 'monster', slug: 'goblin-warrior', image: own }];
-    const paths = await pathsIn(rows, 'monster', 'goblin-warrior');
-    expect(paths).toContain(own.path);
-    expect(paths).not.toContain(defaultPicturePath('monster', 'goblin-warrior'));
-    expect(await pathsIn(rows, 'wide', 'goblin-warrior')).toContain(defaultPicturePath('monster', 'goblin-warrior'));
+    for (const kind of ['monster', 'monster-large'] as const) {
+      const paths = await pathsIn(rows, kind, 'goblin-warrior');
+      expect(paths).toContain(own.path);
+      expect(paths).not.toContain(defaultPicturePath('monster', 'goblin-warrior'));
+    }
+    const wide = await pathsIn(rows, 'wide', 'goblin-warrior');
+    expect(wide).toContain(defaultPicturePath('monster', 'goblin-warrior'));
+    expect(wide).toContain(own.path);
   });
 });

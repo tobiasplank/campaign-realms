@@ -9,7 +9,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { onPicturesChange, picturesWanted } from '../ui/pictures';
 import { whenIdle } from '../ui/whenIdle';
-import type { PackKind } from './pictureKinds';
+import { LARGE, type PackKind } from './pictureKinds';
 
 /** Parts of the loaded packs by kind and path; only shown ones become images */
 const pictures = new Map<string, Uint8Array<ArrayBuffer>>();
@@ -43,20 +43,23 @@ async function load(kind: PackKind, others: readonly Promise<void>[]): Promise<v
   }
 }
 
+/** Large pictures and the small ones every page has before them */
+const AFTER: Partial<Record<PackKind, PackKind>> = { 'spell-large': 'spell', 'monster-large': 'monster', wide: 'monster' };
+
 /**
- * Starts loading a kind, once per page. The wide pictures are by far the
- * largest and come after all others; they always ask for the squares of
- * monsters first themselves: the order of the requests must not tell which
- * opponent asked ([SEC-1])
+ * Starts loading a kind, once per page. Large pictures come after all others
+ * and always ask for the small ones of their kind first themselves: the order
+ * of the requests must not tell which entry asked ([SEC-1])
  */
 export function askForPictures(kind: PackKind): void {
-  if (kind === 'wide') askForPictures('monster');
+  const first = AFTER[kind];
+  if (first) askForPictures(first);
   if (asked.has(kind)) return;
   asked.add(kind);
-  const others = kind === 'wide' ? [...loading.values()] : [];
+  const others = first ? [...loading.values()] : [];
   // Not cancelled when the view goes: other views of the page wait for the same packs
   const work = new Promise<void>((resolve) => whenIdle(() => resolve(load(kind, others))));
-  if (kind !== 'wide') loading.set(kind, work);
+  loading.set(kind, work);
 }
 
 /** Asks for the pictures of a kind; null for what never shows one (player characters). Returns whether pictures are on */
@@ -83,9 +86,13 @@ function urlOf(kind: PackKind | null, path: string | null | undefined): string |
   return url;
 }
 
-/** Address of the picture at `path` (`SrdImage.path`) */
-export function useSrdPicture(kind: PackKind | null, path: string | null | undefined): string | null {
+/**
+ * Address of the picture at `path` (`SrdImage.path`). `large` takes the larger
+ * one once it is there; the page or panel around asks for those with
+ * `useSrdPictures`, whatever it shows, because an entry must not
+ */
+export function useSrdPicture(kind: PackKind | null, path: string | null | undefined, large = false): string | null {
   const wanted = useSrdPictures(kind);
-  const url = useSyncExternalStore(subscribe, () => urlOf(kind, path), () => null);
+  const url = useSyncExternalStore(subscribe, () => (large && kind ? urlOf(LARGE[kind] ?? null, path) : null) ?? urlOf(kind, path), () => null);
   return wanted ? url : null;
 }

@@ -83,7 +83,8 @@ describe('packs on the server', () => {
 
   it('names no entry in an address', async () => {
     const addresses = await picturePackAddresses(serverWith([row('item', 'longsword'), row('monster', 'wolf'), row('class', 'wizard')]));
-    expect(addresses).toHaveLength(2);
+    // The item, and the monster small, large and for the cards of fights
+    expect(addresses).toHaveLength(4);
     expect(addresses.join()).not.toMatch(/longsword|wolf|wizard/);
   });
 
@@ -197,15 +198,16 @@ describe('packs on the server', () => {
   it('keeps the shown part sharp', async () => {
     const source = new Uint8Array(await sharp({ create: { width: 1000, height: 800, channels: 3, background: 'gray' } }).jpeg().toBuffer());
     const image = { path: pathOf('item', 'shield'), width: 1000, height: 800 };
-    expect(await sharp(await smallPicture(source, 'item', image)).metadata()).toMatchObject({ format: 'webp', width: 320, height: 256 });
+    expect(await sharp(await smallPicture(source, 'item', image)).metadata()).toMatchObject({ format: 'webp', width: 200, height: 160 });
     const cropped = { ...image, crops: { avatar: { x: 0, y: 0, width: 0.5, height: 0.5 } } };
-    expect(await sharp(await smallPicture(source, 'item', cropped)).metadata()).toMatchObject({ width: 640, height: 512 });
+    expect(await sharp(await smallPicture(source, 'item', cropped)).metadata()).toMatchObject({ width: 400, height: 320 });
+    expect(await sharp(await smallPicture(source, 'monster-large', cropped)).metadata()).toMatchObject({ width: 720, height: 576 });
   });
 
   it('keeps a wide monster picture with its square on the right at the height of a fight card', async () => {
     const source = new Uint8Array(await sharp({ create: { width: 1280, height: 720, channels: 3, background: 'gray' } }).jpeg().toBuffer());
     const image = { path: pathOf('monster', 'wolf'), width: 1280, height: 720, crops: { avatar: { x: 0.4375, y: 0, width: 0.5625, height: 1 } } };
-    expect(await sharp(await smallPicture(source, 'monster', image)).metadata()).toMatchObject({ width: 683, height: 384 });
+    expect(await sharp(await smallPicture(source, 'wide', image)).metadata()).toMatchObject({ width: 683, height: 384 });
   });
 });
 

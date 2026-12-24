@@ -24,6 +24,9 @@ const FactionBadge = later(() => import('./FactionBadge'));
 /** Pictures large enough for a faction's sign on their corner */
 const SIGNED: ReadonlySet<EntityAvatarSize> = new Set(['md', 'md-lg', 'lg']);
 
+/** Shown at 96 px; EncounterRun asks for the larger pictures */
+const LARGE_SIZES: ReadonlySet<EntityAvatarSize> = new Set(['md-lg', 'lg', 'xl']);
+
 interface CombatantAvatarProps {
   combatant: Pick<Combatant, 'kind' | 'side' | 'image' | 'characterId' | 'health'> & { hidden?: boolean; faction?: Combatant['faction']; camp?: Combatant['camp']; away?: boolean };
   portraits: ReadonlyMap<string, CharacterPicture>;
@@ -41,7 +44,7 @@ export default function CombatantAvatar({ combatant, portraits, size = 'sm', cla
   const picture = combatant.characterId ? (portraits.get(combatant.characterId) ?? null) : null;
   const portrait = picture ? ('portrait' in picture ? picture.portrait : null) : image && 'portrait' in image ? image.portrait : null;
   const portraitUrl = usePortraitUrl(portrait);
-  const srdUrl = useSrdPicture(combatant.kind === 'pc' ? null : 'monster', image && 'srd' in image ? image.srd : null);
+  const srdUrl = useSrdPicture(combatant.kind === 'pc' ? null : 'monster', image && 'srd' in image ? image.srd : null, LARGE_SIZES.has(size));
   let src = portrait ? portraitUrl : srdUrl;
   if (picture && 'art' in picture) src = artThumbUrl(picture.art);
   // A creature type's fog picture (plan 20261220, phase 8); unknown ids show the fallback
