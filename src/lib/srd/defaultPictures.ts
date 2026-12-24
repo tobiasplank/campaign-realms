@@ -31,6 +31,9 @@ const pictures = new Map<string, DefaultPicture>(Object.entries<Omit<DefaultPict
 /** Every default picture of a kind, by slug in a fixed order */
 export const defaultPicturesOf = (kind: PictureKind): DefaultPicture[] => [...pictures].flatMap(([name, picture]) => (name.startsWith(`${kind}/`) ? [picture] : []));
 
+/** Whether an entry has a default picture, and which one: null, or its version */
+export const defaultPictureVersion = (kind: ContentKind, slug: string): string | null => pictures.get(`${kind}/${slug}`)?.version ?? null;
+
 /** The picture of an entry nobody gave another one, as `srd_overrides.image` would hold it */
 export function defaultImage(kind: ContentKind, slug: string): SrdImage | null {
   return isPictureKind(kind) && pictures.has(`${kind}/${slug}`) ? { path: defaultPicturePath(kind, slug), width: EDGE, height: EDGE } : null;

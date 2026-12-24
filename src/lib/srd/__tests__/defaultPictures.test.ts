@@ -9,7 +9,7 @@ import spells from '../../../data/srd/5.2.1/spells.json';
 import list from '../../../data/srd-pictures/pictures.json';
 import type { createSupabaseServerClient, createSupabaseServiceClient } from '../../supabase';
 import { parseCombatantImage } from '../../encounters/eventParts';
-import { defaultImage, defaultPicturesOf, readDefaultPicture } from '../defaultPictures';
+import { defaultImage, defaultPicturesOf, defaultPictureVersion, readDefaultPicture } from '../defaultPictures';
 import { parseSrdImage } from '../overrides';
 import { defaultPicturePath, isDefaultPicture, PICTURE_KINDS, type PackKind } from '../pictureKinds';
 import { parsePack } from '../picturePacks';
@@ -26,6 +26,13 @@ describe('delivered files', () => {
     expect(pictures.filter(({ slug }) => !known.has(slug))).toEqual([]);
     const wanted = pictures.flatMap(({ slug, wide }) => [`${slug}.avif`, ...(wide ? [`${slug}.wide.avif`] : [])]);
     expect(readdirSync(join(folder, kind)).sort()).toEqual(wanted.sort());
+  });
+
+  it('tell their version by entry, and nothing for entries and kinds without one', () => {
+    const [{ slug, version }] = defaultPicturesOf('item');
+    expect(defaultPictureVersion('item', slug)).toBe(version);
+    expect(defaultPictureVersion('item', 'periapt-of-health')).toBeNull();
+    expect(defaultPictureVersion('feat', slug)).toBeNull();
   });
 
   it('name their sheet, model and day', () => {

@@ -70,15 +70,23 @@ interface IndexData {
   entries: SrdIndexEntry[];
   languages: SrdName[];
   overrides: Map<string, OverrideSummary>;
+  /** Versions of the painted pictures entries show without an own one */
+  painted: Map<string, string>;
 }
 
 const keyOf = (kind: string, slug: string) => `${kind}:${slug}`;
 
+/** Address of an entry's painted picture; null when it has none. Only the console loads them one by one, members get packs ([SEC-1]) */
+function paintedUrl({ painted }: IndexData, kind: ContentKind, slug: string): string | null {
+  const version = painted.get(keyOf(kind, slug));
+  return version ? `/api/admin/srd?kind=${kind}&slug=${encodeURIComponent(slug)}&painted=${version}` : null;
+}
+
 /** Narrows the list answer of /api/admin/srd */
 function parseIndex(body: unknown): IndexData | null {
   if (!isObject(body)) return null;
-  const { entries, languages, overrides } = body;
-  if (!Array.isArray(entries) || !Array.isArray(languages) || !Array.isArray(overrides)) return null;
+  const { entries, languages, overrides, painted } = body;
+  if (!Array.isArray(entries) || !Array.isArray(languages) || !Array.isArray(overrides) || !Array.isArray(painted)) return null;
   const map = new Map<string, OverrideSummary>();
   for (const item of overrides) {
     if (!isObject(item)) continue;
@@ -94,8 +102,12 @@ function parseIndex(body: unknown): IndexData | null {
       image,
     });
   }
+  const versions = new Map<string, string>();
+  for (const item of painted) {
+    if (isObject(item) && typeof item.kind === 'string' && typeof item.slug === 'string' && typeof item.version === 'string') versions.set(keyOf(item.kind, item.slug), item.version);
+  }
   // Entries and languages come from the server's own loaders (already narrowed there)
-  return { entries: entries as SrdIndexEntry[], languages: languages as SrdName[], overrides: map };
+  return { entries: entries as SrdIndexEntry[], languages: languages as SrdName[], overrides: map, painted: versions };
 }
 
 export default function AdminSrdContent({ lang }: { lang: Locale }) {
@@ -199,7 +211,7 @@ export default function AdminSrdContent({ lang }: { lang: Locale }) {
                   aria-label={formatMessage(t.edit, { name })}
                   onClick={() => setSelected({ kind: entry.kind, slug: entry.slug })}
                 >
-                  <EntityAvatar src={override?.image ? srdImageUrl(override.image.path) : null} crop={override?.image?.crops?.avatar} size="md" fallback={KIND_ICONS[entry.kind]} />
+                  <EntityAvatar src={override?.image ? srdImageUrl(override.image.path) : paintedUrl(index, entry.kind, entry.slug)} crop={override?.image?.crops?.avatar} size="md" fallback={KIND_ICONS[entry.kind]} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium text-fg">{name}</span>
                     <span className="block truncate text-2xs text-fg-faint">{entry.slug}</span>
@@ -436,6 +448,7 @@ function SrdEntryEditor({ kind, slug, category, lang, dictionary, index, onBack,
   };
 
   const imageUrl = image ? srdImageUrl(image.path) : null;
+  const painted = paintedUrl(index, kind, slug);
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -446,7 +459,7 @@ function SrdEntryEditor({ kind, slug, category, lang, dictionary, index, onBack,
       </div>
 
       <div className="flex items-center gap-4">
-        <EntityAvatar src={imageUrl} crop={image?.crops?.avatar} size="lg" fallback={KIND_ICONS[kind]} />
+        <EntityAvatar src={imageUrl ?? painted} crop={image?.crops?.avatar} size="lg" fallback={KIND_ICONS[kind]} />
         <div className="min-w-0">
           <h3 className="truncate font-serif text-xl text-heading">{displayName}</h3>
           <p className="text-2xs text-fg-faint">
@@ -479,6 +492,7 @@ function SrdEntryEditor({ kind, slug, category, lang, dictionary, index, onBack,
                 {t.image.remove}
               </Button>
             </div>
+            {painted && <p className="text-2xs text-fg-muted">{t.image.paintedBelow}</p>}
             <TextField
               label={t.image.credit}
               value={image.credit ?? ''}
@@ -489,7 +503,8 @@ function SrdEntryEditor({ kind, slug, category, lang, dictionary, index, onBack,
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-3">
-            <p className="text-sm text-fg-muted">{t.image.none}</p>
+            {painted && <img src={painted} alt={formatMessage(t.image.alt, { name: displayName })} className="size-36 rounded-lg border border-line-subtle" />}
+            <p className="text-sm text-fg-muted">{painted ? t.image.painted : t.image.none}</p>
             <Button type="button" variant="secondary" size="sm" icon="upload" busy={showUploading} disabled={uploading} onClick={() => fileInput.current?.click()}>
               {showUploading ? t.image.uploading : t.image.choose}
             </Button>
