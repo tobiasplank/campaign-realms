@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** What is stored in which order: nobody may receive a text before its seal */
-const { steps, server } = vi.hoisted(() => ({ steps: [] as string[], server: { records: [] as unknown[], opened: {} as Record<string, unknown>, passages: new Map<string, unknown[]>(), seals: [] as unknown[], steps: [] as unknown[], people: {} as unknown, failOn: '' } }));
+const { steps, server } = vi.hoisted(() => ({ steps: [] as string[], server: { records: [] as unknown[], opened: {} as Record<string, unknown>, passages: new Map<string, unknown[]>(), seals: [] as unknown[], steps: [] as unknown[], people: {} as unknown, failOn: '', gone: '' } }));
 /** One stored row or call; `server.failOn` makes it fail */
 const { step } = vi.hoisted(() => ({
   step: (text: string) => {
@@ -10,10 +10,14 @@ const { step } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('../../campaignContent/client', () => ({
+vi.mock('../../campaignContent/client', async (original) => ({
+  ContentRequestError: (await original<typeof import('../../campaignContent/client')>()).ContentRequestError,
   saveCampaignContent: async (_kinds: unknown, input: { kind: string; visibility: string; rekey?: boolean; recipients?: { userId: string }[] }) =>
     step([input.kind, input.visibility, ...(input.rekey ? ['rekey', ...(input.recipients ?? []).map((recipient) => recipient.userId)] : [])].join(':')),
-  deleteCampaignContent: async (_campaign: string, id: string) => void steps.push(`delete:${id}`),
+  deleteCampaignContent: async (_campaign: string, id: string) => {
+    if (id === server.gone) throw new ContentRequestError(404, 'gone');
+    steps.push(`delete:${id}`);
+  },
   fetchCampaignContent: async () => server.records,
   fetchContentOutline: async () => server.records,
   openCampaignContent: async (_kinds: unknown, record: { id: string }) => server.opened[record.id] ?? { ok: false },
@@ -33,6 +37,7 @@ vi.mock('../seals', () => ({
   isWhole: (seal: { brokenAt: string | null } | null | undefined) => Boolean(seal && seal.brokenAt === null),
 }));
 
+import { ContentRequestError } from '../../campaignContent/client';
 import { assembleDocuments, deleteDocument, canReceive, GIVING_MS, giveDocument, reconcileDocumentKeys, reconcileDocuments, saveDocument, type DocumentWriter, type OpenDocument, type OpenRow, type SaveDocumentInput } from '..';
 import type { DocumentPayload, DocumentTextPayload } from '../document';
 import type { DocumentNotes, DocumentSeal } from '../seals';
@@ -59,7 +64,7 @@ const me = {} as DocumentWriter['identity'];
 
 beforeEach(() => {
   steps.length = 0;
-  Object.assign(server, { records: [], opened: {}, passages: new Map(), seals: [], steps: [], people: recipients, failOn: '' });
+  Object.assign(server, { records: [], opened: {}, passages: new Map(), seals: [], steps: [], people: recipients, failOn: '', gone: '' });
 });
 
 describe('assembling documents', () => {
@@ -332,6 +337,13 @@ describe('bringing documents in line', () => {
     place('pb', 'b', `p:${P}`, ['mira'], at(1000));
     expect(await run()).toBe(false);
     expect(steps).toEqual(['delete:pa-old']);
+    // A step of a member was faster
+    server.records.length = 0;
+    add('a', [], []);
+    place('pa', 'a', null, []);
+    place('pa-old', 'a', `p:${P}`, ['mira'], at(2 * GIVING_MS));
+    server.gone = 'pa-old';
+    expect(await run()).toBe(true);
   });
 
   it('follows no row that a member wrote for another document', async () => {

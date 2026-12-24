@@ -12,7 +12,7 @@
  */
 import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
-import { deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, saveCampaignContent, type ContentHandle, type ContentRecipient } from '../campaignContent/client';
+import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, saveCampaignContent, type ContentHandle, type ContentRecipient } from '../campaignContent/client';
 import { keepAiMark } from '../campaignContent/aiMark';
 import { saveWithRetry } from '../campaignContent/library';
 import type { ContentRecord } from '../campaignContent/wire';
@@ -241,7 +241,12 @@ const placeIds = (document: OpenDocument): string[] => [...new Set([document.pla
 
 /** Rows of steps before the last one: they mean nothing any more */
 async function dropPlaces(campaignId: string, ids: readonly string[]): Promise<void> {
-  for (const id of ids) await deleteCampaignContent(campaignId, id);
+  for (const id of ids) {
+    // Gone already: a step of a member or another DM page was faster
+    await deleteCampaignContent(campaignId, id).catch((err: unknown) => {
+      if (!(err instanceof ContentRequestError) || err.status !== 404) throw err;
+    });
+  }
 }
 
 /**

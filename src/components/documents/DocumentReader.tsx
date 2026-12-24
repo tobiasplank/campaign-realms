@@ -58,8 +58,8 @@ export default function DocumentReader(props: ReaderProps) {
   );
 }
 
-/** Main action, plain text, the menu, and the question before a paper is gone */
-function Actions({ name, dictionary, busy, main, menu, ending, hint, children }: Pick<ReaderProps, 'dictionary' | 'busy' | 'main' | 'menu' | 'ending' | 'hint'> & { name: string; children?: ReactNode }) {
+/** What comes first on an envelope, the main action, plain text, the menu, and the question before a paper is gone */
+function Actions({ name, dictionary, busy, main, menu, ending, hint, first, children }: Pick<ReaderProps, 'dictionary' | 'busy' | 'main' | 'menu' | 'ending' | 'hint'> & { name: string; first?: ReactNode; children?: ReactNode }) {
   const t = dictionary.documents;
   const [asking, setAsking] = useState(false);
   const items: ActionMenuItem[] = [...menu, ...(ending ? [{ id: ending.id, label: ending.label, icon: ending.icon, tone: 'danger' as const, separated: menu.length > 0, onSelect: () => setAsking(true) }] : [])];
@@ -73,13 +73,14 @@ function Actions({ name, dictionary, busy, main, menu, ending, hint, children }:
         </p>
       )}
       <div className="realm-paper__acts">
+        {first}
         {main && (
-          <PaperButton look="main" icon={main.icon} disabled={busy} onClick={main.onSelect}>
+          <PaperButton look={first ? 'second' : 'main'} icon={main.icon} disabled={busy} onClick={main.onSelect}>
             {main.label}
           </PaperButton>
         )}
         {children}
-        {items.length > 0 && <PaperMenu label={formatMessage(t.actions.more, { name })} items={items} disabled={busy} />}
+        {items.length > 0 && <PaperMenu label={formatMessage(t.actions.more, { name })} items={items} disabled={busy} round />}
       </div>
     </>
   );
@@ -91,11 +92,18 @@ function Sealed({ document, dictionary, busy, onBreak, ...actions }: ReaderProps
   return (
     <div className="space-y-4">
       <h2>{cover || t.kinds[kind]}</h2>
-      <Button variant="primary" icon="mail" busy={busy} onClick={onBreak}>
-        {t.seal.break}
-      </Button>
+      <Actions
+        {...actions}
+        name={cover || t.kinds[kind]}
+        dictionary={dictionary}
+        busy={busy}
+        first={
+          <Button variant="primary" size="sm" icon="mail" busy={busy} onClick={onBreak}>
+            {t.seal.break}
+          </Button>
+        }
+      />
       <p className="realm-paper__sealhint">{t.seal.hint}</p>
-      {(actions.main || actions.menu.length > 0) && <Actions {...actions} name={cover || t.kinds[kind]} dictionary={dictionary} busy={busy} />}
     </div>
   );
 }

@@ -77,7 +77,7 @@ export function useHandover({ state, dictionary, lang, isDm, userId, onGone }: I
       return {
         main: { label: label(first), icon: 'hand-coins', onSelect: take(first) },
         menu: others.map((id) => ({ id: `take:${id}`, label: label(id), icon: 'hand-coins', onSelect: take(id) })),
-        hint: formatMessage(t.pass.inChest, { chest: chestName(party) }),
+        hint: formatMessage(t.pass.inChest, { name: names.parties.get(party) ?? unknown }),
       };
     }
     const carrier = carrierOf(document);

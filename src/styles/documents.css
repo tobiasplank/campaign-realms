@@ -231,6 +231,14 @@
 }
 .realm-docs-hint .realm-icon { flex: none; color: var(--color-accent); }
 
+/* What a sealed one offers: on the dimmed page, not on a paper */
+.realm-paper__sealtext h2 { color: inherit; }
+.realm-paper__sealtext button { font-style: normal; }
+.realm-paper__sealtext .realm-paper__acts { justify-content: center; }
+.realm-paper__sealtext .realm-paper__acts .realm-paper__round { margin-left: 0; background: #f1e4c3; }
+.realm-paper__sealtext .realm-paper__acts .realm-action-menu { background: #ecdfc0; }
+.realm-paper__sealtext .realm-ask { background: linear-gradient(var(--color-danger-surface), var(--color-danger-surface)), var(--realm-bg-card); font-style: normal; }
+
 /* Papers on the character sheet and in the party storage */
 .realm-docs-tray {
   display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1.4em 1.8em;

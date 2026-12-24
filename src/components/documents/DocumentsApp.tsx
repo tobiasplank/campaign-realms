@@ -178,10 +178,10 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
       step === 'burnt'
         ? formatMessage(words.burnt, { who })
         : step === 'stored'
-          ? formatMessage(words.stored, { who, chest: formatMessage(t.giveDialog.storage, { name: to ? partyName(to) : '' }) })
+          ? formatMessage(words.stored, { who, name: to ? partyName(to) : '' })
           : step === 'taken'
             ? from
-              ? formatMessage(words.taken, { who, chest: formatMessage(t.giveDialog.storage, { name: partyName(from) }) })
+              ? formatMessage(words.taken, { who, name: partyName(from) })
               : formatMessage(words.takenSomewhere, { who })
             : formatMessage(words.given, { who, to: to ? characterName(to) : '' });
     return formatMessage(words.at, { step: text, day: dayLabel(at, lang), time: new Intl.DateTimeFormat(lang, { timeStyle: 'short' }).format(new Date(at)) });
