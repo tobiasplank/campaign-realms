@@ -11,7 +11,6 @@
  * players PlayerEncounters.tsx, ended fights HistoryEncounters.tsx.
  */
 import { useEffect } from 'react';
-import { later } from '../base/Later';
 import { withRules } from '../base/withRules';
 import { SheetLinkProvider } from '../character/SheetLink';
 import IdentityGate from '../identity/IdentityGate';
@@ -23,17 +22,11 @@ import '../../i18n/parts/identity';
 import DmEncounters from './DmEncounters';
 import type { EncountersAppProps } from './encounterPages';
 import EncounterRun from './EncounterRunLater';
-
-// DM roles, whose page is the largest, need neither of them; for the others the file comes while the keys load
-const PlayerEncounters = later(() => import('./PlayerEncounters'), { spinner: true });
-const HistoryEncounters = later(() => import('./HistoryEncounters'), { spinner: true });
+import HistoryEncounters from './HistoryEncounters';
+import PlayerEncounters from './PlayerEncounters';
 
 function EncountersApp(props: EncountersAppProps) {
   const dictionary = getTranslations(props.lang);
-  useEffect(() => {
-    if (props.view === 'history') HistoryEncounters.preload();
-    else if (!props.isDm) PlayerEncounters.preload();
-  }, [props.view, props.isDm]);
   // The fight page opens the fight in any case: its file comes while the keys and events load
   useEffect(() => {
     if (props.view === 'fight') EncounterRun.preload();

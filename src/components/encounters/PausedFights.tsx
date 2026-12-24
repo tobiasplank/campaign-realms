@@ -11,7 +11,7 @@ import type { OpenPausedFight } from './usePausedFights';
 import ActionMenu from '../base/ActionMenu';
 import Button from '../base/Button';
 import { useConfirmation } from '../base/ConfirmBar';
-import { later } from '../base/Later';
+import EditFightDialog from './EditFightDialog';
 import FightCard, { FightSides } from './FightCard';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
@@ -28,8 +28,6 @@ import { stateOf } from '../../lib/encounters/openedFights';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import '../../styles/fight.css';
-
-const EditFightDialog = later(() => import('./EditFightDialog'));
 
 interface PausedFightsProps {
   dictionary: TranslationDictionary;
