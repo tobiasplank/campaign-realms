@@ -18,7 +18,7 @@ import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { OpenShop } from '../../lib/shops';
 import type { QuestRecipients } from '../../lib/quests';
-import { boardPlaceOf, SHOW_RULES, type QuestBoardPayload, type ShowRule } from '../../lib/quests/board';
+import { boardPlaceOf, hiddenWithoutPlace, shopOfBoard, SHOW_RULES, type ShowRule } from '../../lib/quests/board';
 import { placeKeys } from '../../lib/quests/placeKeys';
 import BoardForm, { NEW_BOARD, boardDraftOf, type BoardDraft } from './BoardForm';
 import { deleteBoard, saveBoard, type OpenBoard, type Places } from '../../lib/quests/places';
@@ -34,7 +34,7 @@ interface PlacesManagerProps {
   graph: WorldGraph | null;
   reloadGraph: () => Promise<void>;
   places: Places;
-  /** Shops a board may hang in; null while the shops module is off */
+  /** Shops a board may hang in; null while the shops module is off or they are unknown */
   shops: readonly OpenShop[] | null;
   recipients: QuestRecipients | null;
   parties: NamedOption[];
@@ -50,10 +50,9 @@ export function placePath(graph: WorldGraph | null, worldId: string | null): str
   return path.length > 0 ? path.map((node) => node.payload.title).join(' › ') : null;
 }
 
-/** Where a board hangs: the shop, for readers who can open it, and the place */
-export function boardPlaceLabel(graph: WorldGraph | null, board: Pick<QuestBoardPayload, 'worldId' | 'shopId'>, shops: readonly OpenShop[]): string | null {
-  const shop = board.shopId ? shops.find((entry) => entry.id === board.shopId) : undefined;
-  return [shop?.payload.name, placePath(graph, board.worldId)].filter(Boolean).join(' · ') || null;
+/** Where a board hangs: the place, and before it the shop, which only DM roles know */
+export function boardPlaceLabel(graph: WorldGraph | null, board: OpenBoard, shops: readonly OpenShop[]): string | null {
+  return [shopOfBoard(board.id, shops)?.payload.name, placePath(graph, boardPlaceOf(board, shops))].filter(Boolean).join(' · ') || null;
 }
 
 export default function PlacesManager(props: PlacesManagerProps) {
@@ -66,8 +65,9 @@ export default function PlacesManager(props: PlacesManagerProps) {
   // The audience key of a place, for the saved whereabouts
   const placeKey = useMemo(() => (graph && recipients ? placeKeys(graph, props.places.whereabouts, recipients) : null), [graph, recipients, props.places.whereabouts]);
 
-  const seesLabel = (show: ShowRule, worldId: string | null): string => {
-    if (show === 'hidden') return b.seesNobody;
+  const seesLabel = (board: OpenBoard, worldId: string | null): string => {
+    const { show } = board.payload;
+    if (show === 'hidden' || hiddenWithoutPlace(board, props.shops ?? [])) return b.seesNobody;
     if (show === 'always' || !worldId) return b.seesAll;
     const key = placeKey?.(worldId) ?? 'gm';
     if (key === 'gm') return b.seesNobody;
@@ -105,15 +105,20 @@ export default function PlacesManager(props: PlacesManagerProps) {
   const setBoardShow = (board: OpenBoard, show: ShowRule) => {
     if (!placeKey || !recipients) return;
     const { audience: _old, ...rest } = board.payload;
+    const worldId = boardPlaceOf(board, props.shops ?? []);
+    if (show === 'place' && !worldId) {
+      showToast(shopOfBoard(board.id, props.shops ?? []) ? b.shopPlaceRequired : b.placeRequired, 'danger');
+      return;
+    }
     void run(async () => {
-      await saveBoard(props.campaignId, { ...rest, worldId: boardPlaceOf(board.payload, props.shops ?? []), show }, board, placeKey, recipients, props.keys, props.identity);
+      await saveBoard(props.campaignId, { ...rest, worldId, show }, board, placeKey, recipients, props.keys, props.identity);
     }, b.showSaved);
   };
 
   const rows = props.places.boards.map((board) => ({
     id: board.id,
     name: board.payload.name,
-    worldId: boardPlaceOf(board.payload, props.shops ?? []),
+    worldId: boardPlaceOf(board, props.shops ?? []),
     show: board.payload.show,
     detail: formatMessage(b.notices, { count: props.noticeCount(board.id) }),
     board,
@@ -141,7 +146,7 @@ export default function PlacesManager(props: PlacesManagerProps) {
             </thead>
             <tbody>
               {rows.map((row) => {
-                const sees = seesLabel(row.show, row.worldId);
+                const sees = seesLabel(row.board, row.worldId);
                 return [
                   <tr key={row.id} className="border-b border-line-subtle align-middle">
                     <td className="py-3 pr-3">
@@ -158,7 +163,7 @@ export default function PlacesManager(props: PlacesManagerProps) {
                     <td className="py-3 pr-3 text-fg-secondary">
                       <span className="inline-flex items-center gap-1">
                         <Icon name="map-pin" />
-                        {boardPlaceLabel(graph, { worldId: row.worldId, shopId: row.board.payload.shopId }, props.shops ?? []) ?? b.noPlace}
+                        {boardPlaceLabel(graph, row.board, props.shops ?? []) ?? b.noPlace}
                       </span>
                     </td>
                     <td className="py-3 pr-3">
@@ -177,7 +182,7 @@ export default function PlacesManager(props: PlacesManagerProps) {
                           label={formatMessage(b.boardActions, { name: row.name })}
                           busy={busy}
                           items={[
-                            { id: 'edit', label: b.editBoard, icon: 'pencil', onSelect: () => setDraft(boardDraftOf(row.board)) },
+                            { id: 'edit', label: b.editBoard, icon: 'pencil', onSelect: () => setDraft(boardDraftOf(row.board, props.shops)) },
                             {
                               id: 'delete',
                               label: b.deleteBoard,
@@ -188,7 +193,7 @@ export default function PlacesManager(props: PlacesManagerProps) {
                                   key: row.id,
                                   text: formatMessage(b.deleteBoardQuestion, { name: row.name }),
                                   label: b.deleteBoard,
-                                  run: () => run(() => deleteBoard(props.campaignId, row.board), b.boardDeleted),
+                                  run: () => run(() => deleteBoard(props.campaignId, row.board, props.shops ?? [], props.keys, props.identity), b.boardDeleted),
                                 }),
                             },
                           ]}

@@ -23,9 +23,10 @@ import type { CampaignContentVisibility } from '../../types/database.types';
 import { audiencePlan, fetchWikiRecipients, type WikiRecipients } from '../wiki/store';
 import { buildWorldGraph, loadWhereabouts, loadWorldNodes } from '../world';
 import type { WhereaboutsPayload } from '../world/whereabouts';
-import { loadShops } from '../shops';
+import { loadShops, updateShop, type OpenShop } from '../shops';
 import { SHOP_CONTENT } from '../shops/kinds';
-import { boardPlaceOf, showStorage, type QuestBoardPayload } from './board';
+import { SHOP_LIMITS } from '../shops/shop';
+import { boardPlaceOf, boardQuestPlace, shopOfBoard, showStorage, type QuestBoardPayload } from './board';
 import { placeKeys } from './placeKeys';
 import { loadQuestBook, questShare, saveQuest, storedFragments } from './index';
 
@@ -39,6 +40,8 @@ export interface OpenBoard {
 
 export interface Places {
   boards: OpenBoard[];
+  /** Boards this page received but can't read (stored by a newer version, or without a key) */
+  unreadable: string[];
   whereabouts: WhereaboutsPayload;
 }
 
@@ -46,14 +49,16 @@ export interface Places {
 export async function loadPlaces(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<Places> {
   const [records, where] = await Promise.all([fetchCampaignContent(campaignId, ['quest_board']), loadWhereabouts(campaignId, keys, identity)]);
   const boards: OpenBoard[] = [];
+  const unreadable: string[] = [];
   await Promise.all(
     records.map(async (record) => {
       const opened = await openCampaignContent(QUEST_CONTENT, record, keys, identity).catch(() => null);
       if (opened?.ok && opened.value.kind === 'quest_board') boards.push({ id: record.id, visibility: record.visibility, payload: opened.value.payload, handle: opened.handle, record });
+      else unreadable.push(record.id);
     }),
   );
   boards.sort((a, b) => a.payload.name.localeCompare(b.payload.name));
-  return { boards, whereabouts: where.whereabouts };
+  return { boards, unreadable, whereabouts: where.whereabouts };
 }
 
 /** DM roles: stores a board for its show rule. Returns its id. */
@@ -91,8 +96,27 @@ export async function saveBoard(
   return id;
 }
 
-export async function deleteBoard(campaignId: string, board: OpenBoard): Promise<void> {
+/** DM roles: hangs a board in a shop (null: in none). `shops` tells which shops change; each is read afresh before it is stored. */
+export async function setBoardShop(campaignId: string, boardId: string, shopId: string | null, shops: readonly OpenShop[], keys: CampaignKeys, identity: Identity): Promise<void> {
+  const holds = (boards: readonly string[] | undefined) => boards?.includes(boardId) ?? false;
+  for (const shop of shops) {
+    if (holds(shop.secret?.payload.boards) === (shop.id === shopId)) continue;
+    await updateShop(
+      campaignId,
+      shop.id,
+      (payload, { boards, ...secret }) => {
+        const next = [...(boards ?? []).filter((id) => id !== boardId), ...(shop.id === shopId ? [boardId] : [])].slice(-SHOP_LIMITS.boards);
+        return { shop: payload, secret: { ...secret, ...(next.length > 0 ? { boards: next } : {}) } };
+      },
+      keys,
+      identity,
+    );
+  }
+}
+
+export async function deleteBoard(campaignId: string, board: OpenBoard, shops: readonly OpenShop[], keys: CampaignKeys, identity: Identity): Promise<void> {
   await deleteCampaignContent(campaignId, board.id);
+  if (shopOfBoard(board.id, shops)) await setBoardShop(campaignId, board.id, null, shops, keys, identity);
 }
 
 /**
@@ -104,18 +128,18 @@ export async function reconcilePlaces(campaignId: string, keys: CampaignKeys, id
   if (!(await fetchContentOutline(campaignId)).some((row) => row.kind === 'quest_board' || row.kind === 'shop')) return 0;
   const [places, shops] = await Promise.all([loadPlaces(campaignId, keys, identity), loadShops(campaignId, keys, identity)]);
   const placeBoards = places.boards.filter((board) => board.payload.show === 'place' && board.payload.worldId !== null);
-  const movedBoards = places.boards.filter((board) => boardPlaceOf(board.payload, shops) !== board.payload.worldId);
+  const movedBoards = places.boards.filter((board) => boardPlaceOf(board, shops) !== board.payload.worldId);
   const placeShops = shops.filter((shop) => shop.payload.show === 'place' && shop.payload.worldId !== null);
   // Quests only hang on stored boards; without any, no quest can be stored by place
   const book = places.boards.length > 0 ? await loadQuestBook(campaignId, keys, identity) : null;
-  if (placeBoards.length === 0 && movedBoards.length === 0 && placeShops.length === 0 && !book?.quests.some((quest) => quest.payload.place !== undefined)) return 0;
+  if (!places.boards.some((board) => board.payload.show === 'place') && movedBoards.length === 0 && placeShops.length === 0 && !book?.quests.some((quest) => quest.payload.place !== undefined)) return 0;
 
   const [nodes, recipients] = await Promise.all([loadWorldNodes(campaignId, keys, identity), fetchWikiRecipients(campaignId, identity)]);
   const placeKey = placeKeys(buildWorldGraph(nodes, lang), places.whereabouts, recipients);
   let stored = 0;
 
   for (const board of new Set([...placeBoards, ...movedBoards])) {
-    const worldId = boardPlaceOf(board.payload, shops);
+    const worldId = boardPlaceOf(board, shops);
     if (worldId === board.payload.worldId) {
       const wanted = placeKey(worldId as string);
       if (board.payload.audience === wanted && !audiencePlan(wanted, recipients, board.record).stale) continue;
@@ -142,14 +166,12 @@ export async function reconcilePlaces(campaignId: string, keys: CampaignKeys, id
   }
 
   // Quests offered on a board shown by place
-  const boardPlace = new Map<string, string>();
-  for (const board of places.boards) {
-    const worldId = boardPlaceOf(board.payload, shops);
-    if (board.payload.show === 'place' && worldId !== null) boardPlace.set(board.id, worldId);
-  }
+  const boardKey = new Map(places.boards.map((board) => [board.id, boardQuestPlace(board, shops, placeKey)]));
+  const unreadable = new Set(places.unreadable);
   for (const quest of book?.quests ?? []) {
-    const worldId = quest.payload.board ? boardPlace.get(quest.payload.board) : undefined;
-    const wanted = worldId && quest.payload.status === 'offered' && questShare(quest) === 'party' ? placeKey(worldId) : undefined;
+    // What this page can't read may be shown by place: rather leave a quest hidden than show it to everyone
+    if (quest.payload.board && unreadable.has(quest.payload.board)) continue;
+    const wanted = quest.payload.board && quest.payload.status === 'offered' && questShare(quest) === 'party' ? boardKey.get(quest.payload.board) : undefined;
     if (quest.payload.place === wanted) continue;
     const payload = { ...quest.payload };
     if (wanted) payload.place = wanted;

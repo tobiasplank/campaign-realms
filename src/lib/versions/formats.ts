@@ -233,7 +233,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   quest_secret: { ...v1('quests', 'src/lib/quests/quest.ts', '0.17.0-alpha'), changed: { entry: '20261222-quest-papers' }, optional: { paid: true, ignoredDeadline: true } },
   quest_veil: { ...v1('quests', 'src/lib/quests/quest.ts', '0.14.0-alpha'), changed: { entry: '20261222-quest-papers' }, optional: { paper: true } },
   quest_settings: { ...v1('quests', 'src/lib/quests/quest.ts', '0.14.0-alpha'), optional: {} },
-  quest_board: { ...v1('quests', 'src/lib/quests/board.ts', '0.30.0-alpha'), changed: { entry: '20261224-boards-without-shops' }, optional: { audience: true, shopId: true } },
+  quest_board: { ...v1('quests', 'src/lib/quests/board.ts', '0.30.0-alpha'), optional: { audience: true } },
 
   // Characters: sections, NPC stat blocks and what Dungeon Masters and players send each other
   character_card: { ...v1('rules-engine', 'src/lib/rules/srd521/parse.ts', '0.30.0-alpha'), optional: { art: true, 'portrait.crop': true, 'portrait.cropTall': true } },
@@ -267,7 +267,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
 
   // Shops and inventory
   shop: { ...v1('shops', 'src/lib/shops/shop.ts', '0.30.0-alpha'), optional: { ai: true, type: true, audience: true, show: true, services: true, smith: true, 'stock[].name': true, 'stock[].category': true, 'stock[].condition': true, 'stock[].price': true, 'adjustments[].note': true } },
-  shop_secret: { ...v1('shops', 'src/lib/shops/shop.ts', '0.27.0-alpha'), optional: { baseStock: true, adjustmentNotes: true, 'journal[].reason': true, 'journal[].repaired': true, 'journal[].returnId': true, 'journal[].returned': true, 'journal[].sold[].condition': true, 'journal[].sold[].stockId': true, 'journal[].repaired[].roll': true, 'journal[].repaired[].from': true, 'journal[].repaired[].to': true } },
+  shop_secret: { ...v1('shops', 'src/lib/shops/shop.ts', '0.27.0-alpha'), changed: { entry: '20261224-boards-without-shops' }, optional: { baseStock: true, adjustmentNotes: true, boards: true, 'journal[].reason': true, 'journal[].repaired': true, 'journal[].returnId': true, 'journal[].returned': true, 'journal[].sold[].condition': true, 'journal[].sold[].stockId': true, 'journal[].repaired[].roll': true, 'journal[].repaired[].from': true, 'journal[].repaired[].to': true } },
   // Version 1 counted coins as one copper value
   inventory_change: { part: 'inventory', file: 'src/lib/campaign/inventory.ts', writes: 2, reads: [1, 2], changed: { entry: '20261224-text-items-ledger' }, optional: { kind: true, characterId: true, transfer: true, offers: true, shop: true, gift: true, partyId: true, 'items[].condition': true, 'items[].text': true, 'items[].image': true, 'items[].mark': true, 'shop.order.repair': true } },
 

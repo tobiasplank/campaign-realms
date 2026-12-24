@@ -3,9 +3,5 @@
   {
     "name": "for some readers",
     "value": {"v": 1, "name": "Guild board", "worldId": null, "show": "always", "audience": "p:00000000-0000-7000-8000-0000000000a1"}
-  },
-  {
-    "name": "in a shop",
-    "value": {"v": 1, "name": "Board by the counter", "worldId": "00000000-0000-7000-8000-0000000000b1", "shopId": "00000000-0000-7000-8000-0000000000c1", "show": "place"}
   }
 ]

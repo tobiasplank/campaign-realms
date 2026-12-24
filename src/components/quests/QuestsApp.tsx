@@ -58,7 +58,7 @@ import { createRulesContent, type ContentSource } from '../../lib/rules/srd521/c
 import { localize } from '../../lib/srd/content';
 import type { GameDate } from '../../lib/calendar';
 import { worldPath } from '../../lib/world';
-import { boardPlaceOf, questBoardOf } from '../../lib/quests/board';
+import { boardPlaceOf, boardQuestPlace, questBoardOf } from '../../lib/quests/board';
 import { placeKeys } from '../../lib/quests/placeKeys';
 import { EMPTY_WHEREABOUTS, placeOfCharacter } from '../../lib/world/whereabouts';
 import { deleteBoard, loadPlaces, type OpenBoard, type Places } from '../../lib/quests/places';
@@ -218,9 +218,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
   const [places, setPlaces] = useState<Places | null>(null);
   /** The board dialog: a new board or a stored one to edit */
   const [boardDialog, setBoardDialog] = useState<BoardDraft | null>(null);
-  const [shops, setShops] = useState<OpenShop[]>([]);
-  /** DM roles: the shops a board may hang in; null while the shops module is off */
-  const shopPlaces = props.hasShops ? shops : null;
+  const [shops, setShops] = useState<OpenShop[] | null>(null);
   const [route, setRoute] = useState(readView);
   const [seen, setSeen] = useState<ReadonlySet<string> | null>(null);
   /** Endings whose mark this device has seen come down: `<quest id>:<ending>` */
@@ -297,7 +295,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
         fetchRoster(props.campaignId).catch(() => EMPTY_ROSTER),
         isDm ? fetchQuestRecipients(props.campaignId, identity).catch(() => null) : Promise.resolve(null),
         loadPlaces(props.campaignId, keys, identity).catch(() => null),
-        props.hasShops ? loadShops(props.campaignId, keys, identity).catch(() => []) : Promise.resolve([]),
+        isDm && props.hasShops ? loadShops(props.campaignId, keys, identity).catch(() => null) : Promise.resolve(null),
       ]);
       setBook(loaded);
       setPlaces(placesLoaded);
@@ -392,9 +390,12 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
       const board = places?.boards.find((entry) => entry.id === draft.payload.board);
       const payload = { ...draft.payload };
       delete payload.place;
-      if (board && board.payload.show === 'place' && graph && places) {
-        const worldId = boardPlaceOf(board.payload, shops);
-        if (worldId) payload.place = placeKeys(graph, places.whereabouts, recipients)(worldId);
+      if (board && graph && places) {
+        const place = boardQuestPlace(board, shops ?? [], placeKeys(graph, places.whereabouts, recipients));
+        if (place) payload.place = place;
+      } else if (payload.board && previous?.payload.place) {
+        // A board this page can't read: who sees the quest stays as it is
+        payload.place = previous.payload.place;
       }
       const id = await saveQuest(
         { campaignId: props.campaignId, id: previous?.id ?? uuidV7(), payload, visibility: draft.visibility, notes: draft.notes, hiddenObjectives: draft.hiddenObjectives, previous, fragments: draft.fragments },
@@ -622,14 +623,15 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     const onBoards = all.filter((quest) => !inBag.has(quest.id) && (quest.payload.status === 'offered' || (isDm && quest.payload.status === 'draft')) && typeof boardOf(quest) === 'string');
     const finished = all.filter((quest) => questEnding(quest.payload.status) !== null);
     const categoryOf = (quest: OpenQuest) => categoryName(questCategoryOf(quest.payload, book.settings));
-    const makeBoard = ({ id, payload: { name, show, shopId }, payload }: OpenBoard): HomeBoard => {
-      const worldId = boardPlaceOf(payload, shops);
+    const makeBoard = (board: OpenBoard): HomeBoard => {
+      const { id, payload: { name, show } } = board;
+      const worldId = boardPlaceOf(board, shops ?? []);
       const quests = onBoards.filter((quest) => boardOf(quest) === id);
       const veils = id === veilBoard ? book.veiled : [];
       return {
         id,
         name,
-        place: boardPlaceLabel(graph, { worldId, shopId }, shops),
+        place: boardPlaceLabel(graph, board, shops ?? []),
         show,
         here: worldId !== null && here.has(worldId),
         papers: [...quests.map(entry), ...veils.map((veil) => ({ id: veil.id, content: veiledPaperContent(veil, t), label: t.veiledQuest, onOpen: () => select(veil.questId) }))],
@@ -673,6 +675,9 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
   if (!context || !quests) return <p className="text-sm text-fg-muted">{t.loading}</p>;
 
   if (editing) {
+    // The board of the edited quest stays chosen when this page can't read it; else saving would hand the quest over to everyone
+    const lostBoard = editing.quest?.payload.board && (!places || places.unreadable.includes(editing.quest.payload.board)) ? editing.quest.payload.board : null;
+    const editorBoards = [...(places?.boards ?? []).map((board) => ({ id: board.id, name: board.payload.name })), ...(lostBoard ? [{ id: lostBoard, name: dictionary.quests.boards.unreadableBoard }] : [])];
     return (
       <MentionProvider value={mentions}>
       <QuestEditor
@@ -690,8 +695,8 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
         busy={busy || !recipients}
         onCancel={() => setEditing(null)}
         onSave={(draft) => void save(draft, editing.quest)}
-        boards={(places?.boards ?? []).map((board) => ({ id: board.id, name: board.payload.name }))}
-        newBoard={{ whereabouts: places?.whereabouts ?? EMPTY_WHEREABOUTS, recipients, shops: shopPlaces, onCreated: reload }}
+        boards={editorBoards}
+        newBoard={{ whereabouts: places?.whereabouts ?? EMPTY_WHEREABOUTS, recipients, shops, onCreated: reload }}
       />
       </MentionProvider>
     );
@@ -751,13 +756,13 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
   const shownView = route.view === 'board' ? 'home' : route.view;
   const editBoard = (id: string) => {
     const board = places?.boards.find((entry) => entry.id === id);
-    if (board) setBoardDialog(boardDraftOf(board));
+    if (board) setBoardDialog(boardDraftOf(board, shops));
   };
   const removeBoard = async (id: string) => {
     const board = places?.boards.find((entry) => entry.id === id);
-    if (!board) return;
+    if (!board || !context) return;
     try {
-      await deleteBoard(props.campaignId, board);
+      await deleteBoard(props.campaignId, board, shops ?? [], context.keys, identity);
       showToast(dictionary.quests.boards.boardDeleted);
       await reload();
     } catch (err) {
@@ -812,7 +817,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
       reloadGraph={reloadGraph}
       whereabouts={places?.whereabouts ?? EMPTY_WHEREABOUTS}
       recipients={recipients}
-      shops={shopPlaces}
+      shops={shops}
       onSaved={async () => {
         await reload();
         setBoardDialog(null);
@@ -864,7 +869,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
             graph={graph}
             reloadGraph={reloadGraph}
             places={places}
-            shops={shopPlaces}
+            shops={shops}
             recipients={recipients}
             parties={context.parties}
             characters={context.characters}
