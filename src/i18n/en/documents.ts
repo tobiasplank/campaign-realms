@@ -3,7 +3,7 @@ export const texts = {
   documents: {
     pageTitle: "Documents",
     title: "Documents",
-    intro: "Letters, deeds, pictures and other papers. DM roles write and give them; whoever holds a paper can read it.",
+    intro: "Letters, deeds, pictures and other papers. Whoever holds a paper can read it.",
     unreadCount: "{count} unread",
     loading: "Opening the documents...",
     loadFailed: "The documents could not be opened.",

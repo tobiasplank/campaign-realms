@@ -5,7 +5,7 @@ export const texts: typeof en = {
   documents: {
     pageTitle: "Dokumente",
     title: "Dokumente",
-    intro: "Briefe, Urkunden, Bilder und andere Papiere. DM-Rollen schreiben und geben sie; wer ein Papier hält, kann es lesen.",
+    intro: "Briefe, Urkunden, Bilder und andere Papiere. Wer ein Papier hält, kann es lesen.",
     unreadCount: "{count} ungelesen",
     loading: "Dokumente werden geöffnet ...",
     loadFailed: "Die Dokumente konnten nicht geöffnet werden.",
