@@ -21,7 +21,8 @@
  * panel. Encounters the assistant prepared carry its mark `ai` (plan
  * 20261215_plan_claude_mcp_server.md, D5).
  */
-import { isLead, isStrainFrom, PURSUIT_QUARRIES, type PursuitQuarry, type PursuitSettings } from './pursuit';
+import { isDistance, isLead, isStrainFrom, PURSUIT_QUARRIES, type PursuitQuarry, type PursuitSettings } from './pursuit';
+import { SURROUNDINGS } from './pursuitEvents';
 import { isObject } from '../validate';
 import { aligned } from './factionDraft';
 import { parsePreparedFactions, parseRelations, FACTION_NAME_MAX, isFactionId, type PreparedFaction, type RelationEntry } from './factions';
@@ -307,9 +308,11 @@ export function parseEncounterPayload(value: unknown): EncounterPayload | null {
 
 function parsePursuit(value: unknown): PursuitSettings | null {
   if (!isObject(value)) return null;
-  const { lead, strainFrom, quarry, ...rest } = value;
+  const { lead, strainFrom, quarry, distance, surroundings, ...rest } = value;
+  const place = SURROUNDINGS.find((item) => item === surroundings);
+  if ((surroundings !== undefined && !place) || (distance !== undefined && !isDistance(distance))) return null;
   if (Object.keys(rest).length > 0 || !isLead(lead) || !isStrainFrom(strainFrom) || !(PURSUIT_QUARRIES as readonly unknown[]).includes(quarry)) return null;
-  return { lead, strainFrom, quarry: quarry as PursuitQuarry };
+  return { lead, strainFrom, quarry: quarry as PursuitQuarry, ...(distance !== undefined ? { distance } : {}), ...(place ? { surroundings: place } : {}) };
 }
 
 export interface EncounterDraft {

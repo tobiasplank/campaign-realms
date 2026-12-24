@@ -16,6 +16,7 @@
 import type { CharacterSheet } from '../rules/srd521/types';
 import { abilityModifier } from '../rules/srd521/abilities';
 import { isObject } from '../validate';
+import type { Surroundings } from './pursuitEvents';
 import { monsterBreath, sheetBreath, type BreathValues } from './pursuitTrack';
 
 export const LEAD_MAX = 6;
@@ -34,12 +35,19 @@ export interface PursuitSettings {
   /** First round with the strain save */
   strainFrom: number;
   quarry: PursuitQuarry;
+  /** Prepared pursuits on the distance track (plan 20261221/05, phase 4): feet between both sides and where it runs */
+  distance?: number;
+  surroundings?: Surroundings;
 }
 
-export const DEFAULT_PURSUIT: PursuitSettings = { lead: LEAD_DEFAULT, strainFrom: STRAIN_DEFAULT, quarry: 'players' };
+export const DEFAULT_PURSUIT: PursuitSettings = { lead: LEAD_DEFAULT, strainFrom: STRAIN_DEFAULT, quarry: 'players', surroundings: 'town' };
 
 export const isLead = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= LEAD_MAX - 1;
 export const isStrainFrom = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 2 && (value as number) <= 10;
+
+/** Feet between both sides at the start: steps of 5, at most 500 */
+export const DISTANCE_MAX = 500;
+export const isDistance = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= DISTANCE_MAX && (value as number) % 5 === 0;
 
 /** What a combatant brings to a pursuit */
 export interface ChaseValues {
@@ -55,6 +63,8 @@ export interface ChaseValues {
   exhaustion?: number;
   /** What free sprints come from (plan 20261221/05, phase 3) */
   breath?: BreathValues;
+  /** DC of its Grapple and Shove: 8 + Strength modifier + Proficiency Bonus */
+  grab?: number;
 }
 
 export { exhaustedSpeed, exhaustionPenalty } from '../play/conditions';
@@ -73,6 +83,13 @@ export function leadChange(difference: number): number {
 
 /** Bonus for being faster than the slowest mover of the other side */
 export const speedBonus = (speed: number, slowestOther: number | null): number => (slowestOther === null ? 0 : Math.max(0, Math.floor((speed - slowestOther) / 10)));
+
+/** DC of the save against a Grapple or a Shove (SRD 5.2.1, Unarmed Strike) */
+export const grabDc = (modifier: number, proficiency: number): number => 8 + modifier + proficiency;
+
+/** From a sheet: a Monk's Martial Arts may use Dexterity instead of Strength */
+export const sheetGrabDc = (sheet: CharacterSheet): number =>
+  grabDc(sheet.counters['martial-arts'] === undefined ? sheet.abilities.str.modifier : Math.max(sheet.abilities.str.modifier, sheet.abilities.dex.modifier), sheet.proficiencyBonus);
 
 /** Chase values of a stat block: skills from the English skill line, ability modifiers otherwise */
 export function monsterChase(data: Record<string, unknown>): ChaseValues | null {
@@ -97,7 +114,7 @@ export function monsterChase(data: Record<string, unknown>): ChaseValues | null 
     perception: Number.isInteger(perception) ? (perception as number) : 10,
     speed: Number.isInteger(speed) ? (speed as number) : 30,
     conSave: Number.isInteger(con) ? (con as number) : 0,
-    ...(breath ? { breath } : {}),
+    ...(breath ? { breath, grab: grabDc(strMod, breath.proficiency) } : {}),
   };
 }
 
@@ -109,6 +126,7 @@ export const sheetChase = (sheet: CharacterSheet): ChaseValues => ({
   speed: sheet.speed,
   conSave: sheet.abilities.con.save,
   breath: sheetBreath(sheet),
+  grab: sheetGrabDc(sheet),
 });
 
 export const isChase = (value: unknown): value is ChaseValues => {
@@ -117,7 +135,8 @@ export const isChase = (value: unknown): value is ChaseValues => {
   const keys = Object.keys(entry);
   const int = (item: unknown, min: number, max: number) => Number.isInteger(item) && (item as number) >= min && (item as number) <= max;
   return (
-    keys.length === 5 + (entry.exhaustion === undefined ? 0 : 1) + (entry.breath === undefined ? 0 : 1) &&
+    keys.length === 5 + (entry.exhaustion === undefined ? 0 : 1) + (entry.breath === undefined ? 0 : 1) + (entry.grab === undefined ? 0 : 1) &&
+    (entry.grab === undefined || int(entry.grab, 1, 40)) &&
     (entry.breath === undefined || (isObject(entry.breath) && Object.keys(entry.breath).length === 2 && int(entry.breath.proficiency, 0, 20) && int(entry.breath.con, -5, 10))) &&
     (entry.exhaustion === undefined || int(entry.exhaustion, 1, 6)) &&
     int(entry.run, -10, 30) &&

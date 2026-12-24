@@ -7,7 +7,8 @@
 import type { PublicEvent } from './events';
 import { find, ownedBy, type Fold } from './fold';
 import { damageOwed, owedSave, recordOf, rerollOpen, resolvable, withdrawable } from './foldAttacks';
-import { mayRun, mayStartPursuit } from './foldTrack';
+import { grabOwed, mayBreak, mayGrab } from './foldGrabs';
+import { mayPlace, mayRun, mayStartPursuit } from './foldTrack';
 import { undoablePcEffect } from './stateTypes';
 import { lastPause, nextTurn } from './turns';
 
@@ -28,7 +29,7 @@ export function applies(fold: Fold, event: PublicEvent, authorId: string | null,
     case 'roll':
       return event.pid === undefined || !!find(fold, event.pid);
     case 'save':
-      return owedSave(fold, event.act, event.pid);
+      return event.ability ? !!grabOwed(state, event.act, event.pid) : owedSave(fold, event.act, event.pid);
     case 'dmg':
       return damageOwed(fold, event.attack, event.target, event.damage);
     case 'reroll':
@@ -46,6 +47,12 @@ export function applies(fold: Fold, event: PublicEvent, authorId: string | null,
       return mayStartPursuit(fold, event);
     case 'run':
       return mayRun(fold, event);
+    case 'place':
+      return mayPlace(fold, event);
+    case 'grab':
+      return mayGrab(fold, event);
+    case 'break':
+      return mayBreak(fold, event);
     default:
       return true;
   }
@@ -65,6 +72,7 @@ function playerMayApply(fold: Fold, event: PublicEvent, authorId: string | null)
     case 'effect':
     case 'save':
     case 'act':
+    case 'grab':
     case 'reroll':
     case 'cond':
     case 'conc':
@@ -81,6 +89,10 @@ function playerMayApply(fold: Fold, event: PublicEvent, authorId: string | null)
     // The own character on its own turn
     case 'run':
       return event.runs.length === 1 && own(event.runs[0].pid) && state.turn === event.runs[0].pid;
+    case 'break':
+      return own(event.pid) && state.turn === event.pid;
+    case 'letgo':
+      return own(event.by);
     // A player rolls as nobody or as an own character
     case 'roll':
       return event.pid === undefined || own(event.pid);

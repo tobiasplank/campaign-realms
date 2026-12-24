@@ -3,7 +3,8 @@ import { parsePublicEvent, parseEventBody, type DmEvent, type EncounterEvent, ty
 import { closePursuitRound, deriveState, pursuitExhaustion, pursuitSide, pursuitSpeedBonus } from '../state';
 import { bookNpcBuild, bookNpcStatBlock } from '../npcSync';
 import { exhaustedSpeed, isChase, leadChange, monsterChase, strainDc, type ChaseValues } from '../pursuit';
-import { rollTrinket, trinketOf, TRINKETS } from '../trinkets';
+import { rollTrinket } from '../trinketRoll';
+import { trinketOf, TRINKETS } from '../trinkets';
 import { parseEncounterSettings } from '../settings';
 import { bookEncounterChanges } from '../pcSync';
 import { emptyPlayState } from '../../play/state';

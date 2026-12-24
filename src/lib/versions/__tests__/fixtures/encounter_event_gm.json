@@ -71,5 +71,8 @@
   {"name": "members of a hidden faction", "value": {"v": 1, "event": {"t": "belong", "faction": "f1", "pids": ["a1", "b1"]}}},
   {"name": "changed relation of a hidden faction", "value": {"v": 1, "event": {"t": "relate", "a": "f1", "b": "players", "relation": "allied"}}},
   {"name": "a second hidden faction", "value": {"v": 1, "event": {"t": "factions", "factions": [{"id": "f2", "name": "Quiet hand", "tone": "plum", "symbol": "moon-star", "side": "neutral"}]}}},
-  {"name": "stats with breath", "value": {"v": 1, "event": {"t": "stats", "entries": [{"pid": "b1", "ac": 13, "hpMax": 20, "initMod": 1, "chase": {"run": 2, "stealth": 1, "perception": 11, "speed": 30, "conSave": 2, "exhaustion": 1, "breath": {"proficiency": 2, "con": 1}}}]}}}
+  {"name": "stats with breath", "value": {"v": 1, "event": {"t": "stats", "entries": [{"pid": "b1", "ac": 13, "hpMax": 20, "initMod": 1, "chase": {"run": 2, "stealth": 1, "perception": 11, "speed": 30, "conSave": 2, "exhaustion": 1, "breath": {"proficiency": 2, "con": 1}}}]}}},
+  {"name": "stats with reach, range and the DC of a grab", "value": {"v": 1, "event": {"t": "stats", "entries": [{"pid": "a1", "ac": 15, "hpMax": 10, "initMod": 2, "attacks": [{"name": "Spear", "toHit": 4, "damage": "1d6+2", "reach": 5, "range": [20, 60]}], "chase": {"run": 2, "stealth": 6, "perception": 9, "speed": 30, "conSave": 1, "breath": {"proficiency": 2, "con": 1}, "grab": 12}}]}}},
+  {"name": "a prepared pursuit", "value": {"v": 1, "event": {"t": "planned", "quarry": "opponents", "distance": 90, "surroundings": "forest"}}},
+  {"name": "a prepared pursuit without place and distance", "value": {"v": 1, "event": {"t": "planned", "quarry": "players"}}}
 ]

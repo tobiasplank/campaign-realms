@@ -24,11 +24,7 @@ import '../../i18n/parts/vocabulary';
 import { trayRollEvent } from '../../lib/encounters/actions';
 import type { EncounterResult } from '../../lib/encounters/events';
 import { factionMarkText, factionNews, revealFaction } from '../../lib/encounters/factionState';
-import { bookedThrough } from '../../lib/encounters/pcSync';
-import type { PursuitQuarry, PursuitSettings } from '../../lib/encounters/pursuit';
-import { pursuitExhaustion } from '../../lib/encounters/pursuitRound';
-import { decidedResult, type Combatant } from '../../lib/encounters/state';
-import { TRACK_SHOWN } from '../../lib/encounters/trackRelease';
+import { decidedResult } from '../../lib/encounters/state';
 import { attacksPerAction } from '../../lib/play/attacks';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
@@ -63,11 +59,11 @@ import '../../styles/play.css';
 import '../../styles/factions.css';
 import '../../styles/fight.css';
 
-// Pursuits are rare: their panel and start form load when they are shown (fix plan S8)
+// Pursuits are rare: their views load when they are shown (fix plan S8). The panel serves fights that began on the older lead track
 const PursuitPanel = later<ComponentProps<typeof Pursuit.PursuitPanel>>(() => import('./EncounterPursuit').then((part) => ({ default: part.PursuitPanel })), { spinner: true });
-const PursuitStart = later<ComponentProps<typeof Pursuit.PursuitStart>>(() => import('./EncounterPursuit').then((part) => ({ default: part.PursuitStart })), { spinner: true });
-// The set-up on the distance track, until phase 4 only in development (trackRelease.ts)
+const PursuitView = later(() => import('./PursuitView'), { spinner: true });
 const PursuitSetup = later(() => import('./PursuitSetup'));
+const GrabSaves = later(() => import('./GrabSaves'));
 const InitiativeDialog = later(() => import('./InitiativeDialog'));
 // So are fights with factions
 const FactionLegend = later(() => import('./FactionLegend'));
@@ -77,7 +73,7 @@ export default function EncounterRun(props: EncounterRunProps) {
   const { dictionary, lang, userId, isDm, pcAttacks, pcSpeed, pcSheets, hiddenRolls, pcSpells, pcFeatures, pcChase, ownPlay, blockedPlay, portraits, loaded, addPanel, onLoot } = props;
   const base = useFightState(props);
   const fight = { ...base, ...fightActions(base) };
-  const { t, full, state, next, busy, mine, current, send, lobby, chasing, ownInFight, nameOf, myTurn, unveil, advance, rollMissing, rollOwnMissing, sendWish, setLobby, sheetMod, mods, setMods, resolve, end, pause, rollDamage } = fight;
+  const { t, full, state, next, busy, mine, current, send, lobby, chasing, tracking, ownInFight, nameOf, myTurn, unveil, advance, rollMissing, rollOwnMissing, sendWish, setLobby, sheetMod, mods, setMods, resolve, end, pause, rollDamage } = fight;
   const initiative = useInitiativeCall(fight);
   const { preset, prompts, offersOf, choose, dismiss } = useFightPrompts(fight);
   useFightAutomation(fight);
@@ -91,8 +87,8 @@ export default function EncounterRun(props: EncounterRunProps) {
   const [corrections, setCorrections] = useState(false);
   /** The decided result the DM chose to fight on past */
   const [dismissed, setDismissed] = useState<EncounterResult | null>(null);
-  /** DM roles: the pursuit start form, with who flees */
-  const [pursuing, setPursuing] = useState<PursuitQuarry | null>(null);
+  /** DM roles: the set-up of a pursuit is open */
+  const [pursuing, setPursuing] = useState(false);
   /** Combatant whose full controls are open in the drawer (S1) */
   const [detail, setDetail] = useState<string | null>(null);
   /** DM roles: combatants chosen for damage or healing at once (S1 quick input) */
@@ -102,20 +98,6 @@ export default function EncounterRun(props: EncounterRunProps) {
   /** DM roles: the pause dialog is open */
   const [pausing, setPausing] = useState(false);
 
-  /**
-   * Exhaustion a combatant rolls with in a pursuit: own characters from the
-   * play state plus failed strain saves not booked yet; monsters and NPCs
-   * from their level before plus the pursuit's
-   */
-  const exhaustionOf = (item: Combatant): number => {
-    const play = item.characterId ? ownPlay.get(item.characterId) : undefined;
-    if (item.kind !== 'pc' || !play) return item.kind === 'pc' ? (state.pursuit?.exhaustion[item.pid] ?? 0) : pursuitExhaustion(state, item);
-    const booked = Math.max(bookedThrough(play.state, loaded.encounter.id), item.reported);
-    const pending = state.pcEffects.filter((effect) => effect.pid === item.pid && effect.change === 'exhaustion' && effect.rev > booked).length;
-    return (play.state.exhaustion ?? 0) + pending;
-  };
-  const startPursuit = (settings: PursuitSettings) =>
-    void send('chase', [{ scope: 'all', event: { t: 'chase', quarry: settings.quarry, lead: settings.lead, strainFrom: settings.strainFrom } }]).then((stored) => stored && setPursuing(null));
   const decided = isDm ? decidedResult(state) : null;
   const showDecided = decided !== null && decided !== dismissed && !state.pursuit;
   /** Corrections show when DM roles open them (in the lobby too: ties, values, the order list) */
@@ -140,30 +122,19 @@ export default function EncounterRun(props: EncounterRunProps) {
           const text = factionMarkText(state, mark, dictionary.cockpitChat.encounter.factions);
           return text ? [{ mark, text }] : [];
         });
-  const row = { fight, correcting, edit: { editing, setEditing, manual, setManual } };
+  const row = { fight, correcting: correcting || (isDm && tracking), edit: { editing, setEditing, manual, setManual } };
   const detailItem = detail ? combatantOf(state, detail) : undefined;
 
-  /** The simple pursuit's form; in the lobby it takes the place of the buttons that opened it */
-  const simplePursuit = isDm && !TRACK_SHOWN && pursuing && !chasing ? <PursuitStart key={pursuing} dictionary={dictionary} initial={pursuing} busy={busy === 'chase'} onStart={startPursuit} onCancel={() => setPursuing(null)} /> : null;
-
-  const card = (
-    <section className="space-y-4 rounded-xl border border-line-accent realm-surface p-3 sm:p-5" aria-labelledby="running-encounter">
-      <FightHeader
-        fight={fight}
-        upNextText={upNextText}
-        turnBar={turnBar}
-        decided={decided}
-        corrections={corrections}
-        onCorrections={() => setCorrections((open) => !open)}
-        pursuing={pursuing !== null}
-        onPursuing={() => setPursuing((open) => (open ? null : 'players'))}
-        onAdd={() => setAdding((open) => !open)}
-        onPause={() => setPausing(true)}
-        onFactions={full.factions.length > 0 && !chasing ? () => setRelating(true) : null}
-      />
-
+  /** Windows over the fight, on the track of a pursuit as well */
+  const dialogs = (
+    <>
       {isDm && relating && <FactionsDialog dictionary={dictionary} state={full} busy={busy !== null} onSend={(events) => send('factions', events)} onClose={() => setRelating(false)} />}
       {isDm && <PauseDialog open={pausing} state={state} dictionary={dictionary} busy={busy === 'pause'} onClose={() => setPausing(false)} onPause={() => void pause(() => setPausing(false))} />}
+      {initiative.call && <InitiativeDialog dictionary={dictionary} call={initiative.call} state={state} portraits={portraits} lang={lang} sheetMod={sheetMod} mods={mods} onMod={(pid, value) => setMods((all) => ({ ...all, [pid]: value }))} busy={busy !== null} onRoll={rollOwnMissing} onClose={initiative.close} />}
+    </>
+  );
+  const afterPause = (
+    <>
       {isDm && (
         <SincePause
           encounterId={loaded.encounter.id}
@@ -184,29 +155,105 @@ export default function EncounterRun(props: EncounterRunProps) {
           onCondition={(pid, condition, on) => void send(`cond:${pid}`, [{ scope: 'all', event: { t: 'cond', pid, condition, on } }])}
         />
       )}
+    </>
+  );
+  const reactions = prompts.map((prompt) => (
+    <ReactionPrompt
+      key={prompt.trigger.key}
+      dictionary={dictionary}
+      trigger={prompt.trigger}
+      targetName={nameOf(prompt.trigger.target)}
+      actorName={nameOf(prompt.trigger.actor)}
+      {...offersOf(prompt)}
+      secondsLeft={prompt.left}
+      onChoose={(chosen) => choose(prompt, chosen)}
+      onDismiss={() => dismiss(prompt.trigger.key)}
+    />
+  ));
+  const rerolls = !isDm && !state.ended && ownInFight.length > 0 && (
+        <RerollOffers
+          dictionary={dictionary}
+          lang={lang}
+          records={state.attacks}
+          combatants={state.combatants}
+          mine={mine}
+          pcSheets={pcSheets}
+          ownPlay={ownPlay}
+          busy={busy !== null}
+          onSend={(event) => send('reroll', [{ scope: 'all', event }])}
+        />
+  );
+  const grabSaves = !state.ended && state.grabs.length > 0 && <GrabSaves fight={fight} />;
+  /** `distance`: in a pursuit, how far a target is */
+  const attackPanel = (distance?: ComponentProps<typeof AttackPanel>['distance']) => (
+        <AttackPanel
+          key={preset?.key ?? (myTurn || isDm ? 'panel' : 'reaction')}
+          preset={preset}
+          reactionMode={!isDm && !myTurn}
+          dictionary={dictionary}
+          state={state}
+          isDm={isDm}
+          canAttackWith={(item) => isDm || mine(item)}
+          pcAttacks={pcAttacks}
+          pcAttackCount={attackCounts}
+          pcSpells={pcSpells}
+          pcFeatures={pcFeatures}
+          pcSpeed={pcSpeed}
+          pcChase={pcChase}
+          exhaustionNow={fight.exhaustionNow}
+          distance={distance}
+          ownPlay={ownPlay}
+          blockedPlay={blockedPlay}
+          portraits={portraits}
+          busy={busy !== null}
+          onSend={(events) => send('attack', events)}
+          sheetParts={
+            current?.characterId && mine(current) && pcSheets.has(current.characterId) ? (
+              <TurnSheetParts dictionary={dictionary} lang={lang} name={current.name} derived={pcSheets.get(current.characterId)!} play={ownPlay.get(current.characterId)} />
+            ) : undefined
+          }
+        />
+  );
 
-      {showDecided && <FightDecided fight={fight} decided={decided} onPursue={() => setPursuing('players')} onFightOn={() => setDismissed(decided)} />}
+  const card = (
+    <section className="space-y-4 rounded-xl border border-line-accent realm-surface p-3 sm:p-5" aria-labelledby="running-encounter">
+      <FightHeader
+        fight={fight}
+        upNextText={upNextText}
+        turnBar={turnBar}
+        decided={decided}
+        corrections={corrections}
+        onCorrections={() => setCorrections((open) => !open)}
+        pursuing={pursuing}
+        onPursuing={() => setPursuing((open) => !open)}
+        onAdd={() => setAdding((open) => !open)}
+        onPause={() => setPausing(true)}
+        onFactions={full.factions.length > 0 && !chasing ? () => setRelating(true) : null}
+      />
 
-      {isDm && TRACK_SHOWN && pursuing && !chasing && (
+      {dialogs}
+      {afterPause}
+
+      {showDecided && <FightDecided fight={fight} decided={decided} onPursue={() => setPursuing(true)} onFightOn={() => setDismissed(decided)} />}
+
+      {isDm && pursuing && !chasing && !tracking && (
         <PursuitSetup
           dictionary={dictionary}
           lang={lang}
           campaignId={props.campaignId}
           keys={props.keys}
           state={full}
+          planned={lobby ? state.planned : null}
           rules={props.pursuitRules}
           pcChase={pcChase}
           portraits={portraits}
           busy={busy === 'pursuit'}
           onStart={(event) =>
-            void send('pursuit', [{ scope: 'all', event }, ...(lobby ? [{ scope: 'all', event: { t: 'lobbymode', mode: 'pursuit' } } as const] : [])]).then((stored) => stored && setPursuing(null))
+            void send('pursuit', [{ scope: 'all', event }, ...(lobby ? [{ scope: 'all', event: { t: 'lobbymode', mode: 'pursuit' } } as const] : [])]).then((stored) => stored && setPursuing(false))
           }
-          onClose={() => setPursuing(null)}
+          onClose={() => setPursuing(false)}
         />
       )}
-      {initiative.call && <InitiativeDialog dictionary={dictionary} call={initiative.call} state={state} portraits={portraits} lang={lang} sheetMod={sheetMod} mods={mods} onMod={(pid, value) => setMods((all) => ({ ...all, [pid]: value }))} busy={busy !== null} onRoll={rollOwnMissing} onClose={initiative.close} />}
-
-      {!lobby && simplePursuit}
 
       {chasing && (
         <PursuitPanel
@@ -215,7 +262,7 @@ export default function EncounterRun(props: EncounterRunProps) {
           isDm={isDm}
           mine={mine}
           pcChase={pcChase}
-          exhaustionOf={exhaustionOf}
+          exhaustionOf={fight.exhaustionNow}
           busy={busy}
           onSend={send}
           canDistribute={!!onLoot}
@@ -237,8 +284,7 @@ export default function EncounterRun(props: EncounterRunProps) {
           onWish={sendWish}
           onFight={() => setLobby('fight')}
           onReopen={() => setLobby('open')}
-          onPursue={() => setPursuing('players')}
-          pursuitForm={simplePursuit}
+          onPursue={() => setPursuing(true)}
           lang={lang}
         />
       )}
@@ -264,21 +310,7 @@ export default function EncounterRun(props: EncounterRunProps) {
       )}
 
       {/* Reaction prompts sit right under the track, where a player looks first (G8) */}
-      {!lobby &&
-        !chasing &&
-        prompts.map((prompt) => (
-          <ReactionPrompt
-            key={prompt.trigger.key}
-            dictionary={dictionary}
-            trigger={prompt.trigger}
-            targetName={nameOf(prompt.trigger.target)}
-            actorName={nameOf(prompt.trigger.actor)}
-            {...offersOf(prompt)}
-            secondsLeft={prompt.left}
-            onChoose={(chosen) => choose(prompt, chosen)}
-            onDismiss={() => dismiss(prompt.trigger.key)}
-          />
-        ))}
+      {!lobby && !chasing && reactions}
 
       {!isDm && !myTurn && !lobby && !chasing && !state.ended && ownInFight.length > 0 && <OwnCards fight={fight} />}
 
@@ -303,48 +335,12 @@ export default function EncounterRun(props: EncounterRunProps) {
         </section>
       )}
 
+      {!lobby && grabSaves}
       {!state.ended && !lobby && <OwedSaves fight={fight} />}
 
-      {!isDm && !state.ended && !lobby && !chasing && ownInFight.length > 0 && (
-        <RerollOffers
-          dictionary={dictionary}
-          lang={lang}
-          records={state.attacks}
-          combatants={state.combatants}
-          mine={mine}
-          pcSheets={pcSheets}
-          ownPlay={ownPlay}
-          busy={busy !== null}
-          onSend={(event) => send('reroll', [{ scope: 'all', event }])}
-        />
-      )}
+      {!lobby && !chasing && rerolls}
 
-      {!state.ended && !lobby && !chasing && state.combatants.length > 1 && (isDm || myTurn || ownInFight.length > 0) && (
-        <AttackPanel
-          key={preset?.key ?? (myTurn || isDm ? 'panel' : 'reaction')}
-          preset={preset}
-          reactionMode={!isDm && !myTurn}
-          dictionary={dictionary}
-          state={state}
-          isDm={isDm}
-          canAttackWith={(item) => isDm || mine(item)}
-          pcAttacks={pcAttacks}
-          pcAttackCount={attackCounts}
-          pcSpells={pcSpells}
-          pcFeatures={pcFeatures}
-          pcSpeed={pcSpeed}
-          ownPlay={ownPlay}
-          blockedPlay={blockedPlay}
-          portraits={portraits}
-          busy={busy !== null}
-          onSend={(events) => send('attack', events)}
-          sheetParts={
-            current?.characterId && mine(current) && pcSheets.has(current.characterId) ? (
-              <TurnSheetParts dictionary={dictionary} lang={lang} name={current.name} derived={pcSheets.get(current.characterId)!} play={ownPlay.get(current.characterId)} />
-            ) : undefined
-          }
-        />
-      )}
+      {!state.ended && !lobby && !chasing && state.combatants.length > 1 && (isDm || myTurn || ownInFight.length > 0) && attackPanel()}
       </div>
 
       {chasing && logCount(state) > 0 && (
@@ -404,6 +400,39 @@ export default function EncounterRun(props: EncounterRunProps) {
     />
   );
 
+  const drawer = (
+    <DetailDrawer open={!!detailItem} title={detailItem?.name ?? ''} subtitle={detailItem ? (detailItem.faction?.name ?? sides[detailItem.side]) : undefined} onClose={() => setDetail(null)} closeLabel={dictionary.ui.close}>
+      {detailItem && <div className="flex flex-wrap items-center gap-3"><CombatantRow {...row} item={detailItem} /></div>}
+    </DetailDrawer>
+  );
+
+  if (tracking)
+    return (
+      <>
+        {tray}
+        <PursuitView
+          fight={fight}
+          panel={attackPanel}
+          asked={preset?.key ?? null}
+          log={logCount(state) > 0 ? fightLog : <p className="text-xs text-fg-muted">{dictionary.encounters.stage.noActions}</p>}
+          prompts={
+            <>
+              {dialogs}
+              {afterPause}
+              {reactions}
+              {grabSaves}
+              <OwedSaves fight={fight} />
+              {rerolls}
+            </>
+          }
+          adding={isDm && adding && addPanel}
+          onAdd={() => setAdding((open) => !open)}
+          onPause={() => setPausing(true)}
+          onSelect={setDetail}
+        />
+        {drawer}
+      </>
+    );
   if (!stage)
     return (
       <>
@@ -431,9 +460,7 @@ export default function EncounterRun(props: EncounterRunProps) {
       >
         {card}
       </EncounterStage>
-      <DetailDrawer open={!!detailItem} title={detailItem?.name ?? ''} subtitle={detailItem ? (detailItem.faction?.name ?? sides[detailItem.side]) : undefined} onClose={() => setDetail(null)} closeLabel={dictionary.ui.close}>
-        {detailItem && <div className="flex flex-wrap items-center gap-3"><CombatantRow {...row} item={detailItem} /></div>}
-      </DetailDrawer>
+      {drawer}
     </>
   );
 }

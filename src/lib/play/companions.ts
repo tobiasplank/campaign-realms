@@ -118,11 +118,18 @@ export interface CreatureAttack {
   toHit: number;
   /** Only a ranged attack roll ("Melee or Ranged" counts as melee) */
   ranged?: true;
+  /** Feet */
+  reach?: number;
+  /** Normal and long range in feet (the same without a long one) */
+  range?: [number, number];
   /** Damage dice of every damage part, joined (`1d8+3+2d6`) */
   damage: string | null;
 }
 
 const MINUS = /−/g;
+
+/** Metres of a German text in feet, as the German SRD converts them (1.5 m are 5 feet) */
+export const germanFeet = (metres: string): number => Math.round(Number(metres.replace(',', '.')) / 0.3);
 
 /**
  * The attack roll and damage of a stat block action, read from its rules
@@ -154,8 +161,23 @@ export function creatureAttack(text: string): CreatureAttack | null {
     }
   }
   const head = plain.slice(0, attack.index + attack[0].length);
-  const ranged = /(?:Ranged (?:Attack Roll|Weapon Attack|Spell Attack)|Fernkampfangriffswurf)/i.test(head) && !/(?:Melee or Ranged|Nah- oder Fernkampf)/i.test(head);
-  return { toHit, damage: parts.length > 0 ? parts.join('+') : null, ...(ranged ? { ranged: true as const } : {}) };
+  const ranged = /(?:Ranged (?:Attack Roll|Weapon Attack|Spell Attack)|Fernkampfangriffswurf)/i.test(head) && !/(?:Melee or Ranged|Nah-? oder Fernkampf)/i.test(head);
+  // The numbers stand between the attack bonus and the hit
+  const distances = plain.slice(attack.index, hit >= 0 ? hit : undefined);
+  const german = [...distances.matchAll(/\bReichweite (\d{1,4}(?:,\d)?)(?:\/(\d{1,4}(?:,\d)?))? m\b/gi)].map((match) => [germanFeet(match[1]), germanFeet(match[2] ?? match[1])] as const);
+  // German has one word for both: the last one is the range unless the attack is melee only
+  const far = german.length > 1 || ranged ? german.at(-1) : undefined;
+  const near = ranged ? undefined : german[0];
+  const reach = /\breach (\d{1,3}) (?:ft|feet)\b/i.exec(distances)?.[1] ?? near?.[0];
+  const range = /\brange (\d{1,4})(?:\/(\d{1,4}))? (?:ft|feet)\b/i.exec(distances);
+  const span = range ? [Number(range[1]), Number(range[2] ?? range[1])] : far;
+  return {
+    toHit,
+    damage: parts.length > 0 ? parts.join('+') : null,
+    ...(ranged ? { ranged: true as const } : {}),
+    ...(reach !== undefined ? { reach: Number(reach) } : {}),
+    ...(span ? { range: [span[0], span[1]] as [number, number] } : {}),
+  };
 }
 
 /** Maximum hit points of a stat block */

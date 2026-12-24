@@ -14,7 +14,7 @@ import type { AttackRecord } from './state';
 import { wearPoints } from '../rules/srd521/durability';
 import { generateLoot, type DefeatedOpponent, type PoolItem } from './lootGenerator';
 import { campOf, type LootLine, type PreparedParticipant } from './prepared';
-import { rollTrinket } from './trinkets';
+import { rollTrinket } from './trinketRoll';
 
 /** Stat block facts of an opponent */
 export interface OpponentFacts extends DefeatedOpponent {

@@ -5,6 +5,7 @@
  */
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../ui/format';
+import { formatMeasure } from '../ui/units';
 import { rolledTotal, type EncounterEvent, type PublicEvent } from './events';
 import { factionMarkText } from './factionState';
 import { stateOf } from './openedFights';
@@ -14,7 +15,7 @@ import { unknownNames } from './conceal';
 import type { CreatureType } from '../srd/schema';
 
 /** The symbol of a line: an action's log symbol or a step of the fight */
-export type LineSymbol = LogSymbol | 'start' | 'end' | 'join' | 'leave' | 'initiative' | 'turn' | 'damage' | 'concentration' | 'death' | 'chase' | 'info' | 'resume';
+export type LineSymbol = LogSymbol | 'start' | 'end' | 'join' | 'leave' | 'initiative' | 'turn' | 'damage' | 'concentration' | 'death' | 'info' | 'resume';
 
 /** How a line's number reads: damage, healing, a critical hit, a miss, a success or a failure */
 export type LineTone = 'damage' | 'heal' | 'critical' | 'miss' | 'success' | 'failure' | 'neutral';
@@ -164,7 +165,17 @@ export function describeEncounter(
       case 'chase':
       case 'chaseround':
       case 'chaseoff':
+      case 'pursuit':
+      case 'place':
         return action('chase');
+      case 'run':
+        return action('chase', event.runs[0].pid);
+      case 'grab':
+        return action('grab', event.pid, event.target);
+      case 'break':
+        return action('grab', event.pid, event.by, { value: String(saveTotal(event)), tone: 'neutral' });
+      case 'letgo':
+        return action('grab', event.by, event.target);
       case 'factions':
       case 'relate':
         return action('faction');
@@ -275,6 +286,20 @@ export function describeEncounter(
         return event.hidden ? t.chaseHidden : formatMessage(t.chaseRound, { round: event.round, lead: event.lead });
       case 'chaseoff':
         return t.chaseOff;
+      case 'pursuit':
+        return formatMessage(t.pursuit, { pursuers: event.pursuers.map(name).join(', '), quarry: event.quarry.map(name).join(', ') });
+      case 'run':
+        return derived.chaseMarks
+          .flatMap((mark) => (mark.seq === seq && mark.kind === 'run' ? [formatMessage(mark.run.sprint ? t.sprints : t.runs, { name: name(mark.run.pid), distance: formatMeasure(mark.run.feet, 'foot') })] : []))
+          .join(' ');
+      case 'place':
+        return formatMessage(t.placed, { names: event.places.map((place) => name(place.pid)).join(', ') });
+      case 'grab':
+        return formatMessage(event.way === 'hold' ? t.grabs : t.shoves, { name: name(event.pid), target: name(event.target) });
+      case 'break':
+        return formatMessage(derived.breaks.some((record) => record.seq === seq && record.success) ? t.tears : t.tearFails, { name: name(event.pid), by: name(event.by) });
+      case 'letgo':
+        return formatMessage(t.letsGo, { name: name(event.by), target: name(event.target) });
       case 'factions':
       case 'relate':
         return derived.factionMarks.flatMap((mark) => (mark.seq === seq ? (factionMarkText(derived, mark, t.factions) ?? []) : [])).join(' ') || null;

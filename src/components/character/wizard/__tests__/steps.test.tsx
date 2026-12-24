@@ -12,7 +12,7 @@ import type { CharacterBuild } from '../../../../lib/rules/srd521/types';
 import { makeBuild, ref, srd } from '../../../../lib/rules/srd521/__tests__/fixtures';
 import RulesText from '../../../base/RulesText';
 import { StepClass, StepClassOptions, StepSpecies, StepSpells, StepSubclass } from '../StepContent';
-import { PortraitImage } from '../StepDetails';
+import PortraitImage from '../../PortraitImage';
 import PortraitGallery from '../PortraitGallery';
 import { artFor } from '../../../../lib/art';
 import { SpellDetails } from '../SpellPicker';

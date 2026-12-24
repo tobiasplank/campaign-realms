@@ -112,7 +112,7 @@ export function spend(fold: Fold, pid: string, cost: ExtraCost | undefined): Act
 }
 
 /** Conditions that end concentration (they include Incapacitated) */
-const INCAPACITATING = new Set<ToggleCondition>(['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious']);
+export const INCAPACITATING: ReadonlySet<ToggleCondition> = new Set<ToggleCondition>(['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious']);
 
 export function setCondition(fold: Fold, item: Combatant, condition: ToggleCondition, on: boolean, seq: number) {
   const { state } = fold;

@@ -10,7 +10,9 @@
  */
 import { useMemo, useState } from 'react';
 import Icon from '../base/Icon';
+import { later } from '../base/Later';
 import OrnamentRule from '../base/OrnamentRule';
+import type { Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/campaign';
 import '../../i18n/parts/characters';
@@ -28,6 +30,8 @@ import { resultText } from './resultText';
 import '../../styles/play.css';
 import '../../styles/campaign.css';
 
+const ChaseLogLine = later(() => import('./ChaseLogLine'));
+
 /** Actions the log shows at most */
 const LOG_SIZE = 20;
 
@@ -35,7 +39,7 @@ const NO_PORTRAITS: ReadonlyMap<string, CharacterPicture> = new Map();
 
 interface FightLogProps {
   dictionary: TranslationDictionary;
-  lang: string;
+  lang: Locale;
   state: EncounterState;
   isDm: boolean;
   busy: boolean;
@@ -47,7 +51,7 @@ interface FightLogProps {
 }
 
 /** Number of actions in the log, for its heading */
-export const logCount = (state: Pick<EncounterState, 'attacks' | 'acts' | 'rolls' | 'selfEffects' | 'factionMarks'>) => logActions(state).filter((action) => action.kind !== 'pause').length;
+export const logCount = (state: Pick<EncounterState, 'attacks' | 'acts' | 'rolls' | 'selfEffects' | 'factionMarks' | 'chaseMarks' | 'grabs' | 'breaks'>) => logActions(state).filter((action) => action.kind !== 'pause').length;
 
 const pauseTime = (lang: string) => new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -117,6 +121,16 @@ export default function FightLog({ dictionary, lang, state, isDm, busy, onResolv
                     )
                   );
                 }
+                if (action.chase || action.grab || action.tear)
+                  return (
+                    <li key={`${action.kind}:${action.seq}:${action.pid}`} className="flex items-start gap-2 rounded-lg border border-line-subtle bg-surface px-3 py-2 text-xs">
+                      {action.pid ? avatar(action.pid) : <Icon name={LOG_ICONS[action.symbol]} className="mt-0.5 shrink-0 text-gold" />}
+                      <span className="min-w-0 flex-1">
+                        {action.pid && <span className="block font-semibold text-fg">{actorName(action)}</span>}
+                        <ChaseLogLine action={action} dictionary={dictionary} lang={lang} nameOf={name} />
+                      </span>
+                    </li>
+                  );
                 const targets = targetsOf(action);
                 return (
                   <li key={`${action.kind}:${action.seq}`} className="space-y-1 rounded-lg border border-line-subtle bg-surface px-3 py-2 text-xs">

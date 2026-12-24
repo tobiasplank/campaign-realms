@@ -444,5 +444,14 @@
     }
   },
   {"name": "lobbymode", "value": {"v": 1, "event": {"t": "lobbymode", "mode": "pursuit"}}},
-  {"name": "pursuit through surroundings", "value": {"v": 1, "event": {"t": "pursuit", "id": "h2", "quarry": ["a1"], "pursuers": ["b1"], "runners": [{"pid": "a1", "at": 0, "speed": 30, "breath": 3}, {"pid": "b1", "at": -50, "speed": 30, "breath": 2}], "rules": {"pushDc": 15, "pushFeet": 10, "strainDc": 10, "breathless": 10, "sprintGrab": true, "escapeRound": 2, "escapeFeet": 30}, "surroundings": "town"}}}
+  {"name": "pursuit through surroundings", "value": {"v": 1, "event": {"t": "pursuit", "id": "h2", "quarry": ["a1"], "pursuers": ["b1"], "runners": [{"pid": "a1", "at": 0, "speed": 30, "breath": 3}, {"pid": "b1", "at": -50, "speed": 30, "breath": 2}], "rules": {"pushDc": 15, "pushFeet": 10, "strainDc": 10, "breathless": 10, "sprintGrab": true, "escapeRound": 2, "escapeFeet": 30}, "surroundings": "town"}}},
+  {"name": "grab", "value": {"v": 1, "event": {"t": "grab", "pid": "b1", "target": "a1", "dc": 12, "way": "hold"}}},
+  {"name": "grab as part of a sprint", "value": {"v": 1, "event": {"t": "grab", "pid": "b1", "target": "a1", "dc": 12, "way": "hold", "run": true}}},
+  {"name": "shove as a Reaction", "value": {"v": 1, "event": {"t": "grab", "pid": "b1", "target": "a1", "dc": 12, "way": "prone", "cost": "reaction"}}},
+  {"name": "save against a grab", "value": {"v": 1, "event": {"t": "save", "act": 40, "pid": "a1", "mode": "advantage", "dice": [9, 14], "mod": 2, "ability": "dex"}}},
+  {"name": "break", "value": {"v": 1, "event": {"t": "break", "pid": "a1", "by": "b1", "mode": "normal", "dice": [15], "mod": 4}}},
+  {"name": "letgo", "value": {"v": 1, "event": {"t": "letgo", "by": "b1", "target": "a1"}}},
+  {"name": "place", "value": {"v": 1, "event": {"t": "place", "places": [{"pid": "a1", "at": -30}, {"pid": "b1", "fate": "escaped"}, {"pid": "b2", "role": "quarry"}]}}},
+  {"name": "chaseoff with what became of the quarry", "value": {"v": 1, "event": {"t": "chaseoff", "fates": [{"pid": "a1", "fate": "escaped"}, {"pid": "a2", "fate": "open"}]}}},
+  {"name": "away", "value": {"v": 1, "event": {"t": "away", "pid": "a1", "on": false}}}
 ]

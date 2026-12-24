@@ -23,6 +23,7 @@ import type { DmEvent, EncounterEvent, EncounterResult, PublicEvent } from './ev
 import { resume, spend, startFold, type Fold } from './fold';
 import { applyAction } from './foldAttacks';
 import { applyDm } from './foldDm';
+import { settleHolds } from './foldGrabs';
 import { applies } from './foldPermissions';
 import type { Authority, Combatant, EncounterState } from './stateTypes';
 
@@ -53,6 +54,7 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
     state.accepted.push(entry.seq);
     markAction(fold, event, entry.seq, isDm);
     applyAction(fold, event, entry.seq, entry.authorId, isDm);
+    settleHolds(fold, entry.seq);
   }
   while (!state.ended && fold.passed < pauses.length && pauses[fold.passed].resumedAt !== null) resume(fold, pauses[fold.passed]);
   return state;
@@ -60,12 +62,16 @@ export function deriveState(events: readonly EncounterEvent[], authority: Author
 
 /** Notes an action for the action economy and for taking it back (S1, G5) */
 function markAction(fold: Fold, event: PublicEvent, seq: number, isDm: boolean): void {
-  if (event.t !== 'attack' && event.t !== 'saveact' && event.t !== 'effect' && event.t !== 'act') return;
+  // Tearing loose costs the action and stays done
+  if (event.t === 'break') spend(fold, event.pid, undefined);
+  if (event.t !== 'attack' && event.t !== 'saveact' && event.t !== 'effect' && event.t !== 'act' && event.t !== 'grab') return;
+  // A grab as part of a Dash is paid with it
+  if (event.t === 'grab' && event.run) return;
   const { actionMarks } = fold.state;
   const used = spend(fold, event.pid, event.cost);
   const last = actionMarks.findLast((mark) => mark.pid === event.pid);
   if (event.t === 'attack' && event.more && last && !last.withdrawn) last.events.push(seq);
-  else if (used) actionMarks.push({ seq, events: [seq], pid: event.pid, byDm: isDm, cost: used, ...(event.paid ? { paid: event.paid } : {}) });
+  else if (used) actionMarks.push({ seq, events: [seq], pid: event.pid, byDm: isDm, cost: used, ...('paid' in event && event.paid ? { paid: event.paid } : {}) });
 }
 
 /**
@@ -77,7 +83,7 @@ function markAction(fold: Fold, event: PublicEvent, seq: number, isDm: boolean):
 export function decidedResult(state: EncounterState): EncounterResult | null {
   if (state.ended || state.turn === null) return null;
   // Hidden factions count too: only DM roles are asked
-  const foes = state.combatants.filter((item) => item.camp === 'foe');
+  const foes = state.combatants.filter((item) => item.camp === 'foe' && !item.away);
   const players = state.combatants.filter((item) => item.kind === 'pc' && item.side === 'players');
   const allies = state.combatants.filter((item) => item.camp === 'friend' && item.side !== 'players');
   if (players.length > 0 && players.filter((item) => item.gaveUp).length * 2 > players.length) return 'defeat';

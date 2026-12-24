@@ -48,6 +48,12 @@ export function summarize(state: EncounterState): EncounterSummary {
   const shares = state.xp === null ? null : shareAmount(state.xp, pcs.map((item) => item.pid), 'equal').shares;
   const opponents = state.combatants.filter((item) => item.side === 'enemies' && item.kind !== 'pc');
   const escaped = state.pursuit?.quarry === 'opponents' && state.pursuit.outcome === 'escaped';
+  // Who a pursuit on the distance track let get away: the last fate counts
+  const away = new Set<string>();
+  for (const mark of state.chaseMarks) {
+    if (mark.kind === 'end') for (const runner of mark.runners) if (runner.side === 'quarry') away[runner.fate === 'escaped' ? 'add' : 'delete'](runner.pid);
+  }
+  const party = state.combatants.filter((item) => item.camp === 'friend');
   const standing = opponents.filter((item) => item.health !== 'defeated');
   return {
     title: state.title,
@@ -56,9 +62,9 @@ export function summarize(state: EncounterState): EncounterSummary {
     xp: state.xp,
     characters: pcs.map((combatant) => ({ combatant, outcome: outcomeOf(combatant), xp: shares ? (shares[combatant.pid] ?? 0) : null })),
     defeated: opponents.filter((item) => item.health === 'defeated'),
-    fled: escaped ? standing : [],
-    remaining: escaped ? [] : standing,
-    partyEscaped: state.pursuit?.quarry === 'players' && state.pursuit.outcome === 'escaped',
+    fled: escaped ? standing : standing.filter((item) => away.has(item.pid)),
+    remaining: escaped ? [] : standing.filter((item) => !away.has(item.pid)),
+    partyEscaped: (state.pursuit?.quarry === 'players' && state.pursuit.outcome === 'escaped') || (party.length > 0 && party.every((item) => item.health === 'defeated' || away.has(item.pid)) && party.some((item) => away.has(item.pid))),
   };
 }
 

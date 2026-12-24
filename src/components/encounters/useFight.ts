@@ -22,6 +22,8 @@ import type { ChaseValues } from '../../lib/encounters/pursuit';
 import type { PursuitRules } from '../../lib/encounters/pursuitRules';
 import { nextTurn, type Combatant, type EncounterState } from '../../lib/encounters/state';
 import type { Ability } from '../../lib/srd/schema';
+import { bookedThrough } from '../../lib/encounters/pcSync';
+import { pursuitExhaustion } from '../../lib/encounters/pursuitRound';
 import { showToast } from '../../lib/ui/toast';
 import type { OwnPlay, PlayBlock } from './CharacterLink';
 import type { CharacterPicture } from './useCharacterPortraits';
@@ -96,7 +98,7 @@ function storedMod(characterId: string): number {
 export const combatantOf = (state: EncounterState, pid: string): Combatant | undefined => state.combatants.find((item) => item.pid === pid);
 
 export function useFightState(props: EncounterRunProps) {
-  const { dictionary, campaignId, userId, isDm, keys, initiativeMods, loaded, onChanged } = props;
+  const { dictionary, campaignId, userId, isDm, keys, initiativeMods, ownPlay, loaded, onChanged } = props;
   const t = dictionary.encounters.run;
   const full = useMemo(() => stateOf(loaded), [loaded]);
   /** Players see hidden opponents only as unknown, or with their creature type (G7, phase 8) */
@@ -144,7 +146,25 @@ export function useFightState(props: EncounterRunProps) {
   /** Players: one of their characters is on turn (G2) */
   const myTurn = !isDm && !!current && mine(current) && !chasing && !lobby;
 
-  return { ...props, t, full, state, next, busy, setBusy, mods, setMods, mine, current, missing, sheetMod, send, lobby, chasing, ownInFight, nameOf, myTurn };
+  /** On the distance track (plan 20261221/05, phase 4); before the first turn it is only set up */
+  const tracking = !state.ended && !!state.track && state.turn !== null;
+
+  /**
+   * Exhaustion a combatant rolls with: on the track the level it brought plus
+   * the pursuit's, own characters from the play state plus failed saves not
+   * booked yet, monsters and NPCs from their level before plus the pursuit's
+   */
+  const exhaustionNow = (item: Combatant): number => {
+    const runner = state.track?.runners.find((entry) => entry.pid === item.pid);
+    if (runner) return runner.before + runner.gained;
+    const play = item.characterId ? ownPlay.get(item.characterId) : undefined;
+    if (item.kind !== 'pc' || !play) return item.kind === 'pc' ? (state.pursuit?.exhaustion[item.pid] ?? 0) : pursuitExhaustion(state, item);
+    const booked = Math.max(bookedThrough(play.state, loaded.encounter.id), item.reported);
+    const pending = state.pcEffects.filter((effect) => effect.pid === item.pid && effect.change === 'exhaustion' && effect.rev > booked).length;
+    return (play.state.exhaustion ?? 0) + pending;
+  };
+
+  return { ...props, tracking, exhaustionNow, t, full, state, next, busy, setBusy, mods, setMods, mine, current, missing, sheetMod, send, lobby, chasing, ownInFight, nameOf, myTurn };
 }
 
 /** The running fight and how to send to it */

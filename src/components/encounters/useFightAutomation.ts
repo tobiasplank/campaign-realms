@@ -2,13 +2,14 @@
  * What a DM role's browser does by itself in a running fight (split from
  * EncounterRun.tsx, fix plan documentation/20261223_audit_2a_fixplan.md, S9):
  * settles attacks against a known Armor Class and rolled saves, keeps the
- * health description in line, rolls Recharge abilities and the concentration
- * saves of creatures. Several DM browsers may do it at once; an outcome counts
+ * health description in line, rolls Recharge abilities, the concentration
+ * saves of creatures and their saves against Grapple and Shove. Several DM browsers may do it at once; an outcome counts
  * only once.
  */
 import { useEffect, useRef } from 'react';
 import '../../i18n/parts/encounters';
 import { attackOutcome, rollD6, saveOutcome } from '../../lib/encounters/events';
+import { betterAbility, grabMods, grabSave } from '../../lib/encounters/grabbing';
 import type { AttackRecord } from '../../lib/encounters/state';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
@@ -16,7 +17,7 @@ import { resourceName } from './CombatantResources';
 import type { Fight } from './fightActions';
 import { combatantOf } from './useFight';
 
-export function useFightAutomation({ dictionary, isDm, busy, state, loaded, pcArmor, send, resolve, followHp, concentrationSave }: Fight): void {
+export function useFightAutomation({ dictionary, isDm, busy, state, loaded, pcArmor, send, resolve, followHp, concentrationSave, exhaustionNow }: Fight): void {
   // DM roles resolve attacks against a known armor class right away
   const resolving = useRef(new Set<string>());
   useEffect(() => {
@@ -97,4 +98,17 @@ export function useFightAutomation({ dictionary, isDm, busy, state, loaded, pcAr
     void concentrationSave(item, item.concChecks[0]);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when combatants change; the saving set stops repeats
   }, [isDm, busy, state.combatants]);
+
+  // DM roles roll the saves of creatures against Grapple and Shove right away (plan 20261221/05, phase 4)
+  const grabbed = useRef(new Set<number>());
+  useEffect(() => {
+    if (!isDm || busy !== null) return;
+    const grab = state.grabs.find((item) => item.outcome === 'pending' && !grabbed.current.has(item.seq) && combatantOf(state, item.target)?.kind !== 'pc');
+    const target = grab && combatantOf(state, grab.target);
+    if (!grab || !target) return;
+    grabbed.current.add(grab.seq);
+    const mods = grabMods(target.saves, exhaustionNow(target));
+    void send(`grabsave:${grab.seq}`, [{ scope: 'all', event: grabSave(grab, betterAbility(mods), mods) }]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when grabs change; the grabbed set stops repeats
+  }, [isDm, busy, state.grabs]);
 }

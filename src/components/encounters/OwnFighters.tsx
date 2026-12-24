@@ -7,6 +7,7 @@ import '../../i18n/parts/encounters';
 import '../../i18n/parts/vocabulary';
 import type { Combatant } from '../../lib/encounters/state';
 import { formatMessage } from '../../lib/ui/format';
+import { speedWithConditions } from '../../lib/play/conditions';
 import { formatMeasure } from '../../lib/ui/units';
 import CombatantAvatar from './CombatantAvatar';
 import type { Fight } from './fightActions';
@@ -59,7 +60,7 @@ export function TurnStats({ fight, item, characterId }: { fight: Fight; item: Co
   const tiles: [string, string, string | null][] = [
     [sheet.hitPoints, item.pc ? `${item.pc.hp}/${item.pc.hpMax}` : '–', item.pc && item.pc.temp > 0 ? formatMessage(t.hpTemp, { temp: item.pc.temp }) : null],
     [sheet.armorClass, armor === undefined ? '–' : String(armor), null],
-    [sheet.speed, speed === undefined ? '–' : formatMeasure(speed, 'foot'), null],
+    [sheet.speed, speed === undefined ? '–' : formatMeasure(speedWithConditions(speed, [], fight.exhaustionNow(item)), 'foot'), null],
     [sheet.initiative, item.initiative === null ? '–' : String(item.initiative), null],
   ];
   return (

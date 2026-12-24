@@ -5,6 +5,7 @@ describe('pickLanguages', () => {
   it('keeps the first requested language a text has', () => {
     expect(pickLanguages({ en: 'Fighter', de: 'Kaempfer', fr: 'Guerrier' }, ['de', 'en'])).toEqual({ de: 'Kaempfer' });
     expect(pickLanguages({ en: 'Fighter', fr: 'Guerrier' }, ['de', 'en'])).toEqual({ en: 'Fighter' });
+    expect(pickLanguages([{ text: { en: 'Fighter', de: 'Kaempfer', fr: 'Guerrier' } }], ['de', 'en'], true)).toEqual([{ text: { de: 'Kaempfer', en: 'Fighter' } }]);
     expect(pickLanguages({ en: 'Fighter', de: '' }, ['de', 'en'])).toEqual({ en: 'Fighter' });
   });
 

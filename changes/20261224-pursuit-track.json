@@ -1,0 +1,8 @@
+{
+  "parts": { "encounters": "major", "dashboard": "minor", "character-sheet": "patch", "streams": "patch", "srd-content": "patch" },
+  "summary": "Play a pursuit from start to end on a distance track, grab, hold, shove and tear loose in every fight, and see who is within reach",
+  "note": "20261224-pursuit-track",
+  "minClient": true,
+  "rollback": false,
+  "rollbackReason": "Older releases can't read encounters with a pursuit on the distance track, a grab or attacks with a range"
+}

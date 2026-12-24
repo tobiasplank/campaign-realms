@@ -74,8 +74,8 @@ export default function FightCombatants({ fight, picked, onPicked: setPicked, on
                     {hasLeft(item, loaded.authority) ? dictionary.encounters.pause.leftMark : dictionary.encounters.pause.awaiting}
                   </span>
                 )}
-                {(health || marks.length > 0 || item.gaveUp) && (
-                  <span className="block truncate text-2xs text-warning">{[health, item.gaveUp ? t.gaveUp : null, marks.length > 0 ? andList.format(marks) : null].filter(Boolean).join(' · ')}</span>
+                {(health || marks.length > 0 || item.gaveUp || item.away) && (
+                  <span className="block truncate text-2xs text-warning">{[health, item.gaveUp ? t.gaveUp : null, item.away ? t.away : null, marks.length > 0 ? andList.format(marks) : null].filter(Boolean).join(' · ')}</span>
                 )}
               </span>
             </button>
