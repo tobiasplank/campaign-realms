@@ -65,6 +65,7 @@ export const LOG_EVENTS = [
   'inventory.dm_changed',
   'inventory.exchanged',
   'inventory.used',
+  'inventory.text_changed',
   'inventory.undone',
   'inventory.party_changed',
   'inventory.deposited',

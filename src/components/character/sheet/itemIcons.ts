@@ -13,4 +13,5 @@ export const KIND_ICONS: Record<CardKind, IconName> = {
   ammunition: 'crosshair',
   tool: 'wrench',
   gear: 'package',
+  text: 'package',
 };

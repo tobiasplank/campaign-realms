@@ -428,6 +428,17 @@ export async function recordOwnUse(campaignId: string, keys: CampaignKeys, ident
   return result.ids?.[0] ?? null;
 }
 
+/** The owner writes down, renames or recounts text items (names only) of their own character; returns the entry id */
+export async function recordOwnText(campaignId: string, keys: CampaignKeys, identity: Identity, draft: ChangeDraft): Promise<string | null> {
+  if (!draft.characterId) throw new InventoryError(400, 'invalid-change');
+  const recipients: Recipients = { members: {}, owners: { [draft.characterId]: { id: identity.userId, publicKeys: identity.publicKeys } } };
+  const entry = await sealDraft(campaignId, keys, identity, recipients, { ...draft, coins: {}, kind: 'text' });
+  if (!('characterId' in entry)) throw new InventoryError(400, 'invalid-change');
+  const body: InventoryWrite = { text: entry };
+  const result = await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, looseObject({}, { ids: arr(str) }));
+  return result.ids?.[0] ?? null;
+}
+
 /**
  * The owner books a gift of a homebrew grant (phase M6): coins and items
  * the approved build owes for a level. It waits until a DM browser checked

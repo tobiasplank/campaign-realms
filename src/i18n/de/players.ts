@@ -366,6 +366,7 @@ export const texts: typeof english = {
       exchange: "Tausch",
       deposit: "In die Kasse gelegt",
       withdrawal: "Aus der Kasse genommen",
+      text: "Textgegenstand aufgeschrieben oder geändert",
       leader: "Vom Anführer verteilt",
       trade: "Geschenk oder Tausch zwischen Charakteren",
       condition: "Gegenstandszustand (Abnutzung oder Reparatur)",

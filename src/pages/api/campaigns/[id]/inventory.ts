@@ -31,6 +31,7 @@ import {
   type InventoryOwner,
   type InventoryResponse,
 } from '../../../../lib/campaign/inventoryWire';
+import { parseCharacterRules } from '../../../../lib/campaign/rules';
 import { loadLedger } from '../../../../lib/campaign/inventoryServer';
 import { allPages, idChunks } from '../../../../lib/api/paging';
 import { isCharacterEntry, isWrapped, sealedOk } from '../../../../lib/campaign/inventoryEntryCheck';
@@ -201,7 +202,10 @@ export const GET: APIRoute = async (context) => {
     const reader = readerOf(row.character);
     if (list && !list.some((owner) => owner.id === reader)) list.push(ownerOf(reader));
   }
-  const body: InventoryResponse = { entries, authors, owners, members };
+  const { data: campaign, error: campaignError } = await supabase.from('campaigns').select('character_rules').eq('id', campaignId).maybeSingle();
+  if (campaignError) return failed(campaignError);
+  const textItems = campaign ? parseCharacterRules(campaign.character_rules).freeTextItems : 'dm';
+  const body: InventoryResponse = { entries, authors, owners, members, textItems };
   return json({ success: true, ...body });
 };
 
@@ -246,6 +250,13 @@ export const POST: APIRoute = async (context) => {
     if (Object.keys(input).length !== 1 || !isCharacterEntry(input.gift)) return errorResponse('invalidRequest', 400, locale);
     const { data, error } = await supabase.rpc('record_own_inventory_gift', { p_campaign_id: campaignId, p_entry: toJson(input.gift) });
     if (error) return rpcError(error, locale, 'Booking a gift');
+    return json({ success: true, ids: data ? [data] : [] });
+  }
+
+  if ('text' in input) {
+    if (Object.keys(input).length !== 1 || !isCharacterEntry(input.text)) return errorResponse('invalidRequest', 400, locale);
+    const { data, error } = await supabase.rpc('record_own_inventory_text', { p_campaign_id: campaignId, p_entry: toJson(input.text) });
+    if (error) return rpcError(error, locale, 'Writing text items');
     return json({ success: true, ids: data ? [data] : [] });
   }
 

@@ -16,7 +16,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/players';
 import { activeCoins, CURRENCY_LIMITS, type CurrencyBook, type Purse } from '../../../lib/campaign/currency';
-import { INVENTORY_LIMITS, type HeldItem, type Holdings, type ItemChange } from '../../../lib/campaign/inventory';
+import { INVENTORY_LIMITS, textDetails, type HeldItem, type Holdings, type ItemChange } from '../../../lib/campaign/inventory';
 import { formatMessage } from '../../../lib/ui/format';
 
 interface TransferFormProps {
@@ -66,7 +66,7 @@ export default function TransferForm({ title, hint, source, book, labelOf, targe
     const chosenItems: ItemChange[] = source.items.flatMap((item): ItemChange[] => {
       const count = items[itemKey(item)] ?? 0;
       if (!count || count <= 0) return [];
-      return 'ref' in item ? [{ ref: item.ref, quantity: count }] : [{ name: item.name, quantity: count }];
+      return 'ref' in item ? [{ ref: item.ref, quantity: count }] : [{ name: item.name, quantity: count, ...textDetails(item) }];
     });
     if (Object.keys(chosenCoins).length === 0 && chosenItems.length === 0 && Object.keys(askedCoins).length === 0) return setError(t.nothingChosen);
     if (Object.entries(chosenCoins).some(([key, count]) => count > (source.coins[key] ?? 0))) return setError(t.tooMuch);

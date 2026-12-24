@@ -3,31 +3,14 @@
  * previews. Images are decrypted in the browser; secret images the reader
  * can't open show the veil, hidden ones are not there at all.
  */
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Icon from '../base/Icon';
 import { formatMessage } from '../../lib/ui/format';
 import type { WikiGallerySlot } from '../../lib/wiki/entry';
-import { loadWikiImageUrl, type WikiImage } from '../../lib/wiki/images';
+import type { WikiImage } from '../../lib/wiki/images';
+import { useWikiImage } from './useWikiImage';
 import { Veil } from './WikiDocView';
 import type { CodexLabels, SecretView } from './shared';
-
-/** Object URL of a decrypted image: undefined while loading, null when it can't be opened */
-export function useWikiImage(image: WikiImage | null): string | null | undefined {
-  const [url, setUrl] = useState<string | null | undefined>(undefined);
-  useEffect(() => {
-    if (!image) return;
-    let active = true;
-    setUrl(undefined);
-    void loadWikiImageUrl(image).then((result) => {
-      if (active) setUrl(result);
-    });
-    return () => {
-      active = false;
-    };
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the stored image changes, not with every new object
-  }, [image?.path, image?.key]);
-  return url;
-}
 
 export function WikiImageView({ image, t, className, fit = 'contain' }: { image: WikiImage; t: CodexLabels['gallery']; className: string; /** 'cover' fills the box (previews) */ fit?: 'contain' | 'cover' }) {
   const url = useWikiImage(image);

@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "inventory",
+  "title": {
+    "en": "Text items: write down what you found",
+    "de": "Textgegenstände: aufschreiben, was du gefunden hast"
+  },
+  "points": [
+    {
+      "en": "On the “Inventory” tab of the character sheet, the button “Text item” writes down an item that is only text, such as a rusty key.",
+      "de": "Der Knopf „Textgegenstand“ im Tab „Inventar“ des Charakterbogens schreibt etwas auf, das nur aus Text besteht, etwa einen rostigen Schlüssel."
+    },
+    {
+      "en": "You can add a quantity, a description and a picture, and the item is in your inventory at once.",
+      "de": "Du kannst Anzahl, Beschreibung und ein Bild angeben, und der Gegenstand liegt sofort in deinem Inventar."
+    },
+    {
+      "en": "A click on the item shows its details, where you edit it, give it away or throw it away.",
+      "de": "Ein Klick auf den Gegenstand zeigt die Einzelheiten. Dort bearbeitest du ihn, gibst ihn weg oder wirfst ihn weg."
+    },
+    {
+      "en": "DMs decide in the campaign's rules whether players may write down text items.",
+      "de": "DMs legen in den Regeln der Kampagne fest, ob auch Spielende Textgegenstände aufschreiben dürfen."
+    }
+  ],
+  "details": {
+    "en": "Text items have no values and no effect: they weigh nothing, can't be worn and shops don't buy them. The description and the picture stay with the item when you give it away, trade it or put it into a party's storage. A character can hold up to 100 different text items. Text items are now allowed for players in every campaign; if you don't want that as a DM, choose “Only Dungeon Masters” under “Text items” in the campaign's rules.",
+    "de": "Textgegenstände haben keine Werte und keine Wirkung: Sie wiegen nichts, lassen sich nicht anlegen, und Läden kaufen sie nicht. Beschreibung und Bild bleiben beim Gegenstand, wenn du ihn verschenkst, tauschst oder in die Kasse einer Gruppe legst. Ein Charakter kann bis zu 100 verschiedene Textgegenstände haben. In allen Kampagnen dürfen Spielende jetzt Textgegenstände aufschreiben. Wenn du das als DM nicht möchtest, wähle in den Regeln der Kampagne unter „Textgegenstände“ „Nur der DM“."
+  },
+  "image": {
+    "en": "/releases/20261224-text-items/inventory-en.webp",
+    "de": "/releases/20261224-text-items/inventory-de.webp"
+  },
+  "alt": {
+    "en": "The items of a character: two cards carry the tag Text item, beside them stand the details of a compass with description",
+    "de": "Die Gegenstände eines Charakters: Zwei Karten tragen das Schild „Textgegenstand“, daneben stehen die Einzelheiten eines Kompasses mit Beschreibung"
+  }
+}

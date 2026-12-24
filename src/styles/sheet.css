@@ -770,6 +770,11 @@ button.realm-save-pill:hover {
   color: var(--realm-text-faint);
 }
 
+/* Common has no color of its own; the card's border color would be unreadable as text */
+.realm-item-card[data-rarity='common'] .realm-item-card__rarity {
+  color: var(--realm-text-muted);
+}
+
 /* Kind symbol of an item card (B3): a small square tinted by the rarity */
 .realm-item-card__icon {
   display: flex;

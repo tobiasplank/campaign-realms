@@ -73,6 +73,77 @@ describe('gift entries (phase M6)', () => {
   });
 });
 
+describe('text items of players (plan 06)', () => {
+  const none = { items: [], coins: 0 };
+  const text = (id: string, items: unknown[], extra: Record<string, unknown> = {}) => ({ ...change(id, {}, []), items, kind: 'text', ...extra });
+  const strict = (value: unknown) => ({ ...parseInventoryChange(value)!, strict: true as const });
+  const names = (count: number, from = 0) => Array.from({ length: count }, (_, index) => ({ name: `Item ${from + index}`, quantity: 1 }));
+
+  it('lets the owner write down and rename names, and nobody else', () => {
+    const parsed = parseInventoryChange(text(ID_A, [{ name: 'Rusty key', quantity: -1 }, { name: 'Mill key', quantity: 1 }]));
+    expect(parsed && changeAllowed(parsed, 'owner', book)).toBe(true);
+    expect(parsed && changeAllowed(parsed, 'leader', book)).toBe(false);
+  });
+
+  it('rejects rules items, coins, stages, storages, transfers and empty lists', () => {
+    expect(parseInventoryChange(text(ID_A, [{ ref: 'srd:item:dagger', quantity: 1 }]))).toBeNull();
+    expect(parseInventoryChange(text(ID_A, [{ name: 'Key', quantity: 1 }], { coins: { 'srd:gp': 1 } }))).toBeNull();
+    expect(parseInventoryChange(text(ID_A, [{ name: 'Key', quantity: 1, condition: 'worn' }]))).toBeNull();
+    expect(parseInventoryChange(text(ID_A, [{ name: 'Key', quantity: 1 }], { characterId: undefined, partyId: CHARACTER }))).toBeNull();
+    expect(parseInventoryChange(text(ID_A, [{ name: 'Key', quantity: 1 }], { transfer: { [CHARACTER]: { coins: {}, items: [{ name: 'Key', quantity: 1 }] } } }))).toBeNull();
+    expect(parseInventoryChange(text(ID_A, []))).toBeNull();
+  });
+
+  it('skips an entry that takes a text item the character does not hold', () => {
+    expect(applyInventoryChanges(none, [strict(text(ID_A, [{ name: 'Key', quantity: -1 }, { name: 'Crown', quantity: 1 }]))], book).items).toEqual([]);
+  });
+
+  it('stops at 100 different text items, but still recounts, renames and takes away', () => {
+    const id = (index: number) => `01a25000-0000-7000-8000-0000000001${String(index).padStart(2, '0')}`;
+    const full = [strict(text(id(0), names(50))), strict(text(id(1), names(50, 50)))];
+    const count = (...more: unknown[]) => applyInventoryChanges(none, [...full, ...more.map(strict)], book).items.length;
+    expect(count()).toBe(100);
+    expect(count(text(id(2), [{ name: 'One more', quantity: 1 }]))).toBe(100);
+    expect(applyInventoryChanges(none, [...full, strict(text(id(2), [{ name: 'ITEM 3', quantity: 4 }]))], book).items.find((item) => 'name' in item && item.name === 'Item 3')?.quantity).toBe(5);
+    expect(count(text(id(2), [{ name: 'Item 3', quantity: -1 }, { name: 'One more', quantity: 1 }]))).toBe(100);
+    expect(count(text(id(2), [{ name: 'Item 3', quantity: -1 }]))).toBe(99);
+  });
+
+  describe('description and picture', () => {
+    const image = { path: `${CHARACTER}/${ID_A}.bin`, key: `${'A'.repeat(43)}=`, width: 640, height: 480 };
+    const key = { name: 'Key', quantity: 1, text: 'Rusty.', image };
+    const held = (...changes: unknown[]) => applyInventoryChanges(none, changes.map(strict), book).items;
+
+    it('reads them on text items that come, and nowhere else', () => {
+      expect(parseInventoryChange(text(ID_A, [key]))?.items).toEqual([key]);
+      expect(parseInventoryChange(text(ID_A, [{ ...key, quantity: -1 }]))).toBeNull();
+      expect(parseInventoryChange({ ...change(ID_A, {}, []), items: [{ ref: 'srd:item:dagger', quantity: 1, text: '+3 to attack' }] })).toBeNull();
+      expect(parseInventoryChange(text(ID_A, [{ ...key, text: ' ' }]))).toBeNull();
+      expect(parseInventoryChange(text(ID_A, [{ ...key, text: 'a'.repeat(1001) }]))).toBeNull();
+      expect(parseInventoryChange(text(ID_A, [{ ...key, image: { ...image, path: 'https://example.test/a.png' } }]))).toBeNull();
+      expect(parseInventoryChange(text(ID_A, [{ ...key, image: { ...image, alt: 'A key' } }]))).toBeNull();
+    });
+
+    it('keeps them when more come without, replaces them, and drops them with the line', () => {
+      expect(held(text(ID_A, [key]), text(ID_B, [{ name: 'key', quantity: 2 }]))).toEqual([{ ...key, quantity: 3 }]);
+      expect(held(text(ID_A, [key]), text(ID_B, [{ name: 'Key', quantity: 1, text: 'Shiny.' }]))).toEqual([{ name: 'Key', quantity: 2, text: 'Shiny.' }]);
+      expect(held(text(ID_A, [key]), text(ID_B, [{ name: 'Key', quantity: -1 }, { name: 'Key', quantity: 1 }]))).toEqual([{ name: 'Key', quantity: 1 }]);
+    });
+
+    it('counts a second click on the same form once', () => {
+      expect(held(text(ID_A, [key]), text(ID_A, [key]))).toEqual([key]);
+    });
+
+    it('stores them once: on what comes and in offers, not on what goes or in the other side\'s list', () => {
+      const line = { coins: {}, items: [key] };
+      const stored = toStoredChange({ v: 2, id: ID_A, characterId: CHARACTER, coins: {}, reason: '', items: [{ ...key, quantity: -1 }, key], kind: 'trade', transfer: { [CHARACTER]: line }, offers: { [CHARACTER]: line } });
+      expect(stored.items).toEqual([{ name: 'Key', quantity: -1 }, key]);
+      expect(stored.transfer?.[CHARACTER].items).toEqual([{ name: 'Key', quantity: 1 }]);
+      expect(stored.offers?.[CHARACTER].items).toEqual([key]);
+    });
+  });
+});
+
 describe('applyInventoryChanges', () => {
   const base = { items: [{ item: 'srd:item:rope', quantity: 1 }], coins: 1550 };
 

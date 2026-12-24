@@ -1,7 +1,8 @@
 -- Roles and crowns in the database (plan 20261221_plan_next_stage/03_roles.md,
 -- phase 2): who may do what, the silver crown and every deadline of a
 -- take-over; and an own character of a DM that becomes an NPC
--- (04_audit_speed_and_structure.md, FB-18). Works on accounts and campaigns of its own and rolls everything
+-- (04_audit_speed_and_structure.md, FB-18); and text items of players
+-- (06_text_items.md). Works on accounts and campaigns of its own and rolls everything
 -- back. CI runs it after scripts/db-invariants.sql; locally:
 --
 --   podman exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-roles.sql
@@ -397,6 +398,58 @@ begin
   perform pg_temp.expect('in the log', (select count(*)::text from public.campaign_logs l where l.campaign_id = v_camp and l.event = 'npc.converted'), '1');
   perform pg_temp.expect('no way back and no second time', pg_temp.try_as('dm', v_convert), '42501');
   raise notice 'The way from character to NPC holds.';
+end
+$test$;
+
+-- Text items of players (plan 20261221_plan_next_stage/06_text_items.md, phases 1 and 2)
+do $test$
+declare
+  v_owner uuid := pg_temp.uid('dm');
+  v_player uuid := pg_temp.uid('player');
+  v_camp uuid;
+  v_char uuid;
+  v_write text;
+begin
+  insert into public.campaigns (owner_id, title) values (v_owner, 'Text items test') returning id into v_camp;
+  insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, v_owner, 'dm'), (v_camp, v_player, 'player'), (v_camp, pg_temp.uid('player2'), 'player'), (v_camp, pg_temp.uid('guest'), 'guest')
+    on conflict do nothing;
+  insert into public.characters (owner_id, campaign_id, status) values (v_player, v_camp, 'complete') returning id into v_char;
+  v_write := format('select public.record_own_inventory_text(%L, %L)', v_camp, jsonb_build_object('characterId', v_char, 'dmKeyVersion', 1,
+    'dmWrappedKey', encode(decode(repeat('00', 1181), 'hex'), 'base64'), 'ownerWrappedKey', encode(decode(repeat('00', 1181), 'hex'), 'base64'),
+    'iv', encode(decode(repeat('00', 12), 'hex'), 'base64'), 'ciphertext', encode(decode(repeat('00', 1040), 'hex'), 'base64'), 'signature', encode(decode(repeat('00', 3500), 'hex'), 'base64')));
+
+  perform pg_temp.expect('a player writes down a text item', pg_temp.try_as('player', v_write), 'ok');
+  perform pg_temp.expect('it counts at once and is in the log', (select e.status || ' ' || e.author_role || ' ' || (select count(*) from public.campaign_logs l where l.campaign_id = v_camp and l.event = 'inventory.text_changed') from public.campaign_inventory_entries e where e.campaign_id = v_camp), 'applied owner 1');
+  perform pg_temp.expect('another player for this character', pg_temp.try_as('player2', v_write), '42501');
+  perform pg_temp.expect('a DM in the player''s name', pg_temp.try_as('dm', v_write), '42501');
+  perform pg_temp.expect('a stranger', pg_temp.try_as('stranger', v_write), '42501');
+  perform public.reserve_media(v_player, 'campaign-assets-secure', v_player || '/a.bin', 1048576, v_camp);
+  begin
+    perform public.reserve_media(v_player, 'campaign-assets-secure', v_player || '/b.bin', 1048577, v_camp);
+    raise exception 'A player adds a big picture';
+  exception when sqlstate 'PT413' then null;
+  end;
+  begin
+    perform public.reserve_media(v_player, 'campaign-thumbnails', v_player || '/c.webp', 10, v_camp);
+    raise exception 'A player adds a cover';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.reserve_media(pg_temp.uid('guest'), 'campaign-assets-secure', pg_temp.uid('guest') || '/d.bin', 10, v_camp);
+    raise exception 'A guest adds a picture';
+  exception when insufficient_privilege then null;
+  end;
+
+  update public.campaigns set character_rules = '{"freeTextItems": "dm"}' where id = v_camp;
+  perform pg_temp.expect('switched off for players', pg_temp.try_as('player', v_write), '42501');
+  begin
+    perform public.reserve_media(v_player, 'campaign-assets-secure', v_player || '/e.bin', 10, v_camp);
+    raise exception 'A player adds a picture though text items are switched off';
+  exception when insufficient_privilege then null;
+  end;
+  perform public.reserve_media(v_owner, 'campaign-assets-secure', v_owner || '/f.bin', 2000000, v_camp);
+  perform pg_temp.expect('a player calls the reservation', pg_temp.try_as('player', format('select public.reserve_media(%L, ''campaign-assets-secure'', %L, 1, %L)', v_player, v_player || '/g.bin', v_camp)), '42501');
+  raise notice 'Text items of players hold.';
 end
 $test$;
 

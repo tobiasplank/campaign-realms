@@ -43,7 +43,7 @@ import { uuidV7 } from '../../../lib/crypto/campaignContent';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
 import { ADVANCEMENT_LIMITS, addLedgerEntry, standingOf } from '../../../lib/campaign/advancements';
 import { loadLedger, notifyAdvancement, updateLedger, type OpenLedger } from '../../../lib/campaign/advancementStore';
-import { INVENTORY_LIMITS, applyInventoryChanges, mayCreateFreeText, type HeldItem, type Holdings, type InventoryChange, type ItemChange } from '../../../lib/campaign/inventory';
+import { INVENTORY_LIMITS, applyInventoryChanges, mayCreateFreeText, textDetails, type HeldItem, type Holdings, type InventoryChange, type ItemChange, type TextDetails } from '../../../lib/campaign/inventory';
 import {
   fetchInventory,
   holdingsOf,
@@ -105,6 +105,8 @@ interface ItemRow {
   label: string;
   ref?: string;
   name?: string;
+  /** Description and picture of a text item from the storage */
+  details?: TextDetails;
   /** Stage of the item condition (phase L), for catalog items while conditions are on */
   condition?: string;
   quantity: number | null;
@@ -477,7 +479,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       for (const key of keys) {
         const quantity = shares.shares[key] ?? 0;
         const stage = row.condition ? { condition: row.condition } : {};
-        if (quantity > 0) items[key].push(row.ref ? { ref: row.ref, quantity: quantity * sign, ...stage } : { name: row.name ?? row.label, quantity: quantity * sign });
+        if (quantity > 0) items[key].push(row.ref ? { ref: row.ref, quantity: quantity * sign, ...stage } : { name: row.name ?? row.label, quantity: quantity * sign, ...row.details });
       }
       if (shares.remainder > 0) itemRemainders.push(`${shares.remainder} ${row.label}`);
     }
@@ -810,7 +812,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
                         size="sm"
                         variant="ghost"
                         icon="plus"
-                        onClick={() => addItem('ref' in item ? { key, label, ref: item.ref, ...(item.condition ? { condition: item.condition } : {}) } : { key, label, name: item.name })}
+                        onClick={() => addItem('ref' in item ? { key, label, ref: item.ref, ...(item.condition ? { condition: item.condition } : {}) } : { key, label, name: item.name, details: textDetails(item) })}
                       >
                         {`${item.quantity} ${label}`}
                       </Button>

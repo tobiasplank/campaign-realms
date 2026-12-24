@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Identity } from '../../lib/crypto/identity';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
-import { negateLine, tradePartner, tradeSides, type CountedChange, type GiftBooking, type InventoryChange, type ItemChange, type TransferLine } from '../../lib/campaign/inventory';
+import { mayCreateFreeText, negateLine, tradePartner, tradeSides, type CountedChange, type FreeTextItemRule, type GiftBooking, type InventoryChange, type ItemChange, type TransferLine } from '../../lib/campaign/inventory';
 import type { OwedGift } from '../../lib/rules/srd521/gifts';
 import { cancelTrade, confirmTrade, EMPTY_LINE, fetchTrades, openTrade, otherSide, partnerOf, reviseTrade, sideOf, tableOf } from '../../lib/campaign/trades';
 import type { StoredTrade, TradeSide } from '../../lib/campaign/tradeWire';
@@ -23,6 +23,7 @@ import {
   recordCharacterTrade,
   recordOwnExchange,
   recordOwnUse,
+  recordOwnText,
   recordOwnGift,
   recordInventoryChanges,
   undoOwnEntry,
@@ -46,6 +47,7 @@ import { defaultConditionSettings, type ConditionSettings } from '../../lib/item
 import { loadConditionSettings } from '../../lib/items/conditionStore';
 
 export interface InventoryLedgerView {
+  campaignId: string;
   /** Who acts on the sheet: the owner, or a DM role (DM entries; no trades, gifts or exchanges) */
   actor: 'owner' | 'dm';
   /** Changes that count, member changes marked `strict` (see `applyInventoryChanges`) */
@@ -82,6 +84,12 @@ export interface InventoryLedgerView {
   waitingCount: number;
   /** Uses up or removes items (positive counts); resolves with the entry id, for undo */
   use: (items: ItemChange[]) => Promise<string | null>;
+  /**
+   * Writes text items down, renames or recounts them (names only); null when
+   * the campaign keeps that to DM roles. `changeId` belongs to the form, so a
+   * second click counts once. Resolves with the entry id, for undo.
+   */
+  writeText: ((changeId: string, items: ItemChange[]) => Promise<string | null>) | null;
   /** Takes back an own entry of the last 15 minutes (undo from the toast) */
   undo: (entryId: string) => Promise<void>;
   /** Own repair requests waiting for a DM role (phase L3) */
@@ -150,7 +158,7 @@ export function useInventoryLedger(
   reader: 'owner' | 'dm' = 'owner',
   dmRole = reader === 'dm',
 ): InventoryLedgerView | null {
-  const [state, setState] = useState<Omit<InventoryLedgerView, 'actor' | 'exchange' | 'deposit' | 'offer' | 'decideTrade' | 'changeCondition' | 'withdrawRepair' | 'negotiate' | 'reviseOffer' | 'confirmTrade' | 'cancelTrade' | 'use' | 'undo' | 'dmChange' | 'bookGift'> | null>(null);
+  const [state, setState] = useState<Omit<InventoryLedgerView, 'campaignId' | 'actor' | 'exchange' | 'deposit' | 'offer' | 'decideTrade' | 'changeCondition' | 'withdrawRepair' | 'negotiate' | 'reviseOffer' | 'confirmTrade' | 'cancelTrade' | 'use' | 'writeText' | 'undo' | 'dmChange' | 'bookGift'> & { textItems: FreeTextItemRule } | null>(null);
   const [run, setRun] = useState(0);
   useRealtime(campaignId, LIVE_TABLES, () => setRun((count) => count + 1), { enabled: campaignId !== null, throttleMs: 1200 });
 
@@ -233,14 +241,14 @@ export function useInventoryLedger(
       const waitingCount = trades.filter((trade) => !trade.outgoing).length + negotiations.filter((item) => item.waitingForMe).length;
       if (reader === 'dm') {
         // DM roles change the holdings with their own entries; trades and gifts stay with the owner
-        return { changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests: [], parties: [], partners: [], trades: [], reserved: [], negotiations: [], waitingCount: 0, gifts: [] };
+        return { textItems: response.textItems ?? 'dm', changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests: [], parties: [], partners: [], trades: [], reserved: [], negotiations: [], waitingCount: 0, gifts: [] };
       }
       const gifts: GiftBooking[] = entries.flatMap(({ entry, change }) =>
         entry.characterId === characterId && change.kind === 'gift' && change.gift
           ? [{ ...change.gift, line: { coins: change.coins, items: change.items }, declined: entry.status === 'declined' || entry.checkState === 'declined' }]
           : [],
       );
-      return { changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests, parties: ownParties, partners, trades, reserved, negotiations, waitingCount, gifts };
+      return { textItems: response.textItems ?? 'dm', changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests, parties: ownParties, partners, trades, reserved, negotiations, waitingCount, gifts };
     })()
       .then((next) => active && setState(next))
       .catch((err) => console.warn('[inventory] Loading the ledger failed:', err));
@@ -251,11 +259,11 @@ export function useInventoryLedger(
 
   // DM roles: one DM entry for the character (counts at once, no undo)
   const recordAsDm = useCallback(
-    async (coins: Purse, items: ItemChange[], reason: string) => {
+    async (coins: Purse, items: ItemChange[], reason: string, changeId = uuidV7()) => {
       if (!campaignId) return;
       const keys = await ensureCampaignKeys(campaignId, identity);
       const response = await fetchInventory(campaignId, [characterId]);
-      await recordInventoryChanges(campaignId, keys, identity, response, [{ id: uuidV7(), characterId, coins, items, reason }], null);
+      await recordInventoryChanges(campaignId, keys, identity, response, [{ id: changeId, characterId, coins, items, reason }], null);
       setRun((count) => count + 1);
     },
     [campaignId, characterId, identity],
@@ -342,6 +350,21 @@ export function useInventoryLedger(
     [campaignId, characterId, identity, reader, recordAsDm],
   );
 
+  const writeText = useCallback(
+    async (changeId: string, items: ItemChange[]) => {
+      if (!campaignId) return null;
+      if (reader === 'dm') {
+        await recordAsDm({}, items, '', changeId);
+        return null;
+      }
+      const keys = await ensureCampaignKeys(campaignId, identity);
+      const id = await recordOwnText(campaignId, keys, identity, { id: changeId, characterId, coins: {}, items, reason: '' });
+      setRun((count) => count + 1);
+      return id;
+    },
+    [campaignId, characterId, identity, reader, recordAsDm],
+  );
+
   const bookGift = useCallback(
     async (gift: OwedGift) => {
       if (!campaignId || reader === 'dm') return;
@@ -412,7 +435,9 @@ export function useInventoryLedger(
     [campaignId],
   );
 
-  return state ? { ...state, actor: reader, exchange, deposit, offer, decideTrade, changeCondition, withdrawRepair, negotiate, reviseOffer, confirmTrade: confirm, cancelTrade: cancel, use, undo, bookGift, dmChange: dmRole ? recordAsDm : null } : null;
+  if (!state || !campaignId) return null;
+  const { textItems, ...view } = state;
+  return { ...view, campaignId, actor: reader, exchange, deposit, offer, decideTrade, changeCondition, withdrawRepair, negotiate, reviseOffer, confirmTrade: confirm, cancelTrade: cancel, use, writeText: mayCreateFreeText(textItems, dmRole) ? writeText : null, undo, bookGift, dmChange: dmRole ? recordAsDm : null };
 }
 
 /**

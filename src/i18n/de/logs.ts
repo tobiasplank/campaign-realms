@@ -80,6 +80,7 @@ export const texts: typeof english = {
       "inventory.dm_changed": "{actor} hat Gold oder Gegenstände von {character} geändert.",
       "inventory.exchanged": "{actor} hat Münzen von {character} getauscht.",
       "inventory.used": "{actor} hat Gegenstände von {character} verbraucht.",
+      "inventory.text_changed": "{actor} hat Textgegenstände von {character} geändert.",
       "inventory.undone": "{actor} hat eine Inventaränderung von {character} rückgängig gemacht.",
       "inventory.party_changed": "{actor} hat eine Gruppenkasse geändert.",
       "inventory.deposited": "{actor} hat etwas von {character} in eine Gruppenkasse gelegt.",

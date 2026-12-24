@@ -3,6 +3,7 @@
  * are base64; the server never sees coins or items.
  */
 import type { SealedInventoryChange } from '../crypto/inventory';
+import { FREE_TEXT_ITEM_RULES, type FreeTextItemRule } from './inventory';
 import type { HybridPublicKeys, SigningPublicKeys } from '../crypto/types';
 import { hybridKeysWire, signingKeysWire } from '../crypto/keysWire';
 import { arr, int, looseObject, nullable, obj, oneOf, record, str, type Parser } from '../api/wire';
@@ -52,6 +53,8 @@ export interface InventoryResponse {
   owners: Record<string, InventoryOwner>;
   /** Owners of the active member characters of each requested party */
   members: Record<string, InventoryOwner[]>;
+  /** Who may write down text items (campaign rule `freeTextItems`) */
+  textItems?: FreeTextItemRule;
 }
 
 interface SealedEntryWrite {
@@ -86,6 +89,8 @@ export type InventoryWrite =
   /** The owner uses up consumables of their own character */
   | { use: CharacterEntryWrite }
   | { gift: CharacterEntryWrite }
+  /** The owner writes down, renames or recounts text items of their own character */
+  | { text: CharacterEntryWrite }
   /** The owner takes back an own entry of the last minutes (undo from the toast) */
   | { undo: string }
   /** Between a party storage and member characters */
@@ -162,7 +167,7 @@ export const inventoryResponseWire: Parser<InventoryResponse> = looseObject({
   authors: record(signingKeysWire),
   owners: record(ownerWire),
   members: record(arr(ownerWire)),
-});
+}, { textItems: oneOf(FREE_TEXT_ITEM_RULES) });
 
 export const staleEntriesWire = looseObject({
   stale: arr(obj({ entryId: str, characterId: nullable(str), partyId: nullable(str), wrappedKey: str, readerKeyVersion: int })),

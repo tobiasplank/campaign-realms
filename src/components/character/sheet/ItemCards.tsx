@@ -15,6 +15,7 @@ import Icon from '../../base/Icon';
 import SearchField from '../../base/SearchField';
 import SelectField from '../../base/SelectField';
 import SegmentedControl from '../../base/SegmentedControl';
+import Tag from '../../base/Tag';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
@@ -28,7 +29,7 @@ import '../../../styles/play.css';
 import '../../../styles/sheet.css';
 
 export interface ItemCard extends CardFacts {
-  /** The rules item line (null for free-text items, which can't be worn) */
+  /** The rules item line (null for text items, which can't be worn) */
   line: WornItem | null;
   handed: Handedness | null;
   /** Name of the condition stage; `unusable` when it can't be used */
@@ -51,7 +52,8 @@ export interface ItemCard extends CardFacts {
   alias?: React.ReactNode;
 }
 
-
+/** Rules items and text items show their details on a click */
+const opens = (card: ItemCard) => card.line !== null || card.kind === 'text';
 
 type ItemView = 'cards' | 'list';
 const VIEW_KEY = 'realm-inventory-view';
@@ -169,7 +171,7 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
                   )}
                   <p className="min-w-0 flex-1 text-sm font-semibold text-fg">
                     {card.quantity > 1 && !card.measured && <span className="mr-1.5 font-mono text-fg-muted">{card.quantity}×</span>}
-                    {card.line ? (
+                    {opens(card) ? (
                       // Covers the whole card (::after): one click anywhere shows the details
                       <button type="button" className="realm-item-card__open" aria-haspopup="dialog" onClick={() => onDetails(card)}>
                         {card.name}
@@ -184,7 +186,7 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
                   ) : (
                     <span className="realm-item-card__rarity">{rarityName(card.rarity)}</span>
                   )}
-                  {card.line && <InfoMarker className="realm-info-dot--slide -mr-1 -mt-0.5" />}
+                  {opens(card) && <InfoMarker className="realm-info-dot--slide -mr-1 -mt-0.5" />}
                 </div>
                 <p className="text-2xs text-fg-muted">
                   {[t.kinds[card.kind], card.handed ? t.handed[card.handed] : null].filter(Boolean).join(' · ')}
@@ -197,6 +199,7 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
                   )}
                   {card.amount && ` · ${card.amount}`}
                 </p>
+                {card.kind === 'text' && <Tag className="self-start">{t.textItems.tag}</Tag>}
                 {card.attuned === true && (
                   <p className="flex items-center gap-1 text-2xs text-accent">
                     <Icon name="sparkles" />
@@ -209,8 +212,8 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
                     {formatMessage(t.durabilityText, { left: card.durability.left, total: card.durability.total })}
                   </p>
                 )}
-                {onRemove && card.line && <CountControl card={card} onRemove={onRemove} dictionary={dictionary} />}
-                <div className={`mt-auto flex flex-wrap items-center gap-3 pt-1${onRemove && card.line ? ' pr-28' : ''}`}>
+                {onRemove && opens(card) && <CountControl card={card} onRemove={onRemove} dictionary={dictionary} />}
+                <div className={`mt-auto flex flex-wrap items-center gap-3 pt-1${onRemove && opens(card) ? ' pr-28' : ''}`}>
                   {card.wornIn && (
                     <span className="flex items-center gap-1 text-2xs text-accent">
                       <Icon name="shield-check" />
@@ -253,7 +256,7 @@ function PackingList({
   const t = dictionary.characters.equipment;
   const groups = CARD_KINDS.map((kind) => [kind, cards.filter((card) => card.kind === kind)] as [CardKind, ItemCard[]]).filter(([, list]) => list.length > 0);
   const actions = (card: ItemCard): ActionMenuItem[] => [
-    ...(card.line ? [{ id: 'details', label: dictionary.ui.details, icon: 'info' as const, onSelect: () => onDetails(card) }] : []),
+    ...(opens(card) ? [{ id: 'details', label: dictionary.ui.details, icon: 'info' as const, onSelect: () => onDetails(card) }] : []),
     ...(card.canRepair ? [{ id: 'repair', label: dictionary.itemConditions.repair, icon: 'wrench' as const, onSelect: () => onRepair(card) }] : []),
   ];
   return (
@@ -273,7 +276,7 @@ function PackingList({
                     <Icon name={KIND_ICONS[card.kind]} />
                   </span>
                   <span className="realm-pack-list__main">
-                    {card.line ? (
+                    {opens(card) ? (
                       <button type="button" className="realm-pack-list__name" aria-haspopup="dialog" onClick={() => onDetails(card)}>
                         {card.name}
                       </button>

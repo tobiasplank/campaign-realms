@@ -6,8 +6,9 @@
 import { ITEM_RARITIES, type ItemData, type ItemRarity } from '../srd/schema';
 import { ITEM_CATEGORIES, itemCategory, type ItemCategory } from './use';
 
-export const CARD_KINDS = ITEM_CATEGORIES;
-export type CardKind = ItemCategory;
+/** Rules items by their kind, and text items: only a name, no values (plan 06) */
+export const CARD_KINDS = [...ITEM_CATEGORIES, 'text'] as const;
+export type CardKind = ItemCategory | 'text';
 /** Mundane items (every SRD item) rank below common magic items */
 export type CardRarity = 'mundane' | ItemRarity;
 export const CARD_RARITIES: readonly CardRarity[] = ['mundane', ...ITEM_RARITIES];
