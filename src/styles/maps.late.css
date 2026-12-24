@@ -295,10 +295,22 @@
   }
 }
 
-.realm-map__problem {
+.realm-map__notes {
   position: absolute;
-  top: 1rem;
+  top: 4.75rem;
   left: 50%;
+  display: grid;
+  gap: 0.5rem;
+  justify-items: center;
   width: min(28rem, calc(100% - 2rem));
   transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.realm-map__loading {
+  position: static;
+  gap: 0.5rem;
+  padding: 0.5rem 0.875rem;
+  font-size: 1rem;
+  color: var(--realm-text-primary);
 }

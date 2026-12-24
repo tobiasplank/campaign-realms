@@ -1634,6 +1634,22 @@
   transition: opacity 180ms ease-in, transform 180ms ease-in;
 }
 
+/* Toasts and notes on a map lie over pictures: the tint of their tone needs a solid ground */
+.realm-map__notes .realm-alert[data-tone="success"],
+.realm-toast[data-tone="success"] {
+  background: linear-gradient(var(--realm-status-success-bg), var(--realm-status-success-bg)) var(--realm-bg-card);
+}
+
+.realm-map__notes .realm-alert[data-tone="warning"],
+.realm-toast[data-tone="warning"] {
+  background: linear-gradient(var(--realm-status-warning-bg), var(--realm-status-warning-bg)) var(--realm-bg-card);
+}
+
+.realm-map__notes .realm-alert[data-tone="danger"],
+.realm-toast[data-tone="danger"] {
+  background: linear-gradient(var(--realm-status-danger-bg), var(--realm-status-danger-bg)) var(--realm-bg-card);
+}
+
 .realm-toast .realm-alert__message {
   flex: 1;
 }

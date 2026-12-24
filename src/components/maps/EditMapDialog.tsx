@@ -55,7 +55,7 @@ export default function EditMapDialog({ lang, access, item, items, graph, reload
     });
   const remove = () =>
     run('Deleting a map', async () => {
-      await deleteMap(campaignId, item.id);
+      await deleteMap(campaignId, item.open);
       await onDeleted();
       showToast(formatMessage(t.removed, { title: item.title }), 'success');
     });

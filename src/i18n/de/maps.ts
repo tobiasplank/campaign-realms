@@ -138,6 +138,7 @@ export const texts: typeof english = {
       zoomOut: "Verkleinern",
       fit: "Ganze Karte zeigen",
       percent: "{percent} %",
+      loading: "Karte wird geladen...",
       partMissing: "Ein Teil dieser Karte konnte nicht geladen werden. Lade die Seite neu, um es noch einmal zu versuchen.",
     },
   },

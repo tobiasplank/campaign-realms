@@ -12,7 +12,7 @@ import type { Identity } from '../crypto/identity';
 import { deleteMapFiles } from './client';
 import { MAP_CONTENT } from './kinds';
 import type { MapPayload } from './map';
-import { deleteSecretOf, knownFrom, saveMarks } from './marksStore';
+import { deleteSecrets, knownFrom, saveMarks, type OpenMap } from './marksStore';
 import { MapUploadError, uploadMapPicture, type MapUploadOptions } from './upload';
 
 /** The nightly check deletes files without a map after a day (private.reconcile_media); half of it is left for saving */
@@ -53,7 +53,7 @@ export async function createMap({ campaignId, title, folder, placeId, picture }:
   // Apart from the map, because a place players must not know goes into the DM part
   try {
     const known = knownFrom(await requestContentOutline(campaignId));
-    const open = { id, map: { payload: map, handle, rekeyRequired: false, savedAt: new Date().toISOString() }, secret: null };
+    const open = { id, map: { payload: map, handle, rekeyRequired: false, savedAt: new Date().toISOString() }, secret: null, secretIds: [] };
     await saveMarks(campaignId, open, { placeId, places: [], links: [] }, known, keys, identity);
     return { map, handle, placed: true };
   } catch (err) {
@@ -63,7 +63,7 @@ export async function createMap({ campaignId, title, folder, placeId, picture }:
 }
 
 /** The database takes the files along; the DM part goes last, so a map never loses its marks */
-export async function deleteMap(campaignId: string, mapId: string): Promise<void> {
-  await deleteCampaignContent(campaignId, mapId);
-  await deleteSecretOf(campaignId, mapId);
+export async function deleteMap(campaignId: string, { id, secretIds }: Pick<OpenMap, 'id' | 'secretIds'>): Promise<void> {
+  await deleteCampaignContent(campaignId, id);
+  await deleteSecrets(campaignId, secretIds);
 }

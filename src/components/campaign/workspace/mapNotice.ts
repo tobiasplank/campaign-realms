@@ -1,7 +1,7 @@
 /**
  * Tells DM roles what the background work could not bring in line on maps
  * players see (plan 09): places that are hidden and still stand there, with a
- * way out, places the map has no room for, and maps that can't be opened.
+ * way out, places the map has no room for, and maps or hidden parts that can't be opened.
  * A notice is told once per tab and again when it names other places; it goes
  * away by itself when it is no longer true.
  */
@@ -38,7 +38,7 @@ function storeTold(campaignId: string, told: readonly string[]): void {
   }
 }
 
-type Topic = 'closed' | 'seen' | 'locked' | 'waiting';
+type Topic = 'closed' | 'part' | 'seen' | 'locked' | 'waiting';
 /** One notice about one map, and what it names: it is told anew when that changes */
 interface Notice {
   problem: MapProblem;
@@ -48,7 +48,7 @@ interface Notice {
 
 function noticesOf(problem: MapProblem): Notice[] {
   const { title, secretLocked, seen, waiting } = problem;
-  if (title === null) return [{ problem, topic: 'closed', targets: [] }];
+  if (title === null) return [{ problem, topic: secretLocked ? 'part' : 'closed', targets: [] }];
   return [
     ...(seen.length > 0 ? [{ problem, topic: 'seen' as const, targets: seen }] : secretLocked ? [{ problem, topic: 'locked' as const, targets: [] }] : []),
     ...(waiting.length > 0 ? [{ problem, topic: 'waiting' as const, targets: waiting }] : []),
@@ -73,6 +73,7 @@ export async function tellMapProblems(campaignId: string, problems: readonly Map
   const locale = pageLocale();
   const t = getTranslations(locale).mapNotices;
   const nodes = untold.some(({ targets }) => targets.some(({ kind }) => kind === 'place')) ? await loadWorldNodes(campaignId, keys, identity).catch(() => []) : [];
+  const savedOn = (at: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short' }).format(new Date(at));
   const nameOf = ({ id, name }: MarkedTarget) => name ?? nodes.find((node) => node.id === id)?.payload.title;
   const namesOf = (targets: readonly MarkedTarget[]) => {
     const names = targets.slice(0, NAMES_SHOWN).map((target) => {
@@ -97,7 +98,8 @@ export async function tellMapProblems(campaignId: string, problems: readonly Map
     const { problem, topic, targets } = notice;
     const title = problem.title ?? '';
     const text = {
-      closed: () => formatMessage(t.closed, { date: new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short' }).format(new Date(problem.savedAt)) }),
+      closed: () => formatMessage(t.closed, { date: savedOn(problem.savedAt) }),
+      part: () => formatMessage(t.part, { date: savedOn(problem.savedAt) }),
       seen: () => formatMessage(t.seen, { title, places: namesOf(targets) }),
       locked: () => formatMessage(t.locked, { title }),
       waiting: () => formatMessage(t.full, { title, places: namesOf(targets), max: MAP_LIMITS.places }),

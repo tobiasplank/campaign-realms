@@ -55,7 +55,12 @@ export async function uploadMedia(service: ServiceClient, upload: MediaUpload): 
     return { ok: false, reason: 'failed', message: uploadError.message };
   }
 
-  await service.rpc('confirm_media', { p_bucket_id: upload.bucket, p_object_path: upload.path });
+  const { error: confirmError } = await service.rpc('confirm_media', { p_bucket_id: upload.bucket, p_object_path: upload.path });
+  if (confirmError) {
+    // Nobody learned whether the entry still exists: never name a file that may be collected later
+    await deleteMedia(service, upload.bucket, [upload.path]);
+    return { ok: false, reason: 'failed', message: confirmError.message };
+  }
   return { ok: true };
 }
 

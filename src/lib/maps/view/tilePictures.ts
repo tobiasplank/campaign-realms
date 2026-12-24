@@ -90,13 +90,15 @@ class Recent<T> {
 export interface TileOptions {
   /** Called when a picture arrived, so the map is drawn again */
   onChange: () => void;
+  /** Called when parts of what is on the screen start to be on their way, and when nothing is any more */
+  onLoading?: (loading: boolean) => void;
   /** Called once when tiles stay away: a file is gone, may not be read or doesn't belong to the map */
   onProblem: () => void;
   /** Tiles kept open; each takes about 1 MB */
   kept: number;
 }
 
-export function openTilePictures(picture: MapPicture, { onChange, onProblem, kept }: TileOptions, parts: TileParts = PARTS): TilePictures {
+export function openTilePictures(picture: MapPicture, { onChange, onLoading, onProblem, kept }: TileOptions, parts: TileParts = PARTS): TilePictures {
   const key = base64ToBytes(picture.key);
   const stop = new AbortController();
   const pictures = new Recent<ImageBitmap>();
@@ -107,6 +109,15 @@ export function openTilePictures(picture: MapPicture, { onChange, onProblem, kep
   const busy = new Set<string>();
   /** Files that failed for good */
   const lost = new Set<string>();
+
+  const missing = (path: string, tiles: readonly TileAt[]) => !lost.has(path) && tiles.some((tile) => !pictures.has(tileName(tile)));
+  let loading = false;
+  const tellLoading = () => {
+    const now = [...wanted].some(([path, tiles]) => missing(path, tiles));
+    if (now === loading) return;
+    loading = now;
+    onLoading?.(now);
+  };
 
   const close = () => {
     stop.abort();
@@ -151,6 +162,7 @@ export function openTilePictures(picture: MapPicture, { onChange, onProblem, kep
       pictures.set(tileName(tile), bitmap);
       pictures.trim((all) => all.length > kept, (name) => names.has(name), (old) => old.close());
       onChange();
+      tellLoading();
       await freeTurn();
     }
   };
@@ -159,7 +171,7 @@ export function openTilePictures(picture: MapPicture, { onChange, onProblem, kep
     if (stop.signal.aborted) return;
     for (const [path, tiles] of wanted) {
       if (busy.size >= AT_ONCE) return;
-      if (busy.has(path) || lost.has(path) || tiles.every((tile) => pictures.has(tileName(tile)))) continue;
+      if (busy.has(path) || !missing(path, tiles)) continue;
       busy.add(path);
       openFile(path)
         .catch((err: unknown) => {
@@ -170,6 +182,8 @@ export function openTilePictures(picture: MapPicture, { onChange, onProblem, kep
         })
         .finally(() => {
           busy.delete(path);
+          if (stop.signal.aborted) return;
+          tellLoading();
           next();
         });
     }
@@ -184,6 +198,7 @@ export function openTilePictures(picture: MapPicture, { onChange, onProblem, kep
         const path = placeOfTile(picture, tile)?.path;
         if (path) wanted.set(path, [...(wanted.get(path) ?? []), tile]);
       }
+      tellLoading();
       next();
     },
     close,

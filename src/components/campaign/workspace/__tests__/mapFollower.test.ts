@@ -71,10 +71,11 @@ describe('mapFollower', () => {
   });
 
   it('tells of a full map and of a hidden part that stays closed', async () => {
-    work.answers = [[problem({ seen: [], waiting: [place('inn')] }), problem({ id: 'n', seen: [], secretLocked: true })]];
+    work.answers = [[problem({ seen: [], waiting: [place('inn')] }), problem({ id: 'n', seen: [], secretLocked: true }), problem({ id: 's', title: null, seen: [], secretLocked: true })]];
     await run();
-    expect(work.toasts).toHaveLength(2);
+    expect(work.toasts).toHaveLength(3);
     expect(work.toasts[0]).toContain('Red inn');
+    expect(work.toasts[2]).toContain('December 24, 2026');
     expect(work.actions).toEqual([]);
   });
 

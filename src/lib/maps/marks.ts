@@ -47,6 +47,14 @@ export function mergeMarks(map: MapPayload, secret: MapSecretPayload | null): Ma
   return { placeId: shared.placeId ?? hidden.placeId, places: join(shared.places, hidden.places, keysOfPlace), links: join(shared.links, hidden.links, keysOfLink) };
 }
 
+/** Several DM parts of one map put together, the newest first: of a mark that stands in more than one the newest counts */
+export const gatherSecrets = ([first, ...older]: readonly [MapSecretPayload, ...MapSecretPayload[]]): MapSecretPayload =>
+  older.reduce((all, part) => ({ ...all, placeId: all.placeId ?? part.placeId, places: join(all.places, part.places, keysOfPlace), links: join(all.links, part.links, keysOfLink) }), first);
+
+/** A DM part that holds nothing (any more) */
+export const isEmptySecret = (secret: MapSecretPayload): boolean => secret.placeId === null && secret.places.length === 0 && secret.links.length === 0;
+export const emptySecret = (mapId: string): MapSecretPayload => ({ v: 1, mapId, ...EMPTY });
+
 /** True when someone adds marks past the limit; a map that is past it already can still be changed, and hiding is never refused */
 export const tooManyMarks = (before: MapMarks, after: MapMarks): boolean =>
   (after.places.length > MAP_LIMITS.places && after.places.length > before.places.length) || (after.links.length > MAP_LIMITS.links && after.links.length > before.links.length);

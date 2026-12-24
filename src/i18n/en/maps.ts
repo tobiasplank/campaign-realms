@@ -136,6 +136,7 @@ export const texts = {
       zoomOut: "Zoom out",
       fit: "Show the whole map",
       percent: "{percent}%",
+      loading: "Loading the map...",
       partMissing: "A part of this map could not be loaded. Reload the page to try again.",
     },
   },

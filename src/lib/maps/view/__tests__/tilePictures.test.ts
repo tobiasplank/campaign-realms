@@ -28,6 +28,7 @@ function setUp(kept = 100, load: TileParts['load'] = async (path) => files[Numbe
   const loads: string[] = [];
   const closed = vi.fn();
   const onProblem = vi.fn();
+  const onLoading = vi.fn();
   const parts: TileParts = {
     load: (path, signal) => {
       loads.push(path);
@@ -36,7 +37,7 @@ function setUp(kept = 100, load: TileParts['load'] = async (path) => files[Numbe
     decode: async (bytes) => ({ width: bytes[0], height: 1, close: closed }),
     wait: async () => undefined,
   };
-  return { loads, closed, onProblem, pictures: openTilePictures(picture, { onChange: () => undefined, onProblem, kept }, parts) };
+  return { loads, closed, onProblem, onLoading, pictures: openTilePictures(picture, { onChange: () => undefined, onLoading, onProblem, kept }, parts) };
 }
 
 const first = plan[0];
@@ -81,6 +82,23 @@ describe('openTilePictures', () => {
     await there(pictures, [plan[2][0]]);
     await vi.waitFor(() => expect(onProblem).toHaveBeenCalledOnce());
     expect(pictures.get(first[0])).toBeNull();
+  });
+
+  it('tells at once that something is on its way, and when it is there or given up', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { pictures, onLoading } = setUp(100, async (path) => {
+      if (path === '1') throw new Error('line');
+      return files[Number(path)].bytes;
+    });
+    pictures.want([first[0]]);
+    expect(onLoading.mock.calls).toEqual([[true]]);
+    await vi.waitFor(() => expect(onLoading.mock.calls).toEqual([[true], [false]]));
+    pictures.want([first[0]]);
+    expect(onLoading).toHaveBeenCalledTimes(2);
+    pictures.want([plan[1][0]]);
+    expect(onLoading).toHaveBeenLastCalledWith(true);
+    await vi.waitFor(() => expect(onLoading).toHaveBeenLastCalledWith(false));
+    expect(onLoading).toHaveBeenCalledTimes(4);
   });
 
   it('ends when the vault is locked', async () => {

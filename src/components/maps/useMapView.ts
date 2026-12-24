@@ -58,8 +58,9 @@ interface Refs {
   layer: RefObject<HTMLDivElement | null>;
 }
 
-export function useMapView(picture: MapPicture, { root, canvas, layer }: Refs, onMove: (view: MapView, zoomed: boolean) => void): { controls: MapControls; percent: number; problem: boolean } {
+export function useMapView(picture: MapPicture, { root, canvas, layer }: Refs, onMove: (view: MapView, zoomed: boolean) => void): { controls: MapControls; percent: number; loading: boolean; problem: boolean } {
   const [percent, setPercent] = useState(100);
+  const [loading, setLoading] = useState(false);
   const [problem, setProblem] = useState(false);
   const moving = useRef(onMove);
   moving.current = onMove;
@@ -70,6 +71,7 @@ export function useMapView(picture: MapPicture, { root, canvas, layer }: Refs, o
     const [box, surface, names] = [root.current, canvas.current, layer.current];
     if (!box || !surface || !names) return;
     setProblem(false);
+    setLoading(false);
     const screen = () => ({ width: Math.max(1, box.clientWidth), height: Math.max(1, box.clientHeight), rim: box.clientWidth < NARROW_PX ? RIM_PX.narrow : RIM_PX.wide });
     const ratio = () => Math.min(PIXEL_RATIO_MAX, window.devicePixelRatio || 1);
     let view = startView(picture, screen());
@@ -115,7 +117,7 @@ export function useMapView(picture: MapPicture, { root, canvas, layer }: Refs, o
     const request = () => {
       if (frame === 0) frame = requestAnimationFrame(draw);
     };
-    const tiles: TilePictures = openTilePictures(picture, { onChange: request, onProblem: () => setProblem(true), kept: window.matchMedia('(pointer: coarse)').matches ? TILES_KEPT.coarse : TILES_KEPT.fine });
+    const tiles: TilePictures = openTilePictures(picture, { onChange: request, onLoading: setLoading, onProblem: () => setProblem(true), kept: window.matchMedia('(pointer: coarse)').matches ? TILES_KEPT.coarse : TILES_KEPT.fine });
     // Without these pictures the map stands on the page alone
     let sheet: SheetPictures | null = null;
     const [parchment, edge] = ['parchment', 'edge'].map((name) => Object.assign(new Image(), { src: `/maps/${name}.webp` }));
@@ -247,5 +249,5 @@ export function useMapView(picture: MapPicture, { root, canvas, layer }: Refs, o
     cover: (below) => move.current?.((view) => covered(picture, view, below), true),
     pointAt: (at) => find.current(at),
   };
-  return { controls, percent, problem };
+  return { controls, percent, loading, problem };
 }

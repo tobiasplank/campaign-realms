@@ -16,6 +16,7 @@ import type { Point } from '../../lib/maps/grid';
 import type { MapPicture } from '../../lib/maps/map';
 import { inkScale } from '../../lib/maps/view/names';
 import { formatMessage } from '../../lib/ui/format';
+import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 import { useMapView } from './useMapView';
 import { useWide } from './useWide';
 
@@ -82,10 +83,12 @@ export default function MapView({ lang, title, picture, north, places, openPlace
     if (beside) beside.dataset.half = String(reach.half);
     return reach;
   }, [ink]);
-  const { controls, percent, problem } = useMapView(picture, { root, canvas, layer }, (camera, zoomed) => {
+  const { controls, percent, loading, problem } = useMapView(picture, { root, canvas, layer }, (camera, zoomed) => {
     scale.current = camera.scale;
     if (zoomed) openName();
   });
+
+  const slow = useDelayedFlag(loading);
 
   const open = places.find((place) => place.id === openPlace);
   const view = useRef(controls);
@@ -182,11 +185,17 @@ export default function MapView({ lang, title, picture, north, places, openPlace
       <p id="realm-map-keys" className="sr-only">
         {t.keys}
       </p>
-      {problem && (
-        <div className="realm-map__problem">
-          <Alert tone="warning">{t.partMissing}</Alert>
+      <div className="realm-map__notes">
+        {problem && <Alert tone="warning">{t.partMissing}</Alert>}
+        <div role="status">
+          {slow && (
+            <p className="realm-map__loading realm-map-panel">
+              <Icon name="loader" className="animate-spin text-accent" />
+              {t.loading}
+            </p>
+          )}
         </div>
-      )}
+      </div>
       {!wide && open && placeWindow && <div className="realm-map__below">{placeWindow}</div>}
       <img src="/maps/compass.webp" width="88" height="88" className="realm-map__compass" style={north === 0 ? undefined : { rotate: `${north}deg` }} alt={north === 0 ? t.compass : formatMessage(t.compassTurned, { degrees: Math.round(north) })} />
       <div className="realm-map__zoom realm-map-panel" role="group" aria-label={t.zoom}>

@@ -3,9 +3,12 @@
  * 20261221_plan_next_stage/09_maps_core.md, phase 2). DM roles only.
  *
  * GET     { used, limit }
- * DELETE  { paths } takes back files of an upload that was broken off and
- *         gives their room back. Paths that are no map file of the campaign
- *         or belong to a saved map are ignored: those go with their map.
+ * DELETE  { paths } takes back files of the caller's own upload that was
+ *         broken off and gives their room back. Paths that are no map file of
+ *         the campaign, come from somebody else or belong to a saved map are
+ *         ignored: those go with their map. Only the browser that uploads
+ *         saves the map, and it asks for this only when it does not (any
+ *         more), so no map is saved between looking and deleting.
  *
  * Uploads go through /api/assets/upload, where each file names its map.
  */
@@ -46,7 +49,7 @@ export const GET: APIRoute = async (context) => {
 export const DELETE: APIRoute = async (context) => {
   const request = await contentRequest(context);
   if (request instanceof Response) return request;
-  const { supabase, locale, campaignId } = request;
+  const { supabase, locale, campaignId, userId } = request;
   const body = await readJsonObject(context.request, ['paths'], 16 * 1024);
   if (!body.ok) return contentError('invalidRequest', body.status, locale);
   const { paths } = body.value;
@@ -58,7 +61,7 @@ export const DELETE: APIRoute = async (context) => {
 
   // Only what the bookkeeping names as a map file of this campaign
   const found: { path: string; mapId: string | null }[] = [];
-  for (const chunk of idChunks(paths)) {
+  for (const chunk of idChunks(paths.filter((path) => path.startsWith(`${userId}/`)))) {
     const { data, error } = await supabase
       .from('media_objects')
       .select('object_path, content_id')

@@ -19,11 +19,12 @@ import {
 } from '../campaignContent/client';
 import { saveWithRetry } from '../campaignContent/library';
 import type { Identity } from '../crypto/identity';
+import { keyedRowId } from '../crypto/rowId';
 import type { ContentRecord } from '../campaignContent/wire';
 import type { CampaignContentVisibility } from '../../types/database.types';
 import { MAP_CONTENT } from './kinds';
 import type { MapPayload, MapSecretPayload } from './map';
-import { markSteps, mergeMarks, splitMarks, tooManyMarks, withOwnMaps, type Known, type KnownTargets, type MapMarks } from './marks';
+import { emptySecret, gatherSecrets, isEmptySecret, markSteps, mergeMarks, splitMarks, tooManyMarks, withOwnMaps, type Known, type KnownTargets, type MapMarks } from './marks';
 
 interface Stored<T> {
   payload: T;
@@ -32,12 +33,31 @@ interface Stored<T> {
   savedAt: string;
 }
 
+/**
+ * The DM part of a map. Two rows exist only when two DM roles created them at
+ * the same moment with different versions of the DM key: then `payload` is
+ * both together, every browser writes to the row with the lowest id, and the
+ * `others` count until that one holds their marks, and are emptied then.
+ */
+export interface StoredSecret extends Stored<MapSecretPayload> {
+  others: Stored<MapSecretPayload>[];
+}
+
 export interface OpenMap {
   id: string;
   /** `record` tells whose keys the row holds; missing right after creating */
   map: Stored<MapPayload> & { record?: ContentRecord };
   /** The part of DM roles; null for players and for maps that never had a hidden mark, 'locked' when it can't be opened */
-  secret: Stored<MapSecretPayload> | 'locked' | null;
+  secret: StoredSecret | 'locked' | null;
+  /** Ids of the rows of the DM part */
+  secretIds: string[];
+}
+
+/** A row of kind 'map_secret'; without `mapId` it can't be opened, and nobody knows whose it is */
+interface SecretRow {
+  id: string;
+  mapId: string | null;
+  savedAt: string;
 }
 
 /** A map that can't be opened */
@@ -58,46 +78,61 @@ export class MapMarksError extends Error {
   }
 }
 
-/**
- * Id of the DM part of a map. It follows from the map's id, so the browsers of
- * two DM roles that hide the first place at the same time write the same row,
- * and the database refuses the second one instead of keeping two.
- */
-export async function secretIdOf(mapId: string): Promise<string> {
-  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`map_secret:${mapId}`))).slice(0, 16);
-  // UUID version 8: made by the application
-  hash[6] = (hash[6] & 0x0f) | 0x80;
-  hash[8] = (hash[8] & 0x3f) | 0x80;
-  const hex = Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join('');
-  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+/** Id of a new DM part (rowId.ts); stored ones are found by the map they name */
+export const secretIdOf = (campaignId: string, mapId: string, dmKey: Uint8Array): Promise<string> => keyedRowId('map-secret', campaignId, mapId, dmKey);
+
+const newestFirst = (a: Stored<unknown>, b: Stored<unknown>) => (a.savedAt === b.savedAt ? 0 : a.savedAt < b.savedAt ? 1 : -1);
+
+/** The rows of one map as one DM part */
+function gathered(rows: readonly Stored<MapSecretPayload>[]): StoredSecret | null {
+  const [newest, ...older] = [...rows].sort(newestFirst).map((row) => row.payload);
+  const [first, ...others] = [...rows].sort((a, b) => (a.handle.id < b.handle.id ? -1 : 1));
+  return newest && first ? { ...first, payload: gatherSecrets([newest, ...older]), others } : null;
 }
 
-/** All maps the caller may read. One that can't be opened never keeps the others from being read. */
-export async function loadMaps(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<{ maps: OpenMap[]; locked: LockedMap[] }> {
+/** Marks stand in more rows than the one that is written to */
+const isScattered = ({ secret }: OpenMap): boolean => secret !== null && secret !== 'locked' && secret.others.some((row) => !isEmptySecret(row.payload));
+
+/**
+ * All maps the caller may read. One that can't be opened never keeps the
+ * others from being read. `secretRows` are all DM parts, also those of maps
+ * that are gone.
+ */
+export async function loadMaps(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<{ maps: OpenMap[]; locked: LockedMap[]; secretRows: SecretRow[] }> {
   const records = await fetchCampaignContent(campaignId, ['map', 'map_secret']);
-  const maps: OpenMap[] = [];
+  const found: Pick<OpenMap, 'id' | 'map'>[] = [];
   const locked: LockedMap[] = [];
-  const secrets = new Map<string, Stored<MapSecretPayload> | 'locked'>();
+  const secrets = new Map<string, Stored<MapSecretPayload>[]>();
+  const secretRows: SecretRow[] = [];
   await Promise.all(
     records.map(async (record) => {
       const result = await openCampaignContent(MAP_CONTENT, record, keys, identity).catch((err: unknown) => {
         console.error('[maps] Opening a map failed:', err instanceof Error ? err.name : 'unknown');
         return null;
       });
-      const { id, kind, visibility, rekeyRequired, updatedAt } = record;
+      const { id, kind, visibility, rekeyRequired, updatedAt: savedAt } = record;
       if (!result?.ok) {
-        if (kind === 'map') locked.push({ id, visibility, savedAt: updatedAt });
-        else secrets.set(id, 'locked');
-      } else if (result.value.kind === 'map') maps.push({ id, map: { payload: result.value.payload, handle: result.handle, rekeyRequired, savedAt: updatedAt, record }, secret: null });
-      else secrets.set(id, { payload: result.value.payload, handle: result.handle, rekeyRequired, savedAt: updatedAt });
+        if (kind === 'map') locked.push({ id, visibility, savedAt });
+        else secretRows.push({ id, mapId: null, savedAt });
+      } else if (result.value.kind === 'map') found.push({ id, map: { payload: result.value.payload, handle: result.handle, rekeyRequired, savedAt, record } });
+      else {
+        const { payload } = result.value;
+        secretRows.push({ id, mapId: payload.mapId, savedAt });
+        secrets.set(payload.mapId, [...(secrets.get(payload.mapId) ?? []), { payload, handle: result.handle, rekeyRequired, savedAt }]);
+      }
     }),
   );
-  const withSecret = maps.map(async (open) => {
-    const secret = secrets.get(await secretIdOf(open.id)) ?? null;
-    // A part that names another map is not the one of this map
-    return { ...open, secret: secret && secret !== 'locked' && secret.payload.mapId !== open.id ? ('locked' as const) : secret };
+  const dm = keys.keys.dm;
+  const maps = found.map(async (open): Promise<OpenMap> => {
+    // A row that can't be opened but has the id a new one would get is this map's: nothing can be written there
+    const secret = gathered(secrets.get(open.id) ?? []);
+    const own = dm && !secret && secretRows.some((row) => row.mapId === null) ? await secretIdOf(campaignId, open.id, dm.key) : null;
+    const closed = secretRows.find((row) => row.mapId === null && row.id === own);
+    if (closed) closed.mapId = open.id;
+    const secretIds = secretRows.filter((row) => row.mapId === open.id).map((row) => row.id);
+    return { ...open, secret: secret ?? (closed ? 'locked' : null), secretIds };
   });
-  return { maps: await Promise.all(withSecret), locked };
+  return { maps: await Promise.all(maps), locked, secretRows };
 }
 
 /** What players know, from the outline a DM role reads. Content for some players only counts as hidden. */
@@ -118,6 +153,11 @@ export const marksOf = (open: OpenMap): MapMarks => mergeMarks(open.map.payload,
 const stepsFor = (open: OpenMap, marks: MapMarks, known: KnownTargets) =>
   markSteps(open.id, { map: open.map.payload, secret: openSecret(open)?.payload ?? null }, splitMarks(marks, open.map.payload, known, () => crypto.randomUUID()));
 
+function newSecretId(campaignId: string, mapId: string, keys: CampaignKeys): Promise<string> {
+  if (!keys.keys.dm) throw new ContentSaveError('keys-missing');
+  return secretIdOf(campaignId, mapId, keys.keys.dm.key);
+}
+
 /** Stores the marks of a map, each in the part it belongs to, and a new title or folder with them; true when something changed */
 export async function saveMarks(campaignId: string, open: OpenMap, marks: MapMarks, known: KnownTargets, keys: CampaignKeys, identity: Identity, details: Partial<Pick<MapPayload, 'title' | 'folder'>> = {}): Promise<boolean> {
   if (tooManyMarks(marksOf(open), marks)) throw new MapMarksError('too-many');
@@ -127,39 +167,48 @@ export async function saveMarks(campaignId: string, open: OpenMap, marks: MapMar
   if (renamed && !steps.some((step) => 'map' in step)) steps.push({ map: { ...open.map.payload, title, folder } });
   // Without the DM part nobody knows what else it holds, so it is never written anew
   if (open.secret === 'locked' && steps.some((step) => 'secret' in step)) throw new MapMarksError('locked');
+  const saveSecret = (payload: MapSecretPayload, target: { previous: ContentHandle; rekey: boolean } | { id: string }) =>
+    saveWithRetry(() => saveCampaignContent(MAP_CONTENT, { campaignId, kind: 'map_secret', visibility: 'gm', payload, ...target }, keys, identity));
   const { handle: map, rekeyRequired } = open.map;
   const stored = openSecret(open);
   let secret = stored?.handle ?? null;
   let rekeySecret = stored?.rekeyRequired ?? false;
+  const scattered = isScattered(open);
+  if (stored && scattered) {
+    // Together first: a mark leaves its row only when the one that counts holds it. Emptied, not
+    // deleted, because only a write is checked against the version it was made from.
+    secret = await saveSecret(stored.payload, { previous: stored.handle, rekey: rekeySecret });
+    rekeySecret = false;
+    for (const row of stored.others) if (!isEmptySecret(row.payload)) await saveSecret(emptySecret(open.id), { previous: row.handle, rekey: row.rekeyRequired });
+  }
   for (const step of steps) {
     if ('map' in step) {
       // A new key for chosen players needs their list, so that waits for the next change of the audience
       const rekey = rekeyRequired && map.visibility !== 'selected';
       await saveWithRetry(() => saveCampaignContent(MAP_CONTENT, { campaignId, kind: 'map', visibility: map.visibility, payload: step.map, previous: map, rekey }, keys, identity));
     } else {
-      const target = secret ? { previous: secret, rekey: rekeySecret } : { id: await secretIdOf(open.id) };
-      secret = await saveWithRetry(() => saveCampaignContent(MAP_CONTENT, { campaignId, kind: 'map_secret', visibility: 'gm', payload: step.secret, ...target }, keys, identity));
+      secret = await saveSecret(step.secret, secret ? { previous: secret, rekey: rekeySecret } : { id: await newSecretId(campaignId, open.id, keys) });
       rekeySecret = false;
     }
   }
-  return steps.length > 0;
+  return scattered || steps.length > 0;
 }
 
 const isStatus = (err: unknown, status: number) => err instanceof ContentRequestError && err.status === status;
 
-/** Deletes the DM part of a map that is gone; someone else may have been faster */
-export async function deleteSecretOf(campaignId: string, mapId: string): Promise<void> {
-  await deleteCampaignContent(campaignId, await secretIdOf(mapId)).catch((err: unknown) => {
-    if (!isStatus(err, 404)) throw err;
-  });
+/** Deletes DM parts of maps that are gone; someone else may have been faster. What fails stays for the next run. */
+export async function deleteSecrets(campaignId: string, ids: readonly string[]): Promise<void> {
+  for (const id of ids) {
+    await deleteCampaignContent(campaignId, id).catch((err: unknown) => {
+      if (!isStatus(err, 404)) console.error('[maps] Deleting the DM part of a deleted map failed:', err instanceof Error ? err.name : 'unknown');
+    });
+  }
 }
 
-/** DM parts whose map is gone, by the outline alone */
-async function lostSecrets(outline: readonly ContentOutline[]): Promise<string[]> {
-  const secrets = outline.filter((row) => row.kind === 'map_secret').map((row) => row.id);
-  if (secrets.length === 0) return [];
-  const wanted = new Set(await Promise.all(outline.filter((row) => row.kind === 'map').map((row) => secretIdOf(row.id))));
-  return secrets.filter((id) => !wanted.has(id));
+/** DM parts whose map is gone. Whose a closed one is nobody knows, so it goes only when there is no map at all. */
+function lostSecrets(rows: readonly SecretRow[], outline: readonly ContentOutline[]): string[] {
+  const maps = new Set(outline.filter((row) => row.kind === 'map').map((row) => row.id));
+  return rows.filter(({ mapId }) => (mapId === null ? maps.size === 0 : !maps.has(mapId))).map((row) => row.id);
 }
 
 /** A place, or the map a link leads to */
@@ -173,7 +222,7 @@ export interface MarkedTarget {
 /** What DM roles have to know of a map players see */
 export interface MapProblem {
   id: string;
-  /** Null when the map itself can't be opened: then nobody knows what stands on it */
+  /** Null when the map itself can't be opened, or (with `secretLocked`) a DM part nobody knows the map of */
   title: string | null;
   savedAt: string;
   /** The DM part can't be opened: nothing can go there, and nothing can come back from it */
@@ -186,8 +235,8 @@ export interface MapProblem {
   retry: boolean;
 }
 
-/** False for refusals that stay the same however often one asks */
-const mayPass = (err: unknown): boolean => !(err instanceof MapMarksError) && !(err instanceof ContentSaveError) && !(err instanceof ContentRequestError && err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429);
+/** False for refusals that stay the same however often one asks. A conflict (409) mostly means that another DM role was faster: the next try reads anew. */
+const mayPass = (err: unknown): boolean => !(err instanceof MapMarksError) && !(err instanceof ContentSaveError) && !(err instanceof ContentRequestError && err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 409 && err.status !== 429);
 
 const sharedMarks = ({ map }: OpenMap): MapMarks => mergeMarks(map.payload, null);
 
@@ -211,7 +260,7 @@ function targetsOf(marks: MapMarks, known: KnownTargets, wanted: Known, titles: 
 export async function reconcileMapMarks(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<MapProblem[]> {
   const outline = await fetchContentOutline(campaignId);
   if (!outline.some((row) => row.kind === 'map' || row.kind === 'map_secret')) return [];
-  const { maps, locked } = await loadMaps(campaignId, keys, identity);
+  const { maps, locked, secretRows } = await loadMaps(campaignId, keys, identity);
   const titles = new Map(maps.map((open) => [open.id, open.map.payload.title]));
   const problems: MapProblem[] = locked.filter((map) => map.visibility !== 'gm').map(({ id, savedAt }) => ({ id, title: null, savedAt, secretLocked: false, seen: [], waiting: [], retry: false }));
   let known = knownFrom(outline);
@@ -219,17 +268,15 @@ export async function reconcileMapMarks(campaignId: string, keys: CampaignKeys, 
     const mapped = new Set(maps.flatMap((other) => (other === open ? [] : (marksOf(other).placeId ?? []))));
     return withOwnMaps(marksOf(open), mapped, locked.length === 0);
   };
-  const moving = new Set(maps.filter((open) => stepsFor(open, wanted(open), known).length > 0));
-  const lost = await lostSecrets(outline);
-  if (moving.size > 0 || lost.length > 0) {
+  const moving = new Set(maps.filter((open) => isScattered(open) || stepsFor(open, wanted(open), known).length > 0));
+  if (moving.size > 0 || lostSecrets(secretRows, outline).length > 0) {
     // Marks and rows may be deleted now, so only the newest state counts
     const fresh = await requestContentOutline(campaignId);
     known = knownFrom(fresh);
-    for (const id of await lostSecrets(fresh)) {
-      await deleteCampaignContent(campaignId, id).catch((err: unknown) => {
-        if (!isStatus(err, 404)) console.error('[maps] Deleting the DM part of a deleted map failed:', err instanceof Error ? err.name : 'unknown');
-      });
-    }
+    await deleteSecrets(campaignId, lostSecrets(secretRows, fresh));
+  }
+  if (maps.length + locked.length > 0) {
+    problems.push(...secretRows.filter((row) => row.mapId === null).map(({ id, savedAt }) => ({ id, title: null, savedAt, secretLocked: true, seen: [], waiting: [], retry: false })));
   }
   for (const open of maps) {
     let failure: unknown = null;
@@ -237,8 +284,6 @@ export async function reconcileMapMarks(campaignId: string, keys: CampaignKeys, 
       try {
         await saveMarks(campaignId, open, wanted(open), known, keys, identity);
       } catch (err) {
-        // Another DM role was faster; its change signal starts the next run
-        if (isStatus(err, 409)) continue;
         console.error('[maps] Moving the marks of a map failed:', err instanceof Error ? err.name : 'unknown');
         failure = err;
       }
@@ -274,7 +319,7 @@ export async function removeHiddenMarks(campaignId: string, mapId: string, keys:
     links: marks.links.filter((link) => known.map(link.mapId) !== 'hidden'),
   };
   // As if the map had no DM part: nothing goes there, so nothing there is touched
-  await saveMarks(campaignId, { ...open, secret: null }, left, known, keys, identity);
+  await saveMarks(campaignId, { ...open, secret: null, secretIds: [] }, left, known, keys, identity);
 }
 
 /**

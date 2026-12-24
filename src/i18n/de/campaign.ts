@@ -338,6 +338,7 @@ export const texts: typeof english = {
     more: "{count} weitere",
     unnamed: "ein Eintrag ohne Namen",
     closed: "Eine Karte, zuletzt gespeichert am {date}, lässt sich nicht öffnen. Orte, die du verbirgst, sehen Spieler darauf weiterhin.",
+    part: "Verborgene Orte einer Karte, zuletzt gespeichert am {date}, lassen sich nicht öffnen. Sie fehlen auf der Karte.",
     seen: "Spieler sehen auf der Karte „{title}“ weiterhin: {places}. Du kannst jetzt alle verborgenen Orte von dieser Karte nehmen. Wo sie darauf standen, geht verloren.",
     remove: "Von der Karte nehmen",
     removed: "Spieler sehen auf der Karte „{title}“ keine verborgenen Orte mehr.",

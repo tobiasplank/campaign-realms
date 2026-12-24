@@ -336,6 +336,7 @@ export const texts = {
     more: "{count} more",
     unnamed: "an entry without a name",
     closed: "A map last saved on {date} can't be opened. Places you hide stay visible to players on it.",
+    part: "Hidden places of a map, last saved on {date}, can't be opened. They are missing on the map.",
     seen: "Players still see {places} on the map \"{title}\", although hidden. You can take all hidden places off this map now. Where they stood on it is lost.",
     remove: "Take off the map",
     removed: "Players no longer see hidden places on the map \"{title}\".",
