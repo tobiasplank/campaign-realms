@@ -20,7 +20,7 @@ import { showLastingToast } from '../../../lib/ui/toast';
 import { reconcileUnlocks } from '../../../lib/campaignContent/unlocks';
 import { reconcileWikiAudiences } from '../../../lib/wiki/store';
 import { reconcileQuestAudiences } from '../../../lib/quests';
-import { reconcileShopAudiences } from '../../../lib/shops';
+import { reconcileShopAudiences, reconcileShopLinks } from '../../../lib/shops';
 import { reconcilePlaces } from '../../../lib/quests/places';
 import { reconcileFragmentAudiences } from '../../../lib/textFragments';
 import { reconcileWorldLinks } from '../../../lib/world/reconcileLinks';
@@ -43,22 +43,22 @@ const MOVING_TABLES = ['campaign_party_members', 'campaign_document_steps'] as c
 const NAMES_MAX = 3;
 
 /** Tells a DM role that something hidden is still named in entries players receive; true while it is so */
-function warnOfLinks(titles: readonly string[]): boolean {
+function warnOfLinks(where: 'linksExposed' | 'linksExposedShops', titles: readonly string[]): boolean {
   if (titles.length === 0) return false;
   const locale = pageLocale();
   const t = getTranslations(locale).ui;
   const names = titles.slice(0, NAMES_MAX).map((title) => formatMessage(t.quoted, { title }));
   if (titles.length > NAMES_MAX) names.push(formatMessage(t.andMore, { count: titles.length - NAMES_MAX }));
-  showLastingToast(formatMessage(t.linksExposed, { names: new Intl.ListFormat(locale, { type: 'conjunction' }).format(names) }), { label: t.reload, run: () => window.location.reload() }, 'danger');
+  showLastingToast(formatMessage(t[where], { names: new Intl.ListFormat(locale, { type: 'conjunction' }).format(names) }), { label: t.reload, run: () => window.location.reload() }, 'danger');
   return true;
 }
 
 export default function AudienceAutomat({ userId, campaignId, modules }: AudienceAutomatProps) {
   useRealtime(campaignId, MOVING_TABLES, () => documentsChecked(campaignId).forget(), { enabled: modules.handouts, throttleMs: 0 });
   /** The message stands already; a later run without failures lets it come again */
-  const warned = useRef(false);
-  const told = (titles: readonly string[]) => {
-    warned.current = warned.current ? titles.length > 0 : warnOfLinks(titles);
+  const warned = useRef({ linksExposed: false, linksExposedShops: false });
+  const told = (where: keyof typeof warned.current, titles: readonly string[]) => {
+    warned.current[where] = warned.current[where] ? titles.length > 0 : warnOfLinks(where, titles);
   };
   useDmAutomat(
     userId,
@@ -71,7 +71,9 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
         ['unlocked content', true, () => reconcileUnlocks(campaignId, keys, identity)],
         ['wiki audiences', modules.codex, () => reconcileWikiAudiences(campaignId, keys, identity)],
         // After the articles, whose readers decide where a link to them stands
-        ['world links', true, async () => told((await reconcileWorldLinks(campaignId, keys, identity)).failed)],
+        ['world links', true, async () => told('linksExposed', (await reconcileWorldLinks(campaignId, keys, identity)).failed)],
+        // Also while the shops are off: their rows can still be read
+        ['shop links', true, async () => told('linksExposedShops', (await reconcileShopLinks(campaignId, keys, identity)).failed)],
         // Places first: they set the audience keys the runs below follow
         ['places', modules.quests || modules.shops, () => reconcilePlaces(campaignId, keys, identity)],
         ['quest audiences', modules.quests, () => reconcileQuestAudiences(campaignId, keys, identity)],

@@ -7,6 +7,9 @@
  *   journal are a 'shop_secret' row (DM key). Audiences follow party changes
  *   through `reconcileShopAudiences`, which `AudienceAutomat` runs on the
  *   campaign pages of DM roles.
+ * - A place or merchant only DM roles read stands in the secret row, never in
+ *   the shop (links.ts); `reconcileShopLinks` follows places that are hidden
+ *   or opened up.
  * - Customers send a pending ledger entry of kind 'shop' with their order.
  *   Every open DM browser runs `processShopRequests`: it prices the order
  *   with the current shop, books it (stock, cash, journal) or declines it.
@@ -54,6 +57,9 @@ import { parseContentData } from '../srd/schema';
 import { fetchSrdEntry } from '../srd/client';
 import { addJournalEvent, emptyShopSecret, splitAdjustmentNotes, type BaseStockLine, type DeclineReason, type RepairRecord, type ShopEvent, type ShopPayload, type ShopSecretPayload } from './shop';
 import { bookCash, bookStock, checkTrade, restockShop, plunderShop, itemInfoOf, orderItems, repairTargets, smithOutcome, type Customer, type ItemInfo, type PricedOrder, type ShopOrder } from './order';
+import { hiddenLinksOf, keptShopLinks, linksOfShop, mergeShopLinks, NO_SHOP_LINKS, sameShopLinks, SHOP_LINK_FIELDS, splitShopLinks, storedShop, withHiddenLinks, withShopLinks, type ShopLinks, type SplitShopLinks } from './links';
+import { contentVisibility } from '../world';
+import type { VisibilityOf } from '../world/links';
 import { compareLabels } from '../ui/collate';
 
 export type ShopVisibility = Extract<CampaignContentVisibility, 'party' | 'gm' | 'selected'>;
@@ -61,7 +67,10 @@ export type ShopVisibility = Extract<CampaignContentVisibility, 'party' | 'gm' |
 export interface OpenShop {
   id: string;
   visibility: CampaignContentVisibility;
+  /** With the hidden place and merchant, for readers who have them (DM roles) */
   payload: ShopPayload;
+  /** The links as the shop itself names them */
+  stored?: ShopLinks;
   updatedAt: string;
   handle: ContentHandle;
   record: ContentRecord;
@@ -77,13 +86,76 @@ export async function loadShops(campaignId: string, keys: CampaignKeys, identity
     records.map(async (record) => {
       const opened = await openCampaignContent(SHOP_CONTENT, record, keys, identity).catch(() => null);
       if (!opened?.ok) return;
-      if (opened.value.kind === 'shop') shops.push({ id: record.id, visibility: record.visibility, payload: opened.value.payload, updatedAt: record.updatedAt, handle: opened.handle, record });
+      if (opened.value.kind === 'shop') shops.push({ id: record.id, visibility: record.visibility, payload: opened.value.payload, stored: linksOfShop(opened.value.payload), updatedAt: record.updatedAt, handle: opened.handle, record });
       else if (opened.value.kind === 'shop_secret' && !secrets.has(opened.value.payload.shopId)) {
         secrets.set(opened.value.payload.shopId, { id: record.id, payload: opened.value.payload, handle: opened.handle });
       }
     }),
   );
-  return shops.map((shop) => ({ ...shop, secret: secrets.get(shop.id) ?? null })).sort((a, b) => compareLabels(a.payload.name, b.payload.name));
+  return shops
+    .map((shop) => {
+      const secret = secrets.get(shop.id) ?? null;
+      return { ...shop, payload: mergeShopLinks(shop.payload, hiddenLinksOf(secret?.payload)), secret };
+    })
+    .sort((a, b) => compareLabels(a.payload.name, b.payload.name));
+}
+
+/** The server said no, so nothing was stored; after a lost answer nobody knows */
+const refused = (err: unknown): boolean => err instanceof ContentRequestError && err.status >= 400 && err.status < 500;
+
+interface StoreShopInput {
+  campaignId: string;
+  id: string;
+  /** The shop as loaded; null for a new one */
+  current: OpenShop | null;
+  /** With every link, hidden or not */
+  payload: ShopPayload;
+  secret: ShopSecretPayload;
+  split: SplitShopLinks;
+  /** How the shop row is stored; undefined leaves the row alone when nothing in it changes */
+  row?: { visibility: CampaignContentVisibility; recipients?: ReturnType<typeof audiencePlan>['recipients'] };
+}
+
+/**
+ * Stores a shop and its secret row in an order in which no interruption loses
+ * a link: the secret row holds a link before the shop stops naming it, and
+ * lets go of it only after the shop names it again. Only the links go ahead;
+ * stock, cash and journal keep their order, so a refused save books nothing.
+ */
+async function storeShop({ campaignId, id, current, payload, secret, split, row }: StoreShopInput, keys: CampaignKeys, identity: Identity): Promise<void> {
+  const saveSecret = (content: ShopSecretPayload, handle: ContentHandle | undefined) =>
+    saveWithRetry(() => saveCampaignContent(SHOP_CONTENT, { campaignId, kind: 'shop_secret', visibility: 'gm', payload: content, ...(handle ? { previous: handle } : { id: uuidV7() }) }, keys, identity));
+  const before = current?.secret?.payload ?? emptyShopSecret(id);
+  let held = before;
+  let handle = current?.secret?.handle;
+  const wasHidden = hiddenLinksOf(before);
+  const during: ShopLinks = { worldId: split.hidden.worldId ?? wasHidden.worldId, merchantId: split.hidden.merchantId ?? wasHidden.merchantId };
+  const leaving = SHOP_LINK_FIELDS.some((field) => split.hidden[field] && current?.stored?.[field]);
+  if (current && (leaving || !sameShopLinks(during, wasHidden))) {
+    held = withHiddenLinks(before, during);
+    handle = await saveSecret(held, handle);
+  }
+
+  const stored = withShopLinks(payload, split.open);
+  if (row || !current || JSON.stringify(stored) !== JSON.stringify(storedShop(current))) {
+    try {
+      await saveWithRetry(() =>
+        saveCampaignContent(
+          SHOP_CONTENT,
+          { campaignId, kind: 'shop', visibility: row?.visibility ?? current?.visibility ?? 'gm', payload: stored, ...(current ? { previous: current.handle } : { id }), ...(row?.recipients ? { recipients: row.recipients } : {}) },
+          keys,
+          identity,
+        ),
+      );
+    } catch (err) {
+      // Somebody else changed the shop: what it says now must not meet the links meant for ours
+      if (held !== before && refused(err)) await saveSecret(before, handle).catch((undoErr: unknown) => console.error('[shops] Taking hidden links back failed:', undoErr instanceof ContentRequestError ? undoErr.status : 'unknown'));
+      throw err;
+    }
+  }
+
+  const next = withHiddenLinks(secret, split.hidden);
+  if ((!current?.secret && row) || JSON.stringify(next) !== JSON.stringify(held)) await saveSecret(next, handle);
 }
 
 export { fetchWikiRecipients as fetchShopRecipients };
@@ -117,15 +189,6 @@ export async function saveShop(input: SaveShopInput, recipients: ShopRecipients,
     visibility = target.visibility;
     if (target.visibility === 'selected' && (target.stale || previous?.visibility !== 'selected')) shopRecipients = target.recipients;
   }
-  await saveWithRetry(() =>
-    saveCampaignContent(
-      SHOP_CONTENT,
-      { campaignId, kind: 'shop', visibility, payload, ...(previous ? { previous: previous.handle } : { id }), ...(shopRecipients ? { recipients: shopRecipients } : {}) },
-      keys,
-      identity,
-    ),
-  );
-
   const base = previous?.secret?.payload ?? emptyShopSecret(id);
   const { baseStock: _old, adjustmentNotes: _oldNotes, ...rest } = base;
   const secret: ShopSecretPayload = {
@@ -135,14 +198,10 @@ export async function saveShop(input: SaveShopInput, recipients: ShopRecipients,
     ...(input.baseStock.length > 0 ? { baseStock: input.baseStock } : {}),
     ...(Object.keys(split.notes).length > 0 ? { adjustmentNotes: split.notes } : {}),
   };
-  if (previous?.secret) {
-    if (JSON.stringify(previous.secret.payload) !== JSON.stringify(secret)) {
-      const handle = previous.secret.handle;
-      await saveWithRetry(() => saveCampaignContent(SHOP_CONTENT, { campaignId, kind: 'shop_secret', visibility: 'gm', payload: secret, previous: handle }, keys, identity));
-    }
-  } else {
-    await saveWithRetry(() => saveCampaignContent(SHOP_CONTENT, { campaignId, kind: 'shop_secret', visibility: 'gm', payload: secret, id: uuidV7() }, keys, identity));
-  }
+  const links = linksOfShop(payload);
+  const visible = sameShopLinks(links, NO_SHOP_LINKS) ? null : await contentVisibility(campaignId);
+  const placed = splitShopLinks(links, previous?.stored ?? null, (linked) => visible?.get(linked));
+  await storeShop({ campaignId, id, current: previous, payload, secret, split: placed, row: { visibility, ...(shopRecipients ? { recipients: shopRecipients } : {}) } }, keys, identity);
 
   if (previous && previous.payload.worldId !== payload.worldId && payload.worldId) await logShopEvent(campaignId, id, 'shop.moved', null);
   return id;
@@ -183,16 +242,11 @@ export async function updateShop(
     if (!current) return;
     const secret = current.secret?.payload ?? emptyShopSecret(shopId);
     const next = change(current.payload, secret);
+    const links = linksOfShop(next.shop);
+    const stored = current.stored ?? linksOfShop(current.payload);
+    const visible = sameShopLinks(links, linksOfShop(current.payload)) ? null : await contentVisibility(campaignId);
     try {
-      if (JSON.stringify(next.shop) !== JSON.stringify(current.payload)) {
-        await saveWithRetry(() => saveCampaignContent(SHOP_CONTENT, { campaignId, kind: 'shop', visibility: current.visibility, payload: next.shop, previous: current.handle }, keys, identity));
-      }
-      if (JSON.stringify(next.secret) !== JSON.stringify(secret)) {
-        const handle = current.secret?.handle;
-        await saveWithRetry(() =>
-          saveCampaignContent(SHOP_CONTENT, { campaignId, kind: 'shop_secret', visibility: 'gm', payload: next.secret, ...(handle ? { previous: handle } : { id: uuidV7() }) }, keys, identity),
-        );
-      }
+      await storeShop({ campaignId, id: shopId, current, payload: next.shop, secret: next.secret, split: visible ? splitShopLinks(links, stored, (id) => visible.get(id)) : keptShopLinks(links, stored) }, keys, identity);
       return;
     } catch (err) {
       if (attempt >= 2 || !(err instanceof ContentRequestError) || err.status !== 409) throw err;
@@ -212,7 +266,7 @@ export async function reconcileShopAudiences(campaignId: string, keys: CampaignK
     await saveWithRetry(() =>
       saveCampaignContent(
         SHOP_CONTENT,
-        { campaignId, kind: 'shop', visibility: target.visibility, payload: shop.payload, previous: shop.handle, rekey: true, ...(target.visibility === 'selected' ? { recipients: target.recipients } : {}) },
+        { campaignId, kind: 'shop', visibility: target.visibility, payload: storedShop(shop), previous: shop.handle, rekey: true, ...(target.visibility === 'selected' ? { recipients: target.recipients } : {}) },
         keys,
         identity,
       ),
@@ -220,6 +274,50 @@ export async function reconcileShopAudiences(campaignId: string, keys: CampaignK
     stored++;
   }
   return stored;
+}
+
+/** Another DM browser may have stored the shop meanwhile; the next try reads it anew */
+const LINK_TRIES = 3;
+
+/**
+ * DM roles: moves links to a place or merchant that became hidden out of the
+ * shops, and back once it is opened up; also brings shops in line that were
+ * stored before. Touches no other shop. Returns the names of shops that still
+ * name something hidden because storing failed.
+ */
+export async function reconcileShopLinks(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<{ stored: number; failed: string[] }> {
+  const run = { stored: 0, failed: [] as string[] };
+  const outline = await fetchContentOutline(campaignId);
+  if (!outline.some((row) => row.kind === 'shop')) return run;
+  const misplaced = (shops: readonly OpenShop[], visibilityOf: VisibilityOf) =>
+    shops.flatMap((shop) => {
+      if (!shop.stored) return [];
+      const split = splitShopLinks(linksOfShop(shop.payload), shop.stored, visibilityOf);
+      return sameShopLinks(split.open, shop.stored) && sameShopLinks(split.hidden, hiddenLinksOf(shop.secret?.payload)) ? [] : [{ shop, split }];
+    });
+  const known = new Map(outline.map((row) => [row.id, row.visibility]));
+  for (let left = LINK_TRIES; left > 0; left--) {
+    const shops = await loadShops(campaignId, keys, identity);
+    if (left === LINK_TRIES && misplaced(shops, (id) => known.get(id)).length === 0) return run;
+    // The shared outline may be a minute old; before anything is written, ask again
+    const fresh = await contentVisibility(campaignId);
+    // A secret row these keys don't open yet must not get a second one beside it
+    const closed = outline.filter((row) => row.kind === 'shop_secret').length > shops.filter((shop) => shop.secret).length;
+    run.failed = [];
+    for (const { shop, split } of misplaced(shops, (id) => fresh.get(id))) {
+      if (closed && !shop.secret) continue;
+      try {
+        await storeShop({ campaignId, id: shop.id, current: shop, payload: shop.payload, secret: shop.secret?.payload ?? emptyShopSecret(shop.id), split }, keys, identity);
+        run.stored++;
+      } catch (err) {
+        // One shop never keeps the others from being brought in line
+        console.error('[shops] Bringing the links of a shop in line failed:', err instanceof ContentRequestError ? err.status : 'unknown');
+        run.failed.push(shop.payload.name);
+      }
+    }
+    if (run.failed.length === 0) break;
+  }
+  return run;
 }
 
 /** Shops at a world node or a node inside it */

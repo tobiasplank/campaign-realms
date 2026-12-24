@@ -25,6 +25,7 @@ import { buildWorldGraph, loadWhereabouts, loadWorldNodes } from '../world';
 import type { WhereaboutsPayload } from '../world/whereabouts';
 import { loadShops, updateShop, type OpenShop } from '../shops';
 import { SHOP_CONTENT } from '../shops/kinds';
+import { storedShop } from '../shops/links';
 import { SHOP_LIMITS } from '../shops/shop';
 import { boardPlaceOf, boardQuestPlace, namedShopOf, shopOfBoard, showStorage, type QuestBoardPayload, type ShowRule } from './board';
 import { placeKeys } from './placeKeys';
@@ -234,7 +235,7 @@ export async function reconcilePlaces(campaignId: string, keys: CampaignKeys, id
     const wanted = placeKey(shop.payload.worldId as string);
     const target = audiencePlan(wanted, recipients, shop.record);
     if (shop.payload.audience === wanted && !target.stale) continue;
-    const payload = { ...shop.payload, audience: wanted };
+    const payload = { ...storedShop(shop), audience: wanted };
     await saveWithRetry(() =>
       saveCampaignContent(
         SHOP_CONTENT,

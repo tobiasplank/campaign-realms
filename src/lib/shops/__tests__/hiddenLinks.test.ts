@@ -1,0 +1,187 @@
+/**
+ * The place and merchant of a shop that players must not see (links.ts,
+ * storeShop, reconcileShopLinks), against a small server in memory that
+ * checks versions like the real one.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+interface Row {
+  id: string;
+  kind: string;
+  visibility: string;
+  revision: number;
+  payload: Record<string, unknown>;
+  closed?: boolean;
+}
+
+const { server, RequestError } = vi.hoisted(() => ({
+  server: { rows: [] as Row[], writes: [] as string[], fail: null as null | ((kind: string) => unknown) },
+  RequestError: class extends Error {
+    readonly status: number;
+    constructor(status: number) {
+      super('');
+      this.status = status;
+    }
+  },
+}));
+
+vi.mock('../../campaignContent/client', () => {
+  const outline = async () => server.rows.map(({ id, kind, visibility }) => ({ id, kind, visibility, rekeyRequired: false }));
+  return {
+    ContentRequestError: RequestError,
+    fetchContentOutline: outline,
+    requestContentOutline: outline,
+    fetchCampaignContent: async (_campaign: string, kinds: string[]) => server.rows.filter((row) => kinds.includes(row.kind)).map((row) => ({ ...row, grants: [] })),
+    openCampaignContent: async (kinds: Record<string, (value: unknown) => { ok: boolean; value?: unknown }>, row: Row) => {
+      if (row.closed) return { ok: false, reason: 'no-key' };
+      const parsed = kinds[row.kind](row.payload);
+      return parsed.ok ? { ok: true, value: { kind: row.kind, payload: parsed.value }, handle: { id: row.id, revision: row.revision } } : { ok: false, reason: 'damaged' };
+    },
+    saveCampaignContent: async (_kinds: unknown, input: { kind: string; visibility: string; payload: Record<string, unknown>; id?: string; previous?: { id: string; revision: number } }) => {
+      const id = input.previous?.id ?? input.id!;
+      const known = server.rows.find((row) => row.id === id);
+      if ((known?.revision ?? 0) !== (input.previous?.revision ?? 0)) throw new RequestError(409);
+      const problem = server.fail?.(input.kind);
+      if (problem) throw problem;
+      server.writes.push(input.kind);
+      const row = { id, kind: input.kind, visibility: input.visibility, revision: (known?.revision ?? 0) + 1, payload: input.payload };
+      server.rows = [...server.rows.filter((other) => other.id !== id), row];
+      return { id, revision: row.revision };
+    },
+    deleteCampaignContent: async () => undefined,
+  };
+});
+vi.mock('../../campaignContent/library', () => ({ saveWithRetry: (work: () => Promise<unknown>) => work(), loadCampaignLibrary: async () => null }));
+vi.mock('../../api/request', () => ({ apiFetch: async () => ({ ok: true }) }));
+
+import type { CampaignKeys } from '../../campaign/keys';
+import type { Identity } from '../../crypto/identity';
+import { loadShops, reconcileShopLinks, saveShop, updateShop, type OpenShop } from '..';
+import { emptyShop, emptyShopSecret, type ShopPayload } from '../shop';
+
+const id = (n: number) => `01900000-0000-7000-8000-${String(n).padStart(12, '0')}`;
+const [TOWN, LAIR, SMITH, SPY, SHOP, SECRET] = [1, 2, 3, 4, 5, 6].map(id);
+const keys = { keys: {} } as unknown as CampaignKeys;
+const me = {} as Identity;
+
+const put = (rowId: string, kind: string, visibility: string, payload: object = {}) => server.rows.push({ id: rowId, kind, visibility, revision: 1, payload: { ...payload } });
+const row = (rowId: string) => server.rows.find((item) => item.id === rowId)!;
+const shopWith = (worldId: string | null, merchantId: string | null = null): ShopPayload => ({ ...emptyShop('Forge'), worldId, merchant: { worldId: merchantId, name: '' } });
+/** A stored shop, with its secret row as an old release left it */
+const stored = (worldId: string | null, merchantId: string | null = null) => {
+  put(SHOP, 'shop', 'party', shopWith(worldId, merchantId));
+  put(SECRET, 'shop_secret', 'gm', { ...emptyShopSecret(SHOP), cash: 500, notes: 'Owes the guild' });
+};
+const load = async (): Promise<OpenShop> => (await loadShops('c', keys, me))[0];
+const seen = async () => {
+  const { payload } = await load();
+  return [payload.worldId, payload.merchant.worldId];
+};
+const save = (previous: OpenShop | null, payload: ShopPayload) => saveShop({ campaignId: 'c', id: SHOP, payload, visibility: 'party', cash: 500, notes: 'Owes the guild', baseStock: [], previous }, { characters: [], memberships: [] } as never, keys, me);
+/** Everything players' browsers receive of shops */
+const playersReceive = () => JSON.stringify(server.rows.filter((item) => item.visibility !== 'gm').map((item) => item.payload));
+const secrets = () => server.rows.filter((item) => item.kind === 'shop_secret');
+
+beforeEach(() => {
+  Object.assign(server, { rows: [], writes: [], fail: null });
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  put(TOWN, 'world', 'party');
+  put(LAIR, 'world', 'gm');
+  put(SMITH, 'world', 'party');
+  put(SPY, 'world', 'gm');
+});
+
+describe('saving a shop', () => {
+  it('names an open place and merchant, and hides those only DM roles read', async () => {
+    await save(null, shopWith(TOWN, SPY));
+    expect(playersReceive()).toContain(TOWN);
+    expect(playersReceive()).not.toContain(SPY);
+    expect(await seen()).toEqual([TOWN, SPY]);
+    expect(secrets()).toHaveLength(1);
+  });
+
+  it('moves a shop into hiding with the secret row first, and out of it with the shop first', async () => {
+    stored(TOWN);
+    await save(await load(), shopWith(LAIR));
+    expect(server.writes).toEqual(['shop_secret', 'shop']);
+    expect(playersReceive()).not.toContain(LAIR);
+    expect(await seen()).toEqual([LAIR, null]);
+    server.writes = [];
+    await save(await load(), shopWith(TOWN));
+    expect(server.writes).toEqual(['shop', 'shop_secret']);
+    expect(await seen()).toEqual([TOWN, null]);
+    expect(row(SECRET).payload).not.toHaveProperty('links');
+  });
+
+  it('forgets a hidden place the DM removes', async () => {
+    await save(null, shopWith(LAIR));
+    await save(await load(), shopWith(null));
+    expect(await seen()).toEqual([null, null]);
+  });
+
+  it('gives the hidden links back when somebody else changed the shop', async () => {
+    await save(null, shopWith(LAIR));
+    const old = await load();
+    row(SHOP).revision++;
+    await expect(save(old, shopWith(SPY))).rejects.toMatchObject({ status: 409 });
+    expect(await seen()).toEqual([LAIR, null]);
+  });
+});
+
+describe('a change of stock or cash', () => {
+  it('leaves hidden links where they are and tells players nothing', async () => {
+    await save(null, shopWith(LAIR, SPY));
+    await updateShop('c', SHOP, (shop, secret) => ({ shop: { ...shop, open: false }, secret: { ...secret, cash: 400 } }), keys, me);
+    expect(playersReceive()).not.toMatch(new RegExp(`${LAIR}|${SPY}`));
+    const shop = await load();
+    expect([shop.payload.open, shop.payload.worldId, shop.payload.merchant.worldId, shop.secret?.payload.cash]).toEqual([false, LAIR, SPY, 400]);
+  });
+
+  it('writes the shop only when something in it changes', async () => {
+    await save(null, shopWith(LAIR));
+    server.writes = [];
+    await updateShop('c', SHOP, (shop, secret) => ({ shop, secret: { ...secret, cash: 400 } }), keys, me);
+    expect(server.writes).toEqual(['shop_secret']);
+  });
+});
+
+describe('bringing shops in line', () => {
+  const reconcile = () => reconcileShopLinks('c', keys, me);
+
+  it('follows a place and a merchant that become hidden and are opened up again', async () => {
+    stored(TOWN, SMITH);
+    expect(await reconcile()).toEqual({ stored: 0, failed: [] });
+    row(TOWN).visibility = 'gm';
+    row(SMITH).visibility = 'gm';
+    expect((await reconcile()).stored).toBe(1);
+    expect(playersReceive()).not.toMatch(new RegExp(`${TOWN}|${SMITH}`));
+    expect(await seen()).toEqual([TOWN, SMITH]);
+    expect(row(SECRET).payload).toMatchObject({ cash: 500, notes: 'Owes the guild' });
+    expect((await reconcile()).stored).toBe(0);
+    row(TOWN).visibility = 'party';
+    expect((await reconcile()).stored).toBe(1);
+    expect([(row(SHOP).payload as unknown as ShopPayload).worldId, await seen()]).toEqual([TOWN, [TOWN, SMITH]]);
+  });
+
+  it('leaves a place nobody finds alone', async () => {
+    stored(id(99));
+    expect((await reconcile()).stored).toBe(0);
+  });
+
+  it('tells which shop still names something hidden, and loses nothing', async () => {
+    stored(LAIR);
+    server.fail = (kind) => (kind === 'shop' ? new RequestError(500) : null);
+    expect(await reconcile()).toEqual({ stored: 0, failed: ['Forge'] });
+    server.fail = null;
+    expect(await seen()).toEqual([LAIR, null]);
+    expect((await reconcile()).failed).toEqual([]);
+    expect(playersReceive()).not.toContain(LAIR);
+  });
+
+  it('never puts a second secret row beside one these keys do not open', async () => {
+    stored(LAIR);
+    row(SECRET).closed = true;
+    await reconcile();
+    expect(server.writes).toEqual([]);
+  });
+});

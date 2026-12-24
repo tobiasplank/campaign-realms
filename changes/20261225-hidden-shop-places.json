@@ -1,0 +1,10 @@
+{
+  "parts": {
+    "shops": "major",
+    "quests": "none",
+    "encryption": "patch"
+  },
+  "summary": "Keep the place and the merchant of a shop from players while only Dungeon Masters may know of them",
+  "minClient": true,
+  "reason": "Notice boards only store shops in the same way"
+}

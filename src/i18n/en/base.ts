@@ -7,6 +7,7 @@ export const texts = {
     quoted: "\"{title}\"",
     andMore: "{count} more",
     linksExposed: "Not fully hidden from players: {names} in \"World\".",
+    linksExposedShops: "Not fully hidden from players: the place or merchant of {names} in \"Shops\".",
     noMatches: "Nothing matches your search.",
     options: "Options",
     required: "Required",
