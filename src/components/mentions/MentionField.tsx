@@ -12,24 +12,29 @@ import { later } from '../base/Later';
 import type { EditorStart, MentionTextEditorProps } from './MentionTextEditor';
 import { useMentions } from './mentions';
 import { splitMentions } from '../../lib/mentions';
+import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 import '../../styles/writing.css';
 import '../../i18n/parts/campaign';
 
 interface FrameProps extends MentionTextEditorProps {
   /** The editor waits until the member asks for it */
   onAsk?: (start: EditorStart) => void;
-  /** Whether the cursor is in the field, so the editor takes it over */
-  onHold?: (held: boolean) => void;
+  /** Where the cursor stands in the field, null without one, so the editor takes it over */
+  onHold?: (at: number | null) => void;
+  /** The editor could not be loaded */
+  onFailed?: () => void;
+  failed?: boolean;
 }
 
-const Editor = later<FrameProps>(() => import('./MentionTextEditor'), { placeholder: FieldFrame });
+const Editor = later<FrameProps>(() => import('./MentionTextEditor'), { placeholder: FieldFrame, failed: (props) => props.onFailed?.() });
 
 /** The field without its editor, as `MentionTextEditor` draws it */
-function FieldFrame({ onAsk, onHold, ...props }: FrameProps) {
+function FieldFrame({ onAsk, onHold, onFailed: _onFailed, failed = false, ...props }: FrameProps) {
   const labels = useMentions()?.dictionary.mentions;
   const labelId = useId();
   // Only the editor draws mentions; a text with some is shown once it is there
   const plain = splitMentions(props.value).every((part) => !('ref' in part));
+  const waiting = useDelayedFlag(!plain && !failed);
   // Someone who focused the field before keeps the cursor
   const field = useRef<HTMLTextAreaElement>(null);
   const focusAtStart = useRef(props.startWith === 'write');
@@ -59,16 +64,21 @@ function FieldFrame({ onAsk, onHold, ...props }: FrameProps) {
         <textarea
           ref={field}
           aria-labelledby={labelId}
-          aria-busy={!onAsk}
+          aria-busy={!onAsk && !failed}
           readOnly={!plain}
           value={plain ? props.value : ''}
-          placeholder={plain ? props.placeholder : undefined}
-          onChange={(event) => props.onChange(event.target.value)}
-          onFocus={() => {
-            onHold?.(true);
+          placeholder={plain ? props.placeholder : failed ? labels?.textFailed : waiting ? labels?.textLoading : undefined}
+          onChange={(event) => {
+            // `select` comes only after the next key
+            onHold?.(event.target.selectionEnd);
+            props.onChange(event.target.value);
+          }}
+          onSelect={(event) => onHold?.(event.currentTarget.selectionEnd)}
+          onFocus={(event) => {
+            onHold?.(event.currentTarget.selectionEnd);
             onAsk?.('write');
           }}
-          onBlur={() => onHold?.(false)}
+          onBlur={() => onHold?.(null)}
           className={`realm-mention-editor realm-mention-editor--plain text-sm text-fg ${props.compact ? 'realm-mention-editor--compact' : ''}`}
         />
       </div>
@@ -86,9 +96,10 @@ function FieldFrame({ onAsk, onHold, ...props }: FrameProps) {
 
 export default function MentionField({ waits = false, ...props }: MentionTextEditorProps & { waits?: boolean }) {
   const [asked, setAsked] = useState<EditorStart>();
-  const [held, setHeld] = useState(false);
+  const [held, setHeld] = useState<number | null>(null);
+  const [failed, setFailed] = useState(false);
   if (waits && !asked && props.value === '') return <FieldFrame {...props} onAsk={setAsked} onHold={setHeld} />;
   // Who went on to another field meanwhile keeps the cursor there
-  const startWith = asked === 'mention' || asked === 'secret' ? asked : held ? 'write' : undefined;
-  return <Editor {...props} startWith={startWith} onHold={setHeld} />;
+  const startWith = asked === 'mention' || asked === 'secret' ? asked : held !== null ? 'write' : undefined;
+  return <Editor {...props} startWith={startWith} startAt={held ?? undefined} onHold={setHeld} failed={failed} onFailed={() => setFailed(true)} />;
 }

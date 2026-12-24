@@ -8,12 +8,12 @@
   },
   "points": [
     {
-      "en": "If your character is the only one who holds a document, you can pass it on. Open it on the “Documents” page and choose “Pass on”.",
-      "de": "Hält dein Charakter ein Dokument allein, kannst du es weitergeben. Öffne es auf der Seite „Dokumente“ und wähle „Weitergeben“."
+      "en": "If only your character holds a document, you can pass it on. Open it on the “Documents” page and choose “Pass on”.",
+      "de": "Hält nur dein Charakter ein Dokument, kannst du es weitergeben. Öffne es auf der Seite „Dokumente“ und wähle „Weitergeben“."
     },
     {
-      "en": "You give it to another character of your party or put it into the party chest. Everyone in the party can read it there and take it, without asking the DM.",
-      "de": "Du gibst es einem anderen Charakter deiner Gruppe oder legst es in die Gruppentruhe. Dort kann es jede Person der Gruppe lesen und nehmen, ohne die Spielleitung zu fragen."
+      "en": "You give it to another character of your party or put it into the party chest. There everyone in the party can take it, without the DM.",
+      "de": "Du gibst es einem Charakter deiner Gruppe oder legst es in die Gruppentruhe. Dort kann es jede Person der Gruppe nehmen, auch ohne DM."
     },
     {
       "en": "You can also burn a document. DMs can still read it and give it back to you.",

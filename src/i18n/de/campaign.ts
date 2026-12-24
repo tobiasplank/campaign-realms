@@ -189,6 +189,8 @@ export const texts: typeof english = {
     groups: { place: "Orte", group: "Organisationen", person: "Personen", character: "Charaktere", quest: "Quests", monster: "Monster", spell: "Zauber", item: "Gegenstände" },
     noResults: "Nichts gefunden.",
     loading: "Namen werden geladen...",
+    textLoading: "Text wird geladen...",
+    textFailed: "Der Text konnte nicht geladen werden.",
     keys: "Pfeiltasten wählen, Enter fügt ein, Escape schließt.",
     unknown: "Unbekannt",
     inPlace: "{type} in {place}",
