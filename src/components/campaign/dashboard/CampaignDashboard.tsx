@@ -42,7 +42,7 @@ import type { CampaignPlayer } from '../../../lib/characters/server';
 import { campaignCharacterPath, characterEditPath, characterPath } from '../../../lib/characters/paths';
 import { openCharacterCards, type CardSummary } from '../../../lib/campaign/characterCards';
 import { attentionCount, campaignLogsPath, characterReviewPath, groupLogEntries, logGroupTarget, type LogGroup, type TargetContext } from '../../../lib/campaign/dashboard';
-import { DEFAULT_LOG_FILTER, loadLogPage, type LogEntry, type LogSeverity } from '../../../lib/campaign/logs';
+import { DEFAULT_LOG_FILTER, loadLogPage, logReader, logText, type LogEntry, type LogSeverity } from '../../../lib/campaign/logs';
 import type { AttentionCharacter, CampaignAttention } from '../../../lib/campaign/players';
 import { sessionReadiness, type PlayerReadiness } from '../../../lib/campaign/readiness';
 import { acceptPartyRequest, leaveParty } from '../../../lib/campaign/parties';
@@ -730,15 +730,11 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
     attention && { ...attention, unapproved: stillApproved ? attention.unapproved.filter((item) => !stillApproved.has(item.characterId)) : [] };
   const total = open ? attentionCount(open, advancement.length) : 0;
 
+  const cardNames = new Map([...cards].flatMap(([id, card]) => (card.name ? [[id, card.name] as const] : [])));
+  const reader = logReader(props.userId, isDm, records);
   const groupText = (group: LogGroup) => {
     const entry = group.entries[0];
-    const text = formatMessage(logT.events[entry.event], {
-      actor: (entry.actorId && people[entry.actorId]) || logT.someone,
-      member: (entry.subjectUserId && people[entry.subjectUserId]) || logT.someone,
-      character: (entry.characterId && cards.get(entry.characterId)?.name) || entry.details?.character || logT.unknownCharacter,
-      entry: (entry.contentId && wikiTitles.get(entry.contentId)) || logT.unknownEntry,
-      encounter: (entry.encounterId && encounterTitles.get(entry.encounterId)) || logT.unknownEncounter,
-    });
+    const text = logText(entry, logT, { people, characters: cardNames, wikiTitles, encounterTitles }, reader);
     return group.entries.length > 1 ? formatMessage(t.since.titlesMore, { titles: text, count: group.entries.length - 1 }) : text;
   };
 

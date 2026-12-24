@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { en } from '../../../i18n/en';
 import {
   buildChanges,
   clampLogDetails,
   DEFAULT_LOG_FILTER,
   logFilterParams,
   logOrder,
+  logReader,
+  logText,
   notifies,
   parseLogDetails,
   parseLogFilter,
@@ -119,5 +122,27 @@ describe('buildChanges', () => {
     expect(buildChanges(null, build()).level).toBeNull();
     expect(buildChanges(null, build()).slots.map((slot) => slot.id)).toEqual(['class', 'species', 'background']);
     expect(buildChanges(build(), build())).toEqual({ level: null, slots: [] });
+  });
+});
+
+describe('the sentence of an entry', () => {
+  const names = { people: { ann: 'Ann', dm: 'Dana' }, characters: new Map([['mira', 'Mira'], ['grim', 'Grim']]) };
+  const entry = (event: 'approval.granted' | 'member.joined' | 'character.handed_over' | 'character.sheet_changed', actorId: string, subjectUserId: string | null, characterId: string | null) => ({ event, actorId, subjectUserId, characterId, contentId: null, encounterId: null, details: null });
+  const mine = [{ id: 'mira', owner: { id: 'ann' } }, { id: 'other', owner: { id: 'ben' } }];
+  const read = (item: ReturnType<typeof entry>, reader: ReturnType<typeof logReader>) => logText(item, en.campaignLogs, names, reader);
+
+  it('says "you" to the member it is about', () => {
+    const ann = logReader('ann', false, mine);
+    expect(read(entry('approval.granted', 'dm', null, 'mira'), ann)).toBe('Dana approved your character.');
+    expect(read(entry('character.sheet_changed', 'ann', null, 'mira'), ann)).toBe('You changed the sheet of your character.');
+    expect(read(entry('member.joined', 'ann', 'ann', null), ann)).toBe('You joined the campaign.');
+    expect(read(entry('character.handed_over', 'dm', 'ann', 'mira'), ann)).toBe('Dana handed Mira over to you.');
+  });
+  it('names the character with several own ones, and everyone for DM roles and the assistant', () => {
+    const two = logReader('ann', false, [...mine, { id: 'grim', owner: { id: 'ann' } }]);
+    expect(read(entry('approval.granted', 'dm', null, 'mira'), two)).toBe('Dana approved Mira.');
+    expect(read(entry('character.sheet_changed', 'ann', null, 'mira'), two)).toBe('You changed the sheet of Mira.');
+    expect(logReader('dm', true, mine)).toBeNull();
+    expect(read(entry('character.sheet_changed', 'ann', null, 'mira'), null)).toBe('Ann changed the sheet of Mira.');
   });
 });

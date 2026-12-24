@@ -25,14 +25,25 @@ export function readerOf(ids: Iterable<string>, mine: (id: string) => boolean): 
   return own.length === 1 ? own[0] : null;
 }
 
-/** The sentence for this reader, filled in; without a version for the reader's role it names everyone */
-export function addressed(text: AddressedText, people: People, values: Record<string, string | number>, you: string | null, nameOf: (id: string) => string): string {
+const keyOf = (roles: readonly string[]) => roles.map((role, index) => (index === 0 ? role : role[0].toUpperCase() + role.slice(1))).join('');
+
+/**
+ * The sentence for this reader, filled in. Roles the sentence doesn't name
+ * don't count; without a version for all of the reader's roles the first one
+ * with a version decides, without any the sentence names everyone. `you` is
+ * the reader's id, or several where the roles hold ids of different kinds.
+ */
+export function addressed(text: AddressedText, people: People, values: Record<string, string | number>, you: string | null | ReadonlySet<string>, nameOf: (id: string) => string): string {
+  const isYou = (id: string) => (typeof you === 'string' ? id === you : !!you?.has(id));
   const parts = Object.entries(people).map(([role, who]) => ({ role, ids: typeof who === 'string' ? [who] : who }));
-  const named = (skip: string | null) => ({ ...values, ...Object.fromEntries(parts.map(({ role, ids }) => [role, ids.filter((id) => id !== skip).map(nameOf).join(', ')])) });
-  if (typeof text === 'string') return formatMessage(text, named(null));
-  const own = you === null ? [] : parts.filter(({ ids }) => ids.includes(you));
-  if (own.length === 0) return formatMessage(text.other, named(null));
-  const also = own.some(({ ids }) => ids.some((id) => id !== you));
-  const key = `${own.map(({ role }, index) => (index === 0 ? role : role[0].toUpperCase() + role.slice(1))).join('')}${also ? 'Also' : ''}`;
-  return Object.hasOwn(text, key) ? formatMessage(text[key], named(you)) : formatMessage(text.other, named(null));
+  const fill = (template: string, mine: readonly string[]) =>
+    formatMessage(template, { ...values, ...Object.fromEntries(parts.map(({ role, ids }) => [role, ids.filter((id) => !isYou(id) || !mine.includes(role)).map(nameOf).join(', ')])) });
+  if (typeof text === 'string') return fill(text, []);
+  const own = parts.filter(({ role, ids }) => ids.some(isYou) && text.other.includes(`{${role}}`));
+  for (const mine of [own, ...own.map((part) => [part])]) {
+    const roles = mine.map(({ role }) => role);
+    const key = `${keyOf(roles)}${mine.some(({ ids }) => ids.some((id) => !isYou(id))) ? 'Also' : ''}`;
+    if (key && Object.hasOwn(text, key)) return fill(text[key], roles);
+  }
+  return fill(text.other, []);
 }

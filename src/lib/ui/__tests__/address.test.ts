@@ -35,6 +35,13 @@ describe('addressed', () => {
     expect(addressed(escaped, { names: ['g', 'm', 'w'] }, {}, 'm', nameOf)).toBe('You escaped. Also escaped: Grim, Guard 1.');
     expect(addressed(escaped, { names: ['g', 'w'] }, {}, 'm', nameOf)).toBe('Escaped: Grim, Guard 1.');
   });
+  it('counts only roles the sentence names and takes the first with a version', () => {
+    const handed = { other: '{actor} handed {character} over to {member}.', actor: 'You handed {character} over to {member}.', member: '{actor} handed {character} over to you.' };
+    const people = { actor: 'w', member: 'u', character: 'm' };
+    const everyone: Record<string, string> = { ...names, u: 'Ann' };
+    expect(addressed(handed, people, {}, new Set(['u', 'm']), (id) => everyone[id])).toBe('Guard 1 handed Mira over to you.');
+    expect(addressed({ other: '{member} joined.', member: 'You joined.' }, { actor: 'u', member: 'u' }, {}, 'u', (id) => everyone[id])).toBe('You joined.');
+  });
   it('falls back to names where a version is missing', () => {
     expect(addressed({ other: '{name} grabs {target}.', name: 'You grab {target}.' }, { name: 'w', target: 'm' }, {}, 'm', nameOf)).toBe('Guard 1 grabs Mira.');
   });
@@ -43,7 +50,7 @@ describe('addressed', () => {
 /** Every entry of a dictionary that has versions for the reader */
 function versions(value: unknown, path = ''): { path: string; texts: Record<string, string> }[] {
   if (!value || typeof value !== 'object') return [];
-  if ('other' in value && Object.keys(value).some((key) => /^(name|names|attacker|target|targets|actor|by|pursuers|quarry)$/.test(key))) return [{ path, texts: value as Record<string, string> }];
+  if ('other' in value && Object.keys(value).some((key) => /^(name|names|attacker|target|targets|actor|member|character|by|pursuers|quarry)$/.test(key))) return [{ path, texts: value as Record<string, string> }];
   return Object.entries(value).flatMap(([key, child]) => versions(child, path ? `${path}.${key}` : key));
 }
 

@@ -28,6 +28,7 @@ import {
   LOG_SORTS,
   loadLogPage,
   logFilterParams,
+  logReader,
   logText,
   LOG_PAGE_SIZE,
   setLogNotifyLevel,
@@ -195,7 +196,8 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
   const filtered = filter.severities.length > 0 || filter.categories.length > 0 || filter.player !== null;
   const time = new Intl.DateTimeFormat(props.lang, { dateStyle: 'medium', timeStyle: 'short' });
 
-  const text = (entry: LogEntry) => logText(entry, t, { people, characters: names, wikiTitles: titles, questTitles, shopNames, encounterTitles });
+  const reader = logReader(props.userId, props.isDm, props.records);
+  const text = (entry: LogEntry) => logText(entry, t, { people, characters: names, wikiTitles: titles, questTitles, shopNames, encounterTitles }, reader);
 
   return (
     <div className="space-y-6">
