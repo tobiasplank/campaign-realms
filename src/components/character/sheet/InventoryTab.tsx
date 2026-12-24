@@ -74,6 +74,8 @@ import '../../../styles/sheet.css';
 
 // Loaded with the first text item someone opens or writes down
 const TextItems = later(() => import('./TextItems'));
+// Loaded once a text item was replaced
+const ReplacedNotices = later(() => import('./ReplacedNotices'));
 
 interface InventoryTabProps {
   sheet: CharacterSheet;
@@ -152,7 +154,8 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     const stage = id ? stages.find((entry) => entry.id === id) : undefined;
     return stage ? stageName(stage, dictionary.itemConditions.stages) : null;
   };
-  const { items, coins } = applyInventoryChanges(sheet.equipment, ledger?.changes ?? [], book, defaultCondition);
+  const skipped = new Set<string>();
+  const { items, coins } = applyInventoryChanges(sheet.equipment, ledger?.changes ?? [], book, defaultCondition, skipped);
   const hasCoins = Object.keys(coins).length > 0;
   // Search ids belong to the lines of the starting equipment; lines from the ledger have none
   const baseIndex = new Map(sheet.equipment.items.map((entry, index) => [entry.item, index]));
@@ -498,6 +501,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
 
   return (
     <section className="realm-inventory space-y-6">
+      {ledger?.actor === 'owner' && ledger.replacedAt.size > 0 && <ReplacedNotices changes={ledger.changes} skipped={skipped} replacedAt={ledger.replacedAt} labelOf={(ref) => (itemOf(ref) ? labels.entry('item', ref) : null)} dictionary={dictionary} />}
       {/* Coins with trades and the load side by side and equally high on wide screens, stacked on narrow ones */}
       <div className="grid gap-6 lg:grid-cols-2">
         {(hasCoins || ledger) && visible(searchId.coins) && (

@@ -43,6 +43,10 @@ describe('spentPictures', () => {
     expect(spent(entry('text', [foreign], 90), entry('use', [gone(foreign)], 60))).toEqual([]);
   });
 
+  it('keeps the picture of an item a DM role exchanged, so it can be taken back', () => {
+    expect(spent(entry('text', [key], 90), entry('replace', [gone(key), { ref: 'srd:item:dagger', quantity: 1 }], 60, DM))).toEqual([]);
+  });
+
   it('keeps a picture that came from another sheet of the member, after the text was changed here', () => {
     // Two keys, one given to an own second character: this sheet only sees the gift, the changed text and the loss
     const gift = { transfer: { [OTHER]: { coins: {}, items: [gone(key)] }, [HERO]: { coins: {}, items: [{ name: 'Key', quantity: 1, mark: textMark(key) }] } } };

@@ -326,7 +326,7 @@ export const entryCounts = (opened: OpenedEntry, all: readonly OpenedEntry[], bo
  * `decide_shop_trade` let only DM roles decide; the shop automat checks the
  * holdings first), or a transfer a DM browser checked (`check_inventory_transfer`). Such entries count in full, so a booked shop trade always
  * matches the shop's stock and cash; the others count only when the holder
- * has what they take (`strict`).
+ * has what they take (`strict`), and so do exchanges of text items.
  */
 const dmBacked = ({ entry, change }: OpenedEntry): boolean =>
   entry.authorRole === 'dm' || entry.checkState === 'confirmed' || ((change.kind === 'condition' || change.kind === 'shop') && entry.decidedBy !== null);
@@ -335,7 +335,7 @@ const dmBacked = ({ entry, change }: OpenedEntry): boolean =>
 export const countingChanges = (entries: readonly OpenedEntry[], holder: string, book: CurrencyBook, conditions: ConditionSettings | null): CountedChange[] =>
   entries
     .filter((opened) => entryHolder(opened.entry) === holder && entryCounts(opened, entries, book, conditions))
-    .map((opened) => (dmBacked(opened) ? opened.change : { ...opened.change, strict: true }));
+    .map((opened) => (dmBacked(opened) && opened.change.kind !== 'replace' ? opened.change : { ...opened.change, strict: true }));
 
 const NO_EQUIPMENT: CharacterSheet['equipment'] = { items: [], coins: 0 };
 

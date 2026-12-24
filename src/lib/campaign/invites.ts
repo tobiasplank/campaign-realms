@@ -25,6 +25,8 @@ export const INVITE_ERROR_KEYS = ['invite_invalid', 'invite_expired', 'invite_us
 export type InviteErrorKey = (typeof INVITE_ERROR_KEYS)[number] | 'invite_unknown';
 
 export const campaignPath = (publicId: string): string => `/campaigns/${publicId}`;
+/** Overview of the text items for DM roles (plan 06) */
+export const textBoardPath = (publicId: string): string => `${campaignPath(publicId)}/players?tab=distribution`;
 /** Route of the caller's keys; pages of the campaign ask for it early (src/lib/api/early.ts) */
 export const campaignKeysUrl = (campaignId: string): string => `/api/campaigns/${campaignId}/keys`;
 /** Choices after joining: create a character, bring one, or later (plan section 6.11) */
