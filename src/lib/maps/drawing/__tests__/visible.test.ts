@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { wallSpot, type Outline } from '../outline';
 import type { DrawingPart, LinePart, StrokePart } from '../parts';
-import { pictureParts, reachingIntoSecret } from '../visible';
+import { doorsIntoSecret, hiddenWithSecret, pictureParts, reachingIntoSecret } from '../visible';
 import { barrel, EVERY_KIND, idOf, room } from './examples';
 
 const shown = (parts: DrawingPart[]) => pictureParts(parts).map((part) => part.id);
@@ -81,5 +81,54 @@ describe('what players see of a drawing', () => {
     // A neighbour behind the same wall, a path up to it, hidden parts and places
     expect(reaching(room(3, { outline: box(8, 0, 4, 4) }), path(4, [8, 2], [12, 2]), barrel(5, { x: 1, y: 1 }), { id: idOf(6), kind: 'place', order: 0, nodeId: idOf(80), x: 2, y: 2 })).toEqual([]);
     expect(reachingIntoSecret([path(3, [1, 2], [12, 2])])).toEqual([]);
+  });
+
+  const hall = (id: number, x: number, y: number, width: number, height: number, change = {}) => room(id, { outline: box(x, y, width, height), ...change });
+
+  it('shows an open hall between two secret rooms', () => {
+    const [left, right] = [hall(1, 0, 0, 4, 4, { secret: true }), hall(2, 8, 0, 4, 4, { secret: true })];
+    expect(shown([left, right, hall(3, 4, 0, 4, 4)])).toEqual([idOf(3)]);
+    // Also where all of its walls are shared: a yard inside secret wings
+    const wings = [hall(4, 0, 4, 12, 4, { secret: true }), hall(5, 0, -4, 12, 4, { secret: true })];
+    expect(shown([left, right, ...wings, hall(3, 4, 0, 4, 4)])).toEqual([idOf(3)]);
+    expect(shown([left, right, ...wings, hall(3, 4, 0, 4, 4, { secret: true })])).toEqual([]);
+  });
+
+  it('shows a castle with secret towers at its corners, and a road that only stops in secret huts', () => {
+    const towers = [[0, 0], [16, 0], [0, 16], [16, 16]].map(([x, y], index) => hall(index + 1, x, y, 4, 4, { secret: true }));
+    expect(shown([...towers, hall(9, 0, 0, 20, 20)])).toEqual([idOf(9)]);
+    expect(shown([towers[0], towers[1], path(9, [2, 2], [18, 2])])).toEqual([idOf(9)]);
+  });
+
+  it('hides a room that fills several secret ones, and what stands well inside', () => {
+    expect(shown([...pair, hall(3, 0, 0, 8, 4)])).toEqual([]);
+    expect(shown([...pair, hall(3, 1, 1, 6, 2)])).toEqual([]);
+  });
+
+  it('shows what hangs on the wall of an open room, also when a secret one lies behind it', () => {
+    const torch = barrel(3, { x: 4, y: 2 });
+    expect(shown([pair[0], torch])).toEqual([]);
+    expect(shown([pair[0], hall(2, 4, 0, 4, 4), torch])).toEqual([idOf(2), idOf(3)]);
+  });
+
+  const dab = (id: number, x: number, width: number): StrokePart => ({ id: idOf(id), kind: 'stroke', order: 0, material: 'grass@1', points: [{ x, y: 2 }], width, opacity: 100, soft: 0 });
+
+  it('shows a broad stroke that only starts in a secret room, and hides the floor painted a little past its wall', () => {
+    expect(shown([pair[0], dab(3, 2, 30), dab(4, 2, 4.8)])).toEqual([idOf(3)]);
+    expect(reachingIntoSecret([pair[0], dab(3, 2, 30)]).map((part) => part.id)).toEqual([idOf(3)]);
+  });
+
+  it('names what is hidden with a secret room although it touches its wall', () => {
+    const parts = [pair[0], dab(3, 2, 4.8), dab(4, 2, 2), barrel(5, { x: 4, y: 2 }), barrel(6, { x: 2, y: 2 }), hall(7, 0, 0, 2, 2), hall(8, 1, 1, 2, 2), hall(9, 4, 0, 4, 4)];
+    expect(hiddenWithSecret(parts.filter((part) => part.id !== idOf(9))).map((part) => part.id)).toEqual([3, 5, 7].map(idOf));
+    expect(hiddenWithSecret(parts).map((part) => part.id)).toEqual([3, 7].map(idOf));
+  });
+
+  it('names open doors in a wall that a secret room stands behind', () => {
+    const door = (id: number, wall: number, change = {}) => ({ id: idOf(id), kind: 'door' as const, wall, at: 0.5, width: 1, ...change });
+    // The left wall is shared with the secret room
+    const open = hall(3, 4, 0, 4, 4, { openings: [door(21, 3), door(22, 1), door(23, 3, { at: 0.2, secret: true })] });
+    expect(doorsIntoSecret([pair[0], open]).map(({ room, opening }) => [room.id, opening.id])).toEqual([[idOf(3), idOf(21)]]);
+    expect(doorsIntoSecret([open])).toEqual([]);
   });
 });

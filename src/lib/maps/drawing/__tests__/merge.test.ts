@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isWriter, joinEntries, MARKS_MAX, mergeEntries, newWriter, parseEntries, parseEntry, partsOf, removePart, setPart, STEP_MAX, tooManyParts, withoutMarks, type Drawing, type DrawingEntry } from '../merge';
+import { isWriter, joinEntries, MARKS_MAX, mergeEntries, newWriter, parseEntries, parseEntry, partsOf, removePart, setPart, setSecret, STEP_MAX, tooManyParts, withoutMarks, type Drawing, type DrawingEntry } from '../merge';
 import { DRAWING_LIMITS, type RoomPart } from '../parts';
 import { barrel, idOf, room } from './examples';
 
@@ -88,35 +88,71 @@ describe('what is secret', () => {
     return partsOf(first)[0];
   };
 
+  /** Hiding or showing that changes something */
+  function secret(drawing: Drawing, of: string, on: boolean, writer: string): DrawingEntry {
+    const entry = setSecret(drawing, idOf(1), of, on, writer);
+    if (!entry) throw new Error('nothing to change');
+    return entry;
+  }
+  const after = (drawing: Drawing, ...entries: DrawingEntry[]) => mergeEntries(drawing, entries).drawing;
+
   it.each([[ANNA, BEN], [BEN, ANNA]])('stays secret when one hides a room or its door and one changes it (%s hides)', (hider, mover) => {
     const change = setPart(before, room(1, { name: 'Vault', openings: [door(2, { at: 0.2 })] }), mover);
-    expect(both(setPart(before, room(1, { secret: true, openings: [door(2)] }), hider), change)).toEqual(room(1, { name: 'Vault', secret: true, openings: [door(2, { at: 0.2 })] }));
-    expect(both(setPart(before, room(1, { openings: [door(2, { secret: true })] }), hider), change)).toEqual(room(1, { name: 'Vault', openings: [door(2, { at: 0.2, secret: true })] }));
+    expect(both(secret(before, idOf(1), true, hider), change)).toEqual(room(1, { name: 'Vault', secret: true, openings: [door(2, { at: 0.2 })] }));
+    expect(both(secret(before, idOf(2), true, hider), change)).toEqual(room(1, { name: 'Vault', openings: [door(2, { at: 0.2, secret: true })] }));
   });
 
-  it('wins over showing it at the same time, and can be taken back afterwards', () => {
-    const hidden = drawingOf(setPart(before, room(1, { secret: true, openings: [door(2)] }), ANNA));
-    const shown = setPart(hidden, room(1, { openings: [door(2)] }), BEN);
-    const again = { ...shown, secrets: [{ of: idOf(1), step: 2, on: true }], part: room(1, { secret: true, openings: [door(2)] }) };
-    expect(joinEntries(shown, again).part).toEqual(joinEntries(again, shown).part);
-    expect(joinEntries(shown, again).part?.secret).toBe(true);
-    expect(partsOf(mergeEntries(hidden, [shown]).drawing)).toEqual([room(1, { openings: [door(2)] })]);
+  it.each([[ANNA, BEN], [BEN, ANNA]])('stays secret when one hides it and another hides and shows it again meanwhile (%s shows)', (shower, hider) => {
+    const hidden = after(before, secret(before, idOf(1), true, shower));
+    const shown = secret(hidden, idOf(1), false, shower);
+    expect(shown.part?.secret).toBeUndefined();
+    expect(both(shown, secret(before, idOf(1), true, hider))).toMatchObject({ secret: true });
+    // Whoever has seen both can show it
+    const all = after(before, shown, secret(before, idOf(1), true, hider));
+    expect(partsOf(after(all, secret(all, idOf(1), false, shower)))).toEqual([room(1, { openings: [door(2)] })]);
+  });
+
+  it('stays secret when one hides it anew while another shows it', () => {
+    const hidden = after(before, secret(before, idOf(1), true, ANNA));
+    const shownByBen = secret(hidden, idOf(1), false, BEN);
+    const shownByAnna = after(hidden, secret(hidden, idOf(1), false, ANNA));
+    const again = secret(shownByAnna, idOf(1), true, ANNA);
+    expect(joinEntries(shownByBen, again)).toEqual(joinEntries(again, shownByBen));
+    expect(joinEntries(shownByBen, again).part?.secret).toBe(true);
+  });
+
+  it('is never changed by a part that carries an old mark', () => {
+    const hidden = after(before, secret(before, idOf(1), true, ANNA), secret(before, idOf(2), true, ANNA));
+    const old = setPart(hidden, room(1, { name: 'Vault', openings: [door(2)] }), BEN);
+    expect(old.part).toEqual(room(1, { name: 'Vault', secret: true, openings: [door(2, { secret: true })] }));
+    expect(setPart(before, room(1, { secret: true, openings: [door(2, { secret: true })] }), BEN).part).toEqual(room(1, { openings: [door(2)] }));
+    // What is new may start secret
+    expect(setPart(before, room(1, { openings: [door(2), door(3, { secret: true })] }), BEN).part).toEqual(room(1, { openings: [door(2), door(3, { secret: true })] }));
+    expect(setPart(new Map(), barrel(1, { secret: true }), BEN).part).toEqual(barrel(1, { secret: true }));
   });
 
   it('survives deleting and undoing, also of a door alone', () => {
-    const hidden = drawingOf(setPart(before, room(1, { secret: true, openings: [door(2, { secret: true })] }), ANNA));
-    const gone = mergeEntries(hidden, [removed(hidden, idOf(1), BEN)]).drawing;
+    const hidden = after(before, secret(before, idOf(1), true, ANNA), secret(before, idOf(2), true, ANNA));
     const back = room(1, { secret: true, openings: [door(2, { secret: true })] });
-    expect(partsOf(mergeEntries(gone, [setPart(gone, back, BEN)]).drawing)).toEqual([back]);
-    const without = mergeEntries(hidden, [setPart(hidden, room(1, { secret: true }), BEN)]).drawing;
-    expect(partsOf(mergeEntries(hidden, [setPart(without, back, BEN)]).drawing)).toEqual([back]);
+    const gone = after(hidden, removed(hidden, idOf(1), BEN));
+    expect(partsOf(after(gone, setPart(gone, room(1, { openings: [door(2)] }), BEN)))).toEqual([back]);
+    const without = after(hidden, setPart(hidden, room(1), BEN));
+    expect(partsOf(after(hidden, setPart(without, back, BEN)))).toEqual([back]);
   });
 
   it('leaves the counter of the part alone, and changes nothing without a change', () => {
-    const entry = setPart(before, room(1, { secret: true, openings: [door(2)] }), BEN);
-    expect(entry).toMatchObject({ step: 1, writer: ANNA, secrets: [{ of: idOf(1), step: 1, on: true }] });
+    const entry = secret(before, idOf(1), true, BEN);
+    expect(entry).toMatchObject({ step: 1, writer: ANNA, secrets: [{ of: idOf(1), by: [{ writer: BEN, hidden: 1, shown: 0 }] }] });
     expect(mergeEntries(before, [setPart(before, room(1, { openings: [door(2)] }), BEN)]).changed).toEqual([]);
+    expect([setSecret(before, idOf(1), idOf(1), false, BEN), setSecret(before, idOf(1), idOf(9), true, BEN), setSecret(before, idOf(9), idOf(9), true, BEN)]).toEqual([null, null, null]);
     expect(parseEntry(JSON.parse(JSON.stringify(entry)))).toEqual(entry);
+  });
+
+  it('forgets on clearing what is not secret any more, and keeps what is', () => {
+    const hidden = after(before, secret(before, idOf(1), true, ANNA), secret(before, idOf(2), true, ANNA));
+    const cleared = withoutMarks(after(hidden, secret(hidden, idOf(1), false, BEN)));
+    expect(cleared.get(idOf(1))?.secrets).toEqual([{ of: idOf(2), by: [{ writer: ANNA, hidden: 1, shown: 0 }] }]);
+    expect(partsOf(cleared)).toEqual([room(1, { openings: [door(2, { secret: true })] })]);
   });
 
   it('refuses more marks than a room can keep', () => {
@@ -140,7 +176,8 @@ describe('merging', () => {
       for (let change = 0; change < 40; change += 1) {
         const who = Math.floor(random() * writers.length);
         const id = Math.floor(random() * 5);
-        const entry = random() < 0.35 ? removePart(devices[who], idOf(id), writers[who]) : setPart(devices[who], barrel(id, { x: Math.floor(random() * 100), ...(random() < 0.4 ? { secret: true } : {}) }), writers[who]);
+        const chosen = random();
+        const entry = chosen < 0.3 ? removePart(devices[who], idOf(id), writers[who]) : chosen < 0.5 ? setSecret(devices[who], idOf(id), idOf(id), random() < 0.5, writers[who]) : setPart(devices[who], barrel(id, { x: Math.floor(random() * 100), ...(random() < 0.4 ? { secret: true } : {}) }), writers[who]);
         if (!entry) continue;
         sent.push(entry);
         devices[who] = mergeEntries(devices[who], [entry]).drawing;
@@ -194,7 +231,7 @@ describe('entries from outside', () => {
     expect(parseEntries(JSON.parse(JSON.stringify([entry, { ...mark, id: idOf(2) }])))).toEqual([entry, { ...mark, id: idOf(2) }]);
   });
 
-  it.each([{ step: 0 }, { step: 1.5 }, { step: STEP_MAX + 1 }, { writer: 'Anna' }, { writer: 'A'.repeat(16) }, { id: idOf(2) }, { part: undefined }, { part: {} }, { time: 5 }, { secrets: [] }, { secrets: [{ of: idOf(1), step: 0, on: true }] }, { secrets: [{ of: idOf(1), step: 1 }] }, { secrets: [{ of: idOf(1), step: 1, on: true }] }, { part: barrel(1, { secret: true }) }])('refuses an entry with %j', (change) => {
+  it.each([{ step: 0 }, { step: 1.5 }, { step: STEP_MAX + 1 }, { writer: 'Anna' }, { writer: 'A'.repeat(16) }, { id: idOf(2) }, { part: undefined }, { part: {} }, { time: 5 }, { secrets: [] }, { secrets: [{ of: idOf(1), by: [] }] }, { secrets: [{ of: idOf(1), by: [{ writer: ANNA, hidden: 0, shown: 0 }] }] }, { secrets: [{ of: idOf(1), by: [{ writer: ANNA, hidden: 1, shown: 2 }] }] }, { secrets: [{ of: idOf(1), by: [{ writer: ANNA, hidden: 2, shown: 2 }, { writer: ANNA, hidden: 1, shown: 1 }] }] }, { secrets: [{ of: idOf(1), by: [{ writer: ANNA, hidden: 1, shown: 0 }] }] }, { part: barrel(1, { secret: true }) }])('refuses an entry with %j', (change) => {
     expect(parseEntry({ ...entry, ...change })).toBeNull();
   });
 
