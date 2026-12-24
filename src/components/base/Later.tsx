@@ -36,6 +36,8 @@ interface Options<P> {
   placeholder?: ComponentType<P>;
   /** Classes of its place while it loads */
   className?: string;
+  /** The part could not be loaded: lets its owner take back what asked for it, so asking again tries again */
+  failed?: (props: P) => void;
 }
 
 /** A part with a way to fetch its file before it is rendered, for pages that surely need it */
@@ -72,7 +74,7 @@ export function reportFailure(err: unknown, silent: boolean): void {
   showLastingToast(t.partFailed, { label: t.reload, run: () => window.location.reload() }, 'danger');
 }
 
-export function later<P extends object>(load: () => Promise<{ default: ComponentType<P>; styles?: string }>, { start = 'now', event, ahead = false, spinner = false, placeholder: Placeholder, className = '' }: Options<P> = {}): LaterPart<P> {
+export function later<P extends object>(load: () => Promise<{ default: ComponentType<P>; styles?: string }>, { start = 'now', event, ahead = false, spinner = false, placeholder: Placeholder, className = '', failed }: Options<P> = {}): LaterPart<P> {
   let loaded: ComponentType<P> | null = null;
   let request: Promise<ComponentType<P>> | null = null;
   const fetchPart = () =>
@@ -93,6 +95,10 @@ export function later<P extends object>(load: () => Promise<{ default: Component
     const place = useRef<HTMLSpanElement>(null);
     /** The event that asked for the part, for the part itself once it listens */
     const heard = useRef<Event | null>(null);
+    const current = useRef(props);
+    useEffect(() => {
+      current.current = props;
+    });
     const waiting = useDelayedFlag(spinner && asked && View === null);
 
     useEffect(() => {
@@ -107,6 +113,7 @@ export function later<P extends object>(load: () => Promise<{ default: Component
             // Nothing is on its way any more, so nothing spins behind the message
             setAsked(false);
             reportFailure(err, start === 'idle' && heard.current === null);
+            failed?.(current.current);
           },
         );
       };

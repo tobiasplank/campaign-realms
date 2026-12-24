@@ -2,13 +2,14 @@
  * `PaperDialog` for pages (plan 20261221_plan_next_stage/07): fetched with its
  * styles right after the page has started, so hardly a click waits for it. A
  * paper opened before that shows as soon as both are there. When they can't be
- * loaded, a toast says so once a paper is opened, and the next one tries again.
+ * loaded, a toast says so once a paper is opened and the paper counts as closed,
+ * so the next click tries again.
  */
 import { useEffect, useState } from 'react';
 import { later } from '../base/Later';
 import type { PaperDialogProps } from './PaperDialog';
 
-const PaperDialog = later(() => import('./PaperDialog'));
+const PaperDialog = later(() => import('./PaperDialog'), { failed: ({ onClose }: PaperDialogProps) => onClose() });
 
 export default function LaterPaperDialog(props: PaperDialogProps) {
   const { open } = props;
