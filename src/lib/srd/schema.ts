@@ -801,6 +801,9 @@ export interface SpellData {
 /** Dice of stored spell facts: `2d6` (count required) */
 export const SPELL_DICE = /^[1-9][0-9]?d(4|6|8|10|12|20)$/;
 
+export const AREA_SHAPES = ['sphere', 'cone', 'cube', 'line', 'cylinder', 'emanation'] as const;
+export type AreaShape = (typeof AREA_SHAPES)[number];
+
 export interface SpellFactsData {
   attack?: 'melee' | 'ranged';
   /** `half`: half damage on a successful save */

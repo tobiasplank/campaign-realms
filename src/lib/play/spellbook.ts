@@ -199,6 +199,11 @@ export type CastOption =
   | { kind: 'item'; key: string; item: string; cost: number; left: number; level: number }
   | { kind: 'at-will'; item: string; level: number };
 
+/** Spell levels the character has slots for, those of Pact Magic included, lowest first */
+export function slotLevels(limits: Pick<PlayLimits, 'slots' | 'pact'>): number[] {
+  return limits.slots.flatMap((count, index) => (count > 0 || (limits.pact !== null && limits.pact.count > 0 && limits.pact.level === index + 1) ? [index + 1] : []));
+}
+
 /** A way to cast and whether it can be used now (spent slots stay listed, greyed out) */
 export interface CastChoice {
   option: CastOption;
