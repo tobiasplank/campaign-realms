@@ -16,6 +16,7 @@ import { loadCampaignPlayers, loadOwnCharacters } from '../../lib/characters/ser
 import { SOURCE_PARTS } from '../../lib/srd/rulesFiles';
 import { pageRulesFiles } from '../../lib/srd/rulesFilesServer';
 import { parseEncounterSettings } from '../../lib/encounters/settings';
+import { campaignPursuitRules } from '../../lib/encounters/pursuitRules';
 import { runningFightPath } from '../../lib/encounters/titles';
 
 interface Props {
@@ -67,6 +68,6 @@ const titleKey = fight ? 'encounters.stage.pageTitle' : historyView ? 'encounter
         />
       )
     }
-    <EncountersApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} campaignPublicId={publicId} campaignBase={campaignBase} view={view} isDm={isDm} records={records} ownRecords={ownRecords} rulesFiles={rulesFiles} xpUsed={xpUsed} lootMode={lootMode} reactionSeconds={reactionSeconds} history={history} hiddenRolls={hiddenRolls} />
+    <EncountersApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} campaignPublicId={publicId} campaignBase={campaignBase} view={view} isDm={isDm} records={records} ownRecords={ownRecords} rulesFiles={rulesFiles} xpUsed={xpUsed} lootMode={lootMode} reactionSeconds={reactionSeconds} history={history} hiddenRolls={hiddenRolls} pursuitRules={campaignPursuitRules(moduleRow.data?.module_settings)} />
   </div>
 </CampaignAreaLayout>

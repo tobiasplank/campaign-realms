@@ -67,7 +67,7 @@ export function applyCourse(fold: Fold, event: CourseEvent, seq: number): void {
           concentrating: false,
           concBack: null,
           gaveUp: false,
-          flees: false,
+          wish: null,
           concChecks: [],
           joined: fold.joined++,
           chase: null,
@@ -152,11 +152,14 @@ export function applyCourse(fold: Fold, event: CourseEvent, seq: number): void {
       break;
     }
     case 'flee': {
-      // Only a wish in the lobby: once the fight or a pursuit runs it no longer counts
+      // Only a wish in the lobby: once the fight or a pursuit runs a new one no longer counts
       const item = find(fold, event.pid);
-      if (item?.kind === 'pc' && state.turn === null && !state.pursuit) item.flees = event.on;
+      if (item?.kind === 'pc' && state.turn === null && !state.pursuit) item.wish = event.on ? 'flee' : 'fight';
       break;
     }
+    case 'lobbymode':
+      state.lobbyMode = event.mode === 'open' ? null : event.mode;
+      break;
     case 'end':
       state.ended = true;
       state.result = event.result ?? null;

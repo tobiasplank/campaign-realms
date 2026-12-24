@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "encounters",
+  "title": {
+    "en": "Fight or flee: choose before the fight",
+    "de": "Kämpfen oder fliehen: vor dem Kampf wählen"
+  },
+  "points": [
+    {
+      "en": "Before a fight begins, players choose “Fight” or “Flee” on the Encounters page, and everyone sees these wishes.",
+      "de": "Bevor ein Kampf beginnt, wählen Spielende auf der Seite „Encounters“ „Kämpfen“ oder „Fliehen“, und alle sehen diese Wünsche."
+    },
+    {
+      "en": "DMs then decide with one button whether a fight or a pursuit begins, and don't have to wait for the wishes.",
+      "de": "DMs entscheiden danach mit einem Knopf, ob ein Kampf oder eine Verfolgung beginnt, und müssen nicht auf die Wünsche warten."
+    },
+    {
+      "en": "When a fight begins, a window asks players to roll initiative and adds the modifier from the character sheet.",
+      "de": "Wenn ein Kampf beginnt, bittet ein Fenster die Spielenden um den Initiativewurf und rechnet den Modifikator vom Charakterbogen dazu."
+    },
+    {
+      "en": "During a fight, DMs can start a pursuit at any time with the button “Pursuit” at the top.",
+      "de": "Während eines Kampfes können DMs oben über den Knopf „Verfolgung“ jederzeit eine Verfolgung starten."
+    }
+  ],
+  "details": {
+    "en": "The buttons “Fight” and “Flee” replace “Ready”. If you play several characters, you choose and roll for all of them at once. Whoever joins a running fight later gets the window for the initiative roll too. DMs can roll for everyone who is missing, go back to the choice and begin round 1 as soon as every roll is in. Pursuits are a house rule and work as before.",
+    "de": "Die Knöpfe „Kämpfen“ und „Fliehen“ ersetzen „Bereit“. Wer mehrere Charaktere spielt, wählt und würfelt für alle zusammen. Auch wer später zu einem laufenden Kampf dazukommt, bekommt das Fenster für den Initiativewurf. DMs können für alle würfeln, die noch fehlen, zur Auswahl zurückgehen und Runde 1 beginnen, sobald alle Würfe da sind. Verfolgungen sind eine Hausregel und funktionieren wie bisher."
+  },
+  "image": {
+    "en": "/releases/20261224-pursuit-lobby/lobby-en.webp",
+    "de": "/releases/20261224-pursuit-lobby/lobby-de.webp"
+  },
+  "alt": {
+    "en": "Before the fight: two characters want to flee, one has not chosen yet, and below stand the buttons Begin the fight and Begin a pursuit",
+    "de": "Vor dem Kampf: Zwei Charaktere wollen fliehen, einer hat noch nichts gewählt, darunter stehen die Knöpfe „Kampf beginnen“ und „Verfolgung beginnen“"
+  }
+}

@@ -488,6 +488,62 @@
   opacity: 0.75;
 }
 
+/* The die of the initiative window; it tumbles in once it shows a number */
+.realm-initiative-die {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  width: 5.5rem;
+  height: 5.5rem;
+  clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-color);
+  line-height: 1.1;
+}
+
+.realm-initiative-die b {
+  font-family: var(--font-serif);
+  font-size: 2rem;
+}
+
+.realm-initiative-die span {
+  font-size: 0.8125rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .realm-initiative-die[data-rolled='true'] {
+    animation: realm-initiative-roll 1.1s ease-out;
+  }
+}
+
+@keyframes realm-initiative-roll {
+  from {
+    transform: rotate(-300deg) scale(0.6);
+  }
+}
+
+/* A combatant with its choices in the windows that start a fight or pursuit */
+.realm-start-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--realm-border-subtle);
+  border-radius: 0.7rem;
+  background: var(--realm-bg-sunken);
+}
+
+@media (min-width: 40rem) {
+  .realm-start-row__distance {
+    width: 9.5rem;
+  }
+}
+
+.realm-start-row__distance:empty {
+  min-width: 0;
+}
+
 /* "End turn" at the bottom of a running fight on phones (G8); the header keeps it elsewhere */
 .realm-turn-bar {
   display: none;

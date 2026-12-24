@@ -17,7 +17,7 @@ import { showToast } from '../../lib/ui/toast';
 import { combatantOf, MOD_KEY, type FightState } from './useFight';
 
 export function fightActions(fight: FightState) {
-  const { dictionary, t, campaignId, isDm, keys, loaded, full, state, next, mods, mine, missing, sheetMod, send, setBusy, onChanged, onLoot, countXp, pcSaves, pictureFor } = fight;
+  const { dictionary, t, campaignId, isDm, keys, loaded, full, state, next, mods, mine, missing, ownInFight, sheetMod, send, setBusy, onChanged, onLoot, countXp, pcSaves, pictureFor } = fight;
 
   /** DM roles reveal a hidden opponent whenever they like (G7, phase 8) */
   const unveil = (pid: string): OutgoingEvent[] => {
@@ -40,11 +40,16 @@ export function fightActions(fight: FightState) {
     return { scope: 'all', event: { t: 'init', pid: item.pid, ...rollInitiative(mod, item.surprised) } };
   };
   const rollOwn = (item: Combatant) => void send(`roll:${item.pid}`, [ownRoll(item)]);
-  /** Lobby "Ready": rolls every own character still missing an initiative */
-  const readyOwn = () => {
+  /** The initiative window: rolls every own character still missing one */
+  const rollOwnMissing = () => {
     const waiting = missing.filter(mine);
     if (waiting.length > 0) void send('ready', waiting.map(ownRoll));
   };
+  /** Players in the lobby: what their characters want */
+  const sendWish = (wish: 'flee' | 'fight') => void send(`wish:${wish}`, ownInFight.map((item) => ({ scope: 'all', event: { t: 'flee', pid: item.pid, on: wish === 'flee' } })));
+  /** DM roles: a fight begins, or the lobby opens again (which takes a pursuit set up there back) */
+  const setLobby = (mode: 'fight' | 'open') =>
+    void send(`lobby:${mode}`, [...(mode === 'open' && state.track ? [{ scope: 'all', event: { t: 'chaseoff' } } as const] : []), { scope: 'all', event: { t: 'lobbymode', mode } }]);
   const setValue = (item: Combatant, value: number) => void send(`set:${item.pid}`, [{ scope: 'all', event: { t: 'init', pid: item.pid, ...manualInitiative(value) } }]);
   /** Secret hit points change; the description players see and revealed values follow */
   const changeHp = (item: Combatant, change: HpChange, amount: number) => {
@@ -186,7 +191,7 @@ export function fightActions(fight: FightState) {
     await send(`look:${item.pid}`, [{ scope: 'all', event: { t: 'look', pid: item.pid, image } }]);
   };
 
-  return { unveil, advance, rollMissing, rollOwn, readyOwn, setValue, changeHp, changePcHp, changeGroupHp, followHp, resolve, saveEvent, owedSaves, owedMonsterSaves, concentrationSave, move, end, pause, rollDamage, togglePicture };
+  return { unveil, advance, rollMissing, rollOwn, rollOwnMissing, sendWish, setLobby, setValue, changeHp, changePcHp, changeGroupHp, followHp, resolve, saveEvent, owedSaves, owedMonsterSaves, concentrationSave, move, end, pause, rollDamage, togglePicture };
 }
 
 /** The running fight with everything members do in it, as the parts of its page take it */

@@ -161,8 +161,9 @@ export type PublicEvent =
   | { t: 'deathsave'; pid: string; die: number }
   /** A player character gives up the fight, or rejoins it (phase E4) */
   | { t: 'giveup'; pid: string; on: boolean }
-  /** In the lobby, a player's character wants to flee (plan 20261220 phase 8); DM roles may answer with a pursuit */
+  /** The wish of a player's character in the lobby (plan 20261221/05, phase 3): `on` to flee, off to fight; the DM roles decide */
   | { t: 'flee'; pid: string; on: boolean }
+  | LobbyModeEvent
   /** A standard action other than Attack and Magic (S2); Dodge lasts until the actor's next turn */
   | ActEvent
   /** A free roll from the dice tray in the fight (S3); in `gm` scope a DM role's hidden roll */
@@ -231,6 +232,17 @@ export interface MoveEvent {
   con?: { dice: number[]; mod: number };
 }
 
+/** What DM roles choose in the lobby before the first turn: everyone then rolls initiative; `open` takes the choice back */
+export const LOBBY_MODES = ['open', 'fight', 'pursuit'] as const;
+export interface LobbyModeEvent {
+  t: 'lobbymode';
+  mode: (typeof LOBBY_MODES)[number];
+}
+
+/** Where a pursuit runs: every kind of place has its table of complications (plan 20261221/05, section 5) */
+export const SURROUNDINGS = ['town', 'forest', 'road', 'desert', 'snow', 'mountains', 'swamp', 'caves', 'coast'] as const;
+export type Surroundings = (typeof SURROUNDINGS)[number];
+
 /** Who takes part in a pursuit, where it starts and what its body gives (plan 20261221/05, phase 2) */
 export interface RunnerEntry {
   pid: string;
@@ -257,6 +269,8 @@ export interface PursuitEvent {
   pursuers: string[];
   runners: RunnerEntry[];
   rules: RoundRules;
+  /** Missing: no table */
+  surroundings?: Surroundings;
 }
 
 /** The Dash taken as the action, as a Bonus Action, or both */

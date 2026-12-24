@@ -51,7 +51,8 @@ export function applyTrack(fold: Fold, event: PursuitEvent | RunEvent, seq: numb
   if (event.t === 'pursuit') {
     // The distance track replaces a pursuit on the older lead track
     state.pursuit = null;
-    const track = (state.track ??= { rules: event.rules, since: Math.max(1, state.round), runners: [], pursuits: [], runs: [] });
+    const track = (state.track ??= { rules: event.rules, since: Math.max(1, state.round), runners: [], pursuits: [], runs: [], surroundings: null });
+    track.surroundings = event.surroundings ?? null;
     for (const { pid, at, speed, breath, exhaustion } of event.runners) {
       // Whoever is on the track keeps its place and its breath
       if (!runnerOf(track, pid)) track.runners.push({ pid, position: at, speed, breath, sprints: 0, before: exhaustion ?? 0, gained: 0, ran: 0, out: null });

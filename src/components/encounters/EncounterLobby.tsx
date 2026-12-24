@@ -3,16 +3,19 @@
  * where it happens, the description, the presentation every member pages
  * through on their own, and the sides face to face like a game lobby (G7):
  * every character on its own line with picture and name, equal opponents
- * grouped with their count. Players press "Ready", which rolls their
- * initiative; DM roles may roll for everyone missing and start the fight
- * only once everyone is ready. A header shows the opponents' pictures, the
- * place and the difficulty band; hidden opponents show to players as
- * unknown (they get `playerView`), DM roles see them marked and may reveal them.
+ * grouped with their count. Players say whether they want to fight or flee;
+ * DM roles see the wishes and choose what begins (plan
+ * documentation/20261221_plan_next_stage/05_pursuits_and_factions.md, phase
+ * 3). Then everyone rolls initiative: players in a window of their own, DM
+ * roles may roll for whoever is missing and begin round 1 once all rolls are
+ * in. A header shows the opponents' pictures, the place and the difficulty
+ * band; hidden opponents show to players as unknown (they get `playerView`),
+ * DM roles see them marked and may reveal them.
  */
+import type { ReactNode } from 'react';
 import type { CharacterPicture } from './useCharacterPortraits';
 import Button from '../base/Button';
-import Icon from '../base/Icon';
-import Alert from '../base/Alert';
+import Icon, { type IconName } from '../base/Icon';
 import Artwork from '../base/Artwork';
 import { artFor } from '../../lib/art';
 import { later } from '../base/Later';
@@ -21,14 +24,21 @@ import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/encounters';
 import type { Camp } from '../../lib/encounters/prepared';
-import { entryReady, lobbyEntries, lobbySections, type LobbyEntry, type LobbySection } from '../../lib/encounters/lobby';
+import { entryReady, lobbyEntries, lobbySections, stillRolling, wishCounts, type LobbyEntry, type LobbySection } from '../../lib/encounters/lobby';
 import type { Combatant, EncounterState } from '../../lib/encounters/state';
+import { TRACK_SHOWN } from '../../lib/encounters/trackRelease';
 import { formatMessage } from '../../lib/ui/format';
 import SlideViewer from './SlideViewer';
 import CombatantAvatar from './CombatantAvatar';
 import '../../styles/fight.css';
 
 const FactionHeading = later(() => import('./FactionHeading'));
+
+const WISHES = [
+  { wish: 'flee', icon: 'footprints', tone: 'font-semibold text-warning' },
+  { wish: 'fight', icon: 'swords', tone: 'font-semibold text-success' },
+  { wish: 'none', icon: 'hourglass', tone: 'text-fg-muted' },
+] as const satisfies readonly { wish: string; icon: IconName; tone: string }[];
 
 interface EncounterLobbyProps {
   dictionary: TranslationDictionary;
@@ -39,33 +49,44 @@ interface EncounterLobbyProps {
   portraits: ReadonlyMap<string, CharacterPicture>;
   /** The label of the request that runs, if any */
   busy: string | null;
-  /** Players: roll the initiative of every own character still missing one */
-  onReady: () => void;
+  /** Players: open the window that rolls the initiative of their own characters */
+  onRoll: () => void;
   /** DM roles: roll every missing initiative at once (absent players) */
   onRollMissing: () => void;
-  /** DM roles: start the first turn; only offered once everyone is ready */
+  /** DM roles: start the first turn; only offered once everyone has rolled */
   onStart: () => void;
   /** DM roles: reveal hidden opponents (G7, phase 8) */
   onUnveil: (pids: string[]) => void;
   /** DM roles: reveal a hidden faction with all its members */
   onReveal: (faction: string) => void;
-  /** Players: the own characters want to flee, or stay after all (phase 8) */
-  onFlee: (on: boolean) => void;
-  /** DM roles: answer the wish to flee with a pursuit */
+  /** Players: the own characters want to flee or to fight */
+  onWish: (wish: 'flee' | 'fight') => void;
+  /** DM roles: a fight begins; everyone rolls initiative */
+  onFight: () => void;
+  /** DM roles: a pursuit begins, its set-up opens */
   onPursue: () => void;
+  /** DM roles: the simple pursuit's form, instead of the choice, until phase 4 of plan 05 */
+  pursuitForm: ReactNode;
+  /** DM roles: back to the choice between fight and pursuit */
+  onReopen: () => void;
   lang: string;
 }
 
-export default function EncounterLobby({ dictionary, state, isDm, mine, portraits, busy, onReady, onRollMissing, onStart, onUnveil, onReveal, onFlee, onPursue, lang }: EncounterLobbyProps) {
+export default function EncounterLobby({ dictionary, state, isDm, mine, portraits, busy, onRoll, onRollMissing, onStart, onUnveil, onReveal, onWish, onFight, onPursue, pursuitForm, onReopen, lang }: EncounterLobbyProps) {
   const t = dictionary.encounters.lobby;
   const w = dictionary.encounters.wizard;
   const missing = state.combatants.filter((item) => item.initiative === null);
-  const own = state.combatants.filter(mine);
-  const ownWaiting = own.filter((item) => item.initiative === null);
-  const ownCharacters = own.filter((item) => item.kind === 'pc');
-  const ownFlee = ownCharacters.length > 0 && ownCharacters.every((item) => item.flees);
-  const fleeing = state.combatants.filter((item) => item.flees);
-  const fleeNames = new Intl.ListFormat(lang, { type: 'conjunction' }).format(fleeing.map((item) => item.name));
+  const mode = state.lobbyMode;
+  const ownCharacters = state.combatants.filter((item) => item.kind === 'pc' && mine(item));
+  /** The wish all own characters share; null while none is chosen */
+  const ownWish = ownCharacters.length > 0 && ownCharacters.every((item) => item.wish === ownCharacters[0]!.wish) ? ownCharacters[0]!.wish : null;
+  const counts = wishCounts(state.combatants);
+  const plural = new Intl.PluralRules(lang);
+  const pluralOf = (forms: { one: string; other: string }, count: number) => (plural.select(count) === 'one' ? forms.one : forms.other);
+  const waitingNames = stillRolling(state.combatants);
+  const waitingText = formatMessage(pluralOf(t.stillRolling, waitingNames.length), { names: new Intl.ListFormat(lang, { type: 'conjunction' }).format(waitingNames) });
+  const foes = state.combatants.filter((item) => item.camp === 'foe');
+  const foesRolled = foes.length > 0 && foes.every((item) => item.initiative !== null);
   const hasNeutral = state.combatants.some((item) => item.side === 'neutral');
   /** The opponents' faces for the header: one per group, at most five */
   const faces = lobbyEntries(state.combatants, (item) => item.camp === 'foe').slice(0, 5);
@@ -81,18 +102,19 @@ export default function EncounterLobby({ dictionary, state, isDm, mine, portrait
         const first = entry.members[0]!;
         const ready = entryReady(entry);
         const isPc = first.kind === 'pc';
+        const wish = WISHES.find((item) => item.wish === (first.wish ?? 'none'))!;
         return (
-          <li key={first.pid} className="realm-lobby-fighter flex items-center gap-3" data-waiting={ready ? undefined : 'true'}>
+          <li key={first.pid} className="realm-lobby-fighter flex items-center gap-3" data-waiting={mode === null || ready ? undefined : 'true'}>
             <CombatantAvatar combatant={first} portraits={portraits} size="md-lg" plain sheetOf={first.name} />
             <span className="flex min-w-0 flex-col gap-1">
               <span className={`break-words font-serif text-lg font-semibold sm:text-2xl ${isPc && mine(first) ? 'text-accent' : 'text-heading'}`}>
                 {entry.name}
                 {entry.members.length > 1 && <span className="ml-2 whitespace-nowrap text-gold">{formatMessage(t.count, { count: entry.members.length })}</span>}
               </span>
-              {isPc && first.flees && (
-                <span className="flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-warning">
-                  <Icon name="footprints" />
-                  {t.wantsToFlee}
+              {isPc && mode === null && (
+                <span className={`flex items-center gap-1 whitespace-nowrap text-xs ${wish.tone}`}>
+                  <Icon name={wish.icon} />
+                  {t.wishes[wish.wish]}
                 </span>
               )}
               {isDm && first.hidden && !first.faction?.hidden && (
@@ -106,16 +128,17 @@ export default function EncounterLobby({ dictionary, state, isDm, mine, portrait
                   </Button>
                 </span>
               )}
-              {(isPc || !ready) &&
+              {mode !== null &&
+                (isPc || !ready) &&
                 (ready ? (
                   <span className="flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-success">
                     <Icon name="check" />
-                    {t.ready}
+                    {formatMessage(t.initiative, { value: first.initiative ?? '' })}
                   </span>
                 ) : (
                   <span className="flex items-center gap-1 whitespace-nowrap text-xs text-warning">
                     <Icon name="hourglass" />
-                    {t.notReady}
+                    {t.rolling}
                   </span>
                 ))}
             </span>
@@ -160,6 +183,87 @@ export default function EncounterLobby({ dictionary, state, isDm, mine, portrait
   );
   const lineUps = (which: Camp) => <div className="space-y-5">{sections.filter((section) => section.camp === which).map((section) => lineUp(section, which === 'neutral'))}</div>;
   const plain = sections.length === 0;
+
+  /** Buttons side by side, on phones one below the other */
+  const big = { size: 'lg', shape: 'octagon', className: 'w-full sm:w-auto' } as const;
+  const buttons = 'flex w-full flex-wrap justify-center gap-3';
+
+  const wishes = (
+    <>
+      <p id="lobby-wish" className="font-serif text-xl font-semibold text-heading">
+        {t.ask}
+      </p>
+      <div role="group" aria-labelledby="lobby-wish" className={buttons}>
+        <Button {...big} variant={ownWish === 'fight' ? 'primary' : 'secondary'} icon="swords" aria-pressed={ownWish === 'fight'} busy={busy === 'wish:fight'} disabled={busy !== null} onClick={() => onWish('fight')}>
+          {t.fight}
+        </Button>
+        <Button {...big} variant={ownWish === 'flee' ? 'primary' : 'secondary'} icon="footprints" aria-pressed={ownWish === 'flee'} busy={busy === 'wish:flee'} disabled={busy !== null} onClick={() => onWish('flee')}>
+          {t.flee}
+        </Button>
+      </div>
+      <p className="text-xs text-fg-muted">{t.askHint}</p>
+    </>
+  );
+
+  const counted = WISHES.filter(({ wish }) => counts[wish] > 0);
+  const choice = (
+    <>
+      <p className="text-sm text-fg-secondary" aria-live="polite">
+        {counted.map(({ wish }, index) => {
+          const [before = '', after = ''] = pluralOf(t.wishCounts[wish], counts[wish]).split('{count}');
+          return (
+            <span key={wish}>
+              {before}
+              <strong className="text-fg">{counts[wish]}</strong>
+              {after}
+              {index < counted.length - 1 ? ', ' : '. '}
+            </span>
+          );
+        })}
+        {t.decide}
+      </p>
+      <div className={buttons}>
+        <Button {...big} variant="secondary" icon="swords" busy={busy === 'lobby:fight'} disabled={busy !== null} onClick={onFight}>
+          {t.startFight}
+        </Button>
+        <Button {...big} variant="secondary" icon="footprints" disabled={busy !== null} onClick={onPursue}>
+          {t.startPursuit}
+        </Button>
+      </div>
+      {/* The simple pursuit online until phase 4 has no initiative */}
+      <p className="text-xs text-fg-muted">{TRACK_SHOWN ? t.decideHint : t.decideHintFight}</p>
+    </>
+  );
+
+  const rolls = (
+    <>
+      <p className="text-sm text-fg-secondary" aria-live="polite">
+        {waitingNames.length === 0 ? (isDm ? t.allRolled : t.waitForDm) : waitingText}
+        {isDm && waitingNames.length > 0 && foesRolled && ` ${t.foesRolled}`}
+      </p>
+      {isDm ? (
+        <>
+          <div className={buttons}>
+            <Button {...big} variant="secondary" icon="dices" busy={busy === 'missing'} disabled={busy !== null || missing.length === 0} onClick={onRollMissing}>
+              {formatMessage(t.rollMissing, { count: missing.length })}
+            </Button>
+            <Button {...big} variant="primary" icon="chevron-right" busy={busy === 'turn'} disabled={busy !== null || missing.length > 0} onClick={onStart}>
+              {t.startRound}
+            </Button>
+          </div>
+          <Button size="sm" variant="ghost" icon="undo" busy={busy === 'lobby:open'} disabled={busy !== null} onClick={onReopen}>
+            {t.backToChoice}
+          </Button>
+        </>
+      ) : (
+        ownCharacters.some((item) => item.initiative === null) && (
+          <Button {...big} variant="primary" icon="dices" disabled={busy !== null} onClick={onRoll}>
+            {dictionary.encounters.run.rollInitiative}
+          </Button>
+        )
+      )}
+    </>
+  );
 
   return (
     <section className="space-y-5" aria-labelledby="encounter-lobby">
@@ -210,56 +314,14 @@ export default function EncounterLobby({ dictionary, state, isDm, mine, portrait
       </div>
       {plain ? hasNeutral && camp('neutral', dictionary.encounters.sides.neutral) : lineUps('neutral')}
 
-      {isDm && fleeing.length > 0 && (
-        <Alert tone="warning">
-          <span className="block font-semibold">{formatMessage(t.fleeAsk, { names: fleeNames })}</span>
-          <span className="block">{t.fleeHint}</span>
-          <span className="mt-2 flex flex-wrap gap-2">
-            <Button size="sm" variant="secondary" icon="footprints" disabled={busy !== null} onClick={onPursue}>
-              {dictionary.encounters.pursuit.startButton}
-            </Button>
-          </span>
-        </Alert>
-      )}
-
       <div className="flex flex-col items-center gap-3 pt-2 text-center">
-        {isDm ? (
-          <div className="flex w-full flex-wrap justify-center gap-3">
-            <Button size="lg" shape="octagon" variant="secondary" icon="dices" className="w-full sm:w-auto" busy={busy === 'missing'} disabled={busy !== null || missing.length === 0} onClick={onRollMissing}>
-              {t.rollAll}
-            </Button>
-            <Button size="lg" shape="octagon" variant="primary" icon="swords" className="w-full sm:w-auto" busy={busy === 'turn'} disabled={busy !== null || missing.length > 0} onClick={onStart}>
-              {dictionary.encounters.run.startFight}
-            </Button>
-          </div>
-        ) : (
-          own.length > 0 && (
-            <div className="flex w-full flex-wrap justify-center gap-3">
-              <Button
-                size="lg"
-                shape="octagon"
-                variant="primary"
-                icon={ownWaiting.length > 0 ? 'dices' : 'check'}
-                className="w-full sm:w-auto sm:min-w-64"
-                aria-pressed={ownWaiting.length === 0}
-                busy={busy === 'ready'}
-                disabled={busy !== null || ownWaiting.length === 0}
-                onClick={onReady}
-              >
-                {t.ready}
-              </Button>
-              {ownCharacters.length > 0 && (
-                <Button size="lg" shape="octagon" variant="secondary" icon={ownFlee ? 'swords' : 'footprints'} className="w-full sm:w-auto" busy={busy === 'flee'} disabled={busy !== null} onClick={() => onFlee(!ownFlee)}>
-                  {ownFlee ? t.stay : t.flee}
-                </Button>
-              )}
-            </div>
-          )
+        {mode !== null && (
+          <p className="flex items-center gap-2 font-serif text-xl font-semibold text-heading">
+            <Icon name={mode === 'fight' ? 'swords' : 'footprints'} className="shrink-0 text-accent" />
+            {t.begins[mode]}
+          </p>
         )}
-        {!isDm && ownFlee && <p className="text-xs text-warning">{t.fleeOwn}</p>}
-        <p className="text-xs text-fg-muted" aria-live="polite">
-          {missing.length > 0 ? formatMessage(isDm ? t.dmWaiting : t.othersWaiting, { count: missing.length }) : isDm ? t.dmReady : t.playerWaiting}
-        </p>
+        {mode === null ? (isDm ? pursuitForm ? <div className="w-full max-w-2xl text-left">{pursuitForm}</div> : choice : ownCharacters.length > 0 ? wishes : <p className="text-sm text-fg-secondary">{t.watching}</p>) : rolls}
       </div>
     </section>
   );

@@ -28,6 +28,7 @@ import { bookedThrough } from '../../lib/encounters/pcSync';
 import type { PursuitQuarry, PursuitSettings } from '../../lib/encounters/pursuit';
 import { pursuitExhaustion } from '../../lib/encounters/pursuitRound';
 import { decidedResult, type Combatant } from '../../lib/encounters/state';
+import { TRACK_SHOWN } from '../../lib/encounters/trackRelease';
 import { attacksPerAction } from '../../lib/play/attacks';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
@@ -54,6 +55,7 @@ import SincePause from './SincePause';
 import { TurnNoteReminder } from './TurnNote';
 import TurnSheetParts from './TurnSheetParts';
 import { useUpNext } from './UpNext';
+import { useInitiativeCall } from './useInitiativeCall';
 import { combatantOf, useFightState, type EncounterRunProps } from './useFight';
 import { useFightAutomation } from './useFightAutomation';
 import { useFightPrompts } from './useFightPrompts';
@@ -64,6 +66,9 @@ import '../../styles/fight.css';
 // Pursuits are rare: their panel and start form load when they are shown (fix plan S8)
 const PursuitPanel = later<ComponentProps<typeof Pursuit.PursuitPanel>>(() => import('./EncounterPursuit').then((part) => ({ default: part.PursuitPanel })), { spinner: true });
 const PursuitStart = later<ComponentProps<typeof Pursuit.PursuitStart>>(() => import('./EncounterPursuit').then((part) => ({ default: part.PursuitStart })), { spinner: true });
+// The set-up on the distance track, until phase 4 only in development (trackRelease.ts)
+const PursuitSetup = later(() => import('./PursuitSetup'));
+const InitiativeDialog = later(() => import('./InitiativeDialog'));
 // So are fights with factions
 const FactionLegend = later(() => import('./FactionLegend'));
 const FactionsDialog = later(() => import('./FactionsDialog'));
@@ -72,7 +77,8 @@ export default function EncounterRun(props: EncounterRunProps) {
   const { dictionary, lang, userId, isDm, pcAttacks, pcSpeed, pcSheets, hiddenRolls, pcSpells, pcFeatures, pcChase, ownPlay, blockedPlay, portraits, loaded, addPanel, onLoot } = props;
   const base = useFightState(props);
   const fight = { ...base, ...fightActions(base) };
-  const { t, full, state, next, busy, mine, current, send, lobby, chasing, ownInFight, nameOf, myTurn, unveil, advance, rollMissing, readyOwn, resolve, end, pause, rollDamage } = fight;
+  const { t, full, state, next, busy, mine, current, send, lobby, chasing, ownInFight, nameOf, myTurn, unveil, advance, rollMissing, rollOwnMissing, sendWish, setLobby, sheetMod, mods, setMods, resolve, end, pause, rollDamage } = fight;
+  const initiative = useInitiativeCall(fight);
   const { preset, prompts, offersOf, choose, dismiss } = useFightPrompts(fight);
   useFightAutomation(fight);
   const sides = dictionary.encounters.sides;
@@ -137,6 +143,9 @@ export default function EncounterRun(props: EncounterRunProps) {
   const row = { fight, correcting, edit: { editing, setEditing, manual, setManual } };
   const detailItem = detail ? combatantOf(state, detail) : undefined;
 
+  /** The simple pursuit's form; in the lobby it takes the place of the buttons that opened it */
+  const simplePursuit = isDm && !TRACK_SHOWN && pursuing && !chasing ? <PursuitStart key={pursuing} dictionary={dictionary} initial={pursuing} busy={busy === 'chase'} onStart={startPursuit} onCancel={() => setPursuing(null)} /> : null;
+
   const card = (
     <section className="space-y-4 rounded-xl border border-line-accent realm-surface p-3 sm:p-5" aria-labelledby="running-encounter">
       <FightHeader
@@ -178,7 +187,26 @@ export default function EncounterRun(props: EncounterRunProps) {
 
       {showDecided && <FightDecided fight={fight} decided={decided} onPursue={() => setPursuing('players')} onFightOn={() => setDismissed(decided)} />}
 
-      {isDm && pursuing && !chasing && <PursuitStart key={pursuing} dictionary={dictionary} initial={pursuing} busy={busy === 'chase'} onStart={startPursuit} onCancel={() => setPursuing(null)} />}
+      {isDm && TRACK_SHOWN && pursuing && !chasing && (
+        <PursuitSetup
+          dictionary={dictionary}
+          lang={lang}
+          campaignId={props.campaignId}
+          keys={props.keys}
+          state={full}
+          rules={props.pursuitRules}
+          pcChase={pcChase}
+          portraits={portraits}
+          busy={busy === 'pursuit'}
+          onStart={(event) =>
+            void send('pursuit', [{ scope: 'all', event }, ...(lobby ? [{ scope: 'all', event: { t: 'lobbymode', mode: 'pursuit' } } as const] : [])]).then((stored) => stored && setPursuing(null))
+          }
+          onClose={() => setPursuing(null)}
+        />
+      )}
+      {initiative.call && <InitiativeDialog dictionary={dictionary} call={initiative.call} state={state} portraits={portraits} lang={lang} sheetMod={sheetMod} mods={mods} onMod={(pid, value) => setMods((all) => ({ ...all, [pid]: value }))} busy={busy !== null} onRoll={rollOwnMissing} onClose={initiative.close} />}
+
+      {!lobby && simplePursuit}
 
       {chasing && (
         <PursuitPanel
@@ -205,9 +233,12 @@ export default function EncounterRun(props: EncounterRunProps) {
       )}
 
       {lobby && (
-        <EncounterLobby dictionary={dictionary} state={state} isDm={isDm} mine={mine} portraits={portraits} busy={busy} onReady={readyOwn} onRollMissing={rollMissing} onStart={advance} onReveal={(faction) => void send(`reveal:${faction}`, revealFaction(full, faction))} onUnveil={(pids) => void send(`unveil:${pids[0] ?? ''}`, pids.flatMap(unveil))}
-          onFlee={(on) => void send('flee', state.combatants.filter((item) => item.kind === 'pc' && mine(item)).map((item) => ({ scope: 'all', event: { t: 'flee', pid: item.pid, on } })))}
+        <EncounterLobby dictionary={dictionary} state={state} isDm={isDm} mine={mine} portraits={portraits} busy={busy} onRoll={initiative.reopen} onRollMissing={rollMissing} onStart={advance} onReveal={(faction) => void send(`reveal:${faction}`, revealFaction(full, faction))} onUnveil={(pids) => void send(`unveil:${pids[0] ?? ''}`, pids.flatMap(unveil))}
+          onWish={sendWish}
+          onFight={() => setLobby('fight')}
+          onReopen={() => setLobby('open')}
           onPursue={() => setPursuing('players')}
+          pursuitForm={simplePursuit}
           lang={lang}
         />
       )}

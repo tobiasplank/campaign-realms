@@ -12,7 +12,7 @@ import type { ToggleCondition } from '../play/conditions';
 import type { ActionPaid } from '../play/paid';
 import type { ActAction } from '../play/standardActions';
 import type { Ability, CreatureType } from '../srd/schema';
-import type { ActionCost, AttackMode, AttackOption, AttackOutcome, CombatantImage, CombatantKind, EncounterResult, HealthState, HitPoints, PcHitPoints, ResourceEntry, Revealed, RewardPlan, RolledDice, SprintCost } from './events';
+import type { ActionCost, AttackMode, AttackOption, AttackOutcome, CombatantImage, CombatantKind, EncounterResult, HealthState, HitPoints, PcHitPoints, ResourceEntry, Revealed, RewardPlan, RolledDice, SprintCost, Surroundings } from './events';
 
 /** A faction of the fight; `hidden` ones only DM roles know */
 export interface FightFaction extends Faction {
@@ -78,8 +78,8 @@ export interface Combatant {
   concBack: { at: number; since: number } | null;
   /** Player characters: gave up the fight (phase E4) */
   gaveUp: boolean;
-  /** A player character that wants to flee before the first turn (lobby, plan 20261220 phase 8) */
-  flees: boolean;
+  /** What a player's character wants before the first turn (lobby); null without a wish */
+  wish: 'fight' | 'flee' | null;
   /** DCs of Constitution saves the combatant still owes after damage */
   concChecks: number[];
   /** Order of joining, for ties */
@@ -182,6 +182,8 @@ export interface TrackState {
   runners: TrackRunner[];
   pursuits: TrackPursuit[];
   runs: RunRecord[];
+  /** Null without a table of complications */
+  surroundings: Surroundings | null;
 }
 
 /** An attack and how it was resolved (phase P6c) */
@@ -363,6 +365,8 @@ export interface EncounterState {
   round: number;
   /** Whose turn it is; null before the first turn */
   turn: string | null;
+  /** What DM roles chose in the lobby: everyone rolls initiative for it; null while the lobby is open */
+  lobbyMode: 'fight' | 'pursuit' | null;
   /** Event number that started the current turn (results since then show on the target cards) */
   turnSeq: number;
   combatants: Combatant[];
@@ -435,4 +439,4 @@ export interface Authority extends Roles {
   pauses?: readonly EncounterPause[];
 }
 
-export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], selfEffects: [], turns: [], rolls: [], actionMarks: [], pcEffects: [], conditionMarks: [], npcEffects: [], pursuit: null, track: null, pauses: [], factions: [], relations: [], factionMarks: [] });
+export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, lobbyMode: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], selfEffects: [], turns: [], rolls: [], actionMarks: [], pcEffects: [], conditionMarks: [], npcEffects: [], pursuit: null, track: null, pauses: [], factions: [], relations: [], factionMarks: [] });

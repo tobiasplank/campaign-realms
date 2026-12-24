@@ -24,6 +24,7 @@ import {
   HEALTH_STATES,
   HP_CHANGES,
   HP_MAX,
+  LOBBY_MODES,
   PC_HP_CHANGES,
   PLACE_MAX,
   POSITION_MAX,
@@ -32,6 +33,7 @@ import {
   ROLL_MODES,
   RUNS_MAX,
   SPRINT_COSTS,
+  SURROUNDINGS,
   TITLE_MAX,
   type ActEvent,
   type AttackEvent,
@@ -95,7 +97,7 @@ function parseRunner(value: unknown): RunnerEntry | null {
 }
 
 function parsePursuit(value: Unknown): PursuitEvent | null {
-  if (!only(value, ['t', 'id', 'quarry', 'pursuers', 'runners', 'rules']) || !isPid(value.id)) return null;
+  if (!only(value, ['t', 'id', 'quarry', 'pursuers', 'runners', 'rules', 'surroundings']) || !isPid(value.id)) return null;
   const quarry = parseTargets(value.quarry, COMBATANTS_MAX);
   const pursuers = parseTargets(value.pursuers, COMBATANTS_MAX);
   if (!quarry?.length || !pursuers?.length || quarry.some((pid) => pursuers.includes(pid))) return null;
@@ -103,7 +105,9 @@ function parsePursuit(value: Unknown): PursuitEvent | null {
   const runners = value.runners.flatMap((item) => parseRunner(item) ?? []);
   const rules = parseRoundRules(value.rules);
   if (!rules || runners.length !== value.runners.length || new Set(runners.map((item) => item.pid)).size !== runners.length) return null;
-  return { t: 'pursuit', id: value.id, quarry, pursuers, runners, rules };
+  const surroundings = SURROUNDINGS.find((item) => item === value.surroundings);
+  if (value.surroundings !== undefined && !surroundings) return null;
+  return { t: 'pursuit', id: value.id, quarry, pursuers, runners, rules, ...(surroundings ? { surroundings } : {}) };
 }
 
 /** A d20 roll with its modifier; undefined when absent, null when malformed */
@@ -397,6 +401,10 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
       return only(value, ['t', 'pid', 'on']) && isPid(value.pid) && typeof value.on === 'boolean' ? { t: 'giveup', pid: value.pid, on: value.on } : null;
     case 'flee':
       return only(value, ['t', 'pid', 'on']) && isPid(value.pid) && typeof value.on === 'boolean' ? { t: 'flee', pid: value.pid, on: value.on } : null;
+    case 'lobbymode': {
+      const mode = LOBBY_MODES.find((item) => item === value.mode);
+      return only(value, ['t', 'mode']) && mode ? { t: 'lobbymode', mode } : null;
+    }
     case 'end':
       if (!only(value, ['t', 'result', 'xp'])) return null;
       if (value.result !== undefined && !(ENCOUNTER_RESULTS as readonly unknown[]).includes(value.result)) return null;
