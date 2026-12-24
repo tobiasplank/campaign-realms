@@ -124,6 +124,48 @@ describe('what players see of a drawing', () => {
     expect(hiddenWithSecret(parts).map((part) => part.id)).toEqual([3, 7].map(idOf));
   });
 
+  const floor = (id: number, outline: Outline): DrawingPart => ({ id: idOf(id), kind: 'area', order: 0, material: 'planks@1', outline, soft: 0 });
+  const vault = hall(1, 0, 0, 10, 10, { secret: true });
+  const named = (list: DrawingPart[]) => list.map((part) => part.id);
+
+  it.each([0.1, 0.3, 0.5])('hides the floor of a secret room drawn %s cells too large, and names it', (more) => {
+    const outline = box(-more, -more, 10 + 2 * more, 10 + 2 * more);
+    for (const large of [floor(3, outline), room(3, { outline })]) {
+      expect(shown([vault, large])).toEqual([]);
+      expect(named(hiddenWithSecret([vault, large]))).toEqual([idOf(3)]);
+    }
+    const tower: Outline = { shape: 'oval', x: 0, y: 0, width: 6, height: 6, turn: 0 };
+    const round = [room(1, { outline: tower, secret: true }), floor(3, { ...tower, width: 6 + 2 * more, height: 6 + 2 * more })];
+    expect(shown(round)).toEqual([]);
+    expect(named(hiddenWithSecret(round))).toEqual([idOf(3)]);
+  });
+
+  it('shows a meadow around a secret room without a word, and what only stands close to one', () => {
+    const parts = [vault, floor(3, box(-20, -20, 50, 50)), floor(4, box(10, 0, 0.4, 10)), hall(5, 0, 10, 10, 0.5)];
+    expect(shown(parts)).toEqual([3, 4, 5].map(idOf));
+    expect(reachingIntoSecret(parts)).toEqual([]);
+    expect(hiddenWithSecret(parts)).toEqual([]);
+    // A narrow passage between two secret rooms, and a castle around both
+    const [wing, passage, castle] = [hall(2, 10.6, 0, 10, 10, { secret: true }), hall(6, 10, 0, 0.6, 10), hall(7, 0, 0, 20.6, 10)];
+    expect(shown([vault, wing, passage])).toEqual([idOf(6)]);
+    expect(shown([vault, hall(2, 12, 0, 10, 10, { secret: true }), { ...castle, outline: box(-0.3, -0.3, 22.6, 10.6) }])).toEqual([idOf(7)]);
+  });
+
+  it.each([0.3, 0.5, 1])('names the way out of a secret passage %s cells wide', (width) => {
+    const passage = hall(1, 0, 0, 10, width, { secret: true });
+    expect(named(reachingIntoSecret([passage, path(3, [5, width / 2], [14, width / 2])]))).toEqual([idOf(3)]);
+  });
+
+  it('names the way a quarter cell beside the wall', () => {
+    expect(named(reachingIntoSecret([vault, path(3, [5, 0.25], [14, 0.25])]))).toEqual([idOf(3)]);
+  });
+
+  it('names an object on the wall between a secret passage and an open hall', () => {
+    const parts = [hall(1, 0, 0, 1, 10, { secret: true }), hall(2, 1, 0, 9, 10), barrel(3, { x: 1, y: 5, width: 0.1, height: 0.1 })];
+    expect(shown(parts)).toEqual([idOf(2), idOf(3)]);
+    expect(named(reachingIntoSecret(parts))).toEqual([idOf(3)]);
+  });
+
   it('names open doors in a wall that a secret room stands behind', () => {
     const door = (id: number, wall: number, change = {}) => ({ id: idOf(id), kind: 'door' as const, wall, at: 0.5, width: 1, ...change });
     // The left wall is shared with the secret room
