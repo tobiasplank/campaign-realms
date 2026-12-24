@@ -1,0 +1,87 @@
+/**
+ * Links of a world register entry to something players can't read: the entry
+ * above it or its codex article (plan 20261212_plan_alpha_launch, section 8;
+ * hidden links of 2026-12-24). An entry every member reads must not name the
+ * id of a place kept for DM roles, because players' browsers decrypt the
+ * whole payload. Such ids are taken out of the entry and stored in a row of
+ * kind 'world_secret' (visibility 'gm') with this shape.
+ *
+ * The shape differs from the person links in secret.ts, so both can stand
+ * beside each other for one entry and a release that doesn't know it skips
+ * the row. The entry itself always wins: a link named there counts, whatever
+ * a row left over from an interrupted save says.
+ */
+import { UUID, isObject } from '../validate';
+import type { CampaignContentVisibility } from '../../types/database.types';
+import { parseWorldSecret, type WorldSecretPayload } from './secret';
+
+/** The links of an entry that point at other content */
+export interface NodeLinks {
+  parentId: string | null;
+  wikiId: string | null;
+}
+
+export const LINK_FIELDS = ['parentId', 'wikiId'] as const;
+
+export const NO_LINKS: NodeLinks = { parentId: null, wikiId: null };
+
+export interface WorldLinksPayload {
+  v: 1;
+  worldId: string;
+  /** Only hidden links are named; at least one is */
+  parentId?: string;
+  wikiId?: string;
+}
+
+const isId = (value: unknown): value is string => typeof value === 'string' && UUID.test(value);
+
+export function parseWorldLinks(value: unknown): WorldLinksPayload | null {
+  if (!isObject(value) || value.v !== 1 || !isId(value.worldId)) return null;
+  if (Object.keys(value).some((key) => !['v', 'worldId', 'parentId', 'wikiId'].includes(key))) return null;
+  const payload: WorldLinksPayload = { v: 1, worldId: value.worldId.toLowerCase() };
+  for (const field of LINK_FIELDS) {
+    const id = value[field];
+    if (id === undefined) continue;
+    if (!isId(id)) return null;
+    payload[field] = id.toLowerCase();
+  }
+  return payload.parentId || payload.wikiId ? payload : null;
+}
+
+/** Every shape of a 'world_secret' row */
+export const parseWorldSecretRow = (value: unknown): WorldSecretPayload | WorldLinksPayload | null => parseWorldSecret(value) ?? parseWorldLinks(value);
+
+export const isPersonSecret = (payload: WorldSecretPayload | WorldLinksPayload): payload is WorldSecretPayload => 'npcId' in payload;
+
+export const sameLinks = (a: NodeLinks, b: NodeLinks): boolean => LINK_FIELDS.every((field) => a[field] === b[field]);
+
+/** Who reads a row; undefined when there is no such row (deleted, or not stored yet) */
+export type VisibilityOf = (id: string) => CampaignContentVisibility | undefined;
+
+export interface SplitLinks {
+  /** Stays in the entry */
+  open: NodeLinks;
+  /** Goes into the row for DM roles */
+  hidden: NodeLinks;
+}
+
+/**
+ * Where the links of an entry belong. Entries for DM roles keep all of them.
+ * In an entry for every member a link to something for DM roles is hidden. A
+ * target nobody can find stays where it was (`stored`: the entry as it is on
+ * the server) and is hidden in a new link: unknown is not the same as open.
+ * An article for some players stays open, as they need the link; readers who
+ * can't open it don't see it (`loadWorldNodes`).
+ */
+export function splitLinks(visibility: CampaignContentVisibility, links: NodeLinks, stored: NodeLinks | null, visibilityOf: VisibilityOf): SplitLinks {
+  const open = { ...NO_LINKS };
+  const hidden = { ...NO_LINKS };
+  for (const field of LINK_FIELDS) {
+    const id = links[field];
+    if (!id) continue;
+    const target = visibilityOf(id);
+    const secret = visibility !== 'gm' && (target === undefined ? stored?.[field] !== id : target === 'gm');
+    (secret ? hidden : open)[field] = id;
+  }
+  return { open, hidden };
+}

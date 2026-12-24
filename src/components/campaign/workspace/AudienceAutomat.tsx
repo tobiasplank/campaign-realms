@@ -2,7 +2,8 @@
  * Keeps content for parties and single characters with the right players
  * (phase 10b and P4, audit WP-15): unlocked character options, wiki entries,
  * quests, shops and secret passages are re-encrypted when a character joins
- * or leaves a party or a scope changes. Mounted on every campaign page of
+ * or leaves a party or a scope changes, and links of the world register to
+ * what players can't read stay out of their sight. Mounted on every campaign page of
  * DM roles, so party changes made anywhere are followed at once.
  * Renders nothing; runs once the vault is unlocked in this tab, on start and
  * on every change signal (`useDmAutomat`). Most runs find nothing to do: they
@@ -16,6 +17,7 @@ import { reconcileQuestAudiences } from '../../../lib/quests';
 import { reconcileShopAudiences } from '../../../lib/shops';
 import { reconcilePlaces } from '../../../lib/quests/places';
 import { reconcileFragmentAudiences } from '../../../lib/textFragments';
+import { reconcileWorldLinks } from '../../../lib/world/reconcileLinks';
 import type { CampaignModules } from '../../../types/database.types';
 import { useDmAutomat } from './useDmAutomat';
 
@@ -38,6 +40,8 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
       const steps: Array<[string, boolean, () => Promise<unknown>]> = [
         ['unlocked content', true, () => reconcileUnlocks(campaignId, keys, identity)],
         ['wiki audiences', modules.codex, () => reconcileWikiAudiences(campaignId, keys, identity)],
+        // After the articles, whose readers decide where a link to them stands
+        ['world links', true, () => reconcileWorldLinks(campaignId, keys, identity)],
         // Places first: they set the audience keys the runs below follow
         ['places', modules.quests || modules.shops, () => reconcilePlaces(campaignId, keys, identity)],
         ['quest audiences', modules.quests, () => reconcileQuestAudiences(campaignId, keys, identity)],

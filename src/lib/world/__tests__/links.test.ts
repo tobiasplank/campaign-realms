@@ -1,0 +1,48 @@
+/** Links to what players can't read: the row's parser and where a link belongs (links.ts) */
+import { describe, expect, it } from 'vitest';
+import { parseWorldLinks, parseWorldSecretRow, isPersonSecret, splitLinks, type VisibilityOf } from '../links';
+import { parseWorldSecret } from '../secret';
+
+const id = (n: number) => `01900000-0000-7000-8000-${String(n).padStart(12, '0')}`;
+const [NODE, PARTY, GM, SOME, GONE] = [1, 2, 3, 4, 5].map(id);
+const readers: VisibilityOf = (target) => ({ [PARTY]: 'party', [GM]: 'gm', [SOME]: 'selected' } as const)[target];
+
+describe('row of hidden links', () => {
+  it('reads one or both links', () => {
+    expect(parseWorldLinks({ v: 1, worldId: NODE, parentId: GM })).toEqual({ v: 1, worldId: NODE, parentId: GM });
+    expect(parseWorldLinks({ v: 1, worldId: NODE, parentId: GM, wikiId: SOME })).toEqual({ v: 1, worldId: NODE, parentId: GM, wikiId: SOME });
+  });
+
+  it('refuses anything else', () => {
+    for (const value of [null, { v: 2, worldId: NODE, parentId: GM }, { v: 1, worldId: NODE }, { v: 1, parentId: GM }, { v: 1, worldId: NODE, parentId: null }, { v: 1, worldId: NODE, parentId: 'x' }, { v: 1, worldId: NODE, parentId: GM, title: 'x' }]) {
+      expect(parseWorldLinks(value), JSON.stringify(value)).toBeNull();
+    }
+  });
+
+  it('is never mistaken for the links of a person, nor by a release that knows only those', () => {
+    const links = { v: 1, worldId: NODE, parentId: GM };
+    const person = { v: 1, worldId: NODE, npcId: null, statBlock: null };
+    expect(parseWorldSecret(links)).toBeNull();
+    expect(parseWorldLinks(person)).toBeNull();
+    expect([links, person].map((value) => isPersonSecret(parseWorldSecretRow(value)!))).toEqual([false, true]);
+  });
+});
+
+describe('where a link belongs', () => {
+  it('hides links to what only DM roles read, each for itself', () => {
+    expect(splitLinks('party', { parentId: GM, wikiId: PARTY }, null, readers)).toEqual({ open: { parentId: null, wikiId: PARTY }, hidden: { parentId: GM, wikiId: null } });
+    expect(splitLinks('party', { parentId: PARTY, wikiId: GM }, null, readers)).toEqual({ open: { parentId: PARTY, wikiId: null }, hidden: { parentId: null, wikiId: GM } });
+  });
+
+  it('keeps every link in entries for DM roles and links to articles for some players', () => {
+    expect(splitLinks('gm', { parentId: GM, wikiId: GONE }, null, readers).open).toEqual({ parentId: GM, wikiId: GONE });
+    expect(splitLinks('party', { parentId: null, wikiId: SOME }, null, readers).open.wikiId).toBe(SOME);
+  });
+
+  it('leaves a target nobody finds where it is, and hides it in a new link', () => {
+    const links = { parentId: GONE, wikiId: null };
+    expect(splitLinks('party', links, links, readers).open.parentId).toBe(GONE);
+    expect(splitLinks('party', links, { parentId: null, wikiId: null }, readers).hidden.parentId).toBe(GONE);
+    expect(splitLinks('party', links, null, readers).hidden.parentId).toBe(GONE);
+  });
+});
