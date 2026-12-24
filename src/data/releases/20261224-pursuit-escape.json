@@ -1,0 +1,35 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "encounters",
+  "title": {
+    "en": "Slip away from a pursuit",
+    "de": "In einer Verfolgung entkommen"
+  },
+  "points": [
+    {
+      "en": "At the end of a round, whoever is out of sight can roll Stealth to escape.",
+      "de": "Wer am Rundenende außer Sicht ist, kann mit einem Wurf auf Heimlichkeit entkommen."
+    },
+    {
+      "en": "The Dungeon Master decides who is out of sight and can suggest Advantage or Disadvantage.",
+      "de": "Die Spielleitung entscheidet, wer außer Sicht ist, und kann Vorteil oder Nachteil vorschlagen."
+    },
+    {
+      "en": "When nobody flees any more, you see at a glance who escaped and who was caught.",
+      "de": "Flieht niemand mehr, siehst du auf einen Blick, wer entkommen ist und wer gefasst wurde."
+    }
+  ],
+  "details": {
+    "en": "An attempt is possible once all pursuers are behind the hiding line on the distance track. Your roll is compared with the highest passive Perception of the pursuers. If you are seen, the pursuit goes on and you can try again at the end of a later round. If you close the window without rolling, the button “Attempt to escape” stays until the next round begins. Pursuits are a house rule.",
+    "de": "Ein Versuch ist möglich, sobald alle Verfolger auf der Strecke hinter der Versteck-Grenze sind. Dein Wurf wird mit der höchsten passiven Wahrnehmung der Verfolger verglichen. Wirst du gesehen, geht die Verfolgung weiter, und du kannst es am Ende einer späteren Runde wieder versuchen. Schließt du das Fenster ohne Wurf, bleibt der Knopf „Fluchtversuch“ stehen, bis die nächste Runde beginnt. Verfolgungen sind eine Hausregel."
+  },
+  "image": {
+    "en": "/releases/20261224-pursuit-escape/escape-en.webp",
+    "de": "/releases/20261224-pursuit-escape/escape-de.webp"
+  },
+  "alt": {
+    "en": "The end of a round in a pursuit: the Dungeon Master puts Tamsin Quickfoot out of sight and suggests Advantage because of a crowd",
+    "de": "Das Rundenende einer Verfolgung: Die Spielleitung stellt Tamsin Quickfoot auf „Außer Sicht“ und schlägt wegen einer Menschenmenge Vorteil vor"
+  }
+}

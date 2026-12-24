@@ -170,6 +170,10 @@ export function describeEncounter(
         return action('chase');
       case 'run':
         return action('chase', event.runs[0].pid);
+      case 'slip':
+        return action('chase', event.rolls[0].pid, undefined, { value: String(saveTotal(event.rolls[0])), tone: 'neutral' });
+      case 'slipped':
+        return action('chase', event.results[0].pid);
       case 'grab':
         return action('grab', event.pid, event.target);
       case 'break':
@@ -294,6 +298,10 @@ export function describeEncounter(
           .join(' ');
       case 'place':
         return formatMessage(t.placed, { names: event.places.map((place) => name(place.pid)).join(', ') });
+      case 'slip':
+        return formatMessage(t.slips, { names: event.rolls.map((roll) => name(roll.pid)).join(', ') });
+      case 'slipped':
+        return [[t.slipped, event.results.filter((item) => item.escaped)] as const, [t.seen, event.results.filter((item) => !item.escaped)] as const].flatMap(([text, items]) => (items.length > 0 ? [formatMessage(text, { names: items.map((item) => name(item.pid)).join(', ') })] : [])).join(' ');
       case 'grab':
         return formatMessage(event.way === 'hold' ? t.grabs : t.shoves, { name: name(event.pid), target: name(event.target) });
       case 'break':

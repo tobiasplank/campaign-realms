@@ -98,6 +98,7 @@ export const ART_CATALOG = {
   "event-victory": "event",
   "event-defeat": "event",
   "event-escape": "event",
+  "event-caught": "event",
   "event-ended": "event",
   "event-level-up": "event",
   "event-death": "event",

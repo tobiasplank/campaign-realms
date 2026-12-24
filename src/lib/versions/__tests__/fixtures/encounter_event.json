@@ -454,5 +454,9 @@
   {"name": "letgo", "value": {"v": 1, "event": {"t": "letgo", "by": "b1", "target": "a1"}}},
   {"name": "place", "value": {"v": 1, "event": {"t": "place", "places": [{"pid": "a1", "at": -30}, {"pid": "b1", "fate": "escaped"}, {"pid": "b2", "role": "quarry"}]}}},
   {"name": "chaseoff with what became of the quarry", "value": {"v": 1, "event": {"t": "chaseoff", "fates": [{"pid": "a1", "fate": "escaped"}, {"pid": "a2", "fate": "open"}]}}},
-  {"name": "away", "value": {"v": 1, "event": {"t": "away", "pid": "a1", "on": false}}}
+  {"name": "away", "value": {"v": 1, "event": {"t": "away", "pid": "a1", "on": false}}},
+  {"name": "roundend", "value": {"v": 1, "event": {"t": "roundend", "round": 3}}},
+  {"name": "sight", "value": {"v": 1, "event": {"t": "sight", "round": 3, "quarry": [{"pid": "a1", "mode": "normal"}, {"pid": "a2", "mode": "advantage", "reason": "crowd"}]}}},
+  {"name": "slip", "value": {"v": 1, "event": {"t": "slip", "round": 3, "rolls": [{"pid": "a2", "mode": "advantage", "dice": [7, 15], "mod": 4}]}}},
+  {"name": "slipped", "value": {"v": 1, "event": {"t": "slipped", "round": 3, "results": [{"pid": "a1", "roll": 41, "escaped": false}, {"pid": "a2", "roll": 42, "escaped": true}]}}}
 ]

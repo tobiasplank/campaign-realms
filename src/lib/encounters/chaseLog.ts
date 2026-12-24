@@ -41,6 +41,10 @@ function markLines(texts: ChaseLogTexts, mark: ChaseMark): string[] {
         ...(mark.role ? [t.roles[mark.role]] : []),
         ...(mark.fate ? [t.placed[mark.fate]] : []),
       ];
+    case 'slip':
+      return [formatMessage(t.slip[mark.mode], { total: mark.total })];
+    case 'seen':
+      return [t.seen];
     case 'fate':
       return [t.fates[mark.fate]];
     case 'end': {
