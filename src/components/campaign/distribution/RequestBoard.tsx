@@ -25,7 +25,7 @@ import type { Purse } from '../../../lib/campaign/currency';
 import { formatMessage } from '../../../lib/ui/format';
 import { showActionToast, showToast } from '../../../lib/ui/toast';
 import { useDelayedFlag } from '../../../lib/ui/useDelayedFlag';
-import type { PartyData } from '../workspace/CampaignParties';
+import type { PartyData } from '../workspace/usePartyData';
 import AnswerDialog from './AnswerDialog';
 import { holderNames, type DistributionLedger } from './useDistributionLedger';
 import '../../../styles/campaign.css';

@@ -11,7 +11,9 @@
  * not grow, and a repair lowers the number with `--accept`, which never
  * raises one. Islands that load when they come into view (`client:visible`)
  * and parts behind `import()` don't count; islands a page shows only to some
- * members do, so the number is the most a page loads.
+ * members do, so the number is the most a page loads. An island that loads
+ * the view of its reader's role on its own names these views in `ROLE_VIEWS`:
+ * the largest of them counts, because every reader loads one at once.
  *
  * Run: node scripts/perf/bundle.mjs [--check] [--accept] [--files=<page>]
  */
@@ -124,11 +126,31 @@ const MEMBER_PARTS = ['src/layouts/BaseDocument.astro', 'src/components/navigati
 /** The frame drawings a page loads beside its styles (src/lib/frameFiles.ts): the largest of each kind */
 const drawings = readdirSync(join(CLIENT, '_astro')).filter((file) => file.endsWith('.css'));
 const frames = ['small', 'large', 'set'].reduce((sum, kind) => sum + Math.max(0, ...drawings.filter((file) => file.startsWith(`${kind}-`)).map((file) => sizeOf(`_astro/${file}`))), 0);
+/** Views of which every reader of a page loads exactly one at once (src/components/encounters/laterViews.tsx) */
+const ENCOUNTER_VIEWS = ['src/components/encounters/DmEncounters.tsx', 'src/components/encounters/PlayerEncounters.tsx'];
+const ROLE_VIEWS = {
+  '/campaigns/[publicId]/encounters': ENCOUNTER_VIEWS,
+  '/campaigns/[publicId]/fight': ENCOUNTER_VIEWS,
+  '/campaigns/[publicId]/encounters/history': ['src/components/encounters/HistoryEncounters.tsx'],
+};
+const total = (files) => [...files].reduce((sum, file) => sum + sizeOf(file), 0);
+/** A page's files with the largest of its role views */
+function withRoleView(route, files) {
+  const choices = (ROLE_VIEWS[route] ?? []).map((view) => {
+    const chunk = modules.get(view);
+    if (!chunk) throw new Error(`The build has no ${view} of its own, which ${route} loads by role`);
+    const all = new Set(files);
+    closure(chunk, all);
+    for (const file of textsOf(all)) closure(file, all);
+    return all;
+  });
+  return choices.reduce((most, choice) => (total(choice) > total(most) ? choice : most), files);
+}
 const pages = [];
 for (const { routeData, styles } of routes) {
   if (routeData.type !== 'page' || !routeData.component.startsWith('src/pages/') || routeData.component.startsWith('src/pages/dev/')) continue;
   const parts = partsOf(routeData.component);
-  const files = new Set();
+  let files = new Set();
   let islands = 0;
   for (const part of parts) {
     // Astro writes small scripts into the page itself; those have no file
@@ -140,8 +162,9 @@ for (const { routeData, styles } of routes) {
   }
   if (islands > 0) for (const file of runtime) closure(file, files);
   for (const file of textsOf(files)) closure(file, files);
+  files = withRoleView(routeData.route, files);
   const css = styles.reduce((sum, style) => sum + (style.type === 'external' ? sizeOf(style.src.replace(/^\//, '')) : gzipSync(style.children ?? '').length), frames);
-  pages.push({ page: routeData.route, islands, js: [...files].reduce((sum, file) => sum + sizeOf(file), 0), css, files: [...files] });
+  pages.push({ page: routeData.route, islands, js: total(files), css, files: [...files] });
 }
 pages.sort((a, b) => b.js - a.js);
 

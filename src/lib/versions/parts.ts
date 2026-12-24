@@ -143,6 +143,7 @@ export const PARTS = {
       'src/components/campaign/workspace/CampaignCharacters.tsx',
       'src/components/campaign/workspace/CampaignNpcs.tsx',
       'src/components/campaign/workspace/CampaignParties.tsx',
+      'src/components/campaign/workspace/usePartyData.ts',
       'src/lib/campaign/characterCards.ts',
       'src/lib/campaign/crownRequests.ts',
       'src/lib/campaign/crowns.ts',

@@ -1,0 +1,27 @@
+/**
+ * Limits of shops and what an item reference looks like (phase H; split from
+ * shop.ts, so reading an order in the inventory ledger needs no shop).
+ */
+export const SHOP_LIMITS = {
+  name: 120,
+  description: 4000,
+  merchant: 120,
+  note: 200,
+  adjustments: 60,
+  stock: 300,
+  journal: 200,
+  boards: 100,
+  tradeLines: 60,
+  notes: 20000,
+  quantity: 100_000,
+  price: 100_000_000,
+  cash: 1_000_000_000,
+  factor: { min: 10, max: 1000 },
+  buyback: { min: 0, max: 100 },
+  adjustment: { min: -90, max: 300 },
+  dc: { min: 1, max: 40 },
+  smithPercent: { min: 0, max: 200 },
+  smithBonus: { min: -5, max: 20 },
+} as const;
+
+export const ITEM_REF = /^(srd|campaign):\S{1,200}$/;
