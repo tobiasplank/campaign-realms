@@ -126,8 +126,10 @@ export function trackEnds(state: EncounterState): ChaseEnd[] {
 export function chaseEnds({ chaseMarks }: Pick<EncounterState, 'chaseMarks'>): Map<string, ChaseEnd> {
   const ends = new Map<string, ChaseEnd>();
   for (const mark of chaseMarks) {
-    if (mark.kind === 'end') for (const runner of mark.runners) ends.set(runner.pid, runner);
-    else if (mark.kind === 'back') ends.delete(mark.pid);
+    if (mark.kind === 'end') {
+      for (const runner of mark.runners) ends.set(runner.pid, runner);
+      for (const pid of mark.fights ?? []) ends.delete(pid);
+    } else if (mark.kind === 'back') ends.delete(mark.pid);
   }
   return ends;
 }

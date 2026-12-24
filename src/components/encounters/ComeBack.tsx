@@ -18,7 +18,7 @@ import type { Fight } from './fightActions';
 /** Why someone is out of the fight */
 export function outLabel({ encounters: { run } }: TranslationDictionary, state: EncounterState, pid: string): string {
   const fate = chaseEnds(state).get(pid)?.fate;
-  return fate === 'escaped' ? run.away : fate === 'caught' ? run.caughtOut : run.out;
+  return fate ? run.summary.outcome[fate] : run.out;
 }
 
 export default function ComeBack({ fight, item }: { fight: Fight; item: Combatant }) {

@@ -2,7 +2,7 @@
  * From a pursuit back into the fight (plan
  * documentation/20261221_plan_next_stage/05_pursuits_and_factions.md, phase
  * 5, house rule): only whoever a DM role sends back fights on, with the
- * pursuers; everyone else stays out until a DM role brings them back.
+ * pursuers that still ran; everyone else stays out until a DM role brings them back.
  * Initiative stays or is rolled anew. Pure, dice come in as `roll`.
  */
 import { initChunks, type InitiativeRoll, type PublicEvent } from './events';
@@ -13,11 +13,15 @@ import { nextTurn, turnOrder } from './turns';
 /** Rolls initiative for a combatant with its modifier */
 export type RollFor = (item: Combatant) => InitiativeRoll;
 
-/** Who fights once the pursuit is over: nobody that fled unless it was chosen, everyone else who isn't away already */
-export function fightersAfter(state: EncounterState, chosen: ReadonlyMap<string, EndChoice>): Combatant[] {
-  const quarry = new Set(state.track?.pursuits.flatMap((pursuit) => pursuit.quarry) ?? []);
-  return state.combatants.filter((item) => (quarry.has(item.pid) ? chosen.get(item.pid) === 'open' : !item.away));
+/** Who fights once the pursuit is over: nobody that fled unless it was chosen, no pursuer that turned back or ran out of breath, everyone else who isn't away already */
+export function fightersAfter({ track, combatants }: EncounterState, chosen: ReadonlyMap<string, EndChoice>): Combatant[] {
+  const quarry = new Set(track?.pursuits.flatMap((pursuit) => pursuit.quarry) ?? []);
+  const out = new Set(track?.runners.flatMap((runner) => (runner.out === null ? [] : [runner.pid])) ?? []);
+  return combatants.filter((item) => (quarry.has(item.pid) ? chosen.get(item.pid) === 'open' : !item.away && !out.has(item.pid)));
 }
+
+/** Nobody of the fight would stand against the others */
+export const unopposed = (fighters: readonly Combatant[]): boolean => !fighters.some((item) => item.camp === 'friend') || !fighters.some((item) => item.camp === 'foe');
 
 /**
  * The events that end the pursuit and go on with the fight. Whoever has no
@@ -27,9 +31,9 @@ export function fightersAfter(state: EncounterState, chosen: ReadonlyMap<string,
 export function returnToFight(state: EncounterState, chosen: ReadonlyMap<string, EndChoice>, roll: RollFor | null): PublicEvent[] {
   const { track } = state;
   if (!track) return [];
-  const quarry = new Set(track.pursuits.flatMap((pursuit) => pursuit.quarry));
   const present = new Set(fightersAfter(state, chosen).map((item) => item.pid));
-  const events: PublicEvent[] = [chaseEnding(state, chosen), ...[...quarry].map((pid): PublicEvent => ({ t: 'away', pid, on: !present.has(pid) }))];
+  const away = new Set(state.combatants.flatMap((item) => (item.away ? [item.pid] : [])));
+  const events: PublicEvent[] = [chaseEnding(state, chosen), ...track.runners.flatMap(({ pid }): PublicEvent[] => (!present.has(pid) || away.has(pid) ? [{ t: 'away', pid, on: !present.has(pid) }] : []))];
   const rolls = roll ? state.combatants.filter((item) => present.has(item.pid)).map((item) => ({ pid: item.pid, ...roll(item) })) : [];
   // An order set by hand would hold the new values back
   if (rolls.length > 0) events.push({ t: 'order', pids: [] }, ...initChunks(rolls).map((part): PublicEvent => ({ t: 'inits', rolls: part })));

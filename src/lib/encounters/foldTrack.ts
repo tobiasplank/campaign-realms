@@ -196,15 +196,17 @@ export function endTrack(fold: Fold, event: ChaseOffEvent, seq: number): void {
   const runners = track.runners.flatMap((runner) => {
     const side = track.pursuits.some((pursuit) => pursuit.quarry.includes(runner.pid)) ? ('quarry' as const) : track.pursuits.some((pursuit) => pursuit.pursuers.includes(runner.pid)) ? ('pursuer' as const) : null;
     const choice = chosen.get(runner.pid);
-    const fate = choice === undefined ? runner.fate : choice === 'open' ? null : choice;
+    const fate = choice === undefined || choice === 'open' ? runner.fate : choice;
     // Someone already out keeps its round, the others end now
     const round = fate === null ? undefined : Math.max(1, (fate === runner.fate && runner.out !== null ? runner.out : state.round) - track.since + 1);
-    return side ? [{ pid: runner.pid, side, fate, ...(round !== undefined ? { round } : {}), ...(side === 'quarry' && fate === 'caught' ? { by: huntersOf(track, runner.pid) } : {}) }] : [];
+    // Fights on: no end of a flight
+    return side && choice !== 'open' ? [{ pid: runner.pid, side, fate, ...(round !== undefined ? { round } : {}), ...(side === 'quarry' && fate === 'caught' ? { by: huntersOf(track, runner.pid) } : {}) }] : [];
   });
   for (const { pid } of runners.filter((entry) => entry.fate === 'escaped')) {
     const item = find(fold, pid);
     if (item) item.away = true;
   }
-  state.chaseMarks.push({ seq, kind: 'end', rounds: Math.max(1, state.round - track.since + 1), runners });
+  const fights = track.runners.flatMap(({ pid }) => (chosen.get(pid) === 'open' ? [pid] : []));
+  state.chaseMarks.push({ seq, kind: 'end', rounds: Math.max(1, state.round - track.since + 1), runners, ...(fights.length > 0 ? { fights } : {}) });
   state.track = null;
 }

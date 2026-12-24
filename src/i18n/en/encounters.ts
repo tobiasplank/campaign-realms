@@ -739,8 +739,6 @@ export const texts = {
       rejoin: "Fight on",
       rejoinNamed: "Fight on with {name}",
       gaveUp: "Gave up",
-      away: "Escaped",
-      caughtOut: "Caught",
       out: "Not in the fight",
       comeBack: "Back into the fight",
       comeBackNamed: "Bring {name} back into the fight",

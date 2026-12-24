@@ -741,8 +741,6 @@ export const texts: typeof english = {
       rejoin: "Weiterkämpfen",
       rejoinNamed: "Mit {name} weiterkämpfen",
       gaveUp: "Aufgegeben",
-      away: "Entkommen",
-      caughtOut: "Gefangen",
       out: "Nicht im Kampf",
       comeBack: "Zurück in den Kampf",
       comeBackNamed: "{name} zurück in den Kampf holen",

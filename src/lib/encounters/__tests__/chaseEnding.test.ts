@@ -45,7 +45,7 @@ describe('ending a pursuit from a window that lags behind', () => {
   it('names only what was picked, open included', () => {
     const picked = chaseEnding(state(...chase, placed('mira', 'escaped')), new Map<string, EndChoice>([['mira', 'open']]));
     expect(picked).toEqual({ t: 'chaseoff', fates: [{ pid: 'mira', fate: 'open' }] });
-    expect(endings(...chase, placed('mira', 'escaped'), placed('tam', 'caught'), picked)).toEqual({ mira: null, tam: 'caught' });
+    expect(endings(...chase, placed('mira', 'escaped'), placed('tam', 'caught'), picked)).toEqual({ tam: 'caught' });
   });
 
   it('says how it stands for whoever has no stored end', () => {

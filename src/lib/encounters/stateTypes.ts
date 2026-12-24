@@ -226,8 +226,9 @@ export type ChaseMark = { seq: number } & (
   | { kind: 'fate'; pid: string; fate: RunnerFate }
   | { kind: 'slip'; pid: string; mode: AttackMode; total: number }
   | { kind: 'seen'; pid: string }
-  | { kind: 'end'; rounds: number; runners: ChaseEnd[] }
-  /** Fights on after the pursuit, at once or later: its end no longer says how it came out of the fight */
+  /** `fights`: quarries that fought on, so nothing is said about their flight */
+  | { kind: 'end'; rounds: number; runners: ChaseEnd[]; fights?: string[] }
+  /** Came back into the fight later: its end no longer says how it came out of the fight */
   | { kind: 'back'; pid: string }
 );
 

@@ -3,15 +3,17 @@
  * documentation/20261221_plan_next_stage/05_pursuits_and_factions.md, phase
  * 5, house rule): DM roles say what became of whoever fled. Ending it is the
  * way out; "Back to the fight" stands there only once someone fights on, and
- * only those and the pursuers go back.
+ * only those and the pursuers that still
+ * ran go back.
  */
 import { useState } from 'react';
 import '../../i18n/parts/base';
 import '../../i18n/parts/chase';
 import { rollInitiative } from '../../lib/encounters/events';
 import { chaseEnding, quarryFate, type EndChoice } from '../../lib/encounters/pursuitState';
-import { fightersAfter, returnToFight } from '../../lib/encounters/returnToFight';
+import { fightersAfter, returnToFight, unopposed } from '../../lib/encounters/returnToFight';
 import { formatMessage } from '../../lib/ui/format';
+import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Dialog from '../base/Dialog';
 import SegmentedControl from '../base/SegmentedControl';
@@ -99,6 +101,7 @@ export default function PursuitEnd({ fight, onClose }: { fight: Fight; onClose: 
           {fights ? (
             <>
               <p>{formatMessage(t.inFight, { names: list(fighters) })}</p>
+              {unopposed(fighters) && <Alert tone="warning">{t.unopposed}</Alert>}
               {outside.length > 0 && <p>{formatMessage(t.outside, { names: list(outside) })}</p>}
             </>
           ) : (

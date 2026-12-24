@@ -25,6 +25,7 @@ import { applyAction } from './foldAttacks';
 import { applyDm } from './foldDm';
 import { settleHolds } from './foldGrabs';
 import { applies } from './foldPermissions';
+import { chaseEnds } from './pursuitState';
 import type { Authority, Combatant, EncounterState } from './stateTypes';
 
 export * from './stateTypes';
@@ -91,6 +92,9 @@ export function decidedResult(state: EncounterState): EncounterResult | null {
   if (players.length > 0 && players.every(down) && allies.every(down)) return 'defeat';
   // Opponents who made peace no longer stand against the players
   const opposed = foes.length > 0 || state.combatants.some((item) => item.side === 'enemies');
+  // Pursuers that turned back or ran out of breath may come back: they stay out, but nobody beat them
+  const ends = foes.length === 0 ? chaseEnds(state) : null;
+  if (ends && state.combatants.some((item) => item.camp === 'foe' && item.away && item.health !== 'defeated' && ends.get(item.pid)?.side === 'pursuer')) return null;
   if (opposed && foes.every((item) => item.health === 'defeated')) return 'victory';
   return null;
 }

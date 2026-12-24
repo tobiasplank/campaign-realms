@@ -58,6 +58,7 @@ function markLines(texts: ChaseLogTexts, mark: ChaseMark): string[] {
           const pids = having(fate);
           return pids.length > 0 ? [formatMessage(t.endFates[fate ?? 'open'], { names: names(pids) })] : [];
         }),
+        ...(mark.fights ? [formatMessage(t.endFights, { names: names(mark.fights) })] : []),
       ];
     }
   }
