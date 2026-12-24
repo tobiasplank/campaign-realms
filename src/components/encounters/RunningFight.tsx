@@ -7,7 +7,6 @@
 import { useState } from 'react';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
-import { later } from '../base/Later';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/encounters';
 import { cardSides } from '../../lib/encounters/card';
@@ -17,9 +16,8 @@ import { nextTurn, type Authority, type EncounterState } from '../../lib/encount
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import FightCard, { FightSides } from './FightCard';
+import PauseDialog from './PauseDialog';
 import type { CharacterPicture } from './useCharacterPortraits';
-
-const PauseDialog = later(() => import('./PauseDialog'));
 
 interface RunningFightProps {
   dictionary: TranslationDictionary;
@@ -82,7 +80,7 @@ export default function RunningFight({ dictionary, campaignId, userId, encounter
           </>
         }
       />
-      {asking && <PauseDialog open state={state} dictionary={dictionary} busy={busy} onClose={() => setAsking(false)} onPause={() => void pause()} />}
+      <PauseDialog open={asking} state={state} dictionary={dictionary} busy={busy} onClose={() => setAsking(false)} onPause={() => void pause()} />
     </>
   );
 }

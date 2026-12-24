@@ -11,6 +11,7 @@
  * players PlayerEncounters.tsx, ended fights HistoryEncounters.tsx.
  */
 import { useEffect } from 'react';
+import { later } from '../base/Later';
 import { withRules } from '../base/withRules';
 import { SheetLinkProvider } from '../character/SheetLink';
 import IdentityGate from '../identity/IdentityGate';
@@ -19,14 +20,17 @@ import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
 import '../../i18n/parts/identity';
-import DmEncounters from './DmEncounters';
 import type { EncountersAppProps } from './encounterPages';
 import EncounterRun from './EncounterRunLater';
-import HistoryEncounters from './HistoryEncounters';
-import PlayerEncounters from './PlayerEncounters';
+
+// A reader needs one of them: its file comes while the keys load
+const DmEncounters = later(() => import('./DmEncounters'), { spinner: true });
+const PlayerEncounters = later(() => import('./PlayerEncounters'), { spinner: true });
+const HistoryEncounters = later(() => import('./HistoryEncounters'), { spinner: true });
 
 function EncountersApp(props: EncountersAppProps) {
   const dictionary = getTranslations(props.lang);
+  useEffect(() => (props.view === 'history' ? HistoryEncounters : props.isDm ? DmEncounters : PlayerEncounters).preload(), [props.view, props.isDm]);
   // The fight page opens the fight in any case: its file comes while the keys and events load
   useEffect(() => {
     if (props.view === 'fight') EncounterRun.preload();
