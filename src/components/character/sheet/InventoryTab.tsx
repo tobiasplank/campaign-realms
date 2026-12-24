@@ -48,8 +48,7 @@ import { currencyName, formatPurse, purseLines } from '../../campaign/currency/l
 import Tag from '../../base/Tag';
 import { showToast, showUndoToast } from '../../../lib/ui/toast';
 import type { InventoryLedgerView } from '../useInventoryLedger';
-import EntityAvatar from '../../base/EntityAvatar';
-import { srdImageUrl } from '../../../lib/assets';
+import SrdAvatar from '../../base/SrdAvatar';
 import { entryImage } from '../../../lib/srd/entryImage';
 import { KIND_ICONS } from './itemIcons';
 import type { RulesLabels } from '../labels';
@@ -900,7 +899,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
             <AiStageTag labels={dictionary.assistant} marked={item.ai} />
             {detailImage && (
               <div className="flex items-center gap-4">
-                <EntityAvatar src={srdImageUrl(detailImage.path)} crop={detailImage.crops?.avatar} size="xl" shape="square" fallback={KIND_ICONS[cardKind(detailRef, item.data)]} />
+                <SrdAvatar kind="item" image={detailImage} size="xl" shape="square" fallback={KIND_ICONS[cardKind(detailRef, item.data)]} />
                 {detailImage.credit && <p className="min-w-0 break-words text-2xs text-fg-muted">{detailImage.credit}</p>}
               </div>
             )}
