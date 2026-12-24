@@ -67,7 +67,7 @@ CampaignRealms is a 5E-compatible tool and is not affiliated with or endorsed by
 
 Attribution (required by CC BY 3.0): Icons by Lorc, Delapouite and contributors, from https://game-icons.net, licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Icons are used unmodified except for color (currentColor) and size.
 
-Icons used: `castle`, `crossed-swords`, `hood`, `person`, `shield`, `treasure-map`
+Icons used: `castle`, `chest`, `crossed-swords`, `hood`, `person`, `shield`, `treasure-map`
 
 ### Simple Icons
 
