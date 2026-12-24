@@ -42,6 +42,8 @@ import ConditionSetPanel from './ConditionSetPanel';
 import { defaultCurrencyBook } from '../../../lib/campaign/currency';
 import { CoinStacks, ExchangeForm } from '../../campaign/currency/CoinPurse';
 import { itemsText } from '../../campaign/distribution/shared';
+import { openItemRequests } from '../../../lib/campaign/itemRequests';
+import type { TextItem } from '../../../lib/campaign/textReplace';
 import { currencyName, formatPurse, purseLines } from '../../campaign/currency/labels';
 import Tag from '../../base/Tag';
 import { showToast, showUndoToast } from '../../../lib/ui/toast';
@@ -75,7 +77,10 @@ import '../../../styles/sheet.css';
 // Loaded with the first text item someone opens or writes down
 const TextItems = later(() => import('./TextItems'));
 // Loaded once a text item was replaced
-const ReplacedNotices = later(() => import('./ReplacedNotices'));
+// Loaded with the first request for an item
+const ItemNotices = later(() => import('./ItemNotices'));
+const WaitingRequests = later(() => import('./WaitingRequests'));
+const AskDialog = later(() => import('./AskDialog'));
 
 interface InventoryTabProps {
   sheet: CharacterSheet;
@@ -165,6 +170,9 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const [trading, setTrading] = useState<{ startNew?: boolean; tradeId?: string; give?: HeldItem } | null>(null);
   // Text items (plan 06): the details of one, or the form for a new or changed one
   const [textView, setTextView] = useState<TextItemView | null>(null);
+  // Asking for an item: a new one, or in place of a text item
+  const [asking, setAsking] = useState<{ from: TextItem | null } | null>(null);
+  const requests = useMemo(() => openItemRequests(ledger?.requestEntries ?? []), [ledger?.requestEntries]);
   const [exchanging, setExchanging] = useState(false);
   const [dmEditing, setDmEditing] = useState(false);
   const [currencyChoice, setCurrencyChoice] = useState<string | null>(null);
@@ -501,7 +509,9 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
 
   return (
     <section className="realm-inventory space-y-6">
-      {ledger?.actor === 'owner' && ledger.replacedAt.size > 0 && <ReplacedNotices changes={ledger.changes} skipped={skipped} replacedAt={ledger.replacedAt} labelOf={(ref) => (itemOf(ref) ? labels.entry('item', ref) : null)} dictionary={dictionary} />}
+      {ledger && (ledger.replacedAt.size > 0 || ledger.requestEntries.length > requests.length) && (
+        <ItemNotices ledger={ledger} skipped={skipped} book={book} labelOf={(entry) => ('ref' in entry && !itemOf(entry.ref) ? null : itemLabel(entry))} dictionary={dictionary} lang={lang} />
+      )}
       {/* Coins with trades and the load side by side and equally high on wide screens, stacked on narrow ones */}
       <div className="grid gap-6 lg:grid-cols-2">
         {(hasCoins || ledger) && visible(searchId.coins) && (
@@ -639,10 +649,21 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-serif text-lg font-bold text-heading">{e.itemsHeading}</h3>
           <div className="flex flex-wrap gap-2">
-            {ledger?.writeText && (
-              <Button variant="secondary" size="sm" icon="plus" aria-haspopup="dialog" onClick={() => setTextView({ kind: 'form', line: null, changeId: uuidV7() })}>
-                {e.textItems.add}
-              </Button>
+            {ledger?.askItem ? (
+              <ActionMenu
+                label={e.textItems.menu}
+                trigger={{ icon: 'chevron-down', leading: 'plus', className: 'realm-btn realm-btn--secondary realm-btn--sm', text: e.textItems.menu }}
+                items={[
+                  ...(ledger.writeText ? [{ id: 'text', label: e.textItems.add, hint: e.textItems.addHint, icon: 'pencil' as const, onSelect: () => setTextView({ kind: 'form', line: null, changeId: uuidV7() }) }] : []),
+                  { id: 'ask', label: e.textItems.ask, hint: e.textItems.askHint, icon: 'heart-handshake' as const, onSelect: () => setAsking({ from: null }) },
+                ]}
+              />
+            ) : (
+              ledger?.writeText && (
+                <Button variant="secondary" size="sm" icon="plus" aria-haspopup="dialog" onClick={() => setTextView({ kind: 'form', line: null, changeId: uuidV7() })}>
+                  {e.textItems.add}
+                </Button>
+              )
             )}
             {ledger?.dmChange && (
               <Button variant="secondary" size="sm" icon="pencil" aria-haspopup="dialog" onClick={() => setDmEditing(true)}>
@@ -665,7 +686,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
             onSave={ledger.dmChange}
           />
         )}
-        {items.length === 0 ? (
+        {items.length === 0 && requests.length === 0 ? (
           <p className="text-xs text-fg-muted">{t.noEquipment}</p>
         ) : (
           <div
@@ -705,6 +726,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
             onRepair={(card) => card.line?.condition && setRepairing({ ref: card.line.ref, condition: card.line.condition })}
             stateFilter={!equipment}
             onRemove={ledger ? (card, count) => void removeItems(card, count) : undefined}
+            extra={ledger && requests.length > 0 ? <WaitingRequests requests={requests} labelOf={itemLabel} onWithdraw={ledger.withdrawItem} dictionary={dictionary} /> : undefined}
           />
           </div>
         )}
@@ -790,10 +812,15 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
           available={available.items}
           ledger={ledger}
           onRemove={(item) => void removeItems({ line: null, key: itemKey(item), name: 'name' in item ? item.name : '' }, item.quantity)}
+          asked={requests.flatMap((request) => (request.from ? [itemKey(request.from)] : []))}
+          onAsk={ledger?.askItem ? (from) => setAsking({ from }) : null}
           onGive={ledger?.actor === 'owner' && ledger.partners.length + ledger.parties.length > 0 ? (give) => setTrading({ startNew: true, give }) : null}
           dictionary={dictionary}
           lang={lang}
         />
+      )}
+      {asking && ledger?.askItem && (
+        <AskDialog characterId={ledger.characterId} from={asking.from} openCount={requests.length} content={content} labels={labels} book={book} onAsk={ledger.askItem} onClose={() => setAsking(null)} dictionary={dictionary} lang={lang} />
       )}
       {ledger && (
         <TradeDialog

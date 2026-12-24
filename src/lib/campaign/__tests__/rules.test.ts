@@ -21,6 +21,7 @@ describe('campaign character rules', () => {
       advancement: 'milestone',
       playerAdvancement: 'none',
       freeTextItems: 'everyone',
+      itemRequests: true,
     });
     expect(DEFAULT_CHARACTER_RULES.multiclass).toBe(false);
   });
@@ -28,6 +29,8 @@ describe('campaign character rules', () => {
   it('lets everyone write text items unless the rules keep them to DM roles', () => {
     expect(parseCharacterRulesInput({ ...stored, freeTextItems: 'dm' })?.freeTextItems).toBe('dm');
     expect(parseCharacterRulesInput({ ...stored, freeTextItems: 'players' })).toBeNull();
+    expect(parseCharacterRulesInput({ ...stored, itemRequests: false })?.itemRequests).toBe(false);
+    expect(parseCharacterRulesInput({ ...stored, itemRequests: 'no' })).toBeNull();
   });
 
   it('rejects rule sets with unknown keys instead of dropping them', () => {

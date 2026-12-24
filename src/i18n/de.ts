@@ -28,6 +28,7 @@ import { texts as world } from './de/world';
 import { texts as quests } from './de/quests';
 import { texts as documents } from './de/documents';
 import { texts as shops } from './de/shops';
+import { texts as itemRequests } from './de/itemRequests';
 import { texts as journal } from './de/journal';
 import { texts as planning } from './de/planning';
 import { texts as logs } from './de/logs';
@@ -61,6 +62,7 @@ export const de: TranslationDictionary = {
   ...quests,
   ...documents,
   ...shops,
+  ...itemRequests,
   ...journal,
   ...planning,
   ...logs,

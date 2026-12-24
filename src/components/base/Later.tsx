@@ -41,7 +41,8 @@ export type LaterPart<P> = ComponentType<P> & { preload: () => void };
 /** Longest wait for a quiet moment */
 const IDLE_MS = 4000;
 
-function whenIdle(run: () => void): () => void {
+/** Runs once the page has nothing else to do; returns how to cancel it */
+export function whenIdle(run: () => void): () => void {
   if (typeof window.requestIdleCallback !== 'function') {
     const timer = window.setTimeout(run, IDLE_MS / 2);
     return () => window.clearTimeout(timer);
@@ -60,7 +61,8 @@ function whenSeen(place: Element, run: () => void): () => void {
   return () => observer.disconnect();
 }
 
-function reportFailure(err: unknown, silent: boolean): void {
+/** Tells the member that a part of the page did not load and offers to load the page again */
+export function reportFailure(err: unknown, silent: boolean): void {
   console.error('[later] Loading a part of the page failed:', err instanceof Error ? err.name : 'unknown');
   if (silent) return;
   const t = getTranslations(pageLocale()).ui;

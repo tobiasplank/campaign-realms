@@ -79,7 +79,6 @@ import { activeStages, stageName, type ConditionSettings, type ConditionStage } 
 import { loadConditionSettings } from '../../../lib/items/conditionStore';
 import { defaultConditionOf } from '../../../lib/items/carried';
 import { lootCondition, matchGear, mergeLoot, takeLootPrefill, type LootPrefill } from '../../../lib/items/loot';
-import { bookLoot } from '../../../lib/items/lootBooking';
 import { trinketOf } from '../../../lib/encounters/trinkets';
 import { localize } from '../../../lib/srd/content';
 import '../../../styles/campaign.css';
@@ -1091,6 +1090,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       // distribution itself is saved, so a failure here only warns.
       if (loot?.booking) {
         try {
+          // Only loot needs the writers of quests and shops
+          const { bookLoot } = await import('../../../lib/items/lootBooking');
           await bookLoot(campaignId, loot.booking, context.keys, identity);
         } catch (err) {
           console.error('[distribution] Booking the source failed:', err);

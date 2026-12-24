@@ -247,5 +247,31 @@
       "reason": "",
       "kind": "replace"
     }
+  },
+  {
+    "name": "the owner asks for an item in place of a text item",
+    "value": {
+      "v": 2,
+      "id": "00000000-0000-7000-8000-000000000102",
+      "characterId": "00000000-0000-7000-8000-0000000000c1",
+      "coins": {},
+      "items": [{"ref": "srd:item:rope", "quantity": 1}],
+      "reason": "Bought in the harbour.",
+      "kind": "ask",
+      "from": {"name": "Long rope", "quantity": -1, "mark": "0123456789abcd"}
+    }
+  },
+  {
+    "name": "a DM role answers with an item that is paid for",
+    "value": {
+      "v": 2,
+      "id": "00000000-0000-7000-8000-000000000102",
+      "characterId": "00000000-0000-7000-8000-0000000000c1",
+      "coins": {"standard:gp": -1},
+      "items": [{"name": "Long rope", "quantity": -1, "mark": "0123456789abcd"}, {"ref": "srd:item:rope", "quantity": 1}],
+      "reason": "The harbour has good ropes.",
+      "kind": "answer",
+      "request": "00000000-0000-7000-8000-000000000102"
+    }
   }
 ]

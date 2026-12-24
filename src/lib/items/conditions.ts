@@ -15,7 +15,7 @@
  * an Armor Class bonus to armor and Shields, by the item's rarity. The
  * standard mode has three of them, which DM roles change (`quality`).
  */
-import { ITEM_RARITIES } from '../srd/schema';
+import { ITEM_RARITIES } from '../srd/vocabulary';
 import { isObject } from '../validate';
 
 export const CONDITION_VERSION = 1;

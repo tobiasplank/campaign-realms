@@ -25,6 +25,10 @@ import {
   recordOwnUse,
   recordOwnText,
   recordOwnGift,
+  recordItemRequest,
+  withdrawItemRequest,
+  type ChangeDraft,
+  type OpenedEntry,
   recordInventoryChanges,
   undoOwnEntry,
   recordPartyTransfer,
@@ -115,6 +119,11 @@ export interface InventoryLedgerView {
   textBoardHref: string | null;
   /** When each exchange of a text item was written, by change id (for the notice on the owner's sheet) */
   replacedAt: ReadonlyMap<string, string>;
+  /** Requests for items and their answers (plan 06, phase 6), for the owner's sheet */
+  requestEntries: readonly OpenedEntry[];
+  /** Asks the DM roles for an item; null where nobody may ask (guests, DM roles, switched off) */
+  askItem: ((draft: ChangeDraft) => Promise<void>) | null;
+  withdrawItem: (distributionId: string) => Promise<void>;
 }
 
 export interface OpenTrade {
@@ -175,7 +184,7 @@ export function useInventoryLedger(
   dmRole = reader === 'dm',
   textBoardHref: string | null = null,
 ): InventoryLedgerView | null {
-  const [state, setState] = useState<Omit<InventoryLedgerView, 'campaignId' | 'characterId' | 'actor' | 'exchange' | 'deposit' | 'offer' | 'decideTrade' | 'changeCondition' | 'withdrawRepair' | 'negotiate' | 'reviseOffer' | 'confirmTrade' | 'cancelTrade' | 'use' | 'writeText' | 'freePictures' | 'undo' | 'dmChange' | 'bookGift' | 'textBoardHref'> & { textItems: FreeTextItemRule; spent: string[] } | null>(null);
+  const [state, setState] = useState<Omit<InventoryLedgerView, 'campaignId' | 'characterId' | 'actor' | 'exchange' | 'deposit' | 'offer' | 'decideTrade' | 'changeCondition' | 'withdrawRepair' | 'negotiate' | 'reviseOffer' | 'confirmTrade' | 'cancelTrade' | 'use' | 'writeText' | 'freePictures' | 'undo' | 'dmChange' | 'bookGift' | 'textBoardHref' | 'askItem' | 'withdrawItem'> & { textItems: FreeTextItemRule; mayAsk: boolean; spent: string[] } | null>(null);
   const [run, setRun] = useState(0);
   useRealtime(campaignId, LIVE_TABLES, () => setRun((count) => count + 1), { enabled: campaignId !== null, throttleMs: 1200 });
 
@@ -259,7 +268,7 @@ export function useInventoryLedger(
       const replacedAt = new Map(entries.flatMap(({ entry, change }) => (change.kind === 'replace' ? [[change.id, entry.createdAt] as const] : [])));
       if (reader === 'dm') {
         // DM roles change the holdings with their own entries; trades and gifts stay with the owner
-        return { textItems: response.textItems ?? 'dm', spent: [], changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests: [], parties: [], partners: [], trades: [], reserved: [], negotiations: [], waitingCount: 0, gifts: [], replacedAt };
+        return { textItems: response.textItems ?? 'dm', mayAsk: false, requestEntries: [], spent: [], changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests: [], parties: [], partners: [], trades: [], reserved: [], negotiations: [], waitingCount: 0, gifts: [], replacedAt };
       }
       const gifts: GiftBooking[] = entries.flatMap(({ entry, change }) =>
         entry.characterId === characterId && change.kind === 'gift' && change.gift
@@ -268,6 +277,8 @@ export function useInventoryLedger(
       );
       return {
         textItems: response.textItems ?? 'dm',
+        mayAsk: response.itemRequests === true,
+        requestEntries: entries.filter(({ change }) => change.kind === 'ask' || change.kind === 'answer'),
         // An entry that can't be opened may be the one that passed a picture on
         spent: unreadable > 0 ? [] : spentPictures(entries, countingChanges(entries, characterId, book, conditions), characterId, identity.userId, Date.now()),
         changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests, parties: ownParties, partners, trades, reserved, negotiations, waitingCount, gifts, replacedAt };
@@ -424,6 +435,25 @@ export function useInventoryLedger(
     [campaignId],
   );
 
+  const askItem = useCallback(
+    async (draft: ChangeDraft) => {
+      if (!campaignId) return;
+      const keys = await ensureCampaignKeys(campaignId, identity);
+      await recordItemRequest(campaignId, keys, identity, draft);
+      setRun((count) => count + 1);
+    },
+    [campaignId, identity],
+  );
+
+  const withdrawItem = useCallback(
+    async (distributionId: string) => {
+      if (!campaignId) return;
+      // Answered meanwhile: the reload shows the answer either way
+      await withdrawItemRequest(campaignId, distributionId).finally(() => setRun((count) => count + 1));
+    },
+    [campaignId],
+  );
+
   const negotiate = useCallback(
     async (toId: string, offer: TransferLine) => {
       if (!campaignId) return;
@@ -469,8 +499,8 @@ export function useInventoryLedger(
   );
 
   if (!state || !campaignId) return null;
-  const { textItems, spent: _spent, ...view } = state;
-  return { ...view, campaignId, characterId, actor: reader, exchange, deposit, offer, decideTrade, changeCondition, withdrawRepair, negotiate, reviseOffer, confirmTrade: confirm, cancelTrade: cancel, use, writeText: mayCreateFreeText(textItems, dmRole) ? writeText : null, freePictures, undo, bookGift, dmChange: dmRole ? recordAsDm : null, textBoardHref: dmRole ? textBoardHref : null };
+  const { textItems, mayAsk, spent: _spent, ...view } = state;
+  return { ...view, campaignId, characterId, actor: reader, exchange, deposit, offer, decideTrade, changeCondition, withdrawRepair, negotiate, reviseOffer, confirmTrade: confirm, cancelTrade: cancel, use, writeText: mayCreateFreeText(textItems, dmRole) ? writeText : null, freePictures, undo, bookGift, askItem: mayAsk && !dmRole ? askItem : null, withdrawItem, dmChange: dmRole ? recordAsDm : null, textBoardHref: dmRole ? textBoardHref : null };
 }
 
 /**

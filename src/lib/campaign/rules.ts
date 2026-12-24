@@ -9,8 +9,9 @@
 import type { ConformRules } from '../rules/srd521/conform';
 import type { Json } from '../../types/database.types';
 import { ABILITY_METHODS, ADVANCEMENTS, type AbilityMethod, type Advancement } from '../rules/srd521/types';
-import { MAX_LEVEL, MIN_LEVEL, type RulesOptions } from '../rules/srd521/validate';
-import { FREE_TEXT_ITEM_RULES, type FreeTextItemRule } from './inventory';
+import { MAX_LEVEL, MIN_LEVEL } from '../rules/srd521/levels';
+import type { RulesOptions } from '../rules/srd521/validate';
+import { FREE_TEXT_ITEM_RULES, type FreeTextItemRule } from './freeTextRule';
 import { hasOnly, isInt, isObject } from '../validate';
 
 export interface CampaignCharacterRules {
@@ -27,6 +28,8 @@ export interface CampaignCharacterRules {
   playerAdvancement: PlayerAdvancement;
   /** Who may create items without rules values (everyone by default; plan 06, D38) */
   freeTextItems: FreeTextItemRule;
+  /** Players may ask for real items (plan 20261221_plan_next_stage/06_text_items.md, phase 6) */
+  itemRequests: boolean;
 }
 
 export const PLAYER_ADVANCEMENTS = ['none', 'propose', 'trusted'] as const;
@@ -53,6 +56,7 @@ export const DEFAULT_CHARACTER_RULES: CampaignCharacterRules = {
   advancement: 'milestone',
   playerAdvancement: 'none',
   freeTextItems: 'everyone',
+  itemRequests: true,
 };
 
 const isMethod = (value: unknown): value is AbilityMethod => (ABILITY_METHODS as readonly unknown[]).includes(value);
@@ -62,11 +66,11 @@ const isFreeTextItemRule = (value: unknown): value is FreeTextItemRule => (FREE_
 
 /** Validates untrusted input (API bodies); null when invalid */
 /** The keys a rule set may hold (the database checks the same list) */
-const RULE_KEYS = ['abilityMethods', 'maxStartingLevel', 'homebrew', 'multiclass', 'advancement', 'playerAdvancement', 'freeTextItems'] as const;
+const RULE_KEYS = ['abilityMethods', 'maxStartingLevel', 'homebrew', 'multiclass', 'advancement', 'playerAdvancement', 'freeTextItems', 'itemRequests'] as const;
 
 export function parseCharacterRulesInput(value: unknown): CampaignCharacterRules | null {
   if (!isObject(value) || !hasOnly(value, RULE_KEYS)) return null;
-  const { abilityMethods, maxStartingLevel, homebrew, multiclass, advancement, playerAdvancement, freeTextItems } = value;
+  const { abilityMethods, maxStartingLevel, homebrew, multiclass, advancement, playerAdvancement, freeTextItems, itemRequests } = value;
   if (!Array.isArray(abilityMethods) || abilityMethods.length === 0 || !abilityMethods.every(isMethod)) return null;
   if (new Set(abilityMethods).size !== abilityMethods.length) return null;
   if (!isInt(maxStartingLevel, MIN_LEVEL, MAX_LEVEL)) return null;
@@ -78,6 +82,8 @@ export function parseCharacterRulesInput(value: unknown): CampaignCharacterRules
   if (playerAdvancement !== undefined && !isPlayerAdvancement(playerAdvancement)) return null;
   // Optional: rules stored before the inventory ledger follow the default (everyone).
   if (freeTextItems !== undefined && !isFreeTextItemRule(freeTextItems)) return null;
+  // Optional: rules stored before requests allow them.
+  if (itemRequests !== undefined && typeof itemRequests !== 'boolean') return null;
   const kind = advancement ?? 'milestone';
   const player = playerAdvancement ?? 'none';
   if (player !== 'none' && fitPlayerAdvancement(kind, player) !== player) return null;
@@ -90,6 +96,7 @@ export function parseCharacterRulesInput(value: unknown): CampaignCharacterRules
     advancement: kind,
     playerAdvancement: player,
     freeTextItems: freeTextItems ?? 'everyone',
+    itemRequests: itemRequests !== false,
   };
 }
 
