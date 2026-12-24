@@ -34,22 +34,25 @@ import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
 import { ATTUNEMENT_MAX, nextDose } from '../../../lib/play/state';
 import type { ToggleCondition } from '../../../lib/play/conditions';
+import { localDice } from '../../../lib/play/dice';
 import { averageOfDice } from '../../../lib/rules/srd521/monsters';
 import { applyInventoryChanges, copperToCoins, itemKey, type HeldItem, type TransferLine } from '../../../lib/campaign/inventory';
 import { useItemCareContext } from '../useItemCare';
 import RepairDrawer from './RepairDrawer';
+import { itemFacts } from './itemFacts';
+import RarityName from './RarityName';
 import ConditionSetPanel from './ConditionSetPanel';
 import { defaultCurrencyBook } from '../../../lib/campaign/currency';
-import { CoinStacks, ExchangeForm } from '../../campaign/currency/CoinPurse';
+import { ExchangeForm } from '../../campaign/currency/CoinPurse';
 import { itemsText } from '../../campaign/distribution/shared';
 import { openItemRequests } from '../../../lib/campaign/itemRequests';
 import type { TextItem } from '../../../lib/campaign/textReplace';
-import { currencyName, formatPurse, purseLines } from '../../campaign/currency/labels';
+import { formatPurse } from '../../campaign/currency/labels';
+import { ChosenCoins, CurrencyMenu, useCurrencyChoice } from '../../campaign/currency/PurseView';
 import Tag from '../../base/Tag';
 import { showToast, showUndoToast } from '../../../lib/ui/toast';
 import type { InventoryLedgerView } from '../useInventoryLedger';
-import EntityAvatar from '../../base/EntityAvatar';
-import { srdImageUrl } from '../../../lib/assets';
+import SrdAvatar from '../../base/SrdAvatar';
 import { entryImage } from '../../../lib/srd/entryImage';
 import { KIND_ICONS } from './itemIcons';
 import type { RulesLabels } from '../labels';
@@ -169,6 +172,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const skipped = new Set<string>();
   const { items, coins } = applyInventoryChanges(sheet.equipment, ledger?.changes ?? [], book, defaultCondition, skipped);
   const hasCoins = Object.keys(coins).length > 0;
+  const currency = useCurrencyChoice(coins, book);
   // Search ids belong to the lines of the starting equipment; lines from the ledger have none
   const baseIndex = new Map(sheet.equipment.items.map((entry, index) => [entry.item, index]));
   const visible = useSearchFilter();
@@ -182,7 +186,6 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const requests = useMemo(() => openItemRequests(ledger?.requestEntries ?? []), [ledger?.requestEntries]);
   const [exchanging, setExchanging] = useState(false);
   const [dmEditing, setDmEditing] = useState(false);
-  const [currencyChoice, setCurrencyChoice] = useState<string | null>(null);
   const [dragging, setDragging] = useState<DraggedLine | null>(null);
   const [usingOpen, setUsingOpen] = useState(false);
   const care = useItemCareContext();
@@ -344,14 +347,6 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     ];
   });
 
-  // Coins of one currency at a time; the choice falls back to the first held currency
-  const coinLines = purseLines(coins, book);
-  const heldCurrencies = [...new Set(coinLines.map((line) => line.currency?.id ?? ''))];
-  const currencies = book.currencies.filter((currency) => !currency.coins.every((coin) => coin.archived) || heldCurrencies.includes(currency.id));
-  const currencyId = currencyChoice && currencies.some((currency) => currency.id === currencyChoice) ? currencyChoice : (heldCurrencies[0] ?? currencies[0]?.id ?? '');
-  const currentCurrency = currencies.find((currency) => currency.id === currencyId) ?? null;
-  const shownCoins = Object.fromEntries(Object.entries(coins).filter(([key]) => key.startsWith(`${currencyId}:`)));
-  const hasShownCoins = Object.values(shownCoins).some((count) => count > 0);
   const canTrade = ledger !== null && (ledger.partners.length > 0 || ledger.parties.length > 0 || ledger.trades.length > 0 || ledger.negotiations.length > 0);
 
   // Using up a consumable: one fewer in a campaign; a healing potion rolls and heals
@@ -494,25 +489,9 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     return null;
   };
 
-  const itemFacts = (ref: string, condition: string | undefined, rules: NonNullable<typeof item>): [string, string][] => {
-    const use = itemUse(rules);
+  const factsOf = (ref: string, condition: string | undefined, rules: NonNullable<typeof item>): [string, string][] => {
     const held = heldOfLine({ ref, ...(condition ? { condition } : {}) });
-    const facts: [string, string][] = [[e.facts.kind, e.kinds[use.category ?? 'gear']]];
-    const handed = handednessOf(rules);
-    if (handed) facts.push([e.facts.grip, e.handed[handed]]);
-    if (use.slots?.length) facts.push([e.facts.slots, [...new Set(use.slots.map((slot) => e.slots[slot]))].join(', ')]);
-    if (use.consume) facts.push([e.facts.use, e.verbs[use.consume.verb] + (use.consume.heal ? ` · ${formatMessage(e.heals, { dice: use.consume.heal })}` : '')]);
-    if (use.light) facts.push([e.facts.light, use.light.fuel ? formatMessage(e.facts.burns, { hours: use.light.hours, fuel: labels.entry('item', use.light.fuel) }) : formatMessage(e.facts.hours, { hours: use.light.hours })]);
-    if (use.container) facts.push([e.facts.capacity, formatMeasure(use.container.capacity, 'pound', lang)]);
-    if (!use.slots?.length && !use.consume && !use.container && !use.fuelFor && use.category === 'gear') facts.push([e.facts.use, e.facts.roleplay]);
-    facts.push([e.facts.weight, formatMeasure(itemWeight(rules), 'pound', lang)]);
-    if (held > 0) facts.push([e.facts.held, amountText(ref, held, rules)]);
-    if (rules.data.cost !== undefined) facts.push([e.facts.price, formatPurse(copperToCoins(rules.data.cost, book), book, dictionary.currencies, lang)]);
-    const stage = conditionName(condition);
-    if (stage) facts.push([dictionary.itemConditions.conditionHouseRule, stage]);
-    const durability = care?.durability(ref, condition);
-    if (durability) facts.push([e.facts.durability, formatMessage(e.facts.durabilityPerStage, { total: durability.stageTotal })]);
-    return facts;
+    return itemFacts(rules, { held: held > 0 ? amountText(ref, held, rules) : null, condition: conditionName(condition), durability: care?.durability(ref, condition)?.stageTotal, labels, book, dictionary, lang });
   };
 
   const detailImage = entryImage(item);
@@ -528,21 +507,14 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
           <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card space-y-4 lg:only:col-span-2">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="font-serif text-lg font-bold text-heading mr-1">{t.coins}</h3>
-              {currencies.length > 0 && currentCurrency && (
-                <ActionMenu
-                  label={dictionary.currencies.chooseCurrency}
-                  align="left"
-                  trigger={{ icon: 'chevron-down', className: 'realm-btn realm-btn--ghost realm-btn--sm', text: currencyName(currentCurrency, dictionary.currencies) }}
-                  items={currencies.map((currency) => ({ id: currency.id, label: currencyName(currency, dictionary.currencies), selected: currency.id === currencyId, onSelect: () => setCurrencyChoice(currency.id) }))}
-                />
-              )}
+              <CurrencyMenu choice={currency} labels={dictionary.currencies} />
               {ledger && ledger.actor === 'owner' && hasCoins && (
                 <Button variant="ghost" size="sm" icon="swap" aria-expanded={exchanging} onClick={() => setExchanging((open) => !open)}>
                   {dictionary.currencies.exchange}
                 </Button>
               )}
             </div>
-            {hasShownCoins ? <CoinStacks purse={shownCoins} book={book} labels={dictionary.currencies} lang={lang} currencyId={currencyId} /> : <p className="text-xs text-fg-muted">{t.noCoins}</p>}
+            <ChosenCoins choice={currency} book={book} labels={dictionary.currencies} lang={lang} />
             {ledger && canTrade && (
               <div className="flex flex-wrap justify-end gap-2 border-t border-line-subtle pt-3">
                 <Button
@@ -854,7 +826,8 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
       <DetailDrawer
         open={item !== null}
         title={item ? labels.text(item.name) : ''}
-        picture={item && detailRef && <EntityAvatar src={detailImage && srdImageUrl(detailImage.path)} crop={detailImage?.crops?.avatar} size="md" shape="square" fallback={KIND_ICONS[cardKind(detailRef, item.data)]} />}
+        picture={item && detailRef && <SrdAvatar kind="item" image={detailImage} size="md" shape="square" fallback={KIND_ICONS[cardKind(detailRef, item.data)]} />}
+        note={item && <RarityName rarity={cardRarity(item.data)} dictionary={dictionary} />}
         subtitle={detail?.slot ? formatMessage(e.wornIn, { slot: e.slots[detail.slot] }) : undefined}
         onClose={close}
         closeLabel={dictionary.ui.close}
@@ -905,7 +878,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
           <div className="space-y-4">
             <AiStageTag labels={dictionary.assistant} marked={item.ai} />
             <dl className="realm-item-facts">
-              {itemFacts(detailRef, detail?.condition, item).map(([label, value]) => (
+              {factsOf(detailRef, detail?.condition, item).map(([label, value]) => (
                 <div key={label}>
                   <dt>{label}</dt>
                   <dd>{value}</dd>
@@ -1038,7 +1011,7 @@ function ConsumablesDialog({
                       {entry.quantity > 1 && <span className="mr-1.5 font-mono text-fg-muted">{entry.quantity}×</span>}
                       {labelOf(entry)}
                     </span>
-                    {healing && <span className="block text-2xs text-fg-muted">{formatMessage(e.heals, { dice: healing })}</span>}
+                    {healing && <span className="block text-2xs text-fg-muted">{formatMessage(e.heals, { dice: localDice(healing, dictionary.characters.rolls) })}</span>}
                     {curesOf(itemOf(entry.ref)).length > 0 && (
                       <span className="block text-2xs text-fg-muted">
                         {formatMessage(e.cures, { conditions: new Intl.ListFormat(lang, { type: 'conjunction' }).format(curesOf(itemOf(entry.ref)).map((condition) => dictionary.vocabulary.conditions[condition])) })}

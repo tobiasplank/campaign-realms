@@ -20,7 +20,7 @@ import type { Identity } from '../../../lib/crypto/identity';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { loadCurrencyBook } from '../../../lib/campaign/currencyStore';
 import type { CurrencyBook, Purse } from '../../../lib/campaign/currency';
-import { holdingsCover, negateLine, type HeldItem, type Holdings, type ItemChange } from '../../../lib/campaign/inventory';
+import { holdingsCover, negateLine, withKnownDetails, type Holdings, type ItemChange } from '../../../lib/campaign/inventory';
 import {
   decidePartyRequest,
   entryValid,
@@ -39,14 +39,15 @@ import { useRealtime } from '../../../lib/realtime/useRealtime';
 import type { CampaignModules } from '../../../types/database.types';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
-import CoinPurse from '../currency/CoinPurse';
-import { formatPurse } from '../currency/labels';
-import { itemsText, loadItemLabels } from './shared';
+import { CoinStacks } from '../currency/CoinPurse';
+import PurseView from '../currency/PurseView';
+import { loadItemTexts, type ItemTexts } from './shared';
 import TransferForm from './TransferForm';
 import { activeStages, defaultStage } from '../../../lib/items/conditions';
 import { loadConditionSettings } from '../../../lib/items/conditionStore';
 
 const PartyDocuments = later(() => import('../../documents/PartyDocuments'), { start: 'seen' });
+const HeldItems = later(() => import('./HeldItems'));
 
 interface PartyStorageProps {
   campaignId: string;
@@ -69,7 +70,7 @@ interface Loaded {
   entries: OpenedEntry[];
   holdings: Holdings;
   book: CurrencyBook;
-  labelOf: (item: HeldItem | ItemChange) => string;
+  texts: ItemTexts;
   /** Stage of items without one while conditions are on */
   stage: string | null;
 }
@@ -94,10 +95,10 @@ export default function PartyStorage(props: PartyStorageProps) {
   const load = async (): Promise<Loaded> => {
     const keys = await ensureCampaignKeys(campaignId, identity);
     const reader: InventoryReader = isDm ? { kind: 'dm', keys } : { kind: 'owner', identity };
-    const [response, { book }, labelOf, conditions] = await Promise.all([
+    const [response, { book }, texts, conditions] = await Promise.all([
       fetchInventory(campaignId, [], [partyId]),
       loadCurrencyBook(campaignId, keys, identity),
-      loadItemLabels(campaignId, keys, identity, props.sources, dictionary, lang),
+      loadItemTexts(campaignId, keys, identity, props.sources, dictionary, lang),
       loadConditionSettings(campaignId, keys, identity)
         .then((loaded) => loaded.settings)
         .catch(() => null),
@@ -108,7 +109,7 @@ export default function PartyStorage(props: PartyStorageProps) {
       shared.current = true;
       void shareWithNewMembers(campaignId, partyId, reader, response).catch((err) => console.warn('[party storage] Sharing failed:', err));
     }
-    return { entries, holdings: holdingsOf(entries, partyHolder(partyId), book, undefined, conditions), book, labelOf, stage: defaultStage(activeStages(conditions))?.id ?? null };
+    return { entries, holdings: holdingsOf(entries, partyHolder(partyId), book, undefined, conditions), book, texts, stage: defaultStage(activeStages(conditions))?.id ?? null };
   };
 
   useEffect(() => {
@@ -150,7 +151,8 @@ export default function PartyStorage(props: PartyStorageProps) {
       const now = await load();
       setLoaded(now);
       const request = now.entries.find(({ entry }) => entry.distributionId === distributionId && entry.partyId && entry.status === 'pending');
-      if (!request) return;
+      // Someone else decided it, or its author took it back
+      if (!request) return showToast(t.alreadyDecided, 'warning');
       if (!covers(now, request)) return showToast(t.notEnough, 'warning');
       await decidePartyRequest(campaignId, distributionId, 'applied');
       showToast(t.approved);
@@ -182,11 +184,15 @@ export default function PartyStorage(props: PartyStorageProps) {
     );
   }
 
-  const { holdings, book, labelOf, entries } = loaded;
+  const { holdings, book, texts, entries } = loaded;
+  const { labelOf } = texts;
   const empty = Object.keys(holdings.coins).length === 0 && holdings.items.length === 0;
   const requests = entries.filter((opened) => opened.entry.status === 'pending' && opened.entry.partyId && opened.change.kind === 'withdrawal' && entryValid(opened, entries, book));
   // Deposits count once a DM browser checked them (audit WP-05c)
   const checks = entries.filter((opened) => opened.entry.status === 'applied' && opened.entry.checkState === 'waiting' && opened.entry.partyId && opened.change.kind === 'deposit');
+  // Lines of a transfer carry no descriptions; what the chest holds or ever got does
+  const known = [...holdings.items, ...entries.flatMap(({ change }) => change.items)];
+  const shownWith = { texts, book, dictionary, lang };
   const decides = isDm || isLeader;
   const handOutHref = `${campaignPlayersPath(props.campaignPublicId)}/distribute${isDm ? '' : `?party=${partyId}`}`;
 
@@ -212,14 +218,9 @@ export default function PartyStorage(props: PartyStorageProps) {
         </div>
       </div>
 
-      {empty ? (
-        <p className="text-2xs text-fg-muted">{props.modules.handouts ? t.noItems : t.empty}</p>
-      ) : (
-        <div className="space-y-2 text-xs">
-          {Object.keys(holdings.coins).length > 0 && <CoinPurse purse={holdings.coins} book={book} labels={dictionary.currencies} lang={lang} />}
-          {holdings.items.length > 0 && <p className="text-fg">{itemsText(holdings.items, labelOf, lang)}</p>}
-        </div>
-      )}
+      {empty && <p className="text-2xs text-fg-muted">{props.modules.handouts ? t.noItems : t.empty}</p>}
+      {Object.keys(holdings.coins).length > 0 && <PurseView coins={holdings.coins} book={book} labels={dictionary.currencies} lang={lang} />}
+      <HeldItems items={holdings.items} countText={t.inStorage} withdraw={{ characters: ownCharacters, onWithdraw: requestWithdrawal }} {...shownWith} />
 
       {ownCharacters.length > 0 && <p className="text-2xs text-fg-muted">{t.depositHint}</p>}
 
@@ -246,10 +247,12 @@ export default function PartyStorage(props: PartyStorageProps) {
           <ul className="space-y-2">
             {checks.map((opened) => {
               const [characterId, line] = Object.entries(opened.change.transfer ?? {})[0] ?? ['', { coins: {}, items: [] }];
-              const what = [formatPurse(negateLine(line).coins, book, dictionary.currencies, lang), itemsText(negateLine(line).items, labelOf, lang)].filter(Boolean).join(', ');
+              const given = negateLine(line);
               return (
-                <li key={opened.entry.id} className="rounded-md border border-line-subtle bg-surface p-2 text-xs text-fg">
-                  {formatMessage(t.depositBy, { character: props.nameOf(characterId), what })}
+                <li key={opened.entry.id} className="space-y-2 rounded-md border border-line-subtle bg-surface p-2 text-xs text-fg">
+                  <p>{formatMessage(t.depositFrom, { character: props.nameOf(characterId) })}</p>
+                  {Object.keys(given.coins).length > 0 && <CoinStacks noTotal purse={given.coins} book={book} labels={dictionary.currencies} lang={lang} />}
+                  <HeldItems items={withKnownDetails(given.items, known)} {...shownWith} />
                 </li>
               );
             })}
@@ -264,16 +267,15 @@ export default function PartyStorage(props: PartyStorageProps) {
             {requests.map((opened) => {
               const distributionId = opened.entry.distributionId ?? '';
               const [characterId, line] = Object.entries(opened.change.transfer ?? {})[0] ?? ['', { coins: {}, items: [] }];
-              const what = [formatPurse(line.coins, book, dictionary.currencies, lang), itemsText(line.items, labelOf, lang)].filter(Boolean).join(', ');
               const mine = opened.entry.authorId === identity.userId;
               return (
-                <li key={opened.entry.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line-subtle bg-surface p-2 text-xs">
-                  <span className="text-fg">
-                    {formatMessage(t.requestBy, { character: props.nameOf(characterId), what })}
-                    {opened.change.reason && <span className="block text-2xs text-fg-muted">{opened.change.reason}</span>}
-                    {!covers(loaded, opened) && <span className="block text-2xs text-warning">{t.notEnough}</span>}
-                  </span>
-                  <span className="flex flex-wrap gap-2">
+                <li key={opened.entry.id} className="space-y-2 rounded-md border border-line-subtle bg-surface p-2 text-xs text-fg">
+                  <p>{formatMessage(t.requestFrom, { character: props.nameOf(characterId) })}</p>
+                  {Object.keys(line.coins).length > 0 && <CoinStacks noTotal purse={line.coins} book={book} labels={dictionary.currencies} lang={lang} />}
+                  <HeldItems items={withKnownDetails(line.items, known)} {...shownWith} />
+                  {opened.change.reason && <p className="text-2xs text-fg-muted">{opened.change.reason}</p>}
+                  {!covers(loaded, opened) && <p className="text-2xs text-warning">{t.notEnough}</p>}
+                  <div className="flex flex-wrap justify-end gap-2">
                     {decides && (
                       <>
                         <Button size="sm" variant="primary" icon="check" busy={busy === `ok:${distributionId}`} disabled={busy !== null || !covers(loaded, opened)} onClick={() => void approve(distributionId)}>
@@ -290,7 +292,7 @@ export default function PartyStorage(props: PartyStorageProps) {
                         {t.withdrawRequest}
                       </Button>
                     )}
-                  </span>
+                  </div>
                 </li>
               );
             })}

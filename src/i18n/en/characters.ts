@@ -74,6 +74,7 @@ export const texts = {
         created: "“{item}” written down.",
         saved: "“{item}” changed.",
         failed: "The text item could not be saved.",
+        descriptionMissing: "The description is not available right now.",
         noDescription: "No description.",
         noEffect: "Text items have no values and no effect. Shops don't buy them.",
         offered: "Part of an open offer right now. Withdraw the offer to change the item.",
@@ -540,7 +541,6 @@ export const texts = {
       featureSource: "{source} · Level {level}",
       featSource: "Feat",
       coins: "Coins",
-      noCoins: "No coins of this currency.",
       copySpell: {
         open: "Copy a spell",
         openFor: "Copy a spell ({class})",

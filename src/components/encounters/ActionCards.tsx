@@ -3,17 +3,17 @@
  * card per action like the sheet's tiles, grouped by what it uses of the turn.
  */
 import type { ReactNode } from 'react';
-import EntityAvatar from '../base/EntityAvatar';
+import SrdAvatar from '../base/SrdAvatar';
 import Icon, { type IconName } from '../base/Icon';
 import InfoDot from '../character/sheet/InfoDot';
-import type { ImageCrop } from '../../lib/images/crop';
+import type { SrdImage } from '../../lib/srd/overrides';
 import '../../styles/fight.css';
 import '../../styles/play.css';
 
 interface ActionCardProps {
   icon: IconName;
-  /** Its own picture, shown instead of the symbol */
-  picture?: { src: string; crop?: ImageCrop } | null;
+  /** Picture of an SRD spell, shown instead of the symbol */
+  picture?: SrdImage | null;
   label: string;
   /** Its values, or why it can't be taken */
   detail: string | null;
@@ -29,7 +29,7 @@ export function ActionCard({ icon, picture, label, detail, pressed, disabled, on
   const card = (
     <button type="button" className="realm-action-card" aria-pressed={pressed} disabled={disabled} onClick={onClick}>
       {picture ? (
-        <EntityAvatar src={picture.src} crop={picture.crop} size="md" shape="square" fallback={icon} className="realm-action-card__icon" />
+        <SrdAvatar kind="spell" image={picture} size="md" shape="square" fallback={icon} className="realm-action-card__icon" />
       ) : (
         <span className="realm-action-card__icon">
           <Icon name={icon} />

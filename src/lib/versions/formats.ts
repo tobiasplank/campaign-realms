@@ -66,6 +66,7 @@ import type { WikiCommentPayload } from '../wiki/comments';
 import type { WikiLinks, WikiOriginRef, WikiPayload } from '../wiki/entry';
 import type { WikiFragmentPayload } from '../wiki/secrets';
 import type { WhereaboutsPayload } from '../world/whereabouts';
+import type { WorldLinksPayload } from '../world/links';
 import type { WorldNodePayload } from '../world/node';
 import type { WorldSecretPayload } from '../world/secret';
 import type { PartId } from './parts';
@@ -115,7 +116,7 @@ interface OptionalFields {
   journal: OptionalKeys<JournalEntryPayload>;
   journal_comment: OptionalKeys<JournalCommentPayload>;
   world: OptionalKeys<WorldNodePayload>;
-  world_secret: OptionalKeys<WorldSecretPayload>;
+  world_secret: OptionalKeys<WorldSecretPayload | WorldLinksPayload>;
   whereabouts: OptionalKeys<WhereaboutsPayload>;
   calendar: OptionalKeys<CalendarPayload>;
   plan_folder: OptionalKeys<PlanFolderPayload>;
@@ -280,7 +281,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   journal_private: { ...v1('journal', 'src/lib/journal/entry.ts', '0.29.0-alpha'), optional: { ai: true, quick: true } },
   cockpit_notes: { ...v1('journal', 'src/lib/journal/entry.ts', '0.14.0-alpha'), optional: {} },
   world: { ...v1('world', 'src/lib/world/node.ts', '0.29.0-alpha'), optional: { ai: true } },
-  world_secret: { ...v1('world', 'src/lib/world/secret.ts', '0.14.0-alpha'), optional: {} },
+  world_secret: { ...v1('world', 'src/lib/world/links.ts', ''), changed: { entry: '20261224-hidden-world-links' }, optional: { parentId: true, wikiId: true } },
   whereabouts: { ...v1('world', 'src/lib/world/whereabouts.ts', '0.30.0-alpha'), optional: {} },
   calendar: { ...v1('world', 'src/lib/calendar/index.ts', '0.14.0-alpha'), optional: {} },
   plan_folder: { ...v1('planning', 'src/lib/planning/entry.ts', '0.14.0-alpha'), optional: {} },

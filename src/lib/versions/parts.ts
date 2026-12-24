@@ -290,6 +290,7 @@ export const PARTS = {
       'src/components/campaign/distribution/',
       'src/components/campaign/shared/',
       'src/components/character/trades/',
+      'src/styles/held-items.late.css',
       'src/components/character/useGiftBooking.ts',
       'src/components/character/useInventoryLedger.ts',
       'src/components/character/useItemCare.ts',

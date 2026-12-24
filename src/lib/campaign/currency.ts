@@ -209,6 +209,41 @@ export function purseValue(purse: Purse, currency: Currency): number {
   return total;
 }
 
+/** The coin totals are written in: the standard gold piece, else the most valuable one; archived coins only where no other is left */
+export function mainCoin(currency: Currency): Coin | null {
+  const coins = activeCoins(currency).length > 0 ? activeCoins(currency) : currency.coins;
+  return coins.find((coin) => coin.id === 'gp') ?? byValueDesc(coins)[0] ?? null;
+}
+
+/** Total of a purse in the main coin, as text; tiny sums keep a digit instead of reading as nothing */
+export function totalText(value: number, lang: string): string {
+  if (value !== 0 && Math.abs(value) < 0.01) return value.toLocaleString(lang, { maximumSignificantDigits: 1 });
+  return value.toLocaleString(lang, { maximumFractionDigits: 2, minimumFractionDigits: Number.isInteger(value) ? 0 : 2 });
+}
+
+/**
+ * A purse seen one currency at a time: the chosen currency (else the first
+ * held one), its coins and the other currencies that are held too. Coins the
+ * book doesn't know, for example while it can't be read, show with every one.
+ */
+export function viewPurse(coins: Purse, book: CurrencyBook, choice: string | null): { currencies: Currency[]; current: Currency | null; shown: Purse; others: Currency[] } {
+  const currencyOfKey = (key: string) => {
+    const parts = splitCoinKey(key);
+    const currency = parts && currencyOf(book, parts.currencyId);
+    return currency && currency.coins.some((coin) => coin.id === parts.coinId) ? currency : null;
+  };
+  const lines = Object.entries(coins).filter(([, count]) => count !== 0);
+  const held = new Set(lines.map(([key]) => currencyOfKey(key)));
+  const currencies = book.currencies.filter((currency) => activeCoins(currency).length > 0 || held.has(currency));
+  const current = currencies.find((currency) => currency.id === choice) ?? currencies.find((currency) => held.has(currency)) ?? currencies[0] ?? null;
+  return {
+    currencies,
+    current,
+    shown: Object.fromEntries(lines.filter(([key]) => [current, null].includes(currencyOfKey(key)))),
+    others: currencies.filter((currency) => currency !== current && held.has(currency)),
+  };
+}
+
 /** A value split into the largest active coins of a currency, skipping coins marked `noChange` */
 export function largestCoins(value: number, currency: Currency): Purse {
   const purse: Purse = {};

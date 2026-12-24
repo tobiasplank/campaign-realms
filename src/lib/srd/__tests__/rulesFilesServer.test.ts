@@ -14,6 +14,7 @@ function query(table: string) {
     eq: () => chain,
     in: () => chain,
     order: () => chain,
+    range: () => chain,
     then: (resolve: (answer: Answer) => unknown) => {
       asked.push(table);
       return Promise.resolve(tables[table] ?? { data: [], error: null }).then(resolve);
