@@ -47,6 +47,7 @@ export const texts = {
       partyRequest: "{character} asks to join {party}.",
       xpRequest: "{character}: {amount} experience points entered.",
       levelRequest: "{character} asks for level {amount}.",
+      itemRequest: "{character} asks for an item.",
       unapproved: "{character} waits for your approval.",
       proposalAnswered: "The player answered your proposal for {character}.",
       proposalSent: "The DM proposes changes to {character}.",

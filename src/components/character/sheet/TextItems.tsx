@@ -56,11 +56,15 @@ interface TextItemsProps {
   onRemove: (item: HeldItem) => void;
   /** Starts a gift with the item; null where nobody can get one */
   onGive: ((item: HeldItem) => void) | null;
+  /** Lines a request for a real item already names */
+  asked: readonly string[];
+  /** Asks a DM role for a real item in its place; null where nobody may ask */
+  onAsk: ((item: TextItem) => void) | null;
   dictionary: TranslationDictionary;
   lang: string;
 }
 
-export default function TextItems({ view, onView, items, available, ledger, onRemove, onGive, dictionary }: TextItemsProps) {
+export default function TextItems({ view, onView, items, available, ledger, onRemove, onGive, asked, onAsk, dictionary }: TextItemsProps) {
   const t = dictionary.characters.equipment.textItems;
   const item = view.line === null ? null : findText(items, view.line);
   const gone = view.line !== null && item === null;
@@ -142,6 +146,27 @@ export default function TextItems({ view, onView, items, available, ledger, onRe
           <Icon name="info" className="mt-0.5 shrink-0" />
           {t.noEffect}
         </p>
+        {onAsk && !offered && (
+          <section className="space-y-3 rounded-xl border border-line-subtle bg-surface-sunken p-4">
+            <p className="flex items-start gap-2 text-sm text-fg-secondary">
+              <Icon name={asked.includes(itemKey(item)) ? 'hourglass' : 'heart-handshake'} className="mt-0.5 shrink-0 text-accent" />
+              {asked.includes(itemKey(item)) ? t.askPending : t.askText}
+            </p>
+            {!asked.includes(itemKey(item)) && (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="send"
+                onClick={() => {
+                  onView(null);
+                  onAsk(item);
+                }}
+              >
+                {t.askFor}
+              </Button>
+            )}
+          </section>
+        )}
         {offered && (
           <p className="flex items-start gap-2 text-2xs text-warning">
             <Icon name="handshake" className="mt-0.5 shrink-0" />

@@ -5,6 +5,7 @@
  * name, and what is secretly prepared behind one until it is revealed.
  */
 import { useEffect, useRef, useState } from 'react';
+import { useConfirmation } from '../../base/ConfirmBar';
 import ActionMenu, { type ActionMenuItem } from '../../base/ActionMenu';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
@@ -25,7 +26,7 @@ import '../../../i18n/parts/characters';
 import '../../../i18n/parts/players';
 import { campaignPath, textBoardPath } from '../../../lib/campaign/invites';
 import { holderKey, INVENTORY_LIMITS, textMark } from '../../../lib/campaign/inventory';
-import type { ChangeDraft } from '../../../lib/campaign/inventoryStore';
+import { decideCharacterTrade, InventoryError, type ChangeDraft } from '../../../lib/campaign/inventoryStore';
 import { alsoHeld, replaceDraft, undoDraft, type HeldText, type Holder } from '../../../lib/campaign/textReplace';
 import type { Identity } from '../../../lib/crypto/identity';
 import { uuidV7 } from '../../../lib/crypto/campaignContent';
@@ -82,6 +83,7 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
     ids.current.set(key, id);
     return id;
   };
+  const confirmation = useConfirmation(t.cancel);
   const holderName = holderNames(ledger, parties, dictionary);
   const listed = (names: string[]) => new Intl.ListFormat(lang, { type: 'conjunction' }).format(names);
   const itemName = (ref: string) => ledger.labelOf({ ref: ledger.items.content.current(ref), quantity: 1 });
@@ -173,6 +175,23 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
       showToast(done);
     });
 
+  /** An offer nobody answers would keep the item locked */
+  const endOffers = (row: TextRow) =>
+    run(row.key, 'Ending an offer', async () => {
+      const trades = [...new Set(row.holdings.flatMap((entry) => entry.trades ?? []))];
+      let ended = 0;
+      for (const trade of trades) {
+        try {
+          await decideCharacterTrade(campaignId, trade, 'withdrawn');
+          ended += 1;
+        } catch (err) {
+          // Decided meanwhile
+          if (!(err instanceof InventoryError && err.status === 404)) throw err;
+        }
+      }
+      showToast(formatMessage(ended > 0 ? t.offerEnded : t.offerGone, { item: row.item.name }), ended > 0 ? 'success' : 'info');
+    });
+
   const setLeft = (row: TextRow, left: boolean) =>
     note(row.key, (notes) => row.holdings.reduce((next, { holder }) => withLeft(next, holder, row.line, left, board.history), notes), formatMessage(left ? t.leftDone : t.reopened, { item: row.item.name }));
 
@@ -205,6 +224,22 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
     { id: 'prepare', label: row.prepared ? t.prepareChange : t.prepare, icon: 'eye-off', onSelect: () => choose(row, 'prepare', row.prepared) },
     ...(row.prepared ? [{ id: 'unprepare', label: t.prepareRemove, icon: 'close' as const, onSelect: () => void note(row.key, (notes) => withPrepared(notes, row.line, null, board.history), t.prepareRemoved) }] : []),
     filter === 'left' ? { id: 'reopen', label: t.reopen, icon: 'undo', onSelect: () => void setLeft(row, false) } : { id: 'leave', label: t.leave, icon: 'check', onSelect: () => void setLeft(row, true) },
+    ...(row.holdings.some((entry) => entry.trades?.length)
+      ? [
+          {
+            id: 'end-offer',
+            label: t.endOffer,
+            icon: 'handshake' as const,
+            onSelect: () =>
+              confirmation.ask({
+                key: row.key,
+                text: formatMessage(t.endOfferSure, { item: row.item.name, names: listed(row.holdings.filter((entry) => entry.trades?.length).map(({ holder }) => holderName(holder))) }),
+                label: t.endOffer,
+                run: async () => void (await endOffers(row)),
+              }),
+          },
+        ]
+      : []),
     { id: 'remove', label: t.remove, icon: 'trash', tone: 'danger', separated: true, onSelect: () => setRemoving(row.holdings) },
   ];
 
@@ -281,6 +316,7 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
                   </Button>
                   <ActionMenu label={formatMessage(t.actionsFor, { item: row.item.name })} items={menu(row)} />
                 </div>
+                {confirmation.bar(row.key)}
               </li>
             );
           })}
@@ -410,7 +446,7 @@ function ExchangeRow({ exchange, holder, name, date, busy, disabled, onShow, onU
         <p className="break-words text-sm font-semibold text-fg">{formatMessage(t.nowIs, { item: exchange.from.name, new: name })}</p>
         <p className="text-2xs text-fg-secondary">{[formatMessage(t.holderCount, { holder, count: exchange.quantity }), date].join(' · ')}</p>
         {onShow && <p className="text-2xs text-warning">{t.notShown}</p>}
-        {!exchange.undoable && <p className="text-2xs text-fg-muted">{t.undoGone}</p>}
+        {!exchange.undoable && <p className="text-2xs text-fg-muted">{exchange.answer ? t.fromRequest : t.undoGone}</p>}
       </div>
       {(exchange.undoable || onShow) && (
         <div className="realm-text-item-actions">

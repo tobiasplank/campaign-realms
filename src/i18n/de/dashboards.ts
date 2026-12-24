@@ -49,6 +49,7 @@ export const texts: typeof english = {
       partyRequest: "{character} möchte {party} beitreten.",
       xpRequest: "{character}: {amount} Erfahrungspunkte eingetragen.",
       levelRequest: "{character} bittet um Stufe {amount}.",
+      itemRequest: "{character} bittet um einen Gegenstand.",
       unapproved: "{character} wartet auf deine Freigabe.",
       proposalAnswered: "Auf deinen Vorschlag für {character} gibt es eine Antwort.",
       proposalSent: "Der DM schlägt Änderungen an {character} vor.",
