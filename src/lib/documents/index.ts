@@ -6,7 +6,8 @@
  * Order matters wherever others receive something: the inside is stored and
  * sealed before anyone else gets its key, and the outside, which makes a
  * document visible, is shared last. An interrupted step so leaves a document
- * that is not there yet, never one that is open too early.
+ * that is not there yet, never one that is open too early. Who gives a
+ * document away keeps it until the receivers have it.
  */
 import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
@@ -15,6 +16,7 @@ import { keepAiMark } from '../campaignContent/aiMark';
 import { saveWithRetry } from '../campaignContent/library';
 import type { ContentRecord } from '../campaignContent/wire';
 import { deleteFragments, loadFragments, saveFragments, type FragmentDraft, type OpenFragment } from '../textFragments';
+import { toRecipients } from '../wiki/audience';
 import { audiencePlan, fetchWikiRecipients, type WikiRecipients } from '../wiki/store';
 import { uuidV7 } from '../crypto/campaignContent';
 import type { DocumentPayload, DocumentSecretPayload, DocumentTextPayload } from './document';
@@ -160,28 +162,50 @@ export async function saveDocument(input: SaveDocumentInput, recipients: WikiRec
   return id;
 }
 
+/** Players holding a key of the row's current version */
+const holderIds = (record: ContentRecord): string[] => (record.visibility === 'selected' ? record.grants.flatMap((grant) => (grant.recipientKind === 'user' && grant.recipientId ? [grant.recipientId] : [])) : []);
+
+/** Whether anyone behind an audience key can receive a document now: a party without players can't */
+export const canReceive = (audience: string, recipients: WikiRecipients): boolean => audiencePlan(audience, recipients, null).visibility === 'selected';
+
 /**
  * DM roles: brings a document to the players of an audience (`p:` parties,
  * `c:` characters; 'gm' takes it back). Whoever is not in it can't read it any
- * more, the writer included (D20). Returns how many rows were stored.
+ * more, the writer included (D20). An audience nobody is behind is refused
+ * before anything changes. Returns how many rows were stored.
  */
 export async function giveDocument(campaignId: string, document: OpenDocument, audience: string, recipients: WikiRecipients, keys: CampaignKeys, identity: Identity): Promise<number> {
   if (document.inside.state !== 'open') throw new Error('document-not-open');
+  if (audience !== 'gm' && !canReceive(audience, recipients)) throw new Error('nobody-to-receive');
   // Wax without a seal on the server would hand the text over openly
   if (document.payload.seal && !document.seal) await sealDocument(campaignId, document.payload.textId);
   const { row } = document.inside;
   let stored = 0;
-  const share = async (kind: 'document' | 'document_text', { payload, record, handle }: OpenRow<DocumentPayload | DocumentTextPayload>) => {
-    const target = audiencePlan(audience, recipients, record);
-    if (!target.stale) return;
-    await saveWithRetry(() =>
-      saveCampaignContent(DOCUMENT_CONTENT, { campaignId, kind, visibility: target.visibility, payload, previous: handle, rekey: true, ...(target.visibility === 'selected' ? { recipients: target.recipients } : {}) }, keys, identity),
-    );
+  const share = async (kind: 'document' | 'document_text', payload: DocumentPayload | DocumentTextPayload, previous: ContentHandle, visibility: 'gm' | 'selected', to: ContentRecipient[]): Promise<ContentHandle> => {
+    const handle = await saveWithRetry(() => saveCampaignContent(DOCUMENT_CONTENT, { campaignId, kind, visibility, payload, previous, rekey: true, ...(visibility === 'selected' ? { recipients: to } : {}) }, keys, identity));
     stored++;
+    return handle;
   };
-  // The outside last when giving, first when taking back
-  const steps = [() => share('document_text', row), () => share('document', document)];
-  for (const step of audience === 'gm' ? steps.reverse() : steps) await step();
+  const inside = audiencePlan(audience, recipients, row.record);
+  const outside = audiencePlan(audience, recipients, document.record);
+  const shareOutside = async () => void (outside.stale && (await share('document', document.payload, document.handle, outside.visibility, outside.recipients)));
+
+  if (audience === 'gm') {
+    // Taking back: what makes it visible goes first
+    await shareOutside();
+    if (inside.stale) await share('document_text', row.payload, row.handle, inside.visibility, inside.recipients);
+    return stored;
+  }
+  // While the outside moves, the former holders keep the key of the inside: a step that fails takes nothing from anyone
+  const receivers = new Set(inside.recipients.map((recipient) => recipient.userId));
+  const holders = holderIds(row.record);
+  const leaving = toRecipients(holders.filter((id) => !receivers.has(id)), recipients.publicKeys);
+  let handle = row.handle;
+  const arrived = [...receivers].every((id) => holders.includes(id));
+  if (leaving.length > 0 && !arrived) handle = await share('document_text', row.payload, handle, 'selected', [...inside.recipients, ...leaving]);
+  else if (leaving.length === 0 && inside.stale) await share('document_text', row.payload, handle, inside.visibility, inside.recipients);
+  await shareOutside();
+  if (leaving.length > 0) await share('document_text', row.payload, handle, inside.visibility, inside.recipients);
   return stored;
 }
 

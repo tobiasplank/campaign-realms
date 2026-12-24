@@ -21,6 +21,8 @@ interface GiveDialogProps {
   dictionary: TranslationDictionary;
   parties: NamedOption[];
   characters: NamedOption[];
+  /** Whether anyone behind an audience key can get it now */
+  reachable: (audience: string) => boolean;
   /** Who has it now; '' for nobody */
   holders: string;
   busy: boolean;
@@ -29,11 +31,13 @@ interface GiveDialogProps {
   onClose: () => void;
 }
 
-export default function GiveDialog({ document, dictionary, parties, characters, holders, busy, onGive, onClose }: GiveDialogProps) {
+export default function GiveDialog({ document, dictionary, parties, characters, reachable, holders, busy, onGive, onClose }: GiveDialogProps) {
   const t = dictionary.documents;
   const g = t.giveDialog;
   const [copies, setCopies] = useState(false);
-  const [targets, setTargets] = useState<string[]>([]);
+  const [chosen, setTargets] = useState<string[]>([]);
+  // Players come and go while the dialog is open
+  const targets = chosen.filter(reachable);
   const broken = document.seal !== null && !isWhole(document.seal);
   const [sealed, setSealed] = useState(Boolean(document.payload.seal) && !broken);
   // A copy gets wax of its own, whatever happened to the original
@@ -85,12 +89,14 @@ export default function GiveDialog({ document, dictionary, parties, characters, 
               <h3 className="text-xs font-medium text-fg-secondary">{group.title}</h3>
               {group.entries.map((entry) => {
                 const on = targets.includes(entry.key);
+                const nobody = !reachable(entry.key);
+                const hint = nobody ? g.unreachable : entry.hint;
                 return (
-                  <button key={entry.key} type="button" aria-pressed={on} onClick={() => toggle(entry.key)} className={`flex w-full items-center gap-3 rounded-lg border p-3 text-left ${on ? 'border-line-strong bg-surface-hover' : 'border-line-subtle bg-surface hover:bg-surface-hover'}`}>
+                  <button key={entry.key} type="button" aria-pressed={on} disabled={nobody} onClick={() => toggle(entry.key)} className={`flex w-full items-center gap-3 rounded-lg border p-3 text-left ${on ? 'border-line-strong bg-surface-hover' : 'border-line-subtle bg-surface enabled:hover:bg-surface-hover'}`}>
                     <Icon name={entry.icon} className="shrink-0 text-accent" />
                     <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold wrap-anywhere text-fg">{entry.label}</span>
-                      {entry.hint && <span className="block text-2xs text-fg-muted">{entry.hint}</span>}
+                      <span className={`block text-sm font-semibold wrap-anywhere ${nobody ? 'text-fg-muted' : 'text-fg'}`}>{entry.label}</span>
+                      {hint && <span className="block text-2xs text-fg-muted">{hint}</span>}
                     </span>
                     {on && <Icon name="check-circle" className="shrink-0 text-accent" />}
                   </button>

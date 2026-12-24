@@ -1,20 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** What is stored in which order: nobody may receive a text before its seal */
-const { steps } = vi.hoisted(() => ({ steps: [] as string[] }));
+const { steps, server } = vi.hoisted(() => ({ steps: [] as string[], server: { records: [] as unknown[], opened: {} as Record<string, unknown>, people: {} as unknown, failOn: '' } }));
+/** One stored row or call; `server.failOn` makes it fail */
+const { step } = vi.hoisted(() => ({
+  step: (text: string) => {
+    if (text === server.failOn) throw new Error('refused');
+    steps.push(text);
+  },
+}));
 
 vi.mock('../../campaignContent/client', () => ({
-  saveCampaignContent: async (_kinds: unknown, input: { kind: string; visibility: string; rekey?: boolean }) => void steps.push(`${input.kind}:${input.visibility}${input.rekey ? ':rekey' : ''}`),
+  saveCampaignContent: async (_kinds: unknown, input: { kind: string; visibility: string; rekey?: boolean; recipients?: { userId: string }[] }) =>
+    step([input.kind, input.visibility, ...(input.rekey ? ['rekey', ...(input.recipients ?? []).map((recipient) => recipient.userId)] : [])].join(':')),
   deleteCampaignContent: async (_campaign: string, id: string) => void steps.push(`delete:${id}`),
-  fetchCampaignContent: async () => [],
-  fetchContentOutline: async () => [],
-  openCampaignContent: async () => ({ ok: false }),
+  fetchCampaignContent: async () => server.records,
+  fetchContentOutline: async () => server.records,
+  openCampaignContent: async (_kinds: unknown, record: { id: string }) => server.opened[record.id] ?? { ok: false },
 }));
 vi.mock('../../campaignContent/library', () => ({ saveWithRetry: (work: () => Promise<unknown>) => work() }));
-vi.mock('../../wiki/store', () => ({
-  fetchWikiRecipients: async () => ({}),
-  audiencePlan: (audience: string) => ({ visibility: audience === 'gm' ? 'gm' : 'selected', recipients: [], stale: true }),
-}));
+vi.mock('../../wiki/store', async (original) => ({ ...(await original<typeof import('../../wiki/store')>()), fetchWikiRecipients: async () => server.people }));
 vi.mock('../../textFragments', () => ({
   loadFragments: async () => new Map(),
   deleteFragments: async () => undefined,
@@ -22,27 +27,37 @@ vi.mock('../../textFragments', () => ({
 }));
 vi.mock('../seals', () => ({
   fetchSeals: async () => [],
-  sealDocument: async () => void steps.push('seal'),
-  breakSeal: async () => void steps.push('break'),
+  sealDocument: async () => step('seal'),
+  breakSeal: async () => step('break'),
   isWhole: (seal: { brokenAt: string | null } | null | undefined) => Boolean(seal && seal.brokenAt === null),
 }));
 
-import { assembleDocuments, deleteDocument, documentsWithPassages, giveDocument, saveDocument, type DocumentWriter, type OpenDocument, type OpenRow, type SaveDocumentInput } from '..';
+import { assembleDocuments, deleteDocument, canReceive, documentsWithPassages, giveDocument, saveDocument, type DocumentWriter, type OpenDocument, type OpenRow, type SaveDocumentInput } from '..';
 import type { DocumentPayload, DocumentTextPayload } from '../document';
 import type { DocumentSeal } from '../seals';
 
 const row = <T,>(id: string, payload: T, change: Partial<OpenRow<T>['record']> = {}): OpenRow<T> => ({ id, payload, handle: {} as OpenRow<T>['handle'], record: { id, visibility: 'gm', createdAt: '2026-12-24T10:00:00Z', ...change } as OpenRow<T>['record'] });
 const outside = (id: string, textId: string, change: Partial<DocumentPayload> = {}) => row<DocumentPayload>(id, { v: 1, kind: 'letter', cover: '', textId, ...change });
-const inside = (id: string, documentId: string) => row<DocumentTextPayload>(id, { v: 1, documentId, title: 'To Mira', pages: ['Come at once.'] });
+const inside = (id: string, documentId: string, change: Partial<OpenRow<unknown>['record']> = {}) => row<DocumentTextPayload>(id, { v: 1, documentId, title: 'To Mira', pages: ['Come at once.'] }, change);
+const heldBy = (...users: string[]) => ({ visibility: 'selected', rekeyRequired: false, grants: users.map((recipientId) => ({ recipientKind: 'user', recipientId })) }) as unknown as Partial<OpenRow<unknown>['record']>;
 const seal = (textId: string, brokenAt: string | null = null): DocumentSeal => ({ textId, sealedAt: '2026-12-24T10:00:00Z', brokenAt, brokenBy: null });
 const passage = (held: boolean) => ({ id: 'p', payload: { held: held ? true : undefined } }) as never;
 const writer = (isDm: boolean): DocumentWriter => ({ isDm, keys: {} as DocumentWriter['keys'], identity: { userId: 'mira', publicKeys: {} } as DocumentWriter['identity'] });
 const input = (change: Partial<SaveDocumentInput> = {}): SaveDocumentInput => ({ campaignId: 'c', outside: { kind: 'letter', cover: '' }, inside: { title: 'To Mira', pages: ['Come at once.'] }, secret: null, fragments: [], previous: null, ...change });
 const only = (list: OpenDocument[]): OpenDocument => list[0];
-const recipients = {} as Parameters<typeof giveDocument>[3];
+const [X, Y, Z, P, E, GONE] = [1, 2, 3, 4, 5, 6].map((n) => `01a2a900-0000-7000-8000-00000000000${n}`);
+/** x: mira, y: tam, z: nobody's key is known; the party p holds x and y, the party e nobody who is still active */
+const recipients = {
+  characters: [{ characterId: X, ownerId: 'mira' }, { characterId: Y, ownerId: 'tam' }, { characterId: Z, ownerId: 'ole' }],
+  memberships: [{ partyId: P, characterId: X, status: 'active' }, { partyId: P, characterId: Y, status: 'active' }, { partyId: E, characterId: Z, status: 'active' }, { partyId: E, characterId: X, status: 'left' }],
+  publicKeys: [{ userId: 'mira', publicKeys: {} }, { userId: 'tam', publicKeys: {} }],
+} as unknown as Parameters<typeof giveDocument>[3];
+const noKeys = {} as DocumentWriter['keys'];
+const me = {} as DocumentWriter['identity'];
 
 beforeEach(() => {
   steps.length = 0;
+  Object.assign(server, { records: [], opened: {}, people: recipients, failOn: '' });
 });
 
 describe('assembling documents', () => {
@@ -77,7 +92,7 @@ describe('storing documents', () => {
   const stored = (sealed: DocumentSeal | null, change: Partial<DocumentPayload> = {}) => only(assembleDocuments({ outsides: [outside('a', 'ta', change)], insides: [inside('ta', 'a')], secrets: [] }, sealed ? [sealed] : [], new Map()));
 
   it('seals before the outside appears, and holds the passages back', async () => {
-    await saveDocument(input({ outside: { kind: 'letter', cover: '', seal: 'red' }, fragments: [{ id: 'p', audience: 'c:x', text: 'x' }], secret: { notes: 'Forged', folder: '' } }), recipients, writer(true));
+    await saveDocument(input({ outside: { kind: 'letter', cover: '', seal: 'red' }, fragments: [{ id: 'p', audience: `c:${X}`, text: 'x' }], secret: { notes: 'Forged', folder: '' } }), recipients, writer(true));
     expect(steps).toEqual(['document_text:gm', 'seal', 'passages:gm', 'document_secret:gm', 'document:gm']);
   });
 
@@ -88,7 +103,8 @@ describe('storing documents', () => {
 
   it('opens the document when the wax is taken off, and seals again when it is back', async () => {
     await saveDocument(input({ previous: stored(seal('ta'), { seal: 'red' }) }), recipients, writer(true));
-    expect(steps).toContain('break');
+    // Holders get the new text, never the one it replaces
+    expect(steps).toEqual(['document_text:gm', 'break', 'document:gm']);
     steps.length = 0;
     await saveDocument(input({ outside: { kind: 'letter', cover: '', seal: 'red' }, previous: stored(seal('ta', '2026-12-24T11:00:00Z')) }), recipients, writer(true));
     expect(steps).toContain('seal');
@@ -100,11 +116,37 @@ describe('storing documents', () => {
 
   it('gives the inside first and takes the outside back first', async () => {
     const document = stored(null, { seal: 'red' });
-    await giveDocument('c', document, 'c:x', recipients, {} as DocumentWriter['keys'], {} as DocumentWriter['identity']);
-    expect(steps).toEqual(['seal', 'document_text:selected:rekey', 'document:selected:rekey']);
+    await giveDocument('c', document, `c:${X}`, recipients, {} as DocumentWriter['keys'], {} as DocumentWriter['identity']);
+    expect(steps).toEqual(['seal', 'document_text:selected:rekey:mira', 'document:selected:rekey:mira']);
     steps.length = 0;
-    await giveDocument('c', stored(null), 'gm', recipients, {} as DocumentWriter['keys'], {} as DocumentWriter['identity']);
+    await giveDocument('c', held('mira'), 'gm', recipients, noKeys, me);
     expect(steps).toEqual(['document:gm:rekey', 'document_text:gm:rekey']);
+  });
+
+  const held = (...users: string[]) => only(assembleDocuments({ outsides: [{ ...outside('a', 'ta'), record: { ...outside('a', 'ta').record, ...heldBy(...users) } }], insides: [inside('ta', 'a', heldBy(...users))], secrets: [] }, [], new Map()));
+
+  it('takes nothing from a holder before the next one has it', async () => {
+    await giveDocument('c', held('mira'), `c:${Y}`, recipients, noKeys, me);
+    expect(steps).toEqual(['document_text:selected:rekey:tam:mira', 'document:selected:rekey:tam', 'document_text:selected:rekey:tam']);
+    steps.length = 0;
+    // The outside fails: the former holder still has both parts
+    server.failOn = 'document:selected:rekey:tam';
+    await expect(giveDocument('c', held('mira'), `c:${Y}`, recipients, noKeys, me)).rejects.toThrow('refused');
+    expect(steps).toEqual(['document_text:selected:rekey:tam:mira']);
+    steps.length = 0;
+    server.failOn = '';
+    // From a party to one of its members, and the other way
+    await giveDocument('c', held('mira', 'tam'), `c:${X}`, recipients, noKeys, me);
+    expect(steps).toEqual(['document:selected:rekey:mira', 'document_text:selected:rekey:mira']);
+    steps.length = 0;
+    await giveDocument('c', held('mira'), `p:${P}`, recipients, noKeys, me);
+    expect(steps).toEqual(['document_text:selected:rekey:mira:tam', 'document:selected:rekey:mira:tam']);
+  });
+
+  it('refuses audiences nobody is behind before anything changes', async () => {
+    expect([`c:${X}`, `p:${P}`, `p:${E}`, `c:${Z}`, `p:${GONE}`].map((audience) => canReceive(audience, recipients))).toEqual([true, true, false, false, false]);
+    await expect(giveDocument('c', stored(null, { seal: 'red' }), `p:${E}`, recipients, noKeys, me)).rejects.toThrow('nobody-to-receive');
+    expect(steps).toEqual([]);
   });
 
   it('never saves or gives what the page can’t read, and deletes the outside last', async () => {

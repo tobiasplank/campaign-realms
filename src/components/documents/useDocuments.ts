@@ -16,7 +16,7 @@ import { fetchCampaignRecords } from '../../lib/characters/client';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
 import type { Identity } from '../../lib/crypto/identity';
-import { breakSeal, deleteDocument, fetchDocumentRecipients, giveDocument, isWhole, loadDocuments, saveDocument, saveFolder, type OpenDocument } from '../../lib/documents';
+import { breakSeal, canReceive, deleteDocument, fetchDocumentRecipients, giveDocument, isWhole, loadDocuments, saveDocument, saveFolder, type OpenDocument } from '../../lib/documents';
 import { copyDraft, draftOf, type DocumentDraft } from '../../lib/documents/draft';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { localize } from '../../lib/srd/content';
@@ -151,7 +151,11 @@ export function useDocuments({ lang, campaignId, identity, dictionary, isDm, rec
     run(
       async (campaignKeys) => {
         const draft = draftOf(document);
-        if (!draft || !recipients) throw new Error('document-not-open');
+        if (!draft) throw new Error('document-not-open');
+        // Asked again: players may have left their party since the page loaded them
+        const people = await fetchDocumentRecipients(campaignId, identity);
+        setRecipients(people);
+        if (!targets.every((target) => canReceive(target, people))) throw new Error('nobody-to-receive');
         // A broken seal stays broken; otherwise the wax follows the choice
         const dressed = { ...draft, outside: { ...draft.outside } };
         const broken = document.seal !== null && !isWhole(document.seal);
@@ -160,15 +164,22 @@ export function useDocuments({ lang, campaignId, identity, dictionary, isDm, rec
           else delete dressed.outside.seal;
         }
         const changed = dressed.outside.seal !== draft.outside.seal;
+        // Without its wax the text is open to whoever holds the document: only after it has left them
+        const opening = !copies && changed && !sealed;
         const ids: string[] = [];
         if (copies) for (const _target of targets) ids.push(await store(copyDraft(dressed, uuidV7), null, campaignKeys));
-        else ids.push(changed ? await store(dressed, document, campaignKeys) : document.id);
+        else ids.push(changed && !opening ? await store(dressed, document, campaignKeys) : document.id);
         // The rows just stored, with the handles giving needs
-        const fresh = copies || changed ? await loadDocuments(campaignId, campaignKeys, identity) : [document];
+        const fresh = copies || (changed && !opening) ? await loadDocuments(campaignId, campaignKeys, identity) : [document];
         for (const [index, id] of ids.entries()) {
           const stored = fresh.find((entry) => entry.id === id);
           if (!stored) throw new Error('document-not-open');
-          await giveDocument(campaignId, stored, targets[index], recipients, campaignKeys, identity);
+          await giveDocument(campaignId, stored, targets[index], people, campaignKeys, identity);
+        }
+        if (opening) {
+          const given = (await loadDocuments(campaignId, campaignKeys, identity)).find((entry) => entry.id === document.id);
+          if (!given) throw new Error('document-not-open');
+          await store(dressed, given, campaignKeys);
         }
       },
       formatMessage(t.giveDialog.given, { name: given }),

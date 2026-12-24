@@ -108,6 +108,7 @@ export const texts: typeof en = {
       nobody: "In der Kampagne gibt es noch keinen Charakter.",
       sealed: "Versiegelt übergeben",
       brokenHint: "Sein Siegel ist bereits gebrochen.",
+      unreachable: "Hier ist gerade niemand, der es bekommen kann.",
       moves: "Es verlässt {holders}.",
       submit: "Geben",
       cancel: "Abbrechen",

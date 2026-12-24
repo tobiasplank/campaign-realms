@@ -106,6 +106,7 @@ export const texts = {
       nobody: "There is no character in the campaign yet.",
       sealed: "Hand over sealed",
       brokenHint: "Its seal is already broken.",
+      unreachable: "Nobody here can receive it right now.",
       moves: "It leaves {holders}.",
       submit: "Give",
       cancel: "Cancel",

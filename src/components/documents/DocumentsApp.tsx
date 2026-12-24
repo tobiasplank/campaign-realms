@@ -27,7 +27,7 @@ import '../../i18n/parts/identity';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
 import type { Identity } from '../../lib/crypto/identity';
-import type { OpenDocument } from '../../lib/documents';
+import { canReceive, type OpenDocument } from '../../lib/documents';
 import { copyDraft, draftOf, emptyDraft, type DocumentDraft } from '../../lib/documents/draft';
 import { SEEN_EVENT, parseSeen, seenKey } from '../../lib/documents/seen';
 import { holdersOf, matchesSearch, plainPage, searchText } from '../../lib/documents/view';
@@ -263,6 +263,7 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
           dictionary={dictionary}
           parties={state.parties}
           characters={state.characters.filter((character) => recipients.characters.some((entry) => entry.characterId === character.id && !props.dmIds.includes(entry.ownerId)))}
+          reachable={(audience) => canReceive(audience, recipients)}
           holders={listed(nameOfHolders(givingDocument))}
           busy={busy}
           onGive={async (choice, label) => {
