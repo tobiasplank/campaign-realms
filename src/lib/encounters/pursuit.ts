@@ -16,6 +16,7 @@
 import type { CharacterSheet } from '../rules/srd521/types';
 import { abilityModifier } from '../rules/srd521/abilities';
 import { isObject } from '../validate';
+import { monsterBreath, sheetBreath, type BreathValues } from './pursuitTrack';
 
 export const LEAD_MAX = 6;
 export const LEAD_DEFAULT = 2;
@@ -52,6 +53,8 @@ export interface ChaseValues {
   conSave: number;
   /** Exhaustion level before the encounter (NPCs with class levels) */
   exhaustion?: number;
+  /** What free sprints come from (plan 20261221/05, phase 3) */
+  breath?: BreathValues;
 }
 
 export { exhaustedSpeed, exhaustionPenalty } from '../play/conditions';
@@ -87,12 +90,14 @@ export function monsterChase(data: Record<string, unknown>): ChaseValues | null 
   const speed = (data.speed as { walk?: unknown } | undefined)?.walk;
   const perception = data.passivePerception;
   const con = abilities?.con?.save;
+  const breath = monsterBreath(data);
   return {
     run: Math.max(skill('Athletics') ?? strMod, skill('Acrobatics') ?? dexMod),
     stealth: skill('Stealth') ?? dexMod,
     perception: Number.isInteger(perception) ? (perception as number) : 10,
     speed: Number.isInteger(speed) ? (speed as number) : 30,
     conSave: Number.isInteger(con) ? (con as number) : 0,
+    ...(breath ? { breath } : {}),
   };
 }
 
@@ -103,6 +108,7 @@ export const sheetChase = (sheet: CharacterSheet): ChaseValues => ({
   perception: sheet.passivePerception,
   speed: sheet.speed,
   conSave: sheet.abilities.con.save,
+  breath: sheetBreath(sheet),
 });
 
 export const isChase = (value: unknown): value is ChaseValues => {
@@ -111,7 +117,8 @@ export const isChase = (value: unknown): value is ChaseValues => {
   const keys = Object.keys(entry);
   const int = (item: unknown, min: number, max: number) => Number.isInteger(item) && (item as number) >= min && (item as number) <= max;
   return (
-    keys.length === (entry.exhaustion === undefined ? 5 : 6) &&
+    keys.length === 5 + (entry.exhaustion === undefined ? 0 : 1) + (entry.breath === undefined ? 0 : 1) &&
+    (entry.breath === undefined || (isObject(entry.breath) && Object.keys(entry.breath).length === 2 && int(entry.breath.proficiency, 0, 20) && int(entry.breath.con, -5, 10))) &&
     (entry.exhaustion === undefined || int(entry.exhaustion, 1, 6)) &&
     int(entry.run, -10, 30) &&
     int(entry.stealth, -10, 30) &&

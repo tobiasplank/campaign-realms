@@ -314,6 +314,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
           pcSpells={combat.spells}
           pcFeatures={combat.features}
           pcChase={combat.chase}
+          pursuitRules={props.pursuitRules}
           ownPlay={ownPlay}
           blockedPlay={blockedPlay}
           portraits={portraits}

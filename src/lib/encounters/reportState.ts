@@ -89,7 +89,7 @@ export function reportState(report: EncounterReport): EncounterState {
       image: fighter.image ?? null,
       spent: [],
       dodging: false,
-      flees: false,
+      wish: null,
       hidden: false,
       creatureType: null,
       reported: 0,

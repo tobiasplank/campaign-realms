@@ -21,6 +21,7 @@ import { texts as library } from './en/library';
 import { texts as players } from './en/players';
 import { texts as npcs } from './en/npcs';
 import { texts as encounters } from './en/encounters';
+import { texts as fightStart } from './en/fightStart';
 import { texts as codex } from './en/codex';
 import { texts as world } from './en/world';
 import { texts as quests } from './en/quests';
@@ -51,6 +52,7 @@ export const en = {
   ...players,
   ...npcs,
   ...encounters,
+  ...fightStart,
   ...codex,
   ...world,
   ...quests,

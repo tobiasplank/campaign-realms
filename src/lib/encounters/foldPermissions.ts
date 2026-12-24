@@ -39,6 +39,9 @@ export function applies(fold: Fold, event: PublicEvent, authorId: string | null,
       return find(fold, event.pid)?.kind === 'pc';
     case 'withdraw':
       return withdrawable(fold, event.event, authorId);
+    // The choice belongs to the lobby, before the first turn
+    case 'lobbymode':
+      return state.turn === null;
     case 'pursuit':
       return mayStartPursuit(fold, event);
     case 'run':

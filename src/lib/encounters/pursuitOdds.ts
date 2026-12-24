@@ -44,6 +44,12 @@ interface Runner extends Placed {
   exhaustion: number;
 }
 
+/** Same dice every time, so a line about the odds only changes when a number does */
+export function steadyDice(): () => number {
+  let state = 20261224;
+  return () => (state = (state * 48271) % 2147483647) / 2147483647;
+}
+
 export function pursuitOdds({ rules, distance, pursuers, random, plays = 2000, quarrySpeed = 30, pursuerSpeed = 30, complications = 0.5 }: OddsInput): Odds {
   const d20 = () => 1 + Math.floor(random() * 20);
   const breath = freeSprints(rules, AVERAGE);

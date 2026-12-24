@@ -64,5 +64,15 @@ export function lobbySections(state: Pick<EncounterState, 'factions' | 'combatan
     .sort((a, b) => Number(a.unknown) - Number(b.unknown));
 }
 
+/** How many player characters want to flee, want to fight or have not chosen */
+export function wishCounts(combatants: readonly Combatant[]): Record<'flee' | 'fight' | 'none', number> {
+  const counts = { flee: 0, fight: 0, none: 0 };
+  for (const item of combatants) if (item.kind === 'pc') counts[item.wish ?? 'none']++;
+  return counts;
+}
+
+/** Who has no initiative yet, equal opponents under one name */
+export const stillRolling = (combatants: readonly Combatant[]): string[] => lobbyEntries(combatants, (item) => item.initiative === null).map((entry) => entry.name);
+
 /** Whether every member of the entry has an initiative */
 export const entryReady = (entry: LobbyEntry) => entry.members.every((item) => item.initiative !== null);

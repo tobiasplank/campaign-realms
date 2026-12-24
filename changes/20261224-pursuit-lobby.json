@@ -1,0 +1,10 @@
+{
+  "parts": {
+    "encounters": "major",
+    "dashboard": "none"
+  },
+  "summary": "Let players say in the lobby whether they want to fight or flee, let DMs choose what begins and ask everyone for initiative in a window",
+  "note": "20261224-pursuit-lobby",
+  "minClient": true,
+  "reason": "The settings of the pursuit only share a helper with the new set-up window"
+}

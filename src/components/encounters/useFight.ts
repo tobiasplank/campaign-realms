@@ -19,6 +19,7 @@ import type { FeatureAction } from '../../lib/encounters/features';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
 import { stateOf } from '../../lib/encounters/openedFights';
 import type { ChaseValues } from '../../lib/encounters/pursuit';
+import type { PursuitRules } from '../../lib/encounters/pursuitRules';
 import { nextTurn, type Combatant, type EncounterState } from '../../lib/encounters/state';
 import type { Ability } from '../../lib/srd/schema';
 import { showToast } from '../../lib/ui/toast';
@@ -63,7 +64,9 @@ export interface EncounterRunProps {
   pcSpells: ReadonlyMap<string, SpellAction[]>;
   /** Class features with a Bonus Action or Reaction, by character id (S2) */
   pcFeatures: ReadonlyMap<string, FeatureAction[]>;
-  /** Pursuit values of the reader's own characters (phase E6) */
+  /** The campaign's numbers for pursuits (house rule) */
+  pursuitRules: PursuitRules;
+  /** Pursuit values of the characters whose sheets the reader holds (phase E6) */
   pcChase: ReadonlyMap<string, ChaseValues>;
   /** Play states of the reader's own characters: spells spend their slots */
   ownPlay: ReadonlyMap<string, OwnPlay>;

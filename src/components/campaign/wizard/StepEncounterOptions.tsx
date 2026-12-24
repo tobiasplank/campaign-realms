@@ -9,14 +9,9 @@ import SegmentedControl from '../../base/SegmentedControl';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { Locale } from '../../../i18n';
 import { HISTORY_KEEP, REACTION_SECONDS } from '../../../lib/encounters/settings';
+import { TRACK_SHOWN } from '../../../lib/encounters/trackRelease';
 import { formatMessage } from '../../../lib/ui/format';
 import type { CampaignStepProps } from './types';
-
-/**
- * Only in development until the pursuit on the distance track can be played
- * (plan 20261221_plan_next_stage/05, phase 4): online the numbers would do nothing yet
- */
-const PURSUIT_RULES_SHOWN = import.meta.env.DEV;
 
 const PursuitRulesFields = later(() => import('./PursuitRulesFields'), { spinner: true });
 
@@ -49,7 +44,7 @@ export default function StepEncounterOptions({ data, update, lang, t }: Campaign
         />
         <p className="text-xs text-fg-muted">{o.historyHint}</p>
       </section>
-      {PURSUIT_RULES_SHOWN && data.encounters.pursuit && <PursuitRulesFields lang={lang} rules={data.encounters.pursuit} onChange={(pursuit) => update({ encounters: { ...data.encounters, pursuit } })} />}
+      {TRACK_SHOWN && data.encounters.pursuit && <PursuitRulesFields lang={lang} rules={data.encounters.pursuit} onChange={(pursuit) => update({ encounters: { ...data.encounters, pursuit } })} />}
     </div>
   );
 }

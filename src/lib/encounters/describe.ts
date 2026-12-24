@@ -136,6 +136,8 @@ export function describeEncounter(
       case 'giveup':
       case 'flee':
         return action('info', event.pid);
+      case 'lobbymode':
+        return action(event.mode === 'open' ? 'info' : 'initiative');
       case 'resolve': {
         const record = recordOf(event.attack, event.target);
         if (!record) return action('info');
@@ -235,6 +237,8 @@ export function describeEncounter(
         return formatMessage(event.on ? t.gaveUp : t.fightsOn, { name: name(event.pid) });
       case 'flee':
         return formatMessage(event.on ? t.flees : t.staysToFight, { name: name(event.pid) });
+      case 'lobbymode':
+        return t.lobbyModes[event.mode];
       case 'resolve': {
         const record = recordOf(event.attack, event.target);
         if (!record) return null;

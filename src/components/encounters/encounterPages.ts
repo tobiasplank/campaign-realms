@@ -11,6 +11,7 @@ import type { Identity } from '../../lib/crypto/identity';
 import { withTitle } from '../../lib/encounters/note';
 import type { OpenNote } from '../../lib/encounters/notes';
 import type { LootMode } from '../../lib/encounters/prepared';
+import type { PursuitRules } from '../../lib/encounters/pursuitRules';
 import type { HistoryKeep, ReactionSeconds } from '../../lib/encounters/settings';
 import type { EncounterState } from '../../lib/encounters/state';
 import type { ContentSource } from '../../lib/rules/srd521/content';
@@ -39,6 +40,8 @@ export interface EncountersAppProps {
   reactionSeconds: ReactionSeconds;
   /** Reports of ended fights the campaign keeps (module options, S1b) */
   history: HistoryKeep;
+  /** The campaign's numbers for pursuits (house rule) */
+  pursuitRules: PursuitRules;
   /** DM roles may roll hidden in a fight (S3; DM roles switch it in the fight) */
   hiddenRolls: boolean;
 }

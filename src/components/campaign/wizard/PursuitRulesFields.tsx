@@ -14,7 +14,7 @@ import Toggle from '../../base/Toggle';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/campaignWizard';
-import { pursuitOdds } from '../../../lib/encounters/pursuitOdds';
+import { pursuitOdds, steadyDice } from '../../../lib/encounters/pursuitOdds';
 import { DEFAULT_PURSUIT_RULES, RULE_RANGES, SPRINT_BASE_MAX, type NumberRule, type PursuitRules } from '../../../lib/encounters/pursuitRules';
 import { formatMessage } from '../../../lib/ui/format';
 import { formatMeasure } from '../../../lib/ui/units';
@@ -29,12 +29,6 @@ const GROUPS: readonly { key: 'start' | 'sprint' | 'obstacles' | 'escape'; rules
 
 /** A fixed number of free sprints starts where most tables would put it */
 const FIXED_SPRINTS = 3;
-
-/** Same dice every time, so the line only changes when a number does */
-function steadyDice(): () => number {
-  let state = 20261224;
-  return () => (state = (state * 48271) % 2147483647) / 2147483647;
-}
 
 interface Props {
   lang: Locale;

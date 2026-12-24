@@ -71,8 +71,8 @@ export default function FightHeader({ fight, upNextText, turnBar, decided, corre
               {state.turn ? t.endTurn : t.startFight}
             </Button>
           )}
-          {corrections && !lobby && !chasing && (
-            <Button variant="ghost" icon="footprints" aria-pressed={pursuing} onClick={onPursuing}>
+          {!lobby && !chasing && !state.track && (
+            <Button variant="secondary" icon="footprints" aria-pressed={pursuing} onClick={onPursuing}>
               {dictionary.encounters.pursuit.startButton}
             </Button>
           )}
