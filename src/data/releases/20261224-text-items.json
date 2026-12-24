@@ -25,8 +25,8 @@
     }
   ],
   "details": {
-    "en": "Text items have no values and no effect: they weigh nothing, can't be worn and shops don't buy them. The description and the picture stay with the item when you give it away, trade it or put it into a party's storage. A character can hold up to 100 different text items. Text items are now allowed for players in every campaign; if you don't want that as a DM, choose “Only Dungeon Masters” under “Text items” in the campaign's rules.",
-    "de": "Textgegenstände haben keine Werte und keine Wirkung: Sie wiegen nichts, lassen sich nicht anlegen, und Läden kaufen sie nicht. Beschreibung und Bild bleiben beim Gegenstand, wenn du ihn verschenkst, tauschst oder in die Kasse einer Gruppe legst. Ein Charakter kann bis zu 100 verschiedene Textgegenstände haben. In allen Kampagnen dürfen Spielende jetzt Textgegenstände aufschreiben. Wenn du das als DM nicht möchtest, wähle in den Regeln der Kampagne unter „Textgegenstände“ „Nur der DM“."
+    "en": "Text items have no values and no effect: they weigh nothing, can't be worn and shops don't buy them. The description and the picture stay with the item when you give it away, trade it or put it into a party chest. A character can hold up to 100 different text items. Text items are now allowed for players in every campaign; if you don't want that as a DM, choose “Only Dungeon Masters” under “Text items” in the campaign's rules.",
+    "de": "Textgegenstände haben keine Werte und keine Wirkung: Sie wiegen nichts, lassen sich nicht anlegen, und Läden kaufen sie nicht. Beschreibung und Bild bleiben beim Gegenstand, wenn du ihn verschenkst, tauschst oder in eine Gruppentruhe legst. Ein Charakter kann bis zu 100 verschiedene Textgegenstände haben. In allen Kampagnen dürfen Spielende jetzt Textgegenstände aufschreiben. Wenn du das als DM nicht möchtest, wähle in den Regeln der Kampagne unter „Textgegenstände“ „Nur der DM“."
   },
   "image": {
     "en": "/releases/20261224-text-items/inventory-en.webp",
