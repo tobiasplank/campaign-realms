@@ -149,6 +149,7 @@ export const PARTS = {
       'src/components/campaign/workspace/CampaignCharacters.tsx',
       'src/components/campaign/workspace/CampaignNpcs.tsx',
       'src/components/campaign/workspace/CampaignParties.tsx',
+      'src/components/campaign/workspace/usePartyData.ts',
       'src/lib/campaign/characterCards.ts',
       'src/lib/campaign/outdatedCards.ts',
       'src/lib/campaign/crownRequests.ts',
@@ -191,6 +192,12 @@ export const PARTS = {
       'src/lib/world/',
       `${CAMPAIGN}/world.astro`,
     ],
+  },
+  // Members see it once maps can be opened (plan 09, phase 2): then the group becomes 'modules'
+  maps: {
+    group: 'core',
+    nameKey: 'versions.parts.maps',
+    paths: ['src/lib/maps/', `${CAMPAIGN_API}/map-files.ts`],
   },
   logs: {
     group: 'areas',

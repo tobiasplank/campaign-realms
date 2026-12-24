@@ -34,7 +34,8 @@ import { assignNpc, copyNpcCombat, createNpc, deleteNpc, fetchNpcs, npcCard, ope
 import type { NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';
 import type { NpcCombatCopy } from '../../../lib/npcs/client';
 import type { CampaignPlayer } from '../../../lib/characters/server';
-import { PartyAssign, PartyLine, type usePartyData } from '../workspace/CampaignParties';
+import { PartyAssign, PartyLine } from '../workspace/CampaignParties';
+import type { usePartyData } from '../workspace/usePartyData';
 import { canBringCharacters } from '../../../lib/rbac';
 import ViewToggle, { useOverviewView } from './ViewToggle';
 
