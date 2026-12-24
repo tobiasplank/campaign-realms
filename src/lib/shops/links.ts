@@ -11,7 +11,7 @@
  * named there counts, whatever the secret row still says after an
  * interrupted save.
  */
-import type { VisibilityOf } from '../world/links';
+import { splitByReaders, type Split, type VisibilityOf } from '../world/links';
 import type { ShopPayload, ShopSecretPayload } from './shop';
 
 export interface ShopLinks {
@@ -23,12 +23,8 @@ export const SHOP_LINK_FIELDS = ['worldId', 'merchantId'] as const;
 
 export const NO_SHOP_LINKS: ShopLinks = { worldId: null, merchantId: null };
 
-export interface SplitShopLinks {
-  /** Stays in the shop */
-  open: ShopLinks;
-  /** Goes into the secret row */
-  hidden: ShopLinks;
-}
+/** `open` stays in the shop, `hidden` goes into the secret row */
+export type SplitShopLinks = Split<ShopLinks>;
 
 export const linksOfShop = (shop: Pick<ShopPayload, 'worldId' | 'merchant'>): ShopLinks => ({ worldId: shop.worldId, merchantId: shop.merchant.worldId });
 
@@ -49,22 +45,7 @@ export function withHiddenLinks(secret: ShopSecretPayload, hidden: ShopLinks): S
   return { ...rest, links: { ...(hidden.worldId ? { worldId: hidden.worldId } : {}), ...(hidden.merchantId ? { merchantId: hidden.merchantId } : {}) } };
 }
 
-/**
- * Where the links belong. A target nobody can find stays where it was
- * (`stored`: the shop as it is on the server) and is hidden in a new link:
- * unknown is not the same as open.
- */
-export function splitShopLinks(links: ShopLinks, stored: ShopLinks | null, visibilityOf: VisibilityOf): SplitShopLinks {
-  const open = { ...NO_SHOP_LINKS };
-  const hidden = { ...NO_SHOP_LINKS };
-  for (const field of SHOP_LINK_FIELDS) {
-    const id = links[field];
-    if (!id) continue;
-    const target = visibilityOf(id);
-    (target === 'gm' || (target === undefined && stored?.[field] !== id) ? hidden : open)[field] = id;
-  }
-  return { open, hidden };
-}
+export const splitShopLinks = (links: ShopLinks, stored: ShopLinks | null, visibilityOf: VisibilityOf): SplitShopLinks => splitByReaders(SHOP_LINK_FIELDS, links, stored, visibilityOf);
 
 /** Links that stay as they are keep standing where they stand; `reconcileShopLinks` moves them */
 export function keptShopLinks(links: ShopLinks, stored: ShopLinks): SplitShopLinks {

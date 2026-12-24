@@ -2,9 +2,10 @@
   "parts": {
     "shops": "major",
     "quests": "none",
-    "encryption": "patch"
+    "encryption": "patch",
+    "world": "none"
   },
   "summary": "Keep the place and the merchant of a shop from players while only Dungeon Masters may know of them",
   "minClient": true,
-  "reason": "Notice boards only store shops in the same way"
+  "reason": "Notice boards only store shops in the same way, the world register shares its rule for hidden links with the shops"
 }
