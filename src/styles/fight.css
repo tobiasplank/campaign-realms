@@ -981,3 +981,18 @@
     box-shadow: 0 0 0 3px var(--realm-gold), 0 0 18px color-mix(in srgb, var(--realm-gold) 60%, transparent);
   }
 }
+
+/* How a pursuit ended, one column for each group: the end screen shows it without the rest of chase.css */
+.realm-chase-ends {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+}
+
+/* A caught character's painting stands beside the words from tablets on and fades towards them; otherwise it is the end screen's */
+@media (min-width: 48rem) {
+  .realm-chase-caught .realm-encounter-summary__picture {
+    -webkit-mask-image: linear-gradient(90deg, #000 65%, transparent);
+    mask-image: linear-gradient(90deg, #000 65%, transparent);
+  }
+}

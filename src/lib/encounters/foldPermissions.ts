@@ -8,6 +8,7 @@ import type { PublicEvent } from './events';
 import { find, ownedBy, type Fold } from './fold';
 import { damageOwed, owedSave, recordOf, rerollOpen, resolvable, withdrawable } from './foldAttacks';
 import { grabOwed, mayBreak, mayGrab } from './foldGrabs';
+import { mayClose } from './foldEscape';
 import { mayGiveUp, mayPlace, mayRun, mayStartPursuit } from './foldTrack';
 import { undoablePcEffect } from './stateTypes';
 import { lastPause, nextTurn } from './turns';
@@ -49,6 +50,11 @@ export function applies(fold: Fold, event: PublicEvent, authorId: string | null,
       return mayRun(fold, event);
     case 'place':
       return mayPlace(fold, event);
+    case 'roundend':
+    case 'sight':
+    case 'slip':
+    case 'slipped':
+      return mayClose(fold, event);
     case 'grab':
       return mayGrab(fold, event);
     case 'break':
@@ -95,6 +101,11 @@ function playerMayApply(fold: Fold, event: PublicEvent, authorId: string | null)
       return own(event.pid) && state.turn === event.pid;
     case 'letgo':
       return own(event.by);
+    // Whoever ends the last turn opens the closing step
+    case 'roundend':
+      return state.turn !== null && own(state.turn);
+    case 'slip':
+      return event.rolls.length === 1 && own(event.rolls[0].pid);
     // A player rolls as nobody or as an own character
     case 'roll':
       return event.pid === undefined || own(event.pid);
@@ -104,7 +115,8 @@ function playerMayApply(fold: Fold, event: PublicEvent, authorId: string | null)
       return own(event.pid) && state.turn === null;
     case 'turn': {
       const next = nextTurn(state);
-      return state.turn !== null && own(state.turn) && !!next && next.pid === event.pid && next.round === event.round;
+      // The closing step of a pursuit's round belongs to DM roles
+      return state.turn !== null && !state.track?.closing && own(state.turn) && !!next && next.pid === event.pid && next.round === event.round;
     }
     default:
       return false;

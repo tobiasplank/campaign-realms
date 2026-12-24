@@ -75,10 +75,10 @@ export default function FightPill({ lang, userId, campaignId, fightHref }: Props
     window.sessionStorage.setItem(hiddenKey(window.location.pathname), '1');
     setHidden(true);
   };
-  const status = pill.ownTurn ? t.ownTurn : pill.ownNext ? t.ownNext : pill.turnName ? formatMessage(t.turn, { name: pill.turnName }) : null;
+  const status = pill.ownEscape ? t.ownEscape : pill.closing ? t.closing : pill.ownTurn ? t.ownTurn : pill.ownNext ? t.ownNext : pill.turnName ? formatMessage(t.turn, { name: pill.turnName }) : null;
 
   return (
-    <aside className="realm-fight-pill" data-stress={pill.ownTurn || pill.ownNext || undefined} aria-label={t.label}>
+    <aside className="realm-fight-pill" data-stress={pill.ownTurn || pill.ownNext || pill.ownEscape || undefined} aria-label={t.label}>
       <Icon name="swords" className="shrink-0 text-accent" />
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold text-fg">{pill.title || dictionary.run.untitled}</p>
