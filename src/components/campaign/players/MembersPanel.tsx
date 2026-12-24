@@ -15,7 +15,7 @@ import UserAvatar from '../../base/UserAvatar';
 import CrownNotice from '../crowns/CrownNotice';
 import CrownTag, { CROWN_CLASS } from '../crowns/CrownTag';
 import { PassCrownDialog, SilverCrownDialog } from '../crowns/CrownDialogs';
-import type { PartyData } from '../workspace/CampaignParties';
+import type { PartyData } from '../workspace/usePartyData';
 import type { Locale } from '../../../i18n';
 import '../../../i18n/parts/crowns';
 import '../../../i18n/parts/players';
