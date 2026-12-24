@@ -108,7 +108,7 @@ describe('the wish to flee in the lobby (plan 20261220 phase 8)', () => {
 
   it('stands in the log as wish and choice', () => {
     const events = [...opening(), ev({ t: 'flee', pid: 'bram', on: false }, PLAYER), ev({ t: 'lobbymode', mode: 'fight' }), ev({ t: 'lobbymode', mode: 'open' })];
-    const t = en.cockpitChat.encounter;
+    const t = { ...en.cockpitChat.encounter, ...en.fightLines };
     expect(describeEncounter(events, authority, t, {}, {}).slice(-3).map((line) => [line.text, line.symbol])).toEqual([
       ['Bram wants to fight.', 'info'],
       [t.lobbyModes.fight, 'initiative'],

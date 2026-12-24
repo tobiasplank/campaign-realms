@@ -103,7 +103,7 @@ describe('hidden opponents (G7, phase 8)', () => {
 
   it('keeps hidden opponents out of the cockpit lines until unveiled', () => {
     const events = opening().filter((entry) => entry.scope === 'all');
-    const t = en.cockpitChat.encounter;
+    const t = { ...en.cockpitChat.encounter, ...en.fightLines };
     const before = describeEncounter(events, authority, t, {}, {}).map((line) => line.text);
     expect(before.join(' ')).not.toContain('Wolf');
     expect(before).toContain('Joining: Bram, Guard.');
@@ -117,7 +117,7 @@ describe('hidden opponents (G7, phase 8)', () => {
 
   it('names hidden opponents as unknown in the cockpit lines when asked', () => {
     const events = opening().filter((entry) => entry.scope === 'all');
-    const t = en.cockpitChat.encounter;
+    const t = { ...en.cockpitChat.encounter, ...en.fightLines };
     const unknown = () => 'Unknown';
     const before = describeEncounter([...events, ev({ t: 'turn', pid: 'w1', round: 1 })], authority, t, {}, {}, {}, {}, {}, unknown).map((line) => line.text);
     expect(before).toContain('Joining: Bram, Unknown, Guard.');

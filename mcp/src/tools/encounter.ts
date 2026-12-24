@@ -92,7 +92,7 @@ function render(loaded: LoadedEncounter, dm: boolean, dictionary: TranslationDic
   const state = dm ? full : playerView(full);
   if (!loaded.encounter && loaded.ended) return endedText(state, loaded.ended.endedAt);
   const words: StateWords = { health: dictionary.encounters.run.health, conditions: dictionary.vocabulary.conditions };
-  const lines = describeEncounter(loaded.events, loaded.authority, dictionary.cockpitChat.encounter, words.health, dictionary.encounters.attack.outcomes, words.conditions, dictionary.rules.abilities).map((line) => (line.kind === 'round' ? `${formatMessage(dictionary.cockpitChat.encounter.roundDivider, { round: line.round ?? 0 })}: ${line.text}` : line.text));
+  const lines = describeEncounter(loaded.events, loaded.authority, { ...dictionary.cockpitChat.encounter, ...dictionary.fightLines }, words.health, dictionary.encounters.attack.outcomes, words.conditions, dictionary.rules.abilities).map((line) => (line.kind === 'round' ? `${formatMessage(dictionary.cockpitChat.encounter.roundDivider, { round: line.round ?? 0 })}: ${line.text}` : line.text));
   return encounterStateText(state, lines.slice(-recent), dm, words);
 }
 

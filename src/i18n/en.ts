@@ -23,6 +23,7 @@ import { texts as npcs } from './en/npcs';
 import { texts as encounters } from './en/encounters';
 import { texts as fightStart } from './en/fightStart';
 import { texts as chase } from './en/chase';
+import { texts as fightLines } from './en/fightLines';
 import { texts as codex } from './en/codex';
 import { texts as world } from './en/world';
 import { texts as quests } from './en/quests';
@@ -56,6 +57,7 @@ export const en = {
   ...encounters,
   ...fightStart,
   ...chase,
+  ...fightLines,
   ...codex,
   ...world,
   ...quests,

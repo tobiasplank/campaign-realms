@@ -23,6 +23,7 @@ import { texts as npcs } from './de/npcs';
 import { texts as encounters } from './de/encounters';
 import { texts as fightStart } from './de/fightStart';
 import { texts as chase } from './de/chase';
+import { texts as fightLines } from './de/fightLines';
 import { texts as codex } from './de/codex';
 import { texts as world } from './de/world';
 import { texts as quests } from './de/quests';
@@ -56,6 +57,7 @@ export const de: TranslationDictionary = {
   ...encounters,
   ...fightStart,
   ...chase,
+  ...fightLines,
   ...codex,
   ...world,
   ...quests,
