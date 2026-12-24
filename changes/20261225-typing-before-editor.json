@@ -1,0 +1,6 @@
+{
+  "parts": {
+    "codex": "patch"
+  },
+  "summary": "Keep what is typed into a text field while its editor is still loading"
+}
