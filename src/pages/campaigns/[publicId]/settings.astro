@@ -13,6 +13,7 @@ import { campaignPath, isPublicId } from '../../../lib/campaign/invites';
 import { toCampaign } from '../../../lib/campaign/campaign';
 import { campaignUnitSystem } from '../../../lib/campaign/units';
 import { parseEncounterSettings } from '../../../lib/encounters/settings';
+import { campaignPursuitRules } from '../../../lib/encounters/pursuitRules';
 import { parseJournalSettings } from '../../../lib/journal/entry';
 import { campaignRoleOf } from '../../../lib/campaign/roles';
 import type { CrownsData } from '../../../components/campaign/wizard/StepCrowns';
@@ -122,7 +123,7 @@ const crowns: CrownsData = {
       },
       rules: campaign.character_rules,
       units: campaignUnitSystem(row.module_settings) ?? 'language',
-      encounters: { reactionSeconds: encounterSettings.reactionSeconds, history: encounterSettings.history },
+      encounters: { reactionSeconds: encounterSettings.reactionSeconds, history: encounterSettings.history, pursuit: campaignPursuitRules(row.module_settings) },
       journal: parseJournalSettings(row.module_settings),
     }}
   />

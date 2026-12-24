@@ -9,7 +9,7 @@
 import { LEGENDARY_LIMIT, setUsed, spendLegendary, withCompanion, type NpcStatBlockPlay } from '../npcs/statBlock';
 import { LEGENDARY_ACTIONS, LEGENDARY_RESISTANCE } from './events';
 import { damageCompanion, healCompanion, setCompanionCondition, setCompanionTempHp } from '../play/companions';
-import { applyDamage, heal, setCondition, setExhaustion, setTempHp, type BookedFight, type CharacterPlayState, type PlayLimits } from '../play/state';
+import { addChased, applyDamage, heal, setCondition, setExhaustion, setTempHp, type BookedFight, type CharacterPlayState, type PlayLimits } from '../play/state';
 import { markerOf, withMarker } from './markers';
 import type { EncounterState, NpcEffect } from './state';
 
@@ -58,7 +58,7 @@ export function bookNpcBuild(state: CharacterPlayState, limits: PlayLimits, enco
       case 'condition':
         return setCondition(next, effect.condition, effect.on);
       case 'exhaustion':
-        return setExhaustion(next, (next.exhaustion ?? 0) + 1);
+        return effect.chased ? addChased(next) : setExhaustion(next, (next.exhaustion ?? 0) + 1);
       case 'spent':
         // Class levels have no stat block abilities
         return next;

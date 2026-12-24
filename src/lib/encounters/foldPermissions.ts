@@ -7,6 +7,7 @@
 import type { PublicEvent } from './events';
 import { find, ownedBy, type Fold } from './fold';
 import { damageOwed, owedSave, recordOf, rerollOpen, resolvable, withdrawable } from './foldAttacks';
+import { mayRun, mayStartPursuit } from './foldTrack';
 import { undoablePcEffect } from './stateTypes';
 import { lastPause, nextTurn } from './turns';
 
@@ -38,6 +39,10 @@ export function applies(fold: Fold, event: PublicEvent, authorId: string | null,
       return find(fold, event.pid)?.kind === 'pc';
     case 'withdraw':
       return withdrawable(fold, event.event, authorId);
+    case 'pursuit':
+      return mayStartPursuit(fold, event);
+    case 'run':
+      return mayRun(fold, event);
     default:
       return true;
   }
@@ -70,6 +75,9 @@ function playerMayApply(fold: Fold, event: PublicEvent, authorId: string | null)
       const record = recordOf(fold, event.attack, event.target);
       return !!record && own(record.pid);
     }
+    // The own character on its own turn
+    case 'run':
+      return event.runs.length === 1 && own(event.runs[0].pid) && state.turn === event.runs[0].pid;
     // A player rolls as nobody or as an own character
     case 'roll':
       return event.pid === undefined || own(event.pid);

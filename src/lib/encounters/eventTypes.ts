@@ -5,6 +5,7 @@
  * eventRules.ts, the parsers in eventParts.ts and eventParse.ts.
  */
 import type { ChaseValues, PursuitMove, PursuitQuarry } from './pursuit';
+import type { RoundRules } from './pursuitRules';
 import type { EncounterSide, LootLine, LootMode, Slide } from './prepared';
 import type { Faction, FactionRelation, RelationEntry } from './factions';
 import type { Difficulty } from './difficulty';
@@ -174,6 +175,8 @@ export type PublicEvent =
   | { t: 'chaseround'; round: number; lead: number; hidden?: true }
   /** DM roles leave the pursuit: back to the fight */
   | { t: 'chaseoff' }
+  | PursuitEvent
+  | RunEvent
   | FactionEvent
   /** `result`: how the fight ended, when the DM chose it (phase E4) */
   /** `xp`: Experience Points of the defeated opponents, computed by the ending DM's browser for the end screen (plan G7) */
@@ -227,6 +230,61 @@ export interface MoveEvent {
   /** The Constitution save against strain */
   con?: { dice: number[]; mod: number };
 }
+
+/** Who takes part in a pursuit, where it starts and what its body gives (plan 20261221/05, phase 2) */
+export interface RunnerEntry {
+  pid: string;
+  /** Feet along the track; larger is further ahead */
+  at: number;
+  /** Speed without Exhaustion. Everyone sees the distances run (D17), so it is no secret, unlike the rest of a stat block */
+  speed: number;
+  /** Free sprints */
+  breath: number;
+  /** Exhaustion level before the pursuit */
+  exhaustion?: number;
+}
+
+/**
+ * DM roles start a pursuit on the distance track, or change who hunts whom
+ * in the one with this `id`; all pursuits of a fight share the track.
+ * `runners` places everyone who isn't on it yet. `rules`: the campaign's
+ * numbers, taken along so that every reader derives the same.
+ */
+export interface PursuitEvent {
+  t: 'pursuit';
+  id: string;
+  quarry: string[];
+  pursuers: string[];
+  runners: RunnerEntry[];
+  rules: RoundRules;
+}
+
+/** The Dash taken as the action, as a Bonus Action, or both */
+export const SPRINT_COSTS = ['action', 'bonus', 'both'] as const;
+export type SprintCost = (typeof SPRINT_COSTS)[number];
+
+/** One combatant's run in its turn */
+export interface RunEntry {
+  pid: string;
+  /** Feet run without the push */
+  feet: number;
+  sprint?: SprintCost;
+  /** Athletics or Acrobatics to push the sprint */
+  push?: { mode: AttackMode; dice: number[]; mod: number };
+  /** The Constitution save, exactly when the sprint was beyond the free ones */
+  con?: { mode: AttackMode; dice: number[]; mod: number };
+}
+
+/** Runs of a round: a player's own character on its turn, or several creatures of a DM role */
+export interface RunEvent {
+  t: 'run';
+  round: number;
+  runs: RunEntry[];
+}
+
+export const PURSUITS_MAX = 4;
+export const RUNS_MAX = 20;
+export const POSITION_MAX = 100_000;
 
 export const ROLL_MODES = ['normal', 'advantage', 'disadvantage'] as const;
 export type AttackMode = (typeof ROLL_MODES)[number];

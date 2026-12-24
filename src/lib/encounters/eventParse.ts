@@ -5,6 +5,7 @@
  * parsed in eventParts.ts.
  */
 import { isLead, isStrainFrom, LEAD_MAX, PURSUIT_MOVES, PURSUIT_QUARRIES, type PursuitMove, type PursuitQuarry } from './pursuit';
+import { parseRoundRules } from './pursuitRules';
 import { ENCOUNTER_DESCRIPTION_MAX, parseSlides, XP_MAX } from './prepared';
 import { DIFFICULTIES, type Difficulty } from './difficulty';
 import type { ToggleCondition } from '../play/conditions';
@@ -25,9 +26,12 @@ import {
   HP_MAX,
   PC_HP_CHANGES,
   PLACE_MAX,
+  POSITION_MAX,
   REROLL_KEEPS_IN_EVENTS,
   ROLL_LABEL_MAX,
   ROLL_MODES,
+  RUNS_MAX,
+  SPRINT_COSTS,
   TITLE_MAX,
   type ActEvent,
   type AttackEvent,
@@ -45,8 +49,12 @@ import {
   type MoveEvent,
   type PcHpChange,
   type PublicEvent,
+  type PursuitEvent,
   type RerollEvent,
   type RollEvent,
+  type RunEntry,
+  type RunEvent,
+  type RunnerEntry,
   type SaveActionEvent,
   type StatsEntry,
 } from './eventTypes';
@@ -76,6 +84,50 @@ function parseMove(value: Record<string, unknown>): MoveEvent | null {
     ...(value.speed !== undefined ? { speed: value.speed as number } : {}),
     ...(con ? { con } : {}),
   };
+}
+
+function parseRunner(value: unknown): RunnerEntry | null {
+  if (!isObject(value) || !only(value, ['pid', 'at', 'speed', 'breath', 'exhaustion']) || !isPid(value.pid)) return null;
+  const { at, speed, breath, exhaustion } = value;
+  if (!isInt(at, -POSITION_MAX, POSITION_MAX) || !isInt(speed, 0, 300) || !isInt(breath, 1, 30)) return null;
+  if (exhaustion === undefined) return { pid: value.pid, at, speed, breath };
+  return isInt(exhaustion, 1, 6) ? { pid: value.pid, at, speed, breath, exhaustion } : null;
+}
+
+function parsePursuit(value: Unknown): PursuitEvent | null {
+  if (!only(value, ['t', 'id', 'quarry', 'pursuers', 'runners', 'rules']) || !isPid(value.id)) return null;
+  const quarry = parseTargets(value.quarry, COMBATANTS_MAX);
+  const pursuers = parseTargets(value.pursuers, COMBATANTS_MAX);
+  if (!quarry?.length || !pursuers?.length || quarry.some((pid) => pursuers.includes(pid))) return null;
+  if (!Array.isArray(value.runners) || value.runners.length > COMBATANTS_MAX) return null;
+  const runners = value.runners.flatMap((item) => parseRunner(item) ?? []);
+  const rules = parseRoundRules(value.rules);
+  if (!rules || runners.length !== value.runners.length || new Set(runners.map((item) => item.pid)).size !== runners.length) return null;
+  return { t: 'pursuit', id: value.id, quarry, pursuers, runners, rules };
+}
+
+/** A d20 roll with its modifier; undefined when absent, null when malformed */
+function parseCheck(value: unknown): RunEntry['push'] | null {
+  if (value === undefined) return undefined;
+  if (!isObject(value) || !only(value, ['mode', 'dice', 'mod']) || !isD20s(value.dice, value.mode) || !isInt(value.mod, -30, 30)) return null;
+  const mode = ROLL_MODES.find((item) => item === value.mode);
+  return mode ? { mode, dice: value.dice, mod: value.mod } : null;
+}
+
+function parseRunEntry(value: unknown): RunEntry | null {
+  if (!isObject(value) || !only(value, ['pid', 'feet', 'sprint', 'push', 'con']) || !isPid(value.pid) || !isInt(value.feet, 0, 900)) return null;
+  const sprint = SPRINT_COSTS.find((item) => item === value.sprint);
+  const push = parseCheck(value.push);
+  const con = parseCheck(value.con);
+  // Only a sprint can be pushed or ask for a save
+  if (push === null || con === null || (value.sprint !== undefined && !sprint) || ((push || con) && !sprint)) return null;
+  return { pid: value.pid, feet: value.feet, ...(sprint ? { sprint } : {}), ...(push ? { push } : {}), ...(con ? { con } : {}) };
+}
+
+function parseRun(value: Unknown): RunEvent | null {
+  if (!only(value, ['t', 'round', 'runs']) || !isInt(value.round, 1, 10_000) || !Array.isArray(value.runs) || value.runs.length === 0 || value.runs.length > RUNS_MAX) return null;
+  const runs = value.runs.flatMap((item) => parseRunEntry(item) ?? []);
+  return runs.length === value.runs.length && new Set(runs.map((item) => item.pid)).size === runs.length ? { t: 'run', round: value.round, runs } : null;
 }
 
 const isLevel = (value: unknown) => value === undefined || isInt(value, 1, 9);
@@ -333,6 +385,10 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
       return { t: 'chaseround', round: value.round, lead: value.lead, ...(value.hidden ? { hidden: true as const } : {}) };
     case 'chaseoff':
       return only(value, ['t']) ? { t: 'chaseoff' } : null;
+    case 'pursuit':
+      return parsePursuit(value);
+    case 'run':
+      return parseRun(value);
     case 'factions':
     case 'belong':
     case 'relate':

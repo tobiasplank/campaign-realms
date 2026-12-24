@@ -77,6 +77,8 @@ export interface CharacterPlayState {
   conditions?: ToggleCondition[];
   /** Exhaustion level 1..6; absent at 0 */
   exhaustion?: number;
+  /** Exhaustion levels among them that a pursuit cost (plan 20261221/05, phase 2, house rule): any rest takes them away */
+  chased?: number;
   /** The player's own notes during play: no DM approval, only the owner reads them; absent when empty */
   notes?: string;
   /** A note for the character's next turn in a fight ("plan ahead"); shown when the turn starts, absent when empty */
@@ -458,7 +460,7 @@ export function shortRest(state: CharacterPlayState, limits: PlayLimits): Charac
     const left = use.recharge === 'short' ? 0 : use.recharge === 'short-one' ? Math.max(0, spent - 1) : spent;
     if (left > 0) uses[use.key] = left;
   }
-  const rested = repairsAfter({ ...state, spentPact: 0, spentUses: uses }, 'short');
+  const rested = repairsAfter({ ...withoutChased(state), spentPact: 0, spentUses: uses }, 'short');
   // Temporary hit points don't stack: the trait's amount counts when it is higher
   const gain = limits.restTempHp?.short ?? 0;
   return gain > rested.tempHp && !isDead(state) ? setTempHp(rested, gain) : rested;
@@ -490,8 +492,9 @@ export function longRest(state: CharacterPlayState, limits: PlayLimits, regained
         return left > 0 ? [[use.key, left]] : [];
       }),
     ),
-    // A Long Rest removes one Exhaustion level
-    ...exhaustionField((state.exhaustion ?? 0) - 1),
+    // A Long Rest removes one Exhaustion level, and all that a pursuit cost
+    ...exhaustionField(lastingExhaustion(state) - 1),
+    chased: undefined,
     companions: companionsField(Object.fromEntries(Object.entries(state.companions ?? {}).map(([id, play]) => [id, restCompanion(play)]))),
   });
   return gain > 0 ? setTempHp(rested, gain) : rested;
@@ -521,7 +524,7 @@ export function longRestEndingDay(state: CharacterPlayState, limits: PlayLimits,
   const hungry = day.foodSave && foodSave !== undefined && foodSaveExhaustion(foodSave) > 0;
   const gained = day.exhaustion + (hungry ? 1 : 0);
   const next = { ...rested, sustenance: day.next };
-  return { state: gained > 0 ? setExhaustion(next, (state.exhaustion ?? 0) + gained) : next, day: { ...day, gained, hungry } };
+  return { state: gained > 0 ? setExhaustion(next, lastingExhaustion(state) + gained) : next, day: { ...day, gained, hungry } };
 }
 
 // ---------------------------------------------------------------------------
@@ -533,7 +536,7 @@ const exhaustionField = (level: number) => (level > 0 ? { exhaustion: Math.min(l
 /** Drops optional fields that are undefined, so the stored JSON stays minimal */
 function compact(state: CharacterPlayState): CharacterPlayState {
   const result = { ...state };
-  for (const key of ['conditions', 'exhaustion', 'notes', 'turnNote', 'xp', 'companions', 'summons', 'restChoices', 'favoriteSpells', 'attuned', 'doses'] as const) if (result[key] === undefined) delete result[key];
+  for (const key of ['conditions', 'exhaustion', 'chased', 'notes', 'turnNote', 'xp', 'companions', 'summons', 'restChoices', 'favoriteSpells', 'attuned', 'doses'] as const) if (result[key] === undefined) delete result[key];
   return result;
 }
 
@@ -650,8 +653,21 @@ export function setCondition(state: CharacterPlayState, condition: ToggleConditi
 }
 
 export function setExhaustion(state: CharacterPlayState, level: number): CharacterPlayState {
-  return compact({ ...state, ...exhaustionField(clamp(Math.round(level), 0, EXHAUSTION_MAX)) });
+  const next = clamp(Math.round(level), 0, EXHAUSTION_MAX);
+  return compact({ ...state, ...exhaustionField(next), chased: Math.min(state.chased ?? 0, next) || undefined });
 }
+
+/** One Exhaustion level from a pursuit, counted apart because any rest takes it away */
+export function addChased(state: CharacterPlayState): CharacterPlayState {
+  const next = setExhaustion(state, (state.exhaustion ?? 0) + 1);
+  return { ...next, chased: Math.min((state.chased ?? 0) + 1, next.exhaustion ?? 0) };
+}
+
+/** Exhaustion that a Short Rest leaves */
+const lastingExhaustion = (state: CharacterPlayState): number => (state.exhaustion ?? 0) - (state.chased ?? 0);
+
+/** The dead don't rest */
+const withoutChased = (state: CharacterPlayState): CharacterPlayState => (state.chased && !isDead(state) ? compact({ ...state, ...exhaustionField(lastingExhaustion(state)), chased: undefined }) : state);
 
 export function setPlayNotes(state: CharacterPlayState, notes: string): CharacterPlayState {
   const value = notes.slice(0, PLAY_NOTES_MAX);
@@ -675,7 +691,7 @@ const COUNT_KEY = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*|(?:item|grant):[a-z0-9:@._-]{1,2
  * `tempMax` came later; states stored before it are still read. `trackers`
  * (the player's own counters) were removed; stored ones are dropped.
  */
-const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'notes', 'turnNote', 'companions', 'summons', 'restChoices', 'favoriteSpells', 'attuned', 'encounter', 'fights', 'wear', 'repairs', 'equipped', 'packs', 'sustenance', 'liquids', 'stowedFuel', 'doses'];
+const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'chased', 'notes', 'turnNote', 'companions', 'summons', 'restChoices', 'favoriteSpells', 'attuned', 'encounter', 'fights', 'wear', 'repairs', 'equipped', 'packs', 'sustenance', 'liquids', 'stowedFuel', 'doses'];
 /** Highest Experience Point total a play state keeps */
 export const PLAY_XP_MAX = 1_000_000;
 const STATE_KEYS = ['version', 'damage', 'tempHp', 'deathSaves', 'spentSlots', 'spentPact', 'spentHitDice', 'spentUses', 'inspiration'];
@@ -713,7 +729,7 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
   if (!hitDice || !uses) return null;
   const xp = value.xp;
   if (xp !== undefined && !isCount(xp, PLAY_XP_MAX)) return null;
-  const { conditions, exhaustion, notes } = value;
+  const { conditions, exhaustion, chased, notes } = value;
   if (
     conditions !== undefined &&
     (!Array.isArray(conditions) ||
@@ -724,6 +740,7 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     return null;
   }
   if (exhaustion !== undefined && (!isCount(exhaustion, EXHAUSTION_MAX) || exhaustion === 0)) return null;
+  if (chased !== undefined && (!isCount(chased, EXHAUSTION_MAX) || chased === 0 || !isCount(exhaustion, EXHAUSTION_MAX) || chased > exhaustion)) return null;
   if (notes !== undefined && (typeof notes !== 'string' || notes.length > PLAY_NOTES_MAX)) return null;
   const turnNote = value.turnNote;
   if (turnNote !== undefined && (typeof turnNote !== 'string' || turnNote.trim() === '' || turnNote.length > TURN_NOTE_MAX)) return null;
@@ -808,6 +825,7 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     ...(xp !== undefined ? { xp: xp as number } : {}),
     ...(conditions !== undefined ? { conditions: TOGGLE_CONDITIONS.filter((condition) => (conditions as unknown[]).includes(condition)) } : {}),
     ...(exhaustion !== undefined ? { exhaustion: exhaustion as number } : {}),
+    ...(chased !== undefined ? { chased } : {}),
     ...(notes !== undefined ? { notes: notes as string } : {}),
     ...(typeof turnNote === 'string' ? { turnNote } : {}),
     ...(companions ? { companions } : {}),
