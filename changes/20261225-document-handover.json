@@ -12,5 +12,6 @@
   },
   "summary": "Let members pass a document on, put it into a party's chest, take it out and burn it without a Dungeon Master",
   "minClient": true,
-  "reason": "Live channels and the key automat only follow one table more, the menu of a paper can also stand beside an envelope, the party storage only makes room for the papers"
+  "reason": "Live channels and the key automat only follow one table more, the menu of a paper can also stand beside an envelope, the party storage only makes room for the papers",
+  "note": "20261225-document-handover"
 }
