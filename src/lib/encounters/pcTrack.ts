@@ -7,7 +7,7 @@
  * never happened, death included: the owner's browser books the result as
  * values, never as a heal that a dead character would refuse.
  */
-import { applyDamage, applyDeathSave, correctDeath, currentHp, heal, isDead, isDying, setCondition, setDeathSaves, setExhaustion, setHitPointsByDm, setTempHp, type CharacterPlayState, type PlayLimits } from '../play/state';
+import { addChased, applyDamage, applyDeathSave, correctDeath, currentHp, heal, isDead, isDying, setCondition, setDeathSaves, setExhaustion, setHitPointsByDm, setTempHp, type CharacterPlayState, type PlayLimits } from '../play/state';
 import type { OwnChange, TrackFields } from '../play/encounterTrack';
 import type { PcEffect } from './state';
 
@@ -19,12 +19,13 @@ export function trackFields(state: CharacterPlayState): TrackFields {
     deathSaves: { ...state.deathSaves },
     conditions: [...(state.conditions ?? [])],
     exhaustion: state.exhaustion ?? 0,
+    ...(state.chased ? { chased: state.chased } : {}),
   };
 }
 
 /** The play state with the track's values */
 export function withTrackFields(state: CharacterPlayState, fields: TrackFields): CharacterPlayState {
-  const { conditions: _conditions, exhaustion: _exhaustion, ...rest } = state;
+  const { conditions: _conditions, exhaustion: _exhaustion, chased: _chased, ...rest } = state;
   return {
     ...rest,
     damage: fields.damage,
@@ -33,6 +34,7 @@ export function withTrackFields(state: CharacterPlayState, fields: TrackFields):
     deathSaves: { ...fields.deathSaves },
     ...(fields.conditions.length > 0 ? { conditions: [...fields.conditions] } : {}),
     ...(fields.exhaustion > 0 ? { exhaustion: fields.exhaustion } : {}),
+    ...(fields.chased ? { chased: fields.chased } : {}),
   };
 }
 
@@ -43,6 +45,7 @@ export const sameTrackFields = (a: TrackFields, b: TrackFields): boolean =>
   a.deathSaves.successes === b.deathSaves.successes &&
   a.deathSaves.failures === b.deathSaves.failures &&
   a.exhaustion === b.exhaustion &&
+  (a.chased ?? 0) === (b.chased ?? 0) &&
   [...a.conditions].sort().join() === [...b.conditions].sort().join();
 
 /** What the owner changed between two bookings; null when nothing */
@@ -58,6 +61,8 @@ export function ownChange(after: number, before: TrackFields, now: TrackFields):
   if (on.length > 0) change.on = on;
   if (off.length > 0) change.off = off;
   if (now.exhaustion !== before.exhaustion) change.exhaustion = now.exhaustion - before.exhaustion;
+  const chased = (now.chased ?? 0) - (before.chased ?? 0);
+  if (chased !== 0) change.chased = chased;
   return Object.keys(change).length > 1 ? change : null;
 }
 
@@ -78,7 +83,7 @@ function applyEffect(state: CharacterPlayState, limits: PlayLimits, effect: PcEf
     case 'deathsave':
       return applyDeathSave(state, limits, effect.die);
     case 'exhaustion':
-      return setExhaustion(state, (state.exhaustion ?? 0) + 1);
+      return effect.chased ? addChased(state) : setExhaustion(state, (state.exhaustion ?? 0) + 1);
   }
 }
 
@@ -91,7 +96,14 @@ function applyOwn(state: CharacterPlayState, limits: PlayLimits, change: OwnChan
   let next = state;
   for (const condition of change.on ?? []) next = setCondition(next, condition, true);
   for (const condition of change.off ?? []) next = setCondition(next, condition, false);
-  if (change.exhaustion) next = setExhaustion(next, (next.exhaustion ?? 0) + change.exhaustion);
+  if (change.exhaustion || change.chased) {
+    const chased = (next.chased ?? 0) + (change.chased ?? 0);
+    next = setExhaustion(next, (next.exhaustion ?? 0) + (change.exhaustion ?? 0));
+    // A rest took the pursuit's levels away, not the others
+    const { chased: _chased, ...rest } = next;
+    const kept = Math.min(Math.max(0, chased), next.exhaustion ?? 0);
+    next = kept > 0 ? { ...rest, chased: kept } : rest;
+  }
   if (change.saves && isDying(next, limits) && !isDead(next)) next = setDeathSaves(next, next.deathSaves.successes + change.saves.successes, next.deathSaves.failures + change.saves.failures);
   if (change.temp) next = { ...next, tempHp: change.temp.tempHp, tempMax: change.temp.tempMax };
   if (change.damage && !isDead(next)) {

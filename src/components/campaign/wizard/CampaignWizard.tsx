@@ -152,7 +152,7 @@ export default function CampaignWizard({
       moduleSteps.push({
         key: 'module-encounters',
         label: t.steps.moduleEncounters,
-        render: ({ data, update }) => <StepEncounterOptions data={data} update={update} t={t} />,
+        render: ({ data, update }) => <StepEncounterOptions data={data} update={update} lang={lang} t={t} />,
       });
     }
     if (journalOn) {

@@ -11,6 +11,8 @@ interface NumberStepperProps {
   value: number;
   min: number;
   max: number;
+  /** How far a press goes (default 1) */
+  step?: number;
   onChange: (value: number) => void;
   /** Accessible name of the group */
   label: string;
@@ -47,10 +49,10 @@ function TypedValue({ value, min, max, onChange, label }: Pick<NumberStepperProp
   );
 }
 
-export default function NumberStepper({ value, min, max, onChange, label, decreaseLabel, increaseLabel, format, typeable = false, className }: NumberStepperProps) {
+export default function NumberStepper({ value, min, max, step = 1, onChange, label, decreaseLabel, increaseLabel, format, typeable = false, className }: NumberStepperProps) {
   return (
     <div role="group" aria-label={label} className={className ? `inline-flex items-center gap-2 ${className}` : 'inline-flex items-center gap-2'}>
-      <Button size="sm" variant="secondary" icon="minus" aria-label={decreaseLabel} disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))} />
+      <Button size="sm" variant="secondary" icon="minus" aria-label={decreaseLabel} disabled={value <= min} onClick={() => onChange(Math.max(min, value - step))} />
       {typeable ? (
         <TypedValue value={value} min={min} max={max} onChange={onChange} label={label} />
       ) : (
@@ -58,7 +60,7 @@ export default function NumberStepper({ value, min, max, onChange, label, decrea
           {format ? format(value) : value}
         </output>
       )}
-      <Button size="sm" variant="secondary" icon="plus" aria-label={increaseLabel} disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))} />
+      <Button size="sm" variant="secondary" icon="plus" aria-label={increaseLabel} disabled={value >= max} onClick={() => onChange(Math.min(max, value + step))} />
     </div>
   );
 }

@@ -9,9 +9,11 @@
  * migration encounter_reports) are campaign settings (settings wizard,
  * modules step). Whether DM roles roll hidden (S3; off by default, players
  * are told in the fight while it is on) is switched by DM roles in the fight.
+ * The numbers of pursuits stand in pursuitRules.ts.
  */
 import type { Json } from '../../types/database.types';
 import { DEFAULT_LOOT_MODE, LOOT_MODES, type LootMode } from './prepared';
+import { changedRules, DEFAULT_PURSUIT_RULES, parsePursuitRules, type PursuitRules } from './pursuitRules';
 import { isObject, objectWith } from '../validate';
 import { fetchWire } from '../api/client';
 import { bool, looseObject } from '../api/wire';
@@ -53,17 +55,20 @@ export function parseEncounterSettings(value: Json | null | undefined): Encounte
 export interface EncounterOptions {
   reactionSeconds: ReactionSeconds;
   history: HistoryKeep;
+  /** Numbers of pursuits (plan 20261221/05, phase 2); older pages don't send them, the stored ones then stay */
+  pursuit?: PursuitRules;
 }
 
-export const DEFAULT_ENCOUNTER_OPTIONS: EncounterOptions = { reactionSeconds: DEFAULT_REACTION_SECONDS, history: DEFAULT_HISTORY_KEEP };
+export const DEFAULT_ENCOUNTER_OPTIONS: EncounterOptions = { reactionSeconds: DEFAULT_REACTION_SECONDS, history: DEFAULT_HISTORY_KEEP, pursuit: { ...DEFAULT_PURSUIT_RULES } };
 
 /** Reads the options from a request or a draft; null on unknown keys or values */
 export function parseEncounterOptionsInput(value: unknown): EncounterOptions | null {
-  const fields = objectWith(value, ['reactionSeconds', 'history']);
+  const fields = objectWith(value, ['reactionSeconds', 'history', 'pursuit']);
   if (!fields) return null;
   const reactionSeconds = toReactionSeconds(fields.reactionSeconds);
   const history = toHistoryKeep(fields.history);
-  return reactionSeconds === null || history === null ? null : { reactionSeconds, history };
+  const pursuit = fields.pursuit === undefined ? undefined : parsePursuitRules(fields.pursuit);
+  return reactionSeconds === null || history === null || pursuit === null ? null : { reactionSeconds, history, ...(pursuit ? { pursuit } : {}) };
 }
 
 type ModuleSettings = { [key: string]: Json | undefined };
@@ -76,7 +81,7 @@ function withEncounters(moduleSettings: Json | null | undefined, change: { [key:
 
 /** module_settings with the wizard's options; the other encounter values stay */
 export const withEncounterOptions = (moduleSettings: Json | null | undefined, options: EncounterOptions): ModuleSettings =>
-  withEncounters(moduleSettings, { reactionSeconds: options.reactionSeconds, history: options.history });
+  withEncounters(moduleSettings, { reactionSeconds: options.reactionSeconds, history: options.history, ...(options.pursuit ? { pursuit: changedRules(options.pursuit) } : {}) });
 
 /** module_settings with hidden DM rolls switched; the other encounter values stay */
 export const withHiddenRolls = (moduleSettings: Json | null | undefined, on: boolean): ModuleSettings => withEncounters(moduleSettings, { hiddenRolls: on });

@@ -29,7 +29,7 @@ import type { Authority, Combatant, EncounterState } from './stateTypes';
 export * from './stateTypes';
 export * from './turns';
 export { isUnknown, opposes, ownFaction, relationBetween } from './factionState';
-export { pursuitSide } from './pursuitState';
+export { pursuitSide, pursuitStanding } from './pursuitState';
 export { closePursuitRound, pursuitExhaustion, pursuitSpeedBonus } from './pursuitRound';
 
 /** Folds the events (sorted by seq) into the state */

@@ -4,6 +4,7 @@
  * and neither drops the other values.
  */
 import { describe, expect, it } from 'vitest';
+import { campaignPursuitRules, DEFAULT_PURSUIT_RULES } from '../pursuitRules';
 import { parseEncounterOptionsInput, parseEncounterSettings, withEncounterOptions, withHiddenRolls } from '../settings';
 
 describe('parseEncounterOptionsInput', () => {
@@ -36,6 +37,18 @@ describe('module settings writers', () => {
     const next = withHiddenRolls(stored, false);
     expect(parseEncounterSettings(next)).toEqual({ lootMode: 'semi', reactionSeconds: 15, history: 'all', hiddenRolls: false });
     expect(next.units).toBe('metric');
+  });
+
+  it('stores the changed numbers of pursuits, keeps them for pages that send none and drops them on a reset', () => {
+    const own = { ...DEFAULT_PURSUIT_RULES, pushDc: 12, sprintGrab: false };
+    const options = parseEncounterOptionsInput({ reactionSeconds: 15, history: 'all', pursuit: own });
+    expect(options?.pursuit).toEqual(own);
+    expect(parseEncounterOptionsInput({ reactionSeconds: 15, history: 'all', pursuit: { ...own, pushDc: 99 } })).toBeNull();
+    const next = withEncounterOptions(stored, options!);
+    expect(next.encounters).toEqual({ ...stored.encounters, pursuit: { pushDc: 12, sprintGrab: false } });
+    const older = withEncounterOptions(next, { reactionSeconds: 30, history: 10 });
+    expect(campaignPursuitRules(older)).toEqual(own);
+    expect(campaignPursuitRules(withEncounterOptions(older, { reactionSeconds: 30, history: 10, pursuit: DEFAULT_PURSUIT_RULES }))).toEqual(DEFAULT_PURSUIT_RULES);
   });
 
   it('starts from nothing', () => {

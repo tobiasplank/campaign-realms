@@ -7,11 +7,12 @@ import type { Faction, FactionRelation, RelationEntry } from './factions';
 import type { Difficulty } from './difficulty';
 import type { Camp, EncounterSide, Slide } from './prepared';
 import type { ChaseValues, PursuitMove, PursuitQuarry } from './pursuit';
+import type { RoundRules } from './pursuitRules';
 import type { ToggleCondition } from '../play/conditions';
 import type { ActionPaid } from '../play/paid';
 import type { ActAction } from '../play/standardActions';
 import type { Ability, CreatureType } from '../srd/schema';
-import type { ActionCost, AttackMode, AttackOption, AttackOutcome, CombatantImage, CombatantKind, EncounterResult, HealthState, HitPoints, PcHitPoints, ResourceEntry, Revealed, RewardPlan, RolledDice } from './events';
+import type { ActionCost, AttackMode, AttackOption, AttackOutcome, CombatantImage, CombatantKind, EncounterResult, HealthState, HitPoints, PcHitPoints, ResourceEntry, Revealed, RewardPlan, RolledDice, SprintCost } from './events';
 
 /** A faction of the fight; `hidden` ones only DM roles know */
 export interface FightFaction extends Faction {
@@ -136,6 +137,53 @@ export interface PursuitState {
   history: number[];
 }
 
+/** Someone on the distance track of a pursuit (plan 20261221/05, phase 2) */
+export interface TrackRunner {
+  pid: string;
+  /** Feet along the track; larger is further ahead */
+  position: number;
+  /** Speed without Exhaustion */
+  speed: number;
+  /** Free sprints, and all sprints so far */
+  breath: number;
+  sprints: number;
+  /** Exhaustion before the pursuit, and what the pursuit added */
+  before: number;
+  gained: number;
+  /** The round of the fight it last ran in; 0 before the first run */
+  ran: number;
+  /** Out of the pursuit since this round of the fight, out of breath */
+  out: number | null;
+}
+
+/** A run that counted, for the log */
+export interface RunRecord {
+  seq: number;
+  pid: string;
+  round: number;
+  /** Gained on the track */
+  feet: number;
+  sprint: SprintCost | null;
+  push: { total: number; dc: number; success: boolean } | null;
+  strain: { total: number; dc: number; failed: boolean } | null;
+}
+
+export interface TrackPursuit {
+  id: string;
+  quarry: string[];
+  pursuers: string[];
+}
+
+/** The pursuits of a fight on their shared track */
+export interface TrackState {
+  rules: RoundRules;
+  /** The first round of the fight that is a round of the pursuit */
+  since: number;
+  runners: TrackRunner[];
+  pursuits: TrackPursuit[];
+  runs: RunRecord[];
+}
+
 /** An attack and how it was resolved (phase P6c) */
 export interface AttackRecord {
   seq: number;
@@ -242,8 +290,8 @@ export interface ActRecord {
 type HpEffect =
   | { seq: number; pid: string; change: 'damage' | 'heal' | 'temp'; amount: number; critical: boolean }
   | { seq: number; pid: string; change: 'condition'; condition: ToggleCondition; on: boolean }
-  /** One more Exhaustion level (failed strain save in a pursuit) */
-  | { seq: number; pid: string; change: 'exhaustion' };
+  /** One more Exhaustion level (failed strain save in a pursuit); `chased`: from the distance track, gone after any rest */
+  | { seq: number; pid: string; change: 'exhaustion'; chased?: true };
 
 /**
  * A change to a player character the owner's browser books (phase P6b,
@@ -350,6 +398,8 @@ export interface EncounterState {
   npcEffects: NpcEffect[];
   /** A pursuit, while it runs and after its outcome until DM roles leave it (phase E6) */
   pursuit: PursuitState | null;
+  /** The distance track, while pursuits run on it (plan 20261221/05, phase 2) */
+  track: TrackState | null;
   /** The pauses the fight came back from, in order (plan 20261221_plan_next_stage/02, phase 4) */
   pauses: PauseRecord[];
   /** Empty when the fight goes by its sides alone */
@@ -385,4 +435,4 @@ export interface Authority extends Roles {
   pauses?: readonly EncounterPause[];
 }
 
-export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], selfEffects: [], turns: [], rolls: [], actionMarks: [], pcEffects: [], conditionMarks: [], npcEffects: [], pursuit: null, pauses: [], factions: [], relations: [], factionMarks: [] });
+export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], selfEffects: [], turns: [], rolls: [], actionMarks: [], pcEffects: [], conditionMarks: [], npcEffects: [], pursuit: null, track: null, pauses: [], factions: [], relations: [], factionMarks: [] });

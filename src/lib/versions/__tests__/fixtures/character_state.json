@@ -176,5 +176,75 @@
       "encounter": {"id": "00000000-0000-7000-8000-000000000071", "seq": 9}
     }
   },
-  {"name": "a paused fight beside the one booked last", "value": {"version": 1, "damage": 4, "tempHp": 0, "tempMax": 0, "deathSaves": {"successes": 0, "failures": 0}, "spentSlots": [0, 0, 0, 0, 0, 0, 0, 0, 0], "spentPact": 0, "spentHitDice": {}, "spentUses": {}, "inspiration": false, "encounter": {"id": "00000000-0000-7000-8000-000000000071", "seq": 9}, "fights": [{"id": "00000000-0000-7000-8000-000000000072", "seq": 31}]}}
+  {"name": "a paused fight beside the one booked last", "value": {"version": 1, "damage": 4, "tempHp": 0, "tempMax": 0, "deathSaves": {"successes": 0, "failures": 0}, "spentSlots": [0, 0, 0, 0, 0, 0, 0, 0, 0], "spentPact": 0, "spentHitDice": {}, "spentUses": {}, "inspiration": false, "encounter": {"id": "00000000-0000-7000-8000-000000000071", "seq": 9}, "fights": [{"id": "00000000-0000-7000-8000-000000000072", "seq": 31}]}},
+  {
+    "name": "Exhaustion from a pursuit, during the fight",
+    "value": {
+      "version": 1,
+      "damage": 4,
+      "tempHp": 0,
+      "tempMax": 0,
+      "deathSaves": {
+        "successes": 0,
+        "failures": 0
+      },
+      "spentSlots": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "spentPact": 0,
+      "spentHitDice": {
+        "10": 1
+      },
+      "spentUses": {
+        "second-wind": 1
+      },
+      "inspiration": false,
+      "exhaustion": 3,
+      "chased": 2,
+      "encounter": {
+        "id": "00000000-0000-7000-8000-000000000071",
+        "seq": 14,
+        "track": {
+          "from": 0,
+          "start": {
+            "damage": 0,
+            "tempHp": 0,
+            "tempMax": 0,
+            "deathSaves": {
+              "successes": 0,
+              "failures": 0
+            },
+            "conditions": [],
+            "exhaustion": 1
+          },
+          "own": [
+            {
+              "after": 9,
+              "chased": -1
+            }
+          ],
+          "last": {
+            "damage": 0,
+            "tempHp": 0,
+            "tempMax": 0,
+            "deathSaves": {
+              "successes": 0,
+              "failures": 0
+            },
+            "conditions": [],
+            "exhaustion": 3,
+            "chased": 2
+          }
+        }
+      }
+    }
+  }
 ]

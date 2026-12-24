@@ -1,0 +1,10 @@
+{
+  "parts": {
+    "encounters": "none",
+    "character-sheet": "none",
+    "dashboard": "none",
+    "design-system": "none"
+  },
+  "summary": "Read pursuits on a distance track, with sprints, pushes and Exhaustion that any rest takes away",
+  "reason": "Nothing starts such a pursuit yet; released pages learn to read it first"
+}

@@ -18,6 +18,8 @@ export interface TrackFields {
   deathSaves: { successes: number; failures: number };
   conditions: ToggleCondition[];
   exhaustion: number;
+  /** Levels among them from a pursuit; absent when none */
+  chased?: number;
 }
 
 /**
@@ -34,6 +36,7 @@ export interface OwnChange {
   on?: ToggleCondition[];
   off?: ToggleCondition[];
   exhaustion?: number;
+  chased?: number;
 }
 
 export interface EncounterTrack {
@@ -66,15 +69,16 @@ function parseSaves(value: unknown, min: number): { successes: number; failures:
 }
 
 export function parseTrackFields(value: unknown): TrackFields | null {
-  if (!isObject(value) || !hasExactKeys(value, ['damage', 'tempHp', 'tempMax', 'deathSaves', 'conditions', 'exhaustion'])) return null;
+  const keys = ['damage', 'tempHp', 'tempMax', 'deathSaves', 'conditions', 'exhaustion'];
+  if (!isObject(value) || !hasExactKeys(value, value.chased === undefined ? keys : [...keys, 'chased'])) return null;
   if (!isInt(value.damage, 0, HP_MAX) || !isInt(value.tempHp, 0, HP_MAX) || !isInt(value.tempMax, 0, HP_MAX) || !isInt(value.exhaustion, 0, EXHAUSTION_MAX)) return null;
   const deathSaves = parseSaves(value.deathSaves, 0);
   const conditions = parseConditions(value.conditions);
-  if (!deathSaves || !conditions) return null;
-  return { damage: value.damage, tempHp: value.tempHp, tempMax: value.tempMax, deathSaves, conditions, exhaustion: value.exhaustion };
+  if (!deathSaves || !conditions || (value.chased !== undefined && !isInt(value.chased, 1, value.exhaustion))) return null;
+  return { damage: value.damage, tempHp: value.tempHp, tempMax: value.tempMax, deathSaves, conditions, exhaustion: value.exhaustion, ...(value.chased !== undefined ? { chased: value.chased } : {}) };
 }
 
-const OWN_KEYS = ['after', 'damage', 'temp', 'saves', 'on', 'off', 'exhaustion'];
+const OWN_KEYS = ['after', 'damage', 'temp', 'saves', 'on', 'off', 'exhaustion', 'chased'];
 
 export function parseOwnChange(value: unknown): OwnChange | null {
   if (!isObject(value) || !hasOnly(value, OWN_KEYS) || !isCount(value.after, SEQ_MAX)) return null;
@@ -102,6 +106,10 @@ export function parseOwnChange(value: unknown): OwnChange | null {
   if (value.exhaustion !== undefined) {
     if (!isInt(value.exhaustion, -EXHAUSTION_MAX, EXHAUSTION_MAX) || value.exhaustion === 0) return null;
     change.exhaustion = value.exhaustion;
+  }
+  if (value.chased !== undefined) {
+    if (!isInt(value.chased, -EXHAUSTION_MAX, EXHAUSTION_MAX) || value.chased === 0) return null;
+    change.chased = value.chased;
   }
   return Object.keys(change).length > 1 ? change : null;
 }
