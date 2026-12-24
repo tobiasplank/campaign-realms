@@ -9,7 +9,7 @@
   "points": [
     {
       "en": "On the “Inventory” tab of the character sheet, the button “Text item” writes down an item that is only text, such as a rusty key.",
-      "de": "Der Knopf „Textgegenstand“ im Tab „Inventar“ des Charakterbogens schreibt etwas auf, das nur aus Text besteht, etwa einen rostigen Schlüssel."
+      "de": "Mit „Textgegenstand“ im Tab „Inventar“ des Charakterbogens schreibst du etwas auf, das nur aus Text besteht, etwa einen Schlüssel."
     },
     {
       "en": "You can add a quantity, a description and a picture, and the item is in your inventory at once.",
