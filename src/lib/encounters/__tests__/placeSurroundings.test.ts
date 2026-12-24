@@ -7,7 +7,7 @@ import { DEFAULT_PURSUIT } from '../pursuit';
 
 const node = (id: string, type: WorldType, parentId: string | null = null): WorldNode => ({ id, visibility: 'gm', updatedAt: '', payload: { v: 1, title: id, type, parentId, summary: '', wikiId: null } });
 const graph = buildWorldGraph(
-  [node('coast', 'region'), node('phandalin', 'village', 'coast'), node('city', 'city', 'coast'), node('inn', 'building', 'city'), node('hideout', 'cave', 'coast'), node('den', 'building', 'hideout'), node('sewer', 'cave', 'city'), node('lane', 'street', 'coast')],
+  [node('coast', 'region'), node('phandalin', 'village', 'coast'), node('city', 'city', 'coast'), node('inn', 'building', 'city'), node('hideout', 'cave', 'coast'), node('den', 'building', 'hideout'), node('sewer', 'cave', 'city'), node('lane', 'street', 'coast'), node('camp', 'outpost', 'coast')],
   'en',
 );
 
@@ -16,12 +16,13 @@ describe('surroundings of a place', () => {
     ['hideout', 'caves'],
     ['city', 'town'],
     ['lane', 'town'],
-    // The closest place around it that says it
-    ['inn', 'town'],
-    ['den', 'caves'],
+    ['phandalin', 'village'],
+    ['camp', 'outpost'],
+    // The closest one says it, whatever lies around
+    ['inn', 'indoors'],
+    ['den', 'indoors'],
     ['sewer', 'caves'],
     // Nothing says it
-    ['phandalin', null],
     ['coast', null],
     ['gone', null],
     [null, null],
@@ -32,7 +33,7 @@ describe('surroundings of a place', () => {
   it('follow the encounter to another place, but never replace a choice by hand', () => {
     const caves = movedPursuit(DEFAULT_PURSUIT, graph, null, 'hideout');
     expect(caves).toEqual({ ...DEFAULT_PURSUIT, surroundings: 'caves' });
-    expect(movedPursuit(caves, graph, 'hideout', 'phandalin')).toEqual(DEFAULT_PURSUIT);
+    expect(movedPursuit(caves, graph, 'hideout', 'coast')).toEqual(DEFAULT_PURSUIT);
     const swamp = { ...DEFAULT_PURSUIT, surroundings: 'swamp' } as const;
     expect(movedPursuit(swamp, graph, null, 'hideout')).toBe(swamp);
     const { surroundings: _none, ...none } = DEFAULT_PURSUIT;

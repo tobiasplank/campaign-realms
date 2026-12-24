@@ -9,8 +9,8 @@ import type { WorldType } from '../world/node';
 import { DEFAULT_PURSUIT, type PursuitSettings } from './pursuit';
 import type { Surroundings } from './pursuitEvents';
 
-/** Types that say what a place looks like; villages, outposts and buildings have no picture of their own yet, large areas may look like anything */
-const OF_TYPE: Partial<Record<WorldType, Surroundings>> = { city: 'town', street: 'town', cave: 'caves' };
+/** Types that say what a place looks like; large areas may look like anything */
+const OF_TYPE: Partial<Record<WorldType, Surroundings>> = { city: 'town', street: 'town', village: 'village', outpost: 'outpost', building: 'indoors', cave: 'caves' };
 
 /** The surroundings of the place itself or of the closest one around it that has some; null when none says it */
 export function placeSurroundings(graph: WorldGraph | null, id: string | null): Surroundings | null {

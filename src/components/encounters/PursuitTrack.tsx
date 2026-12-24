@@ -24,9 +24,12 @@ import '../../styles/chase.css';
 
 const ART: Record<Surroundings, ArtId> = {
   town: 'banner-city',
+  village: 'banner-village',
+  outpost: 'banner-outpost',
+  indoors: 'banner-indoors',
   forest: 'banner-forest',
-  road: 'banner-forest',
-  swamp: 'banner-forest',
+  road: 'banner-road',
+  swamp: 'banner-swamp',
   desert: 'banner-desert',
   snow: 'banner-ice',
   mountains: 'banner-mountains',

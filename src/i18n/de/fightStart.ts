@@ -26,6 +26,9 @@ export const texts: typeof english = {
       surroundings: "Umgebung",
       places: {
         town: "Stadt",
+        village: "Dorf",
+        outpost: "Außenposten",
+        indoors: "In einem Gebäude",
         forest: "Wald",
         road: "Landstraße",
         desert: "Wüste",

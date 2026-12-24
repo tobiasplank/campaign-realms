@@ -11,7 +11,7 @@ import type { PursuitQuarry } from './pursuit';
 import type { RoundRules } from './pursuitRules';
 
 /** Where a pursuit runs: every kind of place has its table of complications (plan 20261221/05, section 5) */
-export const SURROUNDINGS = ['town', 'forest', 'road', 'desert', 'snow', 'mountains', 'swamp', 'caves', 'coast'] as const;
+export const SURROUNDINGS = ['town', 'village', 'outpost', 'indoors', 'forest', 'road', 'desert', 'snow', 'mountains', 'swamp', 'caves', 'coast'] as const;
 export type Surroundings = (typeof SURROUNDINGS)[number];
 
 /** What a prepared encounter says about its pursuit; `distance` in feet */

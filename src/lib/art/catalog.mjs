@@ -16,7 +16,7 @@ export const CLASSES = ['barbarian', 'bard', 'cleric', 'druid', 'fighter', 'monk
 export const SPECIES = ['dragonborn', 'dwarf', 'elf', 'gnome', 'goliath', 'halfling', 'human', 'orc', 'tiefling', 'half-elf', 'half-orc'];
 export const MONSTER_TYPES = ['aberration', 'beast', 'celestial', 'construct', 'dragon', 'elemental', 'fey', 'fiend', 'giant', 'humanoid', 'monstrosity', 'ooze', 'plant', 'undead'];
 export const EMPTY = ['campaigns', 'characters', 'encounters', 'quests', 'wiki', 'journal', 'invite', 'world', 'shops', 'planning', 'companions'];
-export const BANNERS = ['forest', 'coast', 'mountains', 'city', 'underdark', 'desert', 'ice'];
+export const BANNERS = ['forest', 'coast', 'mountains', 'city', 'underdark', 'desert', 'ice', 'village', 'outpost', 'indoors', 'swamp', 'road'];
 
 /** Id and kind of every slot, in the order of the brief */
 export const ART_CATALOG = [
@@ -65,6 +65,14 @@ export const ART_ORIGINS = [
     ids: ['banner-forest', 'banner-coast', 'banner-mountains', 'banner-city', 'banner-underdark', 'banner-desert', 'banner-ice'],
     tool: 'Google Gemini image model "Nano Banana 3" (model id gemini-nano-banana-3, labelled stable), through OpenRouter (google/gemini-nano-banana-3, endpoint version 20261208, images API at 2K with auth-tavern as style reference, scripts/paint-art.mjs)',
     date: '2026-12-21',
+    terms:
+      'Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.',
+  },
+  {
+    // The kinds of places a pursuit runs through (src/lib/encounters/placeSurroundings.ts)
+    ids: ['banner-village', 'banner-outpost', 'banner-indoors', 'banner-swamp', 'banner-road'],
+    tool: 'Google Gemini image model "Nano Banana 3" (model id gemini-nano-banana-3, labelled stable), through OpenRouter (google/gemini-nano-banana-3, images API at 2K, impressionist landscape with a calm middle, scripts/paint-art.mjs)',
+    date: '2026-12-24',
     terms:
       'Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.',
   },
