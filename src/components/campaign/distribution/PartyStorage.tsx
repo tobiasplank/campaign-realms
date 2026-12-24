@@ -9,7 +9,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Button from '../../base/Button';
 import Icon from '../../base/Icon';
+import { later } from '../../base/Later';
 import Tag from '../../base/Tag';
+import type { PaperModules } from '../../documents/SheetPapers';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/players';
@@ -35,6 +37,7 @@ import {
 import { campaignPlayersPath } from '../../../lib/campaign/dashboard';
 import type { ContentSource } from '../../../lib/rules/srd521/content';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
+import type { CampaignModules } from '../../../types/database.types';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import CoinPurse from '../currency/CoinPurse';
@@ -42,6 +45,8 @@ import { formatPurse } from '../currency/labels';
 import { itemsText, loadItemLabels } from './shared';
 import TransferForm from './TransferForm';
 import { loadConditionSettings } from '../../../lib/items/conditionStore';
+
+const PartyDocuments = later(() => import('../../documents/PartyDocuments'), { start: 'seen' });
 
 interface PartyStorageProps {
   campaignId: string;
@@ -54,6 +59,8 @@ interface PartyStorageProps {
   ownCharacters: { id: string; name: string }[];
   nameOf: (characterId: string) => string;
   sources: ContentSource[];
+  /** Papers lie in the chest too while the documents are switched on */
+  modules: PaperModules & Pick<CampaignModules, 'handouts'>;
   dictionary: TranslationDictionary;
   lang: Locale;
 }
@@ -262,6 +269,8 @@ export default function PartyStorage(props: PartyStorageProps) {
           </ul>
         </div>
       )}
+
+      {props.modules.handouts && <PartyDocuments campaignId={campaignId} campaignPublicId={props.campaignPublicId} identity={identity} isDm={isDm} modules={props.modules} partyId={partyId} lang={lang} dictionary={dictionary} />}
     </div>
   );
 }

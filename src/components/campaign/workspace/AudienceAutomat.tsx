@@ -18,6 +18,7 @@ import { reconcilePlaces } from '../../../lib/quests/places';
 import { reconcileFragmentAudiences } from '../../../lib/textFragments';
 import type { CampaignModules } from '../../../types/database.types';
 import { documentsChecked } from '../../../lib/documents/checked';
+import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { useDmAutomat } from './useDmAutomat';
 
 interface AudienceAutomatProps {
@@ -26,9 +27,12 @@ interface AudienceAutomatProps {
   modules: Pick<CampaignModules, 'codex' | 'quests' | 'shops' | 'journal' | 'handouts'>;
 }
 
-const LIVE_TABLES = ['campaign_party_members', 'characters', 'campaign_content', 'campaign_document_seals'] as const;
+const LIVE_TABLES = ['campaign_party_members', 'characters', 'campaign_content', 'campaign_document_seals', 'campaign_document_steps'] as const;
+/** A step leaves passages with former holders, and what lies in a chest follows its party */
+const MOVING_TABLES = ['campaign_party_members', 'campaign_document_steps'] as const;
 
 export default function AudienceAutomat({ userId, campaignId, modules }: AudienceAutomatProps) {
+  useRealtime(campaignId, MOVING_TABLES, () => documentsChecked(campaignId).forget(), { enabled: modules.handouts, throttleMs: 0 });
   useDmAutomat(
     userId,
     campaignId,
@@ -49,7 +53,7 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
           'documents',
           modules.handouts,
           async () => {
-            // Loading every document only to find nothing half given is worth it once per tab, and after giving
+            // Loading every document only to find nothing half given is worth it once per tab, and after papers or party members moved
             const checked = documentsChecked(campaignId);
             const before = checked.read();
             const done = await (await import('../../../lib/documents')).reconcileDocuments(campaignId, keys, identity, !checked.isDone());

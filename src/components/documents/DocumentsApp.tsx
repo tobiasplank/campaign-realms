@@ -17,6 +17,7 @@ import { SheetLinkProvider } from '../character/SheetLink';
 import { useWorldGraph } from '../world/useWorldGraph';
 import { LyingDocument } from './DocumentPaper';
 import { useDocuments, type NamedOption } from './useDocuments';
+import { useHandover, type PaperEnding } from './useHandover';
 import { useSeenDocuments } from './useSeenDocuments';
 import { getTranslations, type Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -30,7 +31,9 @@ import { uuidV7 } from '../../lib/crypto/campaignContent';
 import type { Identity } from '../../lib/crypto/identity';
 import { canReceive, type OpenDocument } from '../../lib/documents';
 import { copyDraft, draftOf, emptyDraft, type DocumentDraft } from '../../lib/documents/draft';
+import { belongsTo, inChest, memberStep, type MemberStep } from '../../lib/documents/place';
 import { holdersOf, matchesSearch, searchText } from '../../lib/documents/view';
+import { dayLabel } from '../../lib/ui/dayDividers';
 import { compareLabels } from '../../lib/ui/collate';
 import { formatMessage } from '../../lib/ui/format';
 import '../../styles/writing.css';
@@ -102,6 +105,7 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
     window.history.replaceState(null, '', url);
   }, []);
 
+  const handover = useHandover({ state, dictionary, lang, isDm, userId, onGone: () => select(null) });
   const current = documents?.find((document) => document.id === selected) ?? null;
   const loaded = documents !== null;
   useEffect(() => {
@@ -154,14 +158,57 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
     await state.save(template ? { ...copy, secret: { ...copy.secret, folder: '', template: true } } : copy, null, template ? t.templateSaved : t.duplicated);
   };
 
-  const canChange = (document: OpenDocument) => document.inside.state === 'open' && (isDm || (document.record.creatorId === userId && !document.record.grants.some((grant) => grant.recipientKind === 'user' && grant.recipientId !== userId)));
+  // Once passed on, a letter stays as it is, also when it comes back to its writer
+  const canChange = (document: OpenDocument) => document.inside.state === 'open' && (isDm || (document.record.creatorId === userId && !document.step && !document.record.grants.some((grant) => grant.recipientKind === 'user' && grant.recipientId !== userId)));
+
+  const characterName = (ref: string) => names.characters.get(ref.slice(2)) ?? dictionary.codex.audience.unknown;
+  const partyName = (ref: string) => names.parties.get(ref.slice(2)) ?? dictionary.codex.audience.unknown;
+  const lastStep = (document: OpenDocument): MemberStep | null => (isDm && recipients ? memberStep(document.place, document.step, recipients) : null);
+
+  /** DM roles: what a member did with it last, and when */
+  const stepText = (document: OpenDocument): string | null => {
+    const last = lastStep(document);
+    if (!last || !recipients) return null;
+    const { step, by, from, to, at } = last;
+    // Whoever took it is its new holder, everyone else had it before; the character counts only when it is one of theirs
+    const actor = step === 'taken' ? (to && by && belongsTo(to, new Set([by]), recipients) ? to : null) : from;
+    const who = actor ? characterName(actor) : by ? personName(by) : dictionary.codex.comments.unknownAuthor;
+    const words = t.steps;
+    const text =
+      step === 'burnt'
+        ? formatMessage(words.burnt, { who })
+        : step === 'stored'
+          ? formatMessage(words.stored, { who, chest: formatMessage(t.giveDialog.storage, { name: to ? partyName(to) : '' }) })
+          : step === 'taken'
+            ? from
+              ? formatMessage(words.taken, { who, chest: formatMessage(t.giveDialog.storage, { name: partyName(from) }) })
+              : formatMessage(words.takenSomewhere, { who })
+            : formatMessage(words.given, { who, to: to ? characterName(to) : '' });
+    return formatMessage(words.at, { step: text, day: dayLabel(at, lang), time: new Intl.DateTimeFormat(lang, { timeStyle: 'short' }).format(new Date(at)) });
+  };
+
+  /** DM roles: undoing that step. The person comes from the server, their claim only names the character or chest. */
+  const returnOf = (document: OpenDocument): { holder: string; label: string; name: string } | null => {
+    const last = lastStep(document);
+    if (!last || !recipients || last.step === 'stored') return null;
+    const only = recipients.characters.filter((entry) => entry.ownerId === last.by);
+    const holder = last.from ?? (last.step !== 'taken' && only.length === 1 ? `c:${only[0].characterId}` : null);
+    if (!holder || !canReceive(holder, recipients)) return null;
+    return inChest(holder)
+      ? { holder, label: t.actions.backToChest, name: formatMessage(t.giveDialog.storage, { name: partyName(holder) }) }
+      : { holder, label: formatMessage(t.actions.backTo, { name: characterName(holder) }), name: characterName(holder) };
+  };
 
   /** Everything behind the three dots, in the list and on the open paper */
   const menuOf = (document: OpenDocument): ActionMenuItem[] => {
+    if (!isDm) {
+      const edits = canChange(document) ? [{ id: 'edit', label: t.actions.edit, icon: 'pencil' as const, onSelect: () => edit(document) }] : [];
+      return [...handover.actionsOf(document).menu, ...edits];
+    }
     if (!canChange(document)) return [];
-    if (!isDm) return [];
     if (document.secret?.payload.template) return [{ id: 'edit', label: t.actions.edit, icon: 'pencil', onSelect: () => edit(document) }];
     return [
+      ...(returnOf(document) ? [{ id: 'give', label: t.actions.giveAgain, icon: 'hand-coins' as const, onSelect: () => setGiving(document.id) }] : []),
       { id: 'edit', label: t.actions.edit, icon: 'pencil', onSelect: () => edit(document) },
       { id: 'duplicate', label: t.actions.duplicate, icon: 'copy', onSelect: () => void duplicate(document, false) },
       { id: 'folder', label: t.actions.toFolder, icon: 'folder', onSelect: () => setFiling([document]) },
@@ -170,16 +217,22 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
     ];
   };
   const mainOf = (document: OpenDocument) => {
+    if (!isDm) return handover.actionsOf(document).main;
     if (!canChange(document)) return undefined;
-    if (!isDm) return { label: t.actions.edit, icon: 'pencil' as const, onSelect: () => edit(document) };
     if (document.secret?.payload.template) return { label: t.actions.useTemplate, icon: 'star' as const, onSelect: () => startFrom(document) };
+    const back = returnOf(document);
+    if (back) return { label: back.label, icon: 'undo' as const, onSelect: () => void state.giveBack(document, back.holder, back.name) };
     return { label: t.actions.give, icon: 'hand-coins' as const, onSelect: () => setGiving(document.id) };
   };
-  const deletionOf = (document: OpenDocument) => {
-    if (!canChange(document)) return undefined;
+  /** Deleting it for good, for players also burning it */
+  const endingOf = (document: OpenDocument): PaperEnding | undefined => {
+    if (!canChange(document)) return isDm ? undefined : handover.actionsOf(document).ending;
     const holders = nameOfHolders(document);
     const name = document.inside.state === 'open' ? document.inside.row.payload.title : t.kinds[document.payload.kind];
     return {
+      id: 'delete',
+      label: t.actions.delete,
+      icon: 'trash',
       question: isDm && holders.length > 0 ? formatMessage(t.deleteHeld, { name, holders: listed(holders) }) : formatMessage(t.deleteQuestion, { name }),
       run: async () => {
         if (await state.remove(document)) select(null);
@@ -236,7 +289,8 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
           onClose={() => select(null)}
           main={mainOf(current)}
           menu={menuOf(current)}
-          deletion={deletionOf(current)}
+          ending={endingOf(current)}
+          hint={handover.actionsOf(current).hint}
         />
       )}
       {isDm && givingDocument && recipients && (
@@ -267,8 +321,11 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
           onClose={() => setFiling(null)}
         />
       )}
+      {handover.dialog}
     </>
   );
+
+  const lockedNote = state.locked > 0 && <Alert tone="warning">{formatMessage(isDm ? t.locked.dm : t.locked.player, { count: state.locked })}</Alert>;
 
   const create = (
     <span data-document="new">
@@ -281,6 +338,7 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
   if (documents.length === 0) {
     return (
       <MentionProvider value={mentions}>
+        {lockedNote}
         <EmptyArt size="stage" art="empty-quests" title={isDm ? t.empty.title : t.empty.playerTitle} action={create}>
           {isDm ? t.empty.text : t.empty.playerText}
         </EmptyArt>
@@ -292,6 +350,7 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
   if (isDm) {
     return (
       <MentionProvider value={mentions}>
+        {lockedNote}
         <DocumentList
           documents={documents}
           dictionary={dictionary}
@@ -305,7 +364,8 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
           personName={personName}
           mainOf={mainOf}
           menuOf={menuOf}
-          deletionOf={deletionOf}
+          endingOf={endingOf}
+          stepText={stepText}
           create={create}
           busy={busy}
           onOpen={select}
@@ -321,6 +381,7 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
   return (
     <MentionProvider value={mentions}>
       <div className="space-y-5">
+        {lockedNote}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="realm-chip-row" role="group" aria-label={t.filterLabel}>
             {(['all', 'unread', 'own'] as const).map((value) => (

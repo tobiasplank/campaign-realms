@@ -3,16 +3,18 @@
  * phase 2). A sealed one lies there as its envelope until the reader breaks
  * the seal; then it opens like every paper. "Plain text" shows the same
  * words without handwriting and stains; the Dungeon Master may turn it off
- * for a puzzle, except for single characters.
+ * for a puzzle, except for single characters. A sealed one can be passed on
+ * unopened, so its actions stand on the envelope too.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { ActionMenuItem } from '../base/ActionMenu';
 import Button from '../base/Button';
-import type { IconName } from '../base/Icon';
+import Icon from '../base/Icon';
 import PaperButton, { PaperAsk, PaperMenu } from '../paper/PaperButton';
 import PaperDialog from '../paper/LaterPaperDialog';
 import { DocumentPassages, type DocumentNames } from './DocumentPassages';
 import { DocumentInk, DocumentPlain, PageTurner } from './DocumentPaper';
+import type { PaperActions } from './useHandover';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/documents';
@@ -20,7 +22,7 @@ import { isWhole, type OpenDocument } from '../../lib/documents';
 import { mayReadPlain } from '../../lib/documents/document';
 import { formatMessage } from '../../lib/ui/format';
 
-interface ReaderProps {
+interface ReaderProps extends PaperActions {
   document: OpenDocument | null;
   dictionary: TranslationDictionary;
   isDm: boolean;
@@ -32,11 +34,6 @@ interface ReaderProps {
   busy: boolean;
   onBreak: () => void;
   onClose: () => void;
-  /** Main action and menu of whoever may change it */
-  main?: { label: string; icon: IconName; onSelect: () => void };
-  menu: ActionMenuItem[];
-  /** The question before it is deleted, and the deleting itself */
-  deletion?: { question: string; run: () => Promise<void> };
 }
 
 export default function DocumentReader(props: ReaderProps) {
@@ -61,7 +58,34 @@ export default function DocumentReader(props: ReaderProps) {
   );
 }
 
-function Sealed({ document, dictionary, busy, onBreak }: ReaderProps & { document: OpenDocument }) {
+/** Main action, plain text, the menu, and the question before a paper is gone */
+function Actions({ name, dictionary, busy, main, menu, ending, hint, children }: Pick<ReaderProps, 'dictionary' | 'busy' | 'main' | 'menu' | 'ending' | 'hint'> & { name: string; children?: ReactNode }) {
+  const t = dictionary.documents;
+  const [asking, setAsking] = useState(false);
+  const items: ActionMenuItem[] = [...menu, ...(ending ? [{ id: ending.id, label: ending.label, icon: ending.icon, tone: 'danger' as const, separated: menu.length > 0, onSelect: () => setAsking(true) }] : [])];
+  if (asking && ending) return <PaperAsk danger question={ending.question} confirm={ending.label} cancel={t.giveDialog.cancel} icon={ending.icon} busy={busy} onConfirm={() => void ending.run()} onCancel={() => setAsking(false)} />;
+  return (
+    <>
+      {hint && (
+        <p className="realm-docs-hint">
+          <Icon name="package" />
+          <span>{hint}</span>
+        </p>
+      )}
+      <div className="realm-paper__acts">
+        {main && (
+          <PaperButton look="main" icon={main.icon} disabled={busy} onClick={main.onSelect}>
+            {main.label}
+          </PaperButton>
+        )}
+        {children}
+        {items.length > 0 && <PaperMenu label={formatMessage(t.actions.more, { name })} items={items} disabled={busy} />}
+      </div>
+    </>
+  );
+}
+
+function Sealed({ document, dictionary, busy, onBreak, ...actions }: ReaderProps & { document: OpenDocument }) {
   const t = dictionary.documents;
   const { cover, kind } = document.payload;
   return (
@@ -71,15 +95,15 @@ function Sealed({ document, dictionary, busy, onBreak }: ReaderProps & { documen
         {t.seal.break}
       </Button>
       <p className="realm-paper__sealhint">{t.seal.hint}</p>
+      {(actions.main || actions.menu.length > 0) && <Actions {...actions} name={cover || t.kinds[kind]} dictionary={dictionary} busy={busy} />}
     </div>
   );
 }
 
-function Writing({ document, dictionary, isDm, ownCharacterIds, names, personName, busy, main, menu, deletion }: ReaderProps & { document: OpenDocument }) {
+function Writing({ document, dictionary, isDm, ownCharacterIds, names, personName, busy, main, menu, ending, hint }: ReaderProps & { document: OpenDocument }) {
   const t = dictionary.documents;
   const [page, setPage] = useState(0);
   const [plain, setPlain] = useState(false);
-  const [asking, setAsking] = useState(false);
   const { inside, seal, payload } = document;
   const fragments = inside.state === 'open' ? inside.fragments : null;
   const passages = useMemo(() => (fragments ?? []).map(({ id, payload: { audience, text } }) => ({ id, audience, text })), [fragments]);
@@ -91,7 +115,6 @@ function Writing({ document, dictionary, isDm, ownCharacterIds, names, personNam
   const notes = document.secret?.payload.notes;
   // Wax a DM took off again is no broken seal
   const sealLine = !seal || !payload.seal ? null : isWhole(seal) ? t.seal.whole : seal.brokenBy ? formatMessage(t.seal.brokenBy, { name: personName(seal.brokenBy) }) : t.seal.broken;
-  const items: ActionMenuItem[] = [...menu, ...(deletion ? [{ id: 'delete', label: t.actions.delete, icon: 'trash' as const, tone: 'danger' as const, separated: menu.length > 0, onSelect: () => setAsking(true) }] : [])];
   return (
     <div className="space-y-4">
       <DocumentPassages passages={passages} hints={text.veils} names={names} dictionary={dictionary}>
@@ -108,23 +131,13 @@ function Writing({ document, dictionary, isDm, ownCharacterIds, names, personNam
             {notes}
           </p>
         )}
-        {asking && deletion ? (
-          <PaperAsk danger question={deletion.question} confirm={t.actions.delete} cancel={t.giveDialog.cancel} icon="trash" busy={busy} onConfirm={() => void deletion.run()} onCancel={() => setAsking(false)} />
-        ) : (
-          <div className="realm-paper__acts">
-            {main && (
-              <PaperButton look="main" icon={main.icon} disabled={busy} onClick={main.onSelect}>
-                {main.label}
-              </PaperButton>
-            )}
-            {plainAllowed && (
-              <PaperButton icon="type" aria-pressed={plain} onClick={() => setPlain(!plain)}>
-                {plain ? t.plain.hide : t.plain.show}
-              </PaperButton>
-            )}
-            {items.length > 0 && <PaperMenu label={formatMessage(t.actions.more, { name: text.title })} items={items} disabled={busy} />}
-          </div>
-        )}
+        <Actions name={text.title} dictionary={dictionary} busy={busy} main={main} menu={menu} ending={ending} hint={hint}>
+          {plainAllowed && (
+            <PaperButton icon="type" aria-pressed={plain} onClick={() => setPlain(!plain)}>
+              {plain ? t.plain.hide : t.plain.show}
+            </PaperButton>
+          )}
+        </Actions>
       </div>
     </div>
   );

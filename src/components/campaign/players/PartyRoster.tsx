@@ -59,6 +59,7 @@ const scrollToLinked = (element: HTMLLIElement | null) => {
   requestAnimationFrame(() => element.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }));
 };
 import type { ContentSource } from '../../../lib/rules/srd521/content';
+import type { CampaignModules } from '../../../types/database.types';
 import type { Locale } from '../../../i18n';
 import type { PartyCast, PartyPicture } from '../../../lib/campaign/party';
 import { cropFrameStyle } from '../../../lib/images/crop';
@@ -80,6 +81,8 @@ interface PartyRosterProps {
   memberNames: ReadonlyMap<string, string>;
   /** Rules content, for the names of items in party storages */
   sources: ContentSource[];
+  /** Which papers may lie in the chests, and where mentions on them lead */
+  modules: CampaignModules;
   /** Which parties to show; new parties get this cast */
   cast: PartyCast;
   /** Reloads the characters after a handover or a reserve change */
@@ -313,6 +316,7 @@ export default function PartyRoster(props: PartyRosterProps) {
             ownCharacters={ownActive.map((id) => ({ id, name: nameOf(id) }))}
             nameOf={nameOf}
             sources={props.sources}
+            modules={props.modules}
             dictionary={dictionary}
             lang={props.lang as Locale}
           />
