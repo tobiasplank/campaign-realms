@@ -17,6 +17,7 @@ import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
 import type { Identity } from '../../lib/crypto/identity';
 import { breakSeal, canReceive, deleteDocument, fetchDocumentRecipients, giveDocument, isWhole, loadDocuments, saveDocument, saveFolder, type OpenDocument } from '../../lib/documents';
+import { documentsChecked } from '../../lib/documents/checked';
 import { copyDraft, draftOf, type DocumentDraft } from '../../lib/documents/draft';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { localize } from '../../lib/srd/content';
@@ -156,6 +157,7 @@ export function useDocuments({ lang, campaignId, identity, dictionary, isDm, rec
         const people = await fetchDocumentRecipients(campaignId, identity);
         setRecipients(people);
         if (!targets.every((target) => canReceive(target, people))) throw new Error('nobody-to-receive');
+        documentsChecked(campaignId).forget();
         // A broken seal stays broken; otherwise the wax follows the choice
         const dressed = { ...draft, outside: { ...draft.outside } };
         const broken = document.seal !== null && !isWhole(document.seal);
@@ -199,7 +201,15 @@ export function useDocuments({ lang, campaignId, identity, dictionary, isDm, rec
     busy,
     save,
     give,
-    takeBack: (document: OpenDocument) => run(async (campaignKeys) => recipients && giveDocument(campaignId, document, 'gm', recipients, campaignKeys, identity), t.takenBack, t.saveFailed),
+    takeBack: (document: OpenDocument) => run(
+        async (campaignKeys) => {
+          if (!recipients) return;
+          documentsChecked(campaignId).forget();
+          await giveDocument(campaignId, document, 'gm', recipients, campaignKeys, identity);
+        },
+        t.takenBack,
+        t.saveFailed,
+      ),
     remove: (document: OpenDocument) => run(() => deleteDocument(campaignId, document), t.deleted, t.deleteFailed),
     openSeal: (document: OpenDocument) => run(() => breakSeal(campaignId, document.payload.textId), null, t.seal.breakFailed),
     putInFolder: (list: readonly OpenDocument[], folder: string) =>

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** What is stored in which order: nobody may receive a text before its seal */
-const { steps, server } = vi.hoisted(() => ({ steps: [] as string[], server: { records: [] as unknown[], opened: {} as Record<string, unknown>, people: {} as unknown, failOn: '' } }));
+const { steps, server } = vi.hoisted(() => ({ steps: [] as string[], server: { records: [] as unknown[], opened: {} as Record<string, unknown>, passages: new Map<string, unknown[]>(), seals: [] as unknown[], people: {} as unknown, failOn: '' } }));
 /** One stored row or call; `server.failOn` makes it fail */
 const { step } = vi.hoisted(() => ({
   step: (text: string) => {
@@ -21,18 +21,18 @@ vi.mock('../../campaignContent/client', () => ({
 vi.mock('../../campaignContent/library', () => ({ saveWithRetry: (work: () => Promise<unknown>) => work() }));
 vi.mock('../../wiki/store', async (original) => ({ ...(await original<typeof import('../../wiki/store')>()), fetchWikiRecipients: async () => server.people }));
 vi.mock('../../textFragments', () => ({
-  loadFragments: async () => new Map(),
+  loadFragments: async () => server.passages,
   deleteFragments: async () => undefined,
-  saveFragments: async (...args: unknown[]) => void steps.push(`passages:${args[8] ?? 'audience'}`),
+  saveFragments: async (...args: unknown[]) => step(['passages', args[8] ?? 'audience', ...(args[10] as string[])].join(':')),
 }));
 vi.mock('../seals', () => ({
-  fetchSeals: async () => [],
+  fetchSeals: async () => server.seals,
   sealDocument: async () => step('seal'),
   breakSeal: async () => step('break'),
   isWhole: (seal: { brokenAt: string | null } | null | undefined) => Boolean(seal && seal.brokenAt === null),
 }));
 
-import { assembleDocuments, deleteDocument, canReceive, documentsWithPassages, giveDocument, reconcileDocumentKeys, saveDocument, type DocumentWriter, type OpenDocument, type OpenRow, type SaveDocumentInput } from '..';
+import { assembleDocuments, deleteDocument, canReceive, GIVING_MS, giveDocument, reconcileDocumentKeys, reconcileDocuments, saveDocument, type DocumentWriter, type OpenDocument, type OpenRow, type SaveDocumentInput } from '..';
 import type { DocumentPayload, DocumentTextPayload } from '../document';
 import type { DocumentSeal } from '../seals';
 
@@ -41,7 +41,7 @@ const outside = (id: string, textId: string, change: Partial<DocumentPayload> = 
 const inside = (id: string, documentId: string, change: Partial<OpenRow<unknown>['record']> = {}) => row<DocumentTextPayload>(id, { v: 1, documentId, title: 'To Mira', pages: ['Come at once.'] }, change);
 const heldBy = (...users: string[]) => ({ visibility: 'selected', rekeyRequired: false, grants: users.map((recipientId) => ({ recipientKind: 'user', recipientId })) }) as unknown as Partial<OpenRow<unknown>['record']>;
 const seal = (textId: string, brokenAt: string | null = null): DocumentSeal => ({ textId, sealedAt: '2026-12-24T10:00:00Z', brokenAt, brokenBy: null });
-const passage = (held: boolean) => ({ id: 'p', payload: { held: held ? true : undefined } }) as never;
+const passage = { id: 'p', payload: { audience: 'gm', text: 'It is forged.' } } as never;
 const writer = (isDm: boolean): DocumentWriter => ({ isDm, keys: {} as DocumentWriter['keys'], identity: { userId: 'mira', publicKeys: {} } as DocumentWriter['identity'] });
 const input = (change: Partial<SaveDocumentInput> = {}): SaveDocumentInput => ({ campaignId: 'c', outside: { kind: 'letter', cover: '' }, inside: { title: 'To Mira', pages: ['Come at once.'] }, secret: null, fragments: [], previous: null, ...change });
 const only = (list: OpenDocument[]): OpenDocument => list[0];
@@ -57,7 +57,7 @@ const me = {} as DocumentWriter['identity'];
 
 beforeEach(() => {
   steps.length = 0;
-  Object.assign(server, { records: [], opened: {}, people: recipients, failOn: '' });
+  Object.assign(server, { records: [], opened: {}, passages: new Map(), seals: [], people: recipients, failOn: '' });
 });
 
 describe('assembling documents', () => {
@@ -78,13 +78,6 @@ describe('assembling documents', () => {
     const document = only(assembleDocuments({ outsides: [outside('a', 'ta', { seal: 'red' })], insides: [inside('ta', 'a')], secrets: [] }, [seal('ta')], new Map()));
     expect(document.inside.state).toBe('open');
     expect(document.seal?.brokenAt).toBeNull();
-  });
-
-  it('finds passages that are not where the seal says', () => {
-    const make = (whole: boolean, held: boolean) =>
-      only(assembleDocuments({ outsides: [outside('a', 'ta')], insides: [inside('ta', 'a')], secrets: [] }, [seal('ta', whole ? null : '2026-12-24T11:00:00Z')], new Map([['ta', [passage(held)]]])));
-    expect(documentsWithPassages([make(true, true), make(false, false)])).toHaveLength(0);
-    expect(documentsWithPassages([make(false, true), make(true, false)])).toHaveLength(2);
   });
 });
 
@@ -164,6 +157,35 @@ describe('storing documents', () => {
     expect(steps).toEqual(['document_text:selected:rekey:mira:tam', 'document:selected:rekey:mira:tam']);
   });
 
+  it('hands the passages on with the document', async () => {
+    const withPassage = (...users: string[]): OpenDocument => {
+      const document = held(...users);
+      return { ...document, inside: { ...document.inside, fragments: [passage] } as OpenDocument['inside'] };
+    };
+    await giveDocument('c', withPassage('mira'), `c:${Y}`, recipients, noKeys, me);
+    expect(steps.at(-1)).toBe('passages:audience:tam');
+    await giveDocument('c', withPassage('mira'), 'gm', recipients, noKeys, me);
+    expect(steps.at(-1)).toBe('passages:audience');
+    // Wax that is sealed only now: they wait with the DM roles
+    await giveDocument('c', { ...withPassage(), payload: { ...held().payload, seal: 'red' } }, `c:${X}`, recipients, noKeys, me);
+    expect(steps.at(-1)).toBe('passages:gm:mira');
+    // The document has arrived, so giving did not fail; the automat hands the passages on
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    server.failOn = 'passages:audience:tam';
+    await expect(giveDocument('c', withPassage('mira'), `c:${Y}`, recipients, noKeys, me)).resolves.toBe(3);
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
+  });
+
+  it('saves passages only for those who hold the document', async () => {
+    const fragments = [{ id: 'p', audience: `c:${X}`, text: 'x' }];
+    await saveDocument(input({ fragments }), recipients, writer(true));
+    expect(steps).toContain('passages:audience');
+    steps.length = 0;
+    await saveDocument(input({ fragments, previous: held('mira') }), recipients, writer(true));
+    expect(steps).toContain('passages:audience:mira');
+  });
+
   it('refuses audiences nobody is behind before anything changes', async () => {
     expect([`c:${X}`, `p:${P}`, `p:${E}`, `c:${Z}`, `p:${GONE}`].map((audience) => canReceive(audience, recipients))).toEqual([true, true, false, false, false]);
     await expect(giveDocument('c', stored(null, { seal: 'red' }), `p:${E}`, recipients, noKeys, me)).rejects.toThrow('nobody-to-receive');
@@ -192,5 +214,68 @@ describe('storing documents', () => {
     expect(steps).toEqual([]);
     await deleteDocument('c', stored(null));
     expect(steps).toEqual(['delete:ta', 'delete:a']);
+  });
+});
+
+describe('bringing documents in line', () => {
+  const NOW = Date.parse('2026-12-24T12:00:00Z');
+  const at = (ms: number) => new Date(NOW - ms).toISOString();
+  /** A document as the server has it: who holds its outside and its inside, and when both were stored */
+  const add = (id: string, outer: string[], inner: string[], age = GIVING_MS) => {
+    for (const [rowId, kind, users, payload] of [
+      [id, 'document', outer, { v: 1, kind: 'letter', cover: '', textId: `t${id}` }],
+      [`t${id}`, 'document_text', inner, { v: 1, documentId: id, title: id, pages: [''] }],
+    ] as const) {
+      server.records.push({ ...heldBy(...users), id: rowId, kind, createdAt: at(age), updatedAt: at(age) });
+      server.opened[rowId] = { ok: true, value: { kind, payload }, handle: {} };
+    }
+  };
+  const run = (check = true) => reconcileDocuments('c', noKeys, me, check, NOW);
+
+  it('leaves documents alone that are where they belong', async () => {
+    expect(await run()).toBe(true);
+    add('a', ['mira', 'tam'], ['tam', 'mira']);
+    add('b', [], []);
+    expect(await run()).toBe(true);
+    expect(steps).toEqual([]);
+  });
+
+  it('ends giving that broke off: the outside decides who has it', async () => {
+    // Mira keeps it, Tam's key came too early
+    add('a', ['mira'], ['mira', 'tam']);
+    // Tam has it, Mira's key was left behind
+    add('b', ['tam'], ['mira', 'tam']);
+    // Taken back, the inside was left behind
+    add('c', [], ['mira']);
+    // Not given yet
+    add('d', [], ['tam']);
+    expect(await run()).toBe(true);
+    expect(steps).toEqual(['document_text:selected:rekey:mira', 'document_text:selected:rekey:tam', 'document_text:gm:rekey', 'document_text:gm:rekey']);
+  });
+
+  it('waits while a document may still be on its way, or a holder has no confirmed key', async () => {
+    add('a', ['mira'], ['mira', 'tam'], GIVING_MS - 1);
+    expect(await run()).toBe(false);
+    server.records.length = 0;
+    add('b', ['ole'], ['mira', 'ole']);
+    expect(await run()).toBe(false);
+    expect(steps).toEqual([]);
+  });
+
+  it('looks for half given documents only when asked', async () => {
+    add('a', ['mira'], ['mira', 'tam']);
+    expect(await run(false)).toBe(true);
+    expect(steps).toEqual([]);
+  });
+
+  it('gives passages only to those who hold both parts, and keeps them while the seal is whole', async () => {
+    add('a', ['mira'], ['mira', 'tam'], 0);
+    add('b', ['tam'], ['tam']);
+    add('c', ['mira'], ['mira']);
+    server.records.push({ id: 'p', kind: 'text_fragment' });
+    server.passages = new Map(['ta', 'tb', 'tc'].map((id) => [id, [passage]]));
+    server.seals = [seal('tb'), seal('tc', '2026-12-24T11:00:00Z')];
+    expect(await run(false)).toBe(false);
+    expect(steps.sort()).toEqual(['passages:audience:mira', 'passages:audience:mira', 'passages:gm:tam']);
   });
 });

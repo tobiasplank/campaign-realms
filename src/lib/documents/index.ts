@@ -157,7 +157,7 @@ export async function saveDocument(input: SaveDocumentInput, recipients: WikiRec
 
   if (writer.isDm && recipients && (input.fragments.length > 0 || (before?.fragments.length ?? 0) > 0)) {
     // Passages of a sealed document wait with the DM roles, like its text
-    await saveFragments(campaignId, textId, pagesText(inside), input.fragments, before?.fragments ?? [], recipients, keys, identity, whole ? 'gm' : undefined);
+    await saveFragments(campaignId, textId, pagesText(inside), input.fragments, before?.fragments ?? [], recipients, keys, identity, whole ? 'gm' : undefined, [], previous ? passageReaders(previous) : []);
   }
 
   if (writer.isDm && input.secret) await saveSecret(campaignId, id, input.secret, previous?.secret ?? null, keys, identity);
@@ -172,20 +172,39 @@ export async function saveDocument(input: SaveDocumentInput, recipients: WikiRec
 /** Players holding a key of the row's current version */
 const holderIds = (record: ContentRecord): string[] => (record.visibility === 'selected' ? record.grants.flatMap((grant) => (grant.recipientKind === 'user' && grant.recipientId ? [grant.recipientId] : [])) : []);
 
+const sameUsers = (a: readonly string[], b: readonly string[]): boolean => new Set(a).size === new Set(b).size && a.every((id) => b.includes(id));
+
+/** Who may read the passages meant for them: players who hold both parts. While a document moves that is nobody who only has one of them. */
+const passageReaders = (document: OpenDocument): string[] => {
+  if (document.inside.state !== 'open') return [];
+  const outside = holderIds(document.record);
+  return holderIds(document.inside.row.record).filter((id) => outside.includes(id));
+};
+
+/** Brings the passages of a document in line with its seal and its holders; writes only what differs */
+async function alignPassages(campaignId: string, document: OpenDocument, holders: readonly string[], whole: boolean, recipients: WikiRecipients, keys: CampaignKeys, identity: Identity): Promise<void> {
+  if (document.inside.state !== 'open' || document.inside.fragments.length === 0) return;
+  const { row, fragments } = document.inside;
+  const drafts = fragments.map((fragment): FragmentDraft => ({ id: fragment.id, audience: fragment.payload.audience, text: fragment.payload.text }));
+  await saveFragments(campaignId, row.id, pagesText(row.payload), drafts, fragments, recipients, keys, identity, whole ? 'gm' : undefined, [], holders);
+}
+
 /** Whether anyone behind an audience key can receive a document now: a party without players can't */
 export const canReceive = (audience: string, recipients: WikiRecipients): boolean => audiencePlan(audience, recipients, null).visibility === 'selected';
 
 /**
  * DM roles: brings a document to the players of an audience (`p:` parties,
  * `c:` characters; 'gm' takes it back). Whoever is not in it can't read it any
- * more, the writer included (D20). An audience nobody is behind is refused
- * before anything changes. Returns how many rows were stored.
+ * more, the writer included (D20), and its passages follow. An audience nobody
+ * is behind is refused before anything changes. Returns how many rows of the
+ * document were stored.
  */
 export async function giveDocument(campaignId: string, document: OpenDocument, audience: string, recipients: WikiRecipients, keys: CampaignKeys, identity: Identity): Promise<number> {
   if (document.inside.state !== 'open') throw new Error('document-not-open');
   if (audience !== 'gm' && !canReceive(audience, recipients)) throw new Error('nobody-to-receive');
   // Wax without a seal on the server would hand the text over openly
-  if (document.payload.seal && !document.seal) await sealDocument(campaignId, document.payload.textId);
+  const sealing = Boolean(document.payload.seal) && !document.seal;
+  if (sealing) await sealDocument(campaignId, document.payload.textId);
   const { row } = document.inside;
   let stored = 0;
   const share = async (kind: 'document' | 'document_text', payload: DocumentPayload | DocumentTextPayload, previous: ContentHandle, visibility: 'gm' | 'selected', to: ContentRecipient[]): Promise<ContentHandle> => {
@@ -197,10 +216,15 @@ export async function giveDocument(campaignId: string, document: OpenDocument, a
   const outside = audiencePlan(audience, recipients, document.record);
   const shareOutside = async () => void (outside.stale && (await share('document', document.payload, document.handle, outside.visibility, outside.recipients)));
 
+  // The document has arrived either way: should this fail, `reconcileDocuments` goes on
+  const sharePassages = (to: readonly ContentRecipient[]) =>
+    alignPassages(campaignId, document, to.map((recipient) => recipient.userId), sealing || isWhole(document.seal), recipients, keys, identity).catch((err: unknown) => console.error('[documents] Handing on the passages failed:', err));
+
   if (audience === 'gm') {
     // Taking back: what makes it visible goes first
     await shareOutside();
     if (inside.stale) await share('document_text', row.payload, row.handle, inside.visibility, inside.recipients);
+    await sharePassages([]);
     return stored;
   }
   // While the outside moves, the former holders keep the key of the inside: a step that fails takes nothing from anyone
@@ -213,6 +237,7 @@ export async function giveDocument(campaignId: string, document: OpenDocument, a
   else if (leaving.length === 0 && inside.stale) await share('document_text', row.payload, handle, inside.visibility, inside.recipients);
   await shareOutside();
   if (leaving.length > 0) await share('document_text', row.payload, handle, inside.visibility, inside.recipients);
+  await sharePassages(inside.recipients);
   return stored;
 }
 
@@ -251,24 +276,47 @@ export async function deleteDocument(campaignId: string, document: OpenDocument)
   await deleteCampaignContent(campaignId, document.id);
 }
 
-/** Passages that wait although the seal is broken, or are out although it is whole */
-export const documentsWithPassages = (documents: readonly OpenDocument[]): OpenDocument[] =>
-  documents.filter((document) => document.inside.state === 'open' && document.inside.fragments.some((fragment) => Boolean(fragment.payload.held) !== isWhole(document.seal)));
+/** Documents whose parts are not with the same players: giving broke off, or is still running */
+export const halfGiven = (documents: readonly OpenDocument[]): OpenDocument[] =>
+  documents.filter((document) => document.inside.state === 'open' && !sameUsers(holderIds(document.record), holderIds(document.inside.row.record)));
 
-/** DM roles (`AudienceAutomat`): hands out the passages of documents whose seal was broken. Returns how many documents were changed. */
-export async function reconcileDocumentPassages(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<number> {
+/** Giving takes seconds, a minute at most with its repeats: what is older has broken off */
+export const GIVING_MS = 5 * 60_000;
+
+/**
+ * DM roles (`AudienceAutomat`): ends what an interrupted `giveDocument` left
+ * behind and brings passages in line with seals and holders. The outside
+ * decides who has a document, because it makes it visible; whoever else still
+ * holds the key of the inside loses it. Without passages the documents are
+ * loaded only with `check`. Returns whether nothing is left to do.
+ */
+export async function reconcileDocuments(campaignId: string, keys: CampaignKeys, identity: Identity, check: boolean, now = Date.now()): Promise<boolean> {
   const outline = await fetchContentOutline(campaignId);
-  if (!outline.some((row) => row.kind === 'document_text') || !outline.some((row) => row.kind === 'text_fragment')) return 0;
-  const waiting = documentsWithPassages(await loadDocuments(campaignId, keys, identity));
-  if (waiting.length === 0) return 0;
+  if (!outline.some((row) => row.kind === 'document_text')) return true;
+  if (!check && !outline.some((row) => row.kind === 'text_fragment')) return true;
+  const documents = await loadDocuments(campaignId, keys, identity);
+  const half = halfGiven(documents);
+  const withPassages = documents.filter((document) => document.inside.state === 'open' && document.inside.fragments.length > 0);
+  if (half.length === 0 && withPassages.length === 0) return true;
   const recipients = await fetchWikiRecipients(campaignId, identity);
-  for (const document of waiting) {
+  let done = true;
+  for (const document of half) {
     if (document.inside.state !== 'open') continue;
-    const { row, fragments } = document.inside;
-    const drafts = fragments.map((fragment): FragmentDraft => ({ id: fragment.id, audience: fragment.payload.audience, text: fragment.payload.text }));
-    await saveFragments(campaignId, row.id, pagesText(row.payload), drafts, fragments, recipients, keys, identity, isWhole(document.seal) ? 'gm' : undefined);
+    const { row } = document.inside;
+    const holders = holderIds(document.record);
+    const to = toRecipients(holders, recipients.publicKeys);
+    const changed = Math.max(Date.parse(document.record.updatedAt), Date.parse(row.record.updatedAt));
+    // Still on its way, or a holder whose changed key nobody has confirmed yet: later
+    if (now - changed < GIVING_MS || to.length < new Set(holders).size) {
+      done = false;
+      continue;
+    }
+    await saveWithRetry(() =>
+      saveCampaignContent(DOCUMENT_CONTENT, { campaignId, kind: 'document_text', visibility: to.length > 0 ? 'selected' : 'gm', payload: row.payload, previous: row.handle, rekey: true, ...(to.length > 0 ? { recipients: to } : {}) }, keys, identity),
+    );
   }
-  return waiting.length;
+  for (const document of withPassages) await alignPassages(campaignId, document, passageReaders(document), isWhole(document.seal), recipients, keys, identity);
+  return done;
 }
 
 export { breakSeal, isWhole, type DocumentSeal } from './seals';

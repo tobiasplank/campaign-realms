@@ -66,6 +66,8 @@ export async function saveFragments(
   hold?: 'gm',
   /** Users who read every passage besides its audience (the author of a journal entry) */
   alsoFor: readonly string[] = [],
+  /** Nobody but these receives a passage, whoever its audience is (the holders of a document) */
+  only?: readonly string[],
 ): Promise<void> {
   const also = [...new Set(alsoFor.map((id) => id.toLowerCase()))].sort();
   const used = new Set(veilIdsOf(text));
@@ -74,7 +76,7 @@ export async function saveFragments(
     if (!used.has(draft.id)) continue;
     const existing = before.get(draft.id) ?? null;
     const payload: TextFragmentPayload = { v: 1, entryId, audience: draft.audience, text: draft.text, ...(hold ? { held: true as const } : {}), ...(also.length > 0 ? { also } : {}) };
-    const target = audiencePlan(hold ?? draft.audience, recipients, existing?.record ?? null, hold ? [] : also);
+    const target = audiencePlan(hold ?? draft.audience, recipients, existing?.record ?? null, hold ? [] : also, only);
     const changed =
       !existing ||
       existing.payload.text !== draft.text ||
@@ -112,7 +114,9 @@ const FRAGMENT_OWNERS = ['journal', 'quest', 'document_text'] as const;
 /**
  * DM roles: brings passage audiences in line with the current parties and
  * deletes passages whose entry is gone (deleted by a player author, who may
- * not delete passages). Returns how many rows were stored or deleted.
+ * not delete passages). Those of documents also follow who holds the paper:
+ * `reconcileDocuments` (src/lib/documents) looks after them. Returns how many
+ * rows were stored or deleted.
  */
 export async function reconcileFragmentAudiences(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<number> {
   const outline = await fetchContentOutline(campaignId);
@@ -130,7 +134,9 @@ export async function reconcileFragmentAudiences(campaignId: string, keys: Campa
     stored += list.length;
   }
   if (!outline.some((row) => row.kind === 'text_fragment' && mayHaveAudience(row))) return stored;
-  for (const list of fragments.values()) {
+  const documentTexts = new Set(outline.filter((row) => row.kind === 'document_text').map((row) => row.id));
+  for (const [entryId, list] of fragments) {
+    if (documentTexts.has(entryId)) continue;
     for (const fragment of list) {
       const target = fragment.payload.held
         ? audiencePlan('gm', recipients, fragment.record)
