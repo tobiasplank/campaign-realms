@@ -80,7 +80,6 @@ export const texts = {
         pieces: "{count} pieces",
         replace: "Replace",
         nowIs: "\"{item}\" is now \"{new}\".",
-        nowIsClose: "Close this notice",
         throwAway: "Throw away",
         give: "Give away",
         edit: "Edit",

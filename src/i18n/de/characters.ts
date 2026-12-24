@@ -82,7 +82,6 @@ export const texts: typeof english = {
         pieces: "{count} Stück",
         replace: "Ersetzen",
         nowIs: "„{item}“ ist jetzt „{new}“.",
-        nowIsClose: "Hinweis schließen",
         throwAway: "Wegwerfen",
         give: "Weggeben",
         edit: "Bearbeiten",

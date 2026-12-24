@@ -77,9 +77,8 @@ import '../../../styles/sheet.css';
 // Loaded with the first text item someone opens or writes down
 const TextItems = later(() => import('./TextItems'));
 // Loaded once a text item was replaced
-const ReplacedNotices = later(() => import('./ReplacedNotices'));
 // Loaded with the first request for an item
-const AnswerNotices = later(() => import('./AnswerNotices'));
+const ItemNotices = later(() => import('./ItemNotices'));
 const WaitingRequests = later(() => import('./WaitingRequests'));
 const AskDialog = later(() => import('./AskDialog'));
 
@@ -510,9 +509,8 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
 
   return (
     <section className="realm-inventory space-y-6">
-      {ledger?.actor === 'owner' && ledger.replacedAt.size > 0 && <ReplacedNotices changes={ledger.changes} skipped={skipped} replacedAt={ledger.replacedAt} labelOf={(ref) => (itemOf(ref) ? labels.entry('item', ref) : null)} dictionary={dictionary} />}
-      {ledger && ledger.requestEntries.length > requests.length && (
-        <AnswerNotices entries={ledger.requestEntries} characterId={ledger.characterId} skipped={skipped} book={book} labelOf={(entry) => ('ref' in entry && !itemOf(entry.ref) ? null : itemLabel(entry))} dictionary={dictionary} lang={lang} />
+      {ledger && (ledger.replacedAt.size > 0 || ledger.requestEntries.length > requests.length) && (
+        <ItemNotices ledger={ledger} skipped={skipped} book={book} labelOf={(entry) => ('ref' in entry && !itemOf(entry.ref) ? null : itemLabel(entry))} dictionary={dictionary} lang={lang} />
       )}
       {/* Coins with trades and the load side by side and equally high on wide screens, stacked on narrow ones */}
       <div className="grid gap-6 lg:grid-cols-2">

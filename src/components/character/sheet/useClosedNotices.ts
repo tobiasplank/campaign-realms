@@ -18,12 +18,11 @@ function closedIds(): string[] {
   }
 }
 
-/** `closed` is null until the storage was read */
-export function useClosedNotices(): { closed: string[] | null; close: (id: string) => void } {
+/** `closed` is null until the storage was read; `reopen` takes a closing back */
+export function useClosedNotices(): { closed: string[] | null; close: (ids: readonly string[]) => void; reopen: (ids: readonly string[]) => void } {
   const [closed, setClosed] = useState<string[] | null>(null);
   useEffect(() => setClosed(closedIds()), []);
-  const close = (id: string) => {
-    const next = [...closedIds(), id].slice(-CLOSED_MAX);
+  const store = (next: string[]) => {
     setClosed(next);
     try {
       window.localStorage.setItem(CLOSED_KEY, JSON.stringify(next));
@@ -31,5 +30,9 @@ export function useClosedNotices(): { closed: string[] | null; close: (id: strin
       // Blocked storage: closed for this visit only
     }
   };
-  return { closed, close };
+  return {
+    closed,
+    close: (ids) => store([...closedIds(), ...ids].slice(-CLOSED_MAX)),
+    reopen: (ids) => store(closedIds().filter((id) => !ids.includes(id))),
+  };
 }

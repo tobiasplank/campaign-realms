@@ -92,6 +92,8 @@ export interface AnswerNotice {
   /** What the coins changed by: the price goes, change may come back */
   coins: Purse;
   sentence: string;
+  /** When the answer was written */
+  at: string;
 }
 
 const contentOf = (item: HeldItem) => ('ref' in item ? item.ref.split('@')[0] : itemKey(item));
@@ -113,6 +115,5 @@ export function answerNotices(entries: readonly OpenedEntry[], characterId: stri
       const given = change.items.find((item) => item.quantity > 0);
       return [{ id: change.id, outcome: outcomeOf(ask.items[0], given), asked: ask.items[0], given: given ?? null, coins: change.coins, sentence: change.reason, at: entry.createdAt }];
     })
-    .sort((a, b) => b.at.localeCompare(a.at))
-    .map(({ at: _at, ...notice }) => notice);
+    .sort((a, b) => b.at.localeCompare(a.at));
 }
