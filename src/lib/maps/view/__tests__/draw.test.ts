@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { levelCount, tileName, type TileAt } from '../../tiles';
 import { fitView, zoomAt } from '../camera';
 import { neededTiles, piecesOf } from '../draw';
-import { haveRoom } from '../names';
+import { haveRoom, underPanel } from '../names';
 
 const size = { width: 4000, height: 2000 };
 const screen = { width: 1000, height: 800 };
@@ -50,5 +50,15 @@ describe('haveRoom', () => {
   it('lets the earlier name stay where two would lie on each other', () => {
     const box = (x: number, y: number) => ({ x, y, width: 100, height: 20 });
     expect(haveRoom([box(0, 0), box(60, 10), box(100, 10), box(60, 20)])).toEqual([true, false, true, false]);
+  });
+});
+
+describe('underPanel', () => {
+  const bar = { left: 16, top: 16, right: 300, bottom: 60 };
+  it('hides a name that lies partly under a bar, not one beside it', () => {
+    expect(underPanel({ x: 320, y: 40, width: 80, height: 30 }, [bar])).toBe(true);
+    expect(underPanel({ x: 200, y: 59, width: 80, height: 30 }, [bar])).toBe(true);
+    expect(underPanel({ x: 200, y: 60, width: 80, height: 30 }, [bar])).toBe(false);
+    expect(underPanel({ x: 341, y: 40, width: 80, height: 30 }, [bar])).toBe(false);
   });
 });

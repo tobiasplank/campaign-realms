@@ -58,7 +58,7 @@ export const texts = {
       townMap: "Town map",
       placeMap: "Open map",
       createMap: "Add its map",
-      noMap: "You have no map of this place yet.",
+      mapLocked: "This map isn’t unlocked for you yet.",
     },
     placing: {
       title: "Put a place on the map",

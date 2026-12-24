@@ -13,6 +13,13 @@ export const ZOOM_STEP = 1.4;
 
 type Screen = Pick<MapView, 'width' | 'height'>;
 
+interface Margin {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
 /** The scale that shows the whole map */
 export const fitScale = (size: MapSize, screen: Screen): number => Math.min(SCALE_MAX, Math.max(1e-6, Math.min(screen.width / size.width, screen.height / size.height)));
 
@@ -23,10 +30,26 @@ const held = (start: number, shown: number, length: number): number => (shown >=
 export function holdView(size: MapSize, view: MapView): MapView {
   const least = fitScale(size, view);
   const scale = Math.min(SCALE_MAX, Math.max(least, view.scale));
-  return { ...view, scale, x: held(view.x, view.width / scale, size.width), y: held(view.y, view.height / scale, size.height) };
+  return { ...view, scale, x: held(view.x, view.width / scale, size.width), y: held(view.y, (view.height - (view.below ?? 0)) / scale, size.height) };
 }
 
+/** The same view while a window covers `below` pixels at the bottom: the map may slide up behind it, and settles back at 0 */
+export const covered = (size: MapSize, view: MapView, below: number): MapView => holdView(size, { ...view, below });
+
 export const fitView = (size: MapSize, { width, height }: Screen): MapView => holdView(size, { x: 0, y: 0, scale: 0, width, height });
+
+/** A map much wider or higher than the screen would show only a sliver of itself */
+const FILL_MAX = 4;
+
+/** The scale at which the map leaves no empty rim */
+const fillScale = (size: MapSize, screen: Screen): number => Math.min(SCALE_MAX, FILL_MAX * fitScale(size, screen), Math.max(screen.width / size.width, screen.height / size.height));
+
+/** What a map shows first: its middle, filling the screen. The whole map is one step away (`fitView`). */
+export function startView(size: MapSize, screen: Screen): MapView {
+  const { width, height } = screen;
+  const scale = fillScale(size, screen);
+  return holdView(size, { x: (size.width - width / scale) / 2, y: (size.height - height / scale) / 2, scale, width, height });
+}
 
 export const panBy = (size: MapSize, view: MapView, dx: number, dy: number): MapView => holdView(size, { ...view, x: view.x - dx / view.scale, y: view.y - dy / view.scale });
 
@@ -48,18 +71,28 @@ export function pinch(size: MapSize, view: MapView, from: readonly [Point, Point
   return panBy(size, zoomAt(size, view, start, apart(to) / apart(from)), end.x - start.x, end.y - start.y);
 }
 
-/** Another screen size: the middle stays, and a map shown whole stays whole */
+/** Another screen size: the middle stays, a map shown whole stays whole, and one that just filled the screen still does */
 export function resized(size: MapSize, view: MapView, screen: Screen): MapView {
   if (view.scale <= fitScale(size, view) * 1.001) return fitView(size, screen);
   const middle = toMap(view, { x: view.width / 2, y: view.height / 2 });
-  return holdView(size, { scale: view.scale, ...screen, x: middle.x - screen.width / view.scale / 2, y: middle.y - screen.height / view.scale / 2 });
+  const scale = Math.abs(view.scale / fillScale(size, view) - 1) < 0.001 ? fillScale(size, screen) : view.scale;
+  return holdView(size, { ...view, ...screen, scale, x: middle.x - screen.width / scale / 2, y: middle.y - screen.height / scale / 2 });
 }
 
 /** Moves as little as needed so that a point stands at least `margin` away from the rims */
-export function reveal(size: MapSize, view: MapView, point: Point, margin: { left: number; top: number; right: number; bottom: number }): MapView {
+export function reveal(size: MapSize, view: MapView, point: Point, margin: Margin): MapView {
   const at = toScreen(view, point);
   const shift = (value: number, low: number, high: number) => (high < low ? (low + high) / 2 - value : Math.min(Math.max(value, low), high) - value);
   return panBy(size, view, shift(at.x, margin.left, view.width - margin.right), shift(at.y, margin.top, view.height - margin.bottom));
+}
+
+/** Where a window beside a point stands: right of it, or left when only that side has room, and moved up or down to stay on the screen */
+export function besidePoint(screen: Screen, at: Point, box: Screen, gap: number, rim: number): { left: boolean; shift: number } {
+  const left = at.x + gap + box.width + rim > screen.width && at.x - gap - box.width - rim >= 0;
+  const top = at.y - box.height / 2;
+  const kept = Math.max(rim, Math.min(top, screen.height - rim - box.height));
+  // Still beside its point when that leaves the screen
+  return { left, shift: Math.max(-box.height / 2, Math.min(box.height / 2, kept - top)) };
 }
 
 /** A step of a glide from one view to another, `part` from 0 to 1; zooming feels even because the scale grows by factors */

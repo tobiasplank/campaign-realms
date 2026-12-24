@@ -244,4 +244,23 @@ describe('reconcileMapMarks', async () => {
     await reconcile();
     expect(server.rows).toEqual({});
   });
+
+  it('marks a place that has a map of its own, also a hidden one, and takes that back', async () => {
+    const own = { kind: 'map', visibility: 'gm', payload: { ...map, title: 'town', placeId: 'mill', places: [] } };
+    server.rows = { m: { kind: 'map', visibility: 'party', payload: map }, town: own, mill: { kind: 'world', visibility: 'party' } };
+    await reconcile();
+    expect(server.rows.m.payload).toMatchObject({ places: [{ nodeId: 'mill', ownMap: true }] });
+    server.saved = [];
+    await reconcile();
+    expect(server.saved).toEqual([]);
+    // Nobody knows what a map that can't be opened shows
+    server.locked = ['town'];
+    await reconcile();
+    expect(server.saved).toEqual([]);
+    server.locked = [];
+    delete server.rows.town;
+    await reconcile();
+    expect(server.rows.m.payload).toMatchObject({ places: [{ nodeId: 'mill' }] });
+    expect(JSON.stringify(server.rows.m.payload)).not.toContain('ownMap');
+  });
 });

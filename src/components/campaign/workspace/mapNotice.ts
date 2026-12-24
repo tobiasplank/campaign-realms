@@ -103,6 +103,6 @@ export async function tellMapProblems(campaignId: string, problems: readonly Map
       waiting: () => formatMessage(t.full, { title, places: namesOf(targets), max: MAP_LIMITS.places }),
     }[topic]();
     const action = topic === 'seen' ? { label: t.remove, run: () => remove(problem.id, title) } : null;
-    showLastingToast(text, action, topic === 'seen' || topic === 'closed' ? 'danger' : 'warning', topicOf(notice));
+    showLastingToast(text, action, topic === 'closed' ? 'danger' : 'warning', topicOf(notice));
   }
 }

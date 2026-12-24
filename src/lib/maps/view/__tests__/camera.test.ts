@@ -1,6 +1,6 @@
 /** The camera of a map (plan 09): what stays put and what never leaves the screen */
 import { describe, expect, it } from 'vitest';
-import { between, fitScale, fitView, panBy, pinch, resized, reveal, SCALE_MAX, toMap, toScreen, zoomAt } from '../camera';
+import { besidePoint, between, covered, fitScale, fitView, panBy, pinch, resized, reveal, SCALE_MAX, startView, toMap, toScreen, zoomAt } from '../camera';
 
 const size = { width: 4000, height: 2000 };
 const screen = { width: 1000, height: 800 };
@@ -16,6 +16,15 @@ describe('camera', () => {
     expect(whole.scale).toBe(0.25);
     close(toScreen(whole, { x: 2000, y: 1000 }), { x: 500, y: 400 });
     expect(fitScale({ width: 10, height: 10 }, screen)).toBe(SCALE_MAX);
+  });
+
+  it('starts filling the screen from the middle, and stays so in another size', () => {
+    const start = startView(size, screen);
+    expect(start.scale).toBeCloseTo(0.4);
+    close(toMap(start, { x: 500, y: 400 }), { x: 2000, y: 1000 });
+    expect(resized(size, start, { width: 1000, height: 1000 }).scale).toBeCloseTo(0.5);
+    // Not only a sliver of a very wide map
+    expect(startView(size, { width: 400, height: 2000 }).scale).toBeCloseTo(0.4);
   });
 
   it('keeps what is under the pointer while zooming', () => {
@@ -62,5 +71,26 @@ describe('camera', () => {
     for (const part of [0, 0.3, 0.8]) close(toMap(between(near, to, part), at), toMap(near, at));
     expect(between(near, to, 1)).toBe(to);
     close(between(near, near, 0.5), near);
+  });
+
+  it('lets the map slide up behind a window at the bottom and settles back', () => {
+    const phone = { width: 400, height: 600 };
+    const room = { left: 80, top: 80, right: 80, bottom: 360 };
+    const start = zoomAt(size, fitView(size, phone), { x: 200, y: 300 }, 4);
+    const low = { x: 2000, y: 1950 };
+    expect(toScreen(reveal(size, start, low, room), low).y).toBeGreaterThan(500);
+    const shown = reveal(size, covered(size, start, 330), low, room);
+    expect(toScreen(shown, low).y).toBeCloseTo(250);
+    const back = covered(size, shown, 0);
+    expect(toScreen(back, { x: 0, y: 2000 }).y).toBeCloseTo(600);
+  });
+
+  it('keeps the window beside a point on the screen', () => {
+    const box = { width: 300, height: 200 };
+    expect(besidePoint(screen, { x: 500, y: 400 }, box, 40, 10)).toEqual({ left: false, shift: 0 });
+    expect(besidePoint(screen, { x: 900, y: 400 }, box, 40, 10).left).toBe(true);
+    expect(besidePoint(screen, { x: 500, y: 780 }, box, 40, 10).shift).toBe(-90);
+    expect(besidePoint(screen, { x: 500, y: 20 }, box, 40, 10).shift).toBe(90);
+    expect(besidePoint(screen, { x: 500, y: 2000 }, box, 40, 10).shift).toBe(-100);
   });
 });

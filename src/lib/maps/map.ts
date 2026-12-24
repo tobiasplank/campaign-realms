@@ -61,6 +61,8 @@ export interface MapPlace {
   y: number;
   /** World node; a map shows a place once */
   nodeId: string;
+  /** The place has a map of its own; readers who can't see it learn that there is one (set by `reconcileMapMarks`) */
+  ownMap?: true;
 }
 
 export interface MapPayload {
@@ -130,9 +132,9 @@ function parseLink(value: unknown, picture: MapSize): MapLink | null {
 }
 
 function parsePlace(value: unknown, picture: MapSize): MapPlace | null {
-  const raw = objectWith(value, ['id', 'x', 'y', 'nodeId']);
-  if (!raw || !isUuid(raw.id) || !isUuid(raw.nodeId) || !between(raw.x, 0, picture.width) || !between(raw.y, 0, picture.height)) return null;
-  return { id: raw.id.toLowerCase(), x: raw.x, y: raw.y, nodeId: raw.nodeId.toLowerCase() };
+  const raw = objectWith(value, ['id', 'x', 'y', 'nodeId', 'ownMap']);
+  if (!raw || !isUuid(raw.id) || !isUuid(raw.nodeId) || (raw.ownMap !== undefined && raw.ownMap !== true) || !between(raw.x, 0, picture.width) || !between(raw.y, 0, picture.height)) return null;
+  return { id: raw.id.toLowerCase(), x: raw.x, y: raw.y, nodeId: raw.nodeId.toLowerCase(), ...(raw.ownMap ? { ownMap: true as const } : {}) };
 }
 
 /** A list without two entries of the same key, or null */

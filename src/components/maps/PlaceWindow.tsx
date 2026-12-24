@@ -1,7 +1,7 @@
 /**
  * The window at a place (plan 09, building plan 6): picture, name, one or two
- * sentences, small numbers and the map of the place. It says the same whether
- * a map is hidden or missing.
+ * sentences, small numbers and the map of the place: greyed out while the
+ * reader can't see it, no button at all where there is none.
  */
 import { useEffect, useRef } from 'react';
 import ActionMenu, { type ActionMenuItem } from '../base/ActionMenu';
@@ -27,7 +27,8 @@ interface PlaceWindowProps {
   isDm: boolean;
   /** Opens the map of this place; null without one */
   onMap: (() => void) | null;
-  onCreateMap: () => void;
+  /** There is a map of this place, also when the reader can't see it */
+  hasMap: boolean;
   /** What DM roles can do with the place on this map */
   actions: ActionMenuItem[];
   onClose: () => void;
@@ -36,7 +37,7 @@ interface PlaceWindowProps {
 /** Places whose own map is a town map */
 const TOWNS = ['city', 'village', 'street'];
 
-export default function PlaceWindow({ lang, node, graph, facts, isDm, onMap, onCreateMap, actions, onClose }: PlaceWindowProps) {
+export default function PlaceWindow({ lang, node, graph, facts, isDm, onMap, hasMap, actions, onClose }: PlaceWindowProps) {
   const dictionary = getTranslations(lang);
   const t = dictionary.maps.place;
   const root = useRef<HTMLDivElement>(null);
@@ -86,20 +87,16 @@ export default function PlaceWindow({ lang, node, graph, facts, isDm, onMap, onC
           <Button variant="primary" icon="map" fullWidth onClick={onMap}>
             {label}
           </Button>
-        ) : isDm ? (
-          <Button variant="secondary" icon="plus" fullWidth onClick={onCreateMap}>
-            {t.createMap}
-          </Button>
-        ) : (
+        ) : hasMap && !isDm ? (
           <div className="space-y-1">
             <Button variant="secondary" icon="lock" fullWidth disabled aria-describedby="realm-map-none">
               {label}
             </Button>
             <p id="realm-map-none" className="text-2xs text-fg-muted">
-              {t.noMap}
+              {t.mapLocked}
             </p>
           </div>
-        )}
+        ) : null}
       </div>
     </div>
   );

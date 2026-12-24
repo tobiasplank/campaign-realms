@@ -23,7 +23,7 @@ import type { ContentRecord } from '../campaignContent/wire';
 import type { CampaignContentVisibility } from '../../types/database.types';
 import { MAP_CONTENT } from './kinds';
 import type { MapPayload, MapSecretPayload } from './map';
-import { markSteps, mergeMarks, splitMarks, tooManyMarks, type Known, type KnownTargets, type MapMarks } from './marks';
+import { markSteps, mergeMarks, splitMarks, tooManyMarks, withOwnMaps, type Known, type KnownTargets, type MapMarks } from './marks';
 
 interface Stored<T> {
   payload: T;
@@ -215,7 +215,11 @@ export async function reconcileMapMarks(campaignId: string, keys: CampaignKeys, 
   const titles = new Map(maps.map((open) => [open.id, open.map.payload.title]));
   const problems: MapProblem[] = locked.filter((map) => map.visibility !== 'gm').map(({ id, savedAt }) => ({ id, title: null, savedAt, secretLocked: false, seen: [], waiting: [], retry: false }));
   let known = knownFrom(outline);
-  const moving = new Set(maps.filter((open) => stepsFor(open, marksOf(open), known).length > 0));
+  const wanted = (open: OpenMap): MapMarks => {
+    const mapped = new Set(maps.flatMap((other) => (other === open ? [] : (marksOf(other).placeId ?? []))));
+    return withOwnMaps(marksOf(open), mapped, locked.length === 0);
+  };
+  const moving = new Set(maps.filter((open) => stepsFor(open, wanted(open), known).length > 0));
   const lost = await lostSecrets(outline);
   if (moving.size > 0 || lost.length > 0) {
     // Marks and rows may be deleted now, so only the newest state counts
@@ -231,7 +235,7 @@ export async function reconcileMapMarks(campaignId: string, keys: CampaignKeys, 
     let failure: unknown = null;
     if (moving.has(open)) {
       try {
-        await saveMarks(campaignId, open, marksOf(open), known, keys, identity);
+        await saveMarks(campaignId, open, wanted(open), known, keys, identity);
       } catch (err) {
         // Another DM role was faster; its change signal starts the next run
         if (isStatus(err, 409)) continue;

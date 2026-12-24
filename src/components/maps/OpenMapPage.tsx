@@ -177,9 +177,10 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
               facts={facts}
               isDm={isDm}
               onMap={placeMap && (() => onOpen(placeMap.id))}
-              onCreateMap={() => onAdd(shownNode.id)}
+              hasMap={item.marks.places.some((place) => place.nodeId === shownNode.id && place.ownMap)}
               onClose={closeWindow}
               actions={[
+                ...(placeMap ? [] : [{ id: 'map', label: t.place.createMap, icon: 'plus' as const, onSelect: () => onAdd(shownNode.id) }]),
                 { id: 'move', label: t.place.move, icon: 'crosshair', disabled: saving, onSelect: () => (setOpenNode(null), setPlacing(shownNode.id)) },
                 {
                   id: 'remove',

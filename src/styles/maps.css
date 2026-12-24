@@ -7,7 +7,8 @@
   height: 100%;
   min-height: 20rem;
   overflow: hidden;
-  background: var(--realm-bg-sunken);
+  /* Opaque: the page of the area lies below */
+  background: linear-gradient(var(--realm-bg-sunken), var(--realm-bg-sunken)), var(--realm-bg-canvas);
 }
 
 .realm-map__screen {
@@ -104,6 +105,12 @@
   pointer-events: none;
 }
 
+/* Under a bar over the map; whoever points at the place or opens it sees the name anyway */
+.realm-map-place:not(:focus-visible, [aria-expanded='true']) .realm-map-name[data-under] {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .realm-map-place[data-crowded]::after {
   content: '';
   position: absolute;
@@ -121,6 +128,7 @@
   padding: 0.25rem;
   border: 1px solid var(--realm-border-default);
   border-radius: 0.75rem;
+  z-index: 2;
   background: var(--realm-bg-card);
 }
 
@@ -206,15 +214,14 @@
 
 .realm-map__beside {
   position: absolute;
-  z-index: 2;
+  z-index: 3;
   width: 0;
   height: 0;
 }
 
 .realm-map__beside > .realm-map-window {
   position: absolute;
-  top: 0;
-  left: 3rem;
+  /* `top` and `left` come with every step of the view (useMapView.ts) */
   width: 22rem;
   transform: translateY(-50%);
 }
@@ -224,7 +231,7 @@
   right: 0.75rem;
   bottom: calc(0.75rem + var(--realm-bottom-inset));
   left: 0.75rem;
-  z-index: 2;
+  z-index: 3;
 }
 
 .realm-map-window {
@@ -301,6 +308,10 @@
   /* Only the name of the map fits; the arrow leads back */
   .realm-map__crumb {
     display: none;
+  }
+
+  .realm-map-window {
+    max-height: 50dvh;
   }
 
   /* The window needs the room */

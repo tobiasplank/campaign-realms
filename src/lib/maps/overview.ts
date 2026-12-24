@@ -79,7 +79,7 @@ export function personsAt(graph: WorldGraph, nodeId: string): number {
 /** The marks with a place at a point; a place stands on a map once, so it moves there */
 export function withPlace(marks: MapMarks, nodeId: string, { x, y }: { x: number; y: number }, newId: () => string): MapMarks {
   const there = marks.places.find((place) => place.nodeId === nodeId);
-  const next: MapPlace = { id: there?.id ?? newId(), nodeId, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 };
+  const next: MapPlace = { ...(there ?? { id: newId(), nodeId }), x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 };
   return { ...marks, places: there ? marks.places.map((place) => (place === there ? next : place)) : [...marks.places, next] };
 }
 

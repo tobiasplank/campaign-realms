@@ -6,7 +6,9 @@
  * Nothing in the map may tell that there is more: marks get ids without a
  * time in them (`crypto.randomUUID`) and a new one when they are uncovered,
  * they stand in the order of these ids, and a hidden mark never changes the
- * map, so its revision and time stay as they are.
+ * map, so its revision and time stay as they are. One exception on purpose:
+ * a visible place tells that it has a map of its own (`ownMap`), so that the
+ * window at it can show the map as not unlocked yet.
  */
 import { HIDDEN_LIMITS, MAP_LIMITS, type MapLink, type MapPayload, type MapPlace, type MapSecretPayload } from './map';
 
@@ -48,6 +50,12 @@ export function mergeMarks(map: MapPayload, secret: MapSecretPayload | null): Ma
 /** True when someone adds marks past the limit; a map that is past it already can still be changed, and hiding is never refused */
 export const tooManyMarks = (before: MapMarks, after: MapMarks): boolean =>
   (after.places.length > MAP_LIMITS.places && after.places.length > before.places.length) || (after.links.length > MAP_LIMITS.links && after.links.length > before.links.length);
+
+/** The marks, each place telling whether it has a map of its own. `complete` is false while a map can't be opened: then nothing is taken back. */
+export function withOwnMaps(marks: MapMarks, mapped: ReadonlySet<string>, complete: boolean): MapMarks {
+  const places = marks.places.map(({ ownMap, ...place }): MapPlace => (mapped.has(place.nodeId) || (ownMap && !complete) ? { ...place, ownMap: true } : place));
+  return { ...marks, places };
+}
 
 const byId = <T extends { id: string }>(list: readonly T[]): T[] => [...list].sort((a, b) => (a.id < b.id ? -1 : 1));
 

@@ -20,3 +20,15 @@ export function haveRoom(boxes: readonly NameBox[]): boolean[] {
     return free;
   });
 }
+
+/** What a bar over the map takes, in screen pixels from the corner of the map */
+export interface PanelBox {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** True when a name would lie partly or wholly under a bar: half a name reads worse than none */
+export const underPanel = (name: NameBox, panels: readonly PanelBox[]): boolean =>
+  panels.some((panel) => name.x + name.width / 2 > panel.left && name.x - name.width / 2 < panel.right && name.y + name.height > panel.top && name.y < panel.bottom);

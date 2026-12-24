@@ -59,8 +59,8 @@ export const texts: typeof english = {
       onePerson: "1 Person",
       townMap: "Stadtplan",
       placeMap: "Karte öffnen",
-      createMap: "Karte anlegen",
-      noMap: "Von diesem Ort hast du noch keine Karte.",
+      createMap: "Karte dieses Ortes anlegen",
+      mapLocked: "Diese Karte ist für dich noch nicht freigeschaltet.",
     },
     placing: {
       title: "Ort auf die Karte setzen",
@@ -69,7 +69,7 @@ export const texts: typeof english = {
       next: "Stelle wählen",
       cancel: "Abbrechen",
       click: "Klicke auf die Stelle, an der „{name}“ liegt. Mit der Tastatur: Pfeiltasten verschieben die Karte, die Eingabetaste nimmt ihre Mitte.",
-      hiddenNote: "Spielende sehen „{name}“ nicht, deshalb steht es nur auf deiner Karte.",
+      hiddenNote: "Spieler sehen „{name}“ nicht, deshalb steht es nur auf deiner Karte.",
     },
     form: {
       addTitle: "Karte anlegen",

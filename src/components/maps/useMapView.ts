@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import type { Point } from '../../lib/maps/grid';
 import type { MapPicture } from '../../lib/maps/map';
 import type { MapView } from '../../lib/maps/tiles';
-import { between, fitView, panBy, pinch, resized, reveal, toMap, zoomAt, ZOOM_STEP } from '../../lib/maps/view/camera';
+import { besidePoint, between, covered, fitView, panBy, pinch, resized, reveal, startView, toMap, toScreen, zoomAt, ZOOM_STEP } from '../../lib/maps/view/camera';
 import { drawMap, neededTiles } from '../../lib/maps/view/draw';
 import { openTilePictures, type TilePictures } from '../../lib/maps/view/tilePictures';
 import { reducedMotion } from '../../lib/ui/motion';
@@ -31,6 +31,10 @@ export interface MapControls {
   fit: () => void;
   /** Brings a point of the map into view, with room for what stands beside it */
   show: (point: Point, room?: Partial<Room>) => void;
+  /** A window covers this many pixels at the bottom; 0 when it is gone */
+  cover: (below: number) => void;
+  /** Draws the same view again */
+  redraw: () => void;
   /** The point of the map under a point of the window; without one the middle of the view. Null beside the map. */
   pointAt: (at?: { clientX: number; clientY: number }) => Point | null;
 }
@@ -41,6 +45,9 @@ interface Room {
   right: number;
   bottom: number;
 }
+/** Between the window beside a place and the rim of the map or the name */
+const WINDOW_RIM = 12;
+const WINDOW_GAP = 16;
 const ROOM: Room = { left: 80, top: 80, right: 80, bottom: 120 };
 
 interface Refs {
@@ -50,13 +57,14 @@ interface Refs {
   layer: RefObject<HTMLDivElement | null>;
 }
 
-export function useMapView(picture: MapPicture, { root, canvas, layer }: Refs, onScale: (scale: number) => void): { controls: MapControls; percent: number; problem: boolean } {
+export function useMapView(picture: MapPicture, { root, canvas, layer }: Refs, onMove: (view: MapView, zoomed: boolean) => void): { controls: MapControls; percent: number; problem: boolean } {
   const [percent, setPercent] = useState(100);
   const [problem, setProblem] = useState(false);
-  const scaled = useRef(onScale);
-  scaled.current = onScale;
+  const moving = useRef(onMove);
+  moving.current = onMove;
   const move = useRef<((change: (view: MapView) => MapView, glide: boolean) => void) | null>(null);
   const find = useRef<MapControls['pointAt']>(() => null);
+  const again = useRef(() => {});
 
   useEffect(() => {
     const [box, surface, names] = [root.current, canvas.current, layer.current];
@@ -64,10 +72,11 @@ export function useMapView(picture: MapPicture, { root, canvas, layer }: Refs, o
     setProblem(false);
     const screen = () => ({ width: Math.max(1, box.clientWidth), height: Math.max(1, box.clientHeight) });
     const ratio = () => Math.min(PIXEL_RATIO_MAX, window.devicePixelRatio || 1);
-    let view = fitView(picture, screen());
+    let view = startView(picture, screen());
     let glide: { from: MapView; to: MapView; start: number } | null = null;
     let frame = 0;
     let scale = 0;
+    let watched: HTMLElement | null = null;
 
     const draw = (now: number) => {
       frame = 0;
@@ -81,11 +90,26 @@ export function useMapView(picture: MapPicture, { root, canvas, layer }: Refs, o
       // While gliding, only what is needed at its end
       tiles.want(neededTiles(picture, glide?.to ?? view, ratio()));
       names.style.transform = `translate(${-view.x * view.scale}px, ${-view.y * view.scale}px)`;
-      if (view.scale !== scale) {
+      const zoomed = view.scale !== scale;
+      if (zoomed) {
         scale = view.scale;
         names.style.setProperty('--scale', String(scale));
         setPercent(Math.round(scale * 100));
-        scaled.current(scale);
+      }
+      moving.current(view, zoomed);
+      const panel = names.querySelector<HTMLElement>('[data-half] > *');
+      if (panel !== watched) {
+        if (watched) size.unobserve(watched);
+        // It grows when its picture and numbers arrive
+        if (panel) size.observe(panel);
+        watched = panel;
+      }
+      if (panel?.parentElement) {
+        const { x, y, half } = panel.parentElement.dataset;
+        const gap = Number(half ?? 0) + WINDOW_GAP;
+        const { left, shift } = besidePoint(view, toScreen(view, { x: Number(x), y: Number(y) }), { width: panel.offsetWidth, height: panel.offsetHeight }, gap, WINDOW_RIM);
+        panel.style.left = `${left ? -gap - panel.offsetWidth : gap}px`;
+        panel.style.top = `${shift}px`;
       }
     };
     const request = () => {
@@ -102,6 +126,7 @@ export function useMapView(picture: MapPicture, { root, canvas, layer }: Refs, o
       request();
     };
     move.current = change;
+    again.current = request;
 
     const at = (event: { clientX: number; clientY: number }): Point => {
       const rect = box.getBoundingClientRect();
@@ -200,6 +225,7 @@ export function useMapView(picture: MapPicture, { root, canvas, layer }: Refs, o
       tiles.close();
       move.current = null;
       find.current = () => null;
+      again.current = () => {};
     };
   }, [picture, root, canvas, layer]);
 
@@ -209,6 +235,8 @@ export function useMapView(picture: MapPicture, { root, canvas, layer }: Refs, o
     zoomOut: () => zoom(1 / ZOOM_STEP),
     fit: () => move.current?.((view) => fitView(picture, view), true),
     show: (point, room) => move.current?.((view) => reveal(picture, view, point, { ...ROOM, ...room }), true),
+    cover: (below) => move.current?.((view) => covered(picture, view, below), true),
+    redraw: () => again.current(),
     pointAt: (at) => find.current(at),
   };
   return { controls, percent, problem };
