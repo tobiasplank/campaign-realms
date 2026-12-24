@@ -55,7 +55,7 @@ export function SpellDetails({ spell, labels, dictionary }: { spell: ContentEntr
   ];
   return (
     <div className="space-y-4">
-      <dl className="grid grid-cols-3 gap-3">
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3">
         {facts.map(([term, value]) => (
           <div key={term} className="rounded-lg border border-line-subtle bg-surface-sunken px-3 py-2">
             <dt className="text-2xs uppercase tracking-wide text-fg-muted">{term}</dt>

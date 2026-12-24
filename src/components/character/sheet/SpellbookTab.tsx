@@ -19,9 +19,7 @@ import Button from '../../base/Button';
 import SplitButton from '../../base/SplitButton';
 import Icon from '../../base/Icon';
 import DetailDrawer from '../../base/DetailDrawer';
-import { AiStageTag } from '../../campaign/assistant/AiTag';
 import type { TranslationDictionary } from '../../../i18n/en';
-import '../../../i18n/parts/assistant';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/items';
@@ -33,7 +31,7 @@ import { type PlayLabels } from '../../play/PlayPanel';
 import { showToast } from '../../../lib/ui/toast';
 import { summonSpellOf, type SummonSpell } from '../../../lib/play/summons';
 import type { Roller } from '../../play/useRoller';
-import { SpellDetails, spellLevelLabel } from '../wizard/SpellPicker';
+import { spellLevelLabel } from '../wizard/SpellPicker';
 import type { RulesLabels } from '../labels';
 import SearchAlias from './SearchAlias';
 import CopySpell, { type SpellbookEdit } from './CopySpell';
@@ -41,7 +39,8 @@ import { searchId, useSearchFilter, useSearchModule } from './searchContext';
 import { resolveBuild } from '../../../lib/rules/srd521/choices';
 import { restOverride, restSwapSlots, withRestChoices } from '../../../lib/rules/srd521/restChoices';
 import { castChoices, castOptions, castWayOf, castWith, castingStats, distinctStats, itemSpellGrants, optionFor, preparedCounts, spellbookEntries, statsFor, type CastChoice, type CastOption, type CastingStats, type SpellbookEntry } from '../../../lib/play/spellbook';
-import { HigherLevels, SpellCard, SpellSources } from './SpellCards';
+import { SpellCard } from './SpellCards';
+import SpellDetailBody from './SpellDetailBody';
 import SpellFilterBar from './SpellFilterBar';
 import RepairSpellDialog from './RepairSpellDialog';
 import { useRepairOffersContext } from '../useRepairOffers';
@@ -611,14 +610,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
           ) : undefined
         }
       >
-        {detailSpell && (
-          <div className="space-y-5">
-            <AiStageTag labels={dictionary.assistant} marked={detailSpell.ai} />
-            {detailEntry && <SpellSources entry={detailEntry} stats={stats} labels={labels} dictionary={dictionary} itemName={itemName} />}
-            {detailEntry && <HigherLevels entry={detailEntry} content={content} dictionary={dictionary} locale={lang} characterLevel={sheet.level} abilityModifier={modifierOf(statsOf(detailEntry))} />}
-            <SpellDetails spell={detailSpell} labels={labels} dictionary={dictionary} />
-          </div>
-        )}
+        {detailSpell && <SpellDetailBody spell={detailSpell} entry={detailEntry ?? null} sheet={sheet} stats={stats} content={content} labels={labels} dictionary={dictionary} locale={lang} />}
       </DetailDrawer>
       {care && repairing && (
         <RepairSpellDialog open onClose={() => setRepairing(null)} care={care} spell={repairing.spell} way={repairing.option ? castWayOf(repairing.option) : undefined} spend={spendFor(repairing.entry, repairing.option)} labels={labels} dictionary={dictionary} />

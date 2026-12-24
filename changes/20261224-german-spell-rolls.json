@@ -1,0 +1,12 @@
+{
+  "parts": {
+    "encounters": "minor",
+    "srd-content": "patch",
+    "rules-engine": "patch",
+    "character-sheet": "patch",
+    "character-wizard": "patch",
+    "design-system": "patch"
+  },
+  "summary": "Look up spells in a fight, sorted by level and with a symbol or picture of their own, and roll SRD spells on German pages as on English ones",
+  "note": "20261224-fight-spellbook"
+}

@@ -36,13 +36,24 @@ interface EntityAvatarProps {
   className?: string;
 }
 
-export default function EntityAvatar({ src, crop, size = 'sm', shape = 'round', fallback = 'user', alt, className = '' }: EntityAvatarProps) {
+interface PictureOrIconProps {
+  src: string | null | undefined;
+  crop?: ImageCrop | null;
+  icon: IconName;
+  iconClassName?: string;
+}
+
+/** The picture filling the frame around it (positioned, overflow hidden), or the icon without one and when it can't be loaded */
+export function PictureOrIcon({ src, crop, icon, iconClassName }: PictureOrIconProps) {
   const [broken, setBroken] = useState<string | null>(null);
-  const showImage = src && broken !== src;
+  return src && broken !== src ? <img src={src} alt="" loading="lazy" decoding="async" style={cropFrameStyle(crop)} onError={() => setBroken(src)} /> : <Icon name={icon} className={iconClassName} />;
+}
+
+export default function EntityAvatar({ src, crop, size = 'sm', shape = 'round', fallback = 'user', alt, className = '' }: EntityAvatarProps) {
   const frame = `${SIZES[size]} ${shape === 'round' ? 'rounded-full' : 'rounded-md'} relative inline-flex shrink-0 items-center justify-center overflow-hidden border border-line-subtle bg-surface-sunken text-fg-muted`;
   return (
     <span className={`${frame} ${className}`} role={alt ? 'img' : undefined} aria-label={alt} aria-hidden={alt ? undefined : true}>
-      {showImage ? <img src={src} alt="" loading="lazy" decoding="async" style={cropFrameStyle(crop)} onError={() => setBroken(src)} /> : <Icon name={fallback} />}
+      <PictureOrIcon src={src} crop={crop} icon={fallback} />
     </span>
   );
 }

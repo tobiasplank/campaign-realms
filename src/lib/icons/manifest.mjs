@@ -166,6 +166,7 @@ export const ICON_MANIFEST = {
   database: 'lucide:database',
   'hard-drive': 'lucide:hard-drive',
   layers: 'lucide:layers',
+  folder: 'lucide:folder',
   palette: 'lucide:palette',
   type: 'lucide:type',
   sun: 'lucide:sun',
@@ -180,6 +181,8 @@ export const ICON_MANIFEST = {
   'scroll-text': 'lucide:scroll-text',
   search: 'lucide:search',
   wand: 'lucide:wand-sparkles',
+  // Evocation; the other schools of magic use symbols of this list (components/character/schoolIcons.ts)
+  flame: 'lucide:flame',
   backpack: 'lucide:backpack',
   footprints: 'lucide:footprints',
   'paw-print': 'lucide:paw-print',

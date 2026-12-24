@@ -1,0 +1,55 @@
+/**
+ * What a player sees from the moment their character is caught in a pursuit
+ * (plan documentation/20261221_plan_next_stage/05_pursuits_and_factions.md,
+ * phase 5, house rule): that the flight is over for them and who still runs.
+ * Loads only then, and its painting with it; without a painting, or when no
+ * humanoid pursues (`useChains`), the words stand alone.
+ */
+import '../../i18n/parts/chase';
+import type { TranslationDictionary } from '../../i18n/en';
+import type { Combatant, EncounterState } from '../../lib/encounters/state';
+import { huntersOf, pursuitStanding, trackDecided } from '../../lib/encounters/pursuitState';
+import { formatMessage } from '../../lib/ui/format';
+import Artwork from '../base/Artwork';
+import Icon from '../base/Icon';
+import { useChains } from './useChains';
+import '../../styles/fight.css';
+import '../../styles/chase.css';
+
+interface PursuitCaughtProps {
+  dictionary: TranslationDictionary;
+  lang: string;
+  state: EncounterState;
+  /** The member's characters that were caught */
+  caught: readonly Combatant[];
+  /** None of the member's characters is left in the fight */
+  alone: boolean;
+}
+
+export default function PursuitCaught({ dictionary, lang, state, caught, alone }: PursuitCaughtProps) {
+  const t = dictionary.chase.caught;
+  const list = (names: string[]) => new Intl.ListFormat(lang, { type: 'conjunction' }).format(names);
+  /** Only who hunted them: another pursuit may run at the same time */
+  const pursuers = new Set(caught.flatMap((item) => (state.track ? huntersOf(state.track, item.pid) : [])));
+  const chains = useChains(state.combatants.filter((item) => pursuers.has(item.pid)));
+  const you = alone && caught.length === 1;
+  const fleeing = new Set(trackDecided(state) ? [] : (state.track?.pursuits ?? []).flatMap((pursuit) => pursuitStanding(state, pursuit)?.quarry.map(({ runner }) => runner.pid) ?? []));
+  const names = state.combatants.filter((item) => fleeing.has(item.pid)).map((item) => item.name);
+  return (
+    <section className="realm-chase-caught overflow-hidden rounded-xl border border-line-gold bg-surface md:flex md:items-center" role="status">
+      {chains && (
+        <div className="realm-encounter-summary__picture md:w-1/2 md:max-w-md">
+          <Artwork id="event-caught" sizes="(min-width: 48rem) 28rem, 100vw" eager />
+        </div>
+      )}
+      <div className="min-w-0 flex-1 space-y-1 p-4">
+        <h3 className="flex items-center gap-2 font-serif text-xl font-semibold text-heading">
+          <Icon name="lock" className="shrink-0 text-gold" />
+          {you ? t.you : formatMessage(caught.length === 1 ? t.one : t.other, { names: list(caught.map((item) => item.name)) })}
+        </h3>
+        <p className="text-sm text-fg-secondary">{you ? t.waits : t.waitsOther}</p>
+        {names.length > 0 && <p className="text-sm text-fg-secondary">{formatMessage(t.running, { names: list(names) })}</p>}
+      </div>
+    </section>
+  );
+}

@@ -9,8 +9,10 @@ import { createHash } from 'node:crypto';
 import type { createSupabaseServerClient } from '../supabase';
 import { logApiError } from '../api/errors';
 import type { Locale } from '../../i18n';
+import { readSpellFacts, type SpellFacts } from '../rules/srd521/spellFacts';
 import { SRD_RULESET } from './content';
 import { loadSrdIndex, loadWizardContent } from './load';
+import type { SrdImage } from './overrides';
 import { RULES_PARTS, type RulesPart } from './rulesFiles';
 
 type ServerClient = ReturnType<typeof createSupabaseServerClient>;
@@ -26,9 +28,34 @@ const KEEP_MS = 10 * 60_000;
 
 const OPTION_KINDS = ['class', 'subclass', 'spell', 'species', 'background', 'feat', 'language'];
 
+/**
+ * Rolls and saves of spells are read from the English text (spellFacts.ts).
+ * Files in another language carry what was read beside the sources, not in
+ * them, and so does every file with the pictures admins gave spells: pages
+ * from before these fields drop them instead of refusing the file.
+ */
+async function optionsFile(supabase: ServerClient, locale: Locale, onMissing: () => void): Promise<object> {
+  const spellFacts: Record<string, SpellFacts> = {};
+  const spellImages: Record<string, SrdImage> = {};
+  const sources = await loadWizardContent(supabase, locale, OPTION_KINDS, onMissing, {
+    ...(locale === 'en' ? {} : { onText: (slug: string, text: string) => void (spellFacts[slug] = readSpellFacts(text)) }),
+    onImage: (kind, slug, image) => {
+      if (kind === 'spell') spellImages[slug] = image;
+    },
+  });
+  return { sources, ...(locale === 'en' ? {} : { spellFacts }), ...(Object.keys(spellImages).length > 0 ? { spellImages } : {}) };
+}
+
+/** Items, their pictures beside the sources as with spells */
+async function itemsFile(supabase: ServerClient, locale: Locale, onMissing: () => void): Promise<object> {
+  const itemImages: Record<string, SrdImage> = {};
+  const sources = await loadWizardContent(supabase, locale, ['item'], onMissing, { onImage: (_kind, slug, image) => void (itemImages[slug] = image) });
+  return { sources, ...(Object.keys(itemImages).length > 0 ? { itemImages } : {}) };
+}
+
 const builders: Record<RulesPart, (supabase: ServerClient, locale: Locale, onMissing: () => void) => Promise<object>> = {
-  items: async (supabase, locale, onMissing) => ({ sources: await loadWizardContent(supabase, locale, ['item'], onMissing) }),
-  options: async (supabase, locale, onMissing) => ({ sources: await loadWizardContent(supabase, locale, OPTION_KINDS, onMissing) }),
+  items: itemsFile,
+  options: optionsFile,
   names: async (supabase, locale, onMissing) => ({ entries: await loadSrdIndex(supabase, locale, undefined, onMissing) }),
 };
 

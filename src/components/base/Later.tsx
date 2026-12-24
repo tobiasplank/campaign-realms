@@ -6,6 +6,8 @@
  *
  * `later(() => import('./QuestEditor'))` returns a component with the same
  * props. Parts that fill a place of the page show a spinner after 300 ms.
+ * A part that exports `styles`, the address of a style file, is shown once
+ * they are there (`src/lib/ui/lateStyles.ts`).
  * When the file is gone (a release since the page opened) a toast offers to
  * load the page again.
  */
@@ -14,6 +16,7 @@ import Icon from './Icon';
 import { getTranslations } from '../../i18n';
 import '../../i18n/parts/base';
 import { pageLocale } from '../../i18n/load';
+import { latePart } from '../../lib/ui/latePart';
 import { showLastingToast } from '../../lib/ui/toast';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 
@@ -33,10 +36,12 @@ interface Options<P> {
   placeholder?: ComponentType<P>;
   /** Classes of its place while it loads */
   className?: string;
+  /** The part could not be loaded: lets its owner take back what asked for it, so asking again tries again */
+  failed?: (props: P) => void;
 }
 
-/** A part with a way to fetch its file before it is rendered, for pages that surely need it */
-export type LaterPart<P> = ComponentType<P> & { preload: () => void };
+/** A part with a way to fetch its file before it is rendered, for pages that surely need it, and to ask whether it is there */
+export type LaterPart<P> = ComponentType<P> & { preload: () => void; ready: () => boolean };
 
 /** Longest wait for a quiet moment */
 const IDLE_MS = 4000;
@@ -69,24 +74,19 @@ export function reportFailure(err: unknown, silent: boolean): void {
   showLastingToast(t.partFailed, { label: t.reload, run: () => window.location.reload() }, 'danger');
 }
 
-export function later<P extends object>(load: () => Promise<{ default: ComponentType<P> }>, { start = 'now', event, ahead = false, spinner = false, placeholder: Placeholder, className = '' }: Options<P> = {}): LaterPart<P> {
-  let loaded: ComponentType<P> | null = null;
-  let request: Promise<ComponentType<P>> | null = null;
-  const fetchPart = () =>
-    (request ??= load().then(
-      (module) => (loaded = module.default),
-      (err: unknown) => {
-        request = null;
-        throw err;
-      },
-    ));
+export function later<P extends object>(load: () => Promise<{ default: ComponentType<P>; styles?: string }>, { start = 'now', event, ahead = false, spinner = false, placeholder: Placeholder, className = '', failed }: Options<P> = {}): LaterPart<P> {
+  const part = latePart(load);
 
   function Later(props: P) {
-    const [View, setView] = useState<ComponentType<P> | null>(() => loaded);
+    const [View, setView] = useState<ComponentType<P> | null>(() => part.ready());
     const [asked, setAsked] = useState(false);
     const place = useRef<HTMLSpanElement>(null);
     /** The event that asked for the part, for the part itself once it listens */
     const heard = useRef<Event | null>(null);
+    const current = useRef(props);
+    useEffect(() => {
+      current.current = props;
+    });
     const waiting = useDelayedFlag(spinner && asked && View === null);
 
     useEffect(() => {
@@ -94,9 +94,15 @@ export function later<P extends object>(load: () => Promise<{ default: Component
       let active = true;
       const run = () => {
         setAsked(true);
-        void fetchPart().then(
-          (part) => active && setView(() => part),
-          (err: unknown) => active && reportFailure(err, start === 'idle' && heard.current === null),
+        void part.fetch().then(
+          (view) => active && setView(() => view),
+          (err: unknown) => {
+            if (!active) return;
+            // Nothing is on its way any more, so nothing spins behind the message
+            setAsked(false);
+            reportFailure(err, start === 'idle' && heard.current === null);
+            failed?.(current.current);
+          },
         );
       };
       const listener = (incoming: Event) => {
@@ -105,7 +111,7 @@ export function later<P extends object>(load: () => Promise<{ default: Component
       };
       if (event) window.addEventListener(event, listener);
       const cancel = start === 'idle' ? whenIdle(run) : start === 'seen' && place.current ? whenSeen(place.current, run) : undefined;
-      const cancelAhead = ahead && start !== 'now' ? whenIdle(() => void fetchPart().catch(() => undefined)) : undefined;
+      const cancelAhead = ahead && start !== 'now' ? whenIdle(() => void part.fetch().catch(() => undefined)) : undefined;
       if (start === 'now') run();
       return () => {
         active = false;
@@ -134,5 +140,5 @@ export function later<P extends object>(load: () => Promise<{ default: Component
   }
 
   // A failure is told once the part is rendered
-  return Object.assign(Later, { preload: () => void fetchPart().catch(() => undefined) });
+  return Object.assign(Later, { preload: () => void part.fetch().catch(() => undefined), ready: () => part.ready() !== null });
 }

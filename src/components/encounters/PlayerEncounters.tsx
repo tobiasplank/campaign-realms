@@ -39,7 +39,7 @@ export default function PlayerEncounters(allProps: OpenEncountersProps) {
   const { sheets } = useCharacterSheets(props, identity, keys, true);
   const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
   const [ownPlay, reportPlay, blockedPlay] = useOwnPlay();
-  const combat = useSheetCombat(sheets, dictionary, props.lang, ownPlay);
+  const combat = useSheetCombat(sheets, dictionary, props.lang);
   const portraits = useCharacterPortraits(props.records, keys);
   const paused = usePausedFights(props.campaignId, identity, running.loaded);
   const { notes, reload: reloadNotes } = useEncounterNotes(props.campaignId, keys, identity);
@@ -99,7 +99,6 @@ export default function PlayerEncounters(allProps: OpenEncountersProps) {
         reactionSeconds={props.reactionSeconds}
         hiddenRolls={hiddenRolls}
         pcSaves={combat.saves}
-        pcSpells={combat.spells}
         pcFeatures={combat.features}
         pcChase={combat.chase}
           pursuitRules={props.pursuitRules}

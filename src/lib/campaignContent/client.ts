@@ -51,7 +51,7 @@ function request(url: string, init: RequestInit = {}, parser: Parser<unknown> = 
 }
 
 /** What changes content or who may read it */
-const CONTENT_TABLES = ['campaign_content', 'campaign_members', 'campaign_party_members', 'campaign_keys', 'campaigns', 'characters', 'campaign_npcs', 'campaign_encounters'] as const;
+const CONTENT_TABLES = ['campaign_content', 'campaign_members', 'campaign_party_members', 'campaign_keys', 'campaigns', 'characters', 'campaign_npcs', 'campaign_encounters', 'campaign_document_seals'] as const;
 
 async function requestContent(campaignId: string, kinds: readonly CampaignContentKind[]): Promise<ContentRecord[]> {
   return (await request(`${contentUrl(campaignId)}?kind=${kinds.join(',')}`, undefined, looseObject({ content: arr(contentRecordWire) }))).content;

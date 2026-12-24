@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { srd, ref } from './fixtures';
 import { addDice, spellAt, spellFacts } from '../spellFacts';
-import { spellAction } from '../../../encounters/actions';
+import { spellAction } from '../../../encounters/spellActions';
 import { validateContentData } from '../../../srd/schema';
 
 const facts = (slug: string) => spellFacts(srd.get('spell', ref('spell', slug))?.description.en);

@@ -35,6 +35,10 @@ export interface ContentSource {
   modified?: true;
   /** Campaign content the assistant worked on: readers see the AI tag with the content (plan MCP server) */
   ai?: AiStage;
+  /** SRD spells on pages without the English text: what the server read from it, parsed by `entryTextFacts` */
+  textFacts?: unknown;
+  /** SRD spells and items with a picture, parsed by `entryImage` (srd/entryImage.ts) */
+  image?: unknown;
   data: unknown;
 }
 
@@ -91,6 +95,8 @@ export function createRulesContent(sources: Iterable<ContentSource>): RulesConte
       ...(source.lineageId ? { lineageId: source.lineageId } : {}),
       ...(source.modified ? { modified: true } : {}),
       ...(source.ai ? { ai: source.ai } : {}),
+      ...(source.textFacts !== undefined ? { textFacts: source.textFacts } : {}),
+      ...(source.image !== undefined ? { image: source.image } : {}),
       data: source.data,
     } as ContentEntry;
     byRef.set(ref, entry);

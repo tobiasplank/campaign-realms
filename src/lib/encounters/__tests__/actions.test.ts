@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import monsters from '../../../data/srd/5.2.1/monsters.json';
-import { castingCost, creatureSave, multiattackOf, savesOf, sheetSpellActions, spellAction, spellReach, statBlockActions } from '../actions';
+import { creatureSave, multiattackOf, savesOf, statBlockActions } from '../actions';
+import { castingCost, longCastingTime, sheetSpellActions, spellAction, spellReach } from '../spellActions';
 import { createRulesContent } from '../../rules/srd521/content';
 import { loadSrdSources, makeBuild, ref } from '../../rules/srd521/__tests__/fixtures';
 import { deriveCharacterSheet } from '../../rules/srd521/derive';
@@ -128,6 +129,13 @@ describe('action costs (G5)', () => {
   });
 });
 
+describe('casting times on the cards of a fight', () => {
+  it('names only what takes longer than an action, in both languages', () => {
+    expect(['1 minute', '10 minutes or Ritual', '8 Stunden', '1 Minute oder Ritual'].map(longCastingTime)).toEqual(['1 minute', '10 minutes', '8 Stunden', '1 Minute']);
+    expect(['Action', 'Aktion oder Ritual', 'Bonus Action', 'Reaction, which you take when you are hit', 'Action (Overgrowth) or 8 hours (Enrichment)', ''].map(longCastingTime)).toEqual([null, null, null, null, null, null]);
+  });
+});
+
 describe('item spells in a fight (S2)', () => {
   const staff = {
     kind: 'item' as const,
@@ -146,6 +154,25 @@ describe('item spells in a fight (S2)', () => {
     const spells = sheetSpellActions(sheet, itemContent, 'de', itemSpellGrants(carried, { mainHand: { ref: staff.ref } }, itemContent));
     expect(spells.map((spell) => spell.entry.ref)).toEqual([ref('spell', 'fireball')]);
     expect(spells[0].itemNames.get(staff.ref)).toBe('Glutstab');
+  });
+
+  it('name the save DC of the item for the details (Wand of Fireballs)', () => {
+    const wand = { ...staff, data: { ...staff.data, spellSaveDc: 15 } };
+    const content = createRulesContent([...loadSrdSources(), wand]);
+    const carried = [{ item: wand.ref, quantity: 1 }];
+    const [spell] = sheetSpellActions({ ...fighter, carried }, content, 'de', itemSpellGrants(carried, { mainHand: { ref: wand.ref } }, content));
+    expect(spell.at(3).save).toMatchObject({ ability: 'dex', dc: 15 });
+    // The line of the item in the details is found by the key of its source
+    expect(spell.stats.find((entry) => entry.key === spell.entry.sources[0].key)).toMatchObject({ kind: 'item', ref: wand.ref, saveDc: 15 });
+  });
+
+  it('carry their school, and their picture once they have one', () => {
+    const image = { path: 'spell/fireball/01a2a8db-3345-7635-9c8a-c057f77b77e5.webp', width: 512, height: 512 };
+    const pictured = createRulesContent([...loadSrdSources().map((source) => (source.kind === 'spell' && source.slug === 'fireball' ? { ...source, image } : source)), staff]);
+    const carried = [{ item: staff.ref, quantity: 1 }];
+    const spellOf = (content: typeof itemContent) => sheetSpellActions({ ...fighter, carried }, content, 'de', itemSpellGrants(carried, { mainHand: { ref: staff.ref } }, content))[0];
+    expect(spellOf(pictured)).toMatchObject({ school: 'evocation', image });
+    expect(spellOf(itemContent)).not.toHaveProperty('image');
   });
 });
 

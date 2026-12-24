@@ -22,12 +22,22 @@ export async function openCharacterCards(campaignId: string, records: readonly C
   const cards = new Map<string, CardSummary>();
   if (records.length === 0) return cards;
   const keys = await ensureCampaignKeys(campaignId, identity);
-  await Promise.all(
-    records.map(async (record) => {
-      const card = await openGrantedSection(record.id, 'card', record.sections.card, record.owner.signingKeys, keys).catch(() => null);
-      if (card?.ok && card.value.name) cards.set(record.id, { name: card.value.name, level: card.value.level, classLabel: card.value.classLabel, portrait: card.value.portrait ?? null, ...(card.value.art ? { art: card.value.art } : {}) });
-    }),
-  );
+  const closed: CampaignCharacterRecord[] = [];
+  const open = (list: readonly CampaignCharacterRecord[]) =>
+    Promise.all(
+      list.map(async (record) => {
+        const card = await openGrantedSection(record.id, 'card', record.sections.card, record.owner.signingKeys, keys).catch(() => null);
+        if (!card?.ok) closed.push(record);
+        else if (card.value.name) cards.set(record.id, { name: card.value.name, level: card.value.level, classLabel: card.value.classLabel, portrait: card.value.portrait ?? null, ...(card.value.art ? { art: card.value.art } : {}) });
+      }),
+    );
+  await open(records);
+  // The keys may have changed since the page was made. A failure leaves the other names.
+  if (closed.length > 0) {
+    await import('./outdatedCards')
+      .then(async ({ reloadOutdated }) => open(await reloadOutdated(campaignId, closed, keys)))
+      .catch((err: unknown) => console.error('[characters] Loading cards after a key change failed:', err));
+  }
   return cards;
 }
 

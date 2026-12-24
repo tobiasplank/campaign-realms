@@ -3,7 +3,7 @@ import { createRulesContent } from '../../rules/srd521/content';
 import { loadSrdSources, makeBuild, ref } from '../../rules/srd521/__tests__/fixtures';
 import { deriveCharacterSheet } from '../../rules/srd521/derive';
 import { emptyPlayState, playLimits, parsePlayState } from '../state';
-import { castChoices, castOptions, castWayOf, castWith, castingStats, distinctStats, itemChargesKey, itemSpellGrants, optionFor, parseCastWay, spellbookEntries } from '../spellbook';
+import { castChoices, castOptions, castWayOf, castWith, castingStats, distinctStats, itemChargesKey, itemSpellGrants, optionFor, parseCastWay, slotLevels, spellbookEntries } from '../spellbook';
 
 const staff = {
   kind: 'item' as const,
@@ -81,5 +81,14 @@ describe('spellbook model', () => {
     expect(parseCastWay({ kind: 'slot', level: 10 })).toBeNull();
     expect(parseCastWay({ kind: 'item', level: 3, ref: '' })).toBeNull();
     expect(parseCastWay('slot')).toBeNull();
+  });
+});
+
+describe('spell levels with slots', () => {
+  it('names the levels a character can cast with, Pact Magic included', () => {
+    expect(slotLevels({ slots: [4, 2, 0, 0], pact: null })).toEqual([1, 2]);
+    expect(slotLevels({ slots: [0, 0, 0, 0], pact: { count: 2, level: 3 } })).toEqual([3]);
+    expect(slotLevels({ slots: [4, 0, 0], pact: { count: 1, level: 1 } })).toEqual([1]);
+    expect(slotLevels({ slots: [0, 0, 0], pact: null })).toEqual([]);
   });
 });

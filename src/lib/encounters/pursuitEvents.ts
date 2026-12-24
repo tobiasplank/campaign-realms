@@ -1,9 +1,10 @@
 /**
  * Events of a pursuit on the distance track and of grabbing (plan
  * documentation/20261221_plan_next_stage/05_pursuits_and_factions.md, phases
- * 2 to 4): who hunts whom, runs, grabs and holds, what DM roles change by
- * hand and how it ends. The parsers stand in pursuitParse.ts, what the events
- * do in foldTrack.ts and foldGrabs.ts.
+ * 2 to 5): who hunts whom, runs, grabs and holds, escaping at the end of a
+ * round, what DM roles change by hand and how it ends. The parsers stand in
+ * pursuitParse.ts, what the events do in foldTrack.ts, foldGrabs.ts and
+ * foldEscape.ts.
  */
 import type { AttackMode, ExtraCost } from './eventTypes';
 import type { PursuitQuarry } from './pursuit';
@@ -135,4 +136,56 @@ export const END_FATES = ['escaped', 'caught', 'open'] as const;
 export interface ChaseOffEvent {
   t: 'chaseoff';
   fates?: { pid: string; fate: (typeof END_FATES)[number] }[];
+}
+
+/**
+ * Everyone had their turn and someone could slip away: the closing step of
+ * the round begins (phase 5). Sent instead of the next round's first turn by
+ * whoever ends the last one.
+ */
+export interface RoundEndEvent {
+  t: 'roundend';
+  round: number;
+}
+
+/** Why DM roles suggest Advantage or Disadvantage on an escape attempt */
+export const SIGHT_REASONS = { advantage: ['crowd', 'dark', 'fog', 'invisible'], disadvantage: ['light', 'noise', 'open', 'poisoned'] } as const;
+export type SightReason = (typeof SIGHT_REASONS)[keyof typeof SIGHT_REASONS][number];
+
+/** Out of sight: this quarry may roll Dexterity (Stealth) */
+export interface SightEntry {
+  pid: string;
+  /** What DM roles suggest; the player chooses */
+  mode: AttackMode;
+  /** Only with Advantage or Disadvantage, and one that fits it */
+  reason?: SightReason;
+}
+
+/** DM roles say who is out of sight; asking someone again takes the roll before back */
+export interface SightEvent {
+  t: 'sight';
+  round: number;
+  quarry: SightEntry[];
+}
+
+export interface SlipEntry {
+  pid: string;
+  mode: AttackMode;
+  dice: number[];
+  mod: number;
+}
+
+/** Stealth rolls to get away: a player's own character, or creatures of a DM role */
+export interface SlipEvent {
+  t: 'slip';
+  round: number;
+  rolls: SlipEntry[];
+}
+
+/** What became of the rolls, compared by a DM role's browser: passive Perception stays secret (`[EVT-4]`) */
+export interface SlippedEvent {
+  t: 'slipped';
+  round: number;
+  /** `roll`: event number of the compared roll, so a late comparison never counts for a newer one */
+  results: { pid: string; roll: number; escaped: boolean }[];
 }

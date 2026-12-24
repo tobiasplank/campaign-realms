@@ -5,7 +5,7 @@
  * parsed in eventParts.ts, pursuits and grabbing in pursuitParse.ts.
  */
 import { isLead, isStrainFrom, LEAD_MAX, PURSUIT_QUARRIES, type PursuitQuarry } from './pursuit';
-import { parseBreak, parseChaseOff, parseGrab, parseMove, parsePlace, parsePlanned, parsePursuit, parseRun } from './pursuitParse';
+import { parseBreak, parseChaseOff, parseGrab, parseMove, parsePlace, parsePlanned, parsePursuit, parseRoundEnd, parseRun, parseSight, parseSlip, parseSlipped } from './pursuitParse';
 import { ENCOUNTER_DESCRIPTION_MAX, parseSlides, XP_MAX } from './prepared';
 import { DIFFICULTIES, type Difficulty } from './difficulty';
 import type { ToggleCondition } from '../play/conditions';
@@ -316,6 +316,14 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
       return parseRun(value);
     case 'place':
       return parsePlace(value);
+    case 'roundend':
+      return parseRoundEnd(value);
+    case 'sight':
+      return parseSight(value);
+    case 'slip':
+      return parseSlip(value);
+    case 'slipped':
+      return parseSlipped(value);
     case 'grab':
       return parseGrab(value);
     case 'break':

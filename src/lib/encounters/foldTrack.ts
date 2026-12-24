@@ -8,7 +8,7 @@
  */
 import { naturalOf, PURSUITS_MAX, type ChaseOffEvent, type PlaceEvent, type PublicEvent, type PursuitEvent, type RunEntry, type RunEvent, type RunnerFate } from './events';
 import { find, owe, setCondition, spend, type Fold } from './fold';
-import { canMove } from './pursuitState';
+import { canMove, huntersOf } from './pursuitState';
 import { isBreathless, nearestDistance, runGain, sprintDc, turnFeet } from './pursuitTrack';
 import type { RunRecord, TrackRunner, TrackState } from './stateTypes';
 import { heldTooLong } from './turns';
@@ -31,7 +31,7 @@ export function mayStartPursuit(fold: Fold, event: PursuitEvent): boolean {
 export function mayRun(fold: Fold, event: RunEvent): boolean {
   const { state } = fold;
   const { track } = state;
-  if (!track || state.turn === null || event.round !== state.round) return false;
+  if (!track || track.closing || state.turn === null || event.round !== state.round) return false;
   return event.runs.every((run) => {
     const runner = runnerOf(track, run.pid);
     const item = find(fold, run.pid);
@@ -53,7 +53,7 @@ export function applyTrack(fold: Fold, event: PursuitEvent | RunEvent, seq: numb
   if (event.t === 'pursuit') {
     // The distance track replaces a pursuit on the older lead track
     state.pursuit = null;
-    const track = (state.track ??= { rules: event.rules, since: Math.max(1, state.round), runners: [], pursuits: [], runs: [], surroundings: null });
+    const track = (state.track ??= { rules: event.rules, since: Math.max(1, state.round), runners: [], pursuits: [], runs: [], surroundings: null, closing: null });
     track.surroundings = event.surroundings ?? null;
     for (const { pid, at, speed, breath, exhaustion } of event.runners) {
       // Whoever is on the track keeps its place and its breath
@@ -115,19 +115,20 @@ function applyRun(fold: Fold, track: TrackState, runner: TrackRunner, run: RunEn
   if (tired) leaveRun(fold, runner, 'breathless', seq);
 }
 
-function leaveRun(fold: Fold, runner: TrackRunner, fate: RunnerFate, seq: number): void {
+export function leaveRun(fold: Fold, runner: TrackRunner, fate: RunnerFate, seq: number): void {
   runner.out = fold.state.round;
   runner.fate = fate;
   fold.state.chaseMarks.push({ seq, kind: 'fate', pid: runner.pid, fate });
 }
 
-/** A new round begins: quarries held since the round before are caught */
+/** A new round begins: the closing step is over, quarries held since the round before are caught */
 export function closeRound(fold: Fold, seq: number): void {
   const { state } = fold;
   for (const pid of heldTooLong(state)) {
     const runner = state.track && runnerOf(state.track, pid);
     if (runner) leaveRun(fold, runner, 'caught', seq);
   }
+  if (state.track) state.track.closing = null;
 }
 
 /** Someone on the track gives up its run: a quarry is caught, a pursuer turns back. False when it doesn't run */
@@ -154,6 +155,7 @@ export function leaveTrack(fold: Fold, pid: string): void {
     pursuit.quarry = pursuit.quarry.filter((other) => other !== pid);
     pursuit.pursuers = pursuit.pursuers.filter((other) => other !== pid);
   }
+  if (track.closing) track.closing.tries = track.closing.tries.filter((entry) => entry.pid !== pid);
 }
 
 export const mayPlace = (fold: Fold, event: PlaceEvent): boolean => {
@@ -194,7 +196,10 @@ export function endTrack(fold: Fold, event: ChaseOffEvent, seq: number): void {
   const runners = track.runners.flatMap((runner) => {
     const side = track.pursuits.some((pursuit) => pursuit.quarry.includes(runner.pid)) ? ('quarry' as const) : track.pursuits.some((pursuit) => pursuit.pursuers.includes(runner.pid)) ? ('pursuer' as const) : null;
     const choice = chosen.get(runner.pid);
-    return side ? [{ pid: runner.pid, side, fate: choice === undefined ? runner.fate : choice === 'open' ? null : choice }] : [];
+    const fate = choice === undefined ? runner.fate : choice === 'open' ? null : choice;
+    // Someone already out keeps its round, the others end now
+    const round = fate === null ? undefined : Math.max(1, (fate === runner.fate && runner.out !== null ? runner.out : state.round) - track.since + 1);
+    return side ? [{ pid: runner.pid, side, fate, ...(round !== undefined ? { round } : {}), ...(side === 'quarry' && fate === 'caught' ? { by: huntersOf(track, runner.pid) } : {}) }] : [];
   });
   for (const { pid } of runners.filter((entry) => entry.fate === 'escaped')) {
     const item = find(fold, pid);

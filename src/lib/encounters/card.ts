@@ -74,6 +74,7 @@ export function strongestParticipant(participants: readonly PreparedParticipant[
   return best;
 }
 
-/** How a fight's result is called; one without a stored result is a draw */
-export type FightOutcome = EncounterResult | 'draw';
+/** How a fight's result is called; one without a stored result is a draw, or a pursuit when it ended as one */
+export type FightOutcome = EncounterResult | 'draw' | 'pursuit';
 export const outcomeOf = (result: EncounterResult | null): FightOutcome => result ?? 'draw';
+export const reportOutcome = (report: Pick<EncounterReport, 'result' | 'chase'>): FightOutcome => report.result ?? (report.chase ? 'pursuit' : 'draw');
