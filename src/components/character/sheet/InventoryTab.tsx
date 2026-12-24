@@ -43,12 +43,12 @@ import { itemFacts } from './itemFacts';
 import RarityName from './RarityName';
 import ConditionSetPanel from './ConditionSetPanel';
 import { defaultCurrencyBook } from '../../../lib/campaign/currency';
-import { CoinStacks, ExchangeForm } from '../../campaign/currency/CoinPurse';
+import { ExchangeForm } from '../../campaign/currency/CoinPurse';
 import { itemsText } from '../../campaign/distribution/shared';
 import { openItemRequests } from '../../../lib/campaign/itemRequests';
 import type { TextItem } from '../../../lib/campaign/textReplace';
 import { formatPurse } from '../../campaign/currency/labels';
-import { CurrencyMenu, useCurrencyChoice } from '../../campaign/currency/PurseView';
+import { ChosenCoins, CurrencyMenu, useCurrencyChoice } from '../../campaign/currency/PurseView';
 import Tag from '../../base/Tag';
 import { showToast, showUndoToast } from '../../../lib/ui/toast';
 import type { InventoryLedgerView } from '../useInventoryLedger';
@@ -511,7 +511,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
                 </Button>
               )}
             </div>
-            {currency.shown ? <CoinStacks purse={currency.shown} book={book} labels={dictionary.currencies} lang={lang} /> : <p className="text-xs text-fg-muted">{dictionary.currencies.noCoins}</p>}
+            <ChosenCoins choice={currency} book={book} labels={dictionary.currencies} lang={lang} />
             {ledger && canTrade && (
               <div className="flex flex-wrap justify-end gap-2 border-t border-line-subtle pt-3">
                 <Button

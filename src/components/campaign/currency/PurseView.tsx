@@ -7,29 +7,18 @@ import { useState } from 'react';
 import ActionMenu from '../../base/ActionMenu';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/items';
-import type { Currency, CurrencyBook, Purse } from '../../../lib/campaign/currency';
+import { viewPurse, type CurrencyBook, type Purse } from '../../../lib/campaign/currency';
+import { formatMessage } from '../../../lib/ui/format';
 import { CoinStacks } from './CoinPurse';
-import { currencyName, purseLines } from './labels';
+import { currencyName } from './labels';
 
 type Labels = TranslationDictionary['currencies'];
 
-export interface CurrencyChoice {
-  /** Currencies in use or held */
-  currencies: Currency[];
-  current: Currency | null;
-  choose: (id: string) => void;
-  /** Coins of the chosen currency; null without any */
-  shown: Purse | null;
-}
+export type CurrencyChoice = ReturnType<typeof viewPurse> & { choose: (id: string) => void };
 
-/** The chosen currency; falls back to the first held one */
 export function useCurrencyChoice(coins: Purse, book: CurrencyBook): CurrencyChoice {
   const [choice, choose] = useState<string | null>(null);
-  const held = [...new Set(purseLines(coins, book).map((line) => line.currency?.id ?? ''))];
-  const currencies = book.currencies.filter((currency) => !currency.coins.every((coin) => coin.archived) || held.includes(currency.id));
-  const id = choice && currencies.some((currency) => currency.id === choice) ? choice : (held[0] ?? currencies[0]?.id ?? '');
-  const shown = Object.fromEntries(Object.entries(coins).filter(([key]) => key.startsWith(`${id}:`)));
-  return { currencies, current: currencies.find((currency) => currency.id === id) ?? null, choose, shown: Object.values(shown).some((count) => count > 0) ? shown : null };
+  return { ...viewPurse(coins, book, choice), choose };
 }
 
 export function CurrencyMenu({ choice: { currencies, current, choose }, labels: t }: { choice: CurrencyChoice; labels: Labels }) {
@@ -44,19 +33,31 @@ export function CurrencyMenu({ choice: { currencies, current, choose }, labels: 
   );
 }
 
-interface PurseViewProps {
-  coins: Purse;
+interface ChosenCoinsProps {
+  choice: CurrencyChoice;
   book: CurrencyBook;
   labels: Labels;
   lang: string;
 }
 
-export default function PurseView({ coins, book, labels, lang }: PurseViewProps) {
-  const choice = useCurrencyChoice(coins, book);
+/** The coins of the chosen currency, and a line that names the others that are held too */
+export function ChosenCoins({ choice: { shown, others }, book, labels: t, lang }: ChosenCoinsProps) {
+  return (
+    <>
+      {Object.keys(shown).length > 0 ? <CoinStacks purse={shown} book={book} labels={t} lang={lang} /> : <p className="text-xs text-fg-muted">{t.noCoins}</p>}
+      {others.length > 0 && (
+        <p className="text-xs text-fg-secondary">{formatMessage(t.otherCoins, { currencies: new Intl.ListFormat(lang).format(others.map((currency) => currencyName(currency, t))) })}</p>
+      )}
+    </>
+  );
+}
+
+export default function PurseView({ coins, ...rest }: Omit<ChosenCoinsProps, 'choice'> & { coins: Purse }) {
+  const choice = useCurrencyChoice(coins, rest.book);
   return (
     <div className="space-y-2">
-      <CurrencyMenu choice={choice} labels={labels} />
-      {choice.shown ? <CoinStacks purse={choice.shown} book={book} labels={labels} lang={lang} /> : <p className="text-xs text-fg-muted">{labels.noCoins}</p>}
+      <CurrencyMenu choice={choice} labels={rest.labels} />
+      <ChosenCoins choice={choice} {...rest} />
     </div>
   );
 }

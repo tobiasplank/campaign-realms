@@ -9,7 +9,7 @@ import Button from '../../base/Button';
 import NumberField from '../../base/NumberField';
 import SelectField from '../../base/SelectField';
 import type { TranslationDictionary } from '../../../i18n/en';
-import { activeCoins, exchangeCoins, purseValue, splitCoinKey, type CurrencyBook, type Purse } from '../../../lib/campaign/currency';
+import { activeCoins, exchangeCoins, mainCoin, purseValue, splitCoinKey, totalText, type CurrencyBook, type Purse } from '../../../lib/campaign/currency';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import CoinIcon from './CoinIcon';
@@ -173,11 +173,10 @@ export function CoinStacks({ purse, book, labels: t, lang, noTotal = false }: Om
   const currencies = [...new Map(lines.flatMap((line) => (line.currency ? [[line.currency.id, line.currency] as const] : []))).values()];
   const totals = currencies.map((currency) => {
     const held: Purse = Object.fromEntries(lines.filter((line) => line.currency?.id === currency.id).map((line) => [line.key, line.count]));
-    // The standard gold piece, else the most valuable coin
-    const main = currency.coins.find((coin) => coin.id === 'gp') ?? [...currency.coins].sort((a, b) => b.value - a.value)[0];
+    const main = mainCoin(currency);
     if (!main) return null;
     const value = purseValue(held, currency) / main.value;
-    return { key: currency.id, name: currencies.length > 1 ? currencyName(currency, t) : null, text: `${value.toLocaleString(lang, { maximumFractionDigits: 2, minimumFractionDigits: Number.isInteger(value) ? 0 : 2 })} ${coinAbbr(currency, main, t)}` };
+    return { key: currency.id, name: currencies.length > 1 ? currencyName(currency, t) : null, text: `${totalText(value, lang)} ${coinAbbr(currency, main, t)}` };
   });
   return (
     <div className="space-y-4">
