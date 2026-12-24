@@ -187,6 +187,8 @@ export const texts = {
     groups: { place: "Places", group: "Organizations", person: "Persons", character: "Characters", quest: "Quests", monster: "Monsters", spell: "Spells", item: "Items" },
     noResults: "Nothing found.",
     loading: "Loading names...",
+    textLoading: "Loading text...",
+    textFailed: "The text could not be loaded.",
     keys: "Arrow keys choose, Enter inserts, Escape closes.",
     unknown: "Unknown",
     inPlace: "{type} in {place}",

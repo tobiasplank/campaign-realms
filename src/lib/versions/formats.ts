@@ -31,6 +31,7 @@ import type { CatalogIndex } from '../catalog/model';
 import type { CharacterSectionName } from '../crypto/characterSections';
 import type { AesEncryptedPayload, HybridPrivateKeys } from '../crypto/types';
 import type { DocumentPayload, DocumentSecretPayload, DocumentTextPayload } from '../documents/document';
+import type { DocumentPlacePayload } from '../documents/place';
 import type { AttackOption, DmEvent, JoinedCombatant, PublicEvent, ResourceEntry, PlaceEntry, RewardGroup, RunEntry, RunnerEntry, SightEntry, StatsEntry } from '../encounters/events';
 import type { EncounterLoot, EncounterPayload, LootLine, PreparedParticipant, Slide } from '../encounters/prepared';
 import type { ChaseValues, PursuitSettings } from '../encounters/pursuit';
@@ -132,6 +133,7 @@ interface OptionalFields {
   document: OptionalKeys<DocumentPayload>;
   document_text: OptionalKeys<DocumentTextPayload>;
   document_secret: OptionalKeys<DocumentSecretPayload>;
+  document_place: OptionalKeys<DocumentPlacePayload>;
   shop: OptionalKeys<ShopPayload> | Inside<'stock[]', StockLine> | Inside<'adjustments[]', ShopPayload['adjustments'][number]>;
   shop_secret: OptionalKeys<ShopSecretPayload> | Inside<'journal[]', ShopEvent> | Inside<'journal[].sold[]', TradeLine> | Inside<'journal[].repaired[]', RepairRecord>;
   text_fragment: OptionalKeys<TextFragmentPayload>;
@@ -255,6 +257,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   document: { part: 'documents', file: 'src/lib/documents/document.ts', writes: 1, reads: [1], changed: { entry: '20261224-documents' }, optional: { wear: true, seal: true, ai: true } },
   document_text: { part: 'documents', file: 'src/lib/documents/document.ts', writes: 1, reads: [1], changed: { entry: '20261224-documents' }, optional: { sign: true, signatures: true, lines: true, sum: true, image: true, hand: true, ink: true, veils: true, puzzle: true, copy: true, ai: true } },
   document_secret: { part: 'documents', file: 'src/lib/documents/document.ts', writes: 1, reads: [1], changed: { entry: '20261224-documents' }, optional: { template: true } },
+  document_place: { part: 'documents', file: 'src/lib/documents/place.ts', writes: 1, reads: [1], changed: { entry: '20261225-document-handover' }, optional: {} },
 
   // Characters: sections, NPC stat blocks and what Dungeon Masters and players send each other
   character_card: { ...v1('rules-engine', 'src/lib/rules/srd521/parse.ts', '0.30.0-alpha'), optional: { art: true, 'portrait.crop': true, 'portrait.cropTall': true } },
