@@ -27,10 +27,10 @@ describe('parseQuotaError', () => {
 });
 
 describe('limitsFor', () => {
-  const plan = { user_text_bytes: 1, user_media_bytes: 2, campaign_text_bytes: 3, campaign_media_bytes: 4 };
+  const plan = { user_text_bytes: 1, user_media_bytes: 2, campaign_text_bytes: 3, campaign_media_bytes: 4, campaign_map_bytes: 5 };
   it('picks the limits of the subject', () => {
-    expect(limitsFor('user', plan)).toEqual({ textBytes: 1, mediaBytes: 2 });
-    expect(limitsFor('campaign', plan)).toEqual({ textBytes: 3, mediaBytes: 4 });
+    expect(limitsFor('user', plan)).toEqual({ textBytes: 1, mediaBytes: 2, mapBytes: 0 });
+    expect(limitsFor('campaign', plan)).toEqual({ textBytes: 3, mediaBytes: 4, mapBytes: 5 });
   });
 });
 

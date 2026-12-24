@@ -2,8 +2,9 @@
  * Uploading a map picture (plan 09, phase 2): checked by its first bytes, cut
  * and locked beside the page, sent file by file. What fails for a moment is
  * sent again; an upload that ends early takes its files back, and what stays
- * behind when the page is closed is found by `leftoverFiles`. Files count
- * against the campaign's own map storage.
+ * behind when the page is closed is deleted by the nightly check of the
+ * database: every file names the map it is meant for. Files count against the
+ * campaign's own map storage.
  */
 import { fetchWire } from '../api/client';
 import { looseObject, str } from '../api/wire';
@@ -55,10 +56,17 @@ export class SendError extends Error {
   }
 }
 
-async function sendFile(campaignId: string, bytes: Uint8Array, signal: AbortSignal | undefined): Promise<string> {
+/** The map a file is meant for; its id is chosen before the first file */
+export interface UploadTarget {
+  campaignId: string;
+  mapId: string;
+}
+
+async function sendFile({ campaignId, mapId }: UploadTarget, bytes: Uint8Array, signal: AbortSignal | undefined): Promise<string> {
   const form = new FormData();
   form.append('bucket', MAP_BUCKET);
   form.append('campaignId', campaignId);
+  form.append('contentId', mapId);
   form.append('file', new File([bytes.slice().buffer], 'map.bin', { type: 'application/octet-stream' }));
   const { path } = await fetchWire('/api/assets/upload', { method: 'POST', body: form, signal }, looseObject({ path: str }), (status, message) => new SendError(status, message ?? ''));
   return path;
@@ -66,7 +74,7 @@ async function sendFile(campaignId: string, bytes: Uint8Array, signal: AbortSign
 
 export interface MapUploadParts {
   cutter: (picture: Blob, key: Uint8Array) => Promise<Cutter | null>;
-  send: (campaignId: string, bytes: Uint8Array, signal: AbortSignal | undefined) => Promise<string>;
+  send: (target: UploadTarget, bytes: Uint8Array, signal: AbortSignal | undefined) => Promise<string>;
   remove: (campaignId: string, paths: readonly string[]) => Promise<void>;
   wait: (ms: number) => Promise<void>;
 }
@@ -100,7 +108,7 @@ export interface MapUploadOptions {
 }
 
 /** Cuts, locks and stores a picture; the result goes into the map's payload */
-export async function uploadMapPicture(campaignId: string, picture: Blob, { signal, onProgress }: MapUploadOptions = {}, parts: MapUploadParts = PARTS): Promise<MapPicture> {
+export async function uploadMapPicture(target: UploadTarget, picture: Blob, { signal, onProgress }: MapUploadOptions = {}, parts: MapUploadParts = PARTS): Promise<MapPicture> {
   await checkMapFile(picture);
   const key = generateRawAesKey();
   const cutter = await parts.cutter(picture, key);
@@ -119,7 +127,7 @@ export async function uploadMapPicture(campaignId: string, picture: Blob, { sign
   const store = async (cut: CutFile): Promise<string> => {
     for (let tries = 0; ; tries += 1) {
       try {
-        return await parts.send(campaignId, cut.bytes, signal);
+        return await parts.send(target, cut.bytes, signal);
       } catch (err) {
         if (stopped() || finalStatus(err) !== null || tries >= RETRY_AFTER_MS.length) throw err;
         await parts.wait(RETRY_AFTER_MS[tries]);
@@ -159,8 +167,8 @@ export async function uploadMapPicture(campaignId: string, picture: Blob, { sign
   }
   const stored = files.filter((file) => file !== null);
   if (stopped() || stored.length < count) {
-    // What can't be taken back now stays for the search for left over files
-    if (stored.length > 0) await parts.remove(campaignId, stored.map((file) => file.path)).catch(() => undefined);
+    // What can't be taken back now stays for the nightly check
+    if (stored.length > 0) await parts.remove(target.campaignId, stored.map((file) => file.path)).catch(() => undefined);
     throw failure ?? new MapUploadError('failed');
   }
   return { ...size, key: bytesToBase64(key), files: stored };

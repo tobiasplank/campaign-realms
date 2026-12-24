@@ -194,11 +194,10 @@ export const PARTS = {
       `${CAMPAIGN}/world.astro`,
     ],
   },
-  // Members see it once maps can be opened (plan 09, phase 2): then the group becomes 'modules'
   maps: {
-    group: 'core',
+    group: 'modules',
     nameKey: 'versions.parts.maps',
-    paths: ['src/lib/maps/', `${CAMPAIGN_API}/map-files.ts`],
+    paths: ['src/components/maps/', 'src/lib/maps/', 'src/styles/maps.css', 'src/styles/maps.late.css', 'public/maps/', 'scripts/maps/', `${CAMPAIGN}/maps.astro`, `${CAMPAIGN_API}/map-files.ts`],
   },
   logs: {
     group: 'areas',
@@ -377,6 +376,9 @@ export const PARTS = {
       'src/components/settings/',
       'src/layouts/AuthLayout.astro',
       'src/layouts/LegalLayout.astro',
+      'src/styles/admin.css',
+      'src/styles/auth.css',
+      'src/styles/legal.css',
       'src/legal/',
       'src/lib/audit.ts',
       'src/lib/auth/',
@@ -473,13 +475,14 @@ export const SHARED_PATHS: readonly string[] = [
   'src/pages/api/assets/',
   'src/styles/__tests__/',
   'src/styles/global.css',
+  'src/styles/textures/',
   'src/types/',
 ];
 
 /** Part of each campaign module; null while the module is planned and has no usable state */
 export const MODULE_PARTS: Record<CampaignModuleId, PartId | null> = {
   audio: null,
-  battlemaps: null,
+  battlemaps: 'maps',
   codex: 'codex',
   encounters: 'encounters',
   handouts: 'documents',
@@ -498,6 +501,7 @@ export const AREA_PARTS: Record<RibbonArea, PartId> = {
   encounters: 'encounters',
   journal: 'journal',
   world: 'world',
+  maps: 'maps',
   planning: 'planning',
   quests: 'quests',
   documents: 'documents',

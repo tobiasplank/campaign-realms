@@ -8,12 +8,14 @@
  *         The database enforces DM roles, the revision chain, the key
  *         versions of every grant, size tiers, quotas and the rate limit; the
  *         route checks shape and sizes only.
- * DELETE  removes the row with its history and grants (DM roles).
+ * DELETE  removes the row with its history and grants (DM roles); the files of
+ *         a map go right after it (trigger remove_map_files).
  */
 import type { APIRoute } from 'astro';
 import { json, readJsonBody } from '../../../../../lib/http';
 import { UUID } from '../../../../../lib/characters/server';
 import { contentError, contentRequest, contentWriteError, loadCampaignContent } from '../../../../../lib/campaignContent/server';
+import { startRemoval } from '../../../../../lib/storage/removals';
 import { MAX_CONTENT_BODY_BYTES, parseSaveContentBody, toSaveArgs } from '../../../../../lib/campaignContent/wire';
 
 export const GET: APIRoute = async (context) => {
@@ -56,8 +58,9 @@ export const DELETE: APIRoute = async (context) => {
   const contentId = context.params.contentId ?? '';
   if (!UUID.test(contentId)) return contentError('invalidRequest', 400, locale);
 
-  const { data, error } = await supabase.from('campaign_content').delete().eq('campaign_id', campaignId).eq('id', contentId).select('id');
+  const { data, error } = await supabase.from('campaign_content').delete().eq('campaign_id', campaignId).eq('id', contentId).select('kind');
   if (error) return contentWriteError(error, locale);
   if (!data?.length) return contentError('notFound', 404, locale);
+  if (data[0].kind === 'map') startRemoval();
   return json({ success: true });
 };

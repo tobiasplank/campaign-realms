@@ -1,0 +1,9 @@
+{
+  "parts": {
+    "maps": "none",
+    "encryption": "none",
+    "content": "none"
+  },
+  "summary": "Files know their map and go with it, and places players must not know stand apart from the map",
+  "reason": "Groundwork without a page: nobody can open or upload a map yet"
+}
