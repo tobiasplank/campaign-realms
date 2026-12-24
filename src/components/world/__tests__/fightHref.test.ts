@@ -1,6 +1,6 @@
 /** "Into the fight" links carry only the reference, never the person's name (audit WP-03, F-A2-1) */
 import { describe, expect, it } from 'vitest';
-import { fightHref } from '../PersonLinks';
+import { fightHref } from '../fightLinks';
 
 const NPC = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
 const HREF = '/campaigns/abc/encounters';

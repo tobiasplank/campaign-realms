@@ -122,7 +122,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   const { sheets, load: loadSheets } = useCharacterSheets(props, identity, keys, props.view === 'fight' || editing !== null || starting !== null);
   const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
   const [ownPlay, reportPlay, blockedPlay] = useOwnPlay();
-  const combat = useSheetCombat(sheets, dictionary, props.lang, ownPlay);
+  const combat = useSheetCombat(sheets, dictionary, props.lang);
   const [hiddenRolls, changeHiddenRolls] = useHiddenRolls(props.campaignId, props.hiddenRolls, t.settings.failed);
   const { countXp, prepareLoot } = useFightLoot(allProps, keys, lootContext);
   const participants = useParticipants(allProps, sources, parties, sheets);
@@ -311,7 +311,6 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
         hiddenRolls={hiddenRolls}
         onHiddenRolls={(on) => void changeHiddenRolls(on)}
           pcSaves={combat.saves}
-          pcSpells={combat.spells}
           pcFeatures={combat.features}
           pcChase={combat.chase}
           pursuitRules={props.pursuitRules}

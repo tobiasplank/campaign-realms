@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parsePublicEvent, type DmEvent, type EncounterEvent, type GrabEvent, type PublicEvent, type PursuitEvent } from '../events';
-import { spellReach } from '../actions';
+import { spellReach } from '../spellActions';
 import { DEFAULT_PURSUIT_RULES as rules, roundRules } from '../pursuitRules';
 import { monsterChase } from '../pursuit';
 import { decidedResult, deriveState, nextTurn } from '../state';

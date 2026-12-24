@@ -4,15 +4,16 @@
  * The rules engine itself never returns texts (see Issue in types.ts).
  */
 import type { TranslationDictionary } from '../../i18n/en';
+import { createEntryNames } from './entryNames';
 import '../../i18n/parts/characterWizard';
 import '../../i18n/parts/characters';
 import { formatMessage } from '../../lib/ui/format';
 import { localize, parseContentRef, type ContentKind, type LocalizedText } from '../../lib/srd/content';
 import type { TakenSource } from '../../lib/rules/srd521/sources';
-import { refKey, type RulesContent } from '../../lib/rules/srd521/content';
+import type { RulesContent } from '../../lib/rules/srd521/content';
 import type { ResolvedBuild } from '../../lib/rules/srd521/choices';
 import { isTrainingRefKind, type ChoiceSlot, type DerivedFeature, type Issue, type TrainingListKind } from '../../lib/rules/srd521/types';
-import { formerLineage, type CharacterReferences } from '../../lib/rules/srd521/references';
+import type { CharacterReferences } from '../../lib/rules/srd521/references';
 import type { BackgroundData, EquipmentOption } from '../../lib/srd/schema';
 
 /** Name of a kind of proficiency a Dungeon Master may add */
@@ -78,23 +79,7 @@ export function createRulesLabels(dictionary: TranslationDictionary, locale: str
   const rules = dictionary.rules;
   const choices = dictionary.characterWizard.choices;
   const text = (value: LocalizedText | undefined) => (value ? localize(value, locale, ['en']) : '');
-  const formerName = (ref: string): string | null => {
-    const lineage = formerLineage(ref);
-    if (!lineage) return null;
-    return references[lineage] ? text(references[lineage].name) : choices.formerCampaign;
-  };
-  const entry = (kind: ContentKind, ref: string | null | undefined) => {
-    if (!ref) return '';
-    const former = formerName(ref);
-    if (former !== null) return references[formerLineage(ref) ?? ''] ? `${former} (${choices.formerCampaign})` : former;
-    const found = content.get(kind, ref);
-    if (found) return text(found.name);
-    // Campaign content this character can't use (any more): the name its sheet remembers, never the id
-    const parsed = parseContentRef(ref);
-    if (parsed?.source !== 'campaign') return refKey(ref);
-    const known = Object.values(references).find((reference) => reference.contentId === parsed.contentId);
-    return known ? formatMessage(choices.unavailableNamed, { name: text(known.name) }) : choices.unavailableContent;
-  };
+  const { entry, former: formerName } = createEntryNames(dictionary, locale, content, references);
   const gp = (copper: number) => formatMessage(choices.equipmentCoins, { gp: Math.round(copper) / 100 });
 
   const equipmentParts = (option: EquipmentOption): string[] => {

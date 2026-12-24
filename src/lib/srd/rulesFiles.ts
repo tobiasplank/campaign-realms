@@ -5,7 +5,7 @@
  * loads a part once and again only after a change. Server side:
  * rulesFilesServer.ts; islands: components/base/withRules.tsx.
  */
-import { arr, looseObject, narrowed, obj, oneOf, raw, str, bool, type Parser } from '../api/wire';
+import { arr, looseObject, narrowed, obj, oneOf, raw, record, str, bool, type Parser } from '../api/wire';
 import { fetchWire } from '../api/client';
 import type { ContentSource } from '../rules/srd521/content';
 import type { SrdIndexEntry } from '../campaignContent/resolve';
@@ -45,12 +45,24 @@ function readFile<T>(address: string, parser: Parser<T>): Promise<T> {
   return request;
 }
 
-const sourcesWire = looseObject({ sources: arr(sourceWire) });
+const sourcesFile = looseObject({ sources: arr(sourceWire) }, { spellFacts: record(raw), spellImages: record(raw) });
+
+/** The sources, each spell with the facts the server read from its English text and its picture (`entryTextFacts` and `entryImage` parse them where they are used) */
+const sourcesWire: Parser<ContentSource[]> = (value, path) => {
+  const { sources, spellFacts, spellImages } = sourcesFile(value, path);
+  if (!spellFacts && !spellImages) return sources;
+  return sources.map((source) => {
+    if (source.kind !== 'spell' || !source.slug) return source;
+    const textFacts = spellFacts?.[source.slug];
+    const image = spellImages?.[source.slug];
+    return { ...source, ...(textFacts !== undefined ? { textFacts } : {}), ...(image !== undefined ? { image } : {}) };
+  });
+};
 const namesWire = looseObject({ entries: arr(indexEntryWire) });
 
 /** The rules engine's sources from the files at `addresses` */
 export async function readRulesSources(addresses: readonly string[]): Promise<ContentSource[]> {
-  return (await Promise.all(addresses.map((address) => readFile(address, sourcesWire)))).flatMap((file) => file.sources);
+  return (await Promise.all(addresses.map((address) => readFile(address, sourcesWire)))).flat();
 }
 
 /** Names and list facts from the `names` file */

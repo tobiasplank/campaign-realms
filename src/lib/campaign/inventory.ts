@@ -35,6 +35,7 @@ import {
   type Purse,
 } from './currency';
 import { hasOnly, isObject, UUID } from '../validate';
+import { FREE_TEXT_ITEM_RULES, type FreeTextItemRule } from './freeTextRule';
 import { parseWikiImage, type WikiImage } from '../wiki/imagePayload';
 
 export const INVENTORY_VERSION = 2;
@@ -50,11 +51,11 @@ export const INVENTORY_LIMITS = {
   reason: 200,
   /** Different text items a member's own entries may bring a character to */
   textItems: 100,
+  /** Open requests for items per character (also enforced by `request_item`) */
+  requests: 10,
 } as const;
 
-/** Who may create items without rules values (campaign rule `freeTextItems`) */
-export const FREE_TEXT_ITEM_RULES = ['dm', 'everyone'] as const;
-export type FreeTextItemRule = (typeof FREE_TEXT_ITEM_RULES)[number];
+export { FREE_TEXT_ITEM_RULES, type FreeTextItemRule };
 
 /**
  * Description and picture of a text item (plan 06, phase 2). They stand in
@@ -126,8 +127,13 @@ export type ItemChange = ({ ref: string; quantity: number } | ({ name: string; q
  * - replace: a DM role exchanges a text item for another item, or takes that
  *   back; one line goes, one comes, the same number of pieces. It counts only
  *   while the holder holds what goes, so two DM roles never exchange it twice
+ * - ask: the owner asks a DM role for an item (phase 6): one line, what they
+ *   would like, and `from`, the text item it should replace. It never counts
+ * - answer: the DM role's answer to one request (`request`): at most one item
+ *   that comes, the text item that goes, and what is paid; nothing at all for
+ *   a no. Counts once per request (`answerIdOf`) and only as a whole
  */
-export const CHANGE_KINDS = ['exchange', 'deposit', 'withdrawal', 'leader', 'trade', 'condition', 'shop', 'use', 'gift', 'text', 'replace'] as const;
+export const CHANGE_KINDS = ['exchange', 'deposit', 'withdrawal', 'leader', 'trade', 'condition', 'shop', 'use', 'gift', 'text', 'replace', 'ask', 'answer'] as const;
 export type ChangeKind = (typeof CHANGE_KINDS)[number];
 
 /** Coins and items of one side of a transfer */
@@ -157,6 +163,10 @@ interface ChangeBody {
   shop?: ShopTradeRef;
   /** Gifts of a grant: its booking key and the level it is owed for (kind 'gift' only) */
   gift?: GiftRef;
+  /** Requests for an item: the text item it should replace (kind 'ask' only) */
+  from?: ItemChange;
+  /** Answers: the id of the request (kind 'answer' only) */
+  request?: string;
   /** Copper value of a version 1 entry (read only, never written) */
   legacyCopper?: number;
 }
@@ -221,7 +231,7 @@ export function itemKey(item: HeldItem | ItemChange): string {
 const onlyMarked = (item: ItemChange) => 'name' in item && item.mark !== undefined && item.quantity > 0;
 
 const V1_KEYS = ['v', 'id', 'characterId', 'coins', 'items', 'reason'];
-const V2_KEYS = ['v', 'id', 'characterId', 'partyId', 'coins', 'items', 'reason', 'kind', 'transfer', 'offers', 'shop', 'gift'];
+const V2_KEYS = ['v', 'id', 'characterId', 'partyId', 'coins', 'items', 'reason', 'kind', 'transfer', 'offers', 'shop', 'gift', 'from', 'request'];
 
 /** A booked gift: `giftId` of `src/lib/rules/srd521/gifts.ts` without the level */
 export interface GiftRef {
@@ -264,6 +274,24 @@ function parseTransfer(value: unknown): Record<string, TransferLine> | null {
 const isExchangeOfOne = (items: readonly ItemChange[]) =>
   items.length === 2 && items[0].quantity === -items[1].quantity && items.some((item) => 'name' in item) && itemKey(items[0]) !== itemKey(items[1]);
 
+/** The parts only requests and their answers have; null when the change is none of its kind */
+function parseRequest(value: Record<string, unknown>, kind: unknown, holder: object, coins: Purse, items: readonly ItemChange[]): Pick<ChangeBody, 'from' | 'request'> | null {
+  const { from, request } = value;
+  const comes = items.filter((item) => item.quantity > 0);
+  const goes = items.filter((item) => item.quantity < 0);
+  if (kind === 'ask') {
+    if (request !== undefined || 'partyId' in holder || Object.keys(coins).length > 0 || comes.length !== 1 || goes.length > 0 || comes[0].condition !== undefined || Object.keys(textDetails(comes[0])).length > 0) return null;
+    if (from === undefined) return {};
+    const line = parseItem(from);
+    return line && 'name' in line && line.quantity === -comes[0].quantity ? { from: line } : null;
+  }
+  if (from !== undefined) return null;
+  if (kind !== 'answer') return request === undefined ? {} : null;
+  if (typeof request !== 'string' || !UUID.test(request) || 'partyId' in holder || comes.length > 1 || goes.length > 1 || (comes.length === 0 && Object.keys(coins).length > 0)) return null;
+  // Only a text item goes, and only for something that comes
+  return goes.length === 0 || (comes.length === 1 && 'name' in goes[0]) ? { request } : null;
+}
+
 /** Checks a decrypted change; null when anything is off */
 export function parseInventoryChange(value: unknown): InventoryChange | null {
   if (!isObject(value) || (value.v !== 1 && value.v !== INVENTORY_VERSION)) return null;
@@ -287,7 +315,8 @@ export function parseInventoryChange(value: unknown): InventoryChange | null {
   if (!Object.keys(value).every((key) => V2_KEYS.includes(key))) return null;
   if (kind !== undefined && !(CHANGE_KINDS as readonly unknown[]).includes(kind)) return null;
   const purse = parsePurse(coins, true);
-  if (!purse || (Object.keys(purse).length === 0 && list.length === 0)) return null;
+  // An answer may give nothing
+  if (!purse || (Object.keys(purse).length === 0 && list.length === 0 && kind !== 'answer')) return null;
   if (kind === 'exchange' && (list.length > 0 || 'partyId' in holder)) return null;
   if (kind === 'use' && 'partyId' in holder) return null;
   if (kind === 'text' && ('partyId' in holder || Object.keys(purse).length > 0 || !list.every((item) => 'name' in item && item.condition === undefined))) return null;
@@ -296,7 +325,7 @@ export function parseInventoryChange(value: unknown): InventoryChange | null {
   if (value.transfer !== undefined) {
     // The storage side of a transfer lists the characters; both sides of a trade list each other
     const parsed = parseTransfer(value.transfer);
-    if (!parsed || kind === undefined || kind === 'exchange' || kind === 'text' || kind === 'replace' || ('partyId' in holder) === (kind === 'trade')) return null;
+    if (!parsed || kind === undefined || kind === 'exchange' || kind === 'text' || kind === 'replace' || kind === 'ask' || kind === 'answer' || ('partyId' in holder) === (kind === 'trade')) return null;
     transfer = parsed;
   }
   if (kind === 'trade' && (!transfer || Object.keys(transfer).length !== 2)) return null;
@@ -318,6 +347,8 @@ export function parseInventoryChange(value: unknown): InventoryChange | null {
     if (!parsed) return null;
     gift = parsed;
   }
+  const asked = parseRequest(value, kind, holder, purse, list);
+  if (!asked) return null;
   return {
     v: INVENTORY_VERSION,
     id,
@@ -330,6 +361,7 @@ export function parseInventoryChange(value: unknown): InventoryChange | null {
     ...(offers ? { offers } : {}),
     ...(shop ? { shop } : {}),
     ...(gift ? { gift } : {}),
+    ...asked,
   };
 }
 
@@ -525,6 +557,8 @@ export function conditionMoveAllowed(change: InventoryChange, settings: Conditio
 }
 
 export function changeAllowed(change: InventoryChange, author: ChangeAuthor, book: CurrencyBook): boolean {
+  // A wish, whatever became of it: only the answer gives something
+  if (change.kind === 'ask') return false;
   if (author === 'dm') return true;
   if (change.legacyCopper !== undefined) return false;
   const party = change.partyId !== undefined;

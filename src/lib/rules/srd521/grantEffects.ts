@@ -5,7 +5,8 @@
  * temporary hit points after rests and drawbacks. The SRD content uses none
  * of them; campaign feats, backgrounds and species do.
  */
-import { ABILITIES, type Ability, type ActionCondition, type ActionGrant, type Amount, type Condition, type CounterRecharge, type DamageType, type RerollRoll, type RollModeKind, type RollTarget, type Sense, type Skill } from '../../srd/schema.ts';
+import type { ActionCondition, ActionGrant, Amount, CounterRecharge, RerollRoll, RollModeKind, RollTarget, Sense } from '../../srd/schema.ts';
+import { ABILITIES, type Ability, type Condition, type DamageType, type Skill } from '../../srd/vocabulary.ts';
 import type { LocalizedText } from '../../srd/content.ts';
 import type { ActAction } from '../../play/standardActions.ts';
 import { abilityModifier } from './abilities.ts';

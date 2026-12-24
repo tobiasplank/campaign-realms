@@ -60,7 +60,7 @@ import { loadWiki } from '../../../lib/wiki/store';
 import { fetchWikiReads, markWikiRead, newWikiEntries } from '../../../lib/wiki/reads';
 import { wikiTitlesOf } from '../../../lib/wiki/titles';
 import { useEncounterTitles } from '../../encounters/useEncounterTitles';
-import { campaignPath } from '../../../lib/campaign/invites';
+import { campaignPath, textBoardPath } from '../../../lib/campaign/invites';
 import { fetchWire, type ErrorFactory } from '../../../lib/api/client';
 import { arr, looseObject, nullable, obj, raw, str, type Parser } from '../../../lib/api/wire';
 import '../../../styles/campaign.css';
@@ -81,7 +81,7 @@ interface CampaignDashboardProps {
 }
 
 
-const ATTENTION_TABLES = ['campaign_party_members', 'characters', 'character_approvals', 'character_proposals', 'campaign_messages', 'campaign_content'] as const;
+const ATTENTION_TABLES = ['campaign_party_members', 'characters', 'character_approvals', 'character_proposals', 'campaign_messages', 'campaign_content', 'campaign_inventory_entries'] as const;
 const LOG_TABLES = ['campaign_logs'] as const;
 /** Titles of new wiki entries named in the dashboard row */
 const WIKI_TITLES_SHOWN = 3;
@@ -102,6 +102,7 @@ const dashboardUrl = (campaignId: string) => `/api/campaigns/${campaignId}/dashb
 const attentionCharacterWire = obj({ characterId: str, publicId: str, at: str });
 const attentionWire: Parser<CampaignAttention> = obj({
   partyRequests: arr(obj({ partyId: str, characterId: str, createdAt: str })),
+  itemRequests: arr(obj({ characterId: str, createdAt: str })),
   unapproved: arr(attentionCharacterWire),
   proposals: arr(attentionCharacterWire),
 });
@@ -855,6 +856,16 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
                     {t.decline}
                   </Button>
                 </AttentionRow>
+              ))}
+              {open.itemRequests.map((item) => (
+                <AttentionRow
+                  key={`item:${item.characterId}:${item.createdAt}`}
+                  icon="heart-handshake"
+                  text={formatMessage(t.attention.itemRequest, { character: characterName(item.characterId) })}
+                  meta={when(item.createdAt)}
+                  href={textBoardPath(campaignPublicId)}
+                  linkLabel={t.review}
+                />
               ))}
               {open.unapproved.map((item) => (
                 <AttentionRow

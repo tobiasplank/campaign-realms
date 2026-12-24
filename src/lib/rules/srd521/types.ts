@@ -8,7 +8,7 @@
  */
 import type { WornArmor } from '../../play/equipment.ts';
 import type { ContentKind, LocalizedText } from '../../srd/content.ts';
-import { ABILITIES, ARMOR_TRAINING, SKILLS, WEAPON_CATEGORIES } from '../../srd/schema.ts';
+import { ABILITIES, ARMOR_TRAINING, SKILLS, WEAPON_CATEGORIES } from '../../srd/vocabulary.ts';
 import type { Ability, ChoiceKind, DamageType, ContentDataByKind, RerollRoll, RestKind, Sense, Size, Skill, SpeedMode } from '../../srd/schema.ts';
 import type { GrantUse, TraitAction, TraitRollMode } from './grantEffects.ts';
 import type { ConditionStage } from '../../items/conditions.ts';
@@ -133,6 +133,10 @@ export interface ContentEntry<K extends ContentKind = ContentKind> {
   modified?: true;
   /** Campaign content the assistant worked on (plan MCP server) */
   ai?: AiStage;
+  /** SRD spells on pages without the English text: what the server read from it, parsed by `entryTextFacts` (srd/spellFactsWire.ts) */
+  textFacts?: unknown;
+  /** SRD spells with a picture, parsed by `entryImage` (srd/entryImage.ts) */
+  image?: unknown;
   data: K extends keyof ContentDataByKind ? ContentDataByKind[K] : never;
 }
 

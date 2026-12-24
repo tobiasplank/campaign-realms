@@ -11,7 +11,7 @@
  */
 import type { Ability, Condition, Skill } from '../srd/schema';
 import { rollModeApplies, type TraitRollMode } from '../rules/srd521/grantEffects';
-import { CONDITIONS } from '../srd/schema';
+import { CONDITIONS } from '../srd/vocabulary';
 import type { RollMode } from './dice';
 import type { RollKind } from './rollLog';
 

@@ -823,6 +823,33 @@
   color: var(--btn-primary-color);
 }
 
+/* The "i" of a spell card: a finger wide, the name keeps clear of it. With a
+   mouse it shows on hover and focus (sheet.css, play.css); on touch
+   screens a tap on the card leads to the target tab, which opens the details,
+   so only cards that can't be tapped keep it */
+.realm-action-info > .realm-action-card {
+  width: 100%;
+  height: 100%;
+  padding-right: 2.75rem;
+}
+
+.realm-action-info > .realm-info-dot {
+  top: 0.375rem;
+  right: 0.375rem;
+  width: 2rem;
+  height: 2rem;
+}
+
+@media (hover: none) {
+  .realm-action-info > .realm-action-card:not(:disabled) {
+    padding-right: 0.875rem;
+  }
+
+  .realm-action-info > .realm-action-card:not(:disabled) + .realm-info-dot {
+    display: none;
+  }
+}
+
 /* Action results (G4): one card per roll; d20s as dice, the dropped one
    struck through, the verdict with an icon and text */
 .realm-action-result {

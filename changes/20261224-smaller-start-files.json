@@ -1,0 +1,16 @@
+{
+  "parts": {
+    "world": "patch",
+    "shops": "patch",
+    "streams": "patch",
+    "dashboard": "patch",
+    "encounters": "patch",
+    "character-sheet": "patch",
+    "character-wizard": "patch",
+    "inventory": "patch",
+    "rules-engine": "patch",
+    "srd-content": "patch",
+    "design-system": "patch"
+  },
+  "summary": "Start the shops, the world register, the dashboard and the campaign settings with fewer scripts, and keep the fight link of a person that is saved before its links are loaded"
+}

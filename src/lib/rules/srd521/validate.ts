@@ -12,19 +12,19 @@
  * (plan section 6.5). Issues carry codes and params; the UI translates them.
  */
 import type { ContentKind } from '../../srd/content.ts';
-import { ABILITIES } from '../../srd/schema.ts';
+import { ABILITIES } from '../../srd/vocabulary.ts';
 import { resolvedAbilityScores, startingIncreases, validateAbilityIncreases, validateAbilityScores, validateBackgroundBonus } from './abilities.ts';
 import { alwaysPreparedSpells, maxPicksOf, resolveBuild, type ResolvedBuild } from './choices.ts';
 import type { RulesContent } from './content.ts';
 import { validatePurchases } from './equipment.ts';
 import { laterLevelDice, validateHitPoints } from './hitPoints.ts';
 import { isLevelOrderConsistent } from './levelOrder.ts';
+import { MAX_LEVEL, MIN_LEVEL } from './levels.ts';
 import { MAX_MULTICLASSES, initialClassLevel, multiclassesOf, unmetPrerequisites } from './multiclass.ts';
 import type { AbilityMethod, CharacterBuild, ChoiceSlot, Issue } from './types.ts';
 import { isFormerRef } from './references.ts';
 
-export const MIN_LEVEL = 1;
-export const MAX_LEVEL = 20;
+export { MAX_LEVEL, MIN_LEVEL };
 
 /** Limits set by the campaign (plan section 6.5, `campaigns.character_rules`) */
 export interface RulesOptions {
