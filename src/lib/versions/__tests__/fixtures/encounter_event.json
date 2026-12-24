@@ -305,6 +305,7 @@
   {"name": "concsave", "value": {"v": 1, "event": {"t": "concsave", "pid": "b1", "dc": 10, "mode": "normal", "dice": [11], "mod": 2}}},
   {"name": "deathsave", "value": {"v": 1, "event": {"t": "deathsave", "pid": "b1", "die": 12}}},
   {"name": "giveup", "value": {"v": 1, "event": {"t": "giveup", "pid": "b1", "on": true}}},
+  {"name": "giveup of the run", "value": {"v": 1, "event": {"t": "giveup", "pid": "b1", "on": true, "run": true}}},
   {"name": "flee", "value": {"v": 1, "event": {"t": "flee", "pid": "b1", "on": true}}},
   {"name": "act", "value": {"v": 1, "event": {"t": "act", "pid": "b1", "action": "dash"}}},
   {"name": "act, Help as a Bonus Action", "value": {"v": 1, "event": {"t": "act", "pid": "b1", "action": "help", "target": "c1", "cost": "bonus"}}},

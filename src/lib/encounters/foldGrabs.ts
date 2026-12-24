@@ -47,6 +47,9 @@ export function mayGrab(fold: Fold, event: GrabEvent): boolean {
 export const grabOwed = (state: EncounterState, seq: number, target: string): GrabRecord | undefined => state.grabs.find((grab) => grab.seq === seq && grab.target === target && grab.outcome === 'pending');
 
 export function mayBreak(fold: Fold, event: BreakEvent): boolean {
+  // One action a turn, also when two devices send it
+  const since = fold.state.turns.findLast((turn) => turn.pid === event.pid)?.seq ?? 0;
+  if (fold.state.breaks.some((record) => record.pid === event.pid && record.seq > since)) return false;
   return able(find(fold, event.pid)) && fold.state.holds.some((hold) => hold.target === event.pid && hold.by === event.by);
 }
 
@@ -55,7 +58,7 @@ export function applyGrab(fold: Fold, event: GrabEvent, seq: number): void {
   const quarry = runnerOf(state, event.target);
   // In full run the quarry saves with Advantage, unless a second pursuer is beside it
   const mode: AttackMode = event.run && quarry ? grabSaveMode(quarry, huntersOf(state, event.target)) : 'normal';
-  state.grabs.push({ seq, pid: event.pid, target: event.target, way: event.way, dc: event.dc, run: event.run === true, mode, round: state.round, save: null, outcome: 'pending' });
+  state.grabs.push({ seq, pid: event.pid, target: event.target, way: event.way, dc: event.dc, run: event.run === true, mode, round: state.round, save: null, outcome: 'pending', laid: null, grappledBefore: false, replaced: null });
 }
 
 /** The target's save: below the DC the grab takes effect at once */
@@ -66,8 +69,13 @@ export function answerGrab(fold: Fold, grab: GrabRecord, event: { mode: AttackMo
   grab.outcome = grab.save.total < grab.dc ? 'success' : 'resisted';
   const target = find(fold, grab.target);
   if (grab.outcome === 'resisted' || !target) return;
-  if (grab.way === 'prone' && !target.conditions.includes('prone')) setCondition(fold, target, 'prone', true, seq);
+  if (grab.way === 'prone' && !target.conditions.includes('prone')) {
+    setCondition(fold, target, 'prone', true, seq);
+    grab.laid = seq;
+  }
   if (grab.way !== 'hold') return;
+  grab.grappledBefore = target.conditions.includes('grappled') && !state.holds.some((hold) => hold.target === grab.target);
+  grab.replaced = state.holds.find((hold) => hold.by === grab.pid && hold.target === grab.target) ?? null;
   state.holds = [...state.holds.filter((hold) => hold.by !== grab.pid || hold.target !== grab.target), { seq, grab: grab.seq, by: grab.pid, target: grab.target, dc: grab.dc, round: state.round }];
   if (!target.conditions.includes('grappled')) setCondition(fold, target, 'grappled', true, seq);
 }
@@ -94,12 +102,18 @@ export function release(fold: Fold, ends: (hold: Hold) => boolean, seq: number):
   }
 }
 
-/** A grab its author took back (S1): the hold it brought ends, or the target stands again */
+/** A grab its author took back (S1): only what it changed itself ends, so an earlier hold and whoever already lay prone stay as they were */
 export function withdrawGrab(fold: Fold, grab: GrabRecord, seq: number): void {
+  const { state } = fold;
   const target = find(fold, grab.target);
-  if (grab.outcome === 'success' && grab.way === 'prone' && target?.conditions.includes('prone')) setCondition(fold, target, 'prone', false, seq);
+  // Whoever stood up since and fell again lies there for another reason
+  const fell = state.conditionMarks.findLast((mark) => mark.pid === grab.target && mark.condition === 'prone');
+  if (grab.laid !== null && fell?.seq === grab.laid && target?.conditions.includes('prone')) setCondition(fold, target, 'prone', false, seq);
   grab.outcome = 'void';
-  release(fold, (hold) => hold.grab === grab.seq, seq);
+  const { replaced } = grab;
+  const before = replaced && state.grabs.some((other) => other.seq === replaced.grab && other.outcome === 'success') ? [replaced] : [];
+  if (before.length > 0 || grab.grappledBefore) state.holds = state.holds.flatMap((hold) => (hold.grab === grab.seq ? before : [hold]));
+  else release(fold, (hold) => hold.grab === grab.seq, seq);
 }
 
 /**

@@ -9,7 +9,7 @@ import { applyFactions, isFactionEvent } from './foldFactions';
 import { campOf } from './sides';
 import { find, reorder, startTurn, type Fold } from './fold';
 import { applyPursuit } from './foldPursuit';
-import { closeRound, giveUpRun } from './foldTrack';
+import { closeRound, giveUpRun, leaveTrack } from './foldTrack';
 import { nextTurn } from './turns';
 
 type CourseEvent = Exclude<PublicEvent, { t: 'attack' | 'act' | 'roll' | 'dmg' | 'reroll' | 'saveact' | 'save' | 'effect' | 'resolve' | 'withdraw' | 'grab' | 'break' | 'letgo' }>;
@@ -110,6 +110,7 @@ export function applyCourse(fold: Fold, event: CourseEvent, seq: number): void {
       }
       state.combatants = state.combatants.filter((item) => item.pid !== event.pid);
       fold.fixed = fold.fixed.filter((pid) => pid !== event.pid);
+      leaveTrack(fold, event.pid);
       break;
     case 'init':
     case 'inits':

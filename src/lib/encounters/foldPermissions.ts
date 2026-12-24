@@ -8,7 +8,7 @@ import type { PublicEvent } from './events';
 import { find, ownedBy, type Fold } from './fold';
 import { damageOwed, owedSave, recordOf, rerollOpen, resolvable, withdrawable } from './foldAttacks';
 import { grabOwed, mayBreak, mayGrab } from './foldGrabs';
-import { mayPlace, mayRun, mayStartPursuit } from './foldTrack';
+import { mayGiveUp, mayPlace, mayRun, mayStartPursuit } from './foldTrack';
 import { undoablePcEffect } from './stateTypes';
 import { lastPause, nextTurn } from './turns';
 
@@ -53,6 +53,8 @@ export function applies(fold: Fold, event: PublicEvent, authorId: string | null,
       return mayGrab(fold, event);
     case 'break':
       return mayBreak(fold, event);
+    case 'giveup':
+      return mayGiveUp(fold, event);
     default:
       return true;
   }

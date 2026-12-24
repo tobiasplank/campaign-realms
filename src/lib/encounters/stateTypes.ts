@@ -215,6 +215,12 @@ export interface GrabRecord {
   round: number;
   save: { ability: GrabAbility; natural: number; total: number } | null;
   outcome: 'pending' | 'success' | 'resisted' | 'void';
+  /** The save that knocked the target prone; null when it already lay there */
+  laid: number | null;
+  /** The target was Grappled without anyone here holding it */
+  grappledBefore: boolean;
+  /** The hold of the same grabber this one took the place of */
+  replaced: Hold | null;
 }
 
 /** Someone holds someone: the target is Grappled */

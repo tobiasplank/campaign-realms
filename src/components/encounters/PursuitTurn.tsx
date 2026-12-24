@@ -246,7 +246,7 @@ export default function PursuitTurn({ fight, current, acts, bar, extra, finish }
     <ConfirmBar
       cancel={t.keepRunning[side]}
       onClose={() => setLeaving(false)}
-      confirm={{ key: 'leave', text: formatMessage(t.giveUpAsk[side], { name: current.name }), label: t.giveUpYes[side], run: async () => void (await send(`giveup:${current.pid}`, [{ scope: 'all', event: { t: 'giveup', pid: current.pid, on: true } }])) }}
+      confirm={{ key: 'leave', text: formatMessage(t.giveUpAsk[side], { name: current.name }), label: t.giveUpYes[side], run: async () => void (await send(`giveup:${current.pid}`, [{ scope: 'all', event: { t: 'giveup', pid: current.pid, on: true, run: true } }])) }}
     />
   );
 

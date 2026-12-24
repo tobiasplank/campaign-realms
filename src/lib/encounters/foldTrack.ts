@@ -6,7 +6,7 @@
  * forged distance changes nothing (`[EVT-1]`). The rules stand in
  * pursuitTrack.ts. Changes the fold it is given.
  */
-import { naturalOf, PURSUITS_MAX, type ChaseOffEvent, type PlaceEvent, type PursuitEvent, type RunEntry, type RunEvent, type RunnerFate } from './events';
+import { naturalOf, PURSUITS_MAX, type ChaseOffEvent, type PlaceEvent, type PublicEvent, type PursuitEvent, type RunEntry, type RunEvent, type RunnerFate } from './events';
 import { find, owe, setCondition, spend, type Fold } from './fold';
 import { canMove } from './pursuitState';
 import { isBreathless, nearestDistance, runGain, sprintDc, turnFeet } from './pursuitTrack';
@@ -139,6 +139,23 @@ export function giveUpRun(fold: Fold, pid: string, seq: number): boolean {
   return true;
 }
 
+/** Giving up the run counts once, so a second device never gives up the fight with it */
+export function mayGiveUp(fold: Fold, event: Extract<PublicEvent, { t: 'giveup' }>): boolean {
+  const runner = fold.state.track && runnerOf(fold.state.track, event.pid);
+  return !event.on || (!runner && !event.run) || runner?.out === null;
+}
+
+/** Whoever leaves the fight leaves the track too */
+export function leaveTrack(fold: Fold, pid: string): void {
+  const { track } = fold.state;
+  if (!track) return;
+  track.runners = track.runners.filter((runner) => runner.pid !== pid);
+  for (const pursuit of track.pursuits) {
+    pursuit.quarry = pursuit.quarry.filter((other) => other !== pid);
+    pursuit.pursuers = pursuit.pursuers.filter((other) => other !== pid);
+  }
+}
+
 export const mayPlace = (fold: Fold, event: PlaceEvent): boolean => {
   const { track } = fold.state;
   return !!track && event.places.every((place) => runnerOf(track, place.pid));
@@ -163,13 +180,7 @@ export function applyPlaces(fold: Fold, event: PlaceEvent, seq: number): void {
         pursuit.pursuers = [...others(pursuit.pursuers), ...(role === 'pursuer' ? [pid] : [])];
       }
     }
-    if (fate === 'gone') {
-      track.runners = track.runners.filter((entry) => entry !== runner);
-      for (const pursuit of track.pursuits) {
-        pursuit.quarry = pursuit.quarry.filter((other) => other !== pid);
-        pursuit.pursuers = pursuit.pursuers.filter((other) => other !== pid);
-      }
-    }
+    if (fate === 'gone') leaveTrack(fold, pid);
     state.chaseMarks.push({ seq, kind: 'place', pid, feet, ...(fate ? { fate } : {}), ...(role ? { role } : {}) });
   }
 }

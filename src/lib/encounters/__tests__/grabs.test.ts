@@ -96,6 +96,35 @@ describe('Grapple and Shove in every fight', () => {
     expect(conditions([...held, ev({ t: 'letgo', by: 'guard', target: 'mira' }, PLAYER)])).toEqual(['grappled']);
   });
 
+  it('tears loose once a turn', () => {
+    const act = grab();
+    const held = [...fight(), turn('guard', 1), act, save(act, 1), turn('mira', 2)];
+    expect(state([...held, tear(3), tear(20)])).toMatchObject({ breaks: [{ success: false }], holds: [{ by: 'guard' }] });
+    expect(conditions([...held, tear(3), turn('mira', 3), tear(20)])).toEqual([]);
+  });
+
+  it('takes back only what the grab changed', () => {
+    const back = (act: EncounterEvent) => ev({ t: 'withdraw', event: act.seq }, PLAYER);
+    const mine = (change: Partial<GrabEvent> = {}) => grab({ pid: 'mira', target: 'guard', ...change }, PLAYER);
+    const fails = (act: EncounterEvent) => save(act, 1, 'guard', DM);
+    const cond = (condition: 'prone' | 'grappled', on: boolean) => ev({ t: 'cond', pid: 'guard', condition, on });
+    const start = [...fight(), turn('mira', 1)];
+    const prone = mine({ way: 'prone' });
+    expect(conditions([...start, prone, fails(prone), back(prone)], 'guard')).toEqual([]);
+    // Already on the ground, or down again for another reason
+    expect(conditions([...start, cond('prone', true), prone, fails(prone), back(prone)], 'guard')).toEqual(['prone']);
+    expect(conditions([...start, prone, fails(prone), cond('prone', false), cond('prone', true), back(prone)], 'guard')).toEqual(['prone']);
+    const [one, two] = [mine(), mine({ dc: 15 })];
+    const twice = [...start, one, fails(one), turn('mira', 2), two, fails(two)];
+    expect(state(twice).holds).toMatchObject([{ dc: 15 }]);
+    expect(state([...twice, back(two)]).holds).toMatchObject([{ by: 'mira', dc: 12, round: 1 }]);
+    expect(conditions([...twice, back(two)], 'guard')).toEqual(['grappled']);
+    expect(conditions([...start, one, fails(one), back(one)], 'guard')).toEqual([]);
+    const before = state([...start, cond('grappled', true), one, fails(one), back(one)]);
+    expect(before.holds).toEqual([]);
+    expect(before.combatants.find((item) => item.pid === 'guard')?.conditions).toEqual(['grappled']);
+  });
+
   it('ends a hold with whoever holds, and keeps it while someone else does', () => {
     const [one, two] = [grab(), grab({ pid: 'blade' })];
     const held = [...fight(), turn('guard', 1), one, save(one, 1), turn('blade', 1), two, save(two, 1)];
@@ -181,6 +210,17 @@ describe('catching on the track', () => {
     expect(fate(gone)).toBe('caught');
     expect(state(gone).combatants[0].gaveUp).toBe(false);
     expect(fate([...chase(), ev({ t: 'giveup', pid: 'blade', on: true })], 'blade')).toBe('stopped');
+    // Confirmed on two devices, also when the pursuit is over in between
+    const run = ev({ t: 'giveup', pid: 'mira', on: true, run: true });
+    for (const events of [[...gone, run], [...gone, ev({ t: 'giveup', pid: 'mira', on: true })], [...gone, ev({ t: 'chaseoff' }), run]]) {
+      const twice = state(events);
+      expect(twice.combatants[0].gaveUp).toBe(false);
+      expect(twice.accepted).not.toContain(events.length);
+      expect(decidedResult(twice)).toBeNull();
+    }
+    expect(state([...fight(), turn('mira', 1), ev({ t: 'giveup', pid: 'mira', on: true }, PLAYER)]).combatants[0].gaveUp).toBe(true);
+    expect(parsePublicEvent({ t: 'giveup', pid: 'mira', on: true, run: true })).toEqual({ t: 'giveup', pid: 'mira', on: true, run: true });
+    for (const wrong of [{ on: false, run: true }, { on: true, run: false }]) expect(parsePublicEvent({ t: 'giveup', pid: 'mira', ...wrong })).toBeNull();
     expect(state([...gone, turn('blade', 1)]).track && nextTurn(state([...gone, turn('blade', 1)]))).toEqual({ pid: 'guard', round: 2 });
   });
 });
@@ -210,6 +250,16 @@ describe('the course of a pursuit', () => {
     expect(change({ pid: 'ghost', at: 5 })?.runners).toHaveLength(3);
     const back = [...chase(), ev({ t: 'place', places: [{ pid: 'mira', fate: 'escaped' }] }), ev({ t: 'place', places: [{ pid: 'mira', fate: 'running' }] })];
     expect(state(back).track?.runners[0]).toMatchObject({ out: null, fate: null });
+  });
+
+  it('lets others join after someone was removed from the fight', () => {
+    const wolf = ev({ t: 'join', combatants: [{ pid: 'wolf', name: 'Wolf', side: 'enemies', kind: 'monster' }] });
+    const removed = [...chase(), ev({ t: 'leave', pid: 'guard' }), wolf];
+    const [known] = state(removed).track?.pursuits ?? [];
+    expect(known).toMatchObject({ quarry: ['mira'], pursuers: ['blade'] });
+    const { track } = state([...removed, ev({ ...pursuit(), quarry: known.quarry, pursuers: [...known.pursuers, 'wolf'], runners: [runner('wolf', 0)] })]);
+    expect(track?.runners.map((entry) => entry.pid)).toEqual(['mira', 'blade', 'wolf']);
+    expect(track?.pursuits[0].pursuers).toEqual(['blade', 'wolf']);
   });
 
   it('ends with what became of everyone; whoever escaped is away from the fight', () => {

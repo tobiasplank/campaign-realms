@@ -327,6 +327,9 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
     case 'relate':
       return parseFactionEvent(value);
     case 'giveup':
+      return only(value, ['t', 'pid', 'on', 'run']) && isPid(value.pid) && typeof value.on === 'boolean' && (value.run === undefined || (value.run === true && value.on))
+        ? { t: 'giveup', pid: value.pid, on: value.on, ...(value.run ? { run: true as const } : {}) }
+        : null;
     case 'flee':
     case 'away':
       return only(value, ['t', 'pid', 'on']) && isPid(value.pid) && typeof value.on === 'boolean' ? { t: value.t, pid: value.pid, on: value.on } : null;

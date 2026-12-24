@@ -160,7 +160,7 @@ export type PublicEvent =
   /** A death save of a player character at 0 hit points; booked into the sheet */
   | { t: 'deathsave'; pid: string; die: number }
   /** A player character gives up the fight, or rejoins it (phase E4) */
-  | { t: 'giveup'; pid: string; on: boolean }
+  | { t: 'giveup'; pid: string; on: boolean; run?: true }
   /** The wish of a player's character in the lobby (plan 20261221/05, phase 3): `on` to flee, off to fight; the DM roles decide */
   | { t: 'flee'; pid: string; on: boolean }
   | LobbyModeEvent
