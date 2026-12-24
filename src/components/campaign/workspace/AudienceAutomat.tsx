@@ -17,6 +17,7 @@ import { reconcileShopAudiences } from '../../../lib/shops';
 import { reconcilePlaces } from '../../../lib/quests/places';
 import { reconcileFragmentAudiences } from '../../../lib/textFragments';
 import type { CampaignModules } from '../../../types/database.types';
+import { documentsChecked } from '../../../lib/documents/checked';
 import { useDmAutomat } from './useDmAutomat';
 
 interface AudienceAutomatProps {
@@ -44,7 +45,17 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
         ['shop audiences', modules.shops, () => reconcileShopAudiences(campaignId, keys, identity)],
         // Its own file: every page of DM roles would load the module otherwise
         ['document keys', modules.handouts, async () => (await import('../../../lib/documents')).reconcileDocumentKeys(campaignId, keys, identity)],
-        ['document passages', modules.handouts, async () => (await import('../../../lib/documents')).reconcileDocumentPassages(campaignId, keys, identity)],
+        [
+          'documents',
+          modules.handouts,
+          async () => {
+            // Loading every document only to find nothing half given is worth it once per tab, and after giving
+            const checked = documentsChecked(campaignId);
+            const before = checked.read();
+            const done = await (await import('../../../lib/documents')).reconcileDocuments(campaignId, keys, identity, !checked.isDone());
+            if (done) checked.settle(before);
+          },
+        ],
         ['passage audiences', modules.quests || modules.journal || modules.handouts, () => reconcileFragmentAudiences(campaignId, keys, identity)],
       ];
       for (const [what, on, step] of steps) {
