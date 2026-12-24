@@ -19,7 +19,7 @@
  */
 import type { InventoryEntry } from '../rules/srd521/types';
 import { STAGE_ID, activeStages, defaultStage, stageOf, type ConditionSettings } from '../items/conditions';
-import { parseShopTradeRef, type ShopTradeRef } from '../shops/order';
+import { parseShopTradeRef, type ShopTradeRef } from '../shops/orderShape';
 import {
   STANDARD_CURRENCY,
   addPurses,
@@ -226,6 +226,12 @@ export function itemKey(item: HeldItem | ItemChange): string {
   const mark = textMark(item);
   return `${'ref' in item ? `ref:${item.ref}` : `name:${item.name.toLocaleLowerCase()}${mark ? `#${mark}` : ''}`}${item.condition ? `|${item.condition}` : ''}`;
 }
+
+/** So many pieces of a held line, still that very line: with its condition and, for a text item, its details */
+export const piecesOf = (item: HeldItem, quantity: number): ItemChange => ({
+  ...('ref' in item ? { ref: item.ref, quantity } : { name: item.name, quantity, ...textDetails(item) }),
+  ...(item.condition ? { condition: item.condition } : {}),
+});
 
 /** Pieces that come name their details in full, never only by their mark */
 const onlyMarked = (item: ItemChange) => 'name' in item && item.mark !== undefined && item.quantity > 0;

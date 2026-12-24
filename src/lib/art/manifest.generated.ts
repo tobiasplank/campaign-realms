@@ -216,6 +216,7 @@ export const ART: Partial<Record<ArtId, ArtImage>> = {
   "event-victory": {"kind":"event","widths":[960,1600],"ratio":"16 / 9","v":"2e3f7714"},
   "event-defeat": {"kind":"event","widths":[960,1600],"ratio":"16 / 9","v":"9fc0c3f5"},
   "event-escape": {"kind":"event","widths":[960,1600],"ratio":"16 / 9","v":"6c584dbf"},
+  "event-caught": {"kind":"event","widths":[960,1600],"ratio":"16 / 9","v":"942875fb"},
   "event-ended": {"kind":"event","widths":[960,1600],"ratio":"16 / 9","v":"919b4ad8"},
   "event-level-up": {"kind":"event","widths":[960,1600],"ratio":"16 / 9","v":"3a463d02"},
   "event-death": {"kind":"event","widths":[960,1600],"ratio":"16 / 9","v":"1d6e8f50"},

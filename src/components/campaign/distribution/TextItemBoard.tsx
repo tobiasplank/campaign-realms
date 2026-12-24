@@ -45,7 +45,7 @@ import { formatMessage } from '../../../lib/ui/format';
 import { showToast, showUndoToast } from '../../../lib/ui/toast';
 import { useDelayedFlag } from '../../../lib/ui/useDelayedFlag';
 import { rememberTextItem, takeTextItem } from '../../../lib/items/textItemHandoff';
-import type { PartyData } from '../workspace/CampaignParties';
+import type { PartyData } from '../workspace/usePartyData';
 import { holderNames, type DistributionLedger } from './useDistributionLedger';
 import '../../../styles/campaign.css';
 
