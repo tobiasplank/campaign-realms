@@ -1,0 +1,87 @@
+/**
+ * Which public events count in the state of an encounter (split from state.ts,
+ * fix plan documentation/20261223_audit_2a_fixplan.md, S9): what players may
+ * send, and what an event needs to have an effect at its place. A forged or
+ * outdated event changes nothing (`[EVT-1]`).
+ */
+import type { PublicEvent } from './events';
+import { find, ownedBy, type Fold } from './fold';
+import { damageOwed, owedSave, recordOf, rerollOpen, resolvable, withdrawable } from './foldAttacks';
+import { undoablePcEffect } from './stateTypes';
+import { lastPause, nextTurn } from './turns';
+
+/** Whether an event takes effect: its author may send it and it fits the state */
+export function applies(fold: Fold, event: PublicEvent, authorId: string | null, isDm: boolean): boolean {
+  const { state } = fold;
+  if (!isDm && !playerMayApply(fold, event, authorId)) return false;
+  switch (event.t) {
+    case 'resolve':
+      return resolvable(fold, event.attack, event.target, event.override === true);
+    case 'attack':
+      return !!find(fold, event.pid) && !!find(fold, event.target);
+    case 'saveact':
+    case 'effect':
+      return !!find(fold, event.pid);
+    case 'act':
+      return !!find(fold, event.pid) && (event.target === undefined || !!find(fold, event.target));
+    case 'roll':
+      return event.pid === undefined || !!find(fold, event.pid);
+    case 'save':
+      return owedSave(fold, event.act, event.pid);
+    case 'dmg':
+      return damageOwed(fold, event.attack, event.target, event.damage);
+    case 'reroll':
+      return rerollOpen(fold, event.attack, event.target, event.pid);
+    case 'pcundo':
+      return state.pcEffects.some((effect) => effect.seq === event.event && effect.born > lastPause(state) && undoablePcEffect(effect));
+    case 'pcset':
+      return find(fold, event.pid)?.kind === 'pc';
+    case 'withdraw':
+      return withdrawable(fold, event.event, authorId);
+    default:
+      return true;
+  }
+}
+
+/** What players may send: actions, rolls and reports of their own characters, and the end of their own turn */
+function playerMayApply(fold: Fold, event: PublicEvent, authorId: string | null): boolean {
+  const { state } = fold;
+  if (authorId === null) return false;
+  const own = (pid: string) => ownedBy(fold, find(fold, pid), authorId);
+  switch (event.t) {
+    // Checked for every author by `withdrawable`
+    case 'withdraw':
+      return true;
+    case 'attack':
+    case 'saveact':
+    case 'effect':
+    case 'save':
+    case 'act':
+    case 'reroll':
+    case 'cond':
+    case 'conc':
+    case 'concsave':
+    case 'deathsave':
+    case 'giveup':
+    case 'move':
+    case 'pcstate':
+      return own(event.pid);
+    case 'dmg': {
+      const record = recordOf(fold, event.attack, event.target);
+      return !!record && own(record.pid);
+    }
+    // A player rolls as nobody or as an own character
+    case 'roll':
+      return event.pid === undefined || own(event.pid);
+    case 'init':
+      return own(event.pid) && find(fold, event.pid)?.initiative === null;
+    case 'flee':
+      return own(event.pid) && state.turn === null;
+    case 'turn': {
+      const next = nextTurn(state);
+      return state.turn !== null && own(state.turn) && !!next && next.pid === event.pid && next.round === event.round;
+    }
+    default:
+      return false;
+  }
+}

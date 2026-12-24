@@ -1,0 +1,214 @@
+/**
+ * Starting an encounter and adding participants to the running one, for DM
+ * roles (phase P5d; split from EncountersApp.tsx, fix plan
+ * documentation/20261223_audit_2a_fixplan.md, S9): reads values and pictures
+ * fresh, builds the events and sends them only when all of them are ready and
+ * checked.
+ */
+import { useCallback, useMemo } from 'react';
+import '../../i18n/parts/characters';
+import '../../i18n/parts/encounters';
+import type { CampaignKeys } from '../../lib/campaign/keys';
+import { loadStatBlock } from '../../lib/companions/creatures';
+import { appendEvents, EventCheckError, launchEncounter, type OutgoingEvent } from '../../lib/encounters/client';
+import { concealOpponents } from '../../lib/encounters/conceal';
+import { difficultyOf, partyBudget, type Difficulty } from '../../lib/encounters/difficulty';
+import { COMBATANTS_MAX, initChunks, joinChunks, PLACE_MAX, statsChunks, type CombatantImage } from '../../lib/encounters/events';
+import { loadCombatantImages, loadCreatureTypes, loadNpcPortraits } from '../../lib/encounters/images';
+import type { DerivedSheet } from '../../lib/encounters/initiative';
+import { buildLaunch, rewardPlan } from '../../lib/encounters/launch';
+import { loadNpcCombatStats } from '../../lib/encounters/npcCombat';
+import { stateOf } from '../../lib/encounters/openedFights';
+import { loadOpponentFacts } from '../../lib/encounters/opponents';
+import { participantKey, type EncounterPayload, type EncounterSide, type PreparedParticipant } from '../../lib/encounters/prepared';
+import { factsKey, opponentGroups, opponentsXp } from '../../lib/encounters/reward';
+import { savePreparedEncounter, type CombatStats, type EncounterSources, type OpenEncounter, type SourceOption } from '../../lib/encounters/sources';
+import type { useRunningFight } from '../../lib/encounters/useRunningFight';
+import type { MonsterData } from '../../lib/srd/schema';
+import { formatMessage } from '../../lib/ui/format';
+import { queueToast, showToast } from '../../lib/ui/toast';
+import { clip } from '../../lib/validate';
+import { parseWorldRef } from '../../lib/world';
+import type { usePartyData } from '../campaign/workspace/CampaignParties';
+import type { useWorldGraph } from '../world/useWorldGraph';
+import { fightHref, type OpenEncountersProps } from './encounterPages';
+import type { Surprise } from './EncounterWizard';
+import type { useCharacterSheets } from './useCharacterSheets';
+import { srdItemsOf } from './useFightLoot';
+import type { useLootContext } from './useLootContext';
+import type { useParticipants } from './useParticipants';
+
+interface StartContext {
+  keys: CampaignKeys | null;
+  prepared: OpenEncounter[] | null;
+  sources: EncounterSources | null;
+  parties: ReturnType<typeof usePartyData>;
+  running: ReturnType<typeof useRunningFight>;
+  graph: ReturnType<typeof useWorldGraph>['graph'];
+  lootContext: ReturnType<typeof useLootContext>;
+  sheets: ReadonlyMap<string, DerivedSheet>;
+  loadSheets: ReturnType<typeof useCharacterSheets>['load'];
+  participants: Pick<ReturnType<typeof useParticipants>, 'options' | 'names' | 'levelsOf'>;
+  /** A start is on its way */
+  setBusy: (busy: boolean) => void;
+  /** The fight has begun: the start form closes */
+  onStarted: () => void;
+}
+
+export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, sources, parties, running, graph, lootContext, sheets, loadSheets, participants: { options, names, levelsOf }, setBusy, onStarted }: StartContext) {
+  const { identity, dictionary } = props;
+  const t = dictionary.encounters;
+
+  /** NPC values are read fresh from their sheets on every start, so wounds carry over */
+  const npcStatsFor = async (participants: readonly PreparedParticipant[]): Promise<Map<string, CombatStats>> => {
+    if (!keys || !participants.some((item) => item.source === 'npc')) return new Map();
+    return loadNpcCombatStats({ campaignId: props.campaignId, keys, identity, sources: props.sources, locale: props.lang, unarmedName: dictionary.characters.play.unarmedStrike }).catch((err: unknown) => {
+      console.error('[encounters] Loading NPC values failed:', err);
+      return new Map<string, CombatStats>();
+    });
+  };
+
+  /** The creature type of an SRD monster or campaign creature */
+  const creatureType = useCallback(
+    async (source: 'srd' | 'creature', ref: string): Promise<string | null> =>
+      source === 'srd' ? ((await loadStatBlock(ref))?.data.creatureType ?? null) : (sources?.creatures.find((option) => option.ref === ref)?.statBlock?.data.creatureType ?? null),
+    [sources],
+  );
+
+  /** Pictures of monsters and NPCs for the join events (G1); a failure starts the fight without them */
+  const imagesFor = useCallback(
+    async (participants: readonly PreparedParticipant[]): Promise<Map<string, CombatantImage>> => {
+      if (!keys) return new Map();
+      return loadCombatantImages(participants, {
+        srdImage: (slug) => loadStatBlock(slug).then((block) => block?.image ?? null),
+        npcPortraits: () => loadNpcPortraits(props.campaignId, keys, identity),
+        creatureType,
+      }).catch((err: unknown) => {
+        console.error('[encounters] Loading pictures failed:', err);
+        return new Map<string, CombatantImage>();
+      });
+    },
+    [keys, props.campaignId, identity, creatureType],
+  );
+  const creatures = useMemo(() => new Map<string, Partial<MonsterData>>(options.creature.flatMap((option) => (option.statBlock ? [[option.ref, option.statBlock.data] as const] : []))), [options.creature]);
+
+  /** The sheets with what everyone carries, for initiative; a failure starts the fight without them */
+  const completeSheets = () =>
+    loadSheets().catch((err: unknown) => {
+      console.error('[encounters] Reading the sheets failed:', err);
+      return sheets;
+    });
+
+  const launchContext = (surprised: Surprise, npcStats: ReadonlyMap<string, CombatStats>, images: ReadonlyMap<string, CombatantImage>, complete: ReadonlyMap<string, DerivedSheet>) => ({
+    npcStats,
+    images,
+    names,
+    creatureStats: new Map((sources?.creatures ?? []).flatMap((option): [string, CombatStats][] => (option.stats ? [[option.ref, option.stats]] : []))),
+    partyMembers: new Map(
+      parties.parties.map((party) => [party.id, parties.memberships.filter((member) => member.partyId === party.id && member.status === 'active').map((member) => member.characterId)]),
+    ),
+    characters: new Set(props.records.map((record) => record.id)),
+    surprised: new Set<EncounterSide>(surprised === 'none' ? [] : [surprised]),
+    unknownName: t.unknownParticipant,
+    characterInitMods: new Map([...complete].map(([id, derived]) => [id, derived.sheet.initiative])),
+    locale: props.lang,
+  });
+
+  const eventProblemText = (err: EventCheckError) =>
+    err.problem === 'too-many' ? formatMessage(t.eventProblems.tooMany, { max: COMBATANTS_MAX }) : err.problem === 'too-large' ? t.eventProblems.tooLarge : t.eventProblems.invalid;
+
+  /** The difficulty band of an encounter for the lobby header (G7); null when it can't be told */
+  const difficultyFor = async (payload: EncounterPayload): Promise<Difficulty | null> => {
+    const levels = levelsOf(payload.participants);
+    if (levels.length === 0) return null;
+    const facts = await loadOpponentFacts([...new Set(opponentGroups(payload.participants).flatMap((item) => factsKey(item) ?? []))], creatures, srdItemsOf(lootContext));
+    return difficultyOf(payload.xp ?? opponentsXp(payload.participants, facts), partyBudget(levels));
+  };
+
+  /** Starts a running encounter from a prepared or quick one */
+  const start = async (payload: EncounterPayload, surprised: Surprise, preparedId: string | null = null) => {
+    if (!keys) return;
+    setBusy(true);
+    try {
+      const [npcStats, images, complete, difficulty] = await Promise.all([
+        npcStatsFor(payload.participants),
+        imagesFor(payload.participants),
+        completeSheets(),
+        difficultyFor(payload).catch((err: unknown) => {
+          console.error('[encounters] Working out the difficulty failed:', err);
+          return null;
+        }),
+      ]);
+      const built = await buildLaunch(payload.participants, launchContext(surprised, npcStats, images, complete));
+      // Hidden opponents join without name and picture (G7); with the kind shown players see their creature type
+      const kinds = payload.hideOpponents && payload.hideKind ? await loadCreatureTypes(payload.participants, creatureType) : null;
+      const launch = payload.hideOpponents && !payload.pursuit ? { ...built, ...concealOpponents(built.combatants, built.stats, kinds ? (source) => kinds.get(source) ?? null : undefined) } : built;
+      // All events are ready and checked before the encounter exists, so a failure leaves no empty one behind
+      const events: OutgoingEvent[] = [{ scope: 'all', event: { t: 'start', title: payload.name } }];
+      for (const combatants of joinChunks(launch.combatants)) events.push({ scope: 'all', event: { t: 'join', combatants } });
+      for (const entries of statsChunks(launch.stats)) events.push({ scope: 'gm', event: { t: 'stats', entries } });
+      if (payload.dmNotes) events.push({ scope: 'gm', event: { t: 'notes', text: payload.dmNotes } });
+      // The lobby: description, place and presentation for every member; a place hidden from players stays out
+      const locationId = payload.location ? parseWorldRef(payload.location) : null;
+      const node = locationId ? graph?.byId.get(locationId) : undefined;
+      const place = node && node.visibility === 'party' ? clip(node.payload.title, PLACE_MAX) : undefined;
+      if (payload.description || place || difficulty)
+        events.push({ scope: 'all', event: { t: 'brief', ...(payload.description ? { description: payload.description } : {}), ...(place ? { place } : {}), ...(difficulty ? { difficulty } : {}) } });
+      if (payload.slides?.length) events.push({ scope: 'all', event: { t: 'story', slides: payload.slides } });
+      // Planned loot and XP stay with the DM until the fight is won
+      events.push({ scope: 'gm', event: { t: 'reward', ...rewardPlan(payload, launch.groups, props.lootMode) } });
+      for (const rolls of initChunks(launch.initiatives)) events.push({ scope: 'all', event: { t: 'inits', rolls } });
+      // A prepared pursuit starts right away (phase E6)
+      if (payload.pursuit) events.push({ scope: 'all', event: { t: 'chase', ...payload.pursuit } });
+      await launchEncounter(props.campaignId, keys, events);
+      queueToast(t.started);
+      onStarted();
+      // The list sorts and filters by when a prepared encounter was last played
+      const stored = preparedId ? prepared?.find((item) => item.id === preparedId) : undefined;
+      if (stored) {
+        await savePreparedEncounter(props.campaignId, { ...stored.payload, playedAt: new Date().toISOString() }, stored, keys, identity).catch((err: unknown) =>
+          console.error('[encounters] Marking the encounter as played failed:', err),
+        );
+      }
+      window.location.assign(fightHref(props.campaignBase));
+    } catch (err) {
+      console.error('[encounters] Starting failed:', err);
+      showToast(err instanceof EventCheckError ? eventProblemText(err) : t.startFailed, 'danger');
+      running.reload();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Adds participants to the running encounter (monsters roll at once) */
+  const addToRunning = async (option: SourceOption, label?: string, fromLink = false) => {
+    const encounter = running.loaded?.encounter;
+    if (!keys || !encounter || !running.loaded) return;
+    const state = stateOf(running.loaded);
+    const present = new Set(state.combatants.flatMap((item) => (item.characterId ? [item.characterId] : [])));
+    const participant: PreparedParticipant = { key: participantKey(), source: option.source, ref: option.ref, count: 1, side: option.source === 'pc' || option.source === 'party' ? 'players' : 'enemies', ...(label ? { label } : {}) };
+    try {
+      const [npcStats, images, complete] = await Promise.all([npcStatsFor([participant]), imagesFor([participant]), completeSheets()]);
+      const launch = await buildLaunch([participant], launchContext('none', npcStats, images, complete), present);
+      if (launch.combatants.length === 0) {
+        showToast(t.alreadyIn);
+        return;
+      }
+      // Monsters of the same kind are numbered on
+      const same = state.combatants.filter((item) => item.name === launch.combatants[0].name || item.name.startsWith(`${launch.combatants[0].name} `)).length;
+      if (launch.combatants.length === 1 && launch.combatants[0].kind !== 'pc' && same > 0) launch.combatants[0].name = `${launch.combatants[0].name} ${same + 1}`;
+      const events: OutgoingEvent[] = joinChunks(launch.combatants).map((combatants) => ({ scope: 'all', event: { t: 'join', combatants } }));
+      for (const entries of statsChunks(launch.stats)) events.push({ scope: 'gm', event: { t: 'stats', entries } });
+      for (const rolls of initChunks(launch.initiatives)) events.push({ scope: 'all', event: { t: 'inits', rolls } });
+      await appendEvents(props.campaignId, encounter.id, keys, events, state.combatants.length);
+      showToast(formatMessage(t.joined, { name: label || option.name }));
+      running.reload();
+      if (props.view === 'list' && fromLink) window.location.assign(fightHref(props.campaignBase));
+    } catch (err) {
+      console.error('[encounters] Adding failed:', err);
+      showToast(err instanceof EventCheckError ? eventProblemText(err) : t.run.sendFailed, 'danger');
+    }
+  };
+
+  return { start, addToRunning, imagesFor, creatures };
+}

@@ -183,7 +183,7 @@ export const CONDITIONS = [
 export type Condition = (typeof CONDITIONS)[number];
 /** Conditions a consumable can end (`use.consume.cures`) */
 export type CurableCondition = Exclude<Condition, 'exhaustion'>;
-export const CURABLE_CONDITIONS = CONDITIONS.filter((condition): condition is CurableCondition => condition !== 'exhaustion');
+export const CURABLE_CONDITIONS = /* @__PURE__ */ CONDITIONS.filter((condition): condition is CurableCondition => condition !== 'exhaustion');
 
 export const CREATURE_TYPES = [
   'aberration',
@@ -330,7 +330,7 @@ export const GRANT_ACTION_COSTS = ['action', 'bonus', 'reaction'] as const;
 export const GRANT_ACTION_KINDS = ['self', 'target', 'heal-self', 'heal', 'heal-pool', 'damage', 'save', 'attack', 'acts'] as const;
 export type GrantActionKind = (typeof GRANT_ACTION_KINDS)[number];
 /** Standard actions a feature may offer; Help picks a creature of its own */
-export const GRANT_ACTS = ACT_ACTIONS.filter((action) => !ACT_TARGETED.includes(action));
+export const GRANT_ACTS = /* @__PURE__ */ ACT_ACTIONS.filter((action) => !ACT_TARGETED.includes(action));
 /** Kinds that roll dice or give a number */
 export const GRANT_ACTION_ROLLS: readonly GrantActionKind[] = ['heal-self', 'heal', 'damage', 'save', 'attack'];
 
@@ -364,7 +364,7 @@ export interface ActionGrant {
 }
 /** Exhaustion has levels, so no action gives it as a condition */
 export type ActionCondition = Exclude<Condition, 'exhaustion'>;
-export const ACTION_CONDITIONS = CONDITIONS.filter((condition): condition is ActionCondition => condition !== 'exhaustion');
+export const ACTION_CONDITIONS = /* @__PURE__ */ CONDITIONS.filter((condition): condition is ActionCondition => condition !== 'exhaustion');
 
 /**
  * Grants without a choice; `at` limits them to character levels (homebrew
@@ -2153,7 +2153,7 @@ function checkItem(c: Checker, d: Unknown) {
   }
 }
 
-const CHALLENGE_RATINGS = [0, 0.125, 0.25, 0.5, ...Array.from({ length: 30 }, (_, i) => i + 1)];
+const CHALLENGE_RATINGS = /* @__PURE__ */ [0, 0.125, 0.25, 0.5].concat(/* @__PURE__ */ Array.from({ length: 30 }, (_, i) => i + 1));
 /** Hit dice of a stat block: "18d12+126", "2d8", "1d4-1" */
 const HIT_DICE = /^([1-9][0-9]?)d(4|6|8|10|12|20)([+-][1-9][0-9]{0,2})?$/;
 const MAX_MONSTER_ENTRIES = 40;

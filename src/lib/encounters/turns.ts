@@ -1,0 +1,74 @@
+/**
+ * Whose turn it is and what comes next (split from state.ts, fix plan
+ * documentation/20261223_audit_2a_fixplan.md, S9): the order, the next turn
+ * and the action a player may still take back. Pure.
+ */
+import type { ActionMark, Combatant, EncounterState } from './stateTypes';
+
+const byInitiative = (a: Combatant, b: Combatant): number => {
+  if (a.initiative === null || b.initiative === null) return a.initiative === null ? (b.initiative === null ? a.joined - b.joined : 1) : -1;
+  return b.initiative - a.initiative || b.initMod - a.initMod || a.joined - b.joined;
+};
+
+/** Combatants in turn order */
+export function turnOrder(combatants: readonly Combatant[], fixed: readonly string[]): Combatant[] {
+  const sorted = [...combatants].sort(byInitiative);
+  const pinned = fixed.map((pid) => combatants.find((item) => item.pid === pid)).filter((item): item is Combatant => item !== undefined && item.initiative !== null);
+  if (pinned.length === 0) return sorted;
+  const pinnedSet = new Set(pinned.map((item) => item.pid));
+  const result = [...pinned];
+  for (const item of sorted) {
+    if (pinnedSet.has(item.pid)) continue;
+    if (item.initiative === null) {
+      result.push(item);
+      continue;
+    }
+    // Before the first ranked combatant that would come after it
+    const index = result.findIndex((other) => other.initiative === null || byInitiative(item, other) < 0);
+    result.splice(index === -1 ? result.length : index, 0, item);
+  }
+  return result;
+}
+
+/** Who acts after `pid`, and in which round; the first in order when nobody acted yet */
+export function nextTurn(state: EncounterState): { pid: string; round: number } | null {
+  const ready = state.combatants.filter((item) => item.initiative !== null);
+  if (ready.length === 0) return null;
+  const index = state.turn ? ready.findIndex((item) => item.pid === state.turn) : -1;
+  if (index === -1) return { pid: ready[0].pid, round: Math.max(1, state.round) };
+  const next = index + 1 < ready.length ? ready[index + 1] : ready[0];
+  return { pid: next.pid, round: index + 1 < ready.length ? state.round : state.round + 1 };
+}
+
+/**
+ * The reader's combatant whose turn comes next while someone else acts
+ * ("You're next", S7); null before the fight, while it ended, in a pursuit
+ * or when the reader acts now or not next
+ */
+export function upNext(state: EncounterState, own: (item: Combatant) => boolean): Combatant | null {
+  if (state.ended || state.turn === null || state.pursuit) return null;
+  const current = state.combatants.find((item) => item.pid === state.turn);
+  if (!current || own(current)) return null;
+  const next = nextTurn(state);
+  const item = next ? state.combatants.find((candidate) => candidate.pid === next.pid) : undefined;
+  return item && own(item) && !item.gaveUp && !item.pc?.dead ? item : null;
+}
+
+/** The last event before the latest pause; 0 when the fight had none */
+export const lastPause = (state: Pick<EncounterState, 'pauses'>): number => state.pauses.at(-1)?.seq ?? 0;
+
+/**
+ * The last action of the reader's own characters that may still be taken
+ * back (S1): sent by the owner (not a DM role), taken in the turn that still
+ * runs, and not corrected by a DM role since
+ */
+export function lastAction(state: EncounterState, own: (item: Combatant) => boolean): ActionMark | null {
+  if (state.ended || state.turn === null) return null;
+  const mark = state.actionMarks.findLast((entry) => {
+    if (entry.withdrawn || entry.byDm) return false;
+    const item = state.combatants.find((candidate) => candidate.pid === entry.pid);
+    return !!item && own(item);
+  });
+  if (!mark || mark.seq <= Math.max(state.turnSeq, lastPause(state))) return null;
+  return state.attacks.some((record) => mark.events.includes(record.seq) && record.original) ? null : mark;
+}

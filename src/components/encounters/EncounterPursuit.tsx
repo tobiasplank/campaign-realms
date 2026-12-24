@@ -19,7 +19,8 @@ import '../../i18n/parts/encounters';
 import type { EncounterResult, MoveEvent } from '../../lib/encounters/events';
 import type { OutgoingEvent } from '../../lib/encounters/client';
 import { DEFAULT_PURSUIT, exhaustedSpeed, exhaustionPenalty, HIDE_FROM_LEAD, LEAD_MAX, PURSUIT_QUARRIES, strainDc, type ChaseValues, type PursuitMove, type PursuitQuarry, type PursuitSettings } from '../../lib/encounters/pursuit';
-import { closePursuitRound, pursuitSide, pursuitSpeedBonus, type Combatant, type EncounterState, type PursuitMoveRecord } from '../../lib/encounters/state';
+import { closePursuitRound, pursuitSpeedBonus } from '../../lib/encounters/pursuitRound';
+import { pursuitSide, type Combatant, type EncounterState, type PursuitMoveRecord } from '../../lib/encounters/state';
 import { rollD20 } from '../../lib/play/dice';
 import { formatMessage } from '../../lib/ui/format';
 

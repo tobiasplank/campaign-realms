@@ -1,0 +1,5 @@
+{
+  "parts": { "encounters": "none", "character-sheet": "none", "srd-content": "none" },
+  "summary": "Split the large files of the fight into smaller ones with one job each",
+  "reason": "Refactoring only: fights look and behave as before, and no page grows"
+}
