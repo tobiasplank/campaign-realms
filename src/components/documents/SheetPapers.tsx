@@ -1,6 +1,7 @@
 /**
- * What the documents on a character sheet need (plan
- * 20261221_plan_next_stage/07, phase 3). The page that shows the sheet knows
+ * What papers need outside of the documents page (plan
+ * 20261221_plan_next_stage/07, phase 3): on a character sheet and in a party's
+ * chest. The page that shows the sheet knows
  * the campaign and stands around it with `SheetPapersProvider`; the inventory
  * tab hands the values to `SheetDocuments`, which loads on its own. Null
  * outside a campaign and while the module is off.
@@ -10,16 +11,19 @@ import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignModules } from '../../types/database.types';
 
 /** Mentions on papers lead to codex and quests only while those are on */
-type PaperModules = Pick<CampaignModules, 'handouts' | 'codex' | 'quests'>;
+export type PaperModules = Pick<CampaignModules, 'handouts' | 'codex' | 'quests'>;
 
-export interface SheetPapers {
+export interface PaperPlace {
   campaignId: string;
   campaignPublicId: string;
-  characterId: string;
   identity: Identity;
   /** The reader has a DM role */
   isDm: boolean;
   modules: PaperModules;
+}
+
+export interface SheetPapers extends PaperPlace {
+  characterId: string;
 }
 
 export const SheetPapersContext = createContext<SheetPapers | null>(null);

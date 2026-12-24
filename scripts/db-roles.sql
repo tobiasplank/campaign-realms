@@ -2,7 +2,7 @@
 -- phase 2): who may do what, the silver crown and every deadline of a
 -- take-over; and an own character of a DM that becomes an NPC
 -- (04_audit_speed_and_structure.md, FB-18); and text items of players
--- (06_text_items.md); and documents with their seals. Works on accounts and campaigns of its own and rolls everything
+-- (06_text_items.md); documents with their seals; and passing them on. Works on accounts and campaigns of its own and rolls everything
 -- back. CI runs it after scripts/db-invariants.sql; locally:
 --
 --   podman exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-roles.sql
@@ -413,6 +413,8 @@ declare
   v_role text;
   v_media bigint;
   v_gone uuid;
+  v_map uuid := gen_random_uuid();
+  v_seen text;
   v_way text;
   v_dist uuid;
   v_answer text;
@@ -473,20 +475,20 @@ begin
   perform public.reserve_media(v_player, 'campaign-assets-secure', v_player || '/again.bin', 1048576, v_camp);
   -- Maps (migration 20261224230000): DM roles only, counted apart from the pictures
   v_media := (select u.media_bytes from public.storage_usage u where u.subject_type = 'campaign' and u.subject_id = v_camp);
-  perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/map-1.bin', 5000000, v_camp);
+  perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/map-1.bin', 5000000, v_camp, v_map);
   perform pg_temp.expect('map files count apart', (select (u.media_bytes - v_media) || ' ' || (select m.bytes from public.campaign_map_usage m where m.campaign_id = v_camp) from public.storage_usage u where u.subject_type = 'campaign' and u.subject_id = v_camp), '0 5000000');
   begin
-    perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/map-2.bin', (private.current_plan_limits()).campaign_map_bytes - 4999999, v_camp);
+    perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/map-2.bin', (private.current_plan_limits()).campaign_map_bytes - 4999999, v_camp, v_map);
     raise exception 'Maps grow past their quota';
   exception when sqlstate 'PT413' then null;
   end;
   begin
-    perform public.reserve_media(v_player, 'campaign-maps', v_player || '/map-3.bin', 10, v_camp);
+    perform public.reserve_media(v_player, 'campaign-maps', v_player || '/map-3.bin', 10, v_camp, v_map);
     raise exception 'A player adds a map file';
   exception when insufficient_privilege then null;
   end;
   begin
-    perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/map-4.bin', 10, null);
+    perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/map-4.bin', 10, null, v_map);
     raise exception 'A map file belongs to a user';
   exception when check_violation then null;
   end;
@@ -503,13 +505,47 @@ begin
   -- Raises when the five million bytes of the map count among the player's pictures
   perform public.release_media('campaign-assets-secure', v_player || '/again.bin');
   perform public.reserve_media(v_player, 'campaign-assets-secure', v_player || '/beside-maps.bin', 1048576, v_camp);
-  perform public.release_media('campaign-maps', v_owner || '/map-1.bin');
+
+  -- Files of a map (migration 20261224234000): read by whoever may read the map, listed by DM roles only
+  begin
+    perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/map-5.bin', 10, v_camp);
+    raise exception 'A map file without its map';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.reserve_media(v_owner, 'campaign-assets-secure', v_owner || '/map-6.bin', 10, v_camp, v_map);
+    raise exception 'Another picture names a map';
+  exception when invalid_parameter_value then null;
+  end;
+  insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+  values (v_map, v_camp, v_owner, 'map', 'gm', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), decode('00', 'hex'));
+  foreach v_seen in array array['gm', 'party', 'selected', 'selected for the player', 'selected before', 'gm again'] loop
+    update public.campaign_content set visibility = split_part(v_seen, ' ', 1), key_version = key_version + 1, revision = revision + 1 where id = v_map;
+    if v_seen = 'selected for the player' then
+      insert into public.campaign_content_key_grants (content_id, campaign_id, key_version, recipient_kind, recipient_id, wrapped_key)
+      select v_map, v_camp, c.key_version, 'user', v_player, decode(repeat('00', 1181), 'hex') from public.campaign_content c where c.id = v_map;
+    end if;
+    perform pg_temp.expect('who reads the file of a map: ' || v_seen,
+      (select string_agg(r.name || ' ' || public.can_read_media(pg_temp.uid(r.name), 'campaign-maps', v_owner || '/map-1.bin')::text, ', ' order by r.name) from unnest(array['dm', 'guest', 'player', 'stranger']) as r(name)),
+      case v_seen when 'party' then 'dm true, guest true, player true, stranger false' when 'selected for the player' then 'dm true, guest false, player true, stranger false' else 'dm true, guest false, player false, stranger false' end);
+    perform pg_temp.expect('a player lists map files: ' || v_seen, pg_temp.try_as('player', 'select 1 from public.media_objects where bucket_id = ''campaign-maps'''), 'nothing');
+  end loop;
+  begin
+    insert into public.campaign_content (campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+    values (v_camp, v_owner, 'map_secret', 'party', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), decode('00', 'hex'));
+    raise exception 'The hidden part of a map is shared';
+  exception when check_violation then null;
+  end;
+  delete from public.campaign_content where id = v_map;
+  perform pg_temp.expect('files of a deleted map wait', (select r.object_path from public.media_to_remove(1000) r where r.object_path = v_owner || '/map-1.bin'), v_owner || '/map-1.bin');
   perform pg_temp.expect('a deleted map gives its room back', (select m.bytes::text from public.campaign_map_usage m where m.campaign_id = v_camp), '0');
 
   -- Files of a deleted campaign wait until they are gone from the storage; a file of a campaign never does
   insert into public.campaigns (owner_id, title) values (pg_temp.uid('stranger'), 'Deleted soon') returning id into v_gone;
   insert into public.media_objects (bucket_id, object_path, subject_type, subject_id, byte_size) values
     ('campaign-maps', 'gone/1.bin', 'campaign', v_gone, 5), ('campaign-assets-secure', 'gone/2.bin', 'campaign', v_gone, 5), ('campaign-maps', 'kept/1.bin', 'campaign', v_camp, 5);
+  insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+  values (v_map, v_camp, v_owner, 'map', 'gm', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), decode('00', 'hex'));
   delete from public.campaigns where id = v_gone;
   insert into public.media_removals (bucket_id, object_path) values ('campaign-maps', 'kept/1.bin');
   perform pg_temp.expect('files of a deleted campaign wait', (select string_agg(r.object_path, ' ' order by r.object_path) from public.media_to_remove(1000) r where r.object_path like '%/_.bin' and r.object_path ~ '^(gone|kept)'), 'gone/1.bin gone/2.bin');
@@ -518,13 +554,26 @@ begin
   perform pg_temp.expect('a player reads what waits', pg_temp.try_as('player', 'select * from public.media_removals'), '42501');
   perform pg_temp.expect('a player asks what waits', pg_temp.try_as('player', 'select * from public.media_to_remove(1)'), '42501');
 
+  -- Migration 20261224233000: a file that arrives after its campaign was deleted, and entries of earlier cases
+  perform public.confirm_media('campaign-assets-secure', 'late/1.bin');
+  insert into public.media_objects (bucket_id, object_path, subject_type, subject_id, byte_size) values ('campaign-assets-secure', 'late/2.bin', 'campaign', v_gone, 5);
+  insert into storage.objects (bucket_id, name, created_at, metadata) values ('campaign-assets-secure', 'late/2.bin', now(), '{"size": 5}');
+  perform private.reconcile_media();
+  perform pg_temp.expect('late files wait', (select string_agg(r.object_path, ' ' order by r.object_path) from public.media_to_remove(1000) r where r.object_path like 'late/%'), 'late/1.bin late/2.bin');
+  perform pg_temp.expect('entries of deleted campaigns', (select count(*)::text from public.media_objects where subject_id = v_gone) || (select count(*)::text from public.storage_usage where subject_id = v_gone), '00');
+
   -- The nightly check: files without an entry after a day, never younger ones or those with an entry
   insert into storage.objects (bucket_id, name, created_at, metadata) values
     ('campaign-maps', 'night/old.bin', now() - interval '25 hours', '{"size": 5}'), ('campaign-maps', 'night/young.bin', now() - interval '23 hours', '{"size": 5}'), ('campaign-maps', 'kept/1.bin', now() - interval '9 days', '{"size": 7}');
+  update public.media_objects set content_id = v_map, created_at = now() - interval '9 days' where object_path = 'kept/1.bin';
+  insert into public.media_objects (bucket_id, object_path, subject_type, subject_id, byte_size, content_id, created_at) values
+    ('campaign-maps', 'night/lost.bin', 'campaign', v_camp, 5, gen_random_uuid(), now() - interval '25 hours'), ('campaign-maps', 'night/running.bin', 'campaign', v_camp, 5, gen_random_uuid(), now() - interval '23 hours');
+  insert into storage.objects (bucket_id, name, created_at, metadata) values ('campaign-maps', 'night/lost.bin', now() - interval '25 hours', '{"size": 5}'), ('campaign-maps', 'night/running.bin', now() - interval '23 hours', '{"size": 5}');
   perform private.reconcile_media();
-  perform pg_temp.expect('the nightly check', (select string_agg(r.object_path, ' ') from public.media_to_remove(1000) r where r.object_path ~ '^(night|kept)/'), 'night/old.bin');
-  perform pg_temp.expect('and counts the maps', (select m.bytes::text from public.campaign_map_usage m where m.campaign_id = v_camp), '7');
-  delete from public.media_objects where object_path = 'kept/1.bin';
+  perform pg_temp.expect('the nightly check', (select string_agg(r.object_path, ' ' order by r.object_path) from public.media_to_remove(1000) r where r.object_path ~ '^(night|kept)/'), 'night/lost.bin night/old.bin');
+  perform pg_temp.expect('and counts the maps', (select m.bytes::text from public.campaign_map_usage m where m.campaign_id = v_camp), '12');
+  delete from public.media_objects where object_path in ('kept/1.bin', 'night/running.bin');
+  delete from public.campaign_content where id = v_map;
   update public.campaign_members set role = 'guest' where campaign_id = v_camp and user_id = v_player;
   perform pg_temp.expect('a player who became a guest', pg_temp.try_as('player', v_write), '42501');
   update public.campaign_members set role = 'player' where campaign_id = v_camp and user_id = v_player;
@@ -739,6 +788,245 @@ begin
   -- Makes room for the next test: an account owns only so many campaigns
   delete from public.campaigns where id = v_camp;
   raise notice 'Documents and seals hold.';
+end
+$test$;
+
+-- Passing documents on without a DM role (documentation/20261224_plan_document_handover.md)
+do $test$
+declare
+  v_owner uuid := pg_temp.uid('dm');
+  v_player uuid := pg_temp.uid('player');
+  v_other uuid := pg_temp.uid('player2');
+  v_dm2 uuid := gen_random_uuid();
+  v_guest uuid := pg_temp.uid('guest');
+  v_camp uuid;
+  v_doc uuid := gen_random_uuid();
+  v_text uuid := gen_random_uuid();
+  v_letter uuid := gen_random_uuid();
+  v_letter_text uuid := gen_random_uuid();
+  v_passage uuid := gen_random_uuid();
+  v_place uuid;
+  v_name text;
+begin
+  -- 'owner' and 'dm2' are gone by now
+  insert into t_users (name, id) values ('dm3', v_dm2);
+  insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, last_sign_in_at)
+  values (v_dm2, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'roles-dm3@example.test', '{"username": "rolestestdm3"}', now() - interval '100 days', now());
+  insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
+  select v_owner, 'Handover test', 1, c.campaign_key_check, 1, c.dm_key_check, c.dm_public_key_x25519, c.dm_public_key_mlkem
+    from public.campaigns c where c.campaign_key_version > 0 and c.owner_id in (select id from t_users) limit 1
+  returning id into strict v_camp;
+  insert into public.campaign_members (campaign_id, user_id, role) values
+    (v_camp, v_owner, 'dm'), (v_camp, v_dm2, 'dm'), (v_camp, v_player, 'player'), (v_camp, v_other, 'player'), (v_camp, v_guest, 'guest')
+    on conflict do nothing;
+
+  -- Saves of documents name who holds them on the page
+  create function pg_temp.save_paper(p_camp uuid, p_id uuid, p_kind text, p_visibility text, p_key integer, p_revision integer, p_holders uuid[], p_users uuid[], p_text uuid default null) returns text language sql as $f$
+    select format('select public.save_campaign_document(%L, %L, %L, %L, %s, %s, decode(repeat(''00'', 12), ''hex''), decode(repeat(''00'', 1024), ''hex''), decode(repeat(''00'', 3500), ''hex''), %L, %L, %L)',
+      p_camp, p_id, p_kind, p_visibility, p_key, p_revision, p_holders,
+      case when p_users is null then '[]'::jsonb else
+        jsonb_build_array(jsonb_build_object('recipientKind', 'campaign_gm', 'recipientId', p_camp, 'campaignKeyVersion', 1, 'wrappedKey', 'AAAA'))
+        || coalesce((select jsonb_agg(jsonb_build_object('recipientKind', 'user', 'recipientId', u, 'wrappedKey', 'AAAA')) from unnest(p_users) u), '[]') end, p_text)
+  $f$;
+  -- A step with every key it needs; p_gm false leaves out the DM key of the place, p_skip the inside
+  create function pg_temp.pass(p_camp uuid, p_doc uuid, p_text uuid, p_key integer, p_to uuid[], p_gm boolean default true, p_skip boolean default false, p_place uuid default gen_random_uuid()) returns text language sql as $f$
+    select format('select public.pass_campaign_document(%L, %L, %s, %L, %s, %L, decode(repeat(''00'', 12), ''hex''), decode(repeat(''00'', 1024), ''hex''), ''\x01'', %L, %L)',
+      p_camp, p_doc, p_key, p_text, p_key, p_place, p_to,
+      (case when p_gm then jsonb_build_array(jsonb_build_object('contentId', p_place, 'recipientKind', 'campaign_gm', 'recipientId', p_camp, 'campaignKeyVersion', 1, 'wrappedKey', 'AAAA')) else '[]'::jsonb end)
+      || coalesce((select jsonb_agg(jsonb_build_object('contentId', c, 'recipientKind', 'user', 'recipientId', u, 'wrappedKey', 'AAAA'))
+                     from unnest(p_to) u cross join unnest(case when p_skip then array[p_doc, p_place] else array[p_doc, p_text, p_place] end) c), '[]'))
+  $f$;
+  -- Outside a test the next save is another transaction, at least a second later
+  create function pg_temp.later(p_camp uuid) returns void language plpgsql as $f$
+  begin
+    alter table public.campaign_content disable trigger user;
+    update public.campaign_content set created_at = created_at - interval '1 hour', updated_at = updated_at - interval '1 hour' where campaign_id = p_camp;
+    alter table public.campaign_content enable trigger user;
+  end;
+  $f$;
+  create function pg_temp.holders(p_id uuid) returns text language sql as $f$
+    select coalesce(string_agg(u.name, ',' order by u.name), '') from public.campaign_content c
+      join public.campaign_content_key_grants g on g.content_id = c.id and g.key_version = c.key_version and g.recipient_kind = 'user'
+      join t_users u on u.id = g.recipient_id where c.id = p_id
+  $f$;
+
+  -- A document of the DM, given to the player
+  perform pg_temp.expect('the DM writes the inside', pg_temp.try_as('dm', pg_temp.save_paper(v_camp, v_text, 'document_text', 'selected', 1, 1, null, array[v_player])), 'ok');
+  perform pg_temp.expect('the DM writes the outside', pg_temp.try_as('dm', pg_temp.save_paper(v_camp, v_doc, 'document', 'selected', 1, 1, null, array[v_player])), 'ok');
+  perform pg_temp.expect('only documents are saved this way', pg_temp.try_as('dm', pg_temp.save_paper(v_camp, gen_random_uuid(), 'quest', 'gm', 1, 1, null, array[]::uuid[])), '22023');
+  perform pg_temp.expect('the holder writes a step', pg_temp.try_as('player', format('update public.campaign_document_steps set step_by = null where document_id = %L', v_doc)), '42501');
+  perform pg_temp.later(v_camp);
+
+  -- Who may not
+  foreach v_name in array array['player2', 'guest', 'stranger'] loop
+    perform pg_temp.expect(v_name || ' takes it', pg_temp.try_as(v_name, pg_temp.pass(v_camp, v_doc, v_text, 1, array[pg_temp.uid(v_name)])), case v_name when 'player2' then '40001 handover_conflict' else '42501' end);
+  end loop;
+  -- can_read_campaign_content is true for them, holding is not
+  perform pg_temp.expect('a DM role that doesn''t hold it', pg_temp.try_as('dm', pg_temp.pass(v_camp, v_doc, v_text, 1, array[v_owner])), '40001 handover_conflict');
+  perform pg_temp.expect('to a guest', pg_temp.try_as('player', pg_temp.pass(v_camp, v_doc, v_text, 1, array[v_guest])), '42501');
+  perform pg_temp.expect('to a stranger', pg_temp.try_as('player', pg_temp.pass(v_camp, v_doc, v_text, 1, array[pg_temp.uid('stranger')])), '42501');
+  perform pg_temp.expect('an old key version', pg_temp.try_as('player', pg_temp.pass(v_camp, v_doc, v_text, 2, array[v_other])), '40001 handover_conflict');
+  perform pg_temp.expect('the outside twice', pg_temp.try_as('player', pg_temp.pass(v_camp, v_doc, v_doc, 1, array[v_other])), '22023');
+  perform pg_temp.expect('the parts swapped', pg_temp.try_as('player', pg_temp.pass(v_camp, v_text, v_doc, 1, array[v_other])), '40001 handover_conflict');
+  perform pg_temp.expect('a row of another campaign', pg_temp.try_as('player', pg_temp.pass(pg_temp.camp(), v_doc, v_text, 1, array[v_player])), '42501');
+  perform pg_temp.expect('without a key for the DM roles', pg_temp.try_as('player', pg_temp.pass(v_camp, v_doc, v_text, 1, array[v_other], false)), '23514 grants_missing');
+  perform pg_temp.expect('without the inside', pg_temp.try_as('player', pg_temp.pass(v_camp, v_doc, v_text, 1, array[v_other], true, true)), '23514 grants_missing');
+  perform pg_temp.expect('player gives it to player2', pg_temp.try_as('player', pg_temp.pass(v_camp, v_doc, v_text, 1, array[v_other], true, false, v_passage)), 'ok');
+  perform pg_temp.expect('with the id of a row that exists', left(pg_temp.try_as('player2', pg_temp.pass(v_camp, v_doc, v_text, 1, array[v_player], true, false, v_passage)), 5), '23505');
+  perform pg_temp.expect('player2 gives it back', pg_temp.try_as('player2', pg_temp.pass(v_camp, v_doc, v_text, 1, array[v_player])), 'ok');
+  perform pg_temp.expect('the place before it is gone', (select count(*)::text from public.campaign_content where id = v_passage), '0');
+  v_passage := gen_random_uuid();
+
+  -- Nobody else hears that a paper changed hands: not from what is sent to all, nor on their own topic
+  delete from realtime.messages;
+  perform pg_temp.expect('player to player2 again', pg_temp.try_as('player', pg_temp.pass(v_camp, v_doc, v_text, 1, array[v_other])), 'ok');
+  perform pg_temp.expect('nothing for the whole campaign', (select count(*)::text from realtime.messages where topic = 'campaign:' || v_camp), '0');
+  perform pg_temp.expect('the DM roles and both of them', (select string_agg(distinct u.name, ',' order by u.name) from realtime.messages m join t_users u on m.topic = 'user:' || u.id), 'dm,dm3,player,player2');
+  perform pg_temp.expect('only table, operation and campaign', (select count(*)::text from realtime.messages m where (m.payload - 'id' - 'table' - 'op') <> jsonb_build_object('campaign', v_camp)), '0');
+  delete from realtime.messages;
+  perform pg_temp.expect('and back', pg_temp.try_as('player2', pg_temp.pass(v_camp, v_doc, v_text, 1, array[v_player])), 'ok');
+
+  -- One paper's outside never moves with another one's inside
+  v_letter := gen_random_uuid();
+  perform pg_temp.expect('an outside for the inside of a DM', pg_temp.try_as('player', pg_temp.save_paper(v_camp, v_letter, 'document', 'selected', 1, 1, null, array[v_player], v_text)), 'ok');
+  perform pg_temp.expect('takes nothing along', pg_temp.try_as('player', pg_temp.pass(v_camp, v_letter, v_text, 1, array[v_player])), '42501');
+  perform pg_temp.expect('an inside of the player', pg_temp.try_as('player', pg_temp.save_paper(v_camp, v_letter_text, 'document_text', 'selected', 1, 1, null, array[v_player])), 'ok');
+  perform pg_temp.later(v_camp);
+  perform pg_temp.expect('goes with one outside', pg_temp.try_as('player', pg_temp.save_paper(v_camp, v_letter, 'document', 'selected', 1, 2, array[v_player], null, v_letter_text)), 'ok');
+  v_place := gen_random_uuid();
+  perform pg_temp.expect('a second outside', pg_temp.try_as('player', pg_temp.save_paper(v_camp, v_place, 'document', 'selected', 1, 1, null, array[v_player], v_letter_text)), 'ok');
+  perform pg_temp.expect('gets nothing', pg_temp.try_as('player', pg_temp.pass(v_camp, v_place, v_letter_text, 1, array[v_player])), '42501');
+  perform pg_temp.expect('the first moves', pg_temp.try_as('player', pg_temp.pass(v_camp, v_letter, v_letter_text, 1, array[v_player])), 'ok');
+  -- A wrong pair: its writer can't change it, the save of a DM role puts it right
+  perform pg_temp.later(v_camp);
+  perform pg_temp.expect('the writer saves the second outside', pg_temp.try_as('player', pg_temp.save_paper(v_camp, v_place, 'document', 'selected', 1, 2, array[v_player], null, v_letter_text)), 'ok');
+  perform pg_temp.expect('the pair stays', (select document_id::text from private.document_pairs where text_id = v_letter_text), v_letter::text);
+  perform pg_temp.later(v_camp);
+  perform pg_temp.expect('a DM role saves it', pg_temp.try_as('dm', pg_temp.save_paper(v_camp, v_place, 'document', 'selected', 1, 3, array[v_player], null, v_letter_text)), 'ok');
+  perform pg_temp.expect('the pair is right', (select document_id::text from private.document_pairs where text_id = v_letter_text), v_place::text);
+  perform pg_temp.expect('the old outside gets nothing', pg_temp.try_as('player', pg_temp.pass(v_camp, v_letter, v_letter_text, 1, array[v_player])), '42501');
+  perform pg_temp.later(v_camp);
+  perform pg_temp.expect('nor does a DM role pair papers of two writers', pg_temp.try_as('dm', pg_temp.save_paper(v_camp, v_place, 'document', 'selected', 1, 4, array[v_player], null, v_text)), 'ok');
+  perform pg_temp.expect('that pair stays too', (select document_id::text from private.document_pairs where text_id = v_letter_text), v_place::text);
+  delete from public.campaign_content c using public.campaign_document_steps s where s.document_id = v_letter and c.id = s.place_id;
+  delete from public.campaign_content where id in (v_letter, v_letter_text, v_place);
+  v_letter := gen_random_uuid();
+  v_letter_text := gen_random_uuid();
+  perform pg_temp.later(v_camp);
+
+  -- One gives it to two: the storage of a party
+  perform pg_temp.expect('into a storage', pg_temp.try_as('player', pg_temp.pass(v_camp, v_doc, v_text, 1, array[v_player, v_other])), 'ok');
+  perform pg_temp.expect('both hold the outside', pg_temp.holders(v_doc), 'player,player2');
+  perform pg_temp.expect('both hold the inside', pg_temp.holders(v_text), 'player,player2');
+  select place_id into strict v_place from public.campaign_document_steps where document_id = v_doc and step_by = v_player;
+  perform pg_temp.expect('both read the place', pg_temp.holders(v_place), 'player,player2');
+  perform pg_temp.expect('the place tells no first giver', (select coalesce(creator_id::text, 'none') from public.campaign_content where id = v_place), 'none');
+  perform pg_temp.expect('player2 sees who did it', pg_temp.try_as('player2', format('select 1 from public.campaign_document_steps where document_id = %L', v_doc)), 'ok');
+  perform pg_temp.expect('the guest doesn''t', pg_temp.try_as('guest', format('select 1 from public.campaign_document_steps where document_id = %L', v_doc)), 'nothing');
+  perform pg_temp.expect('several hold it: giving', pg_temp.try_as('player', pg_temp.pass(v_camp, v_doc, v_text, 1, array[v_dm2])), '42501 document_shared');
+  perform pg_temp.expect('several hold it: to the other', pg_temp.try_as('player', pg_temp.pass(v_camp, v_doc, v_text, 1, array[v_other])), '42501 document_shared');
+  perform pg_temp.expect('several hold it: burning', pg_temp.try_as('player', pg_temp.pass(v_camp, v_doc, v_text, 1, array[]::uuid[])), '42501 document_shared');
+  -- An old page of the DM would give the new key to the former holder
+  perform pg_temp.expect('an outdated DM page', pg_temp.try_as('dm', pg_temp.save_paper(v_camp, v_doc, 'document', 'selected', 2, 2, array[v_player], array[v_player])), '40001 handover_conflict');
+  perform pg_temp.expect('player2 takes it', pg_temp.try_as('player2', pg_temp.pass(v_camp, v_doc, v_text, 1, array[v_other])), 'ok');
+  perform pg_temp.expect('player is too late', pg_temp.try_as('player', pg_temp.pass(v_camp, v_doc, v_text, 1, array[v_player])), '40001 handover_conflict');
+  perform pg_temp.expect('only player2 holds it', pg_temp.holders(v_doc) || '/' || pg_temp.holders(v_text), 'player2/player2');
+  perform pg_temp.expect('player reads nothing any more', pg_temp.try_as('player', format('select 1 from public.campaign_content where id in (%L, %L)', v_doc, v_text)), 'nothing');
+  perform pg_temp.expect('nor who took it', pg_temp.try_as('player', format('select 1 from public.campaign_document_steps where document_id = %L', v_doc)), 'nothing');
+  perform pg_temp.expect('one place, no history', (select count(*)::text from public.campaign_content where campaign_id = v_camp and kind = 'document_place') || (select count(*)::text from public.campaign_content_revisions where campaign_id = v_camp), '10');
+  perform pg_temp.expect('the keys wait for a DM browser', (select count(*)::text from public.campaign_content where id in (v_doc, v_text) and rekey_required), '2');
+
+  -- The DM renews the key for the same holders; keys of older versions are gone after a step
+  perform pg_temp.expect('the DM renews the outside', pg_temp.try_as('dm', pg_temp.save_paper(v_camp, v_doc, 'document', 'selected', 2, 2, array[v_other], array[v_other])), 'ok');
+  perform pg_temp.expect('the DM renews the inside', pg_temp.try_as('dm', pg_temp.save_paper(v_camp, v_text, 'document_text', 'selected', 2, 2, array[v_other], array[v_other])), 'ok');
+  perform pg_temp.expect('that is no step', (select step_by::text from public.campaign_document_steps where document_id = v_doc), v_other::text);
+  perform pg_temp.later(v_camp);
+
+  -- A DM role with a character takes part like everyone else
+  perform pg_temp.expect('player2 gives it to a DM with a character', pg_temp.try_as('player2', pg_temp.pass(v_camp, v_doc, v_text, 2, array[v_dm2])), 'ok');
+  perform pg_temp.expect('who passes it on', pg_temp.try_as('dm3', pg_temp.pass(v_camp, v_doc, v_text, 2, array[v_player])), 'ok');
+  -- A DM role takes it back: noted as their step
+  perform pg_temp.expect('the DM takes it back', pg_temp.try_as('dm', pg_temp.save_paper(v_camp, v_doc, 'document', 'gm', 3, 3, array[v_player], array[]::uuid[])), 'ok');
+  perform pg_temp.expect('that is the DM''s step', (select step_by::text from public.campaign_document_steps where document_id = v_doc), v_owner::text);
+  perform pg_temp.expect('half taken back: a step waits', pg_temp.try_as('player', pg_temp.pass(v_camp, v_doc, v_text, 2, array[v_player])), '40001 handover_conflict');
+
+  -- A letter of the player
+  perform pg_temp.expect('a player writes the outside', pg_temp.try_as('player', pg_temp.save_paper(v_camp, v_letter, 'document', 'selected', 1, 1, null, array[v_player])), 'ok');
+  perform pg_temp.expect('and the inside', pg_temp.try_as('player', pg_temp.save_paper(v_camp, v_letter_text, 'document_text', 'selected', 1, 1, null, array[v_player])), 'ok');
+  perform pg_temp.later(v_camp);
+  perform pg_temp.expect('a player stores a place alone', pg_temp.try_as('player', pg_temp.save_doc(v_camp, gen_random_uuid(), 'document_place', 'selected', 1, 1, array[v_player])), '42501');
+  perform pg_temp.expect('a place for all', pg_temp.try_as('dm', pg_temp.save_doc(v_camp, gen_random_uuid(), 'document_place', 'party', 1, 1, array[]::uuid[])), '23514');
+  perform pg_temp.expect('the writer takes it from the DM roles', pg_temp.try_as('player', format('delete from public.campaign_content_key_grants where content_id = %L and recipient_kind = ''campaign_gm''', v_letter)), 'nothing');
+  insert into public.campaign_content_key_grants (content_id, campaign_id, key_version, recipient_kind, recipient_id, campaign_key_version, wrapped_key) values (v_letter, v_camp, 2, 'campaign_gm', v_camp, 1, '\x00');
+  perform pg_temp.expect('saving clears an interrupted re-key', pg_temp.try_as('player', pg_temp.save_paper(v_camp, v_letter, 'document', 'selected', 1, 2, array[v_player], null)), 'ok');
+  perform pg_temp.expect('nothing of it is left', (select count(*)::text from public.campaign_content_key_grants where content_id = v_letter and key_version = 2), '0');
+  perform pg_temp.later(v_camp);
+  delete from public.campaign_content_key_grants where content_id = v_letter and recipient_kind = 'campaign_gm';
+  perform pg_temp.expect('no step without the DM key', pg_temp.try_as('player', pg_temp.pass(v_camp, v_letter, v_letter_text, 1, array[v_other])), '23514 grants_missing');
+  insert into public.campaign_content_key_grants (content_id, campaign_id, key_version, recipient_kind, recipient_id, campaign_key_version, wrapped_key) values (v_letter, v_camp, 1, 'campaign_gm', v_camp, 1, '\x00');
+
+  update public.campaigns set is_archived = true where id = v_camp;
+  perform pg_temp.expect('an archived campaign', pg_temp.try_as('player', pg_temp.pass(v_camp, v_letter, v_letter_text, 1, array[v_other])), '23514 campaign_inactive');
+  update public.campaigns set is_archived = false, modules = coalesce(modules, '{}') || '{"handouts": false}' where id = v_camp;
+  perform pg_temp.expect('the module is off', pg_temp.try_as('player', pg_temp.pass(v_camp, v_letter, v_letter_text, 1, array[v_other])), '42501');
+  update public.campaigns set modules = modules || '{"handouts": true}' where id = v_camp;
+
+  perform pg_temp.expect('the player gives the letter', pg_temp.try_as('player', pg_temp.pass(v_camp, v_letter, v_letter_text, 1, array[v_other])), 'ok');
+  perform pg_temp.expect('and gets it back', pg_temp.try_as('player2', pg_temp.pass(v_camp, v_letter, v_letter_text, 1, array[v_player])), 'ok');
+  perform pg_temp.expect('the writer can''t change it any more', pg_temp.try_as('player', pg_temp.save_paper(v_camp, v_letter, 'document', 'selected', 1, 3, array[v_player], null)), '42501');
+  perform pg_temp.expect('nor through the older function', pg_temp.try_as('player', pg_temp.save_doc(v_camp, v_letter, 'document', 'selected', 1, 3, null)), '42501');
+  perform pg_temp.expect('nor seal it', pg_temp.try_as('player', format('select public.seal_campaign_document(%L, %L)', v_camp, v_letter_text)), '42501');
+  perform pg_temp.expect('nor delete it', pg_temp.try_as('player', format('delete from public.campaign_content where id = %L', v_letter)), 'nothing');
+  perform pg_temp.expect('but pass it on', pg_temp.try_as('player', pg_temp.pass(v_camp, v_letter, v_letter_text, 1, array[v_other])), 'ok');
+  perform pg_temp.expect('or burn it', pg_temp.try_as('player2', pg_temp.pass(v_camp, v_letter, v_letter_text, 1, array[]::uuid[])), 'ok');
+  perform pg_temp.expect('nobody holds it', pg_temp.holders(v_letter) || pg_temp.holders(v_letter_text), '');
+  perform pg_temp.expect('a DM role still reads it', pg_temp.try_as('dm', format('select 1 from public.campaign_content where id = %L', v_letter)), 'ok');
+
+  -- A receiver who leaves takes the grant along, not the mark
+  v_letter := gen_random_uuid();
+  delete from realtime.messages;
+  perform pg_temp.expect('another letter', pg_temp.try_as('player', pg_temp.save_paper(v_camp, v_letter, 'document', 'selected', 1, 1, null, array[v_player, v_other])), 'ok');
+  perform pg_temp.expect('its receiver hears of it at once', (select count(*)::text from realtime.messages where topic = 'user:' || v_other), '2');
+  perform pg_temp.later(v_camp);
+
+  -- Secret passages: only the own keys, only passages
+  perform pg_temp.expect('a passage for both', pg_temp.try_as('dm', pg_temp.save_doc(v_camp, v_passage, 'text_fragment', 'selected', 1, 1, array[v_player, v_other])), 'ok');
+  perform pg_temp.expect('a stranger drops keys', pg_temp.try_as('stranger', format('select public.drop_own_passages(%L, array[%L]::uuid[])', v_camp, v_passage)), '42501');
+  perform pg_temp.expect('player2 drops the own keys', pg_temp.try_as('player2', format('select public.drop_own_passages(%L, array[%L, %L]::uuid[])', v_camp, v_passage, v_letter)), 'ok');
+  for i in 1..19 loop
+    perform pg_temp.expect('drop ' || i, pg_temp.try_as('player2', format('select public.drop_own_passages(%L, array[]::uuid[])', v_camp)), 'ok');
+  end loop;
+  perform pg_temp.expect('too many of them', pg_temp.try_as('player2', format('select public.drop_own_passages(%L, array[]::uuid[])', v_camp)), 'PT429 document_steps');
+  perform pg_temp.expect('player keeps the key of the passage', pg_temp.holders(v_passage), 'player');
+  perform pg_temp.expect('nothing but passages', pg_temp.holders(v_letter), 'player,player2');
+
+  delete from public.campaign_members where campaign_id = v_camp and user_id = v_other;
+  perform pg_temp.expect('only the writer is left', pg_temp.holders(v_letter), 'player');
+  perform pg_temp.expect('the letter stays as it was given', pg_temp.try_as('player', pg_temp.save_paper(v_camp, v_letter, 'document', 'selected', 1, 2, array[v_player], null)), '42501');
+
+  -- Other content is still announced to all
+  delete from realtime.messages;
+  perform pg_temp.expect('an outline of the DM', pg_temp.try_as('dm', pg_temp.save_doc(v_camp, gen_random_uuid(), 'plan_entry', 'gm', 1, 1, array[]::uuid[])), 'ok');
+  perform pg_temp.expect('that goes to the campaign', (select count(*)::text from realtime.messages where topic = 'campaign:' || v_camp), '1');
+
+  -- Between two own characters: the holder stays the same. Twenty steps a minute.
+  v_doc := gen_random_uuid();
+  v_text := gen_random_uuid();
+  perform pg_temp.expect('a paper', pg_temp.try_as('player', pg_temp.save_paper(v_camp, v_doc, 'document', 'selected', 1, 1, null, array[v_player])), 'ok');
+  perform pg_temp.expect('its inside', pg_temp.try_as('player', pg_temp.save_paper(v_camp, v_text, 'document_text', 'selected', 1, 1, null, array[v_player])), 'ok');
+  update private.document_step_counts set steps = 0, since = now() where campaign_id = v_camp and user_id = v_player;
+  for i in 1..20 loop
+    perform pg_temp.expect('step ' || i, pg_temp.try_as('player', pg_temp.pass(v_camp, v_doc, v_text, 1, array[v_player])), 'ok');
+  end loop;
+  perform pg_temp.expect('too many steps', pg_temp.try_as('player', pg_temp.pass(v_camp, v_doc, v_text, 1, array[v_player])), 'PT429 document_steps');
+  update private.document_step_counts set since = now() - interval '61 seconds' where campaign_id = v_camp and user_id = v_player;
+  perform pg_temp.expect('a minute later', pg_temp.try_as('player', pg_temp.pass(v_camp, v_doc, v_text, 1, array[v_player])), 'ok');
+
+  -- The document takes its records along; the account that is gone leaves no name
+  delete from public.campaign_content where id = v_doc;
+  perform pg_temp.expect('no step outlives its document', (select count(*)::text from public.campaign_document_steps where document_id = v_doc), '0');
+  delete from public.campaigns where id = v_camp;
+  raise notice 'Passing documents on holds.';
 end
 $test$;
 

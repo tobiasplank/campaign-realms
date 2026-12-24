@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "maps",
+  "title": {
+    "en": "Maps with the places of your world",
+    "de": "Karten mit den Orten eurer Welt"
+  },
+  "points": [
+    {
+      "en": "The new page “Maps” in the navigation shows the maps of your campaign, which you move and zoom with the mouse, your fingers or the keyboard.",
+      "de": "Die neue Seite „Karten“ zeigt die Karten eurer Kampagne. Du verschiebst und zoomst sie mit Maus, Fingern oder Tastatur."
+    },
+    {
+      "en": "A click on a place opens a small window with its picture, a short description and the number of shops, quests and persons there.",
+      "de": "Ein Klick auf einen Ort öffnet ein kleines Fenster mit Bild, kurzer Beschreibung und der Zahl der Läden, Quests und Personen dort."
+    },
+    {
+      "en": "DMs add a picture as a map with “Add map” and put the places of the world register on it.",
+      "de": "DMs laden mit „Karte anlegen“ ein Bild als Karte hoch und setzen die Orte aus dem Weltverzeichnis darauf."
+    },
+    {
+      "en": "DMs choose with the eye symbol on the map whether everyone, some parties and characters or only DMs see it.",
+      "de": "DMs legen mit dem Augensymbol auf der Karte fest, ob alle, einzelne Gruppen und Charaktere oder nur DMs sie sehen."
+    }
+  ],
+  "details": {
+    "en": "A new map is only for DMs until they show it. Whoever sees a map sees its whole picture; covering parts of it comes later. A place that is hidden in the world is hidden on the map as well. If a map shows a place as a whole, such as a town, the window of this place opens it. Pictures can be PNG, JPEG or WebP, and a campaign has 200 MB for its maps. DMs can switch the page off in the campaign settings under “Modules”.",
+    "de": "Eine neue Karte sehen nur DMs, bis sie sie zeigen. Wer eine Karte sieht, sieht das ganze Bild; Teile davon zu verdecken kommt später. Ein Ort, der in der Welt verborgen ist, ist es auch auf der Karte. Zeigt eine Karte einen Ort als Ganzes, zum Beispiel eine Stadt, öffnet das Fenster dieses Ortes sie. Bilder können PNG, JPEG oder WebP sein, und eine Kampagne hat 200 MB für ihre Karten. DMs können die Seite in den Kampagnen-Einstellungen unter „Module“ abschalten."
+  },
+  "image": {
+    "en": "/releases/20261224-maps/map-en.webp",
+    "de": "/releases/20261224-maps/map-de.webp"
+  },
+  "alt": {
+    "en": "A map with coast, forest and villages; beside the town of Greywater a small window shows its picture, a description and buttons",
+    "de": "Eine Karte mit Küste, Wald und Dörfern; neben der Stadt Greywater zeigt ein kleines Fenster ihr Bild, eine Beschreibung und Knöpfe"
+  }
+}

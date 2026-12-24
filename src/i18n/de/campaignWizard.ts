@@ -137,8 +137,8 @@ export const texts: typeof english = {
         },
       },
       battlemaps: {
-        name: "Raster & Battlemaps",
-        desc: "Interaktive Rasterkarten mit Fog of War, dynamischer Sichtlinie und Token-Platzierung.",
+        name: "Karten",
+        desc: "Eigene Karten zum Verschieben und Zoomen, mit den Orten eurer Welt darauf. Du bestimmst, wer welche Karte sieht.",
       },
       audio: {
         name: "Audio & Atmosphäre",
@@ -282,6 +282,7 @@ export const texts: typeof english = {
       description: "Platz für die verschlüsselten Texte und Bilder dieser Kampagne. Spielercharaktere zählen zu ihren Spielern, nicht zur Kampagne.",
       text: "Texte",
       media: "Bilder",
+      maps: "Karten",
       value: "{used} von {limit}",
       modulesTitle: "Texte nach Bereich",
       modules: {

@@ -5,15 +5,11 @@
  * `preloadViews` asks for them while the keys and events load, so nobody
  * waits for them after that.
  */
-import Icon from '../base/Icon';
 import { later } from '../base/Later';
 
-/** The same sign the views show while their data loads */
-const Loading = () => <Icon name="loader" className="animate-spin text-accent" />;
-
-export const DmEncounters = later(() => import('./DmEncounters'), { placeholder: Loading });
-export const PlayerEncounters = later(() => import('./PlayerEncounters'), { placeholder: Loading });
-export const HistoryEncounters = later(() => import('./HistoryEncounters'), { placeholder: Loading });
+export const DmEncounters = later(() => import('./DmEncounters'), { spinner: true });
+export const PlayerEncounters = later(() => import('./PlayerEncounters'), { spinner: true });
+export const HistoryEncounters = later(() => import('./HistoryEncounters'), { spinner: true });
 export const EncounterRun = later(() => import('./EncounterRun'), { spinner: true });
 export const EncounterList = later(() => import('./EncounterList'), { spinner: true });
 export const EncounterSummary = later(() => import('./EncounterSummary'), { spinner: true });

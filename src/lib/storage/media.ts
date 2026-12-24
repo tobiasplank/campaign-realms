@@ -22,6 +22,8 @@ export interface MediaUpload {
   contentType: string;
   /** Charged to this campaign (DM roles only); otherwise to the user */
   campaignId?: string | null;
+  /** The map a file of `campaign-maps` is meant for */
+  contentId?: string | null;
 }
 
 export type MediaResult =
@@ -36,6 +38,7 @@ export async function uploadMedia(service: ServiceClient, upload: MediaUpload): 
     p_object_path: upload.path,
     p_byte_size: upload.body.byteLength,
     p_campaign_id: upload.campaignId ?? undefined,
+    p_content_id: upload.contentId ?? undefined,
   });
   if (reserveError) {
     const quota = parseQuotaError(reserveError);
@@ -52,7 +55,12 @@ export async function uploadMedia(service: ServiceClient, upload: MediaUpload): 
     return { ok: false, reason: 'failed', message: uploadError.message };
   }
 
-  await service.rpc('confirm_media', { p_bucket_id: upload.bucket, p_object_path: upload.path });
+  const { error: confirmError } = await service.rpc('confirm_media', { p_bucket_id: upload.bucket, p_object_path: upload.path });
+  if (confirmError) {
+    // Nobody learned whether the entry still exists: never name a file that may be collected later
+    await deleteMedia(service, upload.bucket, [upload.path]);
+    return { ok: false, reason: 'failed', message: confirmError.message };
+  }
   return { ok: true };
 }
 

@@ -1,0 +1,5 @@
+[
+  {"name":"given to a character","value":{"v":1,"documentId":"00000000-0000-7000-8000-0000000000d1","holder":"c:00000000-0000-7000-8000-0000000000c1","step":"given","from":null}},
+  {"name":"put into a chest","value":{"v":1,"documentId":"00000000-0000-7000-8000-0000000000d1","holder":"p:00000000-0000-7000-8000-0000000000a1","step":"stored","from":"c:00000000-0000-7000-8000-0000000000c1"}},
+  {"name":"burnt","value":{"v":1,"documentId":"00000000-0000-7000-8000-0000000000d1","holder":null,"step":"burnt","from":"c:00000000-0000-7000-8000-0000000000c1"}}
+]

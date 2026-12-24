@@ -8,6 +8,7 @@ import { checkMapFile, MapUploadError, SendError, uploadMapPicture, type MapUplo
 const size = { width: 5000, height: 1300 };
 const plan = packPlan(size);
 const png = new Blob([new Uint8Array(await sharp({ create: { width: 20, height: 20, channels: 3, background: '#567' } }).png().toBuffer())]);
+const target = { campaignId: 'c', mapId: 'm' };
 const pathOf = (index: number) => `00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-${String(index).padStart(12, '0')}.bin`;
 
 function setUp(answer: (index: number, tries: number) => void = () => undefined) {
@@ -27,7 +28,8 @@ function setUp(answer: (index: number, tries: number) => void = () => undefined)
         return { bytes: new Uint8Array([index, ...plan[index].map(() => 0)]), lengths: plan[index].map(() => 50 + index) };
       },
     }),
-    send: async (_campaign, bytes) => {
+    send: async (at, bytes) => {
+      expect(at).toEqual(target);
       const index = bytes[0];
       const count = (tries.get(index) ?? 0) + 1;
       tries.set(index, count);
@@ -47,7 +49,7 @@ describe('uploadMapPicture', () => {
   it('keeps the files in the order of the plan, and the payload opens', async () => {
     const { parts, close } = setUp();
     const progress: number[] = [];
-    const picture = await uploadMapPicture('c', png, { onProgress: ({ stored }) => progress.push(stored) }, parts);
+    const picture = await uploadMapPicture(target, png, { onProgress: ({ stored }) => progress.push(stored) }, parts);
     expect(picture.files.map((file) => file.path)).toEqual(plan.map((_, index) => pathOf(index)));
     expect(parseMap({ v: 1, title: 'a', folder: '', placeId: null, picture, grid: null, cell: null, north: 0, links: [] })).not.toBeNull();
     expect(progress).toEqual(Array.from({ length: plan.length + 1 }, (_, index) => index));
@@ -58,7 +60,7 @@ describe('uploadMapPicture', () => {
     const { parts, tries, removed } = setUp((index, count) => {
       if (index === 1 && count < 3) throw new TypeError('Failed to fetch');
     });
-    await uploadMapPicture('c', png, {}, parts);
+    await uploadMapPicture(target, png, {}, parts);
     expect(tries.get(1)).toBe(3);
     expect(removed).toEqual([]);
   });
@@ -67,7 +69,7 @@ describe('uploadMapPicture', () => {
     const { parts, tries, removed, close } = setUp((index) => {
       if (index === 2) throw new TypeError('Failed to fetch');
     });
-    expect(await problemOf(uploadMapPicture('c', png, {}, parts))).toBe('failed');
+    expect(await problemOf(uploadMapPicture(target, png, {}, parts))).toBe('failed');
     expect(tries.get(2)).toBe(4);
     expect(removed.length).toBeGreaterThan(0);
     expect(removed).not.toContain(pathOf(2));
@@ -78,13 +80,13 @@ describe('uploadMapPicture', () => {
     const full = setUp((index) => {
       if (index === 1) throw new SendError(413, 'Full');
     });
-    const err = await uploadMapPicture('c', png, {}, full.parts).catch((reason: unknown) => reason);
+    const err = await uploadMapPicture(target, png, {}, full.parts).catch((reason: unknown) => reason);
     expect(err).toMatchObject({ problem: 'full', message: 'Full' });
     expect(full.tries.get(1)).toBe(1);
     const busy = setUp((index, count) => {
       if (index === 1 && count === 1) throw new SendError(503, '');
     });
-    await uploadMapPicture('c', png, {}, busy.parts);
+    await uploadMapPicture(target, png, {}, busy.parts);
     expect(busy.tries.get(1)).toBe(2);
   });
 
@@ -93,14 +95,14 @@ describe('uploadMapPicture', () => {
     const { parts, tries, removed } = setUp((index) => {
       if (index === 0) stop.abort();
     });
-    expect(await problemOf(uploadMapPicture('c', png, { signal: stop.signal }, parts))).toBe('stopped');
+    expect(await problemOf(uploadMapPicture(target, png, { signal: stop.signal }, parts))).toBe('stopped');
     expect(tries.size).toBeLessThan(plan.length);
     expect(removed).toContain(pathOf(0));
   });
 
   it('says when the browser can not read the picture', async () => {
     const { parts } = setUp();
-    expect(await problemOf(uploadMapPicture('c', png, {}, { ...parts, cutter: async () => null }))).toBe('unreadable');
+    expect(await problemOf(uploadMapPicture(target, png, {}, { ...parts, cutter: async () => null }))).toBe('unreadable');
   });
 });
 

@@ -76,6 +76,7 @@ const codexHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/code
 const encountersHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/encounters` : undefined;
 const journalHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/journal` : undefined;
 const worldHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/world` : undefined;
+const mapsHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/maps` : undefined;
 const questsHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/quests` : undefined;
 const documentsHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/documents` : undefined;
 const shopsHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/shops` : undefined;
@@ -197,7 +198,7 @@ if (campaign.id) {
     <!-- Main Workspace Viewport -->
     <div class="flex-1 flex overflow-hidden relative">
       <!-- Left Navigation Ribbon -->
-      <DmRibbon modules={modules} overviewHref={overviewHref} current={current} settingsHref={settingsHref} contentHref={contentHref} playersHref={playersHref} playersAttention={playersAttention} logsHref={logsHref} codexHref={codexHref} encountersHref={encountersHref} journalHref={journalHref} worldHref={worldHref} planningHref={planningHref} questsHref={questsHref} documentsHref={documentsHref} countsDocuments={ownDocuments !== undefined} shopsHref={shopsHref} />
+      <DmRibbon modules={modules} overviewHref={overviewHref} current={current} settingsHref={settingsHref} contentHref={contentHref} playersHref={playersHref} playersAttention={playersAttention} logsHref={logsHref} codexHref={codexHref} encountersHref={encountersHref} journalHref={journalHref} worldHref={worldHref} mapsHref={mapsHref} planningHref={planningHref} questsHref={questsHref} documentsHref={documentsHref} countsDocuments={ownDocuments !== undefined} shopsHref={shopsHref} />
 
       <!-- Center Main Workspace / Stage -->
       <main class="realm-workspace-main flex-1 overflow-auto relative flex flex-col bg-surface-sunken">

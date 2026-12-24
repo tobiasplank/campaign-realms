@@ -1,17 +1,17 @@
 /**
  * Keeps content for parties and single characters with the right players
  * (phase 10b and P4, audit WP-15): unlocked character options, wiki entries,
- * quests, shops and secret passages are re-encrypted when a character joins
+ * quests, shops, maps, secret passages and the places on maps are re-encrypted when a character joins
  * or leaves a party or a scope changes, and links of the world register to
  * what players can't read stay out of their sight. Mounted on every campaign page of
  * DM roles, so party changes made anywhere are followed at once.
- * Renders nothing; runs once the vault is unlocked in this tab, on start and
+ * Renders nothing (a map that can't be followed is told by a toast); runs once the vault is unlocked in this tab, on start and
  * on every change signal (`useDmAutomat`). Most runs find nothing to do: they
  * look at the outline of the content and load texts only when a row may be out
  * of line. Switched-off modules are skipped; their content is brought in line
  * on the first page after they are switched on again.
  */
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getTranslations } from '../../../i18n';
 import '../../../i18n/parts/base';
 import { pageLocale } from '../../../i18n/load';
@@ -21,20 +21,25 @@ import { reconcileUnlocks } from '../../../lib/campaignContent/unlocks';
 import { reconcileWikiAudiences } from '../../../lib/wiki/store';
 import { reconcileQuestAudiences } from '../../../lib/quests';
 import { reconcileShopAudiences } from '../../../lib/shops';
+import { reconcileMapAudiences } from '../../../lib/maps/audience';
 import { reconcilePlaces } from '../../../lib/quests/places';
 import { reconcileFragmentAudiences } from '../../../lib/textFragments';
 import { reconcileWorldLinks } from '../../../lib/world/reconcileLinks';
 import type { CampaignModules } from '../../../types/database.types';
 import { documentsChecked } from '../../../lib/documents/checked';
+import { useRealtime } from '../../../lib/realtime/useRealtime';
+import { mapFollower } from './mapFollower';
 import { useDmAutomat } from './useDmAutomat';
 
 interface AudienceAutomatProps {
   userId: string;
   campaignId: string;
-  modules: Pick<CampaignModules, 'codex' | 'quests' | 'shops' | 'journal' | 'handouts'>;
+  modules: Pick<CampaignModules, 'battlemaps' | 'codex' | 'quests' | 'shops' | 'journal' | 'handouts'>;
 }
 
-const LIVE_TABLES = ['campaign_party_members', 'characters', 'campaign_content', 'campaign_document_seals'] as const;
+const LIVE_TABLES = ['campaign_party_members', 'characters', 'campaign_content', 'campaign_document_seals', 'campaign_document_steps'] as const;
+/** A step leaves passages with former holders, and what lies in a chest follows its party */
+const MOVING_TABLES = ['campaign_party_members', 'campaign_document_steps'] as const;
 
 /** Names in the message; more would fill the screen */
 const NAMES_MAX = 3;
@@ -51,6 +56,9 @@ function warnOfLinks(titles: readonly string[]): boolean {
 }
 
 export default function AudienceAutomat({ userId, campaignId, modules }: AudienceAutomatProps) {
+  useRealtime(campaignId, MOVING_TABLES, () => documentsChecked(campaignId).forget(), { enabled: modules.handouts, throttleMs: 0 });
+  const [maps] = useState(() => mapFollower(campaignId));
+  useEffect(() => maps.stop, [maps]);
   /** The message stands already; a later run without failures lets it come again */
   const warned = useRef(false);
   const told = (titles: readonly string[]) => {
@@ -78,7 +86,7 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
           'documents',
           modules.handouts,
           async () => {
-            // Loading every document only to find nothing half given is worth it once per tab, and after giving
+            // Loading every document only to find nothing half given is worth it once per tab, and after papers or party members moved
             const checked = documentsChecked(campaignId);
             const before = checked.read();
             const done = await (await import('../../../lib/documents')).reconcileDocuments(campaignId, keys, identity, !checked.isDone());
@@ -86,6 +94,9 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
           },
         ],
         ['passage audiences', modules.quests || modules.journal || modules.handouts, () => reconcileFragmentAudiences(campaignId, keys, identity)],
+        ['map audiences', modules.battlemaps, () => reconcileMapAudiences(campaignId, keys, identity)],
+        // Last: they follow what the runs above did to places
+        ['places on maps', true, () => maps.run(keys, identity)],
       ];
       for (const [what, on, step] of steps) {
         if (!on) continue;

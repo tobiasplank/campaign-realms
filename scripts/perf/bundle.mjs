@@ -13,7 +13,12 @@
  * and parts behind `import()` don't count; islands a page shows only to some
  * members do, so the number is the most a page loads. An island that loads
  * the view of its reader's role on its own names these views in `ROLE_VIEWS`:
- * the largest of them counts, because every reader loads one at once.
+ * the largest of them counts, because every reader loads one at once. What
+ * such a page loads right after that has a limit of its own (`views`): the
+ * page with every view its reader really gets within the visit. When this
+ * second number was added (2026-12-24) it stood at 531 KB for the fight page
+ * beside 426 KB; the page had not grown, these views had not been counted
+ * before. Like the first it only goes down.
  *
  * Run: node scripts/perf/bundle.mjs [--check] [--accept] [--files=<page>]
  */
@@ -126,26 +131,38 @@ const MEMBER_PARTS = ['src/layouts/BaseDocument.astro', 'src/components/navigati
 /** The frame drawings a page loads beside its styles (src/lib/frameFiles.ts): the largest of each kind */
 const drawings = readdirSync(join(CLIENT, '_astro')).filter((file) => file.endsWith('.css'));
 const frames = ['small', 'large', 'set'].reduce((sum, kind) => sum + Math.max(0, ...drawings.filter((file) => file.startsWith(`${kind}-`)).map((file) => sizeOf(`_astro/${file}`))), 0);
-/** Views of which every reader of a page loads exactly one at once (src/components/encounters/laterViews.tsx) */
-const ENCOUNTER_VIEWS = ['src/components/encounters/DmEncounters.tsx', 'src/components/encounters/PlayerEncounters.tsx'];
+/**
+ * The views of an island that loads the one of its reader's role on its own
+ * (src/components/encounters/laterViews.ts). `first` holds the page's place
+ * at once and counts as part of the page; `soon` follows within the same
+ * visit, as soon as the data is there or the page is quiet, and has a limit
+ * of its own together with the page (`views` in budgets.json).
+ */
+const encounters = (...names) => names.map((name) => `src/components/encounters/${name}.tsx`);
 const ROLE_VIEWS = {
-  '/campaigns/[publicId]/encounters': ENCOUNTER_VIEWS,
-  '/campaigns/[publicId]/fight': ENCOUNTER_VIEWS,
-  '/campaigns/[publicId]/encounters/history': ['src/components/encounters/HistoryEncounters.tsx'],
+  '/campaigns/[publicId]/encounters': [
+    { first: encounters('DmEncounters'), soon: encounters('EncounterList', 'EncounterSummary') },
+    { first: encounters('PlayerEncounters'), soon: encounters('EncounterSummary') },
+  ],
+  '/campaigns/[publicId]/fight': [
+    { first: encounters('DmEncounters'), soon: encounters('EncounterRun', 'EncounterSummary') },
+    { first: encounters('PlayerEncounters'), soon: encounters('EncounterRun', 'EncounterSummary') },
+  ],
+  '/campaigns/[publicId]/encounters/history': [{ first: encounters('HistoryEncounters'), soon: encounters('FightHistory') }],
 };
 const total = (files) => [...files].reduce((sum, file) => sum + sizeOf(file), 0);
-/** A page's files with the largest of its role views */
-function withRoleView(route, files) {
-  const choices = (ROLE_VIEWS[route] ?? []).map((view) => {
+/** A page's files with these views */
+function withViews(route, files, views) {
+  const all = new Set(files);
+  for (const view of views) {
     const chunk = modules.get(view);
     if (!chunk) throw new Error(`The build has no ${view} of its own, which ${route} loads by role`);
-    const all = new Set(files);
     closure(chunk, all);
-    for (const file of textsOf(all)) closure(file, all);
-    return all;
-  });
-  return choices.reduce((most, choice) => (total(choice) > total(most) ? choice : most), files);
+  }
+  for (const file of textsOf(all)) closure(file, all);
+  return all;
 }
+const largest = (choices, files) => choices.reduce((most, choice) => (total(choice) > total(most) ? choice : most), files);
 const pages = [];
 for (const { routeData, styles } of routes) {
   if (routeData.type !== 'page' || !routeData.component.startsWith('src/pages/') || routeData.component.startsWith('src/pages/dev/')) continue;
@@ -162,15 +179,18 @@ for (const { routeData, styles } of routes) {
   }
   if (islands > 0) for (const file of runtime) closure(file, files);
   for (const file of textsOf(files)) closure(file, files);
-  files = withRoleView(routeData.route, files);
-  const css = styles.reduce((sum, style) => sum + (style.type === 'external' ? sizeOf(style.src.replace(/^\//, '')) : gzipSync(style.children ?? '').length), frames);
-  pages.push({ page: routeData.route, islands, js: total(files), css, files: [...files] });
+  const roles = ROLE_VIEWS[routeData.route] ?? [];
+  const page = files;
+  files = largest(roles.map(({ first }) => withViews(routeData.route, page, first)), page);
+  const views = roles.length === 0 ? null : total(largest(roles.map(({ first, soon }) => withViews(routeData.route, page, [...first, ...soon])), page));
+  const css = styles.reduce((sum, style) => sum + (style.type === 'external' ? sizeOf(style.src.replace(/^\//, '')) : gzipSync(style.content ?? '').length), frames);
+  pages.push({ page: routeData.route, islands, js: total(files), views, css, files: [...files] });
 }
 pages.sort((a, b) => b.js - a.js);
 
 const isModule = (page) => /^\/(campaigns\/\[publicId\]|characters\/)/.test(page);
 const problems = [];
-const lines = ['| Page | Script | Budget | Limit | Styles |', '|---|---|---|---|---|'];
+const lines = ['| Page | Script | Budget | Limit | With its views | Styles |', '|---|---|---|---|---|---|'];
 const kb = (bytes) => `${Math.round(bytes / KB)} KB`;
 for (const entry of pages) {
   const budget = (isModule(entry.page) ? budgets.modulePage : budgets.startPage) * KB;
@@ -179,7 +199,12 @@ for (const entry of pages) {
   const styleLimit = Math.max(budgets.styles * KB, (allowed.css ?? 0) * KB * ROOM);
   if (entry.js > limit) problems.push(`${entry.page} loads ${kb(entry.js)} of script, the limit is ${kb(limit)}`);
   if (entry.css > styleLimit) problems.push(`${entry.page} loads ${kb(entry.css)} of styles, the limit is ${kb(styleLimit)}`);
-  lines.push(`| \`${entry.page}\` | ${kb(entry.js)}${entry.js > budget ? ' (above)' : ''} | ${kb(budget)} | ${kb(limit)} | ${kb(entry.css)} |`);
+  // Pages with such views name their limit; none is held to a budget it never had
+  if (entry.views !== null) {
+    if (allowed.views === undefined) problems.push(`${entry.page} has no limit for its views in budgets.json ("views")`);
+    else if (entry.views > allowed.views * KB * ROOM) problems.push(`${entry.page} loads ${kb(entry.views)} of script with its views, the limit is ${kb(allowed.views * KB * ROOM)}`);
+  }
+  lines.push(`| \`${entry.page}\` | ${kb(entry.js)}${entry.js > budget ? ' (above)' : ''} | ${kb(budget)} | ${kb(limit)} | ${entry.views === null ? '' : kb(entry.views)} | ${kb(entry.css)} |`);
 }
 
 // Astro deletes small style files it wrote into the pages, also one a script loads by its address (src/lib/ui/lateStyles.ts)
@@ -205,7 +230,9 @@ if (args.includes('--accept')) {
     const keep = (bytes, budget, old) => (bytes <= budget * KB || (!first && old === undefined) ? undefined : Math.min(Math.ceil(bytes / KB), old ?? Infinity));
     const js = keep(entry.js, isModule(entry.page) ? budgets.modulePage : budgets.startPage, before?.js);
     const css = keep(entry.css, budgets.styles, before?.css);
-    if (js !== undefined || css !== undefined) allowed[entry.page] = { ...(js === undefined ? {} : { js }), ...(css === undefined ? {} : { css }) };
+    const views = entry.views === null ? undefined : Math.min(Math.ceil(entry.views / KB), before?.views ?? Infinity);
+    const limits = Object.entries({ js, views, css }).filter(([, value]) => value !== undefined);
+    if (limits.length > 0) allowed[entry.page] = Object.fromEntries(limits);
   }
   writeFileSync(BUDGETS, `${JSON.stringify({ ...budgets, allowed: Object.fromEntries(Object.entries(allowed).sort(([a], [b]) => a.localeCompare(b))) }, null, 2)}\n`);
   console.log(`[bundle] ${Object.keys(allowed).length} pages keep a limit above the budget.`);

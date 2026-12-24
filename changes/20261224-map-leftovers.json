@@ -1,0 +1,5 @@
+{
+  "parts": { "maps": "none", "dashboard": "none", "accounts": "none" },
+  "summary": "Tidy up what broken off map uploads and uploads to a deleted campaign leave behind, and show the room maps take",
+  "reason": "Groundwork without a page: the bar for maps appears in the campaign storage only once a campaign has maps, and nobody can upload one yet"
+}

@@ -1,0 +1,32 @@
+---
+/**
+ * Maps (plan 09, building plan 4): the campaign's encrypted maps in folders,
+ * one of them open by `?map=<id>`. DM roles upload them, put places on them
+ * and choose who sees them. Only available when the module is on.
+ */
+import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
+import ModuleHeader from '../../../components/campaign/workspace/ModuleHeader.astro';
+import MapsApp from '../../../components/maps/MapsApp';
+import { memberPage } from '../../../lib/campaignContent/pages';
+import { campaignPath } from '../../../lib/campaign/invites';
+import { DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
+import { isCampaignDm } from '../../../lib/rbac';
+import { loadCampaignPlayers } from '../../../lib/characters/server';
+const { t } = Astro.locals;
+
+const page = await memberPage(Astro);
+if (page instanceof Response) return page;
+const { campaign, locale, publicId, role } = page;
+const modules = page.workspace.modules || DEFAULT_CAMPAIGN_MODULES;
+if (!modules.battlemaps) return Astro.redirect(campaignPath(publicId));
+const isDm = isCampaignDm(role);
+// DM roles choose characters who see a map
+const records = isDm ? (await loadCampaignPlayers(page.supabase, campaign.id)).records : [];
+---
+
+<CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('maps.page.pageTitle')} current="maps" width="wide">
+  <div class="space-y-6">
+    <ModuleHeader area="maps" title={t('maps.page.title')} intro={t('maps.page.intro')} />
+    <MapsApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} isDm={isDm} records={records} codex={modules.codex} quests={modules.quests} shops={modules.shops} />
+  </div>
+</CampaignAreaLayout>

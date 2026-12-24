@@ -35,6 +35,8 @@ interface Props {
   journalHref?: string;
   /** Link to the world register (every member, always there) */
   worldHref?: string;
+  /** Link to the maps (every member, when the module is on) */
+  mapsHref?: string;
   /** Link to the planning (DM roles, when the module is on) */
   planningHref?: string;
   /** Link to the quests (every member, when the module is on) */
@@ -60,6 +62,7 @@ const {
   encountersHref,
   journalHref,
   worldHref,
+  mapsHref,
   planningHref,
   questsHref,
   documentsHref,
@@ -120,6 +123,7 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`);
     )}
     {modules.shops && shopsHref && <RibbonItem icon={AREA_EMBLEMS.shops} label={tr('shops')} href={shopsHref} current={current === 'shops'} />}
     {worldHref && <RibbonItem icon={AREA_EMBLEMS.world} label={tr('world')} href={worldHref} current={current === 'world'} />}
+    {modules.battlemaps && mapsHref && <RibbonItem icon={AREA_EMBLEMS.maps} label={tr('maps')} href={mapsHref} current={current === 'maps'} />}
     {modules.planning && planningHref && <RibbonItem icon={AREA_EMBLEMS.planning} label={tr('planning')} href={planningHref} current={current === 'planning'} />}
   </div>
 

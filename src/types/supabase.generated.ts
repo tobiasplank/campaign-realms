@@ -452,6 +452,50 @@ export type Database = {
           },
         ]
       }
+      campaign_document_steps: {
+        Row: {
+          campaign_id: string
+          document_id: string
+          place_id: string | null
+          step_by: string | null
+          stepped_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          document_id: string
+          place_id?: string | null
+          step_by?: string | null
+          stepped_at?: string
+        }
+        Update: {
+          campaign_id?: string
+          document_id?: string
+          place_id?: string | null
+          step_by?: string | null
+          stepped_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_document_steps_document_id_campaign_id_fkey"
+            columns: ["document_id", "campaign_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id", "campaign_id"]
+          },
+          {
+            foreignKeyName: "campaign_document_steps_place_id_fkey"
+            columns: ["place_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_document_steps_step_by_fkey"
+            columns: ["step_by"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaign_encounter_bookings: {
         Row: {
           booked_seq: number
@@ -2339,6 +2383,7 @@ export type Database = {
         Row: {
           bucket_id: string
           byte_size: number
+          content_id: string | null
           created_at: string
           id: string
           object_path: string
@@ -2352,6 +2397,7 @@ export type Database = {
         Insert: {
           bucket_id: string
           byte_size: number
+          content_id?: string | null
           created_at?: string
           id?: string
           object_path: string
@@ -2364,6 +2410,7 @@ export type Database = {
         Update: {
           bucket_id?: string
           byte_size?: number
+          content_id?: string | null
           created_at?: string
           id?: string
           object_path?: string
@@ -3399,6 +3446,10 @@ export type Database = {
         Returns: undefined
       }
       delete_npc: { Args: { p_character_id: string }; Returns: undefined }
+      drop_own_passages: {
+        Args: { p_campaign_id: string; p_passage_ids: string[] }
+        Returns: number
+      }
       end_crown_request: { Args: { p_campaign_id: string }; Returns: string }
       end_encounter: { Args: { p_encounter_id: string }; Returns: undefined }
       enrich_campaign_log: {
@@ -3565,6 +3616,22 @@ export type Database = {
           user_id: string
         }[]
       }
+      pass_campaign_document: {
+        Args: {
+          p_campaign_id: string
+          p_document_id: string
+          p_document_key_version: number
+          p_grants: Json
+          p_place_ciphertext: string
+          p_place_id: string
+          p_place_iv: string
+          p_place_signature: string
+          p_receivers: string[]
+          p_text_id: string
+          p_text_key_version: number
+        }
+        Returns: undefined
+      }
       pause_encounter: { Args: { p_encounter_id: string }; Returns: undefined }
       pending_email_change: {
         Args: { p_token_hash: string }
@@ -3659,6 +3726,7 @@ export type Database = {
           p_bucket_id: string
           p_byte_size: number
           p_campaign_id?: string
+          p_content_id?: string
           p_object_path: string
           p_user_id: string
         }
@@ -3702,6 +3770,23 @@ export type Database = {
           p_kind: string
           p_revision: number
           p_signature: string
+          p_visibility: string
+        }
+        Returns: number
+      }
+      save_campaign_document: {
+        Args: {
+          p_campaign_id: string
+          p_ciphertext: string
+          p_content_id: string
+          p_grants?: Json
+          p_holders: string[]
+          p_iv: string
+          p_key_version: number
+          p_kind: string
+          p_revision: number
+          p_signature: string
+          p_text_id?: string
           p_visibility: string
         }
         Returns: number

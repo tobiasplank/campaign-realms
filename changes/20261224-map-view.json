@@ -1,0 +1,8 @@
+{
+  "parts": {
+    "maps": "none",
+    "design-system": "none"
+  },
+  "summary": "View of a map with its places, moved and zoomed with pointer, fingers and keys",
+  "reason": "Not on a page yet"
+}

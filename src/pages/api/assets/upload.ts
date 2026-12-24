@@ -20,6 +20,8 @@ interface BucketConfig {
   allowedMimes: string[];
   /** Files in this bucket always belong to a campaign */
   campaignRequired: boolean;
+  /** Files in this bucket name the content they are meant for (`contentId`); others never do */
+  contentRequired?: true;
 }
 
 /** Room for the multipart boundaries and the other form fields */
@@ -47,6 +49,7 @@ const BUCKET_CONFIGS: Record<AllowedAssetBucket, BucketConfig> = {
     maxBytes: 10 * 1024 * 1024,
     allowedMimes: ['application/octet-stream'],
     campaignRequired: true,
+    contentRequired: true,
   },
 };
 
@@ -61,7 +64,7 @@ const EXTENSIONS: Record<string, string> = {
 /**
  * Generic upload into one of the asset buckets. Form fields: `file`,
  * `bucket`, optional `campaignId` (charges the file to that campaign; only
- * DMs may add campaign media).
+ * DMs may add campaign media), for map files `contentId`, the id of their map.
  */
 const MAX_FORM_BYTES = Math.max(...Object.values(BUCKET_CONFIGS).map((config) => config.maxBytes)) + FORM_OVERHEAD_BYTES;
 
@@ -95,6 +98,11 @@ export const POST: APIRoute = async (context) => {
     if (config.campaignRequired && !campaignId) {
       return json({ success: false, error: translate(locale, 'storage.campaignRequired') }, 400);
     }
+    const contentField = formData.get('contentId')?.toString() ?? '';
+    const contentId = UUID.test(contentField) ? contentField : null;
+    if (config.contentRequired ? !contentId : contentField !== '') {
+      return json({ success: false, error: translate(locale, 'storage.uploadFailed') }, 400);
+    }
     if (!config.allowedMimes.includes(file.type)) return json({ success: false, error: translate(locale, 'storage.invalidType') }, 400);
     if (file.size > config.maxBytes) return json({ success: false, error: translate(locale, 'storage.fileTooLarge') }, 400);
 
@@ -106,6 +114,7 @@ export const POST: APIRoute = async (context) => {
       body: new Uint8Array(await file.arrayBuffer()),
       contentType: file.type,
       campaignId,
+      contentId,
     });
     if (!result.ok) {
       if (result.reason === 'quota') return quotaExceededResponse(result.quota, locale);

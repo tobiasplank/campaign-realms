@@ -1,0 +1,104 @@
+/* Sign-in pages: only on the pages that use these classes (src/styles/__tests__/areas.test.ts,
+   plan 20261223_audit_2a_fixplan.md, S6). Loaded after global.css. */
+
+/* Sign-in pages (AuthLayout): scene beside the form, a strip above it on small screens */
+.realm-auth {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.realm-auth__scene {
+  position: relative;
+  margin: 0;
+  height: 11rem;
+}
+
+.realm-auth__scene .realm-art {
+  position: absolute;
+  inset: 0;
+}
+
+.realm-auth__scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 55%, var(--color-canvas));
+  pointer-events: none;
+}
+
+.realm-auth__caption {
+  display: none;
+}
+
+.realm-auth__side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem 1rem 3rem;
+}
+
+@media (min-width: 64rem) {
+  .realm-auth:has(> .realm-auth__scene) {
+    grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+  }
+
+  .realm-auth__scene {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+  }
+
+  /* The scene runs out into the page: a soft fade over the last quarter,
+     its line made uneven by a brush-like mask */
+  .realm-auth__scene .realm-art {
+    --realm-brush-side: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 400' preserveAspectRatio='none'%3E%3Cfilter id='f' x='-50%25' y='-10%25' width='200%25' height='120%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.02' numOctaves='4' seed='7' result='n'/%3E%3CfeDisplacementMap in='SourceGraphic' in2='n' scale='30' xChannelSelector='R' yChannelSelector='G' result='d'/%3E%3CfeGaussianBlur in='d' stdDeviation='10 6'/%3E%3C/filter%3E%3Crect x='-60' y='-40' width='240' height='480' fill='white' filter='url%28%23f%29'/%3E%3C/svg%3E");
+    -webkit-mask-image: var(--realm-brush-side), linear-gradient(90deg, black 76%, transparent);
+    mask-image: var(--realm-brush-side), linear-gradient(90deg, black 76%, transparent);
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  }
+
+  .realm-auth__scene::after {
+    display: none;
+  }
+
+  .realm-auth__caption {
+    display: block;
+    position: absolute;
+    z-index: 1;
+    left: 2.5rem;
+    bottom: 2.25rem;
+    width: max-content;
+    font-family: var(--font-narrative);
+    font-style: italic;
+    font-size: 1.2rem;
+    line-height: 1.45;
+    color: #f1ead2;
+    text-shadow:
+      0 1px 2px rgb(0 0 0 / 0.9),
+      0 2px 8px rgb(0 0 0 / 0.85),
+      0 0 24px rgb(0 0 0 / 0.75),
+      0 0 48px rgb(0 0 0 / 0.5);
+    max-width: min(34rem, calc(100% - 6.5rem));
+  }
+
+  /* A soft dark veil behind the quote keeps it readable on bright scenes */
+  .realm-auth__caption::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -2.5rem -4rem -2.5rem -3rem;
+    background: radial-gradient(closest-side, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.5) 55%, transparent);
+    pointer-events: none;
+  }
+
+  .realm-auth__side {
+    padding: 3rem 2rem;
+  }
+}

@@ -64,7 +64,7 @@ Your keys are kept in a vault protected by your vault password and your 12-word 
 
 **Not end-to-end encrypted**, and therefore visible to us, are: your account details, the title, description, languages and image of a campaign, memberships in campaigns and parties including roles, invitations, the kind, size and times of encrypted content, the events of the campaign log (who performed which kind of action when), notifications (kind and time) and the storage used. We need this data to enforce access rights, storage limits and live updates.
 
-For documents we also see who wrote and last changed a document, which members can currently read it or a secret passage and when they received the key for it, whether and when it was sealed, and who broke the seal and when. The times allow conclusions about which secret passages belong to a document. We do not see titles, texts or the names of characters.
+For documents we also see who wrote and last changed a document, which members can currently read it or a secret passage and when they received the key for it, whether and when it was sealed, and who broke the seal and when. When a document is passed on, taken out of a party chest or burnt, we store who took the last of these steps and when, and that the document has been passed on before. DMs and everyone who has the document right now can see the last step. A burnt document stays stored in encrypted form, and DMs can still read it. So that nothing can be mixed up, we also store which envelope belongs to which content. We can read neither. The times allow conclusions about which secret passages belong to a document. We do not see titles, texts or the names of characters.
 
 ### Campaigns and fellow players
 
