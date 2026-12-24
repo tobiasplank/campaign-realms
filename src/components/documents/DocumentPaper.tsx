@@ -56,8 +56,10 @@ export function SmallDocument({ id, outside, inside, excerpt, isNew, dictionary,
   const labels: PaperLabels = { wanted: b.wanted, wantedSub: b.wantedSub, endings: dictionary.quests.statuses, sealedText: t.kinds[kind] };
   const paper = asQuestPaper(kind);
   if (!inside) {
-    const name = formatMessage(t.sealedName, { kind: outside.cover || t.kinds[kind] });
-    return <QuestPaperView id={id} content={{ paper: 'letter', state: 'sealed', kicker: '', title: name, body: outside.cover, badge, wax: seal }} labels={labels} lying label={isNew ? `${name}, ${t.isNew}` : name} onOpen={onOpen} />;
+    // Never its title: that stands inside
+    const written = outside.cover || t.kinds[kind];
+    const name = formatMessage(t.sealedName, { kind: written });
+    return <QuestPaperView id={id} content={{ paper: 'letter', state: 'sealed', kicker: '', title: name, body: '', written, badge, wax: seal }} labels={labels} lying label={isNew ? `${name}, ${t.isNew}` : name} onOpen={onOpen} />;
   }
   const label = isNew ? `${inside.title}, ${t.isNew}` : inside.title;
   if (paper) return <QuestPaperView id={id} content={{ paper, state: 'open', kicker: '', title: inside.title, body: excerpt, sign: inside.sign, image: pictureOf(inside.image), badge, wax: seal ?? null }} labels={labels} lying label={label} onOpen={onOpen} />;
