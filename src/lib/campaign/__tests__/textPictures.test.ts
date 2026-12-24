@@ -43,6 +43,15 @@ describe('spentPictures', () => {
     expect(spent(entry('text', [foreign], 90), entry('use', [gone(foreign)], 60))).toEqual([]);
   });
 
+  it('keeps a picture that came from another sheet of the member, after the text was changed here', () => {
+    // Two keys, one given to an own second character: this sheet only sees the gift, the changed text and the loss
+    const gift = { transfer: { [OTHER]: { coins: {}, items: [gone(key)] }, [HERO]: { coins: {}, items: [{ name: 'Key', quantity: 1, mark: textMark(key) }] } } };
+    const changed = { ...key, text: 'Shiny.' };
+    expect(spent(entry('trade', [key], 90, USER, gift), entry('text', [gone(key), changed], 80), entry('use', [gone(changed)], 60))).toEqual([]);
+    // The same for one taken from a storage
+    expect(spent(entry('withdrawal', [key], 90), entry('text', [gone(key), changed], 80), entry('use', [gone(changed)], 60))).toEqual([]);
+  });
+
   it('does not take an entry that never counted for a loss', () => {
     expect(spent(entry('text', [key], 90), entry('use', [{ ...gone(key), quantity: -5 }], 60))).toEqual([]);
   });

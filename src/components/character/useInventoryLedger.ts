@@ -259,7 +259,11 @@ export function useInventoryLedger(
           ? [{ ...change.gift, line: { coins: change.coins, items: change.items }, declined: entry.status === 'declined' || entry.checkState === 'declined' }]
           : [],
       );
-      return { textItems: response.textItems ?? 'dm', spent: spentPictures(entries, countingChanges(entries, characterId, book, conditions), characterId, identity.userId, Date.now()), changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests, parties: ownParties, partners, trades, reserved, negotiations, waitingCount, gifts };
+      return {
+        textItems: response.textItems ?? 'dm',
+        // An entry that can't be opened may be the one that passed a picture on
+        spent: unreadable > 0 ? [] : spentPictures(entries, countingChanges(entries, characterId, book, conditions), characterId, identity.userId, Date.now()),
+        changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests, parties: ownParties, partners, trades, reserved, negotiations, waitingCount, gifts };
     })()
       .then((next) => active && setState(next))
       .catch((err) => console.warn('[inventory] Loading the ledger failed:', err));

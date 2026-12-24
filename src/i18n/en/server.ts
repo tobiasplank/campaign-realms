@@ -337,7 +337,7 @@ export const texts = {
       reserve_characters: "You already keep the maximum number of characters in reserve. Hand one over or delete it to park another one.",
       character_grants: "This character has reached the maximum number of key grants.",
       campaign_npcs: "This campaign has reached the maximum number of NPCs. Delete an NPC to add another one.",
-      member_pictures: "Your pictures take up the 10 MB each player has in a campaign. Remove pictures from your text items; the room is free again after about 20 minutes.",
+      member_pictures: "Your pictures take up the 10 MB each player has in a campaign. Remove pictures you no longer need from your text items. Their room can become free after about 20 minutes. Pictures of items that were passed on stay stored.",
       member_picture_size: "This picture is too large. Try a smaller one.",
     },
   },
