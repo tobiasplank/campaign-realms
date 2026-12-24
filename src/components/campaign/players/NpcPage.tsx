@@ -35,6 +35,7 @@ import { loadCurrencyBook } from '../../../lib/campaign/currencyStore';
 import type { CurrencyBook } from '../../../lib/campaign/currency';
 import type { HeldItem, Holdings, ItemChange } from '../../../lib/campaign/inventory';
 import { fetchInventory, holdingsOf, openInventory } from '../../../lib/campaign/inventoryStore';
+import { textBoardPath } from '../../../lib/campaign/invites';
 import { campaignPlayersPath } from '../../../lib/campaign/dashboard';
 import { fetchNpcs, openNpcSection, openNpcSectionWith, saveNpcSection, setNpcCombat } from '../../../lib/npcs/client';
 import { parseNpcStatBlockPlay, parseNpcStatBlockSheet, type NpcStatBlockPlay, type NpcStatBlockSheet } from '../../../lib/npcs/statBlock';
@@ -383,7 +384,7 @@ function NpcSheetTab({
   const sheetHref = `${campaignPlayersPath(campaignPublicId)}/npcs/${record.publicId}/sheet`;
   const references = loaded.sheet?.value.references;
   const labels = useMemo(() => createRulesLabels(dictionary, lang, content, references), [dictionary, lang, content, references]);
-  const inventory = useInventoryLedger(campaignId, record.id, identity, lang, isDm ? 'dm' : 'owner');
+  const inventory = useInventoryLedger(campaignId, record.id, identity, lang, isDm ? 'dm' : 'owner', isDm, textBoardPath(campaignPublicId));
   const sheet = useCampaignSheet(loaded.sheet?.value.build ?? null, content, inventory);
   const store = useCallback<PlayStateWriter>(
     (value, handle) => saveNpcSection(campaignId, record.id, 'state', value, handle, loaded.keys, identity),

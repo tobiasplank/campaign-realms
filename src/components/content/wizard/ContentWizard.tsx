@@ -109,7 +109,7 @@ import {
   type StatBlockNames,
   type WizardKind,
 } from '../../../lib/campaignContent/drafts';
-import { CONTENT_NAME_MAX, contentNameTarget, storeHandoff, takeHandoff } from '../../../lib/ui/handoff';
+import { CONTENT_NAME_MAX, contentNameTarget, storeHandoff, takeContentDetails, takeHandoff, type ContentDetails } from '../../../lib/ui/handoff';
 import { parseContentData, problemFields } from '../../../lib/srd/schema';
 
 export type WizardMode = { type: 'new'; template: string | null; variant: boolean } | { type: 'edit' };
@@ -129,6 +129,8 @@ interface ContentWizardProps {
   /** New content: name to start with (character takeover, phase 10c; gear of stat blocks). Set by the
    * wizard itself from the tab's handoff, never from the URL (WP-03) */
   prefillName?: string;
+  /** New content: description to start with, and whether only DM roles see it at first (from a text item, plan 06) */
+  prefill?: ContentDetails;
   /** New content: page to return to after saving; gets `created=<content id>` */
   returnHref?: string;
 }
@@ -243,11 +245,15 @@ async function openStored(props: ContentWizardProps, identity: Identity): Promis
         const template = await fetchSrdTemplate(templateKind, props.mode.template);
         // A second variant of the same SRD entry would push the first one out of the manifest
         initial = { ...withTemplate(initial, kind, template, props.lang, props.srd, namesIn(props.lang)), variant: props.mode.variant && !hasVariant(library, templateKind, props.mode.template) };
+        // Made from a text item: the template gives the values, name and description stay the text item's
+        if (props.prefill && props.prefillName) initial = { ...initial, name: props.prefillName };
       } catch (err) {
         // The template step stays open to pick another one
         console.error('[content] Loading the template failed:', err);
       }
     }
+    if (props.prefill?.description) initial = { ...initial, description: props.prefill.description };
+    if (props.prefill?.secret) initial = { ...initial, visibility: 'gm' };
     return { kind: 'ready', session: { kind, lang: props.lang, keys, library, itemConditions, currencyBook, stored: null, initial } };
   }
 
@@ -1080,7 +1086,8 @@ function ContentWizard(props: ContentWizardProps) {
   const [withPrefill] = useState<ContentWizardProps>(() => {
     const kind = props.mode.type === 'new' ? props.kind : null;
     const prefillName = kind ? takeHandoff(contentNameTarget(props.campaignId, kind), CONTENT_NAME_MAX) : null;
-    return prefillName ? { ...props, prefillName } : props;
+    const prefill = kind ? takeContentDetails(props.campaignId, kind) : {};
+    return { ...props, ...(prefillName ? { prefillName } : {}), ...(Object.keys(prefill).length > 0 ? { prefill } : {}) };
   });
   return (
     <IdentityGate userId={props.userId} labels={dictionary.identity}>

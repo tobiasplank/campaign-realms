@@ -5,7 +5,7 @@
  * for, is read once and expires after a few minutes, so a value from an
  * abandoned click never shows up for another target.
  */
-import { isObject } from '../validate';
+import { hasOnly, isObject, isText } from '../validate';
 
 const PREFIX = 'realm-handoff:';
 const MAX_AGE_MS = 10 * 60 * 1000;
@@ -78,3 +78,32 @@ export const CONTENT_NAME_MAX = 200;
 
 /** Target of the suggested name of a new content entry of `kind` */
 export const contentNameTarget = (campaignId: string, kind: string) => `content-name:${campaignId}:${kind}`;
+
+const contentDetailsTarget = (campaignId: string, kind: string) => `content-details:${campaignId}:${kind}`;
+/** Longest suggested description, and room for its envelope with escaped characters */
+export const CONTENT_DESCRIPTION_MAX = 2000;
+const CONTENT_DETAILS_MAX = CONTENT_DESCRIPTION_MAX * 6 + 100;
+
+/** What a new content entry starts with besides its name */
+export interface ContentDetails {
+  description?: string;
+  /** Only DM roles see it at first */
+  secret?: true;
+}
+
+export function storeContentDetails(campaignId: string, kind: string, details: ContentDetails, now = Date.now(), store = sessionStore()): void {
+  storeHandoff(contentDetailsTarget(campaignId, kind), JSON.stringify(details), CONTENT_DETAILS_MAX, now, store);
+}
+
+export function takeContentDetails(campaignId: string, kind: string, now = Date.now(), store = sessionStore()): ContentDetails {
+  const stored = takeHandoff(contentDetailsTarget(campaignId, kind), CONTENT_DETAILS_MAX, now, store);
+  if (!stored) return {};
+  let value: unknown;
+  try {
+    value = JSON.parse(stored);
+  } catch {
+    return {};
+  }
+  if (!isObject(value) || !hasOnly(value, ['description', 'secret'])) return {};
+  return { ...(isText(value.description, CONTENT_DESCRIPTION_MAX) ? { description: value.description } : {}), ...(value.secret === true ? { secret: true } : {}) };
+}

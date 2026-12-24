@@ -37,7 +37,7 @@ import type { Identity } from '../../lib/crypto/identity';
 import { PLAY_STATE_SHARE, type ApprovalRecord, type CharacterRecord } from '../../lib/characters/wire';
 import { shareSection } from '../../lib/characters/sharing';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
-import { campaignPath } from '../../lib/campaign/invites';
+import { campaignPath, textBoardPath } from '../../lib/campaign/invites';
 import { characterConformPath, characterEditPath, characterLevelUpPath, characterPath, characterCheckpointsPath } from '../../lib/characters/paths';
 import { earnedLevel, levelUpAvailable, xpForLevel } from '../../lib/rules/srd521/advancement';
 import XpBar from '../play/XpBar';
@@ -169,7 +169,7 @@ function View({
     [inCampaign, campaign],
   );
   // Gold and items DM roles gave or took in the campaign (inventory ledger)
-  const inventory = useInventoryLedger(inCampaign && !record.rekeyRequired ? record.campaignId : null, record.id, identity, lang, 'owner', campaign?.ownerIsDm === true);
+  const inventory = useInventoryLedger(inCampaign && !record.rekeyRequired ? record.campaignId : null, record.id, identity, lang, 'owner', campaign?.ownerIsDm === true, campaign ? textBoardPath(campaign.publicId) : null);
   const sheet = useCampaignSheet(opened?.sheet?.build ?? null, content, inventory);
   // Gifts of homebrew grants the approved build owes go into the ledger (phase M6)
   const giftTarget = useMemo(

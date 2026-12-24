@@ -42,3 +42,24 @@ describe('suggestItems', () => {
     expect(suggestItems({ name: 'Rusty thing' }, many)).toHaveLength(SUGGESTIONS_MAX);
   });
 });
+
+describe('shared parts of names', () => {
+  const potion = (ref: string, de: string) => ({ ref, names: [de], texts: [], unused: false });
+  const potions = [potion('clairvoyance', 'Trank des Hellsehens'), potion('climbing', 'Trank des Kletterns'), potion('greater', 'Trank der Großen Heilung'), potion('sling', 'Schleuder')];
+
+  it('ranks rare parts before frequent ones and names them as they are spelled', () => {
+    expect(suggestItems({ name: 'Roter Heiltrank' }, potions).map(({ ref, reason }) => [ref, 'word' in reason && reason.word])).toEqual([
+      ['greater', 'Heil'],
+      ['clairvoyance', 'trank'],
+      ['climbing', 'trank'],
+    ]);
+  });
+
+  it('takes no beginning without a vowel', () => {
+    expect(suggestItems({ name: 'Rostiger Schlüssel' }, potions)).toEqual([]);
+  });
+
+  it('leaves words out that any item could have', () => {
+    expect(suggestItems({ name: 'Alter Brief' }, [potion('case', 'Behälter, Karten')])).toEqual([]);
+  });
+});

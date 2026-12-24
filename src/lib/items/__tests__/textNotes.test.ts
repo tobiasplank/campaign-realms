@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { ItemChange } from '../../campaign/inventory';
-import { EMPTY_TEXT_NOTES, isLeft, parseTextItemNotes, preparedFor, textHistory, textLineOf, withLeft, withPrepared } from '../textNotes';
+import { INVENTORY_LIMITS, type ItemChange } from '../../campaign/inventory';
+import { isLeft, preparedFor, textHistory, textLineOf, withLeft, withPrepared } from '../textNoteLines';
+import { EMPTY_TEXT_NOTES, parseTextItemNotes, TEXT_LINE_NAME_MAX } from '../textNotes';
 
 const HERO = '01a24f67-bae7-77a8-bb61-c224b3b185b8';
 const PARTY = 'party:01a24f67-bae7-77a8-bb61-c224b3b185c1';
@@ -11,6 +12,10 @@ const none = textHistory([]);
 const line = (item: ItemChange & { name: string }) => textLineOf(item);
 
 describe('notes about text items', () => {
+  it('takes names as long as the ledger does', () => {
+    expect(TEXT_LINE_NAME_MAX).toBe(INVENTORY_LIMITS.name);
+  });
+
   it('keeps what is behind an item apart from one of the same name', () => {
     const notes = withPrepared(EMPTY_TEXT_NOTES, line(KEY), REF, none);
     expect(preparedFor(notes, line({ ...KEY, name: 'rusty key' }), none)).toBe(REF);

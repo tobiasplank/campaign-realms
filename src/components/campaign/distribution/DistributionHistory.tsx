@@ -5,7 +5,7 @@
  * Transfers the automat could not check wait here for a DM role's word
  * (audit WP-05c, TransferAutomat).
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Icon from '../../base/Icon';
@@ -14,42 +14,23 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/players';
 import type { Locale } from '../../../i18n';
-import type { Identity } from '../../../lib/crypto/identity';
-import { ensureCampaignKeys } from '../../../lib/campaign/keys';
-import { loadCurrencyBook } from '../../../lib/campaign/currencyStore';
-import { checkTransfer, decideConditionRequest, entryValid, fetchAllInventory, openConditionRequests, openInventory, type OpenedEntry } from '../../../lib/campaign/inventoryStore';
+import { checkTransfer, decideConditionRequest, entryHolder, entryValid, openConditionRequests, type OpenedEntry } from '../../../lib/campaign/inventoryStore';
 import { showToast } from '../../../lib/ui/toast';
-import type { CurrencyBook } from '../../../lib/campaign/currency';
-import type { HeldItem, ItemChange } from '../../../lib/campaign/inventory';
-import { openCharacterCards } from '../../../lib/campaign/characterCards';
-import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CampaignPlayer } from '../../../lib/characters/server';
-import type { ContentSource } from '../../../lib/rules/srd521/content';
-import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { formatMessage } from '../../../lib/ui/format';
 import type { PartyData } from '../workspace/CampaignParties';
-import { itemsText, loadItemLabels, signedPurse } from './shared';
+import { itemsText, signedPurse } from './shared';
 import { waitingTransfers } from '../../../lib/campaign/transferChecks';
+import { holderNames, type DistributionLedger } from './useDistributionLedger';
 
 interface DistributionHistoryProps {
   campaignId: string;
-  identity: Identity;
-  records: CampaignCharacterRecord[];
+  ledger: DistributionLedger;
+  reload: () => void;
   members: CampaignPlayer[];
   parties: PartyData;
-  sources: ContentSource[];
   dictionary: TranslationDictionary;
   lang: Locale;
-}
-
-interface Loaded {
-  entries: OpenedEntry[];
-  unreadable: number;
-  /** Ledger keys of the holders with unreadable entries */
-  unreadableHolders: string[];
-  book: CurrencyBook;
-  names: Map<string, string>;
-  labelOf: (item: HeldItem | ItemChange) => string;
 }
 
 interface Group {
@@ -59,55 +40,12 @@ interface Group {
 }
 
 const PAGE = 15;
-const LIVE = ['campaign_inventory_entries'] as const;
 
-export default function DistributionHistory({ campaignId, identity, records, members, parties, sources, dictionary, lang }: DistributionHistoryProps) {
+export default function DistributionHistory({ campaignId, ledger: loaded, reload, members, parties, dictionary, lang }: DistributionHistoryProps) {
   const t = dictionary.distributionHistory;
   const c = dictionary.currencies;
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [failed, setFailed] = useState(false);
   const [shown, setShown] = useState(PAGE);
   const [deciding, setDeciding] = useState<string | null>(null);
-  const [run, setRun] = useState(0);
-  const reload = useCallback(() => setRun((value) => value + 1), []);
-  useRealtime(campaignId, LIVE, reload, { throttleMs: 1500 });
-
-  useEffect(() => {
-    let active = true;
-    (async (): Promise<Loaded> => {
-      const keys = await ensureCampaignKeys(campaignId, identity);
-      const [response, { book }, cards, labelOf] = await Promise.all([
-        fetchAllInventory(campaignId),
-        loadCurrencyBook(campaignId, keys, identity),
-        openCharacterCards(campaignId, records, identity),
-        loadItemLabels(campaignId, keys, identity, sources, dictionary, lang),
-      ]);
-      const { entries, unreadable, unreadableHolders } = await openInventory(campaignId, response, { kind: 'dm', keys });
-      return { entries, unreadable, unreadableHolders, book, names: new Map([...cards].map(([id, card]) => [id, card.name])), labelOf };
-    })()
-      .then((next) => {
-        if (!active) return;
-        setLoaded(next);
-        setFailed(false);
-      })
-      .catch((err) => {
-        console.error('[distribution] Loading the log failed:', err);
-        if (active) setFailed(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [campaignId, identity, records, sources, dictionary, lang, run]);
-
-  if (failed) return <Alert tone="warning">{t.failed}</Alert>;
-  if (!loaded) {
-    return (
-      <p className="flex items-center gap-2 text-xs text-fg-muted">
-        <Icon name="loader" className="animate-spin text-accent" />
-        {t.loading}
-      </p>
-    );
-  }
 
   const groups = new Map<string, Group>();
   for (const opened of loaded.entries) {
@@ -118,17 +56,9 @@ export default function DistributionHistory({ campaignId, identity, records, mem
   }
   const list = [...groups.values()].sort((a, b) => b.at.localeCompare(a.at));
   const memberName = (id: string) => members.find((member) => member.id === id)?.name ?? dictionary.roster.unknownCharacter;
-  const nameOfHolder = (holder: { characterId: string | null; partyId: string | null }) => {
-    if (holder.partyId) {
-      const party = parties.parties.find((entry) => entry.id === holder.partyId);
-      return formatMessage(dictionary.distribution.storageOf, { party: party ? parties.nameOf(party.name) : '' });
-    }
-    return loaded.names.get(holder.characterId ?? '') ?? dictionary.roster.unknownCharacter;
-  };
-  const holderName = (opened: OpenedEntry) => nameOfHolder(opened.entry);
-  const unreadableNames = loaded.unreadableHolders.map((key) =>
-    nameOfHolder(key.startsWith('party:') ? { characterId: null, partyId: key.slice('party:'.length) } : { characterId: key, partyId: null }),
-  );
+  const nameOf = holderNames(loaded, parties, dictionary);
+  const holderName = (opened: OpenedEntry) => nameOf(entryHolder(opened.entry));
+  const unreadableNames = loaded.unreadableHolders.map(nameOf);
   const date = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' });
   const ic = dictionary.itemConditions;
   const requests = openConditionRequests(loaded.entries, loaded.book);

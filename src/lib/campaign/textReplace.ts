@@ -8,9 +8,7 @@
  * counts once as well.
  */
 import { itemKey, textDetails, textMark, type HeldItem, type InventoryChange, type ItemChange } from './inventory';
-import { countingChanges, type ChangeDraft, type OpenedEntry } from './inventoryStore';
-import type { CurrencyBook } from './currency';
-import type { ConditionSettings } from '../items/conditions';
+import type { ChangeDraft } from './inventoryStore';
 
 export type TextItem = Extract<HeldItem, { name: string }>;
 export type Holder = { characterId: string } | { partyId: string };
@@ -63,6 +61,21 @@ export interface HeldText {
 export const alsoHeld = (all: readonly HeldText[], one: HeldText): HeldText[] =>
   all.filter((other) => nameKey(other.item.name) === nameKey(one.item.name) && !(other.holder === one.holder && itemKey(other.item) === itemKey(one.item)));
 
-/** The stored change with this id, if it counts for the holder */
-export const countsFor = (entries: readonly OpenedEntry[], holder: string, id: string, book: CurrencyBook, conditions: ConditionSettings | null): boolean =>
-  countingChanges(entries, holder, book, conditions).some((change) => change.id === id);
+/** How long the holder's sheet mentions an exchange that was not dismissed */
+export const REPLACED_NOTICE_MS = 14 * 24 * 60 * 60 * 1000;
+
+export interface ReplacedNotice {
+  id: string;
+  name: string;
+  ref: string;
+}
+
+/** Recent exchanges in force, for the notice on the holder's sheet; `skipped`: changes that did not count */
+export function replacedNotices(changes: readonly InventoryChange[], skipped: ReadonlySet<string>, at: ReadonlyMap<string, string>, now: number): ReplacedNotice[] {
+  const inForce = new Set(changes.map((change) => change.id).filter((id) => !skipped.has(id)));
+  return changes.flatMap((change) => {
+    const exchange = inForce.has(change.id) && !inForce.has(undoIdOf(change.id)) ? exchangeOf(change) : null;
+    if (!exchange || !('name' in exchange.from) || !('ref' in exchange.to) || now - Date.parse(at.get(change.id) ?? '') > REPLACED_NOTICE_MS) return [];
+    return [{ id: change.id, name: exchange.from.name, ref: exchange.to.ref }];
+  });
+}

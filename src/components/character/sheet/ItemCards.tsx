@@ -125,7 +125,7 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
         />
       </div>
       {(heldKinds.length > 1 || hasMagic) && (
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label={t.filterKind}>
+        <div className="realm-filter-row" role="group" aria-label={t.filterKind}>
           {chip(query.kind === 'all' && !magic, t.all, () => {
             set('kind', 'all');
             setMagic(false);
