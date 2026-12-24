@@ -1,0 +1,80 @@
+/**
+ * Who can take part in an encounter (phase P5c; split from EncountersApp.tsx,
+ * fix plan documentation/20261223_audit_2a_fixplan.md, S9): the choices of the
+ * wizard and the picker with their names and details, and which characters and
+ * levels participants stand for.
+ */
+import { useCallback, useMemo } from 'react';
+import '../../i18n/parts/encounters';
+import { campOf, type ParticipantSource, type PreparedParticipant } from '../../lib/encounters/prepared';
+import type { DerivedSheet } from '../../lib/encounters/initiative';
+import { sourceKey, type EncounterSources, type SourceOption } from '../../lib/encounters/sources';
+import { later } from '../base/Later';
+import type { usePartyData } from '../campaign/workspace/CampaignParties';
+import type { OpenEncountersProps } from './encounterPages';
+
+const ParticipantDetails = later(() => import('./ParticipantDetails'), { spinner: true });
+
+export function useParticipants({ campaignBase, dictionary, lang }: OpenEncountersProps, sources: EncounterSources | null, parties: ReturnType<typeof usePartyData>, sheets: ReadonlyMap<string, DerivedSheet>) {
+  const t = dictionary.encounters;
+  const options = useMemo<Record<ParticipantSource, SourceOption[]>>(
+    () => ({
+      srd: sources?.srd ?? [],
+      creature: sources?.creatures ?? [],
+      npc: sources?.npcs ?? [],
+      pc: sources?.characters ?? [],
+      party: parties.parties.map((party) => ({ source: 'party' as const, ref: party.id, name: parties.nameOf(party.name) })),
+    }),
+    [sources, parties],
+  );
+  const names = useMemo(() => new Map(Object.values(options).flat().map((option) => [sourceKey(option.source, option.ref), option.name])), [options]);
+  const nameOf = useCallback(
+    (participant: Pick<PreparedParticipant, 'source' | 'ref' | 'label'>) => participant.label ?? names.get(sourceKey(participant.source, participant.ref)) ?? t.unknownParticipant,
+    [names, t.unknownParticipant],
+  );
+  const characterNames = useMemo(() => new Map((sources?.characters ?? []).map((option) => [option.ref, option.name])), [sources]);
+  const partyMembers = useCallback(
+    (partyId: string) =>
+      parties.memberships.filter((member) => member.partyId === partyId && member.status === 'active').flatMap((member) => {
+        const name = characterNames.get(member.characterId);
+        return name ? [name] : [];
+      }),
+    [parties.memberships, characterNames],
+  );
+  const details = useCallback(
+    (option: Pick<SourceOption, 'source' | 'ref' | 'name'>) => (
+      <ParticipantDetails
+        option={option}
+        full={options[option.source].find((candidate) => candidate.ref === option.ref)}
+        partyMembers={option.source === 'party' ? partyMembers(option.ref) : []}
+        campaignBase={campaignBase}
+        dictionary={dictionary}
+        locale={lang}
+      />
+    ),
+    [options, partyMembers, campaignBase, dictionary, lang],
+  );
+  /** The characters on our side, parties as their members */
+  const characterIdsOf = useCallback(
+    (participants: readonly PreparedParticipant[]) => {
+      const ids = new Set<string>();
+      for (const item of participants) {
+        if (campOf(item.side) !== 'friend') continue;
+        if (item.source === 'pc') ids.add(item.ref);
+        if (item.source === 'party') for (const member of parties.memberships) if (member.partyId === item.ref && member.status === 'active') ids.add(member.characterId);
+      }
+      return [...ids];
+    },
+    [parties.memberships],
+  );
+  const levelsOf = useCallback(
+    (participants: readonly PreparedParticipant[]) =>
+      characterIdsOf(participants).flatMap((id) => {
+        const level = sheets.get(id)?.sheet.level;
+        return level ? [level] : [];
+      }),
+    [characterIdsOf, sheets],
+  );
+
+  return { options, names, nameOf, characterNames, partyMembers, details, characterIdsOf, levelsOf };
+}

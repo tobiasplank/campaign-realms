@@ -16,7 +16,7 @@ import type { RollMode } from './dice';
 import type { RollKind } from './rollLog';
 
 /** Conditions the player sets on or off; Exhaustion has levels instead */
-export const TOGGLE_CONDITIONS = CONDITIONS.filter((condition): condition is Exclude<Condition, 'exhaustion'> => condition !== 'exhaustion');
+export const TOGGLE_CONDITIONS = /* @__PURE__ */ CONDITIONS.filter((condition): condition is Exclude<Condition, 'exhaustion'> => condition !== 'exhaustion');
 export type ToggleCondition = (typeof TOGGLE_CONDITIONS)[number];
 
 /** The character dies at this Exhaustion level */

@@ -1,0 +1,72 @@
+/**
+ * The reader's own characters on the encounters pages (phase P6b; split from
+ * EncountersApp.tsx, fix plan documentation/20261223_audit_2a_fixplan.md, S9):
+ * links their play states to running, paused and not yet booked fights and
+ * keeps what the links report.
+ */
+import { useCallback, useMemo, useRef, useState } from 'react';
+import type { LoadedEncounter } from '../../lib/encounters/client';
+import type { DerivedSheet } from '../../lib/encounters/initiative';
+import { stateOf } from '../../lib/encounters/openedFights';
+import CharacterLink, { type OwnPlay, type PlayBlock } from './CharacterLink';
+import type { OpenEncountersProps } from './encounterPages';
+import type { OpenPausedFight } from './usePausedFights';
+
+/** Play states of the reader's own characters in the encounter, reported by their links */
+export function useOwnPlay() {
+  const [plays, setPlays] = useState<ReadonlyMap<string, OwnPlay>>(new Map());
+  // Own characters whose play state can't be written here, with the reason (S0, B4)
+  const [blocked, setBlocked] = useState<ReadonlyMap<string, PlayBlock>>(new Map());
+  const report = useCallback((characterId: string, play: OwnPlay | null, reason?: PlayBlock) => {
+    setPlays((previous) => {
+      if (!play && !previous.has(characterId)) return previous;
+      const next = new Map(previous);
+      if (play) next.set(characterId, play);
+      else next.delete(characterId);
+      return next;
+    });
+    setBlocked((previous) => {
+      if (previous.get(characterId) === reason) return previous;
+      const next = new Map(previous);
+      if (reason) next.set(characterId, reason);
+      else next.delete(characterId);
+      return next;
+    });
+  }, []);
+  return [plays, report, blocked] as const;
+}
+
+/** Characters in ended fights they haven't taken over (plan 20261221_plan_next_stage/02, phase 3) */
+const unbookedCharacters = (loaded: LoadedEncounter | null): string[] => (loaded?.unbooked ?? []).map((item) => item.characterId);
+
+interface OwnCharacterLinksProps {
+  props: OpenEncountersProps;
+  sheets: ReadonlyMap<string, DerivedSheet>;
+  loaded: LoadedEncounter | null;
+  paused: readonly OpenPausedFight[] | null;
+  onPlay: (characterId: string, play: OwnPlay | null, blocked?: PlayBlock) => void;
+}
+
+/** Links the reader's own characters in running, paused and not yet booked encounters to their play state */
+export default function OwnCharacterLinks({ props, sheets, loaded, paused, onPlay }: OwnCharacterLinksProps) {
+  const present = useMemo(
+    () =>
+      new Set(
+        [...(loaded?.encounter ? [loaded] : []), ...(paused ?? []).flatMap((fight) => (fight.loaded ? [fight.loaded] : []))].flatMap((fight) =>
+          stateOf(fight).combatants.flatMap((item) => (item.characterId ? [item.characterId] : [])),
+        ).concat(unbookedCharacters(loaded)),
+      ),
+    [loaded, paused],
+  );
+  // A link stays for the page's life: opened again, it would start from the play state the page was loaded with
+  const linked = useRef(new Set<string>());
+  for (const id of present) linked.current.add(id);
+  return (
+    <>
+      {props.ownRecords.map((record) => {
+        const derived = sheets.get(record.id);
+        return derived && linked.current.has(record.id) ? <CharacterLink key={record.id} campaignId={props.campaignId} record={record} derived={derived} identity={props.identity} dictionary={props.dictionary} onPlay={onPlay} /> : null;
+      })}
+    </>
+  );
+}

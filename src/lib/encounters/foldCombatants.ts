@@ -1,0 +1,160 @@
+/**
+ * Combatants, turns and the course of the fight in the state of an encounter
+ * (split from state.ts, fix plan documentation/20261223_audit_2a_fixplan.md,
+ * S9): lobby, joining and leaving, initiative and order, what players see of
+ * opponents, the end. Changes the fold it is given.
+ */
+import type { PublicEvent } from './events';
+import { find, reorder, startTurn, type Fold } from './fold';
+import { applyPursuit } from './foldPursuit';
+import { nextTurn } from './turns';
+
+type CourseEvent = Exclude<PublicEvent, { t: 'attack' | 'act' | 'roll' | 'dmg' | 'reroll' | 'saveact' | 'save' | 'effect' | 'resolve' | 'withdraw' }>;
+
+/** Changes the course of the fight; hands on the events of pursuits and hit points */
+export function applyCourse(fold: Fold, event: CourseEvent, seq: number): void {
+  const { state } = fold;
+  switch (event.t) {
+    case 'start':
+      state.title = event.title;
+      break;
+    case 'brief': {
+      const { t: _t, ...brief } = event;
+      state.brief = brief;
+      break;
+    }
+    case 'story':
+      state.slides = event.slides;
+      break;
+    case 'join':
+      for (const item of event.combatants) {
+        if (find(fold, item.pid)) continue;
+        state.combatants.push({
+          pid: item.pid,
+          name: item.name,
+          side: item.side,
+          kind: item.kind,
+          ...(item.characterId ? { characterId: item.characterId } : {}),
+          surprised: item.surprised === true,
+          initiative: null,
+          initMod: 0,
+          dice: [],
+          health: 'unhurt',
+          revealed: null,
+          stats: null,
+          hp: null,
+          pc: null,
+          pendingHp: 0,
+          reported: 0,
+          awaiting: false,
+          setPending: null,
+          attacks: [],
+          conSave: null,
+          saves: {},
+          multi: [],
+          npcId: null,
+          source: null,
+          resources: [],
+          conditions: [],
+          concentrating: false,
+          concBack: null,
+          gaveUp: false,
+          flees: false,
+          concChecks: [],
+          joined: fold.joined++,
+          chase: null,
+          image: item.image ?? null,
+          spent: [],
+          hidden: item.hidden === true,
+          creatureType: item.creatureType ?? null,
+          dodging: false,
+        });
+      }
+      reorder(fold);
+      break;
+    case 'unveil': {
+      const item = find(fold, event.pid);
+      if (item?.hidden) {
+        item.hidden = false;
+        item.creatureType = null;
+        item.name = event.name;
+        item.image = event.image ?? null;
+      }
+      break;
+    }
+    case 'look': {
+      const item = find(fold, event.pid);
+      if (item && !item.characterId) item.image = event.image;
+      break;
+    }
+    case 'leave':
+      if (state.turn === event.pid) {
+        // The turn passes on before the combatant leaves
+        const next = nextTurn(state);
+        state.turn = next && next.pid !== event.pid ? next.pid : null;
+        if (next && next.pid !== event.pid) {
+          state.round = next.round;
+          startTurn(fold, next.pid, seq);
+        }
+      }
+      state.combatants = state.combatants.filter((item) => item.pid !== event.pid);
+      fold.fixed = fold.fixed.filter((pid) => pid !== event.pid);
+      break;
+    case 'init':
+    case 'inits':
+      for (const roll of event.t === 'init' ? [event] : event.rolls) {
+        const item = find(fold, roll.pid);
+        if (!item) continue;
+        item.initiative = roll.value;
+        item.initMod = roll.mod;
+        item.dice = roll.dice;
+      }
+      reorder(fold);
+      break;
+    case 'order':
+      fold.fixed = event.pids.filter((pid) => find(fold, pid));
+      reorder(fold);
+      break;
+    case 'turn':
+      if (find(fold, event.pid)) {
+        state.turn = event.pid;
+        state.turnSeq = seq;
+        state.round = event.round;
+        startTurn(fold, event.pid, seq);
+      }
+      break;
+    case 'health': {
+      const item = find(fold, event.pid);
+      if (item) item.health = event.state;
+      break;
+    }
+    case 'reveal': {
+      const item = find(fold, event.pid);
+      if (item) item.revealed = { ac: event.ac, hp: event.hp, hpMax: event.hpMax };
+      break;
+    }
+    case 'hide': {
+      const item = find(fold, event.pid);
+      if (item) item.revealed = null;
+      break;
+    }
+    case 'giveup': {
+      const item = find(fold, event.pid);
+      if (item?.kind === 'pc') item.gaveUp = event.on;
+      break;
+    }
+    case 'flee': {
+      // Only a wish in the lobby: once the fight or a pursuit runs it no longer counts
+      const item = find(fold, event.pid);
+      if (item?.kind === 'pc' && state.turn === null && !state.pursuit) item.flees = event.on;
+      break;
+    }
+    case 'end':
+      state.ended = true;
+      state.result = event.result ?? null;
+      state.xp = event.xp ?? null;
+      break;
+    default:
+      applyPursuit(fold, event, seq);
+  }
+}

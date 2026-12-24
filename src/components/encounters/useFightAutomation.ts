@@ -1,0 +1,100 @@
+/**
+ * What a DM role's browser does by itself in a running fight (split from
+ * EncounterRun.tsx, fix plan documentation/20261223_audit_2a_fixplan.md, S9):
+ * settles attacks against a known Armor Class and rolled saves, keeps the
+ * health description in line, rolls Recharge abilities and the concentration
+ * saves of creatures. Several DM browsers may do it at once; an outcome counts
+ * only once.
+ */
+import { useEffect, useRef } from 'react';
+import '../../i18n/parts/encounters';
+import { attackOutcome, rollD6, saveOutcome } from '../../lib/encounters/events';
+import type { AttackRecord } from '../../lib/encounters/state';
+import { formatMessage } from '../../lib/ui/format';
+import { showToast } from '../../lib/ui/toast';
+import { resourceName } from './CombatantResources';
+import type { Fight } from './fightActions';
+import { combatantOf } from './useFight';
+
+export function useFightAutomation({ dictionary, isDm, busy, state, loaded, pcArmor, send, resolve, followHp, concentrationSave }: Fight): void {
+  // DM roles resolve attacks against a known armor class right away
+  const resolving = useRef(new Set<string>());
+  useEffect(() => {
+    if (!isDm || busy !== null) return;
+    const key = (record: AttackRecord) => `${record.seq}:${record.target}`;
+    // Rolled saves settle right away: a failure takes it all and gives the condition
+    const saved = state.attacks.find((item) => item.kind === 'save' && item.outcome === 'pending' && item.save?.total !== null && !resolving.current.has(key(item)));
+    if (saved?.save && saved.save.total !== null) {
+      resolving.current.add(key(saved));
+      const outcome = saveOutcome(saved.save.total, saved.save.dc, saved.save.half, saved.damage);
+      const target = combatantOf(state, saved.target);
+      const condition = outcome === 'hit' && saved.condition && target && !target.conditions.includes(saved.condition) ? saved.condition : null;
+      void resolve(saved, outcome, condition ? [{ scope: 'all', event: { t: 'cond', pid: saved.target, condition, on: true } }] : []);
+      return;
+    }
+    const record = state.attacks.find((item) => item.kind === 'attack' && item.outcome === 'pending' && !resolving.current.has(key(item)));
+    if (!record) return;
+    const target = combatantOf(state, record.target);
+    const ac = target ? (target.characterId ? pcArmor.get(target.characterId) : target.stats?.ac) : undefined;
+    if (ac === undefined || ac === null) return;
+    resolving.current.add(key(record));
+    const roll = { mode: 'normal' as const, dice: [record.natural], mod: record.total - record.natural };
+    void resolve(record, attackOutcome(roll, ac));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when attacks change; the resolving set stops repeats
+  }, [isDm, busy, state.attacks, pcArmor]);
+
+  // DM roles bring the players' health description in line after damage or
+  // healing that took effect at once (effects of DM roles and players, G3;
+  // damage a player rolled after the hit, G4; an action its player took back, S1)
+  const synced = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!isDm || busy !== null) return;
+    const key = (record: AttackRecord) => `${record.seq}:${record.target}${record.withdrawn ? ':back' : ''}`;
+    const effects = state.attacks.filter((record) => record.withdrawn || ((record.kind === 'effect' || record.rolledLater) && (record.outcome === 'hit' || record.outcome === 'half') && record.applied > 0));
+    if (synced.current === null) {
+      synced.current = new Set(effects.map(key));
+      return;
+    }
+    const record = effects.find((item) => !synced.current!.has(key(item)));
+    if (!record) return;
+    synced.current.add(key(record));
+    const target = combatantOf(state, record.target);
+    const events = target?.hp ? followHp(target, target.hp) : [];
+    if (events.length > 0) void send(`health:${record.target}`, events);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when attacks change; the synced set stops repeats
+  }, [isDm, busy, state.attacks]);
+
+  // DM roles roll Recharge abilities due at the start of a creature's turn right away
+  const recharging = useRef(new Set<string>());
+  useEffect(() => {
+    if (!isDm || busy !== null) return;
+    const item = state.combatants.find((other) => other.resources.some((resource) => resource.due));
+    if (!item) return;
+    const key = `${item.pid}:${loaded.events.length}`;
+    if (recharging.current.has(key)) return;
+    recharging.current.add(key);
+    const due = item.resources.filter((resource) => resource.due);
+    const rolls = due.map((resource) => ({ resource, die: rollD6() }));
+    void send(`recharge:${item.pid}`, rolls.map(({ resource, die }) => ({ scope: 'gm' as const, event: { t: 'recharge' as const, pid: item.pid, key: resource.key, die } }))).then((stored) => {
+      if (!stored) return;
+      for (const { resource, die } of rolls) {
+        const success = die >= (resource.min ?? 6);
+        showToast(formatMessage(success ? dictionary.encounters.resources.recharged : dictionary.encounters.resources.notRecharged, { name: resourceName(resource, dictionary), roll: die }), success ? 'success' : 'info');
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when combatants change; the guard set stops repeats
+  }, [isDm, busy, state.combatants]);
+
+  // DM roles roll owed saves of monsters with known values right away
+  const saving = useRef(new Set<string>());
+  useEffect(() => {
+    if (!isDm || busy !== null) return;
+    const item = state.combatants.find((other) => other.kind !== 'pc' && other.conSave !== null && other.concChecks.length > 0);
+    if (!item) return;
+    const key = `${item.pid}:${loaded.events.length}`;
+    if (saving.current.has(key)) return;
+    saving.current.add(key);
+    void concentrationSave(item, item.concChecks[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when combatants change; the saving set stops repeats
+  }, [isDm, busy, state.combatants]);
+}

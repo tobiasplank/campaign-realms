@@ -1,0 +1,420 @@
+/**
+ * Encounters pages of DM roles (phase P5; split from EncountersApp.tsx, fix
+ * plan documentation/20261223_audit_2a_fixplan.md, S9): the list of prepared
+ * encounters with the wizard, and the running fight. Starting stands in
+ * useEncounterStart.ts, loot in useFightLoot.ts, the choices of participants
+ * in useParticipants.tsx.
+ */
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { later } from '../base/Later';
+import Alert from '../base/Alert';
+import Icon from '../base/Icon';
+import '../../i18n/parts/base';
+import '../../i18n/parts/characters';
+import '../../i18n/parts/encounters';
+import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
+import { loadStatBlock } from '../../lib/companions/creatures';
+import type { CombatantImage } from '../../lib/encounters/events';
+import { loadNpcPortraits, srdCombatantImage } from '../../lib/encounters/images';
+import { withTitle } from '../../lib/encounters/note';
+import { stateOf } from '../../lib/encounters/openedFights';
+import { PARTICIPANT_LABEL_MAX, participantKey, type EncounterPayload, type PreparedParticipant } from '../../lib/encounters/prepared';
+import { DEFAULT_PURSUIT } from '../../lib/encounters/pursuit';
+import { deletePreparedEncounter, loadEncounterSources, loadPreparedEncounters, savePreparedEncounter, sourceKey, type EncounterSources, type OpenEncounter } from '../../lib/encounters/sources';
+import type { Combatant, EncounterState } from '../../lib/encounters/state';
+import { useRunningFight } from '../../lib/encounters/useRunningFight';
+import { useRealtime } from '../../lib/realtime/useRealtime';
+import { fightLabelTarget, takeHandoff } from '../../lib/ui/handoff';
+import { showToast } from '../../lib/ui/toast';
+import { deleteWikiImage } from '../../lib/wiki/images';
+import { fightParam, parseFightParam } from '../../lib/world/secret';
+import { usePartyData } from '../campaign/workspace/CampaignParties';
+import { useWorldGraph } from '../world/useWorldGraph';
+import EncounterList from './EncounterList';
+import { fightHref, historyHref, listHref, type OpenEncountersProps } from './encounterPages';
+import EncounterRun from './EncounterRunLater';
+import EncounterSummary, { addEndMark } from './EncounterSummary';
+import NoFight from './NoFight';
+import OwnCharacterLinks, { useOwnPlay } from './OwnCharacterLinks';
+import PausedFights from './PausedFights';
+import RecentFights from './RecentFights';
+import RunningFight from './RunningFight';
+import { useCharacterPortraits } from './useCharacterPortraits';
+import { useCharacterSheets } from './useCharacterSheets';
+import { useEncounterNotes, useSpentNotes } from './useEncounterNotes';
+import { useEncounterStart } from './useEncounterStart';
+import { useEndedFight } from './useEndedFight';
+import { useFightLoot } from './useFightLoot';
+import { useReportWriter } from './useFightReports';
+import { useHiddenRolls } from './useHiddenRolls';
+import { useLootContext } from './useLootContext';
+import { useNpcBooking } from './useNpcBooking';
+import { useParticipants } from './useParticipants';
+import { usePausedFights } from './usePausedFights';
+import { usePreparedFacts } from './usePreparedFacts';
+import { useSheetCombat } from './useSheetCombat';
+
+// Loaded when they are shown (fix plan S8)
+const EncounterWizard = later(() => import('./EncounterWizard'), { spinner: true });
+const ParticipantPicker = later(() => import('./ParticipantPicker'), { spinner: true });
+
+const PREPARED_TABLES = ['campaign_content'] as const;
+
+/** What the DM page shows besides the list: the wizard for a new, an existing or a quick encounter (`?encounter=`) */
+type Editing = { id: string | null } | { quick: true; extra?: PreparedParticipant; pursuit?: true } | null;
+
+const ENCOUNTER_PARAM = 'encounter';
+
+function editingFromUrl(): Editing {
+  if (typeof window === 'undefined') return null;
+  const value = new URLSearchParams(window.location.search).get(ENCOUNTER_PARAM);
+  if (value === 'new') return { id: null };
+  if (value === 'quick') return { quick: true };
+  if (value === 'quick-pursuit') return { quick: true, pursuit: true };
+  return value && /^[0-9a-f-]{36}$/.test(value) ? { id: value } : null;
+}
+
+/** Puts the wizard into the URL, so a reload keeps it open and Cancel leads back to the list */
+function urlFor(editing: Editing): string {
+  const base = window.location.pathname;
+  if (!editing) return base;
+  const value = 'quick' in editing ? (editing.pursuit ? 'quick-pursuit' : 'quick') : (editing.id ?? 'new');
+  return `${base}?${ENCOUNTER_PARAM}=${value}`;
+}
+
+export default function DmEncounters(allProps: OpenEncountersProps) {
+  const { identity, dictionary, ...props } = allProps;
+  const t = dictionary.encounters;
+  const [keys, setKeys] = useState<CampaignKeys | null>(null);
+  const [prepared, setPrepared] = useState<OpenEncounter[] | null>(null);
+  const [sources, setSources] = useState<EncounterSources | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [editing, setEditingState] = useState<Editing>(editingFromUrl);
+  const setEditing = useCallback((next: Editing) => {
+    setEditingState(next);
+    window.history.replaceState(null, '', urlFor(next));
+  }, []);
+  const [starting, setStarting] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [run, setRun] = useState(0);
+  const parties = usePartyData(props.campaignId, identity, props.lang);
+  const portraits = useCharacterPortraits(props.records, keys);
+  /** The picture of a monster or NPC again, after a DM role hid it (G1) */
+  const pictureFor = useCallback(
+    async (item: Combatant): Promise<CombatantImage | null> => {
+      if (item.npcId && keys) {
+        const portrait = (await loadNpcPortraits(props.campaignId, keys, identity)).get(item.npcId);
+        return portrait ? { portrait } : null;
+      }
+      if (item.source?.startsWith('srd:')) return srdCombatantImage((await loadStatBlock(item.source.slice(4)))?.image);
+      return null;
+    },
+    [keys, props.campaignId, identity],
+  );
+  const { graph, reload: reloadGraph } = useWorldGraph(props.campaignId, keys, identity, props.lang);
+  const running = useRunningFight(props.campaignId, identity);
+  const paused = usePausedFights(props.campaignId, identity, running.loaded);
+  const { notes, reload: reloadNotes } = useEncounterNotes(props.campaignId, keys, identity);
+  // Items and stages for the loot step and for the loot of a won fight
+  const lootContext = useLootContext(props.campaignId, editing || running.loaded?.encounter ? keys : null, identity, props.sources, dictionary, props.lang);
+  useNpcBooking({ campaignId: props.campaignId, identity, keys, loaded: running.loaded, sources: props.sources, enabled: true });
+  // The list needs only levels; the start form and the wizard come before a start
+  const { sheets, load: loadSheets } = useCharacterSheets(props, identity, keys, props.view === 'fight' || editing !== null || starting !== null);
+  const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
+  const [ownPlay, reportPlay, blockedPlay] = useOwnPlay();
+  const combat = useSheetCombat(sheets, dictionary, props.lang, ownPlay);
+  const [hiddenRolls, changeHiddenRolls] = useHiddenRolls(props.campaignId, props.hiddenRolls, t.settings.failed);
+  const { countXp, prepareLoot } = useFightLoot(allProps, keys, lootContext);
+  const participants = useParticipants(allProps, sources, parties, sheets);
+  const { options, nameOf, characterNames, partyMembers, details, characterIdsOf, levelsOf } = participants;
+  const { start, addToRunning, imagesFor, creatures } = useEncounterStart(allProps, { keys, prepared, sources, parties, running, graph, lootContext, sheets, loadSheets, participants, setBusy, onStarted: () => setStarting(null) });
+
+  // `?start=<id>` (from the planning module) opens the start form of a prepared encounter once
+  const [linked, setLinked] = useState(() => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('start')));
+  useEffect(() => {
+    if (!linked || !prepared) return;
+    if (prepared.some((item) => item.id === linked)) {
+      setStarting(linked);
+      requestAnimationFrame(() => document.getElementById(`prepared-${linked}`)?.scrollIntoView({ block: 'center' }));
+    }
+    setLinked(null);
+  }, [linked, prepared]);
+
+  // `?fight=<source>:<ref>` (world persons, merchants): joins the running encounter or opens a quick one.
+  // The person's name comes through the tab's handoff, never the URL (WP-03).
+  const [fight, setFight] = useState(() => {
+    if (typeof window === 'undefined') return null;
+    const fighter = parseFightParam(new URLSearchParams(window.location.search).get('fight'));
+    return fighter ? { ...fighter, label: takeHandoff(fightLabelTarget(fightParam(fighter)), PARTICIPANT_LABEL_MAX) ?? '' } : null;
+  });
+  useEffect(() => {
+    if (!fight || !sources || !keys || !running.loaded) return;
+    setFight(null);
+    window.history.replaceState(null, '', window.location.pathname);
+    const option = [...sources.srd, ...sources.creatures, ...sources.npcs].find((item) => item.source === fight.source && item.ref === fight.ref);
+    if (!option) {
+      showToast(t.fightMissing, 'warning');
+      return;
+    }
+    if (running.loaded.encounter) void addToRunning(option, fight.label || undefined, true);
+    else {
+      setEditing({ quick: true, extra: { key: participantKey(), source: fight.source, ref: fight.ref, count: 1, side: 'enemies', ...(fight.label ? { label: fight.label } : {}) } });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a fight link opens once, when its sources are ready
+  }, [fight, sources, keys, running.loaded]);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const loadedKeys = await ensureCampaignKeys(props.campaignId, identity);
+      const [list, loadedSources] = await Promise.all([
+        loadPreparedEncounters(props.campaignId, loadedKeys, identity),
+        loadEncounterSources(props.campaignId, loadedKeys, identity, props.records, props.lang),
+      ]);
+      if (!active) return;
+      setKeys(loadedKeys);
+      setPrepared(list);
+      setSources(loadedSources);
+      setFailed(false);
+    })().catch((err) => {
+      console.error('[encounters] Loading failed:', err);
+      if (active) setFailed(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [props.campaignId, props.records, props.lang, identity, run]);
+
+  const reload = useCallback(() => setRun((count) => count + 1), []);
+  useRealtime(props.campaignId, PREPARED_TABLES, reload, { throttleMs: 1000, enabled: editing === null });
+
+  const worldCreate = useMemo(() => (keys ? { campaignId: props.campaignId, keys, identity, onCreated: reloadGraph } : undefined), [keys, props.campaignId, identity, reloadGraph]);
+  const preparedFacts = usePreparedFacts({ prepared: props.view === 'list' && sources && keys ? prepared : null, creatures, levelsOf, imagesFor });
+
+  const save = async (payload: EncounterPayload) => {
+    if (!keys || !editing || 'quick' in editing) return;
+    setBusy(true);
+    try {
+      const stored = editing.id ? prepared?.find((item) => item.id === editing.id) : undefined;
+      await savePreparedEncounter(props.campaignId, payload, stored ?? null, keys, identity);
+      // Images of removed slides leave the storage once the encounter no longer needs them
+      const kept = new Set((payload.slides ?? []).map((slide) => slide.image.path));
+      for (const slide of stored?.payload.slides ?? []) if (!kept.has(slide.image.path)) void deleteWikiImage(slide.image.path);
+      showToast(t.saved);
+      setEditing(null);
+      reload();
+    } catch (err) {
+      console.error('[encounters] Saving failed:', err);
+      showToast(t.saveFailed, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (id: string) => {
+    try {
+      const slides = prepared?.find((item) => item.id === id)?.payload.slides ?? [];
+      await deletePreparedEncounter(props.campaignId, id);
+      for (const slide of slides) void deleteWikiImage(slide.image.path);
+      showToast(t.deleted);
+      reload();
+    } catch (err) {
+      console.error('[encounters] Deleting failed:', err);
+      showToast(t.deleteFailed, 'danger');
+    }
+  };
+
+  // The end screen of the encounter that ended last (G7)
+  const { finished, endMarks, past, shown } = useEndedFight(allProps, true, keys, running.loaded, notes);
+  useSpentNotes(props.campaignId, notes, running.loaded, past.history, props.history !== 0);
+  useReportWriter(props.campaignId, keys, identity, finished?.id ?? null, props.history !== 0);
+  const [distributing, setDistributing] = useState(false);
+  const distribute = (state: EncounterState) => {
+    if (finished) endMarks.add('distributed');
+    setDistributing(true);
+    prepareLoot(state, state.result ?? undefined)
+      .catch((err: unknown) => {
+        console.error('[encounters] Opening the distribution failed:', err);
+        showToast(t.run.sendFailed, 'danger');
+      })
+      .finally(() => setDistributing(false));
+  };
+
+  // The links stay mounted while a fight is paused, resumed or ends
+  const renderView = () => {
+    if (failed || running.failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
+    if (!prepared || !sources || !keys || !running.loaded) return <Icon name="loader" className="animate-spin text-accent" />;
+
+    const live = running.loaded.encounter ? { ...running.loaded, encounter: running.loaded.encounter } : null;
+    const summary = shown && (
+      <EncounterSummary
+        dictionary={dictionary}
+        lang={props.lang}
+        state={shown.state}
+        endedAt={shown.endedAt}
+        portraits={portraits}
+        onClose={() => endMarks.add('closed')}
+        onDistribute={() => distribute(shown.state)}
+        distributed={endMarks.distributed}
+        busy={distributing}
+        note={shown.note}
+        changed={shown.changed}
+      />
+    );
+    const pausedFights = (
+      <PausedFights
+        dictionary={dictionary}
+        lang={props.lang}
+        campaignId={props.campaignId}
+        keys={keys}
+        identity={identity}
+        notes={notes}
+        onNoted={reloadNotes}
+        isDm
+        fights={paused}
+        running={live !== null}
+        portraits={portraits}
+        onResumed={() => (props.view === 'fight' ? running.reload() : window.location.assign(fightHref(props.campaignBase)))}
+        onChanged={running.reload}
+      />
+    );
+    if (props.view === 'fight' && !live)
+      return (
+        <div className="space-y-6">
+          {pausedFights}
+          {summary}
+          {running.loaded.paused.length === 0 && <NoFight t={t} href={listHref(props.campaignBase)} />}
+        </div>
+      );
+    const banner = live && props.view === 'list' ? <RunningFight dictionary={dictionary} campaignId={props.campaignId} userId={props.userId} encounterId={live.encounter.id} state={withTitle(stateOf(live), notes?.get(live.encounter.id)?.note)} authority={live.authority} portraits={portraits} href={fightHref(props.campaignBase)} onChanged={running.reload} /> : null;
+    if (live && props.view === 'fight') {
+      const state = stateOf(live);
+      // Characters and NPCs are single persons: once in the encounter, they can't be added again
+      const taken = new Set(
+        state.combatants.flatMap((item) => (item.characterId ? [sourceKey('pc', item.characterId)] : item.npcId ? [sourceKey('npc', item.npcId)] : [])),
+      );
+      return (
+        <>
+        <EncounterRun
+        lang={props.lang}
+          dictionary={dictionary}
+          campaignId={props.campaignId}
+          userId={props.userId}
+          isDm
+          keys={keys}
+          initiativeMods={initiativeMods}
+          pcAttacks={combat.attacks}
+          pcArmor={combat.armor}
+        pcSpeed={combat.speed}
+        pcSheets={sheets}
+        reactionSeconds={props.reactionSeconds}
+        hiddenRolls={hiddenRolls}
+        onHiddenRolls={(on) => void changeHiddenRolls(on)}
+          pcSaves={combat.saves}
+          pcSpells={combat.spells}
+          pcFeatures={combat.features}
+          pcChase={combat.chase}
+          ownPlay={ownPlay}
+          blockedPlay={blockedPlay}
+          portraits={portraits}
+          pictureFor={pictureFor}
+          loaded={live}
+          title={notes?.get(live.encounter.id)?.note.title}
+          onChanged={running.reload}
+          onLoot={(state, result) => {
+            addEndMark(live.encounter.id, 'distributed');
+            return prepareLoot(withTitle(state, notes?.get(live.encounter.id)?.note), result);
+          }}
+          countXp={countXp}
+          addPanel={<ParticipantPicker t={t} ui={dictionary.ui} editionLabel={dictionary.srdEntry.edition51} options={options} taken={taken} onAdd={(option) => void addToRunning(option)} />}
+        />
+        </>
+      );
+    }
+
+    if (editing) {
+      const quick = 'quick' in editing;
+      const initial: EncounterPayload | null = quick
+        ? {
+            v: 1,
+            name: editing.pursuit ? t.quickPursuit : t.quickName,
+            ...(editing.pursuit ? { pursuit: DEFAULT_PURSUIT } : {}),
+            // Quick encounter: every player character of the campaign against what the DM picks
+            participants: [
+              ...(sources.characters ?? []).map((option) => ({ key: participantKey(), source: 'pc' as const, ref: option.ref, count: 1, side: 'players' as const })),
+              ...(editing.extra ? [editing.extra] : []),
+            ],
+          }
+        : editing.id
+          ? (prepared.find((item) => item.id === editing.id)?.payload ?? null)
+          : null;
+      return (
+        <div className="space-y-6">
+        {banner}
+        <EncounterWizard
+          key={quick ? (editing.pursuit ? 'quick-pursuit' : 'quick') : (editing.id ?? 'new')}
+          dictionary={dictionary}
+          campaignId={props.campaignId}
+          mode={quick ? 'quick' : 'prepared'}
+          initial={initial}
+          editing={!quick && editing.id !== null}
+          options={options}
+          nameOf={nameOf}
+          partyMembers={partyMembers}
+          world={{ graph, create: worldCreate }}
+          details={details}
+          loot={lootContext}
+          defaultLootMode={props.lootMode}
+          xpUsed={props.xpUsed}
+          levelsOf={levelsOf}
+          busy={busy}
+          cancelHref={window.location.pathname}
+          onSubmit={(payload, surprised) => void (quick ? start(payload, surprised) : save(payload))}
+        />
+        </div>
+      );
+    }
+
+    return (
+      <div className="space-y-8">
+      {banner}
+      {pausedFights}
+      {summary}
+      <EncounterList
+        dictionary={dictionary}
+        lang={props.lang}
+        prepared={prepared}
+        graph={graph}
+        nameOf={nameOf}
+        partyMembers={partyMembers}
+        charactersOf={(participants) => characterIdsOf(participants).map((id) => ({ id, name: characterNames.get(id) ?? t.unknownParticipant }))}
+        facts={preparedFacts}
+        portraits={portraits}
+        starting={starting}
+        busy={busy}
+        fightRunning={live !== null}
+        onQuick={() => setEditing({ quick: true })}
+        onQuickPursuit={() => setEditing({ quick: true, pursuit: true })}
+        onNew={() => setEditing({ id: null })}
+        onEdit={(id) => setEditing({ id })}
+        onDelete={remove}
+        onRemoveAi={async (id) => {
+          const stored = prepared?.find((item) => item.id === id);
+          if (!stored || !keys) return;
+          await savePreparedEncounter(props.campaignId, { ...stored.payload, ai: false }, stored, keys, identity);
+          reload();
+        }}
+        onStartOpen={(id) => setStarting(starting === id ? null : id)}
+        onStart={(item, surprised) => void start(item.payload, surprised, item.id)}
+      />
+      <RecentFights dictionary={dictionary} lang={props.lang} campaignId={props.campaignId} keys={keys} identity={identity} sources={props.sources} portraits={portraits} isDm={props.isDm} history={past.history} onChanged={past.reload} historyHref={historyHref(props.campaignBase)} />
+      </div>
+    );
+  };
+  return (
+    <>
+      <OwnCharacterLinks props={allProps} sheets={sheets} loaded={running.loaded} paused={paused} onPlay={reportPlay} />
+      {renderView()}
+    </>
+  );
+}
