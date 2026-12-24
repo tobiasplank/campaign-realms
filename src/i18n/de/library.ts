@@ -228,6 +228,7 @@ export const texts: typeof english = {
       invalidEnvelope: "Der verschlüsselte Inhalt ist ungültig.",
       bodyTooLarge: "Der Inhalt ist zu groß.",
       revisionConflict: "Der Inhalt wurde gleichzeitig geändert. Lade ihn neu und versuche es noch einmal.",
+      busy: "Hier ändert gerade noch jemand etwas. Bitte versuche es noch einmal.",
       keyVersionConflict: "Die Kampagnenschlüssel wurden inzwischen ersetzt. Lade die Seite neu und versuche es noch einmal.",
       grantsMissing: "Der Inhaltsschlüssel fehlt für die Kampagne.",
       campaignInactive: "Die Kampagne ist archiviert oder gesperrt.",

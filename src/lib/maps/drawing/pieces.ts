@@ -16,6 +16,7 @@
 import { GCM_TAG_BYTES } from '../../crypto/padding';
 import { objectWith } from '../../validate';
 import { parseEntries, type Drawing, type DrawingEntry } from './merge';
+import { parseSettings, type StampedSettings } from './settings';
 
 /** As in the table campaign_map_pieces */
 export const PIECES_MAX = 64;
@@ -31,6 +32,9 @@ export interface Pieces {
   slotOf: ReadonlyMap<string, number>;
   sizes: ReadonlyMap<number, number>;
 }
+
+/** The piece that holds what belongs to the whole drawing */
+export const SETTINGS_SLOT = 0;
 
 export const NO_PIECES: Pieces = { slotOf: new Map(), sizes: new Map() };
 
@@ -65,8 +69,8 @@ const through = async (bytes: Uint8Array<ArrayBuffer>, stream: CompressionStream
   return all;
 };
 
-async function packed(texts: readonly string[]): Promise<Uint8Array> {
-  const bytes = await through(new TextEncoder().encode(`{"v":1,"entries":[${texts.join(',')}]}`), new CompressionStream('deflate-raw'));
+async function packed(texts: readonly string[], settings: string): Promise<Uint8Array> {
+  const bytes = await through(new TextEncoder().encode(`{"v":1,${settings && `"settings":${settings},`}"entries":[${texts.join(',')}]}`), new CompressionStream('deflate-raw'));
   if (!bytes) throw new Error('drawing piece');
   return bytes;
 }
@@ -74,21 +78,26 @@ async function packed(texts: readonly string[]): Promise<Uint8Array> {
 /** What stands in a piece once it is opened and unpacked */
 export interface PiecePayload {
   v: 1;
+  /** Only in piece 0 */
+  settings?: StampedSettings;
   entries: DrawingEntry[];
 }
 
 export function parsePiece(value: unknown): PiecePayload | null {
-  const raw = objectWith(value, ['v', 'entries']);
+  const raw = objectWith(value, ['v', 'settings', 'entries']);
   const entries = raw?.v === 1 ? parseEntries(raw.entries) : null;
-  return entries && { v: 1, entries };
+  if (!raw || !entries) return null;
+  if (raw.settings === undefined) return { v: 1, entries };
+  const settings = parseSettings(raw.settings);
+  return settings && { v: 1, settings, entries };
 }
 
-/** The entries of a piece, or null when it isn't one */
-export async function unpackPiece(content: Uint8Array): Promise<DrawingEntry[] | null> {
+/** What a piece holds, or null when it isn't one */
+export async function unpackPiece(content: Uint8Array): Promise<PiecePayload | null> {
   if (content.length > PIECE_BYTES_MAX) return null;
   try {
     const bytes = await through(new Uint8Array(content), new DecompressionStream('deflate-raw'), UNPACKED_MAX);
-    return bytes && (parsePiece(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)))?.entries ?? null);
+    return bytes && parsePiece(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
   } catch {
     // Broken bytes, text or JSON
     return null;
@@ -97,9 +106,10 @@ export async function unpackPiece(content: Uint8Array): Promise<DrawingEntry[] |
 
 /**
  * The pieces to store after these parts changed. `pieces` is the state once
- * they are stored; a save that fails keeps the old one.
+ * they are stored; a save that fails keeps the old one. `settings` always go
+ * along with piece 0; `changed` names them by `null`.
  */
-export async function packChanges(drawing: Drawing, before: Pieces, changed: Iterable<string>): Promise<{ pieces: Pieces; contents: Map<number, Uint8Array> }> {
+export async function packChanges(drawing: Drawing, before: Pieces, changed: Iterable<string | null>, settings: StampedSettings | null = null): Promise<{ pieces: Pieces; contents: Map<number, Uint8Array> }> {
   const slotOf = new Map(before.slotOf);
   const sizes = new Map(before.sizes);
   const texts = new Map([...drawing].map(([id, entry]) => [id, JSON.stringify(entry)]));
@@ -107,6 +117,8 @@ export async function packChanges(drawing: Drawing, before: Pieces, changed: Ite
   const filled = new Array<number>(PIECES_MAX).fill(0);
   const used = new Set(slotOf.values());
   for (const [id, slot] of slotOf) filled[slot] += lengthOf(id);
+  const settingsText = settings ? JSON.stringify(settings) : '';
+  filled[SETTINGS_SLOT] += settingsText.length;
 
   /** The first piece with room, then a new one, then the emptiest */
   const slotFor = (length: number, not?: number): number => {
@@ -124,6 +136,11 @@ export async function packChanges(drawing: Drawing, before: Pieces, changed: Ite
 
   const waiting = new Set<number>();
   for (const id of changed) {
+    if (id === null) {
+      used.add(SETTINGS_SLOT);
+      waiting.add(SETTINGS_SLOT);
+      continue;
+    }
     if (!drawing.has(id)) continue;
     if (!slotOf.has(id)) put(id, slotFor(lengthOf(id)));
     waiting.add(slotOf.get(id) ?? 0);
@@ -134,7 +151,7 @@ export async function packChanges(drawing: Drawing, before: Pieces, changed: Ite
   for (const slot of waiting) {
     waiting.delete(slot);
     const ids = [...slotOf].flatMap(([id, one]) => (one === slot && drawing.has(id) ? [id] : []));
-    const content = await packed(ids.map((id) => texts.get(id) ?? ''));
+    const content = await packed(ids.map((id) => texts.get(id) ?? ''), slot === SETTINGS_SLOT ? settingsText : '');
     if (content.length <= PIECE_BYTES_MAX) {
       contents.set(slot, content);
       sizes.set(slot, content.length);

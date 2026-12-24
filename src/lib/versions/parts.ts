@@ -197,7 +197,7 @@ export const PARTS = {
   maps: {
     group: 'modules',
     nameKey: 'versions.parts.maps',
-    paths: ['src/components/maps/', 'src/lib/maps/', 'src/styles/maps.css', 'src/styles/maps.late.css', 'public/maps/', 'scripts/maps/', `${CAMPAIGN}/maps.astro`, `${CAMPAIGN_API}/map-files.ts`],
+    paths: ['src/components/maps/', 'src/lib/maps/', 'src/styles/maps.css', 'src/styles/maps.late.css', 'public/maps/', 'scripts/maps/', `${CAMPAIGN}/maps.astro`, `${CAMPAIGN_API}/map-files.ts`, `${CAMPAIGN_API}/map-drawings.ts`],
   },
   logs: {
     group: 'areas',

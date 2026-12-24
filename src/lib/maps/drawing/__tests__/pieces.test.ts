@@ -18,7 +18,7 @@ const drawn = (parts: readonly DrawingPart[]): Drawing => new Map(parts.map((par
 const packAll = (drawing: Drawing) => packChanges(drawing, NO_PIECES, drawing.keys());
 async function read(contents: Iterable<Uint8Array>): Promise<Drawing> {
   let drawing: Drawing = new Map();
-  for (const content of contents) drawing = mergeEntries(drawing, (await unpackPiece(content)) ?? []).drawing;
+  for (const content of contents) drawing = mergeEntries(drawing, (await unpackPiece(content))?.entries ?? []).drawing;
   return drawing;
 }
 
@@ -108,7 +108,7 @@ describe('pieces of a drawing', () => {
     expect(await unpackPiece(content.subarray(0, content.length - 5))).toBeNull();
     expect(await unpackPiece(new Uint8Array(40))).toBeNull();
     const deflated = async (text: string) => new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
-    expect(await unpackPiece(await deflated('{"v":1,"entries":[]}'))).toEqual([]);
+    expect(await unpackPiece(await deflated('{"v":1,"entries":[]}'))).toEqual({ v: 1, entries: [] });
     for (const text of ['', '[]', '{"v":2,"entries":[]}', '{"v":1,"entries":[{}]}', '{"v":1,"entries":[],"title":""}', `{"v":1,"entries":[]}${' '.repeat(5_000_000)}`]) expect(await unpackPiece(await deflated(text)), text.slice(0, 40)).toBeNull();
   });
 });

@@ -15,27 +15,18 @@
 import type { APIRoute } from 'astro';
 import { idChunks } from '../../../../lib/api/paging';
 import { MAP_BUCKET } from '../../../../lib/assets';
-import { contentError, contentRequest, type ContentRequest } from '../../../../lib/campaignContent/server';
-import { toCampaignRole } from '../../../../lib/campaign/roles';
+import { contentError, contentRequest } from '../../../../lib/campaignContent/server';
 import { json, readJsonObject } from '../../../../lib/http';
 import { MAP_FILES_PER_REQUEST } from '../../../../lib/maps/client';
 import { isMapPath } from '../../../../lib/maps/map';
-import { isCampaignDm } from '../../../../lib/rbac';
+import { refuseOthers } from '../../../../lib/maps/server';
 import { deleteMedia, mediaUnavailableResponse } from '../../../../lib/storage/media';
 import { createSupabaseServiceClient } from '../../../../lib/supabase';
-
-/** The answer for everyone who is no DM of the campaign, or null */
-async function refused({ supabase, locale, campaignId, userId }: ContentRequest): Promise<Response | null> {
-  const { data: member, error } = await supabase.from('campaign_members').select('role').eq('campaign_id', campaignId).eq('user_id', userId).maybeSingle();
-  if (error) return contentError('loadFailed', 500, locale);
-  if (!member) return contentError('notFound', 404, locale);
-  return isCampaignDm(toCampaignRole(member.role)) ? null : contentError('forbidden', 403, locale);
-}
 
 export const GET: APIRoute = async (context) => {
   const request = await contentRequest(context);
   if (request instanceof Response) return request;
-  const refusal = await refused(request);
+  const refusal = await refuseOthers(request);
   if (refusal) return refusal;
   const { supabase, locale, campaignId } = request;
   const [usage, limits] = await Promise.all([
@@ -54,7 +45,7 @@ export const DELETE: APIRoute = async (context) => {
   if (!body.ok) return contentError('invalidRequest', body.status, locale);
   const { paths } = body.value;
   if (!Array.isArray(paths) || paths.length < 1 || paths.length > MAP_FILES_PER_REQUEST || !paths.every(isMapPath)) return contentError('invalidRequest', 400, locale);
-  const refusal = await refused(request);
+  const refusal = await refuseOthers(request);
   if (refusal) return refusal;
   const service = createSupabaseServiceClient();
   if (!service) return mediaUnavailableResponse(locale);

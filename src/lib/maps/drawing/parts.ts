@@ -135,7 +135,7 @@ export type DrawingPart = StrokePart | AreaPart | LinePart | RoomPart | ObjectPa
 
 /** Id and version of a material or object of the app, e.g. `oak-table@1`; old drawings keep their version */
 const ASSET = /^[a-z0-9]+(?:-[a-z0-9]+)*@[1-9]\d{0,2}$/;
-const isAsset = (value: unknown): value is string => typeof value === 'string' && value.length <= 64 && ASSET.test(value);
+export const isAsset = (value: unknown): value is string => typeof value === 'string' && value.length <= 64 && ASSET.test(value);
 
 /** Thousandths of a cell are finer than any screen shows and keep the stored numbers short */
 const rounded = (value: number): number => Math.round(value * 1000) / 1000 + 0;
