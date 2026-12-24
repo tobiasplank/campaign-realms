@@ -21,6 +21,7 @@ import { loadNpcCombatStats } from '../../lib/encounters/npcCombat';
 import { stateOf } from '../../lib/encounters/openedFights';
 import { loadOpponentFacts } from '../../lib/encounters/opponents';
 import { launchFactions, withoutSides } from '../../lib/encounters/factionLaunch';
+import { placeSurroundings } from '../../lib/encounters/placeSurroundings';
 import { campOf, participantKey, type EncounterPayload, type EncounterSide, type PreparedParticipant } from '../../lib/encounters/prepared';
 import { factsKey, opponentGroups, opponentsXp } from '../../lib/encounters/reward';
 import { savePreparedEncounter, type CombatStats, type EncounterSources, type OpenEncounter, type SourceOption } from '../../lib/encounters/sources';
@@ -158,8 +159,10 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
       const locationId = payload.location ? parseWorldRef(payload.location) : null;
       const node = locationId ? graph?.byId.get(locationId) : undefined;
       const place = node && node.visibility === 'party' ? clip(node.payload.title, PLACE_MAX) : undefined;
-      if (payload.description || place || difficulty)
-        events.push({ scope: 'all', event: { t: 'brief', ...(payload.description ? { description: payload.description } : {}), ...(place ? { place } : {}), ...(difficulty ? { difficulty } : {}) } });
+      // Only its kind: players may see a cave without learning which one
+      const surroundings = placeSurroundings(graph, locationId);
+      if (payload.description || place || difficulty || surroundings)
+        events.push({ scope: 'all', event: { t: 'brief', ...(payload.description ? { description: payload.description } : {}), ...(place ? { place } : {}), ...(difficulty ? { difficulty } : {}), ...(surroundings ? { surroundings } : {}) } });
       if (payload.slides?.length) events.push({ scope: 'all', event: { t: 'story', slides: payload.slides } });
       // Planned loot and XP stay with the DM until the fight is won
       events.push({ scope: 'gm', event: { t: 'reward', ...rewardPlan(payload, launch.groups, props.lootMode) } });

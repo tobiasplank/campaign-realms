@@ -1,0 +1,5 @@
+{
+  "parts": { "encounters": "major" },
+  "summary": "Show the surroundings of the encounter's place behind a pursuit, a cave for a cave and a town for a street",
+  "minClient": true
+}

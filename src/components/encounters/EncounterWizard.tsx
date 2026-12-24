@@ -40,6 +40,7 @@ import {
 import { aligned } from '../../lib/encounters/factionDraft';
 import type { PreparedFaction } from '../../lib/encounters/factions';
 import type { LootMode } from '../../lib/encounters/prepared';
+import { movedPursuit } from '../../lib/encounters/placeSurroundings';
 import { DEFAULT_PURSUIT } from '../../lib/encounters/pursuit';
 import type { PursuitRules } from '../../lib/encounters/pursuitRules';
 import { later } from '../base/Later';
@@ -179,7 +180,7 @@ export default function EncounterWizard(props: EncounterWizardProps) {
           label={w.location}
           graph={props.world.graph}
           value={current.location ? parseWorldRef(current.location) : null}
-          onChange={(id) => set({ location: id ? worldRef(id) : null })}
+          onChange={(id) => set({ location: id ? worldRef(id) : null, pursuit: current.pursuit && movedPursuit(current.pursuit, props.world.graph, current.location ? parseWorldRef(current.location) : null, id) })}
           kind="place"
           labels={dictionary.world}
           types={dictionary.codex.types}
@@ -206,7 +207,7 @@ export default function EncounterWizard(props: EncounterWizardProps) {
               { value: 'fight', label: w.kinds.fight },
               { value: 'pursuit', label: w.kinds.pursuit },
             ]}
-            onChange={(kind) => set({ pursuit: kind === 'pursuit' ? (current.pursuit ?? DEFAULT_PURSUIT) : null })}
+            onChange={(kind) => set({ pursuit: kind === 'pursuit' ? (current.pursuit ?? movedPursuit(DEFAULT_PURSUIT, props.world.graph, null, locationId)) : null })}
           />
           {current.pursuit && <PursuitWizardFields dictionary={dictionary} lang={props.lang} rules={props.pursuitRules} value={current.pursuit} onChange={(pursuit) => set({ pursuit })} />}
           {!current.pursuit && <Toggle checked={current.hideOpponents} onChange={(hideOpponents) => set({ hideOpponents })} label={w.hideOpponents} description={w.hideOpponentsHint} />}

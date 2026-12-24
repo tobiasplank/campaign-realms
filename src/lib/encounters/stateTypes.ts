@@ -470,7 +470,7 @@ export interface EncounterState {
   /** DM roles only: the prepared pursuit */
   planned: PlannedPursuit | null;
   /** Lobby text for everyone (phase E3) */
-  brief: { description?: string; place?: string; difficulty?: Difficulty } | null;
+  brief: { description?: string; place?: string; difficulty?: Difficulty; surroundings?: Surroundings } | null;
   /** Presentation for everyone (phase E3) */
   slides: Slide[];
   /** DM roles only: planned loot and XP (phase E2) */

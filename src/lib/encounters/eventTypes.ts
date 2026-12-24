@@ -5,7 +5,7 @@
  * eventRules.ts, the parsers in eventParts.ts and eventParse.ts.
  */
 import type { ChaseValues, PursuitMove, PursuitQuarry } from './pursuit';
-import type { BreakEvent, ChaseOffEvent, GrabEvent, PlaceEvent, PlannedPursuit, PursuitEvent, RoundEndEvent, RunEvent, SightEvent, SlipEvent, SlippedEvent } from './pursuitEvents';
+import type { BreakEvent, ChaseOffEvent, GrabEvent, PlaceEvent, PlannedPursuit, PursuitEvent, RoundEndEvent, RunEvent, SightEvent, SlipEvent, SlippedEvent, Surroundings } from './pursuitEvents';
 import type { EncounterSide, LootLine, LootMode, Slide } from './prepared';
 import type { Faction, FactionRelation, RelationEntry } from './factions';
 import type { Difficulty } from './difficulty';
@@ -90,7 +90,7 @@ export type PublicEvent =
   | { t: 'start'; title: string }
   /** What the players read in the lobby (phase E3): the description and where it happens */
   /** `difficulty`: the band the starting DM's browser computed (G7 lobby header) */
-  | { t: 'brief'; description?: string; place?: string; difficulty?: Difficulty }
+  | { t: 'brief'; description?: string; place?: string; difficulty?: Difficulty; surroundings?: Surroundings }
   /** The presentation the players page through in the lobby (phase E3) */
   | { t: 'story'; slides: Slide[] }
   | { t: 'join'; combatants: JoinedCombatant[] }

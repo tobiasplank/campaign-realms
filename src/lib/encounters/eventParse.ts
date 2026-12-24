@@ -8,6 +8,7 @@ import { isLead, isStrainFrom, LEAD_MAX, PURSUIT_QUARRIES, type PursuitQuarry } 
 import { parseBreak, parseChaseOff, parseGrab, parseMove, parsePlace, parsePlanned, parsePursuit, parseRoundEnd, parseRun, parseSight, parseSlip, parseSlipped } from './pursuitParse';
 import { ENCOUNTER_DESCRIPTION_MAX, parseSlides, XP_MAX } from './prepared';
 import { DIFFICULTIES, type Difficulty } from './difficulty';
+import { SURROUNDINGS } from './pursuitEvents';
 import type { ToggleCondition } from '../play/conditions';
 import { isFactionId, isRelation, parseFactions, parseRelations } from './factions';
 import { isObject } from '../validate';
@@ -156,15 +157,18 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
     case 'start':
       return only(value, ['t', 'title']) && isText(value.title, TITLE_MAX) ? { t: 'start', title: value.title } : null;
     case 'brief': {
-      if (!only(value, ['t', 'description', 'place', 'difficulty'])) return null;
+      if (!only(value, ['t', 'description', 'place', 'difficulty', 'surroundings'])) return null;
       if (value.description !== undefined && !isText(value.description, ENCOUNTER_DESCRIPTION_MAX)) return null;
       if (value.place !== undefined && !isText(value.place, PLACE_MAX)) return null;
       if (value.difficulty !== undefined && !(DIFFICULTIES as readonly unknown[]).includes(value.difficulty)) return null;
+      const surroundings = SURROUNDINGS.find((item) => item === value.surroundings);
+      if (value.surroundings !== undefined && !surroundings) return null;
       return {
         t: 'brief',
         ...(value.description !== undefined ? { description: value.description as string } : {}),
         ...(value.place !== undefined ? { place: value.place as string } : {}),
         ...(value.difficulty !== undefined ? { difficulty: value.difficulty as Difficulty } : {}),
+        ...(surroundings ? { surroundings } : {}),
       };
     }
     case 'story': {
