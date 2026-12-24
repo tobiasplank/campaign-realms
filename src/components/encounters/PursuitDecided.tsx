@@ -5,8 +5,7 @@
  */
 import '../../i18n/parts/base';
 import '../../i18n/parts/chase';
-import type { ChaseOffEvent } from '../../lib/encounters/events';
-import { quarryFate, trackEnds } from '../../lib/encounters/pursuitState';
+import { chaseEnding, trackEnds } from '../../lib/encounters/pursuitState';
 import Button from '../base/Button';
 import ChaseGroups from './ChaseGroups';
 import type { Fight } from './fightActions';
@@ -17,17 +16,8 @@ export default function PursuitDecided({ fight, decided }: { fight: Fight; decid
   const { dictionary, state, isDm, busy, portraits, onLoot, send, end } = fight;
   const t = dictionary.chase.result;
   const ends = trackEnds(state);
-  /** Whoever nobody hunts any more got away; who is out already keeps how it ended */
-  const event = (): ChaseOffEvent => {
-    const fates = ends.flatMap(({ pid, side }) => {
-      const fate = side === 'quarry' ? quarryFate(state, pid) : null;
-      const known = state.track?.runners.find((runner) => runner.pid === pid)?.fate;
-      return !known && (fate === 'escaped' || fate === 'caught') ? [{ pid, fate }] : [];
-    });
-    return { t: 'chaseoff', ...(fates.length > 0 ? { fates } : {}) };
-  };
   const finish = async (encounter: boolean) => {
-    if (!(await send('chaseoff', [{ scope: 'all', event: event() }]))) return;
+    if (!(await send('chaseoff', [{ scope: 'all', event: chaseEnding(state) }]))) return;
     if (encounter) await end(!!onLoot);
   };
   return (
