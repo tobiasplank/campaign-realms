@@ -280,6 +280,7 @@ export const texts = {
       description: "Space used by this campaign's encrypted texts and images. Player characters count toward their players, not the campaign.",
       text: "Texts",
       media: "Images",
+      maps: "Maps",
       value: "{used} of {limit}",
       modulesTitle: "Texts by area",
       modules: {

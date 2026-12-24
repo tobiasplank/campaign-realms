@@ -518,6 +518,14 @@ begin
   perform pg_temp.expect('a player reads what waits', pg_temp.try_as('player', 'select * from public.media_removals'), '42501');
   perform pg_temp.expect('a player asks what waits', pg_temp.try_as('player', 'select * from public.media_to_remove(1)'), '42501');
 
+  -- Migration 20261224233000: a file that arrives after its campaign was deleted, and entries of earlier cases
+  perform public.confirm_media('campaign-assets-secure', 'late/1.bin');
+  insert into public.media_objects (bucket_id, object_path, subject_type, subject_id, byte_size) values ('campaign-assets-secure', 'late/2.bin', 'campaign', v_gone, 5);
+  insert into storage.objects (bucket_id, name, created_at, metadata) values ('campaign-assets-secure', 'late/2.bin', now(), '{"size": 5}');
+  perform private.reconcile_media();
+  perform pg_temp.expect('late files wait', (select string_agg(r.object_path, ' ' order by r.object_path) from public.media_to_remove(1000) r where r.object_path like 'late/%'), 'late/1.bin late/2.bin');
+  perform pg_temp.expect('entries of deleted campaigns', (select count(*)::text from public.media_objects where subject_id = v_gone) || (select count(*)::text from public.storage_usage where subject_id = v_gone), '00');
+
   -- The nightly check: files without an entry after a day, never younger ones or those with an entry
   insert into storage.objects (bucket_id, name, created_at, metadata) values
     ('campaign-maps', 'night/old.bin', now() - interval '25 hours', '{"size": 5}'), ('campaign-maps', 'night/young.bin', now() - interval '23 hours', '{"size": 5}'), ('campaign-maps', 'kept/1.bin', now() - interval '9 days', '{"size": 7}');

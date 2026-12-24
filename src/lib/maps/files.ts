@@ -43,7 +43,7 @@ export async function tileFrom(file: Uint8Array, place: { start: number; end: nu
 }
 
 /** An upload never takes this long; younger files may belong to one that still runs, in any browser */
-const LEFTOVER_AFTER_MS = 24 * 60 * 60 * 1000;
+export const LEFTOVER_AFTER_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Files of uploads that were broken off. `maps` holds every map of the

@@ -282,6 +282,7 @@ export const texts: typeof english = {
       description: "Platz für die verschlüsselten Texte und Bilder dieser Kampagne. Spielercharaktere zählen zu ihren Spielern, nicht zur Kampagne.",
       text: "Texte",
       media: "Bilder",
+      maps: "Karten",
       value: "{used} von {limit}",
       modulesTitle: "Texte nach Bereich",
       modules: {

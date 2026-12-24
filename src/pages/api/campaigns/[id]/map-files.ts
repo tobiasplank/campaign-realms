@@ -2,7 +2,7 @@
  * Stored picture files of the campaign's maps (plan
  * 20261221_plan_next_stage/09_maps_core.md, phase 2). DM roles only.
  *
- * GET     { used, limit, files: [{ path, bytes, storedAt }] }
+ * GET     { used, limit, now, files: [{ path, bytes, storedAt }] }
  * DELETE  { paths } deletes files of this campaign's maps and gives their
  *         room back; paths that are no map file of the campaign are ignored.
  *
@@ -54,6 +54,7 @@ export const GET: APIRoute = async (context) => {
     success: true,
     used: usage.data?.bytes ?? 0,
     limit: limits.data.campaign_map_bytes,
+    now: new Date().toISOString(),
     files: files.map((file) => ({ path: file.object_path, bytes: file.byte_size, storedAt: file.created_at })),
   });
 };

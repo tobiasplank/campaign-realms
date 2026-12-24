@@ -21,10 +21,12 @@ const urlOf = (campaignId: string) => `/api/campaigns/${campaignId}/map-files`;
 export interface MapStorage {
   used: number;
   limit: number;
+  /** The server's time; a device's clock may be wrong by days */
+  now: string;
   files: StoredMapFile[];
 }
 
-const parseStorage = looseObject({ used: int, limit: int, files: arr(obj({ path: str, bytes: int, storedAt: str })) });
+const parseStorage = looseObject({ used: int, limit: int, now: str, files: arr(obj({ path: str, bytes: int, storedAt: str })) });
 
 export const fetchMapStorage = (campaignId: string): Promise<MapStorage> => fetchWire(urlOf(campaignId), undefined, parseStorage, toError, { requireSuccess: true });
 

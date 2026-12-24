@@ -44,11 +44,15 @@ export const isRateLimitError = (error: DatabaseError | null | undefined): boole
 export interface StorageUsage {
   textBytes: number;
   mediaBytes: number;
+  /** Maps of a campaign, counted apart from its other pictures */
+  mapBytes: number;
 }
 
 export interface StorageLimits {
   textBytes: number;
   mediaBytes: number;
+  /** 0 for users: maps belong to campaigns */
+  mapBytes: number;
 }
 
 export interface PlanLimitsRow {
@@ -56,12 +60,13 @@ export interface PlanLimitsRow {
   user_media_bytes: number;
   campaign_text_bytes: number;
   campaign_media_bytes: number;
+  campaign_map_bytes: number;
 }
 
 export const limitsFor = (subject: StorageSubjectType, limits: PlanLimitsRow): StorageLimits =>
   subject === 'user'
-    ? { textBytes: limits.user_text_bytes, mediaBytes: limits.user_media_bytes }
-    : { textBytes: limits.campaign_text_bytes, mediaBytes: limits.campaign_media_bytes };
+    ? { textBytes: limits.user_text_bytes, mediaBytes: limits.user_media_bytes, mapBytes: 0 }
+    : { textBytes: limits.campaign_text_bytes, mediaBytes: limits.campaign_media_bytes, mapBytes: limits.campaign_map_bytes };
 
 const UNITS = ['B', 'KB', 'MB', 'GB'] as const;
 
