@@ -19,8 +19,10 @@ const SPACING = 0.5;
 const SPILL = 0.5;
 /** The same for an outline; its corners are further from the room than its sides */
 const RIM = SPILL * Math.SQRT2 + 0.001;
-/** Rows and columns of spots that stand for the inside of an outline */
-const SPOTS = 24;
+/** An open floor up to this much larger than a secret room draws its shape for players: it is named */
+const FRAME = 1;
+/** Rows and columns of spots that stand for the inside of an outline, and how many lie across a passage */
+const SPOTS = { least: 24, most: 96, across: 4 } as const;
 /** Beside a wall, in cells and as a share of the room: far enough that `depthOf` doesn't take it for the wall */
 const BESIDE = { least: 0.05, share: 0.005 } as const;
 
@@ -51,13 +53,17 @@ function widthOf(way: readonly CellPoint[]): number {
   return length === 0 ? 0 : (2 * Math.abs(area)) / length;
 }
 
+const beside = (point: CellPoint, way: readonly CellPoint[], reach: number): boolean => way.slice(1).some((to, index) => awayFrom(point, way[index], to) <= reach);
+
 interface Rooms {
   /** How deep a point lies in one of them: 0 on a wall, null outside of all */
   depth: (point: CellPoint) => number | null;
   /** Whether a point lies in one of them and not only in its wall */
   deep: (point: CellPoint) => boolean;
-  /** Whether a point lies in one of them or at most `RIM` beside it */
-  near: (point: CellPoint) => boolean;
+  /** Whether a point lies in one of them or at most `reach` beside it */
+  near: (point: CellPoint, reach: number) => boolean;
+  /** Whether an outline holds one of them as a whole */
+  heldBy: (outline: Outline) => boolean;
   /** Spots close to both sides of every wall */
   besideWalls: readonly CellPoint[];
 }
@@ -68,7 +74,12 @@ function roomsOf(rooms: readonly RoomPart[]): Rooms {
   const walls = ways.map((way) => Math.max(WALL.least, Math.min(WALL.most, WALL.share * widthOf(way))));
   return {
     deep: (point) => depths.some((depth, index) => (depth(point) ?? 0) >= walls[index]),
-    near: (point) => depths.some((depth) => depth(point) !== null) || ways.some((way) => way.slice(1).some((to, index) => awayFrom(point, way[index], to) <= RIM)),
+    near: (point, reach) => depths.some((depth) => depth(point) !== null) || ways.some((way) => beside(point, way, reach)),
+    heldBy: (outline) => {
+      const [inside, edge] = [depthOf(outline), closed(outline)];
+      // One side may lie a little inside the room
+      return ways.some((way, index) => [...along(way)].every((point) => inside(point) !== null || beside(point, edge, walls[index])));
+    },
     depth: (point) =>
       depths.reduce<number | null>((deepest, depth) => {
         const here = depth(point);
@@ -107,9 +118,13 @@ function mostly(outline: Outline, covered: (point: CellPoint) => boolean): boole
   const points = outlinePoints(outline);
   const [xs, ys] = [points.map(({ x }) => x), points.map(({ y }) => y)];
   const [left, top] = [Math.min(...xs), Math.min(...ys)];
-  const [across, down] = [(Math.max(...xs) - left) / SPOTS, (Math.max(...ys) - top) / SPOTS];
+  const [width, height] = [Math.max(...xs) - left, Math.max(...ys) - top];
+  // A passage around a corner fills little of its frame
+  const narrow = widthOf(closed(outline));
+  const count = Math.round(Math.min(SPOTS.most, Math.max(SPOTS.least, narrow > 0 ? (SPOTS.across * Math.max(width, height)) / narrow : 0)));
+  const [across, down] = [width / count, height / count];
   const inside = depthOf(outline);
-  const spots = Array.from({ length: SPOTS * SPOTS }, (_, index) => ({ x: left + ((index % SPOTS) + 0.5) * across, y: top + (Math.floor(index / SPOTS) + 0.5) * down })).filter((spot) => inside(spot) !== null);
+  const spots = Array.from({ length: count * count }, (_, index) => ({ x: left + ((index % count) + 0.5) * across, y: top + (Math.floor(index / count) + 0.5) * down })).filter((spot) => inside(spot) !== null);
   return 2 * spots.filter(covered).length >= spots.length;
 }
 
@@ -120,7 +135,7 @@ function mostly(outline: Outline, covered: (point: CellPoint) => boolean): boole
 function outlineLiesIn(outline: Outline, secret: Rooms): boolean {
   const covered = (point: CellPoint) => secret.depth(point) !== null;
   const edge = [...along(closed(outline))];
-  if (!edge.every(secret.near)) return false;
+  if (!edge.every((point) => secret.near(point, RIM))) return false;
   const inside = depthOf(outline);
   // With all of its edge covered, a gap inside has secret walls around it
   if (edge.every(covered) && secret.besideWalls.every((point) => covered(point) || !inside(point))) return true;
@@ -174,11 +189,13 @@ function waysOf(part: PicturePart): CellPoint[][] {
 /**
  * Parts players see although they reach into a secret room, so they could
  * tell that something is there. Also things on a wall between a secret and
- * an open room: only a person knows which side they were meant for.
+ * an open room: only a person knows which side they were meant for. And an
+ * open floor that is a secret room drawn a little larger.
  */
 export function reachingIntoSecret(parts: readonly DrawingPart[]): PicturePart[] {
   const secret = secretRoomsOf(parts);
-  return pictureParts(parts).filter((part) => (part.kind === 'object' && secret.depth(part) !== null) || waysOf(part).some((way) => [...along(way)].some(secret.deep)));
+  const frames = (part: PicturePart) => 'outline' in part && [...along(closed(part.outline))].every((point) => secret.near(point, FRAME * Math.SQRT2 + 0.001)) && secret.heldBy(part.outline);
+  return pictureParts(parts).filter((part) => (part.kind === 'object' && secret.depth(part) !== null) || frames(part) || waysOf(part).some((way) => [...along(way)].some(secret.deep)));
 }
 
 /** Doors and windows players see in a wall that a secret room stands behind */

@@ -1018,6 +1018,20 @@ begin
   perform pg_temp.expect('too much tidying', pg_temp.try_as('dm', format(v_tidy, v_map, 2, '{a}', '{}')), 'PT429 map_tidy');
   update private.map_action_counts set amount = 0 where campaign_id = v_camp;
 
+  -- An archived or suspended campaign takes nothing new, and still tells strangers nothing
+  foreach v_what in array array['is_archived', 'is_suspended'] loop
+    execute format('update public.campaigns set %I = true where id = %L', v_what, v_camp);
+    perform pg_temp.expect(v_what || ': saving', pg_temp.try_as('dm', format(v_save, v_drawing, jsonb_build_array(pg_temp.piece(2, 1)))), '23514 campaign_inactive');
+    perform pg_temp.expect(v_what || ': a map', pg_temp.try_as('dm', format('select public.link_map_drawing(%L, %L)', v_drawing, v_map)), '23514 campaign_inactive');
+    perform pg_temp.expect(v_what || ': a copy', pg_temp.try_as('dm', format('select public.keep_map_copy(%L)', v_drawing)), '23514 campaign_inactive');
+    perform pg_temp.expect(v_what || ': tidying', pg_temp.try_as('dm', format(v_tidy, v_map, 2, format('{%s/drawn-a.bin}', v_owner), '{}')), '23514 campaign_inactive');
+    perform pg_temp.expect(v_what || ': a stranger', pg_temp.try_as('stranger', format(v_save, v_drawing, '[]')), '42501');
+    perform pg_temp.expect(v_what || ': a DM reads', pg_temp.try_as('dm', 'select 1 from public.campaign_map_pieces'), 'ok');
+    execute format('update public.campaigns set %I = false where id = %L', v_what, v_camp);
+  end loop;
+  perform pg_temp.expect('active again', pg_temp.try_as('dm', format(v_save, v_drawing, jsonb_build_array(pg_temp.piece(2, 1)))), 'ok');
+  delete from public.campaign_map_pieces where drawing_id = v_drawing and slot = 2;
+
   -- After all of this nobody else can read anything new
   foreach v_who in array array['player', 'guest', 'stranger'] loop
     perform pg_temp.expect('what ' || v_who || ' can read', pg_temp.map_view(v_who, v_camp)::text, (v_seen -> v_who)::text);

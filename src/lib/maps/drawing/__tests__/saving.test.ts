@@ -93,16 +93,16 @@ describe('saving a drawing', () => {
 
   it('keeps the changes of two who save at once', async () => {
     const { store } = server();
-    const others: string[][] = [];
-    const [first, second] = [await openDrawing(store), await openDrawing(store, { onOthers: (changed) => others.push([...changed]) })];
+    const [first, second] = [await openDrawing(store), await openDrawing(store)];
     first.change([setPart(new Map(), room(1), A)], setSettings(null, CELLAR, A));
     second.change([setPart(new Map(), barrel(2), B)], setSettings(null, { ...CELLAR, title: 'Vault' }, B));
     expect(await Promise.all([first.flush(), second.flush()])).toEqual([true, true]);
+    // Whoever came second already has both
     await first.refresh();
+    await second.refresh();
     expect(first.current()).toEqual(second.current());
     expect(idsIn(first)).toEqual(ids(1, 2));
     expect(first.current().settings?.title).toBe('Vault');
-    expect(others).toEqual([ids(1)]);
     // One hides the room while the other moves it
     const hidden = setSecret(first.current().drawing, idOf(1), idOf(1), true, A);
     if (hidden) first.change([hidden]);
@@ -167,6 +167,37 @@ describe('saving a drawing', () => {
     expect(saves()).toBe(4);
   });
 
+  it('tells what others changed', async () => {
+    const { store } = server();
+    const others: string[][] = [];
+    const [first, second] = [await openDrawing(store), await openDrawing(store, { onOthers: (changed) => others.push([...changed]) })];
+    add(first, A, 1);
+    await first.flush();
+    await second.refresh();
+    expect(others).toEqual([ids(1)]);
+  });
+
+  it('goes on by itself after signing in again', async () => {
+    const { store, failWith } = server();
+    const saver = await openDrawing(store);
+    failWith(new DrawingRequestError(401, 'sign in'));
+    add(saver, A, 1);
+    expect(await saver.flush()).toBe(false);
+    expect(saver.state()).toMatchObject({ problem: 'waiting', message: 'sign in' });
+    vi.advanceTimersByTime(5000);
+    await vi.waitFor(() => expect(saver.state()).toMatchObject({ problem: null, unsaved: false }));
+  });
+
+  it('forgets the problem when loading shows that all is stored', async () => {
+    const { store, failWith } = server();
+    const saver = await openDrawing(store);
+    failWith(new TypeError('network'), { stored: true });
+    add(saver, A, 1);
+    await saver.flush();
+    await saver.refresh();
+    expect(saver.state()).toMatchObject({ problem: null, unsaved: false });
+  });
+
   it('gives up for a while when there is a conflict every time', async () => {
     const { store, saves, failWith } = server();
     const saver = await openDrawing(store);
@@ -189,7 +220,9 @@ describe('saving a drawing', () => {
     rows.set(1, { revision: 1, content: old });
     await second.refresh();
     expect(second.state().unsaved).toBe(true);
-    expect(await second.flush()).toBe(true);
+    // By itself, nobody has to change anything
+    vi.advanceTimersByTime(SAVE_AFTER_MS);
+    await vi.waitFor(() => expect(second.state().unsaved).toBe(false));
     const third = await openDrawing(store);
     expect(partsOf(third.current().drawing)).toEqual([barrel(1, { x: 9 })]);
   });

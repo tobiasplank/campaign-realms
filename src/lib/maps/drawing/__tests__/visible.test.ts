@@ -140,6 +140,23 @@ describe('what players see of a drawing', () => {
     expect(named(hiddenWithSecret(round))).toEqual([idOf(3)]);
   });
 
+  /** A passage around a corner, `out` cells larger than its room */
+  const corner = (out: number): Outline => ({ shape: 'corners', corners: [[-out, -out], [20 + out, -out], [20 + out, 1 + out], [1 + out, 1 + out], [1 + out, 20 + out], [-out, 20 + out]].map(([x, y]) => ({ x, y })) });
+
+  it.each([0.1, 0.3, 0.5, 0.7, 1])('never shows a floor %s cells larger than a secret passage without naming it', (more) => {
+    const straight = box(0, 0, 1, 20);
+    for (const [passage, large] of [[straight, box(-more, -more, 1 + 2 * more, 20 + 2 * more)], [corner(0), corner(more)], [box(0, 0, 10, 10), box(-more, -more, 10 + 2 * more, 10 + 2 * more)]]) {
+      for (const part of [floor(3, large), room(3, { outline: large })]) {
+        const parts = [room(1, { outline: passage, secret: true }), part];
+        expect([...named(reachingIntoSecret(parts)), ...named(hiddenWithSecret(parts))]).toEqual([idOf(3)]);
+      }
+    }
+  });
+
+  it('hides the floor of a secret passage around a corner', () => {
+    expect(shown([room(1, { outline: corner(0), secret: true }), floor(3, corner(0.3))])).toEqual([]);
+  });
+
   it('shows a meadow around a secret room without a word, and what only stands close to one', () => {
     const parts = [vault, floor(3, box(-20, -20, 50, 50)), floor(4, box(10, 0, 0.4, 10)), hall(5, 0, 10, 10, 0.5)];
     expect(shown(parts)).toEqual([3, 4, 5].map(idOf));

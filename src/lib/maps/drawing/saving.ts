@@ -21,7 +21,8 @@ const RETRY_WAITS_MS = [5000, 10_000, 20_000, 40_000, 60_000] as const;
 const CONFLICTS_MAX = 5;
 
 /**
- * Why nothing is saved at the moment. `waiting`: it is tried again by itself.
+ * Why nothing is saved at the moment. `waiting`: it is tried again by itself,
+ * also after someone has signed in again.
  * `full` and `quota`: the next change tries again. `stopped`: no right any
  * more, the drawing is gone, or it can't be read; nothing is tried again.
  */
@@ -73,7 +74,7 @@ function problemOf(err: unknown): SaveProblem {
   if (err instanceof DrawingDamagedError) return 'stopped';
   if (!(err instanceof DrawingRequestError)) return 'waiting';
   if (err.status === 413) return 'quota';
-  return err.status >= 400 && err.status < 500 && ![408, 409, 425, 429].includes(err.status) ? 'stopped' : 'waiting';
+  return err.status >= 400 && err.status < 500 && ![401, 408, 409, 425, 429].includes(err.status) ? 'stopped' : 'waiting';
 }
 
 /** Loads a drawing and keeps it saved. Throws when it can't be loaded or read. */
@@ -141,6 +142,19 @@ export async function openDrawing(store: PieceStore, { onOthers, onState, now = 
 
   const load = async (): Promise<void> => take(await store.load(revisions));
 
+  /** Loading can leave something to save, a part that stands in two pieces, or find that all is stored */
+  const loadAlone = async (): Promise<void> => {
+    const before = dirty.size;
+    await load();
+    if (dirty.size === 0) {
+      callOff();
+      [problem, message, failures] = [null, '', 0];
+    } else if (before === 0) {
+      dirtySince = now();
+      wait(SAVE_AFTER_MS);
+    }
+  };
+
   const failed = (what: string, err: unknown) => {
     console.error(`[maps] ${what} a drawing failed:`, err instanceof DrawingRequestError ? err.status : err instanceof Error ? err.name : 'unknown');
   };
@@ -198,7 +212,7 @@ export async function openDrawing(store: PieceStore, { onOthers, onState, now = 
     if (!closed) callOff = later(() => void flush(), ms);
   }
 
-  await load();
+  await loadAlone();
   started = true;
 
   return {
@@ -220,7 +234,7 @@ export async function openDrawing(store: PieceStore, { onOthers, onState, now = 
       inLine(async () => {
         if (closed || problem === 'stopped') return;
         try {
-          await load();
+          await loadAlone();
         } catch (err) {
           // A broken line is no problem here: the next signal or save loads it
           if (problemOf(err) === 'stopped') problem = 'stopped';

@@ -179,7 +179,8 @@ $$;
 revoke all on function private.count_map_action(uuid, text, integer, integer) from public;
 
 -- Locks a drawing for a DM role of its campaign and returns the campaign. One
--- answer for all others, so nobody learns whether a drawing exists.
+-- answer for all others, so nobody learns whether a drawing exists. Archived
+-- and suspended campaigns take nothing new, as in protect_campaign_content.
 create function private.lock_map_drawing(p_drawing_id uuid)
 returns uuid
 language plpgsql
@@ -197,6 +198,9 @@ begin
   perform 1 from public.campaign_map_drawings d where d.id = p_drawing_id for update;
   if not found then
     raise exception 'Not a drawing of your campaign' using errcode = '42501';
+  end if;
+  if exists (select 1 from public.campaigns c where c.id = v_campaign and (c.is_suspended or c.is_archived)) then
+    raise exception 'The campaign is not active' using errcode = '23514', detail = 'campaign_inactive';
   end if;
   return v_campaign;
 end;
