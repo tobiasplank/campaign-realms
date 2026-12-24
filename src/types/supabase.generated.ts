@@ -414,6 +414,44 @@ export type Database = {
           },
         ]
       }
+      campaign_document_seals: {
+        Row: {
+          broken_at: string | null
+          broken_by: string | null
+          campaign_id: string
+          sealed_at: string
+          text_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          broken_at?: string | null
+          broken_by?: string | null
+          campaign_id: string
+          sealed_at?: string
+          text_id: string
+        }
+        Update: {
+          broken_at?: string | null
+          broken_by?: string | null
+          campaign_id?: string
+          sealed_at?: string
+          text_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_document_seals_broken_by_fkey"
+            columns: ["broken_by"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_document_seals_text_id_campaign_id_fkey"
+            columns: ["text_id", "campaign_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id", "campaign_id"]
+          },
+        ]
+      }
       campaign_encounter_bookings: {
         Row: {
           booked_seq: number
@@ -3178,6 +3216,14 @@ export type Database = {
         }
         Returns: string
       }
+      break_campaign_document_seal: {
+        Args: { p_campaign_id: string; p_text_id: string }
+        Returns: {
+          broken_at: string
+          broken_by: string
+          sealed_at: string
+        }[]
+      }
       campaign_crowns: { Args: { p_campaign_id: string }; Returns: Json }
       campaign_key_recipients: {
         Args: { p_campaign_id: string }
@@ -3600,6 +3646,10 @@ export type Database = {
           p_visibility: string
         }
         Returns: number
+      }
+      seal_campaign_document: {
+        Args: { p_campaign_id: string; p_text_id: string }
+        Returns: string
       }
       set_campaign_assistant: {
         Args: { p_campaign_id: string; p_enabled: boolean }
