@@ -17,6 +17,8 @@
 /* Seals: red wax, blue wax for letters, darker discs behind the icons of a charter's buttons */
 .realm-wax { --wax-body: #8f1c24; --wax-mark: #c84049; }
 .realm-wax--blue { --wax-body: #1f3f7a; --wax-mark: #5d86cf; }
+.realm-wax--green { --wax-body: #2f5a35; --wax-mark: #7fae7f; }
+.realm-wax--black { --wax-body: #2a2420; --wax-mark: #75675a; }
 .realm-wax--disc { --wax-body: #7a141c; --wax-mark: #b23a42; }
 .realm-wax__body { fill: var(--wax-body); }
 .realm-wax__ring { fill: none; stroke: var(--wax-mark); stroke-width: 2; }

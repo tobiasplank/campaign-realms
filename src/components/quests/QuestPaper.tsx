@@ -140,7 +140,7 @@ function Sheet({ content, labels }: { content: PaperContent; labels: PaperLabels
             <b className="realm-paper__pocket" />
             <b className="realm-paper__flap--down" />
             <span className="realm-qp__seal">
-              <WaxSeal blue />
+              <WaxSeal color="blue" />
             </span>
           </div>
         )}
@@ -173,7 +173,7 @@ function Sheet({ content, labels }: { content: PaperContent; labels: PaperLabels
           {content.sign && <div className="realm-qp__sign">– {content.sign}</div>}
           {!ending && (
             <span className="realm-qp__seal">
-              <WaxSeal blue />
+              <WaxSeal color="blue" />
             </span>
           )}
         </>

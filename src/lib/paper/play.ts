@@ -5,14 +5,18 @@
  * paper, then short; with reduced motion the paper is simply open (null).
  * Times match the keyframes in `src/styles/paper.css`.
  */
-export const PAPER_LOOKS = ['charter', 'notice', 'wanted', 'letter', 'note', 'sealed', 'sealed-charter'] as const;
+export const PAPER_LOOKS = ['charter', 'notice', 'wanted', 'letter', 'note', 'deed', 'page', 'receipt', 'picture', 'sealed', 'sealed-charter'] as const;
 export type PaperLook = (typeof PAPER_LOOKS)[number];
 /** Papers one can read and act on; the sealed ones stay closed */
 export type OpenPaperLook = Exclude<PaperLook, 'sealed' | 'sealed-charter'>;
 
+/** The buttons of the document papers look like those of a related paper */
+const BUTTONS: Partial<Record<OpenPaperLook, OpenPaperLook>> = { deed: 'charter', page: 'notice', receipt: 'notice', picture: 'notice' };
+export const buttonLook = (look: OpenPaperLook): OpenPaperLook => BUTTONS[look] ?? look;
+
 export type PaperPlay = 'full' | 'short';
 
-const FULL_MS: Record<PaperLook, number> = { charter: 1100, notice: 800, wanted: 850, letter: 1600, note: 800, sealed: 600, 'sealed-charter': 800 };
+const FULL_MS: Record<PaperLook, number> = { charter: 1100, notice: 800, wanted: 850, letter: 1600, note: 800, deed: 300, page: 300, receipt: 300, picture: 300, sealed: 600, 'sealed-charter': 800 };
 const SHORT_MS = 300;
 export const PAPER_CLOSE_MS = 240;
 export const PAPER_MARK_MS = 600;

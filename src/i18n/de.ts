@@ -26,6 +26,7 @@ import { texts as chase } from './de/chase';
 import { texts as codex } from './de/codex';
 import { texts as world } from './de/world';
 import { texts as quests } from './de/quests';
+import { texts as documents } from './de/documents';
 import { texts as shops } from './de/shops';
 import { texts as journal } from './de/journal';
 import { texts as planning } from './de/planning';
@@ -58,6 +59,7 @@ export const de: TranslationDictionary = {
   ...codex,
   ...world,
   ...quests,
+  ...documents,
   ...shops,
   ...journal,
   ...planning,
