@@ -559,6 +559,16 @@ export const emptyShop = (name = ''): ShopPayload => ({
 /** The services a type presets, as fresh lists */
 export const withTypeServices = (type: ShopType): ShopServices => ({ buys: [...SHOP_TYPE_SERVICES[type].buys], repairs: [...SHOP_TYPE_SERVICES[type].repairs] });
 
+/**
+ * The services after another type was picked; null for no type. `repairs`:
+ * what the shop repairs stays, because its editor doesn't show it while item
+ * conditions are off.
+ */
+export function servicesOfType(type: ShopType | null, repairs?: readonly ServiceCategory[]): ShopServices | null {
+  if (!repairs?.length) return type ? withTypeServices(type) : null;
+  return { buys: type ? withTypeServices(type).buys : [...SERVICE_CATEGORIES], repairs: [...repairs] };
+}
+
 export const emptyShopSecret = (shopId: string): ShopSecretPayload => ({ v: SHOP_VERSION, shopId, cash: null, notes: '', journal: [] });
 
 /** Adds an event to the journal; the oldest fall out at the limit */

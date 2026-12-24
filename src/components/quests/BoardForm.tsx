@@ -85,7 +85,7 @@ export default function BoardForm(props: BoardFormProps) {
     if (!name || !placeKey || !recipients || placeMissing) return;
     setBusy(true);
     try {
-      const id = await saveBoard(props.campaignId, { v: 1, name, worldId, show: draft.show }, draft.board, placeKey, recipients, props.keys, props.identity);
+      const id = await saveBoard(props.campaignId, { v: 1, name, worldId, show: draft.show }, shop, draft.board, placeKey, recipients, props.keys, props.identity);
       if (props.shops) await setBoardShop(props.campaignId, id, draft.shopId, props.shops, props.keys, props.identity);
       showToast(b.boardSaved);
       await props.onSaved(id);

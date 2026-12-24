@@ -50,9 +50,9 @@ export function placePath(graph: WorldGraph | null, worldId: string | null): str
   return path.length > 0 ? path.map((node) => node.payload.title).join(' › ') : null;
 }
 
-/** Where a board hangs: the place, and before it the shop, which only DM roles know */
+/** Where a board hangs: the place, and before it the shop, for readers who can open it */
 export function boardPlaceLabel(graph: WorldGraph | null, board: OpenBoard, shops: readonly OpenShop[]): string | null {
-  return [shopOfBoard(board.id, shops)?.payload.name, placePath(graph, boardPlaceOf(board, shops))].filter(Boolean).join(' · ') || null;
+  return [(shopOfBoard(board.id, shops) ?? shops.find((shop) => shop.id === board.payload.shopId))?.payload.name, placePath(graph, boardPlaceOf(board, shops))].filter(Boolean).join(' · ') || null;
 }
 
 export default function PlacesManager(props: PlacesManagerProps) {
@@ -104,14 +104,14 @@ export default function PlacesManager(props: PlacesManagerProps) {
 
   const setBoardShow = (board: OpenBoard, show: ShowRule) => {
     if (!placeKey || !recipients) return;
-    const { audience: _old, ...rest } = board.payload;
+    const { audience: _old, shopId: _shop, ...rest } = board.payload;
     const worldId = boardPlaceOf(board, props.shops ?? []);
     if (show === 'place' && !worldId) {
       showToast(shopOfBoard(board.id, props.shops ?? []) ? b.shopPlaceRequired : b.placeRequired, 'danger');
       return;
     }
     void run(async () => {
-      await saveBoard(props.campaignId, { ...rest, worldId, show }, board, placeKey, recipients, props.keys, props.identity);
+      await saveBoard(props.campaignId, { ...rest, worldId, show }, shopOfBoard(board.id, props.shops ?? []), board, placeKey, recipients, props.keys, props.identity);
     }, b.showSaved);
   };
 

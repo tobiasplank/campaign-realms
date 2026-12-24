@@ -26,7 +26,7 @@ import type { WhereaboutsPayload } from '../world/whereabouts';
 import { loadShops, updateShop, type OpenShop } from '../shops';
 import { SHOP_CONTENT } from '../shops/kinds';
 import { SHOP_LIMITS } from '../shops/shop';
-import { boardPlaceOf, boardQuestPlace, shopOfBoard, showStorage, type QuestBoardPayload } from './board';
+import { boardPlaceOf, boardQuestPlace, namedShopOf, shopOfBoard, showStorage, type QuestBoardPayload } from './board';
 import { placeKeys } from './placeKeys';
 import { loadQuestBook, questShare, saveQuest, storedFragments } from './index';
 
@@ -61,10 +61,11 @@ export async function loadPlaces(campaignId: string, keys: CampaignKeys, identit
   return { boards, unreadable, whereabouts: where.whereabouts };
 }
 
-/** DM roles: stores a board for its show rule. Returns its id. */
+/** DM roles: stores a board for its show rule; `shop` is the one it hangs in. Returns its id. */
 export async function saveBoard(
   campaignId: string,
-  board: Omit<QuestBoardPayload, 'audience'>,
+  board: Omit<QuestBoardPayload, 'audience' | 'shopId'>,
+  shop: OpenShop | undefined,
   previous: OpenBoard | null,
   placeKey: (worldId: string) => string,
   recipients: WikiRecipients,
@@ -73,7 +74,8 @@ export async function saveBoard(
 ): Promise<string> {
   const id = previous?.id ?? uuidV7();
   const storage = showStorage(board.show, board.worldId, placeKey);
-  const payload: QuestBoardPayload = { ...board, ...(storage.visibility === 'selected' ? { audience: storage.audience } : {}) };
+  const shopId = namedShopOf(board.show, shop);
+  const payload: QuestBoardPayload = { ...board, ...(shopId ? { shopId } : {}), ...(storage.visibility === 'selected' ? { audience: storage.audience } : {}) };
   let visibility: CampaignContentVisibility = storage.visibility;
   let boardRecipients: ReturnType<typeof audiencePlan>['recipients'] | undefined;
   let stale = previous !== null && previous.visibility !== visibility;
@@ -119,6 +121,9 @@ export async function deleteBoard(campaignId: string, board: OpenBoard, shops: r
   if (shopOfBoard(board.id, shops)) await setBoardShop(campaignId, board.id, null, shops, keys, identity);
 }
 
+/** Whether the board names another shop than it may name now */
+const shopNameChanged = (board: OpenBoard, shops: readonly OpenShop[]): boolean => board.payload.shopId !== namedShopOf(board.payload.show, shopOfBoard(board.id, shops));
+
 /**
  * DM roles: stores boards, shops and offered quests shown by place again
  * where the characters at their place changed. Returns how many rows were
@@ -128,7 +133,7 @@ export async function reconcilePlaces(campaignId: string, keys: CampaignKeys, id
   if (!(await fetchContentOutline(campaignId)).some((row) => row.kind === 'quest_board' || row.kind === 'shop')) return 0;
   const [places, shops] = await Promise.all([loadPlaces(campaignId, keys, identity), loadShops(campaignId, keys, identity)]);
   const placeBoards = places.boards.filter((board) => board.payload.show === 'place' && board.payload.worldId !== null);
-  const movedBoards = places.boards.filter((board) => boardPlaceOf(board, shops) !== board.payload.worldId);
+  const movedBoards = places.boards.filter((board) => boardPlaceOf(board, shops) !== board.payload.worldId || shopNameChanged(board, shops));
   const placeShops = shops.filter((shop) => shop.payload.show === 'place' && shop.payload.worldId !== null);
   // Quests only hang on stored boards; without any, no quest can be stored by place
   const book = places.boards.length > 0 ? await loadQuestBook(campaignId, keys, identity) : null;
@@ -140,12 +145,12 @@ export async function reconcilePlaces(campaignId: string, keys: CampaignKeys, id
 
   for (const board of new Set([...placeBoards, ...movedBoards])) {
     const worldId = boardPlaceOf(board, shops);
-    if (worldId === board.payload.worldId) {
+    if (board.payload.show === 'place' && worldId === board.payload.worldId && !shopNameChanged(board, shops)) {
       const wanted = placeKey(worldId as string);
       if (board.payload.audience === wanted && !audiencePlan(wanted, recipients, board.record).stale) continue;
     }
-    const { audience: _old, ...rest } = board.payload;
-    await saveBoard(campaignId, { ...rest, worldId }, board, placeKey, recipients, keys, identity);
+    const { audience: _old, shopId: _shop, ...rest } = board.payload;
+    await saveBoard(campaignId, { ...rest, worldId }, shopOfBoard(board.id, shops), board, placeKey, recipients, keys, identity);
     stored++;
   }
 

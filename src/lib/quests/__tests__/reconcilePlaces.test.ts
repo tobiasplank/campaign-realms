@@ -40,7 +40,7 @@ const HARBOR = '01a240e4-26d7-79b3-b850-bfdd13a7bc2e';
 const run = () => reconcilePlaces('campaign', {} as Parameters<typeof reconcilePlaces>[1], {} as Parameters<typeof reconcilePlaces>[2]);
 const board = (id: string, change = {}) => ({ id, visibility: 'selected', payload: { v: 1, name: id, worldId: TOWN, show: 'place', audience: `c:${ANNA}`, ...change } });
 const quest = (id: string, on: string, place?: string) => ({ id, secret: null, payload: { status: 'offered', board: on, ...(place ? { place } : {}) } });
-const shop = (worldId: string | null) => ({ id: 'shop', payload: { worldId, show: undefined }, secret: { payload: { boards: ['a'] } } });
+const shop = (worldId: string | null, visibility = 'gm') => ({ id: 'shop', visibility, payload: { worldId, show: undefined }, secret: { payload: { boards: ['a'] } } });
 
 beforeEach(() => {
   for (const list of [rows, shops, quests, saved.quests, saved.content]) list.length = 0;
@@ -63,6 +63,19 @@ describe('reconcilePlaces', () => {
     await run();
     expect(saved.content).toMatchObject([{ kind: 'quest_board', visibility: 'gm', payload: { worldId: HARBOR, audience: 'gm' } }]);
     expect(saved.quests).toMatchObject([{ id: 'q1', payload: { place: 'gm' } }]);
+  });
+
+  it('names the shop while everyone sees it, and no longer once it is hidden', async () => {
+    rows.push(board('a', { show: 'always', audience: undefined }));
+    shops.push(shop(TOWN, 'party'));
+    await run();
+    expect(saved.content).toMatchObject([{ kind: 'quest_board', visibility: 'party', payload: { worldId: TOWN, shopId: 'shop' } }]);
+    saved.content.length = rows.length = shops.length = 0;
+    rows.push(board('a', { show: 'always', audience: undefined, shopId: 'shop' }));
+    shops.push(shop(TOWN));
+    await run();
+    expect(saved.content).toHaveLength(1);
+    expect(saved.content[0].payload).not.toHaveProperty('shopId');
   });
 
   it('hides a board and its quests when the shop loses its place', async () => {

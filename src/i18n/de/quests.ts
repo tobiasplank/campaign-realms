@@ -82,7 +82,7 @@ export const texts: typeof english = {
       placeRequired: "Wähle zuerst einen Ort. „Nach Ort“ würde das Brett sonst niemand sehen.",
       unreadableBoard: "Ein Brett, das diese Seite nicht lesen kann",
       shopPlaceRequired: "Dieser Laden hat noch keinen Ort. Gib ihm einen oder wähle eine andere Sichtbarkeit.",
-      boardShopHint: "Hängt das Brett in einem Laden, gilt dessen Ort und das Brett zieht mit um. Spieler sehen nur den Ort, nie den Namen des Ladens.",
+      boardShopHint: "Hängt das Brett in einem Laden, gilt dessen Ort und das Brett zieht mit um. Den Namen des Ladens liest dort nur, wer den Laden sehen darf.",
       saveBoard: "Brett speichern",
       deleteBoard: "Löschen",
       boardSaved: "Brett gespeichert.",
