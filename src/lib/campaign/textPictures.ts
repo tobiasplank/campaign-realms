@@ -19,13 +19,16 @@ const linesOf = (change: InventoryChange): ItemChange[] => [
 
 /**
  * Pictures `userId` uploaded for text items of the character that no longer
- * exist, latest first. An item that was ever offered, given away or put into
- * a storage keeps its picture: someone else may hold it. `counting` are the
+ * exist, latest first. An item that was ever offered, given away, received or
+ * put into a storage keeps its picture: someone else may hold it. The file
+ * itself is remembered too, because the text beside it may change afterwards.
+ * In doubt a picture stays. `counting` are the
  * changes that count for the character; text items come only from them.
  */
 export function spentPictures(entries: readonly OpenedEntry[], counting: readonly CountedChange[], characterId: string, userId: string, now: number): string[] {
   const pictures = new Map<string, { marks: Set<string>; last: number }>();
   const passedOn = new Set<string>();
+  const passedFiles = new Set<string>();
   const held = new Set(applyInventoryChanges({ items: [], coins: 0 }, counting).items.map(textMark));
   const touched = new Map<string, number>();
   for (const { entry, change } of entries) {
@@ -35,6 +38,7 @@ export function spentPictures(entries: readonly OpenedEntry[], counting: readonl
       if (!mark || 'ref' in item) continue;
       if (!own) {
         passedOn.add(mark);
+        if (item.image) passedFiles.add(item.image.path);
         continue;
       }
       touched.set(mark, Math.max(touched.get(mark) ?? 0, Date.parse(entry.createdAt)));
@@ -48,7 +52,7 @@ export function spentPictures(entries: readonly OpenedEntry[], counting: readonl
   return [...pictures]
     .flatMap(([path, { marks }]) => {
       const list = [...marks];
-      if (list.some((mark) => passedOn.has(mark) || held.has(mark))) return [];
+      if (passedFiles.has(path) || list.some((mark) => passedOn.has(mark) || held.has(mark))) return [];
       const last = Math.max(...list.map((mark) => touched.get(mark) ?? 0));
       return now - last >= KEEP_MS ? [{ path, last }] : [];
     })
