@@ -189,7 +189,7 @@ export const PARTS = {
   maps: {
     group: 'core',
     nameKey: 'versions.parts.maps',
-    paths: ['src/lib/maps/', `${CAMPAIGN_API}/map-files.ts`],
+    paths: ['src/components/maps/', 'src/lib/maps/', 'src/styles/maps.css', `${CAMPAIGN_API}/map-files.ts`],
   },
   logs: {
     group: 'areas',

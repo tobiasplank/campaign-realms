@@ -9,7 +9,7 @@ import { join, posix, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SRC = join(import.meta.dirname, '../..');
-const AREAS = ['play', 'sheet', 'fight', 'chase', 'campaign', 'writing', 'releases', 'factions'] as const;
+const AREAS = ['play', 'sheet', 'fight', 'chase', 'campaign', 'writing', 'releases', 'factions', 'maps'] as const;
 
 const classesOf = (name: string): Set<string> => {
   const css = readFileSync(join(SRC, 'styles', `${name}.css`), 'utf8').replace(/\/\*[^]*?\*\//g, '');

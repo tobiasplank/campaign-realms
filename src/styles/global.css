@@ -329,6 +329,10 @@
     /* Coins (currency.ts tones): metal colors of the built-in coin icons.
        Gold follows the theme's gold; the others are metals and stay
        readable on every dark palette. */
+    /* Script on maps: the picture under it doesn't change with theme and mode, so neither does the script */
+    --realm-map-name: #f7f0dc;
+    --realm-map-name-active: #f2cf73;
+    --realm-map-name-rim: rgb(18 16 12 / 0.85);
     --realm-coin-copper: #c98a5c;
     --realm-coin-silver: #c3cad1;
     --realm-coin-electrum: #d8cf96;
