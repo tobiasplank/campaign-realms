@@ -12,6 +12,7 @@
 import { localize, parseLocalizedText, type LocalizedText } from '../srd/content';
 import type { Json } from '../../types/supabase.generated';
 import { toCampaignContentKind, type CampaignContentKind } from '../../types/database.types';
+import { isEntryKind, type EntryKind } from '../campaignContent/payload';
 import { libraryKindOf, type LibraryKind, type SrdIndexEntry } from '../campaignContent/resolve';
 import { bytesToHex, utf8ToBytes } from '../crypto/encoding';
 import { remapCampaignRefs } from './transfer';
@@ -25,10 +26,14 @@ export const HASH_SCHEME = 2;
 /** Catalog kinds: the library kinds plus notes */
 export type CatalogKind = LibraryKind | 'note';
 
+/** Kinds of content rows the catalog lists; everything else belongs to a module of its campaign */
+export type CatalogRowKind = EntryKind | 'note';
+export const isCatalogRowKind = (kind: CampaignContentKind): kind is CatalogRowKind => kind === 'note' || isEntryKind(kind);
+
 export interface CatalogEntry {
   contentId: string;
   campaignId: string;
-  kind: Exclude<CampaignContentKind, 'ruleset'>;
+  kind: CatalogRowKind;
   lineageId: string;
   name: LocalizedText;
   revision: number;
@@ -68,13 +73,7 @@ function parseEntry(value: unknown): CatalogEntry | null {
     typeof value.campaignId !== 'string' ||
     !UUID.test(value.campaignId) ||
     !kind ||
-    kind === 'ruleset' ||
-    kind === 'advancements' ||
-    kind === 'currencies' ||
-    kind === 'wiki' ||
-    kind === 'wiki_fragment' ||
-    kind === 'wiki_comment' ||
-    kind === 'encounter' ||
+    !isCatalogRowKind(kind) ||
     typeof value.lineageId !== 'string' ||
     value.lineageId.length > 128 ||
     !name ||

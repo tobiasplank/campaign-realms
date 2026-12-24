@@ -15,6 +15,7 @@ import type { CampaignKeys } from '../campaign/keys';
 import type { CampaignContentVisibility } from '../../types/database.types';
 import { uuidV7 } from '../crypto/campaignContent';
 import { deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { WORLD_CONTENT } from './kinds';
 import { saveWithRetry } from '../campaignContent/library';
 import { keepAiMark, type AiMarked } from '../campaignContent/aiMark';
 import type { ContentRecord } from '../campaignContent/wire';
@@ -165,7 +166,7 @@ export async function loadWorldNodes(campaignId: string, keys: CampaignKeys, ide
   const nodes: WorldNode[] = [];
   await Promise.all(
     records.map(async (record) => {
-      const opened = await openCampaignContent(record, keys, identity).catch(() => null);
+      const opened = await openCampaignContent(WORLD_CONTENT, record, keys, identity).catch(() => null);
       if (opened?.ok && opened.value.kind === 'world') nodes.push({ id: record.id, visibility: record.visibility, payload: opened.value.payload, updatedAt: record.updatedAt, handle: opened.handle, record });
     }),
   );
@@ -203,6 +204,7 @@ export async function saveWorldNode(input: WorldNodeInput, previous: WorldNode |
   const payload = keepAiMark<WorldNodePayload>({ v: 1, title, type: input.type, parentId, summary, wikiId: input.wikiId ?? null, ...(input.ai !== undefined ? { ai: input.ai } : {}) }, previous?.payload);
   await saveWithRetry(() =>
     saveCampaignContent(
+      WORLD_CONTENT,
       { campaignId: input.campaignId, kind: 'world', visibility: input.visibility, payload, ...(previous?.handle ? { previous: previous.handle, rekey: previous.record?.rekeyRequired === true } : { id }) },
       keys,
       identity,
@@ -272,7 +274,7 @@ export async function loadWorldSecrets(campaignId: string, keys: CampaignKeys, i
   const result = new Map<string, OpenWorldSecret>();
   // Newest first from the server: the first row per node wins
   for (const record of records) {
-    const opened = await openCampaignContent(record, keys, identity).catch(() => null);
+    const opened = await openCampaignContent(WORLD_CONTENT, record, keys, identity).catch(() => null);
     if (!opened?.ok || opened.value.kind !== 'world_secret' || result.has(opened.value.payload.worldId)) continue;
     result.set(opened.value.payload.worldId, { id: record.id, payload: opened.value.payload, handle: opened.handle });
   }
@@ -294,7 +296,7 @@ export async function saveWorldSecret(
   }
   if (previous && previous.payload.npcId === links.npcId && JSON.stringify(previous.payload.statBlock) === JSON.stringify(links.statBlock)) return;
   const payload: WorldSecretPayload = { v: 1, worldId: worldId.toLowerCase(), npcId: links.npcId, statBlock: links.statBlock };
-  await saveWithRetry(() => saveCampaignContent({ campaignId, kind: 'world_secret', visibility: 'gm', payload, ...(previous ? { previous: previous.handle } : { id: uuidV7() }) }, keys, identity));
+  await saveWithRetry(() => saveCampaignContent(WORLD_CONTENT, { campaignId, kind: 'world_secret', visibility: 'gm', payload, ...(previous ? { previous: previous.handle } : { id: uuidV7() }) }, keys, identity));
 }
 
 // ---------------------------------------------------------------------------
@@ -312,7 +314,7 @@ export async function loadWhereabouts(campaignId: string, keys: CampaignKeys, id
   const records = await fetchCampaignContent(campaignId, ['whereabouts']);
   let newest: { payload: WhereaboutsPayload; handle: ContentHandle; at: string } | null = null;
   for (const record of records) {
-    const opened = await openCampaignContent(record, keys, identity).catch(() => null);
+    const opened = await openCampaignContent(WORLD_CONTENT, record, keys, identity).catch(() => null);
     if (!opened?.ok || opened.value.kind !== 'whereabouts') continue;
     if (!newest || record.updatedAt > newest.at) newest = { payload: opened.value.payload, handle: opened.handle, at: record.updatedAt };
   }
@@ -321,5 +323,5 @@ export async function loadWhereabouts(campaignId: string, keys: CampaignKeys, id
 
 /** DM roles: stores where parties and characters are */
 export async function saveWhereabouts(campaignId: string, whereabouts: WhereaboutsPayload, previous: ContentHandle | null, keys: CampaignKeys, identity: Identity): Promise<void> {
-  await saveWithRetry(() => saveCampaignContent({ campaignId, kind: 'whereabouts', visibility: 'party', payload: whereabouts, ...(previous ? { previous } : { id: uuidV7() }) }, keys, identity));
+  await saveWithRetry(() => saveCampaignContent(WORLD_CONTENT, { campaignId, kind: 'whereabouts', visibility: 'party', payload: whereabouts, ...(previous ? { previous } : { id: uuidV7() }) }, keys, identity));
 }

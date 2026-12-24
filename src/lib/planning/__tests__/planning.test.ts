@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ensureHeadingIds, newHeadingId, parsePlanDoc, planHeadings, planLinks, type PlanDoc } from '../doc';
 import { backlinks, endSort, isPlanDate, moveSort, nextFolder, openEntries, parsePlanEntry, parsePlanFolder, progress, sortEntries, sortFolders, type PlanEntryPayload } from '../entry';
-import { parseContentPayload } from '../../campaignContent/payload';
+import { parseContentPayload } from '../../campaignContent/registry';
+import { PLANNING_CONTENT } from '../kinds';
 
 const id = (n: number) => `01900000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const doc: PlanDoc = {
@@ -47,7 +48,7 @@ describe('plan payloads', () => {
     expect(parsePlanEntry({ ...entry(1).payload, ai: 'yes' })).toBeNull();
     expect(parsePlanEntry({ ...entry(1).payload, type: 'boss' })).toBeNull();
     expect(parsePlanEntry({ ...entry(1).payload, done: ['nope'] })).toBeNull();
-    expect(parseContentPayload('plan_entry', entry(1).payload).ok).toBe(true);
+    expect(parseContentPayload(PLANNING_CONTENT, 'plan_entry', entry(1).payload).ok).toBe(true);
     expect(isPlanDate('2026-12-31')).toBe(true);
   });
 });

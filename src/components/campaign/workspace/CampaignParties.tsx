@@ -6,7 +6,7 @@
  * - per character: its parties, joining and leaving. DM roles add directly
  *   and accept requests; players ask for their own characters to join.
  */
-import type { PartyCast } from '../../../lib/campaignContent/payload';
+import type { PartyCast } from '../../../lib/campaign/party';
 import { useCallback, useEffect, useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
@@ -33,6 +33,7 @@ import {
   type PartyMembership,
 } from '../../../lib/campaign/parties';
 import { updateRulesetManifest } from '../../../lib/campaignContent/library';
+import { LIBRARY_CONTENT } from '../../../lib/campaignContent/kinds';
 import { fetchCampaignContent, openCampaignContent } from '../../../lib/campaignContent/client';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
@@ -134,7 +135,7 @@ export async function dissolveParty(campaignId: string, identity: Identity, part
   const records = await fetchCampaignContent(campaignId, ['ruleset']);
   const record = records[0];
   if (record) {
-    const result = await openCampaignContent(record, keys, identity);
+    const result = await openCampaignContent(LIBRARY_CONTENT, record, keys, identity);
     if (result.ok && result.value.kind === 'ruleset') {
       await updateRulesetManifest(campaignId, keys, identity, { manifest: result.value.payload, handle: result.handle }, (manifest) => forgetParty(manifest, party.id));
     }

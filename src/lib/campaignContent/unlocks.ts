@@ -17,6 +17,7 @@
 import type { CampaignKeys } from '../campaign/keys';
 import type { Identity } from '../crypto/identity';
 import { saveCampaignContent, type ContentRecipient } from './client';
+import { LIBRARY_CONTENT } from './kinds';
 import { keyTrust } from '../crypto/keyTrust';
 import { loadCampaignLibrary, saveWithRetry, type CampaignLibrary } from './library';
 import type { RulesetManifest } from './payload';
@@ -91,6 +92,7 @@ export async function applyUnlockChanges(
     });
     await saveWithRetry(() =>
       saveCampaignContent(
+        LIBRARY_CONTENT,
         {
           campaignId,
           kind: entry.kind,

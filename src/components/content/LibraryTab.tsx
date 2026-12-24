@@ -22,6 +22,7 @@ import { searchable, type ContentWorkspace } from './workspace';
 import { formatMessage } from '../../lib/ui/format';
 import { localize } from '../../lib/srd/content';
 import { deleteCampaignContent, saveCampaignContent } from '../../lib/campaignContent/client';
+import { LIBRARY_CONTENT } from '../../lib/campaignContent/kinds';
 import { keepAiMark } from '../../lib/campaignContent/aiMark';
 import { WIZARD_KINDS, type WizardKind } from '../../lib/campaignContent/drafts';
 import { contentDependencies, isCharacterOptionKind, setCharacterOption } from '../../lib/campaignContent/characterContent';
@@ -142,7 +143,7 @@ export default function LibraryTab({ workspace, entries }: LibraryTabProps) {
     if (!row) return false;
     const payload = keepAiMark({ ...row.payload, ai: false }, null);
     const handle = await saveWithRetry(() =>
-      saveCampaignContent({ campaignId: workspace.campaignId, kind: row.kind, visibility: row.handle.visibility, payload, previous: row.handle }, workspace.keys, workspace.identity),
+      saveCampaignContent(LIBRARY_CONTENT, { campaignId: workspace.campaignId, kind: row.kind, visibility: row.handle.visibility, payload, previous: row.handle }, workspace.keys, workspace.identity),
     );
     workspace.setLibrary((current) => ({
       ...current,

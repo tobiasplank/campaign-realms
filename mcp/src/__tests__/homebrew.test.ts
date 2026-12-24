@@ -3,7 +3,8 @@ import { changedPayload, changeLines, deadReferences, HOMEBREW_KINDS, homebrewPa
 import { FORMAT_EXAMPLES, formatText, referencesOf } from '../homebrewFormat';
 import { srd } from '../../../src/lib/rules/srd521/__tests__/fixtures';
 import { InputError } from '../input';
-import { parseContentPayload } from '../../../src/lib/campaignContent/payload';
+import { LIBRARY_CONTENT } from '../../../src/lib/campaignContent/kinds';
+import { parseContentPayload } from '../../../src/lib/campaignContent/registry';
 
 const LINEAGE = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
 // An invented sword built on the SRD longsword's data ([LEGAL-1]: tests use invented entries)
@@ -26,7 +27,7 @@ describe('homebrew drafts (plan MCP server, drafts only DM roles see)', () => {
     const payload = homebrewPayload(args, LONGSWORD, LINEAGE, 'generated');
     expect(payload).toMatchObject({ v: 1, lineageId: LINEAGE, name: { en: 'Ashwood Blade' }, description: { en: 'A blade of pale wood.' }, ai: 'generated' });
     expect(payload.data).toMatchObject({ cost: 5000, weapon: { damage: { dice: '1d8' } } });
-    expect(parseContentPayload('item', payload)).toEqual({ ok: true, value: { kind: 'item', payload } });
+    expect(parseContentPayload(LIBRARY_CONTENT, 'item', payload)).toEqual({ ok: true, value: { kind: 'item', payload } });
   });
 
   it('answers with the parser\'s problems when the data does not fit', () => {
@@ -117,11 +118,11 @@ describe('the AI mark of content entries', () => {
   const entry = { v: 1, lineageId: LINEAGE, name: { en: 'Ashwood Blade' }, description: { en: '' }, data: LONGSWORD };
 
   it('keeps entries without a mark and reads older and staged marks', () => {
-    expect(parseContentPayload('item', entry)).toEqual({ ok: true, value: { kind: 'item', payload: entry } });
-    expect(parseContentPayload('item', { ...entry, ai: true })).toEqual({ ok: true, value: { kind: 'item', payload: { ...entry, ai: 'generated' } } });
-    expect(parseContentPayload('item', { ...entry, ai: 'assisted' })).toEqual({ ok: true, value: { kind: 'item', payload: { ...entry, ai: 'assisted' } } });
-    expect(parseContentPayload('item', { ...entry, ai: 'mostly' }).ok).toBe(false);
-    expect(parseContentPayload('item', { ...entry, ai: false }).ok).toBe(false);
+    expect(parseContentPayload(LIBRARY_CONTENT, 'item', entry)).toEqual({ ok: true, value: { kind: 'item', payload: entry } });
+    expect(parseContentPayload(LIBRARY_CONTENT, 'item', { ...entry, ai: true })).toEqual({ ok: true, value: { kind: 'item', payload: { ...entry, ai: 'generated' } } });
+    expect(parseContentPayload(LIBRARY_CONTENT, 'item', { ...entry, ai: 'assisted' })).toEqual({ ok: true, value: { kind: 'item', payload: { ...entry, ai: 'assisted' } } });
+    expect(parseContentPayload(LIBRARY_CONTENT, 'item', { ...entry, ai: 'mostly' }).ok).toBe(false);
+    expect(parseContentPayload(LIBRARY_CONTENT, 'item', { ...entry, ai: false }).ok).toBe(false);
   });
 });
 

@@ -6,11 +6,12 @@
  */
 import type { CampaignKeys } from '../campaign/keys';
 import { saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { LIBRARY_CONTENT } from '../campaignContent/kinds';
 import type { ContentRecord } from '../campaignContent/wire';
 import { saveWithRetry, updateRulesetManifest, type CampaignLibrary } from '../campaignContent/library';
 import { uuidV7 } from '../crypto/campaignContent';
 import type { Identity } from '../crypto/identity';
-import type { CampaignContentKind, CampaignContentVisibility } from '../../types/database.types';
+import type { CampaignContentVisibility } from '../../types/database.types';
 import { planCopy, type CopyRow } from './transfer';
 import type { CatalogEntry } from './model';
 import type { LocalizedText } from '../srd/content';
@@ -19,14 +20,14 @@ import { formerLineage, type CharacterReferences } from '../rules/srd521/referen
 /** A decrypted row with what saving needs */
 export interface LibraryRow {
   id: string;
-  kind: Exclude<CampaignContentKind, 'ruleset'>;
+  kind: CopyRow['kind'];
   visibility: CampaignContentVisibility;
   payload: CopyRow['payload'];
   handle: ContentHandle;
 }
 
 export const rowsOf = (library: CampaignLibrary): LibraryRow[] => [
-  ...library.entries.map((entry) => ({ id: entry.id, kind: entry.kind as LibraryRow['kind'], visibility: entry.visibility, payload: entry.payload as unknown as CopyRow['payload'], handle: entry.handle })),
+  ...library.entries.map((entry) => ({ id: entry.id, kind: entry.kind, visibility: entry.visibility, payload: entry.payload as unknown as CopyRow['payload'], handle: entry.handle })),
   ...library.notes.map((note) => ({ id: note.id, kind: 'note' as const, visibility: note.visibility, payload: note.payload as unknown as CopyRow['payload'], handle: note.handle })),
 ];
 
@@ -49,7 +50,7 @@ export async function copyIntoCampaign({ contentId, from, to, identity, onStored
   const total = plan.steps.length;
   let done = 0;
   for (const step of plan.steps) {
-    await saveWithRetry(() => saveCampaignContent({ campaignId: to.campaignId, kind: step.kind, visibility: step.visibility, payload: step.payload, id: step.newId }, to.keys, identity));
+    await saveWithRetry(() => saveCampaignContent(LIBRARY_CONTENT, { campaignId: to.campaignId, kind: step.kind, visibility: step.visibility, payload: step.payload, id: step.newId }, to.keys, identity));
     done += 1;
     onStored?.(done, total);
   }

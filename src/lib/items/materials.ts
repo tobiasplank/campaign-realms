@@ -9,7 +9,7 @@ import { MATERIAL_GRADES, parseContentData } from '../srd/schema';
 import type { LocalizedText } from '../srd/content';
 import { REPAIR_MATERIALS, type RepairMaterial } from '../rules/srd521/repair';
 import type { EntryPayload } from '../campaignContent/payload';
-import { PAYLOAD_VERSION } from '../campaignContent/payload';
+import { PAYLOAD_VERSION } from '../campaignContent/registry';
 import { uuidV7 } from '../crypto/campaignContent';
 import { recordOf } from '../validate';
 

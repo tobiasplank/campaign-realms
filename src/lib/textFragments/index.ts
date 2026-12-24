@@ -7,6 +7,7 @@
 import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
 import { deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, requestContentOutline, saveCampaignContent, type ContentHandle, type ContentOutline } from '../campaignContent/client';
+import { TEXT_FRAGMENT_CONTENT } from './kinds';
 import { saveWithRetry } from '../campaignContent/library';
 import type { ContentRecord } from '../campaignContent/wire';
 import { audiencePlan, fetchWikiRecipients, mayHaveAudience, type WikiRecipients } from '../wiki/store';
@@ -34,7 +35,7 @@ export async function loadFragments(campaignId: string, keys: CampaignKeys, iden
   const result = new Map<string, OpenFragment[]>();
   await Promise.all(
     records.map(async (record) => {
-      const opened = await openCampaignContent(record, keys, identity).catch(() => null);
+      const opened = await openCampaignContent(TEXT_FRAGMENT_CONTENT, record, keys, identity).catch(() => null);
       if (!opened?.ok || opened.value.kind !== 'text_fragment') return;
       const list = result.get(opened.value.payload.entryId) ?? [];
       list.push({ id: record.id, payload: opened.value.payload, handle: opened.handle, record });
@@ -83,6 +84,7 @@ export async function saveFragments(
     if (!changed && !target.stale) continue;
     await saveWithRetry(() =>
       saveCampaignContent(
+        TEXT_FRAGMENT_CONTENT,
         {
           campaignId,
           kind: 'text_fragment',
@@ -136,6 +138,7 @@ export async function reconcileFragmentAudiences(campaignId: string, keys: Campa
       if (!target.stale) continue;
       await saveWithRetry(() =>
         saveCampaignContent(
+          TEXT_FRAGMENT_CONTENT,
           {
             campaignId,
             kind: 'text_fragment',

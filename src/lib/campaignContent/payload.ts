@@ -18,37 +18,18 @@
  * Creatures use the stat block schema of SRD monsters (phase 10.2). Commoners
  * are two rows with the same lineage, the profile and the DM part
  * (CommonerData in src/lib/srd/schema.ts, phase 10.4).
+ *
+ * Only what belongs to no module stands here; `kinds.ts` enters it, like the
+ * `kinds.ts` of every module (registry.ts).
  */
-import { parseWikiPayload, type WikiPayload } from '../wiki/entry';
-import { parseWikiFragment, type WikiFragmentPayload } from '../wiki/secrets';
-import { parseWikiComment, type WikiCommentPayload } from '../wiki/comments';
-import { parseEncounterPayload, type EncounterPayload } from '../encounters/prepared';
-import { parseWorldNode, type WorldNodePayload } from '../world/node';
-import { parseCalendar, type CalendarPayload } from '../calendar';
-import { parsePlanEntry, parsePlanFolder, type PlanEntryPayload, type PlanFolderPayload } from '../planning/entry';
-import { parseConditionSettings, type ConditionSettings } from '../items/conditions';
-import { parseWorldSecret, type WorldSecretPayload } from '../world/secret';
-import { parseQuest, parseQuestSecret, parseQuestSettings, parseQuestVeil, type QuestPayload, type QuestSecretPayload, type QuestSettingsPayload, type QuestVeilPayload } from '../quests/quest';
-import { parseQuestBoard, type QuestBoardPayload } from '../quests/board';
-import { parseEncounterNote, type EncounterNotePayload } from '../encounters/note';
-import { parseWhereabouts, type WhereaboutsPayload } from '../world/whereabouts';
-import { parseTextFragment, type TextFragmentPayload } from '../textFragments/fragment';
-import { parseShop, parseShopSecret, type ShopPayload, type ShopSecretPayload } from '../shops/shop';
-import { parseJournalComment, parseJournalEntry, type JournalCommentPayload, type JournalEntryPayload } from '../journal/entry';
-import { parseAdvancementLedger, type AdvancementLedger } from '../campaign/advancements';
-import { parseCurrencyBook, type CurrencyBook } from '../campaign/currency';
 import { parseContentRef, parseLocalizedText, SRD_RULESET, type ContentKind, type LocalizedText } from '../srd/content';
 import { validateContentData, validateCommonerData } from '../srd/schema';
 import { parseCharacterBuild } from '../rules/srd521/parse';
 import type { Json } from '../../types/supabase.generated';
 import type { CampaignContentKind } from '../../types/database.types';
 import { isObject } from '../validate';
-import { parseImageCrop, type ImageCrop } from '../images/crop';
-import { parseWikiImage, type WikiImage } from '../wiki/images';
 import { readAiMark, type AiMarked } from './aiMark';
-import { parseEncounterReport, type EncounterReport } from '../encounters/report';
-
-export const PAYLOAD_VERSION = 1;
+import { PAYLOAD_VERSION, type ParseResult } from './registry';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const MAX_NAME_CHARS = 200;
@@ -61,6 +42,7 @@ const MAX_SCOPE_ENTRIES = 200;
 /** Kinds whose entries share the SRD data schema */
 export const ENTRY_KINDS = ['class', 'subclass', 'species', 'background', 'feat', 'spell', 'item', 'language', 'creature', 'commoner'] as const satisfies readonly CampaignContentKind[];
 export type EntryKind = (typeof ENTRY_KINDS)[number];
+export const isEntryKind = (kind: CampaignContentKind): kind is EntryKind => (ENTRY_KINDS as readonly CampaignContentKind[]).includes(kind);
 
 /** SRD schema of an entry kind's `data` (creatures are stat blocks like SRD monsters); null for commoners */
 const schemaKindOf = (kind: EntryKind): ContentKind | null => (kind === 'creature' ? 'monster' : kind === 'commoner' ? null : kind);
@@ -106,30 +88,7 @@ export interface NotePayload {
   name: LocalizedText;
   /** Markdown, rendered with RulesText (no raw HTML) */
   body: LocalizedText;
-  /** Parties only: who the party is for; missing means player characters */
-  cast?: PartyCast;
-  /** Parties only: the picture above the party's card */
-  picture?: PartyPicture;
 }
-
-/** An encrypted upload like the images of the codex, with the visible band */
-export interface PartyPicture extends Omit<WikiImage, 'alt'> {
-  crop?: ImageCrop;
-}
-
-export function parsePartyPicture(value: unknown): PartyPicture | null {
-  if (!isObject(value) || 'alt' in value) return null;
-  const { crop, ...rest } = value;
-  const image = parseWikiImage(rest);
-  if (!image) return null;
-  const { path, key, width, height } = image;
-  if (crop === undefined) return { path, key, width, height };
-  const parsed = parseImageCrop(crop);
-  return parsed && { path, key, width, height, crop: parsed };
-}
-
-export const PARTY_CASTS = ['pc', 'npc'] as const;
-export type PartyCast = (typeof PARTY_CASTS)[number];
 
 export interface CharacterOptionRule {
   /** 'all': every character of the campaign; otherwise selected parties and characters */
@@ -149,47 +108,6 @@ export interface RulesetManifest {
   /** campaign_content id -> who may use it for characters (plan section 7.9) */
   characterOptions: Record<string, CharacterOptionRule>;
 }
-
-export type ContentPayload =
-  | { kind: EntryKind; payload: EntryPayload }
-  | { kind: 'note'; payload: NotePayload }
-  /** Adventuring party (plan section 7.10): name and description (`body`), shaped like a note */
-  | { kind: 'party'; payload: NotePayload }
-  | { kind: 'ruleset'; payload: RulesetManifest }
-  /** The DM's ledger of Experience Points and granted levels (src/lib/campaign/advancements.ts) */
-  | { kind: 'advancements'; payload: AdvancementLedger }
-  /** The campaign's currencies and coins (src/lib/campaign/currency.ts) */
-  | { kind: 'currencies'; payload: CurrencyBook }
-  /** A wiki entry of the codex (src/lib/wiki/entry.ts) */
-  | { kind: 'wiki'; payload: WikiPayload }
-  | { kind: 'wiki_fragment'; payload: WikiFragmentPayload }
-  | { kind: 'wiki_comment'; payload: WikiCommentPayload }
-  /** A prepared encounter (src/lib/encounters/prepared.ts) */
-  | { kind: 'encounter'; payload: EncounterPayload }
-  /** A party journal entry and its comments (src/lib/journal/entry.ts) */
-  | { kind: 'journal'; payload: JournalEntryPayload }
-  | { kind: 'journal_comment'; payload: JournalCommentPayload }
-  /** An entry of the world register (src/lib/world/node.ts) */
-  | { kind: 'world'; payload: WorldNodePayload }
-  | { kind: 'calendar'; payload: CalendarPayload }
-  | { kind: 'plan_folder'; payload: PlanFolderPayload }
-  | { kind: 'plan_entry'; payload: PlanEntryPayload }
-  | { kind: 'item_conditions'; payload: ConditionSettings }
-  | { kind: 'quest'; payload: QuestPayload }
-  | { kind: 'quest_secret'; payload: QuestSecretPayload }
-  | { kind: 'shop'; payload: ShopPayload }
-  | { kind: 'shop_secret'; payload: ShopSecretPayload }
-  | { kind: 'quest_veil'; payload: QuestVeilPayload }
-  | { kind: 'text_fragment'; payload: TextFragmentPayload }
-  | { kind: 'quest_settings'; payload: QuestSettingsPayload }
-  | { kind: 'world_secret'; payload: WorldSecretPayload }
-  | { kind: 'encounter_report'; payload: EncounterReport }
-  /** A quest board and where parties and characters are (src/lib/quests/board.ts) */
-  | { kind: 'quest_board'; payload: QuestBoardPayload }
-  | { kind: 'whereabouts'; payload: WhereaboutsPayload }
-  | { kind: 'encounter_note'; payload: EncounterNotePayload };
-
-export type ParseResult<T> = { ok: true; value: T } | { ok: false; problems: string[] };
 
 type Unknown = Record<string, unknown>;
 
@@ -224,7 +142,7 @@ function text(problems: string[], path: string, value: unknown, maxChars: number
   return parsed;
 }
 
-function parseEntry(kind: EntryKind, value: Unknown): ParseResult<EntryPayload> {
+export function parseEntry(kind: EntryKind, value: Unknown): ParseResult<EntryPayload> {
   const problems: string[] = [];
   if (!hasExactly(value, ['v', 'lineageId', 'name', 'description', 'data'], ['ai', 'source'])) problems.push('payload: unexpected fields');
   if (!isLineageId(value.lineageId)) problems.push('lineageId: invalid');
@@ -248,20 +166,14 @@ function parseEntry(kind: EntryKind, value: Unknown): ParseResult<EntryPayload> 
   return { ok: true, value: { v: PAYLOAD_VERSION, lineageId: value.lineageId as string, name, description, data: value.data as Unknown, ...mark, ...source } };
 }
 
-function parseNote(value: Unknown, party = false): ParseResult<NotePayload> {
+export function parseNote(value: Unknown): ParseResult<NotePayload> {
   const problems: string[] = [];
-  const fields = ['v', 'lineageId', 'name', 'body'];
-  // Parties may name their cast and carry a picture; notes never do
-  if (!hasExactly(value, fields, party ? ['cast', 'picture'] : [])) problems.push('payload: unexpected fields');
+  if (!hasExactly(value, ['v', 'lineageId', 'name', 'body'])) problems.push('payload: unexpected fields');
   if (typeof value.lineageId !== 'string' || !UUID.test(value.lineageId)) problems.push('lineageId: invalid');
-  const cast = value.cast;
-  if (cast !== undefined && !(PARTY_CASTS as readonly unknown[]).includes(cast)) problems.push('cast: invalid');
-  const picture = value.picture === undefined ? null : parsePartyPicture(value.picture);
-  if (value.picture !== undefined && !picture) problems.push('picture: invalid');
   const name = text(problems, 'name', value.name, MAX_NAME_CHARS);
   const body = text(problems, 'body', value.body, MAX_NOTE_CHARS, name ? Object.keys(name) : undefined);
   if (problems.length > 0 || !name || !body) return { ok: false, problems };
-  return { ok: true, value: { v: PAYLOAD_VERSION, lineageId: value.lineageId as string, name, body, ...(cast === 'npc' ? { cast: 'npc' as const } : {}), ...(picture ? { picture } : {}) } };
+  return { ok: true, value: { v: PAYLOAD_VERSION, lineageId: value.lineageId as string, name, body } };
 }
 
 function parseIdList(problems: string[], path: string, value: unknown): string[] {
@@ -343,125 +255,3 @@ export const emptyRulesetManifest = (): RulesetManifest => ({
   overrides: {},
   characterOptions: {},
 });
-
-/**
- * Checks a decrypted payload against the row's plaintext kind. Unknown
- * versions, extra fields, oversized texts and invalid data are rejected.
- */
-export function parseContentPayload(kind: CampaignContentKind, value: unknown): ParseResult<ContentPayload> {
-  if (!isObject(value) || value.v !== PAYLOAD_VERSION) return { ok: false, problems: ['v: unsupported'] };
-  if (kind === 'ruleset') {
-    const result = parseRulesetManifest(value);
-    return result.ok ? { ok: true, value: { kind, payload: result.value } } : result;
-  }
-  if (kind === 'advancements') {
-    const result = parseAdvancementLedger(value);
-    return result.ok ? { ok: true, value: { kind, payload: result.value } } : result;
-  }
-  if (kind === 'currencies') {
-    const book = parseCurrencyBook(value);
-    return book ? { ok: true, value: { kind, payload: book } } : { ok: false, problems: ['currencies'] };
-  }
-  if (kind === 'wiki') {
-    const payload = parseWikiPayload(value);
-    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['wiki'] };
-  }
-  if (kind === 'wiki_fragment') {
-    const payload = parseWikiFragment(value);
-    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['wiki_fragment'] };
-  }
-  if (kind === 'wiki_comment') {
-    const payload = parseWikiComment(value);
-    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['wiki_comment'] };
-  }
-  if (kind === 'encounter') {
-    const payload = parseEncounterPayload(value);
-    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['encounter'] };
-  }
-  if (kind === 'journal') {
-    const payload = parseJournalEntry(value);
-    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['journal'] };
-  }
-  if (kind === 'world') {
-    const payload = parseWorldNode(value);
-    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['world'] };
-  }
-  if (kind === 'calendar') {
-    const payload = parseCalendar(value);
-    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['calendar'] };
-  }
-  if (kind === 'plan_folder') {
-    const payload = parsePlanFolder(value);
-    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['plan_folder'] };
-  }
-  if (kind === 'plan_entry') {
-    const payload = parsePlanEntry(value);
-    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['plan_entry'] };
-  }
-  if (kind === 'item_conditions') {
-    const payload = parseConditionSettings(value);
-    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['item_conditions'] };
-  }
-  if (kind === 'quest') {
-    const payload = parseQuest(value);
-    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['quest'] };
-  }
-  if (kind === 'quest_secret') {
-    const payload = parseQuestSecret(value);
-    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['quest_secret'] };
-  }
-  if (kind === 'shop') {
-    const payload = parseShop(value);
-    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['shop'] };
-  }
-  if (kind === 'quest_veil') {
-    const payload = parseQuestVeil(value);
-    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['quest_veil'] };
-  }
-  if (kind === 'text_fragment') {
-    const payload = parseTextFragment(value);
-    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['text_fragment'] };
-  }
-  if (kind === 'quest_board') {
-    const payload = parseQuestBoard(value);
-    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['quest_board'] };
-  }
-  if (kind === 'whereabouts') {
-    const payload = parseWhereabouts(value);
-    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['whereabouts'] };
-  }
-  if (kind === 'encounter_note') {
-    const payload = parseEncounterNote(value);
-    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['encounter_note'] };
-  }
-  if (kind === 'encounter_report') {
-    const payload = parseEncounterReport(value);
-    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['encounter_report'] };
-  }
-  if (kind === 'world_secret') {
-    const payload = parseWorldSecret(value);
-    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['world_secret'] };
-  }
-  if (kind === 'quest_settings') {
-    const payload = parseQuestSettings(value);
-    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['quest_settings'] };
-  }
-  if (kind === 'shop_secret') {
-    const payload = parseShopSecret(value);
-    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['shop_secret'] };
-  }
-  if (kind === 'journal_comment') {
-    const payload = parseJournalComment(value);
-    return payload ? { ok: true, value: { kind, payload } } : { ok: false, problems: ['journal_comment'] };
-  }
-  if (kind === 'note' || kind === 'party') {
-    const result = parseNote(value, kind === 'party');
-    return result.ok ? { ok: true, value: { kind, payload: result.value } } : result;
-  }
-  if ((ENTRY_KINDS as readonly string[]).includes(kind)) {
-    const entryKind = kind as EntryKind;
-    const result = parseEntry(entryKind, value);
-    return result.ok ? { ok: true, value: { kind: entryKind, payload: result.value } } : result;
-  }
-  return { ok: false, problems: [`${kind}: not supported yet`] };
-}

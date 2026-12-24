@@ -16,7 +16,10 @@ import {
   type ContentContext,
   type ContentKeyContext,
 } from '../../crypto/campaignContent';
-import { emptyRulesetManifest, isLineageId, parseContentPayload, parseRulesetManifest } from '../payload';
+import { PARTY_CONTENT } from '../../campaign/partyKinds';
+import { LIBRARY_CONTENT } from '../kinds';
+import { emptyRulesetManifest, isLineageId, parseRulesetManifest } from '../payload';
+import { parseContentPayload } from '../registry';
 import { parseGrantInputs, parseSaveContentBody } from '../wire';
 
 const author = generateSigningKeypair();
@@ -98,37 +101,37 @@ describe('payload parsers', () => {
   const fireBolt = spells.find((spell: { slug: string }) => spell.slug === 'fire-bolt');
 
   it('accepts notes and rejects extra fields or mixed languages', () => {
-    expect(parseContentPayload('note', note).ok).toBe(true);
-    expect(parseContentPayload('note', { ...note, html: '<b>x</b>' }).ok).toBe(false);
-    expect(parseContentPayload('note', { ...note, body: { en: 'Spy' } }).ok).toBe(false);
-    expect(parseContentPayload('note', { ...note, v: 2 }).ok).toBe(false);
+    expect(parseContentPayload(LIBRARY_CONTENT, 'note', note).ok).toBe(true);
+    expect(parseContentPayload(LIBRARY_CONTENT, 'note', { ...note, html: '<b>x</b>' }).ok).toBe(false);
+    expect(parseContentPayload(LIBRARY_CONTENT, 'note', { ...note, body: { en: 'Spy' } }).ok).toBe(false);
+    expect(parseContentPayload(LIBRARY_CONTENT, 'note', { ...note, v: 2 }).ok).toBe(false);
   });
 
   it('checks homebrew entries with the SRD schema', () => {
     const variant = { v: 1, lineageId: 'srd:spell:fire-bolt', name: fireBolt.name, description: fireBolt.description, data: fireBolt.data };
-    expect(parseContentPayload('spell', variant)).toMatchObject({ ok: true });
+    expect(parseContentPayload(LIBRARY_CONTENT, 'spell', variant)).toMatchObject({ ok: true });
     const broken = { ...variant, data: { ...fireBolt.data, level: 12 } };
-    expect(parseContentPayload('spell', broken).ok).toBe(false);
+    expect(parseContentPayload(LIBRARY_CONTENT, 'spell', broken).ok).toBe(false);
     // Kind comes from the row: a spell payload is no feat
-    expect(parseContentPayload('feat', variant).ok).toBe(false);
+    expect(parseContentPayload(LIBRARY_CONTENT, 'feat', variant).ok).toBe(false);
   });
 
   it('checks creatures with the monster stat block schema', () => {
     const monsters = JSON.parse(readFileSync(new URL('../../../data/srd/5.2.1/monsters.json', import.meta.url), 'utf8'));
     const goblin = monsters.find((monster: { slug: string }) => monster.slug === 'goblin-warrior');
     const creature = { v: 1, lineageId: 'srd:monster:goblin-warrior', name: goblin.name, description: goblin.description, data: goblin.data };
-    expect(parseContentPayload('creature', creature).ok).toBe(true);
-    expect(parseContentPayload('creature', { ...creature, data: { ...goblin.data, challengeRating: 0.3 } }).ok).toBe(false);
-    expect(parseContentPayload('item', creature).ok).toBe(false);
+    expect(parseContentPayload(LIBRARY_CONTENT, 'creature', creature).ok).toBe(true);
+    expect(parseContentPayload(LIBRARY_CONTENT, 'creature', { ...creature, data: { ...goblin.data, challengeRating: 0.3 } }).ok).toBe(false);
+    expect(parseContentPayload(LIBRARY_CONTENT, 'item', creature).ok).toBe(false);
   });
 
   it('checks the two parts of a commoner', () => {
     const lineageId = '0193a1b2-0000-7000-8000-0000000000e2';
     const profile = { v: 1, lineageId, name: { de: 'Wirtin Hanna' }, description: { de: 'Freundlich.' }, data: { part: 'profile', role: { de: 'Wirtin' } } };
-    expect(parseContentPayload('commoner', profile).ok).toBe(true);
+    expect(parseContentPayload(LIBRARY_CONTENT, 'commoner', profile).ok).toBe(true);
     // Texts in another language than the name, unknown fields
-    expect(parseContentPayload('commoner', { ...profile, data: { part: 'profile', role: { en: 'Innkeeper' } } }).ok).toBe(false);
-    expect(parseContentPayload('commoner', { ...profile, data: { part: 'profile', secrets: { de: 'x' } } }).ok).toBe(false);
+    expect(parseContentPayload(LIBRARY_CONTENT, 'commoner', { ...profile, data: { part: 'profile', role: { en: 'Innkeeper' } } }).ok).toBe(false);
+    expect(parseContentPayload(LIBRARY_CONTENT, 'commoner', { ...profile, data: { part: 'profile', secrets: { de: 'x' } } }).ok).toBe(false);
 
     const monsters = JSON.parse(readFileSync(new URL('../../../data/srd/5.2.1/monsters.json', import.meta.url), 'utf8'));
     const guard = monsters.find((monster: { slug: string }) => monster.slug === 'guard');
@@ -136,9 +139,9 @@ describe('payload parsers', () => {
       value && typeof value === 'object' && typeof value.en === 'string' && typeof value.de === 'string' ? { de: value.de } : value,
     );
     const gm = { ...profile, data: { part: 'gm', profile: CONTENT, secrets: { de: 'Spioniert für den Baron.' }, statBlock: german } };
-    expect(parseContentPayload('commoner', gm).ok).toBe(true);
-    expect(parseContentPayload('commoner', { ...gm, data: { ...gm.data, profile: 'not-an-id' } }).ok).toBe(false);
-    expect(parseContentPayload('commoner', { ...gm, data: { ...gm.data, statBlock: { ...german, armorClass: 0 } } }).ok).toBe(false);
+    expect(parseContentPayload(LIBRARY_CONTENT, 'commoner', gm).ok).toBe(true);
+    expect(parseContentPayload(LIBRARY_CONTENT, 'commoner', { ...gm, data: { ...gm.data, profile: 'not-an-id' } }).ok).toBe(false);
+    expect(parseContentPayload(LIBRARY_CONTENT, 'commoner', { ...gm, data: { ...gm.data, statBlock: { ...german, armorClass: 0 } } }).ok).toBe(false);
   });
 
   it('parses the ruleset manifest strictly', () => {
@@ -188,29 +191,29 @@ describe('party payload', () => {
   const base = { v: 1, lineageId: '01900000-0000-7000-8000-000000000001', name: { en: 'Night Watch' }, body: { en: '' } };
 
   it('reads parties without a cast as player character parties', () => {
-    const result = parseContentPayload('party', base);
+    const result = parseContentPayload(PARTY_CONTENT, 'party', base);
     expect(result.ok && result.value.kind === 'party' && result.value.payload.cast).toBeUndefined();
   });
 
   it('keeps an NPC cast and rejects unknown ones', () => {
-    const result = parseContentPayload('party', { ...base, cast: 'npc' });
+    const result = parseContentPayload(PARTY_CONTENT, 'party', { ...base, cast: 'npc' });
     expect(result.ok && result.value.kind === 'party' && result.value.payload.cast).toBe('npc');
-    expect(parseContentPayload('party', { ...base, cast: 'monsters' }).ok).toBe(false);
+    expect(parseContentPayload(PARTY_CONTENT, 'party', { ...base, cast: 'monsters' }).ok).toBe(false);
   });
 
   it('may carry a picture with its visible band, notes never do', () => {
     const picture = { path: '0193a1b2-0000-7000-8000-000000000001/0193a1b2-0000-7000-8000-000000000002.bin', key: `${'A'.repeat(43)}=`, width: 1600, height: 900 };
     const crop = { x: 0, y: 0.2, width: 1, height: 0.5 };
-    const result = parseContentPayload('party', { ...base, picture: { ...picture, crop } });
+    const result = parseContentPayload(PARTY_CONTENT, 'party', { ...base, picture: { ...picture, crop } });
     expect(result.ok && result.value.kind === 'party' && result.value.payload.picture).toEqual({ ...picture, crop });
-    expect(parseContentPayload('party', { ...base, picture }).ok).toBe(true);
+    expect(parseContentPayload(PARTY_CONTENT, 'party', { ...base, picture }).ok).toBe(true);
     for (const broken of [{ ...picture, alt: 'x' }, { ...picture, path: '../x.bin' }, { ...picture, crop: { ...crop, width: 2 } }, { ...picture, extra: 1 }, null]) {
-      expect(parseContentPayload('party', { ...base, picture: broken }).ok).toBe(false);
+      expect(parseContentPayload(PARTY_CONTENT, 'party', { ...base, picture: broken }).ok).toBe(false);
     }
-    expect(parseContentPayload('note', { ...base, picture }).ok).toBe(false);
+    expect(parseContentPayload(LIBRARY_CONTENT, 'note', { ...base, picture }).ok).toBe(false);
   });
 
   it('never accepts a cast on notes', () => {
-    expect(parseContentPayload('note', { ...base, cast: 'npc' }).ok).toBe(false);
+    expect(parseContentPayload(LIBRARY_CONTENT, 'note', { ...base, cast: 'npc' }).ok).toBe(false);
   });
 });

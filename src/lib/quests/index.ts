@@ -12,6 +12,7 @@ import { ensureCampaignKeys, type CampaignKeys } from '../campaign/keys';
 import { campaignPath } from '../campaign/invites';
 import { uuidV7 } from '../crypto/campaignContent';
 import { deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { QUEST_CONTENT } from './kinds';
 import { keepAiMark } from '../campaignContent/aiMark';
 import { saveWithRetry } from '../campaignContent/library';
 import type { ContentRecord } from '../campaignContent/wire';
@@ -81,7 +82,7 @@ export async function loadQuestBook(campaignId: string, keys: CampaignKeys, iden
   let settings: { payload: QuestSettingsPayload; handle: ContentHandle; at: string } | null = null;
   await Promise.all(
     records.map(async (record) => {
-      const opened = await openCampaignContent(record, keys, identity).catch(() => null);
+      const opened = await openCampaignContent(QUEST_CONTENT, record, keys, identity).catch(() => null);
       if (!opened?.ok) return;
       const { value } = opened;
       if (value.kind === 'quest') quests.push({ id: record.id, visibility: record.visibility, payload: value.payload, updatedAt: record.updatedAt, handle: opened.handle, record });
@@ -111,7 +112,7 @@ export async function loadQuests(campaignId: string, keys: CampaignKeys, identit
 
 /** DM roles: stores the quest categories */
 export async function saveQuestSettings(campaignId: string, settings: QuestSettingsPayload, previous: ContentHandle | null, keys: CampaignKeys, identity: Identity): Promise<void> {
-  await saveWithRetry(() => saveCampaignContent({ campaignId, kind: 'quest_settings', visibility: 'party', payload: settings, ...(previous ? { previous } : { id: uuidV7() }) }, keys, identity));
+  await saveWithRetry(() => saveCampaignContent(QUEST_CONTENT, { campaignId, kind: 'quest_settings', visibility: 'party', payload: settings, ...(previous ? { previous } : { id: uuidV7() }) }, keys, identity));
 }
 
 export { fetchWikiRecipients as fetchQuestRecipients };
@@ -191,6 +192,7 @@ export async function saveQuest(input: SaveQuestInput, recipients: QuestRecipien
   }
   await saveWithRetry(() =>
     saveCampaignContent(
+      QUEST_CONTENT,
       { campaignId, kind: 'quest', visibility, payload, ...(previous ? { previous: previous.handle } : { id }), ...(questRecipients ? { recipients: questRecipients } : {}) },
       keys,
       identity,
@@ -205,10 +207,10 @@ export async function saveQuest(input: SaveQuestInput, recipients: QuestRecipien
     if (empty) await deleteCampaignContent(campaignId, previous.secret.id);
     else if (JSON.stringify(previous.secret.payload) !== JSON.stringify(secret)) {
       const handle = previous.secret.handle;
-      await saveWithRetry(() => saveCampaignContent({ campaignId, kind: 'quest_secret', visibility: 'gm', payload: secret, previous: handle }, keys, identity));
+      await saveWithRetry(() => saveCampaignContent(QUEST_CONTENT, { campaignId, kind: 'quest_secret', visibility: 'gm', payload: secret, previous: handle }, keys, identity));
     }
   } else if (!empty) {
-    await saveWithRetry(() => saveCampaignContent({ campaignId, kind: 'quest_secret', visibility: 'gm', payload: secret, id: uuidV7() }, keys, identity));
+    await saveWithRetry(() => saveCampaignContent(QUEST_CONTENT, { campaignId, kind: 'quest_secret', visibility: 'gm', payload: secret, id: uuidV7() }, keys, identity));
   }
 
   // The veil for members outside the audience, only once released
@@ -219,7 +221,7 @@ export async function saveQuest(input: SaveQuestInput, recipients: QuestRecipien
   if (veil) {
     if (!previous?.veilRow || JSON.stringify(previous.veilRow.payload) !== JSON.stringify(veil)) {
       const handle = previous?.veilRow?.handle;
-      await saveWithRetry(() => saveCampaignContent({ campaignId, kind: 'quest_veil', visibility: 'party', payload: veil, ...(handle ? { previous: handle } : { id: uuidV7() }) }, keys, identity));
+      await saveWithRetry(() => saveCampaignContent(QUEST_CONTENT, { campaignId, kind: 'quest_veil', visibility: 'party', payload: veil, ...(handle ? { previous: handle } : { id: uuidV7() }) }, keys, identity));
     }
   } else if (previous?.veilRow) {
     await deleteCampaignContent(campaignId, previous.veilRow.id);
@@ -270,6 +272,7 @@ export async function reconcileQuests(campaignId: string, quests: readonly OpenQ
     if (!target.stale) continue;
     await saveWithRetry(() =>
       saveCampaignContent(
+        QUEST_CONTENT,
         { campaignId, kind: 'quest', visibility: target.visibility, payload: quest.payload, previous: quest.handle, rekey: true, ...(target.visibility === 'selected' ? { recipients: target.recipients } : {}) },
         keys,
         identity,

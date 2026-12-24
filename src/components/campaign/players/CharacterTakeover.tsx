@@ -67,6 +67,8 @@ import { catalogSuggestions, copyIntoCampaign } from '../../../lib/catalog/copy'
 import { isCampaignDm } from '../../../lib/rbac';
 import { loadCampaignLibrary } from '../../../lib/campaignContent/library';
 import { fetchCampaignContent } from '../../../lib/campaignContent/client';
+import { LIBRARY_CONTENT } from '../../../lib/campaignContent/kinds';
+import { kindsOf } from '../../../lib/campaignContent/registry';
 import { CONTENT_NAME_MAX, contentNameTarget, storeHandoff } from '../../../lib/ui/handoff';
 
 interface CharacterTakeoverProps {
@@ -415,7 +417,7 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
       const sourceKeys = await ensureCampaignKeys(entry.campaignId, identity);
       const [from, records, to] = await Promise.all([
         loadCampaignLibrary(entry.campaignId, sourceKeys, identity),
-        fetchCampaignContent(entry.campaignId),
+        fetchCampaignContent(entry.campaignId, kindsOf(LIBRARY_CONTENT)),
         loadCampaignLibrary(props.campaignId, session.keys, identity),
       ]);
       const result = await copyIntoCampaign({ contentId: entry.contentId, from: { library: from, records }, to: { campaignId: props.campaignId, library: to, keys: session.keys }, identity });

@@ -1,0 +1,9 @@
+{
+  "parts": {
+    "content": "none", "codex": "none", "encounters": "none", "journal": "none", "planning": "none",
+    "quests": "none", "shops": "none", "dashboard": "none", "players": "none", "world": "none",
+    "character-sheet": "none", "inventory": "none", "assistant": "none"
+  },
+  "summary": "Let every module enter its own kinds of campaign content instead of one central list",
+  "reason": "Refactoring only: stored data, pages and rights stay as they are, and pages load a little less"
+}

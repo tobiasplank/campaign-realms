@@ -15,6 +15,7 @@ import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
 import { uuidV7 } from '../crypto/campaignContent';
 import { deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { QUEST_CONTENT } from './kinds';
 import { saveWithRetry } from '../campaignContent/library';
 import type { ContentRecord } from '../campaignContent/wire';
 import type { CampaignContentVisibility } from '../../types/database.types';
@@ -22,6 +23,7 @@ import { audiencePlan, fetchWikiRecipients, type WikiRecipients } from '../wiki/
 import { buildWorldGraph, descendantIds, loadWhereabouts, loadWorldNodes, type WorldGraph } from '../world';
 import type { WhereaboutsPayload } from '../world/whereabouts';
 import { loadShops, type OpenShop } from '../shops';
+import { SHOP_CONTENT } from '../shops/kinds';
 import { placeAudience, showStorage, type QuestBoardPayload, type ShowRule } from './board';
 import { loadQuestBook, questShare, saveQuest, storedFragments } from './index';
 
@@ -44,7 +46,7 @@ export async function loadPlaces(campaignId: string, keys: CampaignKeys, identit
   const boards: OpenBoard[] = [];
   await Promise.all(
     records.map(async (record) => {
-      const opened = await openCampaignContent(record, keys, identity).catch(() => null);
+      const opened = await openCampaignContent(QUEST_CONTENT, record, keys, identity).catch(() => null);
       if (opened?.ok && opened.value.kind === 'quest_board') boards.push({ id: record.id, visibility: record.visibility, payload: opened.value.payload, handle: opened.handle, record });
     }),
   );
@@ -92,6 +94,7 @@ export async function saveBoard(
   const rekey = previous !== null && stale;
   await saveWithRetry(() =>
     saveCampaignContent(
+      QUEST_CONTENT,
       { campaignId, kind: 'quest_board', visibility, payload, ...(previous ? { previous: previous.handle, ...(rekey ? { rekey: true } : {}) } : { id }), ...(boardRecipients ? { recipients: boardRecipients } : {}) },
       keys,
       identity,
@@ -129,6 +132,7 @@ export async function saveShopShow(
   }
   await saveWithRetry(() =>
     saveCampaignContent(
+      SHOP_CONTENT,
       { campaignId, kind: 'shop', visibility, payload, previous: shop.handle, rekey: true, ...(shopRecipients ? { recipients: shopRecipients } : {}) },
       keys,
       identity,
@@ -169,6 +173,7 @@ export async function reconcilePlaces(campaignId: string, keys: CampaignKeys, id
     const payload = { ...shop.payload, audience: wanted };
     await saveWithRetry(() =>
       saveCampaignContent(
+        SHOP_CONTENT,
         { campaignId, kind: 'shop', visibility: target.visibility, payload, previous: shop.handle, rekey: true, ...(target.visibility === 'selected' ? { recipients: target.recipients } : {}) },
         keys,
         identity,

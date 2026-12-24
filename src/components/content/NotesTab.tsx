@@ -17,6 +17,7 @@ import { formatMessage } from '../../lib/ui/format';
 import { localize } from '../../lib/srd/content';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
 import { deleteCampaignContent, saveCampaignContent } from '../../lib/campaignContent/client';
+import { LIBRARY_CONTENT } from '../../lib/campaignContent/kinds';
 import type { NotePayload } from '../../lib/campaignContent/payload';
 import { forgetContent } from '../../lib/campaignContent/resolve';
 import { saveWithRetry, type OpenNote } from '../../lib/campaignContent/library';
@@ -75,6 +76,7 @@ export default function NotesTab({ workspace }: { workspace: ContentWorkspace })
       };
       const handle = await saveWithRetry(() =>
         saveCampaignContent(
+          LIBRARY_CONTENT,
           {
             campaignId: workspace.campaignId,
             kind: 'note',

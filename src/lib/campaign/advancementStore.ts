@@ -16,6 +16,7 @@ import { base64ToBytes, bytesToBase64, utf8ToBytes } from '../crypto/encoding';
 import type { Identity } from '../crypto/identity';
 import { signHybrid, verifyHybrid } from '../crypto/signing';
 import { fetchCampaignContent, openCampaignContent, saveCampaignContent, ContentRequestError, type ContentHandle } from '../campaignContent/client';
+import { ADVANCEMENT_CONTENT } from './advancementKinds';
 import { saveWithRetry } from '../campaignContent/library';
 import type { CampaignKeys } from './keys';
 import { fetchMemberKeys } from './memberKeys';
@@ -39,7 +40,7 @@ export interface OpenLedger {
 export async function loadLedger(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<OpenLedger> {
   const [record] = await fetchCampaignContent(campaignId, ['advancements']);
   if (!record) return { ledger: emptyLedger(), handle: null, unreadable: false };
-  const opened = await openCampaignContent(record, keys, identity);
+  const opened = await openCampaignContent(ADVANCEMENT_CONTENT, record, keys, identity);
   if (!opened.ok || opened.value.kind !== 'advancements') return { ledger: emptyLedger(), handle: null, unreadable: true };
   return { ledger: opened.value.payload, handle: opened.handle, unreadable: false };
 }
@@ -63,7 +64,7 @@ export async function updateLedger(
     try {
       const previous = base.handle;
       const handle = await saveWithRetry(() =>
-        saveCampaignContent({ campaignId, kind: 'advancements', visibility: 'party', payload: next, ...(previous ? { previous } : {}) }, keys, identity),
+        saveCampaignContent(ADVANCEMENT_CONTENT, { campaignId, kind: 'advancements', visibility: 'party', payload: next, ...(previous ? { previous } : {}) }, keys, identity),
       );
       return { ledger: next, handle, unreadable: false };
     } catch (err) {

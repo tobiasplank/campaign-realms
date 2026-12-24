@@ -13,14 +13,11 @@ import {
   saveCampaignContent,
   type ContentHandle,
 } from './client';
-import { emptyRulesetManifest, ENTRY_KINDS, type ContentPayload, type EntryKind, type NotePayload, type RulesetManifest } from './payload';
+import { LIBRARY_CONTENT } from './kinds';
+import { emptyRulesetManifest, type NotePayload, type RulesetManifest } from './payload';
+import { kindsOf } from './registry';
 import { manifestEquals, type OpenEntry } from './resolve';
 import type { ContentRecord } from './wire';
-
-/** Rules entries, notes and the manifest; every module reads its own kinds itself */
-const LIBRARY_KINDS = ['ruleset', 'note', ...ENTRY_KINDS] as const satisfies readonly CampaignContentKind[];
-
-const isEntry = (value: ContentPayload): value is Extract<ContentPayload, { kind: EntryKind }> => (ENTRY_KINDS as readonly string[]).includes(value.kind);
 
 export interface OpenNote {
   id: string;
@@ -57,7 +54,7 @@ export interface CampaignLibrary {
 async function openRuleset(records: readonly ContentRecord[], keys: CampaignKeys, identity: Identity, unreadable: UnreadableContent[]): Promise<OpenRuleset> {
   const record = records.find((row) => row.kind === 'ruleset');
   if (!record) return { manifest: emptyRulesetManifest(), handle: null };
-  const opened = await openCampaignContent(record, keys, identity);
+  const opened = await openCampaignContent(LIBRARY_CONTENT, record, keys, identity);
   if (!opened.ok || opened.value.kind !== 'ruleset') {
     unreadable.push({ id: record.id, kind: 'ruleset', reason: opened.ok ? 'damaged' : opened.reason });
     // An unreadable manifest must not be overwritten with an empty one
@@ -76,11 +73,11 @@ export class LibraryError extends Error {
 }
 
 export async function loadCampaignLibrary(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<CampaignLibrary> {
-  const records = await fetchCampaignContent(campaignId, LIBRARY_KINDS);
+  const records = await fetchCampaignContent(campaignId, kindsOf(LIBRARY_CONTENT));
   const library: CampaignLibrary = { entries: [], notes: [], ruleset: { manifest: emptyRulesetManifest(), handle: null }, unreadable: [], rollbacks: [] };
   library.ruleset = await openRuleset(records, keys, identity, library.unreadable);
   const opened = await Promise.all(
-    records.filter((record) => record.kind !== 'ruleset').map(async (record) => [record, await openCampaignContent(record, keys, identity)] as const),
+    records.filter((record) => record.kind !== 'ruleset').map(async (record) => [record, await openCampaignContent(LIBRARY_CONTENT, record, keys, identity)] as const),
   );
   for (const [record, result] of opened) {
     if (!result.ok) {
@@ -91,8 +88,8 @@ export async function loadCampaignLibrary(campaignId: string, keys: CampaignKeys
     const value = result.value;
     if (value.kind === 'note') {
       library.notes.push({ id: record.id, visibility: record.visibility, payload: value.payload, handle: result.handle, updatedAt: record.updatedAt, rekeyRequired: record.rekeyRequired });
-    } else if (isEntry(value)) {
-      library.entries.push({ id: record.id, kind: record.kind, visibility: record.visibility, payload: value.payload, handle: result.handle, updatedAt: record.updatedAt, rekeyRequired: record.rekeyRequired, recipients: record.grants.filter((grant) => grant.recipientKind === 'user').map((grant) => grant.recipientId) });
+    } else if (value.kind !== 'ruleset') {
+      library.entries.push({ id: record.id, kind: value.kind, visibility: record.visibility, payload: value.payload, handle: result.handle, updatedAt: record.updatedAt, rekeyRequired: record.rekeyRequired, recipients: record.grants.filter((grant) => grant.recipientKind === 'user').map((grant) => grant.recipientId) });
     }
   }
   return library;
@@ -140,7 +137,7 @@ export async function updateRulesetManifest(
     try {
       const previous = base.handle;
       const handle = await saveWithRetry(() =>
-        saveCampaignContent({ campaignId, kind: 'ruleset', visibility: 'party', payload: next, ...(previous ? { previous } : {}) }, keys, identity),
+        saveCampaignContent(LIBRARY_CONTENT, { campaignId, kind: 'ruleset', visibility: 'party', payload: next, ...(previous ? { previous } : {}) }, keys, identity),
       );
       return { manifest: next, handle };
     } catch (err) {

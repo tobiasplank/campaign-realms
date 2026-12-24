@@ -16,11 +16,11 @@
       "css": 44
     },
     "/campaigns/[publicId]": {
-      "js": 432,
+      "js": 429,
       "css": 65
     },
     "/campaigns/[publicId]/characters/[characterId]": {
-      "js": 477,
+      "js": 474,
       "css": 66
     },
     "/campaigns/[publicId]/codex": {
@@ -30,23 +30,23 @@
       "css": 66
     },
     "/campaigns/[publicId]/content/edit": {
-      "js": 448,
+      "js": 412,
       "css": 66
     },
     "/campaigns/[publicId]/content/new": {
-      "js": 448,
+      "js": 412,
       "css": 66
     },
     "/campaigns/[publicId]/encounters": {
-      "js": 452,
+      "js": 450,
       "css": 66
     },
     "/campaigns/[publicId]/encounters/history": {
-      "js": 452,
+      "js": 450,
       "css": 66
     },
     "/campaigns/[publicId]/fight": {
-      "js": 452,
+      "js": 450,
       "css": 66
     },
     "/campaigns/[publicId]/journal": {
@@ -59,36 +59,34 @@
       "css": 66
     },
     "/campaigns/[publicId]/players": {
-      "js": 418,
+      "js": 406,
       "css": 66
     },
     "/campaigns/[publicId]/players/[characterId]/review": {
       "css": 66
     },
     "/campaigns/[publicId]/players/distribute": {
-      "js": 415,
       "css": 66
     },
     "/campaigns/[publicId]/players/npcs/[npcId]": {
-      "js": 465,
+      "js": 459,
       "css": 66
     },
     "/campaigns/[publicId]/players/npcs/[npcId]/sheet": {
-      "js": 404,
       "css": 66
     },
     "/campaigns/[publicId]/players/npcs/[npcId]/statblock": {
       "css": 66
     },
     "/campaigns/[publicId]/quests": {
-      "js": 437,
+      "js": 416,
       "css": 78
     },
     "/campaigns/[publicId]/settings": {
       "css": 66
     },
     "/campaigns/[publicId]/shops": {
-      "js": 414,
+      "js": 407,
       "css": 66
     },
     "/campaigns/[publicId]/welcome": {
@@ -101,15 +99,14 @@
       "css": 44
     },
     "/campaigns/new": {
-      "js": 253,
+      "js": 251,
       "css": 53
     },
     "/catalog": {
-      "js": 293,
       "css": 44
     },
     "/characters/[publicId]": {
-      "js": 474,
+      "js": 465,
       "css": 60
     },
     "/characters/[publicId]/checkpoints": {
@@ -131,7 +128,7 @@
       "css": 55
     },
     "/dashboard": {
-      "js": 306,
+      "js": 258,
       "css": 60
     },
     "/imprint": {

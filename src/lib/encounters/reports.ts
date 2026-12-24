@@ -9,6 +9,7 @@
 import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
 import { ContentRequestError, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { ENCOUNTER_CONTENT } from './kinds';
 import { loadEndedEncounter } from './client';
 import { playerView } from './conceal';
 import { reportWithNote } from './note';
@@ -28,7 +29,7 @@ export async function loadReports(campaignId: string, keys: CampaignKeys, identi
   const rows = await fetchCampaignContent(campaignId, ['encounter_report']);
   const reports = new Map<string, OpenReport>();
   for (const row of rows) {
-    const opened = await openCampaignContent(row, keys, identity).catch(() => null);
+    const opened = await openCampaignContent(ENCOUNTER_CONTENT, row, keys, identity).catch(() => null);
     if (opened?.ok && opened.value.kind === 'encounter_report') reports.set(row.id, { report: opened.value.payload, handle: opened.handle });
   }
   return reports;
@@ -45,7 +46,7 @@ export async function storeReport(campaignId: string, encounterId: string, keys:
   const noted = (await loadEncounterNotes(campaignId, keys, identity)).get(encounterId);
   const report = reportWithNote(buildReport(playerView(stateOf(loaded))), noted?.note);
   try {
-    await saveCampaignContent({ campaignId, kind: 'encounter_report', visibility: 'party', payload: report, id: encounterId }, keys, identity);
+    await saveCampaignContent(ENCOUNTER_CONTENT, { campaignId, kind: 'encounter_report', visibility: 'party', payload: report, id: encounterId }, keys, identity);
     return 'stored';
   } catch (err) {
     if (err instanceof ContentRequestError && err.status === 409) return 'exists';
@@ -55,5 +56,5 @@ export async function storeReport(campaignId: string, encounterId: string, keys:
 
 /** DM roles: stores title, result and note of a past fight; its log and numbers stay (plan 20261221_plan_next_stage/02, phase 3) */
 export async function saveReportEdit(campaignId: string, { report, handle }: OpenReport, edit: ReportEdit, keys: CampaignKeys, identity: Identity): Promise<void> {
-  await saveCampaignContent({ campaignId, kind: 'encounter_report', visibility: 'party', payload: editReport(report, edit), previous: handle }, keys, identity);
+  await saveCampaignContent(ENCOUNTER_CONTENT, { campaignId, kind: 'encounter_report', visibility: 'party', payload: editReport(report, edit), previous: handle }, keys, identity);
 }
