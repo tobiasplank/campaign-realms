@@ -595,6 +595,8 @@ begin
   if exists (select 1 from public.campaign_document_seals where text_id = v_text) then
     raise exception 'A seal outlives its document';
   end if;
+  -- Makes room for the next test: an account owns only so many campaigns
+  delete from public.campaigns where id = v_camp;
   raise notice 'Documents and seals hold.';
 end
 $test$;
