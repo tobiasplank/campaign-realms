@@ -220,6 +220,36 @@
   .realm-docs-preview { position: sticky; top: 1rem; }
 }
 
+/* Said by the app, not written on the paper it stands on */
+.realm-docs-hint {
+  display: flex; align-items: center; gap: 0.6rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--realm-border-subtle); border-radius: 0.6rem;
+  background-color: var(--realm-bg-card);
+  font: 400 0.9375rem/1.45 var(--font-sans); text-align: left;
+  color: var(--color-fg);
+}
+.realm-docs-hint .realm-icon { flex: none; color: var(--color-accent); }
+
+/* On phones the menu stays in one line with the buttons */
+@media (max-width: 40rem) {
+  .realm-paper .realm-paper__acts { column-gap: 0.2rem; }
+  .realm-paper .realm-paper__acts > [aria-pressed] { padding-inline: 0.25rem; }
+  .realm-paper .realm-paper__acts > [aria-pressed] .realm-icon { display: none; }
+}
+/* A sealed one in front of the page: its words on the flap above the seal, the menu beside Close, everything else below */
+.realm-docs-envelope h2 {
+  position: absolute; inset: 1rem 11% auto; max-height: 5.3rem; overflow: hidden;
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical;
+  font-size: 1.1rem; line-height: 1.2; overflow-wrap: anywhere; color: #4a3720;
+}
+.realm-docs-envelope button { font-style: normal; }
+.realm-docs-envelope .realm-paper__acts { justify-content: center; }
+.realm-docs-envelope .realm-paper__acts .realm-paper__round { position: absolute; top: -3.4rem; right: 3.4rem; background: #f0e4c4; }
+.realm-docs-envelope .realm-paper__acts .realm-action-menu { position: absolute; z-index: 4; inset: 0 0 auto auto; background: #f0e4c4; }
+.realm-docs-envelope .realm-docs-hint, .realm-docs-envelope .realm-ask { margin-bottom: 0.9rem; }
+.realm-docs-envelope .realm-ask { background: linear-gradient(var(--color-danger-surface), var(--color-danger-surface)), var(--realm-bg-card); font-style: normal; }
+
 /* Papers on the character sheet and in the party storage */
 .realm-docs-tray {
   display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1.4em 1.8em;

@@ -44,9 +44,9 @@ export default function PaperButton({ look = 'second', danger = false, icon, bus
 }
 
 /** The three-dot menu of a paper: a round ink button, the entries unfold on the paper itself */
-export function PaperMenu({ label, items, disabled }: { label: string; items: ActionMenuItem[]; disabled?: boolean }) {
+export function PaperMenu({ label, items, disabled, round }: { label: string; items: ActionMenuItem[]; disabled?: boolean; /** Also beside an envelope */ round?: boolean }) {
   const paper = usePaper();
-  return <ActionMenu label={label} items={items} disabled={disabled} trigger={paper ? { icon: 'more', className: 'realm-paper__round' } : undefined} />;
+  return <ActionMenu label={label} items={items} disabled={disabled} trigger={paper || round ? { icon: 'more', className: 'realm-paper__round' } : undefined} />;
 }
 
 interface PaperAskProps {

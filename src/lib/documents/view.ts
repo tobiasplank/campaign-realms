@@ -6,6 +6,7 @@ import { splitMentions } from '../mentions';
 import { passagesOf } from '../textFragments';
 import type { WikiRecipients } from '../wiki/store';
 import type { OpenDocument } from './index';
+import { claimedHolder, inChest } from './place';
 
 /** A page as plain words: names for mentions, hidden passages only where the reader has them */
 export function plainPage(text: string, passages: ReadonlyMap<string, string>, nameOf: (ref: string) => string): string {
@@ -45,14 +46,17 @@ export interface Holders {
 }
 
 /**
- * Who holds a document, from the players who have its key: a whole party when
- * it is with exactly its players, else their characters. DM roles see every
- * key copy. The inventory takes this over in phase 3.
+ * Who holds a document, from the players who have its key: the character or
+ * the chest its last step names, as far as that fits them. Without such a row
+ * a whole party when it is with exactly its players, else all their
+ * characters. DM roles see every key copy, players only their own.
  */
-export function holdersOf(document: Pick<OpenDocument, 'record'>, recipients: Pick<WikiRecipients, 'characters' | 'memberships'>): Holders {
+export function holdersOf(document: Pick<OpenDocument, 'record' | 'place'>, recipients: Pick<WikiRecipients, 'characters' | 'memberships'>): Holders {
   const { record } = document;
   const readers = new Set(record.visibility === 'selected' ? record.grants.flatMap((grant) => (grant.recipientKind === 'user' && grant.recipientId ? [grant.recipientId] : [])) : []);
   if (readers.size === 0) return { parties: [], characters: [] };
+  const claim = claimedHolder(document.place?.payload, readers, recipients);
+  if (claim) return inChest(claim) ? { parties: [claim.slice(2)], characters: [] } : { parties: [], characters: [claim.slice(2)] };
   const ownerOf = new Map(recipients.characters.map((entry) => [entry.characterId, entry.ownerId]));
   if (readers.size > 1) {
     const partyIds = [...new Set(recipients.memberships.filter((row) => row.status === 'active').map((row) => row.partyId))];
@@ -65,11 +69,17 @@ export function holdersOf(document: Pick<OpenDocument, 'record'>, recipients: Pi
   return { parties: [], characters: recipients.characters.filter((entry) => readers.has(entry.ownerId)).map((entry) => entry.characterId) };
 }
 
+type People = Pick<WikiRecipients, 'characters' | 'memberships'>;
+
 /**
- * The documents on the sheet of a character. A player reads only what they
- * hold (`reader`), so all of it lies there; DM roles see the papers its player
- * holds (`recipients`, null while they load). What is in the storage of a
- * whole party lies on no sheet for them.
+ * The documents on the sheet of a character: those it carries. What lies in
+ * a party's chest is on no sheet. A paper nobody has moved yet lies on the
+ * sheets of all characters of its player. Players whose people could not be
+ * loaded (`reader`) see all they hold.
  */
-export const carriedDocuments = <T extends Pick<OpenDocument, 'record'>>(documents: readonly T[], characterId: string, recipients: Pick<WikiRecipients, 'characters' | 'memberships'> | 'reader' | null): T[] =>
+export const carriedDocuments = <T extends Pick<OpenDocument, 'record' | 'place'>>(documents: readonly T[], characterId: string, recipients: People | 'reader' | null): T[] =>
   documents.filter((document) => recipients === 'reader' || (recipients !== null && holdersOf(document, recipients).characters.includes(characterId)));
+
+/** The documents in the chest of a party */
+export const chestDocuments = <T extends Pick<OpenDocument, 'record' | 'place'>>(documents: readonly T[], partyId: string, recipients: People | null): T[] =>
+  documents.filter((document) => recipients !== null && holdersOf(document, recipients).parties.includes(partyId));

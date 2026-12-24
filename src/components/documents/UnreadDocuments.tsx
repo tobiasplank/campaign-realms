@@ -10,8 +10,8 @@ import { fetchContentOutline } from '../../lib/campaignContent/client';
 import { SEEN_EVENT, parseSeen, seenKey, unreadIds } from '../../lib/documents/seen';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 
-// A signal doesn't tell which kind changed, so every save in the campaign arrives here: the number may lag a few seconds behind
-const TABLES = ['campaign_content'] as const;
+// Stands for the outside of a document, and reaches only those who hold it before or after (`announce_document_change`)
+const TABLES = ['campaign_document_steps'] as const;
 
 export default function UnreadDocuments({ campaignId, own }: { campaignId: string; own: readonly string[] }) {
   const count = useCallback(() => {
@@ -36,6 +36,6 @@ export default function UnreadDocuments({ campaignId, own }: { campaignId: strin
       window.removeEventListener('storage', elsewhere);
     };
   }, [count, campaignId]);
-  useRealtime(campaignId, TABLES, count, { throttleMs: 10_000 });
+  useRealtime(campaignId, TABLES, count, { throttleMs: 1000 });
   return null;
 }
