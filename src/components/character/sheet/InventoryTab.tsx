@@ -34,10 +34,13 @@ import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
 import { ATTUNEMENT_MAX, nextDose } from '../../../lib/play/state';
 import type { ToggleCondition } from '../../../lib/play/conditions';
+import { localDice } from '../../../lib/play/dice';
 import { averageOfDice } from '../../../lib/rules/srd521/monsters';
 import { applyInventoryChanges, copperToCoins, itemKey, type HeldItem, type TransferLine } from '../../../lib/campaign/inventory';
 import { useItemCareContext } from '../useItemCare';
 import RepairDrawer from './RepairDrawer';
+import { itemFacts } from './itemFacts';
+import RarityName from './RarityName';
 import ConditionSetPanel from './ConditionSetPanel';
 import { defaultCurrencyBook } from '../../../lib/campaign/currency';
 import { CoinStacks, ExchangeForm } from '../../campaign/currency/CoinPurse';
@@ -490,25 +493,9 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     return null;
   };
 
-  const itemFacts = (ref: string, condition: string | undefined, rules: NonNullable<typeof item>): [string, string][] => {
-    const use = itemUse(rules);
+  const factsOf = (ref: string, condition: string | undefined, rules: NonNullable<typeof item>): [string, string][] => {
     const held = heldOfLine({ ref, ...(condition ? { condition } : {}) });
-    const facts: [string, string][] = [[e.facts.kind, e.kinds[use.category ?? 'gear']]];
-    const handed = handednessOf(rules);
-    if (handed) facts.push([e.facts.grip, e.handed[handed]]);
-    if (use.slots?.length) facts.push([e.facts.slots, [...new Set(use.slots.map((slot) => e.slots[slot]))].join(', ')]);
-    if (use.consume) facts.push([e.facts.use, e.verbs[use.consume.verb] + (use.consume.heal ? ` · ${formatMessage(e.heals, { dice: use.consume.heal })}` : '')]);
-    if (use.light) facts.push([e.facts.light, use.light.fuel ? formatMessage(e.facts.burns, { hours: use.light.hours, fuel: labels.entry('item', use.light.fuel) }) : formatMessage(e.facts.hours, { hours: use.light.hours })]);
-    if (use.container) facts.push([e.facts.capacity, formatMeasure(use.container.capacity, 'pound', lang)]);
-    if (!use.slots?.length && !use.consume && !use.container && !use.fuelFor && use.category === 'gear') facts.push([e.facts.use, e.facts.roleplay]);
-    facts.push([e.facts.weight, formatMeasure(itemWeight(rules), 'pound', lang)]);
-    if (held > 0) facts.push([e.facts.held, amountText(ref, held, rules)]);
-    if (rules.data.cost !== undefined) facts.push([e.facts.price, formatPurse(copperToCoins(rules.data.cost, book), book, dictionary.currencies, lang)]);
-    const stage = conditionName(condition);
-    if (stage) facts.push([dictionary.itemConditions.conditionHouseRule, stage]);
-    const durability = care?.durability(ref, condition);
-    if (durability) facts.push([e.facts.durability, formatMessage(e.facts.durabilityPerStage, { total: durability.stageTotal })]);
-    return facts;
+    return itemFacts(rules, { held: held > 0 ? amountText(ref, held, rules) : null, condition: conditionName(condition), durability: care?.durability(ref, condition)?.stageTotal, labels, book, dictionary, lang });
   };
 
   const detailImage = entryImage(item);
@@ -849,6 +836,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         open={item !== null}
         title={item ? labels.text(item.name) : ''}
         picture={item && detailRef && <SrdAvatar kind="item" image={detailImage} size="md" shape="square" fallback={KIND_ICONS[cardKind(detailRef, item.data)]} />}
+        note={item && <RarityName rarity={cardRarity(item.data)} dictionary={dictionary} />}
         subtitle={detail?.slot ? formatMessage(e.wornIn, { slot: e.slots[detail.slot] }) : undefined}
         onClose={close}
         closeLabel={dictionary.ui.close}
@@ -899,7 +887,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
           <div className="space-y-4">
             <AiStageTag labels={dictionary.assistant} marked={item.ai} />
             <dl className="realm-item-facts">
-              {itemFacts(detailRef, detail?.condition, item).map(([label, value]) => (
+              {factsOf(detailRef, detail?.condition, item).map(([label, value]) => (
                 <div key={label}>
                   <dt>{label}</dt>
                   <dd>{value}</dd>
@@ -1032,7 +1020,7 @@ function ConsumablesDialog({
                       {entry.quantity > 1 && <span className="mr-1.5 font-mono text-fg-muted">{entry.quantity}×</span>}
                       {labelOf(entry)}
                     </span>
-                    {healing && <span className="block text-2xs text-fg-muted">{formatMessage(e.heals, { dice: healing })}</span>}
+                    {healing && <span className="block text-2xs text-fg-muted">{formatMessage(e.heals, { dice: localDice(healing, dictionary.characters.rolls) })}</span>}
                     {curesOf(itemOf(entry.ref)).length > 0 && (
                       <span className="block text-2xs text-fg-muted">
                         {formatMessage(e.cures, { conditions: new Intl.ListFormat(lang, { type: 'conjunction' }).format(curesOf(itemOf(entry.ref)).map((condition) => dictionary.vocabulary.conditions[condition])) })}

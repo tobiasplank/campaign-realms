@@ -1,0 +1,5 @@
+{
+  "parts": { "inventory": "minor", "character-sheet": "patch", "design-system": "patch" },
+  "summary": "Show the items of the party chest, of its requests and of NPCs as cards with picture, rarity and details",
+  "note": "20261224-party-chest"
+}

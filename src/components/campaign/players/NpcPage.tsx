@@ -13,7 +13,7 @@ import Tabs, { tabPanelProps, type TabItem } from '../../base/Tabs';
 import TextField from '../../base/TextField';
 import IdentityGate from '../../identity/IdentityGate';
 import CoinPurse from '../currency/CoinPurse';
-import { itemsText } from '../distribution/shared';
+import { itemTexts, type ItemTexts } from '../distribution/shared';
 import SegmentedControl from '../../base/SegmentedControl';
 import { createRulesLabels } from '../../character/labels';
 import { useInventoryLedger } from '../../character/useInventoryLedger';
@@ -34,7 +34,7 @@ import type { Identity } from '../../../lib/crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
 import { loadCurrencyBook } from '../../../lib/campaign/currencyStore';
 import type { CurrencyBook } from '../../../lib/campaign/currency';
-import type { HeldItem, Holdings, ItemChange } from '../../../lib/campaign/inventory';
+import type { Holdings } from '../../../lib/campaign/inventory';
 import { fetchInventory, holdingsOf, openInventory } from '../../../lib/campaign/inventoryStore';
 import { textBoardPath } from '../../../lib/campaign/invites';
 import { campaignPlayersPath } from '../../../lib/campaign/dashboard';
@@ -48,8 +48,8 @@ import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { showToast } from '../../../lib/ui/toast';
 import { activeStages } from '../../../lib/items/conditions';
 import { loadConditionSettings } from '../../../lib/items/conditionStore';
-import { withConditionLabels } from '../distribution/shared';
 
+const HeldItems = later(() => import('../distribution/HeldItems'));
 // Only named persons who fight with a stat block show it
 const NpcStatBlockPlayCard = later(() => import('./NpcStatBlockPlay'), { spinner: true });
 
@@ -84,7 +84,7 @@ interface Loaded {
   content: RulesContent;
   holdings: Holdings;
   book: CurrencyBook;
-  labelOf: (item: HeldItem | ItemChange) => string;
+  texts: ItemTexts;
 }
 
 function NpcPage(props: NpcPageProps) {
@@ -135,8 +135,6 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
         // NPCs are DM content: every campaign option counts as unlocked, as for commoners
         commonerContentSources(props.sources, context.library.ruleset.manifest, context.library.entries, context.revisions),
       );
-      const itemLabels = createRulesLabels(dictionary, lang, content);
-      const labelOf = withConditionLabels((item: HeldItem | ItemChange) => ('ref' in item ? itemLabels.entry('item', item.ref) : item.name), activeStages(conditions), dictionary);
       // DM roles read through the DM key, the assigned member as the reader of the NPC
       const { entries } = await openInventory(campaignId, response, isDm ? { kind: 'dm', keys } : { kind: 'owner', identity });
       return {
@@ -159,7 +157,7 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
         // NPCs with a build start with its equipment, as their inventory tab shows it
         holdings: holdingsOf(entries, record.id, book, sheet?.ok ? deriveCharacterSheet(sheet.value.build, content).equipment : undefined, conditions),
         book,
-        labelOf,
+        texts: itemTexts(content, createRulesLabels(dictionary, lang, content), activeStages(conditions), dictionary),
       };
     })()
       .then((next) => {
@@ -196,7 +194,7 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
     );
   }
 
-  const { record, card, holdings, book, labelOf } = loaded;
+  const { record, card, holdings, book, texts } = loaded;
   // The assigned member plays the sheet only with play permission (and then holds its key)
   const showSheet = isDm || (record.settings.canPlay && record.settings.controllerId === identity.userId && (loaded.sheet !== null || loaded.statBlock !== null));
   const activeTab: NpcTab = tab === 'sheet' && !showSheet ? 'profile' : tab;
@@ -255,14 +253,9 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
                 </a>
               )}
             </div>
-            {empty ? (
-              <p className="text-sm text-fg-muted">{t.inventoryEmpty}</p>
-            ) : (
-              <div className="space-y-3 text-sm">
-                {Object.keys(holdings.coins).length > 0 && <CoinPurse purse={holdings.coins} book={book} labels={dictionary.currencies} lang={lang} />}
-                {holdings.items.length > 0 && <p className="text-fg">{itemsText(holdings.items, labelOf, lang)}</p>}
-              </div>
-            )}
+            {empty && <p className="text-sm text-fg-muted">{t.inventoryEmpty}</p>}
+            {Object.keys(holdings.coins).length > 0 && <CoinPurse purse={holdings.coins} book={book} labels={dictionary.currencies} lang={lang} />}
+            <HeldItems items={holdings.items} texts={texts} book={book} dictionary={dictionary} lang={lang} />
           </div>
         )}
       </div>

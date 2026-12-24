@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "inventory",
+  "title": {
+    "en": "Party chest: see what is inside",
+    "de": "Gruppentruhe: sehen, was drin ist"
+  },
+  "points": [
+    {
+      "en": "The party storage is now called “Party chest”. You find it on the “Players & characters” page in the card of your party.",
+      "de": "Die Gruppenkasse heißt jetzt „Gruppentruhe“. Du findest sie auf der Seite „Spieler & Charaktere“ in der Karte deiner Gruppe."
+    },
+    {
+      "en": "Every item in the chest has a card with its symbol or picture, quantity, weight and rarity.",
+      "de": "Jeder Gegenstand in der Truhe hat eine Karte mit Symbol oder Bild, Anzahl, Gewicht und Seltenheit."
+    },
+    {
+      "en": "A click on an item shows its description. There you can also ask to take it out for your character.",
+      "de": "Ein Klick auf einen Gegenstand zeigt seine Beschreibung. Dort kannst du ihn auch für deinen Charakter anfragen."
+    },
+    {
+      "en": "Open requests, deposits that wait for the DM's check and the inventory of NPCs show their items in the same way.",
+      "de": "Offene Anfragen, Einlagen, die auf die Prüfung des DMs warten, und das Inventar von NPCs zeigen ihre Gegenstände genauso."
+    }
+  ],
+  "details": {
+    "en": "The DM or the party leader approves requests. If the chest no longer holds enough of an item, the request can't be approved and says so. The details of an item in your own inventory now show its rarity too.",
+    "de": "Der DM oder der Anführer der Gruppe gibt Anfragen frei. Ist von einem Gegenstand nicht mehr genug in der Truhe, lässt sich die Anfrage nicht freigeben und sagt das auch. Auch in deinem eigenen Inventar steht die Seltenheit jetzt in den Einzelheiten eines Gegenstands."
+  },
+  "image": {
+    "en": "/releases/20261224-party-chest/chest-en.webp",
+    "de": "/releases/20261224-party-chest/chest-de.webp"
+  },
+  "alt": {
+    "en": "The party chest with coins and six items as cards, beside it the details of a Potion of Healing with the button to ask for it",
+    "de": "Die Gruppentruhe mit Münzen und sechs Gegenständen als Karten, daneben die Einzelheiten eines Heiltranks mit dem Knopf zum Anfragen"
+  }
+}
