@@ -41,7 +41,8 @@ export type LaterPart<P> = ComponentType<P> & { preload: () => void };
 /** Longest wait for a quiet moment */
 const IDLE_MS = 4000;
 
-function whenIdle(run: () => void): () => void {
+/** Runs once the page has nothing else to do; returns how to cancel it */
+export function whenIdle(run: () => void): () => void {
   if (typeof window.requestIdleCallback !== 'function') {
     const timer = window.setTimeout(run, IDLE_MS / 2);
     return () => window.clearTimeout(timer);

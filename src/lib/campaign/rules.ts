@@ -9,8 +9,9 @@
 import type { ConformRules } from '../rules/srd521/conform';
 import type { Json } from '../../types/database.types';
 import { ABILITY_METHODS, ADVANCEMENTS, type AbilityMethod, type Advancement } from '../rules/srd521/types';
-import { MAX_LEVEL, MIN_LEVEL, type RulesOptions } from '../rules/srd521/validate';
-import { FREE_TEXT_ITEM_RULES, type FreeTextItemRule } from './inventory';
+import { MAX_LEVEL, MIN_LEVEL } from '../rules/srd521/levels';
+import type { RulesOptions } from '../rules/srd521/validate';
+import { FREE_TEXT_ITEM_RULES, type FreeTextItemRule } from './freeTextRule';
 import { hasOnly, isInt, isObject } from '../validate';
 
 export interface CampaignCharacterRules {
