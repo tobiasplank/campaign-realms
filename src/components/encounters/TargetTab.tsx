@@ -13,9 +13,10 @@ import NumberStepper from '../base/NumberStepper';
 import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
-import type { SpellAction } from '../../lib/encounters/actions';
+import type { SpellAction } from '../../lib/encounters/spellActions';
 import { actionKind, type AttackMode, type AttackOption } from '../../lib/encounters/events';
 import { opposes, relationBetween, type Combatant, type EncounterState } from '../../lib/encounters/state';
 import type { CastOption } from '../../lib/play/spellbook';
@@ -49,6 +50,8 @@ interface TargetTabProps {
   /** A standard action that names a creature (Help) */
   acting: ActAction | null;
   spell: SpellAction | undefined;
+  /** Opens the spell's details; on phones the way to them, since a tap on its card leads here */
+  onSpellDetails: (spell: SpellAction) => void;
   /** Ways to cast the spell; the chosen one's place among them */
   casts: CastOption[];
   castIndex: string;
@@ -72,7 +75,7 @@ interface TargetTabProps {
   distance?: (from: string, to: string, option: AttackOption | null) => TargetNote | null;
 }
 
-export default function TargetTab({ dictionary, state, isDm, portraits, busy, actor, chosenLabel, option, acting, spell, casts, castIndex, onCastIndex, poolPoints, onPoolPoints, queue, onStopQueue, needsTargets, pool, targets, lastTarget, onTargets, mode, onMode, spent, onAct, distance }: TargetTabProps) {
+export default function TargetTab({ dictionary, state, isDm, portraits, busy, actor, chosenLabel, option, acting, spell, onSpellDetails, casts, castIndex, onCastIndex, poolPoints, onPoolPoints, queue, onStopQueue, needsTargets, pool, targets, lastTarget, onTargets, mode, onMode, spent, onAct, distance }: TargetTabProps) {
   const t = dictionary.encounters.attack;
   const f = dictionary.encounters.factions;
   const play = dictionary.characters.play;
@@ -105,6 +108,11 @@ export default function TargetTab({ dictionary, state, isDm, portraits, busy, ac
         <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
           <span className="font-serif text-base font-semibold text-heading">{chosenLabel}</span>
           {option && <span className="text-xs text-fg-secondary">{summary(option)}</span>}
+          {spell && (
+            <button type="button" className="realm-details-link" aria-haspopup="dialog" aria-label={formatMessage(dictionary.characters.info.details, { name: spell.name })} onClick={() => onSpellDetails(spell)}>
+              {dictionary.ui.details}
+            </button>
+          )}
         </p>
       )}
       {queue && (
