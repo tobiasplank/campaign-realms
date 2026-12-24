@@ -40,8 +40,8 @@ interface Options<P> {
   failed?: (props: P) => void;
 }
 
-/** A part with a way to fetch its file before it is rendered, for pages that surely need it */
-export type LaterPart<P> = ComponentType<P> & { preload: () => void };
+/** A part with a way to fetch its file before it is rendered, for pages that surely need it, and to ask whether it is there */
+export type LaterPart<P> = ComponentType<P> & { preload: () => void; ready: () => boolean };
 
 /** Longest wait for a quiet moment */
 const IDLE_MS = 4000;
@@ -140,5 +140,5 @@ export function later<P extends object>(load: () => Promise<{ default: Component
   }
 
   // A failure is told once the part is rendered
-  return Object.assign(Later, { preload: () => void part.fetch().catch(() => undefined) });
+  return Object.assign(Later, { preload: () => void part.fetch().catch(() => undefined), ready: () => part.ready() !== null });
 }
