@@ -15,7 +15,6 @@ import { reconcileWikiAudiences } from '../../../lib/wiki/store';
 import { reconcileQuestAudiences } from '../../../lib/quests';
 import { reconcileShopAudiences } from '../../../lib/shops';
 import { reconcilePlaces } from '../../../lib/quests/places';
-import { reconcileDocumentPassages } from '../../../lib/documents';
 import { reconcileFragmentAudiences } from '../../../lib/textFragments';
 import type { CampaignModules } from '../../../types/database.types';
 import { useDmAutomat } from './useDmAutomat';
@@ -43,7 +42,8 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
         ['places', modules.quests || modules.shops, () => reconcilePlaces(campaignId, keys, identity)],
         ['quest audiences', modules.quests, () => reconcileQuestAudiences(campaignId, keys, identity)],
         ['shop audiences', modules.shops, () => reconcileShopAudiences(campaignId, keys, identity)],
-        ['document passages', modules.handouts, () => reconcileDocumentPassages(campaignId, keys, identity)],
+        // Its own file: every page of DM roles would load the module otherwise
+        ['document passages', modules.handouts, async () => (await import('../../../lib/documents')).reconcileDocumentPassages(campaignId, keys, identity)],
         ['passage audiences', modules.quests || modules.journal || modules.handouts, () => reconcileFragmentAudiences(campaignId, keys, identity)],
       ];
       for (const [what, on, step] of steps) {
