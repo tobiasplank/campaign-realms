@@ -1,9 +1,9 @@
 /**
- * DM roles: the notice boards and shops with their show rule (plan
+ * DM roles: the notice boards with their show rule (plan
  * 20261219_plan_ui_feedback_round, F3.2). The whereabouts that decide who is
  * at a place are set on the world page and in the cockpit
  * (`WhereaboutsEditor`, plan 20261220_plan_session_and_sheet_polish.md,
- * phase 6).
+ * phase 6). The show rule of a shop is set in the shop editor.
  */
 import { useMemo, useState } from 'react';
 import Button from '../base/Button';
@@ -18,10 +18,12 @@ import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { OpenShop } from '../../lib/shops';
 import type { QuestRecipients } from '../../lib/quests';
-import { SHOW_RULES, type ShowRule } from '../../lib/quests/board';
-import BoardForm, { NEW_BOARD, boardDraftOf, type BoardDraft } from './BoardForm';
-import { deleteBoard, placeKeys, saveBoard, saveShopShow, type OpenBoard, type Places } from '../../lib/quests/places';
-import { worldPath, type WorldGraph } from '../../lib/world';
+import { boardPlaceOf, hiddenWithoutPlace, shopOfBoard, SHOW_RULES, type ShowRule } from '../../lib/quests/board';
+import { placeKeys } from '../../lib/quests/placeKeys';
+import BoardForm from './BoardForm';
+import { NEW_BOARD, boardDraftOf, boardPlaceLabel, type BoardDraft } from './boardDraft';
+import { deleteBoard, saveBoard, type OpenBoard, type Places } from '../../lib/quests/places';
+import type { WorldGraph } from '../../lib/world';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 
@@ -33,19 +35,16 @@ interface PlacesManagerProps {
   graph: WorldGraph | null;
   reloadGraph: () => Promise<void>;
   places: Places;
-  shops: OpenShop[];
+  /** Shops a board may hang in; null while they are unknown */
+  shops: readonly OpenShop[] | null;
+  /** The shops module is off */
+  shopsOff: boolean;
   recipients: QuestRecipients | null;
   parties: NamedOption[];
   characters: NamedOption[];
   /** Notices per board id */
   noticeCount: (boardId: string) => number;
   onChanged: () => Promise<void>;
-}
-
-export function placePath(graph: WorldGraph | null, worldId: string | null): string | null {
-  if (!worldId || !graph) return null;
-  const path = worldPath(graph, worldId);
-  return path.length > 0 ? path.map((node) => node.payload.title).join(' › ') : null;
 }
 
 export default function PlacesManager(props: PlacesManagerProps) {
@@ -58,8 +57,9 @@ export default function PlacesManager(props: PlacesManagerProps) {
   // The audience key of a place, for the saved whereabouts
   const placeKey = useMemo(() => (graph && recipients ? placeKeys(graph, props.places.whereabouts, recipients) : null), [graph, recipients, props.places.whereabouts]);
 
-  const seesLabel = (show: ShowRule, worldId: string | null): string => {
-    if (show === 'hidden') return b.seesNobody;
+  const seesLabel = (board: OpenBoard, worldId: string | null): string => {
+    const { show } = board.payload;
+    if (show === 'hidden' || hiddenWithoutPlace(board, props.shops ?? [])) return b.seesNobody;
     if (show === 'always' || !worldId) return b.seesAll;
     const key = placeKey?.(worldId) ?? 'gm';
     if (key === 'gm') return b.seesNobody;
@@ -94,32 +94,36 @@ export default function PlacesManager(props: PlacesManagerProps) {
     }
   };
 
-  const setShow = (shop: OpenShop, show: ShowRule) => {
-    if (!placeKey || !recipients) return;
-    void run(() => saveShopShow(props.campaignId, shop, show, placeKey, recipients, props.keys, props.identity), b.showSaved);
-  };
-
   const setBoardShow = (board: OpenBoard, show: ShowRule) => {
     if (!placeKey || !recipients) return;
-    const { audience: _old, ...rest } = board.payload;
+    const { audience: _old, shopId: _shop, ...rest } = board.payload;
+    const worldId = boardPlaceOf(board, props.shops ?? []);
+    if (show === 'place' && !worldId) {
+      showToast(shopOfBoard(board.id, props.shops ?? []) ? b.shopPlaceRequired : b.placeRequired, 'danger');
+      return;
+    }
     void run(async () => {
-      await saveBoard(props.campaignId, { ...rest, show }, board, placeKey, recipients, props.keys, props.identity);
+      await saveBoard(props.campaignId, { ...rest, worldId, show }, shopOfBoard(board.id, props.shops ?? []), board, placeKey, recipients, props.keys, props.identity);
     }, b.showSaved);
   };
 
-  const rows = [
-    ...props.places.boards.map((board) => ({ kind: 'board' as const, id: board.id, name: board.payload.name, worldId: board.payload.worldId, show: board.payload.show, detail: `${b.kindBoard} · ${formatMessage(b.notices, { count: props.noticeCount(board.id) })}`, board, shop: null })),
-    ...props.shops.map((shop) => ({ kind: 'shop' as const, id: shop.id, name: shop.payload.name, worldId: shop.payload.worldId, show: shop.payload.show ?? (shop.visibility === 'gm' ? 'hidden' : 'always'), detail: b.kindShop, board: null, shop })),
-  ];
+  const rows = props.places.boards.map((board) => ({
+    id: board.id,
+    name: board.payload.name,
+    worldId: boardPlaceOf(board, props.shops ?? []),
+    show: board.payload.show,
+    detail: formatMessage(b.notices, { count: props.noticeCount(board.id) }),
+    board,
+  }));
 
   return (
     <div>
-      <section className="realm-surface space-y-4 rounded-xl border border-line-subtle p-5" aria-labelledby="boards-shops-title">
+      <section className="realm-surface space-y-4 rounded-xl border border-line-subtle p-5" aria-labelledby="boards-title">
         <div>
-          <h2 id="boards-shops-title" className="font-serif text-lg font-bold text-heading">
-            {b.boardsAndShops}
+          <h2 id="boards-title" className="font-serif text-lg font-bold text-heading">
+            {b.boardsTitle}
           </h2>
-          <p className="text-xs text-fg-muted">{b.boardsAndShopsHint}</p>
+          <p className="text-xs text-fg-muted">{b.showHint}</p>
         </div>
         {!recipients && <p className="text-xs text-fg-muted">{b.noRecipients}</p>}
         <div className="overflow-x-auto">
@@ -134,13 +138,13 @@ export default function PlacesManager(props: PlacesManagerProps) {
             </thead>
             <tbody>
               {rows.map((row) => {
-                const sees = seesLabel(row.show, row.worldId);
+                const sees = seesLabel(row.board, row.worldId);
                 return [
                   <tr key={row.id} className="border-b border-line-subtle align-middle">
                     <td className="py-3 pr-3">
                       <span className="flex items-center gap-3">
                         <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-line-gold bg-surface-sunken text-gold">
-                          <Icon name={row.kind === 'board' ? 'scroll-text' : 'store'} />
+                          <Icon name="scroll-text" />
                         </span>
                         <span>
                           <b className="block font-serif text-heading">{row.name}</b>
@@ -151,14 +155,14 @@ export default function PlacesManager(props: PlacesManagerProps) {
                     <td className="py-3 pr-3 text-fg-secondary">
                       <span className="inline-flex items-center gap-1">
                         <Icon name="map-pin" />
-                        {placePath(graph, row.worldId) ?? b.noPlace}
+                        {boardPlaceLabel(graph, row.board, props.shops ?? []) ?? b.noPlace}
                       </span>
                     </td>
                     <td className="py-3 pr-3">
                       <SegmentedControl
                         label={`${b.colShow}: ${row.name}`}
                         value={row.show}
-                        onChange={(show) => (row.board ? setBoardShow(row.board, show) : row.shop ? setShow(row.shop, show) : undefined)}
+                        onChange={(show) => setBoardShow(row.board, show)}
                         options={SHOW_RULES.map((value) => ({ value, label: b.show[value] }))}
                         className="!flex-nowrap whitespace-nowrap"
                       />
@@ -166,28 +170,26 @@ export default function PlacesManager(props: PlacesManagerProps) {
                     <td className="py-3">
                       <span className="flex flex-wrap items-center gap-2">
                         <span className={`rounded-full px-2 py-0.5 text-2xs font-semibold ${sees === b.seesNobody ? 'text-fg-muted' : 'bg-accent/15 text-accent'}`}>{sees}</span>
-                        {row.board && (
-                          <ActionMenu
-                            label={formatMessage(b.boardActions, { name: row.name })}
-                            busy={busy}
-                            items={[
-                              { id: 'edit', label: b.editBoard, icon: 'pencil', onSelect: () => setDraft(boardDraftOf(row.board)) },
-                              {
-                                id: 'delete',
-                                label: b.deleteBoard,
-                                icon: 'trash',
-                                tone: 'danger',
-                                onSelect: () =>
-                                  confirmation.ask({
-                                    key: row.id,
-                                    text: formatMessage(b.deleteBoardQuestion, { name: row.name }),
-                                    label: b.deleteBoard,
-                                    run: () => run(() => deleteBoard(props.campaignId, row.board), b.boardDeleted),
-                                  }),
-                              },
-                            ]}
-                          />
-                        )}
+                        <ActionMenu
+                          label={formatMessage(b.boardActions, { name: row.name })}
+                          busy={busy}
+                          items={[
+                            { id: 'edit', label: b.editBoard, icon: 'pencil', onSelect: () => setDraft(boardDraftOf(row.board, props.shops)) },
+                            {
+                              id: 'delete',
+                              label: b.deleteBoard,
+                              icon: 'trash',
+                              tone: 'danger',
+                              onSelect: () =>
+                                confirmation.ask({
+                                  key: row.id,
+                                  text: formatMessage(b.deleteBoardQuestion, { name: row.name }),
+                                  label: b.deleteBoard,
+                                  run: () => run(() => deleteBoard(props.campaignId, row.board, props.shops ?? [], props.keys, props.identity), b.boardDeleted),
+                                }),
+                            },
+                          ]}
+                        />
                       </span>
                     </td>
                   </tr>,
@@ -215,6 +217,8 @@ export default function PlacesManager(props: PlacesManagerProps) {
               reloadGraph={props.reloadGraph}
               whereabouts={props.places.whereabouts}
               recipients={recipients}
+              shops={props.shops}
+              shopsOff={props.shopsOff}
               initial={draft}
               onSaved={async () => {
                 setDraft(null);

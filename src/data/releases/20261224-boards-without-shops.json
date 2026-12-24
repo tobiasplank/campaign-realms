@@ -1,0 +1,35 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "quests",
+  "title": {
+    "en": "Notice boards without shops",
+    "de": "Anschlagbretter ohne Läden"
+  },
+  "points": [
+    {
+      "en": "The page “Quests” now only shows your quests and the notice boards. You find all shops on the page “Shops”.",
+      "de": "Die Seite „Quests“ zeigt jetzt nur noch eure Quests und die Anschlagbretter. Alle Läden findest du auf der Seite „Läden“."
+    },
+    {
+      "en": "DMs can hang a notice board in a shop. It then has the shop's place and moves with it.",
+      "de": "DMs können ein Anschlagbrett in einem Laden aufhängen. Es hat dann den Ort des Ladens und zieht mit ihm um."
+    },
+    {
+      "en": "When editing a shop, DMs now choose under “Who sees the shop” that only characters at its place see it.",
+      "de": "Beim Bearbeiten eines Ladens wählen DMs jetzt unter „Wer den Laden sieht“, dass ihn nur Charaktere an seinem Ort sehen."
+    }
+  ],
+  "details": {
+    "en": "DMs choose the shop when they create or edit a notice board, on the page “Quests” under “Manage boards”. Its name then stands with the board's place, for everyone who can see the shop. A board set to “By place” now needs a place, and if it loses it later, nobody sees the board until it has one again. The setting “By place” for shops was part of the notice boards until now. Shops that already had it keep it. If such a shop was edited before, it may have lost the setting: it then says “Parties or characters”, and DMs choose “By place” again. While item conditions are off in a campaign, the shop editor no longer shows repairs. What a shop had stored for them stays.",
+    "de": "Den Laden wählen DMs beim Anlegen oder Bearbeiten eines Anschlagbretts, auf der Seite „Quests“ unter „Bretter verwalten“. Sein Name steht dann beim Ort des Bretts, für alle, die den Laden sehen dürfen. Ein Brett mit der Einstellung „Nach Ort“ braucht jetzt einen Ort. Verliert es ihn später, sieht es niemand, bis es wieder einen hat. Die Einstellung „Nach Ort“ für Läden stand bisher bei den Anschlagbrettern. Läden, die sie schon hatten, behalten sie. Wurde ein solcher Laden zwischendurch bearbeitet, kann die Einstellung verloren sein: Dann steht dort „Gruppen oder Charaktere“, und DMs wählen „Nach Ort“ neu. Sind Gegenstandszustände in einer Kampagne aus, zeigt der Ladeneditor keine Reparaturen mehr. Was dazu gespeichert war, bleibt erhalten."
+  },
+  "image": {
+    "en": "/releases/20261224-boards-without-shops/boards-en.webp",
+    "de": "/releases/20261224-boards-without-shops/boards-de.webp"
+  },
+  "alt": {
+    "en": "The list of notice boards, one of them hangs in the shop “The Dancing Boar”",
+    "de": "Die Liste der Anschlagbretter, eines davon hängt im Laden „Zum Tanzenden Keiler“"
+  }
+}
