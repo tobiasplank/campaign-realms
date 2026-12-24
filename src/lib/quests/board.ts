@@ -1,11 +1,15 @@
 /**
  * Quest boards (plan 20261219_plan_ui_feedback_round, F3): payload of
- * campaign content of kind 'quest_board', its strict parser and who sees a board or shop "by place".
+ * campaign content of kind 'quest_board', its strict parser and who sees a board
+ * or shop "by place".
  *
  * - A board has a name, a place (world node, or none) and a `show` rule:
  *   'place' (default) for the characters at that place or at a place inside
  *   it, 'always' for everyone, 'hidden' for DM roles only. Shops take the
  *   same rule (`ShopPayload.show`).
+ * - A board may hang in a shop (`shopId`). The shop is only named to readers
+ *   who can open it; `worldId` stays the shop's place, which `reconcilePlaces`
+ *   keeps in line when the shop moves. A shop itself is never a board.
  * - Whereabouts (`src/lib/world/whereabouts.ts`, edited on the world page
  *   and in the cockpit) give each party and character a place.
  * - "By place" is real protection, not a filter: the DM browser turns the
@@ -41,6 +45,8 @@ export interface QuestBoardPayload {
   name: string;
   /** Place of the board (world node); null for a board without a place */
   worldId: string | null;
+  /** Shop the board hangs in; `worldId` is then the shop's place */
+  shopId?: string;
   show: ShowRule;
   /** Audience key of the characters at its place, when shown by place */
   audience?: string;
@@ -55,16 +61,18 @@ export function parseShowRule(value: unknown): ShowRule | null {
 }
 
 export function parseQuestBoard(value: unknown): QuestBoardPayload | null {
-  if (!isObject(value) || value.v !== BOARD_VERSION || !hasOnly(value, ['v', 'name', 'worldId', 'show', 'audience'])) return null;
+  if (!isObject(value) || value.v !== BOARD_VERSION || !hasOnly(value, ['v', 'name', 'worldId', 'shopId', 'show', 'audience'])) return null;
   const name = typeof value.name === 'string' ? value.name.trim() : '';
   if (!name || name.length > BOARD_LIMITS.name) return null;
   if (value.worldId !== null && (typeof value.worldId !== 'string' || !UUID.test(value.worldId))) return null;
+  if (value.shopId !== undefined && (typeof value.shopId !== 'string' || !UUID.test(value.shopId))) return null;
   if (!isShowRule(value.show)) return null;
   if (value.audience !== undefined && !isAudienceKey(value.audience)) return null;
   return {
     v: BOARD_VERSION,
     name,
     worldId: value.worldId === null ? null : (value.worldId as string).toLowerCase(),
+    ...(value.shopId !== undefined ? { shopId: (value.shopId as string).toLowerCase() } : {}),
     show: value.show,
     ...(value.audience !== undefined ? { audience: value.audience as string } : {}),
   };
@@ -95,6 +103,16 @@ export function showStorage(show: ShowRule, worldId: string | null, placeKey: (w
   if (show === 'hidden') return { visibility: 'gm' };
   if (show === 'always' || worldId === null) return { visibility: 'party' };
   return { visibility: 'selected', audience: placeKey(worldId) };
+}
+
+/**
+ * The place a board belongs to now: that of its shop, if the shop is known
+ * and has one, else the stored place. A shop that lost its place doesn't
+ * take the board's away, which would show it to everyone.
+ */
+export function boardPlaceOf(board: Pick<QuestBoardPayload, 'worldId' | 'shopId'>, shops: readonly { id: string; payload: { worldId: string | null } }[]): string | null {
+  const shop = board.shopId ? shops.find((entry) => entry.id === board.shopId) : undefined;
+  return shop?.payload.worldId ?? board.worldId;
 }
 
 /** Whether a reader at `place` is at the board's place or inside it (`ancestors`: the place and the nodes above it) */

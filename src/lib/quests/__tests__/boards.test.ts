@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isHere, questBoardOf, parseQuestBoard, placeAudience, showStorage } from '../board';
+import { boardPlaceOf, isHere, questBoardOf, parseQuestBoard, placeAudience, showStorage } from '../board';
 import { type WhereaboutsPayload } from '../../world/whereabouts';
 import { isReleased, parseQuest, parseQuestImage, questPaperOf, type QuestPayload } from '../quest';
 import { parseShop } from '../../shops/shop';
@@ -27,6 +27,17 @@ describe('quest boards', () => {
     expect(parseQuestBoard({ ...board, name: '  ' })).toBeNull();
     expect(parseQuestBoard({ ...board, extra: 1 })).toBeNull();
     expect(parseQuestBoard({ ...board, audience: 'everyone' })).toBeNull();
+    expect(parseQuestBoard({ ...board, shopId: FOREST.toUpperCase() })?.shopId).toBe(FOREST);
+    expect(parseQuestBoard({ ...board, shopId: 'smithy' })).toBeNull();
+    expect(parseQuestBoard({ ...board, shopId: null })).toBeNull();
+  });
+
+  it('follows the shop a board hangs in, and keeps its place without the shop or its place', () => {
+    const shop = (worldId: string | null) => [{ id: FOREST, payload: { worldId } }];
+    expect(boardPlaceOf({ worldId: CITY, shopId: FOREST }, shop(HILL))).toBe(HILL);
+    expect(boardPlaceOf({ worldId: CITY, shopId: FOREST }, shop(null))).toBe(CITY);
+    expect(boardPlaceOf({ worldId: CITY, shopId: FOREST }, [])).toBe(CITY);
+    expect(boardPlaceOf({ worldId: CITY }, shop(HILL))).toBe(CITY);
   });
 });
 

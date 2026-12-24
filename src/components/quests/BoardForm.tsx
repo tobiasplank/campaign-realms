@@ -9,6 +9,7 @@ import { useMemo, useState } from 'react';
 import Button from '../base/Button';
 import Dialog from '../base/Dialog';
 import SegmentedControl from '../base/SegmentedControl';
+import SelectField from '../base/SelectField';
 import TextField from '../base/TextField';
 import WorldPicker from '../world/WorldPicker';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -19,9 +20,11 @@ import '../../i18n/parts/world';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { QuestRecipients } from '../../lib/quests';
-import { BOARD_LIMITS, SHOW_RULES, type ShowRule } from '../../lib/quests/board';
+import type { OpenShop } from '../../lib/shops';
+import { BOARD_LIMITS, boardPlaceOf, SHOW_RULES, type ShowRule } from '../../lib/quests/board';
 import type { WhereaboutsPayload } from '../../lib/world/whereabouts';
-import { placeKeys, saveBoard, type OpenBoard } from '../../lib/quests/places';
+import { placeKeys } from '../../lib/quests/placeKeys';
+import { saveBoard, type OpenBoard } from '../../lib/quests/places';
 import type { WorldGraph } from '../../lib/world';
 import { showToast } from '../../lib/ui/toast';
 
@@ -29,13 +32,15 @@ export interface BoardDraft {
   board: OpenBoard | null;
   name: string;
   worldId: string | null;
+  /** Shop the board hangs in */
+  shopId: string | null;
   show: ShowRule;
 }
 
-export const NEW_BOARD: BoardDraft = { board: null, name: '', worldId: null, show: 'place' };
+export const NEW_BOARD: BoardDraft = { board: null, name: '', worldId: null, shopId: null, show: 'place' };
 
 /** The form's values for a stored board */
-export const boardDraftOf = (board: OpenBoard): BoardDraft => ({ board, name: board.payload.name, worldId: board.payload.worldId, show: board.payload.show });
+export const boardDraftOf = (board: OpenBoard): BoardDraft => ({ board, name: board.payload.name, worldId: board.payload.worldId, shopId: board.payload.shopId ?? null, show: board.payload.show });
 
 export interface BoardFormProps {
   campaignId: string;
@@ -46,6 +51,8 @@ export interface BoardFormProps {
   reloadGraph: () => Promise<void>;
   whereabouts: WhereaboutsPayload;
   recipients: QuestRecipients | null;
+  /** Shops the board may hang in; null while the shops module is off */
+  shops: readonly OpenShop[] | null;
   initial: BoardDraft;
   /** After the board is stored; gets its id */
   onSaved: (id: string) => Promise<void> | void;
@@ -60,13 +67,16 @@ export default function BoardForm(props: BoardFormProps) {
   const worldCreate = useMemo(() => ({ campaignId: props.campaignId, keys: props.keys, identity: props.identity, onCreated: props.reloadGraph }), [props.campaignId, props.keys, props.identity, props.reloadGraph]);
   // Shown by place, a board is stored for the characters there now
   const placeKey = useMemo(() => (graph && recipients ? placeKeys(graph, props.whereabouts, recipients) : null), [graph, recipients, props.whereabouts]);
+  // In a shop the board has the shop's place; picking another place takes it out of the shop
+  const shopList = props.shops ?? [];
+  const worldId = boardPlaceOf({ worldId: draft.worldId, ...(draft.shopId ? { shopId: draft.shopId } : {}) }, shopList);
   const name = draft.name.trim().slice(0, BOARD_LIMITS.name);
 
   const save = async () => {
     if (!name || !placeKey || !recipients) return;
     setBusy(true);
     try {
-      const id = await saveBoard(props.campaignId, { v: 1, name, worldId: draft.worldId, show: draft.show }, draft.board, placeKey, recipients, props.keys, props.identity);
+      const id = await saveBoard(props.campaignId, { v: 1, name, worldId, ...(draft.shopId ? { shopId: draft.shopId } : {}), show: draft.show }, draft.board, placeKey, recipients, props.keys, props.identity);
       showToast(b.boardSaved);
       await props.onSaved(id);
     } catch (err) {
@@ -80,9 +90,23 @@ export default function BoardForm(props: BoardFormProps) {
   return (
     <div className="space-y-3">
       <TextField label={b.boardName} value={draft.name} onChange={(value) => setDraft({ ...draft, name: value })} maxLength={BOARD_LIMITS.name} required />
-      <WorldPicker label={b.boardPlace} graph={graph} value={draft.worldId} onChange={(worldId) => setDraft({ ...draft, worldId })} kind="place" labels={dictionary.world} types={dictionary.codex.types} create={worldCreate} />
+      <WorldPicker label={b.boardPlace} graph={graph} value={worldId} onChange={(next) => setDraft({ ...draft, worldId: next, shopId: null })} kind="place" labels={dictionary.world} types={dictionary.codex.types} create={worldCreate} />
+      {(shopList.length > 0 || draft.shopId) && (
+        <SelectField
+          label={b.boardShop}
+          value={draft.shopId ?? ''}
+          onChange={(id) => setDraft({ ...draft, shopId: id || null, worldId: shopList.find((shop) => shop.id === id)?.payload.worldId ?? (id ? null : worldId) })}
+          options={[
+            { value: '', label: b.boardShopNone },
+            ...shopList.map((shop) => ({ value: shop.id, label: shop.payload.name })),
+            // A shop that is gone or while the module is off: kept until another choice
+            ...(draft.shopId && !shopList.some((shop) => shop.id === draft.shopId) ? [{ value: draft.shopId, label: b.boardShopUnknown }] : []),
+          ]}
+          hint={b.boardShopHint}
+        />
+      )}
       <SegmentedControl label={b.colShow} value={draft.show} onChange={(show) => setDraft({ ...draft, show })} options={SHOW_RULES.map((value) => ({ value, label: b.show[value] }))} />
-      <p className="text-2xs text-fg-muted">{b.boardsAndShopsHint}</p>
+      <p className="text-2xs text-fg-muted">{b.showHint}</p>
       {!recipients && <p className="text-2xs text-fg-muted">{b.noRecipients}</p>}
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="primary" size="sm" icon="save" onClick={() => void save()} busy={busy} disabled={!name || !placeKey}>

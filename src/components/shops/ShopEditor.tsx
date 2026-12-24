@@ -32,9 +32,12 @@ import type { WorldGraph } from '../../lib/world';
 import { DEFAULT_BUYBACK, DEFAULT_HAGGLE_DC, DEFAULT_SHOP_FACTOR, DEFAULT_SMITH, REPAIRABLE_CATEGORIES, SERVICE_CATEGORIES, SMITH_MODES, type SmithMode, type SmithSettings, SHOP_CATEGORIES, SHOP_LIMITS, SHOP_TYPES, withTypeServices, type ServiceCategory, type ShopServices, type ShopType, type AdjustmentTarget, type ShopCategory, type ShopPayload, type StockLine, type BaseStockLine, baseStockKey } from '../../lib/shops/shop';
 import type { OpenShop, ShopVisibility } from '../../lib/shops';
 
+/** Who sees the shop; 'place' for the characters at its place, kept up to date by `reconcilePlaces` */
+export type ShopAccess = ShopVisibility | 'place';
+
 export interface ShopDraft {
   payload: ShopPayload;
-  visibility: ShopVisibility;
+  visibility: ShopAccess;
   cash: number | null;
   notes: string;
   baseStock: BaseStockLine[];
@@ -102,8 +105,8 @@ export default function ShopEditor(props: ShopEditorProps) {
   const [merchantId, setMerchantId] = useState<string | null>(start?.merchant.worldId ?? null);
   const [merchantName, setMerchantName] = useState(start?.merchant.name ?? '');
   const [open, setOpen] = useState(start?.open ?? true);
-  const [visibility, setVisibility] = useState<ShopVisibility>(start?.audience ? 'selected' : shop?.visibility === 'gm' ? 'gm' : 'party');
-  const [audience, setAudience] = useState(start?.audience ?? 'gm');
+  const [visibility, setVisibility] = useState<ShopAccess>(start?.show === 'place' ? 'place' : start?.audience ? 'selected' : shop?.visibility === 'gm' ? 'gm' : 'party');
+  const [audience, setAudience] = useState(start?.show === 'place' ? 'gm' : (start?.audience ?? 'gm'));
   const [factor, setFactor] = useState<number | null>(start?.factor ?? DEFAULT_SHOP_FACTOR);
   const [buyback, setBuyback] = useState<number | null>(start?.buyback ?? DEFAULT_BUYBACK);
   const [haggleOn, setHaggleOn] = useState(start?.haggle.enabled ?? false);
@@ -171,6 +174,10 @@ export default function ShopEditor(props: ShopEditorProps) {
     const cleanName = name.trim();
     if (!cleanName) {
       setError(f.nameRequired);
+      return;
+    }
+    if (visibility === 'place' && !worldId) {
+      setError(f.visibilityPlaceRequired);
       return;
     }
     const baseStock: BaseStockLine[] = [];
@@ -298,11 +305,13 @@ export default function ShopEditor(props: ShopEditorProps) {
           onChange={setVisibility}
           options={[
             { value: 'party', label: f.visibilityAll },
+            { value: 'place', label: f.visibilityPlace },
             { value: 'selected', label: f.visibilitySelected },
             { value: 'gm', label: f.visibilityDm },
           ]}
         />
         {visibility === 'selected' && <AudiencePicker value={audience} onChange={setAudience} options={{ parties: context.parties, characters: context.characters }} t={dictionary.codex.audience} />}
+        {visibility === 'place' && <p className="text-2xs text-fg-muted">{f.visibilityPlaceHint}</p>}
         {visibility === 'gm' && <p className="text-2xs text-fg-muted">{f.visibilityDmHint}</p>}
       </Fieldset>
 

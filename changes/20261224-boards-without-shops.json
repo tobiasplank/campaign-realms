@@ -1,0 +1,5 @@
+{
+  "parts": { "quests": "minor", "shops": "minor" },
+  "summary": "Keep shops off the notice boards, let a board hang in a shop, and set in the shop editor that a shop is shown by place",
+  "note": "20261224-boards-without-shops"
+}

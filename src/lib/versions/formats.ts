@@ -233,7 +233,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   quest_secret: { ...v1('quests', 'src/lib/quests/quest.ts', '0.17.0-alpha'), changed: { entry: '20261222-quest-papers' }, optional: { paid: true, ignoredDeadline: true } },
   quest_veil: { ...v1('quests', 'src/lib/quests/quest.ts', '0.14.0-alpha'), changed: { entry: '20261222-quest-papers' }, optional: { paper: true } },
   quest_settings: { ...v1('quests', 'src/lib/quests/quest.ts', '0.14.0-alpha'), optional: {} },
-  quest_board: { ...v1('quests', 'src/lib/quests/board.ts', '0.30.0-alpha'), optional: { audience: true } },
+  quest_board: { ...v1('quests', 'src/lib/quests/board.ts', '0.30.0-alpha'), changed: { entry: '20261224-boards-without-shops' }, optional: { audience: true, shopId: true } },
 
   // Characters: sections, NPC stat blocks and what Dungeon Masters and players send each other
   character_card: { ...v1('rules-engine', 'src/lib/rules/srd521/parse.ts', '0.30.0-alpha'), optional: { art: true, 'portrait.crop': true, 'portrait.cropTall': true } },

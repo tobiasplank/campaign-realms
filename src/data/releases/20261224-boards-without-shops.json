@@ -1,0 +1,35 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "quests",
+  "title": {
+    "en": "Notice boards without shops",
+    "de": "Anschlagbretter ohne Läden"
+  },
+  "points": [
+    {
+      "en": "The page “Quests” now only shows your quests and the notice boards. You find all shops on the page “Shops”.",
+      "de": "Die Seite „Quests“ zeigt jetzt nur noch eure Quests und die Anschlagbretter. Alle Läden findest du auf der Seite „Läden“."
+    },
+    {
+      "en": "DMs can hang a notice board in a shop, and its name then stands with the board's place.",
+      "de": "DMs können ein Anschlagbrett in einem Laden aufhängen, dessen Name dann beim Ort des Bretts steht."
+    },
+    {
+      "en": "When editing a shop, DMs now choose under “Who sees the shop” that only characters at its place see it.",
+      "de": "Beim Bearbeiten eines Ladens wählen DMs jetzt unter „Wer den Laden sieht“, dass ihn nur Charaktere an seinem Ort sehen."
+    }
+  ],
+  "details": {
+    "en": "DMs choose the shop when they create or edit a notice board, on the page “Quests” under “Manage boards”. The board then has the shop's place and moves with it. Members who can't see the shop only see the place. The setting “By place” for shops was part of the notice boards until now. Shops that already had it keep it.",
+    "de": "Den Laden wählen DMs beim Anlegen oder Bearbeiten eines Anschlagbretts, auf der Seite „Quests“ unter „Bretter verwalten“. Das Brett hat dann den Ort des Ladens und zieht mit ihm um. Wer den Laden nicht sehen darf, sieht nur den Ort. Die Einstellung „Nach Ort“ für Läden stand bisher bei den Anschlagbrettern. Läden, die sie schon hatten, behalten sie."
+  },
+  "image": {
+    "en": "/releases/20261224-boards-without-shops/boards-en.webp",
+    "de": "/releases/20261224-boards-without-shops/boards-de.webp"
+  },
+  "alt": {
+    "en": "The list of notice boards, one of them hangs in the shop “The Dancing Boar”",
+    "de": "Die Liste der Anschlagbretter, eines davon hängt im Laden „Zum Tanzenden Keiler“"
+  }
+}
