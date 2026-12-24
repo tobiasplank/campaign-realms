@@ -89,7 +89,8 @@ function Writing({ document, dictionary, isDm, ownCharacterIds, names, personNam
   // Fewer pages after a change by its writer
   const shown = Math.min(page, text.pages.length - 1);
   const notes = document.secret?.payload.notes;
-  const sealLine = !seal ? null : isWhole(seal) ? t.seal.whole : seal.brokenBy ? formatMessage(t.seal.brokenBy, { name: personName(seal.brokenBy) }) : t.seal.broken;
+  // Wax a DM took off again is no broken seal
+  const sealLine = !seal || !payload.seal ? null : isWhole(seal) ? t.seal.whole : seal.brokenBy ? formatMessage(t.seal.brokenBy, { name: personName(seal.brokenBy) }) : t.seal.broken;
   const items: ActionMenuItem[] = [...menu, ...(deletion ? [{ id: 'delete', label: t.actions.delete, icon: 'trash' as const, tone: 'danger' as const, separated: menu.length > 0, onSelect: () => setAsking(true) }] : [])];
   return (
     <div className="space-y-4">

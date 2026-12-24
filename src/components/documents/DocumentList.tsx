@@ -165,7 +165,7 @@ function Row({ document, dictionary, holdersOf, personName, mainOf, menuOf, dele
     inside.state !== 'open' && t.unreadable,
     byPlayer && record.creatorId && formatMessage(t.state.player, { name: personName(record.creatorId) }),
     !isTemplate && record.visibility === 'gm' && t.state.dmOnly,
-    seal && (isWhole(seal) ? t.seal.whole : seal.brokenBy ? formatMessage(t.seal.brokenBy, { name: personName(seal.brokenBy) }) : t.seal.broken),
+    seal && payload.seal && (isWhole(seal) ? t.seal.whole : seal.brokenBy ? formatMessage(t.seal.brokenBy, { name: personName(seal.brokenBy) }) : t.seal.broken),
     inside.state === 'open' && inside.fragments.length > 0 && t.state.passages,
   ]
     .filter(Boolean)
