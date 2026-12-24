@@ -47,10 +47,17 @@ export function parseSheetText(text: string): SheetText | null {
 
 const plain = (name: string): string => name.toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, ' ').trim();
 
-/** The one entry a tile's name means, also with its rarity or school behind it ("Fireball, Evocation"); null when there is none or more than one */
+/** "Lantern, Hooded" as "Hooded Lantern" */
+const turned = (name: string): string => name.replace(/^([^,]+), ([^,]+)$/, '$2 $1');
+
+/** The one entry a tile's name means, also turned around ("Lantern, Hooded") or with its rarity or school behind it ("Fireball, Evocation"); null when there is none or more than one */
 export function entryNamed(name: string, kinds: readonly PictureKind[], entries: readonly Entry[]): Entry | null {
-  const named = (wanted: string) => entries.filter((entry) => kinds.includes(entry.kind) && plain(entry.name) === plain(wanted));
-  const exact = named(name);
-  const found = exact.length > 0 ? exact : named(name.replace(/,[^,]*$/, ''));
+  const own = entries.filter((entry) => kinds.includes(entry.kind));
+  const ways: ((entry: Entry) => boolean)[] = [
+    (entry) => plain(entry.name) === plain(name),
+    (entry) => plain(turned(entry.name)) === plain(turned(name)),
+    (entry) => plain(entry.name) === plain(name.replace(/,[^,]*$/, '')),
+  ];
+  const found = ways.map((way) => own.filter(way)).find((list) => list.length > 0) ?? [];
   return found.length === 1 ? found[0] : null;
 }

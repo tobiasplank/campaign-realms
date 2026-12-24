@@ -1,5 +1,6 @@
 /** Cutting picture sheets: clean tiles, no frame color left, and sheets that are not clean are refused */
 import { describe, expect, it } from 'vitest';
+import { isSquare, parseChoice, unknownTiles } from '../choice.ts';
 import { findTiles, rightSquare, SheetError, type Layout, type Pixels } from '../sheet.ts';
 import { entryNamed, parseSheetText, type Entry } from '../sheetText.ts';
 
@@ -143,8 +144,47 @@ describe('entryNamed', () => {
     expect(entryNamed('Shield, Abjuration', ['spell'], entries)).toEqual(entries[1]);
   });
 
+  it('finds a name that is turned around, in the text or in the rules', () => {
+    const lanterns: Entry[] = [
+      { kind: 'item', slug: 'hooded-lantern', name: 'Hooded Lantern' },
+      { kind: 'item', slug: 'crossbow-light', name: 'Crossbow, Light' },
+    ];
+    expect(entryNamed('Lantern, Hooded', ['item'], lanterns)?.slug).toBe('hooded-lantern');
+    expect(entryNamed('Light Crossbow', ['item'], lanterns)?.slug).toBe('crossbow-light');
+  });
+
   it('never guesses between two entries or for an unknown name', () => {
     expect(entryNamed('Shield', ['item', 'spell'], entries)).toBeNull();
     expect(entryNamed('Shielded', ['item'], entries)).toBeNull();
+  });
+});
+
+describe('parseChoice', () => {
+  const crop = { x: 0.5, y: 0, width: 0.36, height: 0.64 };
+
+  it('reads left out tiles, crops and the day', () => {
+    const choice = parseChoice({ leave: ['A:1'], avatar: { 'A:2': crop }, painted: '2026-12-24' });
+    expect([...choice.leave]).toEqual(['A:1']);
+    expect(choice.avatar.get('A:2')).toEqual(crop);
+    expect(choice.painted).toBe('2026-12-24');
+    expect(parseChoice({}).leave.size).toBe(0);
+  });
+
+  it.each<[string, unknown, RegExp]>([
+    ['a misspelt key', { leaves: ['A:1'] }, /does not know "leaves"/],
+    ['a single tile instead of a list', { leave: 'A:1' }, /no list/],
+    ['a crop past the edge', { avatar: { 'A:2': { ...crop, x: 0.8 } } }, /crop of A:2/],
+    ['an unknown key in a crop', { avatar: { 'A:2': { ...crop, w: 1 } } }, /crop of A:2/],
+    ['an empty crop', { avatar: { 'A:2': { ...crop, width: 0 } } }, /crop of A:2/],
+    ['no day', { painted: 'yesterday' }, /no day/],
+    ['no object', [], /no object/],
+  ])('refuses %s', (_name, value, message) => {
+    expect(() => parseChoice(value)).toThrow(message);
+  });
+
+  it('names chosen tiles that no sheet has, and crops that are no square', () => {
+    expect(unknownTiles(parseChoice({ leave: ['A:1', 'A:12'], avatar: { 'B:1': crop } }), new Set(['A:1', 'A:2']))).toEqual(['A:12', 'B:1']);
+    expect(isSquare(crop, { width: 1600, height: 900 })).toBe(true);
+    expect(isSquare(crop, { width: 900, height: 900 })).toBe(false);
   });
 });

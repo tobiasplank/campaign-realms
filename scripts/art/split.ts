@@ -6,21 +6,26 @@
  *
  * A folder holds `<sheet>.txt`, the text a sheet was painted from, and the
  * painted sheet in `original/<sheet>.jpg` (or beside the text). The names in
- * the text say which entry a tile shows. When an entry was painted again, the
- * later sheet counts. `choice.json` in the folder corrects single tiles:
- * `{ "leave": ["P1-5:1"], "avatar": { "P2-01:3": { "x": 0.4, "y": 0, "width": 0.5, "height": 0.9 } } }`.
+ * the text say which entry a tile shows. `choice.json` in the folder names the
+ * tiles that are not used, own crops for profile pictures (shares of the
+ * picture, square in pixels; without one it is the right square of a wide
+ * picture) and the day the sheets were painted:
+ * `{ "leave": ["P1-5:1"], "avatar": { "P2-01:3": { "x": 0.5, "y": 0, "width": 0.3, "height": 0.533 } }, "painted": "2026-12-24" }`.
  *
  * Writes `<out>/<kind>/<slug>.webp`, `<out>/pictures.json` (sheet, tile,
  * model and day of every picture, for the origins [ASSET-3], and the square
- * of wide pictures as a crop) and `<out>/overview-<kind>.jpg` for the eye. A
- * sheet that can't be cut cleanly is named and left out, and the run fails.
- * Nothing leaves the device.
+ * of wide pictures as a crop) and for the eye `<out>/overview-<kind>.jpg` and
+ * `<out>/avatars-<kind>.jpg`. `<out>` must be empty, so no picture of an earlier
+ * choice stays behind. A sheet that can't be cut cleanly, a choice for a tile
+ * that does not exist and two tiles in use for one entry are named, and the
+ * run fails. Nothing leaves the device.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import sharp from 'sharp';
 import { isObject } from '../../src/lib/validate.ts';
+import { isSquare, parseChoice, unknownTiles, type Choice, type Crop } from './choice.ts';
 import { findTiles, rightSquare, SheetError, type Box } from './sheet.ts';
 import { entryNamed, parseSheetText, type Entry, type PictureKind } from './sheetText.ts';
 
@@ -37,13 +42,6 @@ const FILES: readonly (readonly [PictureKind, string])[] = [
   ['language', 'languages'],
 ];
 const CREATURE_TYPES = ['Aberration', 'Beast', 'Celestial', 'Construct', 'Dragon', 'Elemental', 'Fey', 'Fiend', 'Giant', 'Humanoid', 'Monstrosity', 'Ooze', 'Plant', 'Undead'];
-
-interface Crop {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
 
 interface Picture {
   sheet: string;
@@ -67,21 +65,19 @@ function readEntries(): Entry[] {
   return [...entries, ...fog, { kind: 'fog', slug: 'unknown', name: 'Unknown figure' }, { kind: 'fog', slug: 'unknown', name: 'Unknown shape' }];
 }
 
-const share = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= 1;
-function readChoice(folder: string): { leave: Set<string>; avatar: Map<string, Crop> } {
+function readChoice(folder: string): Choice {
   const file = join(folder, 'choice.json');
-  const choice: unknown = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
-  if (!isObject(choice)) throw new Error(`${file} is no object`);
-  const leave = Array.isArray(choice.leave) ? choice.leave.filter((tile: unknown) => typeof tile === 'string') : [];
-  const avatar = Object.entries(isObject(choice.avatar) ? choice.avatar : {}).map(([tile, crop]): [string, Crop] => {
-    if (!isObject(crop) || !share(crop.x) || !share(crop.y) || !share(crop.width) || !share(crop.height) || crop.x + crop.width > 1.001 || crop.y + crop.height > 1.001) throw new Error(`${file}: the crop of ${tile} is no part of the picture`);
-    return [tile, { x: crop.x, y: crop.y, width: crop.width, height: crop.height }];
-  });
-  return { leave: new Set(leave), avatar: new Map(avatar) };
+  try {
+    return parseChoice(existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {});
+  } catch (err) {
+    throw new Error(`${file}: ${err instanceof Error ? err.message : 'unreadable'}`, { cause: err });
+  }
 }
 
+const TYPES = ['png', 'jpg', 'jpeg', 'webp'];
+const sheetsIn = (folder: string): string[] => (existsSync(join(folder, 'original')) ? readdirSync(join(folder, 'original')).filter((file) => TYPES.some((type) => file.endsWith(`.${type}`))) : []).map((file) => file.replace(/\.[^.]+$/, ''));
 const paintedFile = (folder: string, sheet: string): string | undefined =>
-  ['original', '.'].flatMap((place) => ['png', 'jpg', 'jpeg', 'webp'].map((type) => join(folder, place, `${sheet}.${type}`))).find((file) => existsSync(file));
+  ['original', '.'].flatMap((place) => TYPES.map((type) => join(folder, place, `${sheet}.${type}`))).find((file) => existsSync(file));
 
 const escaped = (text: string): string => text.replace(/[&<>"]/g, (char) => `&#${char.charCodeAt(0)};`);
 
@@ -107,15 +103,38 @@ async function writeOverview(out: string, kind: PictureKind, slugs: readonly str
     .toFile(join(out, `overview-${kind}.jpg`));
 }
 
+/** The profile pictures of a kind, as large as lists show them and larger */
+async function writeAvatars(out: string, kind: PictureKind, slugs: readonly string[], pictures: Record<string, Picture>): Promise<void> {
+  const [edge, small, columns] = [200, 48, 8];
+  const cells = await Promise.all(
+    slugs.map(async (slug, at) => {
+      const { avatar, width, height } = pictures[`${kind}/${slug}`];
+      if (!avatar) return [];
+      const box = { left: Math.round(avatar.x * width), top: Math.round(avatar.y * height), width: Math.floor(avatar.width * width), height: Math.floor(avatar.height * height) };
+      const cutOut = await sharp(join(out, kind, `${slug}.webp`)).extract(box).toBuffer();
+      const [left, top] = [12 + (at % columns) * (edge + small + 24), 12 + Math.floor(at / columns) * (edge + 46)];
+      const label = `<svg xmlns="http://www.w3.org/2000/svg" width="${edge}" height="34"><text x="${edge / 2}" y="23" font-family="sans-serif" font-size="16" text-anchor="middle" fill="#dddddd">${escaped(slug)}</text></svg>`;
+      return [
+        { input: await sharp(cutOut).resize(edge, edge).toBuffer(), left, top },
+        { input: await sharp(cutOut).resize(small, small).toBuffer(), left: left + edge + 6, top },
+        { input: Buffer.from(label), left, top: top + edge },
+      ];
+    }),
+  );
+  await sharp({ create: { width: 12 + columns * (edge + small + 24), height: 12 + Math.ceil(slugs.length / columns) * (edge + 46), channels: 3, background: '#1f2328' } })
+    .composite(cells.flat())
+    .jpeg({ quality: 88 })
+    .toFile(join(out, `avatars-${kind}.jpg`));
+}
+
 const { values, positionals: folders } = parseArgs({ allowPositionals: true, options: { out: { type: 'string' } } });
 if (folders.length === 0 || !values.out) throw new Error('Usage: node scripts/art/split.ts <folder> [<folder> ...] --out <dir>');
 const out = resolve(values.out);
 const entries = readEntries();
-const listFile = join(out, 'pictures.json');
-/** Pictures of earlier runs stay, so one package can be added at a time */
-const pictures: Record<string, Picture> = existsSync(listFile) ? (JSON.parse(readFileSync(listFile, 'utf8')) as Record<string, Picture>) : {};
+if (existsSync(out) && readdirSync(out).length > 0) throw new Error(`${out} is not empty: pictures of an earlier run would stay behind`);
+const pictures: Record<string, Picture> = {};
 const problems: string[] = [];
-let cut = 0;
+const notes: string[] = [];
 
 for (const folder of folders.map((path) => resolve(path))) {
   const choice = readChoice(folder);
@@ -123,10 +142,17 @@ for (const folder of folders.map((path) => resolve(path))) {
     .filter((file) => file.endsWith('.txt'))
     .map((file) => basename(file, '.txt'))
     .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+  const known = new Set<string>();
+  const withoutText = sheetsIn(folder).filter((sheet) => !sheets.includes(sheet));
+  if (withoutText.length > 0) notes.push(`${basename(folder)}: painted sheets without a text: ${withoutText.join(', ')}`);
+  if (!choice.painted) notes.push(`${basename(folder)}: "painted" is missing in choice.json, the day comes from the files`);
   for (const sheet of sheets) {
     const file = paintedFile(folder, sheet);
-    // Texts are written before their sheets are painted
-    if (!file) continue;
+    if (!file) {
+      // Texts are written before their sheets are painted
+      notes.push(`${basename(folder)}: no painted sheet for ${sheet}.txt`);
+      continue;
+    }
     const text = parseSheetText(readFileSync(join(folder, `${sheet}.txt`), 'utf8'));
     if (!text) {
       problems.push(`${sheet}: the text describes no sheet of tiles`);
@@ -143,31 +169,45 @@ for (const folder of folders.map((path) => resolve(path))) {
     }
     for (const [at, box] of tiles.entries()) {
       const place = `${sheet}:${at + 1}`;
+      known.add(place);
       if (choice.leave.has(place)) continue;
       const entry = entryNamed(text.names[at], text.kinds, entries);
       if (!entry) {
         problems.push(`${place}: "${text.names[at]}" names no single entry (${text.kinds.join(', ')})`);
         continue;
       }
+      const name = `${entry.kind}/${entry.slug}`;
+      const source = `${basename(folder)}/${sheet}`;
+      const avatar = choice.avatar.get(place) ?? (text.layout.aspect > 1 ? rightSquare(box) : undefined);
+      if (avatar && !isSquare(avatar, box)) {
+        problems.push(`${place}: the crop for the profile picture is no square`);
+        continue;
+      }
+      const earlier = pictures[name];
+      if (earlier) {
+        problems.push(`${name} is shown twice: ${earlier.sheet}:${earlier.tile} and ${source}:${at + 1}, leave one out in choice.json`);
+        continue;
+      }
       const target = join(out, entry.kind, `${entry.slug}.webp`);
       mkdirSync(dirname(target), { recursive: true });
       await sharp(data, { raw: { width: info.width, height: info.height, channels: 3 } }).extract(box).webp({ quality: QUALITY }).toFile(target);
-      const avatar = choice.avatar.get(place) ?? (text.layout.aspect > 1 ? rightSquare(box) : undefined);
-      pictures[`${entry.kind}/${entry.slug}`] = { sheet: `${basename(folder)}/${sheet}`, tile: at + 1, width: box.width, height: box.height, ...(avatar && { avatar }), model: MODEL, painted: statSync(file).mtime.toISOString().slice(0, 10) };
-      cut++;
+      pictures[name] = { sheet: source, tile: at + 1, width: box.width, height: box.height, ...(avatar && { avatar }), model: MODEL, painted: choice.painted ?? statSync(file).mtime.toISOString().slice(0, 10) };
     }
   }
+  for (const tile of unknownTiles(choice, known)) problems.push(`${basename(folder)}/choice.json: there is no tile ${tile}`);
 }
 
 mkdirSync(out, { recursive: true });
 const names = Object.keys(pictures).sort();
-writeFileSync(listFile, `${JSON.stringify(Object.fromEntries(names.map((name) => [name, pictures[name]])), null, 2)}\n`);
+writeFileSync(join(out, 'pictures.json'), `${JSON.stringify(Object.fromEntries(names.map((name) => [name, pictures[name]])), null, 2)}\n`);
 for (const kind of new Set(entries.map((entry) => entry.kind))) {
   const slugs = names.filter((name) => name.startsWith(`${kind}/`)).map((name) => name.slice(kind.length + 1));
   const all = new Set(entries.filter((entry) => entry.kind === kind).map((entry) => entry.slug));
   if (slugs.length > 0) await writeOverview(out, kind, slugs, pictures);
+  if (slugs.some((slug) => pictures[`${kind}/${slug}`].avatar)) await writeAvatars(out, kind, slugs, pictures);
   console.log(`${kind}: ${slugs.length} of ${all.size}`);
 }
-console.log(`${cut} tiles cut, ${names.length} pictures in ${out}`);
+console.log(`${names.length} pictures in ${out}`);
+for (const note of notes) console.log(`- ${note}`);
 for (const problem of problems) console.error(`! ${problem}`);
 if (problems.length > 0) process.exitCode = 1;
