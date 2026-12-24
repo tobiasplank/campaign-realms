@@ -201,15 +201,13 @@
   mask-image: linear-gradient(90deg, transparent, #000 18%);
 }
 
-/* Painted for the card: the creature stands in the right half */
+/* Painted for the card: the creature stands in the right half, its landscape runs on under the text */
 .realm-fight-card__picture img[data-side="right"] {
+  left: 0;
+  width: 100%;
   object-position: 100% var(--fight-focus, 25%);
-}
-
-.realm-fight-card[data-wide="true"] .realm-fight-card__picture img {
-  left: auto;
-  right: 0;
-  width: 62%;
+  -webkit-mask-image: none;
+  mask-image: none;
 }
 
 .realm-fight-card__picture::after {
@@ -225,14 +223,41 @@
   );
 }
 
-.realm-fight-card[data-wide="true"] .realm-fight-card__picture::after {
+/* The text ends at 58%: up to there it keeps 4.5:1 on every monster, theme and mode ([THEME-4]) */
+.realm-fight-card__picture:has(> img[data-side="right"])::after {
   background: linear-gradient(
     90deg,
-    var(--realm-fight-base) 39%,
-    color-mix(in srgb, var(--realm-fight-base) 86%, transparent) 54%,
-    color-mix(in srgb, var(--realm-fight-base) 15%, transparent) 74%,
-    transparent
+    color-mix(in srgb, var(--realm-fight-base) 94%, transparent),
+    color-mix(in srgb, var(--realm-fight-base) 90%, transparent) 25%,
+    color-mix(in srgb, var(--realm-fight-base) 84%, transparent) 44%,
+    color-mix(in srgb, var(--realm-fight-base) 75%, transparent) 56%,
+    color-mix(in srgb, var(--realm-fight-base) 60%, transparent) 64%,
+    color-mix(in srgb, var(--realm-fight-base) 40%, transparent) 72%,
+    color-mix(in srgb, var(--realm-fight-base) 21%, transparent) 80%,
+    color-mix(in srgb, var(--realm-fight-base) 8%, transparent) 88%,
+    transparent 96%
   );
+}
+
+/* The running fight across the page; on phones it looks like the others */
+@media (min-width: 40rem) {
+  .realm-fight-card[data-wide="true"] .realm-fight-card__picture img {
+    left: auto;
+    right: 0;
+    width: 62%;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%);
+    mask-image: linear-gradient(90deg, transparent, #000 18%);
+  }
+
+  .realm-fight-card[data-wide="true"] .realm-fight-card__picture::after {
+    background: linear-gradient(
+      90deg,
+      var(--realm-fight-base) 39%,
+      color-mix(in srgb, var(--realm-fight-base) 86%, transparent) 54%,
+      color-mix(in srgb, var(--realm-fight-base) 15%, transparent) 74%,
+      transparent
+    );
+  }
 }
 
 .realm-fight-card__unknown {
@@ -308,20 +333,6 @@
   .realm-fight-card__sides {
     flex-direction: column;
     align-items: flex-start;
-  }
-
-  .realm-fight-card[data-wide="true"] .realm-fight-card__picture img {
-    width: 80%;
-  }
-
-  .realm-fight-card[data-wide="true"] .realm-fight-card__picture::after {
-    background: linear-gradient(
-      90deg,
-      var(--realm-fight-base) 22%,
-      color-mix(in srgb, var(--realm-fight-base) 88%, transparent) 54%,
-      color-mix(in srgb, var(--realm-fight-base) 20%, transparent) 76%,
-      transparent
-    );
   }
 }
 
