@@ -1,0 +1,8 @@
+{
+  "parts": {
+    "accounts": "none",
+    "design-system": "none"
+  },
+  "summary": "Try the news window again after it failed to load",
+  "reason": "Polish of the window's late styles, which no release carries yet"
+}

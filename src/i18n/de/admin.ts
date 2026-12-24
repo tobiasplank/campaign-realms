@@ -152,6 +152,7 @@ export const texts: typeof english = {
         user_media_bytes: "Bildspeicher pro Konto",
         campaign_text_bytes: "Textspeicher pro Kampagne",
         campaign_media_bytes: "Bildspeicher pro Kampagne",
+        campaign_map_bytes: "Kartenspeicher pro Kampagne",
         max_owned_campaigns: "Kampagnen pro Konto",
         max_owned_characters: "Charaktere pro Konto",
         max_reserve_characters: "Reserve-Charaktere pro Konto (DM-Rollen, zählen nicht als Charaktere)",

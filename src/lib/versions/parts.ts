@@ -89,11 +89,17 @@ export const PARTS = {
       'src/lib/paper/',
       'src/lib/quests/',
       'src/styles/paper.css',
+      'src/styles/paper.late.css',
       'src/styles/quests.css',
       `${CAMPAIGN}/quests.astro`,
       `${CAMPAIGN_API}/quest-acceptances.ts`,
       `${CAMPAIGN_API}/quest-status.ts`,
     ],
+  },
+  documents: {
+    group: 'modules',
+    nameKey: 'versions.parts.documents',
+    paths: ['src/components/documents/', 'src/lib/documents/', 'src/styles/documents.css', `${CAMPAIGN}/documents.astro`, `${CAMPAIGN_API}/documents.ts`],
   },
   shops: {
     group: 'modules',
@@ -186,6 +192,12 @@ export const PARTS = {
       'src/lib/world/',
       `${CAMPAIGN}/world.astro`,
     ],
+  },
+  // Members see it once maps can be opened (plan 09, phase 2): then the group becomes 'modules'
+  maps: {
+    group: 'core',
+    nameKey: 'versions.parts.maps',
+    paths: ['src/lib/maps/', `${CAMPAIGN_API}/map-files.ts`],
   },
   logs: {
     group: 'areas',
@@ -392,6 +404,7 @@ export const PARTS = {
       'src/pages/register/',
       'src/pages/versions.astro',
       'src/styles/releases.css',
+      'src/styles/releases.late.css',
     ],
   },
   'design-system': {
@@ -467,7 +480,7 @@ export const MODULE_PARTS: Record<CampaignModuleId, PartId | null> = {
   battlemaps: null,
   codex: 'codex',
   encounters: 'encounters',
-  handouts: null,
+  handouts: 'documents',
   journal: 'journal',
   planning: 'planning',
   quests: 'quests',
