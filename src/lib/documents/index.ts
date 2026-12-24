@@ -103,6 +103,22 @@ export interface SaveDocumentInput {
 /** All pages as one text, for the passages in them */
 const pagesText = (text: Pick<DocumentTextPayload, 'pages'>): string => text.pages.join('\n');
 
+type SecretInput = Omit<DocumentSecretPayload, 'v' | 'documentId'>;
+
+/** Notes, folder and template mark, when they changed; a document without any has no such row */
+async function saveSecret(campaignId: string, documentId: string, input: SecretInput, stored: OpenRow<DocumentSecretPayload> | null, keys: CampaignKeys, identity: Identity): Promise<void> {
+  const secret: DocumentSecretPayload = { ...input, v: 1, documentId };
+  const empty = !secret.notes.trim() && !secret.folder.trim() && !secret.template;
+  if (stored ? JSON.stringify(stored.payload) === JSON.stringify(secret) : empty) return;
+  await saveWithRetry(() => saveCampaignContent(DOCUMENT_CONTENT, { campaignId, kind: 'document_secret', visibility: 'gm', payload: secret, ...(stored ? { previous: stored.handle } : { id: uuidV7() }) }, keys, identity));
+}
+
+/** DM roles: puts a document into a folder ('' takes it out); its text and holders stay as they are */
+export const saveFolder = (campaignId: string, document: OpenDocument, folder: string, keys: CampaignKeys, identity: Identity): Promise<void> => {
+  const { notes = '', template } = document.secret?.payload ?? {};
+  return saveSecret(campaignId, document.id, { notes, folder: folder.trim(), ...(template ? { template } : {}) }, document.secret, keys, identity);
+};
+
 /**
  * Stores a document. Who receives it doesn't change: a new one belongs to its
  * writer (DM roles: to all of them) until `giveDocument`. Returns its id.
@@ -135,14 +151,7 @@ export async function saveDocument(input: SaveDocumentInput, recipients: WikiRec
     await saveFragments(campaignId, textId, pagesText(inside), input.fragments, before?.fragments ?? [], recipients, keys, identity, whole ? 'gm' : undefined);
   }
 
-  if (writer.isDm && input.secret) {
-    const secret: DocumentSecretPayload = { ...input.secret, v: 1, documentId: id };
-    const stored = previous?.secret;
-    const empty = !secret.notes.trim() && !secret.folder.trim() && !secret.template;
-    if (stored ? JSON.stringify(stored.payload) !== JSON.stringify(secret) : !empty) {
-      await saveWithRetry(() => saveCampaignContent(DOCUMENT_CONTENT, { campaignId, kind: 'document_secret', visibility: 'gm', payload: secret, ...(stored ? { previous: stored.handle } : { id: uuidV7() }) }, keys, identity));
-    }
-  }
+  if (writer.isDm && input.secret) await saveSecret(campaignId, id, input.secret, previous?.secret ?? null, keys, identity);
 
   const outside: DocumentPayload = keepAiMark({ ...input.outside, v: 1, textId }, previous?.payload);
   if (!previous || JSON.stringify(previous.payload) !== JSON.stringify(outside)) {

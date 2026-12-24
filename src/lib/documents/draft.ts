@@ -3,7 +3,6 @@
  * (plan 20261221_plan_next_stage/07, phase 2). Pure; ids come in as a
  * parameter. The wording of the templates stands in the dictionaries.
  */
-import { splitMentions } from '../mentions';
 import type { FragmentDraft } from '../textFragments';
 import { veilToken } from '../textFragments/fragment';
 import type { DocumentKind, DocumentPayload, DocumentSecretPayload, DocumentTextPayload } from './document';
@@ -27,19 +26,21 @@ export function draftOf(document: OpenDocument): DocumentDraft | null {
   };
 }
 
-/** The same paper again as a document of its own: its hidden passages get new ids, "Plain text" for single characters is not taken over */
+const replaceVeils = (text: string, change: (id: string) => string): string => text.replace(/@\[veil:([0-9a-f-]{36})\]/gi, (_token, id: string) => change(id.toLowerCase()));
+
+/** The same paper again as a document of its own: its hidden passages get new ids, and "Plain text" is allowed for nobody yet */
 export function copyDraft(draft: DocumentDraft, newId: () => string): DocumentDraft {
   const ids = new Map(draft.fragments.map((fragment) => [fragment.id, newId()]));
   // Passages the copier can't read are left out, their tokens would stay empty for good
-  const page = (text: string) => splitMentions(text).map((segment) => ('ref' in segment ? (segment.ref.startsWith('veil:') ? (ids.has(segment.ref.slice(5)) ? veilToken(ids.get(segment.ref.slice(5))!) : '') : `@[${segment.ref}]`) : segment.text)).join('');
+  const page = (text: string) => replaceVeils(text, (id) => (ids.has(id) ? veilToken(ids.get(id) as string) : ''));
   const { veils, puzzle, ...inside } = draft.inside;
-  const hints = Object.fromEntries(Object.entries(veils ?? {}).flatMap(([id, hint]) => (ids.has(id) ? [[ids.get(id)!, hint]] : [])));
+  const hints = Object.fromEntries(Object.entries(veils ?? {}).flatMap(([id, hint]) => (ids.has(id) ? [[ids.get(id) as string, hint]] : [])));
   const { template: _template, ...secret } = draft.secret;
   return {
     outside: { ...draft.outside },
     inside: { ...inside, pages: inside.pages.map(page), ...(Object.keys(hints).length > 0 ? { veils: hints } : {}), ...(puzzle ? { puzzle: { plainFor: [] } } : {}) },
     secret,
-    fragments: draft.fragments.map((fragment): FragmentDraft => ({ ...fragment, id: ids.get(fragment.id)! })),
+    fragments: draft.fragments.map((fragment): FragmentDraft => ({ ...fragment, id: ids.get(fragment.id) as string })),
   };
 }
 
@@ -90,17 +91,3 @@ export function builtInDraft(id: BuiltInTemplate, words: TemplateText): Document
     fragments: [],
   };
 }
-
-/** Title, texts and what stands outside, for the search; hidden passages only where the reader has them */
-export function searchText(document: OpenDocument, kindName: string): string {
-  const parts = [document.payload.cover, kindName];
-  if (document.inside.state === 'open') {
-    const { payload } = document.inside.row;
-    parts.push(payload.title, ...payload.pages, payload.sign ?? '', ...(payload.lines ?? []).map((line) => line.text), ...document.inside.fragments.map((fragment) => fragment.payload.text));
-  }
-  return parts.join(' ').toLowerCase();
-}
-
-/** Users who received the document (DM roles see all of its key copies) */
-export const readersOf = (document: Pick<OpenDocument, 'record'>): string[] =>
-  document.record.visibility !== 'selected' ? [] : [...new Set(document.record.grants.flatMap((grant) => (grant.recipientKind === 'user' && grant.recipientId ? [grant.recipientId] : [])))];

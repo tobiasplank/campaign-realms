@@ -92,6 +92,8 @@ button.realm-qp:focus-visible { outline: 2px solid var(--color-focus, var(--colo
 .realm-qp--charter .realm-qp__sheet::before { content: ''; position: absolute; inset: 0.5em; border: 1px solid #8a6230; outline: 1px dashed #8a6230; outline-offset: -0.3em; pointer-events: none; }
 .realm-qp--charter .realm-qp__title { font-family: 'Pirata One', serif; font-size: 1.6em; color: #4a1a10; }
 .realm-qp--charter .realm-qp__seal { left: -0.9em; bottom: -1em; }
+/* Clear of the seal */
+.realm-qp--charter .realm-qp__foot { padding-left: 1.6em; }
 .realm-qp--notice .realm-qp__title { font-size: 1.4em; }
 .realm-qp--wanted { --paper: #e2cf9e; --qp-w: 12.5em; text-align: center; }
 .realm-qp--wanted .realm-qp__headline { font-family: 'Pirata One', serif; font-size: 2em; color: #5a1a10; text-align: center; line-height: 1; }
