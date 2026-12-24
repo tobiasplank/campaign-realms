@@ -367,7 +367,6 @@ export const texts = {
       shops: "Shops",
       audio: "Audio tracks",
       handouts: "Documents",
-      papers: "Quests and documents",
       content: "Campaign content",
       players: "Players & characters",
       logs: "Log",

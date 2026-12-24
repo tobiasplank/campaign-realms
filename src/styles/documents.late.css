@@ -1,0 +1,8 @@
+/*
+ * Papers for parts that load later (documents on the character sheet): the
+ * pages for quests and documents bring the same files themselves
+ * (src/lib/ui/lateStyles.ts). Mentions on them need the writing styles.
+ */
+@import './writing.css';
+@import './quests.css';
+@import './documents.css';
