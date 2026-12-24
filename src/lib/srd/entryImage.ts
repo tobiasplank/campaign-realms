@@ -1,6 +1,6 @@
 /**
- * The picture a platform admin gave an SRD entry (`srd_overrides.image`), as
- * the rules files carry it (rulesFiles.ts). Parsed where it is shown, so one
+ * The picture of an SRD entry, from a platform admin (`srd_overrides.image`)
+ * or the default one (defaultPictures.ts), as the rules files carry it (rulesFiles.ts). Parsed where it is shown, so one
  * broken picture never costs a page its rules data.
  */
 import { parseSrdImage, type SrdImage } from './overrides';

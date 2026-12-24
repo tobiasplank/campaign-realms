@@ -27,6 +27,10 @@ export type HeadingFontSetting = (typeof HEADING_FONTS)[number];
 export const BODY_FONTS = ['system', 'inter'] as const;
 export type BodyFontSetting = (typeof BODY_FONTS)[number];
 
+/** Pictures of items, spells and monsters (src/lib/ui/pictures.ts); `device` follows the device's data saver */
+export const PICTURE_CHOICES = ['device', 'always', 'never'] as const;
+export type PictureChoice = (typeof PICTURE_CHOICES)[number];
+
 export const DENSITIES = ['comfortable', 'compact'] as const;
 export type DensitySetting = (typeof DENSITIES)[number];
 
@@ -171,6 +175,7 @@ export interface AppearanceSettings {
   bodyFont: BodyFontSetting;
   density: DensitySetting;
   reducedMotion: boolean;
+  pictures: PictureChoice;
   /** Frame set per theme (`serializeFrames`); the empty string keeps every theme's default */
   frames: string;
   /** Drawing of the small frames per theme (`serializeSmallFrames`); the empty string follows the frame set */
@@ -193,6 +198,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
   bodyFont: 'inter',
   density: 'comfortable',
   reducedMotion: false,
+  pictures: 'device',
   frames: '',
   smallFrames: '',
   largeFrames: '',
@@ -207,6 +213,7 @@ export const APPEARANCE_FIELDS: Record<AppearanceKey, { storageKey: string; attr
   bodyFont: { storageKey: 'realm-body-font', attribute: 'data-body-font' },
   density: { storageKey: 'realm-density', attribute: 'data-density' },
   reducedMotion: { storageKey: 'realm-reduced-motion', attribute: 'data-reduced-motion' },
+  pictures: { storageKey: 'realm-pictures', attribute: 'data-pictures' },
   frames: { storageKey: 'realm-frames', attribute: 'data-frames' },
   smallFrames: { storageKey: 'realm-small-frames', attribute: 'data-small-frames' },
   largeFrames: { storageKey: 'realm-large-frames', attribute: 'data-large-frames' },
@@ -232,6 +239,7 @@ const ALLOWED_VALUES: Record<Exclude<AppearanceKey, 'reducedMotion' | 'frames' |
   headingFont: HEADING_FONTS,
   bodyFont: BODY_FONTS,
   density: DENSITIES,
+  pictures: PICTURE_CHOICES,
 };
 
 function parseValue<K extends AppearanceKey>(key: K, raw: unknown): AppearanceSettings[K] | undefined {

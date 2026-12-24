@@ -5,6 +5,9 @@ import type { createSupabaseServerClient, createSupabaseServiceClient } from '..
 import { loadPacks, PACK_COUNT, parsePack, writePack } from '../picturePacks';
 import { packOf, picturePack, picturePackAddresses, smallPicture } from '../picturePacksServer';
 
+// Only what admins gave; the default pictures have their own test
+vi.mock('../../../data/srd-pictures/pictures.json', () => ({ default: {} }));
+
 afterEach(() => vi.unstubAllGlobals());
 
 const id = '01a2a8db-3345-7635-9c8a-c057f77b77e5';

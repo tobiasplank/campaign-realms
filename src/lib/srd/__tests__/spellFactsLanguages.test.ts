@@ -17,6 +17,9 @@ import { readRulesSources } from '../rulesFiles';
 import { rulesFile } from '../rulesFilesServer';
 import { entryTextFacts, spellFactsWire } from '../spellFactsWire';
 
+// Only what admins gave; the default pictures have their own test
+vi.mock('../../../data/srd-pictures/pictures.json', () => ({ default: {} }));
+
 afterEach(() => vi.unstubAllGlobals());
 
 const rows = spells.map((spell) => ({ id: spell.slug, ruleset: 'srd-5.2.1', slug: spell.slug, name: spell.name, description: spell.description, data: spell.data }));

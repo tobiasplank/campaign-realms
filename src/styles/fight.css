@@ -201,6 +201,11 @@
   mask-image: linear-gradient(90deg, transparent, #000 18%);
 }
 
+/* Painted for the card: the creature stands in the right half */
+.realm-fight-card__picture img[data-side="right"] {
+  object-position: 100% var(--fight-focus, 25%);
+}
+
 .realm-fight-card[data-wide="true"] .realm-fight-card__picture img {
   left: auto;
   right: 0;

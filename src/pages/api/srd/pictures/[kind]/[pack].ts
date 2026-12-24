@@ -3,13 +3,13 @@
  * Its address carries the version, so browsers keep it for good; a page from
  * before a change gets today's pack, which is not kept.
  *
- * GET /api/srd/pictures/<item|spell|monster>/<0 to 7>?v=<version>
+ * GET /api/srd/pictures/<item|spell|monster|wide>/<0 to 7>?v=<version>
  */
 import type { APIRoute } from 'astro';
 import { resolveLocale, translate } from '../../../../../i18n';
 import { logApiError } from '../../../../../lib/api/errors';
 import { json } from '../../../../../lib/http';
-import { isPictureKind } from '../../../../../lib/srd/pictureKinds';
+import { isPackKind } from '../../../../../lib/srd/pictureKinds';
 import { picturePack } from '../../../../../lib/srd/picturePacksServer';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../../lib/supabase';
 
@@ -29,7 +29,7 @@ export const GET: APIRoute = async (context) => {
   const version = context.url.searchParams.get('v');
   const known = [...context.url.searchParams.keys()].every((key) => key === 'v');
   const notFound = () => json({ success: false, error: translate(locale, 'srdEntry.errors.notFound') }, 404);
-  if (!isPictureKind(kind) || !pack || !/^[0-7]$/.test(pack) || !version || !VERSION.test(version) || !known) return notFound();
+  if (!isPackKind(kind) || !pack || !/^[0-7]$/.test(pack) || !version || !VERSION.test(version) || !known) return notFound();
 
   try {
     const service = createSupabaseServiceClient();

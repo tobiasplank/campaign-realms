@@ -4,7 +4,8 @@
  * tell the server what a member owns, prepares or fights ([SEC-1]). Pages ask
  * for every pack of a kind instead, whatever they show. A kind has a fixed
  * number of packs, so a changed picture renews one of them; the address
- * carries the version, so browsers keep a pack for good. Server side:
+ * carries the version, so browsers keep a pack for good. The packs `wide` hold
+ * the whole default pictures of monsters, which only fight pages ask for. Server side:
  * picturePacksServer.ts; views: useSrdPicture.ts.
  */
 import { apiFetch } from '../api/request';
@@ -12,7 +13,7 @@ import { fetchWire } from '../api/client';
 import { arr, looseObject, narrowed } from '../api/wire';
 import { objectWith } from '../validate';
 import { isSrdImagePath } from './overrides';
-import type { PictureKind } from './pictureKinds';
+import type { PackKind } from './pictureKinds';
 
 /** Packs of each kind */
 export const PACK_COUNT = 8;
@@ -22,7 +23,7 @@ const HEAD_BYTES = 4;
 export interface PackedPicture {
   /** Path of the original in the bucket `srd-images`, as entries and stored fights name it */
   path: string;
-  /** WebP */
+  /** WebP, or AVIF for default pictures */
   bytes: Uint8Array<ArrayBuffer>;
 }
 
@@ -64,7 +65,7 @@ export function parsePack(pack: Uint8Array<ArrayBuffer>): PackedPicture[] | null
 }
 
 const ADDRESS = /^\/api\/srd\/pictures\/([a-z]+)\/[0-7]\?v=[\w-]{16}$/;
-export const packAddress = (kind: PictureKind, pack: number, version: string) => `/api/srd/pictures/${kind}/${pack}?v=${version}`;
+export const packAddress = (kind: PackKind, pack: number, version: string) => `/api/srd/pictures/${kind}/${pack}?v=${version}`;
 const addressWire = narrowed((value) => (typeof value === 'string' && ADDRESS.test(value) ? value : null));
 const listWire = looseObject({ packs: arr(addressWire) });
 
@@ -83,7 +84,7 @@ function packAddresses(): Promise<string[]> {
 const LOADS = 2;
 
 /** Loads all packs of a kind, always in the same order, and hands over each as it arrives; rejects when one failed, after the others arrived */
-export async function loadPacks(kind: PictureKind, onPack: (pictures: readonly PackedPicture[]) => void): Promise<void> {
+export async function loadPacks(kind: PackKind, onPack: (pictures: readonly PackedPicture[]) => void): Promise<void> {
   const waiting = (await packAddresses()).filter((address) => ADDRESS.exec(address)?.[1] === kind);
   const failures: unknown[] = [];
   const next = async (): Promise<void> => {
