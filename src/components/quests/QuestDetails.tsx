@@ -8,8 +8,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ActionMenuItem } from '../base/ActionMenu';
 import SheetLink from '../character/SheetLink';
-import CombatantAvatar from '../encounters/CombatantAvatar';
 import type { CharacterPicture } from '../encounters/useCharacterPortraits';
+import { later } from '../base/Later';
 import Icon, { type IconName } from '../base/Icon';
 import SelectField from '../base/SelectField';
 import Tag from '../base/Tag';
@@ -127,6 +127,8 @@ function Section({ title, children }: { title: string; children: React.ReactNode
     </div>
   );
 }
+
+const CombatantAvatar = later(() => import('../encounters/CombatantAvatar'));
 
 /** A character's picture; a click opens its sheet (FB-12) */
 function CharacterFace({ characterId, name, portraits }: { characterId: string; name: string; portraits: ReadonlyMap<string, CharacterPicture> }) {
