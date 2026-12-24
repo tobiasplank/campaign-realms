@@ -9,6 +9,8 @@ import { InfoMarker } from './InfoDot';
 import ConditionRing from './ConditionRing';
 import type { conditionLevel } from '../../../lib/items/conditions';
 import { KIND_ICONS } from './itemIcons';
+import ItemSymbol from './ItemSymbol';
+import type { SrdImage } from '../../../lib/srd/overrides';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import ActionMenu, { type ActionMenuItem } from '../../base/ActionMenu';
 import Icon from '../../base/Icon';
@@ -31,6 +33,8 @@ import '../../../styles/sheet.css';
 export interface ItemCard extends CardFacts {
   /** The rules item line (null for text items, which can't be worn) */
   line: WornItem | null;
+  /** Picture of an SRD item (`entryImage`) */
+  image?: SrdImage | null;
   handed: Handedness | null;
   /** Name of the condition stage; `unusable` when it can't be used */
   condition: string | null;
@@ -167,11 +171,9 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
                 {/* The rarity takes its own line where the name would have no room beside it */}
                 <div className={`flex items-start justify-between gap-2 ${card.rarity === 'mundane' ? '' : 'flex-wrap'}`}>
                   {card.level ? (
-                    <ConditionRing level={card.level} icon={KIND_ICONS[card.kind]} label={card.condition ? formatMessage(dictionary.itemConditions.stageHouseRule, { stage: card.condition }) : undefined} />
+                    <ConditionRing level={card.level} image={card.image} icon={KIND_ICONS[card.kind]} label={card.condition ? formatMessage(dictionary.itemConditions.stageHouseRule, { stage: card.condition }) : undefined} />
                   ) : (
-                    <span className="realm-item-card__icon" aria-hidden="true">
-                      <Icon name={KIND_ICONS[card.kind]} />
-                    </span>
+                    <ItemSymbol image={card.image} icon={KIND_ICONS[card.kind]} className="realm-item-card__icon" />
                   )}
                   <p className={`flex-1 break-words text-sm font-semibold text-fg ${card.rarity === 'mundane' ? 'min-w-0' : 'min-w-28'}`}>
                     {card.quantity > 1 && !card.measured && <span className="mr-1.5 font-mono text-fg-muted">{card.quantity}×</span>}
@@ -217,7 +219,7 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
                   </p>
                 )}
                 {onRemove && opens(card) && <CountControl card={card} onRemove={onRemove} dictionary={dictionary} />}
-                <div className={`mt-auto flex flex-wrap items-center gap-3 pt-1${onRemove && opens(card) ? ' pr-28' : ''}`}>
+                <div className="mt-auto flex flex-wrap items-center gap-3 pt-1">
                   {card.wornIn && (
                     <span className="flex items-center gap-1 text-2xs text-accent">
                       <Icon name="shield-check" />
@@ -276,9 +278,7 @@ function PackingList({
               const menu = actions(card);
               return (
                 <li key={card.key} className={`realm-pack-list__row${card.unusable ? ' realm-unusable' : ''}`} data-rarity={card.rarity} data-worn={card.worn || undefined}>
-                  <span className="realm-item-card__icon realm-pack-list__icon" aria-hidden="true">
-                    <Icon name={KIND_ICONS[card.kind]} />
-                  </span>
+                  <ItemSymbol image={card.image} icon={KIND_ICONS[card.kind]} className="realm-item-card__icon realm-pack-list__icon" />
                   <span className="realm-pack-list__main">
                     {opens(card) ? (
                       <button type="button" className="realm-pack-list__name" aria-haspopup="dialog" onClick={() => onDetails(card)}>

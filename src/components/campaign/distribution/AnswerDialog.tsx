@@ -15,6 +15,8 @@ import SegmentedControl from '../../base/SegmentedControl';
 import TextField from '../../base/TextField';
 import Toggle from '../../base/Toggle';
 import { formatPurse } from '../currency/labels';
+import ItemSymbol from '../../character/sheet/ItemSymbol';
+import { entryImage } from '../../../lib/srd/entryImage';
 import { KIND_ICONS } from '../../character/sheet/itemIcons';
 import type { Locale } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -118,9 +120,7 @@ export default function AnswerDialog({ request, ledger, holder, labelOf, working
         {mode === 'other' && <ItemChoice ledger={ledger} candidates={candidates} suggestions={suggestions} picked={picked} onPick={setPicked} secretText={dictionary.textBoard.secretUntil} dictionary={dictionary} lang={lang} />}
         {(mode !== 'other' || entry) && (
           <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line-subtle bg-surface-sunken p-3">
-            <span className="realm-text-item-icon" aria-hidden="true">
-              <Icon name={entry ? KIND_ICONS[cardKind(entry.ref, entry.data)] : KIND_ICONS.text} />
-            </span>
+            <ItemSymbol image={entryImage(entry)} icon={entry ? KIND_ICONS[cardKind(entry.ref, entry.data)] : KIND_ICONS.text} className="realm-text-item-icon" />
             <span className="min-w-0 grow break-words text-sm font-semibold text-fg">{given && labelOf(given)}</span>
             <NumberStepper label={t.quantity} decreaseLabel={t.less} increaseLabel={t.more} value={quantity} min={1} max={INVENTORY_LIMITS.quantity} onChange={setQuantity} typeable />
           </div>
