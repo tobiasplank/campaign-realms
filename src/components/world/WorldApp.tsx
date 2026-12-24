@@ -21,7 +21,8 @@ import IdentityGate from '../identity/IdentityGate';
 import WhereaboutsEditor from './WhereaboutsEditor';
 import WorldPicker, { WorldBreadcrumb } from './WorldPicker';
 import { useWorldGraph } from './useWorldGraph';
-import { PersonLinkFields, PersonLinkSummary, fightHref, rememberFightLabel, usePersonLinks, type PersonLinkData } from './PersonLinks';
+import { PersonLinkFields, PersonLinkSummary, usePersonLinks, type PersonLinkData } from './PersonLinks';
+import { fightHref, rememberFightLabel } from './fightLinks';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/campaign';
 import '../../i18n/parts/codex';
@@ -45,13 +46,12 @@ import { useRealtime } from '../../lib/realtime/useRealtime';
 import { wikiCode } from '../../lib/wiki/graph';
 import { deleteWorldNode, descendantIds, planWikiImport, saveWorldNode, saveWorldSecret, searchWorld, worldIcon, worldTree, type WorldGraph, type WorldKind, type WorldNode, type WorldTreeNode, type WikiSource } from '../../lib/world';
 import { WORLD_LIMITS, WORLD_PERSON_TYPES, WORLD_TYPES, type WorldType } from '../../lib/world/node';
-import type { WorldSecretPayload } from '../../lib/world/secret';
+import { NO_PERSON_LINKS, personLinksToSave, type PersonLinkValue } from '../../lib/world/secret';
 import EmptyArt from '../base/EmptyArt';
 
 // Loaded when they are shown (fix plan S8)
 const CalendarPanel = later(() => import('../calendar/CalendarPanel'), { spinner: true });
 
-type PersonLinkValue = Pick<WorldSecretPayload, 'npcId' | 'statBlock'>;
 const isPersonType = (type: WorldType): boolean => (WORLD_PERSON_TYPES as readonly string[]).includes(type);
 
 interface WorldAppProps {
@@ -338,9 +338,9 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
               onCancel={() => setEditing(null)}
               onSave={async (input, previous, personLinks) => {
                 const id = await saveWorldNode({ campaignId: props.campaignId, ...input }, previous, keys, identity);
-                if (links && (personLinks || links.secrets.has(id))) {
+                if (links && personLinks) {
                   try {
-                    await saveWorldSecret(props.campaignId, id, personLinks ?? { npcId: null, statBlock: null }, links.secrets.get(id) ?? null, keys, identity);
+                    await saveWorldSecret(props.campaignId, id, personLinks, links.secrets.get(id) ?? null, keys, identity);
                     await links.reload();
                   } catch (err) {
                     console.error('[world] Saving person links failed:', err);
@@ -384,7 +384,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
                 try {
                   await deleteWorldNode(props.campaignId, node.id);
                   const secret = links?.secrets.get(node.id);
-                  if (secret && keys) await saveWorldSecret(props.campaignId, node.id, { npcId: null, statBlock: null }, secret, keys, identity).catch(() => undefined);
+                  if (secret && keys) await saveWorldSecret(props.campaignId, node.id, NO_PERSON_LINKS, secret, keys, identity).catch(() => undefined);
                   setSelected(node.payload.parentId);
                   await world.reload();
                   showToast(t.deleted, 'success');
@@ -581,7 +581,7 @@ function NodeForm(props: {
   dictionary: Dictionary;
   lang: Locale;
   onCancel: () => void;
-  /** `personLinks` only for persons while the DM's links are loaded */
+  /** `personLinks`: what `personLinksToSave` says; null leaves the stored links alone */
   onSave: (input: NodeFormInput, previous: WorldNode | null, personLinks: PersonLinkValue | null) => Promise<void>;
 }) {
   const { dictionary, graph } = props;
@@ -596,8 +596,9 @@ function NodeForm(props: {
   const [visibility, setVisibility] = useState<'party' | 'gm'>(previous && previous.visibility !== 'party' ? 'gm' : 'party');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const storedLinks = previous ? props.links?.secrets.get(previous.id)?.payload : undefined;
-  const [personLinks, setPersonLinks] = useState<PersonLinkValue>({ npcId: storedLinks?.npcId ?? null, statBlock: storedLinks?.statBlock ?? null });
+  // The links may load after the form opened: until someone picks, the form follows what is stored
+  const storedLinks = props.links ? ((previous && props.links.secrets.get(previous.id)?.payload) ?? null) : undefined;
+  const [editedLinks, setEditedLinks] = useState<PersonLinkValue | null>(null);
 
   const wikiOptions = useMemo(() => {
     const collator = new Intl.Collator(props.lang, { sensitivity: 'base', numeric: true });
@@ -616,9 +617,7 @@ function NodeForm(props: {
     setBusy(true);
     setError(null);
     try {
-      // Changing a person into a place drops its links
-      const linksToSave = props.links ? (isPersonType(type) ? personLinks : { npcId: null, statBlock: null }) : null;
-      await props.onSave({ title, type, parentId, summary, wikiId: wikiId || null, visibility }, previous, linksToSave);
+      await props.onSave({ title, type, parentId, summary, wikiId: wikiId || null, visibility }, previous, personLinksToSave(storedLinks, editedLinks, isPersonType(type)));
     } catch (err) {
       console.error('[world] Saving a node failed:', err);
       setError(err instanceof ContentRequestError && err.status === 403 ? labels.forbidden : t.saveFailed);
@@ -652,7 +651,7 @@ function NodeForm(props: {
       <WorldPicker label={labels.parent} graph={graph} value={parentId} onChange={setParentId} kind="any" labels={{ ...labels, none: t.topLevel }} types={dictionary.codex.types} />
       <TextField label={t.summary} value={summary} onChange={setSummary} rows={4} maxLength={WORLD_LIMITS.summary} showCounter />
       {(props.wiki || wikiId) && <SelectField label={t.wiki} value={wikiId} options={wikiOptions} onChange={setWikiId} hint={t.wikiHint} />}
-      {props.links && isPersonType(type) && <PersonLinkFields labels={dictionary.world.combat} data={props.links} value={personLinks} onChange={setPersonLinks} />}
+      {props.links && isPersonType(type) && <PersonLinkFields labels={dictionary.world.combat} data={props.links} value={editedLinks ?? storedLinks ?? NO_PERSON_LINKS} onChange={setEditedLinks} />}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="primary" icon="save" busy={busy}>
           {t.save}

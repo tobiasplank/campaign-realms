@@ -2,7 +2,8 @@
  * Ability scores: generation methods, background increases and modifiers
  * (SRD 5.2.1, "Generate Your Ability Scores" and "Adjust Ability Scores").
  */
-import { ABILITIES, type Ability, type Grant, type SpeciesData } from '../../srd/schema.ts';
+import type { Grant, SpeciesData } from '../../srd/schema.ts';
+import { ABILITIES, type Ability } from '../../srd/vocabulary.ts';
 import type { ResolvedBuild } from './choices.ts';
 import type { AbilityScores, CharacterBuild, Issue } from './types.ts';
 

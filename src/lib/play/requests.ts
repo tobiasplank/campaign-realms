@@ -14,7 +14,7 @@ import { decryptJson, encryptJson } from '../crypto/aes';
 import { fetchWire } from '../api/client';
 import { arr, int, looseObject, obj, oneOf, str, type Parser } from '../api/wire';
 import { utf8ToBytes } from '../crypto/encoding';
-import { ABILITIES, type Ability } from '../srd/schema';
+import { ABILITIES, type Ability } from '../srd/vocabulary';
 import { ROLL_KINDS, type RollKind } from './rollLog';
 import { parsePlayState, type CharacterPlayState } from './state';
 

@@ -62,8 +62,8 @@ const sizeOf = (file) => {
   return sizes.get(file);
 };
 
-/** Files a script loads at once: its imports and theirs, without `import()` */
-const STATIC = /(?:^|[;}\s])(?:import|export)\s*(?:[^"'();]*?from\s*)?["'](\.{1,2}\/[^"']+\.js)["']/g;
+/** Files a script loads at once: its imports and theirs, without `import()`; the first import may stand right behind the comment Vite leaves for removed styles */
+const STATIC = /(?:^|[;}\s]|\*\/)(?:import|export)\s*(?:[^"'();]*?from\s*)?["'](\.{1,2}\/[^"']+\.js)["']/g;
 const imports = new Map();
 function closure(file, seen) {
   if (seen.has(file)) return;
