@@ -94,7 +94,8 @@ export default function FightLog({ dictionary, lang, state, isDm, busy, onResolv
         {turns.map((turn, index) => (
           <li key={turn.seq} className="space-y-1.5">
             {/* One divider per round (plan 20261221/02, 2.3), the turns below carry the name alone */}
-            {!turn.pid ? <OrnamentRule label={texts.beforeTurns} /> : turns[index - 1]?.round !== turn.round && <OrnamentRule label={formatMessage(dictionary.cockpitChat.encounter.roundDivider, { round: turn.round })} />}
+            {/* A report keeps no turns, so its log has no dividers */}
+            {!turn.pid ? !(state.ended && state.turns.length === 0) && <OrnamentRule label={texts.beforeTurns} /> : turns[index - 1]?.round !== turn.round && <OrnamentRule label={formatMessage(dictionary.cockpitChat.encounter.roundDivider, { round: turn.round })} />}
             {turn.pid && (
               <h3 className="flex items-center gap-1.5 text-xs font-semibold text-fg-secondary">
                 {avatar(turn.pid)}

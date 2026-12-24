@@ -14,6 +14,7 @@ import type { CampaignKeys } from '../../lib/campaign/keys';
 import { appendEvents, encounterErrorText, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { playerView } from '../../lib/encounters/conceal';
 import type { AttackOption, CombatantImage, EncounterResult } from '../../lib/encounters/events';
+import type { BodyOf } from '../../lib/encounters/escape';
 import type { FeatureAction } from '../../lib/encounters/features';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
 import { stateOf } from '../../lib/encounters/openedFights';
@@ -143,7 +144,7 @@ export function useFightState(props: EncounterRunProps) {
   const ownInFight = state.combatants.filter((item) => item.kind === 'pc' && mine(item));
   const nameOf = (pid: string) => combatantOf(state, pid)?.name ?? dictionary.cockpitChat.encounter.someone;
   /** Players: one of their characters is on turn (G2) */
-  const myTurn = !isDm && !!current && mine(current) && !chasing && !lobby;
+  const myTurn = !isDm && !!current && mine(current) && !chasing && !lobby && !state.track?.closing;
 
   /** On the distance track (plan 20261221/05, phase 4); before the first turn it is only set up */
   const tracking = !state.ended && !!state.track && state.turn !== null;
@@ -163,7 +164,10 @@ export function useFightState(props: EncounterRunProps) {
     return (play.state.exhaustion ?? 0) + pending;
   };
 
-  return { ...props, pcSpells, tracking, exhaustionNow, t, full, state, next, busy, setBusy, mods, setMods, mine, current, missing, sheetMod, send, lobby, chasing, ownInFight, nameOf, myTurn };
+  /** What someone brings to a pursuit: the sheet of a character, the stat block of a creature */
+  const bodyOf: BodyOf = (item) => (item.characterId ? props.pcChase.get(item.characterId) : item.chase);
+
+  return { ...props, pcSpells, tracking, exhaustionNow, bodyOf, t, full, state, next, busy, setBusy, mods, setMods, mine, current, missing, sheetMod, send, lobby, chasing, ownInFight, nameOf, myTurn };
 }
 
 /** The running fight and how to send to it */

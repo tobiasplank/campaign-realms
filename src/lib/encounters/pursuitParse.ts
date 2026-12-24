@@ -14,6 +14,7 @@ import {
   PLACE_FATES,
   POSITION_MAX,
   RUNS_MAX,
+  SIGHT_REASONS,
   SPRINT_COSTS,
   SURROUNDINGS,
   type BreakEvent,
@@ -23,9 +24,15 @@ import {
   type PlaceEvent,
   type PlannedPursuit,
   type PursuitEvent,
+  type RoundEndEvent,
   type RunEntry,
   type RunEvent,
   type RunnerEntry,
+  type SightEntry,
+  type SightEvent,
+  type SlipEntry,
+  type SlipEvent,
+  type SlippedEvent,
 } from './pursuitEvents';
 import { parseRoundRules } from './pursuitRules';
 
@@ -157,4 +164,39 @@ export function parsePlanned(value: Unknown): ({ t: 'planned' } & PlannedPursuit
   const { distance } = value;
   if (!only(value, ['t', 'quarry', 'distance', 'surroundings']) || !quarry || (value.surroundings !== undefined && !surroundings) || (distance !== undefined && !isDistance(distance))) return null;
   return { t: 'planned', quarry, ...(isDistance(distance) ? { distance } : {}), ...(surroundings ? { surroundings } : {}) };
+}
+
+const isRound = (value: unknown): value is number => isInt(value, 1, 10_000);
+
+export const parseRoundEnd = (value: Unknown): RoundEndEvent | null => (only(value, ['t', 'round']) && isRound(value.round) ? { t: 'roundend', round: value.round } : null);
+
+function parseSightEntry(value: unknown): SightEntry | null {
+  if (!isObject(value) || !only(value, ['pid', 'mode', 'reason']) || !isPid(value.pid)) return null;
+  const mode = ROLL_MODES.find((item) => item === value.mode);
+  if (!mode) return null;
+  if (value.reason === undefined) return { pid: value.pid, mode };
+  const reason = mode === 'normal' ? undefined : SIGHT_REASONS[mode].find((item) => item === value.reason);
+  return reason ? { pid: value.pid, mode, reason } : null;
+}
+
+export function parseSight(value: Unknown): SightEvent | null {
+  const quarry = only(value, ['t', 'round', 'quarry']) ? eachOnce(value.quarry, parseSightEntry) : null;
+  return quarry && isRound(value.round) ? { t: 'sight', round: value.round, quarry } : null;
+}
+
+function parseSlipEntry(value: unknown): SlipEntry | null {
+  if (!isObject(value) || !only(value, ['pid', 'mode', 'dice', 'mod']) || !isPid(value.pid)) return null;
+  const check = parseCheck({ mode: value.mode, dice: value.dice, mod: value.mod });
+  return check ? { pid: value.pid, ...check } : null;
+}
+
+export function parseSlip(value: Unknown): SlipEvent | null {
+  const rolls = only(value, ['t', 'round', 'rolls']) ? eachOnce(value.rolls, parseSlipEntry) : null;
+  return rolls && isRound(value.round) ? { t: 'slip', round: value.round, rolls } : null;
+}
+
+export function parseSlipped(value: Unknown): SlippedEvent | null {
+  if (!only(value, ['t', 'round', 'results']) || !isRound(value.round)) return null;
+  const results = eachOnce(value.results, (item) => (isObject(item) && only(item, ['pid', 'roll', 'escaped']) && isPid(item.pid) && isInt(item.roll, 1, Number.MAX_SAFE_INTEGER) && typeof item.escaped === 'boolean' ? { pid: item.pid, roll: item.roll, escaped: item.escaped } : null));
+  return results ? { t: 'slipped', round: value.round, results } : null;
 }

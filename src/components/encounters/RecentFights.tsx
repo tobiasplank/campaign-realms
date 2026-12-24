@@ -8,7 +8,7 @@
 import { useMemo } from 'react';
 import ActionMenu from '../base/ActionMenu';
 import Icon from '../base/Icon';
-import { outcomeOf, reportSides } from '../../lib/encounters/card';
+import { reportOutcome, reportSides } from '../../lib/encounters/card';
 import { formatMessage } from '../../lib/ui/format';
 import FightCard, { FightSides } from './FightCard';
 import { pastTitle, useFightManager, type FightManagerInput } from './useFightManager';
@@ -52,7 +52,7 @@ export default function RecentFights({ history, historyHref, ...manager }: Props
             <li key={fight.id}>
               <FightCard
                 dictionary={dictionary}
-                status={report ? outcomeOf(report.result) : null}
+                status={report ? reportOutcome(report) : null}
                 title={title}
                 place={report?.place}
                 meta={[

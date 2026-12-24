@@ -93,7 +93,9 @@ export default function PursuitTrack({ dictionary, lang, state, portraits, onSel
   const standing = ({ role, behind, held }: TrackFigure): string => {
     if (held) return t.held;
     if (role === 'quarry') return t.flees;
-    if (behind === null || behind === 0) return t.caughtUp;
+    // Nobody flees any more
+    if (behind === null) return t.pursues;
+    if (behind === 0) return t.caughtUp;
     return formatMessage(behind > 0 ? t.behind : t.ahead, { distance: feet(Math.abs(behind)) });
   };
 

@@ -9,12 +9,13 @@ import '../../i18n/parts/base';
 import '../../i18n/parts/chase';
 import type { OutgoingEvent } from '../../lib/encounters/client';
 import type { PlaceEntry, RunnerEntry } from '../../lib/encounters/events';
-import { runnerBody } from '../../lib/encounters/pursuitSetup';
+import { runnerBody, sidesAfter } from '../../lib/encounters/pursuitSetup';
 import { loadSheetExhaustion } from '../../lib/encounters/sheetExhaustion';
 import type { Combatant } from '../../lib/encounters/state';
 import { roleOn, type TrackRole } from '../../lib/encounters/trackView';
 import { formatMessage } from '../../lib/ui/format';
 import { formatMeasure } from '../../lib/ui/units';
+import Alert from '../base/Alert';
 import ActionMenu, { type ActionMenuItem } from '../base/ActionMenu';
 import Button from '../base/Button';
 import NumberStepper from '../base/NumberStepper';
@@ -91,11 +92,16 @@ export default function PursuitPlaces({ fight, onClose }: { fight: Fight; onClos
     setJoining((all) => new Map(all).set(pid, { role, at: side.length > 0 ? Math.min(...side) : Math.min(0, ...active.map(placeNow)) }));
   };
 
+  // Whoever joins needs both sides on the track: the pursuit as it stands after the changes above
+  const [pursuit] = track.pursuits;
+  const sides = sidesAfter(state, changes, joining);
+  const missing = joining.size === 0 ? null : sides.quarry.length === 0 ? t.needQuarry : sides.pursuers.length === 0 ? t.needPursuer : null;
+
   const apply = async () => {
     setSaving(true);
     try {
       const events: OutgoingEvent[] = [];
-      const [pursuit] = track.pursuits;
+      if (changes.size > 0) events.push({ scope: 'all', event: { t: 'place', places: [...changes].map(([pid, entry]) => ({ pid, ...entry })) } });
       if (joining.size > 0 && pursuit) {
         const items = off.filter((item) => joining.has(item.pid));
         const levels = await loadSheetExhaustion(campaignId, keys, items.flatMap((item) => item.characterId ?? [])).catch((err: unknown) => {
@@ -106,13 +112,11 @@ export default function PursuitPlaces({ fight, onClose }: { fight: Fight; onClos
           const body = item.characterId ? runnerBody(item, pcChase.get(item.characterId), pursuitRules, levels.get(item.characterId) ?? 0) : runnerBody(item, item.chase, pursuitRules);
           return { pid: item.pid, at: joining.get(item.pid)!.at, speed: body.speed, breath: body.breath, ...(body.exhaustion ? { exhaustion: body.exhaustion } : {}) };
         });
-        const joined = (role: TrackRole) => items.filter((item) => joining.get(item.pid)?.role === role).map((item) => item.pid);
         events.push({
           scope: 'all',
-          event: { t: 'pursuit', id: pursuit.id, quarry: [...pursuit.quarry, ...joined('quarry')], pursuers: [...pursuit.pursuers, ...joined('pursuer')], runners, rules: track.rules, ...(track.surroundings ? { surroundings: track.surroundings } : {}) },
+          event: { t: 'pursuit', id: pursuit.id, ...sides, runners, rules: track.rules, ...(track.surroundings ? { surroundings: track.surroundings } : {}) },
         });
       }
-      if (changes.size > 0) events.push({ scope: 'all', event: { t: 'place', places: [...changes].map(([pid, entry]) => ({ pid, ...entry })) } });
       if (await send('places', events)) onClose();
     } finally {
       setSaving(false);
@@ -185,8 +189,9 @@ export default function PursuitPlaces({ fight, onClose }: { fight: Fight; onClos
         </div>
       )}
       <p className="text-xs text-fg-muted">{t.hint}</p>
+      {missing && <Alert tone="warning">{missing}</Alert>}
       <div className="flex flex-wrap gap-2">
-        <Button variant="primary" icon="check" busy={saving} disabled={busy !== null || (changes.size === 0 && joining.size === 0)} onClick={() => void apply()}>
+        <Button variant="primary" icon="check" busy={saving} disabled={busy !== null || missing !== null || (changes.size === 0 && joining.size === 0)} onClick={() => void apply()}>
           {t.apply}
         </Button>
         <Button variant="ghost" onClick={onClose}>
