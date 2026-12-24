@@ -1,4 +1,7 @@
 {
-  "parts": { "documents": "minor" },
-  "summary": "Store letters, deeds and other papers so that a sealed text stays on the server until its seal is broken"
+  "parts": { "documents": "major" },
+  "summary": "Store letters, deeds and other papers so that a sealed text stays on the server until its seal is broken",
+  "minClient": true,
+  "rollback": false,
+  "rollbackReason": "Older releases would delete the secret passages of documents, because they don't know what these belong to"
 }

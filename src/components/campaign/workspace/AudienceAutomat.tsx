@@ -15,6 +15,7 @@ import { reconcileWikiAudiences } from '../../../lib/wiki/store';
 import { reconcileQuestAudiences } from '../../../lib/quests';
 import { reconcileShopAudiences } from '../../../lib/shops';
 import { reconcilePlaces } from '../../../lib/quests/places';
+import { reconcileDocumentPassages } from '../../../lib/documents';
 import { reconcileFragmentAudiences } from '../../../lib/textFragments';
 import type { CampaignModules } from '../../../types/database.types';
 import { useDmAutomat } from './useDmAutomat';
@@ -22,10 +23,10 @@ import { useDmAutomat } from './useDmAutomat';
 interface AudienceAutomatProps {
   userId: string;
   campaignId: string;
-  modules: Pick<CampaignModules, 'codex' | 'quests' | 'shops' | 'journal'>;
+  modules: Pick<CampaignModules, 'codex' | 'quests' | 'shops' | 'journal' | 'handouts'>;
 }
 
-const LIVE_TABLES = ['campaign_party_members', 'characters', 'campaign_content'] as const;
+const LIVE_TABLES = ['campaign_party_members', 'characters', 'campaign_content', 'campaign_document_seals'] as const;
 
 export default function AudienceAutomat({ userId, campaignId, modules }: AudienceAutomatProps) {
   useDmAutomat(
@@ -42,7 +43,8 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
         ['places', modules.quests || modules.shops, () => reconcilePlaces(campaignId, keys, identity)],
         ['quest audiences', modules.quests, () => reconcileQuestAudiences(campaignId, keys, identity)],
         ['shop audiences', modules.shops, () => reconcileShopAudiences(campaignId, keys, identity)],
-        ['passage audiences', modules.quests || modules.journal, () => reconcileFragmentAudiences(campaignId, keys, identity)],
+        ['document passages', modules.handouts, () => reconcileDocumentPassages(campaignId, keys, identity)],
+        ['passage audiences', modules.quests || modules.journal || modules.handouts, () => reconcileFragmentAudiences(campaignId, keys, identity)],
       ];
       for (const [what, on, step] of steps) {
         if (!on) continue;
