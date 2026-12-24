@@ -1,0 +1,4 @@
+{
+  "parts": { "inventory": "patch", "design-system": "patch" },
+  "summary": "Call the party storage \"Party chest\" everywhere in English"
+}
