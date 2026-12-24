@@ -88,7 +88,7 @@ export default function DetailDrawer({ open, title, subtitle, picture, onClose, 
           <div className="flex min-w-0 items-center gap-3">
             {picture}
             <div className="min-w-0">
-              <h2 id={titleId} className="font-serif text-lg font-bold text-heading">
+              <h2 id={titleId} className="break-words font-serif text-lg font-bold text-heading hyphens-auto">
                 {title}
               </h2>
               {subtitle && <p className="text-xs text-fg-muted">{subtitle}</p>}
