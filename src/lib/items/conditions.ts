@@ -200,6 +200,9 @@ export function activeStages(settings: ConditionSettings | null | undefined): re
   return settings.quality ? [...settings.quality, ...STANDARD_WEAR] : STANDARD_STAGES;
 }
 
+/** Every stage old records may name, also of a mode no longer in force */
+export const recordedStages = (settings: ConditionSettings | null | undefined): readonly ConditionStage[] => [...activeStages(settings), ...(settings?.quality ?? []), ...(settings?.stages ?? []), ...STANDARD_STAGES];
+
 /**
  * The stage new entries start in and that entries without a stage count as:
  * "good", or the second stage of own stages (the first when there is one).

@@ -20,7 +20,8 @@ import type { OpenShop } from '../../lib/shops';
 import type { QuestRecipients } from '../../lib/quests';
 import { boardPlaceOf, hiddenWithoutPlace, shopOfBoard, SHOW_RULES, type ShowRule } from '../../lib/quests/board';
 import { placeKeys } from '../../lib/quests/placeKeys';
-import BoardForm, { NEW_BOARD, boardDraftOf, placePath, type BoardDraft } from './BoardForm';
+import BoardForm from './BoardForm';
+import { NEW_BOARD, boardDraftOf, boardPlaceLabel, type BoardDraft } from './boardDraft';
 import { deleteBoard, saveBoard, type OpenBoard, type Places } from '../../lib/quests/places';
 import type { WorldGraph } from '../../lib/world';
 import { formatMessage } from '../../lib/ui/format';
@@ -44,11 +45,6 @@ interface PlacesManagerProps {
   /** Notices per board id */
   noticeCount: (boardId: string) => number;
   onChanged: () => Promise<void>;
-}
-
-/** Where a board hangs: the place, and before it the shop, for readers who can open it */
-export function boardPlaceLabel(graph: WorldGraph | null, board: OpenBoard, shops: readonly OpenShop[]): string | null {
-  return [(shopOfBoard(board.id, shops) ?? shops.find((shop) => shop.id === board.payload.shopId))?.payload.name, placePath(graph, boardPlaceOf(board, shops))].filter(Boolean).join(' · ') || null;
 }
 
 export default function PlacesManager(props: PlacesManagerProps) {

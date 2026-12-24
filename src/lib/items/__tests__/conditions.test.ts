@@ -3,6 +3,7 @@ import {
   conditionLevel,
   STANDARD_STAGES,
   activeStages,
+  recordedStages,
   armorContribution,
   defaultConditionSettings,
   defaultStage,
@@ -216,5 +217,14 @@ describe('condition ring', () => {
     expect(conditionLevel(STANDARD_STAGES, 'good', { left: 15, total: 30 })).toEqual({ kind: 'worn', fraction: 0.83 });
     expect(conditionLevel(STANDARD_STAGES, 'worn', { left: 0, total: 30 })).toEqual({ kind: 'worn', fraction: 0.33 });
     expect(conditionLevel(STANDARD_STAGES, 'excellent', { left: 1, total: 30 })).toEqual({ kind: 'above', fraction: 1 });
+  });
+});
+
+describe('recordedStages', () => {
+  it('knows the own quality stages after conditions were turned off', () => {
+    const settings: ConditionSettings = { ...defaultConditionSettings(), mode: 'off', quality: [{ ...stage('good'), id: 'own', name: 'Royal', value: 300 }] };
+    expect(activeStages(settings)).toEqual([]);
+    expect(recordedStages(settings).find((stage) => stage.id === 'own')?.name).toBe('Royal');
+    expect(recordedStages(null).some((stage) => stage.id === 'broken')).toBe(true);
   });
 });

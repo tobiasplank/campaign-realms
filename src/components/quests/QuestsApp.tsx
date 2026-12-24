@@ -24,12 +24,11 @@ import { useCharacterPortraits } from '../encounters/useCharacterPortraits';
 import { useCalendar } from '../calendar/useCalendar';
 import { createRulesLabels } from '../character/labels';
 import type { QuestDraft } from './QuestEditor';
-import QuestDetails, { SealedText, STATUS_ICONS, VeiledDetails } from './QuestDetails';
-import DeadlineOffer from './DeadlineOffer';
+import { STATUS_ICONS } from './statusIcons';
+import { SealedText, VeiledDetails } from './VeiledQuest';
 import PaperDialog from '../paper/PaperDialog';
 import QuestHome, { BoardPage, type HomeBoard } from './QuestHome';
-import PlacesManager, { boardPlaceLabel } from './PlacesManager';
-import { BoardDialog, NEW_BOARD, boardDraftOf, type BoardDraft } from './BoardForm';
+import { NEW_BOARD, boardDraftOf, boardPlaceLabel, type BoardDraft } from './boardDraft';
 import { paperLabels, questPaperContent, veiledPaperContent, type PaperEntry, type PaperScope } from './QuestBoards';
 import { MentionProvider, useMentionDirectory } from '../mentions/mentions';
 import TextField from '../base/TextField';
@@ -111,7 +110,11 @@ import {
 } from '../../lib/quests';
 
 // Loaded when they are shown (fix plan S8)
+const QuestDetails = later(() => import('./QuestDetails'), { spinner: true });
+const DeadlineOffer = later(() => import('./DeadlineOffer'));
 const QuestEditor = later(() => import('./QuestEditor'), { spinner: true });
+const PlacesManager = later(() => import('./PlacesManager'), { spinner: true });
+const BoardDialog = later(() => import('./BoardDialog'));
 
 interface QuestsAppProps {
   lang: Locale;
@@ -314,6 +317,11 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
   useEffect(() => {
     void reload();
   }, [reload]);
+  // Fetched right after the quests, so a paper opens with its text
+  const loaded = quests !== null;
+  useEffect(() => {
+    if (loaded) QuestDetails.preload();
+  }, [loaded]);
   useRealtime(props.campaignId, LIVE_TABLES, () => void reload(), { enabled: keys !== null, throttleMs: 1000 });
 
   const partyNames = useMemo(() => new Map(context?.parties.map((party) => [party.id, party.name]) ?? []), [context]);
@@ -806,10 +814,9 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     </>
   );
 
-  const boardDialogView = isDm && keys && (
+  const boardDialogView = isDm && keys && boardDialog && (
     <BoardDialog
-      open={boardDialog !== null}
-      initial={boardDialog ?? undefined}
+      initial={boardDialog}
       campaignId={props.campaignId}
       dictionary={dictionary}
       keys={keys}

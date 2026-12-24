@@ -17,7 +17,8 @@ import MentionField from '../mentions/MentionField';
 import { useSecretPassages } from '../mentions/SecretPassages';
 import RewardFields, { rewardState, toReward, type RewardState } from './RewardFields';
 import PaperFields, { DIRECT, type PaperValue } from './PaperFields';
-import { BoardDialog } from './BoardForm';
+import { later } from '../base/Later';
+import { NEW_BOARD } from './boardDraft';
 import type { OpenShop } from '../../lib/shops';
 import { GameDateFields } from './DeadlineOffer';
 import type { WhereaboutsPayload } from '../../lib/world/whereabouts';
@@ -100,6 +101,9 @@ interface InvolvedRow {
   name: string;
   role: InvolvedRole;
 }
+
+// Loaded when it opens
+const BoardDialog = later(() => import('./BoardDialog'));
 
 function Fieldset({ legend, children, hint }: { legend: string; children: ReactNode; hint?: string }) {
   return (
@@ -395,10 +399,10 @@ export default function QuestEditor(props: QuestEditorProps) {
         </Button>
       </div>
     </form>
-    {props.newBoard && (
+    {props.newBoard && boardDialog && (
       // Outside the form: Enter in the board's name must not submit the quest
       <BoardDialog
-        open={boardDialog}
+        initial={NEW_BOARD}
         campaignId={props.campaignId}
         dictionary={dictionary}
         keys={context.keys}
