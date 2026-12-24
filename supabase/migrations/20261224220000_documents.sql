@@ -18,7 +18,9 @@ alter table public.campaign_content add constraint campaign_content_kind_check c
   'journal', 'journal_comment', 'world', 'calendar', 'plan_folder', 'plan_entry', 'item_conditions', 'quest', 'quest_secret',
   'shop', 'shop_secret', 'quest_veil', 'text_fragment', 'quest_settings', 'world_secret', 'language', 'encounter_report',
   'quest_board', 'whereabouts', 'encounter_note', 'text_item_notes',
-  'document', 'document_text', 'document_secret'
+  'document', 'document_text', 'document_secret',
+  -- Plan 09 adds maps; listed here too, so the order of the two migrations does not matter
+  'map'
 ));
 
 alter table public.campaign_content
