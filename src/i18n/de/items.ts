@@ -360,6 +360,7 @@ export const texts: typeof english = {
     declined: "Angebot abgelehnt.",
     withdrawn: "Angebot zurückgezogen.",
     failed: "Das hat nicht geklappt. Versuche es noch einmal.",
+    tooLarge: "Das ist zu viel Text auf einmal. Wähle weniger Gegenstände mit langer Beschreibung und schick den Rest getrennt.",
     unknownCharacter: "Ein anderer Charakter",
   },
 };

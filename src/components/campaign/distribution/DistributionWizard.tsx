@@ -43,7 +43,7 @@ import { uuidV7 } from '../../../lib/crypto/campaignContent';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
 import { ADVANCEMENT_LIMITS, addLedgerEntry, standingOf } from '../../../lib/campaign/advancements';
 import { loadLedger, notifyAdvancement, updateLedger, type OpenLedger } from '../../../lib/campaign/advancementStore';
-import { INVENTORY_LIMITS, applyInventoryChanges, mayCreateFreeText, textDetails, type HeldItem, type Holdings, type InventoryChange, type ItemChange, type TextDetails } from '../../../lib/campaign/inventory';
+import { INVENTORY_LIMITS, applyInventoryChanges, itemKey, mayCreateFreeText, textDetails, type HeldItem, type Holdings, type InventoryChange, type ItemChange, type TextDetails } from '../../../lib/campaign/inventory';
 import {
   fetchInventory,
   holdingsOf,
@@ -52,6 +52,7 @@ import {
   recordInventoryChanges,
   recordPartyTransfer,
   InventoryError,
+  isTooLarge,
   type ChangeDraft,
   type OpenedEntry,
 } from '../../../lib/campaign/inventoryStore';
@@ -507,7 +508,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       }
       for (const row of data.items) {
         const sameLine = (item: HeldItem | ItemChange) =>
-          row.ref ? 'ref' in item && item.ref === row.ref && (item.condition ?? null) === (row.condition ?? null) : 'name' in item && item.name === row.name;
+          row.ref ? 'ref' in item && item.ref === row.ref && (item.condition ?? null) === (row.condition ?? null) : 'name' in item && itemKey(item) === itemKey({ name: row.name ?? row.label, quantity: 1, ...row.details, ...(item.condition ? { condition: item.condition } : {}) });
         const given = Object.values(items).reduce((sum, list) => sum + list.filter(sameLine).reduce((part, item) => part + item.quantity, 0), 0);
         const held = storageHeld.items.find(sameLine)?.quantity ?? 0;
         if (given > held) storageShort.push(`${given - held} ${row.label}`);
@@ -805,7 +806,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
               <ul className="flex flex-wrap gap-2">
                 {storageHeld.items.map((item) => {
                   const label = context.labelOf(item);
-                  const key = 'ref' in item ? `ref:${item.ref}|${item.condition ?? ''}` : `name:${item.name.toLocaleLowerCase(lang)}`;
+                  const key = 'ref' in item ? `ref:${item.ref}|${item.condition ?? ''}` : itemKey(item);
                   return (
                     <li key={key}>
                       <Button
@@ -1100,7 +1101,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       window.location.assign(props.backHref);
     } catch (err) {
       console.error('[distribution] Saving failed:', err);
-      setNotice({ tone: 'danger', message: err instanceof InventoryError && err.message === 'owner-keys-missing' ? t.ownerKeysMissing : t.failed });
+      setNotice({ tone: 'danger', message: err instanceof InventoryError && err.message === 'owner-keys-missing' ? t.ownerKeysMissing : isTooLarge(err) ? dictionary.trades.tooLarge : t.failed });
       setSubmitting(false);
     }
   };
@@ -1143,9 +1144,10 @@ function ReviewCard({ name, before, change, xp, short, context, t, c, lang }: Re
   const draft = { v: 2, id: '00000000-0000-7000-8000-000000000000', characterId: '00000000-0000-7000-8000-000000000000', coins: change.coins, items: change.items, reason: '' } as InventoryChange;
   const after = before ? applyHoldings(before, draft, book, context.defaultCondition) : null;
   const empty = Object.keys(change.coins).length === 0 && change.items.length === 0 && !xp;
-  const lineKey = (item: HeldItem | ItemChange) => ('ref' in item ? `ref:${item.ref}|${item.condition ?? ''}` : `name:${item.name.toLocaleLowerCase()}`);
-  const touched = new Set(change.items.map(lineKey));
-  const relevant = (items: readonly HeldItem[]) => items.filter((item) => touched.has(lineKey(item)));
+  // Text items by their name: a typed name takes from all of them
+  const groupKey = (item: HeldItem | ItemChange) => ('ref' in item ? itemKey(item) : item.name.toLocaleLowerCase());
+  const touched = new Set(change.items.map(groupKey));
+  const relevant = (items: readonly HeldItem[]) => items.filter((item) => touched.has(groupKey(item)));
   return (
     <div className={`space-y-2 rounded-xl border bg-surface p-4 ${short ? 'border-warning-line' : 'border-line'}`}>
       <h3 className="font-serif text-base font-bold text-heading">{name}</h3>

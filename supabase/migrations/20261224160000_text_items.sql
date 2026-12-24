@@ -53,6 +53,11 @@ begin
     raise exception 'Only the owner writes down text items of a character' using errcode = '42501';
   end if;
 
+  -- Someone who became a guest keeps the character, but no longer writes
+  if not private.is_campaign_dm(p_campaign_id) and not private.user_has_campaign_role(p_campaign_id, v_uid, array['player']) then
+    raise exception 'Guests write down no text items' using errcode = '42501';
+  end if;
+
   if not private.is_campaign_dm(p_campaign_id) and coalesce(
     (select c.character_rules ->> 'freeTextItems' from public.campaigns c where c.id = p_campaign_id), 'everyone') = 'dm' then
     raise exception 'Text items are switched off for players' using errcode = '42501';
@@ -84,8 +89,10 @@ grant execute on function public.record_own_inventory_text(uuid, jsonb) to authe
 
 -- Pictures of text items (phase 2): players may add small encrypted pictures
 -- to the campaign while the rule lets them write text items. DM roles stay
--- unlimited but for the campaign's quota. The count keeps one member from
--- filling the campaign's picture storage.
+-- unlimited but for the campaign's quota. A player has 10 MiB per campaign,
+-- a tenth of its picture storage (200 pictures at most): nobody fills it
+-- alone. Uploads of one member wait for each other, so parallel ones are
+-- counted too.
 create or replace function public.reserve_media(
   p_user_id uuid,
   p_bucket_id text,
@@ -100,6 +107,8 @@ set search_path = ''
 as $$
 declare
   v_id uuid;
+  v_count bigint;
+  v_bytes bigint;
 begin
   if p_object_path is null or split_part(p_object_path, '/', 1) <> p_user_id::text then
     raise exception 'Media paths start with the uploader''s id' using errcode = '22023';
@@ -111,11 +120,14 @@ begin
        or coalesce((select c.character_rules ->> 'freeTextItems' from public.campaigns c where c.id = p_campaign_id), 'everyone') = 'dm' then
       raise exception 'Only DM roles add campaign media, players pictures of text items' using errcode = '42501';
     end if;
-    if p_byte_size > 1048576 or (
-      select count(*) from public.media_objects m
-       where m.subject_type = 'campaign' and m.subject_id = p_campaign_id and m.uploaded_by = p_user_id
-    ) >= 200 then
-      raise exception 'quota_exceeded' using errcode = 'PT413', detail = 'campaign_media';
+    if p_byte_size > 1048576 then
+      raise exception 'quota_exceeded' using errcode = 'PT413', detail = 'member_picture_size';
+    end if;
+    perform pg_advisory_xact_lock(hashtextextended('member_pictures:' || p_campaign_id::text || ':' || p_user_id::text, 0));
+    select count(*), coalesce(sum(m.byte_size), 0) into v_count, v_bytes from public.media_objects m
+     where m.subject_type = 'campaign' and m.subject_id = p_campaign_id and m.uploaded_by = p_user_id;
+    if v_count >= 200 or v_bytes + p_byte_size > 10485760 then
+      raise exception 'quota_exceeded' using errcode = 'PT413', detail = 'member_pictures';
     end if;
   end if;
 

@@ -31,6 +31,8 @@ import {
   type InventoryOwner,
   type InventoryResponse,
 } from '../../../../lib/campaign/inventoryWire';
+import { campaignRoleOf } from '../../../../lib/campaign/roles';
+import { canBringCharacters } from '../../../../lib/rbac';
 import { parseCharacterRules } from '../../../../lib/campaign/rules';
 import { loadLedger } from '../../../../lib/campaign/inventoryServer';
 import { allPages, idChunks } from '../../../../lib/api/paging';
@@ -202,9 +204,11 @@ export const GET: APIRoute = async (context) => {
     const reader = readerOf(row.character);
     if (list && !list.some((owner) => owner.id === reader)) list.push(ownerOf(reader));
   }
-  const { data: campaign, error: campaignError } = await supabase.from('campaigns').select('character_rules').eq('id', campaignId).maybeSingle();
+  const { data: campaign, error: campaignError } = await supabase.from('campaigns').select('character_rules, owner_id, members:campaign_members(role)').eq('id', campaignId).eq('members.user_id', userId).maybeSingle();
   if (campaignError) return failed(campaignError);
-  const textItems = campaign ? parseCharacterRules(campaign.character_rules).freeTextItems : 'dm';
+  // Who became a guest keeps the character, but no longer writes text items
+  const plays = campaign !== null && canBringCharacters(campaignRoleOf(campaign.owner_id, userId, campaign.members[0]?.role));
+  const textItems = plays ? parseCharacterRules(campaign.character_rules).freeTextItems : 'dm';
   const body: InventoryResponse = { entries, authors, owners, members, textItems };
   return json({ success: true, ...body });
 };

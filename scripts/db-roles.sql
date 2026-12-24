@@ -448,6 +448,25 @@ begin
   exception when insufficient_privilege then null;
   end;
   perform public.reserve_media(v_owner, 'campaign-assets-secure', v_owner || '/f.bin', 2000000, v_camp);
+  -- A tenth of the campaign's picture storage per player; the lock makes parallel uploads of one member wait for each other
+  update public.campaigns set character_rules = jsonb_set(character_rules, '{freeTextItems}', '"everyone"') where id = v_camp;
+  for i in 1..9 loop
+    perform public.reserve_media(v_player, 'campaign-assets-secure', v_player || '/full-' || i || '.bin', 1048576, v_camp);
+  end loop;
+  begin
+    perform public.reserve_media(v_player, 'campaign-assets-secure', v_player || '/over.bin', 1, v_camp);
+    raise exception 'A player fills the picture storage of the campaign';
+  exception when sqlstate 'PT413' then null;
+  end;
+  if not exists (select 1 from pg_locks where locktype = 'advisory' and pid = pg_backend_pid() and granted) then
+    raise exception 'Parallel uploads of a member are not counted together';
+  end if;
+  perform public.reserve_media(v_owner, 'campaign-assets-secure', v_owner || '/h.bin', 2000000, v_camp);
+  perform public.release_media('campaign-assets-secure', v_player || '/full-1.bin');
+  perform public.reserve_media(v_player, 'campaign-assets-secure', v_player || '/again.bin', 1048576, v_camp);
+  update public.campaign_members set role = 'guest' where campaign_id = v_camp and user_id = v_player;
+  perform pg_temp.expect('a player who became a guest', pg_temp.try_as('player', v_write), '42501');
+  update public.campaign_members set role = 'player' where campaign_id = v_camp and user_id = v_player;
   perform pg_temp.expect('a player calls the reservation', pg_temp.try_as('player', format('select public.reserve_media(%L, ''campaign-assets-secure'', %L, 1, %L)', v_player, v_player || '/g.bin', v_camp)), '42501');
   raise notice 'Text items of players hold.';
 end

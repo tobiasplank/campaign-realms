@@ -268,7 +268,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   shop: { ...v1('shops', 'src/lib/shops/shop.ts', '0.30.0-alpha'), optional: { ai: true, type: true, audience: true, show: true, services: true, smith: true, 'stock[].name': true, 'stock[].category': true, 'stock[].condition': true, 'stock[].price': true, 'adjustments[].note': true } },
   shop_secret: { ...v1('shops', 'src/lib/shops/shop.ts', '0.27.0-alpha'), optional: { baseStock: true, adjustmentNotes: true, 'journal[].reason': true, 'journal[].repaired': true, 'journal[].returnId': true, 'journal[].returned': true, 'journal[].sold[].condition': true, 'journal[].sold[].stockId': true, 'journal[].repaired[].roll': true, 'journal[].repaired[].from': true, 'journal[].repaired[].to': true } },
   // Version 1 counted coins as one copper value
-  inventory_change: { part: 'inventory', file: 'src/lib/campaign/inventory.ts', writes: 2, reads: [1, 2], changed: { entry: '20261224-text-items-ledger' }, optional: { kind: true, characterId: true, transfer: true, offers: true, shop: true, gift: true, partyId: true, 'items[].condition': true, 'items[].text': true, 'items[].image': true, 'shop.order.repair': true } },
+  inventory_change: { part: 'inventory', file: 'src/lib/campaign/inventory.ts', writes: 2, reads: [1, 2], changed: { entry: '20261224-text-items-ledger' }, optional: { kind: true, characterId: true, transfer: true, offers: true, shop: true, gift: true, partyId: true, 'items[].condition': true, 'items[].text': true, 'items[].image': true, 'items[].mark': true, 'shop.order.repair': true } },
 
   // Streams, log, catalog and keys
   chat_message: { ...v1('streams', 'src/lib/campaign/chat.ts', '0.13.0-alpha'), optional: {}, ignoresUnknown: true },

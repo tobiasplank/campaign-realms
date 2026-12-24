@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyInventoryChanges, changeAllowed, conditionMoveAllowed, giftsToBook, parseInventoryChange, toStoredChange, type InventoryChange } from '../inventory';
+import { applyInventoryChanges, changeAllowed, conditionMoveAllowed, giftsToBook, parseInventoryChange, textMark, toStoredChange, type InventoryChange } from '../inventory';
 import { countingChanges, entryValid, openTrades, type OpenedEntry } from '../inventoryStore';
 import { defaultCurrencyBook } from '../currency';
 import { defaultConditionSettings } from '../../items/conditions';
@@ -124,10 +124,48 @@ describe('text items of players (plan 06)', () => {
       expect(parseInventoryChange(text(ID_A, [{ ...key, image: { ...image, alt: 'A key' } }]))).toBeNull();
     });
 
-    it('keeps them when more come without, replaces them, and drops them with the line', () => {
-      expect(held(text(ID_A, [key]), text(ID_B, [{ name: 'key', quantity: 2 }]))).toEqual([{ ...key, quantity: 3 }]);
-      expect(held(text(ID_A, [key]), text(ID_B, [{ name: 'Key', quantity: 1, text: 'Shiny.' }]))).toEqual([{ name: 'Key', quantity: 2, text: 'Shiny.' }]);
-      expect(held(text(ID_A, [key]), text(ID_B, [{ name: 'Key', quantity: -1 }, { name: 'Key', quantity: 1 }]))).toEqual([{ name: 'Key', quantity: 1 }]);
+    const mark = textMark(key);
+
+    it('keeps items of one name with other details apart, so no text is lost', () => {
+      const shiny = { name: 'Key', quantity: 1, text: 'Shiny.' };
+      expect(held(text(ID_A, [key]), text(ID_B, [{ ...key, name: 'KEY', quantity: 2 }]))).toEqual([{ ...key, quantity: 3 }]);
+      expect(held(text(ID_A, [key]), text(ID_B, [shiny, { name: 'Key', quantity: 4 }]))).toEqual([key, shiny, { name: 'Key', quantity: 4 }]);
+      // The owner changes one of them
+      expect(held(text(ID_A, [key, shiny]), text(ID_B, [{ name: 'Key', quantity: -1, mark }, { name: 'Key', quantity: 1 }]))).toEqual([shiny, { name: 'Key', quantity: 1 }]);
+    });
+
+    it('takes from a member only the line the mark names', () => {
+      expect(held(text(ID_A, [key]), text(ID_B, [{ name: 'Key', quantity: -1 }]))).toEqual([key]);
+      expect(held(text(ID_A, [key]), text(ID_B, [{ name: 'Key', quantity: -1, mark: 'f'.repeat(14) }]))).toEqual([key]);
+      expect(held(text(ID_A, [key]), text(ID_B, [{ name: 'Key', quantity: -1, mark }]))).toEqual([]);
+    });
+
+    it('lets a DM take by the name alone, plain ones first', () => {
+      const dm = (quantity: number) => change(ID_B, {}, [{ name: 'key', quantity }]);
+      const all = [strict(text(ID_A, [{ ...key, quantity: 2 }, { name: 'Key', quantity: 1 }]))];
+      expect(applyInventoryChanges(none, [...all, dm(-1)], book).items).toEqual([{ ...key, quantity: 2 }]);
+      expect(applyInventoryChanges(none, [...all, dm(-2)], book).items).toEqual([key]);
+      expect(applyInventoryChanges(none, [...all, dm(-9)], book).items).toEqual([]);
+    });
+
+    it('reads a mark only where the details are written elsewhere', () => {
+      expect(parseInventoryChange(text(ID_A, [{ name: 'Key', quantity: 1, mark }]))).toBeNull();
+      expect(parseInventoryChange(text(ID_A, [{ ...key, mark }]))).toBeNull();
+      expect(parseInventoryChange(text(ID_A, [{ name: 'Key', quantity: -1, mark: 'x' }]))).toBeNull();
+      expect(parseInventoryChange({ ...change(ID_A, {}, []), items: [{ ref: 'srd:item:dagger', quantity: -1, mark }] })).toBeNull();
+    });
+
+    it('balances a trade only when the receiver gets the item that was given', () => {
+      const other = '01a24f67-bae7-77a8-bb61-c224b3b185b9';
+      const trade = (got: InventoryChange['items'][number]) =>
+        parseInventoryChange(
+          toStoredChange({
+            v: 2, id: ID_A, characterId: CHARACTER, coins: {}, reason: '', kind: 'trade', items: [got],
+            transfer: { [CHARACTER]: { coins: {}, items: [key] }, [other]: { coins: {}, items: [{ ...key, quantity: -1 }] } },
+          }),
+        )!;
+      expect(changeAllowed(trade(key), 'owner', book)).toBe(true);
+      expect(changeAllowed(trade({ ...key, text: 'Forged.' }), 'owner', book)).toBe(false);
     });
 
     it('counts a second click on the same form once', () => {
@@ -137,8 +175,8 @@ describe('text items of players (plan 06)', () => {
     it('stores them once: on what comes and in offers, not on what goes or in the other side\'s list', () => {
       const line = { coins: {}, items: [key] };
       const stored = toStoredChange({ v: 2, id: ID_A, characterId: CHARACTER, coins: {}, reason: '', items: [{ ...key, quantity: -1 }, key], kind: 'trade', transfer: { [CHARACTER]: line }, offers: { [CHARACTER]: line } });
-      expect(stored.items).toEqual([{ name: 'Key', quantity: -1 }, key]);
-      expect(stored.transfer?.[CHARACTER].items).toEqual([{ name: 'Key', quantity: 1 }]);
+      expect(stored.items).toEqual([{ name: 'Key', quantity: -1, mark }, key]);
+      expect(stored.transfer?.[CHARACTER].items).toEqual([{ name: 'Key', quantity: 1, mark }]);
       expect(stored.offers?.[CHARACTER].items).toEqual([key]);
     });
   });

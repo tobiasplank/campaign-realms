@@ -16,8 +16,10 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/players';
 import { activeCoins, CURRENCY_LIMITS, type CurrencyBook, type Purse } from '../../../lib/campaign/currency';
-import { INVENTORY_LIMITS, textDetails, type HeldItem, type Holdings, type ItemChange } from '../../../lib/campaign/inventory';
+import { INVENTORY_LIMITS, itemKey, textDetails, type HeldItem, type Holdings, type ItemChange } from '../../../lib/campaign/inventory';
+import { isTooLarge } from '../../../lib/campaign/inventoryStore';
 import { formatMessage } from '../../../lib/ui/format';
+import { clip } from '../../../lib/validate';
 
 interface TransferFormProps {
   title: string;
@@ -44,8 +46,6 @@ interface TransferFormProps {
 
 const positive = (counts: Record<string, number | null>): Purse =>
   Object.fromEntries(Object.entries(counts).filter((entry): entry is [string, number] => typeof entry[1] === 'number' && entry[1] > 0));
-
-const itemKey = (item: HeldItem) => ('ref' in item ? `ref:${item.ref}` : `name:${item.name.toLocaleLowerCase()}`);
 
 export default function TransferForm({ title, hint, source, book, labelOf, targets, targetLabel, submitLabel, onSubmit, onCancel, heldLabel, dictionary, askLabel, alwaysShowTarget = false }: TransferFormProps) {
   const t = dictionary.partyStorage;
@@ -76,7 +76,7 @@ export default function TransferForm({ title, hint, source, book, labelOf, targe
       await onSubmit(target, chosenCoins, chosenItems, reason.trim(), askedCoins);
     } catch (err) {
       console.error('[party storage] Transfer failed:', err);
-      setError(t.actionFailed);
+      setError(isTooLarge(err) ? dictionary.trades.tooLarge : t.actionFailed);
     } finally {
       setBusy(false);
     }
@@ -128,7 +128,7 @@ export default function TransferForm({ title, hint, source, book, labelOf, targe
                 min={0}
                 max={Math.min(item.quantity, INVENTORY_LIMITS.quantity)}
                 optional
-                hint={formatMessage(heldLabel, { count: item.quantity })}
+                hint={[formatMessage(heldLabel, { count: item.quantity }), 'name' in item && item.text ? clip(item.text, 60) : ''].filter(Boolean).join(' · ')}
                 className="w-44"
               />
             ))}

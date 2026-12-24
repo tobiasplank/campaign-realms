@@ -10,7 +10,7 @@ import { generateHybridKeypair, serializePublicKeys } from '../../crypto/hybridK
 import { sealInventoryChange, wrapInventoryKeyFor } from '../../crypto/inventory';
 import { generateSigningKeypair, serializeSigningPrivateKeys, serializeSigningPublicKeys } from '../../crypto/signing';
 import { dropAllShared } from '../../api/shared';
-import { isBrokenDmWrap, InventoryError, openInventory } from '../inventoryStore';
+import { isBrokenDmWrap, InventoryError, isTooLarge, openInventory, recordInventoryChanges } from '../inventoryStore';
 import type { InventoryResponse, StoredInventoryEntry } from '../inventoryWire';
 
 const CAMPAIGN = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
@@ -121,5 +121,30 @@ describe('openInventory as DM reader', () => {
     expect(isBrokenDmWrap(new InventoryError(422, 'dm-wrap-broken'))).toBe(true);
     expect(isBrokenDmWrap(new InventoryError(409, 'dm-key-version'))).toBe(false);
     expect(isBrokenDmWrap(new Error('decrypt-failed'))).toBe(false);
+  });
+});
+
+describe('entries with too much text', () => {
+  it('are named before anything is sent, smaller ones go out', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ success: true, ids: [ids[0]] }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { keys } = await setup();
+    const identity = { userId: AUTHOR, signingKeys: serializeSigningPrivateKeys(generateSigningKeypair()) } as never;
+    const recipients = { owners: { [CHARACTER]: { id: AUTHOR, publicKeys: serializePublicKeys(generateHybridKeypair()) } }, members: {} };
+    const write = (count: number) =>
+      recordInventoryChanges(
+        CAMPAIGN,
+        keys,
+        identity,
+        recipients,
+        [{ id: ids[0], characterId: CHARACTER, coins: {}, items: Array.from({ length: count }, (_, i) => ({ name: `Brief ${i}`, quantity: 1, text: 'ü'.repeat(1000) })), reason: '' }],
+        null,
+      );
+    const error = await write(40).catch((err: unknown) => err);
+    expect(isTooLarge(error)).toBe(true);
+    expect(fetchMock).not.toHaveBeenCalled();
+    // Padded to the largest size the server takes
+    expect(await write(25)).toEqual([ids[0]]);
+    expect(isTooLarge(new InventoryError(413, 'x'))).toBe(false);
   });
 });

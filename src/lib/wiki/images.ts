@@ -51,7 +51,7 @@ export class WikiImageError extends Error {
  */
 export async function uploadWikiImage(campaignId: string, file: Blob, edge: number = WIKI_IMAGE_LIMITS.edge): Promise<WikiImage> {
   const { blob, width, height } = await toWebp(file, edge);
-  if (blob.size > WIKI_IMAGE_LIMITS.bytes) throw new WikiImageError(413, 'image too large');
+  if (blob.size > WIKI_IMAGE_LIMITS.bytes) throw new WikiImageError(413, '');
   const key = generateRawAesKey();
   const encrypted = await encryptPortrait(new Uint8Array(await blob.arrayBuffer()), key);
   const form = new FormData();

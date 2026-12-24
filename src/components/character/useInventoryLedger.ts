@@ -32,6 +32,8 @@ import {
   decideConditionRequest,
   openConditionRequests,
 } from '../../lib/campaign/inventoryStore';
+import { spentPictures } from '../../lib/campaign/textPictures';
+import { deleteWikiImage } from '../../lib/wiki/images';
 import type { ConditionChangeMode, RequestDecision } from '../../lib/campaign/inventoryWire';
 import { characterNames } from '../../lib/campaign/characterCards';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
@@ -90,6 +92,11 @@ export interface InventoryLedgerView {
    * second click counts once. Resolves with the entry id, for undo.
    */
   writeText: ((changeId: string, items: ItemChange[]) => Promise<string | null>) | null;
+  /**
+   * Deletes own pictures of text items that are gone for good
+   * (`spentPictures`): the latest ones, or `all`. Resolves with their number.
+   */
+  freePictures: (all: boolean) => Promise<number>;
   /** Takes back an own entry of the last 15 minutes (undo from the toast) */
   undo: (entryId: string) => Promise<void>;
   /** Own repair requests waiting for a DM role (phase L3) */
@@ -139,6 +146,10 @@ export interface Negotiation {
   waitingForMe: boolean;
 }
 
+/** Pictures already deleted on this page; asking again would do no harm */
+const freed = new Set<string>();
+const TIDY_AT_ONCE = 10;
+
 const LIVE_TABLES = ['campaign_inventory_entries', 'campaign_content', 'campaign_party_members', 'campaign_trades'] as const;
 
 /**
@@ -158,7 +169,7 @@ export function useInventoryLedger(
   reader: 'owner' | 'dm' = 'owner',
   dmRole = reader === 'dm',
 ): InventoryLedgerView | null {
-  const [state, setState] = useState<Omit<InventoryLedgerView, 'campaignId' | 'actor' | 'exchange' | 'deposit' | 'offer' | 'decideTrade' | 'changeCondition' | 'withdrawRepair' | 'negotiate' | 'reviseOffer' | 'confirmTrade' | 'cancelTrade' | 'use' | 'writeText' | 'undo' | 'dmChange' | 'bookGift'> & { textItems: FreeTextItemRule } | null>(null);
+  const [state, setState] = useState<Omit<InventoryLedgerView, 'campaignId' | 'actor' | 'exchange' | 'deposit' | 'offer' | 'decideTrade' | 'changeCondition' | 'withdrawRepair' | 'negotiate' | 'reviseOffer' | 'confirmTrade' | 'cancelTrade' | 'use' | 'writeText' | 'freePictures' | 'undo' | 'dmChange' | 'bookGift'> & { textItems: FreeTextItemRule; spent: string[] } | null>(null);
   const [run, setRun] = useState(0);
   useRealtime(campaignId, LIVE_TABLES, () => setRun((count) => count + 1), { enabled: campaignId !== null, throttleMs: 1200 });
 
@@ -241,14 +252,14 @@ export function useInventoryLedger(
       const waitingCount = trades.filter((trade) => !trade.outgoing).length + negotiations.filter((item) => item.waitingForMe).length;
       if (reader === 'dm') {
         // DM roles change the holdings with their own entries; trades and gifts stay with the owner
-        return { textItems: response.textItems ?? 'dm', changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests: [], parties: [], partners: [], trades: [], reserved: [], negotiations: [], waitingCount: 0, gifts: [] };
+        return { textItems: response.textItems ?? 'dm', spent: [], changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests: [], parties: [], partners: [], trades: [], reserved: [], negotiations: [], waitingCount: 0, gifts: [] };
       }
       const gifts: GiftBooking[] = entries.flatMap(({ entry, change }) =>
         entry.characterId === characterId && change.kind === 'gift' && change.gift
           ? [{ ...change.gift, line: { coins: change.coins, items: change.items }, declined: entry.status === 'declined' || entry.checkState === 'declined' }]
           : [],
       );
-      return { textItems: response.textItems ?? 'dm', changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests, parties: ownParties, partners, trades, reserved, negotiations, waitingCount, gifts };
+      return { textItems: response.textItems ?? 'dm', spent: spentPictures(entries, countingChanges(entries, characterId, book, conditions), characterId, identity.userId, Date.now()), changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests, parties: ownParties, partners, trades, reserved, negotiations, waitingCount, gifts };
     })()
       .then((next) => active && setState(next))
       .catch((err) => console.warn('[inventory] Loading the ledger failed:', err));
@@ -365,6 +376,17 @@ export function useInventoryLedger(
     [campaignId, characterId, identity, reader, recordAsDm],
   );
 
+  const spent = state?.spent;
+  const freePictures = useCallback(
+    async (all: boolean) => {
+      const paths = (spent ?? []).filter((path) => !freed.has(path)).slice(0, all ? undefined : TIDY_AT_ONCE);
+      for (const path of paths) freed.add(path);
+      await Promise.all(paths.map(deleteWikiImage));
+      return paths.length;
+    },
+    [spent],
+  );
+
   const bookGift = useCallback(
     async (gift: OwedGift) => {
       if (!campaignId || reader === 'dm') return;
@@ -436,8 +458,8 @@ export function useInventoryLedger(
   );
 
   if (!state || !campaignId) return null;
-  const { textItems, ...view } = state;
-  return { ...view, campaignId, actor: reader, exchange, deposit, offer, decideTrade, changeCondition, withdrawRepair, negotiate, reviseOffer, confirmTrade: confirm, cancelTrade: cancel, use, writeText: mayCreateFreeText(textItems, dmRole) ? writeText : null, undo, bookGift, dmChange: dmRole ? recordAsDm : null };
+  const { textItems, spent: _spent, ...view } = state;
+  return { ...view, campaignId, actor: reader, exchange, deposit, offer, decideTrade, changeCondition, withdrawRepair, negotiate, reviseOffer, confirmTrade: confirm, cancelTrade: cancel, use, writeText: mayCreateFreeText(textItems, dmRole) ? writeText : null, freePictures, undo, bookGift, dmChange: dmRole ? recordAsDm : null };
 }
 
 /**

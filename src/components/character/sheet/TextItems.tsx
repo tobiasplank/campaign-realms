@@ -21,10 +21,10 @@ import { useWikiImage } from '../../codex/useWikiImage';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
-import { INVENTORY_LIMITS, type HeldItem, type ItemChange, type TextDetails } from '../../../lib/campaign/inventory';
+import { INVENTORY_LIMITS, itemKey, textMark, type HeldItem, type ItemChange, type TextDetails } from '../../../lib/campaign/inventory';
 import { uuidV7 } from '../../../lib/crypto/campaignContent';
 import { isImageFile } from '../../../lib/images/compressor';
-import { uploadWikiImage } from '../../../lib/wiki/images';
+import { uploadWikiImage, WikiImageError } from '../../../lib/wiki/images';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast, showUndoToast } from '../../../lib/ui/toast';
 import { useDelayedFlag } from '../../../lib/ui/useDelayedFlag';
@@ -33,14 +33,16 @@ import type { InventoryLedgerView } from '../useInventoryLedger';
 type TextItem = Extract<HeldItem, { name: string }>;
 type Picture = NonNullable<TextDetails['image']>;
 
-/** `name`: the item held; null in the form writes a new one down */
-export type TextItemView = { kind: 'details'; name: string } | { kind: 'form'; name: string | null; changeId: string };
+/** `line`: ledger key of the item held (`itemKey`); null in the form writes a new one down */
+export type TextItemView = { kind: 'details'; line: string } | { kind: 'form'; line: string | null; changeId: string };
 
 /** Longest side of a picture: small enough for the limit of players' pictures */
 const PICTURE_EDGE = 1024;
 
-const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
-const findText = (items: readonly HeldItem[], name: string) => items.find((item): item is TextItem => 'name' in item && sameName(item.name, name)) ?? null;
+const findText = (items: readonly HeldItem[], line: string) => items.find((item): item is TextItem => 'name' in item && itemKey(item) === line) ?? null;
+/** The line held that a draft would be counted to: same name, same details */
+const sameText = (items: readonly HeldItem[], draft: TextItem) =>
+  items.find((item): item is TextItem => 'name' in item && item.name.toLocaleLowerCase() === draft.name.toLocaleLowerCase() && textMark(item) === textMark(draft)) ?? null;
 
 interface TextItemsProps {
   view: TextItemView;
@@ -49,7 +51,7 @@ interface TextItemsProps {
   /** What open offers leave */
   available: readonly HeldItem[];
   ledger: InventoryLedgerView | null;
-  onRemove: (name: string, count: number) => void;
+  onRemove: (item: HeldItem) => void;
   /** Starts a gift with the item; null where nobody can get one */
   onGive: ((item: HeldItem) => void) | null;
   dictionary: TranslationDictionary;
@@ -58,8 +60,8 @@ interface TextItemsProps {
 
 export default function TextItems({ view, onView, items, available, ledger, onRemove, onGive, dictionary }: TextItemsProps) {
   const t = dictionary.characters.equipment.textItems;
-  const item = view.name === null ? null : findText(items, view.name);
-  const gone = view.name !== null && item === null;
+  const item = view.line === null ? null : findText(items, view.line);
+  const gone = view.line !== null && item === null;
   // Taken away or renamed elsewhere while it was open
   useEffect(() => {
     if (gone) onView(null);
@@ -67,10 +69,10 @@ export default function TextItems({ view, onView, items, available, ledger, onRe
   if (gone) return null;
 
   if (view.kind === 'form') {
-    return ledger?.writeText ? <TextItemForm key={view.changeId} campaignId={ledger.campaignId} item={item} changeId={view.changeId} items={items} write={ledger.writeText} undo={ledger.undo} onClose={() => onView(null)} dictionary={dictionary} /> : null;
+    return ledger?.writeText ? <TextItemForm key={view.changeId} campaignId={ledger.campaignId} item={item} changeId={view.changeId} items={items} write={ledger.writeText} undo={ledger.undo} freePictures={ledger.freePictures} onClose={() => onView(null)} dictionary={dictionary} /> : null;
   }
   if (!item) return null;
-  const offered = (findText(available, item.name)?.quantity ?? 0) < item.quantity;
+  const offered = (findText(available, itemKey(item))?.quantity ?? 0) < item.quantity;
   return (
     <DetailDrawer
       open
@@ -89,7 +91,7 @@ export default function TextItems({ view, onView, items, available, ledger, onRe
               disabled={offered}
               onClick={() => {
                 onView(null);
-                onRemove(item.name, item.quantity);
+                onRemove(item);
               }}
             >
               {t.throwAway}
@@ -109,7 +111,7 @@ export default function TextItems({ view, onView, items, available, ledger, onRe
               </Button>
             )}
             {ledger.writeText && (
-              <Button variant="secondary" size="sm" icon="pencil" disabled={offered} onClick={() => onView({ kind: 'form', name: item.name, changeId: uuidV7() })}>
+              <Button variant="secondary" size="sm" icon="pencil" disabled={offered} onClick={() => onView({ kind: 'form', line: itemKey(item), changeId: uuidV7() })}>
                 {t.edit}
               </Button>
             )}
@@ -151,11 +153,12 @@ interface FormProps {
   items: readonly HeldItem[];
   write: (changeId: string, items: ItemChange[]) => Promise<string | null>;
   undo: (entryId: string) => Promise<void>;
+  freePictures: (all: boolean) => Promise<number>;
   onClose: () => void;
   dictionary: TranslationDictionary;
 }
 
-function TextItemForm({ campaignId, item: opened, changeId, items, write, undo, onClose, dictionary }: FormProps) {
+function TextItemForm({ campaignId, item: opened, changeId, items, write, undo, freePictures, onClose, dictionary }: FormProps) {
   const t = dictionary.characters.equipment.textItems;
   // The item as it was when the form opened: live reloads don't change what is typed
   const [item] = useState(opened);
@@ -171,13 +174,24 @@ function TextItemForm({ campaignId, item: opened, changeId, items, write, undo, 
   const uploaded = useRef<{ file: File; image: Picture } | null>(null);
 
   const trimmed = name.trim();
-  const other = trimmed && !(item && sameName(item.name, trimmed)) ? findText(items, trimmed) : null;
+  const draft: TextItem = { name: trimmed, quantity, ...(text.trim() ? { text: text.trim() } : {}), ...(stored ? { image: stored } : {}) };
+  // A new picture always makes an item of its own
+  const same = trimmed && !file ? sameText(items, draft) : null;
+  const other = same && !(item && itemKey(same) === itemKey(item)) ? same : null;
   const names = items.filter((entry) => 'name' in entry).length;
   const full = !item && !other && names >= INVENTORY_LIMITS.textItems;
 
   const picture = async (): Promise<Picture | null> => {
     if (!file) return stored;
-    if (uploaded.current?.file !== file) uploaded.current = { file, image: await upload(campaignId, file) };
+    if (uploaded.current?.file !== file) {
+      await freePictures(false);
+      const image = await upload(campaignId, file).catch(async (err: unknown) => {
+        // Full: pictures of items thrown away long ago may still take the room
+        if (!(err instanceof WikiImageError) || err.status !== 413 || (await freePictures(true)) === 0) throw err;
+        return upload(campaignId, file);
+      });
+      uploaded.current = { file, image };
+    }
     return uploaded.current.image;
   };
 
@@ -190,13 +204,14 @@ function TextItemForm({ campaignId, item: opened, changeId, items, write, undo, 
       image = await picture();
     } catch (err) {
       console.error('[inventory] Storing the picture of a text item failed:', err);
-      setError(t.pictureFailed);
+      setError(err instanceof WikiImageError && err.status === 413 && err.message ? err.message : t.pictureFailed);
       setSaving(false);
       return;
     }
     try {
-      const change: ItemChange = { name: trimmed, quantity, ...(text.trim() ? { text: text.trim() } : {}), ...(image ? { image } : {}) };
-      const id = await write(changeId, [...(item ? [{ name: item.name, quantity: -item.quantity }] : []), change]);
+      const { image: _stored, ...rest } = draft;
+      const change: ItemChange = { ...rest, ...(image ? { image } : {}) };
+      const id = await write(changeId, [...(item ? [{ name: item.name, quantity: -item.quantity, ...(textMark(item) ? { mark: textMark(item) } : {}) }] : []), change]);
       const done = formatMessage(item ? t.saved : t.created, { item: trimmed });
       if (id) showUndoToast(done, () => undo(id));
       else showToast(done);

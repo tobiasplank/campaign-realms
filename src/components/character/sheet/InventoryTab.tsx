@@ -35,7 +35,7 @@ import { formatMessage } from '../../../lib/ui/format';
 import { ATTUNEMENT_MAX, nextDose } from '../../../lib/play/state';
 import type { ToggleCondition } from '../../../lib/play/conditions';
 import { averageOfDice } from '../../../lib/rules/srd521/monsters';
-import { applyInventoryChanges, copperToCoins, type HeldItem, type TransferLine } from '../../../lib/campaign/inventory';
+import { applyInventoryChanges, copperToCoins, itemKey, type HeldItem, type TransferLine } from '../../../lib/campaign/inventory';
 import { useItemCareContext } from '../useItemCare';
 import RepairDrawer from './RepairDrawer';
 import ConditionSetPanel from './ConditionSetPanel';
@@ -284,7 +284,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const cards = items.flatMap((entry): ItemCard[] => {
     if (!('ref' in entry)) {
       return [
-        { key: `name:${entry.name}`, name: entry.name, quantity: entry.quantity, amount: null, kind: 'text', rarity: 'mundane', weight: 0, value: 0, worn: false, line: null, handed: null, condition: null, unusable: false, wornIn: null, canRepair: false },
+        { key: itemKey(entry), name: entry.name, quantity: entry.quantity, amount: null, kind: 'text', rarity: 'mundane', weight: 0, value: 0, worn: false, line: null, handed: null, condition: null, unusable: false, wornIn: null, canRepair: false },
       ];
     }
     const index = baseIndex.get(entry.ref);
@@ -344,11 +344,13 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     restore?.();
   };
   // The owner takes items away (lost, sold off the books, used up in play): an own entry of kind `use`
-  const removeItems = async (card: { line: WornItem | null; name: string }, count: number) => {
+  const removeItems = async (card: { line: WornItem | null; key: string; name: string }, count: number) => {
     if (!ledger || count <= 0) return;
     const { line } = card;
+    const text = line ? null : items.find((entry) => itemKey(entry) === card.key);
+    if (!line && !text) return;
     try {
-      const id = await ledger.use([line ? { ref: line.ref, quantity: count, ...(line.condition ? { condition: line.condition } : {}) } : { name: card.name, quantity: count }]);
+      const id = await ledger.use([line ? { ref: line.ref, quantity: count, ...(line.condition ? { condition: line.condition } : {}) } : { ...text!, quantity: count }]);
       const done = formatMessage(e.removed, { count, item: card.name });
       // A DM role's entry can't be taken back from the toast
       if (id) showUndoToast(done, undoWith(id));
@@ -634,7 +636,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
           <h3 className="font-serif text-lg font-bold text-heading">{e.itemsHeading}</h3>
           <div className="flex flex-wrap gap-2">
             {ledger?.writeText && (
-              <Button variant="secondary" size="sm" icon="plus" aria-haspopup="dialog" onClick={() => setTextView({ kind: 'form', name: null, changeId: uuidV7() })}>
+              <Button variant="secondary" size="sm" icon="plus" aria-haspopup="dialog" onClick={() => setTextView({ kind: 'form', line: null, changeId: uuidV7() })}>
                 {e.textItems.add}
               </Button>
             )}
@@ -695,7 +697,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
             draggable={!!equipment}
             onDragStart={setDragging}
             onDragEnd={() => setDragging(null)}
-            onDetails={(card) => (card.line ? setDetailRef(card.line.ref, card.line.condition) : setTextView({ kind: 'details', name: card.name }))}
+            onDetails={(card) => (card.line ? setDetailRef(card.line.ref, card.line.condition) : setTextView({ kind: 'details', line: card.key }))}
             onRepair={(card) => card.line?.condition && setRepairing({ ref: card.line.ref, condition: card.line.condition })}
             stateFilter={!equipment}
             onRemove={ledger ? (card, count) => void removeItems(card, count) : undefined}
@@ -783,7 +785,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
           items={items}
           available={available.items}
           ledger={ledger}
-          onRemove={(name, count) => void removeItems({ line: null, name }, count)}
+          onRemove={(item) => void removeItems({ line: null, key: itemKey(item), name: 'name' in item ? item.name : '' }, item.quantity)}
           onGive={ledger?.actor === 'owner' && ledger.partners.length + ledger.parties.length > 0 ? (give) => setTrading({ startNew: true, give }) : null}
           dictionary={dictionary}
           lang={lang}

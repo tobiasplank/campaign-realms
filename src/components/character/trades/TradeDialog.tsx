@@ -20,6 +20,7 @@ import '../../../i18n/parts/players';
 import type { CurrencyBook } from '../../../lib/campaign/currency';
 import type { HeldItem, Holdings, TransferLine } from '../../../lib/campaign/inventory';
 import { isEmptyOffer, lineKey, withItemCount, type ItemFilter } from '../../../lib/campaign/offerPicker';
+import { isTooLarge } from '../../../lib/campaign/inventoryStore';
 import { EMPTY_LINE } from '../../../lib/campaign/trades';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
@@ -297,7 +298,7 @@ function OfferStep({
       onDone();
     } catch (err) {
       console.error('[trades] Sending failed:', err);
-      showToast(t.failed, 'danger');
+      showToast(isTooLarge(err) ? t.tooLarge : t.failed, 'danger');
     } finally {
       setBusy(false);
     }
@@ -360,7 +361,7 @@ function NegotiationTable({
     for (const [key, count] of Object.entries(mine.coins)) coins[key] = (coins[key] ?? 0) + count;
     const items = available.items.map((item) => ({ ...item }));
     for (const entry of mine.items) {
-      const same = items.find((item) => ('ref' in item && 'ref' in entry ? item.ref === entry.ref : 'name' in item && 'name' in entry && item.name === entry.name) && (item.condition ?? null) === (entry.condition ?? null));
+      const same = items.find((item) => lineKey(item) === lineKey(entry));
       if (same) same.quantity += entry.quantity;
       else items.push({ ...entry });
     }
@@ -385,7 +386,7 @@ function NegotiationTable({
       if (done) showToast(done);
     } catch (err) {
       console.error('[trades] Negotiation step failed:', err);
-      showToast(t.failed, 'danger');
+      showToast(isTooLarge(err) ? t.tooLarge : t.failed, 'danger');
     } finally {
       setBusy(null);
     }
