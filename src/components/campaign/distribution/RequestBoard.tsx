@@ -6,8 +6,9 @@
 import { useEffect, useState } from 'react';
 import Button from '../../base/Button';
 import ConfirmButton from '../../base/ConfirmButton';
-import Icon from '../../base/Icon';
 import { formatPurse } from '../currency/labels';
+import ItemSymbol from '../../character/sheet/ItemSymbol';
+import { entryImage } from '../../../lib/srd/entryImage';
 import { KIND_ICONS } from '../../character/sheet/itemIcons';
 import type { Locale } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -110,9 +111,7 @@ export default function RequestBoard({ campaignId, identity, ledger, requests, r
           const price = entry?.data.cost ? formatPurse(copperToCoins(entry.data.cost * request.wish.quantity, ledger.book), ledger.book, dictionary.currencies, lang) : null;
           return (
             <li key={request.id} className="realm-text-item-row">
-              <span className="realm-text-item-icon" aria-hidden="true">
-                <Icon name={'ref' in request.wish ? KIND_ICONS[cardKind(request.wish.ref, entry?.data)] : 'heart-handshake'} />
-              </span>
+              <ItemSymbol image={entryImage(entry)} icon={'ref' in request.wish ? KIND_ICONS[cardKind(request.wish.ref, entry?.data)] : 'heart-handshake'} className="realm-text-item-icon" />
               <div className="min-w-0 grow space-y-0.5">
                 <p className="break-words text-sm font-semibold text-fg">{labelOf(request.wish)}</p>
                 <p className="text-2xs text-fg-secondary">{[formatMessage(t.row, { holder: nameOf(request.characterId), count: request.wish.quantity }), price].filter(Boolean).join(' · ')}</p>

@@ -573,6 +573,21 @@ button.realm-save-pill:hover {
   transition: border-color 150ms, background-color 150ms, opacity 150ms, box-shadow 150ms;
 }
 
+/* Picture of an item (ItemSymbol.tsx) fills the frame it stands in */
+.realm-item-symbol {
+  position: relative;
+  overflow: hidden;
+}
+
+.realm-socket__symbol {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.85rem;
+}
+
 .realm-socket__icon {
   width: 2.25rem;
   height: 2.25rem;
@@ -1283,10 +1298,25 @@ button.realm-pack-list__name:focus-visible {
   pointer-events: auto;
 }
 
+/* Room for the count beside what stands at the foot of the card */
+.realm-item-count + * {
+  padding-right: 7rem;
+}
+
+/* Always shown, so it takes a line of its own instead of covering the text */
 @media (hover: none) {
   .realm-item-count {
+    position: relative;
+    inset: auto;
+    order: 1;
+    align-self: flex-end;
     opacity: 1;
     pointer-events: auto;
+    box-shadow: none;
+  }
+
+  .realm-item-count + * {
+    padding-right: 0;
   }
 }
 

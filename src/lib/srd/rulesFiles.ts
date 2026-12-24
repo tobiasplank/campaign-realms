@@ -45,16 +45,17 @@ function readFile<T>(address: string, parser: Parser<T>): Promise<T> {
   return request;
 }
 
-const sourcesFile = looseObject({ sources: arr(sourceWire) }, { spellFacts: record(raw), spellImages: record(raw) });
+const sourcesFile = looseObject({ sources: arr(sourceWire) }, { spellFacts: record(raw), spellImages: record(raw), itemImages: record(raw) });
 
-/** The sources, each spell with the facts the server read from its English text and its picture (`entryTextFacts` and `entryImage` parse them where they are used) */
+/** The sources, each spell with the facts the server read from its English text, spells and items with their picture (`entryTextFacts` and `entryImage` parse them where they are used) */
 const sourcesWire: Parser<ContentSource[]> = (value, path) => {
-  const { sources, spellFacts, spellImages } = sourcesFile(value, path);
-  if (!spellFacts && !spellImages) return sources;
+  const { sources, spellFacts, spellImages, itemImages } = sourcesFile(value, path);
+  if (!spellFacts && !spellImages && !itemImages) return sources;
   return sources.map((source) => {
-    if (source.kind !== 'spell' || !source.slug) return source;
-    const textFacts = spellFacts?.[source.slug];
-    const image = spellImages?.[source.slug];
+    if ((source.kind !== 'spell' && source.kind !== 'item') || !source.slug) return source;
+    const spell = source.kind === 'spell';
+    const textFacts = spell ? spellFacts?.[source.slug] : undefined;
+    const image = (spell ? spellImages : itemImages)?.[source.slug];
     return { ...source, ...(textFacts !== undefined ? { textFacts } : {}), ...(image !== undefined ? { image } : {}) };
   });
 };

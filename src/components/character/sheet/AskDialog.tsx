@@ -15,6 +15,8 @@ import SearchField from '../../base/SearchField';
 import TextField from '../../base/TextField';
 import { formatPurse } from '../../campaign/currency/labels';
 import type { RulesLabels } from '../labels';
+import ItemSymbol from './ItemSymbol';
+import { entryImage } from '../../../lib/srd/entryImage';
 import { KIND_ICONS } from './itemIcons';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
@@ -126,9 +128,7 @@ export default function AskDialog({ characterId, from, openCount, content, label
             <div role="radiogroup" aria-label={t.which} className="space-y-2">
               {shown.map(({ entry, label }) => (
                 <button key={entry.ref} type="button" role="radio" aria-checked={picked === entry.ref} className="realm-option-card realm-text-item-option" onClick={() => setPicked(entry.ref)}>
-                  <span className="realm-text-item-icon" aria-hidden="true">
-                    <Icon name={KIND_ICONS[cardKind(entry.ref, entry.data)]} />
-                  </span>
+                  <ItemSymbol image={entryImage(entry)} icon={KIND_ICONS[cardKind(entry.ref, entry.data)]} className="realm-text-item-icon" />
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold text-fg">{label}</span>
                     <span className="block text-2xs text-fg-muted">
