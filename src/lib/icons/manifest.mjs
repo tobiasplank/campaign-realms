@@ -23,6 +23,7 @@ export const ICON_MANIFEST = {
   brand: 'game-icons:crossed-swords',
   'emblem-castle': 'game-icons:castle',
   'emblem-map': 'game-icons:treasure-map',
+  'emblem-chest': 'game-icons:locked-chest',
   'emblem-shield': 'game-icons:shield',
   'emblem-character': 'game-icons:hood',
   // Unknown NPC: a figure kept in shadow

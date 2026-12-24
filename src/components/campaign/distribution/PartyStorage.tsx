@@ -187,7 +187,7 @@ export default function PartyStorage(props: PartyStorageProps) {
     <div className="space-y-3 rounded-lg border border-line-subtle bg-surface-sunken p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-2 text-xs font-semibold text-fg-secondary">
-          <Icon name="package" />
+          <Icon name="emblem-chest" size={32} className="text-gold" />
           {t.heading}
         </p>
         <div className="flex flex-wrap gap-2">
