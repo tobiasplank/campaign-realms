@@ -19,7 +19,7 @@
  */
 import type { InventoryEntry } from '../rules/srd521/types';
 import { STAGE_ID, activeStages, defaultStage, stageOf, type ConditionSettings } from '../items/conditions';
-import { parseShopTradeRef, type ShopTradeRef } from '../shops/order';
+import { parseShopTradeRef, type ShopTradeRef } from '../shops/orderShape';
 import {
   STANDARD_CURRENCY,
   addPurses,

@@ -21,6 +21,9 @@ import { readAiMark, type AiMarked } from '../campaignContent/aiMark';
 import { isAudienceKey } from '../wiki/doc';
 import { isObject, UUID } from '../validate';
 import { parseShowRule, type ShowRule } from '../quests/board';
+import { ITEM_REF, SHOP_LIMITS } from './limits';
+
+export { ITEM_REF, SHOP_LIMITS };
 
 export const SHOP_VERSION = 1;
 
@@ -61,28 +64,6 @@ export const SHOP_TYPE_SERVICES: Record<ShopType, ShopServices> = {
 const OPEN_SERVICES: ShopServices = { buys: [...SERVICE_CATEGORIES], repairs: [] };
 
 export const shopServices = (shop: Pick<ShopPayload, 'services'>): ShopServices => shop.services ?? OPEN_SERVICES;
-
-export const SHOP_LIMITS = {
-  name: 120,
-  description: 4000,
-  merchant: 120,
-  note: 200,
-  adjustments: 60,
-  stock: 300,
-  journal: 200,
-  boards: 100,
-  tradeLines: 60,
-  notes: 20000,
-  quantity: 100_000,
-  price: 100_000_000,
-  cash: 1_000_000_000,
-  factor: { min: 10, max: 1000 },
-  buyback: { min: 0, max: 100 },
-  adjustment: { min: -90, max: 300 },
-  dc: { min: 1, max: 40 },
-  smithPercent: { min: 0, max: 200 },
-  smithBonus: { min: -5, max: 20 },
-} as const;
 
 export const SMITH_MODES = ['fixed', 'rolled', 'dm'] as const;
 export type SmithMode = (typeof SMITH_MODES)[number];
@@ -252,7 +233,6 @@ export type BaseStockLine = Omit<StockLine, 'id' | 'quantity'> & { quantity: num
 
 export const baseStockKey = (line: { ref: string; condition?: string }): string => `${line.ref}|${line.condition ?? ''}`;
 
-export const ITEM_REF = /^(srd|campaign):\S{1,200}$/;
 const STAGE_ID = /^[a-z0-9_-]{1,40}$/;
 const ISO = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/;
 
