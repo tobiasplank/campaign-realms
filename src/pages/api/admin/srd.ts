@@ -28,7 +28,7 @@ import { validateContentData } from '../../../lib/srd/schema';
 import { parseOverrideText, parseSrdImage, parseSrdOverride, imageFormat, srdImagePath, type SrdImage } from '../../../lib/srd/overrides';
 import { SRD_IMAGE_BUCKET } from '../../../lib/assets';
 import { defaultPicturesOf, defaultPictureVersion, readDefaultPicture } from '../../../lib/srd/defaultPictures';
-import { isPictureKind, LARGE, PICTURE_KINDS } from '../../../lib/srd/pictureKinds';
+import { isPictureKind, largeOf, PICTURE_KINDS } from '../../../lib/srd/pictureKinds';
 import { loadSrdIndex, loadSrdLanguageNames } from '../../../lib/srd/load';
 import type { Database, Json } from '../../../types/database.types';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -79,7 +79,7 @@ export const GET: APIRoute = async (context) => {
   if (wanted !== null) {
     if (!isPictureKind(entry.kind) || defaultPictureVersion(entry.kind, entry.slug) !== wanted) return fail('notFound', 404, locale);
     try {
-      return new Response(await readDefaultPicture(entry.kind, entry.slug, LARGE[entry.kind] ? 'large' : 'small'), { headers: { 'Content-Type': 'image/avif', 'Cache-Control': 'private, max-age=31536000, immutable' } });
+      return new Response(await readDefaultPicture(entry.kind, entry.slug, largeOf(entry.kind) ? 'large' : 'small'), { headers: { 'Content-Type': 'image/avif', 'Cache-Control': 'private, max-age=31536000, immutable' } });
     } catch (err) {
       logApiError('admin-srd', 'Reading a painted picture failed', err);
       return fail('loadFailed', 500, locale);

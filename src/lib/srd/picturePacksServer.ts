@@ -15,7 +15,7 @@ import { SRD_IMAGE_BUCKET } from '../assets';
 import { SRD_RULESET } from './content';
 import { defaultPicturesOf, readDefaultPicture } from './defaultPictures';
 import { parseSrdImage, type SrdImage } from './overrides';
-import { defaultPicturePath, isPictureKind, LARGE, PACK_KINDS, PICTURE_KINDS, type PackKind } from './pictureKinds';
+import { defaultPicturePath, isPictureKind, largeOf, PACK_KINDS, PICTURE_KINDS, type PackKind } from './pictureKinds';
 import { PACK_COUNT, packAddress, parsePack, writePack, type PackedPicture } from './picturePacks';
 
 type ServerClient = ReturnType<typeof createSupabaseServerClient>;
@@ -78,10 +78,10 @@ async function packSources(supabase: ServerClient): Promise<PackSources> {
     const parsed = parseSrdImage(image);
     if (!parsed || !isPictureKind(kind)) continue;
     given.add(`${kind}/${slug}`);
-    for (const pack of [kind, LARGE[kind], kind === 'monster' ? 'wide' : undefined] as const) if (pack) add(pack, slug, adminSource(pack, parsed));
+    for (const pack of [kind, largeOf(kind), kind === 'monster' ? 'wide' : null] as const) if (pack) add(pack, slug, adminSource(pack, parsed));
   }
   for (const kind of PICTURE_KINDS) {
-    const largeKind = LARGE[kind];
+    const largeKind = largeOf(kind);
     for (const { slug, version, large, wide } of defaultPicturesOf(kind)) {
       const path = defaultPicturePath(kind, slug);
       if (!given.has(`${kind}/${slug}`)) {

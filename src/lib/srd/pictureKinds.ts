@@ -10,8 +10,8 @@ export const isPictureKind = (value: unknown): value is PictureKind => PICTURE_K
  */
 export const PACK_KINDS = [...PICTURE_KINDS, 'spell-large', 'monster-large', 'wide'] as const;
 export type PackKind = (typeof PACK_KINDS)[number];
-/** The larger pictures of a kind */
-export const LARGE: Partial<Record<PackKind, PackKind>> = { spell: 'spell-large', monster: 'monster-large' };
+/** The packs with the larger pictures of a kind; null without any */
+export const largeOf = (kind: PackKind): PackKind | null => (kind === 'spell' ? 'spell-large' : kind === 'monster' ? 'monster-large' : null);
 export const isPackKind = (value: unknown): value is PackKind => PACK_KINDS.some((kind) => kind === value);
 
 /**

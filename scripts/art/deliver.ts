@@ -21,7 +21,7 @@ import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import sharp from 'sharp';
 import { isObject } from '../../src/lib/validate.ts';
-import { LARGE, PICTURE_KINDS } from '../../src/lib/srd/pictureKinds.ts';
+import { largeOf, PICTURE_KINDS } from '../../src/lib/srd/pictureKinds.ts';
 
 const TARGET = join(import.meta.dirname, '../../src/data/srd-pictures');
 const LIST = join(TARGET, 'pictures.json');
@@ -66,7 +66,7 @@ for (const [name, picture] of Object.entries(cut)) {
     writeFileSync(join(TARGET, `${name}.wide.avif`), wide);
     files.push(wide);
   }
-  const large = LARGE[kind] !== undefined;
+  const large = largeOf(kind) !== null;
   if (large) {
     const file = await square.clone().resize(LARGE_SQUARE, LARGE_SQUARE).avif(AVIF).toBuffer();
     writeFileSync(join(TARGET, `${name}.large.avif`), file);

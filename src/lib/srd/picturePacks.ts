@@ -5,7 +5,7 @@
  * for every pack of a kind instead, whatever they show. A kind has a fixed
  * number of packs, so a changed picture renews one of them; the address
  * carries the version, so browsers keep a pack for good. Lists take small
- * pictures; the larger ones (`LARGE`) and those of the cards of fights (`wide`)
+ * pictures; the larger ones (`largeOf`) and those of the cards of fights (`wide`)
  * are packs of their own, which only pages with such views ask for. Server side:
  * picturePacksServer.ts; views: useSrdPicture.ts.
  */

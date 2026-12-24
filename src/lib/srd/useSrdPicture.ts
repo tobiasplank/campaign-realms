@@ -9,7 +9,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { onPicturesChange, picturesWanted } from '../ui/pictures';
 import { whenIdle } from '../ui/whenIdle';
-import { LARGE, type PackKind } from './pictureKinds';
+import { largeOf, type PackKind } from './pictureKinds';
 
 /** Parts of the loaded packs by kind and path; only shown ones become images */
 const pictures = new Map<string, Uint8Array<ArrayBuffer>>();
@@ -93,6 +93,6 @@ function urlOf(kind: PackKind | null, path: string | null | undefined): string |
  */
 export function useSrdPicture(kind: PackKind | null, path: string | null | undefined, large = false): string | null {
   const wanted = useSrdPictures(kind);
-  const url = useSyncExternalStore(subscribe, () => (large && kind ? urlOf(LARGE[kind] ?? null, path) : null) ?? urlOf(kind, path), () => null);
+  const url = useSyncExternalStore(subscribe, () => (large && kind ? urlOf(largeOf(kind), path) : null) ?? urlOf(kind, path), () => null);
   return wanted ? url : null;
 }
