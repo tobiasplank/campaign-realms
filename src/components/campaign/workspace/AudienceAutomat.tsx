@@ -43,6 +43,7 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
         ['quest audiences', modules.quests, () => reconcileQuestAudiences(campaignId, keys, identity)],
         ['shop audiences', modules.shops, () => reconcileShopAudiences(campaignId, keys, identity)],
         // Its own file: every page of DM roles would load the module otherwise
+        ['document keys', modules.handouts, async () => (await import('../../../lib/documents')).reconcileDocumentKeys(campaignId, keys, identity)],
         ['document passages', modules.handouts, async () => (await import('../../../lib/documents')).reconcileDocumentPassages(campaignId, keys, identity)],
         ['passage audiences', modules.quests || modules.journal || modules.handouts, () => reconcileFragmentAudiences(campaignId, keys, identity)],
       ];

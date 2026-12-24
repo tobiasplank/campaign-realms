@@ -32,7 +32,7 @@ vi.mock('../seals', () => ({
   isWhole: (seal: { brokenAt: string | null } | null | undefined) => Boolean(seal && seal.brokenAt === null),
 }));
 
-import { assembleDocuments, deleteDocument, canReceive, documentsWithPassages, giveDocument, saveDocument, type DocumentWriter, type OpenDocument, type OpenRow, type SaveDocumentInput } from '..';
+import { assembleDocuments, deleteDocument, canReceive, documentsWithPassages, giveDocument, reconcileDocumentKeys, saveDocument, type DocumentWriter, type OpenDocument, type OpenRow, type SaveDocumentInput } from '..';
 import type { DocumentPayload, DocumentTextPayload } from '../document';
 import type { DocumentSeal } from '../seals';
 
@@ -168,6 +168,21 @@ describe('storing documents', () => {
     expect([`c:${X}`, `p:${P}`, `p:${E}`, `c:${Z}`, `p:${GONE}`].map((audience) => canReceive(audience, recipients))).toEqual([true, true, false, false, false]);
     await expect(giveDocument('c', stored(null, { seal: 'red' }), `p:${E}`, recipients, noKeys, me)).rejects.toThrow('nobody-to-receive');
     expect(steps).toEqual([]);
+  });
+
+  it('gives documents a new key after a holder left', async () => {
+    const add = (id: string, kind: string, rekeyRequired: boolean, ...users: string[]) => {
+      server.records.push({ ...heldBy(...users), id, kind, rekeyRequired });
+      server.opened[id] = { ok: true, value: { kind, payload: {} }, handle: {} };
+    };
+    add('a', 'document', true, 'mira');
+    add('ta', 'document_text', true, 'mira');
+    add('alone', 'document', true);
+    add('fine', 'document', false, 'mira');
+    // Ole's changed key is not confirmed: a new key without Ole would take it away for good
+    add('later', 'document', true, 'mira', 'ole');
+    expect(await reconcileDocumentKeys('c', noKeys, me)).toBe(3);
+    expect(steps).toEqual(['document:selected:rekey:mira', 'document_text:selected:rekey:mira', 'document:gm:rekey']);
   });
 
   it('never saves or gives what the page can’t read, and deletes the outside last', async () => {

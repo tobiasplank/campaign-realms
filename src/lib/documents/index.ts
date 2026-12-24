@@ -216,6 +216,32 @@ export async function giveDocument(campaignId: string, document: OpenDocument, a
   return stored;
 }
 
+/**
+ * DM roles (`AudienceAutomat`): documents get a new key once a holder left the
+ * campaign (`rekeyRequired`), for those who still hold them; without any they
+ * go back to the DM roles. Returns how many rows were stored.
+ */
+export async function reconcileDocumentKeys(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<number> {
+  const due = new Set((await fetchContentOutline(campaignId)).filter((row) => (row.kind === 'document' || row.kind === 'document_text') && row.rekeyRequired).map((row) => row.id));
+  if (due.size === 0) return 0;
+  const [records, { publicKeys }] = await Promise.all([fetchCampaignContent(campaignId, ['document', 'document_text', 'document_secret']), fetchWikiRecipients(campaignId, identity)]);
+  let stored = 0;
+  for (const record of records) {
+    if (!due.has(record.id) || !record.rekeyRequired) continue;
+    const opened = await openCampaignContent(DOCUMENT_CONTENT, record, keys, identity).catch(() => null);
+    if (!opened?.ok) continue;
+    const holders = holderIds(record);
+    const to = toRecipients(holders, publicKeys);
+    // A holder whose changed key nobody has confirmed yet would lose the document for good: later
+    if (to.length < new Set(holders).size) continue;
+    await saveWithRetry(() =>
+      saveCampaignContent(DOCUMENT_CONTENT, { campaignId, kind: opened.value.kind, visibility: to.length > 0 ? 'selected' : 'gm', payload: opened.value.payload, previous: opened.handle, rekey: true, ...(to.length > 0 ? { recipients: to } : {}) }, keys, identity),
+    );
+    stored++;
+  }
+  return stored;
+}
+
 /** Players only delete own documents nobody else has received; the server refuses the rest */
 export async function deleteDocument(campaignId: string, document: OpenDocument): Promise<void> {
   if (document.inside.state === 'open') await deleteFragments(campaignId, document.inside.fragments);
