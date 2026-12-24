@@ -11,6 +11,7 @@ export const QUOTA_KINDS = [
   'user_rows',
   'campaign_text',
   'campaign_media',
+  'campaign_maps',
   'campaign_rows',
   'owned_campaigns',
   'owned_campaigns_transfer',

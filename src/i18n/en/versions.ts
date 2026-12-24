@@ -112,6 +112,7 @@ export const texts = {
       dashboard: "Campaign overview",
       players: "Players and characters",
       world: "World and calendar",
+      maps: "Maps",
       logs: "Log",
       content: "Campaign content",
       streams: "Chat and rolls",
