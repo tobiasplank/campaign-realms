@@ -23,7 +23,7 @@ import type { Identity } from '../crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../campaign/keys';
 import { campaignPath } from '../campaign/invites';
 import { uuidV7 } from '../crypto/campaignContent';
-import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, requestContentOutline, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import { SHOP_CONTENT } from './kinds';
 import { loadCampaignLibrary, saveWithRetry } from '../campaignContent/library';
 import type { ContentRecord } from '../campaignContent/wire';
@@ -78,26 +78,34 @@ export interface OpenShop {
   secret: { id: string; payload: ShopSecretPayload; handle: ContentHandle } | null;
 }
 
-export async function loadShops(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<OpenShop[]> {
+export const loadShops = async (campaignId: string, keys: CampaignKeys, identity: Identity): Promise<OpenShop[]> => (await openShops(campaignId, keys, identity)).shops;
+
+/** `closedIds`: rows for DM roles these keys don't open; `known`: every row that was loaded */
+async function openShops(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<{ shops: OpenShop[]; closedIds: Set<string>; known: Set<string> }> {
   const records = await fetchCampaignContent(campaignId, ['shop', 'shop_secret']);
   const shops: Omit<OpenShop, 'secret'>[] = [];
   const secrets = new Map<string, NonNullable<OpenShop['secret']>>();
+  const closedIds = new Set<string>();
   await Promise.all(
     records.map(async (record) => {
       const opened = await openCampaignContent(SHOP_CONTENT, record, keys, identity).catch(() => null);
-      if (!opened?.ok) return;
+      if (!opened?.ok) {
+        if (record.kind === 'shop_secret' && (!opened || opened.reason === 'no-key')) closedIds.add(record.id);
+        return;
+      }
       if (opened.value.kind === 'shop') shops.push({ id: record.id, visibility: record.visibility, payload: opened.value.payload, stored: linksOfShop(opened.value.payload), updatedAt: record.updatedAt, handle: opened.handle, record });
-      else if (opened.value.kind === 'shop_secret' && !secrets.has(opened.value.payload.shopId)) {
-        secrets.set(opened.value.payload.shopId, { id: record.id, payload: opened.value.payload, handle: opened.handle });
+      else if (opened.value.kind === 'shop_secret') {
+        if (!secrets.has(opened.value.payload.shopId)) secrets.set(opened.value.payload.shopId, { id: record.id, payload: opened.value.payload, handle: opened.handle });
       }
     }),
   );
-  return shops
+  const whole = shops
     .map((shop) => {
       const secret = secrets.get(shop.id) ?? null;
       return { ...shop, payload: mergeShopLinks(shop.payload, hiddenLinksOf(secret?.payload)), secret };
     })
     .sort((a, b) => compareLabels(a.payload.name, b.payload.name));
+  return { shops: whole, closedIds, known: new Set(records.map((record) => record.id)) };
 }
 
 /** The server said no, so nothing was stored; after a lost answer nobody knows */
@@ -283,7 +291,7 @@ const LINK_TRIES = 3;
  * DM roles: moves links to a place or merchant that became hidden out of the
  * shops, and back once it is opened up; also brings shops in line that were
  * stored before. Touches no other shop. Returns the names of shops that still
- * name something hidden because storing failed.
+ * name something hidden because it could not be stored.
  */
 export async function reconcileShopLinks(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<{ stored: number; failed: string[] }> {
   const run = { stored: 0, failed: [] as string[] };
@@ -297,16 +305,17 @@ export async function reconcileShopLinks(campaignId: string, keys: CampaignKeys,
     });
   const known = new Map(outline.map((row) => [row.id, row.visibility]));
   for (let left = LINK_TRIES; left > 0; left--) {
-    const shops = await loadShops(campaignId, keys, identity);
+    const { shops, closedIds, known: loaded } = await openShops(campaignId, keys, identity);
     if (left === LINK_TRIES && misplaced(shops, (id) => known.get(id)).length === 0) return run;
     // The shared outline may be a minute old; before anything is written, ask again
-    const fresh = await contentVisibility(campaignId);
-    // A secret row these keys don't open yet must not get a second one beside it
-    const closed = outline.filter((row) => row.kind === 'shop_secret').length > shops.filter((shop) => shop.secret).length;
+    const rows = await requestContentOutline(campaignId);
+    const fresh = new Map(rows.map((row) => [row.id, row.visibility]));
+    // The secret row of this shop may be one this page can't read: it must not get a second one beside it
+    const closed = rows.some((row) => row.kind === 'shop_secret' && (closedIds.has(row.id) || !loaded.has(row.id)));
     run.failed = [];
     for (const { shop, split } of misplaced(shops, (id) => fresh.get(id))) {
-      if (closed && !shop.secret) continue;
       try {
+        if (closed && !shop.secret) throw new Error('row-not-readable');
         await storeShop({ campaignId, id: shop.id, current: shop, payload: shop.payload, secret: shop.secret?.payload ?? emptyShopSecret(shop.id), split }, keys, identity);
         run.stored++;
       } catch (err) {

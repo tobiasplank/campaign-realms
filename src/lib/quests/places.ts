@@ -11,30 +11,40 @@
  * at a place inside it) and stores the row again when the key changed. The
  * recipients then follow from the audience key as for wiki entries. A board
  * in a shop follows the shop when it moves.
+ *
+ * A place kept for DM roles never stands in the board itself (boardPlace.ts);
+ * `reconcileBoardPlaces` moves it when the place is hidden or opened up.
  */
 import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
 import { uuidV7 } from '../crypto/campaignContent';
-import { deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, requestContentOutline, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import { QUEST_CONTENT } from './kinds';
 import { saveWithRetry } from '../campaignContent/library';
 import type { ContentRecord } from '../campaignContent/wire';
 import type { CampaignContentVisibility } from '../../types/database.types';
 import { audiencePlan, fetchWikiRecipients, type WikiRecipients } from '../wiki/store';
-import { buildWorldGraph, loadWhereabouts, loadWorldNodes } from '../world';
+import { buildWorldGraph, contentVisibility, loadWhereabouts, loadWorldNodes } from '../world';
+import type { Split, VisibilityOf } from '../world/links';
 import type { WhereaboutsPayload } from '../world/whereabouts';
 import { loadShops, updateShop, type OpenShop } from '../shops';
 import { SHOP_CONTENT } from '../shops/kinds';
 import { storedShop } from '../shops/links';
 import { SHOP_LIMITS } from '../shops/shop';
 import { boardPlaceOf, boardQuestPlace, namedShopOf, shopOfBoard, showStorage, type QuestBoardPayload, type ShowRule } from './board';
+import { boardPlaceRowId, isBoardPlace, splitBoardPlace, type BoardPlacePayload } from './boardPlace';
 import { placeKeys } from './placeKeys';
 import { loadQuestBook, questShare, saveQuest, storedFragments } from './index';
 
 export interface OpenBoard {
   id: string;
   visibility: CampaignContentVisibility;
+  /** With the hidden place, for readers who have it (DM roles) */
   payload: QuestBoardPayload;
+  /** The place as the board itself names it */
+  stored: string | null;
+  /** DM roles: the row of the hidden place */
+  placeRow: { payload: BoardPlacePayload; handle: ContentHandle } | null;
   handle: ContentHandle;
   record: ContentRecord;
 }
@@ -46,20 +56,94 @@ export interface Places {
   whereabouts: WhereaboutsPayload;
 }
 
-/** Boards the reader can open, and the whereabouts */
-export async function loadPlaces(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<Places> {
-  const [records, where] = await Promise.all([fetchCampaignContent(campaignId, ['quest_board']), loadWhereabouts(campaignId, keys, identity)]);
+/** Boards and their hidden places; `closedIds`: rows for DM roles these keys don't open */
+async function openBoards(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<{ boards: OpenBoard[]; unreadable: string[]; known: Set<string>; closedIds: Set<string> }> {
   const boards: OpenBoard[] = [];
   const unreadable: string[] = [];
+  const closedIds = new Set<string>();
+  const placeRows = new Map<string, NonNullable<OpenBoard['placeRow']>>();
+  const records = await fetchCampaignContent(campaignId, ['quest_board', 'quest_secret']);
   await Promise.all(
     records.map(async (record) => {
       const opened = await openCampaignContent(QUEST_CONTENT, record, keys, identity).catch(() => null);
-      if (opened?.ok && opened.value.kind === 'quest_board') boards.push({ id: record.id, visibility: record.visibility, payload: opened.value.payload, handle: opened.handle, record });
-      else unreadable.push(record.id);
+      if (opened?.ok && opened.value.kind === 'quest_board') {
+        const { payload } = opened.value;
+        boards.push({ id: record.id, visibility: record.visibility, payload, stored: payload.worldId, placeRow: null, handle: opened.handle, record });
+      } else if (opened?.ok && opened.value.kind === 'quest_secret') {
+        const { payload } = opened.value;
+        if (isBoardPlace(payload)) placeRows.set(payload.boardId, { payload, handle: opened.handle });
+      } else if (record.kind === 'quest_board') unreadable.push(record.id);
+      else if (!opened || (!opened.ok && opened.reason === 'no-key')) closedIds.add(record.id);
     }),
   );
+  for (const board of boards) {
+    board.placeRow = placeRows.get(board.id) ?? null;
+    board.payload = { ...board.payload, worldId: board.stored ?? board.placeRow?.payload.worldId ?? null };
+  }
   boards.sort((a, b) => a.payload.name.localeCompare(b.payload.name));
+  return { boards, unreadable, closedIds, known: new Set(records.map((record) => record.id)) };
+}
+
+/** Boards the reader can open, and the whereabouts */
+export async function loadPlaces(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<Places> {
+  const [{ boards, unreadable }, where] = await Promise.all([openBoards(campaignId, keys, identity), loadWhereabouts(campaignId, keys, identity)]);
   return { boards, unreadable, whereabouts: where.whereabouts };
+}
+
+/** The server said no, so nothing was stored; after a lost answer nobody knows */
+const refused = (err: unknown): boolean => err instanceof ContentRequestError && err.status >= 400 && err.status < 500;
+
+interface StoreBoardInput {
+  campaignId: string;
+  id: string;
+  /** The board as loaded; null for a new one */
+  current: OpenBoard | null;
+  payload: QuestBoardPayload;
+  split: Split<{ worldId: string | null }>;
+  /** How the board is stored; undefined leaves its readers alone, and the board itself when nothing in it changes */
+  row?: { visibility: CampaignContentVisibility; rekey: boolean; recipients?: ReturnType<typeof audiencePlan>['recipients'] };
+}
+
+/**
+ * Stores a board and the row of its hidden place in an order in which no
+ * interruption loses the place or shows it: the row holds it before the board
+ * stops naming it, and lets go of it only after the board names it again.
+ */
+async function storeBoard({ campaignId, id, current, payload, split, row }: StoreBoardInput, keys: CampaignKeys, identity: Identity): Promise<void> {
+  const held = current?.placeRow?.payload.worldId ?? null;
+  let handle = current?.placeRow?.handle;
+  const saveRow = async (worldId: string | null) => {
+    const dm = keys.keys.dm;
+    if (!handle && !dm) throw new Error('keys-missing');
+    const target = handle ? { previous: handle } : { id: await boardPlaceRowId(campaignId, id, (dm as NonNullable<typeof dm>).key) };
+    handle = await saveWithRetry(() => saveCampaignContent(QUEST_CONTENT, { campaignId, kind: 'quest_secret', visibility: 'gm', payload: { v: 1, boardId: id, ...(worldId ? { worldId } : {}) }, ...target }, keys, identity));
+  };
+  const hiding = split.hidden.worldId !== null && split.hidden.worldId !== held;
+  if (hiding) await saveRow(split.hidden.worldId);
+  if (row || !current || split.open.worldId !== current.stored) {
+    try {
+      await saveWithRetry(() =>
+        saveCampaignContent(
+          QUEST_CONTENT,
+          {
+            campaignId,
+            kind: 'quest_board',
+            visibility: row?.visibility ?? current?.visibility ?? 'gm',
+            payload: { ...payload, worldId: split.open.worldId },
+            ...(current ? { previous: current.handle, ...(row?.rekey ? { rekey: true } : {}) } : { id }),
+            ...(row?.recipients ? { recipients: row.recipients } : {}),
+          },
+          keys,
+          identity,
+        ),
+      );
+    } catch (err) {
+      // Somebody else changed the board: what it says now must not meet the place meant for ours
+      if (hiding && refused(err)) await saveRow(held).catch((undoErr: unknown) => console.error('[quests] Taking a hidden place back failed:', undoErr instanceof ContentRequestError ? undoErr.status : 'unknown'));
+      throw err;
+    }
+  }
+  if (split.hidden.worldId === null && held !== null) await saveRow(null);
 }
 
 /** DM roles: stores a board for its show rule; `shop` is the one it hangs in. Returns its id. */
@@ -90,14 +174,9 @@ export async function saveBoard(
   }
   // A new key when readers change, so those who left can't read later versions
   const rekey = previous !== null && stale;
-  await saveWithRetry(() =>
-    saveCampaignContent(
-      QUEST_CONTENT,
-      { campaignId, kind: 'quest_board', visibility, payload, ...(previous ? { previous: previous.handle, ...(rekey ? { rekey: true } : {}) } : { id }), ...(boardRecipients ? { recipients: boardRecipients } : {}) },
-      keys,
-      identity,
-    ),
-  );
+  const visible = board.worldId === null ? null : await contentVisibility(campaignId);
+  const split = splitBoardPlace(board.worldId, previous && { worldId: previous.stored }, (place) => visible?.get(place));
+  await storeBoard({ campaignId, id, current: previous, payload, split, row: { visibility, rekey, ...(boardRecipients ? { recipients: boardRecipients } : {}) } }, keys, identity);
   return id;
 }
 
@@ -195,7 +274,52 @@ export async function saveBoardInShop(
 
 export async function deleteBoard(campaignId: string, board: OpenBoard, shops: readonly OpenShop[], keys: CampaignKeys, identity: Identity): Promise<void> {
   await deleteCampaignContent(campaignId, board.id);
+  if (board.placeRow) await deleteCampaignContent(campaignId, board.placeRow.handle.id);
   if (shopOfBoard(board.id, shops)) await setBoardShop(campaignId, board.id, null, shops, keys, identity);
+}
+
+/** Another DM browser may have stored the board meanwhile; the next try reads it anew */
+const PLACE_TRIES = 3;
+
+/**
+ * DM roles: moves the place of a board that became hidden out of it, and back
+ * once it is opened up; also brings boards in line that were stored before.
+ * Touches no other board. Returns the names of boards that still name
+ * something hidden because it could not be stored.
+ */
+export async function reconcileBoardPlaces(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<{ stored: number; failed: string[] }> {
+  const run = { stored: 0, failed: [] as string[] };
+  const outline = await fetchContentOutline(campaignId);
+  if (!outline.some((row) => row.kind === 'quest_board')) return run;
+  const misplaced = (boards: readonly OpenBoard[], visibilityOf: VisibilityOf) =>
+    boards.flatMap((board) => {
+      const split = splitBoardPlace(board.payload.worldId, { worldId: board.stored }, visibilityOf);
+      return split.open.worldId === board.stored && split.hidden.worldId === (board.placeRow?.payload.worldId ?? null) ? [] : [{ board, split }];
+    });
+  const known = new Map(outline.map((row) => [row.id, row.visibility]));
+  for (let left = PLACE_TRIES; left > 0; left--) {
+    const { boards, closedIds, known: loaded } = await openBoards(campaignId, keys, identity);
+    if (left === PLACE_TRIES && misplaced(boards, (id) => known.get(id)).length === 0) return run;
+    // The shared outline may be a minute old; before anything is written, ask again
+    const rows = await requestContentOutline(campaignId);
+    const fresh = new Map(rows.map((row) => [row.id, row.visibility]));
+    // The place of this board may stand in a row this page can't read: it must not get a second one beside it
+    const closed = rows.some((row) => row.kind === 'quest_secret' && (closedIds.has(row.id) || !loaded.has(row.id)));
+    run.failed = [];
+    for (const { board, split } of misplaced(boards, (id) => fresh.get(id))) {
+      try {
+        if (closed && !board.placeRow) throw new Error('row-not-readable');
+        await storeBoard({ campaignId, id: board.id, current: board, payload: board.payload, split }, keys, identity);
+        run.stored++;
+      } catch (err) {
+        // One board never keeps the others from being brought in line
+        console.error('[quests] Bringing the place of a board in line failed:', err instanceof ContentRequestError ? err.status : 'unknown');
+        run.failed.push(board.payload.name);
+      }
+    }
+    if (run.failed.length === 0) break;
+  }
+  return run;
 }
 
 /** Whether the board names another shop than it may name now */

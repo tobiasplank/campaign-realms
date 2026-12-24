@@ -12,7 +12,7 @@ const { rows, shops, quests, fails, saved, whereabouts } = vi.hoisted(() => ({
 
 vi.mock('../../campaignContent/client', () => ({
   fetchContentOutline: async () => rows.map((row) => ({ id: row.id, kind: 'quest_board' })),
-  fetchCampaignContent: async () => rows,
+  fetchCampaignContent: async () => rows.map((row) => ({ ...row, kind: 'quest_board' })),
   openCampaignContent: async (_registry: unknown, row: { payload: unknown }) => (row.payload ? { ok: true, value: { kind: 'quest_board', payload: row.payload }, handle: {} } : { ok: false }),
   saveCampaignContent: async (_registry: unknown, input: (typeof saved.content)[number]) => {
     saved.order.push(`board at ${input.payload.worldId === TOWN ? 'town' : 'harbor'}`);
@@ -27,7 +27,7 @@ vi.mock('../../shops', () => ({ loadShops: async () => shops, updateShop: async 
   } }));
 vi.mock('../../shops/kinds', () => ({ SHOP_CONTENT: {} }));
 vi.mock('../kinds', () => ({ QUEST_CONTENT: {} }));
-vi.mock('../../world', () => ({ buildWorldGraph: () => ({}), descendantIds: () => new Set(), loadWorldNodes: async () => [], loadWhereabouts: async () => ({ whereabouts }) }));
+vi.mock('../../world', () => ({ buildWorldGraph: () => ({}), descendantIds: () => new Set(), loadWorldNodes: async () => [], contentVisibility: async () => new Map([[TOWN, 'party'], [HARBOR, 'party']]), loadWhereabouts: async () => ({ whereabouts }) }));
 vi.mock('../../wiki/store', () => ({
   fetchWikiRecipients: async () => ({ characters: [{ characterId: ANNA }], memberships: [] }),
   audiencePlan: (key: string) => ({ visibility: key === 'gm' ? 'gm' : 'selected', recipients: [], stale: false }),

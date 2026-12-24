@@ -12,6 +12,8 @@ interface Row {
   revision: number;
   payload: Record<string, unknown>;
   closed?: boolean;
+  /** Stored by another browser since this page loaded the rows */
+  late?: boolean;
 }
 
 const { server, RequestError } = vi.hoisted(() => ({
@@ -31,7 +33,7 @@ vi.mock('../../campaignContent/client', () => {
     ContentRequestError: RequestError,
     fetchContentOutline: outline,
     requestContentOutline: outline,
-    fetchCampaignContent: async (_campaign: string, kinds: string[]) => server.rows.filter((row) => kinds.includes(row.kind)).map((row) => ({ ...row, grants: [] })),
+    fetchCampaignContent: async (_campaign: string, kinds: string[]) => server.rows.filter((row) => kinds.includes(row.kind) && !row.late).map((row) => ({ ...row, grants: [] })),
     openCampaignContent: async (kinds: Record<string, (value: unknown) => { ok: boolean; value?: unknown }>, row: Row) => {
       if (row.closed) return { ok: false, reason: 'no-key' };
       const parsed = kinds[row.kind](row.payload);
@@ -181,7 +183,18 @@ describe('bringing shops in line', () => {
   it('never puts a second secret row beside one these keys do not open', async () => {
     stored(LAIR);
     row(SECRET).closed = true;
-    await reconcile();
+    // The place stays open for now, so the DM is told
+    expect(await reconcile()).toEqual({ stored: 0, failed: ['Forge'] });
+    row(SECRET).closed = undefined;
+    row(SECRET).late = true;
+    expect(await reconcile()).toEqual({ stored: 0, failed: ['Forge'] });
     expect(server.writes).toEqual([]);
+  });
+
+  it('is not kept from hiding a place by the left over row of a deleted shop', async () => {
+    put(SHOP, 'shop', 'party', shopWith(LAIR));
+    put(id(9), 'shop_secret', 'gm', emptyShopSecret(id(8)));
+    expect(await reconcile()).toEqual({ stored: 1, failed: [] });
+    expect(playersReceive()).not.toContain(LAIR);
   });
 });

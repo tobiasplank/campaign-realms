@@ -12,6 +12,7 @@ import { ensureCampaignKeys, type CampaignKeys } from '../campaign/keys';
 import { campaignPath } from '../campaign/invites';
 import { uuidV7 } from '../crypto/campaignContent';
 import { deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { isBoardPlace } from './boardPlace';
 import { QUEST_CONTENT } from './kinds';
 import { keepAiMark } from '../campaignContent/aiMark';
 import { saveWithRetry } from '../campaignContent/library';
@@ -87,7 +88,8 @@ export async function loadQuestBook(campaignId: string, keys: CampaignKeys, iden
       const { value } = opened;
       if (value.kind === 'quest') quests.push({ id: record.id, visibility: record.visibility, payload: value.payload, updatedAt: record.updatedAt, handle: opened.handle, record });
       else if (value.kind === 'quest_secret') {
-        if (!secrets.has(value.payload.questId)) secrets.set(value.payload.questId, { id: record.id, payload: value.payload, handle: opened.handle });
+        // The hidden place of a notice board is read with the boards (places.ts)
+        if (!isBoardPlace(value.payload) && !secrets.has(value.payload.questId)) secrets.set(value.payload.questId, { id: record.id, payload: value.payload, handle: opened.handle });
       } else if (value.kind === 'quest_veil') {
         if (!veils.has(value.payload.questId)) veils.set(value.payload.questId, { id: record.id, payload: value.payload, handle: opened.handle });
       } else if (value.kind === 'quest_settings') {
