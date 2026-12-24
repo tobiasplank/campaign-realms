@@ -27,7 +27,7 @@ import { playPatch, sendPlayRequest, type RollAsk } from '../../lib/play/request
 import type { CharacterPlayState } from '../../lib/play/state';
 import { CharacterHeader, OwnerActions } from './CharacterHeader';
 import { ApprovalLine, NoApprovalNeeded } from './CampaignSharing';
-import { PortraitImage } from './wizard/StepDetails';
+import PortraitImage from './PortraitImage';
 import { createRulesLabels, trainingKindLabel, trainingLabel, type RulesLabels } from './labels';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/base';

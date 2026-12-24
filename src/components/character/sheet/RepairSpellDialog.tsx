@@ -12,7 +12,6 @@
  *   the reason; the caller decides what a choice does.
  */
 import { useEffect, useState } from 'react';
-import Button from '../../base/Button';
 import Dialog from '../../base/Dialog';
 import Icon from '../../base/Icon';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -30,7 +29,7 @@ import { compareLabels } from '../../../lib/ui/collate';
 import { showToast } from '../../../lib/ui/toast';
 import type { ItemCare } from '../useItemCare';
 import type { RulesLabels } from '../labels';
-import { offerRepair, useRepairLink, type RepairChoice, type RepairOffers } from '../useRepairOffers';
+import { offerRepair, useRepairLink, type RepairChoice } from '../useRepairOffers';
 import { useRollStream, useStreamCharacterName } from '../../play/RollStream';
 import '../../../styles/play.css';
 
@@ -237,32 +236,6 @@ export default function RepairSpellDialog({ open, onClose, care, spell, labels, 
           </button>
         </fieldset>
       )}
-    </Dialog>
-  );
-}
-
-/** The owner's side of the first waiting repair offer; closing puts it aside until the page loads again (the caster can withdraw it) */
-export function RepairOfferDialog({ offers, care, labels, dictionary }: { offers: RepairOffers; care: ItemCare; labels: RulesLabels; dictionary: TranslationDictionary }) {
-  const t = dictionary.itemConditions.mending;
-  const character = useStreamCharacterName() ?? t.thisCharacter;
-  const [aside, setAside] = useState<ReadonlySet<string>>(new Set());
-  const offer = offers.incoming.find((entry) => !aside.has(entry.id));
-  if (!offer) return null;
-  const later = () => setAside((current) => new Set([...current, offer.id]));
-  const decline = () =>
-    void offers.answer(offer, null).catch((err) => {
-      console.error('[repair] Declining a repair offer failed:', err);
-      showToast(t.answerFailed, 'danger');
-    });
-  return (
-    <Dialog open title={formatMessage(t.offerTitle, { caster: offer.caster, spell: labels.entry('spell', offer.spell.ref), character })} onClose={later} closeLabel={dictionary.ui.close}>
-      <div className="space-y-3">
-        <p className="text-sm text-fg-secondary">{offer.spell.level > 0 ? formatMessage(t.offerIntroLeveled, { caster: offer.caster }) : t.offerIntro}</p>
-        <RepairItemList care={care} spell={offer.spell} labels={labels} dictionary={dictionary} onChoose={(choice) => offers.answer(offer, choice)} />
-        <Button size="sm" variant="ghost" onClick={decline}>
-          {t.decline}
-        </Button>
-      </div>
     </Dialog>
   );
 }

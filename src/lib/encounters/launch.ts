@@ -12,8 +12,7 @@ import { newPid, REWARD_GROUPS_MAX, REWARD_LINES_MAX, rollInitiative, type Comba
 import { DEFAULT_LOOT_MODE, type LootMode, type EncounterPayload, type EncounterSide, type PreparedParticipant } from './prepared';
 import { attackOptionsOf, resourcesOf, sourceKey, type CombatStats } from './sources';
 import { savesOf } from './actions';
-import { monsterChase, type ChaseValues } from './pursuit';
-import { TRACK_SHOWN } from './trackRelease';
+import { monsterChase } from './pursuit';
 
 export interface LaunchContext {
   /** Names by `source:ref` */
@@ -48,9 +47,6 @@ export interface Launch {
   /** Combatants of each monster or NPC participant, by participant key (for the reward plan) */
   groups: { key: string; pids: string[] }[];
 }
-
-/** Released pages before phase 3 of plan 20261221/05 reject values with breath, so they are sent only where the track is shown */
-const sentChase = ({ breath, ...chase }: ChaseValues): ChaseValues => (TRACK_SHOWN && breath ? { ...chase, breath } : chase);
 
 async function loadSrdStats(slug: string, locale: string): Promise<CombatStats | null> {
   const block = await loadStatBlock(slug);
@@ -135,7 +131,7 @@ export async function buildLaunch(participants: readonly PreparedParticipant[], 
         ...(stats?.conSave !== undefined ? { conSave: stats.conSave } : {}),
         ...(stats?.saves ? { saves: stats.saves } : {}),
         ...(stats?.multi ? { multi: stats.multi } : {}),
-        ...(stats?.chase ? { chase: sentChase(stats.chase) } : {}),
+        ...(stats?.chase ? { chase: stats.chase } : {}),
         ...(stats?.hp !== undefined ? { hp: stats.hp } : {}),
         ...(stats?.temp ? { temp: stats.temp } : {}),
         ...(participant.source === 'npc' ? { npcId: participant.ref } : { source: `${participant.source}:${participant.ref}` }),

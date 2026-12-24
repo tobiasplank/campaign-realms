@@ -27,7 +27,6 @@ const LINE_ICONS: Record<Exclude<LineSymbol, keyof typeof LOG_ICONS>, IconName> 
   damage: 'swords',
   concentration: 'brain',
   death: 'skull',
-  chase: 'footprints',
   info: 'info',
   resume: 'circle-play',
 };

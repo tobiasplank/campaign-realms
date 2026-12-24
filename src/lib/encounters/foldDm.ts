@@ -19,6 +19,11 @@ export function applyDm(fold: Fold, event: DmEvent, seq: number) {
     state.notes = event.text;
     return;
   }
+  if (event.t === 'planned') {
+    const { t: _t, ...planned } = event;
+    state.planned = planned;
+    return;
+  }
   if (event.t === 'reward') {
     const { t: _t, ...plan } = event;
     state.reward = plan;

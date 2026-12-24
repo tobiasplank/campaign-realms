@@ -24,7 +24,7 @@ import { pageLocale } from '../../i18n/load';
 import { formatMessage } from '../../lib/ui/format';
 import { actionTexts } from './actionTexts';
 import { ACT_ICONS } from './logSymbols';
-import TargetPicker from './TargetPicker';
+import TargetPicker, { type TargetNote } from './TargetPicker';
 import type { CharacterPicture } from './useCharacterPortraits';
 
 const FactionTargets = later(() => import('./FactionTargets'), { spinner: true });
@@ -68,9 +68,11 @@ interface TargetTabProps {
   /** Its limited uses are spent */
   spent: boolean;
   onAct: () => void;
+  /** In a pursuit: how far a target is for the chosen action */
+  distance?: (from: string, to: string, option: AttackOption | null) => TargetNote | null;
 }
 
-export default function TargetTab({ dictionary, state, isDm, portraits, busy, actor, chosenLabel, option, acting, spell, casts, castIndex, onCastIndex, poolPoints, onPoolPoints, queue, onStopQueue, needsTargets, pool, targets, lastTarget, onTargets, mode, onMode, spent, onAct }: TargetTabProps) {
+export default function TargetTab({ dictionary, state, isDm, portraits, busy, actor, chosenLabel, option, acting, spell, casts, castIndex, onCastIndex, poolPoints, onPoolPoints, queue, onStopQueue, needsTargets, pool, targets, lastTarget, onTargets, mode, onMode, spent, onAct, distance }: TargetTabProps) {
   const t = dictionary.encounters.attack;
   const f = dictionary.encounters.factions;
   const play = dictionary.characters.play;
@@ -94,6 +96,7 @@ export default function TargetTab({ dictionary, state, isDm, portraits, busy, ac
   useEffect(() => {
     if (asking) question.current?.focus();
   }, [asking]);
+  const noteOf = distance && ((item: Combatant) => distance(actor.pid, item.pid, option));
   const take = () => (allies.length > 0 ? setAsking(true) : onAct());
 
   return (
@@ -159,9 +162,9 @@ export default function TargetTab({ dictionary, state, isDm, portraits, busy, ac
             )}
           </div>
           {state.factions.length > 0 ? (
-            <FactionTargets dictionary={dictionary} state={state} actor={actor} pool={pool} chosen={targets} isDm={isDm} portraits={portraits} onToggle={toggleTarget} />
+            <FactionTargets dictionary={dictionary} state={state} actor={actor} pool={pool} chosen={targets} isDm={isDm} portraits={portraits} onToggle={toggleTarget} noteOf={noteOf} />
           ) : (
-            <TargetPicker dictionary={dictionary} pool={pool} chosen={targets} isDm={isDm} portraits={portraits} label={t.targets} onToggle={toggleTarget} />
+            <TargetPicker dictionary={dictionary} pool={pool} chosen={targets} isDm={isDm} portraits={portraits} label={t.targets} onToggle={toggleTarget} noteOf={noteOf} />
           )}
         </div>
       )}

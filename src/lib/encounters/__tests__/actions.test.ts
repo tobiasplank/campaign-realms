@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import monsters from '../../../data/srd/5.2.1/monsters.json';
-import { castingCost, creatureSave, multiattackOf, savesOf, sheetSpellActions, spellAction, statBlockActions } from '../actions';
+import { castingCost, creatureSave, multiattackOf, savesOf, sheetSpellActions, spellAction, spellReach, statBlockActions } from '../actions';
 import { createRulesContent } from '../../rules/srd521/content';
 import { loadSrdSources, makeBuild, ref } from '../../rules/srd521/__tests__/fixtures';
 import { deriveCharacterSheet } from '../../rules/srd521/derive';
@@ -21,13 +21,13 @@ describe('stat block actions', () => {
 
   it('reads the attacks of SRD 5.1 creatures', () => {
     expect(statBlockActions(bySlug('srd51-orc'), 'en')).toEqual([
-      { name: 'Greataxe', toHit: 5, damage: '1d12+3' },
-      { name: 'Javelin', toHit: 5, damage: '1d6+3' },
+      { name: 'Greataxe', toHit: 5, damage: '1d12+3', reach: 5 },
+      { name: 'Javelin', toHit: 5, damage: '1d6+3', reach: 5, range: [30, 120] },
     ]);
     // Ranged weapon attack with a saving throw rider stays an attack
     expect(statBlockActions(bySlug('srd51-drow'), 'de')).toEqual([
-      { name: 'Kurzschwert', toHit: 4, damage: '1d6+2' },
-      { name: 'Handarmbrust', toHit: 4, damage: '1d6+2', ranged: true },
+      { name: 'Kurzschwert', toHit: 4, damage: '1d6+2', reach: 5 },
+      { name: 'Handarmbrust', toHit: 4, damage: '1d6+2', ranged: true, range: [30, 120] },
     ]);
     // "or 11 (2d8 + 2) piercing damage while enlarged" is an alternative
     expect(statBlockActions(bySlug('srd51-duergar'), 'en').map((item) => item.damage)).toEqual(['1d8+2', '1d6+2']);
@@ -110,6 +110,21 @@ describe('action costs (G5)', () => {
     expect(castingCost('Action')).toBeUndefined();
     expect(castingCost('1 minute')).toBeUndefined();
     expect(castingCost(undefined)).toBeUndefined();
+    expect(castingCost('Bonusaktion')).toBe('bonus');
+    expect(castingCost('Reaktion, die du ausführst, wenn du getroffen wirst')).toBe('reaction');
+    expect(castingCost('Aktion')).toBeUndefined();
+  });
+
+  it('reads how far a spell gets in both languages', () => {
+    expect(spellReach('Touch')).toEqual({ reach: 5 });
+    expect(spellReach('Berührung')).toEqual({ reach: 5 });
+    expect(spellReach('60 feet')).toEqual({ range: [60, 60] });
+    expect(spellReach('18 Meter')).toEqual({ range: [60, 60] });
+    expect(spellReach('4,5 Meter')).toEqual({ range: [15, 15] });
+    expect(spellReach('Self')).toEqual({});
+    expect(spellReach('Selbst')).toEqual({});
+    expect(spellReach('1,6 Kilometer')).toEqual({});
+    expect(spellReach(undefined)).toEqual({});
   });
 });
 

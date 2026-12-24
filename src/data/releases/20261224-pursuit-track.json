@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "encounters",
+  "title": {
+    "en": "Play pursuits on a track",
+    "de": "Verfolgungen auf einer Strecke spielen"
+  },
+  "points": [
+    {
+      "en": "A pursuit now shows on the Encounters page who runs where and how far apart the two sides are.",
+      "de": "Eine Verfolgung zeigt auf der Seite „Encounters“ jetzt, wer wo läuft und wie weit die beiden Seiten auseinander sind."
+    },
+    {
+      "en": "On your turn you choose between running, sprinting, attacking and giving up, and the page rolls and moves your character.",
+      "de": "In deinem Zug wählst du zwischen Laufen, Sprinten, Angreifen und Aufgeben, und die Seite würfelt und bewegt deinen Charakter."
+    },
+    {
+      "en": "Whoever catches up can grab the other side, and a window then asks the player for the saving throw.",
+      "de": "Wer die andere Seite einholt, kann zupacken, und ein Fenster bittet die betroffene Person dann um den Rettungswurf."
+    },
+    {
+      "en": "“Grapple” and “Shove” are now also among the actions of every fight.",
+      "de": "„Packen“ und „Schubsen“ stehen jetzt auch in jedem Kampf bei den Aktionen."
+    }
+  ],
+  "details": {
+    "en": "DMs start a pursuit before a fight, during a fight with the button “Pursuit” at the top, or prepare it as an encounter. In the setup they choose who flees, who pursues, the distance and the surroundings. Every character has a few free sprints, shown as dots under the picture. After that each further sprint asks for a Constitution saving throw, and a failure gives one level of Exhaustion, which also appears on the character sheet. Equal creatures run together with one roll. In the menu with the three dots DMs can move everyone, for example after a spell, and mark who has escaped or is caught. “End pursuit” leads back to the fight or ends the encounter. Pursuits are a house rule, and each campaign can change their numbers in the campaign settings. “Grapple” and “Shove” follow the rules of the SRD.",
+    "de": "DMs beginnen eine Verfolgung vor einem Kampf, während eines Kampfes oben über den Knopf „Verfolgung“ oder bereiten sie als Encounter vor. Beim Einrichten wählen sie, wer flieht, wer verfolgt, den Abstand und die Umgebung. Jeder Charakter hat einige freie Sprints, die als Punkte unter dem Bild stehen. Danach verlangt jeder weitere Sprint einen Konstitutionsrettungswurf, und ein Fehlschlag gibt eine Stufe Erschöpfung, die auch auf dem Charakterbogen steht. Gleiche Kreaturen laufen gemeinsam mit einem Wurf. Im Menü mit den drei Punkten können DMs alle versetzen, zum Beispiel nach einem Zauber, und eintragen, wer entkommen oder gefasst ist. „Verfolgung beenden“ führt zurück zum Kampf oder beendet den Encounter. Verfolgungen sind eine Hausregel, und jede Kampagne kann ihre Zahlen in den Kampagnen-Einstellungen ändern. „Packen“ und „Schubsen“ folgen den Regeln des SRD."
+  },
+  "image": {
+    "en": "/releases/20261224-pursuit-track/track-en.webp",
+    "de": "/releases/20261224-pursuit-track/track-de.webp"
+  },
+  "alt": {
+    "en": "A pursuit in the forest: three wolves chase three characters along a track with distances, one character is held",
+    "de": "Eine Verfolgung im Wald: Drei Wölfe jagen drei Charaktere auf einer Strecke mit Abständen, ein Charakter wird festgehalten"
+  }
+}

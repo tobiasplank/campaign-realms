@@ -54,19 +54,20 @@ const WIZARD_TABLES = [
 /**
  * Keeps one language per localized text, recursively: the first of
  * `languages` the text has (the user's language, then the fallback). With
- * spells this roughly halves the payload for non-English users.
+ * spells this roughly halves the payload for non-English users. `all` keeps
+ * every one of `languages`: values of creatures are read from the English text.
  */
-export function pickLanguages(value: unknown, languages: readonly string[]): unknown {
-  if (Array.isArray(value)) return value.map((item) => pickLanguages(item, languages));
+export function pickLanguages(value: unknown, languages: readonly string[], all = false): unknown {
+  if (Array.isArray(value)) return value.map((item) => pickLanguages(item, languages, all));
   if (!isObject(value)) return value;
   const record = value;
   const keys = Object.keys(record);
   const isLocalized = keys.length > 0 && keys.includes('en') && keys.every((key) => /^[a-z]{2}$/.test(key) && typeof record[key] === 'string');
   if (isLocalized) {
-    const language = languages.find((candidate) => typeof record[candidate] === 'string' && record[candidate] !== '');
-    return language ? { [language]: record[language] } : record;
+    const held = languages.filter((candidate) => typeof record[candidate] === 'string' && record[candidate] !== '');
+    return held.length > 0 ? Object.fromEntries((all ? held : held.slice(0, 1)).map((language) => [language, record[language]])) : record;
   }
-  return Object.fromEntries(keys.map((key) => [key, pickLanguages(record[key], languages)]));
+  return Object.fromEntries(keys.map((key) => [key, pickLanguages(record[key], languages, all)]));
 }
 
 /** `pickLanguages` for one text: the first of `languages` it has, else the whole text */

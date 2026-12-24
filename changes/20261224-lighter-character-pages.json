@@ -1,0 +1,7 @@
+{
+  "parts": {
+    "players": "patch",
+    "character-wizard": "patch"
+  },
+  "summary": "Load portraits, repair offers, asked rolls and stat blocks of named persons without the parts a page does not show"
+}

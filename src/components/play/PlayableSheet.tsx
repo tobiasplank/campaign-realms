@@ -8,7 +8,6 @@ import { later } from '../base/Later';
 import { ItemCareContext, useItemCare } from '../character/useItemCare';
 import { RepairOffersContext, useRepairLink, useRepairOffers } from '../character/useRepairOffers';
 import { castOptions, castWith, itemSpellGrants, optionFor, spellbookEntries, type CastWay } from '../../lib/play/spellbook';
-import { RepairOfferDialog } from '../character/sheet/RepairSpellDialog';
 import Alert from '../base/Alert';
 import CharacterSheetTabs from '../character/sheet/CharacterSheetTabs';
 import CoreStats from '../character/sheet/CoreStats';
@@ -37,17 +36,19 @@ import { activeConditions, speedWithConditions } from '../../lib/play/conditions
 import PlayPanel, { RollModeSwitch } from './PlayPanel';
 import ConditionsBar from './ConditionsBar';
 import { usePlayState, type PlayStateStore, type PlayStateWriter } from './usePlayState';
-import { useEncounterLink, type EncounterLinkTarget } from '../encounters/useEncounterLink';
+import type { EncounterLinkTarget } from '../encounters/useEncounterLink';
 import { SheetFightContext, type SheetFight } from './SheetFight';
 import { encodeSheetAct, SHEET_ACT_MAX, sheetActTarget } from '../../lib/encounters/sheetAct';
 import { storeHandoff } from '../../lib/ui/handoff';
 import { useRoller, type Roller, type RollConditions, type SheetRerolls } from './useRoller';
 import { useOwnerPlayRequests, type PlayRequestLink } from './usePlayRequests';
-import RollAskDialog from './RollAskDialog';
 import type { RollAsk } from '../../lib/play/requests';
 
 // Loaded when they are shown (fix plan S8)
 const RestChoicesPanel = later(() => import('./RestChoicesPanel'), { spinner: true });
+const EncounterLink = later(() => import('../encounters/EncounterLink'));
+const RollAskDialog = later(() => import('./RollAskDialog'));
+const RepairOfferDialog = later(() => import('../character/sheet/RepairOfferDialog'));
 
 /** The opened sections the playable sheet needs */
 export interface PlayOpened {
@@ -139,8 +140,7 @@ export function PlaySession({
     ...(channel ? { channel, parse: parsePlayState } : {}),
   });
   const { state, update, leader } = play;
-  // Automatic bookings run on the one page that stores (S2)
-  const fighting = useEncounterLink({ link: encounterLink, state, update, limits, enabled: !opened.stateDamaged && writable && leader, settled: play.settled, bookedText: dictionary.encounters.run.booked });
+  const [fighting, setFighting] = useState(false);
   const characterId = encounterLink?.characterId ?? null;
   const fight = useMemo<SheetFight | null>(
     () =>
@@ -249,7 +249,20 @@ export function PlaySession({
   return (
     <SheetFightContext.Provider value={fight}>
       {children({ play, sheet: playSheet, restSwaps, limits, roller, conditions, correctsDeath: !requestLink })}
-      {requestLink && <RollAskDialog asks={requests.asks} roller={ownRoller} onDone={requests.dismiss} onHeal={(amount) => update(heal(state, limits, amount))} dictionary={dictionary} />}
+      {/* Automatic bookings run on the one page that stores (S2) */}
+      {encounterLink && (
+        <EncounterLink
+          link={encounterLink}
+          state={state}
+          update={update}
+          limits={limits}
+          enabled={!opened.stateDamaged && writable && leader}
+          settled={play.settled}
+          bookedText={dictionary.encounters.run.booked}
+          onFighting={setFighting}
+        />
+      )}
+      {requestLink && requests.asks.length > 0 && <RollAskDialog asks={requests.asks} roller={ownRoller} onDone={requests.dismiss} onHeal={(amount) => update(heal(state, limits, amount))} dictionary={dictionary} />}
     </SheetFightContext.Provider>
   );
 }
@@ -338,7 +351,7 @@ export function PlayableSheet({
   return (
     <ItemCareContext.Provider value={care}>
     <RepairOffersContext.Provider value={repairOffers}>
-      {care && <RepairOfferDialog offers={repairOffers} care={care} labels={labels} dictionary={dictionary} />}
+      {care && repairOffers && repairOffers.incoming.length > 0 && <RepairOfferDialog offers={repairOffers} care={care} labels={labels} dictionary={dictionary} />}
       {(() => {
         const panel = (variant: 'panel' | 'hero', className?: string) => (
           <PlayPanel

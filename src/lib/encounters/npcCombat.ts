@@ -45,7 +45,7 @@ export function sheetAttackOptions(sheet: CharacterSheet, content: RulesContent,
     .flatMap((attack): AttackOption[] => {
       const item = attack.ref === UNARMED_STRIKE ? null : content.get('item', attack.ref);
       const weapon = item ? localize(item.name, locale) : unarmedName;
-      const main: AttackOption = { name: sheetWeaponName(attack.ref, content, locale, unarmedName), toHit: attack.attackBonus, damage: attack.damage === '0' ? null : attack.damage, ...(attack.ranged ? { ranged: true as const } : {}), ...(attack.mastery ? { mastery: attack.mastery } : {}) };
+      const main: AttackOption = { name: sheetWeaponName(attack.ref, content, locale, unarmedName), toHit: attack.attackBonus, damage: attack.damage === '0' ? null : attack.damage, ...(attack.ranged ? { ranged: true as const } : {}), ...(attack.reach ? { reach: attack.reach } : {}), ...(attack.distance ? { range: [attack.distance[0], attack.distance[1]] as [number, number] } : {}), ...(attack.mastery ? { mastery: attack.mastery } : {}) };
       if (!offHandName || !attack.offHand) return [main];
       return [main, { ...main, name: clip(formatMessage(offHandName, { weapon }), ATTACK_NAME_MAX), damage: attack.offHand === '0' ? null : attack.offHand, cost: 'bonus' }];
     })

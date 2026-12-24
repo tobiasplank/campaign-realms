@@ -21,7 +21,7 @@ import { isCharacterInactive } from '../../../lib/campaign/roster';
 import { campaignCharacterPath } from '../../../lib/characters/paths';
 import { PartyLine, type usePartyData } from '../workspace/CampaignParties';
 import ViewToggle, { useOverviewView } from './ViewToggle';
-import { PortraitImage } from '../../character/wizard/StepDetails';
+import PortraitImage from '../../character/PortraitImage';
 import type { PortraitRef } from '../../../lib/rules/srd521/parse';
 import '../../../styles/play.css';
 import '../../../styles/campaign.css';

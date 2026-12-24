@@ -7,6 +7,7 @@
 import { applyHpChange, attackTotal, damageTotal, isCritical, naturalOf, outcomeAmount, parseDamage, rolledTotal, type AttackOutcome, type PublicEvent, type RolledDice } from './events';
 import { applyCourse } from './foldCombatants';
 import { damaged, find, ownedBy, retract, setCondition, startConcentration, type Fold } from './fold';
+import { answerGrab, applyBreak, applyGrab, grabOwed, release, withdrawGrab } from './foldGrabs';
 import type { ActionMark, AttackRecord, PcEffect, RollRecord } from './stateTypes';
 import { lastAction, lastPause } from './turns';
 
@@ -96,7 +97,21 @@ export function applyAction(fold: Fold, event: PublicEvent, seq: number, authorI
       }
       if (event.conc) startConcentration(fold, event.pid);
       break;
+    case 'grab':
+      applyGrab(fold, event, seq);
+      break;
+    case 'break':
+      applyBreak(fold, event, seq);
+      break;
+    case 'letgo':
+      release(fold, (hold) => hold.by === event.by && hold.target === event.target, seq);
+      break;
     case 'save': {
+      const grab = event.ability ? grabOwed(state, event.act, event.pid) : undefined;
+      if (grab && event.ability) {
+        answerGrab(fold, grab, { ...event, ability: event.ability }, seq);
+        break;
+      }
       const record = recordOf(fold, event.act, event.pid, 'save')!;
       const natural = naturalOf(event.mode, event.dice);
       record.save = { ...record.save!, natural, total: natural + event.mod };
@@ -242,6 +257,7 @@ function withdraw(fold: Fold, mark: ActionMark, seq: number) {
     const given = !!gave && state.conditionMarks.some((entry) => entry.pid === record.target && entry.condition === gave && entry.on && entry.seq > mark.seq);
     if (target && gave && given && target.conditions.includes(gave)) setCondition(fold, target, gave, false, seq);
   }
+  for (const grab of state.grabs.filter((item) => mark.events.includes(item.seq) && item.outcome !== 'void')) withdrawGrab(fold, grab, seq);
   state.acts = state.acts.filter((record) => !mark.events.includes(record.seq));
   state.selfEffects = state.selfEffects.filter((record) => !mark.events.includes(record.seq));
   const item = find(fold, mark.pid);

@@ -1,0 +1,244 @@
+/* The pursuit on its distance track (plan 20261221/05, phase 4): house rule, PursuitView.tsx and its parts.
+   A file of its own: only the running fight loads it, and only for a pursuit. */
+.realm-chase {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 82rem;
+  margin-inline: auto;
+}
+
+/* A column of its own for the dice hexagon at the bottom left (campaign.css), so it covers nothing at any
+   scroll position; on phones it sits beside the ribbon island */
+@media (min-width: 40rem) {
+  .realm-chase {
+    max-width: 86.25rem;
+    padding-left: 4.25rem;
+  }
+}
+
+/* Turn order as chips; on phones one row that scrolls */
+.realm-chase-order {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.realm-chase-order__entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.7rem 0.25rem 0.4rem;
+  border: 1px solid var(--realm-border-subtle);
+  border-radius: 0.6rem;
+  background: none;
+  color: var(--realm-text-secondary);
+}
+
+.realm-chase-order__entry:hover {
+  background: var(--realm-bg-card-hover);
+}
+
+.realm-chase-order__entry:focus-visible {
+  outline: none;
+  box-shadow: var(--realm-focus-ring);
+}
+
+.realm-chase-order__entry[data-done='true'] .realm-chase-order__face {
+  opacity: 0.55;
+}
+
+.realm-chase-order__entry[data-current='true'] {
+  border-color: var(--realm-border-accent-strong);
+  background: var(--realm-bg-card-hover);
+  color: var(--realm-text-primary);
+  font-weight: 600;
+}
+
+.realm-chase-track {
+  position: relative;
+  overflow: hidden;
+  padding: 1rem 0.75rem 0.4rem;
+}
+
+.realm-chase-track__art,
+.realm-chase-track__art .realm-art,
+.realm-chase-track__art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.realm-chase-track__art {
+  opacity: 0.16;
+}
+
+.realm-chase-figure {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.12rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: none;
+  transform: translateX(-50%);
+  transition: left 0.6s ease;
+  text-align: center;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.realm-chase-figure:focus-visible {
+  outline: none;
+  box-shadow: var(--realm-focus-ring);
+}
+
+.realm-chase-figure__name {
+  max-width: 100%;
+  margin-top: 0.3rem;
+  overflow: hidden;
+  color: var(--realm-text-primary);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.realm-chase-figure[data-role='quarry'] .realm-chase-figure__name {
+  color: var(--realm-text-accent);
+}
+
+.realm-chase-figure[data-front='true'] .realm-chase-figure__face {
+  border-radius: 0.55rem;
+  outline: 3px solid var(--realm-border-gold);
+  outline-offset: 2px;
+}
+
+.realm-chase-figure__count {
+  position: absolute;
+  top: -0.6rem;
+  right: -0.9rem;
+  padding: 0 0.35rem;
+  border: 1px solid var(--realm-border-default);
+  border-radius: 99px;
+  background: var(--realm-bg-canvas);
+  color: var(--realm-text-primary);
+  font-size: 0.875rem;
+}
+
+.realm-chase-breath {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  height: 0.9rem;
+}
+
+.realm-chase-breath i {
+  width: 0.6rem;
+  height: 0.6rem;
+  border: 1.5px solid var(--realm-text-accent);
+  border-radius: 99px;
+  background: var(--realm-text-accent);
+}
+
+.realm-chase-breath i[data-used='true'] {
+  border-color: var(--realm-text-muted);
+  background: transparent;
+}
+
+.realm-chase-hiding {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-right: 2px dashed var(--realm-border-gold);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--realm-border-gold) 12%, transparent));
+}
+
+.realm-chase-status > div {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: 7rem minmax(0, 1fr);
+}
+
+.realm-chase-target {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--realm-border-control);
+  border-radius: 0.7rem;
+  background: var(--realm-bg-sunken);
+  color: var(--realm-text-primary);
+  text-align: left;
+}
+
+.realm-chase-target:hover:not(:disabled) {
+  background: var(--realm-bg-card-hover);
+}
+
+.realm-chase-target:focus-visible {
+  outline: none;
+  box-shadow: var(--realm-focus-ring);
+}
+
+.realm-chase-target[aria-pressed='true'] {
+  border-color: var(--realm-border-accent-strong);
+  background: var(--realm-bg-card-hover);
+  box-shadow: 0 0 0 1px var(--realm-border-accent-strong);
+}
+
+.realm-chase-target:disabled {
+  border-color: var(--realm-border-subtle);
+  background: none;
+}
+
+.realm-chase-target:disabled .realm-chase-target__face {
+  opacity: 0.55;
+}
+
+/* Phones: the action and "End turn" side by side in the bar at the bottom; the panel's own button stays away */
+.realm-chase-bar__inner {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border: 1px solid var(--realm-border-default);
+  border-radius: 0.9rem;
+  background: var(--realm-bg-canvas);
+}
+
+.realm-chase-bar__inner .realm-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: 0.6rem;
+}
+
+/* Two whole labels beside each other leave no room for the icons */
+.realm-chase-bar__inner .realm-btn svg {
+  display: none;
+}
+
+@media (max-width: 39.99rem) {
+  .realm-btn.realm-chase-twin {
+    display: none;
+  }
+
+  .realm-chase-order {
+    flex-wrap: nowrap;
+    padding-bottom: 0.25rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .realm-chase-order__entry {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .realm-chase-status > [data-empty='true'] {
+    display: none;
+  }
+}

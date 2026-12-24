@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Icon from '../../base/Icon';
 import { KeptArea, PlaceholderCards } from '../../base/Placeholder';
-import { PortraitImage } from '../../character/wizard/StepDetails';
+import PortraitImage from '../../character/PortraitImage';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/npcs';

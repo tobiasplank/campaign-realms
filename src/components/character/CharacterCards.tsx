@@ -10,7 +10,7 @@ import ConfirmButton from '../base/ConfirmButton';
 import Icon from '../base/Icon';
 import OptionCard from '../base/OptionCard';
 import IdentityGate from '../identity/IdentityGate';
-import { PortraitImage } from './wizard/StepDetails';
+import PortraitImage from './PortraitImage';
 import RekeyNotice from './RekeyNotice';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/characterWizard';

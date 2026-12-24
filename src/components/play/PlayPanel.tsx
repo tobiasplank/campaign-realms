@@ -15,7 +15,7 @@ import { HitPointPotion, InlineNumber } from './Vitals';
 import { useCallback, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
-import CorrectDeath from './CorrectDeath';
+import { later } from '../base/Later';
 import Icon from '../base/Icon';
 import NumberStepper from '../base/NumberStepper';
 import SegmentedControl from '../base/SegmentedControl';
@@ -56,6 +56,8 @@ import type { Roller } from './useRoller';
 import { localDice } from '../../lib/play/dice';
 import { endDay } from '../../lib/play/sustenance';
 import '../../styles/play.css';
+
+const CorrectDeath = later(() => import('./CorrectDeath'));
 
 export type PlayLabels = TranslationDictionary['characters']['play'];
 
