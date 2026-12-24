@@ -45,7 +45,7 @@ import { characterContentSources } from '../../lib/campaignContent/characterCont
 import { ContentRequestError } from '../../lib/campaignContent/client';
 import type { CampaignCharacterRecord, CharacterRecord } from '../../lib/characters/wire';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
-import { activeStages, defaultStage, stageName, type ConditionSettings, type ConditionStage } from '../../lib/items/conditions';
+import { activeStages, defaultStage, stageName, STANDARD_STAGES, type ConditionSettings, type ConditionStage } from '../../lib/items/conditions';
 import { defaultConditionOf } from '../../lib/items/carried';
 import { loadConditionSettings } from '../../lib/items/conditionStore';
 import { createRulesContent, type ContentSource, type RulesContent } from '../../lib/rules/srd521/content';
@@ -551,8 +551,12 @@ function ShopJournal(props: JournalProps) {
     const stage = stageLabel(context, dictionary, line.condition);
     return `${line.quantity} x ${line.stockId ? (shop.payload.stock.find((entry) => entry.id === line.stockId)?.name ?? context.itemLabel(line.ref)) : context.itemLabel(line.ref)}${stage ? ` (${stage})` : ''}`;
   };
-  const fallback = defaultStage(context.stages);
-  const stageText = (id: string | undefined) => stageLabel(context, dictionary, id ?? fallback?.id) ?? '';
+  // Old repairs keep the names of their stages while item conditions are off
+  const stages = context.stages.length > 0 ? context.stages : [...(context.conditions?.stages ?? []), ...STANDARD_STAGES];
+  const stageText = (id: string | undefined) => {
+    const stage = id ? stages.find((entry) => entry.id === id) : defaultStage(stages);
+    return stage ? stageName(stage, dictionary.itemConditions.stages) : '';
+  };
   const repairText = (line: RepairRecord) => {
     const text = line.to
       ? formatMessage(t.repairLine, { count: line.quantity, item: context.itemLabel(line.ref), from: stageText(line.from), to: stageText(line.to) })

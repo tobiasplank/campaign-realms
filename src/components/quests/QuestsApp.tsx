@@ -295,7 +295,8 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
         fetchRoster(props.campaignId).catch(() => EMPTY_ROSTER),
         isDm ? fetchQuestRecipients(props.campaignId, identity).catch(() => null) : Promise.resolve(null),
         loadPlaces(props.campaignId, keys, identity).catch(() => null),
-        props.hasShops ? loadShops(props.campaignId, keys, identity).catch(() => null) : Promise.resolve(null),
+        // DM roles also need them while the module is off: a board keeps its shop
+        props.hasShops || isDm ? loadShops(props.campaignId, keys, identity).catch(() => null) : Promise.resolve(null),
       ]);
       setBook(loaded);
       setPlaces(placesLoaded);
@@ -696,7 +697,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
         onCancel={() => setEditing(null)}
         onSave={(draft) => void save(draft, editing.quest)}
         boards={editorBoards}
-        newBoard={{ whereabouts: places?.whereabouts ?? EMPTY_WHEREABOUTS, recipients, shops, onCreated: reload }}
+        newBoard={{ whereabouts: places?.whereabouts ?? EMPTY_WHEREABOUTS, recipients, shops: props.hasShops ? shops : null, onCreated: reload }}
       />
       </MentionProvider>
     );
@@ -818,6 +819,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
       whereabouts={places?.whereabouts ?? EMPTY_WHEREABOUTS}
       recipients={recipients}
       shops={shops}
+      shopsOff={!props.hasShops}
       onSaved={async () => {
         await reload();
         setBoardDialog(null);
@@ -870,6 +872,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
             reloadGraph={reloadGraph}
             places={places}
             shops={shops}
+            shopsOff={!props.hasShops}
             recipients={recipients}
             parties={context.parties}
             characters={context.characters}

@@ -5,7 +5,7 @@ const { rows, shops, quests, saved, whereabouts } = vi.hoisted(() => ({
   rows: [] as { id: string; visibility: string; payload: unknown }[],
   shops: [] as unknown[],
   quests: [] as unknown[],
-  saved: { quests: [] as { id: string; payload: { place?: string } }[], content: [] as { kind: string; visibility: string; payload: { worldId?: string | null; audience?: string } }[] },
+  saved: { order: [] as string[], quests: [] as { id: string; payload: { place?: string } }[], content: [] as { kind: string; visibility: string; payload: { worldId?: string | null; audience?: string } }[] },
   whereabouts: { v: 1, parties: {}, characters: {} as Record<string, string> },
 }));
 
@@ -13,11 +13,14 @@ vi.mock('../../campaignContent/client', () => ({
   fetchContentOutline: async () => rows.map((row) => ({ id: row.id, kind: 'quest_board' })),
   fetchCampaignContent: async () => rows,
   openCampaignContent: async (_registry: unknown, row: { payload: unknown }) => (row.payload ? { ok: true, value: { kind: 'quest_board', payload: row.payload }, handle: {} } : { ok: false }),
-  saveCampaignContent: async (_registry: unknown, input: (typeof saved.content)[number]) => void saved.content.push(input),
+  saveCampaignContent: async (_registry: unknown, input: (typeof saved.content)[number]) => {
+    saved.order.push(`board at ${input.payload.worldId === TOWN ? 'town' : 'harbor'}`);
+    saved.content.push(input);
+  },
   deleteCampaignContent: async () => undefined,
 }));
 vi.mock('../../campaignContent/library', () => ({ saveWithRetry: (work: () => Promise<unknown>) => work() }));
-vi.mock('../../shops', () => ({ loadShops: async () => shops, updateShop: async () => undefined }));
+vi.mock('../../shops', () => ({ loadShops: async () => shops, updateShop: async (_campaign: string, id: string, change: (payload: unknown, secret: { boards?: string[] }) => { secret: { boards?: string[] } }) => void saved.order.push(`shop ${id}: ${(change({}, { boards: ['a'] }).secret.boards ?? []).join()}`) }));
 vi.mock('../../shops/kinds', () => ({ SHOP_CONTENT: {} }));
 vi.mock('../kinds', () => ({ QUEST_CONTENT: {} }));
 vi.mock('../../world', () => ({ buildWorldGraph: () => ({}), descendantIds: () => new Set(), loadWorldNodes: async () => [], loadWhereabouts: async () => ({ whereabouts }) }));
@@ -32,7 +35,7 @@ vi.mock('../index', () => ({
   saveQuest: async (input: (typeof saved.quests)[number]) => void saved.quests.push(input),
 }));
 
-import { reconcilePlaces } from '../places';
+import { reconcilePlaces, saveBoardInShop, type OpenBoard } from '../places';
 
 const ANNA = '01a240e4-26d7-79b3-b850-bfdd13a7bc5b';
 const TOWN = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
@@ -43,7 +46,7 @@ const quest = (id: string, on: string, place?: string) => ({ id, secret: null, p
 const shop = (worldId: string | null, visibility = 'gm') => ({ id: 'shop', visibility, payload: { worldId, show: undefined }, secret: { payload: { boards: ['a'] } } });
 
 beforeEach(() => {
-  for (const list of [rows, shops, quests, saved.quests, saved.content]) list.length = 0;
+  for (const list of [rows, shops, quests, saved.order, saved.quests, saved.content]) list.length = 0;
   whereabouts.characters = { [ANNA]: TOWN };
 });
 
@@ -85,5 +88,31 @@ describe('reconcilePlaces', () => {
     await run();
     expect(saved.content).toMatchObject([{ kind: 'quest_board', visibility: 'gm', payload: { worldId: null } }]);
     expect(saved.quests).toMatchObject([{ id: 'q1', payload: { place: 'gm' } }]);
+  });
+});
+
+describe('saveBoardInShop', () => {
+  type Args = Parameters<typeof saveBoardInShop>;
+  const tavern = { ...shop(TOWN), id: 'tavern' } as unknown as NonNullable<Args[2]>;
+  const smithy = { ...shop(HARBOR), id: 'smithy', secret: null } as unknown as NonNullable<Args[2]>;
+  const save = (worldId: string, target: Args[2], known: Args[3]) =>
+    saveBoardInShop('campaign', { v: 1, name: 'Board', worldId, show: 'always' }, target, known, { ...board('a'), record: {}, handle: {} } as unknown as OpenBoard, () => 'gm', {} as Args[6], {} as Args[7], {} as Args[8]);
+
+  it('takes the board out of its old shop before it stores the new place', async () => {
+    await save(HARBOR, undefined, [tavern, smithy]);
+    expect(saved.order).toEqual(['shop tavern: ', 'board at harbor']);
+  });
+
+  it('changes shops in the same order', async () => {
+    await save(HARBOR, smithy, [tavern, smithy]);
+    expect(saved.order[0]).toBe('shop tavern: ');
+    expect(saved.order[1]).toBe('board at harbor');
+    expect(saved.order.at(-1)).toBe('shop smithy: a');
+  });
+
+  it('leaves the shop alone when nothing changed or the shops are unknown', async () => {
+    await save(TOWN, tavern, [tavern, smithy]);
+    await save(TOWN, undefined, null);
+    expect(saved.order).toEqual(['board at town', 'board at town']);
   });
 });

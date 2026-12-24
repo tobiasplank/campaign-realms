@@ -79,6 +79,8 @@ export const texts = {
       boardShopNone: "Not in a shop",
       placeRequired: "Choose a place first. Otherwise nobody would see a board shown by place.",
       unreadableBoard: "A board this page can't read",
+      placeLockedOff: "This board hangs in the shop \"{shop}\". Shops are switched off in this campaign, so its place stays the shop's.",
+      placeLockedUnknown: "The shops could not be loaded. The place can be changed once it is clear whether the board hangs in one.",
       shopPlaceRequired: "This shop has no place yet. Give it one, or choose who sees the board.",
       boardShopHint: "A board in a shop is at the shop's place and moves with it. Only members who can see the shop read its name there.",
       saveBoard: "Save board",

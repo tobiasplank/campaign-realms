@@ -81,6 +81,8 @@ export const texts: typeof english = {
       boardShopNone: "In keinem Laden",
       placeRequired: "Wähle zuerst einen Ort. „Nach Ort“ würde das Brett sonst niemand sehen.",
       unreadableBoard: "Ein Brett, das diese Seite nicht lesen kann",
+      placeLockedOff: "Dieses Brett hängt im Laden „{shop}“. Läden sind in dieser Kampagne ausgeschaltet, deshalb behält es dessen Ort.",
+      placeLockedUnknown: "Die Läden konnten nicht geladen werden. Der Ort lässt sich erst ändern, wenn klar ist, ob das Brett in einem hängt.",
       shopPlaceRequired: "Dieser Laden hat noch keinen Ort. Gib ihm einen oder wähle eine andere Sichtbarkeit.",
       boardShopHint: "Hängt das Brett in einem Laden, gilt dessen Ort und das Brett zieht mit um. Den Namen des Ladens liest dort nur, wer den Laden sehen darf.",
       saveBoard: "Brett speichern",
