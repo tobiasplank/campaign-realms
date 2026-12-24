@@ -13,7 +13,7 @@ vi.mock('../../campaignContent/client', () => ({
 }));
 vi.mock('../../campaignContent/library', () => ({ saveWithRetry: (work: () => Promise<unknown>) => work() }));
 vi.mock('../../wiki/store', async (original) => ({ ...(await original<typeof import('../../wiki/store')>()), fetchWikiRecipients: async () => ({ characters: [{ characterId: X, ownerId: 'mira' }], memberships: [], publicKeys: [{ userId: 'mira', publicKeys: {} }] }) }));
-vi.mock('../seals', () => ({ fetchSeals: async () => [], sealDocument: async () => null, breakSeal: async () => null, isWhole: (seal: { brokenAt: string | null } | null | undefined) => Boolean(seal && seal.brokenAt === null) }));
+vi.mock('../seals', () => ({ fetchDocumentNotes: async () => ({ seals: [], steps: [], sealedKeys: [] }), sealDocument: async () => null, breakSeal: async () => null, isWhole: (seal: { brokenAt: string | null } | null | undefined) => Boolean(seal && seal.brokenAt === null) }));
 
 import { reconcileDocuments } from '..';
 import { veilToken } from '../../textFragments';

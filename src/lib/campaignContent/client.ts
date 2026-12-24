@@ -24,7 +24,7 @@ import { KeyWrapError } from '../crypto/keyWrap';
 import { localStorageRevisionStore, type RevisionStore } from '../crypto/revisionGuard';
 import type { CampaignContentKind, CampaignContentVisibility } from '../../types/database.types';
 import { parseContentPayload, type ContentIn, type ContentKinds, type KindIn } from './registry';
-import { contentOutlineWire, contentRecordWire, contentRevisionWire, type ContentGrant, type ContentGrantInput, type ContentRecord, type ContentRevisionRecord, type SaveContentBody } from './wire';
+import { contentOutlineWire, contentRecordWire, contentRevisionWire, namesHolders, type ContentGrant, type ContentGrantInput, type ContentRecord, type ContentRevisionRecord, type SaveContentBody } from './wire';
 import { fetchWire, type ErrorFactory } from '../api/client';
 import { arr, looseObject, raw, type Parser } from '../api/wire';
 import { peekShared, share, shared } from '../api/shared';
@@ -51,7 +51,7 @@ function request(url: string, init: RequestInit = {}, parser: Parser<unknown> = 
 }
 
 /** What changes content or who may read it */
-const CONTENT_TABLES = ['campaign_content', 'campaign_members', 'campaign_party_members', 'campaign_keys', 'campaigns', 'characters', 'campaign_npcs', 'campaign_encounters', 'campaign_document_seals'] as const;
+const CONTENT_TABLES = ['campaign_content', 'campaign_members', 'campaign_party_members', 'campaign_keys', 'campaigns', 'characters', 'campaign_npcs', 'campaign_encounters', 'campaign_document_seals', 'campaign_document_steps'] as const;
 
 async function requestContent(campaignId: string, kinds: readonly CampaignContentKind[]): Promise<ContentRecord[]> {
   return (await request(`${contentUrl(campaignId)}?kind=${kinds.join(',')}`, undefined, looseObject({ content: arr(contentRecordWire) }))).content;
@@ -114,6 +114,8 @@ export interface ContentHandle {
   key: Uint8Array;
   keyVersion: number;
   revision: number;
+  /** Members with a key of this version, as far as the caller sees them */
+  holders?: readonly string[];
 }
 
 export type OpenContentResult<M extends ContentKinds> =
@@ -193,6 +195,7 @@ export async function openCampaignContent<M extends ContentKinds>(kinds: M, reco
       key,
       keyVersion: record.envelope.keyVersion,
       revision: record.envelope.revision,
+      holders: record.grants.flatMap((grant) => (grant.recipientKind === 'user' ? [grant.recipientId] : [])),
     },
   };
 }
@@ -293,10 +296,11 @@ export async function saveCampaignContent<M extends ContentKinds>(kinds: M, inpu
   const ctx: ContentContext = { campaignId: input.campaignId, contentId: id, kind: input.kind, visibility: input.visibility, keyVersion, revision };
   const envelope = await sealContent(key, ctx, input.payload, identity.signingKeys);
   const grants = needsNewKey ? await buildContentGrants(key, id, keyVersion, input.visibility, keys, input.recipients) : [];
-  const body: SaveContentBody = { kind: input.kind, visibility: input.visibility, envelope, grants };
+  const body: SaveContentBody = { kind: input.kind, visibility: input.visibility, envelope, grants, ...(namesHolders(input.kind) ? { holders: [...(previous?.holders ?? [])] } : {}) };
   await request(contentUrl(input.campaignId, id), { method: 'PUT', body: JSON.stringify(body) });
   checkContentRevision(id, revision);
-  return { id, campaignId: input.campaignId, kind: input.kind, visibility: input.visibility, key, keyVersion, revision };
+  const holders = needsNewKey ? grants.flatMap((grant) => (grant.recipientKind === 'user' ? [grant.recipientId] : [])) : previous.holders;
+  return { id, campaignId: input.campaignId, kind: input.kind, visibility: input.visibility, key, keyVersion, revision, holders };
 }
 
 // ---------------------------------------------------------------------------

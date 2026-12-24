@@ -1,0 +1,13 @@
+{
+  "parts": {
+    "documents": "major",
+    "content": "patch",
+    "character-sheet": "minor",
+    "players": "minor",
+    "accounts": "patch",
+    "realtime": "none"
+  },
+  "summary": "Let members pass a document on, put it into a party's chest, take it out and burn it without a Dungeon Master",
+  "minClient": true,
+  "reason": "Live channels only list one table more"
+}

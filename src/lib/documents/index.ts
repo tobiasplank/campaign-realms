@@ -1,7 +1,8 @@
 /**
  * Loading, saving, giving and opening documents (plan
  * 20261221_plan_next_stage/07, phase 2). The rows are described in
- * document.ts, the seals in seals.ts.
+ * document.ts, the seals in seals.ts, who carries them in place.ts; the steps
+ * of members without a DM role are in pass.ts.
  *
  * Order matters wherever others receive something: the inside is stored and
  * sealed before anyone else gets its key, and the outside, which makes a
@@ -21,7 +22,9 @@ import { audiencePlan, fetchWikiRecipients, type WikiRecipients } from '../wiki/
 import { uuidV7 } from '../crypto/campaignContent';
 import type { DocumentPayload, DocumentSecretPayload, DocumentTextPayload } from './document';
 import { DOCUMENT_CONTENT } from './kinds';
-import { breakSeal, fetchSeals, isWhole, sealDocument, type DocumentSeal } from './seals';
+import { claimedHolder, inChest, partyPlayers, stepOf, type DocumentPlacePayload, type DocumentStep } from './place';
+import { breakSeal, fetchDocumentNotes, isWhole, sealDocument, type DocumentNotes, type DocumentSeal, type SealedKey } from './seals';
+import { holdersOf } from './view';
 
 export interface OpenRow<T> {
   id: string;
@@ -42,19 +45,30 @@ export interface OpenDocument extends OpenRow<DocumentPayload> {
   seal: DocumentSeal | null;
   /** DM roles: notes, folder and template mark */
   secret: OpenRow<DocumentSecretPayload> | null;
+  /** The newest row that says who carries it, and older ones a step left behind */
+  place: OpenRow<DocumentPlacePayload> | null;
+  olderPlaces: string[];
+  /** Who took the last step; null when none was ever noted */
+  step: DocumentStep | null;
+  /** The reader's key of an inside that is still sealed */
+  sealedKey: SealedKey | null;
 }
 
 export interface DocumentRows {
   outsides: OpenRow<DocumentPayload>[];
   insides: OpenRow<DocumentTextPayload>[];
   secrets: OpenRow<DocumentSecretPayload>[];
+  places: OpenRow<DocumentPlacePayload>[];
 }
 
 /** Puts the rows of each document together. Outside and inside must name each other, so no row can claim the text of another document. */
-export function assembleDocuments(rows: DocumentRows, seals: readonly DocumentSeal[], fragments: ReadonlyMap<string, OpenFragment[]>): OpenDocument[] {
+export function assembleDocuments(rows: DocumentRows, { seals, steps, sealedKeys }: DocumentNotes, fragments: ReadonlyMap<string, OpenFragment[]>): OpenDocument[] {
   const insides = new Map(rows.insides.map((row) => [row.id, row]));
   const sealOf = new Map(seals.map((seal) => [seal.textId, seal]));
   const secrets = new Map(rows.secrets.map((row) => [row.payload.documentId, row]));
+  const places = new Map<string, OpenRow<DocumentPlacePayload>[]>();
+  for (const row of [...rows.places].sort((a, b) => b.record.createdAt.localeCompare(a.record.createdAt))) places.set(row.payload.documentId, [...(places.get(row.payload.documentId) ?? []), row]);
+  const stepOfDocument = new Map(steps.map((step) => [step.documentId, step]));
   return rows.outsides
     .map((outside): OpenDocument => {
       const { textId } = outside.payload;
@@ -62,26 +76,48 @@ export function assembleDocuments(rows: DocumentRows, seals: readonly DocumentSe
       const seal = sealOf.get(textId) ?? null;
       const inside: DocumentInside =
         row && row.payload.documentId === outside.id ? { state: 'open', row, fragments: fragments.get(textId) ?? [] } : { state: !row && isWhole(seal) ? 'sealed' : 'unreadable' };
-      return { ...outside, inside, seal, secret: secrets.get(outside.id) ?? null };
+      const [place = null, ...older] = places.get(outside.id) ?? [];
+      return {
+        ...outside,
+        inside,
+        seal,
+        secret: secrets.get(outside.id) ?? null,
+        place,
+        olderPlaces: older.map((entry) => entry.id),
+        step: stepOfDocument.get(outside.id) ?? null,
+        sealedKey: inside.state === 'sealed' ? (sealedKeys.find((key) => key.textId === textId) ?? null) : null,
+      };
     })
     .sort((a, b) => b.record.createdAt.localeCompare(a.record.createdAt));
 }
 
-/** Documents the reader holds, wrote or, as a DM role, may see; newest first */
-export async function loadDocuments(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<OpenDocument[]> {
-  const [records, fragments, seals] = await Promise.all([fetchCampaignContent(campaignId, ['document', 'document_text', 'document_secret']), loadFragments(campaignId, keys, identity), fetchSeals(campaignId)]);
-  const rows: DocumentRows = { outsides: [], insides: [], secrets: [] };
+const DOCUMENT_ROWS = ['document', 'document_text', 'document_secret', 'document_place'] as const;
+
+/**
+ * Documents the reader holds, wrote or, as a DM role, may see; newest first.
+ * `onLocked` hears how many are there that this reader can't open: whoever
+ * passed them on wrapped a key that opens nothing.
+ */
+export async function loadDocuments(campaignId: string, keys: CampaignKeys, identity: Identity, onLocked?: (count: number) => void): Promise<OpenDocument[]> {
+  const [records, fragments, notes] = await Promise.all([fetchCampaignContent(campaignId, DOCUMENT_ROWS), loadFragments(campaignId, keys, identity), fetchDocumentNotes(campaignId)]);
+  const rows: DocumentRows = { outsides: [], insides: [], secrets: [], places: [] };
+  let locked = 0;
   await Promise.all(
     records.map(async (record) => {
       const opened = await openCampaignContent(DOCUMENT_CONTENT, record, keys, identity).catch(() => null);
-      if (!opened?.ok) return;
+      if (!opened?.ok) {
+        if (record.kind === 'document') locked++;
+        return;
+      }
       const { value, handle } = opened;
       if (value.kind === 'document') rows.outsides.push({ id: record.id, payload: value.payload, handle, record });
       else if (value.kind === 'document_text') rows.insides.push({ id: record.id, payload: value.payload, handle, record });
-      else rows.secrets.push({ id: record.id, payload: value.payload, handle, record });
+      else if (value.kind === 'document_secret') rows.secrets.push({ id: record.id, payload: value.payload, handle, record });
+      else rows.places.push({ id: record.id, payload: value.payload, handle, record });
     }),
   );
-  return assembleDocuments(rows, seals, fragments);
+  onLocked?.(locked);
+  return assembleDocuments(rows, notes, fragments);
 }
 
 /** Who saves: a DM role, or a player who writes for themselves */
@@ -191,16 +227,50 @@ async function alignPassages(campaignId: string, document: OpenDocument, holders
 /** Whether anyone behind an audience key can receive a document now: a party without players can't */
 export const canReceive = (audience: string, recipients: WikiRecipients): boolean => audiencePlan(audience, recipients, null).visibility === 'selected';
 
+/** Stores who carries a document from now on. Without a `previous` row it is a new one, so nothing piles up that tells where the document was. */
+async function savePlace(campaignId: string, payload: DocumentPlacePayload, to: ContentRecipient[], previous: ContentHandle | null, keys: CampaignKeys, identity: Identity): Promise<void> {
+  const target = to.length > 0 ? ({ visibility: 'selected', recipients: to } as const) : ({ visibility: 'gm' } as const);
+  await saveWithRetry(() => saveCampaignContent(DOCUMENT_CONTENT, { campaignId, kind: 'document_place', payload, ...target, ...(previous ? { previous, rekey: true } : { id: uuidV7() }) }, keys, identity));
+}
+
+const placeIds = (document: OpenDocument): string[] => [...(document.place ? [document.place.id] : []), ...document.olderPlaces];
+
+/** Rows of steps before the last one: they mean nothing any more */
+async function dropPlaces(campaignId: string, ids: readonly string[]): Promise<void> {
+  for (const id of ids) await deleteCampaignContent(campaignId, id);
+}
+
 /**
- * DM roles: brings a document to the players of an audience (`p:` parties,
- * `c:` characters; 'gm' takes it back). Whoever is not in it can't read it any
- * more, the writer included (D20), and its passages follow. An audience nobody
- * is behind is refused before anything changes. Returns how many rows of the
- * document were stored.
+ * DM roles: gives a document (`shareDocument`) and notes who carries it. The
+ * place always changes first: a DM page that looks after the chests follows
+ * it, so an old one could bring the document back.
  */
 export async function giveDocument(campaignId: string, document: OpenDocument, audience: string, recipients: WikiRecipients, keys: CampaignKeys, identity: Identity): Promise<number> {
   if (document.inside.state !== 'open') throw new Error('document-not-open');
   if (audience !== 'gm' && !canReceive(audience, recipients)) throw new Error('nobody-to-receive');
+  const holder = audience === 'gm' || audience.includes(' ') ? null : audience;
+  if (!holder) {
+    await dropPlaces(campaignId, placeIds(document));
+    return shareDocument(campaignId, document, audience, recipients, keys, identity);
+  }
+  const same = document.place?.payload.holder === holder ? document.place : null;
+  const plan = audiencePlan(audience, recipients, same?.record ?? null);
+  // The same holder with other people behind it: the row of the last step stays
+  if (plan.stale) await savePlace(campaignId, same?.payload ?? { v: 1, documentId: document.id, holder, step: stepOf(null, holder), from: null }, plan.recipients, same?.handle ?? null, keys, identity);
+  const stored = await shareDocument(campaignId, document, audience, recipients, keys, identity);
+  // The document has arrived: what is left goes with the next look (`reconcileDocuments`)
+  await dropPlaces(campaignId, same ? document.olderPlaces : placeIds(document)).catch((err: unknown) => console.error('[documents] Clearing old places failed:', err));
+  return stored;
+}
+
+/**
+ * DM roles: brings a document to the players of an audience (`p:` parties,
+ * `c:` characters; 'gm' takes it back). Whoever is not in it can't read it any
+ * more, the writer included (D20), and its passages follow. Returns how many
+ * rows of the document were stored.
+ */
+async function shareDocument(campaignId: string, document: OpenDocument, audience: string, recipients: WikiRecipients, keys: CampaignKeys, identity: Identity): Promise<number> {
+  if (document.inside.state !== 'open') throw new Error('document-not-open');
   // Wax without a seal on the server would hand the text over openly
   const sealing = Boolean(document.payload.seal) && !document.seal;
   if (sealing) await sealDocument(campaignId, document.payload.textId);
@@ -240,15 +310,17 @@ export async function giveDocument(campaignId: string, document: OpenDocument, a
   return stored;
 }
 
+const KEPT_ROWS = ['document', 'document_text', 'document_place'] as const;
+
 /**
  * DM roles (`AudienceAutomat`): documents get a new key once a holder left the
- * campaign (`rekeyRequired`), for those who still hold them; without any they
- * go back to the DM roles. Returns how many rows were stored.
+ * campaign or passed them on (`rekeyRequired`), for those who still hold them;
+ * without any they go back to the DM roles. Returns how many rows were stored.
  */
 export async function reconcileDocumentKeys(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<number> {
-  const due = new Set((await fetchContentOutline(campaignId)).filter((row) => (row.kind === 'document' || row.kind === 'document_text') && row.rekeyRequired).map((row) => row.id));
+  const due = new Set((await fetchContentOutline(campaignId)).filter((row) => (KEPT_ROWS as readonly string[]).includes(row.kind) && row.rekeyRequired).map((row) => row.id));
   if (due.size === 0) return 0;
-  const [records, { publicKeys }] = await Promise.all([fetchCampaignContent(campaignId, ['document', 'document_text', 'document_secret']), fetchWikiRecipients(campaignId, identity)]);
+  const [records, { publicKeys }] = await Promise.all([fetchCampaignContent(campaignId, KEPT_ROWS), fetchWikiRecipients(campaignId, identity)]);
   let stored = 0;
   for (const record of records) {
     if (!due.has(record.id) || !record.rekeyRequired) continue;
@@ -270,6 +342,7 @@ export async function reconcileDocumentKeys(campaignId: string, keys: CampaignKe
 export async function deleteDocument(campaignId: string, document: OpenDocument): Promise<void> {
   if (document.inside.state === 'open') await deleteFragments(campaignId, document.inside.fragments);
   if (document.secret) await deleteCampaignContent(campaignId, document.secret.id);
+  await dropPlaces(campaignId, placeIds(document));
   // The seal goes with the inside; the outside stays to the end, so a failed step can be repeated
   if (document.inside.state === 'open') await deleteCampaignContent(campaignId, document.payload.textId);
   await deleteCampaignContent(campaignId, document.id);
@@ -283,8 +356,48 @@ export const halfGiven = (documents: readonly OpenDocument[]): OpenDocument[] =>
 export const GIVING_MS = 5 * 60_000;
 
 /**
+ * Keeps the place of a document true: rows of earlier steps go, what lies in
+ * a chest follows the members of the party, and a document a whole party got
+ * before there were places lies in its chest from now on. False: later.
+ */
+async function keepPlace(campaignId: string, document: OpenDocument, recipients: WikiRecipients, keys: CampaignKeys, identity: Identity, now: number): Promise<boolean> {
+  await dropPlaces(campaignId, document.olderPlaces);
+  const { place, record, step } = document;
+  const holders = holderIds(record);
+  const known = (users: Iterable<string>) => {
+    const list = [...users];
+    return toRecipients(list, recipients.publicKeys).length === list.length;
+  };
+  if (!place) {
+    const [party] = holdersOf(document, recipients).parties;
+    if (party && known(holders)) await savePlace(campaignId, { v: 1, documentId: document.id, holder: `p:${party}`, step: 'stored', from: null }, toRecipients(holders, recipients.publicKeys), null, keys, identity);
+    return true;
+  }
+  const { holder } = place.payload;
+  if (!holder || !inChest(holder)) return true;
+  // Another Dungeon Master is just giving it: the place comes first, the document follows
+  const giving = step?.placeId !== place.id && Date.parse(place.record.createdAt) > Date.parse(record.updatedAt);
+  if (giving && now - Date.parse(place.record.createdAt) < GIVING_MS) return false;
+  // Nobody holds it: the party had no players for a while. A claim that doesn't fit its holders is no reason to hand it out.
+  if (holders.length > 0 && !claimedHolder(place.payload, new Set(holders), recipients)) return true;
+  const players = partyPlayers(holder.slice(2), recipients);
+  if (sameUsers([...players], holders)) return true;
+  // A member whose changed key nobody has confirmed would lose the document for good: later
+  if (!known(players)) return false;
+  if (players.size > 0) {
+    await giveDocument(campaignId, document, holder, recipients, keys, identity);
+    return true;
+  }
+  // No player is left in the party: it stays in the chest, out of everyone's reach
+  await shareDocument(campaignId, document, 'gm', recipients, keys, identity);
+  await savePlace(campaignId, place.payload, [], place.handle, keys, identity);
+  return true;
+}
+
+/**
  * DM roles (`AudienceAutomat`): ends what an interrupted `giveDocument` left
- * behind and brings passages in line with seals and holders. The outside
+ * behind, lets documents in a party's chest follow its members, and brings
+ * passages in line with seals and holders. The outside
  * decides who has a document, because it makes it visible; whoever else still
  * holds the key of the inside loses it. Without passages the documents are
  * loaded only with `check`. Returns whether nothing is left to do.
@@ -296,7 +409,8 @@ export async function reconcileDocuments(campaignId: string, keys: CampaignKeys,
   const documents = await loadDocuments(campaignId, keys, identity);
   const half = halfGiven(documents);
   const withPassages = documents.filter((document) => document.inside.state === 'open' && document.inside.fragments.length > 0);
-  if (half.length === 0 && withPassages.length === 0) return true;
+  const placed = documents.filter((document) => document.inside.state === 'open' && !half.includes(document) && (document.place !== null || holderIds(document.record).length > 1));
+  if (half.length === 0 && withPassages.length === 0 && placed.length === 0) return true;
   const recipients = await fetchWikiRecipients(campaignId, identity);
   let done = true;
   // One document that can't be stored now must not keep the others waiting
@@ -325,9 +439,26 @@ export async function reconcileDocuments(campaignId: string, keys: CampaignKeys,
       ),
     );
   }
+  for (const document of placed) await attempt(async () => {
+    if (!(await keepPlace(campaignId, document, recipients, keys, identity, now))) done = false;
+  });
   for (const document of withPassages) await attempt(() => alignPassages(campaignId, document, passageReaders(document), isWhole(document.seal), recipients, keys, identity));
   return done;
 }
 
+/**
+ * Characters, parties and keys for giving and passing on. The server shows
+ * players only their parties: their own characters outside of any belong in
+ * the list too, or a paper could not say which of them carries it.
+ */
+export async function fetchDocumentRecipients(campaignId: string, identity: Identity, ownCharacterIds: readonly string[] = []): Promise<WikiRecipients> {
+  const people = await fetchWikiRecipients(campaignId, identity);
+  const missing = ownCharacterIds.filter((id) => !people.characters.some((entry) => entry.characterId === id));
+  return {
+    ...people,
+    characters: [...people.characters, ...missing.map((characterId) => ({ characterId, ownerId: identity.userId }))],
+    publicKeys: people.publicKeys.some((entry) => entry.userId === identity.userId) ? people.publicKeys : [...people.publicKeys, { userId: identity.userId, publicKeys: identity.publicKeys }],
+  };
+}
+
 export { breakSeal, isWhole, type DocumentSeal } from './seals';
-export { fetchWikiRecipients as fetchDocumentRecipients };

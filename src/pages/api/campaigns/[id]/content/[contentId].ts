@@ -2,12 +2,14 @@
  * One content row of a campaign (phase 10.1).
  *
  * GET     the row with the caller's usable grants (RLS decides who sees it).
- * PUT     { kind, visibility, envelope, grants } creates (revision 1), updates
+ * PUT     { kind, visibility, envelope, grants, holders? } creates (revision 1), updates
  *         (next revision, no grants) or re-keys (next key version with the
  *         complete grant set) in one transaction: public.save_campaign_content.
  *         The database enforces DM roles, the revision chain, the key
  *         versions of every grant, size tiers, quotas and the rate limit; the
- *         route checks shape and sizes only.
+ *         route checks shape and sizes only. Outside and inside of a document
+ *         also name their `holders` and go through public.save_campaign_document,
+ *         which refuses when a member passed the document on meanwhile.
  * DELETE  removes the row with its history and grants (DM roles).
  */
 import type { APIRoute } from 'astro';
@@ -44,7 +46,8 @@ export const PUT: APIRoute = async (context) => {
     return contentError('invalidRequest', 400, locale);
   }
 
-  const { data, error } = await supabase.rpc('save_campaign_content', toSaveArgs(campaignId, contentId, input));
+  const args = toSaveArgs(campaignId, contentId, input);
+  const { data, error } = input.holders ? await supabase.rpc('save_campaign_document', { ...args, p_holders: input.holders }) : await supabase.rpc('save_campaign_content', args);
   if (error) return contentWriteError(error, locale);
   return json({ success: true, revision: data });
 };

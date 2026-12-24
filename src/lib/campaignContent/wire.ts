@@ -13,7 +13,7 @@ import {
   type CampaignContentKind,
   type CampaignContentVisibility,
 } from '../../types/database.types';
-import { isObject } from '../validate';
+import { isObject, isUuid } from '../validate';
 
 /** 256 KiB ciphertext in base64 plus signature and up to 200 grants of 1.2 KB */
 export const MAX_CONTENT_BODY_BYTES = 700_000;
@@ -103,7 +103,16 @@ export interface SaveContentBody {
   visibility: CampaignContentVisibility;
   envelope: ContentEnvelope;
   grants: ContentGrantInput[];
+  /** Kinds of `namesHolders`, and only they: members who hold the row as the page knows it */
+  holders?: string[];
 }
+
+/**
+ * Members pass documents on without a DM role, so a save says who holds the
+ * row on its page. When that has changed the server refuses, otherwise a page
+ * that is out of date would hand the new key to a former holder.
+ */
+export const namesHolders = (kind: CampaignContentKind): boolean => kind === 'document' || kind === 'document_text';
 
 const isPositiveInt = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0;
 
@@ -144,7 +153,10 @@ export function parseSaveContentBody(value: unknown): SaveContentBody | null {
   const grants = parseGrantInputs(record.grants ?? []);
   if (!kind || !visibility || !envelope || !grants) return null;
   if ((kind === 'ruleset' || kind === 'advancements' || kind === 'currencies') && visibility !== 'party') return null;
-  return { kind, visibility, envelope, grants };
+  const { holders } = record;
+  if (!namesHolders(kind)) return holders === undefined ? { kind, visibility, envelope, grants } : null;
+  if (!Array.isArray(holders) || holders.length > MAX_CONTENT_GRANTS || !holders.every(isUuid)) return null;
+  return { kind, visibility, envelope, grants, holders };
 }
 
 /** Arguments of public.save_campaign_content */

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** What is stored in which order: nobody may receive a text before its seal */
-const { steps, server } = vi.hoisted(() => ({ steps: [] as string[], server: { records: [] as unknown[], opened: {} as Record<string, unknown>, passages: new Map<string, unknown[]>(), seals: [] as unknown[], people: {} as unknown, failOn: '' } }));
+const { steps, server } = vi.hoisted(() => ({ steps: [] as string[], server: { records: [] as unknown[], opened: {} as Record<string, unknown>, passages: new Map<string, unknown[]>(), seals: [] as unknown[], steps: [] as unknown[], people: {} as unknown, failOn: '' } }));
 /** One stored row or call; `server.failOn` makes it fail */
 const { step } = vi.hoisted(() => ({
   step: (text: string) => {
@@ -27,7 +27,7 @@ vi.mock('../../textFragments', () => ({
   alignFragments: async (...args: unknown[]) => step(['passages', args[7] ?? 'audience', ...(args[8] as string[])].join(':')),
 }));
 vi.mock('../seals', () => ({
-  fetchSeals: async () => server.seals,
+  fetchDocumentNotes: async () => ({ seals: server.seals, steps: server.steps, sealedKeys: [] }),
   sealDocument: async () => step('seal'),
   breakSeal: async () => step('break'),
   isWhole: (seal: { brokenAt: string | null } | null | undefined) => Boolean(seal && seal.brokenAt === null),
@@ -35,13 +35,14 @@ vi.mock('../seals', () => ({
 
 import { assembleDocuments, deleteDocument, canReceive, GIVING_MS, giveDocument, reconcileDocumentKeys, reconcileDocuments, saveDocument, type DocumentWriter, type OpenDocument, type OpenRow, type SaveDocumentInput } from '..';
 import type { DocumentPayload, DocumentTextPayload } from '../document';
-import type { DocumentSeal } from '../seals';
+import type { DocumentNotes, DocumentSeal } from '../seals';
 
 const row = <T,>(id: string, payload: T, change: Partial<OpenRow<T>['record']> = {}): OpenRow<T> => ({ id, payload, handle: {} as OpenRow<T>['handle'], record: { id, visibility: 'gm', createdAt: '2026-12-24T10:00:00Z', ...change } as OpenRow<T>['record'] });
 const outside = (id: string, textId: string, change: Partial<DocumentPayload> = {}) => row<DocumentPayload>(id, { v: 1, kind: 'letter', cover: '', textId, ...change });
 const inside = (id: string, documentId: string, change: Partial<OpenRow<unknown>['record']> = {}) => row<DocumentTextPayload>(id, { v: 1, documentId, title: 'To Mira', pages: ['Come at once.'] }, change);
 const heldBy = (...users: string[]) => ({ visibility: 'selected', rekeyRequired: false, grants: users.map((recipientId) => ({ recipientKind: 'user', recipientId })) }) as unknown as Partial<OpenRow<unknown>['record']>;
 const seal = (textId: string, brokenAt: string | null = null): DocumentSeal => ({ textId, sealedAt: '2026-12-24T10:00:00Z', brokenAt, brokenBy: null });
+const notes = (seals: DocumentSeal[] = []): DocumentNotes => ({ seals, steps: [], sealedKeys: [] });
 const passage = { id: 'p', payload: { audience: 'gm', text: 'It is forged.' } } as never;
 const writer = (isDm: boolean): DocumentWriter => ({ isDm, keys: {} as DocumentWriter['keys'], identity: { userId: 'mira', publicKeys: {} } as DocumentWriter['identity'] });
 const input = (change: Partial<SaveDocumentInput> = {}): SaveDocumentInput => ({ campaignId: 'c', outside: { kind: 'letter', cover: '' }, inside: { title: 'To Mira', pages: ['Come at once.'] }, secret: null, fragments: [], previous: null, ...change });
@@ -58,32 +59,32 @@ const me = {} as DocumentWriter['identity'];
 
 beforeEach(() => {
   steps.length = 0;
-  Object.assign(server, { records: [], opened: {}, passages: new Map(), seals: [], people: recipients, failOn: '' });
+  Object.assign(server, { records: [], opened: {}, passages: new Map(), seals: [], steps: [], people: recipients, failOn: '' });
 });
 
 describe('assembling documents', () => {
   it('knows open, sealed and unreadable documents', () => {
     const list = assembleDocuments(
-      { outsides: [outside('a', 'ta'), outside('b', 'tb'), outside('c', 'tc'), outside('d', 'td')], insides: [inside('ta', 'a')], secrets: [] },
-      [seal('tb'), seal('td', '2026-12-24T11:00:00Z')],
+      { outsides: [outside('a', 'ta'), outside('b', 'tb'), outside('c', 'tc'), outside('d', 'td')], insides: [inside('ta', 'a')], secrets: [], places: [] },
+      notes([seal('tb'), seal('td', '2026-12-24T11:00:00Z')]),
       new Map(),
     );
     expect(list.map((document) => [document.id, document.inside.state])).toEqual([['a', 'open'], ['b', 'sealed'], ['c', 'unreadable'], ['d', 'unreadable']]);
   });
 
   it('never shows the text of another document', () => {
-    expect(only(assembleDocuments({ outsides: [outside('a', 'tb')], insides: [inside('tb', 'b')], secrets: [] }, [], new Map())).inside.state).toBe('unreadable');
+    expect(only(assembleDocuments({ outsides: [outside('a', 'tb')], insides: [inside('tb', 'b')], secrets: [], places: [] }, notes(), new Map())).inside.state).toBe('unreadable');
   });
 
   it('stays open for DM roles while the seal is whole', () => {
-    const document = only(assembleDocuments({ outsides: [outside('a', 'ta', { seal: 'red' })], insides: [inside('ta', 'a')], secrets: [] }, [seal('ta')], new Map()));
+    const document = only(assembleDocuments({ outsides: [outside('a', 'ta', { seal: 'red' })], insides: [inside('ta', 'a')], secrets: [], places: [] }, notes([seal('ta')]), new Map()));
     expect(document.inside.state).toBe('open');
     expect(document.seal?.brokenAt).toBeNull();
   });
 });
 
 describe('storing documents', () => {
-  const stored = (sealed: DocumentSeal | null, change: Partial<DocumentPayload> = {}) => only(assembleDocuments({ outsides: [outside('a', 'ta', change)], insides: [inside('ta', 'a')], secrets: [] }, sealed ? [sealed] : [], new Map()));
+  const stored = (sealed: DocumentSeal | null, change: Partial<DocumentPayload> = {}) => only(assembleDocuments({ outsides: [outside('a', 'ta', change)], insides: [inside('ta', 'a')], secrets: [], places: [] }, notes(sealed ? [sealed] : []), new Map()));
 
   it('seals before the outside appears, and holds the passages back', async () => {
     await saveDocument(input({ outside: { kind: 'letter', cover: '', seal: 'red' }, fragments: [{ id: 'p', audience: `c:${X}`, text: 'x' }], secret: { notes: 'Forged', folder: '' } }), recipients, writer(true));
@@ -132,30 +133,30 @@ describe('storing documents', () => {
   it('gives the inside first and takes the outside back first', async () => {
     const document = stored(null, { seal: 'red' });
     await giveDocument('c', document, `c:${X}`, recipients, {} as DocumentWriter['keys'], {} as DocumentWriter['identity']);
-    expect(steps).toEqual(['seal', 'document_text:selected:rekey:mira', 'document:selected:rekey:mira']);
+    expect(steps).toEqual(['document_place:selected', 'seal', 'document_text:selected:rekey:mira', 'document:selected:rekey:mira']);
     steps.length = 0;
     await giveDocument('c', held('mira'), 'gm', recipients, noKeys, me);
     expect(steps).toEqual(['document:gm:rekey', 'document_text:gm:rekey']);
   });
 
-  const held = (...users: string[]) => only(assembleDocuments({ outsides: [{ ...outside('a', 'ta'), record: { ...outside('a', 'ta').record, ...heldBy(...users) } }], insides: [inside('ta', 'a', heldBy(...users))], secrets: [] }, [], new Map()));
+  const held = (...users: string[]) => only(assembleDocuments({ outsides: [{ ...outside('a', 'ta'), record: { ...outside('a', 'ta').record, ...heldBy(...users) } }], insides: [inside('ta', 'a', heldBy(...users))], secrets: [], places: [] }, notes(), new Map()));
 
   it('takes nothing from a holder before the next one has it', async () => {
     await giveDocument('c', held('mira'), `c:${Y}`, recipients, noKeys, me);
-    expect(steps).toEqual(['document_text:selected:rekey:tam:mira', 'document:selected:rekey:tam', 'document_text:selected:rekey:tam']);
+    expect(steps).toEqual(['document_place:selected', 'document_text:selected:rekey:tam:mira', 'document:selected:rekey:tam', 'document_text:selected:rekey:tam']);
     steps.length = 0;
     // The outside fails: the former holder still has both parts
     server.failOn = 'document:selected:rekey:tam';
     await expect(giveDocument('c', held('mira'), `c:${Y}`, recipients, noKeys, me)).rejects.toThrow('refused');
-    expect(steps).toEqual(['document_text:selected:rekey:tam:mira']);
+    expect(steps).toEqual(['document_place:selected', 'document_text:selected:rekey:tam:mira']);
     steps.length = 0;
     server.failOn = '';
     // From a party to one of its members, and the other way
     await giveDocument('c', held('mira', 'tam'), `c:${X}`, recipients, noKeys, me);
-    expect(steps).toEqual(['document:selected:rekey:mira', 'document_text:selected:rekey:mira']);
+    expect(steps).toEqual(['document_place:selected', 'document:selected:rekey:mira', 'document_text:selected:rekey:mira']);
     steps.length = 0;
     await giveDocument('c', held('mira'), `p:${P}`, recipients, noKeys, me);
-    expect(steps).toEqual(['document_text:selected:rekey:mira:tam', 'document:selected:rekey:mira:tam']);
+    expect(steps).toEqual(['document_place:selected', 'document_text:selected:rekey:mira:tam', 'document:selected:rekey:mira:tam']);
   });
 
   it('hands the passages on with the document', async () => {
@@ -209,7 +210,7 @@ describe('storing documents', () => {
   });
 
   it('never saves or gives what the page can’t read, and deletes the outside last', async () => {
-    const sealed = only(assembleDocuments({ outsides: [outside('a', 'ta')], insides: [], secrets: [] }, [seal('ta')], new Map()));
+    const sealed = only(assembleDocuments({ outsides: [outside('a', 'ta')], insides: [], secrets: [], places: [] }, notes([seal('ta')]), new Map()));
     await expect(saveDocument(input({ previous: sealed }), recipients, writer(true))).rejects.toThrow('document-not-open');
     await expect(giveDocument('c', sealed, 'gm', recipients, {} as DocumentWriter['keys'], {} as DocumentWriter['identity'])).rejects.toThrow('document-not-open');
     expect(steps).toEqual([]);
@@ -231,11 +232,17 @@ describe('bringing documents in line', () => {
       server.opened[rowId] = { ok: true, value: { kind, payload }, handle: {} };
     }
   };
+  /** A row that says who carries it */
+  const place = (id: string, documentId: string, holder: string | null, users: string[], createdAt = at(GIVING_MS)) => {
+    server.records.push({ ...heldBy(...users), id, kind: 'document_place', createdAt, updatedAt: createdAt });
+    server.opened[id] = { ok: true, value: { kind: 'document_place', payload: { v: 1, documentId, holder, step: 'stored', from: null } }, handle: {} };
+  };
   const run = (check = true) => reconcileDocuments('c', noKeys, me, check, NOW);
 
   it('leaves documents alone that are where they belong', async () => {
     expect(await run()).toBe(true);
     add('a', ['mira', 'tam'], ['tam', 'mira']);
+    place('pa', 'a', `p:${P}`, ['mira', 'tam']);
     add('b', [], []);
     expect(await run()).toBe(true);
     expect(steps).toEqual([]);
@@ -289,5 +296,47 @@ describe('bringing documents in line', () => {
     server.seals = [seal('tb'), seal('tc', '2026-12-24T11:00:00Z')];
     expect(await run(false)).toBe(false);
     expect(steps.sort()).toEqual(['passages:audience:mira', 'passages:audience:mira', 'passages:gm:tam']);
+  });
+
+  it('lets what lies in a chest follow the party', async () => {
+    // Tam joined
+    add('a', ['mira'], ['mira']);
+    place('pa', 'a', `p:${P}`, ['mira']);
+    expect(await run()).toBe(true);
+    expect(steps).toEqual(['document_place:selected:rekey:mira:tam', 'document_text:selected:rekey:mira:tam', 'document:selected:rekey:mira:tam']);
+  });
+
+  it('keeps it in the chest of a party without players, and hands it out again', async () => {
+    const empty = { ...recipients, memberships: [] };
+    server.people = empty;
+    add('a', ['mira'], ['mira']);
+    place('pa', 'a', `p:${P}`, ['mira']);
+    // The claim fits nobody who holds it: Mira may also have been given it by someone who says so wrongly
+    expect(await run()).toBe(true);
+    expect(steps).toEqual([]);
+    server.people = recipients;
+    server.records.length = 0;
+    add('b', [], []);
+    server.records.forEach((record) => Object.assign(record as object, { visibility: 'gm' }));
+    place('pb', 'b', `p:${P}`, []);
+    expect(await run()).toBe(true);
+    expect(steps).toEqual(['document_place:selected:rekey:mira:tam', 'document_text:selected:rekey:mira:tam', 'document:selected:rekey:mira:tam']);
+  });
+
+  it('never follows a burnt document or a place that is just changing, and clears older places', async () => {
+    add('a', [], []);
+    place('pa', 'a', null, []);
+    place('pa-old', 'a', `p:${P}`, ['mira'], at(2 * GIVING_MS));
+    // A Dungeon Master is giving it to the party right now: the place stands, the document follows
+    add('b', ['mira'], ['mira']);
+    place('pb', 'b', `p:${P}`, ['mira'], at(1000));
+    expect(await run()).toBe(false);
+    expect(steps).toEqual(['delete:pa-old']);
+  });
+
+  it('puts what a party got before there were places into its chest', async () => {
+    add('a', ['mira', 'tam'], ['mira', 'tam']);
+    expect(await run()).toBe(true);
+    expect(steps).toEqual(['document_place:selected']);
   });
 });
