@@ -193,3 +193,22 @@
   .realm-paper__sheet[data-paper='deed'] .realm-paper__head h2 { font-size: 2rem; }
   .realm-paper-signs { column-gap: 1.5rem; }
 }
+
+/* ---------- Layout of the page ----------
+   Here instead of utility classes, which every page of the app would load */
+.realm-docs-open { flex: 1 1 14rem; }
+.realm-docs-line { grid-template-columns: minmax(0, 1fr) 7rem auto; }
+.realm-docs-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+.realm-docs-receiver:enabled:hover { background-color: var(--realm-bg-card-hover); }
+.realm-docs-receiver[aria-pressed='true'] { border-color: var(--realm-border-accent-strong); background-color: var(--realm-bg-card-hover); }
+.realm-docs-folders { display: none; }
+@media (min-width: 40rem) {
+  .realm-docs-actions { margin-left: auto; }
+}
+@media (min-width: 64rem) {
+  .realm-docs-shelf { grid-template-columns: 14rem minmax(0, 1fr); }
+  .realm-docs-folders { display: block; }
+  .realm-docs-folders-small { display: none; }
+  .realm-docs-editor { grid-template-columns: minmax(0, 1fr) 27rem; }
+  .realm-docs-preview { position: sticky; top: 1rem; }
+}

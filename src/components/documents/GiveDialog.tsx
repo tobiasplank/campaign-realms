@@ -92,7 +92,7 @@ export default function GiveDialog({ document, dictionary, parties, characters, 
                 const nobody = !reachable(entry.key);
                 const hint = nobody ? g.unreachable : entry.hint;
                 return (
-                  <button key={entry.key} type="button" aria-pressed={on} disabled={nobody} onClick={() => toggle(entry.key)} className={`flex w-full items-center gap-3 rounded-lg border p-3 text-left ${on ? 'border-line-strong bg-surface-hover' : 'border-line-subtle bg-surface enabled:hover:bg-surface-hover'}`}>
+                  <button key={entry.key} type="button" aria-pressed={on} disabled={nobody} onClick={() => toggle(entry.key)} className={"realm-docs-receiver flex w-full items-center gap-3 rounded-lg border border-line-subtle bg-surface p-3 text-left"}>
                     <Icon name={entry.icon} className="shrink-0 text-accent" />
                     <span className="min-w-0 flex-1">
                       <span className={`block text-sm font-semibold wrap-anywhere ${nobody ? 'text-fg-muted' : 'text-fg'}`}>{entry.label}</span>

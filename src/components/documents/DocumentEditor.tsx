@@ -171,7 +171,7 @@ function Editor(props: DocumentEditorProps & { onTemplate: (draft: DocumentDraft
           {e.back}
         </Button>
         <h2 ref={heading} tabIndex={-1} className="font-serif text-xl font-bold text-heading">{title}</h2>
-        <span className="flex flex-wrap gap-2 sm:ml-auto">
+        <span className="realm-docs-actions flex flex-wrap gap-2">
           {isDm && !isTemplate ? (
             <>
               <Button variant="secondary" icon="save" busy={busy} onClick={() => save(false)}>
@@ -190,8 +190,8 @@ function Editor(props: DocumentEditorProps & { onTemplate: (draft: DocumentDraft
       </div>
       {error && <Alert tone="danger">{error}</Alert>}
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_27rem]">
-        <section aria-label={e.preview} className="flex min-w-0 flex-col items-center gap-4 rounded-xl border border-line-subtle bg-surface-sunken px-3 py-8 lg:sticky lg:top-4">
+      <div className="realm-docs-editor grid items-start gap-6">
+        <section aria-label={e.preview} className="realm-docs-preview flex min-w-0 flex-col items-center gap-4 rounded-xl border border-line-subtle bg-surface-sunken px-3 py-8">
           <PaperContext.Provider value={preview === 'sealed' ? null : kind}>
             <div className={`realm-paper realm-paper--still realm-paper--${preview === 'sealed' ? 'sealed' : kind}`}>
               <Paper close={null} wear={preview === 'sealed' ? null : outside.wear} wax={outside.seal}>
@@ -364,7 +364,7 @@ function Lines({ lines, sum, dictionary, onChange }: { lines: NonNullable<Docume
   return (
     <div className="space-y-2" role="group" aria-label={e.lines}>
       {rows.map((row, index) => (
-        <div key={index} className="grid grid-cols-[minmax(0,1fr)_7rem_auto] items-end gap-2">
+        <div key={index} className="realm-docs-line grid items-end gap-2">
           <TextField label={e.lineText} hideLabel={index > 0} value={row.text} onChange={(text) => update(index, { text })} maxLength={DOCUMENT_LIMITS.line} />
           <TextField label={e.lineAmount} hideLabel={index > 0} value={row.amount} onChange={(amount) => update(index, { amount })} maxLength={DOCUMENT_LIMITS.amount} />
           <Button variant="ghost" icon="trash" aria-label={formatMessage(e.removeLine, { number: index + 1 })} disabled={rows.length === 1} onClick={() => onChange({ lines: rows.filter((_row, at) => at !== index) })} />
@@ -387,7 +387,7 @@ function Signatures({ signatures, dictionary, onChange }: { signatures: NonNulla
     <div className="space-y-2" role="group" aria-label={e.signatures}>
       <p className="text-xs font-medium text-fg-secondary">{e.signatures}</p>
       {signatures.map((entry, index) => (
-        <div key={index} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2">
+        <div key={index} className="realm-docs-pair grid items-end gap-2">
           <TextField label={e.signRole} hideLabel={index > 0} value={entry.role} onChange={(role) => update(index, { role })} maxLength={DOCUMENT_LIMITS.sign} />
           <TextField label={e.signName} hideLabel={index > 0} value={entry.name} onChange={(name) => update(index, { name })} maxLength={DOCUMENT_LIMITS.sign} />
           <Button variant="ghost" icon="trash" aria-label={formatMessage(e.removeSignature, { number: index + 1 })} onClick={() => onChange(signatures.filter((_entry, at) => at !== index))} />

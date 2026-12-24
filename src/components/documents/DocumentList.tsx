@@ -83,14 +83,14 @@ export default function DocumentList(props: DocumentListProps) {
   return (
     <div className="space-y-5">
       <div className="flex justify-end">{props.create}</div>
-      <div className="grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
-        <div className="space-y-2 lg:hidden">
+      <div className="realm-docs-shelf grid gap-6">
+        <div className="realm-docs-folders-small space-y-2">
           <SelectField label={t.folder} value={place} onChange={setPlace} options={places.map((entry) => ({ value: entry.id, label: `${entry.label} (${entry.count})` }))} />
           <Button variant="ghost" size="sm" icon="plus" onClick={props.onNewFolder}>
             {t.newFolder}
           </Button>
         </div>
-        <nav className="hidden space-y-1 lg:block" aria-label={t.folders}>
+        <nav className="realm-docs-folders space-y-1" aria-label={t.folders}>
           {places.map((entry) => (
             <button
               key={entry.id}
@@ -147,7 +147,7 @@ export default function DocumentList(props: DocumentListProps) {
 }
 
 const KindIcon = ({ kind }: { kind: DocumentKind }) => (
-  <span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-line-subtle bg-surface-sunken text-accent">
+  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-line-subtle bg-surface-sunken text-accent">
     <Icon name={KIND_ICONS[kind]} />
   </span>
 );
@@ -176,7 +176,7 @@ function Row({ document, dictionary, holdersOf, personName, mainOf, menuOf, dele
   return (
     <li data-document={document.id} className="realm-surface rounded-lg border border-line-subtle p-3">
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className="group flex min-w-0 flex-1 basis-56 items-center gap-3 text-left" onClick={() => onOpen(document.id)}>
+        <button type="button" className="realm-docs-open group flex min-w-0 items-center gap-3 text-left" onClick={() => onOpen(document.id)}>
           <KindIcon kind={payload.kind} />
           <span className="min-w-0">
             <span className="block font-medium wrap-anywhere text-heading group-hover:text-accent">{name}</span>

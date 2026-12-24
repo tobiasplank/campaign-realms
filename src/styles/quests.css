@@ -202,3 +202,7 @@ button.realm-qp:focus-visible { outline: 2px solid var(--color-focus, var(--colo
 }
 :root[data-reduced-motion="true"] .realm-qp { transition: none; }
 :root[data-reduced-motion="true"] button.realm-qp:hover, :root[data-reduced-motion="true"] button.realm-qp:focus-visible { transform: rotate(var(--qp-r, 0deg)); }
+
+/* ---------- Tabs between quests and documents (PaperTabs.astro): links, so the open one is `aria-current` ---------- */
+.realm-tab[aria-current='page'] { color: var(--realm-text-primary); border-bottom-color: var(--btn-primary-border); }
+.realm-tab[aria-current='page'] .realm-tab__icon { color: var(--realm-text-accent); }
