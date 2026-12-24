@@ -187,6 +187,14 @@ export interface QuestSecretPayload {
   paid?: PaidPart[];
   /** The deadline whose passing a DM role chose to ignore; a new deadline asks again */
   ignoredDeadline?: GameDate;
+  /** Links only DM roles may know of; the quest itself doesn't name them (links.ts) */
+  links?: HiddenQuestLinks;
+}
+
+export interface HiddenQuestLinks {
+  originId?: string;
+  /** `at`: place in the whole list */
+  involved?: (QuestInvolved & { at: number })[];
 }
 
 /** What members outside a quest's audience see (kind 'quest_veil') */
@@ -384,8 +392,26 @@ export function parseQuest(value: unknown): QuestPayload | null {
   };
 }
 
+function parseHiddenLinks(value: unknown): HiddenQuestLinks | null {
+  if (!isObject(value) || !hasOnly(value, ['originId', 'involved'])) return null;
+  if (value.originId !== undefined && (typeof value.originId !== 'string' || !UUID.test(value.originId))) return null;
+  const links: HiddenQuestLinks = value.originId === undefined ? {} : { originId: value.originId.toLowerCase() };
+  if (value.involved === undefined) return links;
+  if (!Array.isArray(value.involved)) return null;
+  const places: number[] = [];
+  const entries: unknown[] = [];
+  for (const item of value.involved as unknown[]) {
+    if (!isObject(item) || !Number.isInteger(item.at) || (item.at as number) < 0 || (item.at as number) >= QUEST_LIMITS.involved) return null;
+    const { at, ...entry } = item;
+    places.push(at as number);
+    entries.push(entry);
+  }
+  const involved = parseInvolved(entries);
+  return involved && { ...links, ...(involved.length > 0 ? { involved: involved.map((entry, index) => ({ at: places[index], ...entry })) } : {}) };
+}
+
 export function parseQuestSecret(value: unknown): QuestSecretPayload | null {
-  if (!isObject(value) || value.v !== QUEST_VERSION || !hasOnly(value, ['v', 'questId', 'notes', 'objectives', 'paid', 'ignoredDeadline'])) return null;
+  if (!isObject(value) || value.v !== QUEST_VERSION || !hasOnly(value, ['v', 'questId', 'notes', 'objectives', 'paid', 'ignoredDeadline', 'links'])) return null;
   const notes = text(value.notes, QUEST_LIMITS.notes);
   const objectives = parseObjectives(value.objectives);
   if (typeof value.questId !== 'string' || !UUID.test(value.questId) || notes === null || !objectives) return null;
@@ -397,7 +423,9 @@ export function parseQuestSecret(value: unknown): QuestSecretPayload | null {
   }
   const ignored = value.ignoredDeadline === undefined ? undefined : parseDate(value.ignoredDeadline);
   if (value.ignoredDeadline !== undefined && !ignored) return null;
-  return { v: QUEST_VERSION, questId: value.questId.toLowerCase(), notes, objectives, ...(paid && paid.length > 0 ? { paid } : {}), ...(ignored ? { ignoredDeadline: ignored } : {}) };
+  const links = value.links === undefined ? {} : parseHiddenLinks(value.links);
+  if (!links) return null;
+  return { v: QUEST_VERSION, questId: value.questId.toLowerCase(), notes, objectives, ...(paid && paid.length > 0 ? { paid } : {}), ...(ignored ? { ignoredDeadline: ignored } : {}), ...(Object.keys(links).length > 0 ? { links } : {}) };
 }
 
 export function parseQuestVeil(value: unknown): QuestVeilPayload | null {

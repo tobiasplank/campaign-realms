@@ -1,0 +1,183 @@
+/**
+ * The origin of a quest and who is involved, as far as players must not see
+ * them (links.ts, saveQuest, reconcileQuestLinks), against a small server in
+ * memory that checks versions like the real one.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+interface Row {
+  id: string;
+  kind: string;
+  visibility: string;
+  revision: number;
+  payload: Record<string, unknown>;
+  closed?: boolean;
+  /** Stored by another browser since this page loaded the rows */
+  late?: boolean;
+}
+
+const { server, RequestError } = vi.hoisted(() => ({
+  server: { rows: [] as Row[], writes: [] as string[], fail: null as null | ((kind: string) => unknown) },
+  RequestError: class extends Error {
+    readonly status: number;
+    constructor(status: number) {
+      super('');
+      this.status = status;
+    }
+  },
+}));
+
+vi.mock('../../campaignContent/client', () => {
+  const outline = async () => server.rows.map(({ id, kind, visibility }) => ({ id, kind, visibility, rekeyRequired: false }));
+  return {
+    ContentRequestError: RequestError,
+    fetchContentOutline: outline,
+    requestContentOutline: outline,
+    fetchCampaignContent: async (_campaign: string, kinds: string[]) => server.rows.filter((row) => kinds.includes(row.kind) && !row.late).map((row) => ({ ...row, grants: [] })),
+    openCampaignContent: async (kinds: Record<string, (value: unknown) => { ok: boolean; value?: unknown }>, row: Row) => {
+      if (row.closed) return { ok: false, reason: 'no-key' };
+      const parsed = kinds[row.kind](row.payload);
+      return parsed.ok ? { ok: true, value: { kind: row.kind, payload: parsed.value }, handle: { id: row.id, revision: row.revision } } : { ok: false, reason: 'damaged' };
+    },
+    saveCampaignContent: async (_kinds: unknown, input: { kind: string; visibility: string; payload: Record<string, unknown>; id?: string; previous?: { id: string; revision: number } }) => {
+      const id = input.previous?.id ?? input.id!;
+      const known = server.rows.find((row) => row.id === id);
+      if ((known?.revision ?? 0) !== (input.previous?.revision ?? 0)) throw new RequestError(409);
+      const problem = server.fail?.(input.kind);
+      if (problem) throw problem;
+      server.writes.push(input.kind);
+      const row = { id, kind: input.kind, visibility: input.visibility, revision: (known?.revision ?? 0) + 1, payload: input.payload };
+      server.rows = [...server.rows.filter((other) => other.id !== id), row];
+      return { id, revision: row.revision };
+    },
+    deleteCampaignContent: async (_campaign: string, id: string) => void (server.rows = server.rows.filter((row) => row.id !== id)),
+  };
+});
+vi.mock('../../campaignContent/library', () => ({ saveWithRetry: (work: () => Promise<unknown>) => work(), loadCampaignLibrary: async () => null }));
+vi.mock('../../api/request', () => ({ apiFetch: async () => ({ ok: true }) }));
+
+vi.mock('../../wiki/store', async (original) => ({ ...(await original<typeof import('../../wiki/store')>()), fetchWikiRecipients: async () => ({ characters: [], memberships: [], publicKeys: [] }) }));
+
+vi.mock('../../textFragments', () => ({ loadFragments: async () => new Map(), saveFragments: async () => undefined, deleteFragments: async () => undefined }));
+
+import type { CampaignKeys } from '../../campaign/keys';
+import type { Identity } from '../../crypto/identity';
+import type { WikiRecipients } from '../../wiki/store';
+import { loadQuests, reconcileQuestLinks, reconcileQuests, saveQuest, type OpenQuest } from '..';
+import { emptyReward, parseQuestSecret, type QuestInvolved, type QuestPayload } from '../quest';
+
+const id = (n: number) => `01900000-0000-7000-8000-${String(n).padStart(12, '0')}`;
+const [TOWN, LAIR, SPY, PARTY, QUEST, SECRET] = [1, 2, 3, 4, 5, 6].map(id);
+const keys = { keys: {} } as unknown as CampaignKeys;
+const me = {} as Identity;
+const nobody = { characters: [], memberships: [], publicKeys: [] } as unknown as WikiRecipients;
+const by = (worldId: string, role: QuestInvolved['role'], name = ''): QuestInvolved => ({ ref: `world:${worldId}`, name, role });
+const guild: QuestInvolved = { ref: `party:${PARTY}`, name: '', role: 'support' };
+const miller: QuestInvolved = { ref: null, name: 'The miller', role: 'support' };
+
+const put = (rowId: string, kind: string, visibility: string, payload: object = {}) => server.rows.push({ id: rowId, kind, visibility, revision: 1, payload: { ...payload } });
+const row = (rowId: string) => server.rows.find((item) => item.id === rowId)!;
+const secrets = () => server.rows.filter((item) => item.kind === 'quest_secret');
+/** Everything the server hands to players, as their browsers decrypt it */
+const playersReceive = () => JSON.stringify(server.rows.filter((item) => item.visibility !== 'gm').map((item) => item.payload));
+const questWith = (worldId: string | null, involved: QuestInvolved[] = []): QuestPayload => ({
+  v: 1, title: 'The mill', summary: '', text: 'Find the miller.', status: 'active', share: 'party', origin: { worldId, text: '' }, contractors: { parties: [], characters: [] }, involved, objectives: [], reward: emptyReward(), deadline: null,
+});
+const load = async (): Promise<OpenQuest> => (await loadQuests('c', keys, me))[0];
+const save = (payload: QuestPayload, previous: OpenQuest | null, notes = previous?.secret?.payload.notes ?? '') =>
+  saveQuest({ campaignId: 'c', id: QUEST, payload, visibility: 'party', notes, hiddenObjectives: [], previous, logStatus: false }, nobody, keys, me);
+const reconcile = () => reconcileQuestLinks('c', keys, me);
+const linked = async () => { const { payload } = await load(); return [payload.origin.worldId, payload.involved]; };
+
+beforeEach(() => {
+  Object.assign(server, { rows: [], writes: [], fail: null });
+  put(TOWN, 'world', 'party');
+  put(LAIR, 'world', 'gm');
+  put(SPY, 'world', 'gm');
+});
+
+describe('saving a quest with hidden links', () => {
+  it('keeps them, names included, in the secret row and shows DM roles the whole list in order', async () => {
+    const involved = [guild, by(SPY, 'rival', 'Mila the spy'), miller, by(TOWN, 'support')];
+    await save(questWith(LAIR, involved), null, 'Pays late');
+    for (const secret of [LAIR, SPY, 'Mila the spy']) expect(playersReceive()).not.toContain(secret);
+    expect(row(QUEST).payload.involved).toEqual([guild, miller, by(TOWN, 'support')]);
+    expect(await linked()).toEqual([LAIR, involved]);
+    expect((await load()).secret?.payload.notes).toBe('Pays late');
+  });
+
+  it('lets go of links that were taken out, and of the row without anything left in it', async () => {
+    await save(questWith(LAIR, [by(SPY, 'rival')]), null);
+    await save(questWith(TOWN), await load());
+    expect(await linked()).toEqual([TOWN, []]);
+    expect(secrets()).toEqual([]);
+  });
+
+  it('puts the secret row back when the server refuses the quest', async () => {
+    put(QUEST, 'quest', 'party', questWith(TOWN));
+    put(SECRET, 'quest_secret', 'gm', { v: 1, questId: QUEST, notes: 'Pays late', objectives: [] });
+    const mine = await load();
+    row(QUEST).revision = 2;
+    await expect(save(questWith(LAIR), mine)).rejects.toMatchObject({ status: 409 });
+    expect(await linked()).toEqual([TOWN, []]);
+    expect(row(SECRET).payload).toEqual({ v: 1, questId: QUEST, notes: 'Pays late', objectives: [] });
+  });
+
+  it('never writes them into the quest when its readers change', async () => {
+    await save(questWith(LAIR, [by(SPY, 'rival')]), null);
+    const quest = await load();
+    const audience = { ...quest, payload: { ...quest.payload, audience: `c:${id(9)}` }, record: { ...quest.record, visibility: 'selected', grants: [{ recipientKind: 'user', recipientId: 'gone' }] } } as unknown as OpenQuest;
+    await reconcileQuests('c', [audience], nobody, keys, me);
+    expect(server.writes.at(-1)).toBe('quest');
+    for (const secret of [LAIR, SPY]) expect(JSON.stringify(row(QUEST).payload)).not.toContain(secret);
+  });
+});
+
+describe('bringing quests in line', () => {
+  it('follows what becomes hidden and is opened up again, and rests afterwards', async () => {
+    const involved = [guild, by(TOWN, 'rival'), miller];
+    put(QUEST, 'quest', 'party', questWith(TOWN, involved));
+    put(SECRET, 'quest_secret', 'gm', { v: 1, questId: QUEST, notes: 'Pays late', objectives: [] });
+    expect(await reconcile()).toEqual({ stored: 0, failed: [] });
+    row(TOWN).visibility = 'gm';
+    server.writes.length = 0;
+    expect(await reconcile()).toEqual({ stored: 1, failed: [] });
+    // The secret row has the links before the quest lets go of them
+    expect(server.writes).toEqual(['quest_secret', 'quest']);
+    expect(playersReceive()).not.toContain(TOWN);
+    expect(await linked()).toEqual([TOWN, involved]);
+    expect((await reconcile()).stored).toBe(0);
+    row(TOWN).visibility = 'party';
+    server.writes.length = 0;
+    expect((await reconcile()).stored).toBe(1);
+    expect(server.writes).toEqual(['quest', 'quest_secret']);
+    expect(row(QUEST).payload).toMatchObject({ origin: { worldId: TOWN }, involved });
+    expect(row(SECRET).payload).not.toHaveProperty('links');
+    expect((await load()).secret?.payload.notes).toBe('Pays late');
+  });
+
+  it('tells which quest still names something hidden, and never adds a second secret row', async () => {
+    put(QUEST, 'quest', 'party', questWith(LAIR));
+    put(SECRET, 'quest_secret', 'gm', { v: 1, questId: QUEST, notes: 'Pays late', objectives: [] });
+    row(SECRET).closed = true;
+    server.writes.length = 0;
+    expect(await reconcile()).toEqual({ stored: 0, failed: ['The mill'] });
+    expect(server.writes).toEqual([]);
+    row(SECRET).closed = undefined;
+    server.fail = (kind) => (kind === 'quest' ? new RequestError(500) : null);
+    expect((await reconcile()).failed).toEqual(['The mill']);
+    server.fail = null;
+    expect((await reconcile()).failed).toEqual([]);
+    expect(secrets()).toHaveLength(1);
+    expect(await linked()).toEqual([LAIR, []]);
+  });
+});
+
+describe('hidden links in the secret row', () => {
+  it('are read strictly', () => {
+    const with_ = (links: unknown) => parseQuestSecret({ v: 1, questId: QUEST, notes: '', objectives: [], links });
+    expect(with_({ originId: LAIR.toUpperCase(), involved: [{ at: 0, ...by(SPY, 'rival') }] })?.links).toEqual({ originId: LAIR, involved: [{ at: 0, ...by(SPY, 'rival') }] });
+    expect(with_({})).not.toHaveProperty('links');
+    for (const bad of [null, [], { originId: null }, { origin: LAIR }, { involved: {} }, { involved: [by(SPY, 'rival')] }, { involved: [{ at: -1, ...by(SPY, 'rival') }] }, { involved: [{ at: 30, ...by(SPY, 'rival') }] }, { involved: [{ at: 0, ...by(SPY, 'rival'), extra: 1 }] }]) expect(with_(bad)).toBeNull();
+  });
+});

@@ -19,7 +19,7 @@ import { formatMessage } from '../../../lib/ui/format';
 import { showLastingToast } from '../../../lib/ui/toast';
 import { reconcileUnlocks } from '../../../lib/campaignContent/unlocks';
 import { reconcileWikiAudiences } from '../../../lib/wiki/store';
-import { reconcileQuestAudiences } from '../../../lib/quests';
+import { reconcileQuestAudiences, reconcileQuestLinks } from '../../../lib/quests';
 import { reconcileShopAudiences, reconcileShopLinks } from '../../../lib/shops';
 import { reconcileMapAudiences } from '../../../lib/maps/audience';
 import { reconcileBoardPlaces, reconcilePlaces } from '../../../lib/quests/places';
@@ -45,7 +45,7 @@ const MOVING_TABLES = ['campaign_party_members', 'campaign_document_steps'] as c
 const NAMES_MAX = 3;
 
 /** Tells a DM role that something hidden is still named in entries players receive; true while it is so */
-function warnOfLinks(where: 'linksExposed' | 'linksExposedShops' | 'linksExposedBoards', titles: readonly string[]): boolean {
+function warnOfLinks(where: 'linksExposed' | 'linksExposedShops' | 'linksExposedBoards' | 'linksExposedQuests', titles: readonly string[]): boolean {
   if (titles.length === 0) return false;
   const locale = pageLocale();
   const t = getTranslations(locale).ui;
@@ -60,7 +60,7 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
   const [maps] = useState(() => mapFollower(campaignId));
   useEffect(() => maps.stop, [maps]);
   /** The message stands already; a later run without failures lets it come again */
-  const warned = useRef({ linksExposed: false, linksExposedShops: false, linksExposedBoards: false });
+  const warned = useRef({ linksExposed: false, linksExposedShops: false, linksExposedBoards: false, linksExposedQuests: false });
   const told = (where: keyof typeof warned.current, titles: readonly string[]) => {
     warned.current[where] = warned.current[where] ? titles.length > 0 : warnOfLinks(where, titles);
   };
@@ -79,6 +79,7 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
         // Also while the shops are off: their rows can still be read
         ['shop links', true, async () => told('linksExposedShops', (await reconcileShopLinks(campaignId, keys, identity)).failed)],
         ['places of boards', true, async () => told('linksExposedBoards', (await reconcileBoardPlaces(campaignId, keys, identity)).failed)],
+        ['quest links', true, async () => told('linksExposedQuests', (await reconcileQuestLinks(campaignId, keys, identity)).failed)],
         // Places first: they set the audience keys the runs below follow
         ['places', modules.quests || modules.shops, () => reconcilePlaces(campaignId, keys, identity)],
         ['quest audiences', modules.quests, () => reconcileQuestAudiences(campaignId, keys, identity)],
