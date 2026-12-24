@@ -166,6 +166,7 @@ export const ICON_MANIFEST = {
   database: 'lucide:database',
   'hard-drive': 'lucide:hard-drive',
   layers: 'lucide:layers',
+  folder: 'lucide:folder',
   palette: 'lucide:palette',
   type: 'lucide:type',
   sun: 'lucide:sun',

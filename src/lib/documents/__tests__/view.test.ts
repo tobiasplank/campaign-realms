@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BUILT_IN_IDS, builtInDraft, copyDraft, draftOf, emptyDraft } from '../draft';
-import { holdersOf, matchesSearch, parseSeen, plainPage, searchText, unreadIds } from '../view';
+import { BUILT_IN_IDS, builtInDraft, copyDraft, draftOf, emptyDraft, fitDraft, textTooLong } from '../draft';
+import { parseSeen, unreadIds } from '../seen';
+import { holdersOf, matchesSearch, plainPage, searchText } from '../view';
 import type { OpenDocument } from '../index';
 import { parseDocument, parseDocumentText } from '../document';
 import { en } from '../../../i18n/en';
@@ -84,5 +85,43 @@ describe('lists of documents', () => {
   it('counts documents this device has not opened', () => {
     expect(parseSeen('{"a":1}').size + parseSeen('nonsense').size + parseSeen(null).size).toBe(0);
     expect(unreadIds([{ id: 'a', kind: 'document' }, { id: 'b', kind: 'document' }, { id: 'c', kind: 'document_text' }], parseSeen('["a",3]'))).toEqual(['b']);
+  });
+});
+
+describe('fitDraft', () => {
+  const full = {
+    ...emptyDraft('letter'),
+    inside: {
+      title: ' Bill ',
+      pages: [`One @[veil:${VEIL}]`, '', 'Three', ' ', ''],
+      sign: ' Bram ',
+      signatures: [{ name: ' ', role: 'Buyer' }, { name: '', role: ' ' }],
+      lines: [{ text: ' Beer ', amount: ' 4 cp ' }, { text: ' ', amount: '1 gp' }],
+      sum: ' 4 cp ',
+      veils: { [VEIL]: 'hint', [LOST]: 'gone' },
+    },
+    fragments: [
+      { id: VEIL, audience: 'gm', text: 'secret' },
+      { id: LOST, audience: 'gm', text: 'left out' },
+    ],
+  };
+  const as = (kind: 'letter' | 'deed' | 'receipt' | 'picture') => fitDraft({ ...full, outside: { ...full.outside, kind } });
+
+  it('stores only what stands on a paper of its kind', () => {
+    expect(as('letter').inside).toEqual({ title: 'Bill', pages: [`One @[veil:${VEIL}]`, '', 'Three'], sign: 'Bram', veils: { [VEIL]: 'hint' } });
+    expect(as('deed').inside).toMatchObject({ signatures: [{ name: '', role: 'Buyer' }] });
+    expect(as('deed').inside).not.toHaveProperty('sign');
+    expect(as('receipt').inside).toMatchObject({ lines: [{ text: 'Beer', amount: '4 cp' }], sum: '4 cp', sign: 'Bram' });
+    expect(as('picture').inside.pages).toHaveLength(1);
+  });
+
+  it('drops passages whose place in the text is gone', () => {
+    expect(as('letter').fragments.map((fragment) => fragment.id)).toEqual([VEIL]);
+  });
+
+  it('measures all pages together', () => {
+    const pages = (count: number) => ({ ...full, inside: { ...full.inside, pages: Array.from({ length: count }, () => 'a'.repeat(8000)) } });
+    expect(textTooLong(pages(5))).toBe(false);
+    expect(textTooLong(pages(6))).toBe(true);
   });
 });

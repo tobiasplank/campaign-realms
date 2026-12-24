@@ -1,0 +1,65 @@
+---
+/**
+ * Head of the two pages for papers (plan 20261221_plan_next_stage/07, phase
+ * 2): "Quests" with the notice boards and "Documents", each a page of its
+ * own. While one of the modules is off the other stands alone under its own
+ * name. Players see how many documents they have not opened yet.
+ */
+import ModuleHeader from '../campaign/workspace/ModuleHeader.astro';
+import Icon from '../base/Icon.astro';
+import { campaignPath } from '../../lib/campaign/invites';
+import type { CampaignModules } from '../../types/database.types';
+
+interface Props {
+  current: 'quests' | 'documents';
+  modules: Pick<CampaignModules, 'quests' | 'handouts'>;
+  publicId: string;
+  /** Counts what this player has not opened; without it no number is shown */
+  countFor?: string;
+}
+
+const { current, modules, publicId, countFor } = Astro.props;
+const { t } = Astro.locals;
+const base = campaignPath(publicId);
+const both = modules.quests && modules.handouts;
+---
+
+<ModuleHeader area="quests" title={t(both ? 'documents.bothTitle' : `${current}.title`)} intro={both ? undefined : t(`${current}.intro`)} />
+{both && (
+  <nav class="realm-tabs" aria-label={t('documents.tabsLabel')}>
+    <a href={`${base}/quests`} class="realm-tab realm-tab--underline" aria-current={current === 'quests' ? 'page' : undefined}>
+      <Icon name="scroll-text" class="realm-tab__icon" />
+      {t('documents.tabQuests')}
+    </a>
+    <a href={`${base}/documents`} class="realm-tab realm-tab--underline" aria-current={current === 'documents' ? 'page' : undefined}>
+      <Icon name="mail" class="realm-tab__icon" />
+      {t('documents.tabDocuments')}
+      {countFor && (
+        <span class="realm-tab__count" data-unread-documents={countFor} hidden>
+          <span aria-hidden="true"></span>
+          <span class="sr-only" data-label={t('documents.unreadCount')}></span>
+        </span>
+      )}
+    </a>
+  </nav>
+)}
+
+<script>
+  import { fetchContentOutline } from '../../lib/campaignContent/client';
+  import { SEEN_EVENT, parseSeen, seenKey, unreadIds } from '../../lib/documents/seen';
+
+  const mark = document.querySelector<HTMLElement>('[data-unread-documents]');
+  const campaignId = mark?.dataset.unreadDocuments;
+  if (mark && campaignId) {
+    const show = async () => {
+      const count = unreadIds(await fetchContentOutline(campaignId), parseSeen(localStorage.getItem(seenKey(campaignId)))).length;
+      const [number, label] = mark.children;
+      number.textContent = String(count);
+      label.textContent = (label.getAttribute('data-label') ?? '').replace('{count}', String(count));
+      mark.hidden = count === 0;
+    };
+    const update = () => void show().catch((err: unknown) => console.error('[documents] Counting the unread documents failed:', err));
+    update();
+    window.addEventListener(SEEN_EVENT, update);
+  }
+</script>

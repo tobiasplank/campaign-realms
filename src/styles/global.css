@@ -2090,11 +2090,11 @@
   color: var(--realm-text-secondary);
 }
 
-.realm-tab[aria-selected="true"] {
+.realm-tab:is([aria-selected="true"], [aria-current="page"]) {
   color: var(--realm-text-primary);
 }
 
-.realm-tab[aria-selected="true"] .realm-tab__icon {
+.realm-tab:is([aria-selected="true"], [aria-current="page"]) .realm-tab__icon {
   color: var(--realm-text-accent);
 }
 
@@ -2104,7 +2104,7 @@
   border-bottom: 2px solid transparent;
 }
 
-.realm-tab--underline[aria-selected="true"] {
+.realm-tab--underline:is([aria-selected="true"], [aria-current="page"]) {
   border-bottom-color: var(--btn-primary-border);
 }
 

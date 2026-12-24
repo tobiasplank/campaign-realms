@@ -5,7 +5,7 @@
  */
 import type { FragmentDraft } from '../textFragments';
 import { veilToken } from '../textFragments/fragment';
-import type { DocumentKind, DocumentPayload, DocumentSecretPayload, DocumentTextPayload } from './document';
+import { DOCUMENT_LIMITS, type DocumentKind, type DocumentPayload, type DocumentSecretPayload, type DocumentTextPayload } from './document';
 import type { OpenDocument, SaveDocumentInput } from './index';
 
 export type DocumentDraft = Pick<SaveDocumentInput, 'outside' | 'inside' | 'fragments'> & { secret: NonNullable<SaveDocumentInput['secret']> };
@@ -91,3 +91,44 @@ export function builtInDraft(id: BuiltInTemplate, words: TemplateText): Document
     fragments: [],
   };
 }
+
+/** Papers with lines for signatures; the others end with a single name */
+export const signedByMany = (kind: DocumentKind): boolean => kind === 'deed' || kind === 'charter';
+
+/**
+ * What a paper of its kind can show, without the rest: the editor keeps lines
+ * and signatures while the kind changes, so changing it back loses nothing,
+ * but only what stands on the paper is stored.
+ */
+export function fitDraft(draft: DocumentDraft): DocumentDraft {
+  const { kind } = draft.outside;
+  const { sign, signatures, lines, sum, image, veils, ...inside } = draft.inside;
+  const pages = inside.pages.map((page) => page.trim());
+  while (pages.length > 1 && !pages.at(-1)) pages.pop();
+  if (kind === 'picture') pages.splice(1);
+  const names = signedByMany(kind) ? (signatures ?? []).map((entry) => ({ name: entry.name.trim(), role: entry.role.trim() })).filter((entry) => entry.name || entry.role) : [];
+  const items = kind === 'receipt' ? (lines ?? []).map((line) => ({ text: line.text.trim(), amount: line.amount.trim() })).filter((line) => line.text) : [];
+  const name = signedByMany(kind) || kind === 'picture' ? '' : (sign?.trim() ?? '');
+  const total = kind === 'receipt' ? (sum?.trim() ?? '') : '';
+  const text = pages.join('\n');
+  const hints = Object.fromEntries(Object.entries(veils ?? {}).filter(([id]) => text.includes(veilToken(id))));
+  return {
+    outside: { ...draft.outside, cover: draft.outside.cover.trim() },
+    inside: {
+      ...inside,
+      title: inside.title.trim(),
+      pages,
+      ...(name ? { sign: name } : {}),
+      ...(names.length > 0 ? { signatures: names } : {}),
+      ...(items.length > 0 ? { lines: items } : {}),
+      ...(total ? { sum: total } : {}),
+      ...(image && kind !== 'receipt' ? { image } : {}),
+      ...(Object.keys(hints).length > 0 ? { veils: hints } : {}),
+    },
+    secret: { ...draft.secret, folder: draft.secret.folder.trim() },
+    fragments: draft.fragments.filter((fragment) => text.includes(veilToken(fragment.id))),
+  };
+}
+
+/** All pages together, against the limit of a row */
+export const textTooLong = (draft: DocumentDraft): boolean => draft.inside.pages.reduce((sum, page) => sum + page.length, 0) > DOCUMENT_LIMITS.text;

@@ -1,0 +1,48 @@
+---
+/**
+ * Documents (plan 20261221_plan_next_stage/07, phase 2): the campaign's
+ * encrypted letters, deeds and pictures. DM roles write them and hand them
+ * out; players read what they hold and write their own. Only available when
+ * the documents module is on.
+ */
+import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
+import PaperTabs from '../../../components/documents/PaperTabs.astro';
+import DocumentsApp from '../../../components/documents/DocumentsApp';
+import { memberPage } from '../../../lib/campaignContent/pages';
+import { campaignPath } from '../../../lib/campaign/invites';
+import { DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
+import { isCampaignDm } from '../../../lib/rbac';
+import { loadCampaignPlayers } from '../../../lib/characters/server';
+// Papers and their decorative fonts load only here and on the quests page
+import '../../../styles/quests.css';
+import '../../../styles/documents.css';
+const { t } = Astro.locals;
+
+const page = await memberPage(Astro);
+if (page instanceof Response) return page;
+const { campaign, locale, publicId, role } = page;
+const modules = page.workspace.modules || DEFAULT_CAMPAIGN_MODULES;
+if (!modules.handouts) return Astro.redirect(campaignPath(publicId));
+const isDm = isCampaignDm(role);
+const base = campaignPath(publicId);
+const { records, members } = await loadCampaignPlayers(page.supabase, campaign.id);
+---
+
+<CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('documents.pageTitle')} current="quests" width="wide">
+  <div class="space-y-6">
+    <PaperTabs current="documents" modules={modules} publicId={publicId} countFor={isDm ? undefined : campaign.id} />
+    <DocumentsApp
+      client:only="react"
+      lang={locale}
+      userId={page.userId}
+      campaignPublicId={publicId}
+      campaignId={campaign.id}
+      isDm={isDm}
+      records={records}
+      members={members.map(({ id, name }) => ({ id, name }))}
+      dmIds={members.filter((member) => isCampaignDm(member.role)).map((member) => member.id)}
+      codexHref={modules.codex ? `${base}/codex` : null}
+      questsHref={modules.quests ? `${base}/quests` : null}
+    />
+  </div>
+</CampaignAreaLayout>

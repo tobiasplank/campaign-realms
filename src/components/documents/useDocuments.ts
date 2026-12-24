@@ -6,11 +6,11 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/codex';
 import '../../i18n/parts/documents';
 import { characterNames } from '../../lib/campaign/characterCards';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
 import { loadParties } from '../../lib/campaign/parties';
-import type { CampaignPlayer } from '../../lib/campaign/players';
 import { ContentRequestError } from '../../lib/campaignContent/client';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
@@ -38,7 +38,7 @@ interface Input {
   dictionary: TranslationDictionary;
   isDm: boolean;
   records: CampaignCharacterRecord[];
-  members: Pick<CampaignPlayer, 'id' | 'name'>[];
+  members: NamedOption[];
 }
 
 export interface Giving {
@@ -103,7 +103,7 @@ export function useDocuments({ lang, campaignId, identity, dictionary, isDm, rec
   const personName = useCallback(
     (userId: string) => {
       const own = records.flatMap((record) => (record.owner.id === userId ? (names.characters.get(record.id) ?? []) : []));
-      return own.length > 0 ? new Intl.ListFormat(lang).format(own) : (members.find((member) => member.id === userId)?.name ?? dictionary.campaignLogs.unknownUser);
+      return own.length > 0 ? new Intl.ListFormat(lang).format(own) : (members.find((member) => member.id === userId)?.name ?? dictionary.codex.comments.unknownAuthor);
     },
     [records, names, members, lang, dictionary],
   );

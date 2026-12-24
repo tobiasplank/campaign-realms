@@ -98,7 +98,7 @@ export const PARTS = {
   documents: {
     group: 'modules',
     nameKey: 'versions.parts.documents',
-    paths: ['src/lib/documents/'],
+    paths: ['src/components/documents/', 'src/lib/documents/', 'src/styles/documents.css', `${CAMPAIGN}/documents.astro`, `${CAMPAIGN_API}/documents.ts`],
   },
   shops: {
     group: 'modules',

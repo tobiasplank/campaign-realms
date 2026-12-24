@@ -5,54 +5,20 @@
  * words without handwriting and stains; the Dungeon Master may turn it off
  * for a puzzle, except for single characters.
  */
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import type { ActionMenuItem } from '../base/ActionMenu';
 import Button from '../base/Button';
-import { VeilProvider } from '../mentions/mentions';
+import type { IconName } from '../base/Icon';
 import PaperButton, { PaperAsk, PaperMenu } from '../paper/PaperButton';
 import PaperDialog from '../paper/PaperDialog';
+import { DocumentPassages, type DocumentNames } from './DocumentPassages';
 import { DocumentInk, DocumentPlain, PageTurner } from './DocumentPaper';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
-import '../../i18n/parts/campaign';
-import '../../i18n/parts/codex';
 import '../../i18n/parts/documents';
 import { isWhole, type OpenDocument } from '../../lib/documents';
 import { mayReadPlain } from '../../lib/documents/document';
-import type { VeilHints } from '../../lib/textFragments/fragment';
 import { formatMessage } from '../../lib/ui/format';
-import { audienceLabel } from '../../lib/wiki/audience';
-
-export interface DocumentNames {
-  parties: ReadonlyMap<string, string>;
-  characters: ReadonlyMap<string, string>;
-}
-
-interface PassagesProps {
-  passages: readonly { id: string; audience: string; text: string }[];
-  hints: VeilHints | undefined;
-  names: DocumentNames;
-  dictionary: TranslationDictionary;
-  children: ReactNode;
-}
-
-/** Hidden passages and veils for the writing inside */
-export function DocumentPassages({ passages, hints, names, dictionary, children }: PassagesProps) {
-  const scope = useMemo(
-    () => ({
-      passages: new Map(passages.map((passage) => [passage.id, passage.text])),
-      hints,
-      veilLabel: dictionary.secretPassages.veilLabel,
-      secretTitle: (id: string) => {
-        const passage = passages.find((entry) => entry.id === id);
-        const { dmOnly, unknown } = dictionary.codex.audience;
-        return passage && formatMessage(dictionary.secretPassages.onlyFor, { audience: audienceLabel(passage.audience, names, { dmOnly, unknown }) });
-      },
-    }),
-    [passages, hints, names, dictionary],
-  );
-  return <VeilProvider value={scope}>{children}</VeilProvider>;
-}
 
 interface ReaderProps {
   document: OpenDocument | null;
@@ -67,10 +33,10 @@ interface ReaderProps {
   onBreak: () => void;
   onClose: () => void;
   /** Main action and menu of whoever may change it */
-  main?: { label: string; icon: 'hand-coins' | 'pencil'; onSelect: () => void };
+  main?: { label: string; icon: IconName; onSelect: () => void };
   menu: ActionMenuItem[];
   /** The question before it is deleted, and the deleting itself */
-  deletion?: { question: string; run: () => void };
+  deletion?: { question: string; run: () => Promise<void> };
 }
 
 export default function DocumentReader(props: ReaderProps) {
@@ -142,7 +108,7 @@ function Writing({ document, dictionary, isDm, ownCharacterIds, names, personNam
           </p>
         )}
         {asking && deletion ? (
-          <PaperAsk danger question={deletion.question} confirm={t.actions.delete} cancel={t.giveDialog.cancel} icon="trash" busy={busy} onConfirm={deletion.run} onCancel={() => setAsking(false)} />
+          <PaperAsk danger question={deletion.question} confirm={t.actions.delete} cancel={t.giveDialog.cancel} icon="trash" busy={busy} onConfirm={() => void deletion.run()} onCancel={() => setAsking(false)} />
         ) : (
           <div className="realm-paper__acts">
             {main && (

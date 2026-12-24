@@ -26,6 +26,7 @@ export const texts = {
     allDocuments: "All documents",
     byPlayers: "By players",
     templates: "Templates",
+    noFolder: "No folder",
     newFolder: "New folder",
     empty: {
       title: "No papers yet",
@@ -83,7 +84,6 @@ export const texts = {
       show: "Plain text",
       hide: "Show the paper",
       locked: "The writing is hard to read. The Dungeon Master decides who may read the plain text.",
-      lockedReader: "The writing is hard to read.",
     },
     deleteQuestion: "Delete \"{name}\"? This can't be undone.",
     deleteHeld: "Delete \"{name}\"? {holders} holds it and loses it for good.",

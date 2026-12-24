@@ -159,6 +159,13 @@
 .realm-qp--picture .realm-qp__img { height: 8em; margin: 0; }
 .realm-qp--picture .realm-qp__title { margin: 0.4em 0 0; font-size: 0.95em; font-style: italic; }
 
+/* One row of filters, to swipe on phones */
+.realm-chip-row { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+@media (max-width: 640px) {
+  .realm-chip-row { flex-wrap: nowrap; width: 100%; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+  .realm-chip-row > * { flex: none; }
+}
+
 /* ---------- Editor ---------- */
 .realm-kind-chip { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.55rem 0.3rem; border: 1px solid var(--realm-border-control); border-radius: 0.6rem; background: var(--color-surface); font-size: 0.875rem; color: var(--color-fg-secondary); }
 .realm-kind-chip:is(:hover, [aria-pressed='true']) { background: var(--color-surface-hover); color: var(--color-fg); }
