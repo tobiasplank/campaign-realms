@@ -45,6 +45,8 @@ export interface SecretPassagesState {
 export function useSecretPassages(options: {
   dictionary: TranslationDictionary;
   initial: readonly OpenFragment[];
+  /** Passages that are not stored yet (a copy or a template), instead of `initial` */
+  initialDrafts?: readonly FragmentDraft[];
   initialHints: VeilHints | undefined;
   audiences: AudienceOptions;
   labelOf: (audience: string) => string;
@@ -55,7 +57,7 @@ export function useSecretPassages(options: {
   audienceHint?: string;
 }): SecretPassagesState {
   const t = options.dictionary.secretPassages;
-  const [drafts, setDrafts] = useState<FragmentDraft[]>(() => options.initial.map((fragment) => ({ id: fragment.id, audience: fragment.payload.audience, text: fragment.payload.text })));
+  const [drafts, setDrafts] = useState<FragmentDraft[]>(() => options.initialDrafts ? [...options.initialDrafts] : options.initial.map((fragment) => ({ id: fragment.id, audience: fragment.payload.audience, text: fragment.payload.text })));
   const [hints, setHints] = useState<VeilHints>(() => ({ ...(options.initialHints ?? {}) }));
   const [editing, setEditing] = useState<Editing | null>(null);
   const [error, setError] = useState(false);

@@ -6,7 +6,7 @@
  * in useParticipants.tsx.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { later } from '../base/Later';
+import { later, whenIdle } from '../base/Later';
 import Alert from '../base/Alert';
 import Icon from '../base/Icon';
 import '../../i18n/parts/base';
@@ -28,12 +28,11 @@ import { fightLabelTarget, takeHandoff } from '../../lib/ui/handoff';
 import { showToast } from '../../lib/ui/toast';
 import { deleteWikiImage } from '../../lib/wiki/images';
 import { fightParam, parseFightParam } from '../../lib/world/secret';
-import { usePartyData } from '../campaign/workspace/CampaignParties';
+import { usePartyData } from '../campaign/workspace/usePartyData';
 import { useWorldGraph } from '../world/useWorldGraph';
-import EncounterList from './EncounterList';
 import { fightHref, historyHref, listHref, type OpenEncountersProps } from './encounterPages';
-import EncounterRun from './EncounterRunLater';
-import EncounterSummary, { addEndMark } from './EncounterSummary';
+import { addEndMark } from './endMarks';
+import { EncounterList, EncounterRun, EncounterSummary } from './laterViews';
 import NoFight from './NoFight';
 import OwnCharacterLinks, { useOwnPlay } from './OwnCharacterLinks';
 import PausedFights from './PausedFights';
@@ -131,11 +130,14 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
 
   // `?start=<id>` (from the planning module) opens the start form of a prepared encounter once
   const [linked, setLinked] = useState(() => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('start')));
+  /** The list, which loads on its own, brings it into view */
+  const [scrollTo, setScrollTo] = useState<string | null>(null);
+  const scrolled = useCallback(() => setScrollTo(null), []);
   useEffect(() => {
     if (!linked || !prepared) return;
     if (prepared.some((item) => item.id === linked)) {
       setStarting(linked);
-      requestAnimationFrame(() => document.getElementById(`prepared-${linked}`)?.scrollIntoView({ block: 'center' }));
+      setScrollTo(linked);
     }
     setLinked(null);
   }, [linked, prepared]);
@@ -227,6 +229,8 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   // The end screen of the encounter that ended last (G7)
   const { finished, endMarks, past, shown } = useEndedFight(allProps, true, keys, running.loaded, notes);
   useSpentNotes(props.campaignId, notes, running.loaded, past.history, props.history !== 0);
+  // The end screen comes the moment a fight ends
+  useEffect(() => whenIdle(EncounterSummary.preload), []);
   useReportWriter(props.campaignId, keys, identity, finished?.id ?? null, props.history !== 0);
   const [distributing, setDistributing] = useState(false);
   const distribute = (state: EncounterState) => {
@@ -396,6 +400,8 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
         facts={preparedFacts}
         portraits={portraits}
         starting={starting}
+        scrollTo={scrollTo}
+        onScrolled={scrolled}
         busy={busy}
         fightRunning={live !== null}
         onQuick={() => setEditing({ quick: true })}

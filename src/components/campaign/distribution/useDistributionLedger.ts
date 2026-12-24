@@ -28,7 +28,7 @@ import { useRealtime } from '../../../lib/realtime/useRealtime';
 import type { ContentSource } from '../../../lib/rules/srd521/content';
 import { formatMessage } from '../../../lib/ui/format';
 import { createRulesLabels } from '../../character/labels';
-import type { PartyData } from '../workspace/CampaignParties';
+import type { PartyData } from '../workspace/usePartyData';
 import { withConditionLabels } from './shared';
 
 export interface DistributionLedger {

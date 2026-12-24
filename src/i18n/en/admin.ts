@@ -150,6 +150,7 @@ export const texts = {
         user_media_bytes: "Image storage per user",
         campaign_text_bytes: "Text storage per campaign",
         campaign_media_bytes: "Image storage per campaign",
+        campaign_map_bytes: "Map storage per campaign",
         max_owned_campaigns: "Campaigns per user",
         max_owned_characters: "Characters per user",
         max_reserve_characters: "Reserve characters per user (DM roles, not counted as characters)",

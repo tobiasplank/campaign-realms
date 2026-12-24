@@ -1,4 +1,4 @@
-/** The slides of "What's new" (`WhatsNew.tsx`), loaded once there is something to show. */
+/** The slides of "What's new" (`WhatsNew.tsx`), loaded once there is something to show, with its styles. */
 import { useState } from 'react';
 import Artwork from '../base/Artwork';
 import Button from '../base/Button';
@@ -10,7 +10,10 @@ import '../../i18n/parts/base';
 import '../../i18n/parts/versions';
 import { artFor } from '../../lib/art';
 import { formatMessage } from '../../lib/ui/format';
-import '../../styles/releases.css';
+import releaseStyles from '../../styles/releases.late.css?url';
+
+/** By address, so that not every page carries them; `later` loads them before the dialog shows */
+export const styles = releaseStyles;
 
 export default function WhatsNewDialog({ lang, data, onClose: close }: { lang: Locale; data: DialogData; onClose: () => void }) {
   const t = getTranslations(lang).whatsNew;

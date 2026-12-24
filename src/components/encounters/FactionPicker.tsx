@@ -25,7 +25,7 @@ import type { PreparedParticipant } from '../../lib/encounters/prepared';
 import type { SlideImage } from '../../lib/encounters/slideImage';
 import { formatMessage } from '../../lib/ui/format';
 import { matchesKind, searchWorld, worldPath, worldRef, type WorldGraph } from '../../lib/world';
-import type { PartyData } from '../campaign/workspace/CampaignParties';
+import type { PartyData } from '../campaign/workspace/usePartyData';
 import FactionBadge from './FactionBadge';
 import '../../styles/play.css';
 

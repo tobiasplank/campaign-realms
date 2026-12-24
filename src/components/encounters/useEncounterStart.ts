@@ -30,7 +30,7 @@ import { formatMessage } from '../../lib/ui/format';
 import { queueToast, showToast } from '../../lib/ui/toast';
 import { clip } from '../../lib/validate';
 import { parseWorldRef } from '../../lib/world';
-import type { usePartyData } from '../campaign/workspace/CampaignParties';
+import type { usePartyData } from '../campaign/workspace/usePartyData';
 import type { useWorldGraph } from '../world/useWorldGraph';
 import { fightHref, type OpenEncountersProps } from './encounterPages';
 import type { Surprise } from './EncounterWizard';

@@ -2,6 +2,8 @@
  * The picture of a release note that a click opens in full size (plan 04,
  * section 11: FB-14), in a dialog above the one it stands in. Drawings of
  * empty states keep their brush edge and don't open.
+ * Its styles (releases.css) come with what shows it: importing them here would
+ * put them on every page that can open the "What's new" dialog.
  */
 import { useEffect, useRef, useState } from 'react';
 import Artwork from '../base/Artwork';
@@ -9,7 +11,6 @@ import Icon from '../base/Icon';
 import { artFor } from '../../lib/art';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { DialogSlide } from '../../lib/releases/notes';
-import '../../styles/releases.css';
 
 interface Props {
   slide: Pick<DialogSlide, 'art' | 'image' | 'alt'>;

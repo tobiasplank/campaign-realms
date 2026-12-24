@@ -8,7 +8,8 @@ import Checkbox from '../../base/Checkbox';
 import Icon from '../../base/Icon';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { TranslationDictionary } from '../../../i18n/en';
-import { PartyAssign, type PartyData } from '../../campaign/workspace/CampaignParties';
+import { PartyAssign } from '../../campaign/workspace/CampaignParties';
+import type { PartyData } from '../../campaign/workspace/usePartyData';
 
 export interface WizardParties {
   campaignId: string;

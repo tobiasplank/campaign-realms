@@ -13,7 +13,7 @@ import type { Identity } from '../../../lib/crypto/identity';
 import type { CampaignPlayer } from '../../../lib/characters/server';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { ContentSource } from '../../../lib/rules/srd521/content';
-import type { PartyData } from '../workspace/CampaignParties';
+import type { PartyData } from '../workspace/usePartyData';
 import { openItemRequests } from '../../../lib/campaign/itemRequests';
 import { later } from '../../base/Later';
 import DistributionHistory from './DistributionHistory';

@@ -232,6 +232,7 @@ export const texts = {
       campaignKeysMissing: "The campaign has no encryption keys yet.",
       saveFailed: "The content could not be saved.",
       loadFailed: "The content could not be loaded.",
+      filesStayed: "Not all files could be deleted. Please try again.",
       liveRateLimited: "Too many live changes in a short time. Please wait a moment.",
       liveUnavailable: "Live editing is not available right now.",
     },

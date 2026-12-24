@@ -10,6 +10,7 @@ import Button from '../base/Button';
 import type { IconName } from '../base/Icon';
 import { WaxDisc } from '../base/WaxSeal';
 import { usePaper } from './context';
+import { buttonLook } from '../../lib/paper/play';
 
 interface PaperButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   look?: 'main' | 'second';
@@ -20,7 +21,8 @@ interface PaperButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 export default function PaperButton({ look = 'second', danger = false, icon, busy, className, children, ...rest }: PaperButtonProps) {
-  const paper = usePaper();
+  const lying = usePaper();
+  const paper = lying && buttonLook(lying);
   if (!paper) {
     return (
       <Button variant={danger ? 'danger' : look === 'main' ? 'primary' : 'secondary'} size="sm" icon={icon} busy={busy} className={className} {...rest}>

@@ -7,7 +7,7 @@ import Button from '../../base/Button';
 import Checkbox from '../../base/Checkbox';
 import { membersOf } from '../../../lib/campaign/parties';
 import { formatMessage } from '../../../lib/ui/format';
-import type { PartyData } from '../workspace/CampaignParties';
+import type { PartyData } from '../workspace/usePartyData';
 
 export interface PickableCharacter {
   id: string;

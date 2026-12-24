@@ -1,0 +1,5 @@
+{
+  "parts": { "quests": "none", "shops": "none", "dashboard": "none", "players": "none", "character-wizard": "none", "inventory": "none" },
+  "summary": "Keep shop prices, the loot hand-over and the party forms out of pages that only read the ledger or the parties",
+  "reason": "Refactoring only: the same code in smaller files, so pages load up to 11 KB less"
+}

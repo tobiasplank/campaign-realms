@@ -16,7 +16,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/players';
 import { activeCoins, CURRENCY_LIMITS, type CurrencyBook, type Purse } from '../../../lib/campaign/currency';
-import { INVENTORY_LIMITS, itemKey, textDetails, type HeldItem, type Holdings, type ItemChange } from '../../../lib/campaign/inventory';
+import { INVENTORY_LIMITS, itemKey, piecesOf, type HeldItem, type Holdings, type ItemChange } from '../../../lib/campaign/inventory';
 import { isTooLarge } from '../../../lib/campaign/inventoryStore';
 import { formatMessage } from '../../../lib/ui/format';
 import { clip } from '../../../lib/validate';
@@ -63,14 +63,13 @@ export default function TransferForm({ title, hint, source, book, labelOf, targe
     setError(null);
     const chosenCoins = positive(coins);
     const askedCoins = askLabel ? positive(asked) : {};
-    const chosenItems: ItemChange[] = source.items.flatMap((item): ItemChange[] => {
+    const chosenItems = source.items.flatMap((item) => {
       const count = items[itemKey(item)] ?? 0;
-      if (!count || count <= 0) return [];
-      return 'ref' in item ? [{ ref: item.ref, quantity: count }] : [{ name: item.name, quantity: count, ...textDetails(item) }];
+      return count > 0 ? [piecesOf(item, count)] : [];
     });
     if (Object.keys(chosenCoins).length === 0 && chosenItems.length === 0 && Object.keys(askedCoins).length === 0) return setError(t.nothingChosen);
     if (Object.entries(chosenCoins).some(([key, count]) => count > (source.coins[key] ?? 0))) return setError(t.tooMuch);
-    if (chosenItems.some((item) => item.quantity > (source.items.find((held) => itemKey(held) === itemKey(item as HeldItem))?.quantity ?? 0))) return setError(t.tooMuch);
+    if (chosenItems.some((item) => item.quantity > (source.items.find((held) => itemKey(held) === itemKey(item))?.quantity ?? 0))) return setError(t.tooMuch);
     setBusy(true);
     try {
       await onSubmit(target, chosenCoins, chosenItems, reason.trim(), askedCoins);

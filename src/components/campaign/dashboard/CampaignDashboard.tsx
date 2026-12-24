@@ -55,7 +55,7 @@ import { uuidV7 } from '../../../lib/crypto/campaignContent';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
-import { usePartyData } from '../workspace/CampaignParties';
+import { usePartyData } from '../workspace/usePartyData';
 import { loadWiki } from '../../../lib/wiki/store';
 import { fetchWikiReads, markWikiRead, newWikiEntries } from '../../../lib/wiki/reads';
 import { wikiTitlesOf } from '../../../lib/wiki/titles';

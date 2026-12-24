@@ -7,7 +7,7 @@
  *   and accept requests; players ask for their own characters to join.
  */
 import type { PartyCast } from '../../../lib/campaign/party';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Checkbox from '../../base/Checkbox';
@@ -18,78 +18,26 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/campaign';
 import type { Identity } from '../../../lib/crypto/identity';
 import { cachedCampaignKeys, ensureCampaignKeys } from '../../../lib/campaign/keys';
-import { localize, type LocalizedText } from '../../../lib/srd/content';
 import {
   acceptPartyRequest,
   deleteParty,
-  fetchMemberships,
   forgetParty,
   joinParty,
   leaveParty,
-  loadParties,
   PARTY_LIMITS,
   saveParty,
   type OpenParty,
-  type PartyMembership,
 } from '../../../lib/campaign/parties';
 import { updateRulesetManifest } from '../../../lib/campaignContent/library';
 import { LIBRARY_CONTENT } from '../../../lib/campaignContent/kinds';
 import { fetchCampaignContent, openCampaignContent } from '../../../lib/campaignContent/client';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
-import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { deleteWikiImage, WikiImageError } from '../../../lib/wiki/images';
 import PartyPictureField, { pictureDraft, storePartyPicture, type PictureDraft } from './PartyPictureField';
+import type { PartyData } from './usePartyData';
 
 type Labels = TranslationDictionary['parties'];
-
-export interface PartyData {
-  parties: OpenParty[];
-  memberships: PartyMembership[];
-  /** null while loading or when the parties can't be opened */
-  ready: boolean;
-  /** Loading failed; `reload` tries again */
-  failed: boolean;
-  reload: () => void;
-  nameOf: (text: LocalizedText) => string;
-}
-
-const PARTY_TABLES = ['campaign_content', 'campaign_party_members'] as const;
-
-/** Parties and memberships of a campaign, kept current through change signals */
-export function usePartyData(campaignId: string, identity: Identity, locale: string): PartyData {
-  const [parties, setParties] = useState<OpenParty[]>([]);
-  const [memberships, setMemberships] = useState<PartyMembership[]>([]);
-  const [ready, setReady] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [run, setRun] = useState(0);
-  const nameOf = useCallback((text: LocalizedText) => localize(text, locale, ['en']), [locale]);
-
-  useEffect(() => {
-    let active = true;
-    void (async () => {
-      try {
-        const keys = cachedCampaignKeys(campaignId) ?? (await ensureCampaignKeys(campaignId, identity));
-        const [loaded, rows] = await Promise.all([loadParties(campaignId, keys, identity, nameOf), fetchMemberships(campaignId)]);
-        if (!active) return;
-        setParties(loaded);
-        setMemberships(rows);
-        setReady(true);
-        setFailed(false);
-      } catch (err) {
-        console.error('[parties] Loading the parties failed:', err);
-        if (active) setFailed(true);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [campaignId, identity, nameOf, run]);
-
-  const reload = useCallback(() => setRun((count) => count + 1), []);
-  useRealtime(campaignId, PARTY_TABLES, reload, { throttleMs: 1000 });
-  return { parties, memberships, ready, failed, reload, nameOf };
-}
 
 /** Filter chips: all characters or one party */
 export function PartyFilter({

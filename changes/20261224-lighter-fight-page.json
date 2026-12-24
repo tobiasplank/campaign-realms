@@ -1,0 +1,6 @@
+{
+  "parts": {
+    "encounters": "patch"
+  },
+  "summary": "Load only the views of the reader's role on the encounters and fight pages, and the list and the end screen when they are shown"
+}

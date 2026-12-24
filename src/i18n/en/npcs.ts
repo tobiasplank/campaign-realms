@@ -42,7 +42,7 @@ export const texts = {
     hiddenToast: "The NPC is hidden again.",
     assign: "Assign",
     assignTitle: "Assign to a member",
-    assignHint: "The member acts for the NPC in parties and storages. Without play permission the DM keeps the sheet.",
+    assignHint: "The member acts for the NPC in parties and at party chests. Without play permission the DM keeps the sheet.",
     nobody: "Nobody (stays with the DM)",
     member: "Member",
     canPlay: "May play the sheet",

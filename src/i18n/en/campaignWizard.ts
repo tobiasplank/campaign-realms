@@ -147,8 +147,8 @@ export const texts = {
         desc: "Integrated SRD 5.2.1 rules plus homebrew spells, monsters, and items.",
       },
       handouts: {
-        name: "Secret handouts & DM vault",
-        desc: "Private dungeon master session notes, revealed handouts, and sealed documents.",
+        name: "Documents",
+        desc: "Write letters, deeds, wanted posters and pictures and hand them to characters, sealed if you like.",
       },
       encounters: {
         name: "Encounters",

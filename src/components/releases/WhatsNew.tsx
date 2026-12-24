@@ -37,6 +37,8 @@ interface Props {
 export default function WhatsNew({ lang, autoOpen, pending }: Props) {
   const t = getTranslations(lang).whatsNew;
   const [data, setData] = useState<DialogData | null>(null);
+  /** Counts the openings: a dialog that failed to load is tried again with the next one */
+  const [opened, setOpened] = useState(0);
 
   const storeSeen = useCallback(
     async (ids: string[]) => {
@@ -62,6 +64,7 @@ export default function WhatsNew({ lang, autoOpen, pending }: Props) {
           return;
         }
         setData(next);
+        setOpened((count) => count + 1);
       } catch (err) {
         console.error('[releases] Loading notes failed:', err);
         if (view === 'recent') showToast(shownMessage(err, t.loadFailed), 'danger');
@@ -86,5 +89,5 @@ export default function WhatsNew({ lang, autoOpen, pending }: Props) {
     void storeSeen(unseen);
   };
 
-  return data ? <WhatsNewDialog lang={lang} data={data} onClose={close} /> : null;
+  return data ? <WhatsNewDialog key={opened} lang={lang} data={data} onClose={close} /> : null;
 }

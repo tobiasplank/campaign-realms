@@ -75,7 +75,8 @@ const codexHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/code
 const encountersHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/encounters` : undefined;
 const journalHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/journal` : undefined;
 const worldHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/world` : undefined;
-const questsHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/quests` : undefined;
+// One entry for quests and documents: it leads to the module that is on
+const papersHref = campaign.public_id && (modules.quests || modules.handouts) ? `${campaignPath(campaign.public_id)}/${modules.quests ? 'quests' : 'documents'}` : undefined;
 const shopsHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/shops` : undefined;
 const planningHref = campaign.public_id && isCampaignDm(userRole) ? `${campaignPath(campaign.public_id)}/planning` : undefined;
 // The dashboard: always the first ribbon entry
@@ -192,7 +193,7 @@ if (campaign.id) {
     <!-- Main Workspace Viewport -->
     <div class="flex-1 flex overflow-hidden relative">
       <!-- Left Navigation Ribbon -->
-      <DmRibbon modules={modules} overviewHref={overviewHref} current={current} settingsHref={settingsHref} contentHref={contentHref} playersHref={playersHref} playersAttention={playersAttention} logsHref={logsHref} codexHref={codexHref} encountersHref={encountersHref} journalHref={journalHref} worldHref={worldHref} planningHref={planningHref} questsHref={questsHref} shopsHref={shopsHref} />
+      <DmRibbon modules={modules} overviewHref={overviewHref} current={current} settingsHref={settingsHref} contentHref={contentHref} playersHref={playersHref} playersAttention={playersAttention} logsHref={logsHref} codexHref={codexHref} encountersHref={encountersHref} journalHref={journalHref} worldHref={worldHref} planningHref={planningHref} papersHref={papersHref} shopsHref={shopsHref} />
 
       <!-- Center Main Workspace / Stage -->
       <main class="realm-workspace-main flex-1 overflow-auto relative flex flex-col bg-surface-sunken">

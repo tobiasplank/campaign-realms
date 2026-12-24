@@ -39,6 +39,12 @@ export default defineConfig({
     },
     // Top-level await: the i18n core loads the page's dictionary before islands render (fix plan WP-25)
     // One list of browsers for the styles of pages and of parts loaded later, otherwise both ship their own copy of a file
-    build: { target: 'es2022', cssTarget: ['chrome111', 'edge111', 'firefox114', 'safari16.4'] },
+    build: {
+      target: 'es2022',
+      cssTarget: ['chrome111', 'edge111', 'firefox114', 'safari16.4'],
+      // Astro writes style files under 4 KB into the pages and deletes them. One that a part loads by its address
+      // (`loadStyles`, src/lib/ui/lateStyles.ts) has to stay a file; scripts/perf/bundle.mjs checks that it is there
+      assetsInlineLimit: (file) => (/\.late\.([\w-]+\.)?css$/.test(file) ? false : undefined),
+    },
   },
 });

@@ -7,12 +7,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import Alert from '../base/Alert';
 import Icon from '../base/Icon';
+import { whenIdle } from '../base/Later';
 import '../../i18n/parts/encounters';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
 import { useRunningFight } from '../../lib/encounters/useRunningFight';
 import { fightHref, historyHref, type OpenEncountersProps } from './encounterPages';
-import EncounterRun from './EncounterRunLater';
-import EncounterSummary from './EncounterSummary';
+import { EncounterRun, EncounterSummary } from './laterViews';
 import NoFight from './NoFight';
 import OwnCharacterLinks, { useOwnPlay } from './OwnCharacterLinks';
 import PausedFights from './PausedFights';
@@ -45,6 +45,9 @@ export default function PlayerEncounters(allProps: OpenEncountersProps) {
   const { notes, reload: reloadNotes } = useEncounterNotes(props.campaignId, keys, identity);
   // The end screen of the encounter that ended last (G7)
   const { endMarks, past, shown } = useEndedFight(allProps, false, keys, running.loaded, notes);
+
+  // The end screen comes the moment a fight ends
+  useEffect(() => whenIdle(EncounterSummary.preload), []);
 
   // Players have nothing else on the list page: a running fight takes them to its page (S1)
   const toFight = props.view === 'list' && !!running.loaded?.encounter;

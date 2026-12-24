@@ -102,7 +102,7 @@ export function scrubText(value: string, max: number, quotes = true): string {
  */
 export const ROUTE_WORDS: ReadonlySet<string> = new Set([
   '404', 'admin', 'assistant', 'campaigns', 'catalog', 'characters', 'check-email', 'checkpoints', 'codex', 'conform', 'content',
-  'dashboard', 'dev', 'distribute', 'edit', 'encounters', 'fight', 'forgot', 'history', 'imprint', 'join', 'journal', 'level-up', 'login',
+  'dashboard', 'dev', 'distribute', 'documents', 'edit', 'encounters', 'fight', 'forgot', 'history', 'imprint', 'join', 'journal', 'level-up', 'login',
   'logs', 'maintenance', 'mfa', 'new', 'npcs', 'onboarding', 'planning', 'players', 'premade', 'privacy', 'quests',
   'register', 'reset', 'review', 'settings', 'sheet', 'shops', 'statblock', 'styleguide', 'unlock', 'vault', 'versions', 'welcome', 'world',
 ]);

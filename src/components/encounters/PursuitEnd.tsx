@@ -7,8 +7,7 @@
 import { useState } from 'react';
 import '../../i18n/parts/base';
 import '../../i18n/parts/chase';
-import type { ChaseOffEvent } from '../../lib/encounters/events';
-import { quarryFate } from '../../lib/encounters/pursuitState';
+import { chaseEnding, quarryFate, type EndChoice } from '../../lib/encounters/pursuitState';
 import { formatMessage } from '../../lib/ui/format';
 import Button from '../base/Button';
 import Dialog from '../base/Dialog';
@@ -17,23 +16,21 @@ import CombatantAvatar from './CombatantAvatar';
 import type { Fight } from './fightActions';
 import '../../styles/fight.css';
 
-const FATES = ['escaped', 'caught', 'open'] as const;
-type Fate = (typeof FATES)[number];
+const FATES: readonly EndChoice[] = ['escaped', 'caught', 'open'];
 
 export default function PursuitEnd({ fight, onClose }: { fight: Fight; onClose: () => void }) {
   const { dictionary, state, portraits, busy, send, end } = fight;
   const t = dictionary.chase.end;
   const { track } = state;
-  const [chosen, setChosen] = useState<ReadonlyMap<string, Fate>>(new Map());
+  const [chosen, setChosen] = useState<ReadonlyMap<string, EndChoice>>(new Map());
   if (!track) return null;
   const quarry = state.combatants.filter((item) => track.pursuits.some((pursuit) => pursuit.quarry.includes(item.pid)));
-  const fateOf = (pid: string): Fate => {
+  const fateOf = (pid: string): EndChoice => {
     const known = quarryFate(state, pid);
     return chosen.get(pid) ?? (known === 'escaped' || known === 'caught' ? known : 'open');
   };
-  const event = (): ChaseOffEvent => ({ t: 'chaseoff', ...(quarry.length > 0 ? { fates: quarry.map((item) => ({ pid: item.pid, fate: fateOf(item.pid) })) } : {}) });
   const finish = async (encounter: boolean) => {
-    if (!(await send('chaseoff', [{ scope: 'all', event: event() }]))) return;
+    if (!(await send('chaseoff', [{ scope: 'all', event: chaseEnding(state, chosen) }]))) return;
     onClose();
     if (encounter) await end();
   };

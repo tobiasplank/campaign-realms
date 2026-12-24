@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "quests",
+  "title": {
+    "en": "Letters, deeds and pictures to hand out",
+    "de": "Briefe, Urkunden und Bilder zum Aushändigen"
+  },
+  "points": [
+    {
+      "en": "The page “Quests” has a new tab, “Documents”. It shows every paper your character or party holds. A click opens it.",
+      "de": "Die Seite „Quests“ hat den neuen Reiter „Dokumente“. Er zeigt alle Papiere deines Charakters und deiner Gruppe. Ein Klick öffnet sie."
+    },
+    {
+      "en": "DMs write documents there, such as letters, wanted posters or bills, and give them to a character or a party.",
+      "de": "DMs schreiben dort Dokumente, etwa Briefe, Steckbriefe oder Rechnungen, und geben sie einem Charakter oder einer Gruppe."
+    },
+    {
+      "en": "A document can carry a seal. Its text can only be read once someone breaks the seal, and all holders see who did.",
+      "de": "Ein Dokument kann versiegelt sein. Lesen kann man es erst, wenn jemand das Siegel bricht, und alle Besitzer sehen, wer es war."
+    },
+    {
+      "en": "Players write papers of their own with the button “Write a document”.",
+      "de": "Spieler schreiben mit dem Knopf „Dokument schreiben“ auch eigene Papiere."
+    }
+  ],
+  "details": {
+    "en": "The menu entry is now called “Quests and documents”. DMs begin a document with an empty paper or a template, choose handwriting, ink and condition, and see the result beside the fields while they write. They can hide single passages from some readers, sort documents into folders, give copies to several characters and take a document back. The button “Plain text” shows every document in simple letters. DMs can turn it off when a text is meant to be deciphered, and allow it again for single characters. DMs switch documents on or off in the campaign settings.",
+    "de": "Der Menüeintrag heißt jetzt „Quests und Dokumente“. DMs beginnen ein Dokument mit einem leeren Papier oder einer Vorlage, wählen Handschrift, Tinte und Zustand und sehen das Ergebnis beim Schreiben neben den Feldern. Sie können einzelne Stellen vor manchen Lesern verbergen, Dokumente in Ordner legen, Kopien an mehrere Charaktere geben und ein Dokument zurücknehmen. Der Knopf „Klartext“ zeigt jedes Dokument in einfacher Schrift. DMs können ihn ausschalten, wenn ein Text entziffert werden soll, und ihn einzelnen Charakteren wieder erlauben. DMs schalten Dokumente in den Kampagneneinstellungen ein oder aus."
+  },
+  "image": {
+    "en": "/releases/20261224-documents/documents-en.webp",
+    "de": "/releases/20261224-documents/documents-de.webp"
+  },
+  "alt": {
+    "en": "The tab “Documents” with a sealed envelope, a book page, a bill, a wanted poster, a deed and a letter on a green cloth",
+    "de": "Der Reiter „Dokumente“ mit einem versiegelten Umschlag, einer Buchseite, einer Rechnung, einem Steckbrief, einer Urkunde und einem Brief auf grünem Tuch"
+  }
+}

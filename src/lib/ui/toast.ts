@@ -193,6 +193,10 @@ export function initToaster(root: HTMLElement, template: HTMLTemplateElement): v
       toast.addEventListener('mouseleave', resume);
       toast.addEventListener('focusout', resume);
     } else {
+      // Said again, a message takes the place of the one still standing
+      for (const child of [...root.children] as HTMLElement[]) {
+        if (child.dataset.lasting && child.dataset.tone === tone && child.querySelector('[data-alert-message]')?.textContent === message) child.remove();
+      }
       toast.dataset.lasting = 'true';
     }
 

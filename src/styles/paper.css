@@ -1,13 +1,13 @@
 /*
- * Papers one opens in front of the page, their buttons and the marks of an
- * ended quest (plan 20261221_plan_next_stage/02, phase 6; components in
- * src/components/paper/). Quests are the first user; loaded through
- * quests.css, whose decorative fonts it uses.
+ * Papers one opens in front of the page and the marks of an ended quest (plan
+ * 20261221_plan_next_stage/02, phase 6; components in src/components/paper/).
+ * Quests are the first user; loaded through quests.css, whose decorative
+ * fonts it uses.
  *
- * The resting styles are the open paper. Openings only run while the
- * component sets data-play, only fill backwards and move nothing but
- * transform, opacity and clip-path. With reduced motion data-play is never
- * set. Times match src/lib/paper/play.ts.
+ * The resting styles are the open paper; openings and buttons stand in
+ * paper.late.css. Openings only run while the component sets data-play, only
+ * fill backwards and move nothing but transform, opacity and clip-path. With
+ * reduced motion data-play is never set. Times match src/lib/paper/play.ts.
  */
 :root {
   --paper-grain: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22200%22%20height%3D%22200%22%3E%3Cfilter%20id%3D%22n%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.7%22%20numOctaves%3D%222%22%20seed%3D%224%22%20stitchTiles%3D%22stitch%22%2F%3E%3CfeColorMatrix%20values%3D%220%200%200%200%20.35%200%200%200%200%20.25%200%200%200%200%20.1%200%200%200%20.18%200%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%22100%25%22%20height%3D%22100%25%22%20filter%3D%22url%28%23n%29%22%2F%3E%3C%2Fsvg%3E");
@@ -17,6 +17,8 @@
 /* Seals: red wax, blue wax for letters, darker discs behind the icons of a charter's buttons */
 .realm-wax { --wax-body: #8f1c24; --wax-mark: #c84049; }
 .realm-wax--blue { --wax-body: #1f3f7a; --wax-mark: #5d86cf; }
+.realm-wax--green { --wax-body: #2f5a35; --wax-mark: #7fae7f; }
+.realm-wax--black { --wax-body: #2a2420; --wax-mark: #75675a; }
 .realm-wax--disc { --wax-body: #7a141c; --wax-mark: #b23a42; }
 .realm-wax__body { fill: var(--wax-body); }
 .realm-wax__ring { fill: none; stroke: var(--wax-mark); stroke-width: 2; }
@@ -274,213 +276,6 @@
 .realm-paper__glint { position: absolute; inset: 0.5rem; border-radius: 50%; opacity: 0; background: radial-gradient(circle at 34% 28%, rgba(255, 240, 220, 0.95), rgba(255, 220, 190, 0.25) 40%, transparent 62%); }
 .realm-paper--sealed-charter .realm-paper__sealtext { margin-top: 3.6rem; }
 
-/* ---------- Openings ---------- */
-.realm-paper[data-play='close'] { animation: realm-paper-out 0.24s ease-in forwards; }
-@keyframes realm-paper-fade { from { opacity: 0; } }
-@keyframes realm-paper-out { to { opacity: 0; transform: scale(0.9) translateY(1rem); } }
-
-/* Charter: the seal breaks, the parchment unrolls */
-.realm-paper--charter[data-play='full'] { animation: realm-charter-in 0.26s cubic-bezier(0.2, 0.8, 0.3, 1.2) backwards; }
-.realm-paper--charter[data-play='full'] .realm-paper__seal--middle { animation: realm-charter-seal 0.4s ease-in 0.22s backwards; }
-.realm-paper--charter[data-play] { --unroll: 0.3s cubic-bezier(0.3, 0, 0.2, 1); }
-.realm-paper--charter[data-play='full'] { --unroll: 0.62s cubic-bezier(0.45, 0, 0.2, 1) 0.48s; }
-.realm-paper--charter:is([data-play='full'], [data-play='short']) .realm-paper__body { animation: realm-charter-roll var(--unroll) backwards; }
-.realm-paper--charter:is([data-play='full'], [data-play='short']) .realm-paper__rod--top { animation: realm-charter-top var(--unroll) backwards; }
-.realm-paper--charter:is([data-play='full'], [data-play='short']) .realm-paper__rod--bottom { animation: realm-charter-bottom var(--unroll) backwards; }
-@keyframes realm-charter-in { from { opacity: 0; transform: scale(0.75) translateY(1.5rem); } }
-@keyframes realm-charter-seal { 0% { opacity: 1; transform: none; } 25% { opacity: 1; transform: scale(1.14) rotate(-6deg); } 100% { opacity: 0; transform: translate(2rem, -4.5rem) rotate(40deg) scale(0.85); } }
-@keyframes realm-charter-roll { from { clip-path: inset(calc(50% - 0.5rem) 0); } to { clip-path: inset(0); } }
-@keyframes realm-charter-top { from { transform: translateY(calc(50% - 1rem)); } }
-@keyframes realm-charter-bottom { from { transform: translateY(calc(-50% + 1rem)); } }
-
-/* Notice: the nail pops out, the sheet swings and comes forward */
-.realm-paper--notice { transform-origin: 50% 0; }
-.realm-paper--notice[data-play='full'] { animation: realm-notice-swing 0.8s ease-out backwards; }
-.realm-paper--notice[data-play='full'] .realm-paper__nail { animation: realm-notice-nail 0.8s ease-out backwards; }
-.realm-paper--notice[data-play='short'] { animation: realm-notice-once 0.3s ease-out backwards; }
-@keyframes realm-notice-swing {
-  0%, 16% { transform: scale(0.6) rotate(-1.5deg); animation-timing-function: ease-in-out; }
-  38% { transform: scale(0.68) rotate(8deg); animation-timing-function: ease-in-out; }
-  60% { transform: scale(0.86) rotate(-5deg); animation-timing-function: ease-in-out; }
-  80% { transform: scale(0.99) rotate(1.8deg); animation-timing-function: ease-in-out; }
-  100% { transform: none; }
-}
-@keyframes realm-notice-nail { 0% { opacity: 1; transform: scale(1.4); } 10% { opacity: 1; transform: scale(1.7) translateY(-0.3rem); } 32% { opacity: 0; transform: translate(3rem, -5rem) rotate(70deg) scale(1.5); } 100% { opacity: 0; } }
-@keyframes realm-notice-once { 0% { opacity: 0.2; transform: scale(0.94) rotate(-4deg); } 55% { opacity: 1; transform: rotate(2deg); } 100% { transform: none; } }
-
-/* Wanted poster: slapped onto the wall, dust flies off all edges */
-.realm-paper--wanted[data-play='full'] .realm-paper__body { animation: realm-wanted-slap 0.6s linear backwards; }
-.realm-paper--wanted[data-play='full'] .realm-paper__dust i { animation: realm-wanted-dust 0.62s cubic-bezier(0.15, 0.7, 0.4, 1) 0.22s backwards; }
-.realm-paper--wanted[data-play='short'] .realm-paper__body { animation: realm-wanted-land 0.3s cubic-bezier(0.3, 0, 0.3, 1) backwards; }
-@keyframes realm-wanted-slap {
-  0% { opacity: 0; transform: scale(1.6) rotate(-7deg); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
-  22% { opacity: 1; } 38% { transform: scale(0.98) rotate(0.8deg); } 50% { transform: translate(-6px, 3px) rotate(-0.5deg); }
-  62% { transform: translate(5px, -2px) rotate(0.4deg); } 75% { transform: translate(-3px, 1px); } 88% { transform: translate(1px, 0); } 100% { transform: none; }
-}
-@keyframes realm-wanted-dust { 0% { opacity: 0; transform: scale(0.75); } 16% { opacity: 1; } 55% { opacity: 0.6; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(var(--grow)); } }
-@keyframes realm-wanted-land { 0% { opacity: 0; transform: scale(1.18) rotate(-2deg); } 70% { opacity: 1; transform: scale(0.99); } 100% { transform: none; } }
-
-/* Letter: the envelope opens, the folded sheet slides out and unfolds in two steps */
-.realm-paper--letter[data-play='full'] :is(.realm-paper__envelope, .realm-paper__seal--envelope, .realm-paper__flap, .realm-paper__body, .realm-paper__sheet, .realm-paper__third, .realm-paper__crease) { animation-duration: 1.6s; animation-fill-mode: backwards; animation-timing-function: ease-in-out; }
-.realm-paper--letter[data-play='full'] .realm-paper__envelope { animation-name: realm-letter-envelope; }
-.realm-paper--letter[data-play='full'] .realm-paper__seal--envelope { animation-name: realm-letter-seal; }
-.realm-paper--letter[data-play='full'] .realm-paper__flap--down { animation-name: realm-letter-flap-down; }
-.realm-paper--letter[data-play='full'] .realm-paper__flap--up { animation-name: realm-letter-flap-up; }
-.realm-paper--letter[data-play='full'] .realm-paper__body { animation-name: realm-letter-slide; }
-.realm-paper--letter[data-play='full'] .realm-paper__sheet { animation-name: realm-letter-unfold; }
-.realm-paper--letter[data-play='full'] .realm-paper__third--upper { animation-name: realm-letter-upper; }
-.realm-paper--letter[data-play='full'] .realm-paper__third--lower { animation-name: realm-letter-lower; }
-.realm-paper--letter[data-play='full'] .realm-paper__crease { animation-name: realm-letter-crease; }
-.realm-paper--letter[data-play='short'] .realm-paper__sheet { animation: realm-letter-unfold-short 0.3s ease-out backwards; }
-.realm-paper--letter[data-play='short'] .realm-paper__third { animation: realm-letter-third-short 0.12s ease-in backwards; }
-.realm-paper--letter[data-play='short'] .realm-paper__crease { animation: realm-letter-crease 0.3s backwards; }
-.realm-paper--letter:is([data-play='full'], [data-play='short']) .realm-mark-tear { opacity: 0; }
-@keyframes realm-letter-envelope { 0% { opacity: 0; transform: scale(0.9); } 6%, 52% { opacity: 1; transform: none; } 70%, 100% { opacity: 0; transform: translateY(95%) rotate(3deg); } }
-@keyframes realm-letter-seal { 0%, 6% { opacity: 1; transform: none; } 10% { opacity: 1; transform: scale(1.15) rotate(-6deg); } 20%, 100% { opacity: 0; transform: translate(1.8rem, -4rem) rotate(38deg); } }
-@keyframes realm-letter-flap-down { 0%, 15% { transform: none; } 23%, 100% { transform: scaleY(0); } }
-@keyframes realm-letter-flap-up { 0%, 23% { transform: translateY(-100%) scaleY(0); } 31%, 100% { transform: translateY(-100%); } }
-@keyframes realm-letter-slide { 0% { opacity: 0; transform: scale(0.68); } 7%, 31% { opacity: 1; transform: scale(0.68); } 52% { transform: translateY(-24%) scale(0.68); } 70%, 100% { transform: none; } }
-@keyframes realm-letter-unfold { 0%, 78% { clip-path: inset(33.33% 0 33.33% 0); } 86%, 93% { clip-path: inset(0 0 33.33% 0); } 100% { clip-path: inset(0); } }
-@keyframes realm-letter-upper { 0%, 70% { opacity: 1; transform: none; } 78% { opacity: 1; transform: scaleY(0); } 100% { opacity: 0; transform: scaleY(0); } }
-@keyframes realm-letter-lower { 0%, 86% { opacity: 1; transform: none; } 93% { opacity: 1; transform: scaleY(0); } 100% { opacity: 0; transform: scaleY(0); } }
-@keyframes realm-letter-crease { 0%, 76% { opacity: 0; } 100% { opacity: 1; } }
-@keyframes realm-letter-unfold-short { 0%, 38% { clip-path: inset(33.33% 0); } 100% { clip-path: inset(0); } }
-@keyframes realm-letter-third-short { 0% { opacity: 1; transform: none; } 100% { opacity: 1; transform: scaleY(0); } }
-
-/* Note: a crumpled ball opens in three folds and is smoothed out */
-.realm-paper--note[data-play='full'] .realm-paper__body { animation: realm-note-open 0.8s backwards; }
-.realm-paper--note[data-play='full'] .realm-paper__facets { animation: realm-note-facets 0.8s ease-out backwards; }
-.realm-paper--note[data-play='full'] .realm-paper__blank { animation: realm-note-blank 0.8s backwards; }
-.realm-paper--note[data-play='short'] .realm-paper__body { animation: realm-note-short 0.3s ease-out backwards; }
-.realm-paper--note[data-play='short'] .realm-paper__facets { animation: realm-note-facets 0.3s ease-out backwards; }
-@keyframes realm-note-open {
-  0% { opacity: 0; transform: rotate(-50deg) scale(0.6); clip-path: polygon(41% 36%, 52% 33%, 61% 38%, 64% 48%, 61% 60%, 51% 66%, 40% 62%, 36% 50%); }
-  10% { opacity: 1; }
-  22% { transform: rotate(-14deg) scale(0.82); clip-path: polygon(41% 36%, 52% 33%, 61% 38%, 64% 48%, 61% 60%, 51% 66%, 40% 62%, 36% 50%); animation-timing-function: ease-out; }
-  42% { transform: rotate(-8deg) scale(0.88); clip-path: polygon(22% 32%, 50% 27%, 80% 33%, 84% 48%, 79% 66%, 52% 72%, 24% 67%, 17% 50%); animation-timing-function: ease-in-out; }
-  62% { transform: rotate(4deg) scale(0.94); clip-path: polygon(4% 26%, 50% 19%, 96% 27%, 99% 50%, 95% 74%, 50% 80%, 5% 73%, 1% 50%); animation-timing-function: ease-in-out; }
-  82% { transform: rotate(-1deg) scale(1.01); clip-path: polygon(0 3%, 50% 0, 100% 2%, 100% 50%, 99% 98%, 50% 100%, 1% 97%, 0 50%); }
-  100% { transform: none; clip-path: polygon(0 0, 50% 0, 100% 0, 100% 50%, 100% 100%, 50% 100%, 0 100%, 0 50%); }
-}
-@keyframes realm-note-facets { 0%, 40% { opacity: 1; } 100% { opacity: 0.17; } }
-@keyframes realm-note-blank { 0%, 34% { opacity: 1; } 66%, 100% { opacity: 0; } }
-@keyframes realm-note-short {
-  0% { opacity: 0; transform: rotate(-3deg) scale(0.94); clip-path: polygon(4% 26%, 50% 19%, 96% 27%, 99% 50%, 95% 74%, 50% 80%, 5% 73%, 1% 50%); }
-  40% { opacity: 1; }
-  100% { transform: none; clip-path: polygon(0 0, 50% 0, 100% 0, 100% 50%, 100% 100%, 50% 100%, 0 100%, 0 50%); }
-}
-
-/* Sealed letter: turns from its address to its seal */
-.realm-paper--sealed[data-play='full'] { animation: realm-sealed-in 0.6s backwards; }
-.realm-paper--sealed[data-play='full'] .realm-paper__turn { animation: realm-sealed-turn 0.6s cubic-bezier(0.4, 0, 0.2, 1) backwards; }
-.realm-paper--sealed[data-play='full'] .realm-paper__sealtext { animation: realm-paper-fade 0.3s 0.3s backwards; }
-.realm-paper--sealed[data-play='short'] { animation: realm-sealed-in 0.3s backwards; }
-.realm-paper--sealed[data-play='short'] .realm-paper__turn { animation: realm-sealed-turn 0.3s ease-out backwards; }
-.realm-paper--sealed[data-play='short'] .realm-paper__sealtext { animation: realm-paper-fade 0.15s 0.15s backwards; }
-@keyframes realm-sealed-in { 0% { opacity: 0; } 25% { opacity: 1; } }
-@keyframes realm-sealed-turn { 0% { transform: rotateY(-180deg) scale(0.8); } 18% { transform: rotateY(-180deg) scale(0.9); } 58% { transform: rotateY(-80deg) scale(1.03); } 100% { transform: none; } }
-
-/* Sealed charter: wants to open, the seal holds and glints */
-.realm-paper--sealed-charter[data-play='full'] .realm-paper__roll { animation: realm-hold-in 0.8s backwards; }
-.realm-paper--sealed-charter[data-play='full'] .realm-paper__rod--top { animation: realm-hold-top 0.8s backwards; }
-.realm-paper--sealed-charter[data-play='full'] .realm-paper__rod--bottom { animation: realm-hold-bottom 0.8s backwards; }
-.realm-paper--sealed-charter[data-play='full'] .realm-paper__holdseal { animation: realm-hold-seal 0.8s backwards; }
-.realm-paper--sealed-charter[data-play='full'] .realm-paper__glint { animation: realm-hold-glint 0.8s backwards; }
-.realm-paper--sealed-charter[data-play='full'] .realm-paper__sealtext { animation: realm-paper-fade 0.3s 0.5s backwards; }
-.realm-paper--sealed-charter[data-play='short'] { animation: realm-sealed-in 0.3s backwards; }
-.realm-paper--sealed-charter[data-play='short'] .realm-paper__rod--top { animation: realm-hold-top 0.3s backwards; }
-.realm-paper--sealed-charter[data-play='short'] .realm-paper__rod--bottom { animation: realm-hold-bottom 0.3s backwards; }
-@keyframes realm-hold-in { 0% { opacity: 0; transform: scale(0.75) translateY(1.5rem) rotate(-4deg); } 28% { opacity: 1; transform: scale(1.02) rotate(0.6deg); } 36%, 100% { transform: none; } }
-@keyframes realm-hold-top { 0%, 36% { transform: none; } 54% { transform: translateY(-0.75rem); } 66% { transform: translateY(0.12rem); } 76% { transform: translateY(-0.16rem); } 86%, 100% { transform: none; } }
-@keyframes realm-hold-bottom { 0%, 36% { transform: none; } 54% { transform: translateY(0.75rem); } 66% { transform: translateY(-0.12rem); } 76% { transform: translateY(0.16rem); } 86%, 100% { transform: none; } }
-@keyframes realm-hold-seal { 0%, 36% { transform: none; } 54% { transform: scale(1.08); } 66% { transform: scale(0.97); } 78%, 100% { transform: none; } }
-@keyframes realm-hold-glint { 0%, 56% { opacity: 0; transform: none; } 74% { opacity: 0.9; } 100% { opacity: 0; transform: translate(0.5rem, 0.5rem); } }
-
-/* ---------- Buttons ---------- */
-.realm-btn.realm-pbtn {
-  position: relative;
-  isolation: isolate;
-  min-height: 2.75rem;
-  padding: 0.5rem 1.15rem;
-  border: 0;
-  border-radius: 0.2rem;
-  background: none;
-  box-shadow: none;
-  color: #3a220c;
-  font: 700 1.0625rem/1.2 var(--font-serif);
-  letter-spacing: 0;
-  text-transform: none;
-  text-shadow: none;
-  white-space: normal;
-  transform: none;
-}
-.realm-pbtn::before, .realm-pbtn::after { content: ''; position: absolute; z-index: -1; pointer-events: none; }
-.realm-btn.realm-pbtn:focus-visible { outline: 3px solid #6e2a10; outline-offset: 3px; }
-.realm-btn.realm-pbtn:disabled { opacity: 1; color: #6a5232; cursor: not-allowed; }
-.realm-btn.realm-pbtn.realm-pbtn--danger { color: #7d141b; }
-/* No box behind a button on hover: each paper answers with its own mark or ink */
-.realm-btn.realm-pbtn:hover:not(:disabled) { background: none; border-color: transparent; box-shadow: none; }
-.realm-btn.realm-pbtn--second:hover:not(.realm-pbtn--danger, :disabled) { color: #6e2a10; }
-
-.realm-btn.realm-pbtn--charter.realm-pbtn--main { padding-left: 3.4rem; padding-right: 1.9rem; color: #fff3da; }
-.realm-pbtn--charter.realm-pbtn--main::before { inset: 0.2rem 0 0.2rem 1.2rem; background: linear-gradient(rgba(255, 255, 255, 0.14), transparent 30% 70%, rgba(0, 0, 0, 0.22)), #8f1c24; clip-path: polygon(0 0, 100% 0, calc(100% - 0.8rem) 50%, 100% 100%, 0 100%); }
-.realm-pbtn--charter.realm-pbtn--main:hover::before { background-color: #a3232c; }
-.realm-pbtn__wax { position: absolute; z-index: -1; left: -0.1rem; top: 50%; width: 3.1rem; height: 3.1rem; margin-top: -1.55rem; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35)); }
-.realm-pbtn__wax svg { display: block; width: 100%; height: 100%; }
-.realm-pbtn--charter.realm-pbtn--main > .realm-icon { position: absolute; left: 0.85rem; color: #ffe9c6; }
-.realm-btn.realm-pbtn--charter.realm-pbtn--main:disabled { color: #5a4526; }
-.realm-pbtn--charter.realm-pbtn--main:disabled::before { background: #cdb98b; }
-.realm-pbtn--main:disabled .realm-pbtn__wax { filter: grayscale(1) opacity(0.45); }
-.realm-pbtn--charter.realm-pbtn--main:disabled > .realm-icon { color: #3a2c14; }
-.realm-pbtn--charter.realm-pbtn--second::before { inset: 0.15rem; border: 2px solid currentColor; border-radius: 0.7rem 0.3rem 0.8rem 0.25rem / 0.3rem 0.8rem 0.25rem 0.7rem; }
-.realm-pbtn--charter.realm-pbtn--second::after { inset: 0.42rem; border: 1px solid currentColor; opacity: 0.55; border-radius: 0.25rem 0.5rem 0.2rem 0.5rem; }
-
-.realm-btn.realm-pbtn--notice.realm-pbtn--main { color: #f6ead0; }
-.realm-pbtn--notice.realm-pbtn--main::before { inset: 0; background: #34220f; border-radius: 0.2rem 0.35rem 0.15rem 0.3rem; box-shadow: inset 0 0 0 3px #34220f, inset 0 0 0 4px rgba(246, 234, 208, 0.55); }
-.realm-pbtn--notice.realm-pbtn--main:hover::before { background: #4c331a; }
-.realm-btn.realm-pbtn--notice.realm-pbtn--main:disabled { color: #5a4526; }
-.realm-pbtn--notice.realm-pbtn--main:disabled::before { background: #cbb98c; box-shadow: none; }
-.realm-pbtn--notice.realm-pbtn--second::before { left: 0.8rem; right: 0.8rem; bottom: 0.35rem; height: 0.3rem; border-top: 2px solid currentColor; border-bottom: 1px solid currentColor; }
-
-.realm-btn.realm-pbtn--wanted { text-transform: uppercase; letter-spacing: 0.07em; font-size: 1rem; }
-.realm-btn.realm-pbtn--wanted.realm-pbtn--main { padding-inline: 1.7rem; color: #3d0f08; font-weight: 800; }
-.realm-pbtn--wanted.realm-pbtn--main::before {
-  inset: 0;
-  background: linear-gradient(rgba(255, 255, 255, 0.25), transparent 40%, rgba(90, 50, 10, 0.22)), #cfae6b;
-  clip-path: polygon(0 8%, 3% 24%, 1% 42%, 4% 60%, 1% 78%, 3% 96%, 22% 92%, 48% 98%, 74% 93%, 98% 97%, 100% 80%, 97% 62%, 99.5% 44%, 96% 26%, 99% 5%, 76% 7%, 50% 2%, 24% 8%);
-}
-.realm-pbtn--wanted.realm-pbtn--main:hover::before { background-color: #dcbd7c; }
-.realm-btn.realm-pbtn--wanted.realm-pbtn--main:disabled { color: #4f3d1c; }
-.realm-pbtn--wanted.realm-pbtn--main:disabled::before { background: #d3c194; }
-.realm-btn.realm-pbtn--wanted.realm-pbtn--second { font-weight: 600; }
-.realm-pbtn--wanted.realm-pbtn--second::before { left: 0.6rem; right: 0.6rem; top: 0.45rem; bottom: 0.45rem; border-block: 1px solid currentColor; }
-
-.realm-btn.realm-pbtn--letter.realm-pbtn--main { padding-bottom: 0.95rem; color: #1f3f7a; font-size: 1.15rem; }
-.realm-pbtn--letter.realm-pbtn--main::before { inset: 0; background: radial-gradient(ellipse at 50% 45%, rgba(31, 63, 122, 0.17), rgba(31, 63, 122, 0.07) 70%, transparent); border-radius: 45% 55% 50% 50% / 60% 50% 60% 50%; }
-/* The pen underlines a button with a light curve; pointed at or focused, the line gets its loop */
-.realm-pbtn--letter::after { left: 0.7rem; right: 0.7rem; bottom: 0.35rem; height: 0.5rem; background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20160%208%22%20preserveAspectRatio%3D%22none%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%231f3f7a%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20vector-effect%3D%22non-scaling-stroke%22%20stroke-width%3D%221.7%22%20d%3D%22M2%205C30%201%2058%202%2084%204.5s48%201.5%2074-2%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") center / 100% 100% no-repeat; }
-.realm-pbtn--letter:is(:hover, :focus-visible):not(:disabled)::after { left: 0.4rem; right: 0.4rem; bottom: 0.05rem; height: 0.85rem; background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20160%2016%22%20preserveAspectRatio%3D%22none%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%231f3f7a%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20vector-effect%3D%22non-scaling-stroke%22%20stroke-width%3D%221.7%22%20d%3D%22M3%2010C34%203%2062%204%2084%209c12%203%2020%201%2018-4s-15-4-14%202c2%207%2032%205%2069-2%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") center / 100% 100% no-repeat; }
-.realm-pbtn--letter.realm-pbtn--danger::after { background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20160%208%22%20preserveAspectRatio%3D%22none%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%237d141b%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20vector-effect%3D%22non-scaling-stroke%22%20stroke-width%3D%221.7%22%20d%3D%22M2%205C30%201%2058%202%2084%204.5s48%201.5%2074-2%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") center / 100% 100% no-repeat; }
-.realm-pbtn--letter.realm-pbtn--danger:is(:hover, :focus-visible):not(:disabled)::after { background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20160%2016%22%20preserveAspectRatio%3D%22none%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%237d141b%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20vector-effect%3D%22non-scaling-stroke%22%20stroke-width%3D%221.7%22%20d%3D%22M3%2010C34%203%2062%204%2084%209c12%203%2020%201%2018-4s-15-4-14%202c2%207%2032%205%2069-2%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") center / 100% 100% no-repeat; }
-.realm-pbtn--letter.realm-pbtn--main:hover::before { background: rgba(31, 63, 122, 0.2); }
-.realm-btn.realm-pbtn--letter.realm-pbtn--main:disabled { color: #5b5f69; }
-.realm-pbtn--letter.realm-pbtn--main:disabled::before { opacity: 0.3; }
-.realm-pbtn--letter:disabled::after { filter: grayscale(1) opacity(0.5); }
-.realm-btn.realm-pbtn--letter.realm-pbtn--second:not(.realm-pbtn--danger, :disabled) { color: #1f3f7a; }
-
-.realm-btn.realm-pbtn--note:not(.realm-pbtn--danger) { color: #2f2a26; }
-.realm-btn.realm-pbtn--note.realm-pbtn--main { padding-inline: 1.6rem; }
-/* The pencil underlines a button with a light wave; pointed at or focused, a loop around the button takes its place and is the focus indicator itself */
-.realm-pbtn--note::after { left: 0.8rem; right: 0.8rem; bottom: 0.4rem; height: 0.45rem; background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%208%22%20preserveAspectRatio%3D%22none%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%233f3a36%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20vector-effect%3D%22non-scaling-stroke%22%20stroke-width%3D%222%22%20d%3D%22M1%205C20%202%2034%206%2055%204s40-2%2064%201%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") center / 100% 100% no-repeat; }
-.realm-pbtn--note::before { inset: -0.1rem; opacity: 0; background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20200%2060%22%20preserveAspectRatio%3D%22none%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%233f3a36%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20vector-effect%3D%22non-scaling-stroke%22%20stroke-width%3D%222%22%20d%3D%22M26%2010C70%201%20150%200%20184%2014c18%209%2014%2030-8%2037C130%2062%2052%2061%2018%2048-2%2039%202%2020%2030%209%2060%202%2096%203%20122%205%22%2F%3E%3Cpath%20vector-effect%3D%22non-scaling-stroke%22%20stroke-width%3D%221.2%22%20opacity%3D%22.65%22%20d%3D%22M14%2022C24%206%2090%203%20140%206c44%203%2060%2020%2048%2034-14%2015-84%2019-128%2015C24%2052%202%2038%2012%2024%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") center / 100% 100% no-repeat; }
-.realm-pbtn--note.realm-pbtn--danger::after { background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%208%22%20preserveAspectRatio%3D%22none%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%237d141b%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20vector-effect%3D%22non-scaling-stroke%22%20stroke-width%3D%222%22%20d%3D%22M1%205C20%202%2034%206%2055%204s40-2%2064%201%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") center / 100% 100% no-repeat; }
-.realm-pbtn--note.realm-pbtn--danger::before { background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20200%2060%22%20preserveAspectRatio%3D%22none%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%237d141b%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20vector-effect%3D%22non-scaling-stroke%22%20stroke-width%3D%222%22%20d%3D%22M26%2010C70%201%20150%200%20184%2014c18%209%2014%2030-8%2037C130%2062%2052%2061%2018%2048-2%2039%202%2020%2030%209%2060%202%2096%203%20122%205%22%2F%3E%3Cpath%20vector-effect%3D%22non-scaling-stroke%22%20stroke-width%3D%221.2%22%20opacity%3D%22.65%22%20d%3D%22M14%2022C24%206%2090%203%20140%206c44%203%2060%2020%2048%2034-14%2015-84%2019-128%2015C24%2052%202%2038%2012%2024%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") center / 100% 100% no-repeat; }
-.realm-pbtn--note:is(:hover, :focus-visible):not(:disabled)::before { opacity: 1; }
-.realm-pbtn--note:is(:hover, :focus-visible):not(:disabled)::after { opacity: 0; }
-.realm-btn.realm-pbtn--note:focus-visible { outline-color: transparent; }
-.realm-btn.realm-pbtn--note.realm-pbtn--main:disabled { color: #5d5443; }
-.realm-pbtn--note:disabled::after { opacity: 0.35; }
-
 /* ---------- How it ended: on the open paper (rem) and on the small ones of boards (em) ---------- */
 .realm-ink { position: relative; }
 .realm-mark { position: relative; z-index: 2; display: grid; justify-items: center; gap: 0.7em; margin-top: 0.4em; text-align: center; }
@@ -509,29 +304,6 @@
 [data-end='expired'] .realm-paper__sheet h3 { color: #4a1a08; }
 /* Faded ink stays readable: the quieter text shades take full ink */
 [data-end]:is([data-end='expired'], [data-end='void']) .realm-paper__sheet { --color-fg-muted: #3d2a12; --color-fg-faint: #3d2a12; --color-fg-secondary: #35230d; }
-
-/* The mark waits for the opening, then comes down once */
-[data-mark='wait'] :is(.realm-mark__stamp, .realm-mark__note, .realm-mark-cross, .realm-mark-tear, .realm-mark-old) { opacity: 0; }
-[data-mark='wait'] .realm-ink { opacity: 1; }
-[data-mark='play']:is([data-end='completed'], [data-end='failed'], [data-end='void']) .realm-paper__body { animation: realm-mark-press 0.5s backwards; }
-[data-mark='play'] :is(.realm-mark--completed, .realm-mark--failed) .realm-mark__stamp { animation: realm-mark-stamp 0.34s cubic-bezier(0.6, 0, 0.9, 0.6) backwards; }
-[data-mark='play'] .realm-mark--void .realm-mark__stamp { animation: realm-mark-crook 0.5s backwards; }
-[data-mark='play'] .realm-mark--abandoned .realm-mark__stamp { animation: realm-mark-write 0.2s 0.4s backwards; }
-[data-mark='play'] .realm-mark--expired .realm-mark__stamp { animation: realm-paper-fade 0.3s 0.3s backwards; }
-[data-mark='play'] .realm-mark__note { animation: realm-paper-fade 0.2s 0.4s backwards; }
-[data-mark='play'] .realm-mark-tear { animation: realm-mark-tear 0.3s ease-in 0.3s backwards; }
-[data-mark='play'] .realm-mark-cross__a { animation: realm-mark-stroke-a 0.2s ease-in backwards; }
-[data-mark='play'] .realm-mark-cross__b { animation: realm-mark-stroke-b 0.2s ease-in 0.22s backwards; }
-[data-mark='play'][data-end='expired'] .realm-ink { animation: realm-mark-ink 0.6s backwards; }
-[data-mark='play'][data-end='expired'] .realm-mark-old { animation: realm-paper-fade 0.6s backwards; }
-@keyframes realm-mark-press { 0%, 60% { transform: none; } 70% { transform: translateY(3px) scale(0.988); } 100% { transform: none; } }
-@keyframes realm-mark-stamp { 0% { opacity: 0; transform: scale(2.6) rotate(6deg); } 35% { opacity: 0.7; } }
-@keyframes realm-mark-crook { 0% { opacity: 0; transform: scale(2.4) rotate(-3deg); } 30% { opacity: 0.7; } 62% { opacity: 1; transform: rotate(1deg); } 100% { transform: rotate(9deg) translateX(0.4em); } }
-@keyframes realm-mark-tear { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
-@keyframes realm-mark-stroke-a { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
-@keyframes realm-mark-stroke-b { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
-@keyframes realm-mark-write { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20% -5%); } }
-@keyframes realm-mark-ink { from { opacity: 1; } }
 
 @media (max-width: 640px) {
   .realm-paper__scroll { padding: 1.4rem 1.15rem; }

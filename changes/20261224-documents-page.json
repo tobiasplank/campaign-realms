@@ -1,0 +1,17 @@
+{
+  "parts": {
+    "documents": "minor",
+    "quests": "minor",
+    "design-system": "patch",
+    "content": "patch",
+    "dashboard": "patch",
+    "codex": "none",
+    "character-sheet": "none",
+    "encryption": "none",
+    "realtime": "none",
+    "accounts": "none"
+  },
+  "summary": "Write letters, deeds and pictures on a page of their own beside the notice boards, hand them out and let players keep papers of their own",
+  "reason": "Codex, sheet, encryption, live channels and accounts only take part in shared lists and helpers",
+  "note": "20261224-documents"
+}

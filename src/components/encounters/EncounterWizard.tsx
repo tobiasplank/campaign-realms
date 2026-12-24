@@ -10,7 +10,7 @@ import Wizard from '../base/wizard/Wizard';
 import type { WizardStep } from '../base/wizard/types';
 import TextField from '../base/TextField';
 import SelectField from '../base/SelectField';
-import type { PartyData } from '../campaign/workspace/CampaignParties';
+import type { PartyData } from '../campaign/workspace/usePartyData';
 import WorldPicker, { WorldBreadcrumb } from '../world/WorldPicker';
 import type { Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';

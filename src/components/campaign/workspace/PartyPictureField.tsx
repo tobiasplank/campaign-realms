@@ -11,7 +11,6 @@ import Button from '../../base/Button';
 import { useWikiImage } from '../../codex/useWikiImage';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { PartyPicture } from '../../../lib/campaign/party';
-import { isImageFile } from '../../../lib/images/compressor';
 import type { ImageCrop } from '../../../lib/images/crop';
 import { uploadWikiImage } from '../../../lib/wiki/images';
 
@@ -58,6 +57,8 @@ export default function PartyPictureField({ value, onChange, disabled, dictionar
   const choose = async (file: File | undefined) => {
     if (input.current) input.current.value = '';
     if (!file) return;
+    // Loaded with the first chosen file: this form is part of every campaign page
+    const { isImageFile } = await import('../../../lib/images/compressor');
     // A file that names itself a picture may still be broken
     const readable = isImageFile(file) && (await createImageBitmap(file).then((bitmap) => (bitmap.close(), true)).catch(() => false));
     setInvalid(!readable);

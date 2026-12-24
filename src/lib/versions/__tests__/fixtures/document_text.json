@@ -1,0 +1,4 @@
+[
+  {"name":"first shape","value":{"v":1,"documentId":"00000000-0000-7000-8000-0000000000d1","title":"Password","pages":["Knock three times."]}},
+  {"name":"with everything","value":{"v":1,"documentId":"00000000-0000-7000-8000-0000000000d1","title":"Bill of the Dancing Boar","pages":["Paid in full. @[veil:00000000-0000-7000-8000-0000000000f1]","Second page"],"sign":"Jost","signatures":[{"name":"Aldric","role":"Reeve"}],"lines":[{"text":"Two beds","amount":"1 GP"}],"sum":"1 GP","image":{"path":"campaign/picture.enc","key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","ink":true},"hand":"plain","ink":"blue","veils":{"00000000-0000-7000-8000-0000000000f1":"A stain"},"puzzle":{"plainFor":["00000000-0000-7000-8000-0000000000c1"]},"copy":true,"ai":"generated"}}
+]

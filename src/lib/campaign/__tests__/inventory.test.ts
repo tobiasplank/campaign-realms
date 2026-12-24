@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyInventoryChanges, changeAllowed, conditionMoveAllowed, giftsToBook, parseInventoryChange, textMark, toStoredChange, type InventoryChange } from '../inventory';
+import { applyInventoryChanges, changeAllowed, conditionMoveAllowed, giftsToBook, holdingsCover, itemKey, parseInventoryChange, piecesOf, textMark, toStoredChange, type CountedChange, type HeldItem, type InventoryChange } from '../inventory';
 import { countingChanges, entryValid, openTrades, type OpenedEntry } from '../inventoryStore';
 import { defaultCurrencyBook } from '../currency';
 import { defaultConditionSettings } from '../../items/conditions';
@@ -244,6 +244,21 @@ describe('party transfers', () => {
     // The storage gains more than the character gives
     expect(changeAllowed(storage({ 'srd:gp': 50 }, 'deposit', { [CHARACTER]: { coins: { 'srd:gp': -5 }, items: [] } }), 'owner', book)).toBe(false);
     expect(changeAllowed(storage({ 'srd:gp': -5 }, 'withdrawal', { [CHARACTER]: { coins: { 'srd:gp': 5 }, items: [] } }), 'owner', book)).toBe(true);
+  });
+
+  it('takes the very line that is held: with its condition or its details', () => {
+    const held: HeldItem[] = [
+      { ref: 'srd:rope', quantity: 3, condition: 'worn' },
+      { name: 'Silver key', quantity: 2, text: 'An owl on the bow', condition: 'good' },
+    ];
+    for (const item of held) expect(itemKey(piecesOf(item, 1))).toBe(itemKey(item));
+    const took: CountedChange = { ...storage({}, 'withdrawal', {}), items: held.map((item) => ({ ...piecesOf(item, 1), quantity: -1 })), strict: true };
+    const start: CountedChange = { ...change(ID_B, {}, []), items: held };
+    expect(applyInventoryChanges({ items: [], coins: 0 }, [start, took], book, 'good').items.map(({ quantity }) => quantity)).toEqual([2, 1]);
+    // A second request for the last piece finds nothing left
+    const last = applyInventoryChanges({ items: [], coins: 0 }, [start, took], book, 'good');
+    expect(holdingsCover(last, { ...took, items: [{ ...piecesOf(held[1], 1), quantity: -1 }] }, 'good')).toBe(true);
+    expect(holdingsCover(last, { ...took, items: [{ ...piecesOf(held[1], 2), quantity: -2 }] }, 'good')).toBe(false);
   });
 
   it('lets the leader hand out but never take', () => {

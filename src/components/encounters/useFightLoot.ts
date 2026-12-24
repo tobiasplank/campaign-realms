@@ -13,7 +13,7 @@ import type { EncounterResult } from '../../lib/encounters/events';
 import { loadOpponentFacts } from '../../lib/encounters/opponents';
 import { computeReward, rewardXp } from '../../lib/encounters/reward';
 import type { EncounterState } from '../../lib/encounters/state';
-import { storeLootPrefill } from '../../lib/items/loot';
+import { storeLootPrefill } from '../../lib/items/lootPrefill';
 import type { MonsterData } from '../../lib/srd/schema';
 import type { OpenEncountersProps } from './encounterPages';
 import type { useLootContext } from './useLootContext';

@@ -1,0 +1,64 @@
+/* The "What's new" dialog, with the styles of the notes it shows. Its part
+   loads this file by address (src/lib/ui/lateStyles.ts), so pages stay free of
+   it. Never import it any other way. */
+@import "./releases.css";
+
+/* "What's new" (WhatsNew.tsx): slide dots with a 24px touch target */
+.realm-whats-new__dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 9999px;
+}
+
+.realm-whats-new__dot::before {
+  content: "";
+  width: 0.625rem;
+  height: 0.625rem;
+  border: 1px solid var(--realm-border-control);
+  border-radius: 9999px;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.realm-whats-new__dot[aria-current="step"]::before {
+  border-color: var(--realm-border-accent-strong);
+  background-color: var(--realm-border-accent-strong);
+  transform: scale(1.2);
+}
+
+.realm-whats-new__dot:focus-visible {
+  outline: none;
+  box-shadow: var(--realm-focus-ring);
+}
+
+.realm-whats-new__media {
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background-color: var(--realm-bg-sunken);
+}
+
+.realm-whats-new__media picture,
+.realm-whats-new__media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.realm-whats-new__media[data-fit="contain"] {
+  background-color: transparent;
+}
+
+/* The drawing keeps its 4:3 shape, so its brush edge runs out on every side */
+.realm-whats-new__media[data-fit="contain"] picture {
+  width: auto;
+  aspect-ratio: 4 / 3;
+  margin-inline: auto;
+}
+
+.realm-whats-new__media[data-fit="contain"] img {
+  object-fit: contain;
+}

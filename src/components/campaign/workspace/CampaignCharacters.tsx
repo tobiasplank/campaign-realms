@@ -39,7 +39,8 @@ import { onCampaignKeysChanged, onIdentityUnlocked } from '../../../lib/realtime
 import type { CampaignCharacterLists } from '../../../lib/characters/server';
 import { membersOf } from '../../../lib/campaign/parties';
 import { isCharacterInactive, isPartyInactive, type Roster } from '../../../lib/campaign/roster';
-import { PartyFilter, usePartyData, type PartyData } from './CampaignParties';
+import { PartyFilter } from './CampaignParties';
+import { usePartyData, type PartyData } from './usePartyData';
 import { AdvancementMarker } from '../players/CharacterOverview';
 import { useCharacterMenu, type MenuCharacter } from '../players/CharacterMenu';
 import { useRoster } from '../players/useRoster';

@@ -7,6 +7,7 @@ export const ALLOWED_ASSET_BUCKETS = [
   'campaign-thumbnails',
   'character-avatars',
   'campaign-assets-secure',
+  'campaign-maps',
 ] as const;
 
 export type AllowedAssetBucket = (typeof ALLOWED_ASSET_BUCKETS)[number];
@@ -14,6 +15,9 @@ export type AllowedAssetBucket = (typeof ALLOWED_ASSET_BUCKETS)[number];
 export function isAllowedAssetBucket(bucket: string): bucket is AllowedAssetBucket {
   return (ALLOWED_ASSET_BUCKETS as readonly string[]).includes(bucket);
 }
+
+/** Locked picture files of maps (plan 09, phase 2); the bucket decides that they count against the campaign's map storage */
+export const MAP_BUCKET = 'campaign-maps' satisfies AllowedAssetBucket;
 
 /** SRD images (phase I1): written only by the admin route, read by every signed-in user */
 export const SRD_IMAGE_BUCKET = 'srd-images';

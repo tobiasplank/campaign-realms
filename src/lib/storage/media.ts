@@ -9,7 +9,7 @@
 import { type Locale, translate } from '../../i18n';
 import { json } from '../http';
 import type { createSupabaseServiceClient } from '../supabase';
-import { isAllowedAssetBucket, type AllowedAssetBucket, type USER_AVATAR_BUCKET } from '../assets';
+import type { AllowedAssetBucket, USER_AVATAR_BUCKET } from '../assets';
 import { isRateLimitError, parseQuotaError, type QuotaKind } from './quota';
 
 export type ServiceClient = NonNullable<ReturnType<typeof createSupabaseServiceClient>>;
@@ -56,39 +56,24 @@ export async function uploadMedia(service: ServiceClient, upload: MediaUpload): 
   return { ok: true };
 }
 
-/** Deletes files and releases their quota; missing files are ignored. */
-export async function deleteMedia(service: ServiceClient, bucket: AllowedAssetBucket | typeof USER_AVATAR_BUCKET, paths: string[]): Promise<void> {
-  if (paths.length === 0) return;
-  const { error } = await service.storage.from(bucket).remove(paths);
-  if (error) {
-    // Rows stay; the nightly reconcile removes them once the files are gone.
-    console.warn(`[media] Deleting ${paths.length} file(s) from '${bucket}' failed:`, error.name);
-    return;
+/** Files one request to the storage service deletes */
+const DELETE_CHUNK = 100;
+
+/** Deletes files and releases their quota; missing files are ignored. False when some files stayed. */
+export async function deleteMedia(service: ServiceClient, bucket: AllowedAssetBucket | typeof USER_AVATAR_BUCKET, paths: string[]): Promise<boolean> {
+  let complete = true;
+  for (let start = 0; start < paths.length; start += DELETE_CHUNK) {
+    const chunk = paths.slice(start, start + DELETE_CHUNK);
+    const { error } = await service.storage.from(bucket).remove(chunk);
+    if (error) {
+      // Rows stay; the nightly reconcile removes them once the files are gone.
+      console.warn(`[media] Deleting ${chunk.length} file(s) from '${bucket}' failed:`, error.name);
+      complete = false;
+      continue;
+    }
+    await Promise.all(chunk.map((path) => service.rpc('release_media', { p_bucket_id: bucket, p_object_path: path })));
   }
-  await Promise.all(paths.map((path) => service.rpc('release_media', { p_bucket_id: bucket, p_object_path: path })));
-}
-
-export type MediaGroups = Map<AllowedAssetBucket, string[]>;
-
-/** The stored files of a campaign by bucket; read before the campaign row is deleted (the cascade removes the media rows) */
-export async function campaignMedia(service: ServiceClient, campaignId: string): Promise<MediaGroups> {
-  const { data } = await service
-    .from('media_objects')
-    .select('bucket_id, object_path')
-    .eq('subject_type', 'campaign')
-    .eq('subject_id', campaignId);
-  const byBucket: MediaGroups = new Map();
-  for (const row of data ?? []) {
-    const bucket = row.bucket_id;
-    if (!isAllowedAssetBucket(bucket)) continue;
-    byBucket.set(bucket, [...(byBucket.get(bucket) ?? []), row.object_path]);
-  }
-  return byBucket;
-}
-
-/** Deletes files listed by `campaignMedia` */
-export async function deleteMediaGroups(service: ServiceClient, groups: MediaGroups): Promise<void> {
-  await Promise.all([...groups].map(([bucket, paths]) => deleteMedia(service, bucket, paths)));
+  return complete;
 }
 
 /** A file and its preview variant (`<stem>-thumb.<ext>`), as stored by the thumbnail upload */

@@ -10,7 +10,7 @@ import { campOf, type ParticipantSource, type PreparedParticipant } from '../../
 import type { DerivedSheet } from '../../lib/encounters/initiative';
 import { sourceKey, type EncounterSources, type SourceOption } from '../../lib/encounters/sources';
 import { later } from '../base/Later';
-import type { usePartyData } from '../campaign/workspace/CampaignParties';
+import type { usePartyData } from '../campaign/workspace/usePartyData';
 import type { OpenEncountersProps } from './encounterPages';
 
 const ParticipantDetails = later(() => import('./ParticipantDetails'), { spinner: true });

@@ -42,6 +42,12 @@ const BUCKET_CONFIGS: Record<AllowedAssetBucket, BucketConfig> = {
     allowedMimes: ['image/webp', 'image/jpeg', 'application/octet-stream'],
     campaignRequired: true,
   },
+  // About 16 locked map tiles in one file (lib/maps/tiles.ts)
+  'campaign-maps': {
+    maxBytes: 10 * 1024 * 1024,
+    allowedMimes: ['application/octet-stream'],
+    campaignRequired: true,
+  },
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

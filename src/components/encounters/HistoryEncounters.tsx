@@ -1,12 +1,10 @@
 /** The history page of the encounters module (S1b; split from EncountersApp.tsx, fix plan documentation/20261223_audit_2a_fixplan.md, S9) */
 import { useEffect, useState } from 'react';
-import { later } from '../base/Later';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
 import { listHref, type OpenEncountersProps } from './encounterPages';
+import { FightHistory } from './laterViews';
 import { useCharacterPortraits } from './useCharacterPortraits';
 import { useFightHistory } from './useFightReports';
-
-const FightHistory = later(() => import('./FightHistory'), { spinner: true });
 
 /** Ended fights for every member; DM browsers fill in missing reports (S1b) */
 export default function HistoryEncounters({ identity, dictionary, ...props }: OpenEncountersProps) {

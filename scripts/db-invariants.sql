@@ -10,7 +10,7 @@
 do $check$
 declare
   -- [DB-1] tables read and written only with the service role
-  policy_free constant text[] := array['account_devices', 'bug_reports', 'feedback_reports', 'password_seed_challenges', 'registration_invite_uses', 'registration_invites', 'release_notes', 'user_recovery_codes'];
+  policy_free constant text[] := array['account_devices', 'bug_reports', 'feedback_reports', 'media_removals', 'password_seed_challenges', 'registration_invite_uses', 'registration_invites', 'release_notes', 'user_recovery_codes'];
   -- [DB-2] ciphertext tables limited otherwise (check constraints and a strict parser)
   quota_free constant text[] := array['user_key_vaults'];
   -- Definer functions the sign-up page calls before there is a session

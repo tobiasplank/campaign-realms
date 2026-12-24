@@ -44,7 +44,8 @@ import { useCharacterMenu, type MenuCharacter } from './CharacterMenu';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import { scrollBehavior } from '../../../lib/ui/motion';
-import { dissolveParty, PartyForm, type PartyData } from '../workspace/CampaignParties';
+import { dissolveParty, PartyForm } from '../workspace/CampaignParties';
+import type { PartyData } from '../workspace/usePartyData';
 import PartyStorage from '../distribution/PartyStorage';
 
 /**

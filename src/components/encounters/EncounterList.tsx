@@ -6,7 +6,7 @@
  * its strongest opponent, location and difficulty, with Start (surprise
  * first), Edit and Delete.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Button from '../base/Button';
 import ActionMenu from '../base/ActionMenu';
 import { useConfirmation } from '../base/ConfirmBar';
@@ -49,6 +49,9 @@ interface EncounterListProps {
   portraits: ReadonlyMap<string, CharacterPicture>;
   /** Encounter whose start form is open */
   starting: string | null;
+  /** Encounter to bring into view once (a link from the planning module) */
+  scrollTo: string | null;
+  onScrolled: () => void;
   busy: boolean;
   /** A fight runs: nothing else starts until it ended (S1) */
   fightRunning: boolean;
@@ -74,6 +77,15 @@ export default function EncounterList(props: EncounterListProps) {
   const [sort, setSort] = useState<Sort>('changed');
   const [surprise, setSurprise] = useState<Surprise>('none');
   const { ask, bar } = useConfirmation(dictionary.ui.cancel);
+  const { scrollTo, onScrolled } = props;
+  useEffect(() => {
+    if (!scrollTo) return;
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(`prepared-${scrollTo}`)?.scrollIntoView({ block: 'center' });
+      onScrolled();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [scrollTo, onScrolled]);
 
   const placeIds = useMemo(() => [...new Set(prepared.flatMap((item) => (item.payload.location ? [parseWorldRef(item.payload.location)] : [])).filter((id): id is string => id !== null))], [prepared]);
   const tags = useMemo(() => [...new Set(prepared.flatMap((item) => item.payload.tags ?? []))].sort((a, b) => compareLabels(a, b, props.lang)), [prepared, props.lang]);

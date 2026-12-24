@@ -14,6 +14,7 @@ import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, resolveLocale, translator } from 
 import type { LocaleSetting } from './i18n/negotiate';
 import { json, safeRedirectPath } from './lib/http';
 import { isStaticPath } from './lib/staticPaths';
+import { keepRemoving } from './lib/storage/removals';
 import { needsVaultOnboarding, VAULT_ONBOARDING_PATH, VAULT_UNLOCK_PATH } from './lib/auth/vaultOnboarding';
 import { PASSWORD_RESET_PATH } from './lib/auth/passwordReset';
 import { withSecurityHeaders } from './lib/securityHeaders';
@@ -42,6 +43,7 @@ function syncLocaleCookie(cookies: AstroCookies, language: LocaleSetting | undef
 }
 
 const guard = defineMiddleware(async (context, next) => {
+  if (!context.isPrerendered) keepRemoving();
   const { pathname, search } = context.url;
 
   // Initialize server-side Supabase client with cookie management

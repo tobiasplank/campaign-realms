@@ -47,9 +47,15 @@ export const GET: APIRoute = async (context) => {
     shownCharacters = shownCharacters.filter((row) => inParties.has(row.id));
   }
 
-  const owners = [...new Set(shownCharacters.map((row) => row.owner_id))];
-  const { data: profiles, error: profileError } = owners.length
-    ? await supabase.from('profiles').select('id, public_key_x25519, public_key_mlkem').in('id', owners)
+  const owners = new Set(shownCharacters.map((row) => row.owner_id));
+  if (dm) {
+    // Documents may be with members who have no character (any more): a new key must reach them too
+    const { data: members, error: memberError } = await supabase.from('campaign_members').select('user_id').eq('campaign_id', campaignId);
+    if (memberError) return contentError('loadFailed', 500, locale);
+    for (const row of members) owners.add(row.user_id);
+  }
+  const { data: profiles, error: profileError } = owners.size
+    ? await supabase.from('profiles').select('id, public_key_x25519, public_key_mlkem').in('id', [...owners])
     : { data: [], error: null };
   if (profileError) return contentError('loadFailed', 500, locale);
 

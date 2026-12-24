@@ -106,7 +106,9 @@ try {
       .select('subject_id, text_bytes, media_bytes')
       .eq('subject_type', 'campaign')
       .in('subject_id', campaignData.map((c) => c.id));
+    const { data: mapRows } = await db.from('campaign_map_usage').select('campaign_id, bytes').in('campaign_id', campaignData.map((c) => c.id));
     const usage = new Map((usageRows ?? []).map((u) => [u.subject_id, u.text_bytes + u.media_bytes]));
+    for (const row of mapRows ?? []) usage.set(row.campaign_id, (usage.get(row.campaign_id) ?? 0) + row.bytes);
 
     campaigns = campaignData.map((c) => ({
       ...c,

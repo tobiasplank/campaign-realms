@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch" },
+  "summary": "Keep who escaped and who was caught when another window ends the pursuit before it shows the change"
+}

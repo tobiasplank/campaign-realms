@@ -67,7 +67,7 @@ import { BuildIssues, stepLabelsOf, useBuildSteps } from './buildSteps';
 import { ChecklistButton, ChecklistPanel, openTask } from './WizardChecklist';
 import { firstOpen } from '../../../lib/characters/wizardChecklist';
 import { RollStreamProvider } from '../../play/RollStream';
-import { usePartyData } from '../../campaign/workspace/CampaignParties';
+import { usePartyData } from '../../campaign/workspace/usePartyData';
 import { joinParty, partiesOf } from '../../../lib/campaign/parties';
 import { forgetDraftCampaign, readDraftCampaign, rememberDraftCampaign } from '../../../lib/characters/draftCampaign';
 import { setCharacterReserve } from '../../../lib/characters/handover';

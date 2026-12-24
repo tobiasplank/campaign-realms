@@ -13,7 +13,7 @@ export const texts = {
     filterLabel: "Show",
     filters: { open: "Open", finished: "Finished", drafts: "Drafts", all: "All" },
     boards: {
-      views: { home: "Overview", list: "List", chronicle: "Chronicle", manage: "Manage boards" },
+      views: { home: "Boards", list: "List", chronicle: "Chronicle", manage: "Manage boards" },
       viewLabel: "Quest views",
       summary: "{bag} accepted · {offered} notices near you",
       summaryDm: "{bag} accepted · {offered} offered · {drafts} drafts",
@@ -44,7 +44,7 @@ export const texts = {
       notices: "{count} notices",
       noticesOne: "1 notice",
       fresh: "{count} new",
-      back: "Back to the overview",
+      back: "Back to the boards",
       openBoard: "Open the board {name}",
       boardEmpty: "No notices hang here.",
       display: "Display",
