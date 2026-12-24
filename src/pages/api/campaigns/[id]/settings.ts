@@ -21,7 +21,8 @@ import { toCampaign } from '../../../../lib/campaign/campaign';
 import { parseAssetProxyUrl } from '../../../../lib/assets';
 import { parseMessageRetention } from '../../../../lib/campaign/messages';
 import { parseCharacterRulesInput } from '../../../../lib/campaign/rules';
-import { campaignMedia, deleteMedia, deleteMediaGroups, limitErrorResponse, mediaWithPreview } from '../../../../lib/storage/media';
+import { deleteMedia, limitErrorResponse, mediaWithPreview } from '../../../../lib/storage/media';
+import { startRemoval } from '../../../../lib/storage/removals';
 import { resolveLocale, translate } from '../../../../i18n';
 import { apiError, dbErrorResponse, logApiError } from '../../../../lib/api/errors';
 
@@ -449,11 +450,9 @@ export const DELETE: APIRoute = async (context) => {
       );
     }
 
-    // 5. List the files (the cascade removes their media rows), delete the record
-    //    (cascade deletes members, messages, usage rows), then the files: a failed
-    //    delete leaves the campaign with all its files.
-    const media = serviceClient ? await campaignMedia(serviceClient, campaignId) : null;
-
+    // 5. Delete the record (cascade deletes members, messages, usage rows). The
+    //    database puts the files on the list of removals in the same step, so a
+    //    failed delete leaves the campaign with all its files.
     const { error: deleteError } = await db
       .from('campaigns')
       .delete()
@@ -470,7 +469,7 @@ export const DELETE: APIRoute = async (context) => {
       );
     }
 
-    if (serviceClient && media) await deleteMediaGroups(serviceClient, media);
+    startRemoval();
 
     return new Response(
       JSON.stringify({
