@@ -1,5 +1,6 @@
 {
   "parts": {
+    "inventory": "patch",
     "character-sheet": "minor",
     "players": "patch",
     "srd-content": "patch",
