@@ -767,6 +767,7 @@ export const texts = {
         escapedOne: "{names} has escaped",
         escapedTwo: "{names} have escaped",
         escapedMany: "{count} participants have escaped",
+        escapedCharacters: "{count} characters have escaped",
         caughtOne: "{names} was caught",
         caughtTwo: "{names} were caught",
         caughtMany: "{count} characters were caught",

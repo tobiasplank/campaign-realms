@@ -285,8 +285,8 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
     if (props.view === 'fight' && !live)
       return (
         <div className="space-y-6">
-          {pausedFights}
           {summary}
+          {pausedFights}
           {running.loaded.paused.length === 0 && <NoFight t={t} href={listHref(props.campaignBase)} />}
         </div>
       );
@@ -387,8 +387,8 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
     return (
       <div className="space-y-8">
       {banner}
-      {pausedFights}
       {summary}
+      {pausedFights}
       <EncounterList
         dictionary={dictionary}
         lang={props.lang}

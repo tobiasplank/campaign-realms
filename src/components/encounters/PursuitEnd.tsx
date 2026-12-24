@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import '../../i18n/parts/base';
 import '../../i18n/parts/chase';
-import { chaseEnding, quarryFate, type EndChoice } from '../../lib/encounters/pursuitState';
+import { chaseEnding, endOptions, type EndChoice } from '../../lib/encounters/pursuitState';
 import { formatMessage } from '../../lib/ui/format';
 import Button from '../base/Button';
 import Dialog from '../base/Dialog';
@@ -16,8 +16,6 @@ import CombatantAvatar from './CombatantAvatar';
 import type { Fight } from './fightActions';
 import '../../styles/fight.css';
 
-const FATES: readonly EndChoice[] = ['escaped', 'caught', 'open'];
-
 export default function PursuitEnd({ fight, onClose }: { fight: Fight; onClose: () => void }) {
   const { dictionary, state, portraits, busy, send, end } = fight;
   const t = dictionary.chase.end;
@@ -25,10 +23,15 @@ export default function PursuitEnd({ fight, onClose }: { fight: Fight; onClose: 
   const [chosen, setChosen] = useState<ReadonlyMap<string, EndChoice>>(new Map());
   if (!track) return null;
   const quarry = state.combatants.filter((item) => track.pursuits.some((pursuit) => pursuit.quarry.includes(item.pid)));
-  const fateOf = (pid: string): EndChoice => {
-    const known = quarryFate(state, pid);
-    return chosen.get(pid) ?? (known === 'escaped' || known === 'caught' ? known : 'open');
-  };
+  const labels = { ...dictionary.chase.result.groups, ...t.fates };
+  const choose = (pid: string, fate: EndChoice | 'breathless' | 'stopped') =>
+    setChosen((all) => {
+      const next = new Map(all);
+      // A stored end is kept by picking nothing
+      if (fate === 'breathless' || fate === 'stopped') next.delete(pid);
+      else next.set(pid, fate);
+      return next;
+    });
   const finish = async (encounter: boolean) => {
     if (!(await send('chaseoff', [{ scope: 'all', event: chaseEnding(state, chosen) }]))) return;
     onClose();
@@ -59,13 +62,16 @@ export default function PursuitEnd({ fight, onClose }: { fight: Fight; onClose: 
     >
       <div className="space-y-4">
         <ul className="space-y-2">
-          {quarry.map((item) => (
+          {quarry.map((item) => {
+            const { standing, options } = endOptions(state, item.pid);
+            return (
             <li key={item.pid} className="realm-start-row">
               <CombatantAvatar combatant={item} portraits={portraits} size="sm" plain />
               <strong className="min-w-24 flex-1 break-words text-fg">{item.name}</strong>
-              <SegmentedControl label={formatMessage(t.outcome, { name: item.name })} value={fateOf(item.pid)} options={FATES.map((value) => ({ value, label: t.fates[value] }))} onChange={(fate) => setChosen((all) => new Map(all).set(item.pid, fate))} />
+              <SegmentedControl label={formatMessage(t.outcome, { name: item.name })} value={chosen.get(item.pid) ?? standing} options={options.map((value) => ({ value, label: labels[value] }))} onChange={(fate) => choose(item.pid, fate)} />
             </li>
-          ))}
+            );
+          })}
         </ul>
         <p className="text-sm text-fg-secondary">{t.hint}</p>
       </div>

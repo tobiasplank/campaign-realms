@@ -83,6 +83,12 @@ export function quarryFate(state: EncounterState, pid: string): RunnerFate | nul
 /** What a DM role picks for a quarry when it ends the pursuit */
 export type EndChoice = Extract<RunnerFate, 'escaped' | 'caught'> | 'open';
 
+/** What the end dialog offers for a quarry; the last one leaves its end as it stands: a stored one (out of breath, turned back) or open */
+export function endOptions(state: EncounterState, pid: string): { standing: RunnerFate | 'open'; options: readonly (RunnerFate | 'open')[] } {
+  const standing = quarryFate(state, pid) ?? 'open';
+  return { standing, options: ['escaped', 'caught', standing === 'escaped' || standing === 'caught' ? 'open' : standing] };
+}
+
 /**
  * The event that ends the pursuit: what the DM role picked, and how it stands
  * for whoever has no stored end. A stored end is never repeated, and an open

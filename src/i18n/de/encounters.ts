@@ -769,6 +769,7 @@ export const texts: typeof english = {
         escapedOne: "{names} ist entkommen",
         escapedTwo: "{names} sind entkommen",
         escapedMany: "{count} Beteiligte sind entkommen",
+        escapedCharacters: "{count} Charaktere sind entkommen",
         caughtOne: "{names} wurde gefasst",
         caughtTwo: "{names} wurden gefasst",
         caughtMany: "{count} Charaktere wurden gefasst",

@@ -62,6 +62,9 @@ export default function PlayerEncounters(allProps: OpenEncountersProps) {
     if (!running.loaded.encounter)
       return (
         <div className="space-y-4">
+          {shown && (
+            <EncounterSummary dictionary={dictionary} lang={props.lang} state={shown.state} endedAt={shown.endedAt} portraits={portraits} onClose={() => endMarks.add('closed')} note={shown.note} changed={shown.changed} />
+          )}
           <PausedFights
             dictionary={dictionary}
             lang={props.lang}
@@ -78,9 +81,6 @@ export default function PlayerEncounters(allProps: OpenEncountersProps) {
             onResumed={running.reload}
             onChanged={running.reload}
           />
-          {shown && (
-            <EncounterSummary dictionary={dictionary} lang={props.lang} state={shown.state} endedAt={shown.endedAt} portraits={portraits} onClose={() => endMarks.add('closed')} note={shown.note} changed={shown.changed} />
-          )}
           {running.loaded.paused.length > 0 ? null : props.view === 'fight' ? <NoFight t={t} href={null} /> : <p className="text-sm text-fg-muted">{t.playerWaiting}</p>}
           {props.view === 'list' && <RecentFights dictionary={dictionary} lang={props.lang} campaignId={props.campaignId} keys={keys} identity={identity} sources={props.sources} portraits={portraits} isDm={props.isDm} history={past.history} onChanged={past.reload} historyHref={historyHref(props.campaignBase)} />}
         </div>

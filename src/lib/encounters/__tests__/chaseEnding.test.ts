@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EncounterEvent, PublicEvent } from '../events';
 import { DEFAULT_PURSUIT_RULES as rules, roundRules } from '../pursuitRules';
-import { chaseEnding, type EndChoice } from '../pursuitState';
+import { chaseEnding, endOptions, type EndChoice } from '../pursuitState';
 import { deriveState } from '../state';
 
 const DM = 'dm-user';
@@ -28,7 +28,7 @@ const chase: PublicEvent[] = [
   { t: 'pursuit', id: 'h1', quarry: ['mira', 'tam'], pursuers: ['guard'], runners: [runner('mira', 90), runner('tam', 90), runner('guard', 0)], rules: roundRules(rules) },
   { t: 'turn', pid: 'mira', round: 1 },
 ];
-const placed = (pid: string, fate: 'escaped' | 'caught'): PublicEvent => ({ t: 'place', places: [{ pid, fate }] });
+const placed = (pid: string, fate: 'escaped' | 'caught' | 'stopped'): PublicEvent => ({ t: 'place', places: [{ pid, fate }] });
 /** How the pursuit ended for each quarry after these events */
 const endings = (...events: PublicEvent[]) => {
   const end = state(...events).chaseMarks.at(-1);
@@ -51,6 +51,14 @@ describe('ending a pursuit from a window that lags behind', () => {
   it('says how it stands for whoever has no stored end', () => {
     const alone = state(...chase, placed('tam', 'caught'), { t: 'place', places: [{ pid: 'guard', fate: 'gone' }] });
     expect(chaseEnding(alone)).toEqual({ t: 'chaseoff', fates: [{ pid: 'mira', fate: 'escaped' }] });
+  });
+
+  it('offers a stored end instead of calling it open, and keeps it unless something else is picked', () => {
+    const turned = [...chase, placed('mira', 'stopped'), placed('tam', 'caught')];
+    expect(endOptions(state(...turned), 'mira')).toEqual({ standing: 'stopped', options: ['escaped', 'caught', 'stopped'] });
+    expect(endOptions(state(...turned), 'tam')).toEqual({ standing: 'caught', options: ['escaped', 'caught', 'open'] });
+    expect(endOptions(state(...chase), 'mira')).toEqual({ standing: 'open', options: ['escaped', 'caught', 'open'] });
+    expect(endings(...turned, chaseEnding(state(...turned)))).toEqual({ mira: 'stopped', tam: 'caught' });
   });
 
   it('names nobody without a pursuit', () => {
