@@ -374,6 +374,9 @@ export const PARTS = {
       'src/components/settings/',
       'src/layouts/AuthLayout.astro',
       'src/layouts/LegalLayout.astro',
+      'src/styles/admin.css',
+      'src/styles/auth.css',
+      'src/styles/legal.css',
       'src/legal/',
       'src/lib/audit.ts',
       'src/lib/auth/',
@@ -470,6 +473,7 @@ export const SHARED_PATHS: readonly string[] = [
   'src/pages/api/assets/',
   'src/styles/__tests__/',
   'src/styles/global.css',
+  'src/styles/textures/',
   'src/types/',
 ];
 
