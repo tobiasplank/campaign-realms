@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parseInventoryChange, toStoredChange, type InventoryChange } from '../../campaign/inventory';
 import type { ChangeDraft, OpenedEntry } from '../../campaign/inventoryStore';
 import { defaultCurrencyBook } from '../../campaign/currency';
 import { replaceDraft, replacedNotices, REPLACED_NOTICE_MS, undoDraft, type TextItem } from '../../campaign/textReplace';
 import { defaultConditionSettings, type ConditionSettings } from '../conditions';
-import { earlierRefs, holderState, textBoard } from '../textBoard';
+import { blockedBy, earlierRefs, holderState, textBoard } from '../textBoard';
+import { exchangeThenOpen, sortDrafts } from '../exchangeBooking';
 import { textLineOf, withLeft, withPrepared } from '../textNoteLines';
 import { EMPTY_TEXT_NOTES } from '../textNotes';
 
@@ -98,5 +99,54 @@ describe('notice on the holder’s sheet', () => {
     const back = entry(undoDraft(replaceDraft(id(2), { characterId: BRAM }, key, REAL), key)).change;
     expect(replacedNotices([change, back], new Set(), at, now)).toEqual([]);
     expect(replacedNotices([change, back], new Set([back.id]), at, now)).toHaveLength(1);
+  });
+});
+
+describe('booking an exchange', () => {
+  const state = { equipment: new Map(), book: defaultCurrencyBook(), conditions: null };
+  const exchange = replaceDraft(id(9), { characterId: BRAM }, key, REAL);
+  const mark = textLineOf(key).mark;
+  /** Bram offers one key to Mira */
+  const offer = (status: 'pending' | 'applied', checkState: 'waiting' | 'confirmed' | null = null): OpenedEntry => {
+    const gives = { coins: {}, items: [{ name: key.name, quantity: -1, mark }] };
+    const opened = entry({ id: id(5), characterId: BRAM, ...gives, reason: '', kind: 'trade', transfer: { [BRAM]: gives, [MIRA]: { coins: {}, items: [{ name: key.name, quantity: 1, mark }] } } }, 'owner');
+    return { ...opened, entry: { ...opened.entry, status, checkState, distributionId: id(6) } };
+  };
+
+  it('never touches what an open offer holds, and says so before', () => {
+    for (const waiting of [offer('pending'), offer('applied', 'waiting')]) {
+      const entries = [writes(1, BRAM, key), waiting];
+      expect(sortDrafts(state, entries, [exchange])).toEqual({ write: [], missed: [{ draft: exchange, why: 'offered' }] });
+      expect(board(entries).held).toEqual([{ holder: BRAM, item: key, offered: true }]);
+    }
+    const withdrawn = offer('pending');
+    const entries = [writes(1, BRAM, key), { ...withdrawn, entry: { ...withdrawn.entry, status: 'withdrawn' as const } }];
+    expect(blockedBy({ ...state, entries }, exchange)).toBeNull();
+    expect(board(entries).held[0].offered).toBeUndefined();
+  });
+
+  it('writes nothing when the item is gone, or when an earlier try counted already', () => {
+    expect(sortDrafts(state, [], [exchange]).missed).toEqual([{ draft: exchange, why: 'gone' }]);
+    const other = replaceDraft(id(8), { characterId: BRAM }, key, 'srd:item:torch');
+    expect(sortDrafts(state, [writes(1, BRAM, key), entry(other)], [exchange]).missed).toEqual([{ draft: exchange, why: 'gone' }]);
+    expect(sortDrafts(state, [writes(1, BRAM, key), entry(exchange)], [exchange])).toEqual({ write: [], missed: [] });
+    expect(sortDrafts(state, [writes(1, BRAM, key)], [exchange])).toEqual({ write: [exchange], missed: [] });
+  });
+
+  it('opens a secret item only after something was exchanged', async () => {
+    const steps: string[] = [];
+    const open = vi.fn(async () => void steps.push('open'));
+    const gone = async () => [{ draft: exchange, why: 'gone' as const }];
+    expect(await exchangeThenOpen([exchange], gone, open)).toMatchObject({ missed: [{ why: 'gone' }], opened: true });
+    await expect(exchangeThenOpen([exchange], () => Promise.reject(new Error('offline')), open)).rejects.toThrow('offline');
+    expect(open).not.toHaveBeenCalled();
+    await exchangeThenOpen([exchange], async () => (steps.push('book'), []), open);
+    expect(steps).toEqual(['book', 'open']);
+  });
+
+  it('says honestly when the item was exchanged but not opened', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(await exchangeThenOpen([exchange], async () => [], () => Promise.reject(new Error('offline')))).toEqual({ missed: [], opened: false });
+    log.mockRestore();
   });
 });

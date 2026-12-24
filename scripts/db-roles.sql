@@ -409,6 +409,8 @@ declare
   v_camp uuid;
   v_char uuid;
   v_write text;
+  v_undo text;
+  v_role text;
 begin
   insert into public.campaigns (owner_id, title) values (v_owner, 'Text items test') returning id into v_camp;
   insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, v_owner, 'dm'), (v_camp, v_player, 'player'), (v_camp, pg_temp.uid('player2'), 'player'), (v_camp, pg_temp.uid('guest'), 'guest')
@@ -468,6 +470,25 @@ begin
   perform pg_temp.expect('a player who became a guest', pg_temp.try_as('player', v_write), '42501');
   update public.campaign_members set role = 'player' where campaign_id = v_camp and user_id = v_player;
   perform pg_temp.expect('a player calls the reservation', pg_temp.try_as('player', format('select public.reserve_media(%L, ''campaign-assets-secure'', %L, 1, %L)', v_player, v_player || '/g.bin', v_camp)), '42501');
+
+  -- Undoing an own entry (migration 20261224190000): fine after a DM entry, no longer once something was passed on
+  delete from public.campaign_inventory_entries where campaign_id = v_camp;
+  perform pg_temp.expect('writes another one', pg_temp.try_as('player', v_write), 'ok');
+  select format('select public.undo_own_inventory_entry(%L, %L)', v_camp, e.id) into v_undo from public.campaign_inventory_entries e where e.campaign_id = v_camp;
+  foreach v_role in array array['dm', 'owner'] loop
+    with written as (
+      insert into public.campaign_inventory_entries (campaign_id, author_id, author_role, status, distribution_id, dm_key_version, dm_wrapped_key, iv, ciphertext, signature)
+      select campaign_id, author_id, v_role, 'applied', gen_random_uuid(), dm_key_version, dm_wrapped_key, iv, ciphertext, signature from public.campaign_inventory_entries where campaign_id = v_camp limit 1
+      returning id
+    )
+    insert into public.campaign_inventory_parties (entry_id, campaign_id, character_id, recipient_id, wrapped_key)
+    select w.id, v_camp, v_char, v_player, decode(repeat('00', 1181), 'hex') from written w;
+    if v_role = 'owner' then
+      perform pg_temp.expect('undo after a trade', pg_temp.try_as('player', v_undo), '42501 passed_on');
+    end if;
+  end loop;
+  delete from public.campaign_inventory_entries where campaign_id = v_camp and author_role = 'owner' and distribution_id is not null;
+  perform pg_temp.expect('undo after a DM entry only', pg_temp.try_as('player', v_undo), 'ok');
   raise notice 'Text items of players hold.';
 end
 $test$;

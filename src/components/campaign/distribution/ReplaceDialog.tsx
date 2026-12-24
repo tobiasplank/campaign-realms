@@ -132,13 +132,18 @@ export default function ReplaceDialog({ mode, targets, chosen, ledger, board, ho
       closeLabel={dictionary.ui.close}
       footer={
         <>
-          {mode === 'replace' && ref && closedState(ledger.items, ref) === 'secret' && (
+          {mode === 'replace' && first.offered && (
+            <Alert tone="warning" className="basis-full">
+              {formatMessage(t.offered, { names: holderName(first.holder) })}
+            </Alert>
+          )}
+          {mode === 'replace' && ref && !first.offered && closedState(ledger.items, ref) === 'secret' && (
             <Alert tone="warning" className="basis-full">
               {formatMessage(t.opensOnReplace, { item: label(ref) })}
             </Alert>
           )}
           {mode === 'replace' && !ref && <p className="min-w-0 basis-full text-2xs text-fg-secondary sm:mr-auto sm:basis-0 sm:grow">{t.chooseFirst}</p>}
-          {mode === 'replace' && ref && (
+          {mode === 'replace' && ref && !first.offered && (
             <p className="min-w-0 basis-full text-2xs text-fg-secondary sm:mr-auto sm:basis-0 sm:grow" aria-live="polite">
               {formatMessage(t.replacedAt, { names })}
             </p>
@@ -146,7 +151,7 @@ export default function ReplaceDialog({ mode, targets, chosen, ledger, board, ho
           <Button variant="ghost" onClick={onClose}>
             {t.cancel}
           </Button>
-          <Button variant="primary" icon={mode === 'replace' ? 'swap' : 'eye-off'} busy={busy} disabled={!ref || saving} onClick={() => void submit()}>
+          <Button variant="primary" icon={mode === 'replace' ? 'swap' : 'eye-off'} busy={busy} disabled={!ref || saving || (mode === 'replace' && first.offered)} onClick={() => void submit()}>
             {mode === 'prepare' ? t.prepare : chosenTargets.length > 1 ? formatMessage(t.replaceAt, { count: chosenTargets.length }) : t.replace}
           </Button>
         </>
@@ -190,7 +195,8 @@ export default function ReplaceDialog({ mode, targets, chosen, ledger, board, ho
                 checked={also.has(index)}
                 onChange={(on) => setAlso((current) => new Set(on ? [...current, index] : [...current].filter((entry) => entry !== index)))}
                 label={formatMessage(t.holding, { holder: holderName(other.holder), count: other.item.quantity })}
-                description={other.item.text === item.text ? undefined : (other.item.text ?? t.noDescription)}
+                disabled={other.offered}
+                description={other.offered ? t.offeredHere : other.item.text === item.text ? undefined : (other.item.text ?? t.noDescription)}
               />
             ))}
           </section>

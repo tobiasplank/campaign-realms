@@ -24,13 +24,13 @@ import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/players';
 import { campaignPath, textBoardPath } from '../../../lib/campaign/invites';
-import { INVENTORY_LIMITS, textMark } from '../../../lib/campaign/inventory';
-import { fetchInventory, recordInventoryChanges, type ChangeDraft } from '../../../lib/campaign/inventoryStore';
+import { holderKey, INVENTORY_LIMITS, textMark } from '../../../lib/campaign/inventory';
+import type { ChangeDraft } from '../../../lib/campaign/inventoryStore';
 import { alsoHeld, replaceDraft, undoDraft, type HeldText, type Holder } from '../../../lib/campaign/textReplace';
 import type { Identity } from '../../../lib/crypto/identity';
 import { uuidV7 } from '../../../lib/crypto/campaignContent';
 import { cardKind } from '../../../lib/items/cards';
-import { bookExchanges } from '../../../lib/items/exchangeBooking';
+import { bookExchanges, exchangeThenOpen, type MissedChange } from '../../../lib/items/exchangeBooking';
 import { closedState, openItemToAll } from '../../../lib/items/exchangeItems';
 import { sameHeld, type TextExchange, type TextRow } from '../../../lib/items/textBoard';
 import { textLineOf, withLeft, withPrepared } from '../../../lib/items/textNoteLines';
@@ -126,28 +126,45 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
     }
   };
 
+  const nameOfDraft = (draft: ChangeDraft) => holderName(holderKey(draft));
+  /** Says where nothing happened, and why */
+  const tellMissed = (missed: readonly MissedChange[], gone: string, item: string) => {
+    for (const [why, message] of [['gone', gone], ['offered', t.missedOffered]] as const) {
+      const names = missed.filter((entry) => entry.why === why).map(({ draft }) => nameOfDraft(draft));
+      if (names.length > 0) showToast(formatMessage(message, { item, names: listed(names) }), 'warning');
+    }
+  };
+
   const takeBack = async (done: { draft: ChangeDraft; item: HeldText['item'] }[]) => {
     try {
       const missed = await bookExchanges(campaignId, keys, identity, ledger, done.map(({ draft, item }) => undoDraft(draft, item)));
-      if (missed.length > 0) showToast(formatMessage(t.undoMissed, { names: listed(missed.map(nameOfDraft)) }), 'warning');
-      else showToast(t.undone);
+      tellMissed(missed, t.undoMissed, '');
+      if (missed.length === 0) showToast(t.undone);
     } catch (err) {
       failedToast('Taking an exchange back')(err);
     }
     reload();
   };
-  const nameOfDraft = (draft: ChangeDraft) => holderName('partyId' in draft && draft.partyId ? `party:${draft.partyId}` : (draft.characterId ?? ''));
 
   const exchange = (targets: HeldText[], ref: string) =>
     run('exchange', 'Exchanging a text item', async () => {
-      // Whoever carries it must be able to read it, also after a trade
-      const to = closedState(ledger.items, ref) ? await openItemToAll(campaignId, keys, identity, ledger.context, ref) : ref;
-      const booked = targets.map((target) => ({ draft: replaceDraft(idFor(target, ref), holderOf(target.holder), target.item, to), item: target.item }));
-      const missed = await bookExchanges(campaignId, keys, identity, ledger, booked.map(({ draft }) => draft));
+      const booked = targets.map((target) => ({ draft: replaceDraft(idFor(target, ref), holderOf(target.holder), target.item, ref), item: target.item }));
+      const drafts = booked.map(({ draft }) => draft);
+      // Whoever carries it must be able to read it, also after a trade; references find the revision everyone can open
+      const open = closedState(ledger.items, ref) ? () => openItemToAll(campaignId, keys, identity, ledger.context, ref) : null;
+      const { missed, opened } = await exchangeThenOpen(drafts, () => bookExchanges(campaignId, keys, identity, ledger, drafts), open);
       ids.current.clear();
-      const counted = booked.filter(({ draft }) => !missed.some((other) => other.id === draft.id));
-      if (missed.length > 0) showToast(formatMessage(t.missed, { item: targets[0].item.name, names: listed(missed.map(nameOfDraft)) }), 'warning');
+      const counted = booked.filter(({ draft }) => !missed.some((other) => other.draft.id === draft.id));
+      tellMissed(missed, t.missed, targets[0].item.name);
+      if (!opened) showToast(formatMessage(t.notOpened, { item: itemName(ref) }), 'warning');
       if (counted.length > 0) showUndoToast(formatMessage(t.replaced, { item: targets[0].item.name, new: itemName(ref), names: listed(counted.map(({ draft }) => nameOfDraft(draft))) }), () => takeBack(counted));
+    });
+
+  /** An exchange whose item the players can't see (closed again, or opening it failed) */
+  const show = (id: string, ref: string) =>
+    run(id, 'Opening an item to the players', async () => {
+      await openItemToAll(campaignId, keys, identity, ledger.context, ref);
+      showToast(formatMessage(t.shown, { item: itemName(ref) }));
     });
 
   const note = (key: string, change: (notes: TextItemNotes) => TextItemNotes, done: string) =>
@@ -160,7 +177,8 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
     note(row.key, (notes) => row.holdings.reduce((next, { holder }) => withLeft(next, holder, row.line, left, board.history), notes), formatMessage(left ? t.leftDone : t.reopened, { item: row.item.name }));
 
   const choose = (row: TextRow, mode: Choosing['mode'], chosen: string | null = null) => {
-    const [first, ...rest] = row.holdings;
+    // Where it can be exchanged now comes first
+    const [first, ...rest] = [...row.holdings].sort((a, b) => Number(a.offered === true) - Number(b.offered === true));
     setOpenKey(null);
     setChoosing({ mode, targets: [first, ...rest, ...alsoHeld(board.held, first).filter((other) => !rest.some((entry) => sameHeld(entry, other)))], chosen });
   };
@@ -193,6 +211,7 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
   const rows = filter === 'left' ? board.left : board.open;
   const shown = [...board.open, ...board.left].find((row) => row.key === openKey) ?? null;
   const date = new Intl.DateTimeFormat(lang, { dateStyle: 'medium' });
+  const offeredText = (held: readonly HeldText[]) => formatMessage(t.offered, { names: listed(held.filter((entry) => entry.offered).map(({ holder }) => holderName(holder))) });
   const holdersText = (row: TextRow) => row.holdings.map(({ holder, item }) => formatMessage(t.holderCount, { holder: holderName(holder), count: item.quantity })).join(' · ');
 
   return (
@@ -219,7 +238,7 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
         ) : (
           <ul className="space-y-2">
             {board.exchanges.map((exchange) => (
-              <ExchangeRow key={`${exchange.holder}-${exchange.id}`} exchange={exchange} holder={holderName(exchange.holder)} name={itemName(exchange.to)} date={date.format(new Date(exchange.at))} busy={busy && working === exchange.id} disabled={working !== null} onUndo={() => void run(exchange.id, 'Taking an exchange back', () => takeBack([{ draft: exchange.draft, item: exchange.from }]))} dictionary={dictionary} />
+              <ExchangeRow key={`${exchange.holder}-${exchange.id}`} exchange={exchange} holder={holderName(exchange.holder)} name={itemName(exchange.to)} date={date.format(new Date(exchange.at))} busy={busy && working === exchange.id} disabled={working !== null} onShow={closedState(ledger.items, exchange.to) ? () => void show(exchange.id, exchange.to) : null} onUndo={() => void run(exchange.id, 'Taking an exchange back', () => takeBack([{ draft: exchange.draft, item: exchange.from }]))} dictionary={dictionary} />
             ))}
           </ul>
         )
@@ -248,6 +267,7 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
                   </p>
                   {row.item.text && <p className="line-clamp-1 text-2xs text-fg-muted">{row.item.text}</p>}
                   <p className="text-2xs text-fg-secondary">{holdersText(row)}</p>
+                  {row.holdings.some((entry) => entry.offered) && <p className="text-2xs text-warning">{t.offeredHere}</p>}
                   {hint && <p className="text-2xs text-warning">{formatMessage(t.became, { holder: holderName(hint.holder), item: itemName(hint.to) })}</p>}
                 </div>
                 <div className="realm-text-item-actions">
@@ -276,6 +296,11 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
         footer={
           shown && (
             <div className="flex flex-wrap justify-end gap-2">
+              {shown.holdings.every((entry) => entry.offered) && (
+                <Alert tone="warning" className="basis-full">
+                  {offeredText(shown.holdings)}
+                </Alert>
+              )}
               {shown.prepared && closedState(ledger.items, ledger.items.content.current(shown.prepared)) === 'secret' && (
                 <Alert tone="warning" className="basis-full">
                   {formatMessage(t.opensOnReveal, { item: itemName(shown.prepared) })}
@@ -285,7 +310,7 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
                 {shown.prepared ? t.replaceOther : t.replace}
               </Button>
               {shown.prepared ? (
-                <Button variant="primary" size="sm" icon="sparkles" busy={busy && working === 'exchange'} disabled={working !== null} onClick={() => reveal(shown, shown.prepared!)}>
+                <Button variant="primary" size="sm" icon="sparkles" busy={busy && working === 'exchange'} disabled={working !== null || shown.holdings.every((entry) => entry.offered)} onClick={() => reveal(shown, shown.prepared!)}>
                   {t.reveal}
                 </Button>
               ) : (
@@ -358,9 +383,10 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
                 const mark = textMark(item);
                 return { id: changeIds[index], ...holderOf(holder), coins: {}, items: [{ name: item.name, quantity: -item.quantity, ...(mark ? { mark } : {}), ...(item.condition ? { condition: item.condition } : {}) }], reason } as ChangeDraft;
               });
-              const response = await fetchInventory(campaignId, targets.flatMap(({ holder }) => (holder.startsWith('party:') ? [] : [holder])), targets.flatMap(({ holder }) => (holder.startsWith('party:') ? [holder.slice('party:'.length)] : [])));
-              await recordInventoryChanges(campaignId, keys, identity, response, drafts, uuidV7());
-              showToast(formatMessage(t.removed, { item: targets[0].item.name, names: listed(targets.map(({ holder }) => holderName(holder))) }));
+              const missed = await bookExchanges(campaignId, keys, identity, ledger, drafts);
+              tellMissed(missed, t.removeMissed, targets[0].item.name);
+              const gone = drafts.filter((draft) => !missed.some((other) => other.draft.id === draft.id));
+              if (gone.length > 0) showToast(formatMessage(t.removed, { item: targets[0].item.name, names: listed(gone.map(nameOfDraft)) }));
             });
             if (done) setRemoving(null);
             return done;
@@ -373,7 +399,7 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
   );
 }
 
-function ExchangeRow({ exchange, holder, name, date, busy, disabled, onUndo, dictionary }: { exchange: TextExchange; holder: string; name: string; date: string; busy: boolean; disabled: boolean; onUndo: () => void; dictionary: TranslationDictionary }) {
+function ExchangeRow({ exchange, holder, name, date, busy, disabled, onShow, onUndo, dictionary }: { exchange: TextExchange; holder: string; name: string; date: string; busy: boolean; disabled: boolean; onShow: (() => void) | null; onUndo: () => void; dictionary: TranslationDictionary }) {
   const t = dictionary.textBoard;
   return (
     <li className="realm-text-item-row">
@@ -383,13 +409,21 @@ function ExchangeRow({ exchange, holder, name, date, busy, disabled, onUndo, dic
       <div className="min-w-0 grow space-y-0.5">
         <p className="break-words text-sm font-semibold text-fg">{formatMessage(t.nowIs, { item: exchange.from.name, new: name })}</p>
         <p className="text-2xs text-fg-secondary">{[formatMessage(t.holderCount, { holder, count: exchange.quantity }), date].join(' · ')}</p>
+        {onShow && <p className="text-2xs text-warning">{t.notShown}</p>}
         {!exchange.undoable && <p className="text-2xs text-fg-muted">{t.undoGone}</p>}
       </div>
-      {exchange.undoable && (
+      {(exchange.undoable || onShow) && (
         <div className="realm-text-item-actions">
-          <Button variant="ghost" size="sm" icon="undo" busy={busy} disabled={disabled} onClick={onUndo}>
-            {t.undo}
-          </Button>
+          {onShow && (
+            <Button variant="secondary" size="sm" icon="eye" busy={busy} disabled={disabled} onClick={onShow}>
+              {t.show}
+            </Button>
+          )}
+          {exchange.undoable && (
+            <Button variant="ghost" size="sm" icon="undo" busy={busy} disabled={disabled} onClick={onUndo}>
+              {t.undo}
+            </Button>
+          )}
         </div>
       )}
     </li>
@@ -399,7 +433,7 @@ function ExchangeRow({ exchange, holder, name, date, busy, disabled, onUndo, dic
 /** Takes a text item away without anything in return, with a reason for the log */
 function RemoveDialog({ held, holderName, onRemove, onClose, dictionary }: { held: HeldText[]; holderName: (holder: string) => string; onRemove: (targets: HeldText[], reason: string, changeIds: string[]) => Promise<boolean>; onClose: () => void; dictionary: TranslationDictionary }) {
   const t = dictionary.textBoard;
-  const [on, setOn] = useState(() => held.map((_, index) => index === 0));
+  const [on, setOn] = useState(() => held.map((entry) => !entry.offered && entry === held.find((other) => !other.offered)));
   const [reason, setReason] = useState('');
   const [ids] = useState(() => held.map(() => uuidV7()));
   const [saving, setSaving] = useState(false);
@@ -428,9 +462,12 @@ function RemoveDialog({ held, holderName, onRemove, onClose, dictionary }: { hel
     >
       <div className="space-y-4">
         {held.length === 1 ? (
-          <p className="text-sm text-fg">{formatMessage(t.holding, { holder: holderName(held[0].holder), count: held[0].item.quantity })}</p>
+          <>
+            <p className="text-sm text-fg">{formatMessage(t.holding, { holder: holderName(held[0].holder), count: held[0].item.quantity })}</p>
+            {held[0].offered && <Alert tone="warning">{formatMessage(t.offered, { names: holderName(held[0].holder) })}</Alert>}
+          </>
         ) : (
-          held.map(({ holder, item }, index) => <Toggle key={holder} checked={on[index]} onChange={(next) => setOn((current) => current.map((value, at) => (at === index ? next : value)))} label={formatMessage(t.holding, { holder: holderName(holder), count: item.quantity })} />)
+          held.map(({ holder, item, offered }, index) => <Toggle key={holder} disabled={offered} description={offered ? t.offeredHere : undefined} checked={on[index]} onChange={(next) => setOn((current) => current.map((value, at) => (at === index ? next : value)))} label={formatMessage(t.holding, { holder: holderName(holder), count: item.quantity })} />)
         )}
         <TextField label={t.reason} value={reason} onChange={setReason} maxLength={INVENTORY_LIMITS.reason} />
       </div>

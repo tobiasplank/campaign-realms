@@ -43,7 +43,7 @@ export function storeHandoff(target: string, value: string, maxLength: number, n
 }
 
 /** Takes the value for `target` once; null when none, expired or malformed */
-export function takeHandoff(target: string, maxLength: number, now = Date.now(), store = sessionStore()): string | null {
+export function takeHandoff(target: string, maxLength: number, now = Date.now(), store = sessionStore(), maxAge = MAX_AGE_MS): string | null {
   const key = keyOf(target);
   if (!store || !key) return null;
   let raw: string | null;
@@ -65,7 +65,7 @@ export function takeHandoff(target: string, maxLength: number, now = Date.now(),
   if (Object.keys(record).some((name) => name !== 'v' && name !== 'value' && name !== 'at')) return null;
   const { v, value, at } = record;
   if (v !== 1 || typeof value !== 'string' || typeof at !== 'number' || !Number.isFinite(at)) return null;
-  if (at > now || now - at > MAX_AGE_MS) return null;
+  if (at > now || now - at > maxAge) return null;
   const trimmed = value.trim().slice(0, maxLength);
   return trimmed || null;
 }

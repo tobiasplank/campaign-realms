@@ -55,6 +55,8 @@ export interface HeldText {
   /** Ledger key of the holder: character id or `party:<id>` */
   holder: string;
   item: TextItem;
+  /** Pieces of it are in an open offer: until it is decided nobody exchanges or removes the item */
+  offered?: true;
 }
 
 /** Everyone else who carries a text item of the same name */

@@ -4,9 +4,9 @@
  * what became of items of the same name, and what was left as it is. All of
  * it is read from the inventory ledger and the notes of the DM roles.
  */
-import { applyInventoryChanges, itemKey, textMark, withDefaultCondition, type HeldItem, type ItemChange } from '../campaign/inventory';
+import { applyInventoryChanges, holderKey, itemKey, textMark, withDefaultCondition, type HeldItem, type ItemChange } from '../campaign/inventory';
 import type { CurrencyBook } from '../campaign/currency';
-import { countingChanges, entryHolder, type ChangeDraft, type OpenedEntry } from '../campaign/inventoryStore';
+import { countingChanges, entryHolder, entryValid, type ChangeDraft, type OpenedEntry } from '../campaign/inventoryStore';
 import { exchangeOf, isTextItem, nameKey, undoIdOf, type HeldText, type TextItem } from '../campaign/textReplace';
 import type { CharacterSheet } from '../rules/srd521/types';
 import { activeStages, defaultStage, type ConditionSettings } from './conditions';
@@ -71,6 +71,41 @@ export function holderState({ entries, equipment, book, conditions }: Omit<TextB
   return { items, skipped };
 }
 
+/** Lines carry the default stage while item conditions are on */
+const stagedKey = (conditions: ConditionSettings | null) => {
+  const staged = withDefaultCondition(defaultStage(activeStages(conditions))?.id ?? null);
+  return (item: HeldItem | ItemChange) => itemKey(staged(item));
+};
+
+/**
+ * Pieces by line that offers of a holder would take: open ones, and
+ * transfers a DM browser has not checked yet. Once accepted they count from
+ * the moment they were made, before everything written meanwhile, so a
+ * change that takes the same pieces would silently fall away.
+ */
+export function pledged({ entries, book, conditions }: Omit<TextBoardInput, 'notes' | 'equipment'>, holder: string): Map<string, number> {
+  const keyOf = stagedKey(conditions);
+  const pieces = new Map<string, number>();
+  for (const opened of entries) {
+    const { entry, change } = opened;
+    const open = entry.status === 'pending' || (entry.status === 'applied' && entry.checkState === 'waiting');
+    if (!open || entryHolder(entry) !== holder || !entryValid(opened, entries, book, conditions)) continue;
+    for (const item of change.items) if (item.quantity < 0) pieces.set(keyOf(item), (pieces.get(keyOf(item)) ?? 0) - item.quantity);
+  }
+  return pieces;
+}
+
+/** Why a draft can't be written now: what it takes is `gone`, or in an open offer; null when it can */
+export function blockedBy(state: Omit<TextBoardInput, 'notes'>, draft: ChangeDraft): 'gone' | 'offered' | null {
+  const holder = holderKey(draft);
+  const keyOf = stagedKey(state.conditions);
+  const held = new Map(holderState(state, holder).items.map((item) => [keyOf(item), item.quantity]));
+  const offers = pledged(state, holder);
+  const taken = draft.items.filter((item) => item.quantity < 0).map((item) => ({ key: keyOf(item), quantity: -item.quantity }));
+  if (taken.some(({ key, quantity }) => (held.get(key) ?? 0) < quantity)) return 'gone';
+  return taken.some(({ key, quantity }) => (held.get(key) ?? 0) - (offers.get(key) ?? 0) < quantity) ? 'offered' : null;
+}
+
 export function textBoard(input: TextBoardInput): TextBoard {
   const { entries, equipment, book, conditions, notes } = input;
   const history = textHistory(entries.map((opened) => opened.change));
@@ -82,13 +117,14 @@ export function textBoard(input: TextBoardInput): TextBoard {
   // Details do not depend on the stage, which entries may leave out
   const writtenKey = (item: HeldItem | ItemChange) => itemKey({ ...item, condition: undefined });
   // What is held carries a stage as soon as item conditions are on
-  const staged = withDefaultCondition(defaultStage(activeStages(conditions))?.id ?? null);
+  const keyOf = stagedKey(conditions);
   for (const { change } of entries) for (const item of change.items) if (isTextItem(item) && !item.mark && !written.has(writtenKey(item))) written.set(writtenKey(item), item);
 
   for (const holder of new Set([...equipment.keys(), ...entries.map((opened) => entryHolder(opened.entry))])) {
     const { items, skipped } = holderState(input, holder);
+    const offers = pledged(input, holder);
     for (const item of items) {
-      if (isTextItem(item)) held.push({ holder, item });
+      if (isTextItem(item)) held.push({ holder, item, ...(offers.has(keyOf(item)) ? { offered: true as const } : {}) });
       else carried.add(item.ref);
     }
     const counting = new Set(countingChanges(entries, holder, book, conditions).map((change) => change.id));
@@ -108,7 +144,7 @@ export function textBoard(input: TextBoardInput): TextBoard {
         to: to.ref,
         quantity: to.quantity,
         draft,
-        undoable: Boolean(details || !from.mark) && items.some((item) => 'ref' in item && itemKey(item) === itemKey(staged(to)) && item.quantity >= to.quantity),
+        undoable: Boolean(details || !from.mark) && items.some((item) => 'ref' in item && keyOf(item) === keyOf(to) && item.quantity - (offers.get(keyOf(item)) ?? 0) >= to.quantity),
       });
     }
   }

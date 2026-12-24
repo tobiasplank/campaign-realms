@@ -501,7 +501,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
 
   return (
     <section className="realm-inventory space-y-6">
-      {ledger?.actor === 'owner' && ledger.replacedAt.size > 0 && <ReplacedNotices changes={ledger.changes} skipped={skipped} replacedAt={ledger.replacedAt} labelOf={(ref) => labels.entry('item', ref)} dictionary={dictionary} />}
+      {ledger?.actor === 'owner' && ledger.replacedAt.size > 0 && <ReplacedNotices changes={ledger.changes} skipped={skipped} replacedAt={ledger.replacedAt} labelOf={(ref) => (itemOf(ref) ? labels.entry('item', ref) : null)} dictionary={dictionary} />}
       {/* Coins with trades and the load side by side and equally high on wide screens, stacked on narrow ones */}
       <div className="grid gap-6 lg:grid-cols-2">
         {(hasCoins || ledger) && visible(searchId.coins) && (

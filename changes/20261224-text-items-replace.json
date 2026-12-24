@@ -1,5 +1,5 @@
 {
-  "parts": { "inventory": "major", "players": "minor", "character-sheet": "minor", "content": "patch", "design-system": "patch", "dashboard": "none" },
+  "parts": { "inventory": "major", "shops": "patch", "players": "minor", "character-sheet": "minor", "content": "patch", "design-system": "patch", "dashboard": "none" },
   "summary": "Let Dungeon Masters replace text items with real ones, prepare in secret what is behind them and reveal it",
   "note": "20261224-text-items-replace",
   "minClient": true,

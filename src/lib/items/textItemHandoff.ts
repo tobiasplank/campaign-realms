@@ -14,6 +14,8 @@ export interface WaitingTextItem {
 }
 
 const LENGTH_MAX = 1000;
+/** Making a new item may take a while */
+const AGE_MAX_MS = 3 * 60 * 60 * 1000;
 const target = (campaignId: string) => `text-item:${campaignId}`;
 
 export const rememberTextItem = (campaignId: string, waiting: WaitingTextItem): void => storeHandoff(target(campaignId), JSON.stringify(waiting), LENGTH_MAX);
@@ -29,7 +31,7 @@ export function parseWaitingTextItem(value: unknown): WaitingTextItem | null {
 }
 
 export function takeTextItem(campaignId: string): WaitingTextItem | null {
-  const stored = takeHandoff(target(campaignId), LENGTH_MAX);
+  const stored = takeHandoff(target(campaignId), LENGTH_MAX, undefined, undefined, AGE_MAX_MS);
   if (!stored) return null;
   try {
     return parseWaitingTextItem(JSON.parse(stored));

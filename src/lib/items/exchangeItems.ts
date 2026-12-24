@@ -45,18 +45,17 @@ export function closedState(items: ExchangeItems, ref: string): 'locked' | 'secr
 
 /**
  * Lets everyone in the campaign see and use the item, so whoever carries it
- * can read it, also after a trade. Resolves with its reference at the
- * revision everyone can open.
+ * can read it, also after a trade. References find the revision everyone
+ * can open by themselves.
  */
-export async function openItemToAll(campaignId: string, keys: CampaignKeys, identity: Identity, context: CampaignContext, ref: string): Promise<string> {
+export async function openItemToAll(campaignId: string, keys: CampaignKeys, identity: Identity, context: CampaignContext, ref: string): Promise<void> {
   const parsed = parseContentRef(ref);
-  if (parsed?.source !== 'campaign') return ref;
+  if (parsed?.source !== 'campaign') return;
   const id = parsed.contentId;
   await updateRulesetManifest(campaignId, keys, identity, context.library.ruleset, (manifest) => setCharacterOption(manifest, [id], { ...manifest.characterOptions[id], scope: 'all' }));
   await reconcileUnlocks(campaignId, keys, identity);
   const row = (await loadCampaignLibrary(campaignId, keys, identity)).entries.find((entry) => entry.id === id);
   if (!row || row.visibility !== 'party') throw new Error('item-not-opened');
-  return `campaign:${id}@${row.handle.revision}`;
 }
 
 /** Candidates for the suggestions, with their names and descriptions in every language stored */
