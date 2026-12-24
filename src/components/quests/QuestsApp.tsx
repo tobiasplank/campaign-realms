@@ -52,7 +52,7 @@ import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
 import { activeStages, type ConditionStage } from '../../lib/items/conditions';
 import { loadConditionSettings } from '../../lib/items/conditionStore';
-import { storeLootPrefill } from '../../lib/items/loot';
+import { storeLootPrefill } from '../../lib/items/lootPrefill';
 import { createRulesContent, type ContentSource } from '../../lib/rules/srd521/content';
 import { localize } from '../../lib/srd/content';
 import type { GameDate } from '../../lib/calendar';

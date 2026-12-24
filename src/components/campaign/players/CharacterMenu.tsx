@@ -24,7 +24,8 @@ import { changePartyRole, partyRoles, type PartyRole, type PartyRoleChoice } fro
 import { characterReviewPath } from '../../../lib/campaign/dashboard';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
-import { PartyAssign, type PartyData } from '../workspace/CampaignParties';
+import { PartyAssign } from '../workspace/CampaignParties';
+import type { PartyData } from '../workspace/usePartyData';
 
 // Loaded when they are shown (fix plan S8)
 const HandoverDialog = later(() => import('../../character/HandoverDialog'));

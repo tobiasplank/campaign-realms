@@ -12,7 +12,7 @@ import { playerView } from '../../lib/encounters/conceal';
 import type { OpenNote } from '../../lib/encounters/notes';
 import { stateOf } from '../../lib/encounters/openedFights';
 import { withReport, type OpenEncountersProps } from './encounterPages';
-import { useEndMarks } from './EncounterSummary';
+import { useEndMarks } from './endMarks';
 import { useFightHistory } from './useFightReports';
 
 export function useEndedFight({ campaignId, identity, dictionary, view }: OpenEncountersProps, isDm: boolean, keys: CampaignKeys | null, loaded: LoadedEncounter | null, notes: ReadonlyMap<string, OpenNote> | null) {

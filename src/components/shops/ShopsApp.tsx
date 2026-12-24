@@ -19,7 +19,7 @@ import { WorldLink } from '../world/WorldPicker';
 import { fightHref, rememberFightLabel } from '../world/fightLinks';
 import { loadWhereabouts, loadWorldSecrets, type OpenWorldSecret } from '../../lib/world';
 import { placeKeys } from '../../lib/quests/placeKeys';
-import { storeLootPrefill } from '../../lib/items/loot';
+import { storeLootPrefill } from '../../lib/items/lootPrefill';
 import { useWorldGraph } from '../world/useWorldGraph';
 import { createEntryNames } from '../character/entryNames';
 import { formatPurse } from '../campaign/currency/labels';
