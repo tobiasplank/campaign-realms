@@ -848,6 +848,17 @@ begin
   perform pg_temp.expect('a second outside', pg_temp.try_as('player', pg_temp.save_paper(v_camp, v_place, 'document', 'selected', 1, 1, null, array[v_player], v_letter_text)), 'ok');
   perform pg_temp.expect('gets nothing', pg_temp.try_as('player', pg_temp.pass(v_camp, v_place, v_letter_text, 1, array[v_player])), '42501');
   perform pg_temp.expect('the first moves', pg_temp.try_as('player', pg_temp.pass(v_camp, v_letter, v_letter_text, 1, array[v_player])), 'ok');
+  -- A wrong pair: its writer can't change it, the save of a DM role puts it right
+  perform pg_temp.later(v_camp);
+  perform pg_temp.expect('the writer saves the second outside', pg_temp.try_as('player', pg_temp.save_paper(v_camp, v_place, 'document', 'selected', 1, 2, array[v_player], null, v_letter_text)), 'ok');
+  perform pg_temp.expect('the pair stays', (select document_id::text from private.document_pairs where text_id = v_letter_text), v_letter::text);
+  perform pg_temp.later(v_camp);
+  perform pg_temp.expect('a DM role saves it', pg_temp.try_as('dm', pg_temp.save_paper(v_camp, v_place, 'document', 'selected', 1, 3, array[v_player], null, v_letter_text)), 'ok');
+  perform pg_temp.expect('the pair is right', (select document_id::text from private.document_pairs where text_id = v_letter_text), v_place::text);
+  perform pg_temp.expect('the old outside gets nothing', pg_temp.try_as('player', pg_temp.pass(v_camp, v_letter, v_letter_text, 1, array[v_player])), '42501');
+  perform pg_temp.later(v_camp);
+  perform pg_temp.expect('nor does a DM role pair papers of two writers', pg_temp.try_as('dm', pg_temp.save_paper(v_camp, v_place, 'document', 'selected', 1, 4, array[v_player], null, v_text)), 'ok');
+  perform pg_temp.expect('that pair stays too', (select document_id::text from private.document_pairs where text_id = v_letter_text), v_place::text);
   delete from public.campaign_content c using public.campaign_document_steps s where s.document_id = v_letter and c.id = s.place_id;
   delete from public.campaign_content where id in (v_letter, v_letter_text, v_place);
   v_letter := gen_random_uuid();

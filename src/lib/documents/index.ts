@@ -330,6 +330,12 @@ export async function reconcileDocumentKeys(campaignId: string, keys: CampaignKe
   const due = new Set((await fetchContentOutline(campaignId)).filter((row) => (KEPT_ROWS as readonly string[]).includes(row.kind) && row.rekeyRequired).map((row) => row.id));
   if (due.size === 0) return 0;
   const [records, { publicKeys }] = await Promise.all([fetchCampaignContent(campaignId, KEPT_ROWS), fetchWikiRecipients(campaignId, identity)]);
+  // The server takes a DM role's word for which inside belongs to an outside, so only when both name each other
+  const pairOf = async (documentId: string, textId: string): Promise<{ textId: string } | null> => {
+    const inside = records.find((record) => record.id === textId);
+    const opened = inside && (await openCampaignContent(DOCUMENT_CONTENT, inside, keys, identity).catch(() => null));
+    return opened?.ok && opened.value.kind === 'document_text' && opened.value.payload.documentId === documentId ? { textId } : null;
+  };
   let stored = 0;
   for (const record of records) {
     if (!due.has(record.id) || !record.rekeyRequired) continue;
@@ -339,8 +345,9 @@ export async function reconcileDocumentKeys(campaignId: string, keys: CampaignKe
     const to = toRecipients(holders, publicKeys);
     // A holder whose changed key nobody has confirmed yet would lose the document for good: later
     if (to.length < new Set(holders).size) continue;
+    const pair = opened.value.kind === 'document' ? await pairOf(record.id, opened.value.payload.textId) : null;
     await saveWithRetry(() =>
-      saveCampaignContent(DOCUMENT_CONTENT, { campaignId, kind: opened.value.kind, visibility: to.length > 0 ? 'selected' : 'gm', payload: opened.value.payload, previous: opened.handle, rekey: true, ...(opened.value.kind === 'document' ? { textId: opened.value.payload.textId } : {}), ...(to.length > 0 ? { recipients: to } : {}) }, keys, identity),
+      saveCampaignContent(DOCUMENT_CONTENT, { campaignId, kind: opened.value.kind, visibility: to.length > 0 ? 'selected' : 'gm', payload: opened.value.payload, previous: opened.handle, rekey: true, ...(pair ?? {}), ...(to.length > 0 ? { recipients: to } : {}) }, keys, identity),
     );
     stored++;
   }

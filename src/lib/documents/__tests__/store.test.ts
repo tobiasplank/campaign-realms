@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** What is stored in which order: nobody may receive a text before its seal */
-const { steps, server } = vi.hoisted(() => ({ steps: [] as string[], server: { records: [] as unknown[], opened: {} as Record<string, unknown>, passages: new Map<string, unknown[]>(), seals: [] as unknown[], steps: [] as unknown[], people: {} as unknown, failOn: '', gone: '' } }));
+const { steps, named, server } = vi.hoisted(() => ({ steps: [] as string[], named: [] as string[], server: { records: [] as unknown[], opened: {} as Record<string, unknown>, passages: new Map<string, unknown[]>(), seals: [] as unknown[], steps: [] as unknown[], people: {} as unknown, failOn: '', gone: '' } }));
 /** One stored row or call; `server.failOn` makes it fail */
 const { step } = vi.hoisted(() => ({
   step: (text: string) => {
@@ -12,8 +12,10 @@ const { step } = vi.hoisted(() => ({
 
 vi.mock('../../campaignContent/client', async (original) => ({
   ContentRequestError: (await original<typeof import('../../campaignContent/client')>()).ContentRequestError,
-  saveCampaignContent: async (_kinds: unknown, input: { kind: string; visibility: string; rekey?: boolean; recipients?: { userId: string }[] }) =>
-    step([input.kind, input.visibility, ...(input.rekey ? ['rekey', ...(input.recipients ?? []).map((recipient) => recipient.userId)] : [])].join(':')),
+  saveCampaignContent: async (_kinds: unknown, input: { kind: string; visibility: string; rekey?: boolean; recipients?: { userId: string }[]; textId?: string }) => {
+    if (input.textId) named.push(input.textId);
+    step([input.kind, input.visibility, ...(input.rekey ? ['rekey', ...(input.recipients ?? []).map((recipient) => recipient.userId)] : [])].join(':'));
+  },
   deleteCampaignContent: async (_campaign: string, id: string) => {
     if (id === server.gone) throw new ContentRequestError(404, 'gone');
     steps.push(`delete:${id}`);
@@ -63,7 +65,7 @@ const noKeys = {} as DocumentWriter['keys'];
 const me = {} as DocumentWriter['identity'];
 
 beforeEach(() => {
-  steps.length = 0;
+  steps.length = named.length = 0;
   Object.assign(server, { records: [], opened: {}, passages: new Map(), seals: [], steps: [], people: recipients, failOn: '', gone: '' });
 });
 
@@ -212,6 +214,19 @@ describe('storing documents', () => {
     add('later', 'document', true, 'mira', 'ole');
     expect(await reconcileDocumentKeys('c', noKeys, me)).toBe(3);
     expect(steps).toEqual(['document:selected:rekey:mira', 'document_text:selected:rekey:mira', 'document:gm:rekey']);
+  });
+
+  it('names the inside of a document only when both name each other', async () => {
+    const add = (id: string, kind: string, payload: object) => {
+      server.records.push({ ...heldBy('mira'), id, kind, rekeyRequired: kind === 'document' });
+      server.opened[id] = { ok: true, value: { kind, payload }, handle: {} };
+    };
+    add('ta', 'document_text', { documentId: 'a' });
+    add('a', 'document', { textId: 'ta' });
+    // Its writer claims the inside of another document: the server would believe a DM role
+    add('b', 'document', { textId: 'ta' });
+    expect(await reconcileDocumentKeys('c', noKeys, me)).toBe(2);
+    expect(named).toEqual(['ta']);
   });
 
   it('never saves or gives what the page can’t read, and deletes the outside last', async () => {

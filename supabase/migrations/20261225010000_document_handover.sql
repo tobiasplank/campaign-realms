@@ -139,13 +139,28 @@ revoke all on private.document_pairs from public, anon, authenticated;
 -- Notes a pair once and for all, when both have the same writer and neither
 -- belongs to another part; answers whether the two are a pair. Documents from
 -- before this migration are noted with their next save or their first step.
-create function private.pair_document(p_document_id uuid, p_text_id uuid)
+-- With `p_correct` a DM role, who reads the outside and so knows its inside,
+-- puts a wrong note right.
+create function private.pair_document(p_document_id uuid, p_text_id uuid, p_correct boolean default false)
 returns boolean
 language plpgsql
 security definer
 set search_path = ''
 as $$
 begin
+  if p_correct then
+    delete from private.document_pairs p
+     using public.campaign_content d, public.campaign_content t
+     where (p.document_id = p_document_id or p.text_id = p_text_id)
+       and (p.document_id, p.text_id) <> (p_document_id, p_text_id)
+       and d.id = p_document_id
+       and d.kind = 'document'
+       and t.id = p_text_id
+       and t.kind = 'document_text'
+       and t.campaign_id = d.campaign_id
+       and t.creator_id is not distinct from d.creator_id
+       and private.has_campaign_role(d.campaign_id, array['owner', 'co_owner', 'dm']);
+  end if;
   insert into private.document_pairs (document_id, text_id)
   select d.id, t.id
     from public.campaign_content d
@@ -425,7 +440,7 @@ begin
     perform private.note_document_given(p_content_id);
   end if;
   if p_kind = 'document' and p_text_id is not null then
-    perform private.pair_document(p_content_id, p_text_id);
+    perform private.pair_document(p_content_id, p_text_id, true);
   end if;
   if p_revision = 1 then
     perform private.announce_new_document(p_content_id);
@@ -648,10 +663,10 @@ revoke all on function private.is_later_content_key(uuid, integer) from public, 
 revoke all on function private.holds_content_key(uuid) from public, anon;
 revoke all on function private.content_holders(uuid) from public, anon;
 revoke all on function private.note_document_given(uuid) from public, anon;
-revoke all on function private.pair_document(uuid, uuid) from public, anon;
+revoke all on function private.pair_document(uuid, uuid, boolean) from public, anon;
 revoke all on function private.count_document_step(uuid, text) from public, anon, authenticated;
 revoke all on function private.announce_new_document(uuid) from public, anon;
-grant execute on function private.pair_document(uuid, uuid) to authenticated;
+grant execute on function private.pair_document(uuid, uuid, boolean) to authenticated;
 grant execute on function private.announce_new_document(uuid) to authenticated;
 grant execute on function private.is_later_content_key(uuid, integer) to authenticated;
 grant execute on function private.holds_content_key(uuid) to authenticated;
