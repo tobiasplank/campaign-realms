@@ -5,7 +5,6 @@
     "name": "brief",
     "value": {"v": 1, "event": {"t": "brief", "description": "Water drips from the vault.", "place": "Old Mill", "difficulty": "moderate"}}
   },
-  {"name": "brief, surroundings of a place nobody knows", "value": {"v": 1, "event": {"t": "brief", "surroundings": "caves"}}},
   {
     "name": "story",
     "value": {

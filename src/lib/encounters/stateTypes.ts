@@ -471,8 +471,10 @@ export interface EncounterState {
   notes: string | null;
   /** DM roles only: the prepared pursuit */
   planned: PlannedPursuit | null;
+  /** DM roles only: the kind of place the fight happens at */
+  ground: Surroundings | null;
   /** Lobby text for everyone (phase E3) */
-  brief: { description?: string; place?: string; difficulty?: Difficulty; surroundings?: Surroundings } | null;
+  brief: { description?: string; place?: string; difficulty?: Difficulty } | null;
   /** Presentation for everyone (phase E3) */
   slides: Slide[];
   /** DM roles only: planned loot and XP (phase E2) */
@@ -539,4 +541,4 @@ export interface Authority extends Roles {
   pauses?: readonly EncounterPause[];
 }
 
-export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, lobbyMode: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, planned: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], selfEffects: [], turns: [], rolls: [], actionMarks: [], pcEffects: [], conditionMarks: [], npcEffects: [], pursuit: null, track: null, chaseMarks: [], grabs: [], holds: [], breaks: [], pauses: [], factions: [], relations: [], factionMarks: [] });
+export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, lobbyMode: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, planned: null, ground: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], selfEffects: [], turns: [], rolls: [], actionMarks: [], pcEffects: [], conditionMarks: [], npcEffects: [], pursuit: null, track: null, chaseMarks: [], grabs: [], holds: [], breaks: [], pauses: [], factions: [], relations: [], factionMarks: [] });

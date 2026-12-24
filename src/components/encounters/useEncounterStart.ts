@@ -159,14 +159,15 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
       const locationId = payload.location ? parseWorldRef(payload.location) : null;
       const node = locationId ? graph?.byId.get(locationId) : undefined;
       const place = node && node.visibility === 'party' ? clip(node.payload.title, PLACE_MAX) : undefined;
-      // Only its kind: players may see a cave without learning which one
-      const surroundings = placeSurroundings(graph, locationId);
-      if (payload.description || place || difficulty || surroundings)
-        events.push({ scope: 'all', event: { t: 'brief', ...(payload.description ? { description: payload.description } : {}), ...(place ? { place } : {}), ...(difficulty ? { difficulty } : {}), ...(surroundings ? { surroundings } : {}) } });
+      if (payload.description || place || difficulty)
+        events.push({ scope: 'all', event: { t: 'brief', ...(payload.description ? { description: payload.description } : {}), ...(place ? { place } : {}), ...(difficulty ? { difficulty } : {}) } });
       if (payload.slides?.length) events.push({ scope: 'all', event: { t: 'story', slides: payload.slides } });
       // Planned loot and XP stay with the DM until the fight is won
       events.push({ scope: 'gm', event: { t: 'reward', ...rewardPlan(payload, launch.groups, props.lootMode) } });
       for (const rolls of initChunks(launch.initiatives)) events.push({ scope: 'all', event: { t: 'inits', rolls } });
+      // The kind of place stays with the DM roles: even that would say something about a hidden one
+      const ground = placeSurroundings(graph, locationId);
+      if (ground) events.push({ scope: 'gm', event: { t: 'ground', surroundings: ground } });
       // The lobby's pursuit set-up opens with what was prepared (plan 20261221/05, phase 4)
       if (payload.pursuit) {
         const { quarry, distance, surroundings } = payload.pursuit;

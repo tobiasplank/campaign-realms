@@ -90,7 +90,7 @@ export type PublicEvent =
   | { t: 'start'; title: string }
   /** What the players read in the lobby (phase E3): the description and where it happens */
   /** `difficulty`: the band the starting DM's browser computed (G7 lobby header) */
-  | { t: 'brief'; description?: string; place?: string; difficulty?: Difficulty; surroundings?: Surroundings }
+  | { t: 'brief'; description?: string; place?: string; difficulty?: Difficulty }
   /** The presentation the players page through in the lobby (phase E3) */
   | { t: 'story'; slides: Slide[] }
   | { t: 'join'; combatants: JoinedCombatant[] }
@@ -496,6 +496,8 @@ export type DmEvent =
   | { t: 'notes'; text: string }
   /** A prepared pursuit: what the set-up in the lobby opens with (plan 20261221/05, phase 4) */
   | ({ t: 'planned' } & PlannedPursuit)
+  /** The kind of place the fight happens at, for a pursuit that begins in it; players learn it only from the pursuit, since the place may be hidden from them */
+  | { t: 'ground'; surroundings: Surroundings }
   /** Planned loot and XP of the encounter (phase E2), read when it ends */
   | ({ t: 'reward' } & RewardPlan)
   /** 'temp' sets temporary hit points (they don't stack), 'max' sets the maximum (NPCs without values) */

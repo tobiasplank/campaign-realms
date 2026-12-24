@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildWorldGraph, type WorldNode } from '../../world';
 import type { WorldType } from '../../world/node';
-import { parsePublicEvent } from '../eventParse';
+import { parseDmEvent, parsePublicEvent } from '../eventParse';
 import { movedPursuit, placeSurroundings } from '../placeSurroundings';
 import { DEFAULT_PURSUIT } from '../pursuit';
 
@@ -40,8 +40,13 @@ describe('surroundings of a place', () => {
     expect(movedPursuit(none, graph, null, 'hideout')).toBe(none);
   });
 
-  it('reach the players as a kind alone', () => {
-    expect(parsePublicEvent({ t: 'brief', surroundings: 'caves' })).toEqual({ t: 'brief', surroundings: 'caves' });
-    expect(parsePublicEvent({ t: 'brief', surroundings: 'Cragmaw' })).toBeNull();
+  it('stay with the DM roles until a pursuit begins', () => {
+    const ground = { t: 'ground', surroundings: 'caves' };
+    expect(parseDmEvent(ground)).toEqual(ground);
+    expect(parseDmEvent({ t: 'ground', surroundings: 'Cragmaw' })).toBeNull();
+    expect(parseDmEvent({ ...ground, place: 'Cragmaw' })).toBeNull();
+    // Not in anything players can read
+    expect(parsePublicEvent(ground)).toBeNull();
+    expect(parsePublicEvent({ t: 'brief', surroundings: 'caves' })).toBeNull();
   });
 });

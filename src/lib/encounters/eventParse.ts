@@ -157,18 +157,15 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
     case 'start':
       return only(value, ['t', 'title']) && isText(value.title, TITLE_MAX) ? { t: 'start', title: value.title } : null;
     case 'brief': {
-      if (!only(value, ['t', 'description', 'place', 'difficulty', 'surroundings'])) return null;
+      if (!only(value, ['t', 'description', 'place', 'difficulty'])) return null;
       if (value.description !== undefined && !isText(value.description, ENCOUNTER_DESCRIPTION_MAX)) return null;
       if (value.place !== undefined && !isText(value.place, PLACE_MAX)) return null;
       if (value.difficulty !== undefined && !(DIFFICULTIES as readonly unknown[]).includes(value.difficulty)) return null;
-      const surroundings = SURROUNDINGS.find((item) => item === value.surroundings);
-      if (value.surroundings !== undefined && !surroundings) return null;
       return {
         t: 'brief',
         ...(value.description !== undefined ? { description: value.description as string } : {}),
         ...(value.place !== undefined ? { place: value.place as string } : {}),
         ...(value.difficulty !== undefined ? { difficulty: value.difficulty as Difficulty } : {}),
-        ...(surroundings ? { surroundings } : {}),
       };
     }
     case 'story': {
@@ -373,6 +370,10 @@ export function parseDmEvent(value: unknown): DmEvent | null {
     return entries.every((item) => item !== null) ? { t: 'stats', entries: entries as StatsEntry[] } : null;
   }
   if (value.t === 'planned') return parsePlanned(value);
+  if (value.t === 'ground') {
+    const surroundings = SURROUNDINGS.find((item) => item === value.surroundings);
+    return only(value, ['t', 'surroundings']) && surroundings ? { t: 'ground', surroundings } : null;
+  }
   if (value.t === 'notes') return only(value, ['t', 'text']) && isText(value.text, 4000) ? { t: 'notes', text: value.text } : null;
   if (value.t === 'reward') {
     const plan = parseRewardPlan(value);
