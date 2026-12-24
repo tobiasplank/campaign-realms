@@ -71,8 +71,10 @@ export async function saveBoard(
   recipients: WikiRecipients,
   keys: CampaignKeys,
   identity: Identity,
+  /** Of a new board */
+  newId = uuidV7(),
 ): Promise<string> {
-  const id = previous?.id ?? uuidV7();
+  const id = previous?.id ?? newId;
   const storage = showStorage(board.show, board.worldId, placeKey);
   const shopId = namedShopOf(board.show, shop);
   const payload: QuestBoardPayload = { ...board, ...(shopId ? { shopId } : {}), ...(storage.visibility === 'selected' ? { audience: storage.audience } : {}) };
@@ -116,27 +118,55 @@ export async function setBoardShop(campaignId: string, boardId: string, shopId: 
   }
 }
 
+/** The board is stored, but the shop it was to hang in is not */
+export class BoardNotHungError extends Error {}
+
+export interface BoardTarget {
+  /** Of the stored board, or chosen for the new one before the first try */
+  id: string;
+  previous: OpenBoard | null;
+  /** A try before this one failed and may have stored the board already */
+  again: boolean;
+}
+
+/** The board as it is stored now */
+async function boardNow(campaignId: string, { id, previous }: BoardTarget, keys: CampaignKeys, identity: Identity): Promise<OpenBoard | null> {
+  const { boards, unreadable } = await loadPlaces(campaignId, keys, identity);
+  const stored = boards.find((board) => board.id === id) ?? null;
+  if (!stored && (previous || unreadable.includes(id))) throw new Error('board-not-readable');
+  return stored;
+}
+
 /**
  * DM roles: stores a board and the shop it hangs in (undefined: none). It is
  * taken out of its old shop first, else `reconcilePlaces` could run in between
- * and set the new place back to that shop's. While `shops` is null they are
- * unknown, and the board stays where it hangs. Returns the board's id.
+ * and set the new place back to that shop's. While `knownShops` is null they are
+ * unknown, and the board stays where it hangs. A new try goes on with what
+ * the last one stored. Returns the board's id.
  */
 export async function saveBoardInShop(
   campaignId: string,
   board: Omit<QuestBoardPayload, 'audience' | 'shopId'>,
   shop: OpenShop | undefined,
-  shops: readonly OpenShop[] | null,
-  previous: OpenBoard | null,
+  knownShops: readonly OpenShop[] | null,
+  target: BoardTarget,
   placeKey: (worldId: string) => string,
   recipients: WikiRecipients,
   keys: CampaignKeys,
   identity: Identity,
 ): Promise<string> {
+  const previous = target.again ? await boardNow(campaignId, target, keys, identity) : target.previous;
+  const shops = knownShops && target.again ? await loadShops(campaignId, keys, identity) : knownShops;
   const old = previous && shops ? shopOfBoard(previous.id, shops) : undefined;
   if (previous && shops && old && old.id !== shop?.id) await setBoardShop(campaignId, previous.id, null, shops, keys, identity);
-  const id = await saveBoard(campaignId, board, shop, previous, placeKey, recipients, keys, identity);
-  if (shops && shop && old?.id !== shop.id) await setBoardShop(campaignId, id, shop.id, shops, keys, identity);
+  const id = await saveBoard(campaignId, board, shop, previous, placeKey, recipients, keys, identity, target.id);
+  if (shops && shop && old?.id !== shop.id) {
+    try {
+      await setBoardShop(campaignId, id, shop.id, shops, keys, identity);
+    } catch (err) {
+      throw new BoardNotHungError('board-not-hung', { cause: err });
+    }
+  }
   return id;
 }
 

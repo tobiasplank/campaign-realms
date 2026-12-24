@@ -45,7 +45,7 @@ import { characterContentSources } from '../../lib/campaignContent/characterCont
 import { ContentRequestError } from '../../lib/campaignContent/client';
 import type { CampaignCharacterRecord, CharacterRecord } from '../../lib/characters/wire';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
-import { activeStages, defaultStage, stageName, STANDARD_STAGES, type ConditionSettings, type ConditionStage } from '../../lib/items/conditions';
+import { activeStages, defaultStage, stageName, type ConditionSettings, type ConditionStage } from '../../lib/items/conditions';
 import { defaultConditionOf } from '../../lib/items/carried';
 import { loadConditionSettings } from '../../lib/items/conditionStore';
 import { createRulesContent, type ContentSource, type RulesContent } from '../../lib/rules/srd521/content';
@@ -53,7 +53,7 @@ import { localize } from '../../lib/srd/content';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
-import { itemInfoOf, plunderShop, type ItemInfo } from '../../lib/shops/order';
+import { itemInfoOf, plunderShop, recordedStages, type ItemInfo } from '../../lib/shops/order';
 import type { RepairRecord, ShopCategory, ShopEvent } from '../../lib/shops/shop';
 import { deleteShop, fetchShopRecipients, loadShops, previewUndo, restockFromBase, saveShop, undoShopTrade, updateShop, type OpenShop, type ShopRecipients, type UndoPreview } from '../../lib/shops';
 import EmptyArt from '../base/EmptyArt';
@@ -552,9 +552,9 @@ function ShopJournal(props: JournalProps) {
     return `${line.quantity} x ${line.stockId ? (shop.payload.stock.find((entry) => entry.id === line.stockId)?.name ?? context.itemLabel(line.ref)) : context.itemLabel(line.ref)}${stage ? ` (${stage})` : ''}`;
   };
   // Old repairs keep the names of their stages while item conditions are off
-  const stages = context.stages.length > 0 ? context.stages : [...(context.conditions?.stages ?? []), ...STANDARD_STAGES];
+  const stages = recordedStages(context.conditions);
   const stageText = (id: string | undefined) => {
-    const stage = id ? stages.find((entry) => entry.id === id) : defaultStage(stages);
+    const stage = id ? stages.find((entry) => entry.id === id) : defaultStage(context.stages.length > 0 ? context.stages : stages);
     return stage ? stageName(stage, dictionary.itemConditions.stages) : '';
   };
   const repairText = (line: RepairRecord) => {

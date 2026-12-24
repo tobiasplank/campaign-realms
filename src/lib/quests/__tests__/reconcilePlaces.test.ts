@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** The reconciler with a stubbed store: what it stores again, and what it leaves alone */
-const { rows, shops, quests, saved, whereabouts } = vi.hoisted(() => ({
+const { rows, shops, quests, fails, saved, whereabouts } = vi.hoisted(() => ({
   rows: [] as { id: string; visibility: string; payload: unknown }[],
   shops: [] as unknown[],
   quests: [] as unknown[],
+  fails: { shop: false },
   saved: { order: [] as string[], quests: [] as { id: string; payload: { place?: string } }[], content: [] as { kind: string; visibility: string; payload: { worldId?: string | null; audience?: string } }[] },
   whereabouts: { v: 1, parties: {}, characters: {} as Record<string, string> },
 }));
@@ -20,7 +21,10 @@ vi.mock('../../campaignContent/client', () => ({
   deleteCampaignContent: async () => undefined,
 }));
 vi.mock('../../campaignContent/library', () => ({ saveWithRetry: (work: () => Promise<unknown>) => work() }));
-vi.mock('../../shops', () => ({ loadShops: async () => shops, updateShop: async (_campaign: string, id: string, change: (payload: unknown, secret: { boards?: string[] }) => { secret: { boards?: string[] } }) => void saved.order.push(`shop ${id}: ${(change({}, { boards: ['a'] }).secret.boards ?? []).join()}`) }));
+vi.mock('../../shops', () => ({ loadShops: async () => shops, updateShop: async (_campaign: string, id: string, change: (payload: unknown, secret: { boards?: string[] }) => { secret: { boards?: string[] } }) => {
+    if (fails.shop) throw new Error('offline');
+    saved.order.push(`shop ${id}: ${(change({}, { boards: ['a'] }).secret.boards ?? []).join()}`);
+  } }));
 vi.mock('../../shops/kinds', () => ({ SHOP_CONTENT: {} }));
 vi.mock('../kinds', () => ({ QUEST_CONTENT: {} }));
 vi.mock('../../world', () => ({ buildWorldGraph: () => ({}), descendantIds: () => new Set(), loadWorldNodes: async () => [], loadWhereabouts: async () => ({ whereabouts }) }));
@@ -35,7 +39,7 @@ vi.mock('../index', () => ({
   saveQuest: async (input: (typeof saved.quests)[number]) => void saved.quests.push(input),
 }));
 
-import { reconcilePlaces, saveBoardInShop, type OpenBoard } from '../places';
+import { BoardNotHungError, reconcilePlaces, saveBoardInShop, type OpenBoard } from '../places';
 
 const ANNA = '01a240e4-26d7-79b3-b850-bfdd13a7bc5b';
 const TOWN = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
@@ -96,7 +100,7 @@ describe('saveBoardInShop', () => {
   const tavern = { ...shop(TOWN), id: 'tavern' } as unknown as NonNullable<Args[2]>;
   const smithy = { ...shop(HARBOR), id: 'smithy', secret: null } as unknown as NonNullable<Args[2]>;
   const save = (worldId: string, target: Args[2], known: Args[3]) =>
-    saveBoardInShop('campaign', { v: 1, name: 'Board', worldId, show: 'always' }, target, known, { ...board('a'), record: {}, handle: {} } as unknown as OpenBoard, () => 'gm', {} as Args[6], {} as Args[7], {} as Args[8]);
+    saveBoardInShop('campaign', { v: 1, name: 'Board', worldId, show: 'always' }, target, known, { id: 'a', again: false, previous: { ...board('a'), record: {}, handle: {} } as unknown as OpenBoard }, () => 'gm', {} as Args[6], {} as Args[7], {} as Args[8]);
 
   it('takes the board out of its old shop before it stores the new place', async () => {
     await save(HARBOR, undefined, [tavern, smithy]);
@@ -114,5 +118,26 @@ describe('saveBoardInShop', () => {
     await save(TOWN, tavern, [tavern, smithy]);
     await save(TOWN, undefined, null);
     expect(saved.order).toEqual(['board at town', 'board at town']);
+  });
+
+  it('goes on with the stored board when hanging it up failed', async () => {
+    const again = (again: boolean) =>
+      saveBoardInShop('campaign', { v: 1, name: 'Board', worldId: HARBOR, show: 'always' }, smithy, [tavern, smithy], { id: 'new', previous: null, again }, () => 'gm', {} as Args[6], {} as Args[7], {} as Args[8]);
+    fails.shop = true;
+    await expect(again(false)).rejects.toBeInstanceOf(BoardNotHungError);
+    fails.shop = false;
+    expect(saved.content).toMatchObject([{ id: 'new' }]);
+    rows.push(board('new'));
+    shops.push(tavern, smithy);
+    await expect(again(true)).resolves.toBe('new');
+    // The second save changes the stored row instead of adding one
+    expect(saved.content[1]).toHaveProperty('previous');
+    expect(saved.content[1]).not.toHaveProperty('id');
+    expect(saved.order.at(-1)).toMatch(/^shop smithy: .*new$/);
+  });
+
+  it('stores a new board under the same id when the first try never arrived', async () => {
+    await saveBoardInShop('campaign', { v: 1, name: 'Board', worldId: HARBOR, show: 'always' }, undefined, [], { id: 'new', previous: null, again: true }, () => 'gm', {} as Args[6], {} as Args[7], {} as Args[8]);
+    expect(saved.content).toMatchObject([{ id: 'new' }]);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STANDARD_STAGES, STANDARD_WEAR } from '../../items/conditions';
+import { activeStages, defaultConditionSettings, STANDARD_STAGES, STANDARD_WEAR, type ConditionSettings } from '../../items/conditions';
 import { changeAllowed, parseInventoryChange } from '../../campaign/inventory';
 import { defaultCurrencyBook } from '../../campaign/currency';
 import { needsDmDecision } from '../index';
@@ -18,6 +18,7 @@ import {
   orderItems,
   parseShopOrder,
   priceOrder,
+  recordedStages,
   sellPrice,
   serviceCategory,
   itemInfoOf,
@@ -431,5 +432,14 @@ describe('type of a shop while item conditions are off', () => {
     expect(servicesOfType('smithy')).toEqual(withTypeServices('smithy'));
     expect(servicesOfType('smithy', [])).toEqual(withTypeServices('smithy'));
     expect(servicesOfType(null)).toBeNull();
+  });
+});
+
+describe('stages of old repairs', () => {
+  it('keep their names after the item conditions were turned off', () => {
+    const settings: ConditionSettings = { ...defaultConditionSettings(), mode: 'off', quality: [{ ...STANDARD_STAGES[0], id: 'own', name: 'Royal' }] };
+    expect(activeStages(settings)).toEqual([]);
+    expect(recordedStages(settings).find((stage) => stage.id === 'own')?.name).toBe('Royal');
+    expect(recordedStages(null).some((stage) => stage.id === 'broken')).toBe(true);
   });
 });

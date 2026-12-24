@@ -5,9 +5,8 @@
  * overview and the quest editor, which goes on with the new board chosen.
  * There is no general board of its own; a DM who wants one creates it.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import Button from '../base/Button';
-import Dialog from '../base/Dialog';
 import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import TextField from '../base/TextField';
@@ -21,42 +20,15 @@ import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { QuestRecipients } from '../../lib/quests';
 import type { OpenShop } from '../../lib/shops';
-import { BOARD_LIMITS, boardPlaceLock, boardPlaceOf, shopOfBoard, SHOW_RULES, type ShowRule } from '../../lib/quests/board';
+import { BOARD_LIMITS, boardPlaceLock, SHOW_RULES } from '../../lib/quests/board';
 import type { WhereaboutsPayload } from '../../lib/world/whereabouts';
 import { placeKeys } from '../../lib/quests/placeKeys';
-import { saveBoardInShop, type OpenBoard } from '../../lib/quests/places';
-import { worldPath, type WorldGraph } from '../../lib/world';
+import { BoardNotHungError, saveBoardInShop } from '../../lib/quests/places';
+import type { WorldGraph } from '../../lib/world';
+import { uuidV7 } from '../../lib/crypto/campaignContent';
 import { showToast } from '../../lib/ui/toast';
 import { formatMessage } from '../../lib/ui/format';
-
-export interface BoardDraft {
-  board: OpenBoard | null;
-  name: string;
-  worldId: string | null;
-  /** Shop the board hangs in */
-  shopId: string | null;
-  show: ShowRule;
-  /** False when the shops were not loaded yet: whether the board hangs in one is unknown */
-  shopsKnown: boolean;
-}
-
-export const NEW_BOARD: BoardDraft = { board: null, name: '', worldId: null, shopId: null, show: 'place', shopsKnown: true };
-
-export function placePath(graph: WorldGraph | null, worldId: string | null): string | null {
-  if (!worldId || !graph) return null;
-  const path = worldPath(graph, worldId);
-  return path.length > 0 ? path.map((node) => node.payload.title).join(' › ') : null;
-}
-
-/** The form's values for a stored board */
-export const boardDraftOf = (board: OpenBoard, shops: readonly OpenShop[] | null): BoardDraft => ({
-  board,
-  name: board.payload.name,
-  worldId: boardPlaceOf(board, shops ?? []),
-  shopId: shopOfBoard(board.id, shops ?? [])?.id ?? null,
-  show: board.payload.show,
-  shopsKnown: shops !== null,
-});
+import { placePath, type BoardDraft } from './boardDraft';
 
 export interface BoardFormProps {
   campaignId: string;
@@ -82,6 +54,8 @@ export default function BoardForm(props: BoardFormProps) {
   const b = dictionary.quests.boards;
   const [draft, setDraft] = useState<BoardDraft>(props.initial);
   const [busy, setBusy] = useState(false);
+  // One id for every try, so saving again goes on with a board the last try already stored
+  const target = useRef({ id: draft.board?.id ?? uuidV7(), again: false });
   const worldCreate = useMemo(() => ({ campaignId: props.campaignId, keys: props.keys, identity: props.identity, onCreated: props.reloadGraph }), [props.campaignId, props.keys, props.identity, props.reloadGraph]);
   // Shown by place, a board is stored for the characters there now
   const placeKey = useMemo(() => (graph && recipients ? placeKeys(graph, props.whereabouts, recipients) : null), [graph, recipients, props.whereabouts]);
@@ -100,12 +74,13 @@ export default function BoardForm(props: BoardFormProps) {
     if (!name || !placeKey || !recipients || placeMissing) return;
     setBusy(true);
     try {
-      const id = await saveBoardInShop(props.campaignId, { v: 1, name, worldId, show: draft.show }, shop, shops, draft.board, placeKey, recipients, props.keys, props.identity);
+      const id = await saveBoardInShop(props.campaignId, { v: 1, name, worldId, show: draft.show }, shop, shops, { ...target.current, previous: draft.board }, placeKey, recipients, props.keys, props.identity);
       showToast(b.boardSaved);
       await props.onSaved(id);
     } catch (err) {
       console.error('[quests] Saving the board failed:', err);
-      showToast(b.saveFailed, 'danger');
+      target.current.again = true;
+      showToast(err instanceof BoardNotHungError ? formatMessage(b.savedNotHung, { shop: shop?.payload.name ?? '' }) : b.saveFailed, 'danger');
     } finally {
       setBusy(false);
     }
@@ -145,16 +120,5 @@ export default function BoardForm(props: BoardFormProps) {
         </Button>
       </div>
     </div>
-  );
-}
-
-/** The form in a dialog, for creating a board without leaving the page */
-/** A new board, or with `initial` a stored one to edit */
-export function BoardDialog({ open, initial = NEW_BOARD, ...props }: Omit<BoardFormProps, 'initial'> & { open: boolean; initial?: BoardDraft }) {
-  const b = props.dictionary.quests.boards;
-  return (
-    <Dialog open={open} onClose={props.onCancel} title={initial.board ? b.editBoardTitle : b.newBoardTitle} closeLabel={props.dictionary.ui.close}>
-      {open && <BoardForm key={initial.board?.id ?? 'new'} {...props} initial={initial} />}
-    </Dialog>
   );
 }

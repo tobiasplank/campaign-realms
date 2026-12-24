@@ -86,6 +86,7 @@ export const texts = {
       saveBoard: "Save board",
       deleteBoard: "Delete",
       boardSaved: "Board saved.",
+      savedNotHung: "The board is saved, but not in \"{shop}\" yet. Save again to hang it there.",
       boardDeleted: "Board deleted.",
       showSaved: "Visibility saved.",
       saveFailed: "Saving failed.",
