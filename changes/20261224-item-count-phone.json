@@ -1,0 +1,6 @@
+{
+  "parts": {
+    "character-sheet": "patch"
+  },
+  "summary": "Give the count of an item card a line of its own on touch screens, so it no longer covers the kind and weight"
+}

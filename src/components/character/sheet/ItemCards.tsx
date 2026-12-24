@@ -219,7 +219,7 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
                   </p>
                 )}
                 {onRemove && opens(card) && <CountControl card={card} onRemove={onRemove} dictionary={dictionary} />}
-                <div className={`mt-auto flex flex-wrap items-center gap-3 pt-1${onRemove && opens(card) ? ' pr-28' : ''}`}>
+                <div className="mt-auto flex flex-wrap items-center gap-3 pt-1">
                   {card.wornIn && (
                     <span className="flex items-center gap-1 text-2xs text-accent">
                       <Icon name="shield-check" />
