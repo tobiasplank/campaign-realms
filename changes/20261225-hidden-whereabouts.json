@@ -1,0 +1,10 @@
+{
+  "parts": {
+    "world": "major",
+    "quests": "patch"
+  },
+  "summary": "Keep the whereabouts of parties and characters from players while they are at a place only Dungeon Masters may know of",
+  "minClient": true,
+  "rollback": false,
+  "rollbackReason": "Older releases can't read the whereabouts once a character is marked as apart, and would show and store everyone without a place"
+}

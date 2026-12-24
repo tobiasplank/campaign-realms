@@ -24,7 +24,8 @@ import { WORLD_CONTENT } from './kinds';
 import { saveWithRetry } from '../campaignContent/library';
 import { keepAiMark, type AiMarked } from '../campaignContent/aiMark';
 import type { ContentRecord } from '../campaignContent/wire';
-import { fitsWithoutRow, isPersonSecret, LINK_FIELDS, linksRowId, NO_LINKS, sameLinks, splitLinks, type NodeLinks, type SplitLinks, type VisibilityOf, type WorldLinksPayload } from './links';
+import { fitsWithoutRow, isHiddenWhereabouts, isPersonSecret, LINK_FIELDS, linksRowId, NO_LINKS, sameLinks, splitLinks, type NodeLinks, type SplitLinks, type VisibilityOf, type WorldLinksPayload, type WorldSecretRow } from './links';
+import { mergeWhereabouts, NO_PLACES, samePlaces, sameWhereabouts, splitWhereabouts, whereaboutsRowId, type HiddenPlaces, type SplitWhereabouts } from './hiddenWhereabouts';
 import type { WorldSecretPayload } from './secret';
 import { WORLD_GROUP_TYPES, WORLD_LIMITS, WORLD_PERSON_TYPES, WORLD_PLACE_TYPES, WORLD_TYPES, type WorldNodePayload, type WorldType } from './node';
 import { UUID } from '../validate';
@@ -207,7 +208,7 @@ async function openWorldLinks(records: readonly ContentRecord[], keys: CampaignK
   for (const record of records) {
     const opened = await openCampaignContent(WORLD_CONTENT, record, keys, identity).catch(() => null);
     if (!opened || (!opened.ok && opened.reason === 'no-key')) whole = false;
-    if (!opened?.ok || opened.value.kind !== 'world_secret' || isPersonSecret(opened.value.payload)) continue;
+    if (!opened?.ok || opened.value.kind !== 'world_secret' || isPersonSecret(opened.value.payload) || isHiddenWhereabouts(opened.value.payload)) continue;
     const { payload } = opened.value;
     const row: LinksRow = { ...linksOf(payload), handle: opened.handle, rekey: record.rekeyRequired };
     const known = rows.get(payload.worldId);
@@ -302,6 +303,19 @@ async function unreadableRow(campaignId: string, id: string, keys: CampaignKeys,
   return { id, campaignId, kind: 'world_secret', visibility: record.visibility, key: new Uint8Array(), keyVersion, revision };
 }
 
+/** Writes a row for DM roles, over `row` or as a new one with the id every DM role would give it */
+async function writeSecretRow(campaignId: string, payload: WorldSecretRow, row: { handle: ContentHandle; rekey: boolean } | null, newId: () => Promise<string>, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
+  const save = (at: { previous: ContentHandle; rekey: boolean } | { id: string }) =>
+    saveWithRetry(() => saveCampaignContent(WORLD_CONTENT, { campaignId, kind: 'world_secret', visibility: 'gm', payload, ...at }, keys, identity));
+  if (row) return save({ previous: row.handle, rekey: row.rekey });
+  const id = await newId();
+  return save({ id }).catch(async (err: unknown) => {
+    const lost = err instanceof ContentRequestError && err.status === 409 ? await unreadableRow(campaignId, id, keys, identity) : null;
+    if (!lost) throw err;
+    return save({ previous: lost, rekey: true });
+  });
+}
+
 /**
  * Writes a row of hidden links. Its id is the same for every DM role
  * (`linksRowId`), so of two who create it at once one is refused, and it is
@@ -312,15 +326,7 @@ async function writeRow(campaignId: string, worldId: string, links: NodeLinks, r
   const dm = keys.keys.dm;
   if (!dm) throw new WorldNodeError('keys-missing');
   const payload: WorldLinksPayload = { v: 1, worldId: worldId.toLowerCase(), ...(links.parentId ? { parentId: links.parentId } : {}), ...(links.wikiId ? { wikiId: links.wikiId } : {}) };
-  const save = (at: { previous: ContentHandle; rekey: boolean } | { id: string }) =>
-    saveWithRetry(() => saveCampaignContent(WORLD_CONTENT, { campaignId, kind: 'world_secret', visibility: 'gm', payload, ...at }, keys, identity));
-  if (row) return { ...linksOf(links), handle: await save({ previous: row.handle, rekey: row.rekey }), rekey: false };
-  const id = await linksRowId(campaignId, worldId, dm.key);
-  const handle = await save({ id }).catch(async (err: unknown) => {
-    const lost = err instanceof ContentRequestError && err.status === 409 ? await unreadableRow(campaignId, id, keys, identity) : null;
-    if (!lost) throw err;
-    return save({ previous: lost, rekey: true });
-  });
+  const handle = await writeSecretRow(campaignId, payload, row, () => linksRowId(campaignId, worldId, dm.key), keys, identity);
   return { ...linksOf(links), handle, rekey: false };
 }
 
@@ -520,24 +526,84 @@ export async function saveWorldSecret(
 // ---------------------------------------------------------------------------
 
 export interface OpenWhereabouts {
+  /** With the hidden places, for readers who have them (DM roles) */
   whereabouts: WhereaboutsPayload;
-  /** The stored row, null while none exists */
+  /** The open row as it is on the server, null while none exists */
+  stored: WhereaboutsPayload | null;
   handle: ContentHandle | null;
+  /** DM roles: the row of hidden places */
+  hidden: { places: HiddenPlaces; handle: ContentHandle; rekey: boolean } | null;
+  /** Older rows that count for nothing, but players still receive them */
+  superseded: { id: string; payload: WhereaboutsPayload }[];
+  /** Rows for DM roles these keys don't open; hidden places may stand in one */
+  closed: boolean;
 }
 
-/** Where parties and characters are: one row per campaign, the newest wins */
+/** Where parties and characters are: one row per campaign, the newest wins; DM roles also read the hidden places */
 export async function loadWhereabouts(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<OpenWhereabouts> {
-  const records = await fetchCampaignContent(campaignId, ['whereabouts']);
-  let newest: { payload: WhereaboutsPayload; handle: ContentHandle; at: string } | null = null;
+  const records = await fetchCampaignContent(campaignId, keys.keys.dm ? ['whereabouts', 'world_secret'] : ['whereabouts']);
+  const rows: { payload: WhereaboutsPayload; handle: ContentHandle; at: string }[] = [];
+  let hidden: (NonNullable<OpenWhereabouts['hidden']> & { at: string }) | null = null;
+  let closed = false;
   for (const record of records) {
     const opened = await openCampaignContent(WORLD_CONTENT, record, keys, identity).catch(() => null);
-    if (!opened?.ok || opened.value.kind !== 'whereabouts') continue;
-    if (!newest || record.updatedAt > newest.at) newest = { payload: opened.value.payload, handle: opened.handle, at: record.updatedAt };
+    if (record.kind === 'world_secret' && (!opened || (!opened.ok && opened.reason === 'no-key'))) closed = true;
+    if (!opened?.ok) continue;
+    if (opened.value.kind === 'whereabouts') rows.push({ payload: opened.value.payload, handle: opened.handle, at: record.updatedAt });
+    else if (opened.value.kind === 'world_secret' && isHiddenWhereabouts(opened.value.payload) && (!hidden || record.updatedAt > hidden.at)) {
+      hidden = { places: opened.value.payload.whereabouts, handle: opened.handle, rekey: record.rekeyRequired, at: record.updatedAt };
+    }
   }
-  return { whereabouts: newest?.payload ?? EMPTY_WHEREABOUTS, handle: newest?.handle ?? null };
+  const [newest, ...older] = rows.sort((a, b) => (a.at < b.at ? 1 : -1));
+  return {
+    whereabouts: mergeWhereabouts(newest?.payload ?? EMPTY_WHEREABOUTS, hidden?.places ?? NO_PLACES),
+    stored: newest?.payload ?? null,
+    handle: newest?.handle ?? null,
+    hidden,
+    superseded: older.map(({ payload, handle }) => ({ id: handle.id, payload })),
+    closed,
+  };
 }
 
-/** DM roles: stores where parties and characters are */
-export async function saveWhereabouts(campaignId: string, whereabouts: WhereaboutsPayload, previous: ContentHandle | null, keys: CampaignKeys, identity: Identity): Promise<void> {
-  await saveWithRetry(() => saveCampaignContent(WORLD_CONTENT, { campaignId, kind: 'whereabouts', visibility: 'party', payload: whereabouts, ...(previous ? { previous } : { id: uuidV7() }) }, keys, identity));
+/** Whether hidden and open places stand where `split` puts them */
+export const whereaboutsInPlace = (current: OpenWhereabouts, { open, hidden }: SplitWhereabouts): boolean =>
+  sameWhereabouts(open, current.stored ?? EMPTY_WHEREABOUTS) && samePlaces(hidden, current.hidden?.places ?? NO_PLACES);
+
+/**
+ * Stores both rows in an order in which no interruption loses a place or
+ * shows a hidden one: a place is written to the hidden row before it leaves
+ * the open one, and leaves the hidden row only after the open one is stored.
+ */
+export async function storeWhereabouts(campaignId: string, { open, hidden }: SplitWhereabouts, current: OpenWhereabouts, keys: CampaignKeys, identity: Identity): Promise<void> {
+  const dm = keys.keys.dm;
+  if (!dm) throw new WorldNodeError('keys-missing');
+  const before = current.hidden?.places ?? NO_PLACES;
+  // A second row beside one these keys don't open would leave two that say different things
+  if (current.closed && !current.hidden && (current.stored?.apart || !samePlaces(hidden, NO_PLACES))) throw new WorldNodeError('keys-missing');
+  let row = current.hidden && { handle: current.hidden.handle, rekey: current.hidden.rekey };
+  const writeHidden = async (places: HiddenPlaces) => {
+    row = { handle: await writeSecretRow(campaignId, { v: 1, whereabouts: places }, row, () => whereaboutsRowId(campaignId, 'hidden', dm.key), keys, identity), rekey: false };
+  };
+  const during: HiddenPlaces = { parties: { ...before.parties, ...hidden.parties }, characters: { ...before.characters, ...hidden.characters } };
+  // Also when the row holds the place already: another DM who prepared the same and is refused then can't take it back
+  const leaving = Object.keys(hidden.parties).some((id) => current.stored?.parties[id]) || Object.keys(hidden.characters).some((id) => current.stored?.characters[id]);
+  const hiding = leaving || !samePlaces(during, before);
+  if (hiding) await writeHidden(during);
+  if (!current.handle || !sameWhereabouts(open, current.stored ?? EMPTY_WHEREABOUTS)) {
+    const at = current.handle ? { previous: current.handle } : { id: await whereaboutsRowId(campaignId, 'open', dm.key) };
+    try {
+      await saveWithRetry(() => saveCampaignContent(WORLD_CONTENT, { campaignId, kind: 'whereabouts', visibility: 'party', payload: open, ...at }, keys, identity));
+    } catch (err) {
+      // Somebody else moved them: what the open row says now must not meet the places meant for ours
+      if (hiding && refused(err)) await writeHidden(before).catch((undoErr: unknown) => console.error('[world] Taking hidden places back failed:', undoErr instanceof ContentRequestError ? undoErr.status : 'unknown'));
+      throw err;
+    }
+  }
+  if (!samePlaces(during, hidden)) await writeHidden(hidden);
+}
+
+/** DM roles: stores where parties and characters are; `current` as it was loaded */
+export async function saveWhereabouts(campaignId: string, whereabouts: WhereaboutsPayload, current: OpenWhereabouts, keys: CampaignKeys, identity: Identity): Promise<void> {
+  const known = await contentVisibility(campaignId);
+  await storeWhereabouts(campaignId, splitWhereabouts(whereabouts, current.stored, (id) => known.get(id)), current, keys, identity);
 }

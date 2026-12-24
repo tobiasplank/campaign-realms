@@ -12,6 +12,7 @@ export const texts: typeof english = {
     linksExposedShops: "Für Spieler nicht ganz verborgen: Ort oder Händler von {names} in „Läden“.",
     linksExposedBoards: "Für Spieler nicht ganz verborgen: Ort des Anschlagbretts {names} in „Quests“.",
     linksExposedQuests: "Für Spieler nicht ganz verborgen: Herkunft oder Beteiligte von {names} in „Quests“.",
+    linksExposedWhereabouts: "Für Spieler nicht ganz verborgen: Aufenthaltsorte von Gruppen oder Charakteren in „Welt“.",
     noMatches: "Nichts passt zu deiner Suche.",
     options: "Optionen",
     required: "Pflichtfeld",

@@ -25,6 +25,7 @@ import { reconcileMapAudiences } from '../../../lib/maps/audience';
 import { reconcileBoardPlaces, reconcilePlaces } from '../../../lib/quests/places';
 import { reconcileFragmentAudiences } from '../../../lib/textFragments';
 import { reconcileWorldLinks } from '../../../lib/world/reconcileLinks';
+import { reconcileWhereabouts } from '../../../lib/world/reconcileWhereabouts';
 import type { CampaignModules } from '../../../types/database.types';
 import { documentsChecked } from '../../../lib/documents/checked';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
@@ -45,7 +46,7 @@ const MOVING_TABLES = ['campaign_party_members', 'campaign_document_steps'] as c
 const NAMES_MAX = 3;
 
 /** Tells a DM role that something hidden is still named in entries players receive; true while it is so */
-function warnOfLinks(where: 'linksExposed' | 'linksExposedShops' | 'linksExposedBoards' | 'linksExposedQuests', titles: readonly string[]): boolean {
+function warnOfLinks(where: 'linksExposed' | 'linksExposedShops' | 'linksExposedBoards' | 'linksExposedQuests' | 'linksExposedWhereabouts', titles: readonly string[]): boolean {
   if (titles.length === 0) return false;
   const locale = pageLocale();
   const t = getTranslations(locale).ui;
@@ -60,7 +61,7 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
   const [maps] = useState(() => mapFollower(campaignId));
   useEffect(() => maps.stop, [maps]);
   /** The message stands already; a later run without failures lets it come again */
-  const warned = useRef({ linksExposed: false, linksExposedShops: false, linksExposedBoards: false, linksExposedQuests: false });
+  const warned = useRef({ linksExposed: false, linksExposedShops: false, linksExposedBoards: false, linksExposedQuests: false, linksExposedWhereabouts: false });
   const told = (where: keyof typeof warned.current, titles: readonly string[]) => {
     warned.current[where] = warned.current[where] ? titles.length > 0 : warnOfLinks(where, titles);
   };
@@ -80,6 +81,8 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
         ['shop links', true, async () => told('linksExposedShops', (await reconcileShopLinks(campaignId, keys, identity)).failed)],
         ['places of boards', true, async () => told('linksExposedBoards', (await reconcileBoardPlaces(campaignId, keys, identity)).failed)],
         ['quest links', true, async () => told('linksExposedQuests', (await reconcileQuestLinks(campaignId, keys, identity)).failed)],
+        // The message names nobody: there is one row for everyone
+        ['whereabouts', true, async () => told('linksExposedWhereabouts', (await reconcileWhereabouts(campaignId, keys, identity)).failed ? [''] : [])],
         // Places first: they set the audience keys the runs below follow
         ['places', modules.quests || modules.shops, () => reconcilePlaces(campaignId, keys, identity)],
         ['quest audiences', modules.quests, () => reconcileQuestAudiences(campaignId, keys, identity)],

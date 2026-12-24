@@ -10,6 +10,7 @@ export const texts = {
     linksExposedShops: "Not fully hidden from players: the place or merchant of {names} in \"Shops\".",
     linksExposedBoards: "Not fully hidden from players: the place of the notice board {names} in \"Quests\".",
     linksExposedQuests: "Not fully hidden from players: the origin or those involved of {names} in \"Quests\".",
+    linksExposedWhereabouts: "Not fully hidden from players: whereabouts of parties or characters in \"World\".",
     noMatches: "Nothing matches your search.",
     options: "Options",
     required: "Required",

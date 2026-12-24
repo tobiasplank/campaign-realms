@@ -15,6 +15,7 @@ import { keyedRowId } from '../crypto/rowId';
 import { UUID, isObject } from '../validate';
 import type { CampaignContentVisibility } from '../../types/database.types';
 import { parseWorldSecret, type WorldSecretPayload } from './secret';
+import { parseHiddenWhereabouts, type HiddenWhereaboutsPayload } from './whereabouts';
 
 /** The links of an entry that point at other content */
 export interface NodeLinks {
@@ -53,9 +54,13 @@ export function parseWorldLinks(value: unknown): WorldLinksPayload | null {
 export const linksRowId = (campaignId: string, worldId: string, dmKey: Uint8Array): Promise<string> => keyedRowId('world-links', campaignId, worldId, dmKey);
 
 /** Every shape of a 'world_secret' row */
-export const parseWorldSecretRow = (value: unknown): WorldSecretPayload | WorldLinksPayload | null => parseWorldSecret(value) ?? parseWorldLinks(value);
+export type WorldSecretRow = WorldSecretPayload | WorldLinksPayload | HiddenWhereaboutsPayload;
 
-export const isPersonSecret = (payload: WorldSecretPayload | WorldLinksPayload): payload is WorldSecretPayload => 'npcId' in payload;
+export const parseWorldSecretRow = (value: unknown): WorldSecretRow | null => parseWorldSecret(value) ?? parseWorldLinks(value) ?? parseHiddenWhereabouts(value);
+
+export const isPersonSecret = (payload: WorldSecretRow): payload is WorldSecretPayload => 'npcId' in payload;
+
+export const isHiddenWhereabouts = (payload: WorldSecretRow): payload is HiddenWhereaboutsPayload => 'whereabouts' in payload;
 
 export const sameLinks = (a: NodeLinks, b: NodeLinks): boolean => LINK_FIELDS.every((field) => a[field] === b[field]);
 
