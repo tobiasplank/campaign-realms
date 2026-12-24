@@ -6,7 +6,7 @@
  * `paper.css`; every size is in em, so boards scale them.
  */
 import { useEffect, useState } from 'react';
-import WaxSeal from '../base/WaxSeal';
+import WaxSeal, { type WaxColor } from '../base/WaxSeal';
 import { loadPortraitUrl } from '../../lib/characters/client';
 import { PaperInk, PaperMark, PaperTear } from '../paper/PaperMark';
 import type { QuestEnding, QuestImage, QuestPaper as PaperKind } from '../../lib/quests/quest';
@@ -29,6 +29,8 @@ export interface PaperContent {
   forLabel?: string | null;
   /** Letters: who wrote it */
   sign?: string | null;
+  /** Color of the seal of a letter or charter, null for none; missing: the usual one */
+  wax?: WaxColor | null;
 }
 
 export interface PaperLabels {
@@ -140,7 +142,7 @@ function Sheet({ content, labels }: { content: PaperContent; labels: PaperLabels
             <b className="realm-paper__pocket" />
             <b className="realm-paper__flap--down" />
             <span className="realm-qp__seal">
-              <WaxSeal blue />
+              <WaxSeal color={content.wax ?? 'blue'} />
             </span>
           </div>
         )}
@@ -171,11 +173,6 @@ function Sheet({ content, labels }: { content: PaperContent; labels: PaperLabels
           <PaperImage image={content.image} />
           {content.body && <p className="realm-qp__body">{content.body}</p>}
           {content.sign && <div className="realm-qp__sign">– {content.sign}</div>}
-          {!ending && (
-            <span className="realm-qp__seal">
-              <WaxSeal blue />
-            </span>
-          )}
         </>
       ) : paper === 'note' ? (
         <>
@@ -191,14 +188,15 @@ function Sheet({ content, labels }: { content: PaperContent; labels: PaperLabels
           {content.body && <p className="realm-qp__body">{content.body}</p>}
           {!ending && <Progress progress={content.progress} />}
           {!ending && <Foot content={content} />}
-          {paper === 'charter' && !ending && (
-            <span className="realm-qp__seal">
-              <WaxSeal />
-            </span>
-          )}
         </>
       )}
       </PaperInk>
+      {/* On the edge of the sheet, so not inside the writing */}
+      {(paper === 'letter' || paper === 'charter') && !ending && content.wax !== null && (
+        <span className="realm-qp__seal">
+          <WaxSeal color={content.wax ?? (paper === 'letter' ? 'blue' : undefined)} />
+        </span>
+      )}
       {ending && <PaperMark ending={ending} label={labels.endings[ending]} />}
       <i className="realm-mark-old" aria-hidden="true" />
     </div>

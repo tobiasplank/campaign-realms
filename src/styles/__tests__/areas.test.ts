@@ -9,7 +9,18 @@ import { join, posix, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SRC = join(import.meta.dirname, '../..');
-const AREAS = ['play', 'sheet', 'fight', 'chase', 'campaign', 'writing', 'releases', 'factions'] as const;
+const AREAS = ['play', 'sheet', 'fight', 'chase', 'campaign', 'writing', 'releases', 'releases.late', 'factions'] as const;
+
+/** Shown only by components that bring the styles, so that a page doesn't carry them for a part that loads later */
+const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number]; by: readonly string[] }>> = {
+  'components/releases/FullPicture.tsx': { area: 'releases', by: ['components/releases/NoteView.tsx', 'components/releases/WhatsNewDialog.tsx'] },
+};
+
+/** The component brings the area's styles: with the page, or by address for `later` (lib/ui/lateStyles.ts) */
+const brings = (path: string, source: string, area: string): boolean => {
+  const file = posix.join(relative(posix.dirname(path), 'styles').replaceAll('\\', '/'), `${area}.css`);
+  return source.includes(`import '${file}'`) || (/^export (const styles = |\{ styles \})/m.test(source) && source.includes(`from '${file.replace(/(\.late)?\.css$/, '.late.css')}?url'`));
+};
 
 const classesOf = (name: string): Set<string> => {
   const css = readFileSync(join(SRC, 'styles', `${name}.css`), 'utf8').replace(/\/\*[^]*?\*\//g, '');
@@ -40,10 +51,14 @@ describe('styles by area', () => {
     const elsewhere = new Set(AREAS.filter((other) => other !== area).flatMap((other) => definedIn(other)));
     const own = [...classesOf(area)].filter((name) => !everywhere.has(name) && !elsewhere.has(name));
     expect(own.length).toBeGreaterThan(0);
-    const missing = sources
-      .filter(({ path, source }) => own.some(named(source)) && !source.includes(`import '${posix.join(relative(posix.dirname(path), 'styles').replaceAll('\\', '/'), `${area}.css`)}'`))
-      .map(({ path }) => path);
+    const missing = sources.filter(({ path, source }) => own.some(named(source)) && BROUGHT_BY[path]?.area !== area && !brings(path, source, area)).map(({ path }) => path);
     expect(missing).toEqual([]);
+  });
+
+  it.each(Object.entries(BROUGHT_BY))('%s is shown only by components that bring its styles', (path, { area, by }) => {
+    const users = sources.filter(({ source }) => source.includes(`/${posix.basename(path, '.tsx')}'`));
+    expect(users.map((user) => user.path).sort()).toEqual([...by].sort());
+    for (const user of users) expect(brings(user.path, user.source, area), user.path).toBe(true);
   });
 
   it('keeps the classes of an area in one file', () => {

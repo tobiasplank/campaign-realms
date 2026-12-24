@@ -3,27 +3,38 @@
  * small component each with the parts its opening moves: the scroll of a
  * charter, a notice on its nail, a wanted poster with dust, a folded letter
  * in its envelope, a crumpled note, and the two sealed ones that stay
- * closed. The keyframes live in `src/styles/paper.css`.
+ * closed. Deed, book page, receipt and picture belong to documents (plan
+ * 07, phase 2) and get openings of their own in phase 4. The keyframes live
+ * in `src/styles/paper.css`, wear and the document papers in
+ * `src/styles/documents.css`.
  */
 import type { ReactNode } from 'react';
-import WaxSeal from '../base/WaxSeal';
+import WaxSeal, { type WaxColor } from '../base/WaxSeal';
 import type { OpenPaperLook, PaperLook } from '../../lib/paper/play';
+
+export type PaperWear = 'worn' | 'burnt' | 'wet' | 'torn';
 
 interface PaperProps {
   /** The close button, fixed at the corner of the sheet */
   close: ReactNode;
   /** Over the edge of the sheet (the tear of a failed quest) */
   edge?: ReactNode;
+  /** Documents: how the paper has suffered */
+  wear?: PaperWear | null;
+  /** Wax on an envelope; blue without a choice */
+  wax?: WaxColor;
   children: ReactNode;
 }
 
-function Sheet({ paper, close, edge, children, over }: PaperProps & { paper: OpenPaperLook; over?: ReactNode }) {
+function Sheet({ paper, close, edge, wear, children, over, frame }: PaperProps & { paper: OpenPaperLook; over?: ReactNode; /** Drawn on the sheet, under the text */ frame?: ReactNode }) {
   return (
     <div className="realm-paper__body">
-      <div className="realm-paper__sheet" data-paper={paper}>
+      <div className={wear ? `realm-paper__sheet is-${wear}` : 'realm-paper__sheet'} data-paper={paper}>
         {/* First in reading and focus order, like every dialog's close button */}
         {close}
+        {frame}
         <div className="realm-paper__scroll">{children}</div>
+        {wear && <i className={`realm-wear realm-wear--${wear}`} aria-hidden="true" />}
         <i className="realm-mark-old" aria-hidden="true" />
       </div>
       {edge}
@@ -45,9 +56,9 @@ function Rods() {
   );
 }
 
-const Seal = ({ blue = false, className }: { blue?: boolean; className: string }) => (
+const Seal = ({ color, className }: { color?: WaxColor; className: string }) => (
   <span className={`realm-paper__seal ${className}`} aria-hidden="true">
-    <WaxSeal blue={blue} />
+    <WaxSeal color={color} />
   </span>
 );
 
@@ -116,12 +127,12 @@ function Wanted(props: PaperProps) {
   );
 }
 
-/** The front of an envelope: pocket, flap and blue seal */
-const EnvelopeFront = () => (
+/** The front of an envelope: pocket, flap and seal */
+const EnvelopeFront = ({ wax = 'blue' }: { wax?: WaxColor }) => (
   <>
     <b className="realm-paper__pocket" />
     <b className="realm-paper__flap realm-paper__flap--down" />
-    <Seal blue className="realm-paper__seal--envelope" />
+    <Seal color={wax} className="realm-paper__seal--envelope" />
   </>
 );
 
@@ -144,7 +155,7 @@ function Letter(props: PaperProps) {
         }
       />
       <div className="realm-paper__envelope" aria-hidden="true">
-        <EnvelopeFront />
+        <EnvelopeFront wax={props.wax} />
       </div>
     </>
   );
@@ -187,14 +198,14 @@ function Note(props: PaperProps) {
 }
 
 /** Someone else's letter: the envelope turns from its address to its seal and stays closed */
-function SealedLetter({ close, children }: PaperProps) {
+function SealedLetter({ close, children, wax }: PaperProps) {
   return (
     <>
       {close}
       <div className="realm-paper__turn" aria-hidden="true">
         <div className="realm-paper__face">
           <div className="realm-paper__envelope realm-paper__envelope--still">
-            <EnvelopeFront />
+            <EnvelopeFront wax={wax} />
           </div>
         </div>
         {/* The address is only a scrawl: nobody learns whom the letter is for */}
@@ -226,12 +237,40 @@ function SealedCharter({ close, children }: PaperProps) {
   );
 }
 
+const CORNERS = ['left-top', 'right-top', 'left-bottom', 'right-bottom'] as const;
+
+/** Drawn border of a deed: double lines (CSS) with a flourish in every corner */
+function Deed(props: PaperProps) {
+  return (
+    <Sheet
+      paper="deed"
+      {...props}
+      frame={CORNERS.map((corner) => (
+        <svg key={corner} className={`realm-deed-corner realm-deed-corner--${corner}`} viewBox="0 0 60 60" aria-hidden="true">
+          <path className="realm-deed-corner__line" d="M4 58V14C4 8 8 4 14 4H58" />
+          <path d="M12 50c0-14 2-22 10-28s16-8 28-10M12 32c8 2 14-2 14-8s-8-8-10-3 5 7 8 3M32 12c2 8-2 14-8 14" />
+          <circle cx="44" cy="20" r="2" />
+          <circle cx="20" cy="44" r="2" />
+        </svg>
+      ))}
+    />
+  );
+}
+
+const Page = (props: PaperProps) => <Sheet paper="page" {...props} />;
+const Receipt = (props: PaperProps) => <Sheet paper="receipt" {...props} />;
+const Picture = (props: PaperProps) => <Sheet paper="picture" {...props} />;
+
 export const PAPERS: Record<PaperLook, (props: PaperProps) => ReactNode> = {
   charter: Charter,
   notice: Notice,
   wanted: Wanted,
   letter: Letter,
   note: Note,
+  deed: Deed,
+  page: Page,
+  receipt: Receipt,
+  picture: Picture,
   sealed: SealedLetter,
   'sealed-charter': SealedCharter,
 };

@@ -15,7 +15,7 @@ export const texts: typeof english = {
     filterLabel: "Anzeigen",
     filters: { open: "Offen", finished: "Beendet", drafts: "Entwürfe", all: "Alle" },
     boards: {
-      views: { home: "Übersicht", list: "Liste", chronicle: "Chronik", manage: "Bretter verwalten" },
+      views: { home: "Bretter", list: "Liste", chronicle: "Chronik", manage: "Bretter verwalten" },
       viewLabel: "Questansichten",
       summary: "{bag} angenommen · {offered} Aushänge in eurer Nähe",
       summaryDm: "{bag} angenommen · {offered} angeboten · {drafts} Entwürfe",
@@ -46,7 +46,7 @@ export const texts: typeof english = {
       notices: "{count} Aushänge",
       noticesOne: "1 Aushang",
       fresh: "{count} neu",
-      back: "Zurück zur Übersicht",
+      back: "Zurück zu den Brettern",
       openBoard: "Brett {name} öffnen",
       boardEmpty: "Hier hängt kein Aushang.",
       display: "Darstellung",

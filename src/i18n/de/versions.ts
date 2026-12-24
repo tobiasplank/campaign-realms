@@ -108,6 +108,7 @@ export const texts: typeof english = {
       encounters: "Encounters",
       journal: "Journal",
       planning: "Planung",
+      documents: "Dokumente",
       quests: "Quests",
       shops: "Läden",
       dashboard: "Kampagnenübersicht",

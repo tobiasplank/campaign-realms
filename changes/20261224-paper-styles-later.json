@@ -1,0 +1,4 @@
+{
+  "parts": { "quests": "patch" },
+  "summary": "Start the quests page lighter: how papers open and what their buttons look like load right after it"
+}

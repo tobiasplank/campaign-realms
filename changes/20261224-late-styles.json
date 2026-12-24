@@ -1,0 +1,5 @@
+{
+  "parts": { "accounts": "none", "design-system": "none" },
+  "summary": "Load the styles of the news window only when it opens",
+  "reason": "Pages get smaller, nothing looks different"
+}
