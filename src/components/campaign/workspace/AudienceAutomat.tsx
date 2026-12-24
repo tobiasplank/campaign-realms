@@ -11,6 +11,12 @@
  * of line. Switched-off modules are skipped; their content is brought in line
  * on the first page after they are switched on again.
  */
+import { useRef } from 'react';
+import { getTranslations } from '../../../i18n';
+import '../../../i18n/parts/base';
+import { pageLocale } from '../../../i18n/load';
+import { formatMessage } from '../../../lib/ui/format';
+import { showLastingToast } from '../../../lib/ui/toast';
 import { reconcileUnlocks } from '../../../lib/campaignContent/unlocks';
 import { reconcileWikiAudiences } from '../../../lib/wiki/store';
 import { reconcileQuestAudiences } from '../../../lib/quests';
@@ -29,7 +35,26 @@ interface AudienceAutomatProps {
 
 const LIVE_TABLES = ['campaign_party_members', 'characters', 'campaign_content', 'campaign_document_seals'] as const;
 
+/** Names in the message; more would fill the screen */
+const NAMES_MAX = 3;
+
+/** Tells a DM role that something hidden is still named in entries players receive; true while it is so */
+function warnOfLinks(titles: readonly string[]): boolean {
+  if (titles.length === 0) return false;
+  const locale = pageLocale();
+  const t = getTranslations(locale).ui;
+  const names = titles.slice(0, NAMES_MAX).map((title) => formatMessage(t.quoted, { title }));
+  if (titles.length > NAMES_MAX) names.push(formatMessage(t.andMore, { count: titles.length - NAMES_MAX }));
+  showLastingToast(formatMessage(t.linksExposed, { names: new Intl.ListFormat(locale, { type: 'conjunction' }).format(names) }), { label: t.reload, run: () => window.location.reload() }, 'danger');
+  return true;
+}
+
 export default function AudienceAutomat({ userId, campaignId, modules }: AudienceAutomatProps) {
+  /** The message stands already; a later run without failures lets it come again */
+  const warned = useRef(false);
+  const told = (titles: readonly string[]) => {
+    warned.current = warned.current ? titles.length > 0 : warnOfLinks(titles);
+  };
   useDmAutomat(
     userId,
     campaignId,
@@ -41,7 +66,7 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
         ['unlocked content', true, () => reconcileUnlocks(campaignId, keys, identity)],
         ['wiki audiences', modules.codex, () => reconcileWikiAudiences(campaignId, keys, identity)],
         // After the articles, whose readers decide where a link to them stands
-        ['world links', true, () => reconcileWorldLinks(campaignId, keys, identity)],
+        ['world links', true, async () => told((await reconcileWorldLinks(campaignId, keys, identity)).failed)],
         // Places first: they set the audience keys the runs below follow
         ['places', modules.quests || modules.shops, () => reconcilePlaces(campaignId, keys, identity)],
         ['quest audiences', modules.quests, () => reconcileQuestAudiences(campaignId, keys, identity)],

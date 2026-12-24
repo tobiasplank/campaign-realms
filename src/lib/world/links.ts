@@ -11,6 +11,8 @@
  * the row. The entry itself always wins: a link named there counts, whatever
  * the row still says after an interrupted save.
  */
+import { utf8ToBytes } from '../crypto/encoding';
+import { hkdfSha256 } from '../crypto/kdf';
 import { UUID, isObject } from '../validate';
 import type { CampaignContentVisibility } from '../../types/database.types';
 import { parseWorldSecret, type WorldSecretPayload } from './secret';
@@ -48,9 +50,16 @@ export function parseWorldLinks(value: unknown): WorldLinksPayload | null {
   return payload;
 }
 
-/** Id of the row of hidden links of an entry: always the same, so an entry never gets two */
-export async function linksRowId(worldId: string): Promise<string> {
-  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`world-links:${worldId.toLowerCase()}`))).slice(0, 16);
+/**
+ * Id of a new row of hidden links: the same for every DM role with this DM
+ * key, so of two who create it at once one is refused. Players can't compute
+ * it: with an id they know they could take it for a row of their own, which
+ * keeps the link from being hidden, or ask the server whether it exists.
+ * After a change of the DM key new rows get other ids; stored rows are found
+ * by the entry they name, never by their id.
+ */
+export async function linksRowId(campaignId: string, worldId: string, dmKey: Uint8Array): Promise<string> {
+  const bytes = await hkdfSha256(dmKey, utf8ToBytes(campaignId.toLowerCase()), utf8ToBytes(`campaign-realms/world-links/v1:${worldId.toLowerCase()}`), 16);
   // UUID version 8: bits of our own
   bytes[6] = (bytes[6] & 0x0f) | 0x80;
   bytes[8] = (bytes[8] & 0x3f) | 0x80;

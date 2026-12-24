@@ -16,10 +16,12 @@ describe('row of hidden links', () => {
     expect(parseWorldLinks({ v: 1, worldId: NODE })).toEqual({ v: 1, worldId: NODE });
   });
 
-  it('has the same id for an entry every time, and another for every entry', async () => {
-    expect(await linksRowId(NODE)).toBe(await linksRowId(NODE.toUpperCase()));
-    expect(await linksRowId(NODE)).not.toBe(await linksRowId(GM));
-    expect(isUuid(await linksRowId(NODE))).toBe(true);
+  it('has the same id for an entry every time, and another for every entry, campaign and DM key', async () => {
+    const [key, other] = [1, 2].map((seed) => new Uint8Array(32).fill(seed));
+    const own = await linksRowId('c', NODE, key);
+    expect(isUuid(own)).toBe(true);
+    expect(await linksRowId('C', NODE.toUpperCase(), key)).toBe(own);
+    for (const different of [linksRowId('c', GM, key), linksRowId('d', NODE, key), linksRowId('c', NODE, other)]) expect(await different).not.toBe(own);
   });
 
   it('refuses anything else', () => {

@@ -13,7 +13,7 @@
 import type { CampaignKeys } from '../campaign/keys';
 import type { Identity } from '../crypto/identity';
 import { ContentRequestError, fetchContentOutline, type ContentOutline } from '../campaignContent/client';
-import { contentVisibility, openWorldNodes, storeWorldNode, type WorldNode } from './index';
+import { contentVisibility, isScattered, openWorldNodes, storeWorldNode, type WorldNode } from './index';
 import { NO_LINKS, sameLinks, splitLinks, type SplitLinks, type VisibilityOf } from './links';
 
 export interface MisplacedLinks {
@@ -26,7 +26,7 @@ export function misplacedLinks(nodes: readonly WorldNode[], visibilityOf: Visibi
   return nodes.flatMap((node) => {
     if (!node.stored || !node.handle) return [];
     const split = splitLinks(node.visibility, node.payload, node.stored, visibilityOf);
-    return sameLinks(split.open, node.stored) && sameLinks(split.hidden, node.links ?? NO_LINKS) ? [] : [{ node, split }];
+    return !isScattered(node.links) && sameLinks(split.open, node.stored) && sameLinks(split.hidden, node.links ?? NO_LINKS) ? [] : [{ node, split }];
   });
 }
 
@@ -69,37 +69,67 @@ async function digestOf(text: string): Promise<string> {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-/** DM roles: the whole run. Returns how many entries were stored. */
-export async function reconcileWorldLinks(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<number> {
+/** Another DM may have changed an entry or its row meanwhile; a refused write drops what the page holds, so the next try reads anew */
+const TRIES = 3;
+
+export interface LinksRun {
+  /** How many entries were stored */
+  stored: number;
+  /** Titles of entries that still name something hidden, or don't show it again, because storing failed */
+  failed: string[];
+}
+
+/** DM roles: the whole run */
+export async function reconcileWorldLinks(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<LinksRun> {
+  const run: LinksRun = { stored: 0, failed: [] };
+  for (let left = TRIES; left > 0; left--) {
+    let next: LinksRun;
+    try {
+      next = await runOnce(campaignId, keys, identity);
+    } catch (err) {
+      // Reading failed too: what is known to have failed is still told
+      if (run.failed.length === 0) throw err;
+      break;
+    }
+    run.stored += next.stored;
+    run.failed = next.failed;
+    if (run.failed.length === 0) break;
+  }
+  return run;
+}
+
+async function runOnce(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<LinksRun> {
+  const nothing: LinksRun = { stored: 0, failed: [] };
   const outline = await fetchContentOutline(campaignId);
   const shown = outline.some((row) => row.kind === 'world' && row.visibility !== 'gm');
   const hidden = outline.some((row) => row.kind === 'world_secret' || (row.visibility === 'gm' && (row.kind === 'world' || row.kind === 'wiki')));
-  if (!shown || !hidden) return 0;
+  if (!shown || !hidden) return nothing;
   const state = await digestOf(stateOf(outline));
-  if (settledState.matches(campaignId, state)) return 0;
+  if (settledState.matches(campaignId, state)) return nothing;
   settledState.set(campaignId, null);
 
   const { nodes, complete, whole } = await openWorldNodes(campaignId, keys, identity);
   // Hidden links these keys don't open yet: nobody knows whose they are, so nothing moves
-  if (!whole) return 0;
+  if (!whole) return nothing;
   const known = new Map(outline.map((row) => [row.id, row.visibility]));
   if (misplacedLinks(nodes, (id) => known.get(id)).length === 0) {
     // An entry that did not open may still name something hidden: look again next time
     if (complete) settledState.set(campaignId, state);
-    return 0;
+    return nothing;
   }
   // The shared outline may be a minute old; before anything is written, ask again
   const fresh = await contentVisibility(campaignId);
-  let stored = 0;
+  const run: LinksRun = { stored: 0, failed: [] };
   for (const { node, split } of misplacedLinks(nodes, (id) => fresh.get(id))) {
     if (fresh.get(node.id) !== node.visibility) continue;
     try {
       await storeWorldNode(campaignId, node.id, node.visibility === 'gm' ? 'gm' : 'party', node.payload, split, node, keys, identity);
-      stored++;
+      run.stored++;
     } catch (err) {
-      // Changed by somebody else meanwhile: their version stands, the next run looks again
-      if (!(err instanceof ContentRequestError) || err.status !== 409) throw err;
+      // One entry never keeps the others from being brought in line
+      console.error('[world] Bringing the links of an entry in line failed:', err instanceof ContentRequestError ? err.status : 'unknown');
+      run.failed.push(node.payload.title);
     }
   }
-  return stored;
+  return run;
 }
