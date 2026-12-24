@@ -235,5 +235,17 @@
       "reason": "",
       "kind": "use"
     }
+  },
+  {
+    "name": "text item a DM role exchanged for a rules item",
+    "value": {
+      "v": 2,
+      "id": "00000000-0000-7000-8000-000000000101",
+      "characterId": "00000000-0000-7000-8000-0000000000c1",
+      "coins": {},
+      "items": [{"name": "Brass compass", "quantity": -1, "mark": "0123456789abcd"}, {"ref": "srd:item:dagger", "quantity": 1}],
+      "reason": "",
+      "kind": "replace"
+    }
   }
 ]

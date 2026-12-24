@@ -365,6 +365,7 @@ export const texts = {
       deposit: "Deposit to the storage",
       withdrawal: "Withdrawal from the storage",
       text: "Text item written down or changed",
+      replace: "Text item replaced",
       leader: "Handed out by the leader",
       trade: "Gift or trade between characters",
       condition: "Item condition (wear or repair)",

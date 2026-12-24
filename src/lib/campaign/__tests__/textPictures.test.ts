@@ -43,6 +43,10 @@ describe('spentPictures', () => {
     expect(spent(entry('text', [foreign], 90), entry('use', [gone(foreign)], 60))).toEqual([]);
   });
 
+  it('keeps the picture of an item a DM role exchanged, so it can be taken back', () => {
+    expect(spent(entry('text', [key], 90), entry('replace', [gone(key), { ref: 'srd:item:dagger', quantity: 1 }], 60, DM))).toEqual([]);
+  });
+
   it('does not take an entry that never counted for a loss', () => {
     expect(spent(entry('text', [key], 90), entry('use', [{ ...gone(key), quantity: -5 }], 60))).toEqual([]);
   });

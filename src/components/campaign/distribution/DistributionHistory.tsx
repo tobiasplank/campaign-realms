@@ -250,7 +250,7 @@ export default function DistributionHistory({ campaignId, identity, records, mem
         <ul className="divide-y divide-line-subtle rounded-xl border border-line-subtle realm-surface">
           {list.slice(0, shown).map((group) => {
             const first = group.entries[0];
-            const kind = first.entry.authorRole === 'dm' ? 'dm' : (first.change.kind ?? 'dm');
+            const kind = first.entry.authorRole === 'dm' && first.change.kind !== 'replace' ? 'dm' : (first.change.kind ?? 'dm');
             const status = first.entry.status;
             const mismatch = group.entries.some((opened) => !entryValid(opened, loaded.entries, loaded.book));
             const reason = group.entries.find((opened) => opened.change.reason)?.change.reason;

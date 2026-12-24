@@ -287,7 +287,7 @@ const EVENTS: Kinds<PublicEvent['t']> = {
   concsave: true, deathsave: true, giveup: true, flee: true, lobbymode: true, act: true, roll: true, chase: true, move: true, chaseround: true, chaseoff: true, pursuit: true, run: true, factions: true, belong: true, relate: true, end: true,
 };
 const GM_EVENTS: Kinds<DmEvent['t']> = { stats: true, notes: true, reward: true, hp: true, use: true, recharge: true, roll: true, factions: true, belong: true, relate: true };
-const CHANGES: Kinds<ChangeKind> = { exchange: true, deposit: true, withdrawal: true, leader: true, trade: true, condition: true, shop: true, use: true, gift: true, text: true };
+const CHANGES: Kinds<ChangeKind> = { exchange: true, deposit: true, withdrawal: true, leader: true, trade: true, condition: true, shop: true, use: true, gift: true, text: true, replace: true };
 const OCCASIONS: Kinds<RollOccasion['kind']> = { 'ability-scores': true, 'starting-hit-points': true, 'hit-points': true, sheet: true, cast: true };
 const PROPOSED: Kinds<BuildChange['kind']> = { field: true, pick: true, level: true, remove: true, choice: true, abilities: true, 'background-bonus': true, story: true, alignment: true, profile: true, training: true, note: true, companion: true };
 const REQUESTS: Kinds<PlayRequestBody['kind']> = { change: true, roll: true };
