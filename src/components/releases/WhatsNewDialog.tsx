@@ -10,11 +10,10 @@ import '../../i18n/parts/base';
 import '../../i18n/parts/versions';
 import { artFor } from '../../lib/art';
 import { formatMessage } from '../../lib/ui/format';
-import { loadStyles } from '../../lib/ui/lateStyles';
 import releaseStyles from '../../styles/releases.late.css?url';
 
-// By address, so that not every page carries them
-await loadStyles(releaseStyles);
+/** By address, so that not every page carries them; `later` loads them before the dialog shows */
+export const styles = releaseStyles;
 
 export default function WhatsNewDialog({ lang, data, onClose: close }: { lang: Locale; data: DialogData; onClose: () => void }) {
   const t = getTranslations(lang).whatsNew;

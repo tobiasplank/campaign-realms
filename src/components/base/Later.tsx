@@ -6,6 +6,8 @@
  *
  * `later(() => import('./QuestEditor'))` returns a component with the same
  * props. Parts that fill a place of the page show a spinner after 300 ms.
+ * A part that exports `styles`, the address of a style file, is shown once
+ * they are there (`src/lib/ui/lateStyles.ts`).
  * When the file is gone (a release since the page opened) a toast offers to
  * load the page again.
  */
@@ -14,6 +16,7 @@ import Icon from './Icon';
 import { getTranslations } from '../../i18n';
 import '../../i18n/parts/base';
 import { pageLocale } from '../../i18n/load';
+import { loadStyles } from '../../lib/ui/lateStyles';
 import { showLastingToast } from '../../lib/ui/toast';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 
@@ -69,17 +72,20 @@ export function reportFailure(err: unknown, silent: boolean): void {
   showLastingToast(t.partFailed, { label: t.reload, run: () => window.location.reload() }, 'danger');
 }
 
-export function later<P extends object>(load: () => Promise<{ default: ComponentType<P> }>, { start = 'now', event, ahead = false, spinner = false, placeholder: Placeholder, className = '' }: Options<P> = {}): LaterPart<P> {
+export function later<P extends object>(load: () => Promise<{ default: ComponentType<P>; styles?: string }>, { start = 'now', event, ahead = false, spinner = false, placeholder: Placeholder, className = '' }: Options<P> = {}): LaterPart<P> {
   let loaded: ComponentType<P> | null = null;
   let request: Promise<ComponentType<P>> | null = null;
   const fetchPart = () =>
-    (request ??= load().then(
-      (module) => (loaded = module.default),
-      (err: unknown) => {
+    (request ??= load()
+      .then(async (module) => {
+        if (module.styles) await loadStyles(module.styles);
+        return (loaded = module.default);
+      })
+      .catch((err: unknown) => {
+        // Asked again, it is fetched again
         request = null;
         throw err;
-      },
-    ));
+      }));
 
   function Later(props: P) {
     const [View, setView] = useState<ComponentType<P> | null>(() => loaded);

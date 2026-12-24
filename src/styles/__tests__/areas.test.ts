@@ -16,10 +16,10 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number]; by: re
   'components/releases/FullPicture.tsx': { area: 'releases', by: ['components/releases/NoteView.tsx', 'components/releases/WhatsNewDialog.tsx'] },
 };
 
-/** The component brings the area's styles: with the page, or by address before it is there (lib/ui/lateStyles.ts) */
+/** The component brings the area's styles: with the page, or by address for `later` (lib/ui/lateStyles.ts) */
 const brings = (path: string, source: string, area: string): boolean => {
   const file = posix.join(relative(posix.dirname(path), 'styles').replaceAll('\\', '/'), `${area}.css`);
-  return source.includes(`import '${file}'`) || (/^await loadStyles\(/m.test(source) && source.includes(`from '${file.replace(/(\.late)?\.css$/, '.late.css')}?url'`));
+  return source.includes(`import '${file}'`) || (/^export (const styles = |\{ styles \})/m.test(source) && source.includes(`from '${file.replace(/(\.late)?\.css$/, '.late.css')}?url'`));
 };
 
 const classesOf = (name: string): Set<string> => {

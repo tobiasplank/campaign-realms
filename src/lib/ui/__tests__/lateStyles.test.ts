@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadStyles } from '../lateStyles';
 
 describe('loadStyles', () => {
-  const links: { rel: string; href: string; onload: () => void; onerror: () => void }[] = [];
+  const links: { rel: string; href: string; onload: () => void; onerror: () => void; remove: () => void }[] = [];
   beforeEach(() => {
     links.length = 0;
-    vi.stubGlobal('document', { createElement: () => ({}), head: { append: (link: (typeof links)[number]) => links.push(link) } });
+    vi.stubGlobal('document', { createElement: () => ({ remove: vi.fn() }), head: { append: (link: (typeof links)[number]) => links.push(link) } });
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -24,5 +24,6 @@ describe('loadStyles', () => {
     const loading = loadStyles('/a.css');
     links[0].onerror();
     await expect(loading).rejects.toThrow('styles');
+    expect(links[0].remove).toHaveBeenCalled();
   });
 });
