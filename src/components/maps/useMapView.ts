@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import type { Point } from '../../lib/maps/grid';
 import type { MapPicture } from '../../lib/maps/map';
 import type { MapView } from '../../lib/maps/tiles';
-import { between, fitView, panBy, pinch, resized, reveal, zoomAt, ZOOM_STEP } from '../../lib/maps/view/camera';
+import { between, fitView, panBy, pinch, resized, reveal, toMap, zoomAt, ZOOM_STEP } from '../../lib/maps/view/camera';
 import { drawMap, neededTiles } from '../../lib/maps/view/draw';
 import { openTilePictures, type TilePictures } from '../../lib/maps/view/tilePictures';
 import { reducedMotion } from '../../lib/ui/motion';
@@ -29,9 +29,19 @@ export interface MapControls {
   zoomIn: () => void;
   zoomOut: () => void;
   fit: () => void;
-  /** Brings a point of the map into view */
-  show: (point: Point) => void;
+  /** Brings a point of the map into view, with room for what stands beside it */
+  show: (point: Point, room?: Partial<Room>) => void;
+  /** The point of the map under a point of the window; without one the middle of the view. Null beside the map. */
+  pointAt: (at?: { clientX: number; clientY: number }) => Point | null;
 }
+
+interface Room {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+const ROOM: Room = { left: 80, top: 80, right: 80, bottom: 120 };
 
 interface Refs {
   root: RefObject<HTMLDivElement | null>;
@@ -46,6 +56,7 @@ export function useMapView(picture: MapPicture, { root, canvas, layer }: Refs, o
   const scaled = useRef(onScale);
   scaled.current = onScale;
   const move = useRef<((change: (view: MapView) => MapView, glide: boolean) => void) | null>(null);
+  const find = useRef<MapControls['pointAt']>(() => null);
 
   useEffect(() => {
     const [box, surface, names] = [root.current, canvas.current, layer.current];
@@ -95,6 +106,10 @@ export function useMapView(picture: MapPicture, { root, canvas, layer }: Refs, o
     const at = (event: { clientX: number; clientY: number }): Point => {
       const rect = box.getBoundingClientRect();
       return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    };
+    find.current = (pointer) => {
+      const point = toMap(view, pointer ? at(pointer) : { x: view.width / 2, y: view.height / 2 });
+      return point.x >= 0 && point.y >= 0 && point.x <= picture.width && point.y <= picture.height ? point : null;
     };
     const fingers = new Map<number, Point>();
     let dragged = false;
@@ -184,6 +199,7 @@ export function useMapView(picture: MapPicture, { root, canvas, layer }: Refs, o
       cancelAnimationFrame(frame);
       tiles.close();
       move.current = null;
+      find.current = () => null;
     };
   }, [picture, root, canvas, layer]);
 
@@ -192,7 +208,8 @@ export function useMapView(picture: MapPicture, { root, canvas, layer }: Refs, o
     zoomIn: () => zoom(ZOOM_STEP),
     zoomOut: () => zoom(1 / ZOOM_STEP),
     fit: () => move.current?.((view) => fitView(picture, view), true),
-    show: (point) => move.current?.((view) => reveal(picture, view, point, { left: 80, top: 80, right: 80, bottom: 120 }), true),
+    show: (point, room) => move.current?.((view) => reveal(picture, view, point, { ...ROOM, ...room }), true),
+    pointAt: (at) => find.current(at),
   };
   return { controls, percent, problem };
 }

@@ -6,13 +6,13 @@
  * one of them shows it.
  */
 import type { CampaignKeys } from '../campaign/keys';
-import { ContentRequestError, ContentSaveError, deleteCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { ContentRequestError, ContentSaveError, deleteCampaignContent, requestContentOutline, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import { uuidV7 } from '../crypto/campaignContent';
 import type { Identity } from '../crypto/identity';
 import { deleteMapFiles } from './client';
 import { MAP_CONTENT } from './kinds';
 import type { MapPayload } from './map';
-import { deleteSecretOf } from './marksStore';
+import { deleteSecretOf, knownFrom, saveMarks } from './marksStore';
 import { MapUploadError, uploadMapPicture, type MapUploadOptions } from './upload';
 
 /** The nightly check deletes files without a map after a day (private.reconcile_media); half of it is left for saving */
@@ -22,13 +22,16 @@ export interface NewMap {
   campaignId: string;
   title: string;
   folder: string;
+  /** Place of the world register the map shows */
+  placeId: string | null;
   picture: Blob;
 }
 
 /** True when nothing was stored for certain; without an answer the map may exist and needs its files */
 const surelyNotStored = (err: unknown): boolean => err instanceof ContentSaveError || (err instanceof ContentRequestError && err.status >= 400 && err.status < 500);
 
-export async function createMap({ campaignId, title, folder, picture }: NewMap, keys: CampaignKeys, identity: Identity, options?: MapUploadOptions): Promise<{ map: MapPayload; handle: ContentHandle }> {
+/** `placed` is false when the map was stored without its place, which can be chosen again */
+export async function createMap({ campaignId, title, folder, placeId, picture }: NewMap, keys: CampaignKeys, identity: Identity, options?: MapUploadOptions): Promise<{ map: MapPayload; handle: ContentHandle; placed: boolean }> {
   const started = Date.now();
   const id = uuidV7();
   const stored = await uploadMapPicture({ campaignId, mapId: id }, picture, options);
@@ -39,11 +42,23 @@ export async function createMap({ campaignId, title, folder, picture }: NewMap, 
     throw new MapUploadError('failed');
   }
   const map: MapPayload = { v: 1, title, folder, placeId: null, picture: stored, grid: null, cell: null, north: 0, links: [] };
+  let handle: ContentHandle;
   try {
-    return { map, handle: await saveCampaignContent(MAP_CONTENT, { campaignId, kind: 'map', visibility: 'gm', payload: map, id }, keys, identity) };
+    handle = await saveCampaignContent(MAP_CONTENT, { campaignId, kind: 'map', visibility: 'gm', payload: map, id }, keys, identity);
   } catch (err) {
     if (surelyNotStored(err)) await takeBack();
     throw err;
+  }
+  if (placeId === null) return { map, handle, placed: true };
+  // Apart from the map, because a place players must not know goes into the DM part
+  try {
+    const known = knownFrom(await requestContentOutline(campaignId));
+    const open = { id, map: { payload: map, handle, rekeyRequired: false, savedAt: new Date().toISOString() }, secret: null };
+    await saveMarks(campaignId, open, { placeId, places: [], links: [] }, known, keys, identity);
+    return { map, handle, placed: true };
+  } catch (err) {
+    console.error('[maps] Storing the place of a new map failed:', err instanceof Error ? err.name : 'unknown');
+    return { map, handle, placed: false };
   }
 }
 

@@ -1,7 +1,7 @@
 /**
  * Keeps content for parties and single characters with the right players
  * (phase 10b and P4, audit WP-15): unlocked character options, wiki entries,
- * quests, shops, secret passages and the places on maps are re-encrypted when a character joins
+ * quests, shops, maps, secret passages and the places on maps are re-encrypted when a character joins
  * or leaves a party or a scope changes. Mounted on every campaign page of
  * DM roles, so party changes made anywhere are followed at once.
  * Renders nothing (a map that can't be followed is told by a toast); runs once the vault is unlocked in this tab, on start and
@@ -15,6 +15,7 @@ import { reconcileUnlocks } from '../../../lib/campaignContent/unlocks';
 import { reconcileWikiAudiences } from '../../../lib/wiki/store';
 import { reconcileQuestAudiences } from '../../../lib/quests';
 import { reconcileShopAudiences } from '../../../lib/shops';
+import { reconcileMapAudiences } from '../../../lib/maps/audience';
 import { reconcilePlaces } from '../../../lib/quests/places';
 import { reconcileFragmentAudiences } from '../../../lib/textFragments';
 import type { CampaignModules } from '../../../types/database.types';
@@ -24,7 +25,7 @@ import { useDmAutomat } from './useDmAutomat';
 interface AudienceAutomatProps {
   userId: string;
   campaignId: string;
-  modules: Pick<CampaignModules, 'codex' | 'quests' | 'shops' | 'journal'>;
+  modules: Pick<CampaignModules, 'battlemaps' | 'codex' | 'quests' | 'shops' | 'journal'>;
 }
 
 const LIVE_TABLES = ['campaign_party_members', 'characters', 'campaign_content'] as const;
@@ -47,6 +48,7 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
         ['quest audiences', modules.quests, () => reconcileQuestAudiences(campaignId, keys, identity)],
         ['shop audiences', modules.shops, () => reconcileShopAudiences(campaignId, keys, identity)],
         ['passage audiences', modules.quests || modules.journal, () => reconcileFragmentAudiences(campaignId, keys, identity)],
+        ['map audiences', modules.battlemaps, () => reconcileMapAudiences(campaignId, keys, identity)],
         // Last: they follow what the runs above did to places
         ['places on maps', true, () => maps.run(keys, identity)],
       ];

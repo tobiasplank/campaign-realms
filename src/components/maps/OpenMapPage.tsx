@@ -1,0 +1,293 @@
+/**
+ * One open map over the whole page (plan 09, building plan 4 to 7): the way
+ * back through the maps, the window at a place and, for DM roles, putting
+ * places on it and choosing who sees it. A hidden place goes into the part
+ * players never get, `saveMarks` decides that.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { later } from '../base/Later';
+import ActionMenu from '../base/ActionMenu';
+import Button from '../base/Button';
+import Icon from '../base/Icon';
+import { getTranslations } from '../../i18n';
+import '../../i18n/parts/maps';
+import type { CampaignKeys } from '../../lib/campaign/keys';
+import { ContentRequestError, requestContentOutline } from '../../lib/campaignContent/client';
+import type { Identity } from '../../lib/crypto/identity';
+import { audienceOf } from '../../lib/maps/audience';
+import type { Point } from '../../lib/maps/grid';
+import { MAP_LIMITS } from '../../lib/maps/map';
+import type { MapMarks } from '../../lib/maps/marks';
+import { knownFrom, MapMarksError, saveMarks } from '../../lib/maps/marksStore';
+import { mapOfPlace, mapsAbove, withoutPlace, withPlace } from '../../lib/maps/overview';
+import { useRealtime } from '../../lib/realtime/useRealtime';
+import { formatMessage } from '../../lib/ui/format';
+import { showToast } from '../../lib/ui/toast';
+import type { WorldGraph } from '../../lib/world';
+import '../../styles/maps.css';
+import type { MapItem, MapsAppProps } from './MapsApp';
+import MapView, { type ShownPlace } from './MapView';
+import type { PlaceSources } from './placeSources';
+import PlaceWindow from './PlaceWindow';
+
+const EditMapDialog = later(() => import('./EditMapDialog'));
+const MapAudienceDialog = later(() => import('./MapAudienceDialog'));
+const PutPlaceDialog = later(() => import('./PutPlaceDialog'));
+
+/** What every write of the page needs */
+export interface MapAccess {
+  campaignId: string;
+  keys: CampaignKeys;
+  identity: Identity;
+}
+
+interface OpenMapPageProps extends MapsAppProps {
+  access: MapAccess;
+  item: MapItem;
+  items: readonly MapItem[];
+  graph: WorldGraph | null;
+  reloadGraph: () => Promise<void>;
+  reload: () => Promise<void>;
+  onOpen: (id: string | null) => void;
+  /** Uploads the map of a place */
+  onAdd: (placeId: string) => void;
+}
+
+const LIVE_TABLES = ['campaign_content'] as const;
+type Dialog = 'edit' | 'audience' | 'place';
+
+export default function OpenMapPage({ access, item, items, graph, reloadGraph, reload, onOpen, onAdd, isDm, lang, records, codex, quests, shops }: OpenMapPageProps) {
+  const { maps: t } = getTranslations(lang);
+  const root = useRef<HTMLDivElement>(null);
+  /** World node whose window is open: marks change their id when they are shown */
+  const [openNode, setOpenNode] = useState<string | null>(null);
+  const [placing, setPlacing] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [sources, setSources] = useState<PlaceSources | null>(null);
+
+  // Every reload brings an equal picture as a new object, which would start the view anew; a changed picture has a new key
+  const { picture: stored } = item.open.map.payload;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the key stands for the picture
+  const picture = useMemo(() => stored, [stored.key]);
+
+  useEffect(() => root.current?.querySelector<HTMLElement>('[data-map-back]')?.focus({ preventScroll: true }), []);
+
+  const { campaignId, keys, identity } = access;
+  const loadSources = useCallback(
+    () =>
+      void import('./placeSources')
+        .then(({ loadPlaceSources }) => loadPlaceSources(campaignId, keys, identity, { codex, quests, shops }))
+        .then(setSources)
+        .catch((err: unknown) => console.error('[maps] Loading what places show failed:', err instanceof Error ? err.name : 'unknown')),
+    [campaignId, keys, identity, codex, quests, shops],
+  );
+  // Only maps with places need them; later changes are followed
+  const needed = item.marks.places.length > 0;
+  useEffect(() => {
+    if (needed) loadSources();
+  }, [needed, loadSources]);
+  useRealtime(campaignId, LIVE_TABLES, loadSources, { enabled: needed, throttleMs: 3000 });
+
+  // A place the reader can't open has no name here, so it isn't shown
+  const places = useMemo(
+    () =>
+      item.marks.places.flatMap(({ id, x, y, nodeId }): (ShownPlace & { nodeId: string })[] => {
+        const node = graph?.byId.get(nodeId);
+        return node ? [{ id, x, y, nodeId, name: node.payload.title, hidden: isDm && node.visibility !== 'party' }] : [];
+      }),
+    [item.marks, graph, isDm],
+  );
+  const shownNode = openNode === null ? undefined : graph?.byId.get(openNode);
+  const openMark = places.find((place) => place.nodeId === openNode)?.id ?? null;
+  const [facts, setFacts] = useState<import('./placeSources').PlaceFacts | null>(null);
+  useEffect(() => {
+    if (!sources || !graph || openNode === null) return setFacts(null);
+    let active = true;
+    void import('./placeSources').then(({ factsOf }) => active && setFacts(factsOf(sources, graph, openNode)));
+    return () => {
+      active = false;
+    };
+  }, [sources, graph, openNode]);
+
+  const closeWindow = () => {
+    const mark = openMark;
+    setOpenNode(null);
+    if (mark) root.current?.querySelector<HTMLElement>(`[data-mark="${CSS.escape(mark)}"]`)?.focus({ preventScroll: true });
+  };
+
+  /** Stores changed marks; the known places are asked anew, so a place hidden meanwhile stays hidden */
+  const change = async (marks: MapMarks, done: string) => {
+    setSaving(true);
+    try {
+      await saveMarks(campaignId, item.open, marks, knownFrom(await requestContentOutline(campaignId)), keys, identity);
+      await reload();
+      showToast(done, 'success');
+    } catch (err) {
+      console.error('[maps] Storing the places of a map failed:', err instanceof Error ? err.name : 'unknown');
+      const conflict = err instanceof ContentRequestError && err.status === 409;
+      if (conflict) await reload();
+      showToast(err instanceof MapMarksError ? (err.problem === 'locked' ? t.open.marksLocked : formatMessage(t.open.tooMany, { max: MAP_LIMITS.places })) : conflict ? t.open.conflict : t.open.changeFailed, 'danger');
+    } finally {
+      setSaving(false);
+    }
+  };
+  const nameOf = (nodeId: string) => graph?.byId.get(nodeId)?.payload.title ?? '';
+  const put = (point: Point) => {
+    if (placing === null || saving) return;
+    const nodeId = placing;
+    setPlacing(null);
+    void change(
+      withPlace(item.marks, nodeId, point, () => crypto.randomUUID()),
+      formatMessage(t.place.stored, { name: nameOf(nodeId) }),
+    );
+  };
+
+  const above = mapsAbove(items, item.id);
+  const parent = above.at(-1);
+  const { shownTo } = audienceOf(item.open);
+  const placeMap = openNode === null ? null : mapOfPlace(items.filter((map) => map.id !== item.id), openNode);
+  return (
+    // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions -- Escape closes what is open; everything in here has its own controls
+    <div
+      ref={root}
+      className="realm-map-page"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || event.defaultPrevented || dialog) return;
+        if (placing !== null) setPlacing(null);
+        else if (openNode !== null) closeWindow();
+      }}
+    >
+      <MapView
+        lang={lang}
+        title={item.title}
+        picture={picture}
+        places={places}
+        openPlace={openMark}
+        onPlace={(id) => setOpenNode(places.find((place) => place.id === id)?.nodeId ?? null)}
+        onEmpty={() => setOpenNode(null)}
+        onPoint={placing === null ? undefined : put}
+        window={
+          shownNode &&
+          graph && (
+            <PlaceWindow
+              lang={lang}
+              node={shownNode}
+              graph={graph}
+              facts={facts}
+              isDm={isDm}
+              onMap={placeMap && (() => onOpen(placeMap.id))}
+              onCreateMap={() => onAdd(shownNode.id)}
+              onClose={closeWindow}
+              actions={[
+                { id: 'move', label: t.place.move, icon: 'crosshair', disabled: saving, onSelect: () => (setOpenNode(null), setPlacing(shownNode.id)) },
+                {
+                  id: 'remove',
+                  label: t.place.remove,
+                  icon: 'trash',
+                  tone: 'danger',
+                  disabled: saving,
+                  onSelect: () => {
+                    setOpenNode(null);
+                    void change(withoutPlace(item.marks, shownNode.id), formatMessage(t.place.removed, { name: shownNode.payload.title }));
+                  },
+                },
+              ]}
+            />
+          )
+        }
+      >
+        <div className="realm-map__head realm-map-panel">
+          <Button variant="ghost" size="sm" data-map-back="" aria-label={formatMessage(t.open.back, { title: parent?.title ?? t.open.all })} title={formatMessage(t.open.back, { title: parent?.title ?? t.open.all })} onClick={() => onOpen(parent?.id ?? null)}>
+            <Icon name="arrow-left" />
+          </Button>
+          <nav className="realm-map__path" aria-label={t.open.path}>
+            <button type="button" className="realm-map__crumb" onClick={() => onOpen(null)}>
+              {t.open.all}
+            </button>
+            {above.map((map) => (
+              <button key={map.id} type="button" className="realm-map__crumb" onClick={() => onOpen(map.id)}>
+                {map.title}
+              </button>
+            ))}
+            <h2 className="truncate font-serif text-base font-bold text-heading">{item.title}</h2>
+          </nav>
+          {isDm && (
+            <>
+              <Button variant="ghost" size="sm" className="shrink-0" aria-label={`${t.open.seenBy}: ${t.open[shownTo]}`} title={t.open.seenBy} onClick={() => setDialog('audience')}>
+                <Icon name={shownTo === 'gm' ? 'eye-off' : 'eye'} />
+                <span className="hidden md:inline">{t.open[shownTo]}</span>
+              </Button>
+              <ActionMenu
+                label={t.open.menu}
+                busy={saving}
+                items={[
+                  { id: 'place', label: t.open.placeAdd, icon: 'map-pin', onSelect: () => setDialog('place') },
+                  { id: 'audience', label: t.open.seenBy, icon: 'eye', onSelect: () => setDialog('audience') },
+                  { id: 'edit', label: t.open.edit, icon: 'pencil', onSelect: () => setDialog('edit') },
+                ]}
+              />
+            </>
+          )}
+        </div>
+        {placing !== null && (
+          <div className="realm-map__placing realm-map-panel" role="status">
+            <p className="min-w-0 flex-1 px-2 text-sm text-fg">
+              {formatMessage(t.placing.click, { name: nameOf(placing) })}
+              {graph?.byId.get(placing)?.visibility !== 'party' && <span className="block text-xs text-fg-secondary">{formatMessage(t.placing.hiddenNote, { name: nameOf(placing) })}</span>}
+            </p>
+            <Button variant="secondary" size="sm" onClick={() => setPlacing(null)}>
+              {t.placing.cancel}
+            </Button>
+          </div>
+        )}
+      </MapView>
+      {dialog === 'place' && (
+        <PutPlaceDialog
+          lang={lang}
+          access={access}
+          graph={graph}
+          reloadGraph={reloadGraph}
+          onClose={() => setDialog(null)}
+          onChosen={(nodeId) => {
+            setDialog(null);
+            setOpenNode(null);
+            setPlacing(nodeId);
+          }}
+        />
+      )}
+      {dialog === 'edit' && (
+        <EditMapDialog
+          lang={lang}
+          access={access}
+          item={item}
+          items={items}
+          graph={graph}
+          reloadGraph={reloadGraph}
+          onClose={() => setDialog(null)}
+          onSaved={async () => {
+            await reload();
+            setDialog(null);
+          }}
+          onDeleted={async () => {
+            onOpen(null);
+            await reload();
+          }}
+        />
+      )}
+      {dialog === 'audience' && (
+        <MapAudienceDialog
+          lang={lang}
+          access={access}
+          records={records}
+          item={item}
+          onClose={() => setDialog(null)}
+          onSaved={async () => {
+            await reload();
+            setDialog(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}

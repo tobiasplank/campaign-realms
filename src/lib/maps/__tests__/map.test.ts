@@ -31,8 +31,14 @@ describe('parseMap', () => {
     expect(parseMap({ ...map, places: [] })).toEqual(map);
   });
 
+  it('reads who sees it, when not everyone does', () => {
+    expect(parseMap({ ...map, audience: `c:${id(3)}` })).toEqual({ ...map, audience: `c:${id(3)}` });
+  });
+
   it.each([
     ['unknown key', { ...map, secret: 1 }],
+    ['audience of nobody', { ...map, audience: '' }],
+    ['unknown audience', { ...map, audience: 'everyone' }],
     ['other version', { ...map, v: 2 }],
     ['no title', { ...map, title: ' ' }],
     ['no picture', { ...map, picture: null }],

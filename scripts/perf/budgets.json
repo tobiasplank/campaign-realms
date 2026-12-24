@@ -58,6 +58,9 @@
     "/campaigns/[publicId]/planning": {
       "css": 66
     },
+    "/campaigns/[publicId]/maps": {
+      "css": 66
+    },
     "/campaigns/[publicId]/players": {
       "js": 406,
       "css": 66

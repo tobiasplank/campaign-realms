@@ -137,8 +137,8 @@ export const texts: typeof english = {
         },
       },
       battlemaps: {
-        name: "Raster & Battlemaps",
-        desc: "Interaktive Rasterkarten mit Fog of War, dynamischer Sichtlinie und Token-Platzierung.",
+        name: "Karten",
+        desc: "Eigene Karten zum Verschieben und Zoomen, mit den Orten eurer Welt darauf. Du bestimmst, wer welche Karte sieht.",
       },
       audio: {
         name: "Audio & Atmosphäre",

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CampaignKeys } from '../../campaign/keys';
 import type { Identity } from '../../crypto/identity';
 import type { MapPayload, MapSecretPayload } from '../map';
+import type { KnownTargets } from '../marks';
 
 interface Row {
   kind: string;
@@ -60,7 +61,7 @@ vi.mock('../../campaignContent/client', async (original) => {
 
 const { ContentRequestError } = await import('../../campaignContent/client');
 const { createMap, deleteMap } = await import('../store');
-const { reconcileMapMarks, removeHiddenMarks, secretIdOf } = await import('../marksStore');
+const { loadMaps, marksOf, reconcileMapMarks, removeHiddenMarks, saveMarks, secretIdOf, takeOffMaps } = await import('../marksStore');
 const keys = {} as CampaignKeys;
 const identity = {} as Identity;
 const reconcile = () => reconcileMapMarks('c', keys, identity);
@@ -75,7 +76,7 @@ beforeEach(() => {
 });
 
 describe('createMap', () => {
-  const create = () => createMap({ campaignId: 'c', title: 'a', folder: '', picture: new Blob([]) }, keys, identity);
+  const create = () => createMap({ campaignId: 'c', title: 'a', folder: '', placeId: null, picture: new Blob([]) }, keys, identity);
 
   it('saves the map under the id its files were sent with', async () => {
     const { handle } = await create();
@@ -96,6 +97,62 @@ describe('createMap', () => {
     server.refuse = new ContentRequestError(403, '');
     await expect(create()).rejects.toThrow();
     expect(server.takenBack).toEqual(['new']);
+  });
+});
+
+describe('the place of a new map', () => {
+  const create = () => createMap({ campaignId: 'c', title: 'a', folder: '', placeId: 'mill', picture: new Blob([]) }, keys, identity);
+
+  it('stands in the map when players know it, otherwise only in the DM part', async () => {
+    server.rows = { mill: { kind: 'world', visibility: 'party' } };
+    const { handle } = await create();
+    expect(server.rows[handle.id].payload).toMatchObject({ placeId: 'mill' });
+    server.rows = { mill: { kind: 'world', visibility: 'gm' } };
+    const second = await create();
+    expect(second.placed).toBe(true);
+    expect(server.rows[second.handle.id].payload).toMatchObject({ placeId: null });
+    expect(server.rows[await secretIdOf(second.handle.id)].payload).toMatchObject({ placeId: 'mill' });
+  });
+});
+
+describe('a new title and folder', () => {
+  const known: KnownTargets = { place: () => 'shared', map: () => 'shared' };
+  const save = async (details: { title: string; folder: string }, places = map.places ?? []) => {
+    server.rows = { m: { kind: 'map', visibility: 'party', payload: map } };
+    const [open] = (await loadMaps('c', keys, identity)).maps;
+    return saveMarks('c', open, { ...marksOf(open), places }, known, keys, identity, details);
+  };
+
+  it('are stored once, also together with the marks', async () => {
+    expect(await save({ title: 'b', folder: 'x' })).toBe(true);
+    expect(server.saved).toEqual([{ id: 'm', kind: 'map' }]);
+    expect(server.rows.m.payload).toMatchObject({ title: 'b', folder: 'x', places: [{ nodeId: 'mill' }] });
+    server.saved = [];
+    await save({ title: 'b', folder: '' }, []);
+    expect(server.saved).toEqual([{ id: 'm', kind: 'map' }]);
+    expect(server.rows.m.payload).toMatchObject({ title: 'b' });
+    expect(server.rows.m.payload).not.toHaveProperty('places');
+  });
+  it('store nothing when they stay the same', async () => {
+    expect(await save({ title: 'a', folder: '' })).toBe(false);
+    expect(server.saved).toEqual([]);
+  });
+});
+
+describe('takeOffMaps', () => {
+  beforeEach(() => {
+    server.rows = { m: { kind: 'map', visibility: 'party', payload: map }, mill: { kind: 'world', visibility: 'gm' } };
+  });
+  it('is true once no map players see shows the place', async () => {
+    expect(await takeOffMaps('c', 'mill', keys, identity)).toBe(true);
+    expect(server.rows.m.payload).not.toHaveProperty('places');
+  });
+  it('is false while one still does, or can not be opened', async () => {
+    server.refuse = new Error('broken line');
+    expect(await takeOffMaps('c', 'mill', keys, identity)).toBe(false);
+    server.refuse = null;
+    server.locked = ['m'];
+    expect(await takeOffMaps('c', 'mill', keys, identity)).toBe(false);
   });
 });
 

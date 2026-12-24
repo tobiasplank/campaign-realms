@@ -185,11 +185,10 @@ export const PARTS = {
       `${CAMPAIGN}/world.astro`,
     ],
   },
-  // Members see it once maps can be opened (plan 09, phase 2): then the group becomes 'modules'
   maps: {
-    group: 'core',
+    group: 'modules',
     nameKey: 'versions.parts.maps',
-    paths: ['src/components/maps/', 'src/lib/maps/', 'src/styles/maps.css', `${CAMPAIGN_API}/map-files.ts`],
+    paths: ['src/components/maps/', 'src/lib/maps/', 'src/styles/maps.css', `${CAMPAIGN}/maps.astro`, `${CAMPAIGN_API}/map-files.ts`],
   },
   logs: {
     group: 'areas',
@@ -468,7 +467,7 @@ export const SHARED_PATHS: readonly string[] = [
 /** Part of each campaign module; null while the module is planned and has no usable state */
 export const MODULE_PARTS: Record<CampaignModuleId, PartId | null> = {
   audio: null,
-  battlemaps: null,
+  battlemaps: 'maps',
   codex: 'codex',
   encounters: 'encounters',
   handouts: null,
@@ -487,6 +486,7 @@ export const AREA_PARTS: Record<RibbonArea, PartId> = {
   encounters: 'encounters',
   journal: 'journal',
   world: 'world',
+  maps: 'maps',
   planning: 'planning',
   quests: 'quests',
   shops: 'shops',

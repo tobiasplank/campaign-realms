@@ -126,7 +126,187 @@
 
 .realm-map__zoom {
   right: 1rem;
-  bottom: 1rem;
+  bottom: calc(1rem + var(--realm-bottom-inset));
+}
+
+/* An open map covers the page of its area */
+.realm-map-page {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+}
+
+.realm-map__head {
+  top: 1rem;
+  left: 1rem;
+  max-width: calc(100% - 2rem);
+}
+
+.realm-map__path {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0 0.375rem;
+}
+
+.realm-map__crumb {
+  overflow: hidden;
+  flex-shrink: 1;
+  min-width: 2rem;
+  min-height: 1.5rem;
+  color: var(--realm-text-secondary);
+  font-size: 0.9375rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.realm-map__crumb:hover {
+  color: var(--realm-text-primary);
+  text-decoration: underline;
+}
+
+.realm-map__crumb::after {
+  content: '/';
+  display: inline-block;
+  padding: 0 0.375rem;
+  color: var(--realm-text-faint);
+}
+
+.realm-map__placing {
+  top: 4.75rem;
+  left: 1rem;
+  width: min(34rem, calc(100% - 2rem));
+}
+
+.realm-map[data-placing] .realm-map__screen {
+  cursor: crosshair;
+}
+
+.realm-map[data-placing] .realm-map-place {
+  pointer-events: none;
+}
+
+.realm-map__middle {
+  display: none;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--realm-map-name-active);
+  font-size: 2rem;
+  filter: drop-shadow(0 0 2px var(--realm-map-name-rim));
+  pointer-events: none;
+}
+
+/* Only the keyboard takes the middle of the map */
+.realm-map__screen:focus-visible > .realm-map__middle {
+  display: block;
+}
+
+.realm-map__beside {
+  position: absolute;
+  z-index: 2;
+  width: 0;
+  height: 0;
+}
+
+.realm-map__beside > .realm-map-window {
+  position: absolute;
+  top: 0;
+  left: 3rem;
+  width: 22rem;
+  transform: translateY(-50%);
+}
+
+.realm-map__below {
+  position: absolute;
+  right: 0.75rem;
+  bottom: calc(0.75rem + var(--realm-bottom-inset));
+  left: 0.75rem;
+  z-index: 2;
+}
+
+.realm-map-window {
+  position: relative;
+  max-height: min(32rem, 60dvh);
+  overflow-y: auto;
+  border: 1px solid var(--realm-border-default);
+  border-radius: 0.75rem;
+  background: var(--realm-bg-card);
+  box-shadow: var(--realm-card-shadow-raised);
+  cursor: auto;
+  user-select: text;
+  touch-action: pan-y;
+}
+
+.realm-map-window:focus {
+  outline: none;
+}
+
+.realm-map-window__picture {
+  display: block;
+  width: 100%;
+  height: 8.5rem;
+  object-fit: cover;
+}
+
+.realm-map-window__corner {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 1;
+  display: flex;
+  gap: 0.25rem;
+  border-radius: 0.5rem;
+  background: var(--realm-bg-card);
+}
+
+.realm-map-card {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--realm-border-default);
+  border-radius: 0.75rem;
+  background: var(--realm-bg-card);
+  text-align: left;
+  cursor: pointer;
+}
+
+.realm-map-card:hover {
+  border-color: var(--realm-border-accent);
+}
+
+.realm-map-card:focus-visible {
+  outline: 3px solid var(--realm-border-accent-strong);
+}
+
+.realm-map-card__picture {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--realm-bg-sunken);
+}
+
+.realm-map-name__hidden {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 0.25em;
+  vertical-align: -0.05em;
+}
+
+@media (max-width: 39.99rem) {
+  /* Only the name of the map fits; the arrow leads back */
+  .realm-map__crumb {
+    display: none;
+  }
+
+  /* The window needs the room */
+  .realm-map:has(.realm-map__below) .realm-map__zoom {
+    display: none;
+  }
 }
 
 .realm-map__problem {

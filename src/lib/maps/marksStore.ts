@@ -19,6 +19,7 @@ import {
 } from '../campaignContent/client';
 import { saveWithRetry } from '../campaignContent/library';
 import type { Identity } from '../crypto/identity';
+import type { ContentRecord } from '../campaignContent/wire';
 import type { CampaignContentVisibility } from '../../types/database.types';
 import { MAP_CONTENT } from './kinds';
 import type { MapPayload, MapSecretPayload } from './map';
@@ -33,7 +34,8 @@ interface Stored<T> {
 
 export interface OpenMap {
   id: string;
-  map: Stored<MapPayload>;
+  /** `record` tells whose keys the row holds; missing right after creating */
+  map: Stored<MapPayload> & { record?: ContentRecord };
   /** The part of DM roles; null for players and for maps that never had a hidden mark, 'locked' when it can't be opened */
   secret: Stored<MapSecretPayload> | 'locked' | null;
 }
@@ -86,7 +88,7 @@ export async function loadMaps(campaignId: string, keys: CampaignKeys, identity:
       if (!result?.ok) {
         if (kind === 'map') locked.push({ id, visibility, savedAt: updatedAt });
         else secrets.set(id, 'locked');
-      } else if (result.value.kind === 'map') maps.push({ id, map: { payload: result.value.payload, handle: result.handle, rekeyRequired, savedAt: updatedAt }, secret: null });
+      } else if (result.value.kind === 'map') maps.push({ id, map: { payload: result.value.payload, handle: result.handle, rekeyRequired, savedAt: updatedAt, record }, secret: null });
       else secrets.set(id, { payload: result.value.payload, handle: result.handle, rekeyRequired, savedAt: updatedAt });
     }),
   );
@@ -116,10 +118,13 @@ export const marksOf = (open: OpenMap): MapMarks => mergeMarks(open.map.payload,
 const stepsFor = (open: OpenMap, marks: MapMarks, known: KnownTargets) =>
   markSteps(open.id, { map: open.map.payload, secret: openSecret(open)?.payload ?? null }, splitMarks(marks, open.map.payload, known, () => crypto.randomUUID()));
 
-/** Stores the marks of a map, each in the part it belongs to; true when something changed */
-export async function saveMarks(campaignId: string, open: OpenMap, marks: MapMarks, known: KnownTargets, keys: CampaignKeys, identity: Identity): Promise<boolean> {
+/** Stores the marks of a map, each in the part it belongs to, and a new title or folder with them; true when something changed */
+export async function saveMarks(campaignId: string, open: OpenMap, marks: MapMarks, known: KnownTargets, keys: CampaignKeys, identity: Identity, details: Partial<Pick<MapPayload, 'title' | 'folder'>> = {}): Promise<boolean> {
   if (tooManyMarks(marksOf(open), marks)) throw new MapMarksError('too-many');
-  const steps = stepsFor(open, marks, known);
+  const { title, folder } = { ...open.map.payload, ...details };
+  const steps = stepsFor(open, marks, known).map((step) => ('map' in step ? { map: { ...step.map, title, folder } } : step));
+  const renamed = title !== open.map.payload.title || folder !== open.map.payload.folder;
+  if (renamed && !steps.some((step) => 'map' in step)) steps.push({ map: { ...open.map.payload, title, folder } });
   // Without the DM part nobody knows what else it holds, so it is never written anew
   if (open.secret === 'locked' && steps.some((step) => 'secret' in step)) throw new MapMarksError('locked');
   const { handle: map, rekeyRequired } = open.map;
@@ -266,4 +271,20 @@ export async function removeHiddenMarks(campaignId: string, mapId: string, keys:
   };
   // As if the map had no DM part: nothing goes there, so nothing there is touched
   await saveMarks(campaignId, { ...open, secret: null }, left, known, keys, identity);
+}
+
+/**
+ * For the interface that hides a place: takes it off the maps players see
+ * right away. False when one of them still shows it; the background work
+ * goes on and tells DM roles (`mapNotice.ts`).
+ */
+export async function takeOffMaps(campaignId: string, nodeId: string, keys: CampaignKeys, identity: Identity): Promise<boolean> {
+  // Twice, because the background work of an open page may write the same map
+  for (let tries = 0; tries < 2; tries += 1) {
+    await reconcileMapMarks(campaignId, keys, identity);
+    const { maps, locked } = await loadMaps(campaignId, keys, identity);
+    const shown = maps.filter(({ map }) => map.handle.visibility !== 'gm').some((open) => sharedMarks(open).placeId === nodeId || sharedMarks(open).places.some((place) => place.nodeId === nodeId));
+    if (!shown) return !locked.some((map) => map.visibility !== 'gm');
+  }
+  return false;
 }

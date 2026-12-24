@@ -39,6 +39,7 @@ export const ICON_MANIFEST = {
   'area-encounters': 'realm:encounters',
   'area-journal': 'realm:journal',
   'area-world': 'realm:world',
+  'area-maps': 'realm:maps',
   'area-planning': 'realm:planning',
   'area-quests': 'realm:quests',
   'area-shops': 'realm:shops',

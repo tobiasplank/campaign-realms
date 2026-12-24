@@ -6,6 +6,7 @@
  * (kind 'map_secret'), never here; `marks.ts` parts them.
  */
 import { BASE64, hasOnly, isInt, isObject, isOneOf, isText, isUuid, objectWith } from '../validate';
+import { isAudienceKey } from '../wiki/doc';
 import { GRID_SHAPES, type MapGrid } from './grid';
 import { LOCK_BYTES } from './tileKeys';
 import { MAP_EDGE_MAX, packPlan, type MapSize } from './tiles';
@@ -77,6 +78,8 @@ export interface MapPayload {
   links: MapLink[];
   /** Places players know; missing when there are none */
   places?: MapPlace[];
+  /** Audience key of the parties and characters who see it, when not everyone does */
+  audience?: string;
 }
 
 /** What only DM roles know of a map, one row per map */
@@ -149,7 +152,7 @@ function parseList<T>(value: unknown, max: number, parse: (entry: unknown) => T 
 const parseLinks = (value: unknown, size: MapSize, max: number = MAP_LIMITS.links) => parseList(value, max, (entry) => parseLink(entry, size), (link) => [link.id]);
 const parsePlaces = (value: unknown, size: MapSize, max: number = MAP_LIMITS.places) => parseList(value, max, (entry) => parsePlace(entry, size), (place) => [place.id, place.nodeId]);
 
-const KEYS = ['v', 'title', 'folder', 'placeId', 'picture', 'grid', 'cell', 'north', 'links', 'places'];
+const KEYS = ['v', 'title', 'folder', 'placeId', 'picture', 'grid', 'cell', 'north', 'links', 'places', 'audience'];
 
 export function parseMap(value: unknown): MapPayload | null {
   if (!isObject(value) || value.v !== 1 || !hasOnly(value, KEYS)) return null;
@@ -167,8 +170,8 @@ export function parseMap(value: unknown): MapPayload | null {
   }
   const links = parseLinks(value.links, picture);
   const places = value.places === undefined ? [] : parsePlaces(value.places, picture);
-  if (!links || !places) return null;
-  return { v: 1, title: value.title.trim(), folder: value.folder.trim(), placeId: value.placeId === null ? null : value.placeId.toLowerCase(), picture, grid, cell, north: value.north, links, ...(places.length > 0 ? { places } : {}) };
+  if (!links || !places || (value.audience !== undefined && !isAudienceKey(value.audience))) return null;
+  return { v: 1, title: value.title.trim(), folder: value.folder.trim(), placeId: value.placeId === null ? null : value.placeId.toLowerCase(), picture, grid, cell, north: value.north, links, ...(places.length > 0 ? { places } : {}), ...(isAudienceKey(value.audience) ? { audience: value.audience } : {}) };
 }
 
 /** Its marks may lie anywhere a map can reach: the size stands in the map only */
