@@ -19,6 +19,8 @@ const server = vi.hoisted(() => ({
   uploadedFor: '',
   uploadTakes: 0,
   refuse: null as Error | null,
+  /** Only this row is refused; '' for all */
+  refuseId: '',
 }));
 
 vi.mock('../client', () => ({ deleteMapFiles: (_: string, paths: string[]) => Promise.resolve(void server.takenBack.push(...paths)) }));
@@ -31,7 +33,7 @@ vi.mock('../upload', async (original) => ({
   },
 }));
 vi.mock('../../campaignContent/client', async (original) => {
-  const outline = () => Promise.resolve(Object.entries(server.rows).map(([id, { kind, visibility }]) => ({ id, kind, visibility, rekeyRequired: false })));
+  const outline = () => Promise.resolve(Object.entries(server.rows).map(([id, { kind, visibility }]) => ({ id, kind, visibility, rekeyRequired: false, updatedAt: '2026-12-24T12:00:00Z' })));
   return {
     ...(await original<object>()),
     fetchContentOutline: outline,
@@ -42,8 +44,8 @@ vi.mock('../../campaignContent/client', async (original) => {
       return Promise.resolve(server.locked.includes(id) ? { ok: false } : { ok: true, value: { kind, payload }, handle: { id, visibility } });
     },
     saveCampaignContent: (_: unknown, input: Row & { id?: string; previous?: { id: string } }) => {
-      if (server.refuse) return Promise.reject(server.refuse);
       const id = input.previous?.id ?? input.id ?? '';
+      if (server.refuse && (!server.refuseId || server.refuseId === id)) return Promise.reject(server.refuse);
       server.rows[id] = { kind: input.kind, visibility: input.visibility, payload: input.payload };
       server.saved.push({ id, kind: input.kind });
       return Promise.resolve({ id, visibility: input.visibility });
@@ -67,7 +69,8 @@ const secretId = await secretIdOf('m');
 
 beforeEach(() => {
   vi.useFakeTimers();
-  Object.assign(server, { rows: {}, locked: [], saved: [], removed: [], takenBack: [], uploadedFor: '', uploadTakes: 0, refuse: null });
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  Object.assign(server, { rows: {}, locked: [], saved: [], removed: [], takenBack: [], uploadedFor: '', uploadTakes: 0, refuse: null, refuseId: '' });
   return () => vi.useRealTimers();
 });
 
@@ -96,32 +99,60 @@ describe('createMap', () => {
   });
 });
 
-describe('reconcileMapMarks', () => {
+describe('reconcileMapMarks', async () => {
   it('moves a place that was hidden, and back', async () => {
     server.rows = { m: { kind: 'map', visibility: 'party', payload: map }, mill: { kind: 'world', visibility: 'gm' } };
-    expect(await reconcile()).toBe(1);
+    expect(await reconcile()).toEqual([]);
     expect(server.saved).toEqual([{ id: secretId, kind: 'map_secret' }, { id: 'm', kind: 'map' }]);
     expect(server.rows.m.payload).not.toHaveProperty('places');
     expect(server.rows[secretId]).toMatchObject({ visibility: 'gm', payload: { mapId: 'm', places: [{ nodeId: 'mill' }] } });
-    expect(await reconcile()).toBe(0);
+    server.saved = [];
+    expect(await reconcile()).toEqual([]);
+    expect(server.saved).toEqual([]);
 
     server.rows.mill.visibility = 'party';
-    expect(await reconcile()).toBe(1);
+    expect(await reconcile()).toEqual([]);
     expect(server.rows.m.payload).toMatchObject({ places: [{ nodeId: 'mill' }] });
     expect(server.rows[secretId].payload).toMatchObject({ places: [] });
   });
 
-  it('moves nothing while a row can not be opened', async () => {
-    server.rows = { m: { kind: 'map', visibility: 'party', payload: map }, x: { kind: 'map_secret', visibility: 'gm' }, mill: { kind: 'world', visibility: 'gm' } };
-    server.locked = ['x'];
-    await reconcile();
-    expect(server.saved).toEqual([]);
+  const other = await secretIdOf('n');
+  const two = () => ({ m: { kind: 'map', visibility: 'party', payload: map }, n: { kind: 'map', visibility: 'party', payload: { ...map, title: 'b' } }, mill: { kind: 'world', visibility: 'gm' } });
+
+  it('hides places on the other maps when one can not be opened, and names that one', async () => {
+    server.rows = two();
+    server.locked = ['m'];
+    expect(await reconcile()).toEqual([{ id: 'm', title: null, savedAt: '2026-12-24T12:00:00Z' }]);
+    expect(server.saved.map(({ id }) => id)).toEqual([other, 'n']);
+  });
+
+  it('never writes a DM part anew that can not be opened, and names its map only when a place has to go there', async () => {
+    server.rows = { ...two(), [secretId]: { kind: 'map_secret', visibility: 'gm' } };
+    server.locked = [secretId];
+    expect(await reconcile()).toEqual([{ id: 'm', title: 'a', savedAt: null }]);
+    expect(server.saved.map(({ id }) => id)).toEqual([other, 'n']);
+    server.rows.mill.visibility = 'party';
+    expect(await reconcile()).toEqual([]);
+  });
+
+  it('goes on after a map that could not be saved', async () => {
+    server.rows = two();
+    Object.assign(server, { refuse: new ContentRequestError(413, ''), refuseId: secretId });
+    expect(await reconcile()).toEqual([{ id: 'm', title: 'a', savedAt: null }]);
+    expect(server.saved.map(({ id }) => id)).toEqual([other, 'n']);
+  });
+
+  it('names no map that only DM roles read', async () => {
+    server.rows = two();
+    server.rows.m.visibility = 'gm';
+    server.locked = ['m'];
+    expect(await reconcile()).toEqual([]);
   });
 
   it('leaves it to another DM role that was faster', async () => {
     server.rows = { m: { kind: 'map', visibility: 'party', payload: map }, mill: { kind: 'world', visibility: 'gm' } };
     server.refuse = new ContentRequestError(409, '');
-    expect(await reconcile()).toBe(0);
+    expect(await reconcile()).toEqual([]);
   });
 
   it('deletes the DM part together with its map, or later when that failed', async () => {

@@ -328,6 +328,10 @@ export const texts = {
     noParties: "This campaign has no parties yet.",
     noPartiesDm: "No parties yet. Create one under \"Manage parties\".",
   },
+  mapNotices: {
+    locked: "A map last saved on {date} can't be opened. Places you have hidden may still be visible to players on it.",
+    marksStayed: "The places on the map \"{title}\" could not be updated. Places you have hidden may still be visible to players on it.",
+  },
   dmWorkspace: {
     sidebar: {
       title: "Session cockpit",

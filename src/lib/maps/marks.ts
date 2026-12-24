@@ -8,7 +8,7 @@
  * they stand in the order of these ids, and a hidden mark never changes the
  * map, so its revision and time stay as they are.
  */
-import type { MapLink, MapPayload, MapPlace, MapSecretPayload } from './map';
+import { HIDDEN_LIMITS, MAP_LIMITS, type MapLink, type MapPayload, type MapPlace, type MapSecretPayload } from './map';
 
 /** Everything DM roles see on a map */
 export interface MapMarks {
@@ -29,33 +29,48 @@ const EMPTY: MapMarks = { placeId: null, places: [], links: [] };
 const sharedOf = (map: MapPayload): MapMarks => ({ placeId: map.placeId, places: map.places ?? [], links: map.links });
 const linkKey = (link: MapLink) => `${link.mapId} ${link.x} ${link.y}`;
 
+const keysOfPlace = (place: MapPlace) => [place.id, place.nodeId];
+const keysOfLink = (link: MapLink) => [link.id, linkKey(link)];
+
+/** The first list and what of the second one isn't in it yet: the same mark counts once, also when it got a new id or moved */
+function join<T>(first: readonly T[], second: readonly T[], keysOf: (mark: T) => string[]): T[] {
+  const there = new Set(first.flatMap(keysOf));
+  return [...first, ...second.filter((mark) => !keysOf(mark).some((key) => there.has(key)))];
+}
+
 /** Both parts together. A mark standing in both (a save that ended halfway) counts once. */
 export function mergeMarks(map: MapPayload, secret: MapSecretPayload | null): MapMarks {
   const shared = sharedOf(map);
   const hidden = secret ?? EMPTY;
-  const places = new Set(shared.places.map((place) => place.nodeId));
-  const links = new Set(shared.links.map(linkKey));
-  return {
-    placeId: shared.placeId ?? hidden.placeId,
-    places: [...shared.places, ...hidden.places.filter((place) => !places.has(place.nodeId))],
-    links: [...shared.links, ...hidden.links.filter((link) => !links.has(linkKey(link)))],
-  };
+  return { placeId: shared.placeId ?? hidden.placeId, places: join(shared.places, hidden.places, keysOfPlace), links: join(shared.links, hidden.links, keysOfLink) };
 }
+
+/** True when someone adds marks past the limit; a map that is past it already can still be changed, and hiding is never refused */
+export const tooManyMarks = (before: MapMarks, after: MapMarks): boolean =>
+  (after.places.length > MAP_LIMITS.places && after.places.length > before.places.length) || (after.links.length > MAP_LIMITS.links && after.links.length > before.links.length);
 
 const byId = <T extends { id: string }>(list: readonly T[]): T[] => [...list].sort((a, b) => (a.id < b.id ? -1 : 1));
 
 /**
  * Parts the marks again. `previous` is the map as stored: only marks players
- * already know there keep their id. Marks of deleted places and maps go.
+ * already know there keep their id. Marks of deleted places and maps go. What
+ * can't be shown because the map is full stays hidden, so uncovering one mark
+ * never stops another from being hidden.
  */
 export function splitMarks(marks: MapMarks, previous: MapPayload, known: KnownTargets, newId: () => string): { shared: MapMarks; hidden: MapMarks } {
   const seen = new Set([...sharedOf(previous).places, ...previous.links].map((mark) => mark.id));
-  const part = <T extends { id: string }>(list: readonly T[], knownOf: (mark: T) => Known) => ({
-    shared: byId(list.filter((mark) => knownOf(mark) === 'shared').map((mark) => (seen.has(mark.id) ? mark : { ...mark, id: newId() }))),
-    hidden: byId(list.filter((mark) => knownOf(mark) === 'hidden')),
-  });
-  const places = part(marks.places, (place) => known.place(place.nodeId));
-  const links = part(marks.links, (link) => known.map(link.mapId));
+  const part = <T extends { id: string }>(list: readonly T[], knownOf: (mark: T) => Known, room: number, hiddenRoom: number) => {
+    const open = list.filter((mark) => knownOf(mark) === 'shared');
+    const old = open.filter((mark) => seen.has(mark.id));
+    const fresh = byId(open.filter((mark) => !seen.has(mark.id)));
+    const free = Math.max(0, room - old.length);
+    return {
+      shared: byId([...old, ...fresh.slice(0, free).map((mark) => ({ ...mark, id: newId() }))]),
+      hidden: byId([...list.filter((mark) => knownOf(mark) === 'hidden'), ...fresh.slice(free)].slice(0, hiddenRoom)),
+    };
+  };
+  const places = part(marks.places, (place) => known.place(place.nodeId), MAP_LIMITS.places, HIDDEN_LIMITS.places);
+  const links = part(marks.links, (link) => known.map(link.mapId), MAP_LIMITS.links, HIDDEN_LIMITS.links);
   const own = marks.placeId === null ? 'gone' : known.place(marks.placeId);
   return {
     shared: { placeId: own === 'shared' ? marks.placeId : null, places: places.shared, links: links.shared },
@@ -80,13 +95,15 @@ export function markSteps(mapId: string, stored: { map: MapPayload; secret: MapS
   const steps: MarkStep[] = [];
   if (same(sharedOf(stored.map), next.shared)) return same(before, next.hidden) ? [] : [{ secret: secretOf(next.hidden) }];
 
-  // Marks players no longer see go into the DM part first, beside those still waiting to be uncovered
-  const places = new Set(next.hidden.places.map((place) => place.nodeId));
-  const links = new Set(next.hidden.links.map(linkKey));
+  // First the DM part: what it gets, and beside it what waits there until the map has it. Deleted marks don't wait.
+  const withWaiting = <T extends { id: string }>(hidden: T[], old: T[], shown: T[], keysOf: (mark: T) => string[], room: number): T[] => {
+    const uncovered = new Set(shown.flatMap(keysOf));
+    return byId(join(hidden, old.filter((mark) => keysOf(mark).some((key) => uncovered.has(key))), keysOf).slice(0, room));
+  };
   const both: MapMarks = {
-    placeId: next.hidden.placeId ?? before.placeId,
-    places: byId([...next.hidden.places, ...before.places.filter((place) => !places.has(place.nodeId))]),
-    links: byId([...next.hidden.links, ...before.links.filter((link) => !links.has(linkKey(link)))]),
+    placeId: next.hidden.placeId ?? (before.placeId === next.shared.placeId ? before.placeId : null),
+    places: withWaiting(next.hidden.places, before.places, next.shared.places, keysOfPlace, HIDDEN_LIMITS.places),
+    links: withWaiting(next.hidden.links, before.links, next.shared.links, keysOfLink, HIDDEN_LIMITS.links),
   };
   if (!same(before, both)) steps.push({ secret: secretOf(both) });
   const { placeId, places: shared, links: sharedLinks } = next.shared;

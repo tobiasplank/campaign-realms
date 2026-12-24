@@ -4,7 +4,7 @@
  * quests, shops, secret passages and the places on maps are re-encrypted when a character joins
  * or leaves a party or a scope changes. Mounted on every campaign page of
  * DM roles, so party changes made anywhere are followed at once.
- * Renders nothing; runs once the vault is unlocked in this tab, on start and
+ * Renders nothing (a map that can't be followed is told by a toast); runs once the vault is unlocked in this tab, on start and
  * on every change signal (`useDmAutomat`). Most runs find nothing to do: they
  * look at the outline of the content and load texts only when a row may be out
  * of line. Switched-off modules are skipped; their content is brought in line
@@ -18,6 +18,7 @@ import { reconcileShopAudiences } from '../../../lib/shops';
 import { reconcilePlaces } from '../../../lib/quests/places';
 import { reconcileFragmentAudiences } from '../../../lib/textFragments';
 import type { CampaignModules } from '../../../types/database.types';
+import { tellMapProblems } from './mapNotice';
 import { useDmAutomat } from './useDmAutomat';
 
 interface AudienceAutomatProps {
@@ -45,7 +46,7 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
         ['shop audiences', modules.shops, () => reconcileShopAudiences(campaignId, keys, identity)],
         ['passage audiences', modules.quests || modules.journal, () => reconcileFragmentAudiences(campaignId, keys, identity)],
         // Last: they follow what the runs above did to places
-        ['places on maps', true, () => reconcileMapMarks(campaignId, keys, identity)],
+        ['places on maps', true, async () => tellMapProblems(campaignId, await reconcileMapMarks(campaignId, keys, identity))],
       ];
       for (const [what, on, step] of steps) {
         if (!on) continue;

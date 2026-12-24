@@ -1,7 +1,8 @@
 /** Parting the marks of a map (plan 09): nothing players read tells that there is more */
 import { describe, expect, it } from 'vitest';
 import type { MapPayload, MapSecretPayload } from '../map';
-import { markSteps, mergeMarks, splitMarks, type Known, type KnownTargets, type MapMarks } from '../marks';
+import { HIDDEN_LIMITS, MAP_LIMITS } from '../map';
+import { markSteps, mergeMarks, splitMarks, tooManyMarks, type Known, type KnownTargets, type MapMarks } from '../marks';
 
 const place = (id: string, nodeId: string) => ({ id, x: 1, y: 2, nodeId });
 const link = (id: string, mapId: string, x = 5) => ({ id, x, y: 6, mapId, label: '' });
@@ -75,5 +76,38 @@ describe('marks of a map', () => {
     const { steps } = run(knowing({ mill: 'hidden', inn: 'hidden' }));
     const stored = after(steps, steps.length);
     expect(stored.map).not.toHaveProperty('places');
+  });
+
+  const many = (name: string, count: number) => Array.from({ length: count }, (_, n) => place(`${name}${n}`, `${name}${n}`));
+  const full = (visible: number, hidden: number) => ({ map: { ...map, places: many('v', visible) }, secret: { ...secret, places: many('h', hidden) } });
+  const all = (of: Known): KnownTargets => ({ place: () => of, map: () => of });
+
+  it.each([[200, 150], [300, 300]])('hides all of %i visible places beside %i hidden ones', (visible, hidden) => {
+    const stored = full(visible, hidden);
+    const { steps } = run(all('hidden'), mergeMarks(stored.map, stored.secret), stored);
+    for (const step of steps) if ('secret' in step) expect(step.secret.places.length).toBeLessThanOrEqual(HIDDEN_LIMITS.places);
+    const last = steps.reduce<{ map: MapPayload; secret: MapSecretPayload }>((state, step) => ({ ...state, ...step }), stored);
+    expect(last.map).not.toHaveProperty('places');
+    expect(last.secret.places).toHaveLength(visible + hidden);
+  });
+
+  it('still hides a place when others have no room to be uncovered, and then rests', () => {
+    const stored = full(MAP_LIMITS.places, 150);
+    const known: KnownTargets = { place: (id) => (id === 'v0' ? 'hidden' : 'shared'), map: () => 'shared' };
+    const { shared, hidden, steps } = run(known, mergeMarks(stored.map, stored.secret), stored);
+    expect(shared.places).toHaveLength(MAP_LIMITS.places);
+    expect(nodesOf(shared)).not.toContain('v0');
+    expect(hidden.places).toHaveLength(150);
+    const last = steps.reduce<{ map: MapPayload; secret: MapSecretPayload }>((state, step) => ({ ...state, ...step }), stored);
+    expect(run(known, mergeMarks(last.map, last.secret), last).steps).toEqual([]);
+  });
+
+  it('refuses only new marks past the shared limit', () => {
+    const { map: fullMap, secret: fullSecret } = full(200, 150);
+    const now = mergeMarks(fullMap, fullSecret);
+    expect(tooManyMarks(now, now)).toBe(false);
+    expect(tooManyMarks(now, { ...now, places: now.places.slice(1) })).toBe(false);
+    expect(tooManyMarks(now, { ...now, places: [...now.places, place('n', 'new')] })).toBe(true);
+    expect(tooManyMarks({ ...now, places: many('a', 299) }, { ...now, places: many('a', 300) })).toBe(false);
   });
 });

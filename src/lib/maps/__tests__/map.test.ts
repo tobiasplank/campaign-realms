@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseMap, parseMapSecret, type MapPayload, type MapSecretPayload } from '../map';
+import { MAX_PADDED_CONTENT_BYTES } from '../../crypto/padding';
+import { HIDDEN_LIMITS, MAP_LIMITS, parseMap, parseMapSecret, type MapPayload, type MapSecretPayload } from '../map';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const file = (n: number, tiles: number) => ({ path: `${id(1)}/${id(n)}.bin`, lengths: Array.from({ length: tiles }, () => 4000) });
@@ -65,6 +66,15 @@ describe('parseMapSecret', () => {
     expect(parseMapSecret(structuredClone(secret))).toEqual(secret);
     const empty = { ...secret, placeId: null, places: [], links: [] };
     expect(parseMapSecret(empty)).toEqual(empty);
+  });
+
+  it('holds every mark of a full map beside a full DM part, also in the largest tier', () => {
+    const places = Array.from({ length: HIDDEN_LIMITS.places }, (_, n) => ({ id: id(1000 + n), x: 1234.123456789012, y: 4321.123456789012, nodeId: id(5000 + n) }));
+    const links = Array.from({ length: HIDDEN_LIMITS.links }, (_, n) => ({ id: id(9000 + n), x: 1234.123456789012, y: 4321.123456789012, mapId: id(n), label: '\u4e00'.repeat(MAP_LIMITS.linkLabel) }));
+    const full = { ...secret, places, links };
+    expect(parseMapSecret(full)).toEqual(full);
+    expect(new TextEncoder().encode(JSON.stringify(full)).length).toBeLessThan(MAX_PADDED_CONTENT_BYTES);
+    expect(parseMapSecret({ ...full, places: [...places, { ...place, id: id(1), nodeId: id(1) }] })).toBeNull();
   });
 
   it.each([

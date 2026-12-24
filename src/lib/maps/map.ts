@@ -11,6 +11,11 @@ import { LOCK_BYTES } from './tileKeys';
 import { MAP_EDGE_MAX, packPlan, type MapSize } from './tiles';
 
 export const MAP_LIMITS = { title: 120, folder: 60, linkLabel: 80, links: 200, places: 300, tileBytes: 2 * 1024 * 1024 } as const;
+/**
+ * `MAP_LIMITS` counts visible and hidden marks together (`tooManyMarks`). The DM part holds twice as many: two DM
+ * roles adding marks at the same time can pass the limit, and hiding must still find room for every mark.
+ */
+export const HIDDEN_LIMITS = { links: 2 * MAP_LIMITS.links, places: 2 * MAP_LIMITS.places } as const;
 
 export const GRID_COLORS = ['light', 'dark', 'gold'] as const;
 /** Units a cell can be measured in; displays convert them (`formatMeasure`) */
@@ -141,8 +146,8 @@ function parseList<T>(value: unknown, max: number, parse: (entry: unknown) => T 
   return list;
 }
 
-const parseLinks = (value: unknown, size: MapSize) => parseList(value, MAP_LIMITS.links, (entry) => parseLink(entry, size), (link) => [link.id]);
-const parsePlaces = (value: unknown, size: MapSize) => parseList(value, MAP_LIMITS.places, (entry) => parsePlace(entry, size), (place) => [place.id, place.nodeId]);
+const parseLinks = (value: unknown, size: MapSize, max: number = MAP_LIMITS.links) => parseList(value, max, (entry) => parseLink(entry, size), (link) => [link.id]);
+const parsePlaces = (value: unknown, size: MapSize, max: number = MAP_LIMITS.places) => parseList(value, max, (entry) => parsePlace(entry, size), (place) => [place.id, place.nodeId]);
 
 const KEYS = ['v', 'title', 'folder', 'placeId', 'picture', 'grid', 'cell', 'north', 'links', 'places'];
 
@@ -172,8 +177,8 @@ const ANYWHERE: MapSize = { width: MAP_EDGE_MAX, height: MAP_EDGE_MAX };
 export function parseMapSecret(value: unknown): MapSecretPayload | null {
   const raw = objectWith(value, ['v', 'mapId', 'placeId', 'places', 'links']);
   if (!raw || raw.v !== 1 || !isUuid(raw.mapId) || (raw.placeId !== null && !isUuid(raw.placeId))) return null;
-  const places = parsePlaces(raw.places, ANYWHERE);
-  const links = parseLinks(raw.links, ANYWHERE);
+  const places = parsePlaces(raw.places, ANYWHERE, HIDDEN_LIMITS.places);
+  const links = parseLinks(raw.links, ANYWHERE, HIDDEN_LIMITS.links);
   if (!places || !links) return null;
   return { v: 1, mapId: raw.mapId.toLowerCase(), placeId: raw.placeId === null ? null : raw.placeId.toLowerCase(), places, links };
 }

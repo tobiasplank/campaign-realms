@@ -330,6 +330,10 @@ export const texts: typeof english = {
     noParties: "Diese Kampagne hat noch keine Gruppen.",
     noPartiesDm: "Noch keine Gruppen. Lege eine unter „Gruppen verwalten“ an.",
   },
+  mapNotices: {
+    locked: "Eine Karte, zuletzt gespeichert am {date}, lässt sich nicht öffnen. Orte, die du verborgen hast, können darauf für Spielende noch sichtbar sein.",
+    marksStayed: "Die Orte auf der Karte „{title}“ konnten nicht angepasst werden. Orte, die du verborgen hast, können darauf für Spielende noch sichtbar sein.",
+  },
   dmWorkspace: {
     sidebar: {
       title: "Session-Cockpit",
