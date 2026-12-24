@@ -17,7 +17,8 @@ import Tag from '../base/Tag';
 import IdentityGate from '../identity/IdentityGate';
 import { WorldLink } from '../world/WorldPicker';
 import { fightHref, rememberFightLabel } from '../world/PersonLinks';
-import { loadWorldSecrets, type OpenWorldSecret } from '../../lib/world';
+import { loadWhereabouts, loadWorldSecrets, type OpenWorldSecret } from '../../lib/world';
+import { placeKeys } from '../../lib/quests/placeKeys';
 import { storeLootPrefill } from '../../lib/items/loot';
 import { useWorldGraph } from '../world/useWorldGraph';
 import { createRulesLabels } from '../character/labels';
@@ -241,8 +242,16 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
     if (!context || !recipients) return;
     setBusy(true);
     try {
+      // By place: stored for the characters there now, later moves follow in `reconcilePlaces`
+      const worldId = draft.payload.worldId;
+      let payload = draft.payload;
+      if (draft.visibility === 'place') {
+        if (!graph || !worldId) throw new Error('the world is not loaded');
+        const { whereabouts } = await loadWhereabouts(props.campaignId, context.keys, identity);
+        payload = { ...payload, show: 'place', audience: placeKeys(graph, whereabouts, recipients)(worldId) };
+      }
       const id = await saveShop(
-        { campaignId: props.campaignId, id: previous?.id ?? uuidV7(), payload: draft.payload, visibility: draft.visibility, cash: draft.cash, notes: draft.notes, baseStock: draft.baseStock, previous },
+        { campaignId: props.campaignId, id: previous?.id ?? uuidV7(), payload, visibility: draft.visibility === 'place' ? 'selected' : draft.visibility, cash: draft.cash, notes: draft.notes, baseStock: draft.baseStock, previous },
         recipients,
         context.keys,
         identity,
@@ -394,7 +403,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
                         {(shop.payload.merchant.name || location) && <span className="block truncate text-xs text-fg-secondary">{[shop.payload.merchant.name, location].filter(Boolean).join(' · ')}</span>}
                       </span>
                       {!shop.payload.open && <Tag variant="warning">{t.closed}</Tag>}
-                      {isDm && shop.visibility === 'gm' && <Tag variant="neutral">{t.hidden}</Tag>}
+                      {isDm && shop.visibility === 'gm' && shop.payload.show !== 'place' && <Tag variant="neutral">{t.hidden}</Tag>}
                       <AiTag lang={props.lang} marked={shop.payload.ai} />
                     </span>
                   </button>

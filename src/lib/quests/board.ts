@@ -1,11 +1,16 @@
 /**
  * Quest boards (plan 20261219_plan_ui_feedback_round, F3): payload of
- * campaign content of kind 'quest_board', its strict parser and who sees a board or shop "by place".
+ * campaign content of kind 'quest_board', its strict parser and who sees a board
+ * or shop "by place".
  *
  * - A board has a name, a place (world node, or none) and a `show` rule:
  *   'place' (default) for the characters at that place or at a place inside
  *   it, 'always' for everyone, 'hidden' for DM roles only. Shops take the
  *   same rule (`ShopPayload.show`).
+ * - A board may hang in a shop. Which one stands only in the shop's DM row
+ *   (`ShopSecretPayload.boards`), so that no player learns of a hidden shop;
+ *   players read the place (`worldId`), which `reconcilePlaces` keeps in line
+ *   when the shop moves. A shop itself is never a board.
  * - Whereabouts (`src/lib/world/whereabouts.ts`, edited on the world page
  *   and in the cockpit) give each party and character a place.
  * - "By place" is real protection, not a filter: the DM browser turns the
@@ -89,12 +94,48 @@ export function placeAudience(worldId: string, inside: ReadonlySet<string>, char
 /**
  * How a board or shop is stored for its show rule: everyone, DM roles, or
  * the audience of the characters at its place. A place rule without a place
- * reads as "always".
+ * shows it to nobody: the place may have been lost, not left out on purpose.
  */
 export function showStorage(show: ShowRule, worldId: string | null, placeKey: (worldId: string) => string): { visibility: 'party' } | { visibility: 'gm' } | { visibility: 'selected'; audience: string } {
-  if (show === 'hidden') return { visibility: 'gm' };
-  if (show === 'always' || worldId === null) return { visibility: 'party' };
+  if (show === 'always') return { visibility: 'party' };
+  if (show === 'hidden' || worldId === null) return { visibility: 'gm' };
   return { visibility: 'selected', audience: placeKey(worldId) };
+}
+
+/** What of a shop matters to the boards in it; players have no `secret` */
+export interface BoardShop {
+  id: string;
+  payload: { worldId: string | null };
+  secret: { payload: { boards?: string[] } } | null;
+}
+
+/** DM roles: the shop a board hangs in */
+export const shopOfBoard = <S extends BoardShop>(boardId: string, shops: readonly S[]): S | undefined => shops.find((shop) => shop.secret?.payload.boards?.includes(boardId));
+
+type PlacedBoard = { id: string; payload: Pick<QuestBoardPayload, 'worldId'> };
+
+/** The place a board belongs to now: that of its shop, else its own. A shop without a place leaves the board without one. */
+export function boardPlaceOf(board: PlacedBoard, shops: readonly BoardShop[]): string | null {
+  const shop = shopOfBoard(board.id, shops);
+  return shop ? shop.payload.worldId : board.payload.worldId;
+}
+
+/**
+ * Whether a board shown by place has lost its place and is therefore hidden.
+ * Boards from before the form asked for a place may have none and still show
+ * to everyone; they stay as they are until someone edits them.
+ */
+export function hiddenWithoutPlace(board: { id: string; visibility: string; payload: Pick<QuestBoardPayload, 'worldId' | 'show'> }, shops: readonly BoardShop[]): boolean {
+  if (board.payload.show !== 'place' || boardPlaceOf(board, shops) !== null) return false;
+  return board.visibility !== 'party' || board.payload.worldId !== null;
+}
+
+/** The audience a quest offered on the board takes over (`QuestPayload.place`) */
+export function boardQuestPlace(board: { id: string; visibility: string; payload: Pick<QuestBoardPayload, 'worldId' | 'show'> }, shops: readonly BoardShop[], placeKey: (worldId: string) => string): string | undefined {
+  if (board.payload.show !== 'place') return undefined;
+  const worldId = boardPlaceOf(board, shops);
+  if (worldId !== null) return placeKey(worldId);
+  return hiddenWithoutPlace(board, shops) ? 'gm' : undefined;
 }
 
 /** Whether a reader at `place` is at the board's place or inside it (`ancestors`: the place and the nodes above it) */

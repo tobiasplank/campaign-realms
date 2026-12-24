@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { isHere, questBoardOf, parseQuestBoard, placeAudience, showStorage } from '../board';
+import { boardPlaceOf, boardQuestPlace, hiddenWithoutPlace, isHere, questBoardOf, parseQuestBoard, placeAudience, showStorage } from '../board';
 import { type WhereaboutsPayload } from '../../world/whereabouts';
 import { isReleased, parseQuest, parseQuestImage, questPaperOf, type QuestPayload } from '../quest';
-import { parseShop } from '../../shops/shop';
+import { emptyShopSecret, parseShop, parseShopSecret } from '../../shops/shop';
 
 const CITY = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
 const HILL = '01a240e4-26d7-79b3-b850-bfdd13a7bc2e';
@@ -27,6 +27,41 @@ describe('quest boards', () => {
     expect(parseQuestBoard({ ...board, name: '  ' })).toBeNull();
     expect(parseQuestBoard({ ...board, extra: 1 })).toBeNull();
     expect(parseQuestBoard({ ...board, audience: 'everyone' })).toBeNull();
+    // The shop stands only in its DM row: a player would learn of a hidden one
+    expect(parseQuestBoard({ ...board, shopId: FOREST })).toBeNull();
+  });
+
+  const inShop = (worldId: string | null) => [{ id: FOREST, payload: { worldId }, secret: { payload: { boards: [PARTY] } } }];
+  const board = (worldId: string | null, visibility = 'selected', show: 'place' | 'always' = 'place') => ({ id: PARTY, visibility, payload: { worldId, show } });
+  const key = (worldId: string) => `c:${worldId}`;
+
+  it('follows the shop it hangs in, also when that loses its place', () => {
+    expect(boardPlaceOf(board(CITY), inShop(HILL))).toBe(HILL);
+    expect(boardPlaceOf(board(CITY), inShop(null))).toBeNull();
+    expect(boardPlaceOf(board(CITY), [])).toBe(CITY);
+    // What a player loads of the shop
+    expect(boardPlaceOf(board(CITY), [{ id: FOREST, payload: { worldId: HILL }, secret: null }])).toBe(CITY);
+  });
+
+  it('hides a board by place without a place, and the quests on it', () => {
+    expect(hiddenWithoutPlace(board(CITY), inShop(null))).toBe(true);
+    expect(hiddenWithoutPlace(board(null, 'gm'), [])).toBe(true);
+    expect(hiddenWithoutPlace(board(CITY, 'party', 'always'), inShop(null))).toBe(false);
+    // Stored for everyone before the form asked for a place
+    expect(hiddenWithoutPlace(board(null, 'party'), [])).toBe(false);
+    expect(boardQuestPlace(board(CITY), inShop(null), key)).toBe('gm');
+    expect(boardQuestPlace(board(CITY), inShop(HILL), key)).toBe(`c:${HILL}`);
+    expect(boardQuestPlace(board(null, 'party'), [], key)).toBeUndefined();
+    expect(boardQuestPlace(board(CITY, 'party', 'always'), [], key)).toBeUndefined();
+  });
+
+  it('keeps the boards in the DM row of a shop', () => {
+    const secret = { ...emptyShopSecret(FOREST), boards: [PARTY] };
+    expect(parseShopSecret({ ...secret, boards: [PARTY.toUpperCase(), PARTY] })).toEqual(secret);
+    expect(parseShopSecret({ ...secret, boards: [] })).toEqual(emptyShopSecret(FOREST));
+    expect(parseShopSecret({ ...secret, boards: ['board'] })).toBeNull();
+    expect(parseShopSecret({ ...secret, boards: Array(101).fill(PARTY) })).toBeNull();
+    expect(parseShop({ ...secret })).toBeNull();
   });
 });
 
@@ -44,7 +79,7 @@ describe('who is where', () => {
     const key = () => `c:${ANNA}`;
     expect(showStorage('hidden', CITY, key)).toEqual({ visibility: 'gm' });
     expect(showStorage('always', CITY, key)).toEqual({ visibility: 'party' });
-    expect(showStorage('place', null, key)).toEqual({ visibility: 'party' });
+    expect(showStorage('place', null, key)).toEqual({ visibility: 'gm' });
     expect(showStorage('place', CITY, key)).toEqual({ visibility: 'selected', audience: `c:${ANNA}` });
   });
 

@@ -1,0 +1,76 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+/** The reconciler with a stubbed store: what it stores again, and what it leaves alone */
+const { rows, shops, quests, saved, whereabouts } = vi.hoisted(() => ({
+  rows: [] as { id: string; visibility: string; payload: unknown }[],
+  shops: [] as unknown[],
+  quests: [] as unknown[],
+  saved: { quests: [] as { id: string; payload: { place?: string } }[], content: [] as { kind: string; visibility: string; payload: { worldId?: string | null; audience?: string } }[] },
+  whereabouts: { v: 1, parties: {}, characters: {} as Record<string, string> },
+}));
+
+vi.mock('../../campaignContent/client', () => ({
+  fetchContentOutline: async () => rows.map((row) => ({ id: row.id, kind: 'quest_board' })),
+  fetchCampaignContent: async () => rows,
+  openCampaignContent: async (_registry: unknown, row: { payload: unknown }) => (row.payload ? { ok: true, value: { kind: 'quest_board', payload: row.payload }, handle: {} } : { ok: false }),
+  saveCampaignContent: async (_registry: unknown, input: (typeof saved.content)[number]) => void saved.content.push(input),
+  deleteCampaignContent: async () => undefined,
+}));
+vi.mock('../../campaignContent/library', () => ({ saveWithRetry: (work: () => Promise<unknown>) => work() }));
+vi.mock('../../shops', () => ({ loadShops: async () => shops, updateShop: async () => undefined }));
+vi.mock('../../shops/kinds', () => ({ SHOP_CONTENT: {} }));
+vi.mock('../kinds', () => ({ QUEST_CONTENT: {} }));
+vi.mock('../../world', () => ({ buildWorldGraph: () => ({}), descendantIds: () => new Set(), loadWorldNodes: async () => [], loadWhereabouts: async () => ({ whereabouts }) }));
+vi.mock('../../wiki/store', () => ({
+  fetchWikiRecipients: async () => ({ characters: [{ characterId: ANNA }], memberships: [] }),
+  audiencePlan: (key: string) => ({ visibility: key === 'gm' ? 'gm' : 'selected', recipients: [], stale: false }),
+}));
+vi.mock('../index', () => ({
+  loadQuestBook: async () => ({ quests }),
+  questShare: () => 'party',
+  storedFragments: () => [],
+  saveQuest: async (input: (typeof saved.quests)[number]) => void saved.quests.push(input),
+}));
+
+import { reconcilePlaces } from '../places';
+
+const ANNA = '01a240e4-26d7-79b3-b850-bfdd13a7bc5b';
+const TOWN = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
+const HARBOR = '01a240e4-26d7-79b3-b850-bfdd13a7bc2e';
+const run = () => reconcilePlaces('campaign', {} as Parameters<typeof reconcilePlaces>[1], {} as Parameters<typeof reconcilePlaces>[2]);
+const board = (id: string, change = {}) => ({ id, visibility: 'selected', payload: { v: 1, name: id, worldId: TOWN, show: 'place', audience: `c:${ANNA}`, ...change } });
+const quest = (id: string, on: string, place?: string) => ({ id, secret: null, payload: { status: 'offered', board: on, ...(place ? { place } : {}) } });
+const shop = (worldId: string | null) => ({ id: 'shop', payload: { worldId, show: undefined }, secret: { payload: { boards: ['a'] } } });
+
+beforeEach(() => {
+  for (const list of [rows, shops, quests, saved.quests, saved.content]) list.length = 0;
+  whereabouts.characters = { [ANNA]: TOWN };
+});
+
+describe('reconcilePlaces', () => {
+  it('leaves a quest hidden while its board can’t be read', async () => {
+    rows.push(board('a'), { id: 'b', visibility: 'selected', payload: null });
+    quests.push(quest('q1', 'a', `c:${ANNA}`), quest('q2', 'b', `c:${ANNA}`), quest('q3', 'gone', `c:${ANNA}`));
+    await run();
+    // Only the quest whose board was deleted is handed over directly
+    expect(saved.quests.map((entry) => [entry.id, entry.payload.place])).toEqual([['q3', undefined]]);
+  });
+
+  it('moves a board and its quests with the shop', async () => {
+    rows.push(board('a'));
+    shops.push(shop(HARBOR));
+    quests.push(quest('q1', 'a', `c:${ANNA}`));
+    await run();
+    expect(saved.content).toMatchObject([{ kind: 'quest_board', visibility: 'gm', payload: { worldId: HARBOR, audience: 'gm' } }]);
+    expect(saved.quests).toMatchObject([{ id: 'q1', payload: { place: 'gm' } }]);
+  });
+
+  it('hides a board and its quests when the shop loses its place', async () => {
+    rows.push(board('a'));
+    shops.push(shop(null));
+    quests.push(quest('q1', 'a', `c:${ANNA}`));
+    await run();
+    expect(saved.content).toMatchObject([{ kind: 'quest_board', visibility: 'gm', payload: { worldId: null } }]);
+    expect(saved.quests).toMatchObject([{ id: 'q1', payload: { place: 'gm' } }]);
+  });
+});

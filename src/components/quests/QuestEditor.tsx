@@ -18,6 +18,7 @@ import { useSecretPassages } from '../mentions/SecretPassages';
 import RewardFields, { rewardState, toReward, type RewardState } from './RewardFields';
 import PaperFields, { DIRECT, type PaperValue } from './PaperFields';
 import { BoardDialog } from './BoardForm';
+import type { OpenShop } from '../../lib/shops';
 import { GameDateFields } from './DeadlineOffer';
 import type { WhereaboutsPayload } from '../../lib/world/whereabouts';
 import { audienceLabel } from '../../lib/wiki/audience';
@@ -82,7 +83,7 @@ interface QuestEditorProps {
   /** Notice boards the quest can hang on */
   boards: { id: string; name: string }[];
   /** Creating a board on the spot; without it the editor offers none */
-  newBoard?: { whereabouts: WhereaboutsPayload; recipients: QuestRecipients | null; onCreated: () => Promise<void> };
+  newBoard?: { whereabouts: WhereaboutsPayload; recipients: QuestRecipients | null; shops: readonly OpenShop[] | null; onCreated: () => Promise<void> };
 }
 
 interface ObjectiveRow extends Omit<QuestObjective, 'reward'> {
@@ -406,6 +407,7 @@ export default function QuestEditor(props: QuestEditorProps) {
         reloadGraph={props.reloadGraph}
         whereabouts={props.newBoard.whereabouts}
         recipients={props.newBoard.recipients}
+        shops={props.newBoard.shops}
         onSaved={async (id) => {
           await props.newBoard?.onCreated();
           setPaperValue((current) => ({ ...current, board: id }));

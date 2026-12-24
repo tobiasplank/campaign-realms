@@ -70,6 +70,7 @@ export const SHOP_LIMITS = {
   adjustments: 60,
   stock: 300,
   journal: 200,
+  boards: 100,
   tradeLines: 60,
   notes: 20000,
   quantity: 100_000,
@@ -242,6 +243,8 @@ export interface ShopSecretPayload {
   baseStock?: BaseStockLine[];
   /** Reasons of the price adjustments by adjustment id (DM only) */
   adjustmentNotes?: Record<string, string>;
+  /** Notice boards that hang in the shop (DM only, src/lib/quests/board.ts) */
+  boards?: string[];
 }
 
 /** A default stock line: matched to the stock by item and condition */
@@ -501,8 +504,14 @@ export function splitAdjustmentNotes(adjustments: ShopAdjustment[]): { adjustmen
   return { adjustments: stripped, notes };
 }
 
+function parseBoards(value: unknown): string[] | null {
+  if (!Array.isArray(value) || value.length > SHOP_LIMITS.boards) return null;
+  const ids = value.map(uuid);
+  return ids.every((id) => id !== null) ? [...new Set(ids)] : null;
+}
+
 export function parseShopSecret(value: unknown): ShopSecretPayload | null {
-  if (!isObject(value) || value.v !== SHOP_VERSION || !hasOnly(value, ['v', 'shopId', 'cash', 'notes', 'journal', 'baseStock', 'adjustmentNotes'])) return null;
+  if (!isObject(value) || value.v !== SHOP_VERSION || !hasOnly(value, ['v', 'shopId', 'cash', 'notes', 'journal', 'baseStock', 'adjustmentNotes', 'boards'])) return null;
   const shopId = uuid(value.shopId);
   const cash = value.cash === null ? null : int(value.cash, 0, SHOP_LIMITS.cash);
   const notes = text(value.notes, SHOP_LIMITS.notes);
@@ -517,6 +526,8 @@ export function parseShopSecret(value: unknown): ShopSecretPayload | null {
   if (baseStock === null) return null;
   const adjustmentNotes = value.adjustmentNotes === undefined ? {} : parseAdjustmentNotes(value.adjustmentNotes);
   if (adjustmentNotes === null) return null;
+  const boards = value.boards === undefined ? [] : parseBoards(value.boards);
+  if (boards === null) return null;
   return {
     v: SHOP_VERSION,
     shopId,
@@ -525,6 +536,7 @@ export function parseShopSecret(value: unknown): ShopSecretPayload | null {
     journal,
     ...(baseStock && baseStock.length > 0 ? { baseStock } : {}),
     ...(Object.keys(adjustmentNotes).length > 0 ? { adjustmentNotes } : {}),
+    ...(boards.length > 0 ? { boards } : {}),
   };
 }
 
