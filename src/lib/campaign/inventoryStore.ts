@@ -7,7 +7,9 @@ import { generateRawAesKey } from '../crypto/aes';
 import { uuidV7 } from '../crypto/campaignContent';
 import { InventoryCryptoError, inventoryHolder, sealInventoryChange, unwrapInventoryKey, wrapInventoryKeyFor, type InventoryContext } from '../crypto/inventory';
 import type { Identity } from '../crypto/identity';
+import { PaddingError } from '../crypto/padding';
 import type { HybridPublicKeys } from '../crypto/types';
+import { base64ByteLength } from '../characters/wire';
 import type { CampaignKeys } from './keys';
 import {
   INVENTORY_VERSION,
@@ -45,6 +47,13 @@ import type {
   StoredInventoryEntry,
   TransferKind,
 } from './inventoryWire';
+
+/** Largest stored entry (check constraint of campaign_inventory_entries) */
+const ENTRY_BYTES_MAX = 65_536;
+const TOO_LARGE = 'entry-too-large';
+
+/** Too many text items with long descriptions in one change */
+export const isTooLarge = (err: unknown): boolean => err instanceof InventoryError && err.message === TOO_LARGE;
 
 export class InventoryError extends Error {
   readonly status: number;
@@ -365,7 +374,10 @@ async function sealDraft(campaignId: string, keys: CampaignKeys, identity: Ident
   const ctx: InventoryContext = { campaignId, holder: holderKey(change) };
   const key = generateRawAesKey();
   const dmWrappedKey = await wrapInventoryKeyFor(key, ctx, 'dm', dm.version, dm.publicKeys);
-  const sealed = await sealInventoryChange(key, ctx, change, identity.signingKeys);
+  const sealed = await sealInventoryChange(key, ctx, change, identity.signingKeys).catch((err: unknown) => {
+    throw err instanceof PaddingError ? new InventoryError(413, TOO_LARGE) : err;
+  });
+  if (base64ByteLength(sealed.ciphertext, ENTRY_BYTES_MAX) === null) throw new InventoryError(413, TOO_LARGE);
   const base = { dmKeyVersion: dm.version, dmWrappedKey, ...sealed };
   if (change.partyId) {
     const wrapped: { userId: string; wrappedKey: string }[] = [];
@@ -424,6 +436,17 @@ export async function recordOwnUse(campaignId: string, keys: CampaignKeys, ident
   const entry = await sealDraft(campaignId, keys, identity, recipients, { ...draft, coins: {}, kind: 'use' });
   if (!('characterId' in entry)) throw new InventoryError(400, 'invalid-change');
   const body: InventoryWrite = { use: entry };
+  const result = await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, looseObject({}, { ids: arr(str) }));
+  return result.ids?.[0] ?? null;
+}
+
+/** The owner writes down, renames or recounts text items (names only) of their own character; returns the entry id */
+export async function recordOwnText(campaignId: string, keys: CampaignKeys, identity: Identity, draft: ChangeDraft): Promise<string | null> {
+  if (!draft.characterId) throw new InventoryError(400, 'invalid-change');
+  const recipients: Recipients = { members: {}, owners: { [draft.characterId]: { id: identity.userId, publicKeys: identity.publicKeys } } };
+  const entry = await sealDraft(campaignId, keys, identity, recipients, { ...draft, coins: {}, kind: 'text' });
+  if (!('characterId' in entry)) throw new InventoryError(400, 'invalid-change');
+  const body: InventoryWrite = { text: entry };
   const result = await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, looseObject({}, { ids: arr(str) }));
   return result.ids?.[0] ?? null;
 }

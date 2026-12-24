@@ -1,0 +1,7 @@
+{
+  "parts": { "inventory": "major", "accounts": "patch", "character-sheet": "minor", "logs": "minor", "character-wizard": "patch", "codex": "none", "dashboard": "none", "players": "none" },
+  "summary": "Let players write down text items with a description and a picture, and change, give away or throw them away",
+  "minClient": true,
+  "reason": "Codex, dashboard and player management only take the picture hook from a file of its own",
+  "note": "20261224-text-items"
+}

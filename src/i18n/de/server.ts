@@ -339,6 +339,8 @@ export const texts: typeof english = {
       reserve_characters: "Du hast bereits die maximale Anzahl an Charakteren in Reserve. Übergib oder lösche einen, um einen weiteren zu parken.",
       character_grants: "Dieser Charakter hat die maximale Anzahl an Schlüsselfreigaben erreicht.",
       campaign_npcs: "Diese Kampagne hat die maximale Anzahl an NPCs erreicht. Lösche einen NPC, um einen weiteren anzulegen.",
+      member_pictures: "Deine Bilder füllen die 10 MB, die Spielende in einer Kampagne haben. Entferne Bilder, die du nicht mehr brauchst, von deinen Textgegenständen. Ihr Platz kann nach etwa 20 Minuten wieder frei werden. Bilder von weitergegebenen Gegenständen bleiben gespeichert.",
+      member_picture_size: "Dieses Bild ist zu groß. Versuche ein kleineres.",
     },
   },
   campaignWorkspace: {

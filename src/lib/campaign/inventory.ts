@@ -35,6 +35,7 @@ import {
   type Purse,
 } from './currency';
 import { hasOnly, isObject, UUID } from '../validate';
+import { parseWikiImage, type WikiImage } from '../wiki/imagePayload';
 
 export const INVENTORY_VERSION = 2;
 
@@ -44,7 +45,11 @@ export const INVENTORY_LIMITS = {
   items: 50,
   quantity: 10_000,
   name: 120,
+  /** Description of a text item */
+  text: 1000,
   reason: 200,
+  /** Different text items a member's own entries may bring a character to */
+  textItems: 100,
 } as const;
 
 /** Who may create items without rules values (campaign rule `freeTextItems`) */
@@ -52,12 +57,54 @@ export const FREE_TEXT_ITEM_RULES = ['dm', 'everyone'] as const;
 export type FreeTextItemRule = (typeof FREE_TEXT_ITEM_RULES)[number];
 
 /**
+ * Description and picture of a text item (plan 06, phase 2). They stand in
+ * the ledger beside the name, so they travel with the item (gift, trade,
+ * storage) and are readable for exactly those who read the entry. Items of
+ * one name with different details are different items: nobody's text is
+ * replaced by a gift or a deposit. Lines without the details (pieces that go,
+ * the list of the other side) name them by their `mark`.
+ */
+export interface TextDetails {
+  text?: string;
+  image?: Omit<WikiImage, 'alt'>;
+}
+
+/** The details of a line, for a copy of it */
+export const textDetails = (item: ItemChange | TextDetails): TextDetails => ({
+  ...('text' in item && item.text ? { text: item.text } : {}),
+  ...('image' in item && item.image ? { image: item.image } : {}),
+});
+
+const MARK = /^[0-9a-f]{14}$/;
+
+/** Short fingerprint (cyrb53) of the details; tells lines apart, protects nothing */
+function markOf(details: TextDetails): string {
+  const source = JSON.stringify([details.text ?? '', details.image?.path ?? '']);
+  let a = 0xdeadbeef;
+  let b = 0x41c6ce57;
+  for (let index = 0; index < source.length; index += 1) {
+    const code = source.charCodeAt(index);
+    a = Math.imul(a ^ code, 2654435761);
+    b = Math.imul(b ^ code, 1597334677);
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(16).padStart(14, '0');
+}
+
+/** Mark of a text item's details; '' for one that is only a name */
+export function textMark(item: ItemChange): string {
+  if ('ref' in item) return '';
+  return item.text || item.image ? markOf(item) : (item.mark ?? '');
+}
+
+/**
  * One item of a change: a rules item (SRD or campaign content reference)
  * or free text without rules values. Negative quantities take items away.
  * `condition` is the stage id of the item condition (phase L); entries
  * without one count as the campaign's default stage.
  */
-export type ItemChange = ({ ref: string; quantity: number } | { name: string; quantity: number }) & { condition?: string };
+export type ItemChange = ({ ref: string; quantity: number } | ({ name: string; quantity: number; mark?: string } & TextDetails)) & { condition?: string };
 
 /**
  * What a change is, when not written by a DM role:
@@ -74,8 +121,10 @@ export type ItemChange = ({ ref: string; quantity: number } | { name: string; qu
  * - use: the owner uses up consumables
  * - gift: the owner books coins and items a homebrew grant of the build gives
  *   (phase M6); waits until a DM browser checked it against the approved build
+ * - text: the owner writes down, renames or recounts text items: names only,
+ *   no coins, no rules items, no stages (plan 20261221_plan_next_stage/06_text_items.md)
  */
-export const CHANGE_KINDS = ['exchange', 'deposit', 'withdrawal', 'leader', 'trade', 'condition', 'shop', 'use', 'gift'] as const;
+export const CHANGE_KINDS = ['exchange', 'deposit', 'withdrawal', 'leader', 'trade', 'condition', 'shop', 'use', 'gift', 'text'] as const;
 export type ChangeKind = (typeof CHANGE_KINDS)[number];
 
 /** Coins and items of one side of a transfer */
@@ -123,7 +172,7 @@ export const holderKey = (change: Pick<InventoryChange, 'characterId' | 'partyId
   change.partyId ? `party:${change.partyId}` : (change.characterId ?? '');
 
 /** A line of the inventory after all changes; `condition` only while conditions are on */
-export type HeldItem = ({ ref: string; quantity: number } | { name: string; quantity: number }) & { condition?: string };
+export type HeldItem = ItemChange;
 
 export interface Holdings {
   coins: Purse;
@@ -133,22 +182,40 @@ export interface Holdings {
 const REF = /^[a-z0-9:@._-]{1,200}$/i;
 const isInt = (value: unknown, min: number, max: number): value is number => Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
 
+function parseDetails({ text, image }: Record<string, unknown>): TextDetails | null {
+  if (text !== undefined && (typeof text !== 'string' || !text.trim() || text.length > INVENTORY_LIMITS.text)) return null;
+  const picture = image === undefined || (isObject(image) && 'alt' in image) ? null : parseWikiImage(image);
+  if (image !== undefined && !picture) return null;
+  return { ...(typeof text === 'string' ? { text } : {}), ...(picture ? { image: picture } : {}) };
+}
+
 export function parseItem(value: unknown): ItemChange | null {
-  if (!isObject(value) || !hasOnly(value, ['ref', 'name', 'quantity', 'condition'])) return null;
-  const { ref, name, quantity, condition } = value;
+  if (!isObject(value) || !hasOnly(value, ['ref', 'name', 'quantity', 'condition', 'text', 'image', 'mark'])) return null;
+  const { ref, name, quantity, condition, mark } = value;
   if (!isInt(quantity, -INVENTORY_LIMITS.quantity, INVENTORY_LIMITS.quantity) || quantity === 0) return null;
   if (condition !== undefined && (typeof condition !== 'string' || !STAGE_ID.test(condition))) return null;
   const stage = typeof condition === 'string' ? { condition } : {};
+  const details = parseDetails(value);
+  // Only pieces that come carry details, and only text items have any
+  if (!details || (Object.keys(details).length > 0 && (ref !== undefined || quantity < 0))) return null;
+  // A mark stands for details that are written elsewhere
+  if (mark !== undefined && (typeof mark !== 'string' || !MARK.test(mark) || ref !== undefined || Object.keys(details).length > 0)) return null;
   if (typeof ref === 'string' && name === undefined && REF.test(ref)) return { ref, quantity, ...stage };
   if (typeof name === 'string' && ref === undefined) {
     const trimmed = name.trim();
-    if (trimmed.length > 0 && trimmed.length <= INVENTORY_LIMITS.name) return { name: trimmed, quantity, ...stage };
+    if (trimmed.length > 0 && trimmed.length <= INVENTORY_LIMITS.name) return { name: trimmed, quantity, ...details, ...(typeof mark === 'string' ? { mark } : {}), ...stage };
   }
   return null;
 }
 
-/** Ledger key of a line; the same item in another condition is another line */
-const itemKey = (item: HeldItem | ItemChange) => `${'ref' in item ? `ref:${item.ref}` : `name:${item.name.toLocaleLowerCase()}`}${item.condition ? `|${item.condition}` : ''}`;
+/** Ledger key of a line; the same item in another condition, or a text item with other details, is another line */
+export function itemKey(item: HeldItem | ItemChange): string {
+  const mark = textMark(item);
+  return `${'ref' in item ? `ref:${item.ref}` : `name:${item.name.toLocaleLowerCase()}${mark ? `#${mark}` : ''}`}${item.condition ? `|${item.condition}` : ''}`;
+}
+
+/** Pieces that come name their details in full, never only by their mark */
+const onlyMarked = (item: ItemChange) => 'name' in item && item.mark !== undefined && item.quantity > 0;
 
 const V1_KEYS = ['v', 'id', 'characterId', 'coins', 'items', 'reason'];
 const V2_KEYS = ['v', 'id', 'characterId', 'partyId', 'coins', 'items', 'reason', 'kind', 'transfer', 'offers', 'shop', 'gift'];
@@ -204,7 +271,7 @@ export function parseInventoryChange(value: unknown): InventoryChange | null {
   if (!holder) return null;
   if (typeof reason !== 'string' || reason.length > INVENTORY_LIMITS.reason) return null;
   const list = parseItems(value.items);
-  if (!list) return null;
+  if (!list || list.some(onlyMarked)) return null;
   if (value.v === 1) {
     if (!hasOnly(value, V1_KEYS)) return null;
     if (!isInt(coins, -INVENTORY_LIMITS.coins, INVENTORY_LIMITS.coins) || (coins === 0 && list.length === 0)) return null;
@@ -216,18 +283,19 @@ export function parseInventoryChange(value: unknown): InventoryChange | null {
   if (!purse || (Object.keys(purse).length === 0 && list.length === 0)) return null;
   if (kind === 'exchange' && (list.length > 0 || 'partyId' in holder)) return null;
   if (kind === 'use' && 'partyId' in holder) return null;
+  if (kind === 'text' && ('partyId' in holder || Object.keys(purse).length > 0 || !list.every((item) => 'name' in item && item.condition === undefined))) return null;
   let transfer: Record<string, TransferLine> | undefined;
   if (value.transfer !== undefined) {
     // The storage side of a transfer lists the characters; both sides of a trade list each other
     const parsed = parseTransfer(value.transfer);
-    if (!parsed || kind === undefined || kind === 'exchange' || ('partyId' in holder) === (kind === 'trade')) return null;
+    if (!parsed || kind === undefined || kind === 'exchange' || kind === 'text' || ('partyId' in holder) === (kind === 'trade')) return null;
     transfer = parsed;
   }
   if (kind === 'trade' && (!transfer || Object.keys(transfer).length !== 2)) return null;
   let offers: Record<string, TransferLine> | undefined;
   if (value.offers !== undefined) {
     const parsed = kind === 'trade' ? parseTransfer(value.offers) : null;
-    if (!parsed) return null;
+    if (!parsed || Object.values(parsed).some((line) => line.items.some(onlyMarked))) return null;
     offers = parsed;
   }
   let shop: ShopTradeRef | undefined;
@@ -257,10 +325,26 @@ export function parseInventoryChange(value: unknown): InventoryChange | null {
   };
 }
 
-/** A change as stored: version 2, without read-only fields */
+/** Without the details of a text item, which its mark names */
+function bareItem(item: ItemChange): ItemChange {
+  if ('ref' in item) return item;
+  const mark = textMark(item);
+  const { text: _text, image: _image, mark: _mark, ...rest } = item;
+  return { ...rest, ...(mark ? { mark } : {}) };
+}
+
+/**
+ * A change as stored: version 2, without read-only fields. Details of text
+ * items stand only on pieces that come and in offers, never twice in the
+ * list of the other side.
+ */
 export function toStoredChange(change: InventoryChange): InventoryChange {
   const { legacyCopper: _legacy, ...stored } = change;
-  return stored;
+  return {
+    ...stored,
+    items: stored.items.map((item) => (item.quantity > 0 ? item : bareItem(item))),
+    ...(stored.transfer ? { transfer: Object.fromEntries(Object.entries(stored.transfer).map(([id, line]) => [id, { ...line, items: line.items.map(bareItem) }])) } : {}),
+  };
 }
 
 /** Who wrote a change, as the server recorded it */
@@ -278,7 +362,9 @@ export function sumLines(lines: readonly TransferLine[]): TransferLine {
     for (const item of line.items) {
       const key = itemKey(item);
       const current = items.get(key);
-      items.set(key, { ...item, quantity: (current?.quantity ?? 0) + item.quantity });
+      // The line that writes the details out stands for both
+      const full = current && Object.keys(textDetails(current)).length > 0 ? current : item;
+      items.set(key, { ...full, quantity: (current?.quantity ?? 0) + item.quantity });
     }
   }
   return { coins, items: [...items.values()].filter((item) => item.quantity !== 0) };
@@ -450,6 +536,9 @@ export function changeAllowed(change: InventoryChange, author: ChangeAuthor, boo
     case 'use':
       // Consumables used up: items only, every count a loss
       return author === 'owner' && !party && !change.transfer && Object.keys(change.coins).length === 0 && change.items.length > 0 && onlyLosses(change);
+    case 'text':
+      // The parser already holds it to names without coins or stages; losses count only while they are held (`strict`)
+      return author === 'owner' && !party && !change.transfer && change.items.length > 0;
     case 'shop':
       // Always pending until a DM role books it after checking it against the shop
       return author === 'owner' && !party && change.shop !== undefined && !change.transfer;
@@ -491,6 +580,18 @@ const withDefaultCondition =
     return (defaultCondition ? { ...rest, condition: condition ?? defaultCondition } : rest) as T;
   };
 
+/** Whether a member's text entry would leave more different text items than allowed (taking away always works) */
+function tooManyTexts(lines: ReadonlyMap<string, HeldItem>, change: InventoryChange, defaultCondition: string | null): boolean {
+  if (change.kind !== 'text' || !change.items.some((item) => item.quantity > 0)) return false;
+  const after = new Map([...lines].filter(([, line]) => 'name' in line).map(([key, line]) => [key, line.quantity]));
+  const stage = withDefaultCondition(defaultCondition);
+  for (const raw of change.items) {
+    const key = itemKey(stage(raw));
+    after.set(key, (after.get(key) ?? 0) + raw.quantity);
+  }
+  return [...after.values()].filter((quantity) => quantity > 0).length > INVENTORY_LIMITS.textItems;
+}
+
 /** Whether the holder holds every coin and item the change takes, counted over the whole change */
 function covered(coins: Purse, lines: ReadonlyMap<string, HeldItem>, change: InventoryChange, defaultCondition: string | null): boolean {
   if ((change.legacyCopper ?? 0) < 0) return false;
@@ -510,12 +611,28 @@ export function holdingsCover(holdings: Holdings, change: InventoryChange, defau
   return covered(holdings.coins, lines, change, defaultCondition);
 }
 
+/** Takes pieces of a name: first those without details, then the others in order */
+function takeByName(lines: Map<string, HeldItem>, taken: ItemChange & { name: string }): void {
+  let left = -taken.quantity;
+  const name = taken.name.toLocaleLowerCase();
+  const same = [...lines].filter(([, line]) => 'name' in line && line.name.toLocaleLowerCase() === name && (line.condition ?? null) === (taken.condition ?? null));
+  same.sort(([, a], [, b]) => Number(textMark(a) !== '') - Number(textMark(b) !== ''));
+  for (const [key, line] of same) {
+    const count = Math.min(left, line.quantity);
+    if (count === line.quantity) lines.delete(key);
+    else lines.set(key, { ...line, quantity: line.quantity - count });
+    left -= count;
+    if (left === 0) return;
+  }
+}
+
 /**
  * The inventory after the changes, in order: the starting equipment of the
  * sheet (its coins as the largest SRD coins) plus every change of the
  * character. Changes with the same id count once. Coins and quantities
  * never drop below zero; a line at zero goes. A `strict` change that takes
- * more than the holder holds at that point is skipped as a whole.
+ * more than the holder holds at that point, or brings more different text
+ * items than allowed, is skipped as a whole.
  *
  * `defaultCondition`: with item conditions on, the stage of lines without
  * one (starting equipment, entries from before phase L); lines then carry
@@ -546,16 +663,26 @@ export function applyInventoryChanges(
       const taken = takeFromPurse(coins, copperToCoins(-legacy, book), book);
       coins = taken ? addPurses(coins, taken) : Object.fromEntries(Object.entries(coins).filter(([key]) => !key.startsWith(`${STANDARD_CURRENCY}:`)));
     }
-    if (change.strict && !covered(coins, lines, change, defaultCondition)) continue;
+    if (change.strict && (!covered(coins, lines, change, defaultCondition) || tooManyTexts(lines, change, defaultCondition))) continue;
     coins = addClamped(coins, change.coins);
     for (const raw of change.items) {
       const item = withCondition(raw);
+      // A DM who types a name takes from the items of that name, whatever their details
+      if (!change.strict && 'name' in item && item.quantity < 0 && !textMark(item)) {
+        takeByName(lines, item);
+        continue;
+      }
       const key = itemKey(item);
       const current = lines.get(key);
       const quantity = Math.max(0, (current?.quantity ?? 0) + item.quantity);
       const stage = item.condition ? { condition: item.condition } : {};
       if (quantity === 0) lines.delete(key);
-      else lines.set(key, 'ref' in item ? { ref: item.ref, quantity, ...stage } : { name: current && 'name' in current ? current.name : item.name, quantity, ...stage });
+      else if ('ref' in item) lines.set(key, { ref: item.ref, quantity, ...stage });
+      else {
+        // The same key means the same details
+        const held = current && 'name' in current ? current : item;
+        lines.set(key, { name: held.name, quantity, ...textDetails(held), ...stage });
+      }
     }
   }
   return { coins, items: [...lines.values()] };

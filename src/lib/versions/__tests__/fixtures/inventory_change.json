@@ -192,5 +192,48 @@
       "kind": "gift",
       "gift": {"key": "background:00000000-0000-7000-8000-0000000000e7:ferry-fee", "level": 1}
     }
+  },
+  {
+    "name": "text item renamed by the owner",
+    "value": {
+      "v": 2,
+      "id": "00000000-0000-7000-8000-000000000101",
+      "characterId": "00000000-0000-7000-8000-0000000000c1",
+      "coins": {},
+      "items": [{"name": "Rusty key", "quantity": -1}, {"name": "Rusty mill key", "quantity": 1}],
+      "reason": "",
+      "kind": "text"
+    }
+  },
+  {
+    "name": "text item with description and picture",
+    "value": {
+      "v": 2,
+      "id": "00000000-0000-7000-8000-000000000101",
+      "characterId": "00000000-0000-7000-8000-0000000000c1",
+      "coins": {},
+      "items": [
+        {
+          "name": "Brass compass",
+          "quantity": 1,
+          "text": "Scratched lid. The needle trembles at dusk.",
+          "image": {"path": "00000000-0000-7000-8000-0000000000a1/00000000-0000-7000-8000-0000000000a2.bin", "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "width": 640, "height": 480}
+        }
+      ],
+      "reason": "",
+      "kind": "text"
+    }
+  },
+  {
+    "name": "text item with details thrown away by the owner",
+    "value": {
+      "v": 2,
+      "id": "00000000-0000-7000-8000-000000000101",
+      "characterId": "00000000-0000-7000-8000-0000000000c1",
+      "coins": {},
+      "items": [{"name": "Brass compass", "quantity": -1, "mark": "0123456789abcd"}],
+      "reason": "",
+      "kind": "use"
+    }
   }
 ]

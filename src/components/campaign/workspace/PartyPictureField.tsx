@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { later } from '../../base/Later';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
-import { useWikiImage } from '../../codex/WikiGallery';
+import { useWikiImage } from '../../codex/useWikiImage';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { PartyPicture } from '../../../lib/campaign/party';
 import { isImageFile } from '../../../lib/images/compressor';

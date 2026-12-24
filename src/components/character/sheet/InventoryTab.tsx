@@ -18,6 +18,8 @@ import Button from '../../base/Button';
 import DetailDrawer from '../../base/DetailDrawer';
 import { AiStageTag } from '../../campaign/assistant/AiTag';
 import Dialog from '../../base/Dialog';
+import { later } from '../../base/Later';
+import { uuidV7 } from '../../../lib/crypto/campaignContent';
 import Icon from '../../base/Icon';
 import RulesText from '../../base/RulesText';
 import SearchField from '../../base/SearchField';
@@ -33,7 +35,7 @@ import { formatMessage } from '../../../lib/ui/format';
 import { ATTUNEMENT_MAX, nextDose } from '../../../lib/play/state';
 import type { ToggleCondition } from '../../../lib/play/conditions';
 import { averageOfDice } from '../../../lib/rules/srd521/monsters';
-import { applyInventoryChanges, copperToCoins, type HeldItem, type TransferLine } from '../../../lib/campaign/inventory';
+import { applyInventoryChanges, copperToCoins, itemKey, type HeldItem, type TransferLine } from '../../../lib/campaign/inventory';
 import { useItemCareContext } from '../useItemCare';
 import RepairDrawer from './RepairDrawer';
 import ConditionSetPanel from './ConditionSetPanel';
@@ -64,10 +66,14 @@ import PaperDoll from './PaperDoll';
 import ItemCards, { type ItemCard } from './ItemCards';
 import TradeDialog, { TradeList } from '../trades/TradeDialog';
 import DmInventoryDialog from './DmInventoryDialog';
+import type { TextItemView } from './TextItems';
 import { formatMeasure } from '../../../lib/ui/units';
 import { StatCapsule } from '../../play/Vitals';
 import '../../../styles/play.css';
 import '../../../styles/sheet.css';
+
+// Loaded with the first text item someone opens or writes down
+const TextItems = later(() => import('./TextItems'));
 
 interface InventoryTabProps {
   sheet: CharacterSheet;
@@ -153,7 +159,9 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const visible = useSearchFilter();
   const [deciding, setDeciding] = useState<string | null>(null);
   // The trade dialog: closed, starting a new offer, or at an open negotiation
-  const [trading, setTrading] = useState<{ startNew?: boolean; tradeId?: string } | null>(null);
+  const [trading, setTrading] = useState<{ startNew?: boolean; tradeId?: string; give?: HeldItem } | null>(null);
+  // Text items (plan 06): the details of one, or the form for a new or changed one
+  const [textView, setTextView] = useState<TextItemView | null>(null);
   const [exchanging, setExchanging] = useState(false);
   const [dmEditing, setDmEditing] = useState(false);
   const [currencyChoice, setCurrencyChoice] = useState<string | null>(null);
@@ -276,7 +284,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const cards = items.flatMap((entry): ItemCard[] => {
     if (!('ref' in entry)) {
       return [
-        { key: `name:${entry.name}`, name: entry.name, quantity: entry.quantity, amount: null, kind: 'gear', rarity: 'mundane', weight: 0, value: 0, worn: false, line: null, handed: null, condition: null, unusable: false, wornIn: null, canRepair: false },
+        { key: itemKey(entry), name: entry.name, quantity: entry.quantity, amount: null, kind: 'text', rarity: 'mundane', weight: 0, value: 0, worn: false, line: null, handed: null, condition: null, unusable: false, wornIn: null, canRepair: false },
       ];
     }
     const index = baseIndex.get(entry.ref);
@@ -336,11 +344,17 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     restore?.();
   };
   // The owner takes items away (lost, sold off the books, used up in play): an own entry of kind `use`
-  const removeItems = async (card: { line: WornItem | null; name: string }, count: number) => {
-    if (!ledger || !card.line || count <= 0) return;
+  const removeItems = async (card: { line: WornItem | null; key: string; name: string }, count: number) => {
+    if (!ledger || count <= 0) return;
+    const { line } = card;
+    const text = line ? null : items.find((entry) => itemKey(entry) === card.key);
+    if (!line && !text) return;
     try {
-      const id = await ledger.use([{ ref: card.line.ref, quantity: count, ...(card.line.condition ? { condition: card.line.condition } : {}) }]);
-      showUndoToast(formatMessage(e.removed, { count, item: card.name }), undoWith(id));
+      const id = await ledger.use([line ? { ref: line.ref, quantity: count, ...(line.condition ? { condition: line.condition } : {}) } : { ...text!, quantity: count }]);
+      const done = formatMessage(e.removed, { count, item: card.name });
+      // A DM role's entry can't be taken back from the toast
+      if (id) showUndoToast(done, undoWith(id));
+      else showToast(done);
     } catch (err) {
       console.warn('[inventory] Removing items failed:', err);
       showToast(e.removeFailed, 'danger');
@@ -620,11 +634,18 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
       <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card realm-inventory-items space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-serif text-lg font-bold text-heading">{e.itemsHeading}</h3>
-          {ledger?.dmChange && (
-            <Button variant="secondary" size="sm" icon="pencil" aria-haspopup="dialog" onClick={() => setDmEditing(true)}>
-              {e.dmEdit.open}
-            </Button>
-          )}
+          <div className="flex flex-wrap gap-2">
+            {ledger?.writeText && (
+              <Button variant="secondary" size="sm" icon="plus" aria-haspopup="dialog" onClick={() => setTextView({ kind: 'form', line: null, changeId: uuidV7() })}>
+                {e.textItems.add}
+              </Button>
+            )}
+            {ledger?.dmChange && (
+              <Button variant="secondary" size="sm" icon="pencil" aria-haspopup="dialog" onClick={() => setDmEditing(true)}>
+                {e.dmEdit.open}
+              </Button>
+            )}
+          </div>
         </div>
         {ledger?.dmChange && (
           <DmInventoryDialog
@@ -676,7 +697,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
             draggable={!!equipment}
             onDragStart={setDragging}
             onDragEnd={() => setDragging(null)}
-            onDetails={(card) => card.line && setDetailRef(card.line.ref, card.line.condition)}
+            onDetails={(card) => (card.line ? setDetailRef(card.line.ref, card.line.condition) : setTextView({ kind: 'details', line: card.key }))}
             onRepair={(card) => card.line?.condition && setRepairing({ ref: card.line.ref, condition: card.line.condition })}
             stateFilter={!equipment}
             onRemove={ledger ? (card, count) => void removeItems(card, count) : undefined}
@@ -757,12 +778,26 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
           onClose={() => setUsingOpen(false)}
         />
       )}
+      {textView && (
+        <TextItems
+          view={textView}
+          onView={setTextView}
+          items={items}
+          available={available.items}
+          ledger={ledger}
+          onRemove={(item) => void removeItems({ line: null, key: itemKey(item), name: 'name' in item ? item.name : '' }, item.quantity)}
+          onGive={ledger?.actor === 'owner' && ledger.partners.length + ledger.parties.length > 0 ? (give) => setTrading({ startNew: true, give }) : null}
+          dictionary={dictionary}
+          lang={lang}
+        />
+      )}
       {ledger && (
         <TradeDialog
           open={trading !== null}
           onClose={() => setTrading(null)}
           startNew={trading?.startNew ?? false}
           initialTrade={trading?.tradeId ?? null}
+          give={trading?.give ?? null}
           ledger={guardedLedger ?? ledger}
           available={available}
           book={book}

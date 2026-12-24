@@ -3,16 +3,15 @@
  * kind, sort and the counts of the chosen line. Pure functions for the
  * offer picker (src/components/character/trades/OfferPicker.tsx).
  */
-import type { HeldItem, ItemChange, TransferLine } from './inventory';
+import { itemKey, type HeldItem, type ItemChange, type TransferLine } from './inventory';
 
 export const ITEM_FILTERS = ['all', 'weapon', 'armor', 'gear', 'tool'] as const;
 export type ItemFilter = (typeof ITEM_FILTERS)[number];
 export const ITEM_SORTS = ['name', 'quantity'] as const;
 export type ItemSort = (typeof ITEM_SORTS)[number];
 
-/** Stable key of a held line: the item and its condition stage */
-export const lineKey = (item: HeldItem | ItemChange): string =>
-  `${'ref' in item ? `ref:${item.ref}` : `name:${item.name.toLocaleLowerCase()}`}|${item.condition ?? ''}`;
+/** Stable key of a held line: the item, its condition stage and a text item's details */
+export const lineKey = itemKey;
 
 export interface PickerQuery {
   text: string;

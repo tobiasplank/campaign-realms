@@ -25,7 +25,7 @@ export interface CampaignCharacterRules {
   advancement: Advancement;
   /** What players may do themselves; always `none` with `free`, `trusted` only with `xp` */
   playerAdvancement: PlayerAdvancement;
-  /** Who may create items without rules values (phase P2c, DM roles only by default) */
+  /** Who may create items without rules values (everyone by default; plan 06, D38) */
   freeTextItems: FreeTextItemRule;
 }
 
@@ -52,7 +52,7 @@ export const DEFAULT_CHARACTER_RULES: CampaignCharacterRules = {
   multiclass: false,
   advancement: 'milestone',
   playerAdvancement: 'none',
-  freeTextItems: 'dm',
+  freeTextItems: 'everyone',
 };
 
 const isMethod = (value: unknown): value is AbilityMethod => (ABILITY_METHODS as readonly unknown[]).includes(value);
@@ -76,7 +76,7 @@ export function parseCharacterRulesInput(value: unknown): CampaignCharacterRules
   // Optional: rules stored before level advancement count as milestones, players without freedoms.
   if (advancement !== undefined && !isAdvancement(advancement)) return null;
   if (playerAdvancement !== undefined && !isPlayerAdvancement(playerAdvancement)) return null;
-  // Optional: rules stored before the inventory ledger leave free-text items to DM roles.
+  // Optional: rules stored before the inventory ledger follow the default (everyone).
   if (freeTextItems !== undefined && !isFreeTextItemRule(freeTextItems)) return null;
   const kind = advancement ?? 'milestone';
   const player = playerAdvancement ?? 'none';
@@ -89,7 +89,7 @@ export function parseCharacterRulesInput(value: unknown): CampaignCharacterRules
     multiclass: multiclass === true,
     advancement: kind,
     playerAdvancement: player,
-    freeTextItems: freeTextItems ?? 'dm',
+    freeTextItems: freeTextItems ?? 'everyone',
   };
 }
 

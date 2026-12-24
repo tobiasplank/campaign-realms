@@ -89,7 +89,10 @@ export default function OfferPicker({ source, value, onChange, book, labelOf, ca
           <ul className="space-y-1">
             {chosen.map((item) => (
               <li key={lineKey(item)} className="flex items-center justify-between gap-2 rounded-md bg-surface-sunken px-2.5 py-1.5 text-xs">
-                <span className="truncate text-fg">{labelOf(item)}</span>
+                <span className="min-w-0">
+                  <span className="block truncate text-fg">{labelOf(item)}</span>
+                  {'name' in item && item.text && <span className="block truncate text-2xs text-fg-muted">{item.text}</span>}
+                </span>
                 {stepper(item)}
               </li>
             ))}
@@ -113,7 +116,11 @@ export default function OfferPicker({ source, value, onChange, book, labelOf, ca
                 <li key={lineKey(item)} className="flex items-center justify-between gap-2 py-1.5">
                   <span className="min-w-0">
                     <span className="block truncate text-fg">{labelOf(item)}</span>
-                    <span className="text-2xs text-fg-muted">{formatMessage(t.held, { count: item.quantity })}</span>
+                    <span className="block truncate text-2xs text-fg-muted">
+                      {formatMessage(t.held, { count: item.quantity })}
+                      {/* Two text items may share a name */}
+                      {'name' in item && item.text ? ` · ${item.text}` : ''}
+                    </span>
                   </span>
                   {countOf(value, item) > 0 ? (
                     stepper(item)

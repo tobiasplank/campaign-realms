@@ -19,6 +19,8 @@ export const QUOTA_KINDS = [
   'reserve_characters',
   'character_grants',
   'campaign_npcs',
+  'member_pictures',
+  'member_picture_size',
 ] as const;
 export type QuotaKind = (typeof QUOTA_KINDS)[number];
 

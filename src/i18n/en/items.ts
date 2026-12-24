@@ -358,6 +358,7 @@ export const texts = {
     declined: "Offer declined.",
     withdrawn: "Offer withdrawn.",
     failed: "That didn't work. Try again.",
+    tooLarge: "That is too much text at once. Choose fewer items with long descriptions and send the rest separately.",
     unknownCharacter: "Another character",
   },
 };

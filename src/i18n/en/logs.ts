@@ -78,6 +78,7 @@ export const texts = {
       "inventory.dm_changed": "{actor} changed the gold or items of {character}.",
       "inventory.exchanged": "{actor} exchanged coins of {character}.",
       "inventory.used": "{actor} used items of {character}.",
+      "inventory.text_changed": "{actor} changed text items of {character}.",
       "inventory.undone": "{actor} undid an inventory change of {character}.",
       "inventory.party_changed": "{actor} changed a party storage.",
       "inventory.deposited": "{actor} put something from {character} into a party storage.",

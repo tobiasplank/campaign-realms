@@ -3485,6 +3485,10 @@ export type Database = {
         Args: { p_campaign_id: string; p_entry: Json }
         Returns: string
       }
+      record_own_inventory_text: {
+        Args: { p_campaign_id: string; p_entry: Json }
+        Returns: string
+      }
       record_own_inventory_use: {
         Args: { p_campaign_id: string; p_entry: Json }
         Returns: string

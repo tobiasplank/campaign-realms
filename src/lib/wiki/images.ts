@@ -11,41 +11,16 @@ import { base64ToBytes, bytesToBase64 } from '../crypto/encoding';
 import { decryptPortrait, encryptPortrait } from '../crypto/keyWrap';
 import { fetchWire } from '../api/client';
 import { looseObject, str } from '../api/wire';
-import { isObject } from '../validate';
+import { parseWikiImage, WIKI_IMAGE_LIMITS, type WikiImage } from './imagePayload';
 
-export interface WikiImage {
-  /** Object path in the secure bucket: `<uploader id>/<uuid>.bin` */
-  path: string;
-  /** Base64 AES key of the encrypted file */
-  key: string;
-  alt?: string;
-  width: number;
-  height: number;
-}
-
-export const WIKI_IMAGE_LIMITS = { alt: 200, edge: 1600, gallery: 48, bytes: 4 * 1024 * 1024 } as const;
+export { parseWikiImage, WIKI_IMAGE_LIMITS, type WikiImage };
 
 const BUCKET = 'campaign-assets-secure';
-const PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.bin$/;
-const KEY = /^[A-Za-z0-9+/]{43}=$/;
-const isSide = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0 && (value as number) <= 10_000;
 
-export function parseWikiImage(value: unknown): WikiImage | null {
-  if (!isObject(value) || !Object.keys(value).every((key) => ['path', 'key', 'alt', 'width', 'height'].includes(key))) return null;
-  if (typeof value.path !== 'string' || !PATH.test(value.path) || typeof value.key !== 'string' || !KEY.test(value.key)) return null;
-  if (!isSide(value.width) || !isSide(value.height)) return null;
-  const image: WikiImage = { path: value.path, key: value.key, width: value.width, height: value.height };
-  if (value.alt !== undefined) {
-    if (typeof value.alt !== 'string' || value.alt.length > WIKI_IMAGE_LIMITS.alt) return null;
-    if (value.alt.trim()) image.alt = value.alt;
-  }
-  return image;
-}
-
-/** Scales an image to at most 1600 px on its long side, as WebP */
-async function toWebp(file: Blob): Promise<{ blob: Blob; width: number; height: number }> {
+/** Scales an image to at most `edge` px on its long side, as WebP */
+async function toWebp(file: Blob, edge: number): Promise<{ blob: Blob; width: number; height: number }> {
   const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, WIKI_IMAGE_LIMITS.edge / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, edge / Math.max(bitmap.width, bitmap.height));
   const width = Math.max(1, Math.round(bitmap.width * scale));
   const height = Math.max(1, Math.round(bitmap.height * scale));
   const canvas = document.createElement('canvas');
@@ -69,10 +44,14 @@ export class WikiImageError extends Error {
   }
 }
 
-/** DM roles: encrypts and uploads an image; the result goes into the entry or a fragment */
-export async function uploadWikiImage(campaignId: string, file: Blob): Promise<WikiImage> {
-  const { blob, width, height } = await toWebp(file);
-  if (blob.size > WIKI_IMAGE_LIMITS.bytes) throw new WikiImageError(413, 'image too large');
+/**
+ * Encrypts and uploads an image; the result goes into the entry or a
+ * fragment. DM roles any picture, players only small ones for their text
+ * items (`reserve_media`).
+ */
+export async function uploadWikiImage(campaignId: string, file: Blob, edge: number = WIKI_IMAGE_LIMITS.edge): Promise<WikiImage> {
+  const { blob, width, height } = await toWebp(file, edge);
+  if (blob.size > WIKI_IMAGE_LIMITS.bytes) throw new WikiImageError(413, '');
   const key = generateRawAesKey();
   const encrypted = await encryptPortrait(new Uint8Array(await blob.arrayBuffer()), key);
   const form = new FormData();

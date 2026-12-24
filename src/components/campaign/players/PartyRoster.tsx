@@ -16,7 +16,7 @@ import Tag from '../../base/Tag';
 import ActionMenu, { type ActionMenuItem } from '../../base/ActionMenu';
 import ConfirmBar, { type Confirmation } from '../../base/ConfirmBar';
 import CharacterAvatar from '../../character/CharacterAvatar';
-import { useWikiImage } from '../../codex/WikiGallery';
+import { useWikiImage } from '../../codex/useWikiImage';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/campaign';
 import '../../../i18n/parts/characters';

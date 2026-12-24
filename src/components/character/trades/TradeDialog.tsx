@@ -19,7 +19,8 @@ import '../../../i18n/parts/items';
 import '../../../i18n/parts/players';
 import type { CurrencyBook } from '../../../lib/campaign/currency';
 import type { HeldItem, Holdings, TransferLine } from '../../../lib/campaign/inventory';
-import { isEmptyOffer, type ItemFilter } from '../../../lib/campaign/offerPicker';
+import { isEmptyOffer, lineKey, withItemCount, type ItemFilter } from '../../../lib/campaign/offerPicker';
+import { isTooLarge } from '../../../lib/campaign/inventoryStore';
 import { EMPTY_LINE } from '../../../lib/campaign/trades';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
@@ -47,9 +48,11 @@ interface TradeDialogProps {
   initialTrade?: string | null;
   /** Starts with choosing who to trade with or give to, instead of the list */
   startNew?: boolean;
+  /** Already in a new offer, as a gift ("Give away" on an item) */
+  give?: HeldItem | null;
 }
 
-export default function TradeDialog({ open, onClose, ledger, available, book, labelOf, categoryOf, lineText, dictionary, lang, initialTrade = null, startNew = false }: TradeDialogProps) {
+export default function TradeDialog({ open, onClose, ledger, available, book, labelOf, categoryOf, lineText, dictionary, lang, initialTrade = null, startNew = false, give = null }: TradeDialogProps) {
   const t = dictionary.trades;
   const [view, setView] = useState<View>({ kind: 'list' });
   useEffect(() => {
@@ -64,6 +67,7 @@ export default function TradeDialog({ open, onClose, ledger, available, book, la
       {view.kind === 'offer' && (
         <OfferStep
           target={view.target}
+          give={give && (available.items.find((item) => lineKey(item) === lineKey(give)) ?? null)}
           ledger={ledger}
           available={available}
           book={book}
@@ -247,6 +251,7 @@ function TargetStep({ ledger, dictionary, onBack, onPick }: { ledger: InventoryL
 
 function OfferStep({
   target,
+  give,
   ledger,
   available,
   book,
@@ -258,6 +263,7 @@ function OfferStep({
   onDone,
 }: {
   target: Target;
+  give: HeldItem | null;
   ledger: InventoryLedgerView;
   available: Holdings;
   book: CurrencyBook;
@@ -271,8 +277,8 @@ function OfferStep({
   const t = dictionary.trades;
   // Party storages and NPCs the member acts for take gifts only
   const giftOnly = target.kind === 'party' || !!target.giftOnly;
-  const [mode, setMode] = useState<Mode>(giftOnly ? 'gift' : 'trade');
-  const [offer, setOffer] = useState<TransferLine>(EMPTY_LINE);
+  const [mode, setMode] = useState<Mode>(giftOnly || give ? 'gift' : 'trade');
+  const [offer, setOffer] = useState<TransferLine>(() => (give ? withItemCount(EMPTY_LINE, give, 1) : EMPTY_LINE));
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -292,7 +298,7 @@ function OfferStep({
       onDone();
     } catch (err) {
       console.error('[trades] Sending failed:', err);
-      showToast(t.failed, 'danger');
+      showToast(isTooLarge(err) ? t.tooLarge : t.failed, 'danger');
     } finally {
       setBusy(false);
     }
@@ -355,7 +361,7 @@ function NegotiationTable({
     for (const [key, count] of Object.entries(mine.coins)) coins[key] = (coins[key] ?? 0) + count;
     const items = available.items.map((item) => ({ ...item }));
     for (const entry of mine.items) {
-      const same = items.find((item) => ('ref' in item && 'ref' in entry ? item.ref === entry.ref : 'name' in item && 'name' in entry && item.name === entry.name) && (item.condition ?? null) === (entry.condition ?? null));
+      const same = items.find((item) => lineKey(item) === lineKey(entry));
       if (same) same.quantity += entry.quantity;
       else items.push({ ...entry });
     }
@@ -380,7 +386,7 @@ function NegotiationTable({
       if (done) showToast(done);
     } catch (err) {
       console.error('[trades] Negotiation step failed:', err);
-      showToast(t.failed, 'danger');
+      showToast(isTooLarge(err) ? t.tooLarge : t.failed, 'danger');
     } finally {
       setBusy(null);
     }
