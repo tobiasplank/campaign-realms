@@ -5,6 +5,7 @@
  * click opens the details, where members ask to take an item out of the chest.
  */
 import { useState } from 'react';
+import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import DetailDrawer from '../../base/DetailDrawer';
 import NumberStepper from '../../base/NumberStepper';
@@ -38,6 +39,7 @@ import { compareLabels } from '../../../lib/ui/collate';
 import { formatMessage } from '../../../lib/ui/format';
 import { formatMeasure } from '../../../lib/ui/units';
 import type { ItemTexts } from './shared';
+import { isTooLarge } from '../../../lib/campaign/inventoryStore';
 
 export { styles };
 
@@ -148,7 +150,7 @@ export default function HeldItems({ items, texts, book, countText, withdraw, dic
               </dl>
             )}
             {'name' in item && item.image && <TextItemPicture image={item.image} name={item.name} label={e.textItems.pictureOf} />}
-            {'name' in item && <p className="whitespace-pre-wrap break-words text-sm text-fg-secondary">{item.text ?? e.textItems.noDescription}</p>}
+            {'name' in item && <p className="whitespace-pre-wrap break-words text-sm text-fg-secondary">{item.text ?? (item.mark ? e.textItems.descriptionMissing : e.textItems.noDescription)}</p>}
             {rules && labels.text(rules.description) && <RulesText text={labels.text(rules.description)} />}
           </div>
         )}
@@ -164,17 +166,23 @@ function TakeOut({ item, characters, onWithdraw, onDone, dictionary }: NonNullab
   const [character, setCharacter] = useState(characters[0].id);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const submit = async () => {
     setBusy(true);
+    setError(null);
     try {
       await onWithdraw(character, {}, [piecesOf(item, count)], reason.trim());
       onDone();
+    } catch (err) {
+      console.error('[party storage] Request failed:', err);
+      setError(isTooLarge(err) ? dictionary.trades.tooLarge : t.actionFailed);
     } finally {
       setBusy(false);
     }
   };
   return (
     <div className="space-y-3">
+      {error && <Alert tone="danger">{error}</Alert>}
       <div className="flex flex-wrap items-start gap-3">
         <div className="space-y-1.5">
           <p className="text-sm font-medium text-fg">{t.count}</p>

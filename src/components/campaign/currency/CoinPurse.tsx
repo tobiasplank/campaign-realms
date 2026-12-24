@@ -168,7 +168,7 @@ const discsFor = (count: number) => Math.min(7, Math.max(1, Math.ceil(Math.log2(
  * coin held, largest first, the count and name below. Empty kinds are left
  * out. Below the stacks the total value in the main coin of each currency.
  */
-export function CoinStacks({ purse, book, labels: t, lang }: Omit<CoinPurseProps, 'onExchange'>) {
+export function CoinStacks({ purse, book, labels: t, lang, noTotal = false }: Omit<CoinPurseProps, 'onExchange'> & { noTotal?: boolean }) {
   const lines = purseLines(purse, book);
   const currencies = [...new Map(lines.flatMap((line) => (line.currency ? [[line.currency.id, line.currency] as const] : []))).values()];
   const totals = currencies.map((currency) => {
@@ -198,7 +198,7 @@ export function CoinStacks({ purse, book, labels: t, lang }: Omit<CoinPurseProps
           );
         })}
       </ul>
-      {totals.some(Boolean) && (
+      {!noTotal && totals.some(Boolean) && (
         <dl className="space-y-0.5">
           {totals.map(
             (total) =>
