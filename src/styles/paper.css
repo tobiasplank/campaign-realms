@@ -5,7 +5,7 @@
  * fonts it uses.
  *
  * The resting styles are the open paper; openings and buttons stand in
- * paper-open.css. Openings only run while the component sets data-play, only
+ * paper.late.css. Openings only run while the component sets data-play, only
  * fill backwards and move nothing but transform, opacity and clip-path. With
  * reduced motion data-play is never set. Times match src/lib/paper/play.ts.
  */

@@ -14,8 +14,12 @@ import { PAPERS, type PaperWear } from './papers';
 import { OPENED_KEY, PAPER_CLOSE_MS, PAPER_MARK_MS, choosePlay, openingMs, parseOpened, type PaperLook } from '../../lib/paper/play';
 import type { QuestEnding } from '../../lib/quests/quest';
 import { reducedMotion, scrollBehavior } from '../../lib/ui/motion';
+import styles from '../../styles/paper.late.css?url';
 
-interface PaperDialogProps {
+/** By address, so that pages start without them; `later` loads them before the dialog shows */
+export { styles };
+
+export interface PaperDialogProps {
   open: boolean;
   /** Changes re-run the opening (another paper) */
   id: string | null;

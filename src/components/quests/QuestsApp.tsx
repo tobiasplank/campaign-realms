@@ -26,7 +26,7 @@ import { createRulesLabels } from '../character/labels';
 import type { QuestDraft } from './QuestEditor';
 import { STATUS_ICONS } from './statusIcons';
 import { SealedText, VeiledDetails } from './VeiledQuest';
-import { PaperDialog } from '../paper/paperDialogLater';
+import PaperDialog from '../paper/LaterPaperDialog';
 import QuestHome, { BoardPage, type HomeBoard } from './QuestHome';
 import { NEW_BOARD, boardDraftOf, boardPlaceLabel, type BoardDraft } from './boardDraft';
 import { paperLabels, questPaperContent, veiledPaperContent, type PaperEntry, type PaperScope } from './QuestBoards';

@@ -1,9 +1,10 @@
 /*
  * What only an opened paper needs (plan 20261221_plan_next_stage/02, phase
  * 6): how each one opens, its buttons and the mark that comes down on it.
- * Loaded with the dialog by `paperDialogLater.ts`, so pages start without it.
- * Nothing in here may depend on standing before or after another file: on
- * some pages it arrives later than the rest.
+ * `later` loads it by address with `PaperDialog.tsx` (src/lib/ui/lateStyles.ts),
+ * so pages start without it. Never import it any other way.
+ * Nothing in here may depend on standing before or after another file: it
+ * arrives later than the rest.
  */
 
 /* ---------- Openings ---------- */
