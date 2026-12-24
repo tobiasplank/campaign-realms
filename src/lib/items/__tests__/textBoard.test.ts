@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { parseInventoryChange, toStoredChange, type InventoryChange } from '../../campaign/inventory';
+import { countingId, parseInventoryChange, toStoredChange, type InventoryChange } from '../../campaign/inventory';
 import type { ChangeDraft, OpenedEntry } from '../../campaign/inventoryStore';
 import { defaultCurrencyBook } from '../../campaign/currency';
 import { replaceDraft, replacedNotices, REPLACED_NOTICE_MS, undoDraft, type TextItem } from '../../campaign/textReplace';
@@ -51,10 +51,18 @@ describe('overview of the text items', () => {
     expect(undone.held.find(({ holder }) => holder === BRAM)?.item).toEqual(key);
   });
 
+  it('still lists an exchange whose undo id a member took', () => {
+    const exchange = replaceDraft(id(3), { characterId: BRAM }, key, REAL);
+    const squat = entry({ id: undoDraft(exchange, key).id, characterId: BRAM, coins: {}, items: [{ name: 'Pebble', quantity: 1 }], reason: '', kind: 'text' }, 'owner');
+    const entries = [writes(1, BRAM, key), entry(exchange), squat];
+    expect(board(entries).exchanges).toMatchObject([{ id: id(3), undoable: true }]);
+    expect(board([...entries, entry(undoDraft(exchange, key))]).exchanges).toEqual([]);
+  });
+
   it('lists only the exchange that counted when two DM roles were at it', () => {
     const entries = [writes(1, BRAM, key), entry(replaceDraft(id(2), { characterId: BRAM }, key, REAL)), entry(replaceDraft(id(3), { characterId: BRAM }, key, 'srd:item:torch'))];
     expect(board(entries).exchanges.map((exchange) => exchange.to)).toEqual([REAL]);
-    expect([...holderState({ entries, equipment: new Map(), book: defaultCurrencyBook(), conditions: null }, BRAM).skipped]).toEqual([id(3)]);
+    expect([...holderState({ entries, equipment: new Map(), book: defaultCurrencyBook(), conditions: null }, BRAM).skipped]).toEqual([`replace:${id(3)}`]);
   });
 
   it('offers no undo once what came is gone', () => {
@@ -92,19 +100,28 @@ describe('notice on the holder’s sheet', () => {
   const now = Date.parse('2026-12-24T12:00:00Z');
   it('names a recent exchange that counted', () => {
     expect(replacedNotices([change], new Set(), at, now)).toEqual([{ id: change.id, name: 'Rusty key', ref: REAL }]);
-    expect(replacedNotices([change], new Set([change.id]), at, now)).toEqual([]);
+    expect(replacedNotices([change], new Set([countingId(change)]), at, now)).toEqual([]);
     expect(replacedNotices([change], new Set(), at, now + REPLACED_NOTICE_MS)).toEqual([]);
   });
   it('is silent after the exchange was taken back', () => {
     const back = entry(undoDraft(replaceDraft(id(2), { characterId: BRAM }, key, REAL), key)).change;
     expect(replacedNotices([change, back], new Set(), at, now)).toEqual([]);
-    expect(replacedNotices([change, back], new Set([back.id]), at, now)).toHaveLength(1);
+    expect(replacedNotices([change, back], new Set([countingId(back)]), at, now)).toHaveLength(1);
   });
 });
 
 describe('booking an exchange', () => {
   const state = { equipment: new Map(), book: defaultCurrencyBook(), conditions: null };
   const exchange = replaceDraft(id(9), { characterId: BRAM }, key, REAL);
+  it('writes the undo although a member took its id, whatever kind the member gave it', () => {
+    const back = undoDraft(exchange, key);
+    const squats: ChangeDraft[] = [{ id: back.id, characterId: BRAM, coins: {}, items: [{ name: 'Pebble', quantity: 1 }], reason: '', kind: 'text' }, back];
+    for (const squat of squats) {
+      const before = [writes(1, BRAM, key), entry(exchange), entry(squat, 'owner')];
+      expect(sortDrafts(state, before, [back])).toEqual({ write: [back], missed: [] });
+      expect(sortDrafts(state, [...before, entry(back)], [back])).toEqual({ write: [], missed: [] });
+    }
+  });
   const mark = textLineOf(key).mark;
   /** Bram offers one key to Mira */
   const offer = (status: 'pending' | 'applied', checkState: 'waiting' | 'confirmed' | null = null): OpenedEntry => {

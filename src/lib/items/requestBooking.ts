@@ -9,7 +9,7 @@
  */
 import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
-import { holdingsCover, type InventoryChange } from '../campaign/inventory';
+import { countingId, holdingsCover, type InventoryChange } from '../campaign/inventory';
 import { decideItemRequest, fetchInventory, holdingsOf, InventoryError, openInventory, type ChangeDraft, type OpenedEntry } from '../campaign/inventoryStore';
 import { freeCoins, openItemRequests, type ItemRequest } from '../campaign/itemRequests';
 import { activeStages, defaultStage } from './conditions';
@@ -48,5 +48,5 @@ export async function answerRequest(campaignId: string, keys: CampaignKeys, iden
     throw err;
   }
   const { entries } = await load();
-  return holderState({ ...state, entries }, request.characterId).skipped.has(draft.id) ? 'uncounted' : null;
+  return holderState({ ...state, entries }, request.characterId).skipped.has(countingId(draft)) ? 'uncounted' : null;
 }

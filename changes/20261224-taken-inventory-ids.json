@@ -1,0 +1,4 @@
+{
+  "parts": { "inventory": "patch" },
+  "summary": "Count undone exchanges and answers to item requests even when a member's own entry used their id first"
+}
