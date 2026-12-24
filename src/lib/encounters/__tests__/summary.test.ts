@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parsePublicEvent, type DmEvent, type EncounterEvent, type PublicEvent } from '../events';
 import { rewardXp } from '../reward';
 import { deriveState } from '../state';
-import { summarize, summaryPainting } from '../summary';
+import { summarize, summaryPainting, type EncounterSummary } from '../summary';
 
 const DM = 'dm-user';
 const PLAYER = 'player-user';
@@ -74,12 +74,33 @@ describe('end screen (G7)', () => {
   });
 
   it('paints the escape of the party, a defeat and a won field', () => {
-    const paint = (...tail: (PublicEvent | DmEvent)[]) => summaryPainting(summarize(deriveState([...fight(), ...tail.map((event) => ev(event))], authority)));
+    const paint = (...tail: (PublicEvent | DmEvent)[]) => summaryPainting(summarize(deriveState([...fight(), ...tail.map((event) => ev(event))], authority)), true);
     expect(paint({ t: 'chase', quarry: 'players', lead: 5, strainFrom: 3 }, { t: 'chaseround', round: 1, lead: 6 }, { t: 'end', result: 'defeat' })).toBe('event-escape');
     expect(paint({ t: 'end', result: 'defeat' })).toBe('event-defeat');
     expect(paint({ t: 'end', result: 'victory' })).toBe('event-victory');
     expect(paint({ t: 'chase', quarry: 'opponents', lead: 5, strainFrom: 3 }, { t: 'chaseround', round: 1, lead: 6 }, { t: 'end' })).toBe('event-victory');
     expect(paint({ t: 'end' })).toBe('event-ended');
+  });
+
+  it('shows characters in chains only when their capture is what it ended with', () => {
+    const base = summarize(deriveState([...fight(), ev({ t: 'end' })], authority));
+    const [bram, tamsin] = base.characters.map((item) => item.combatant);
+    const goblin = base.remaining[0]!;
+    const ending = (result: EncounterSummary['result'], ...ends: [typeof goblin, 'caught' | 'escaped' | null][]): EncounterSummary => ({
+      ...base,
+      result,
+      chase: ends.map(([combatant, fate]) => ({ combatant, end: { pid: combatant.pid, side: 'quarry', fate } })),
+      characters: base.characters.map((item) => ({ ...item, outcome: ends.find(([combatant]) => combatant.pid === item.combatant.pid)?.[1] ?? 'standing' })),
+    });
+    expect(summaryPainting(ending(null, [bram!, 'caught'], [tamsin!, null]), true)).toBe('event-caught');
+    // Without a painted picture the quiet field stays
+    expect(summaryPainting(ending(null, [bram!, 'caught']), false)).toBe('event-ended');
+    expect(summaryPainting(ending(null, [bram!, 'caught'], [tamsin!, 'escaped']), true)).toBe('event-escape');
+    expect(summaryPainting(ending('defeat', [bram!, 'caught'], [tamsin!, 'caught']), true)).toBe('event-caught');
+    expect(summaryPainting(ending('defeat', [bram!, 'caught']), true)).toBe('event-defeat');
+    expect(summaryPainting(ending('victory', [bram!, 'caught']), true)).toBe('event-victory');
+    // The party caught an opponent
+    expect(summaryPainting(ending(null, [goblin, 'caught']), true)).toBe('event-ended');
   });
 });
 

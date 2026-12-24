@@ -4,12 +4,11 @@
  * damage, healing, area, conditions, and how a higher spell slot or the
  * character level (cantrips) changes them. Campaign spells written in the
  * same phrases get the same facts; campaign spells may store their facts
- * instead (`SpellData.facts`); anything not found stays rules text.
+ * instead (`SpellData.facts`); anything not found stays rules text. Pages in
+ * another language hold no English text of the SRD spells: the server reads
+ * the facts (`readSpellFacts`) and sends them along (srd/rulesFiles.ts).
  */
-import { CONDITIONS, DAMAGE_TYPES, type Ability, type Condition, type DamageType, type SpellFactsData } from '../../srd/schema.ts';
-
-export const AREA_SHAPES = ['sphere', 'cone', 'cube', 'line', 'cylinder', 'emanation'] as const;
-export type AreaShape = (typeof AREA_SHAPES)[number];
+import { CONDITIONS, DAMAGE_TYPES, type Ability, type AreaShape, type Condition, type DamageType, type SpellFactsData } from '../../srd/schema.ts';
 
 export interface SpellDamage {
   dice: string;
@@ -89,11 +88,12 @@ function parseCantrip(text: string): CantripScaling | undefined {
 /**
  * The facts of a spell: the stored facts of a campaign spell when it has
  * them (the area and cantrip growth still come from the text), otherwise
- * read from its English rules text
+ * read from its English rules text; `read` are the facts the server already
+ * read from that text, for pages without it
  */
-export function spellFacts(text: string | undefined, stored?: SpellFactsData): SpellFacts {
+export function spellFacts(text: string | undefined, stored?: SpellFactsData, read?: SpellFacts): SpellFacts {
   if (stored) {
-    const parsed = spellFacts(text);
+    const parsed = read ?? spellFacts(text);
     return {
       ...(stored.attack ? { attack: stored.attack } : {}),
       ...(stored.save ? { save: stored.save.ability, half: stored.save.half } : {}),
@@ -105,6 +105,7 @@ export function spellFacts(text: string | undefined, stored?: SpellFactsData): S
       ...(parsed.cantrip ? { cantrip: parsed.cantrip } : {}),
     };
   }
+  if (read) return read;
   const facts: SpellFacts = { damage: [], conditions: [] };
   if (!text) return facts;
   // The text before the upgrade paragraphs holds the base values
@@ -139,6 +140,17 @@ export function spellFacts(text: string | undefined, stored?: SpellFactsData): S
   facts.upcast = parseUpcast(text);
   facts.cantrip = parseCantrip(text);
   return facts;
+}
+
+const HALF_DAMAGE = /half as much damage|Success:\*{0,2}\s*Half damage/i;
+
+/** Half damage on a successful save: as the facts say, otherwise as the English text says */
+export const halfOnSave = (facts: SpellFacts, text: string | undefined): boolean => facts.half ?? HALF_DAMAGE.test(text ?? '');
+
+/** Everything read from an English rules text, for readers who don't get the text itself */
+export function readSpellFacts(text: string | undefined): SpellFacts {
+  const facts = spellFacts(text);
+  return halfOnSave(facts, text) ? { ...facts, half: true } : facts;
 }
 
 /** "3d6" plus "2d6" is "5d6"; different dice are listed ("3d6 + 1d8") */

@@ -107,7 +107,7 @@ export async function deleteFragments(campaignId: string, fragments: readonly Op
 }
 
 /** Kinds whose texts hold secret passages (`text_fragment` rows point at them by `entryId`) */
-const FRAGMENT_OWNERS = ['journal', 'quest'] as const;
+const FRAGMENT_OWNERS = ['journal', 'quest', 'document_text'] as const;
 
 /**
  * DM roles: brings passage audiences in line with the current parties and

@@ -10,6 +10,7 @@ import { damageRoll } from '../../lib/encounters/actions';
 import { appendEvents, encounterErrorText, endEncounter, pauseEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { unveilEvent } from '../../lib/encounters/conceal';
 import { applyHpChange, healthOf, manualInitiative, outcomeAmount, rollInitiative, type AttackOutcome, type EncounterResult, type HpChange } from '../../lib/encounters/events';
+import { turnEnd } from '../../lib/encounters/escape';
 import type { AttackRecord, Combatant } from '../../lib/encounters/state';
 import { rollD20 } from '../../lib/play/dice';
 import type { Ability } from '../../lib/srd/schema';
@@ -17,14 +18,18 @@ import { showToast } from '../../lib/ui/toast';
 import { combatantOf, MOD_KEY, type FightState } from './useFight';
 
 export function fightActions(fight: FightState) {
-  const { dictionary, t, campaignId, isDm, keys, loaded, full, state, next, mods, mine, missing, ownInFight, sheetMod, send, setBusy, onChanged, onLoot, countXp, pcSaves, pictureFor } = fight;
+  const { dictionary, t, campaignId, isDm, keys, loaded, full, state, mods, mine, missing, ownInFight, sheetMod, send, setBusy, onChanged, onLoot, countXp, pcSaves, pictureFor } = fight;
 
   /** DM roles reveal a hidden opponent whenever they like (G7, phase 8) */
   const unveil = (pid: string): OutgoingEvent[] => {
     const event = isDm ? unveilEvent(full, pid) : null;
     return event ? [{ scope: 'all', event }] : [];
   };
-  const advance = () => next && void send('turn', [{ scope: 'all', event: { t: 'turn', pid: next.pid, round: next.round } }]);
+  /** The next turn; a pursuit's round closes first when someone could slip away (plan 20261221/05, phase 5) */
+  const advance = () => {
+    const event = turnEnd(full);
+    if (event) void send('turn', [{ scope: 'all', event }]);
+  };
   const rollMissing = () =>
     missing.length > 0 &&
     void send('missing', [{ scope: 'all', event: { t: 'inits', rolls: missing.map((item) => ({ pid: item.pid, ...rollInitiative(sheetMod(item) ?? item.initMod, item.surprised) })) } }]);

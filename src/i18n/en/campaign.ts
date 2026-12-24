@@ -136,6 +136,9 @@ export const texts = {
       tearFails: "{name} doesn't get loose from {by}.",
       letsGo: "{name} lets go of {target}.",
       placed: "The DM changed the pursuit for {names}.",
+      slips: "{names}: rolled Stealth to escape.",
+      slipped: "Escaped: {names}.",
+      seen: "Spotted: {names}.",
       factions: {
         hostile: "{a} and {b} are now hostile to each other.",
         neutral: "{a} and {b} are now neutral to each other.",

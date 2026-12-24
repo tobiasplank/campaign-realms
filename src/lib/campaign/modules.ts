@@ -64,7 +64,7 @@ export const CAMPAIGN_MODULES: CampaignModuleDefinition[] = (
     ['battlemaps', 'map', true],
     ['audio', 'music', false],
     ['codex', 'book-open', true],
-    ['handouts', 'key', false],
+    ['handouts', 'mail', true],
     ['encounters', 'swords', true],
     ['journal', 'notebook', true],
     ['planning', 'list-checks', true],

@@ -138,6 +138,9 @@ export const texts: typeof english = {
       tearFails: "{name} kommt nicht von {by} los.",
       letsGo: "{name} lässt {target} los.",
       placed: "Der DM hat die Verfolgung geändert für: {names}.",
+      slips: "{names}: Heimlichkeit gewürfelt, um zu entkommen.",
+      slipped: "Entkommen: {names}.",
+      seen: "Gesehen: {names}.",
       factions: {
         hostile: "{a} und {b} sind jetzt verfeindet.",
         neutral: "{a} und {b} sind jetzt neutral zueinander.",

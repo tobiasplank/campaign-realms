@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { parsePublicEvent, type DmEvent, type EncounterEvent, type GrabEvent, type PublicEvent, type PursuitEvent } from '../events';
-import { spellReach } from '../actions';
+import { spellReach } from '../spellActions';
 import { DEFAULT_PURSUIT_RULES as rules, roundRules } from '../pursuitRules';
 import { monsterChase } from '../pursuit';
+import { sidesAfter } from '../pursuitSetup';
 import { decidedResult, deriveState, nextTurn } from '../state';
 
 const DM = 'dm-user';
@@ -222,6 +223,19 @@ describe('catching on the track', () => {
     expect(parsePublicEvent({ t: 'giveup', pid: 'mira', on: true, run: true })).toEqual({ t: 'giveup', pid: 'mira', on: true, run: true });
     for (const wrong of [{ on: false, run: true }, { on: true, run: false }]) expect(parsePublicEvent({ t: 'giveup', pid: 'mira', ...wrong })).toBeNull();
     expect(state([...gone, turn('blade', 1)]).track && nextTurn(state([...gone, turn('blade', 1)]))).toEqual({ pid: 'guard', round: 2 });
+  });
+});
+
+describe('changing sides and joining at once', () => {
+  it('sends sides that still belong together', () => {
+    const before = state(chase());
+    expect(sidesAfter(before, new Map(), new Map())).toEqual({ quarry: ['mira'], pursuers: ['guard', 'blade'] });
+    // The only quarry is taken out: someone else has to flee
+    const gone = new Map([['mira', { fate: 'gone' as const }]]);
+    expect(sidesAfter(before, gone, new Map())).toEqual({ quarry: [], pursuers: ['guard', 'blade'] });
+    expect(sidesAfter(before, gone, new Map([['tam', { role: 'quarry' as const }]]))).toEqual({ quarry: ['tam'], pursuers: ['guard', 'blade'] });
+    // Someone caught still belongs to its side, whoever changes sides counts on the new one
+    expect(sidesAfter(before, new Map([['mira', { fate: 'caught' as const }], ['blade', { role: 'quarry' as const }]]), new Map())).toEqual({ quarry: ['mira', 'blade'], pursuers: ['guard'] });
   });
 });
 

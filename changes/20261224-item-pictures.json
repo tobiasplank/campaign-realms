@@ -1,0 +1,11 @@
+{
+  "parts": {
+    "inventory": "patch",
+    "character-sheet": "minor",
+    "players": "patch",
+    "srd-content": "patch",
+    "design-system": "patch",
+    "rules-engine": "patch"
+  },
+  "summary": "Show the pictures platform admins give SRD items in the inventory, its details, the form to ask for an item and the distribution page, with the symbol of the kind for items without one"
+}

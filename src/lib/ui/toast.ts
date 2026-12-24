@@ -120,6 +120,17 @@ export function parseToastQueue(raw: string | null): ToastDetail[] {
   }
 }
 
+interface Said {
+  message: string;
+  tone?: string;
+  topic?: string;
+}
+
+/** Whether a lasting toast repeats the one still standing. Two topics never do: equal words may be about two things (two maps of one name) */
+export function saysTheSame(standing: Said, next: Said): boolean {
+  return standing.message === next.message && standing.tone === next.tone && standing.topic === next.topic;
+}
+
 /** Wires the <Toaster> element; called once per page by Toaster.astro. */
 export function initToaster(root: HTMLElement, template: HTMLTemplateElement): void {
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -211,6 +222,12 @@ export function initToaster(root: HTMLElement, template: HTMLTemplateElement): v
       toast.addEventListener('mouseleave', resume);
       toast.addEventListener('focusout', resume);
     } else {
+      // Said again, a message takes the place of the one still standing
+      for (const child of [...root.children] as HTMLElement[]) {
+        if (!child.dataset.lasting) continue;
+        const standing = { message: child.querySelector('[data-alert-message]')?.textContent ?? '', tone: child.dataset.tone, topic: child.dataset.topic };
+        if (saysTheSame(standing, { message, tone, topic: detail.topic })) child.remove();
+      }
       toast.dataset.lasting = 'true';
     }
 

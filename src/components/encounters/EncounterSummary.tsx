@@ -11,13 +11,18 @@ import '../../i18n/parts/encounters';
 import { formatMessage } from '../../lib/ui/format';
 import { lobbyEntries } from '../../lib/encounters/lobby';
 import type { Combatant, EncounterState } from '../../lib/encounters/state';
-import { summarize, summaryPainting } from '../../lib/encounters/summary';
+import { captorsOf, caughtOf, endedCaught, escapedOf, summarize, summaryPainting } from '../../lib/encounters/summary';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
 import Icon from '../base/Icon';
 import Artwork from '../base/Artwork';
+import { later } from '../base/Later';
 import CombatantAvatar from './CombatantAvatar';
+import { useChains } from './useChains';
 import '../../styles/fight.css';
+
+// Fights with a pursuit are rarer
+const ChaseGroups = later(() => import('./ChaseGroups'));
 
 const MARK_PREFIX = 'realm:encounter-end:';
 type EndMark = 'closed' | 'distributed';
@@ -85,9 +90,17 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
   const summary = useMemo(() => summarize(state), [state]);
   const number = useMemo(() => new Intl.NumberFormat(lang), [lang]);
   const time = useMemo(() => new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(endedAt)), [lang, endedAt]);
-  const heading = summary.result === 'victory' ? t.victory : summary.result === 'defeat' ? t.defeat : summary.partyEscaped ? t.escaped : t.draw;
-  const icon = summary.result === 'victory' ? 'crown' : summary.result === 'defeat' ? 'skull' : summary.partyEscaped ? 'footprints' : 'handshake';
-  const painting = summaryPainting(summary);
+  const said = (list: Combatant[], one: string, two: string, many: string) =>
+    formatMessage(list.length === 1 ? one : list.length === 2 ? two : many, { count: number.format(list.length), names: new Intl.ListFormat(lang, { type: 'conjunction' }).format(list.map((item) => item.name)) });
+  /** Without a result the pursuit is what the fight ended with */
+  const escaped = summary.result === null ? escapedOf(summary) : [];
+  const caught = summary.result === null && endedCaught(summary) ? caughtOf(summary) : [];
+  const away = escaped.length > 0 ? said(escaped, t.escapedOne, t.escapedTwo, t.escapedMany) : caught.length > 0 ? said(caught, t.caughtOne, t.caughtTwo, t.caughtMany) : null;
+  const heading = away ?? (summary.result === 'victory' ? t.victory : summary.result === 'defeat' ? t.defeat : summary.partyEscaped ? t.escaped : summary.chase.length > 0 ? t.pursuit : t.draw);
+  const icon = summary.result === 'victory' ? 'crown' : summary.result === 'defeat' ? 'skull' : caught.length > 0 ? 'lock' : summary.partyEscaped || away || summary.chase.length > 0 ? 'footprints' : 'handshake';
+  const chains = useChains(endedCaught(summary) ? captorsOf(summary) : null);
+  /** Null while it is open whether the chains fit */
+  const painting = chains === null ? null : summaryPainting(summary, chains);
 
   const opponents = (title: string, list: Combatant[]) => (
     <section className="min-w-0 space-y-2">
@@ -111,8 +124,8 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
   return (
     <section aria-labelledby="encounter-summary-title" className="realm-encounter-summary rounded-xl border border-line-gold realm-surface" data-result={summary.result ?? 'none'}>
       <Button variant="secondary" size="sm" icon="close" className="realm-encounter-summary__close" aria-label={t.close} title={t.close} onClick={onClose} />
-      <div className="realm-encounter-summary__picture" data-art={painting}>
-        <Artwork id={painting} sizes="(min-width: 80rem) 72rem, 100vw" eager />
+      <div className="realm-encounter-summary__picture" data-art={painting ?? undefined}>
+        {painting && <Artwork id={painting} sizes="(min-width: 80rem) 72rem, 100vw" eager />}
       </div>
       <header className="realm-encounter-summary__head">
         <span className="realm-encounter-summary__seal" aria-hidden="true">
@@ -135,6 +148,8 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
         {summary.xp !== null && <span className="rounded-md border border-line-gold bg-surface-sunken px-2.5 py-1 font-semibold text-gold">{formatMessage(t.xpTotal, { xp: number.format(summary.xp) })}</span>}
       </p>
 
+      {summary.chase.length > 0 && <ChaseGroups dictionary={dictionary} entries={summary.chase} portraits={portraits} />}
+
       {summary.characters.length > 0 && (
         <section className="space-y-2">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-fg-muted">{t.characters}</h3>
@@ -144,7 +159,7 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
                 <CombatantAvatar combatant={combatant} portraits={portraits} size="md" sheetOf={combatant.name} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-fg">{combatant.name}</p>
-                  <p className={`text-xs ${outcome === 'standing' ? 'text-fg-secondary' : 'text-warning'}`}>{t.outcome[outcome]}</p>
+                  <p className={`text-xs ${outcome === 'standing' || outcome === 'escaped' ? 'text-fg-secondary' : 'text-warning'}`}>{t.outcome[outcome]}</p>
                 </div>
                 {xp !== null && <span className="shrink-0 text-sm font-semibold text-gold">{formatMessage(t.xpEach, { xp: number.format(xp) })}</span>}
               </li>
@@ -154,10 +169,11 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
         </section>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        {opponents(t.defeated, summary.defeated)}
-        {opponents(t.fled, summary.fled)}
-        {opponents(t.remaining, summary.remaining)}
+      <div className="grid gap-4 empty:hidden sm:grid-cols-3">
+        {/* After a pursuit its groups say who got away */}
+        {(summary.chase.length === 0 || summary.defeated.length > 0) && opponents(t.defeated, summary.defeated)}
+        {summary.chase.length === 0 && opponents(t.fled, summary.fled)}
+        {summary.chase.length === 0 && opponents(t.remaining, summary.remaining)}
       </div>
 
       {!past && (

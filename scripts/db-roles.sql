@@ -2,7 +2,7 @@
 -- phase 2): who may do what, the silver crown and every deadline of a
 -- take-over; and an own character of a DM that becomes an NPC
 -- (04_audit_speed_and_structure.md, FB-18); and text items of players
--- (06_text_items.md). Works on accounts and campaigns of its own and rolls everything
+-- (06_text_items.md); and documents with their seals. Works on accounts and campaigns of its own and rolls everything
 -- back. CI runs it after scripts/db-invariants.sql; locally:
 --
 --   podman exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-roles.sql
@@ -670,6 +670,124 @@ begin
   perform pg_temp.expect('a DM ends it', pg_temp.try_as('dm', format('select public.decide_character_trade(%L, ''withdrawn'')', v_dist)), 'ok');
   perform pg_temp.expect('it is over', (select e.status from public.campaign_inventory_entries e where e.distribution_id = v_dist), 'withdrawn');
   raise notice 'Text items of players hold.';
+end
+$test$;
+
+-- Documents and their seals (plan 20261221_plan_next_stage/07_documents_and_presentation.md, phase 2)
+do $test$
+declare
+  v_owner uuid := pg_temp.uid('dm');
+  v_player uuid := pg_temp.uid('player');
+  v_other uuid := pg_temp.uid('player2');
+  v_camp uuid;
+  v_text uuid := gen_random_uuid();
+  v_own uuid := gen_random_uuid();
+  v_own_text uuid := gen_random_uuid();
+  v_first timestamptz;
+  v_name text;
+  -- save(id, kind, visibility, revision, members who receive it)
+  v_save text;
+  v_read text := 'select 1 from public.campaign_content where id = %L';
+  v_seal text;
+  v_break text;
+begin
+  insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
+  select v_owner, 'Documents test', 1, c.campaign_key_check, 1, c.dm_key_check, c.dm_public_key_x25519, c.dm_public_key_mlkem
+    from public.campaigns c where c.campaign_key_version > 0 and c.owner_id in (select id from t_users) limit 1
+  returning id into strict v_camp;
+  insert into public.campaign_members (campaign_id, user_id, role) values
+    (v_camp, v_owner, 'dm'), (v_camp, v_player, 'player'), (v_camp, v_other, 'player'), (v_camp, pg_temp.uid('guest'), 'guest')
+    on conflict do nothing;
+  create function pg_temp.save_doc(p_camp uuid, p_id uuid, p_kind text, p_visibility text, p_key integer, p_revision integer, p_users uuid[]) returns text language sql as $f$
+    select format('select public.save_campaign_content(%L, %L, %L, %L, %s, %s, decode(repeat(''00'', 12), ''hex''), decode(repeat(''00'', 1024), ''hex''), decode(repeat(''00'', 3500), ''hex''), %L)',
+      p_camp, p_id, p_kind, p_visibility, p_key, p_revision,
+      case when p_users is null then '[]'::jsonb else
+        jsonb_build_array(jsonb_build_object('recipientKind', 'campaign_gm', 'recipientId', p_camp, 'campaignKeyVersion', 1, 'wrappedKey', 'AAAA'))
+        || coalesce((select jsonb_agg(jsonb_build_object('recipientKind', 'user', 'recipientId', u, 'wrappedKey', 'AAAA')) from unnest(p_users) u), '[]') end)
+  $f$;
+  v_seal := format('select public.seal_campaign_document(%L, %L)', v_camp, v_text);
+  v_break := format('select * from public.break_campaign_document_seal(%L, %L)', v_camp, v_text);
+
+  -- A sealed document of the DM
+  perform pg_temp.expect('DM notes for players', pg_temp.try_as('dm', pg_temp.save_doc(v_camp, gen_random_uuid(), 'document_secret', 'selected', 1, 1, array[v_player])), '23514');
+  perform pg_temp.expect('DM writes the inside', pg_temp.try_as('dm', pg_temp.save_doc(v_camp, v_text, 'document_text', 'selected', 1, 1, array[]::uuid[])), 'ok');
+  perform pg_temp.expect('a player seals the DM''s document', pg_temp.try_as('player', v_seal), '42501');
+  perform pg_temp.expect('DM seals', pg_temp.try_as('dm', v_seal), 'ok');
+  perform pg_temp.expect('nobody has it yet', pg_temp.try_as('player', v_break), '42501');
+  insert into public.campaign_content_key_grants (content_id, campaign_id, key_version, recipient_kind, recipient_id, wrapped_key) values (v_text, v_camp, 1, 'user', v_player, '\x00');
+  perform pg_temp.expect('the holder reads a sealed inside', pg_temp.try_as('player', format(v_read, v_text)), 'nothing');
+  perform pg_temp.expect('the holder has its key', pg_temp.try_as('player', format('select 1 from public.campaign_content_key_grants where content_id = %L', v_text)), 'ok');
+  perform pg_temp.expect('the holder sees the seal', pg_temp.try_as('player', format('select 1 from public.campaign_document_seals where text_id = %L', v_text)), 'ok');
+  perform pg_temp.expect('the DM reads a sealed inside', pg_temp.try_as('dm', format(v_read, v_text)), 'ok');
+  foreach v_name in array array['player2', 'guest', 'stranger'] loop
+    perform pg_temp.expect(v_name || ' sees the seal', pg_temp.try_as(v_name, format('select 1 from public.campaign_document_seals where text_id = %L', v_text)), 'nothing');
+    perform pg_temp.expect(v_name || ' breaks the seal', pg_temp.try_as(v_name, v_break), '42501');
+  end loop;
+  perform pg_temp.expect('the holder writes to the seals', pg_temp.try_as('player', format('update public.campaign_document_seals set broken_at = now() where text_id = %L', v_text)), '42501');
+  perform pg_temp.expect('the holder removes the seal', pg_temp.try_as('player', format('delete from public.campaign_document_seals where text_id = %L', v_text)), '42501');
+  perform pg_temp.expect('the seal of another campaign', pg_temp.try_as('player', format('select * from public.break_campaign_document_seal(%L, %L)', pg_temp.camp(), v_text)), '42501');
+
+  perform pg_temp.expect('the holder breaks the seal', pg_temp.try_as('player', v_break), 'ok');
+  perform pg_temp.expect('the holder reads it now', pg_temp.try_as('player', format(v_read, v_text)), 'ok');
+  perform pg_temp.expect('player2 still can''t', pg_temp.try_as('player2', format(v_read, v_text)), 'nothing');
+  update public.campaign_document_seals set broken_at = now() - interval '1 hour' where text_id = v_text returning broken_at into v_first;
+  perform pg_temp.expect('the DM breaks it again', pg_temp.try_as('dm', v_break), 'ok');
+  if not exists (select 1 from public.campaign_document_seals where text_id = v_text and broken_by = v_player and broken_at = v_first) then
+    raise exception 'A second break counts again';
+  end if;
+  perform pg_temp.expect('a player seals it again', pg_temp.try_as('player', v_seal), '42501');
+  perform pg_temp.expect('the DM seals it again', pg_temp.try_as('dm', v_seal), 'ok');
+  perform pg_temp.expect('sealed again', pg_temp.try_as('player', format(v_read, v_text)), 'nothing');
+
+  -- A document of a player
+  perform pg_temp.expect('a guest writes a document', pg_temp.try_as('guest', pg_temp.save_doc(v_camp, gen_random_uuid(), 'document', 'selected', 1, 1, array[pg_temp.uid('guest')])), '42501');
+  perform pg_temp.expect('a player writes for all', pg_temp.try_as('player', pg_temp.save_doc(v_camp, gen_random_uuid(), 'document', 'party', 1, 1, array[v_player])), '42501');
+  perform pg_temp.expect('a player writes DM notes', pg_temp.try_as('player', pg_temp.save_doc(v_camp, gen_random_uuid(), 'document_secret', 'gm', 1, 1, array[]::uuid[])), '42501');
+  perform pg_temp.expect('a player writes and hands over at once', pg_temp.try_as('player', pg_temp.save_doc(v_camp, v_own, 'document', 'selected', 1, 1, array[v_player, v_other])), 'ok');
+  perform pg_temp.expect('a player writes the inside', pg_temp.try_as('player', pg_temp.save_doc(v_camp, v_own_text, 'document_text', 'selected', 1, 1, array[v_player])), 'ok');
+  -- Outside a test the next save is another transaction, at least a second later
+  alter table public.campaign_content disable trigger user;
+  update public.campaign_content set created_at = now() - interval '1 hour', updated_at = now() - interval '1 hour' where id in (v_own, v_own_text);
+  alter table public.campaign_content enable trigger user;
+  perform pg_temp.expect('a given document changes', pg_temp.try_as('player', pg_temp.save_doc(v_camp, v_own, 'document', 'selected', 1, 2, null)), '42501');
+  perform pg_temp.expect('a given document disappears', pg_temp.try_as('player', format('delete from public.campaign_content where id = %L', v_own)), 'nothing');
+  perform pg_temp.expect('the receiver changes it', pg_temp.try_as('player2', pg_temp.save_doc(v_camp, v_own, 'document', 'selected', 1, 2, null)), '42501');
+  perform pg_temp.expect('an own draft changes', pg_temp.try_as('player', pg_temp.save_doc(v_camp, v_own_text, 'document_text', 'selected', 1, 2, null)), 'ok');
+  perform pg_temp.expect('another player''s draft', pg_temp.try_as('player2', format(v_read, v_own_text)), 'nothing');
+  perform pg_temp.expect('player2 takes the key', pg_temp.try_as('player2', format('insert into public.campaign_content_key_grants (content_id, campaign_id, key_version, recipient_kind, recipient_id, wrapped_key) values (%L, %L, 1, ''user'', %L, ''\x00'')', v_own_text, v_camp, v_other)), '42501');
+  perform pg_temp.expect('a player seals an own draft', pg_temp.try_as('player', format('select public.seal_campaign_document(%L, %L)', v_camp, v_own_text)), 'ok');
+  perform pg_temp.expect('and still reads it', pg_temp.try_as('player', format(v_read, v_own_text)), 'ok');
+  perform pg_temp.expect('and gives it away', pg_temp.try_as('player', format('insert into public.campaign_content_key_grants (content_id, campaign_id, key_version, recipient_kind, recipient_id, wrapped_key) values (%L, %L, 1, ''user'', %L, ''\x00'')', v_own_text, v_camp, v_other)), 'ok');
+  perform pg_temp.expect('the receiver reads the sealed inside', pg_temp.try_as('player2', format(v_read, v_own_text)), 'nothing');
+  perform pg_temp.expect('the writer still has it and sees who else does', pg_temp.try_as('player', format('select 1 from public.campaign_content_key_grants where content_id = %L and recipient_id = %L', v_own_text, v_other)), 'ok');
+  perform pg_temp.expect('the receiver breaks the seal', pg_temp.try_as('player2', format('select * from public.break_campaign_document_seal(%L, %L)', v_camp, v_own_text)), 'ok');
+  perform pg_temp.expect('and reads', pg_temp.try_as('player2', format(v_read, v_own_text)), 'ok');
+  -- Given to player2 alone: its writer learns nothing about it any more
+  delete from public.campaign_content_key_grants where content_id in (v_own, v_own_text) and recipient_id = v_player;
+  perform pg_temp.expect('the former holder sees who has it', pg_temp.try_as('player', format('select 1 from public.campaign_content_key_grants where content_id in (%L, %L) and recipient_kind = ''user''', v_own, v_own_text)), 'nothing');
+  -- Taken back by a DM role: it is theirs now
+  delete from public.campaign_content_key_grants where content_id in (v_own, v_own_text) and recipient_id = v_other;
+  perform pg_temp.expect('the writer seals a document taken back', pg_temp.try_as('player', format('select public.seal_campaign_document(%L, %L)', v_camp, v_own_text)), '42501');
+  perform pg_temp.expect('the writer changes a document taken back', pg_temp.try_as('player', pg_temp.save_doc(v_camp, v_own_text, 'document_text', 'selected', 1, 3, null)), '42501');
+  perform pg_temp.expect('the writer takes its key again', pg_temp.try_as('player', format('insert into public.campaign_content_key_grants (content_id, campaign_id, key_version, recipient_kind, recipient_id, wrapped_key) values (%L, %L, 1, ''user'', %L, ''\x00'')', v_own_text, v_camp, v_player)), '42501');
+  perform pg_temp.expect('the writer deletes a document taken back', pg_temp.try_as('player', format('delete from public.campaign_content where id = %L', v_own_text)), 'nothing');
+  for i in 1..9 loop
+    perform pg_temp.expect('document ' || i, pg_temp.try_as('player', pg_temp.save_doc(v_camp, gen_random_uuid(), 'document_text', 'selected', 1, 1, array[v_player])), 'ok');
+  end loop;
+  perform pg_temp.expect('the tenth', pg_temp.try_as('player', pg_temp.save_doc(v_camp, gen_random_uuid(), 'document_text', 'selected', 1, 1, array[v_player])), 'ok');
+  perform pg_temp.expect('too many documents', pg_temp.try_as('player', pg_temp.save_doc(v_camp, gen_random_uuid(), 'document_text', 'selected', 1, 1, array[v_player])), 'PT429 member_documents');
+
+  update public.campaigns set modules = coalesce(modules, '{}') || '{"handouts": false}' where id = v_camp;
+  perform pg_temp.expect('module switched off', pg_temp.try_as('player2', pg_temp.save_doc(v_camp, gen_random_uuid(), 'document', 'selected', 1, 1, array[v_other])), '42501');
+  delete from public.campaign_members where campaign_id = v_camp and user_id = v_player;
+  perform pg_temp.expect('a former member reads the own document', pg_temp.try_as('player', format(v_read, v_own_text)), 'nothing');
+  delete from public.campaign_content where id = v_text;
+  if exists (select 1 from public.campaign_document_seals where text_id = v_text) then
+    raise exception 'A seal outlives its document';
+  end if;
+  -- Makes room for the next test: an account owns only so many campaigns
+  delete from public.campaigns where id = v_camp;
+  raise notice 'Documents and seals hold.';
 end
 $test$;
 

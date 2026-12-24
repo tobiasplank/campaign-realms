@@ -5,7 +5,7 @@
  * eventRules.ts, the parsers in eventParts.ts and eventParse.ts.
  */
 import type { ChaseValues, PursuitMove, PursuitQuarry } from './pursuit';
-import type { BreakEvent, ChaseOffEvent, GrabEvent, PlaceEvent, PlannedPursuit, PursuitEvent, RunEvent } from './pursuitEvents';
+import type { BreakEvent, ChaseOffEvent, GrabEvent, PlaceEvent, PlannedPursuit, PursuitEvent, RoundEndEvent, RunEvent, SightEvent, SlipEvent, SlippedEvent } from './pursuitEvents';
 import type { EncounterSide, LootLine, LootMode, Slide } from './prepared';
 import type { Faction, FactionRelation, RelationEntry } from './factions';
 import type { Difficulty } from './difficulty';
@@ -178,6 +178,10 @@ export type PublicEvent =
   | PursuitEvent
   | RunEvent
   | PlaceEvent
+  | RoundEndEvent
+  | SightEvent
+  | SlipEvent
+  | SlippedEvent
   | GrabEvent
   | BreakEvent
   /** Whoever holds lets go */

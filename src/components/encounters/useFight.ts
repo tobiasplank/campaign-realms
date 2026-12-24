@@ -11,10 +11,10 @@ import type { Locale } from '../../i18n';
 import '../../i18n/parts/campaign';
 import '../../i18n/parts/encounters';
 import type { CampaignKeys } from '../../lib/campaign/keys';
-import type { SpellAction } from '../../lib/encounters/actions';
 import { appendEvents, encounterErrorText, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { playerView } from '../../lib/encounters/conceal';
 import type { AttackOption, CombatantImage, EncounterResult } from '../../lib/encounters/events';
+import type { BodyOf } from '../../lib/encounters/escape';
 import type { FeatureAction } from '../../lib/encounters/features';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
 import { stateOf } from '../../lib/encounters/openedFights';
@@ -27,6 +27,7 @@ import { pursuitExhaustion } from '../../lib/encounters/pursuitRound';
 import { showToast } from '../../lib/ui/toast';
 import type { OwnPlay, PlayBlock } from './CharacterLink';
 import type { CharacterPicture } from './useCharacterPortraits';
+import { useSheetSpells } from './useSheetSpells';
 
 export interface EncounterRunProps {
   dictionary: TranslationDictionary;
@@ -62,8 +63,6 @@ export interface EncounterRunProps {
   onHiddenRolls?: (on: boolean) => void;
   /** Save bonuses of player characters from their sheets (phase P6d, E5) */
   pcSaves: ReadonlyMap<string, Record<Ability, number>>;
-  /** Spells of player characters from their sheets (phase E5) */
-  pcSpells: ReadonlyMap<string, SpellAction[]>;
   /** Class features with a Bonus Action or Reaction, by character id (S2) */
   pcFeatures: ReadonlyMap<string, FeatureAction[]>;
   /** The campaign's numbers for pursuits (house rule) */
@@ -98,6 +97,7 @@ function storedMod(characterId: string): number {
 export const combatantOf = (state: EncounterState, pid: string): Combatant | undefined => state.combatants.find((item) => item.pid === pid);
 
 export function useFightState(props: EncounterRunProps) {
+  const pcSpells = useSheetSpells(props.pcSheets, props.ownPlay, props.lang);
   const { dictionary, campaignId, userId, isDm, keys, initiativeMods, ownPlay, loaded, onChanged } = props;
   const t = dictionary.encounters.run;
   const full = useMemo(() => stateOf(loaded), [loaded]);
@@ -144,7 +144,7 @@ export function useFightState(props: EncounterRunProps) {
   const ownInFight = state.combatants.filter((item) => item.kind === 'pc' && mine(item));
   const nameOf = (pid: string) => combatantOf(state, pid)?.name ?? dictionary.cockpitChat.encounter.someone;
   /** Players: one of their characters is on turn (G2) */
-  const myTurn = !isDm && !!current && mine(current) && !chasing && !lobby;
+  const myTurn = !isDm && !!current && mine(current) && !chasing && !lobby && !state.track?.closing;
 
   /** On the distance track (plan 20261221/05, phase 4); before the first turn it is only set up */
   const tracking = !state.ended && !!state.track && state.turn !== null;
@@ -164,7 +164,10 @@ export function useFightState(props: EncounterRunProps) {
     return (play.state.exhaustion ?? 0) + pending;
   };
 
-  return { ...props, tracking, exhaustionNow, t, full, state, next, busy, setBusy, mods, setMods, mine, current, missing, sheetMod, send, lobby, chasing, ownInFight, nameOf, myTurn };
+  /** What someone brings to a pursuit: the sheet of a character, the stat block of a creature */
+  const bodyOf: BodyOf = (item) => (item.characterId ? props.pcChase.get(item.characterId) : item.chase);
+
+  return { ...props, pcSpells, tracking, exhaustionNow, bodyOf, t, full, state, next, busy, setBusy, mods, setMods, mine, current, missing, sheetMod, send, lobby, chasing, ownInFight, nameOf, myTurn };
 }
 
 /** The running fight and how to send to it */

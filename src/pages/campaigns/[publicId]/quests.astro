@@ -5,7 +5,7 @@
  * available when the quests module is on.
  */
 import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
-import ModuleHeader from '../../../components/campaign/workspace/ModuleHeader.astro';
+import PaperTabs from '../../../components/documents/PaperTabs.astro';
 import QuestsApp from '../../../components/quests/QuestsApp';
 import { memberPage } from '../../../lib/campaignContent/pages';
 import { campaignPath } from '../../../lib/campaign/invites';
@@ -30,7 +30,7 @@ const [{ records }, rulesFiles] = await Promise.all([loadCampaignPlayers(page.su
 
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('quests.pageTitle')} current="quests" width="wide">
   <div class="space-y-6">
-    <ModuleHeader area="quests" title={t('quests.title')} intro={t('quests.intro')} />
+    <PaperTabs current="quests" modules={modules} publicId={publicId} countFor={isDm ? undefined : { campaignId: campaign.id, userId: page.userId }} />
     <QuestsApp
       client:only="react"
       lang={locale}
@@ -43,7 +43,7 @@ const [{ records }, rulesFiles] = await Promise.all([loadCampaignPlayers(page.su
       codexHref={modules.codex ? `${base}/codex` : null}
       distributeHref={isDm ? `${base}/players/distribute` : null}
       questsHref={`${base}/quests`}
-      shopsHref={modules.shops ? `${base}/shops` : null}
+      hasShops={modules.shops}
     />
   </div>
 </CampaignAreaLayout>

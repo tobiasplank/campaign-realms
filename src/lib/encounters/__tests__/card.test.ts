@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardSides, outcomeOf, reportSides, strongestParticipant } from '../card';
+import { cardSides, outcomeOf, reportOutcome, reportSides, strongestParticipant } from '../card';
 import type { PreparedParticipant } from '../prepared';
 import type { EncounterReport } from '../report';
 
@@ -33,6 +33,11 @@ describe('what a fight card shows', () => {
     expect(reportSides(report).unknown).toBe(true);
     expect(outcomeOf(report.result)).toBe('draw');
     expect(outcomeOf('victory')).toBe('victory');
+    expect(reportOutcome(report)).toBe('draw');
+    // Nobody won a pursuit, but it isn't a draw either
+    const chase = { rounds: 2, runners: [] };
+    expect(reportOutcome({ result: null, chase })).toBe('pursuit');
+    expect(reportOutcome({ result: 'defeat', chase })).toBe('defeat');
   });
 
   it('finds the strongest opponent of a prepared fight by XP', () => {

@@ -21,6 +21,7 @@ import {
   HEALTH_STATES,
   HP_MAX,
   isPid,
+  RUNNER_FATES,
   PLACE_MAX,
   parseCombatantImage,
   TITLE_MAX,
@@ -31,7 +32,7 @@ import {
   type HealthState,
 } from './events';
 import { ENCOUNTER_SIDES, XP_MAX, type EncounterSide } from './prepared';
-import type { ActRecord, AttackRecord } from './stateTypes';
+import type { ActRecord, AttackRecord, ChaseEnd } from './stateTypes';
 import { isActAction } from '../play/standardActions';
 
 /** Lines a report keeps: the latest ones, so a long fight stays within its size tier */
@@ -82,6 +83,8 @@ export interface EncounterReport {
   xp: number | null;
   /** The opponents got away in a pursuit */
   escaped?: true;
+  /** How a pursuit on the distance track ended for whoever was on it (plan 20261221_plan_next_stage/05, phase 5) */
+  chase?: { rounds: number; runners: ChaseEnd[] };
   fighters: ReportFighter[];
   lines: ReportLine[];
   /** Standard actions (S2); reports written before have none */
@@ -157,6 +160,20 @@ function parseAct(value: unknown): ActRecord | null {
   return { seq, pid, action, ...(target !== undefined ? { target } : {}), cost };
 }
 
+function parseChaseEnd(value: unknown): ChaseEnd | null {
+  if (!isObject(value) || !only(value, ['pid', 'side', 'fate', 'round', 'by'])) return null;
+  const { pid, side, fate, round, by } = value;
+  if (!isPid(pid) || !oneOf(['quarry', 'pursuer'] as const, side) || !(fate === null || oneOf(RUNNER_FATES, fate)) || (round !== undefined && !isInt(round, 1, ROUNDS_MAX))) return null;
+  if (by !== undefined && (!Array.isArray(by) || by.length > REPORT_FIGHTERS_MAX || !by.every(isPid))) return null;
+  return { pid, side, fate, ...(round !== undefined ? { round } : {}), ...(by !== undefined ? { by } : {}) };
+}
+
+function parseChase(value: unknown): NonNullable<EncounterReport['chase']> | null {
+  if (!isObject(value) || !only(value, ['rounds', 'runners']) || !isInt(value.rounds, 1, ROUNDS_MAX) || !Array.isArray(value.runners) || value.runners.length === 0 || value.runners.length > REPORT_FIGHTERS_MAX) return null;
+  const runners = value.runners.flatMap((item) => parseChaseEnd(item) ?? []);
+  return runners.length === value.runners.length ? { rounds: value.rounds, runners } : null;
+}
+
 function parseEdited(value: unknown): NonNullable<EncounterReport['edited']> | null {
   if (!isObject(value) || !only(value, ['title', 'result']) || Object.keys(value).length === 0) return null;
   const { title, result } = value;
@@ -167,11 +184,13 @@ function parseEdited(value: unknown): NonNullable<EncounterReport['edited']> | n
 
 /** Strict parser of a stored report; null on anything unexpected */
 export function parseEncounterReport(value: unknown): EncounterReport | null {
-  if (!isObject(value) || !only(value, ['v', 'title', 'result', 'rounds', 'xp', 'escaped', 'fighters', 'lines', 'acts', 'place', 'note', 'edited'])) return null;
+  if (!isObject(value) || !only(value, ['v', 'title', 'result', 'rounds', 'xp', 'escaped', 'chase', 'fighters', 'lines', 'acts', 'place', 'note', 'edited'])) return null;
   const { v, title, result, rounds, xp, escaped, fighters, lines, acts, place, note, edited } = value;
   if (v !== 1 || typeof title !== 'string' || title.length > TITLE_MAX) return null;
   if (!(result === null || oneOf(ENCOUNTER_RESULTS, result)) || !isInt(rounds, 0, ROUNDS_MAX) || !(xp === null || isInt(xp, 0, XP_MAX))) return null;
   if (escaped !== undefined && escaped !== true) return null;
+  const chase = value.chase === undefined ? undefined : parseChase(value.chase);
+  if (chase === null) return null;
   if (!Array.isArray(fighters) || fighters.length > REPORT_FIGHTERS_MAX || !Array.isArray(lines) || lines.length > REPORT_LINES_MAX) return null;
   const parsedFighters = fighters.map(parseFighter);
   const parsedLines = lines.map(parseLine);
@@ -189,6 +208,7 @@ export function parseEncounterReport(value: unknown): EncounterReport | null {
     rounds,
     xp,
     ...(escaped ? { escaped } : {}),
+    ...(chase ? { chase } : {}),
     fighters: parsedFighters as ReportFighter[],
     lines: parsedLines as ReportLine[],
     ...(parsedActs ? { acts: parsedActs as ActRecord[] } : {}),

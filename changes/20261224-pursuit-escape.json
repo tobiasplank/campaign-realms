@@ -1,0 +1,8 @@
+{
+  "parts": { "encounters": "major", "dashboard": "patch", "design-system": "patch" },
+  "summary": "Slip away from a pursuit with a Stealth roll at the end of a round, and see who escaped, who was caught and when; DM roles add others and change sides in one step",
+  "note": "20261224-pursuit-escape",
+  "minClient": true,
+  "rollback": false,
+  "rollbackReason": "Older releases can't read encounters with an attempt to escape or reports with the end of a pursuit"
+}

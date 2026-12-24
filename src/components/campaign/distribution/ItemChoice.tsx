@@ -8,6 +8,8 @@ import { useMemo, useState, type ReactNode } from 'react';
 import Icon from '../../base/Icon';
 import SearchField from '../../base/SearchField';
 import { formatPurse } from '../currency/labels';
+import ItemSymbol from '../../character/sheet/ItemSymbol';
+import { entryImage } from '../../../lib/srd/entryImage';
 import { KIND_ICONS } from '../../character/sheet/itemIcons';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Locale } from '../../../i18n';
@@ -79,9 +81,7 @@ export default function ItemChoice({ ledger, candidates, suggestions, picked, on
     const on = picked === value;
     return (
       <button key={value} type="button" role="radio" aria-checked={on} className="realm-option-card realm-text-item-option" onClick={() => onPick(value)}>
-        <span className="realm-text-item-icon" aria-hidden="true">
-          <Icon name={KIND_ICONS[cardKind(value, entry.data)]} />
-        </span>
+        <ItemSymbol image={entryImage(entry)} icon={KIND_ICONS[cardKind(value, entry.data)]} className="realm-text-item-icon" />
         <span className="min-w-0">
           <span className="block text-sm font-semibold text-fg">{label(value)}</span>
           {facts.length > 0 && <span className="block text-2xs text-fg-muted">{facts.join(' · ')}</span>}

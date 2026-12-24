@@ -13,7 +13,7 @@ import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
 import Dialog from '../base/Dialog';
 import Icon from '../base/Icon';
-import { outcomeOf } from '../../lib/encounters/card';
+import { reportOutcome } from '../../lib/encounters/card';
 import { deleteEncounter, loadBookings, type PastFight } from '../../lib/encounters/client';
 import { showToast } from '../../lib/ui/toast';
 import { formatMessage } from '../../lib/ui/format';
@@ -184,7 +184,7 @@ export default function FightHistory({ history, failed, listHref, ...manager }: 
             const stored = history.reports.get(item.id);
             const report = stored?.report;
             const title = pastTitle(dictionary, stored);
-            const outcome = report ? outcomeOf(report.result) : null;
+            const outcome = report ? reportOutcome(report) : null;
             const reason = selected?.has(item.id) ? reasonOf(item) : null;
             const facts = [
               ...(report && outcome ? [card.status[outcome], formatMessage(report.rounds === 1 ? card.rounds.one : card.rounds.many, { count: report.rounds })] : []),

@@ -97,7 +97,7 @@ export async function tellMapProblems(campaignId: string, problems: readonly Map
     const { problem, topic, targets } = notice;
     const title = problem.title ?? '';
     const text = {
-      closed: () => formatMessage(t.closed, { date: new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(problem.savedAt)) }),
+      closed: () => formatMessage(t.closed, { date: new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short' }).format(new Date(problem.savedAt)) }),
       seen: () => formatMessage(t.seen, { title, places: namesOf(targets) }),
       locked: () => formatMessage(t.locked, { title }),
       waiting: () => formatMessage(t.full, { title, places: namesOf(targets), max: MAP_LIMITS.places }),

@@ -12,7 +12,7 @@ import type { ToggleCondition } from '../play/conditions';
 import type { ActionPaid } from '../play/paid';
 import type { ActAction } from '../play/standardActions';
 import type { Ability, CreatureType } from '../srd/schema';
-import type { ActionCost, AttackMode, AttackOption, AttackOutcome, CombatantImage, CombatantKind, EncounterResult, HealthState, HitPoints, PcHitPoints, ResourceEntry, Revealed, RewardPlan, RolledDice, GrabAbility, GrabWay, PlaceEntry, PlannedPursuit, RunnerFate, SprintCost, Surroundings } from './events';
+import type { ActionCost, AttackMode, AttackOption, AttackOutcome, CombatantImage, CombatantKind, EncounterResult, HealthState, HitPoints, PcHitPoints, ResourceEntry, Revealed, RewardPlan, RolledDice, GrabAbility, GrabWay, PlaceEntry, PlannedPursuit, RunnerFate, SightEntry, SprintCost, Surroundings } from './events';
 
 /** A faction of the fight; `hidden` ones only DM roles know */
 export interface FightFaction extends Faction {
@@ -189,6 +189,32 @@ export interface TrackState {
   runs: RunRecord[];
   /** Null without a table of complications */
   surroundings: Surroundings | null;
+  /** The closing step of the round, while it runs (phase 5) */
+  closing: ClosingState | null;
+}
+
+/** A quarry out of sight and its attempt to get away */
+export interface SlipTry extends SightEntry {
+  /** Its roll; `seq`: the event it came with */
+  slip: { seq: number; mode: AttackMode; natural: number; total: number } | null;
+  /** `rolled`: waits for a DM role's browser to compare it */
+  outcome: 'open' | 'rolled' | 'escaped' | 'seen';
+}
+
+/** After everyone's turn: who could be out of sight? */
+export interface ClosingState {
+  round: number;
+  tries: SlipTry[];
+}
+
+/** How a pursuit ended for someone; `round` of the pursuit when its run ended, null as fate while it still ran */
+export interface ChaseEnd {
+  pid: string;
+  side: 'quarry' | 'pursuer';
+  fate: RunnerFate | null;
+  round?: number;
+  /** Who hunted a quarry that was caught; several pursuits may run at once */
+  by?: string[];
 }
 
 /** What happened in the pursuits of a fight, for the log and the end screen; it stays when the track is gone */
@@ -198,7 +224,9 @@ export type ChaseMark = { seq: number } & (
   /** A DM role changed someone by hand; `feet`: how far it was moved */
   | { kind: 'place'; pid: string; feet: number; fate?: PlaceEntry['fate']; role?: PlaceEntry['role'] }
   | { kind: 'fate'; pid: string; fate: RunnerFate }
-  | { kind: 'end'; rounds: number; runners: { pid: string; side: 'quarry' | 'pursuer'; fate: RunnerFate | null }[] }
+  | { kind: 'slip'; pid: string; mode: AttackMode; total: number }
+  | { kind: 'seen'; pid: string }
+  | { kind: 'end'; rounds: number; runners: ChaseEnd[] }
 );
 
 /** A Grapple or a Shove (plan 20261221/05, phase 4) */

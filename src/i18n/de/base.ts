@@ -4,6 +4,7 @@ import type { texts as english } from '../en/base';
 export const texts: typeof english = {
   ui: {
     partFailed: "Dieser Teil der Seite konnte nicht geladen werden.",
+    paperOpening: "Das Papier wird geöffnet ...",
     reload: "Seite neu laden",
     noMatches: "Nichts passt zu deiner Suche.",
     options: "Optionen",

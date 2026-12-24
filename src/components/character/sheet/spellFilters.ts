@@ -4,6 +4,7 @@
  * saving throw, spell attack, always prepared, castable now, favorites.
  */
 import type { RulesContent } from '../../../lib/rules/srd521/content';
+import type { LocalizedText } from '../../../lib/srd/content';
 import type { SpellSchool } from '../../../lib/srd/schema';
 import { factsOf } from './SpellCards';
 
@@ -30,23 +31,29 @@ const plain = (value: string) =>
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase();
 
+/** Pages hold SRD texts in their own language alone (srd/load.ts); the orders below read English and German */
+const orderText = (text: LocalizedText): string | undefined => text.en ?? text.de;
+
 /** Order of casting times: Bonus Action, Reaction, Action, then minutes and hours */
 export function castingOrder(text: string | undefined): number {
   const value = (text ?? '').toLowerCase();
   if (value.startsWith('bonus')) return 0;
-  if (value.startsWith('reaction')) return 1;
-  if (value.startsWith('action')) return 2;
+  if (/^rea[ck]tion/.test(value)) return 1;
+  if (/^a[ck]tion/.test(value)) return 2;
   const amount = Number(value.match(/(\d+)/)?.[1] ?? 1);
   if (value.includes('minute')) return 10 + amount;
-  if (value.includes('hour')) return 1000 + amount * 60;
+  if (/hour|stunde/.test(value)) return 1000 + amount * 60;
   return 100_000;
 }
 
 /** Order of ranges in feet: Self, Touch, distances, then sight and unlimited */
 export function rangeOrder(text: string | undefined): number {
   const value = (text ?? '').toLowerCase();
-  if (value.startsWith('self')) return 0;
-  if (value.startsWith('touch')) return 1;
+  if (/^sel(?:f|bst)/.test(value)) return 0;
+  if (/^(?:touch|berührung)/.test(value)) return 1;
+  // As the German SRD converts: 1.5 metres for 5 feet, 1.6 kilometres for a mile
+  const metric = /^([\d.]+(?:,\d+)?) (k?m|(?:kilo)?meter)\b/.exec(value);
+  if (metric) return Math.round(Number(metric[1].replace(/\./g, '').replace(',', '.')) * (metric[2].startsWith('k') ? 5280 / 1.6 : 1 / 0.3));
   const amount = Number(value.match(/([\d,]+)/)?.[1]?.replace(/,/g, '') ?? NaN);
   if (!Number.isNaN(amount)) return value.includes('mile') ? amount * 5280 : amount;
   return 1_000_000_000;
@@ -90,9 +97,9 @@ export function compareSpells(a: string, b: string, sort: SpellSort, content: Ru
     case 'school':
       return sa.school.localeCompare(sb.school) || byName;
     case 'castingTime':
-      return castingOrder(sa.castingTime.en) - castingOrder(sb.castingTime.en) || byName;
+      return castingOrder(orderText(sa.castingTime)) - castingOrder(orderText(sb.castingTime)) || byName;
     case 'range':
-      return rangeOrder(sa.range.en) - rangeOrder(sb.range.en) || byName;
+      return rangeOrder(orderText(sa.range)) - rangeOrder(orderText(sb.range)) || byName;
     default:
       return byName;
   }

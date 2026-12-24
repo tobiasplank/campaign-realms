@@ -39,8 +39,8 @@ interface Props {
   mapsHref?: string;
   /** Link to the planning (DM roles, when the module is on) */
   planningHref?: string;
-  /** Link to the quests (every member, when the module is on) */
-  questsHref?: string;
+  /** Link to quests and documents (every member, while one of the modules is on) */
+  papersHref?: string;
   /** Link to the shops (every member, when the module is on) */
   shopsHref?: string;
 }
@@ -60,7 +60,7 @@ const {
   worldHref,
   mapsHref,
   planningHref,
-  questsHref,
+  papersHref,
   shopsHref,
 } = Astro.props;
 
@@ -104,7 +104,7 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`);
     )}
     {modules.codex && codexHref && <RibbonItem icon={AREA_EMBLEMS.codex} label={tr('codex')} href={codexHref} current={current === 'codex'} />}
     {modules.journal && journalHref && <RibbonItem icon={AREA_EMBLEMS.journal} label={tr('journal')} href={journalHref} current={current === 'journal'} />}
-    {modules.quests && questsHref && <RibbonItem icon={AREA_EMBLEMS.quests} label={tr('quests')} href={questsHref} current={current === 'quests'} />}
+    {papersHref && <RibbonItem icon={AREA_EMBLEMS.quests} label={tr(modules.quests && modules.handouts ? 'papers' : modules.quests ? 'quests' : 'handouts')} href={papersHref} current={current === 'quests'} />}
     {modules.shops && shopsHref && <RibbonItem icon={AREA_EMBLEMS.shops} label={tr('shops')} href={shopsHref} current={current === 'shops'} />}
     {worldHref && <RibbonItem icon={AREA_EMBLEMS.world} label={tr('world')} href={worldHref} current={current === 'world'} />}
     {modules.battlemaps && mapsHref && <RibbonItem icon={AREA_EMBLEMS.maps} label={tr('maps')} href={mapsHref} current={current === 'maps'} />}

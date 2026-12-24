@@ -149,8 +149,8 @@ export const texts: typeof english = {
         desc: "Integriertes SRD-5.2.1-Regelwerk sowie eigene Homebrew-Zauber, Monster und Gegenstände.",
       },
       handouts: {
-        name: "Geheime Handouts & DM-Tresor",
-        desc: "Geheime Notizen des DMs, aufdeckbare Handouts und versiegelte Dokumente.",
+        name: "Dokumente",
+        desc: "Briefe, Urkunden, Steckbriefe und Bilder schreiben und Charakteren in die Hand geben, auf Wunsch versiegelt.",
       },
       encounters: {
         name: "Encounters",

@@ -158,5 +158,6 @@
       "lines": [],
       "edited": {"result": "defeat"}
     }
-  }
+  },
+  {"name": "a report of a pursuit", "value": {"v": 1, "title": "Through the harbor", "result": null, "rounds": 5, "xp": null, "chase": {"rounds": 4, "runners": [{"pid": "a1", "side": "quarry", "fate": "escaped", "round": 3}, {"pid": "a2", "side": "quarry", "fate": "caught", "round": 4, "by": ["b1"]}, {"pid": "b1", "side": "pursuer", "fate": null}]}, "fighters": [{"pid": "a1", "name": "Mira", "side": "players", "kind": "pc", "health": "unhurt"}, {"pid": "a2", "name": "Tam", "side": "players", "kind": "pc", "health": "unhurt"}, {"pid": "b1", "name": "Guard", "side": "enemies", "kind": "monster", "health": "unhurt"}], "lines": []}}
 ]

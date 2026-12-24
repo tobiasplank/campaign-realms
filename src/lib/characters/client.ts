@@ -367,8 +367,8 @@ export async function releaseCharacter(characterId: string): Promise<void> {
 
 const PORTRAIT_BUCKET = 'character-avatars';
 /** Upper bound of a decrypted portrait before it is decoded */
-const MAX_PORTRAIT_BYTES = 512 * 1024;
-const MAX_PORTRAIT_EDGE = 1024;
+export const MAX_PORTRAIT_BYTES = 512 * 1024;
+export const MAX_PORTRAIT_EDGE = 1024;
 
 /**
  * With `campaignId` (DM roles) the file belongs to the campaign, so every

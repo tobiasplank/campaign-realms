@@ -5,7 +5,7 @@
  */
 import type { ReactNode } from 'react';
 import Icon from '../base/Icon';
-import { STATUS_ICONS } from './QuestDetails';
+import { STATUS_ICONS } from './statusIcons';
 import QuestPaperView, { type PaperContent, type PaperLabels } from './QuestPaper';
 import { formatPurse } from '../campaign/currency/labels';
 import { formatGameDate, type CalendarPayload } from '../../lib/calendar';

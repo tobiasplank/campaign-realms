@@ -5,12 +5,13 @@
  * side is much faster and the event that starts it all. Pure; the dialog of
  * DM roles changes the roles and distances before it sends the event.
  */
-import type { PursuitEvent, RunnerEntry, Surroundings } from './events';
+import type { PlaceEntry, PursuitEvent, RunnerEntry, Surroundings } from './events';
 import type { ChaseValues, PursuitQuarry } from './pursuit';
 import { roundRules, type PursuitRules } from './pursuitRules';
 import { canMove } from './pursuitState';
 import { freeSprints, turnFeet } from './pursuitTrack';
 import type { Combatant, EncounterState } from './stateTypes';
+import { roleOn, type TrackRole } from './trackView';
 
 export const PURSUIT_ROLES = ['quarry', 'pursuer', 'out'] as const;
 export type PursuitRole = (typeof PURSUIT_ROLES)[number];
@@ -84,6 +85,20 @@ export function speedGap({ roles, bodies }: Pick<PursuitPlan, 'roles' | 'bodies'
   const fastest = mostFeet(withRole(roles, 'pursuer'), bodies);
   if (!slowest || !fastest || Math.abs(fastest.feet - slowest.feet) < MUCH_FASTER_FEET) return null;
   return { faster: fastest.feet > slowest.feet ? 'pursuer' : 'quarry', quarry: slowest.pid, pursuer: fastest.pid };
+}
+
+/**
+ * Both sides of a running pursuit once the DM's changes are in and others
+ * have joined; whoever is taken out counts no more, whoever escaped or is
+ * caught still belongs to its side.
+ */
+export function sidesAfter(state: Pick<EncounterState, 'track'>, changes: ReadonlyMap<string, Pick<PlaceEntry, 'role' | 'fate'>>, joining: ReadonlyMap<string, { role: TrackRole }>): { quarry: string[]; pursuers: string[] } {
+  const pursuit = state.track?.pursuits[0];
+  const side = (role: TrackRole): string[] => [
+    ...[...(pursuit?.quarry ?? []), ...(pursuit?.pursuers ?? [])].filter((pid) => (changes.get(pid)?.role ?? roleOn(state, pid)) === role && changes.get(pid)?.fate !== 'gone'),
+    ...[...joining].filter(([, entry]) => entry.role === role).map(([pid]) => pid),
+  ];
+  return { quarry: side('quarry'), pursuers: side('pursuer') };
 }
 
 /** The event that starts the pursuit: the quarry together at 0, every pursuer its distance behind; null while a side is empty */

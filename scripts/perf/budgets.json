@@ -37,6 +37,9 @@
       "js": 412,
       "css": 66
     },
+    "/campaigns/[publicId]/documents": {
+      "css": 82
+    },
     "/campaigns/[publicId]/encounters": {
       "js": 450,
       "css": 66

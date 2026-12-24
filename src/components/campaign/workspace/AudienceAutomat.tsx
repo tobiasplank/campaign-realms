@@ -25,10 +25,10 @@ import { useDmAutomat } from './useDmAutomat';
 interface AudienceAutomatProps {
   userId: string;
   campaignId: string;
-  modules: Pick<CampaignModules, 'battlemaps' | 'codex' | 'quests' | 'shops' | 'journal'>;
+  modules: Pick<CampaignModules, 'battlemaps' | 'codex' | 'quests' | 'shops' | 'journal' | 'handouts'>;
 }
 
-const LIVE_TABLES = ['campaign_party_members', 'characters', 'campaign_content'] as const;
+const LIVE_TABLES = ['campaign_party_members', 'characters', 'campaign_content', 'campaign_document_seals'] as const;
 
 export default function AudienceAutomat({ userId, campaignId, modules }: AudienceAutomatProps) {
   const [maps] = useState(() => mapFollower(campaignId));
@@ -47,7 +47,10 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
         ['places', modules.quests || modules.shops, () => reconcilePlaces(campaignId, keys, identity)],
         ['quest audiences', modules.quests, () => reconcileQuestAudiences(campaignId, keys, identity)],
         ['shop audiences', modules.shops, () => reconcileShopAudiences(campaignId, keys, identity)],
-        ['passage audiences', modules.quests || modules.journal, () => reconcileFragmentAudiences(campaignId, keys, identity)],
+        // Its own file: every page of DM roles would load the module otherwise
+        ['document keys', modules.handouts, async () => (await import('../../../lib/documents')).reconcileDocumentKeys(campaignId, keys, identity)],
+        ['document passages', modules.handouts, async () => (await import('../../../lib/documents')).reconcileDocumentPassages(campaignId, keys, identity)],
+        ['passage audiences', modules.quests || modules.journal || modules.handouts, () => reconcileFragmentAudiences(campaignId, keys, identity)],
         ['map audiences', modules.battlemaps, () => reconcileMapAudiences(campaignId, keys, identity)],
         // Last: they follow what the runs above did to places
         ['places on maps', true, () => maps.run(keys, identity)],
