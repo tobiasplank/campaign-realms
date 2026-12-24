@@ -5,7 +5,7 @@
  */
 import { settledBeforePause } from '../../lib/encounters/pause';
 import type { Combatant } from '../../lib/encounters/state';
-import { ResultChips } from './EncounterAttacks';
+import ResultChips from './ResultChips';
 import type { Fight } from './fightActions';
 
 export default function TurnResults({ fight, item, className }: { fight: Fight; item: Combatant; className: string }) {

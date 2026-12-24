@@ -10,6 +10,7 @@ import Wizard from '../base/wizard/Wizard';
 import type { WizardStep } from '../base/wizard/types';
 import TextField from '../base/TextField';
 import SelectField from '../base/SelectField';
+import type { PartyData } from '../campaign/workspace/CampaignParties';
 import WorldPicker, { WorldBreadcrumb } from '../world/WorldPicker';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
@@ -23,16 +24,20 @@ import { parseWorldRef, worldRef, type WorldGraph } from '../../lib/world';
 import {
   buildEncounterPayload,
   campCounts,
+  campOf,
   draftOf,
   ENCOUNTER_DESCRIPTION_MAX,
   ENCOUNTER_NAME_MAX,
   ENCOUNTER_NOTES_MAX,
+  type Camp,
   type EncounterDraft,
   type EncounterPayload,
   type EncounterSide,
   type ParticipantSource,
   type PreparedParticipant,
 } from '../../lib/encounters/prepared';
+import { aligned } from '../../lib/encounters/factionDraft';
+import type { PreparedFaction } from '../../lib/encounters/factions';
 import type { LootMode } from '../../lib/encounters/prepared';
 import { DEFAULT_PURSUIT } from '../../lib/encounters/pursuit';
 import { PursuitFields } from './EncounterPursuit';
@@ -65,6 +70,8 @@ interface WizardData extends EncounterDraft {
 export interface EncounterWizardProps {
   dictionary: TranslationDictionary;
   campaignId: string;
+  keys: CampaignKeys | null;
+  identity: Identity;
   /** 'quick' skips the basics and starts at once */
   mode: 'prepared' | 'quick';
   initial: EncounterPayload | null;
@@ -75,6 +82,8 @@ export interface EncounterWizardProps {
   /** Current member names of a party */
   partyMembers: (partyId: string) => string[];
   world: { graph: WorldGraph | null; create?: { campaignId: string; keys: CampaignKeys; identity: Identity; onCreated: () => Promise<void> } };
+  /** Adventuring parties, which may become factions */
+  parties: Pick<PartyData, 'parties' | 'memberships' | 'nameOf'>;
   /** Details of a participant source (stat block, card) */
   details: (option: Pick<SourceOption, 'source' | 'ref' | 'name'>) => ReactNode;
   /** Items and condition stages for the loot step (null while loading) */
@@ -88,6 +97,12 @@ export interface EncounterWizardProps {
   cancelHref: string;
   onSubmit: (payload: EncounterPayload, surprise: Surprise) => void;
 }
+
+/** Every faction with who fights in it */
+const reviewFactions = (factions: readonly PreparedFaction[], participants: readonly PreparedParticipant[]) => {
+  const placed = aligned(factions, participants);
+  return placed.factions.map((faction) => ({ faction, items: placed.members.filter((item) => item.faction === faction.id) }));
+};
 
 const splitTags = (text: string) => text.split(',').map((tag) => tag.trim()).filter(Boolean);
 
@@ -212,6 +227,7 @@ export default function EncounterWizard(props: EncounterWizardProps) {
           nameOf={nameOf}
           partyMembers={props.partyMembers}
           details={props.details}
+          factions={current.pursuit ? null : { draft: current, onChange: set, sources: { campaignId: props.campaignId, keys: props.keys, identity: props.identity, graph: props.world.graph, parties: props.parties } }}
         />
       </div>
     ),
@@ -242,11 +258,14 @@ export default function EncounterWizard(props: EncounterWizardProps) {
     label: w.review,
     validate: (current) => (payloadOf(current) ? null : t.nameRequired),
     render: ({ data: current, goTo }) => {
-      const sides: { camp: 'friend' | 'foe' | 'neutral'; title: string; items: PreparedParticipant[] }[] = [
-        { camp: 'friend', title: w.ourSide, items: current.participants.filter((item) => item.side === 'players' || item.side === 'allies') },
-        { camp: 'foe', title: w.opponents, items: current.participants.filter((item) => item.side === 'enemies') },
-        { camp: 'neutral', title: t.sides.neutral, items: current.participants.filter((item) => item.side === 'neutral') },
-      ];
+      const sides: { key: string; camp: Camp; title: string; items: PreparedParticipant[] }[] =
+        current.factions && !current.pursuit
+          ? reviewFactions(current.factions, current.participants).map(({ faction, items }) => ({ key: faction.id, camp: campOf(faction.side), title: faction.name?.trim() || t.sides[faction.side], items }))
+          : [
+              { key: 'friend', camp: 'friend', title: w.ourSide, items: current.participants.filter((item) => campOf(item.side) === 'friend') },
+              { key: 'foe', camp: 'foe', title: w.opponents, items: current.participants.filter((item) => item.side === 'enemies') },
+              { key: 'neutral', camp: 'neutral', title: t.sides.neutral, items: current.participants.filter((item) => item.side === 'neutral') },
+            ];
       const tags = splitTags(current.tagsText);
       return (
         <div className="space-y-6">
@@ -287,7 +306,7 @@ export default function EncounterWizard(props: EncounterWizardProps) {
               {sides
                 .filter((side) => side.items.length > 0 || side.camp !== 'neutral')
                 .map((side) => (
-                  <div key={side.camp} className="realm-camp space-y-2 p-3" data-camp={side.camp}>
+                  <div key={side.key} className="realm-camp space-y-2 p-3" data-camp={side.camp}>
                     <h3 className="text-xs font-semibold text-fg-secondary">{side.title}</h3>
                     {side.items.length === 0 ? (
                       <p className="text-xs text-fg-muted">{w.nobody}</p>

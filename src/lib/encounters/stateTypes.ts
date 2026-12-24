@@ -3,8 +3,9 @@
  * fix plan documentation/20261223_audit_2a_fixplan.md, S9): combatants,
  * attacks, turns, effects to book, pauses and who may do what.
  */
+import type { Faction, FactionRelation, RelationEntry } from './factions';
 import type { Difficulty } from './difficulty';
-import type { EncounterSide, Slide } from './prepared';
+import type { Camp, EncounterSide, Slide } from './prepared';
 import type { ChaseValues, PursuitMove, PursuitQuarry } from './pursuit';
 import type { ToggleCondition } from '../play/conditions';
 import type { ActionPaid } from '../play/paid';
@@ -12,10 +13,23 @@ import type { ActAction } from '../play/standardActions';
 import type { Ability, CreatureType } from '../srd/schema';
 import type { ActionCost, AttackMode, AttackOption, AttackOutcome, CombatantImage, CombatantKind, EncounterResult, HealthState, HitPoints, PcHitPoints, ResourceEntry, Revealed, RewardPlan, RolledDice } from './events';
 
+/** A faction of the fight; `hidden` ones only DM roles know */
+export interface FightFaction extends Faction {
+  hidden: boolean;
+}
+
+/** A change of the factions during the fight, for the log; `secret` ones only DM roles read */
+export type FactionMark = { seq: number; secret: boolean } & ({ kind: 'relation'; a: string; b: string; relation: FactionRelation } | { kind: 'reveal'; faction: string });
+
 export interface Combatant {
   pid: string;
   name: string;
+  /** The base: loot, Experience Points and defaults */
   side: EncounterSide;
+  /** Where it stands to the players now: its faction's relation to theirs, or its side */
+  camp: Camp;
+  /** Null in fights without factions, and for players while its faction is hidden */
+  faction: FightFaction | null;
   kind: CombatantKind;
   characterId?: string;
   surprised: boolean;
@@ -338,6 +352,11 @@ export interface EncounterState {
   pursuit: PursuitState | null;
   /** The pauses the fight came back from, in order (plan 20261221_plan_next_stage/02, phase 4) */
   pauses: PauseRecord[];
+  /** Empty when the fight goes by its sides alone */
+  factions: FightFaction[];
+  /** Relations a DM role set; the others follow from the sides (`relationOf`) */
+  relations: RelationEntry[];
+  factionMarks: FactionMark[];
 }
 
 /** Who may do what, as the server says */
@@ -366,4 +385,4 @@ export interface Authority extends Roles {
   pauses?: readonly EncounterPause[];
 }
 
-export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], selfEffects: [], turns: [], rolls: [], actionMarks: [], pcEffects: [], conditionMarks: [], npcEffects: [], pursuit: null, pauses: [] });
+export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], selfEffects: [], turns: [], rolls: [], actionMarks: [], pcEffects: [], conditionMarks: [], npcEffects: [], pursuit: null, pauses: [], factions: [], relations: [], factionMarks: [] });

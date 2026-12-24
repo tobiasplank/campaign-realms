@@ -14,6 +14,7 @@
 import { useMemo, useState, type ComponentProps } from 'react';
 import Button from '../base/Button';
 import DetailDrawer from '../base/DetailDrawer';
+import Icon from '../base/Icon';
 import { later } from '../base/Later';
 import '../../i18n/parts/base';
 import '../../i18n/parts/campaign';
@@ -22,6 +23,7 @@ import '../../i18n/parts/encounters';
 import '../../i18n/parts/vocabulary';
 import { trayRollEvent } from '../../lib/encounters/actions';
 import type { EncounterResult } from '../../lib/encounters/events';
+import { factionMarkText, factionNews, revealFaction } from '../../lib/encounters/factionState';
 import { bookedThrough } from '../../lib/encounters/pcSync';
 import type { PursuitQuarry, PursuitSettings } from '../../lib/encounters/pursuit';
 import { pursuitExhaustion } from '../../lib/encounters/pursuitRound';
@@ -56,11 +58,15 @@ import { combatantOf, useFightState, type EncounterRunProps } from './useFight';
 import { useFightAutomation } from './useFightAutomation';
 import { useFightPrompts } from './useFightPrompts';
 import '../../styles/play.css';
+import '../../styles/factions.css';
 import '../../styles/fight.css';
 
 // Pursuits are rare: their panel and start form load when they are shown (fix plan S8)
 const PursuitPanel = later<ComponentProps<typeof Pursuit.PursuitPanel>>(() => import('./EncounterPursuit').then((part) => ({ default: part.PursuitPanel })), { spinner: true });
 const PursuitStart = later<ComponentProps<typeof Pursuit.PursuitStart>>(() => import('./EncounterPursuit').then((part) => ({ default: part.PursuitStart })), { spinner: true });
+// So are fights with factions
+const FactionLegend = later(() => import('./FactionLegend'));
+const FactionsDialog = later(() => import('./FactionsDialog'));
 
 export default function EncounterRun(props: EncounterRunProps) {
   const { dictionary, lang, userId, isDm, pcAttacks, pcSpeed, pcSheets, hiddenRolls, pcSpells, pcFeatures, pcChase, ownPlay, blockedPlay, portraits, loaded, addPanel, onLoot } = props;
@@ -85,6 +91,8 @@ export default function EncounterRun(props: EncounterRunProps) {
   const [detail, setDetail] = useState<string | null>(null);
   /** DM roles: combatants chosen for damage or healing at once (S1 quick input) */
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
+  /** DM roles: the relations of the factions are open */
+  const [relating, setRelating] = useState(false);
   /** DM roles: the pause dialog is open */
   const [pausing, setPausing] = useState(false);
 
@@ -118,6 +126,14 @@ export default function EncounterRun(props: EncounterRunProps) {
   const turnBar = !lobby && !chasing && !state.ended && !!state.turn && !!next && (isDm || myTurn);
   /** What the acting combatant did this turn, for everyone to follow */
   const turnLines = current ? state.attacks.filter((record) => record.pid === current.pid && record.seq > state.turnSeq) : [];
+  /** What changed about the factions, until the next turn begins */
+  const news =
+    state.ended || chasing
+      ? []
+      : factionNews(state).flatMap((mark) => {
+          const text = factionMarkText(state, mark, dictionary.cockpitChat.encounter.factions);
+          return text ? [{ mark, text }] : [];
+        });
   const row = { fight, correcting, edit: { editing, setEditing, manual, setManual } };
   const detailItem = detail ? combatantOf(state, detail) : undefined;
 
@@ -134,8 +150,10 @@ export default function EncounterRun(props: EncounterRunProps) {
         onPursuing={() => setPursuing((open) => (open ? null : 'players'))}
         onAdd={() => setAdding((open) => !open)}
         onPause={() => setPausing(true)}
+        onFactions={full.factions.length > 0 && !chasing ? () => setRelating(true) : null}
       />
 
+      {isDm && relating && <FactionsDialog dictionary={dictionary} state={full} busy={busy !== null} onSend={(events) => send('factions', events)} onClose={() => setRelating(false)} />}
       {isDm && <PauseDialog open={pausing} state={state} dictionary={dictionary} busy={busy === 'pause'} onClose={() => setPausing(false)} onPause={() => void pause(() => setPausing(false))} />}
       {isDm && (
         <SincePause
@@ -187,12 +205,21 @@ export default function EncounterRun(props: EncounterRunProps) {
       )}
 
       {lobby && (
-        <EncounterLobby dictionary={dictionary} state={state} isDm={isDm} mine={mine} portraits={portraits} busy={busy} onReady={readyOwn} onRollMissing={rollMissing} onStart={advance} onUnveil={(pids) => void send(`unveil:${pids[0] ?? ''}`, pids.flatMap(unveil))}
+        <EncounterLobby dictionary={dictionary} state={state} isDm={isDm} mine={mine} portraits={portraits} busy={busy} onReady={readyOwn} onRollMissing={rollMissing} onStart={advance} onReveal={(faction) => void send(`reveal:${faction}`, revealFaction(full, faction))} onUnveil={(pids) => void send(`unveil:${pids[0] ?? ''}`, pids.flatMap(unveil))}
           onFlee={(on) => void send('flee', state.combatants.filter((item) => item.kind === 'pc' && mine(item)).map((item) => ({ scope: 'all', event: { t: 'flee', pid: item.pid, on } })))}
           onPursue={() => setPursuing('players')}
           lang={lang}
         />
       )}
+
+      <div role="status" className="space-y-2 empty:hidden">
+        {news.map(({ mark, text }) => (
+          <p key={`${mark.seq} ${text}`} className="realm-faction-news">
+            <Icon name={mark.kind === 'reveal' ? 'eye' : 'flag'} className="shrink-0 text-gold" />
+            {text}
+          </p>
+        ))}
+      </div>
 
       {!lobby && !chasing && state.combatants.length > 1 && (
         <InitiativeTrack
@@ -368,11 +395,12 @@ export default function EncounterRun(props: EncounterRunProps) {
               <p className="text-xs text-fg-muted">{dictionary.encounters.stage.noActions}</p>
             ),
         }}
+        extra={state.factions.length > 0 ? <FactionLegend state={state} dictionary={dictionary} /> : undefined}
         labels={{ show: dictionary.encounters.stage.showPanel, hide: dictionary.encounters.stage.hidePanel, close: dictionary.ui.close }}
       >
         {card}
       </EncounterStage>
-      <DetailDrawer open={!!detailItem} title={detailItem?.name ?? ''} subtitle={detailItem ? sides[detailItem.side] : undefined} onClose={() => setDetail(null)} closeLabel={dictionary.ui.close}>
+      <DetailDrawer open={!!detailItem} title={detailItem?.name ?? ''} subtitle={detailItem ? (detailItem.faction?.name ?? sides[detailItem.side]) : undefined} onClose={() => setDetail(null)} closeLabel={dictionary.ui.close}>
         {detailItem && <div className="flex flex-wrap items-center gap-3"><CombatantRow {...row} item={detailItem} /></div>}
       </DetailDrawer>
     </>

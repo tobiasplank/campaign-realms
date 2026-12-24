@@ -31,9 +31,11 @@ interface FightHeaderProps {
   onPursuing: () => void;
   onAdd: () => void;
   onPause: () => void;
+  /** DM roles: opens the relations; null in a fight without factions */
+  onFactions: (() => void) | null;
 }
 
-export default function FightHeader({ fight, upNextText, turnBar, decided, corrections, onCorrections, pursuing, onPursuing, onAdd, onPause }: FightHeaderProps) {
+export default function FightHeader({ fight, upNextText, turnBar, decided, corrections, onCorrections, pursuing, onPursuing, onAdd, onPause, onFactions }: FightHeaderProps) {
   const { dictionary, t, title, isDm, busy, state, next, loaded, current, mine, send, lobby, chasing, ownInFight, hiddenRolls, onHiddenRolls, onLoot, advance, end } = fight;
   const fightsHere = !isDm && state.combatants.some(mine);
   return (
@@ -80,6 +82,11 @@ export default function FightHeader({ fight, upNextText, turnBar, decided, corre
           <Button variant="ghost" icon="plus" onClick={onAdd}>
             {t.addParticipants}
           </Button>
+          {onFactions && (
+            <Button variant="secondary" icon="flag" onClick={onFactions}>
+              {dictionary.encounters.factions.title}
+            </Button>
+          )}
           <Button variant="secondary" icon="circle-pause" disabled={busy !== null} onClick={onPause}>
             {dictionary.encounters.pause.action}
           </Button>

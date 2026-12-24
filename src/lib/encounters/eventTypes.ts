@@ -6,6 +6,7 @@
  */
 import type { ChaseValues, PursuitMove, PursuitQuarry } from './pursuit';
 import type { EncounterSide, LootLine, LootMode, Slide } from './prepared';
+import type { Faction, FactionRelation, RelationEntry } from './factions';
 import type { Difficulty } from './difficulty';
 import type { ToggleCondition } from '../play/conditions';
 import type { Ability, CreatureType, WeaponMastery } from '../srd/schema';
@@ -69,6 +70,19 @@ export interface Revealed {
   hp: number;
   hpMax: number;
 }
+
+/**
+ * Factions of the fight (plan 20261221/05, phase 1), from DM roles: for
+ * everyone, or in `gm` scope while a faction is hidden. Older pages leave
+ * them out and go by the sides.
+ */
+export type FactionEvent =
+  /** Factions that join the fight; public ones after the first were hidden until now */
+  | { t: 'factions'; factions: Faction[]; relations?: RelationEntry[] }
+  /** Combatants of a faction, with its side from now on */
+  | { t: 'belong'; faction: string; pids: string[] }
+  /** Two factions stand differently to each other from now on */
+  | { t: 'relate'; a: string; b: string; relation: FactionRelation };
 
 /** Events everyone reads */
 export type PublicEvent =
@@ -160,6 +174,7 @@ export type PublicEvent =
   | { t: 'chaseround'; round: number; lead: number; hidden?: true }
   /** DM roles leave the pursuit: back to the fight */
   | { t: 'chaseoff' }
+  | FactionEvent
   /** `result`: how the fight ended, when the DM chose it (phase E4) */
   /** `xp`: Experience Points of the defeated opponents, computed by the ending DM's browser for the end screen (plan G7) */
   | { t: 'end'; result?: EncounterResult; xp?: number };
@@ -457,7 +472,9 @@ export type DmEvent =
   /** The d6 for a Recharge ability at the start of the creature's turn */
   | { t: 'recharge'; pid: string; key: string; die: number }
   /** A hidden roll from the dice tray (S3) */
-  | RollEvent;
+  | RollEvent
+  /** Hidden factions, their members and relations */
+  | FactionEvent;
 
 /** Hit points DM roles track for a monster or NPC */
 export interface HitPoints {

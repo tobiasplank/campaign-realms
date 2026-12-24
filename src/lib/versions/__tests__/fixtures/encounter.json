@@ -88,5 +88,6 @@
       "participants": [{"key": "p1", "source": "srd", "ref": "goblin-warrior", "count": 3, "side": "enemies"}],
       "loot": {"items": [{"ref": "srd:item:rope", "quantity": 1}]}
     }
-  }
+  },
+  {"name": "factions with a picture, a symbol and a hidden one", "value": {"v": 1, "name": "Three at the ford", "participants": [{"key": "p1", "source": "srd", "ref": "goblin-warrior", "count": 3, "side": "enemies", "faction": "f1"}], "factions": [{"id": "players", "tone": "moss", "symbol": "shield", "side": "players"}, {"id": "f1", "name": "River wardens", "tone": "river", "symbol": "trees", "side": "enemies", "image": {"path": "01a24f67-bae7-77a8-bb61-c224b3b185b8/01a24f67-bae7-77a8-bb61-c224b3b185b8.bin", "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "width": 640, "height": 640}, "showSymbol": true, "own": true}, {"id": "f2", "name": "Quiet hand", "tone": "plum", "symbol": "moon-star", "side": "neutral", "image": {"path": "01a24f67-bae7-77a8-bb61-c224b3b185b8/01a24f67-bae7-77a8-bb61-c224b3b185b8.bin", "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "width": 640, "height": 640}, "ref": "world:01a24f67-bae7-77a8-bb61-c224b3b185b8", "hidden": true}], "relations": [{"a": "f1", "b": "f2", "relation": "hostile"}]}}
 ]

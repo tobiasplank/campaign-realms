@@ -6,6 +6,7 @@
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../ui/format';
 import { rolledTotal, type EncounterEvent, type PublicEvent } from './events';
+import { factionMarkText } from './factionState';
 import { stateOf } from './openedFights';
 import type { Authority } from './state';
 import { symbolOf, type LogSymbol } from './fightLog';
@@ -162,6 +163,9 @@ export function describeEncounter(
       case 'chaseround':
       case 'chaseoff':
         return action('chase');
+      case 'factions':
+      case 'relate':
+        return action('faction');
       case 'move':
         return action('chase', event.pid, undefined, { value: String(event.dice[0] + event.mod), tone: 'neutral' });
       default:
@@ -267,6 +271,9 @@ export function describeEncounter(
         return event.hidden ? t.chaseHidden : formatMessage(t.chaseRound, { round: event.round, lead: event.lead });
       case 'chaseoff':
         return t.chaseOff;
+      case 'factions':
+      case 'relate':
+        return derived.factionMarks.flatMap((mark) => (mark.seq === seq ? (factionMarkText(derived, mark, t.factions) ?? []) : [])).join(' ') || null;
       case 'end':
         return t.end;
       default:

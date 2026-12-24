@@ -2,31 +2,40 @@
  * The picture of a combatant wherever its name shows in an encounter (plan
  * 20261215_plan_encounter_gui.md, G1): player characters show their card's
  * portrait, monsters and NPCs the picture of their join or look event. The
- * frame takes the side's colour; defeated combatants are greyed out. The
+ * frame takes the camp's colour, its faction's sign sits on the corner (plan
+ * 20261221/05); defeated combatants are greyed out. The
  * picture is decorative, the name stands beside it. When a DM role reveals a
  * hidden opponent, the fog lifts from its picture once (plan 20261220 phase 8).
  */
 import { useEffect, useRef, useState } from 'react';
 import EntityAvatar, { type EntityAvatarSize } from '../base/EntityAvatar';
+import { later } from '../base/Later';
 import SheetLink from '../character/SheetLink';
 import { usePortraitUrl } from '../character/usePortraitUrl';
 import { srdImageUrl } from '../../lib/assets';
-import { campOf } from '../../lib/encounters/prepared';
+import { campOf } from '../../lib/encounters/sides';
 import type { Combatant } from '../../lib/encounters/state';
 import { artThumbUrl, monsterArt } from '../../lib/art';
 import type { CharacterPicture } from './useCharacterPortraits';
 import '../../styles/fight.css';
 
+const FactionBadge = later(() => import('./FactionBadge'));
+
+/** Pictures large enough for a faction's sign on their corner */
+const SIGNED: ReadonlySet<EntityAvatarSize> = new Set(['md', 'md-lg', 'lg']);
+
 interface CombatantAvatarProps {
-  combatant: Pick<Combatant, 'kind' | 'side' | 'image' | 'characterId' | 'health'> & { hidden?: boolean };
+  combatant: Pick<Combatant, 'kind' | 'side' | 'image' | 'characterId' | 'health'> & { hidden?: boolean; faction?: Combatant['faction']; camp?: Combatant['camp'] };
   portraits: ReadonlyMap<string, CharacterPicture>;
   size?: EntityAvatarSize;
   className?: string;
+  /** Without the faction's sign, where its name heads the list or the picture is too small */
+  plain?: boolean;
   /** Name of a character whose sheet a click opens (FB-12); never inside another button or link */
   sheetOf?: string;
 }
 
-export default function CombatantAvatar({ combatant, portraits, size = 'sm', className = '', sheetOf }: CombatantAvatarProps) {
+export default function CombatantAvatar({ combatant, portraits, size = 'sm', className = '', plain = false, sheetOf }: CombatantAvatarProps) {
   const { image } = combatant;
   const unveiling = useUnveiling(combatant.hidden === true);
   const picture = combatant.characterId ? (portraits.get(combatant.characterId) ?? null) : null;
@@ -39,8 +48,9 @@ export default function CombatantAvatar({ combatant, portraits, size = 'sm', cla
   if (typeArt) src = artThumbUrl(typeArt);
   const crop = portrait ? portrait.crop : image && 'srd' in image ? image.crop : null;
   const avatar = (
-    <span className={`realm-combatant-avatar ${className}`} data-camp={campOf(combatant.side)} data-defeated={combatant.health === 'defeated' ? 'true' : undefined} data-unveiling={unveiling ? 'true' : undefined}>
+    <span className={`realm-combatant-avatar ${className}`} data-camp={combatant.camp ?? campOf(combatant.side)} data-defeated={combatant.health === 'defeated' ? 'true' : undefined} data-unveiling={unveiling ? 'true' : undefined}>
       <EntityAvatar src={src} crop={crop} size={size} shape="square" fallback={combatant.kind === 'pc' ? 'emblem-character' : combatant.kind === 'npc' || combatant.hidden ? 'emblem-silhouette' : 'paw-print'} />
+      {combatant.faction && !plain && SIGNED.has(size) && <FactionBadge faction={combatant.faction} corner />}
     </span>
   );
   return sheetOf === undefined ? (

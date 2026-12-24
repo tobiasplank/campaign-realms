@@ -10,7 +10,7 @@ import type { CharacterPicture } from './useCharacterPortraits';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/encounters';
 import { formatMessage } from '../../lib/ui/format';
-import type { Combatant } from '../../lib/encounters/state';
+import { isUnknown, type Combatant } from '../../lib/encounters/state';
 import CombatantAvatar from './CombatantAvatar';
 import '../../styles/fight.css';
 
@@ -55,7 +55,7 @@ export default function TargetPicker({ dictionary, pool, chosen, isDm, portraits
             <CombatantAvatar combatant={item} portraits={portraits} size="md" />
             <span className="min-w-0">
               <span className="block truncate text-sm font-semibold text-fg">{item.name}</span>
-              <span className="block truncate text-2xs text-fg-muted">{[sides[item.side], state].filter(Boolean).join(' · ')}</span>
+              <span className="block truncate text-2xs text-fg-muted">{(item.faction ? [state, item.faction.name] : isUnknown(item) ? [state] : [sides[item.side], state]).filter(Boolean).join(' · ')}</span>
             </span>
           </button>
         );

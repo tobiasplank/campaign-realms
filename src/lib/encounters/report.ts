@@ -5,7 +5,9 @@
  * encounter's id). Built from the players' view of the state, so opponents
  * still hidden, monster values, notes and loot never enter it. The history
  * reads reports, because the fight's events are evicted when the campaign's
- * quota fills up.
+ * quota fills up. Building one from a fight and showing one as a fight stand in
+ * `reportState.ts`: this parser is on every page that reads campaign content,
+ * the state of a fight is not.
  */
 import { clip, isInt, isObject } from '../validate';
 import { ABILITIES, type Ability } from '../srd/schema';
@@ -29,7 +31,7 @@ import {
   type HealthState,
 } from './events';
 import { ENCOUNTER_SIDES, XP_MAX, type EncounterSide } from './prepared';
-import { emptyState, type ActRecord, type AttackRecord, type Combatant, type EncounterState } from './state';
+import type { ActRecord, AttackRecord } from './stateTypes';
 import { isActAction } from '../play/standardActions';
 
 /** Lines a report keeps: the latest ones, so a long fight stays within its size tier */
@@ -110,47 +112,6 @@ export function editReport(report: EncounterReport, edit: ReportEdit): Encounter
   const note = clip(edit.note, REPORT_NOTE_MAX);
   const before = { ...(title !== first.title ? { title: first.title } : {}), ...(edit.result !== first.result ? { result: first.result } : {}) };
   return { ...rest, title, result: edit.result, ...(note ? { note } : {}), ...(Object.keys(before).length > 0 ? { edited: before } : {}) };
-}
-
-/** The report of an ended fight from the players' view of its state (`playerView`) */
-export function buildReport(state: EncounterState): EncounterReport {
-  const fighters = state.combatants.slice(0, REPORT_FIGHTERS_MAX).map((item): ReportFighter => ({
-    pid: item.pid,
-    name: clip(item.name, COMBATANT_NAME_MAX) || '?',
-    side: item.side,
-    kind: item.kind,
-    ...(item.characterId ? { characterId: item.characterId } : {}),
-    health: item.health,
-    ...(item.pc ? { pc: { hp: item.pc.hp, hpMax: item.pc.hpMax, dying: item.pc.dying, dead: item.pc.dead } } : {}),
-    ...(item.gaveUp ? { gaveUp: true as const } : {}),
-    ...(item.image ? { image: item.image } : {}),
-  }));
-  const lines = state.attacks.slice(-REPORT_LINES_MAX).map((record): ReportLine => ({
-    seq: record.seq,
-    pid: record.pid,
-    target: record.target,
-    name: clip(record.name, ATTACK_NAME_MAX) || '?',
-    kind: record.kind,
-    natural: record.natural,
-    total: record.total,
-    critical: record.critical,
-    outcome: record.outcome,
-    applied: record.applied,
-    ...(record.heals ? { heals: true as const } : {}),
-    ...(record.save ? { save: { ability: record.save.ability, dc: record.save.dc, total: record.save.total } } : {}),
-  }));
-  return {
-    v: 1,
-    title: clip(state.title, TITLE_MAX),
-    result: state.result,
-    rounds: state.round,
-    xp: state.xp,
-    ...(state.pursuit?.quarry === 'opponents' && state.pursuit.outcome === 'escaped' ? { escaped: true as const } : {}),
-    fighters,
-    lines,
-    ...(state.acts.length > 0 ? { acts: state.acts.slice(-REPORT_LINES_MAX).map((record) => ({ ...record })) } : {}),
-    ...(state.brief?.place ? { place: state.brief.place } : {}),
-  };
 }
 
 const oneOf = <T extends string>(list: readonly T[], value: unknown): value is T => (list as readonly unknown[]).includes(value);
@@ -234,83 +195,5 @@ export function parseEncounterReport(value: unknown): EncounterReport | null {
     ...(place !== undefined ? { place } : {}),
     ...(note !== undefined ? { note } : {}),
     ...(parsedEdited ? { edited: parsedEdited } : {}),
-  };
-}
-
-/** A read-only state from a report, so the end screen and the log render it as they render a fight */
-export function reportState(report: EncounterReport): EncounterState {
-  const combatants = report.fighters.map(
-    (fighter, index): Combatant => ({
-      pid: fighter.pid,
-      name: fighter.name,
-      side: fighter.side,
-      kind: fighter.kind,
-      ...(fighter.characterId ? { characterId: fighter.characterId } : {}),
-      surprised: false,
-      initiative: null,
-      initMod: 0,
-      dice: [],
-      health: fighter.health,
-      revealed: null,
-      stats: null,
-      hp: null,
-      pc: fighter.pc ? { ...fighter.pc, temp: 0, conditions: [], deathSaves: { successes: 0, failures: 0 } } : null,
-      pendingHp: 0,
-      setPending: null,
-      attacks: [],
-      conSave: null,
-      saves: {},
-      multi: [],
-      npcId: null,
-      source: null,
-      resources: [],
-      conditions: [],
-      concentrating: false,
-      concBack: null,
-      gaveUp: fighter.gaveUp ?? false,
-      concChecks: [],
-      joined: index,
-      chase: null,
-      image: fighter.image ?? null,
-      spent: [],
-      dodging: false,
-      flees: false,
-      hidden: false,
-      creatureType: null,
-      reported: 0,
-      awaiting: false,
-    }),
-  );
-  const attacks = report.lines.map(
-    (line): AttackRecord => ({
-      seq: line.seq,
-      pid: line.pid,
-      target: line.target,
-      name: line.name,
-      natural: line.natural,
-      total: line.total,
-      critical: line.critical,
-      damage: line.applied,
-      outcome: line.outcome,
-      applied: line.applied,
-      kind: line.kind,
-      ...(line.heals ? { heals: true } : {}),
-      ...(line.save ? { save: { ...line.save, half: false, natural: null } } : {}),
-    }),
-  );
-  return {
-    ...emptyState(),
-    title: report.title,
-    round: report.rounds,
-    ended: true,
-    result: report.result,
-    xp: report.xp,
-    combatants,
-    attacks,
-    acts: report.acts ?? [],
-    brief: report.place ? { place: report.place } : null,
-    pursuit: report.escaped
-      ? { quarry: 'opponents', lead: 0, strainFrom: 0, round: 0, moves: [], last: [], obstacle: null, outcome: 'escaped', exhaustion: {}, history: [] }
-      : null,
   };
 }
