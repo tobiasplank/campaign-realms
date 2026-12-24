@@ -10,6 +10,7 @@ import { formatMeasure } from '../ui/units';
 import { rolledTotal, type EncounterEvent, type PublicEvent } from './events';
 import { factionMarkText } from './factionState';
 import { stateOf } from './openedFights';
+import { NOBODY, type FightReader } from './reader';
 import type { Authority } from './state';
 import { symbolOf, type LogSymbol } from './fightLog';
 import { unknownNames } from './conceal';
@@ -40,7 +41,7 @@ export interface EventLine {
 /** The lines, and the few words the fight's own views share with them */
 export type FightLineTexts = TranslationDictionary['fightLines'] & Pick<TranslationDictionary['cockpitChat']['encounter'], 'someone' | 'factions'>;
 
-/** `you`: the reader's own character, when exactly one takes part (`readerOf`); lines about it say "you" (`[I18N-7]`) */
+/** `you`: the reader's own character, when exactly one takes part (`fightReader`); lines about it say "you" (`[I18N-7]`) */
 export function describeEncounter(
   events: readonly EncounterEvent[],
   authority: Authority,
@@ -51,7 +52,7 @@ export function describeEncounter(
   abilities: Record<string, string> = {},
   actions: Record<string, { name: string }> = {},
   unknown?: (creatureType: CreatureType | null) => string,
-  you: string | null = null,
+  you: FightReader = NOBODY,
 ): EventLine[] {
   const derived = stateOf({ events, authority });
   const accepted = new Set(derived.accepted);
@@ -214,7 +215,7 @@ export function describeEncounter(
         return say(t.init, { name: event.pid }, { value: event.value });
       case 'inits': {
         const shown = event.rolls.filter((roll) => !concealed.has(roll.pid));
-        return shown.length > 0 ? formatMessage(t.inits, { list: shown.map((roll) => `${roll.pid === you ? t.you : name(roll.pid)} ${roll.value}`).join(', ') }) : null;
+        return shown.length > 0 ? formatMessage(t.inits, { list: shown.map((roll) => `${you.has(roll.pid) ? t.you : name(roll.pid)} ${roll.value}`).join(', ') }) : null;
       }
       case 'order':
         return t.order;

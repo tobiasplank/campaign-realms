@@ -9,16 +9,17 @@ import '../../i18n/parts/characters';
 import '../../i18n/parts/chase';
 import { chaseLogLines } from '../../lib/encounters/chaseLog';
 import type { LogAction } from '../../lib/encounters/fightLog';
+import type { Say } from '../../lib/ui/address';
 
 interface ChaseLogLineProps {
   action: LogAction;
   dictionary: TranslationDictionary;
   lang: Locale;
-  nameOf: (pid: string) => string;
+  say: Say;
 }
 
-export default function ChaseLogLine({ action, dictionary, lang, nameOf }: ChaseLogLineProps) {
-  const [first, ...more] = chaseLogLines(action, { t: dictionary.chase.log, abilities: dictionary.rules.abilities, lang, nameOf });
+export default function ChaseLogLine({ action, dictionary, lang, say }: ChaseLogLineProps) {
+  const [first, ...more] = chaseLogLines(action, { t: dictionary.chase.log, abilities: dictionary.rules.abilities, lang, say });
   return (
     <>
       <span className="text-fg">{first}</span>

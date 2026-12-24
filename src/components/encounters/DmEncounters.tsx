@@ -263,6 +263,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
         busy={distributing}
         note={shown.note}
         changed={shown.changed}
+        you={shown.you}
       />
     );
     const pausedFights = (

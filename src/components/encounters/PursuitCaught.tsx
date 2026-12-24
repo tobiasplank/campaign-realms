@@ -9,6 +9,8 @@ import '../../i18n/parts/chase';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Combatant, EncounterState } from '../../lib/encounters/state';
 import { huntersOf, pursuitStanding, trackDecided } from '../../lib/encounters/pursuitState';
+import type { FightReader } from '../../lib/encounters/reader';
+import type { Say } from '../../lib/ui/address';
 import { formatMessage } from '../../lib/ui/format';
 import Artwork from '../base/Artwork';
 import Icon from '../base/Icon';
@@ -22,17 +24,18 @@ interface PursuitCaughtProps {
   state: EncounterState;
   /** The member's characters that were caught */
   caught: readonly Combatant[];
-  /** None of the member's characters is left in the fight */
-  alone: boolean;
+  you: FightReader;
+  say: Say;
 }
 
-export default function PursuitCaught({ dictionary, lang, state, caught, alone }: PursuitCaughtProps) {
+export default function PursuitCaught({ dictionary, lang, state, caught, you, say }: PursuitCaughtProps) {
   const t = dictionary.chase.caught;
   const list = (names: string[]) => new Intl.ListFormat(lang, { type: 'conjunction' }).format(names);
   /** Only who hunted them: another pursuit may run at the same time */
   const pursuers = new Set(caught.flatMap((item) => (state.track ? huntersOf(state.track, item.pid) : [])));
   const chains = useChains(state.combatants.filter((item) => pursuers.has(item.pid)));
-  const you = alone && caught.length === 1;
+  const one = caught.length === 1;
+  const forYou = one && you.has(caught[0].pid);
   const fleeing = new Set(trackDecided(state) ? [] : (state.track?.pursuits ?? []).flatMap((pursuit) => pursuitStanding(state, pursuit)?.quarry.map(({ runner }) => runner.pid) ?? []));
   const names = state.combatants.filter((item) => fleeing.has(item.pid)).map((item) => item.name);
   return (
@@ -45,9 +48,9 @@ export default function PursuitCaught({ dictionary, lang, state, caught, alone }
       <div className="min-w-0 flex-1 space-y-1 p-4">
         <h3 className="flex items-center gap-2 font-serif text-xl font-semibold text-heading">
           <Icon name="lock" className="shrink-0 text-gold" />
-          {you ? t.you : formatMessage(caught.length === 1 ? t.one : t.other, { names: list(caught.map((item) => item.name)) })}
+          {say(one ? t.one : t.other, { names: caught.map((item) => item.pid) })}
         </h3>
-        <p className="text-sm text-fg-secondary">{you ? t.waits : t.waitsOther}</p>
+        <p className="text-sm text-fg-secondary">{forYou ? t.waits : t.waitsOther}</p>
         {names.length > 0 && <p className="text-sm text-fg-secondary">{formatMessage(t.running, { names: list(names) })}</p>}
       </div>
     </section>

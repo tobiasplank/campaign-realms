@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { de } from '../../../i18n/de';
 import { en } from '../../../i18n/en';
-import { addressed, readerOf } from '../address';
+import { addressed, readerOf, sayTo } from '../address';
 
 const names: Record<string, string> = { m: 'Mira', g: 'Grim', w: 'Guard 1' };
 const nameOf = (id: string) => names[id] ?? 'someone';
@@ -34,6 +34,14 @@ describe('addressed', () => {
     expect(addressed(escaped, { names: ['m'] }, {}, 'm', nameOf)).toBe('You escaped.');
     expect(addressed(escaped, { names: ['g', 'm', 'w'] }, {}, 'm', nameOf)).toBe('You escaped. Also escaped: Grim, Guard 1.');
     expect(addressed(escaped, { names: ['g', 'w'] }, {}, 'm', nameOf)).toBe('Escaped: Grim, Guard 1.');
+  });
+  it('has a sentence for the actor of a line that stands under its name', () => {
+    const sprints = { other: 'Sprints {distance}.', name: 'You sprint {distance}.' };
+    expect(addressed(sprints, { name: 'm' }, { distance: '60 ft' }, 'm', nameOf)).toBe('You sprint 60 ft.');
+    expect(addressed(sprints, { name: 'w' }, { distance: '60 ft' }, 'm', nameOf)).toBe('Sprints 60 ft.');
+  });
+  it('joins lists as running text for a view', () => {
+    expect(sayTo('m', nameOf, 'de')({ other: 'Gefasst: {names}.' }, { names: ['m', 'g', 'w'] })).toBe('Gefasst: Mira, Grim und Guard 1.');
   });
   it('counts only roles the sentence names and takes the first with a version', () => {
     const handed = { other: '{actor} handed {character} over to {member}.', actor: 'You handed {character} over to {member}.', member: '{actor} handed {character} over to you.' };

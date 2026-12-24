@@ -25,7 +25,7 @@ import '../../styles/fight.css';
 const MODES: readonly AttackMode[] = ['normal', 'advantage', 'disadvantage'];
 
 export default function SlipDialog({ fight }: { fight: Fight }) {
-  const { dictionary, state, busy, mine, bodyOf, ownInFight, nameOf, send } = fight;
+  const { dictionary, state, busy, mine, bodyOf, say, send } = fight;
   const t = dictionary.chase.slip;
   const closing = state.track?.closing ?? null;
   const own = (closing?.tries ?? []).filter((entry) => {
@@ -71,7 +71,7 @@ export default function SlipDialog({ fight }: { fight: Fight }) {
     return (
       <Dialog
         open
-        title={ownInFight.length > 1 ? formatMessage(t.titleOf, { name: item.name }) : t.title}
+        title={say(t.title, { name: item.pid })}
         icon="eye-off"
         closeLabel={dictionary.ui.close}
         onClose={close}
@@ -122,7 +122,7 @@ export default function SlipDialog({ fight }: { fight: Fight }) {
           {waiting.map(({ pid }) => (
             <li key={pid} className="flex flex-wrap items-center gap-3 rounded-lg border border-line-gold bg-surface-sunken p-3">
               <Icon name="eye-off" className="shrink-0 text-gold" />
-              <p className="min-w-40 flex-1 text-sm text-fg">{formatMessage(t.titleOf, { name: nameOf(pid) })}</p>
+              <p className="min-w-40 flex-1 text-sm text-fg">{say(t.title, { name: pid })}</p>
               <Button size="sm" variant="primary" icon="dices" onClick={() => setShown(pid)}>
                 {t.open}
               </Button>

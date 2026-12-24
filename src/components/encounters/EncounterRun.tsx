@@ -74,7 +74,7 @@ export default function EncounterRun(props: EncounterRunProps) {
   const { dictionary, lang, userId, isDm, pcAttacks, pcSpeed, pcSheets, hiddenRolls, pcFeatures, pcChase, ownPlay, blockedPlay, portraits, loaded, addPanel, onLoot } = props;
   const base = useFightState(props);
   const fight = { ...base, ...fightActions(base) };
-  const { t, full, state, next, busy, mine, current, send, lobby, chasing, tracking, ownInFight, nameOf, myTurn, unveil, advance, rollMissing, rollOwnMissing, sendWish, setLobby, sheetMod, pcSpells, mods, setMods, resolve, end, pause, rollDamage } = fight;
+  const { t, full, state, next, busy, mine, current, send, lobby, chasing, tracking, ownInFight, you, say, myTurn, unveil, advance, rollMissing, rollOwnMissing, sendWish, setLobby, sheetMod, pcSpells, mods, setMods, resolve, end, pause, rollDamage } = fight;
   const initiative = useInitiativeCall(fight);
   const { preset, prompts, offersOf, choose, dismiss } = useFightPrompts(fight);
   useFightAutomation(fight);
@@ -107,10 +107,10 @@ export default function EncounterRun(props: EncounterRunProps) {
   const stage = !lobby && !chasing;
   // The log beside the turn (and under a pursuit); "Mine" are DM-run creatures for DM roles
   const fightLog = (
-    <FightLog dictionary={dictionary} lang={lang} state={state} isDm={isDm} busy={busy !== null} portraits={portraits} mine={(item) => (isDm ? !item.characterId : mine(item))} onResolve={(record, outcome) => void resolve(record, outcome)} />
+    <FightLog dictionary={dictionary} lang={lang} state={state} isDm={isDm} busy={busy !== null} portraits={portraits} you={you} mine={(item) => (isDm ? !item.characterId : mine(item))} onResolve={(record, outcome) => void resolve(record, outcome)} />
   );
   // "You're next" from the full order: an opponent hidden from players still takes its turn (S7); kept here, because the head moves between lobby and stage
-  const upNextText = useUpNext(full, (item) => !isDm && mine(item), dictionary);
+  const upNextText = useUpNext(full, (item) => !isDm && mine(item), dictionary, say);
   /** Phones: "End turn" waits at the bottom of the screen instead of the header (G8) */
   const turnBar = !lobby && !chasing && !state.ended && !!state.turn && !!next && (isDm || myTurn);
   /** What the acting combatant did this turn, for everyone to follow */
@@ -131,7 +131,7 @@ export default function EncounterRun(props: EncounterRunProps) {
     <>
       {isDm && relating && <FactionsDialog dictionary={dictionary} state={full} busy={busy !== null} onSend={(events) => send('factions', events)} onClose={() => setRelating(false)} />}
       {isDm && <PauseDialog open={pausing} state={state} dictionary={dictionary} busy={busy === 'pause'} onClose={() => setPausing(false)} onPause={() => void pause(() => setPausing(false))} />}
-      {initiative.call && <InitiativeDialog dictionary={dictionary} call={initiative.call} state={state} portraits={portraits} lang={lang} sheetMod={sheetMod} mods={mods} onMod={(pid, value) => setMods((all) => ({ ...all, [pid]: value }))} busy={busy !== null} onRoll={rollOwnMissing} onClose={initiative.close} />}
+      {initiative.call && <InitiativeDialog dictionary={dictionary} call={initiative.call} state={state} you={you} portraits={portraits} lang={lang} sheetMod={sheetMod} mods={mods} onMod={(pid, value) => setMods((all) => ({ ...all, [pid]: value }))} busy={busy !== null} onRoll={rollOwnMissing} onClose={initiative.close} />}
     </>
   );
   const afterPause = (
@@ -163,8 +163,7 @@ export default function EncounterRun(props: EncounterRunProps) {
       key={prompt.trigger.key}
       dictionary={dictionary}
       trigger={prompt.trigger}
-      targetName={nameOf(prompt.trigger.target)}
-      actorName={nameOf(prompt.trigger.actor)}
+      say={say}
       {...offersOf(prompt)}
       secondsLeft={prompt.left}
       onChoose={(chosen) => choose(prompt, chosen)}
@@ -180,6 +179,7 @@ export default function EncounterRun(props: EncounterRunProps) {
           mine={mine}
           pcSheets={pcSheets}
           ownPlay={ownPlay}
+          say={say}
           busy={busy !== null}
           onSend={(event) => send('reroll', [{ scope: 'all', event }])}
         />
@@ -208,6 +208,7 @@ export default function EncounterRun(props: EncounterRunProps) {
           ownPlay={ownPlay}
           blockedPlay={blockedPlay}
           portraits={portraits}
+          say={say}
           busy={busy !== null}
           onSend={(events) => send('attack', events)}
           sheetParts={
@@ -283,7 +284,7 @@ export default function EncounterRun(props: EncounterRunProps) {
       )}
 
       {lobby && (
-        <EncounterLobby dictionary={dictionary} state={state} isDm={isDm} mine={mine} portraits={portraits} busy={busy} onRoll={initiative.reopen} onRollMissing={rollMissing} onStart={advance} onReveal={(faction) => void send(`reveal:${faction}`, revealFaction(full, faction))} onUnveil={(pids) => void send(`unveil:${pids[0] ?? ''}`, pids.flatMap(unveil))}
+        <EncounterLobby dictionary={dictionary} state={state} you={you} isDm={isDm} mine={mine} portraits={portraits} busy={busy} onRoll={initiative.reopen} onRollMissing={rollMissing} onStart={advance} onReveal={(faction) => void send(`reveal:${faction}`, revealFaction(full, faction))} onUnveil={(pids) => void send(`unveil:${pids[0] ?? ''}`, pids.flatMap(unveil))}
           onWish={sendWish}
           onFight={() => setLobby('fight')}
           onReopen={() => setLobby('open')}
@@ -331,7 +332,7 @@ export default function EncounterRun(props: EncounterRunProps) {
           {turnLines.length > 0 && (
             <ul className="grid gap-2 sm:grid-cols-2" aria-label={t.thisTurn} aria-live="polite">
               {turnLines.map((record) => (
-                <ActionResult key={`${record.seq}:${record.target}`} record={record} dictionary={dictionary} nameOf={nameOf} busy={!!busy} onDamage={mine(current) ? rollDamage : undefined} />
+                <ActionResult key={`${record.seq}:${record.target}`} record={record} dictionary={dictionary} say={say} busy={!!busy} onDamage={mine(current) ? rollDamage : undefined} />
               ))}
             </ul>
           )}

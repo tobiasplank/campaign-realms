@@ -12,7 +12,7 @@ import type { Fight } from './fightActions';
 import { combatantOf } from './useFight';
 
 export default function OwedSaves({ fight }: { fight: Fight }) {
-  const { dictionary, isDm, busy, state, mine, nameOf, send, owedSaves, owedMonsterSaves, saveEvent } = fight;
+  const { dictionary, isDm, busy, state, mine, say, send, owedSaves, owedMonsterSaves, saveEvent } = fight;
   const abilities = dictionary.rules.abilities;
   const savesHere = owedSaves.filter((record) => {
     const target = combatantOf(state, record.target);
@@ -29,7 +29,7 @@ export default function OwedSaves({ fight }: { fight: Fight }) {
       {savesHere.map((record) => (
         <div key={`${record.seq}:${record.target}`} className="flex flex-wrap items-center gap-2 text-sm">
           <span className="min-w-0 flex-1 text-fg">
-            {formatMessage(dictionary.encounters.attack.save.prompt, { name: nameOf(record.target), ability: abilities[record.save!.ability], action: record.name })}
+            {say(dictionary.encounters.attack.save.prompt, { name: record.target }, { ability: abilities[record.save!.ability], action: record.name })}
           </span>
           <Button size="sm" variant={isDm ? 'secondary' : 'primary'} icon="dices" busy={busy === `save:${record.seq}:${record.target}`} disabled={busy !== null} onClick={() => void send(`save:${record.seq}:${record.target}`, [saveEvent(record)])}>
             {dictionary.encounters.attack.save.roll}

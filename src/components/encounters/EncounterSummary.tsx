@@ -8,6 +8,8 @@ import type { CharacterPicture } from './useCharacterPortraits';
 import { useMemo } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/encounters';
+import { NOBODY, type FightReader } from '../../lib/encounters/reader';
+import { sayTo, type AddressedText } from '../../lib/ui/address';
 import { formatMessage } from '../../lib/ui/format';
 import { lobbyEntries } from '../../lib/encounters/lobby';
 import type { Combatant, EncounterState } from '../../lib/encounters/state';
@@ -42,15 +44,17 @@ interface EncounterSummaryProps {
   note?: string;
   /** A DM role changed title or result afterwards */
   changed?: boolean;
+  /** The reader's one character of the fight */
+  you?: FightReader;
 }
 
-export default function EncounterSummary({ dictionary, lang, state, endedAt, portraits, onClose, onDistribute, distributed = false, busy = false, past = false, note, changed = false }: EncounterSummaryProps) {
+export default function EncounterSummary({ dictionary, lang, state, endedAt, portraits, onClose, onDistribute, distributed = false, busy = false, past = false, note, changed = false, you = NOBODY }: EncounterSummaryProps) {
   const t = dictionary.encounters.run.summary;
   const summary = useMemo(() => summarize(state), [state]);
   const number = useMemo(() => new Intl.NumberFormat(lang), [lang]);
   const time = useMemo(() => new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(endedAt)), [lang, endedAt]);
-  const said = (list: Combatant[], one: string, two: string, many: string) =>
-    formatMessage(list.length === 1 ? one : list.length === 2 ? two : many, { count: number.format(list.length), names: new Intl.ListFormat(lang, { type: 'conjunction' }).format(list.map((item) => item.name)) });
+  const said = (list: Combatant[], one: AddressedText, two: AddressedText, many: string) =>
+    sayTo(you, (pid) => list.find((item) => item.pid === pid)?.name ?? '', lang)(list.length === 1 ? one : list.length === 2 ? two : many, { names: list.map((item) => item.pid) }, { count: number.format(list.length) });
   /** Without a result the pursuit is what the fight ended with */
   const escaped = summary.result === null ? escapedOf(summary) : [];
   const caught = summary.result === null && endedCaught(summary) ? caughtOf(summary) : [];

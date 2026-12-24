@@ -36,7 +36,7 @@ interface FightHeaderProps {
 }
 
 export default function FightHeader({ fight, upNextText, turnBar, decided, corrections, onCorrections, pursuing, onPursuing, onAdd, onPause, onFactions }: FightHeaderProps) {
-  const { dictionary, t, title, isDm, busy, state, next, loaded, current, mine, send, lobby, chasing, ownInFight, hiddenRolls, onHiddenRolls, onLoot, advance, end } = fight;
+  const { dictionary, t, title, isDm, busy, state, next, loaded, current, mine, say, send, lobby, chasing, ownInFight, hiddenRolls, onHiddenRolls, onLoot, advance, end } = fight;
   const fightsHere = !isDm && state.combatants.some(mine);
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -47,7 +47,7 @@ export default function FightHeader({ fight, upNextText, turnBar, decided, corre
         </h2>
         <p className="text-sm text-fg-secondary">
           {chasing ? dictionary.encounters.pursuit.title : state.round > 0 ? formatMessage(t.round, { round: state.round }) : t.notStarted}
-          {current && !chasing && ` · ${formatMessage(t.turnOf, { name: current.name })}`}
+          {current && !chasing && ` · ${say(t.turnOf, { name: current.pid })}`}
         </p>
         {loaded.unreadable > 0 && <p className="text-2xs text-warning">{formatMessage(t.unreadable, { count: loaded.unreadable })}</p>}
         {isDm && onHiddenRolls && !state.ended && <Toggle size="sm" checked={hiddenRolls} onChange={onHiddenRolls} label={t.hiddenRolls} description={t.hiddenRollsHint} className="max-w-md" />}

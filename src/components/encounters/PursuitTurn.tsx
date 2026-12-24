@@ -55,7 +55,7 @@ interface PursuitTurnProps {
 }
 
 export default function PursuitTurn({ fight, current, acts, bar, extra, finish }: PursuitTurnProps) {
-  const { dictionary, lang, state, isDm, busy, send, pcChase, pcAttacks, pcSheets, pcFeatures, ownPlay, ownInFight, portraits, nameOf, mine, rollDamage } = fight;
+  const { dictionary, lang, state, isDm, busy, send, pcChase, pcAttacks, pcSheets, pcFeatures, ownPlay, ownInFight, portraits, nameOf, say, mine, rollDamage } = fight;
   const t = dictionary.chase.turn;
   const { tear: tearTexts, attack: attackTexts, grab: grabTexts } = dictionary.chase;
   const [move, setMove] = useState<Move | null>(null);
@@ -103,17 +103,17 @@ export default function PursuitTurn({ fight, current, acts, bar, extra, finish }
     const own = ownInFight.map((item) => state.track?.runners.find((entry) => entry.pid === item.pid && entry.out === null)).find(Boolean);
     if (!own || !turn || turn.runner.position === own.position) return null;
     const apart = own.position - turn.runner.position;
-    return formatMessage(apart > 0 ? t.behindYou : t.aheadOfYou, { distance: feet(Math.abs(apart)), name: nameOf(own.pid) });
+    return say(apart > 0 ? t.behindYou : t.aheadOfYou, { name: own.pid }, { distance: feet(Math.abs(apart)) });
   };
 
   const head = (
     <div className="flex flex-wrap items-center gap-3">
       <CombatantAvatar combatant={current} portraits={portraits} size="md" />
       <div className="min-w-0 flex-1">
-        <h3 className="font-serif text-lg font-semibold text-heading">{you ? t.yours : formatMessage(t.of, { name: current.name })}</h3>
+        <h3 className="font-serif text-lg font-semibold text-heading">{say(t.of, { name: current.pid })}</h3>
         <p className="flex flex-wrap items-center gap-x-3 text-sm text-fg-secondary">
-          {!turn && <span>{formatMessage(runner ? t.out : t.outside, { name: current.name })}</span>}
-          {turn && turn.heldBy.length > 0 && <span className="text-warning">{formatMessage(you ? t.heldBy : t.heldOther, { names: names(turn.heldBy.map((hold) => hold.by)) })}</span>}
+          {!turn && <span>{say(runner ? t.out : t.outside, { name: current.pid })}</span>}
+          {turn && turn.heldBy.length > 0 && <span className="text-warning">{say(you ? t.heldBy : t.heldOther, { names: turn.heldBy.map((hold) => hold.by) })}</span>}
           {turn && turn.heldBy.length === 0 && <span>{formatMessage(t.speed, { distance: feet(turn.feet) })}</span>}
           {turn && (
             <span className="inline-flex items-center gap-1.5">
@@ -130,7 +130,7 @@ export default function PursuitTurn({ fight, current, acts, bar, extra, finish }
   );
 
   const recent = state.attacks.filter((record) => record.pid === current.pid && record.seq > state.turnSeq);
-  const logTexts = { t: dictionary.chase.log, abilities: dictionary.rules.abilities, lang, nameOf };
+  const logTexts = { t: dictionary.chase.log, abilities: dictionary.rules.abilities, lang, say };
   const lines = [
     ...state.chaseMarks.filter((mark) => mark.kind === 'run' && mark.run.pid === current.pid).map((chase) => ({ seq: chase.seq, lines: chaseLogLines({ chase }, logTexts) })),
     ...state.breaks.filter((record) => record.pid === current.pid).map((tear) => ({ seq: tear.seq, lines: chaseLogLines({ tear }, logTexts) })),
@@ -149,7 +149,7 @@ export default function PursuitTurn({ fight, current, acts, bar, extra, finish }
       {recent.length > 0 && (
         <ul className="grid gap-2 sm:grid-cols-2">
           {recent.map((record) => (
-            <ActionResult key={`${record.seq}:${record.target}`} record={record} dictionary={dictionary} nameOf={nameOf} busy={working} onDamage={isDm || mine(current) ? rollDamage : undefined} />
+            <ActionResult key={`${record.seq}:${record.target}`} record={record} dictionary={dictionary} say={say} busy={working} onDamage={isDm || mine(current) ? rollDamage : undefined} />
           ))}
         </ul>
       )}
@@ -246,7 +246,7 @@ export default function PursuitTurn({ fight, current, acts, bar, extra, finish }
     <ConfirmBar
       cancel={t.keepRunning[side]}
       onClose={() => setLeaving(false)}
-      confirm={{ key: 'leave', text: formatMessage(t.giveUpAsk[side], { name: current.name }), label: t.giveUpYes[side], run: async () => void (await send(`giveup:${current.pid}`, [{ scope: 'all', event: { t: 'giveup', pid: current.pid, on: true, run: true } }])) }}
+      confirm={{ key: 'leave', text: say(t.giveUpAsk[side], { name: current.pid }), label: t.giveUpYes[side], run: async () => void (await send(`giveup:${current.pid}`, [{ scope: 'all', event: { t: 'giveup', pid: current.pid, on: true, run: true } }])) }}
     />
   );
 
@@ -283,6 +283,7 @@ export default function PursuitTurn({ fight, current, acts, bar, extra, finish }
             return stored;
           }}
           onBack={() => setAttacking(false)}
+          say={say}
           action={button}
         />
       </section>
@@ -392,7 +393,7 @@ export default function PursuitTurn({ fight, current, acts, bar, extra, finish }
       {within && !leaving && (
         <p className="flex items-start gap-2 text-sm text-fg-secondary">
           <Icon name="handshake" className="mt-0.5 shrink-0 text-gold" />
-          {formatMessage(t.grabHint, { distance: feet(BESIDE_FEET), name: nameOf(target.pid), actor: current.name, dc: grabDc })}
+          {say(t.grabHint, { name: target.pid, actor: current.pid }, { distance: feet(BESIDE_FEET), dc: grabDc })}
         </p>
       )}
       {/* Not beside the open question whether to give up */}

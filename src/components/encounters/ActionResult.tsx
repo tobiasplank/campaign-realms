@@ -12,6 +12,7 @@ import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
 import { naturalOf } from '../../lib/encounters/events';
 import type { AttackRecord } from '../../lib/encounters/state';
+import type { Say } from '../../lib/ui/address';
 import { formatMessage } from '../../lib/ui/format';
 import { resultText } from './resultText';
 import '../../styles/fight.css';
@@ -20,7 +21,7 @@ import '../../styles/campaign.css';
 interface ActionResultProps {
   record: AttackRecord;
   dictionary: TranslationDictionary;
-  nameOf: (pid: string) => string;
+  say: Say;
   /** The attacker's owner rolls the damage of a hit as its own step (G4) */
   onDamage?: (record: AttackRecord) => void;
   busy?: boolean;
@@ -28,10 +29,10 @@ interface ActionResultProps {
   note?: string;
 }
 
-export default function ActionResult({ record, dictionary, nameOf, onDamage, busy = false, note }: ActionResultProps) {
+export default function ActionResult({ record, dictionary, say, onDamage, busy = false, note }: ActionResultProps) {
   const t = dictionary.encounters.attack;
   const play = dictionary.characters.play;
-  const title = formatMessage(t.card.title, { actor: nameOf(record.pid), action: record.name, target: nameOf(record.target) });
+  const title = say(t.card.title, { actor: record.pid, target: record.target }, { action: record.name });
   if (record.kind !== 'attack' || !record.dice || !record.mode) {
     return (
       <li className="realm-action-result">
@@ -73,7 +74,7 @@ export default function ActionResult({ record, dictionary, nameOf, onDamage, bus
       </span>
       {record.rerolls?.map((entry) => (
         <span key={entry.pid} className="text-2xs text-fg-muted">
-          {formatMessage(t.reroll.done, { name: nameOf(entry.pid), old: entry.old, die: entry.die, kept: entry.keep === 'new' ? entry.die : entry.old })}
+          {say(t.reroll.done, { name: entry.pid }, { old: entry.old, die: entry.die, kept: entry.keep === 'new' ? entry.die : entry.old })}
         </span>
       ))}
       {record.later && landed && onDamage && (

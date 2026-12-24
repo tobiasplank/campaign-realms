@@ -57,7 +57,7 @@ const GrabPart = later(() => import('./GrabPart'));
 /** What an option uses of the turn when taken on the own turn */
 const costOf = (item: AttackOption): ActionCost => item.cost ?? 'action';
 
-export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks, pcAttackCount, pcSpells, pcSheets, lang, pcFeatures, pcSpeed, pcChase, exhaustionNow, distance, ownPlay, blockedPlay, portraits, busy, onSend, preset, sheetParts, reactionMode = false }: ActionPanelProps) {
+export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks, pcAttackCount, pcSpells, pcSheets, lang, pcFeatures, pcSpeed, pcChase, exhaustionNow, distance, ownPlay, blockedPlay, portraits, say, busy, onSend, preset, sheetParts, reactionMode = false }: ActionPanelProps) {
   const t = dictionary.encounters.attack;
   const economy = t.economy;
   const actors = state.combatants.filter(canAttackWith);
@@ -290,7 +290,6 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   };
   /** What the actor rolled this turn (reactions included) */
   const rolled = state.attacks.filter((record) => record.pid === actor.pid && record.seq > state.turnSeq);
-  const nameOf = (pid: string) => state.combatants.find((item) => item.pid === pid)?.name ?? '';
   const chosenLabel = acting ? sheetTexts[acting].name : feature ? feature.name : queued ? queued.name : queue?.free && option ? option.name : choice.from === 'spell' && spell ? spell.name : choice.from === 'option' ? (option?.name ?? null) : customName.trim() || t.custom;
   /** Standard actions the actor took this turn (S2) */
   const actsThisTurn = state.acts.filter((record) => record.pid === actor.pid && record.seq > state.turnSeq);
@@ -547,6 +546,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
         {grabbing && grabPart('target')}
         {!grabbing && <TargetTab
           distance={distance}
+          say={say}
           dictionary={dictionary}
           state={state}
           isDm={isDm}
@@ -578,7 +578,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
       </div>
 
       <div {...tabPanelProps(prefix, 'rolls', shown === 'rolls')}>
-        <ActionRolls dictionary={dictionary} actor={actor} actsThisTurn={actsThisTurn} rolled={rolled} nameOf={nameOf} busy={busy} onDamage={rollDamage} noteOf={masteryNote} />
+        <ActionRolls dictionary={dictionary} actor={actor} actsThisTurn={actsThisTurn} rolled={rolled} say={say} busy={busy} onDamage={rollDamage} noteOf={masteryNote} />
       </div>
       {lookup && looked && <FightSpellDetails spell={lookup} derived={looked} dictionary={dictionary} lang={lang} onClose={() => setLookup(null)} />}
     </div>

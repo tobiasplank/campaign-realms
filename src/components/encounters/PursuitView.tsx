@@ -58,7 +58,7 @@ const STATUSES: readonly Status[] = ['running', 'held', 'escaped', 'caught', 'br
 const RARE: ReadonlySet<Status> = new Set(['stopped']);
 
 export default function PursuitView({ fight, panel, asked, log, prompts, adding, onAdd, onPause, onSelect }: PursuitViewProps) {
-  const { dictionary, lang, t: run, state, isDm, busy, current, mine, myTurn, next, title, advance, ownInFight, portraits, hiddenRolls } = fight;
+  const { dictionary, lang, t: run, state, isDm, busy, current, mine, myTurn, next, title, advance, ownInFight, you, say, portraits, hiddenRolls } = fight;
   const t = dictionary.chase;
   const [bar, setBar] = useState<HTMLElement | null>(null);
   const [placing, setPlacing] = useState(false);
@@ -160,7 +160,7 @@ export default function PursuitView({ fight, panel, asked, log, prompts, adding,
         </div>
       </header>
 
-      {caught.length > 0 && <PursuitCaught dictionary={dictionary} lang={lang} state={state} caught={caught} alone={caught.length === ownInFight.length} />}
+      {caught.length > 0 && <PursuitCaught dictionary={dictionary} lang={lang} state={state} caught={caught} you={you} say={say} />}
 
       <ol className="realm-chase-order" aria-label={t.order}>
         {ordered.map((item) => (

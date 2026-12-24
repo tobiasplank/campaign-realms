@@ -23,18 +23,18 @@ import { combatantOf } from './useFight';
 import '../../styles/fight.css';
 
 export default function GrabSaves({ fight }: { fight: Fight }) {
-  const { dictionary, state, isDm, busy, mine, nameOf, ownInFight, pcSaves, exhaustionNow, send } = fight;
+  const { dictionary, state, isDm, busy, mine, nameOf, say, pcSaves, exhaustionNow, send } = fight;
   const t = dictionary.chase.grab;
   const abilities = dictionary.rules.abilities;
   const pending = state.grabs.filter((grab) => {
     const target = combatantOf(state, grab.target);
     return grab.outcome === 'pending' && target?.kind === 'pc' && (isDm || mine(target));
   });
-  const asked = isDm ? undefined : pending[0];
+  const first = isDm ? undefined : pending[0];
   /** The grab the window shows, also after its save */
   const [shown, setShown] = useState<number | null>(null);
   const [ability, setAbility] = useState<GrabAbility | null>(null);
-  const seq = asked?.seq;
+  const seq = first?.seq;
   useEffect(() => {
     if (seq === undefined) return;
     setShown(seq);
@@ -48,17 +48,17 @@ export default function GrabSaves({ fight }: { fight: Fight }) {
   const roll = (grab: GrabRecord, chosen: GrabAbility) => void send(`grabsave:${grab.seq}`, [{ scope: 'all', event: grabSave(grab, chosen, modsOf(grab)) }]);
 
   const open = state.grabs.find((grab) => grab.seq === shown && grab.outcome !== 'void');
+  const asked = (grab: GrabRecord) => say(grab.way === 'hold' ? t.asked : t.askedShove, { actor: grab.pid, target: grab.target });
   const window = () => {
     if (!open) return null;
     const mods = modsOf(open);
     const chosen = ability ?? betterAbility(mods);
-    const values = { actor: nameOf(open.pid), target: nameOf(open.target), dc: open.dc };
     const done = open.outcome === 'success' || open.outcome === 'resisted' ? open.outcome : null;
     const symbol = dictionary.characters.rolls.dieSymbol;
     return (
       <Dialog
         open
-        title={formatMessage(ownInFight.length > 1 ? (open.way === 'hold' ? t.asked : t.askedShove) : t.titles[open.way], values)}
+        title={asked(open)}
         icon="handshake"
         closeLabel={dictionary.ui.close}
         onClose={() => setShown(null)}
@@ -88,7 +88,7 @@ export default function GrabSaves({ fight }: { fight: Fight }) {
           ) : (
             <>
               <p className="text-sm text-fg-secondary">
-                {formatMessage(t.ask[open.way], values)}
+                {formatMessage(t.ask[open.way], { dc: open.dc })}
                 {open.mode === 'advantage' && ` ${t.advantage}`}
               </p>
               <div className="flex justify-center">
@@ -109,7 +109,7 @@ export default function GrabSaves({ fight }: { fight: Fight }) {
           {pending.map((grab) => (
             <li key={grab.seq} className="flex flex-wrap items-center gap-3 rounded-lg border border-line-gold bg-surface-sunken p-3">
               <Icon name="handshake" className="shrink-0 text-gold" />
-              <p className="min-w-40 flex-1 text-sm text-fg">{formatMessage(grab.way === 'hold' ? t.asked : t.askedShove, { actor: nameOf(grab.pid), target: nameOf(grab.target) })}</p>
+              <p className="min-w-40 flex-1 text-sm text-fg">{asked(grab)}</p>
               {isDm ? (
                 <Button size="sm" variant="secondary" icon="dices" busy={busy === `grabsave:${grab.seq}`} disabled={busy !== null} onClick={() => roll(grab, betterAbility(modsOf(grab)))}>
                   {formatMessage(t.rollFor, { name: nameOf(grab.target) })}

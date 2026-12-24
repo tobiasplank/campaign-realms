@@ -28,22 +28,33 @@ export function readerOf(ids: Iterable<string>, mine: (id: string) => boolean): 
 const keyOf = (roles: readonly string[]) => roles.map((role, index) => (index === 0 ? role : role[0].toUpperCase() + role.slice(1))).join('');
 
 /**
- * The sentence for this reader, filled in. Roles the sentence doesn't name
- * don't count; without a version for all of the reader's roles the first one
+ * The sentence for this reader, filled in. Roles the sentence neither names
+ * nor has a version for don't count (a line under its actor's name leaves the
+ * actor out: "Sprints 60 ft"); without a version for all of the reader's roles the first one
  * with a version decides, without any the sentence names everyone. `you` is
  * the reader's id, or several where the roles hold ids of different kinds.
+ * `list` joins names, commas by default.
  */
-export function addressed(text: AddressedText, people: People, values: Record<string, string | number>, you: string | null | ReadonlySet<string>, nameOf: (id: string) => string): string {
+export function addressed(text: AddressedText, people: People, values: Record<string, string | number>, you: string | null | ReadonlySet<string>, nameOf: (id: string) => string, list: (names: string[]) => string = (names) => names.join(', ')): string {
   const isYou = (id: string) => (typeof you === 'string' ? id === you : !!you?.has(id));
   const parts = Object.entries(people).map(([role, who]) => ({ role, ids: typeof who === 'string' ? [who] : who }));
   const fill = (template: string, mine: readonly string[]) =>
-    formatMessage(template, { ...values, ...Object.fromEntries(parts.map(({ role, ids }) => [role, ids.filter((id) => !isYou(id) || !mine.includes(role)).map(nameOf).join(', ')])) });
+    formatMessage(template, { ...values, ...Object.fromEntries(parts.map(({ role, ids }) => [role, list(ids.filter((id) => !isYou(id) || !mine.includes(role)).map(nameOf))])) });
   if (typeof text === 'string') return fill(text, []);
-  const own = parts.filter(({ role, ids }) => ids.some(isYou) && text.other.includes(`{${role}}`));
+  const own = parts.filter(({ role, ids }) => ids.some(isYou) && (text.other.includes(`{${role}}`) || Object.hasOwn(text, role)));
   for (const mine of [own, ...own.map((part) => [part])]) {
     const roles = mine.map(({ role }) => role);
     const key = `${keyOf(roles)}${mine.some(({ ids }) => ids.some((id) => !isYou(id))) ? 'Also' : ''}`;
     if (key && Object.hasOwn(text, key)) return fill(text[key], roles);
   }
   return fill(text.other, []);
+}
+
+/** Words a sentence for one reader */
+export type Say = (text: AddressedText, people: People, values?: Record<string, string | number>) => string;
+
+/** `addressed` for a view: its reader, its names and lists as running text has them */
+export function sayTo(you: string | null | ReadonlySet<string>, nameOf: (id: string) => string, lang: string): Say {
+  const list = new Intl.ListFormat(lang, { type: 'conjunction' });
+  return (text, people, values = {}) => addressed(text, people, values, you, nameOf, (names) => list.format(names));
 }

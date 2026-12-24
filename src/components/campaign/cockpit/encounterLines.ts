@@ -11,24 +11,14 @@ import '../../../i18n/parts/fightLines';
 import '../../../i18n/parts/vocabulary';
 import { describeEncounter, type EventLine } from '../../../lib/encounters/describe';
 import { stateOf } from '../../../lib/encounters/openedFights';
+import { fightReader } from '../../../lib/encounters/reader';
 import type { Combatant } from '../../../lib/encounters/state';
-import { readerOf } from '../../../lib/ui/address';
 
 type Loaded = Parameters<typeof stateOf>[0];
 
-/** Whom the lines call "you": the member's one character in the fight, also after it left; DM roles read names */
-function reader({ events, authority }: Loaded, userId: string): string | null {
-  if (authority.dmIds.has(userId)) return null;
-  const joined = new Map(events.flatMap(({ scope, event }) => (scope === 'all' && event.t === 'join' ? event.combatants.map((item) => [item.pid, item.characterId] as const) : [])));
-  return readerOf(joined.keys(), (pid) => {
-    const character = joined.get(pid);
-    return character !== undefined && authority.owners.get(character) === userId;
-  });
-}
-
 export function encounterLines(encounter: Loaded, userId: string, dictionary: TranslationDictionary): EventLine[] {
   const { run, attack } = dictionary.encounters;
-  return describeEncounter(encounter.events, encounter.authority, { ...dictionary.cockpitChat.encounter, ...dictionary.fightLines }, run.health, attack.outcomes, dictionary.vocabulary.conditions, dictionary.rules.abilities, dictionary.characters.sheet.actions, (type) => (type ? run.unknownKinds[type] : run.unknownCreature), reader(encounter, userId));
+  return describeEncounter(encounter.events, encounter.authority, { ...dictionary.cockpitChat.encounter, ...dictionary.fightLines }, run.health, attack.outcomes, dictionary.vocabulary.conditions, dictionary.rules.abilities, dictionary.characters.sheet.actions, (type) => (type ? run.unknownKinds[type] : run.unknownCreature), fightReader(encounter, userId));
 }
 
 export const encounterCombatants = (encounter: Loaded): ReadonlyMap<string, Combatant> => new Map(stateOf(encounter).combatants.map((item) => [item.pid, item] as const));

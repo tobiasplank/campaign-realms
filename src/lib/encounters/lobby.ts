@@ -5,7 +5,9 @@
  * equal combatants ("Wolf 1", "Wolf 2"), so the number is taken off the name
  * here; players see the same public fields as DM roles, so both group alike.
  */
+import { sayTo, type AddressedText } from '../ui/address';
 import { campOf, type Camp } from './prepared';
+import type { FightReader } from './reader';
 import { isUnknown, type Combatant, type EncounterState, type FightFaction } from './state';
 import type { EncounterSide } from './sides';
 
@@ -72,7 +74,14 @@ export function wishCounts(combatants: readonly Combatant[]): Record<'flee' | 'f
 }
 
 /** Who has no initiative yet, equal opponents under one name */
-export const stillRolling = (combatants: readonly Combatant[]): string[] => lobbyEntries(combatants, (item) => item.initiative === null).map((entry) => entry.name);
+export const stillRolling = (combatants: readonly Combatant[]): LobbyEntry[] => lobbyEntries(combatants, (item) => item.initiative === null);
+
+/** The sentence about them */
+export function stillRollingText(waiting: readonly LobbyEntry[], forms: Record<'one' | 'other', AddressedText>, you: FightReader, lang: string): string {
+  const names = new Map(waiting.map((entry) => [entry.key, entry.name]));
+  const form = new Intl.PluralRules(lang).select(waiting.length) === 'one' ? forms.one : forms.other;
+  return sayTo(you, (key) => names.get(key) ?? '', lang)(form, { names: [...names.keys()] });
+}
 
 /** Whether every member of the entry has an initiative */
 export const entryReady = (entry: LobbyEntry) => entry.members.every((item) => item.initiative !== null);
