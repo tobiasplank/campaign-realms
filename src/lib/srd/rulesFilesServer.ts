@@ -39,13 +39,22 @@ async function optionsFile(supabase: ServerClient, locale: Locale, onMissing: ()
   const spellImages: Record<string, SrdImage> = {};
   const sources = await loadWizardContent(supabase, locale, OPTION_KINDS, onMissing, {
     ...(locale === 'en' ? {} : { onText: (slug: string, text: string) => void (spellFacts[slug] = readSpellFacts(text)) }),
-    onImage: (slug, image) => void (spellImages[slug] = image),
+    onImage: (kind, slug, image) => {
+      if (kind === 'spell') spellImages[slug] = image;
+    },
   });
   return { sources, ...(locale === 'en' ? {} : { spellFacts }), ...(Object.keys(spellImages).length > 0 ? { spellImages } : {}) };
 }
 
+/** Items, their pictures beside the sources as with spells */
+async function itemsFile(supabase: ServerClient, locale: Locale, onMissing: () => void): Promise<object> {
+  const itemImages: Record<string, SrdImage> = {};
+  const sources = await loadWizardContent(supabase, locale, ['item'], onMissing, { onImage: (_kind, slug, image) => void (itemImages[slug] = image) });
+  return { sources, ...(Object.keys(itemImages).length > 0 ? { itemImages } : {}) };
+}
+
 const builders: Record<RulesPart, (supabase: ServerClient, locale: Locale, onMissing: () => void) => Promise<object>> = {
-  items: async (supabase, locale, onMissing) => ({ sources: await loadWizardContent(supabase, locale, ['item'], onMissing) }),
+  items: itemsFile,
   options: optionsFile,
   names: async (supabase, locale, onMissing) => ({ entries: await loadSrdIndex(supabase, locale, undefined, onMissing) }),
 };

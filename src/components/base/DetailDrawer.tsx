@@ -19,6 +19,8 @@ interface DetailDrawerProps {
   title: string;
   /** Short line under the title, e.g. "Level 2 evocation" */
   subtitle?: string;
+  /** Small picture or symbol left of the title */
+  picture?: ReactNode;
   onClose: () => void;
   closeLabel: string;
   children: ReactNode;
@@ -29,7 +31,7 @@ interface DetailDrawerProps {
 /** The modal dialog on top, if any */
 const topDialog = (): Element | null => [...document.querySelectorAll('dialog:modal')].at(-1) ?? null;
 
-export default function DetailDrawer({ open, title, subtitle, onClose, closeLabel, children, footer }: DetailDrawerProps) {
+export default function DetailDrawer({ open, title, subtitle, picture, onClose, closeLabel, children, footer }: DetailDrawerProps) {
   const titleId = useId();
   const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -83,11 +85,14 @@ export default function DetailDrawer({ open, title, subtitle, onClose, closeLabe
     <div ref={root} className="realm-drawer" data-open="true" popover={host === document.body ? undefined : 'manual'}>
       <div ref={panel} className="realm-drawer__panel" role="dialog" aria-modal="false" aria-labelledby={titleId} tabIndex={-1}>
         <header className="realm-drawer__header">
-          <div className="min-w-0">
-            <h2 id={titleId} className="font-serif text-lg font-bold text-heading">
-              {title}
-            </h2>
-            {subtitle && <p className="text-xs text-fg-muted">{subtitle}</p>}
+          <div className="flex min-w-0 items-center gap-3">
+            {picture}
+            <div className="min-w-0">
+              <h2 id={titleId} className="break-words font-serif text-lg font-bold text-heading hyphens-auto">
+                {title}
+              </h2>
+              {subtitle && <p className="text-xs text-fg-muted">{subtitle}</p>}
+            </div>
           </div>
           <button type="button" className="realm-drawer__close" onClick={onClose} aria-label={closeLabel}>
             <Icon name="close" />

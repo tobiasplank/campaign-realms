@@ -18,6 +18,8 @@ import Tag from '../../base/Tag';
 import TextField from '../../base/TextField';
 import Toggle from '../../base/Toggle';
 import TextItemPicture from '../../character/sheet/TextItemPicture';
+import ItemSymbol from '../../character/sheet/ItemSymbol';
+import { entryImage } from '../../../lib/srd/entryImage';
 import { KIND_ICONS } from '../../character/sheet/itemIcons';
 import type { Locale } from '../../../i18n';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -245,6 +247,7 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
 
   const rows = filter === 'left' ? board.left : board.open;
   const shown = [...board.open, ...board.left].find((row) => row.key === openKey) ?? null;
+  const preparedItem = shown?.prepared ? ledger.items.content.get('item', ledger.items.content.current(shown.prepared)) : null;
   const date = new Intl.DateTimeFormat(lang, { dateStyle: 'medium' });
   const offeredText = (held: readonly HeldText[]) => formatMessage(t.offered, { names: listed(held.filter((entry) => entry.offered).map(({ holder }) => holderName(holder))) });
   const holdersText = (row: TextRow) => row.holdings.map(({ holder, item }) => formatMessage(t.holderCount, { holder: holderName(holder), count: item.quantity })).join(' · ');
@@ -372,9 +375,7 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
                   <Tag>{t.dmOnly}</Tag>
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className="realm-text-item-icon" aria-hidden="true">
-                    <Icon name={KIND_ICONS[cardKind(shown.prepared, ledger.items.content.get('item', ledger.items.content.current(shown.prepared))?.data)]} />
-                  </span>
+                  <ItemSymbol image={entryImage(preparedItem)} icon={KIND_ICONS[cardKind(shown.prepared, preparedItem?.data)]} className="realm-text-item-icon" />
                   <span className="min-w-0 grow">
                     <span className="block text-sm font-semibold text-fg">{itemName(shown.prepared)}</span>
                     {parseContentRef(shown.prepared)?.source === 'campaign' && <span className="block text-2xs text-fg-muted">{t.campaignItem}</span>}

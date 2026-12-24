@@ -48,6 +48,10 @@ import { currencyName, formatPurse, purseLines } from '../../campaign/currency/l
 import Tag from '../../base/Tag';
 import { showToast, showUndoToast } from '../../../lib/ui/toast';
 import type { InventoryLedgerView } from '../useInventoryLedger';
+import EntityAvatar from '../../base/EntityAvatar';
+import { srdImageUrl } from '../../../lib/assets';
+import { entryImage } from '../../../lib/srd/entryImage';
+import { KIND_ICONS } from './itemIcons';
 import type { RulesLabels } from '../labels';
 import type { Roller } from '../../play/useRoller';
 import SearchAlias from './SearchAlias';
@@ -314,6 +318,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         name: labels.entry('item', entry.ref),
         quantity: loose,
         kind: cardKind(entry.ref, rules?.data),
+        image: entryImage(rules),
         rarity: cardRarity(rules?.data),
         weight: itemWeight(rules),
         value: rules?.data.cost ?? 0,
@@ -506,6 +511,8 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     if (durability) facts.push([e.facts.durability, formatMessage(e.facts.durabilityPerStage, { total: durability.stageTotal })]);
     return facts;
   };
+
+  const detailImage = entryImage(item);
 
   return (
     <section className="realm-inventory space-y-6">
@@ -842,6 +849,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
       <DetailDrawer
         open={item !== null}
         title={item ? labels.text(item.name) : ''}
+        picture={item && detailRef && <EntityAvatar src={detailImage && srdImageUrl(detailImage.path)} crop={detailImage?.crops?.avatar} size="md" shape="square" fallback={KIND_ICONS[cardKind(detailRef, item.data)]} />}
         subtitle={detail?.slot ? formatMessage(e.wornIn, { slot: e.slots[detail.slot] }) : undefined}
         onClose={close}
         closeLabel={dictionary.ui.close}
@@ -935,6 +943,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
               })()}
             {equipment && attunedOf(detailRef) !== null && <AttunementPanel itemRef={detailRef} attuned={equipment.attuned} onAttune={equipment.onAttune} dictionary={dictionary} />}
             {labels.text(item.description) && <RulesText text={labels.text(item.description)} />}
+            {detailImage?.credit && <p className="break-words text-2xs text-fg-muted">{detailImage.credit}</p>}
           </div>
         )}
       </DetailDrawer>
