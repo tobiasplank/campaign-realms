@@ -18,6 +18,8 @@ alter table public.campaign_content add constraint campaign_content_kind_check c
   'shop', 'shop_secret', 'quest_veil', 'text_fragment', 'quest_settings', 'world_secret', 'language', 'encounter_report',
   'quest_board', 'whereabouts', 'encounter_note', 'text_item_notes',
   'document', 'document_text', 'document_secret',
+  -- The handover of documents (20261225010000) brings this kind; listed here too, so the order of the migrations does not matter
+  'document_place',
   'map', 'map_secret'
 ));
 alter table public.campaign_content
