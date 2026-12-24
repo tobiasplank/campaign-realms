@@ -86,6 +86,7 @@ export const texts = {
       saveBoard: "Save board",
       deleteBoard: "Delete",
       boardSaved: "Board saved.",
+      changedMeanwhile: "Someone else has changed this board. Your entries are still in the form but not saved. Open the board again to see the current version.",
       savedNotHung: "The board is saved, but not in \"{shop}\" yet. Save again to hang it there.",
       boardDeleted: "Board deleted.",
       showSaved: "Visibility saved.",
