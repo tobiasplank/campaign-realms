@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { STANDARD_STAGES, STANDARD_WEAR } from '../../items/conditions';
+import { activeStages, defaultConditionSettings, STANDARD_STAGES, STANDARD_WEAR, type ConditionSettings } from '../../items/conditions';
 import { changeAllowed, parseInventoryChange } from '../../campaign/inventory';
 import { defaultCurrencyBook } from '../../campaign/currency';
 import { needsDmDecision } from '../index';
 import { srd } from '../../rules/srd521/__tests__/fixtures';
-import { addJournalEvent, emptyShop, emptyShopSecret, parseShop, parseShopSecret, SHOP_LIMITS, SHOP_TYPE_SERVICES, shopServices, splitAdjustmentNotes, withTypeServices, type ShopEvent, type ShopPayload } from '../shop';
+import { addJournalEvent, emptyShop, emptyShopSecret, parseShop, parseShopSecret, servicesOfType, SHOP_LIMITS, SHOP_TYPE_SERVICES, shopServices, splitAdjustmentNotes, withTypeServices, type ShopEvent, type ShopPayload } from '../shop';
 import {
   restockShop,
   bookCash,
@@ -18,6 +18,7 @@ import {
   orderItems,
   parseShopOrder,
   priceOrder,
+  recordedStages,
   sellPrice,
   serviceCategory,
   itemInfoOf,
@@ -421,5 +422,24 @@ describe('shop requests a DM decides (audit WP-05)', () => {
     expect(needsDmDecision(request, smith('fixed'))).toBe(false);
     expect(needsDmDecision(request, smith('rolled'))).toBe(false);
     expect(needsDmDecision(request, smith('dm'))).toBe(true);
+  });
+});
+
+describe('type of a shop while item conditions are off', () => {
+  it('keeps what the shop repairs, which its editor doesn’t show then', () => {
+    expect(servicesOfType('grocer', ['weapon'])).toEqual({ buys: withTypeServices('grocer').buys, repairs: ['weapon'] });
+    expect(servicesOfType(null, ['weapon'])?.repairs).toEqual(['weapon']);
+    expect(servicesOfType('smithy')).toEqual(withTypeServices('smithy'));
+    expect(servicesOfType('smithy', [])).toEqual(withTypeServices('smithy'));
+    expect(servicesOfType(null)).toBeNull();
+  });
+});
+
+describe('stages of old repairs', () => {
+  it('keep their names after the item conditions were turned off', () => {
+    const settings: ConditionSettings = { ...defaultConditionSettings(), mode: 'off', quality: [{ ...STANDARD_STAGES[0], id: 'own', name: 'Royal' }] };
+    expect(activeStages(settings)).toEqual([]);
+    expect(recordedStages(settings).find((stage) => stage.id === 'own')?.name).toBe('Royal');
+    expect(recordedStages(null).some((stage) => stage.id === 'broken')).toBe(true);
   });
 });

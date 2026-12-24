@@ -43,7 +43,7 @@ const [{ records }, rulesFiles] = await Promise.all([loadCampaignPlayers(page.su
       codexHref={modules.codex ? `${base}/codex` : null}
       distributeHref={isDm ? `${base}/players/distribute` : null}
       questsHref={`${base}/quests`}
-      shopsHref={modules.shops ? `${base}/shops` : null}
+      hasShops={modules.shops}
     />
   </div>
 </CampaignAreaLayout>

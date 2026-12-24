@@ -1,8 +1,8 @@
 /**
  * Quest overview (plan 20261219_plan_ui_feedback_round, F3.2): where the
- * party is, the quest bag with the accepted quests, the notice boards in
- * reach as miniatures and the shops at the place. One board opens on its
- * own page with a board or list display.
+ * party is, the quest bag with the accepted quests and the notice boards in
+ * reach as miniatures. One board opens on its own page with a board or list
+ * display. Shops have their own page and never stand among the boards.
  */
 import { useEffect, useMemo, useState } from 'react';
 import ActionMenu from '../base/ActionMenu';
@@ -19,7 +19,7 @@ import '../../styles/play.css';
 export interface HomeBoard {
   id: string;
   name: string;
-  /** Place path, e.g. "Phandalin › Stonehill" */
+  /** Place path, with the shop the board hangs in, e.g. "Phandalin › Stonehill" */
   place: string | null;
   show: ShowRule;
   here: boolean;
@@ -27,13 +27,6 @@ export interface HomeBoard {
   /** Category of each paper (chips) */
   categories: Record<string, string>;
   fresh: number;
-}
-
-export interface ShopLink {
-  id: string;
-  name: string;
-  detail: string;
-  href: string | null;
 }
 
 const DISPLAY_KEY = 'realm-quest-display';
@@ -91,8 +84,6 @@ interface HomeProps {
   onChronicle: () => void;
   boards: HomeBoard[];
   onOpenBoard: (id: string) => void;
-  shopsTitle: string;
-  shops: ShopLink[];
   /** DM roles: buttons above the overview */
   actions?: React.ReactNode;
   /** DM roles: creates a notice board (there is none until a DM makes one) */
@@ -210,37 +201,6 @@ export default function QuestHome(props: HomeProps) {
         </ul>
       )}
 
-      {props.shops.length > 0 && (
-        <>
-          <SectionTitle title={props.shopsTitle} hint={b.shopsHint} />
-          <ul className="flex flex-wrap gap-3">
-            {props.shops.map((shop) => {
-              const inner = (
-                <>
-                  <span className="flex size-10 items-center justify-center rounded-full border border-line-gold bg-surface-sunken text-gold">
-                    <Icon name="store" />
-                  </span>
-                  <span>
-                    <b className="block font-serif text-heading">{shop.name}</b>
-                    <span className="text-xs text-fg-muted">{shop.detail}</span>
-                  </span>
-                </>
-              );
-              return (
-                <li key={shop.id}>
-                  {shop.href ? (
-                    <a href={shop.href} className="realm-surface flex min-w-[15rem] items-center gap-3 rounded-xl border border-line-subtle px-4 py-3 transition hover:border-line-gold">
-                      {inner}
-                    </a>
-                  ) : (
-                    <span className="realm-surface flex min-w-[15rem] items-center gap-3 rounded-xl border border-line-subtle px-4 py-3">{inner}</span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </>
-      )}
     </div>
   );
 }
