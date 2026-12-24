@@ -7,7 +7,7 @@
  */
 import { createHash } from 'node:crypto';
 import type { createSupabaseServerClient } from '../supabase';
-import { logApiError } from '../api/errors';
+import { allPages } from '../api/paging';
 import type { Locale } from '../../i18n';
 import { readSpellFacts, type SpellFacts } from '../rules/srd521/spellFacts';
 import { SRD_RULESET } from './content';
@@ -70,10 +70,8 @@ const built = new Map<string, Built>();
 
 /** Which admin changes are in force; null when that can't be read */
 async function changesState(supabase: ServerClient): Promise<string | null> {
-  const { data, error } = await supabase.from('srd_overrides').select('kind, slug, revision, updated_at').eq('ruleset', SRD_RULESET).order('kind').order('slug');
-  if (!error) return JSON.stringify(data);
-  logApiError('srd', 'Loading the state of the overrides failed', error);
-  return null;
+  const rows = await allPages('srd', (from, to) => supabase.from('srd_overrides').select('kind, slug, revision, updated_at').eq('ruleset', SRD_RULESET).order('kind').order('slug').range(from, to));
+  return rows && JSON.stringify(rows);
 }
 
 async function build(supabase: ServerClient, part: RulesPart, locale: Locale, forget: () => void): Promise<RulesFile> {

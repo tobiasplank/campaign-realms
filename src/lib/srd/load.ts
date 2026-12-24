@@ -13,6 +13,7 @@ import type { ContentSource } from '../rules/srd521/content';
 import { isSlug, parseRows, parseSrdEntry, parseSrdLocalizedText, SRD_RULESET, type ContentKind, type LocalizedText, type SrdEntry } from './content';
 import { isObject } from '../validate';
 import { logApiError } from '../api/errors';
+import { allPages } from '../api/paging';
 import type { SrdIndexEntry, SrdLibraryKind } from '../campaignContent/resolve';
 import { applySrdOverride, mergeLocalizedText, overrideChangesEntry, overriddenFacts, overrideKey, parseSrdOverride, type SrdImage, type SrdOverride } from './overrides';
 
@@ -29,16 +30,16 @@ interface SourceExtras {
 
 /** Admin overrides of these kinds by `<kind>:<slug>`; empty when they can't be read (the SRD original is shown) */
 export async function loadSrdOverrides(supabase: ServerClient, kinds?: readonly ContentKind[], onMissing?: OnMissing): Promise<Map<string, SrdOverride>> {
-  let query = supabase.from('srd_overrides').select('kind, slug, name, description, data, image, revision, updated_at').eq('ruleset', SRD_RULESET);
-  if (kinds) query = query.in('kind', [...kinds]);
-  const { data, error } = await query;
+  const rows = await allPages('srd', (from, to) => {
+    const query = supabase.from('srd_overrides').select('kind, slug, name, description, data, image, revision, updated_at').eq('ruleset', SRD_RULESET);
+    return (kinds ? query.in('kind', [...kinds]) : query).order('kind').order('slug').range(from, to);
+  });
   const overrides = new Map<string, SrdOverride>();
-  if (error) {
-    logApiError('srd', 'Loading the overrides failed', error);
+  if (!rows) {
     onMissing?.();
     return overrides;
   }
-  for (const row of data ?? []) {
+  for (const row of rows) {
     const override = parseSrdOverride(row);
     if (override) overrides.set(overrideKey(override.kind, override.slug), override);
   }

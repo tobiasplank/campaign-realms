@@ -765,11 +765,11 @@ button.realm-save-pill:hover {
   border-left-color: var(--realm-rarity);
 }
 
-.realm-item-card[data-rarity='uncommon'] { --realm-rarity: var(--realm-rarity-uncommon); }
-.realm-item-card[data-rarity='rare'] { --realm-rarity: var(--realm-rarity-rare); }
-.realm-item-card[data-rarity='very-rare'] { --realm-rarity: var(--realm-rarity-very-rare); }
-.realm-item-card[data-rarity='legendary'] { --realm-rarity: var(--realm-rarity-legendary); }
-.realm-item-card[data-rarity='artifact'] { --realm-rarity: var(--realm-rarity-artifact); }
+:is(.realm-item-card, .realm-pack-list__row, .realm-rarity-name)[data-rarity='uncommon'] { --realm-rarity: var(--realm-rarity-uncommon); }
+:is(.realm-item-card, .realm-pack-list__row, .realm-rarity-name)[data-rarity='rare'] { --realm-rarity: var(--realm-rarity-rare); }
+:is(.realm-item-card, .realm-pack-list__row, .realm-rarity-name)[data-rarity='very-rare'] { --realm-rarity: var(--realm-rarity-very-rare); }
+:is(.realm-item-card, .realm-pack-list__row, .realm-rarity-name)[data-rarity='legendary'] { --realm-rarity: var(--realm-rarity-legendary); }
+:is(.realm-item-card, .realm-pack-list__row, .realm-rarity-name)[data-rarity='artifact'] { --realm-rarity: var(--realm-rarity-artifact); }
 
 .realm-item-card:not([data-rarity='mundane']) {
   background: linear-gradient(135deg, color-mix(in srgb, var(--realm-rarity) 12%, transparent), transparent 60%), var(--realm-bg-card);
@@ -788,6 +788,13 @@ button.realm-save-pill:hover {
 /* Common has no color of its own; the card's border color would be unreadable as text */
 .realm-item-card[data-rarity='common'] .realm-item-card__rarity {
   color: var(--realm-text-muted);
+}
+
+/* The same colors under the name in the details; common as muted text like on its card */
+.realm-rarity-name {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--realm-rarity, var(--realm-text-muted));
 }
 
 /* Kind symbol of an item card (B3): a small square tinted by the rarity */
@@ -846,12 +853,6 @@ button.realm-save-pill:hover {
   background: var(--realm-bg-sunken);
   font-size: 0.875rem;
 }
-
-.realm-pack-list__row[data-rarity='uncommon'] { --realm-rarity: var(--realm-rarity-uncommon); }
-.realm-pack-list__row[data-rarity='rare'] { --realm-rarity: var(--realm-rarity-rare); }
-.realm-pack-list__row[data-rarity='very-rare'] { --realm-rarity: var(--realm-rarity-very-rare); }
-.realm-pack-list__row[data-rarity='legendary'] { --realm-rarity: var(--realm-rarity-legendary); }
-.realm-pack-list__row[data-rarity='artifact'] { --realm-rarity: var(--realm-rarity-artifact); }
 
 .realm-pack-list__icon {
   width: 2rem;
@@ -1155,13 +1156,6 @@ button.realm-pack-list__name:focus-visible {
 
 .realm-item-facts dd {
   color: var(--realm-text-primary);
-}
-
-/* Packs sit below the item cards, set apart by a rule */
-.realm-packs {
-  margin-top: 0.5rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid var(--realm-border-subtle);
 }
 
 /* Fill level (food and water of the day; water, fuel and pack load in the item details): fades

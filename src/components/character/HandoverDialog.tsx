@@ -16,47 +16,20 @@ import Icon from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/characters';
 import type { Identity } from '../../lib/crypto/identity';
+import { handoverError } from './changeReserve';
 import { keyTrust } from '../../lib/crypto/keyTrust';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { fetchMemberKeys, type MemberKeys } from '../../lib/campaign/memberKeys';
-import { CharacterApiError, fetchOwnCharacter } from '../../lib/characters/client';
-import { handOverCharacter, setCharacterReserve } from '../../lib/characters/handover';
+import { fetchOwnCharacter } from '../../lib/characters/client';
+import { handOverCharacter } from '../../lib/characters/handover';
 import type { CharacterRecord } from '../../lib/characters/wire';
 import { formatMessage } from '../../lib/ui/format';
 import { canBringCharacters } from '../../lib/rbac';
-import { showToast, showUndoToast } from '../../lib/ui/toast';
-
-type Labels = TranslationDictionary['characters']['handover'];
-
-const failure = (err: unknown, fallback: string) => (err instanceof CharacterApiError && err.status !== 500 && err.status !== 422 ? err.message : fallback);
-
-/**
- * Parks a character in reserve or takes it out again; the toast takes it
- * back. `onDone` reloads the list.
- */
-export async function changeReserve(characterId: string, campaignId: string, reserve: boolean, labels: Labels, onDone: () => void): Promise<void> {
-  const apply = (value: boolean) => setCharacterReserve(characterId, value ? campaignId : null);
-  try {
-    await apply(reserve);
-    onDone();
-    showUndoToast(reserve ? labels.reserved : labels.unreserved, async () => {
-      try {
-        await apply(!reserve);
-        onDone();
-      } catch (err) {
-        console.error('[characters] Taking back the reserve change failed:', err);
-        showToast(failure(err, labels.reserveFailed), 'danger');
-      }
-    });
-  } catch (err) {
-    console.error('[characters] Changing the reserve failed:', err);
-    showToast(failure(err, labels.reserveFailed), 'danger');
-  }
-}
+import { showToast } from '../../lib/ui/toast';
 
 interface HandoverDialogProps {
-  /** The character to hand over; null while the dialog is closed */
-  characterId: string | null;
+  /** The character to hand over */
+  characterId: string;
   onClose: () => void;
   identity: Identity;
   campaignId: string;
@@ -67,7 +40,6 @@ interface HandoverDialogProps {
 
 export default function HandoverDialog({ characterId, onClose, identity, campaignId, onDone, dictionary }: HandoverDialogProps) {
   const t = dictionary.characters.handover;
-  const open = characterId !== null;
   const [members, setMembers] = useState<MemberKeys[] | null>(null);
   const [record, setRecord] = useState<CharacterRecord | null>(null);
   const [choice, setChoice] = useState('');
@@ -75,7 +47,6 @@ export default function HandoverDialog({ characterId, onClose, identity, campaig
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!characterId) return;
     let active = true;
     setRecord(null);
     setError(null);
@@ -130,7 +101,7 @@ export default function HandoverDialog({ characterId, onClose, identity, campaig
       onClose();
     } catch (err) {
       console.error('[characters] Handing over failed:', err);
-      setError(failure(err, t.failed));
+      setError(handoverError(err, t.failed));
     } finally {
       setBusy(false);
     }
@@ -139,7 +110,7 @@ export default function HandoverDialog({ characterId, onClose, identity, campaig
   const loading = members === null || (record === null && !error);
   return (
     <Dialog
-      open={open}
+      open
       title={t.title}
       description={t.text}
       onClose={() => !busy && onClose()}
