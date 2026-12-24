@@ -3,6 +3,7 @@ import { parseInventoryChange, toStoredChange, type InventoryChange } from '../.
 import type { ChangeDraft, OpenedEntry } from '../../campaign/inventoryStore';
 import { defaultCurrencyBook } from '../../campaign/currency';
 import { replaceDraft, replacedNotices, REPLACED_NOTICE_MS, undoDraft, type TextItem } from '../../campaign/textReplace';
+import { defaultConditionSettings, type ConditionSettings } from '../conditions';
 import { earlierRefs, holderState, textBoard } from '../textBoard';
 import { textLineOf, withLeft, withPrepared } from '../textNoteLines';
 import { EMPTY_TEXT_NOTES } from '../textNotes';
@@ -58,6 +59,18 @@ describe('overview of the text items', () => {
   it('offers no undo once what came is gone', () => {
     const used = entry({ id: id(3), characterId: BRAM, coins: {}, items: [{ ref: REAL, quantity: -1 }], reason: '' });
     expect(board([writes(1, BRAM, key), entry(replaceDraft(id(2), { characterId: BRAM }, key, REAL)), used]).exchanges).toMatchObject([{ undoable: false }]);
+  });
+
+  it('offers the undo in campaigns with item conditions too, and brings the details back', () => {
+    const conditions: ConditionSettings = { ...defaultConditionSettings(), mode: 'standard' };
+    const withStages = (entries: OpenedEntry[]) => textBoard({ entries, equipment: new Map(), book: defaultCurrencyBook(), conditions, notes: EMPTY_TEXT_NOTES });
+    const before = [writes(1, BRAM, key)];
+    const { item } = withStages(before).held[0];
+    expect(item.condition).toBeTruthy();
+    const after = [...before, entry(replaceDraft(id(2), { characterId: BRAM }, item, REAL))];
+    const [exchange] = withStages(after).exchanges;
+    expect(exchange).toMatchObject({ undoable: true, from: item });
+    expect(withStages([...after, entry(undoDraft(exchange.draft, exchange.from))]).held).toEqual([{ holder: BRAM, item }]);
   });
 
   it('separates what was left, per holder, and keeps notes when the player edits the item', () => {

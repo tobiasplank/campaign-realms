@@ -12,6 +12,9 @@ export interface SuggestCandidate {
   texts: readonly string[];
   /** An item of the campaign that nobody carries yet */
   unused: boolean;
+  /** Decides between equally good matches: how rare (0: ordinary), then the price in copper */
+  rarity?: number;
+  cost?: number;
 }
 
 export type SuggestReason = { kind: 'before' | 'same' | 'similar' | 'unused' } | { kind: 'matches'; word: string };
@@ -75,6 +78,16 @@ function spelledIn(text: string, part: string): string {
   return start < 0 ? part : text.slice(from[start], from[start + part.length] ?? text.length);
 }
 
+const shortest = ({ names }: SuggestCandidate) => Math.min(...names.map((name) => name.length));
+/** Between equally good matches the ordinary and cheap ones come first (without a price last), then the plainest name: the match is a larger part of it */
+const byLikelihood = (a: SuggestCandidate, b: SuggestCandidate) => (a.rarity ?? 0) - (b.rarity ?? 0) || (a.cost ?? Number.MAX_SAFE_INTEGER) - (b.cost ?? Number.MAX_SAFE_INTEGER) || shortest(a) - shortest(b);
+
+/** The item to choose in advance: only one whose name is exactly the text item's, and only when it stands on top alone */
+export function certainSuggestion(suggestions: readonly Suggestion[]): string | null {
+  const [first, second] = suggestions;
+  return first?.reason.kind === 'same' && second?.reason.kind !== 'same' ? first.ref : null;
+}
+
 /** Up to five suggestions, best first; `before`: what an item of this name became earlier, latest first */
 export function suggestItems(item: { name: string; text?: string }, candidates: readonly SuggestCandidate[], before: readonly string[] = []): Suggestion[] {
   const name = fold(item.name);
@@ -89,24 +102,26 @@ export function suggestItems(item: { name: string; text?: string }, candidates: 
   const partSpread = new Map<string, number>();
   for (const parts of nameParts) for (const part of parts) partSpread.set(part, (partSpread.get(part) ?? 0) + 1);
 
-  const scored = candidates.flatMap((candidate, index): (Suggestion & { score: number })[] => {
+  const scored = candidates.flatMap((candidate, index): (Suggestion & { score: number; index: number })[] => {
     const at = before.indexOf(candidate.ref);
-    if (at >= 0) return [{ ref: candidate.ref, reason: { kind: 'before' }, score: 5000 - at }];
+    if (at >= 0) return [{ index, ref: candidate.ref, reason: { kind: 'before' }, score: 5000 - at }];
     const names = candidate.names.map(fold).filter(Boolean);
-    if (names.includes(name)) return [{ ref: candidate.ref, reason: { kind: 'same' }, score: 4000 }];
+    if (names.includes(name)) return [{ index, ref: candidate.ref, reason: { kind: 'same' }, score: 4000 }];
     const inside = Math.max(0, ...names.filter((other) => Math.min(other.length, name.length) >= WORD_MIN && (other.includes(name) || name.includes(other))).map((other) => Math.min(other.length, name.length) / Math.max(other.length, name.length)));
-    if (inside > 0) return [{ ref: candidate.ref, reason: { kind: 'similar' }, score: 3000 + inside * 100 }];
+    if (inside > 0) return [{ index, ref: candidate.ref, reason: { kind: 'similar' }, score: 3000 + inside * 100 }];
     // Rare parts say more: "heil" stands in few names, "trank" in every potion
     const parts = [...nameParts[index]].sort((one, other) => (partSpread.get(one) ?? 0) - (partSpread.get(other) ?? 0) || other.length - one.length);
-    if (parts.length > 0) return [{ ref: candidate.ref, reason: { kind: 'matches', word: spelledIn(item.name, parts[0]) }, score: 2000 + parts.reduce((sum, part) => sum + 100 / (partSpread.get(part) ?? 1) + part.length / 100, 0) }];
+    if (parts.length > 0) return [{ index, ref: candidate.ref, reason: { kind: 'matches', word: spelledIn(item.name, parts[0]) }, score: 2000 + parts.reduce((sum, part) => sum + 100 / (partSpread.get(part) ?? 1) + part.length / 100, 0) }];
     const hits = telling.filter((entry) => descriptions[index].has(entry));
     if (hits.length > 0) {
       const rarest = hits.reduce((best, next) => ((spread.get(next) ?? 0) < (spread.get(best) ?? 0) ? next : best));
-      return [{ ref: candidate.ref, reason: { kind: 'matches', word: spelledIn(item.text ?? '', rarest) }, score: 1000 + hits.reduce((sum, hit) => sum + 100 / (spread.get(hit) ?? 1), 0) }];
+      return [{ index, ref: candidate.ref, reason: { kind: 'matches', word: spelledIn(item.text ?? '', rarest) }, score: 1000 + hits.reduce((sum, hit) => sum + 100 / (spread.get(hit) ?? 1), 0) }];
     }
-    return candidate.unused ? [{ ref: candidate.ref, reason: { kind: 'unused' }, score: 0 }] : [];
+    return candidate.unused ? [{ index, ref: candidate.ref, reason: { kind: 'unused' }, score: 0 }] : [];
   });
-  scored.sort((a, b) => b.score - a.score);
+  // Rounded, so that sums of the same parts in another order stay equal
+  const points = (score: number) => Math.round(score * 1000);
+  scored.sort((a, b) => points(b.score) - points(a.score) || byLikelihood(candidates[a.index], candidates[b.index]));
   let unused = 0;
   return scored
     .filter(({ reason }) => reason.kind !== 'unused' || (unused += 1) <= UNUSED_MAX)

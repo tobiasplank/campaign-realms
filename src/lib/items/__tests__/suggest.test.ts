@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { suggestItems, SUGGESTIONS_MAX, type SuggestCandidate } from '../suggest';
+import { certainSuggestion, suggestItems, SUGGESTIONS_MAX, type SuggestCandidate } from '../suggest';
 
 const item = (ref: string, names: string[], text = '', unused = false): SuggestCandidate => ({ ref, names, texts: text ? [text] : [], unused });
 const filler = Array.from({ length: 60 }, (_, nr) => item(`filler${nr}`, [`Zz${nr}`], 'Something ordinary made of wood.'));
@@ -43,6 +43,28 @@ describe('suggestItems', () => {
   });
 });
 
+describe('equally good matches', () => {
+  const potion = (ref: string, name: string, rarity: number, cost?: number): SuggestCandidate => ({ ref, names: [name], texts: [], unused: false, rarity, ...(cost !== undefined && { cost }) });
+  const potions = [potion('love', 'Liebestrank', 2, 20000), potion('priceless', 'Trank des Nebels', 1), potion('climbing', 'Trank des Kletterns', 1, 5000), potion('healing', 'Heiltrank', 1, 5000), potion('water', 'Wassertrank', 0, 100), potion('flying', 'Trank des Fliegens', 4, 1)];
+
+  it('come ordinary and cheap first, without a price last', () => {
+    expect(refs(suggestItems({ name: 'Roter Trank' }, potions))).toEqual(['water', 'healing', 'climbing', 'priceless', 'love']);
+  });
+
+  it('never beat a better match', () => {
+    expect(refs(suggestItems({ name: 'Liebestrank' }, potions))[0]).toBe('love');
+  });
+
+  it('are never chosen in advance; exactly one item of the same name is', () => {
+    expect(certainSuggestion(suggestItems({ name: 'Roter Trank' }, potions))).toBeNull();
+    expect(certainSuggestion(suggestItems({ name: 'Roter Heiltrank' }, potions))).toBeNull();
+    expect(certainSuggestion(suggestItems({ name: 'heiltrank' }, potions))).toBe('healing');
+    expect(certainSuggestion(suggestItems({ name: 'Heiltrank' }, [...potions, potion('own', 'Heiltrank', 0)]))).toBeNull();
+    expect(certainSuggestion(suggestItems({ name: 'Heiltrank' }, potions, ['love']))).toBeNull();
+    expect(certainSuggestion([])).toBeNull();
+  });
+});
+
 describe('shared parts of names', () => {
   const potion = (ref: string, de: string) => ({ ref, names: [de], texts: [], unused: false });
   const potions = [potion('clairvoyance', 'Trank des Hellsehens'), potion('climbing', 'Trank des Kletterns'), potion('greater', 'Trank der Großen Heilung'), potion('sling', 'Schleuder')];
@@ -50,8 +72,8 @@ describe('shared parts of names', () => {
   it('ranks rare parts before frequent ones and names them as they are spelled', () => {
     expect(suggestItems({ name: 'Roter Heiltrank' }, potions).map(({ ref, reason }) => [ref, 'word' in reason && reason.word])).toEqual([
       ['greater', 'Heil'],
-      ['clairvoyance', 'trank'],
       ['climbing', 'trank'],
+      ['clairvoyance', 'trank'],
     ]);
   });
 

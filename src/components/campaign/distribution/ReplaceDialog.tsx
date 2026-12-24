@@ -24,7 +24,7 @@ import { copperToCoins } from '../../../lib/campaign/inventory';
 import type { HeldText } from '../../../lib/campaign/textReplace';
 import { cardKind, cardRarity } from '../../../lib/items/cards';
 import { closedState, suggestCandidates } from '../../../lib/items/exchangeItems';
-import { suggestItems, type SuggestReason } from '../../../lib/items/suggest';
+import { certainSuggestion, suggestItems, type SuggestReason } from '../../../lib/items/suggest';
 import { earlierRefs, type TextBoard } from '../../../lib/items/textBoard';
 import { parseContentRef } from '../../../lib/srd/content';
 import { compareLabels } from '../../../lib/ui/collate';
@@ -57,17 +57,18 @@ export default function ReplaceDialog({ mode, targets, chosen, ledger, board, ho
   const [first, ...others] = targets;
   const { item } = first;
   const { content } = ledger.items;
-  const [picked, setPicked] = useState(chosen);
   const [search, setSearch] = useState('');
   const [also, setAlso] = useState<ReadonlySet<number>>(new Set());
   const [saving, setSaving] = useState(false);
   const busy = useDelayedFlag(saving);
-  // A choice made before someone saved the item again moves to the new revision
-  const ref = picked && content.get('item', content.current(picked))?.ref;
 
   const label = (value: string) => ledger.labelOf({ ref: value, quantity: 1 });
   const candidates = useMemo(() => suggestCandidates(ledger.items, board.carried), [ledger.items, board.carried]);
   const suggestions = useMemo(() => suggestItems(item, candidates, earlierRefs(board, item.name).map((value) => content.current(value))), [item, candidates, board, content]);
+  // Only what bears exactly this name is chosen in advance, anything else the DM picks
+  const [picked, setPicked] = useState(() => chosen ?? certainSuggestion(suggestions));
+  // A choice made before someone saved the item again moves to the new revision
+  const ref = picked && content.get('item', content.current(picked))?.ref;
   const needle = search.trim().toLocaleLowerCase(lang);
   const matches = useMemo(() => {
     if (!needle) return [];
@@ -131,6 +132,12 @@ export default function ReplaceDialog({ mode, targets, chosen, ledger, board, ho
       closeLabel={dictionary.ui.close}
       footer={
         <>
+          {mode === 'replace' && ref && closedState(ledger.items, ref) === 'secret' && (
+            <Alert tone="warning" className="basis-full">
+              {formatMessage(t.opensOnReplace, { item: label(ref) })}
+            </Alert>
+          )}
+          {mode === 'replace' && !ref && <p className="min-w-0 basis-full text-2xs text-fg-secondary sm:mr-auto sm:basis-0 sm:grow">{t.chooseFirst}</p>}
           {mode === 'replace' && ref && (
             <p className="min-w-0 basis-full text-2xs text-fg-secondary sm:mr-auto sm:basis-0 sm:grow" aria-live="polite">
               {formatMessage(t.replacedAt, { names })}
@@ -155,20 +162,25 @@ export default function ReplaceDialog({ mode, targets, chosen, ledger, board, ho
               <div className="space-y-2">{option(extra, null)}</div>
             </section>
           )}
-          <section className="space-y-2">
-            <h3 className="font-serif text-base font-bold text-heading">{t.suggestions}</h3>
-            {suggestions.length === 0 ? <p className="text-xs text-fg-muted">{t.noSuggestions}</p> : <div className="space-y-2">{suggestions.map((entry) => option(entry.ref, reasonText(entry.reason)))}</div>}
-          </section>
-          <section className="space-y-2">
+          <section className="space-y-3">
             <SearchField label={t.search} value={search} onChange={setSearch} placeholder={t.searchPlaceholder} clearLabel={dictionary.ui.clearSearch} />
             {needle && matches.length === 0 && <p className="text-xs text-fg-muted">{t.noMatches}</p>}
             {matches.length > 0 && <div className="space-y-2">{matches.slice(0, MATCHES_MAX).map((entry) => option(entry.ref, null))}</div>}
             {matches.length > MATCHES_MAX && <p className="text-2xs text-fg-muted">{formatMessage(t.moreMatches, { count: matches.length - MATCHES_MAX })}</p>}
+            <Button variant="secondary" size="sm" icon="plus" onClick={() => onCreate(null)}>
+              {t.create}
+            </Button>
+          </section>
+          <section className="space-y-2">
+            <h3 className="font-serif text-base font-bold text-heading">{t.suggestions}</h3>
+            {suggestions.length === 0 ? <p className="text-xs text-fg-muted">{t.noSuggestions}</p> : <div className="space-y-2">{suggestions.map((entry) => option(entry.ref, reasonText(entry.reason)))}</div>}
           </section>
         </div>
-        <Button variant="ghost" size="sm" icon="plus" onClick={() => onCreate(template)}>
-          {template ? formatMessage(t.createLike, { item: label(template) }) : t.create}
-        </Button>
+        {template && (
+          <Button variant="ghost" size="sm" icon="plus" onClick={() => onCreate(template)}>
+            {formatMessage(t.createLike, { item: label(template) })}
+          </Button>
+        )}
         {mode === 'replace' && others.length > 0 && (
           <section className="space-y-3 rounded-xl border border-line-subtle bg-surface-sunken p-4">
             <h3 className="font-serif text-base font-bold text-heading">{t.othersTitle}</h3>

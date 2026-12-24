@@ -13,6 +13,7 @@ import { reconcileUnlocks } from '../campaignContent/unlocks';
 import type { CampaignContext } from '../characters/campaignCheck';
 import { createRulesContent, type ContentSource, type RulesContent } from '../rules/srd521/content';
 import { parseContentRef } from '../srd/content';
+import { CARD_RARITIES, cardRarity } from './cards';
 import type { SuggestCandidate } from './suggest';
 
 export interface ExchangeItems {
@@ -72,6 +73,8 @@ export function suggestCandidates(items: ExchangeItems, carried: ReadonlySet<str
       ref: entry.ref,
       names: textsOf(entry.name),
       texts: textsOf(entry.description),
+      rarity: CARD_RARITIES.indexOf(cardRarity(entry.data)),
+      ...(entry.data.cost !== undefined && { cost: entry.data.cost }),
       unused: parsed?.source === 'campaign' && !carriedIds.has(parsed.contentId),
     };
   });

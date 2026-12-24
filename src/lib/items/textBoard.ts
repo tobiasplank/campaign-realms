@@ -4,7 +4,7 @@
  * what became of items of the same name, and what was left as it is. All of
  * it is read from the inventory ledger and the notes of the DM roles.
  */
-import { applyInventoryChanges, itemKey, textMark, type HeldItem } from '../campaign/inventory';
+import { applyInventoryChanges, itemKey, textMark, withDefaultCondition, type HeldItem, type ItemChange } from '../campaign/inventory';
 import type { CurrencyBook } from '../campaign/currency';
 import { countingChanges, entryHolder, type ChangeDraft, type OpenedEntry } from '../campaign/inventoryStore';
 import { exchangeOf, isTextItem, nameKey, undoIdOf, type HeldText, type TextItem } from '../campaign/textReplace';
@@ -79,7 +79,11 @@ export function textBoard(input: TextBoardInput): TextBoard {
   const exchanges: TextExchange[] = [];
   // Descriptions and pictures: an exchange names the item only by its fingerprint
   const written = new Map<string, TextItem>();
-  for (const { change } of entries) for (const item of change.items) if (isTextItem(item) && !item.mark && !written.has(itemKey(item))) written.set(itemKey(item), item);
+  // Details do not depend on the stage, which entries may leave out
+  const writtenKey = (item: HeldItem | ItemChange) => itemKey({ ...item, condition: undefined });
+  // What is held carries a stage as soon as item conditions are on
+  const staged = withDefaultCondition(defaultStage(activeStages(conditions))?.id ?? null);
+  for (const { change } of entries) for (const item of change.items) if (isTextItem(item) && !item.mark && !written.has(writtenKey(item))) written.set(writtenKey(item), item);
 
   for (const holder of new Set([...equipment.keys(), ...entries.map((opened) => entryHolder(opened.entry))])) {
     const { items, skipped } = holderState(input, holder);
@@ -94,7 +98,7 @@ export function textBoard(input: TextBoardInput): TextBoard {
       const back = undoIdOf(change.id);
       if (counting.has(back) && !skipped.has(back)) continue;
       const { from, to } = exchange;
-      const details = written.get(itemKey(from));
+      const details = written.get(writtenKey(from));
       const { v: _v, ...draft } = change;
       exchanges.push({
         holder,
@@ -104,7 +108,7 @@ export function textBoard(input: TextBoardInput): TextBoard {
         to: to.ref,
         quantity: to.quantity,
         draft,
-        undoable: Boolean(details || !from.mark) && items.some((item) => 'ref' in item && itemKey(item) === itemKey(to) && item.quantity >= to.quantity),
+        undoable: Boolean(details || !from.mark) && items.some((item) => 'ref' in item && itemKey(item) === itemKey(staged(to)) && item.quantity >= to.quantity),
       });
     }
   }

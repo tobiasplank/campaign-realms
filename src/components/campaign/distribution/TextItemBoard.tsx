@@ -276,6 +276,11 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
         footer={
           shown && (
             <div className="flex flex-wrap justify-end gap-2">
+              {shown.prepared && closedState(ledger.items, ledger.items.content.current(shown.prepared)) === 'secret' && (
+                <Alert tone="warning" className="basis-full">
+                  {formatMessage(t.opensOnReveal, { item: itemName(shown.prepared) })}
+                </Alert>
+              )}
               <Button variant={shown.prepared ? 'ghost' : 'primary'} size="sm" icon="swap" disabled={working !== null} onClick={() => choose(shown, 'replace')}>
                 {shown.prepared ? t.replaceOther : t.replace}
               </Button>

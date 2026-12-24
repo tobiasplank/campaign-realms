@@ -581,7 +581,7 @@ function addClamped(held: Purse, change: Purse): Purse {
 }
 
 /** Lines get the default stage while item conditions are on; without them conditions are dropped */
-const withDefaultCondition =
+export const withDefaultCondition =
   (defaultCondition: string | null) =>
   <T extends HeldItem | ItemChange>(item: T): T => {
     const { condition, ...rest } = item;
