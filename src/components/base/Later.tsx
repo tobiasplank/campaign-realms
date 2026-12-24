@@ -16,7 +16,7 @@ import Icon from './Icon';
 import { getTranslations } from '../../i18n';
 import '../../i18n/parts/base';
 import { pageLocale } from '../../i18n/load';
-import { loadStyles } from '../../lib/ui/lateStyles';
+import { latePart } from '../../lib/ui/latePart';
 import { showLastingToast } from '../../lib/ui/toast';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 
@@ -75,22 +75,10 @@ export function reportFailure(err: unknown, silent: boolean): void {
 }
 
 export function later<P extends object>(load: () => Promise<{ default: ComponentType<P>; styles?: string }>, { start = 'now', event, ahead = false, spinner = false, placeholder: Placeholder, className = '', failed }: Options<P> = {}): LaterPart<P> {
-  let loaded: ComponentType<P> | null = null;
-  let request: Promise<ComponentType<P>> | null = null;
-  const fetchPart = () =>
-    (request ??= load()
-      .then(async (module) => {
-        if (module.styles) await loadStyles(module.styles);
-        return (loaded = module.default);
-      })
-      .catch((err: unknown) => {
-        // Asked again, it is fetched again
-        request = null;
-        throw err;
-      }));
+  const part = latePart(load);
 
   function Later(props: P) {
-    const [View, setView] = useState<ComponentType<P> | null>(() => loaded);
+    const [View, setView] = useState<ComponentType<P> | null>(() => part.ready());
     const [asked, setAsked] = useState(false);
     const place = useRef<HTMLSpanElement>(null);
     /** The event that asked for the part, for the part itself once it listens */
@@ -106,8 +94,8 @@ export function later<P extends object>(load: () => Promise<{ default: Component
       let active = true;
       const run = () => {
         setAsked(true);
-        void fetchPart().then(
-          (part) => active && setView(() => part),
+        void part.fetch().then(
+          (view) => active && setView(() => view),
           (err: unknown) => {
             if (!active) return;
             // Nothing is on its way any more, so nothing spins behind the message
@@ -123,7 +111,7 @@ export function later<P extends object>(load: () => Promise<{ default: Component
       };
       if (event) window.addEventListener(event, listener);
       const cancel = start === 'idle' ? whenIdle(run) : start === 'seen' && place.current ? whenSeen(place.current, run) : undefined;
-      const cancelAhead = ahead && start !== 'now' ? whenIdle(() => void fetchPart().catch(() => undefined)) : undefined;
+      const cancelAhead = ahead && start !== 'now' ? whenIdle(() => void part.fetch().catch(() => undefined)) : undefined;
       if (start === 'now') run();
       return () => {
         active = false;
@@ -152,5 +140,5 @@ export function later<P extends object>(load: () => Promise<{ default: Component
   }
 
   // A failure is told once the part is rendered
-  return Object.assign(Later, { preload: () => void fetchPart().catch(() => undefined) });
+  return Object.assign(Later, { preload: () => void part.fetch().catch(() => undefined) });
 }
