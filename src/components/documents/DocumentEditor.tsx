@@ -26,7 +26,7 @@ import type { TranslationDictionary } from '../../i18n/en';
 import '../../styles/play.css';
 import '../../i18n/parts/codex';
 import '../../i18n/parts/documents';
-import { uploadPortrait } from '../../lib/characters/client';
+import { MAX_PORTRAIT_BYTES, MAX_PORTRAIT_EDGE, uploadPortrait } from '../../lib/characters/client';
 import { isWhole, type OpenDocument } from '../../lib/documents';
 import { DOCUMENT_HANDS, DOCUMENT_INKS, DOCUMENT_KINDS, DOCUMENT_LIMITS, DOCUMENT_WEARS, SEAL_COLORS, type DocumentTextPayload } from '../../lib/documents/document';
 import { fitDraft, signedByMany, textTooLong, type DocumentDraft } from '../../lib/documents/draft';
@@ -59,7 +59,8 @@ export default function DocumentEditor(props: DocumentEditorProps) {
   return <Editor key={start.round} {...props} draft={start.draft} onTemplate={(draft) => setStart({ draft, round: start.round + 1 })} />;
 }
 
-const PICTURE_PRESET = { maxWidth: 1600, maxHeight: 1600, quality: 0.8, targetFormat: 'image/webp' as const };
+/** Larger ones are not shown to readers (`loadPortraitUrl`) */
+const PICTURE_PRESET = { maxWidth: MAX_PORTRAIT_EDGE, maxHeight: MAX_PORTRAIT_EDGE, quality: 0.8, targetFormat: 'image/webp' as const };
 /** Between the pages while passages are looked up in all of them; a form feed can't be typed */
 const PAGE_BREAK = '\f';
 type Preview = 'open' | 'sealed' | 'plain';
@@ -142,7 +143,9 @@ function Editor(props: DocumentEditorProps & { onTemplate: (draft: DocumentDraft
     setUploading(true);
     setError(null);
     try {
-      const { blob } = await compressImageToWebP(picked, PICTURE_PRESET);
+      let { blob } = await compressImageToWebP(picked, PICTURE_PRESET);
+      if (blob.size > MAX_PORTRAIT_BYTES) ({ blob } = await compressImageToWebP(picked, { ...PICTURE_PRESET, quality: 0.5 }));
+      if (blob.size > MAX_PORTRAIT_BYTES) return setError(e.uploadFailed);
       const { path, key } = await uploadPortrait(blob, props.campaignId);
       setInside({ image: { path, key, ink: inside.image?.ink ?? kind !== 'picture' } });
     } catch (err) {
@@ -190,10 +193,12 @@ function Editor(props: DocumentEditorProps & { onTemplate: (draft: DocumentDraft
                 {preview === 'sealed' ? (
                   <h2>{outside.cover || t.kinds[kind]}</h2>
                 ) : (
-                  <DocumentPassages passages={passages.drafts} hints={passages.hints} names={names} dictionary={dictionary}>
-                    {preview === 'plain' ? <DocumentPlain inside={shownText} dictionary={dictionary} /> : <DocumentInk outside={outside} inside={shownText} page={at} dictionary={dictionary} />}
+                  <div className="space-y-4">
+                    <DocumentPassages passages={passages.drafts} hints={passages.hints} names={names} dictionary={dictionary}>
+                      {preview === 'plain' ? <DocumentPlain inside={shownText} dictionary={dictionary} /> : <DocumentInk outside={outside} inside={shownText} page={at} dictionary={dictionary} />}
+                    </DocumentPassages>
                     {preview === 'open' && <PageTurner page={at} count={count} onTurn={setPage} dictionary={dictionary} />}
-                  </DocumentPassages>
+                  </div>
                 )}
               </Paper>
             </div>

@@ -8,6 +8,8 @@
 import ModuleHeader from '../campaign/workspace/ModuleHeader.astro';
 import Icon from '../base/Icon.astro';
 import { campaignPath } from '../../lib/campaign/invites';
+import { ownDocumentIds } from '../../lib/documents/server';
+import { createSupabaseServerClient } from '../../lib/supabase';
 import type { CampaignModules } from '../../types/database.types';
 
 interface Props {
@@ -15,13 +17,15 @@ interface Props {
   modules: Pick<CampaignModules, 'quests' | 'handouts'>;
   publicId: string;
   /** Counts what this player has not opened; without it no number is shown */
-  countFor?: string;
+  countFor?: { campaignId: string; userId: string };
 }
 
 const { current, modules, publicId, countFor } = Astro.props;
 const { t } = Astro.locals;
 const base = campaignPath(publicId);
 const both = modules.quests && modules.handouts;
+// Papers of their own are never new, also on a device that has not shown them yet
+const own = both && countFor ? await ownDocumentIds(createSupabaseServerClient(Astro), countFor.campaignId, countFor.userId) : [];
 ---
 
 <ModuleHeader area="quests" title={t(both ? 'documents.bothTitle' : `${current}.title`)} intro={both ? undefined : t(`${current}.intro`)} />
@@ -35,7 +39,7 @@ const both = modules.quests && modules.handouts;
       <Icon name="mail" class="realm-tab__icon" />
       {t('documents.tabDocuments')}
       {countFor && (
-        <span class="realm-tab__count" data-unread-documents={countFor} hidden>
+        <span class="realm-tab__count" data-unread-documents={countFor.campaignId} data-own={own.join(' ')} hidden>
           <span aria-hidden="true"></span>
           <span class="sr-only" data-label={t('documents.unreadCount')}></span>
         </span>
@@ -51,8 +55,10 @@ const both = modules.quests && modules.handouts;
   const mark = document.querySelector<HTMLElement>('[data-unread-documents]');
   const campaignId = mark?.dataset.unreadDocuments;
   if (mark && campaignId) {
+    const own = (mark.dataset.own ?? '').split(' ');
     const show = async () => {
-      const count = unreadIds(await fetchContentOutline(campaignId), parseSeen(localStorage.getItem(seenKey(campaignId)))).length;
+      const known = new Set([...own, ...parseSeen(localStorage.getItem(seenKey(campaignId)))]);
+      const count = unreadIds(await fetchContentOutline(campaignId), known).length;
       const [number, label] = mark.children;
       number.textContent = String(count);
       label.textContent = (label.getAttribute('data-label') ?? '').replace('{count}', String(count));

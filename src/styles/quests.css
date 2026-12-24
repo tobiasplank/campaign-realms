@@ -108,8 +108,9 @@ button.realm-qp:focus-visible { outline: 2px solid var(--color-focus, var(--colo
 .realm-qp--letter .realm-qp__title { font-family: 'Homemade Apple', cursive; font-size: 0.95em; text-align: left; margin: 0.1em 0 0.5em; line-height: 1.4; }
 .realm-qp--letter .realm-qp__body { font-style: italic; }
 .realm-qp__sign { font-family: 'Homemade Apple', cursive; font-size: 0.8em; text-align: right; margin-top: 0.4em; }
-/* Without a sender the title ends above the seal */
-.realm-qp--letter .realm-qp__title:nth-last-child(2) { padding-bottom: 0.9em; }
+/* Without a sender the text ends above the seal */
+.realm-qp--letter .realm-qp__body:last-child { margin-bottom: 0.8em; }
+.realm-qp--letter .realm-qp__title:last-child { padding-bottom: 0.9em; }
 .realm-qp--letter .realm-qp__seal { left: 1.2em; bottom: -1.1em; width: 2.5em; height: 2.5em; }
 .realm-qp--note { --paper: #ddd0a8; --qp-w: 10em; }
 .realm-qp--note .realm-qp__title { font-family: 'Caveat', cursive; font-weight: 600; font-size: 1.45em; text-align: left; }

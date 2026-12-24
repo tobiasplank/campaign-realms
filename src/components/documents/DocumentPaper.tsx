@@ -125,7 +125,7 @@ export function DocumentInk({ outside, inside, page, dictionary }: WritingProps)
   const first = page === 0;
   const last = page >= inside.pages.length - 1;
   const text = inside.pages[page] ?? '';
-  const classes = ['space-y-3', inside.hand && `realm-hand--${inside.hand}`, inside.ink && `realm-ink--${inside.ink}`].filter(Boolean).join(' ');
+  const classes = ['space-y-3', !first && 'realm-paper-later', inside.hand && `realm-hand--${inside.hand}`, inside.ink && `realm-ink--${inside.ink}`].filter(Boolean).join(' ');
   const picture = first && inside.image && <Picture image={inside.image} />;
   return (
     <div className={classes}>

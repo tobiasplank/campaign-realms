@@ -30,7 +30,7 @@ const { records, members } = await loadCampaignPlayers(page.supabase, campaign.i
 
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('documents.pageTitle')} current="quests" width="wide">
   <div class="space-y-6">
-    <PaperTabs current="documents" modules={modules} publicId={publicId} countFor={isDm ? undefined : campaign.id} />
+    <PaperTabs current="documents" modules={modules} publicId={publicId} countFor={isDm ? undefined : { campaignId: campaign.id, userId: page.userId }} />
     <DocumentsApp
       client:only="react"
       lang={locale}

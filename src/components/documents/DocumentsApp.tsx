@@ -32,6 +32,7 @@ import { copyDraft, draftOf, emptyDraft, type DocumentDraft } from '../../lib/do
 import { SEEN_EVENT, parseSeen, seenKey } from '../../lib/documents/seen';
 import { holdersOf, matchesSearch, plainPage, searchText } from '../../lib/documents/view';
 import { passagesOf } from '../../lib/textFragments';
+import { compareLabels } from '../../lib/ui/collate';
 import { formatMessage } from '../../lib/ui/format';
 
 // Loaded when they are shown (fix plan S8)
@@ -192,7 +193,7 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
     };
   };
 
-  const folders = [...new Set(documents.flatMap((document) => document.secret?.payload.folder || []))].sort((a, b) => a.localeCompare(b, lang));
+  const folders = [...new Set(documents.flatMap((document) => document.secret?.payload.folder || []))].sort((a, b) => compareLabels(a, b, lang));
 
   if (editing) {
     const isTemplate = Boolean(editing.draft.secret.template);

@@ -30,7 +30,7 @@ const [{ records }, rulesFiles] = await Promise.all([loadCampaignPlayers(page.su
 
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('quests.pageTitle')} current="quests" width="wide">
   <div class="space-y-6">
-    <PaperTabs current="quests" modules={modules} publicId={publicId} countFor={isDm ? undefined : campaign.id} />
+    <PaperTabs current="quests" modules={modules} publicId={publicId} countFor={isDm ? undefined : { campaignId: campaign.id, userId: page.userId }} />
     <QuestsApp
       client:only="react"
       lang={locale}

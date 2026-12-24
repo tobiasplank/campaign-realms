@@ -173,11 +173,6 @@ function Sheet({ content, labels }: { content: PaperContent; labels: PaperLabels
           <PaperImage image={content.image} />
           {content.body && <p className="realm-qp__body">{content.body}</p>}
           {content.sign && <div className="realm-qp__sign">– {content.sign}</div>}
-          {!ending && content.wax !== null && (
-            <span className="realm-qp__seal">
-              <WaxSeal color={content.wax ?? 'blue'} />
-            </span>
-          )}
         </>
       ) : paper === 'note' ? (
         <>
@@ -193,14 +188,15 @@ function Sheet({ content, labels }: { content: PaperContent; labels: PaperLabels
           {content.body && <p className="realm-qp__body">{content.body}</p>}
           {!ending && <Progress progress={content.progress} />}
           {!ending && <Foot content={content} />}
-          {paper === 'charter' && !ending && content.wax !== null && (
-            <span className="realm-qp__seal">
-              <WaxSeal color={content.wax} />
-            </span>
-          )}
         </>
       )}
       </PaperInk>
+      {/* On the edge of the sheet, so not inside the writing */}
+      {(paper === 'letter' || paper === 'charter') && !ending && content.wax !== null && (
+        <span className="realm-qp__seal">
+          <WaxSeal color={content.wax ?? (paper === 'letter' ? 'blue' : undefined)} />
+        </span>
+      )}
       {ending && <PaperMark ending={ending} label={labels.endings[ending]} />}
       <i className="realm-mark-old" aria-hidden="true" />
     </div>
