@@ -329,8 +329,16 @@ export const texts = {
     noPartiesDm: "No parties yet. Create one under \"Manage parties\".",
   },
   mapNotices: {
-    locked: "A map last saved on {date} can't be opened. Places you have hidden may still be visible to players on it.",
-    marksStayed: "The places on the map \"{title}\" could not be updated. Places you have hidden may still be visible to players on it.",
+    name: "\"{name}\"",
+    more: "{count} more",
+    unnamed: "an entry without a name",
+    closed: "A map last saved on {date} can't be opened. Places you hide stay visible to players on it.",
+    seen: "Players still see {places} on the map \"{title}\", although hidden. You can take all hidden places off this map now. Where they stood on it is lost.",
+    remove: "Take off the map",
+    removed: "Players no longer see hidden places on the map \"{title}\".",
+    removeFailed: "The hidden places could not be taken off the map \"{title}\". Players still see them.",
+    locked: "The hidden part of the map \"{title}\" can't be opened. Places in it don't appear on the map when you show them.",
+    full: "The map \"{title}\" is full: at most {max} places fit. Players don't see {places} on it.",
   },
   dmWorkspace: {
     sidebar: {

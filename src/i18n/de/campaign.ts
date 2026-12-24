@@ -331,8 +331,16 @@ export const texts: typeof english = {
     noPartiesDm: "Noch keine Gruppen. Lege eine unter „Gruppen verwalten“ an.",
   },
   mapNotices: {
-    locked: "Eine Karte, zuletzt gespeichert am {date}, lässt sich nicht öffnen. Orte, die du verborgen hast, können darauf für Spielende noch sichtbar sein.",
-    marksStayed: "Die Orte auf der Karte „{title}“ konnten nicht angepasst werden. Orte, die du verborgen hast, können darauf für Spielende noch sichtbar sein.",
+    name: "„{name}“",
+    more: "{count} weitere",
+    unnamed: "ein Eintrag ohne Namen",
+    closed: "Eine Karte, zuletzt gespeichert am {date}, lässt sich nicht öffnen. Orte, die du verbirgst, sehen Spielende darauf weiterhin.",
+    seen: "Spielende sehen auf der Karte „{title}“ weiterhin: {places}. Du kannst jetzt alle verborgenen Orte von dieser Karte nehmen. Wo sie darauf standen, geht verloren.",
+    remove: "Von der Karte nehmen",
+    removed: "Spielende sehen auf der Karte „{title}“ keine verborgenen Orte mehr.",
+    removeFailed: "Die verborgenen Orte konnten nicht von der Karte „{title}“ genommen werden. Spielende sehen sie weiterhin.",
+    locked: "Der verborgene Teil der Karte „{title}“ lässt sich nicht öffnen. Orte daraus erscheinen nicht auf der Karte, wenn du sie zeigst.",
+    full: "Die Karte „{title}“ ist voll, es passen höchstens {max} Orte darauf. Spielende sehen darauf nicht: {places}.",
   },
   dmWorkspace: {
     sidebar: {

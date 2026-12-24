@@ -60,7 +60,7 @@ vi.mock('../../campaignContent/client', async (original) => {
 
 const { ContentRequestError } = await import('../../campaignContent/client');
 const { createMap, deleteMap } = await import('../store');
-const { reconcileMapMarks, secretIdOf } = await import('../marksStore');
+const { reconcileMapMarks, removeHiddenMarks, secretIdOf } = await import('../marksStore');
 const keys = {} as CampaignKeys;
 const identity = {} as Identity;
 const reconcile = () => reconcileMapMarks('c', keys, identity);
@@ -122,24 +122,48 @@ describe('reconcileMapMarks', async () => {
   it('hides places on the other maps when one can not be opened, and names that one', async () => {
     server.rows = two();
     server.locked = ['m'];
-    expect(await reconcile()).toEqual([{ id: 'm', title: null, savedAt: '2026-12-24T12:00:00Z' }]);
+    expect(await reconcile()).toMatchObject([{ id: 'm', title: null, savedAt: '2026-12-24T12:00:00Z', retry: false }]);
     expect(server.saved.map(({ id }) => id)).toEqual([other, 'n']);
   });
 
   it('never writes a DM part anew that can not be opened, and names its map only when a place has to go there', async () => {
     server.rows = { ...two(), [secretId]: { kind: 'map_secret', visibility: 'gm' } };
     server.locked = [secretId];
-    expect(await reconcile()).toEqual([{ id: 'm', title: 'a', savedAt: null }]);
+    expect(await reconcile()).toMatchObject([{ id: 'm', title: 'a', secretLocked: true, seen: [{ id: 'mill', kind: 'place' }], retry: false }]);
     expect(server.saved.map(({ id }) => id)).toEqual([other, 'n']);
+    // Nothing players may not see, but what lies in the DM part can't come back
     server.rows.mill.visibility = 'party';
-    expect(await reconcile()).toEqual([]);
+    expect(await reconcile()).toMatchObject([{ id: 'm', secretLocked: true, seen: [], waiting: [] }]);
+  });
+
+  it('takes hidden places off a map whose DM part can not be opened, and touches nothing else', async () => {
+    server.rows = { ...two(), [secretId]: { kind: 'map_secret', visibility: 'gm' }, inn: { kind: 'world', visibility: 'party' } };
+    server.rows.m.payload = { ...map, placeId: 'mill', places: [...(map.places ?? []), { id: 'q', x: 2, y: 2, nodeId: 'inn' }] };
+    server.locked = [secretId];
+    await removeHiddenMarks('c', 'm', keys, identity);
+    expect(server.saved).toEqual([{ id: 'm', kind: 'map' }]);
+    expect(server.rows.m.payload).toMatchObject({ placeId: null, places: [{ nodeId: 'inn' }] });
+  });
+
+  it('names places the map has no room for', async () => {
+    const places = Array.from({ length: 300 }, (_, n) => ({ id: `p${n}`, x: 1, y: 1, nodeId: `v${n}` }));
+    server.rows = {
+      m: { kind: 'map', visibility: 'party', payload: { ...map, places } },
+      [secretId]: { kind: 'map_secret', visibility: 'gm', payload: { v: 1, mapId: 'm', placeId: null, places: [{ id: 'h', x: 1, y: 1, nodeId: 'mill' }], links: [] } },
+      mill: { kind: 'world', visibility: 'party' },
+      ...Object.fromEntries(places.map(({ nodeId }) => [nodeId, { kind: 'world', visibility: 'party' }])),
+    };
+    expect(await reconcile()).toMatchObject([{ id: 'm', waiting: [{ id: 'mill' }], seen: [], retry: false }]);
+    expect(server.saved).toEqual([]);
   });
 
   it('goes on after a map that could not be saved', async () => {
     server.rows = two();
     Object.assign(server, { refuse: new ContentRequestError(413, ''), refuseId: secretId });
-    expect(await reconcile()).toEqual([{ id: 'm', title: 'a', savedAt: null }]);
+    expect(await reconcile()).toMatchObject([{ id: 'm', title: 'a', seen: [{ id: 'mill' }], retry: false }]);
     expect(server.saved.map(({ id }) => id)).toEqual([other, 'n']);
+    server.refuse = new TypeError('line');
+    expect(await reconcile()).toMatchObject([{ id: 'm', retry: true }]);
   });
 
   it('names no map that only DM roles read', async () => {

@@ -10,15 +10,15 @@
  * of line. Switched-off modules are skipped; their content is brought in line
  * on the first page after they are switched on again.
  */
+import { useEffect, useState } from 'react';
 import { reconcileUnlocks } from '../../../lib/campaignContent/unlocks';
-import { reconcileMapMarks } from '../../../lib/maps/marksStore';
 import { reconcileWikiAudiences } from '../../../lib/wiki/store';
 import { reconcileQuestAudiences } from '../../../lib/quests';
 import { reconcileShopAudiences } from '../../../lib/shops';
 import { reconcilePlaces } from '../../../lib/quests/places';
 import { reconcileFragmentAudiences } from '../../../lib/textFragments';
 import type { CampaignModules } from '../../../types/database.types';
-import { tellMapProblems } from './mapNotice';
+import { mapFollower } from './mapFollower';
 import { useDmAutomat } from './useDmAutomat';
 
 interface AudienceAutomatProps {
@@ -30,6 +30,8 @@ interface AudienceAutomatProps {
 const LIVE_TABLES = ['campaign_party_members', 'characters', 'campaign_content'] as const;
 
 export default function AudienceAutomat({ userId, campaignId, modules }: AudienceAutomatProps) {
+  const [maps] = useState(() => mapFollower(campaignId));
+  useEffect(() => maps.stop, [maps]);
   useDmAutomat(
     userId,
     campaignId,
@@ -46,7 +48,7 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
         ['shop audiences', modules.shops, () => reconcileShopAudiences(campaignId, keys, identity)],
         ['passage audiences', modules.quests || modules.journal, () => reconcileFragmentAudiences(campaignId, keys, identity)],
         // Last: they follow what the runs above did to places
-        ['places on maps', true, async () => tellMapProblems(campaignId, await reconcileMapMarks(campaignId, keys, identity))],
+        ['places on maps', true, () => maps.run(keys, identity)],
       ];
       for (const [what, on, step] of steps) {
         if (!on) continue;

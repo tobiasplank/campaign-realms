@@ -7,6 +7,7 @@
 import type { CampaignKeys } from '../campaign/keys';
 import {
   ContentRequestError,
+  ContentSaveError,
   deleteCampaignContent,
   fetchCampaignContent,
   fetchContentOutline,
@@ -27,6 +28,7 @@ interface Stored<T> {
   payload: T;
   handle: ContentHandle;
   rekeyRequired: boolean;
+  savedAt: string;
 }
 
 export interface OpenMap {
@@ -84,8 +86,8 @@ export async function loadMaps(campaignId: string, keys: CampaignKeys, identity:
       if (!result?.ok) {
         if (kind === 'map') locked.push({ id, visibility, savedAt: updatedAt });
         else secrets.set(id, 'locked');
-      } else if (result.value.kind === 'map') maps.push({ id, map: { payload: result.value.payload, handle: result.handle, rekeyRequired }, secret: null });
-      else secrets.set(id, { payload: result.value.payload, handle: result.handle, rekeyRequired });
+      } else if (result.value.kind === 'map') maps.push({ id, map: { payload: result.value.payload, handle: result.handle, rekeyRequired, savedAt: updatedAt }, secret: null });
+      else secrets.set(id, { payload: result.value.payload, handle: result.handle, rekeyRequired, savedAt: updatedAt });
     }),
   );
   const withSecret = maps.map(async (open) => {
@@ -155,46 +157,113 @@ async function lostSecrets(outline: readonly ContentOutline[]): Promise<string[]
   return secrets.filter((id) => !wanted.has(id));
 }
 
-/** A map players see whose marks could not be brought in line: a hidden place may still stand on it */
+/** A place, or the map a link leads to */
+export interface MarkedTarget {
+  id: string;
+  kind: 'place' | 'map';
+  /** Name of a link or its map; places have theirs in the world register */
+  name: string | null;
+}
+
+/** What DM roles have to know of a map players see */
 export interface MapProblem {
   id: string;
-  /** Null when the map itself can't be opened */
+  /** Null when the map itself can't be opened: then nobody knows what stands on it */
   title: string | null;
-  savedAt: string | null;
+  savedAt: string;
+  /** The DM part can't be opened: nothing can go there, and nothing can come back from it */
+  secretLocked: boolean;
+  /** Hidden, but players still see it on the map */
+  seen: MarkedTarget[];
+  /** Shown, but the map has no room for it */
+  waiting: MarkedTarget[];
+  /** Trying again may help (broken line, busy server) */
+  retry: boolean;
+}
+
+/** False for refusals that stay the same however often one asks */
+const mayPass = (err: unknown): boolean => !(err instanceof MapMarksError) && !(err instanceof ContentSaveError) && !(err instanceof ContentRequestError && err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429);
+
+const sharedMarks = ({ map }: OpenMap): MapMarks => mergeMarks(map.payload, null);
+
+/** Marks of one kind of audience, each target once */
+function targetsOf(marks: MapMarks, known: KnownTargets, wanted: Known, titles: ReadonlyMap<string, string>): MarkedTarget[] {
+  const places = [...(marks.placeId === null ? [] : [marks.placeId]), ...marks.places.map((place) => place.nodeId)].filter((id) => known.place(id) === wanted);
+  const links = marks.links.filter((link) => known.map(link.mapId) === wanted);
+  const all: MarkedTarget[] = [
+    ...places.map((id) => ({ id, kind: 'place' as const, name: null })),
+    ...links.map((link) => ({ id: link.mapId, kind: 'map' as const, name: titles.get(link.mapId) ?? (link.label || null) })),
+  ];
+  return [...new Map(all.map((target) => [target.id, target])).values()];
 }
 
 /**
  * Moves marks whose place or map was shown, hidden or deleted, and deletes DM
  * parts whose map is gone. Runs in every browser of a DM role; the outline
  * tells first whether there is a map at all. Every map is followed on its own;
- * those that failed are named, so that the DM roles learn of them.
+ * what could not be brought in line is named, so that DM roles learn of it.
  */
 export async function reconcileMapMarks(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<MapProblem[]> {
   const outline = await fetchContentOutline(campaignId);
   if (!outline.some((row) => row.kind === 'map' || row.kind === 'map_secret')) return [];
   const { maps, locked } = await loadMaps(campaignId, keys, identity);
-  const problems: MapProblem[] = locked.filter((map) => map.visibility !== 'gm').map(({ id, savedAt }) => ({ id, title: null, savedAt }));
-  const known = knownFrom(outline);
-  const moving = maps.filter((open) => stepsFor(open, marksOf(open), known).length > 0);
-  if (moving.length === 0 && (await lostSecrets(outline)).length === 0) return problems;
-
-  // Marks and rows may be deleted now, so only the newest state counts
-  const fresh = await requestContentOutline(campaignId);
-  const now = knownFrom(fresh);
-  for (const open of moving) {
-    try {
-      await saveMarks(campaignId, open, marksOf(open), now, keys, identity);
-    } catch (err) {
-      // Another DM role was faster; its change signal starts the next run
-      if (isStatus(err, 409)) continue;
-      console.error('[maps] Moving the marks of a map failed:', err instanceof Error ? err.name : 'unknown');
-      if (open.map.handle.visibility !== 'gm') problems.push({ id: open.id, title: open.map.payload.title, savedAt: null });
+  const titles = new Map(maps.map((open) => [open.id, open.map.payload.title]));
+  const problems: MapProblem[] = locked.filter((map) => map.visibility !== 'gm').map(({ id, savedAt }) => ({ id, title: null, savedAt, secretLocked: false, seen: [], waiting: [], retry: false }));
+  let known = knownFrom(outline);
+  const moving = new Set(maps.filter((open) => stepsFor(open, marksOf(open), known).length > 0));
+  const lost = await lostSecrets(outline);
+  if (moving.size > 0 || lost.length > 0) {
+    // Marks and rows may be deleted now, so only the newest state counts
+    const fresh = await requestContentOutline(campaignId);
+    known = knownFrom(fresh);
+    for (const id of await lostSecrets(fresh)) {
+      await deleteCampaignContent(campaignId, id).catch((err: unknown) => {
+        if (!isStatus(err, 404)) console.error('[maps] Deleting the DM part of a deleted map failed:', err instanceof Error ? err.name : 'unknown');
+      });
     }
   }
-  for (const id of await lostSecrets(fresh)) {
-    await deleteCampaignContent(campaignId, id).catch((err: unknown) => {
-      if (!isStatus(err, 404)) console.error('[maps] Deleting the DM part of a deleted map failed:', err instanceof Error ? err.name : 'unknown');
-    });
+  for (const open of maps) {
+    let failure: unknown = null;
+    if (moving.has(open)) {
+      try {
+        await saveMarks(campaignId, open, marksOf(open), known, keys, identity);
+      } catch (err) {
+        // Another DM role was faster; its change signal starts the next run
+        if (isStatus(err, 409)) continue;
+        console.error('[maps] Moving the marks of a map failed:', err instanceof Error ? err.name : 'unknown');
+        failure = err;
+      }
+    }
+    if (open.map.handle.visibility === 'gm') continue;
+    const problem: MapProblem = {
+      id: open.id,
+      title: open.map.payload.title,
+      savedAt: open.map.savedAt,
+      secretLocked: open.secret === 'locked',
+      seen: failure ? targetsOf(sharedMarks(open), known, 'hidden', titles) : [],
+      waiting: targetsOf(splitMarks(marksOf(open), open.map.payload, known, () => '').hidden, known, 'shared', titles),
+      retry: failure !== null && mayPass(failure),
+    };
+    if (failure || problem.secretLocked || problem.waiting.length > 0) problems.push(problem);
   }
   return problems;
+}
+
+/**
+ * The way out when the DM part can't take hidden marks: takes all of them off
+ * the map players see. Where they stood is lost.
+ */
+export async function removeHiddenMarks(campaignId: string, mapId: string, keys: CampaignKeys, identity: Identity): Promise<void> {
+  const { maps } = await loadMaps(campaignId, keys, identity);
+  const open = maps.find((map) => map.id === mapId);
+  if (!open) throw new Error('map');
+  const known = knownFrom(await requestContentOutline(campaignId));
+  const marks = sharedMarks(open);
+  const left: MapMarks = {
+    placeId: marks.placeId !== null && known.place(marks.placeId) === 'hidden' ? null : marks.placeId,
+    places: marks.places.filter((place) => known.place(place.nodeId) !== 'hidden'),
+    links: marks.links.filter((link) => known.map(link.mapId) !== 'hidden'),
+  };
+  // As if the map had no DM part: nothing goes there, so nothing there is touched
+  await saveMarks(campaignId, { ...open, secret: null }, left, known, keys, identity);
 }

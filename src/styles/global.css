@@ -1745,6 +1745,25 @@
   cursor: pointer;
 }
 
+/* Long messages: the text beside icon and close button, the buttons below it */
+.realm-toast[data-stacked] {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.realm-toast[data-stacked] .realm-alert__message {
+  flex-basis: calc(100% - 5rem);
+}
+
+.realm-toast[data-stacked] .realm-toast__action {
+  order: 1;
+}
+
+.realm-toast[data-stacked] .realm-toast__action:first-of-type,
+.realm-toast[data-stacked] [hidden] + .realm-toast__action {
+  margin-left: 1.5rem;
+}
+
 .realm-toast__close:hover,
 .realm-toast__close:focus-visible {
   opacity: 1;
