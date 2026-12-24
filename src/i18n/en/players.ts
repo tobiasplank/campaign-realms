@@ -512,6 +512,7 @@ export const texts = {
     approve: "Approve",
     decline: "Decline",
     withdrawRequest: "Withdraw request",
+    notEnough: "The storage no longer holds enough of it.",
     approved: "Request approved.",
     declined: "Request declined.",
     withdrawn: "Request withdrawn.",

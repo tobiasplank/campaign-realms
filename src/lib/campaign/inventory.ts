@@ -227,6 +227,12 @@ export function itemKey(item: HeldItem | ItemChange): string {
   return `${'ref' in item ? `ref:${item.ref}` : `name:${item.name.toLocaleLowerCase()}${mark ? `#${mark}` : ''}`}${item.condition ? `|${item.condition}` : ''}`;
 }
 
+/** So many pieces of a held line, still that very line: with its condition and, for a text item, its details */
+export const piecesOf = (item: HeldItem, quantity: number): ItemChange => ({
+  ...('ref' in item ? { ref: item.ref, quantity } : { name: item.name, quantity, ...textDetails(item) }),
+  ...(item.condition ? { condition: item.condition } : {}),
+});
+
 /** Pieces that come name their details in full, never only by their mark */
 const onlyMarked = (item: ItemChange) => 'name' in item && item.mark !== undefined && item.quantity > 0;
 

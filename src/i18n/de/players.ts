@@ -514,6 +514,7 @@ export const texts: typeof english = {
     approve: "Freigeben",
     decline: "Ablehnen",
     withdrawRequest: "Anfrage zurückziehen",
+    notEnough: "Davon ist nicht mehr genug in der Kasse.",
     approved: "Anfrage freigegeben.",
     declined: "Anfrage abgelehnt.",
     withdrawn: "Anfrage zurückgezogen.",
