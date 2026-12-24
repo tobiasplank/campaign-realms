@@ -291,6 +291,7 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
           menu={menuOf(current)}
           ending={endingOf(current)}
           hint={handover.actionsOf(current).hint}
+          origin={handover.actionsOf(current).origin}
         />
       )}
       {isDm && givingDocument && recipients && (

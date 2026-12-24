@@ -17,6 +17,8 @@ export interface PassTarget {
   /** `c:<character>` or `p:<party>` */
   key: string;
   name: string;
+  /** What choosing it means, when that says more than the name */
+  label?: string;
   /** No key of whoever would get it can be used right now */
   blocked: boolean;
 }
@@ -64,13 +66,13 @@ export default function PassDialog({ name, carrier, sealed, targets, dictionary,
           <div className="space-y-2" role="group" aria-label={t.receivers}>
             {targets.map((entry) => {
               const on = target?.key === entry.key;
-              const icon: IconName = isChest(entry.key) ? 'package' : 'user';
-              const hint = entry.blocked ? t.blocked : isChest(entry.key) ? t.chestHint : '';
+              const icon: IconName = isChest(entry.key) ? 'users' : 'user';
+              const hint = entry.blocked ? t.blocked : isChest(entry.key) ? formatMessage(t.chestHint, { name: entry.name }) : '';
               return (
                 <button key={entry.key} type="button" aria-pressed={on} disabled={entry.blocked} onClick={() => setChosen(on ? null : entry.key)} className="realm-docs-receiver flex w-full items-center gap-3 rounded-lg border border-line-subtle bg-surface p-3 text-left">
                   <Icon name={icon} className="shrink-0 text-accent" />
                   <span className="min-w-0 flex-1">
-                    <span className={`block text-sm font-semibold wrap-anywhere ${entry.blocked ? 'text-fg-muted' : 'text-fg'}`}>{entry.name}</span>
+                    <span className={`block text-sm font-semibold wrap-anywhere ${entry.blocked ? 'text-fg-muted' : 'text-fg'}`}>{entry.label ?? entry.name}</span>
                     {hint && <span className="block text-2xs text-fg-muted">{hint}</span>}
                   </span>
                   {on && <Icon name="check-circle" className="shrink-0 text-accent" />}

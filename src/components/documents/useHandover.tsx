@@ -16,7 +16,7 @@ import '../../i18n/parts/codex';
 import '../../i18n/parts/documents';
 import { isWhole, type OpenDocument } from '../../lib/documents';
 import { receiversOf } from '../../lib/documents/pass';
-import { ownerOf } from '../../lib/documents/place';
+import { memberStep, ownerOf } from '../../lib/documents/place';
 import { holdersOf } from '../../lib/documents/view';
 import { compareLabels } from '../../lib/ui/collate';
 import { formatMessage } from '../../lib/ui/format';
@@ -33,10 +33,13 @@ export interface PaperEnding {
 }
 
 export interface PaperActions {
-  main?: { label: string; icon: IconName; onSelect: () => void };
+  /** `quiet`: possible, but not what the paper is here for */
+  main?: { label: string; icon: IconName; onSelect: () => void; quiet?: boolean };
   menu: ActionMenuItem[];
   /** Where it lies, when that matters for what can be done with it */
   hint?: string;
+  /** Who gave it to the reader, or put it into the chest */
+  origin?: string;
   ending?: PaperEnding;
 }
 
@@ -52,7 +55,7 @@ interface Input {
   onGone: () => void;
 }
 
-export function useHandover({ state, dictionary, lang, isDm, userId, onGone }: Input): { actionsOf: (document: OpenDocument) => PaperActions; dialog: ReactNode } {
+export function useHandover({ state, dictionary, lang, isDm, userId, onGone }: Input): { actionsOf: (document: OpenDocument) => PaperActions; nameOf: (document: OpenDocument) => string; dialog: ReactNode } {
   const t = dictionary.documents;
   const { names, ownCharacterIds, recipients } = state;
   const [passing, setPassing] = useState<string | null>(null);
@@ -64,7 +67,25 @@ export function useHandover({ state, dictionary, lang, isDm, userId, onGone }: I
   /** The reader's character that carries it; one of them for papers nobody has moved yet */
   const carrierOf = (document: OpenDocument): string | null => (recipients ? (holdersOf(document, recipients).characters.find((id) => ownCharacterIds.includes(id)) ?? null) : null);
 
+  /** Parties the reader is in, whose chests can take a paper now */
+  const parties = recipients ? [...new Set(recipients.memberships.filter((row) => row.status === 'active' && ownerOf(row.characterId, recipients) === userId).map((row) => row.partyId))] : [];
+  /** The chest is how a party shares a paper; its name only where there are several */
+  const shareLabel = (id: string) => (parties.length > 1 ? formatMessage(t.pass.shareNamed, { name: names.parties.get(id) ?? unknown }) : t.pass.share);
+
+  /** The person comes from the server; their character only where it is one of theirs */
+  const originOf = (document: OpenDocument): string | undefined => {
+    const last = recipients && !isDm ? memberStep(document.place, document.step, recipients) : null;
+    if (!last?.by || last.by === userId || (last.step !== 'given' && last.step !== 'stored')) return undefined;
+    const name = last.from?.startsWith('c:') ? characterName(last.from.slice(2)) : state.personName(last.by);
+    return formatMessage(last.step === 'stored' ? t.pass.sharedBy : t.pass.from, { name });
+  };
+
   const actionsOf = (document: OpenDocument): PaperActions => {
+    const origin = originOf(document);
+    return { ...stepsOf(document), ...(origin ? { origin } : {}) };
+  };
+
+  const stepsOf = (document: OpenDocument): PaperActions => {
     const movable = document.inside.state === 'open' || (document.inside.state === 'sealed' && document.sealedKey !== null);
     if (isDm || !recipients || !movable) return NONE;
     const [party] = holdersOf(document, recipients).parties;
@@ -75,7 +96,7 @@ export function useHandover({ state, dictionary, lang, isDm, userId, onGone }: I
       const take = (id: string) => () => void state.pass(document, { from: `p:${party}`, to: `c:${id}` }, several ? formatMessage(t.pass.takenNamed, { name: characterName(id) }) : t.pass.taken);
       const label = (id: string) => (several ? formatMessage(t.pass.takeAs, { name: characterName(id) }) : t.pass.take);
       return {
-        main: { label: label(first), icon: 'hand-coins', onSelect: take(first) },
+        main: { label: label(first), icon: 'hand-coins', onSelect: take(first), quiet: true },
         menu: others.map((id) => ({ id: `take:${id}`, label: label(id), icon: 'hand-coins', onSelect: take(id) })),
         hint: formatMessage(t.pass.inChest, { name: names.parties.get(party) ?? unknown }),
       };
@@ -86,7 +107,14 @@ export function useHandover({ state, dictionary, lang, isDm, userId, onGone }: I
     const name = nameOf(document);
     return {
       main: { label: t.pass.on, icon: 'hand-coins', onSelect: () => setPassing(document.id) },
-      menu: [],
+      menu: parties
+        .filter((id) => receiversOf(`p:${id}`, recipients) !== null)
+        .map((id) => ({
+          id: `share:${id}`,
+          label: shareLabel(id),
+          icon: 'users',
+          onSelect: () => void state.pass(document, { from: carrier && `c:${carrier}`, to: `p:${id}` }, formatMessage(t.pass.shared, { name: chestName(id) })),
+        })),
       ...(own
         ? {}
         : {
@@ -104,17 +132,17 @@ export function useHandover({ state, dictionary, lang, isDm, userId, onGone }: I
   };
 
   const document = state.documents?.find((entry) => entry.id === passing);
-  if (!document || !recipients) return { actionsOf, dialog: null };
+  if (!document || !recipients) return { actionsOf, nameOf, dialog: null };
   const carrier = carrierOf(document);
   const target = (key: string, name: string): PassTarget => ({ key, name, blocked: receiversOf(key, recipients) === null });
   const byName = (a: PassTarget, b: PassTarget) => compareLabels(a.name, b.name, lang);
-  const parties = [...new Set(recipients.memberships.filter((row) => row.status === 'active' && ownerOf(row.characterId, recipients) === userId).map((row) => row.partyId))];
   const targets = [
+    ...parties.map((id) => ({ ...target(`p:${id}`, chestName(id)), label: shareLabel(id) })).sort(byName),
     ...recipients.characters.filter((entry) => entry.characterId !== carrier).map((entry) => target(`c:${entry.characterId}`, characterName(entry.characterId))).sort(byName),
-    ...parties.map((id) => target(`p:${id}`, chestName(id))).sort(byName),
   ];
   return {
     actionsOf,
+    nameOf,
     dialog: (
       <PassDialog
         name={nameOf(document)}
@@ -124,7 +152,7 @@ export function useHandover({ state, dictionary, lang, isDm, userId, onGone }: I
         dictionary={dictionary}
         busy={state.busy}
         onPass={async (chosen) => {
-          if (!(await state.pass(document, { from: carrier && `c:${carrier}`, to: chosen.key }, formatMessage(t.pass.given, { name: chosen.name })))) return;
+          if (!(await state.pass(document, { from: carrier && `c:${carrier}`, to: chosen.key }, formatMessage(chosen.key.startsWith('p:') ? t.pass.shared : t.pass.given, { name: chosen.name })))) return;
           setPassing(null);
           // A chest of the reader's own party keeps it in sight
           if (chosen.key.startsWith('c:') && !ownCharacterIds.includes(chosen.key.slice(2))) onGone();

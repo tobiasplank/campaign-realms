@@ -75,7 +75,7 @@ function Actions({ name, dictionary, busy, main, menu, ending, hint, first, chil
       <div className="realm-paper__acts">
         {first}
         {main && (
-          <PaperButton look={first ? 'second' : 'main'} icon={main.icon} disabled={busy} onClick={main.onSelect}>
+          <PaperButton look={first || main.quiet ? 'second' : 'main'} icon={main.icon} disabled={busy} onClick={main.onSelect}>
             {main.label}
           </PaperButton>
         )}
@@ -103,12 +103,12 @@ function Sealed({ document, dictionary, busy, onBreak, ...actions }: ReaderProps
           </Button>
         }
       />
-      <p className="realm-paper__sealhint">{t.seal.hint}</p>
+      <p className="realm-paper__sealhint">{actions.origin ? `${actions.origin} · ${t.seal.hint}` : t.seal.hint}</p>
     </div>
   );
 }
 
-function Writing({ document, dictionary, isDm, ownCharacterIds, names, personName, busy, main, menu, ending, hint }: ReaderProps & { document: OpenDocument }) {
+function Writing({ document, dictionary, isDm, ownCharacterIds, names, personName, busy, main, menu, ending, hint, origin }: ReaderProps & { document: OpenDocument }) {
   const t = dictionary.documents;
   const [page, setPage] = useState(0);
   const [plain, setPlain] = useState(false);
@@ -130,6 +130,7 @@ function Writing({ document, dictionary, isDm, ownCharacterIds, names, personNam
       </DocumentPassages>
       {!(plain && plainAllowed) && <PageTurner page={shown} count={text.pages.length} onTurn={setPage} dictionary={dictionary} />}
       <div className="space-y-3">
+        {origin && <p className="realm-paper-note">{origin}</p>}
         {sealLine && <p className="realm-paper-note">{sealLine}</p>}
         {!plainAllowed && <p className="realm-paper-note">{t.plain.locked}</p>}
         {isDm && notes && (

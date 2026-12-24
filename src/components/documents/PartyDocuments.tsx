@@ -6,6 +6,7 @@
 import PaperTray, { styles } from './PaperTray';
 import type { PaperPlace } from './SheetPapers';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/documents';
 import { chestDocuments } from '../../lib/documents/view';
 
 export { styles };
@@ -14,6 +15,7 @@ export default function PartyDocuments({ partyId, ...place }: PaperPlace & { par
   return (
     <PaperTray
       {...place}
+      shared
       id={`chest-documents-${partyId}`}
       choose={(documents, { recipients }) => chestDocuments(documents, partyId, recipients)}
       frame={({ id, title, link }, tray) => (
@@ -24,6 +26,7 @@ export default function PartyDocuments({ partyId, ...place }: PaperPlace & { par
             </h4>
             {link}
           </div>
+          <p className="mt-1 text-2xs text-fg-muted">{place.dictionary.documents.chest.hint}</p>
           {tray}
         </section>
       )}
