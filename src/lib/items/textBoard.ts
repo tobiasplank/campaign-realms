@@ -25,6 +25,8 @@ export interface TextExchange {
   draft: ChangeDraft;
   /** The holder still has what came */
   undoable: boolean;
+  /** Came as the answer to a request: it is not taken back here, coins may have gone too */
+  answer: boolean;
 }
 
 export interface TextRow {
@@ -95,6 +97,16 @@ export function pledged({ entries, book, conditions }: Omit<TextBoardInput, 'not
   return pieces;
 }
 
+/** Open offers between characters that take pieces of a line, by their distribution id */
+function tradesWith({ entries, book, conditions }: Omit<TextBoardInput, 'notes' | 'equipment'>, holder: string, key: string): string[] {
+  const keyOf = stagedKey(conditions);
+  return entries.flatMap((opened) => {
+    const { entry, change } = opened;
+    const takes = entry.status === 'pending' && change.kind === 'trade' && entryHolder(entry) === holder && change.items.some((item) => item.quantity < 0 && keyOf(item) === key);
+    return takes && entry.distributionId && entryValid(opened, entries, book, conditions) ? [entry.distributionId] : [];
+  });
+}
+
 /** Why a draft can't be written now: what it takes is `gone`, or in an open offer; null when it can */
 export function blockedBy(state: Omit<TextBoardInput, 'notes'>, draft: ChangeDraft): 'gone' | 'offered' | null {
   const holder = holderKey(draft);
@@ -124,7 +136,7 @@ export function textBoard(input: TextBoardInput): TextBoard {
     const { items, skipped } = holderState(input, holder);
     const offers = pledged(input, holder);
     for (const item of items) {
-      if (isTextItem(item)) held.push({ holder, item, ...(offers.has(keyOf(item)) ? { offered: true as const } : {}) });
+      if (isTextItem(item)) held.push({ holder, item, ...(offers.has(keyOf(item)) ? { offered: true as const, trades: tradesWith(input, holder, keyOf(item)) } : {}) });
       else carried.add(item.ref);
     }
     const counting = new Set(countingChanges(entries, holder, book, conditions).map((change) => change.id));
@@ -144,7 +156,8 @@ export function textBoard(input: TextBoardInput): TextBoard {
         to: to.ref,
         quantity: to.quantity,
         draft,
-        undoable: Boolean(details || !from.mark) && items.some((item) => 'ref' in item && keyOf(item) === keyOf(to) && item.quantity - (offers.get(keyOf(item)) ?? 0) >= to.quantity),
+        answer: change.kind === 'answer',
+        undoable: change.kind === 'replace' && Boolean(details || !from.mark) && items.some((item) => 'ref' in item && keyOf(item) === keyOf(to) && item.quantity - (offers.get(keyOf(item)) ?? 0) >= to.quantity),
       });
     }
   }

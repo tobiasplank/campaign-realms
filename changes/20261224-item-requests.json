@@ -1,0 +1,17 @@
+{
+  "parts": {
+    "inventory": "major",
+    "players": "minor",
+    "character-sheet": "minor",
+    "dashboard": "minor",
+    "logs": "patch",
+    "character-wizard": "none",
+    "design-system": "patch"
+  },
+  "summary": "Let players ask for real items and Dungeon Masters answer them, and let Dungeon Masters end open offers",
+  "note": "20261224-item-requests",
+  "minClient": true,
+  "rollback": false,
+  "rollbackReason": "Older releases can't read inventory entries that ask for an item or answer a request, so given items would be missing",
+  "reason": "The character wizard only reads the campaign rules, which got one more switch"
+}

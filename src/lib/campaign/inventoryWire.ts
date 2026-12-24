@@ -6,7 +6,7 @@ import type { SealedInventoryChange } from '../crypto/inventory';
 import { FREE_TEXT_ITEM_RULES, type FreeTextItemRule } from './inventory';
 import type { HybridPublicKeys, SigningPublicKeys } from '../crypto/types';
 import { hybridKeysWire, signingKeysWire } from '../crypto/keysWire';
-import { arr, int, looseObject, nullable, obj, oneOf, record, str, type Parser } from '../api/wire';
+import { arr, bool, int, looseObject, nullable, obj, oneOf, record, str, type Parser } from '../api/wire';
 
 export type InventoryAuthorRole = 'dm' | 'owner' | 'leader';
 export type InventoryStatus = 'pending' | 'applied' | 'declined' | 'withdrawn';
@@ -55,6 +55,8 @@ export interface InventoryResponse {
   members: Record<string, InventoryOwner[]>;
   /** Who may write down text items (campaign rule `freeTextItems`) */
   textItems?: FreeTextItemRule;
+  /** Whether the caller may ask for items (campaign rule `itemRequests`) */
+  itemRequests?: boolean;
 }
 
 interface SealedEntryWrite {
@@ -91,6 +93,10 @@ export type InventoryWrite =
   | { gift: CharacterEntryWrite }
   /** The owner writes down, renames or recounts text items of their own character */
   | { text: CharacterEntryWrite }
+  /** The owner asks a DM role for an item (plan 06, phase 6); it never counts itself */
+  | { askItem: CharacterEntryWrite }
+  /** DM roles answer a request, with their own entry; the member who asked may withdraw it */
+  | { decideItem: { distributionId: string; decision: 'applied' | 'declined'; answer: CharacterEntryWrite } | { distributionId: string; decision: 'withdrawn' } }
   /** The owner takes back an own entry of the last minutes (undo from the toast) */
   | { undo: string }
   /** Between a party storage and member characters */
@@ -167,7 +173,7 @@ export const inventoryResponseWire: Parser<InventoryResponse> = looseObject({
   authors: record(signingKeysWire),
   owners: record(ownerWire),
   members: record(arr(ownerWire)),
-}, { textItems: oneOf(FREE_TEXT_ITEM_RULES) });
+}, { textItems: oneOf(FREE_TEXT_ITEM_RULES), itemRequests: bool });
 
 export const staleEntriesWire = looseObject({
   stale: arr(obj({ entryId: str, characterId: nullable(str), partyId: nullable(str), wrappedKey: str, readerKeyVersion: int })),

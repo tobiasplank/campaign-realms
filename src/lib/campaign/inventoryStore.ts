@@ -3,6 +3,7 @@
  * recording changes of characters and party storages. See inventory.ts for
  * the content and crypto/inventory.ts for the encryption.
  */
+import { ServerMessageError } from '../ui/serverMessage';
 import { generateRawAesKey } from '../crypto/aes';
 import { uuidV7 } from '../crypto/campaignContent';
 import { InventoryCryptoError, inventoryHolder, sealInventoryChange, unwrapInventoryKey, wrapInventoryKeyFor, type InventoryContext } from '../crypto/inventory';
@@ -70,6 +71,13 @@ const request = <T>(target: string, init: RequestInit, parser: Parser<T>): Promi
   fetchWire(target, init, parser, (status, message) => new InventoryError(status, message ?? String(status)));
 
 const done = looseObject({});
+
+/** Refusals carry a localized reason (`REFUSED` in the route), which the member reads */
+function withReason(err: unknown): never {
+  if (err instanceof InventoryError && (err.status === 403 || err.status === 409)) throw new ServerMessageError(err.message);
+  throw err;
+}
+
 const get = <T>(target: string, parser: Parser<T>): Promise<T> => request(target, {}, parser);
 
 /** Entries of characters and party storages the caller may read */
@@ -326,7 +334,8 @@ export const entryCounts = (opened: OpenedEntry, all: readonly OpenedEntry[], bo
  * `decide_shop_trade` let only DM roles decide; the shop automat checks the
  * holdings first), or a transfer a DM browser checked (`check_inventory_transfer`). Such entries count in full, so a booked shop trade always
  * matches the shop's stock and cash; the others count only when the holder
- * has what they take (`strict`), and so do exchanges of text items.
+ * has what they take (`strict`), and so do exchanges of text items and
+ * answers to requests.
  */
 const dmBacked = ({ entry, change }: OpenedEntry): boolean =>
   entry.authorRole === 'dm' || entry.checkState === 'confirmed' || ((change.kind === 'condition' || change.kind === 'shop') && entry.decidedBy !== null);
@@ -335,7 +344,7 @@ const dmBacked = ({ entry, change }: OpenedEntry): boolean =>
 export const countingChanges = (entries: readonly OpenedEntry[], holder: string, book: CurrencyBook, conditions: ConditionSettings | null): CountedChange[] =>
   entries
     .filter((opened) => entryHolder(opened.entry) === holder && entryCounts(opened, entries, book, conditions))
-    .map((opened) => (dmBacked(opened) && opened.change.kind !== 'replace' ? opened.change : { ...opened.change, strict: true }));
+    .map((opened) => (dmBacked(opened) && !['replace', 'answer'].includes(opened.change.kind ?? '') ? opened.change : { ...opened.change, strict: true }));
 
 const NO_EQUIPMENT: CharacterSheet['equipment'] = { items: [], coins: 0 };
 
@@ -423,10 +432,10 @@ export async function recordOwnExchange(campaignId: string, keys: CampaignKeys, 
   await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, done);
 }
 
-/** The owner takes back an own entry written in the last 15 minutes (use, exchange, wear) */
+/** The owner takes back an own entry written in the last 15 minutes (use, exchange, wear); a refusal says why */
 export async function undoOwnEntry(campaignId: string, entryId: string): Promise<void> {
   const body: InventoryWrite = { undo: entryId };
-  await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, done);
+  await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, done).catch(withReason);
 }
 
 /** The owner uses up consumables of their own character (`items` with negative counts); returns the entry id */
@@ -449,6 +458,31 @@ export async function recordOwnText(campaignId: string, keys: CampaignKeys, iden
   const body: InventoryWrite = { text: entry };
   const result = await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, looseObject({}, { ids: arr(str) }));
   return result.ids?.[0] ?? null;
+}
+
+/** The owner asks a DM role for an item (kind 'ask'); a refusal says why (too many open, switched off) */
+export async function recordItemRequest(campaignId: string, keys: CampaignKeys, identity: Identity, draft: ChangeDraft): Promise<void> {
+  if (!draft.characterId || draft.kind !== 'ask') throw new InventoryError(400, 'invalid-change');
+  const recipients: Recipients = { members: {}, owners: { [draft.characterId]: { id: identity.userId, publicKeys: identity.publicKeys } } };
+  const entry = await sealDraft(campaignId, keys, identity, recipients, draft);
+  if (!('characterId' in entry)) throw new InventoryError(400, 'invalid-change');
+  const body: InventoryWrite = { askItem: entry };
+  await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, done).catch(withReason);
+}
+
+/** DM roles close a request with their answer (kind 'answer'), both in one step; 404 when it is no longer open */
+export async function decideItemRequest(campaignId: string, keys: CampaignKeys, identity: Identity, recipients: Recipients, distributionId: string, draft: ChangeDraft): Promise<void> {
+  if (!keys.dmKeypair) throw new InventoryError(409, 'dm-key-missing');
+  const answer = await sealDraft(campaignId, keys, identity, recipients, draft);
+  if (!('characterId' in answer) || draft.kind !== 'answer') throw new InventoryError(400, 'invalid-change');
+  const body: InventoryWrite = { decideItem: { distributionId, decision: draft.items.length > 0 ? 'applied' : 'declined', answer } };
+  await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, done);
+}
+
+/** The member who asked takes the request back */
+export async function withdrawItemRequest(campaignId: string, distributionId: string): Promise<void> {
+  const body: InventoryWrite = { decideItem: { distributionId, decision: 'withdrawn' } };
+  await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, done);
 }
 
 /**
@@ -740,4 +774,9 @@ export async function rewrapInventoryForDm(campaignId: string, keys: CampaignKey
     if (result.rewrapped === 0 || stale.length < 200) break;
   }
   return total;
+}
+
+/** DM roles: how many requests for items are open in the campaign */
+export async function fetchOpenItemRequests(campaignId: string): Promise<number> {
+  return (await get(`${url(campaignId)}?asked=1`, looseObject({ open: int }))).open;
 }

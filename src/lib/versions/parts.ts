@@ -290,6 +290,7 @@ export const PARTS = {
       'src/lib/campaign/inventoryStore.ts',
       'src/lib/campaign/inventoryWire.ts',
       'src/lib/campaign/inventoryWorkers.ts',
+      'src/lib/campaign/itemRequests.ts',
       'src/lib/campaign/textPictures.ts',
       'src/lib/campaign/textReplace.ts',
       'src/lib/campaign/offerPicker.ts',

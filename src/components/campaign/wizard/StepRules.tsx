@@ -112,6 +112,8 @@ export default function StepRules({ data, update, t }: CampaignStepProps) {
         <p className="text-xs text-fg-muted max-w-2xl leading-relaxed">{r.freeTextItemsHint}</p>
       </div>
 
+      <Toggle checked={rules.itemRequests} onChange={(itemRequests) => set({ itemRequests })} label={r.itemRequestsLabel} description={r.itemRequestsHint} />
+
       <div className="space-y-2.5">
         <p className="text-sm font-medium text-fg">{r.unitsLabel}</p>
         <SegmentedControl<UnitChoice>

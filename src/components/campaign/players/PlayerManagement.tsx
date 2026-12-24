@@ -37,6 +37,7 @@ import { usePartyData } from '../workspace/CampaignParties';
 import CharacterOverview, { type OverviewCharacter } from './CharacterOverview';
 import PartyRoster from './PartyRoster';
 import { openCharacterCards, type CardSummary } from '../../../lib/campaign/characterCards';
+import { fetchOpenItemRequests } from '../../../lib/campaign/inventoryStore';
 import { useNpcSummaries } from './useNpcSummaries';
 import { NEW_CHARACTER_PATH } from '../../../lib/characters/paths';
 import { fetchCampaignPlayers } from '../../../lib/characters/client';
@@ -50,6 +51,8 @@ const MembersPanel = later(() => import('./MembersPanel'), { spinner: true });
 const NpcOverview = later(() => import('./NpcOverview'), { spinner: true });
 const DistributionTab = later(() => import('../distribution/DistributionTab'), { spinner: true });
 const KeyFingerprints = later(() => import('../workspace/KeyFingerprints'), { spinner: true });
+
+const ASKED_TABLES = ['campaign_inventory_entries'] as const;
 
 interface PlayerManagementProps {
   lang: Locale;
@@ -169,6 +172,16 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
   }, [records, identity, dictionary]);
 
   const requests = parties.memberships.filter((row) => row.status === 'requested').length;
+  // Requests for items that wait for a DM role
+  const [asked, setAsked] = useState(0);
+  const countAsked = useCallback(() => {
+    if (!props.isDm) return;
+    fetchOpenItemRequests(props.campaignId)
+      .then(setAsked)
+      .catch((err) => console.warn('[players] Counting requests for items failed:', err));
+  }, [props.campaignId, props.isDm]);
+  useEffect(countAsked, [countAsked]);
+  useRealtime(props.campaignId, ASKED_TABLES, countAsked, { enabled: props.isDm, throttleMs: 1500 });
   const memberNames = new Map(members.map((member) => [member.id, member.name]));
   // Player characters for the overview: DM roles with approval state and open points
   const rowById = new Map((rows ?? []).map((row) => [row.record.id, row]));
@@ -201,7 +214,7 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
     { id: 'characters', label: t.tabs.characters, icon: 'users', ...(props.isDm && requests > 0 ? { count: requests } : { count: records.length }) },
     { id: 'members', label: t.tabs.members, icon: 'user-check', count: members.length },
     { id: 'npcs', label: t.tabs.npcs, icon: 'user' },
-    ...(props.isDm ? [{ id: 'distribution' as const, label: t.tabs.distribution, icon: 'package' as const }] : []),
+    ...(props.isDm ? [{ id: 'distribution' as const, label: t.tabs.distribution, icon: 'package' as const, ...(asked > 0 ? { count: asked } : {}) }] : []),
     { id: 'fingerprints', label: t.tabs.fingerprints, icon: 'fingerprint' },
   ];
   const [tab, setTab] = useTab(tabs.map((item) => item.id));

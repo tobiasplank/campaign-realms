@@ -672,6 +672,7 @@ export type Database = {
           dm_wrap_broken: boolean
           dm_wrapped_key: string
           id: string
+          is_request: boolean
           iv: string
           reader_key_version: number
           shop_id: string | null
@@ -695,6 +696,7 @@ export type Database = {
           dm_wrap_broken?: boolean
           dm_wrapped_key: string
           id?: string
+          is_request?: boolean
           iv: string
           reader_key_version: number
           shop_id?: string | null
@@ -717,6 +719,7 @@ export type Database = {
           dm_wrap_broken?: boolean
           dm_wrapped_key?: string
           id?: string
+          is_request?: boolean
           iv?: string
           reader_key_version?: number
           shop_id?: string | null
@@ -3280,6 +3283,15 @@ export type Database = {
         Args: { p_decision: string; p_distribution_id: string }
         Returns: undefined
       }
+      decide_item_request: {
+        Args: {
+          p_answer?: Json
+          p_campaign_id: string
+          p_decision: string
+          p_distribution_id: string
+        }
+        Returns: string
+      }
       decide_party_request: {
         Args: { p_decision: string; p_distribution_id: string }
         Returns: undefined
@@ -3528,6 +3540,10 @@ export type Database = {
           owner_id: string
           request_id: string
         }[]
+      }
+      request_item: {
+        Args: { p_campaign_id: string; p_entry: Json }
+        Returns: string
       }
       request_shop_trade: {
         Args: { p_campaign_id: string; p_entry: Json; p_shop_id: string }
