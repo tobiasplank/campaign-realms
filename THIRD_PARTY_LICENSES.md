@@ -141,7 +141,7 @@ The default pictures in public/art are AI-generated for CampaignRealms; the prom
 - Generated: 2026-12-21
 - Terms: Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.
 
-### `banner-village`, `banner-outpost`, `banner-indoors`, `banner-swamp`, `banner-road`, `banner-market`
+### `banner-village`, `banner-outpost`, `banner-indoors`, `banner-swamp`, `banner-road`, `banner-market`, `banner-market-light`
 
 - Our own AI-generated artwork, no third-party copyright; no attribution required
 - Tool: Google Gemini image model "Nano Banana 3" (model id gemini-nano-banana-3, labelled stable), through OpenRouter (google/gemini-nano-banana-3, images API at 2K, impressionist landscape with a calm middle, scripts/paint-art.mjs)

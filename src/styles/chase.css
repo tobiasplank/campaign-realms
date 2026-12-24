@@ -72,8 +72,28 @@
   pointer-events: none;
 }
 
+/* The landscape stays visible; only where text stands does the surface lie over it, with soft edges. The shade
+   belongs to each figure and moves with it, so the text keeps 4.5:1 wherever a figure stands */
+.realm-chase-track {
+  --realm-chase-shade: color-mix(in srgb, var(--realm-bg-card) 97%, transparent);
+}
+
 .realm-chase-track__art {
-  opacity: 0.16;
+  opacity: 0.7;
+}
+
+/* Painted darker than the others, so the dark surface may take less of them */
+:root:not([data-mode='light']) .realm-chase-track__art[data-surroundings='market'],
+:root:not([data-mode='light']) .realm-chase-track__art[data-surroundings='caves'] {
+  opacity: 0.88;
+}
+
+.realm-chase-track__foot {
+  position: absolute;
+  inset: auto 0 0;
+  height: 6.25rem;
+  background: linear-gradient(to top, var(--realm-chase-shade) 58%, transparent);
+  pointer-events: none;
 }
 
 .realm-chase-figure {
@@ -98,9 +118,28 @@
   box-shadow: var(--realm-focus-ring);
 }
 
-.realm-chase-figure__name {
+.realm-chase-figure__text {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.12rem;
   max-width: 100%;
   margin-top: 0.3rem;
+}
+
+.realm-chase-track__art ~ * .realm-chase-figure__text::before {
+  position: absolute;
+  inset: -0.45rem -0.85rem;
+  z-index: -1;
+  border-radius: 1.2rem;
+  background: var(--realm-chase-shade);
+  filter: blur(8px);
+  content: '';
+}
+
+.realm-chase-figure__name {
+  max-width: 100%;
   overflow: hidden;
   color: var(--realm-text-primary);
   font-weight: 600;
@@ -154,7 +193,7 @@
   position: absolute;
   top: 0;
   left: 0;
-  border-right: 2px dashed var(--realm-border-gold);
+  border-right: 2px dashed var(--realm-text-gold);
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--realm-border-gold) 12%, transparent));
 }
 

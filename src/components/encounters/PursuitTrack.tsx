@@ -107,10 +107,11 @@ export default function PursuitTrack({ dictionary, lang, state, portraits, onSel
     <div className="space-y-2">
       <section className="rounded-xl border border-line-subtle bg-surface realm-chase-track" aria-label={t.track}>
         {track.surroundings && (
-          <span className="realm-chase-track__art" aria-hidden="true">
+          <span className="realm-chase-track__art" data-surroundings={track.surroundings} aria-hidden="true">
             <Artwork id={ART[track.surroundings]} sizes="(min-width: 64rem) 70vw, 100vw" />
           </span>
         )}
+        {track.surroundings && <span className="realm-chase-track__foot" aria-hidden="true" />}
         <div ref={place} className="relative" style={{ height: ground + 54 }}>
           {layout && (
             <>
@@ -147,9 +148,11 @@ export default function PursuitTrack({ dictionary, lang, state, portraits, onSel
                           <CombatantAvatar combatant={members[0]} portraits={portraits} size="md" />
                           {members.length > 1 && <b className="realm-chase-figure__count">{formatMessage(t.count, { count: members.length })}</b>}
                         </span>
-                        <span className="realm-chase-figure__name text-xs">{name}</span>
-                        <span className={`whitespace-nowrap text-2xs ${figure.held ? 'text-warning' : 'text-fg-secondary'}`}>{text}</span>
-                        <Breath runner={runner} dictionary={dictionary} />
+                        <span className="realm-chase-figure__text">
+                          <span className="realm-chase-figure__name text-xs">{name}</span>
+                          <span className={`whitespace-nowrap text-2xs ${figure.held ? 'text-warning' : 'text-fg-secondary'}`}>{text}</span>
+                          <Breath runner={runner} dictionary={dictionary} />
+                        </span>
                       </button>
                     </li>
                   );
