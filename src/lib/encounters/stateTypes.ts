@@ -80,6 +80,8 @@ export interface Combatant {
   gaveUp: boolean;
   /** Escaped from a pursuit: no longer in the fight, without being defeated */
   away: boolean;
+  /** The round it had its turn in although its place in the order is still to come: it ran with others, or came back with a new roll; 0 without one */
+  acted: number;
   /** What a player's character wants before the first turn (lobby); null without a wish */
   wish: 'fight' | 'flee' | null;
   /** DCs of Constitution saves the combatant still owes after damage */

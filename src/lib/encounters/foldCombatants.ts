@@ -9,7 +9,7 @@ import { applyFactions, isFactionEvent } from './foldFactions';
 import { campOf } from './sides';
 import { find, reorder, startTurn, type Fold } from './fold';
 import { applyPursuit } from './foldPursuit';
-import { closeRound, giveUpRun, leaveTrack } from './foldTrack';
+import { beginTurn, closeRound, giveUpRun, leaveTrack } from './foldTrack';
 import { nextTurn } from './turns';
 
 type CourseEvent = Exclude<PublicEvent, { t: 'attack' | 'act' | 'roll' | 'dmg' | 'reroll' | 'saveact' | 'save' | 'effect' | 'resolve' | 'withdraw' | 'grab' | 'break' | 'letgo' }>;
@@ -69,6 +69,7 @@ export function applyCourse(fold: Fold, event: CourseEvent, seq: number): void {
           concBack: null,
           gaveUp: false,
           away: false,
+          acted: 0,
           wish: null,
           concChecks: [],
           joined: fold.joined++,
@@ -128,13 +129,7 @@ export function applyCourse(fold: Fold, event: CourseEvent, seq: number): void {
       reorder(fold);
       break;
     case 'turn':
-      if (find(fold, event.pid)) {
-        if (event.round > state.round) closeRound(fold, seq);
-        state.turn = event.pid;
-        state.turnSeq = seq;
-        state.round = event.round;
-        startTurn(fold, event.pid, seq);
-      }
+      if (find(fold, event.pid)) beginTurn(fold, event, seq);
       break;
     case 'health': {
       const item = find(fold, event.pid);

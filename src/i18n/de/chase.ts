@@ -254,6 +254,7 @@ export const texts: typeof english = {
       goOn: "Weiter verfolgen",
       pursuit: "Verfolgung beenden",
       fight: "Zurück zum Kampf",
+      tooLate: "Die Verfolgung wurde schon beendet. Es gilt, was zuerst gesendet wurde.",
     },
     wizard: { surroundings: "Umgebung", distance: "Abstand zu Beginn", hint: "Das ist ein Vorschlag. In der Lobby öffnet sich „Verfolgung einrichten“ mit diesen Werten, dort kannst du noch alles ändern." },
     log: {

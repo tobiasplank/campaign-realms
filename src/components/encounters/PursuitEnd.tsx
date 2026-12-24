@@ -24,7 +24,7 @@ import '../../styles/fight.css';
 const CHOICES: readonly EndChoice[] = ['escaped', 'caught', 'open'];
 
 export default function PursuitEnd({ fight, onClose }: { fight: Fight; onClose: () => void }) {
-  const { dictionary, lang, full, portraits, busy, send, end, sheetMod } = fight;
+  const { dictionary, lang, full, portraits, busy, endPursuit, sheetMod } = fight;
   const t = dictionary.chase.end;
   const { track, holds } = full;
   const [chosen, setChosen] = useState<ReadonlyMap<string, EndChoice>>(new Map());
@@ -43,13 +43,10 @@ export default function PursuitEnd({ fight, onClose }: { fight: Fight; onClose: 
   const outside = full.combatants.filter((item) => !fighters.includes(item));
   const undecided = quarry.filter((item) => outcomeOf(item.pid) === null);
   const back = async () => {
-    const events = returnToFight(full, chosen, reroll ? (item) => rollInitiative(sheetMod(item) ?? item.initMod) : null);
-    if (await send('chaseoff', events.map((event) => ({ scope: 'all' as const, event })))) onClose();
+    if (await endPursuit(returnToFight(full, chosen, reroll ? (item) => rollInitiative(sheetMod(item) ?? item.initMod) : null))) onClose();
   };
   const finish = async () => {
-    if (!(await send('chaseoff', [{ scope: 'all', event: chaseEnding(full, chosen) }]))) return;
-    onClose();
-    await end();
+    if (await endPursuit(chaseEnding(full, chosen), 'end')) onClose();
   };
   return (
     <Dialog

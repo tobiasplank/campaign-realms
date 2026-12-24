@@ -252,6 +252,7 @@ export const texts = {
       goOn: "Keep pursuing",
       pursuit: "End pursuit",
       fight: "Back to the fight",
+      tooLate: "The pursuit was already ended. What was sent first counts.",
     },
     wizard: { surroundings: "Surroundings", distance: "Distance at the start", hint: "This is a suggestion. In the lobby, \"Set up the pursuit\" opens with these values, where you can still change everything." },
     log: {

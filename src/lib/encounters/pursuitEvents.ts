@@ -136,7 +136,14 @@ export const END_FATES = ['escaped', 'caught', 'open'] as const;
 export interface ChaseOffEvent {
   t: 'chaseoff';
   fates?: { pid: string; fate: (typeof END_FATES)[number] }[];
+  /** The fight goes on in the same step: the `open` ones and the pursuers that still ran are in it, everyone else on the track stays out */
+  fight?: true;
+  /** Only with `fight`: new initiative, as short as it gets so everyone fits into one event */
+  rolls?: InitiativeDie[];
 }
+
+/** Who rolled, the d20 and the modifier */
+export type InitiativeDie = [pid: string, die: number, mod: number];
 
 /**
  * Everyone had their turn and someone could slip away: the closing step of

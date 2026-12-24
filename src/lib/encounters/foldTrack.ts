@@ -7,7 +7,7 @@
  * pursuitTrack.ts. Changes the fold it is given.
  */
 import { naturalOf, PURSUITS_MAX, type ChaseOffEvent, type PlaceEvent, type PublicEvent, type PursuitEvent, type RunEntry, type RunEvent, type RunnerFate } from './events';
-import { find, owe, setCondition, spend, type Fold } from './fold';
+import { find, owe, setCondition, spend, startTurn, type Fold } from './fold';
 import { canMove, huntersOf } from './pursuitState';
 import { isBreathless, nearestDistance, runGain, sprintDc, turnFeet } from './pursuitTrack';
 import type { RunRecord, TrackRunner, TrackState } from './stateTypes';
@@ -129,6 +129,16 @@ export function closeRound(fold: Fold, seq: number): void {
     if (runner) leaveRun(fold, runner, 'caught', seq);
   }
   if (state.track) state.track.closing = null;
+}
+
+/** Someone's turn begins, maybe with a new round */
+export function beginTurn(fold: Fold, { pid, round }: { pid: string; round: number }, seq: number): void {
+  const { state } = fold;
+  if (round > state.round) closeRound(fold, seq);
+  state.turn = pid;
+  state.turnSeq = seq;
+  state.round = round;
+  startTurn(fold, pid, seq);
 }
 
 /** Someone on the track gives up its run: a quarry is caught, a pursuer turns back. False when it doesn't run */
