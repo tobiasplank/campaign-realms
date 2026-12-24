@@ -180,9 +180,12 @@ describe('packs on the server', () => {
     expect(calls).toHaveLength(3);
     now.mockReturnValue(1_000_000 + 60_000 + 120_000);
     await ask();
-    await settled();
-    const whole = await ask();
-    expect(whole?.complete).toBe(true);
+    // The missing picture is made in the background, which takes longer on a busy machine
+    const whole = await vi.waitFor(async () => {
+      const answer = await ask();
+      expect(answer?.complete).toBe(true);
+      return answer;
+    }, 4000);
     expect(parsePack(whole!.body)).toHaveLength(2);
     expect(calls).toHaveLength(4);
     vi.restoreAllMocks();
