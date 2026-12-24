@@ -8,9 +8,9 @@
  */
 import type { Identity } from '../crypto/identity';
 import { uuidV7 } from '../crypto/campaignContent';
-import { holderKey } from '../campaign/inventory';
+import { countingId, holderKey } from '../campaign/inventory';
 import type { CampaignKeys } from '../campaign/keys';
-import { fetchInventory, openInventory, recordInventoryChanges, type ChangeDraft, type OpenedEntry } from '../campaign/inventoryStore';
+import { countingChanges, fetchInventory, openInventory, recordInventoryChanges, type ChangeDraft, type OpenedEntry } from '../campaign/inventoryStore';
 import { blockedBy, holderState, type TextBoardInput } from './textBoard';
 
 type BookingState = Omit<TextBoardInput, 'notes' | 'entries'>;
@@ -23,12 +23,13 @@ export interface MissedChange {
 
 /** What can be written now, what can't, and what an earlier try wrote already */
 export function sortDrafts(state: BookingState, entries: readonly OpenedEntry[], drafts: readonly ChangeDraft[]): { write: ChangeDraft[]; missed: MissedChange[] } {
-  const written = new Set(entries.map(({ change }) => change.id));
+  // Only what counts is written: a member's entry with the same id is not
+  const written = (draft: ChangeDraft) => countingChanges(entries, holderKey(draft), state.book, state.conditions).some((change) => countingId(change) === countingId(draft));
   const write: ChangeDraft[] = [];
   const missed: MissedChange[] = [];
   for (const draft of drafts) {
     // A lost answer: the entry stands and counts, nothing is written twice
-    if (written.has(draft.id) && !holderState({ ...state, entries }, holderKey(draft)).skipped.has(draft.id)) continue;
+    if (written(draft) && !holderState({ ...state, entries }, holderKey(draft)).skipped.has(countingId(draft))) continue;
     const why = blockedBy({ ...state, entries }, draft);
     if (why) missed.push({ draft, why });
     else write.push(draft);
@@ -49,7 +50,7 @@ export async function bookExchanges(campaignId: string, keys: CampaignKeys, iden
   if (write.length === 0) return missed;
   await recordInventoryChanges(campaignId, keys, identity, before.response, write, uuidV7());
   const { entries } = await load();
-  return [...missed, ...write.filter((draft) => holderState({ ...state, entries }, holderKey(draft)).skipped.has(draft.id)).map((draft) => ({ draft, why: 'gone' as const }))];
+  return [...missed, ...write.filter((draft) => holderState({ ...state, entries }, holderKey(draft)).skipped.has(countingId(draft))).map((draft) => ({ draft, why: 'gone' as const }))];
 }
 
 /**
