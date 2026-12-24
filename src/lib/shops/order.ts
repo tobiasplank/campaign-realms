@@ -21,7 +21,7 @@
  * adjustments are discounts and surcharges for the character or one of its
  * parties: a surcharge makes buying dearer and selling cheaper.
  */
-import { defaultStage, stageOf, type ConditionStage } from '../items/conditions';
+import { defaultStage, stageOf, type ConditionStage, activeStages, STANDARD_STAGES, type ConditionSettings } from '../items/conditions';
 import { itemUse } from '../items/use';
 import type { ItemData } from '../srd/schema';
 import { ITEM_REF, SHOP_LIMITS, baseStockKey, shopServices, type BaseStockLine, type DeclineReason, type RepairRecord, type ServiceCategory, type ShopCategory, type SmithSettings, type ShopPayload, type ShopSecretPayload, type StockLine, type TradeLine } from './shop';
@@ -476,3 +476,6 @@ export function plunderShop(shop: ShopPayload, secret: ShopSecretPayload): ShopP
   if (cp > 0) coins.cp = cp;
   return { shop: { ...shop, stock }, secret: secret.cash === null ? secret : { ...secret, cash: 0 }, items, coins };
 }
+
+/** Every stage old repairs may name, also of a mode of the item conditions no longer in force */
+export const recordedStages = (settings: ConditionSettings | null | undefined): readonly ConditionStage[] => [...activeStages(settings), ...(settings?.quality ?? []), ...(settings?.stages ?? []), ...STANDARD_STAGES];
