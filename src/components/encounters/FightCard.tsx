@@ -2,8 +2,8 @@
  * A fight as a card (plan 20261221_plan_next_stage/02_interface_polish.md,
  * phase 3): prepared, running, paused and ended fights share this one
  * layout. The strongest opponent stands on the right and fades out under
- * the text; without a picture or while no opponent is known, a silhouette
- * stands there.
+ * the text; without a picture, while no opponent is known or where the member
+ * turned pictures off, a silhouette stands there.
  */
 import type { ReactNode } from 'react';
 import Icon, { type IconName } from '../base/Icon';
@@ -103,12 +103,13 @@ interface FightCardProps {
 
 export default function FightCard({ id, dictionary, status, title, marks, place, meta, image, sides, actions, children, wide = false }: FightCardProps) {
   // Every card asks for both, whoever stands on it ([SEC-1])
-  useSrdPictures('monster');
+  const pictures = useSrdPictures('monster');
   useSrdPictures('wide');
+  const silhouette = image === null || (image !== undefined && 'srd' in image && !pictures);
   return (
     <article id={id} className="realm-fight-card realm-surface" data-wide={wide || undefined} data-status={status ?? undefined}>
       <div className="realm-fight-card__picture" aria-hidden="true">
-        {image === null ? (
+        {silhouette ? (
           <span className="realm-fight-card__unknown">
             <Icon name="emblem-silhouette" className="h-full w-full" />
           </span>

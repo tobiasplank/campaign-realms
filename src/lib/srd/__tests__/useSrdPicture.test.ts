@@ -1,0 +1,53 @@
+/** In which order a page asks for the pictures of SRD entries: it must not tell who stands in a fight ([SEC-1]) */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PackKind } from '../pictureKinds';
+
+const order: string[] = [];
+const idle: (() => void)[] = [];
+const ends = new Map<PackKind, () => void>();
+
+vi.mock('../../ui/whenIdle', () => ({ whenIdle: (run: () => void) => idle.push(run) }));
+vi.mock('../../ui/pictures', () => ({ picturesWanted: () => true, onPicturesChange: () => () => undefined }));
+vi.mock('../picturePacks', () => ({
+  loadPacks: (kind: PackKind) => {
+    order.push(kind);
+    return new Promise<void>((resolve) => ends.set(kind, resolve));
+  },
+}));
+
+const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
+/** The page's quiet moments, in the given order */
+async function quiet(runs = idle.splice(0)) {
+  for (const run of runs) run();
+  await settled();
+}
+
+beforeEach(() => {
+  vi.resetModules();
+  order.length = 0;
+  idle.length = 0;
+  ends.clear();
+});
+
+describe('askForPictures', () => {
+  it.each<[string, PackKind[]]>([
+    ['the wide pictures first', ['wide', 'monster', 'wide']],
+    ['the squares first', ['monster', 'monster', 'wide']],
+    ['only the wide pictures', ['wide']],
+  ])('loads the squares of monsters before the wide pictures when a view asks for %s', async (_name, kinds) => {
+    const { askForPictures } = await import('../useSrdPicture');
+    for (const kind of kinds) askForPictures(kind);
+    await quiet();
+    expect(order).toEqual(['monster']);
+    ends.get('monster')?.();
+    await settled();
+    expect(order).toEqual(['monster', 'wide']);
+  });
+
+  it('keeps the order when the quiet moments come the other way round', async () => {
+    const { askForPictures } = await import('../useSrdPicture');
+    askForPictures('wide');
+    await quiet(idle.splice(0).reverse());
+    expect(order).toEqual(['monster']);
+  });
+});

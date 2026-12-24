@@ -24,14 +24,13 @@ function subscribe(listener: () => void): () => void {
 }
 
 const keyOf = (kind: PackKind, path: string) => `${kind}:${path}`;
-/** Kinds under way */
+/** Kinds asked for so far, from the moment a view asks until all their packs are there */
 const loading = new Map<PackKind, Promise<void>>();
 
-async function load(kind: PackKind): Promise<void> {
+async function load(kind: PackKind, others: readonly Promise<void>[]): Promise<void> {
   try {
     const { loadPacks } = await import('./picturePacks');
-    // The wide pictures are by far the largest, so they come after all others
-    if (kind === 'wide') await Promise.all(loading.values());
+    await Promise.all(others);
     if (!picturesWanted()) return void asked.delete(kind);
     await loadPacks(kind, (pack) => {
       for (const { path, bytes } of pack) pictures.set(keyOf(kind, path), bytes);
@@ -44,17 +43,27 @@ async function load(kind: PackKind): Promise<void> {
   }
 }
 
-/** Starts loading the pictures of a kind, once per page; null for what never shows one (player characters). Returns whether pictures are on */
+/**
+ * Starts loading a kind, once per page. The wide pictures are by far the
+ * largest and come after all others; they always ask for the squares of
+ * monsters first themselves: the order of the requests must not tell which
+ * opponent asked ([SEC-1])
+ */
+export function askForPictures(kind: PackKind): void {
+  if (kind === 'wide') askForPictures('monster');
+  if (asked.has(kind)) return;
+  asked.add(kind);
+  const others = kind === 'wide' ? [...loading.values()] : [];
+  // Not cancelled when the view goes: other views of the page wait for the same packs
+  const work = new Promise<void>((resolve) => whenIdle(() => resolve(load(kind, others))));
+  if (kind !== 'wide') loading.set(kind, work);
+}
+
+/** Asks for the pictures of a kind; null for what never shows one (player characters). Returns whether pictures are on */
 export function useSrdPictures(kind: PackKind | null): boolean {
   const wanted = useSyncExternalStore(onPicturesChange, picturesWanted, () => false);
   useEffect(() => {
-    if (!kind || !wanted || asked.has(kind)) return;
-    asked.add(kind);
-    // Not cancelled when the view goes: other views of the page wait for the same packs
-    whenIdle(() => {
-      const work = load(kind);
-      if (kind !== 'wide') loading.set(kind, work);
-    });
+    if (kind && wanted) askForPictures(kind);
   }, [kind, wanted]);
   return wanted;
 }
