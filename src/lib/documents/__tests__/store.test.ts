@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** What is stored in which order: nobody may receive a text before its seal */
 const { steps, named, server } = vi.hoisted(() => ({ steps: [] as string[], named: [] as string[], server: { records: [] as unknown[], opened: {} as Record<string, unknown>, passages: new Map<string, unknown[]>(), seals: [] as unknown[], steps: [] as unknown[], people: {} as unknown, failOn: '', gone: '' } }));
+const ANY_ID = '01a2a900-0000-7000-8000-0000000000ff';
+const zeros = (bytes: number) => Buffer.alloc(bytes).toString('base64');
+const ENVELOPE = { v: 1 as const, iv: zeros(12), ct: zeros(1024), sig: zeros(3374), keyVersion: 1, revision: 1 };
 /** One stored row or call; `server.failOn` makes it fail */
 const { step } = vi.hoisted(() => ({
   step: (text: string) => {
@@ -13,6 +16,10 @@ const { step } = vi.hoisted(() => ({
 vi.mock('../../campaignContent/client', async (original) => ({
   ContentRequestError: (await original<typeof import('../../campaignContent/client')>()).ContentRequestError,
   saveCampaignContent: async (_kinds: unknown, input: { kind: string; visibility: string; rekey?: boolean; recipients?: { userId: string }[]; textId?: string }) => {
+    // The server's own check, so a save it would refuse fails here too; the short ids of these tests stand for real ones
+    const { parseSaveContentBody, toSaveBody } = await import('../../campaignContent/wire');
+    const body = toSaveBody({ ...(input as { kind: 'document'; visibility: 'gm' }), textId: input.textId && ANY_ID }, ENVELOPE, []);
+    if (!parseSaveContentBody(JSON.parse(JSON.stringify(body)))) throw new Error('invalid request');
     if (input.textId) named.push(input.textId);
     step([input.kind, input.visibility, ...(input.rekey ? ['rekey', ...(input.recipients ?? []).map((recipient) => recipient.userId)] : [])].join(':'));
   },
@@ -227,6 +234,24 @@ describe('storing documents', () => {
     add('b', 'document', { textId: 'ta' });
     expect(await reconcileDocumentKeys('c', noKeys, me)).toBe(2);
     expect(named).toEqual(['ta']);
+  });
+
+  it('gives the others their key when a document lacks its inside or can’t be stored', async () => {
+    const add = (id: string, kind: string, payload: object, ...users: string[]) => {
+      server.records.push({ ...heldBy(...users), id, kind, rekeyRequired: true });
+      server.opened[id] = { ok: true, value: { kind, payload }, handle: {} };
+    };
+    add('lost', 'document', { textId: 'gone' }, 'mira');
+    add('refused', 'document', { textId: 'gone' }, 'tam');
+    add('ta', 'document_text', { documentId: 'a' }, 'mira');
+    add('a', 'document', { textId: 'ta' }, 'mira');
+    server.failOn = 'document:selected:rekey:tam';
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(await reconcileDocumentKeys('c', noKeys, me)).toBe(3);
+    expect(steps).toEqual(['document:selected:rekey:mira', 'document_text:selected:rekey:mira', 'document:selected:rekey:mira']);
+    expect(named).toEqual(['ta']);
+    expect(log).toHaveBeenCalledTimes(1);
+    log.mockRestore();
   });
 
   it('never saves or gives what the page can’t read, and deletes the outside last', async () => {

@@ -150,6 +150,8 @@ describe('saving a document', () => {
     expect(parseSaveContentBody(body('quest'))).not.toBeNull();
     expect(parseSaveContentBody(body('document', { holders: [U1], textId: TEXT }))).toMatchObject({ holders: [U1], textId: TEXT });
     expect(parseSaveContentBody(body('document_text', { holders: [] }))).not.toBeNull();
-    for (const bad of [body('document', { textId: TEXT }), body('document', { holders: [] }), body('document', { holders: [], textId: 'x' }), body('document_text', { holders: [], textId: TEXT }), body('quest', { textId: TEXT }), body('document_text', { holders: ['x'] }), body('quest', { holders: [] })]) expect(parseSaveContentBody(bad)).toBeNull();
+    // Nobody can vouch for its inside: the save says nothing about it
+    expect(parseSaveContentBody(body('document', { holders: [] }))).not.toHaveProperty('textId');
+    for (const bad of [body('document', { textId: TEXT }), body('document', { holders: [], textId: 'x' }), body('document_text', { holders: [], textId: TEXT }), body('quest', { textId: TEXT }), body('document_text', { holders: ['x'] }), body('quest', { holders: [] })]) expect(parseSaveContentBody(bad)).toBeNull();
   });
 });
