@@ -4,10 +4,11 @@
  * how a reaction prompt or the sheet opens it.
  */
 import type { ReactNode } from 'react';
-import type { SpellAction } from '../../lib/encounters/actions';
+import type { SpellAction } from '../../lib/encounters/spellActions';
 import type { OutgoingEvent } from '../../lib/encounters/client';
 import type { AttackOption } from '../../lib/encounters/events';
 import type { FeatureAction } from '../../lib/encounters/features';
+import type { DerivedSheet } from '../../lib/encounters/initiative';
 import type { ChaseValues } from '../../lib/encounters/pursuit';
 import type { Combatant, EncounterState } from '../../lib/encounters/state';
 import type { ActAction } from '../../lib/play/standardActions';
@@ -31,6 +32,9 @@ export interface ActionPanelProps {
   pcAttackCount: ReadonlyMap<string, number>;
   /** Spells of player characters from their sheets, by character id */
   pcSpells: ReadonlyMap<string, SpellAction[]>;
+  /** Their sheets with the rules content, for the details of a spell */
+  pcSheets: ReadonlyMap<string, DerivedSheet>;
+  lang: string;
   /** Class features with a Bonus Action or Reaction, by character id (S2) */
   pcFeatures: ReadonlyMap<string, FeatureAction[]>;
   /** Speed of each player character's sheet, for the movement chip */

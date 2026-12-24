@@ -560,7 +560,8 @@ export const texts = {
       mode: "Roll mode",
       actions: "Actions",
       spells: "Spells",
-      spellLevel: "{name} ({level})",
+      slotsFree: "{left} of {max} slots free",
+      pactFree: "Pact Magic: {left} of {max} slots free",
       noSlots: "No spell slot left",
       castBlocked: {
         short: "Cast on the player's device",
