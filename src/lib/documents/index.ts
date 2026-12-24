@@ -15,7 +15,7 @@ import { deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openC
 import { keepAiMark } from '../campaignContent/aiMark';
 import { saveWithRetry } from '../campaignContent/library';
 import type { ContentRecord } from '../campaignContent/wire';
-import { deleteFragments, loadFragments, saveFragments, type FragmentDraft, type OpenFragment } from '../textFragments';
+import { alignFragments, deleteFragments, loadFragments, saveFragments, type FragmentDraft, type OpenFragment } from '../textFragments';
 import { toRecipients } from '../wiki/audience';
 import { audiencePlan, fetchWikiRecipients, type WikiRecipients } from '../wiki/store';
 import { uuidV7 } from '../crypto/campaignContent';
@@ -265,8 +265,7 @@ export async function reconcileDocumentPassages(campaignId: string, keys: Campai
   for (const document of waiting) {
     if (document.inside.state !== 'open') continue;
     const { row, fragments } = document.inside;
-    const drafts = fragments.map((fragment): FragmentDraft => ({ id: fragment.id, audience: fragment.payload.audience, text: fragment.payload.text }));
-    await saveFragments(campaignId, row.id, pagesText(row.payload), drafts, fragments, recipients, keys, identity, isWhole(document.seal) ? 'gm' : undefined);
+    await alignFragments(campaignId, row.id, pagesText(row.payload), fragments, recipients, keys, identity, isWhole(document.seal) ? 'gm' : undefined);
   }
   return waiting.length;
 }
