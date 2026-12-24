@@ -63,6 +63,7 @@ import '../../styles/fight.css';
 const PursuitPanel = later<ComponentProps<typeof Pursuit.PursuitPanel>>(() => import('./EncounterPursuit').then((part) => ({ default: part.PursuitPanel })), { spinner: true });
 const PursuitView = later(() => import('./PursuitView'), { spinner: true });
 const PursuitSetup = later(() => import('./PursuitSetup'));
+const SlipDialog = later(() => import('./SlipDialog'));
 const GrabSaves = later(() => import('./GrabSaves'));
 const InitiativeDialog = later(() => import('./InitiativeDialog'));
 // So are fights with factions
@@ -423,6 +424,7 @@ export default function EncounterRun(props: EncounterRunProps) {
               {afterPause}
               {reactions}
               {grabSaves}
+              {!isDm && ownInFight.length > 0 && <SlipDialog fight={fight} />}
               <OwedSaves fight={fight} />
               {rerolls}
             </>

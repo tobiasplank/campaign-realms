@@ -22,7 +22,7 @@ import '../../styles/fight.css';
 
 export type FightStatus = 'running' | 'paused' | 'prepared' | FightOutcome;
 
-export const STATUS_ICONS: Record<FightStatus, IconName> = { running: 'swords', paused: 'circle-pause', prepared: 'list-checks', victory: 'crown', defeat: 'skull', draw: 'handshake' };
+export const STATUS_ICONS: Record<FightStatus, IconName> = { running: 'swords', paused: 'circle-pause', prepared: 'list-checks', victory: 'crown', defeat: 'skull', draw: 'handshake', pursuit: 'footprints' };
 
 /** A fight's state or result as a tag */
 export function FightTag({ status, dictionary }: { status: FightStatus; dictionary: TranslationDictionary }) {
