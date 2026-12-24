@@ -5,6 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Icon from '../base/Icon';
+import { reportFailure } from '../base/Later';
 import SelectField from '../base/SelectField';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
@@ -47,7 +48,10 @@ export function usePersonLinks(campaignId: string, keys: CampaignKeys | null, id
         const byName = (a: SourceOption, b: SourceOption) => a.name.localeCompare(b.name, locale);
         setSources({ npcs: [...options.npcs].sort(byName), statBlocks: [...options.creatures.sort(byName), ...options.srd.sort(byName)] });
       })
-      .catch((err) => console.error('[world] Loading person links failed:', err));
+      .catch((err: unknown) => {
+        console.error('[world] Loading person links failed:', err);
+        if (active) reportFailure(err, false);
+      });
     return () => {
       active = false;
     };

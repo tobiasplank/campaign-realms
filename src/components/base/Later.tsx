@@ -61,7 +61,8 @@ function whenSeen(place: Element, run: () => void): () => void {
   return () => observer.disconnect();
 }
 
-function reportFailure(err: unknown, silent: boolean): void {
+/** Tells the member that a part of the page did not load and offers to load the page again */
+export function reportFailure(err: unknown, silent: boolean): void {
   console.error('[later] Loading a part of the page failed:', err instanceof Error ? err.name : 'unknown');
   if (silent) return;
   const t = getTranslations(pageLocale()).ui;

@@ -22,7 +22,7 @@ import { localize } from '../../lib/srd/content';
 import type { ItemRarity } from '../../lib/srd/schema';
 import type { PoolItem } from '../../lib/encounters/lootGenerator';
 import type { LootLine } from '../../lib/encounters/prepared';
-import { createRulesLabels } from '../character/labels';
+import { createEntryNames } from '../character/entryNames';
 import { durabilityOf } from '../../lib/rules/srd521/durability';
 
 export interface LootItemOption extends PoolItem {
@@ -73,7 +73,7 @@ export function useLootContext(
       const content = createRulesContent(
         characterContentSources(sources, campaign.library.ruleset.manifest, campaign.library.entries, campaign.revisions, { characterId: null, partyIds: [] }),
       );
-      const labels = createRulesLabels(dictionary, lang, content);
+      const { entry: nameOf } = createEntryNames(dictionary, lang, content);
       const items = content
         .list('item')
         .map((entry): LootItemOption => {
@@ -81,7 +81,7 @@ export function useLootContext(
           const rarity: ItemRarity | undefined = data.magic?.rarity;
           return {
             ref: entry.ref,
-            label: labels.entry('item', entry.ref),
+            label: nameOf('item', entry.ref),
             englishName: localize(entry.name, 'en'),
             ...(entry.ref.startsWith('srd:item:') ? { slug: entry.ref.slice('srd:item:'.length) } : {}),
             ...(data.cost ? { cost: data.cost } : {}),

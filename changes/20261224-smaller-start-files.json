@@ -12,5 +12,5 @@
     "srd-content": "patch",
     "design-system": "patch"
   },
-  "summary": "Start the shops, the world register, the dashboard and the campaign settings with fewer scripts"
+  "summary": "Start the shops, the world register, the dashboard and the campaign settings with fewer scripts, and keep the fight link of a person that is saved before its links are loaded"
 }
