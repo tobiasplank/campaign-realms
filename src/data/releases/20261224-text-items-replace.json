@@ -1,0 +1,35 @@
+{
+  "audience": "dm",
+  "highlight": false,
+  "area": "inventory",
+  "title": {
+    "en": "Turn text items into real ones",
+    "de": "Aus Textgegenständen werden echte Gegenstände"
+  },
+  "points": [
+    {
+      "en": "Under “Players & characters”, the tab “Distribution” now lists every text item in the campaign and shows who carries it.",
+      "de": "Unter „Spieler & Charaktere“ zeigt der Tab „Verteilung“ jetzt alle Textgegenstände der Kampagne und wer sie trägt."
+    },
+    {
+      "en": "“Replace” swaps a text item for a real one: you pick a suggestion, search for an item or make a new one from the text.",
+      "de": "Mit „Ersetzen“ wird daraus ein echter Gegenstand: Du nimmst einen Vorschlag, suchst selbst oder machst aus dem Text einen neuen."
+    },
+    {
+      "en": "“Prepare in secret” sets what is really behind a text item, and players learn nothing of it until you choose “Reveal now”.",
+      "de": "Mit „Geheim vorbereiten“ legst du fest, was wirklich dahintersteckt. Die Spieler erfahren nichts davon, bis du „Jetzt enthüllen“ wählst."
+    }
+  ],
+  "details": {
+    "en": "If several characters carry the same text item, it is replaced only for the one you chose; you switch the others on yourself. After replacing, a notice on the character sheet tells the player what the item has become. You can undo an exchange as long as the new item has not been passed on, used up or changed. A campaign item that was still secret becomes visible to everyone in the campaign when you replace or reveal, and it stays visible if you undo the exchange. “Leave” puts aside what should stay a text item, and you can decide again at any time.",
+    "de": "Tragen mehrere Charaktere denselben Textgegenstand, wird er nur bei dem ersetzt, den du gewählt hast. Die anderen schaltest du selbst dazu. Nach dem Ersetzen sagt ein Hinweis auf dem Charakterbogen, was aus dem Gegenstand geworden ist. Du kannst das Ersetzen rückgängig machen, solange der neue Gegenstand nicht weitergegeben, verbraucht oder verändert wurde. Ein Kampagnengegenstand, der noch geheim war, wird beim Ersetzen oder Enthüllen für alle in der Kampagne sichtbar und bleibt es auch, wenn du es rückgängig machst. Was ein Textgegenstand bleiben soll, legst du mit „Belassen“ beiseite und kannst jederzeit neu entscheiden."
+  },
+  "image": {
+    "en": "/releases/20261224-text-items-replace/reveal-en.webp",
+    "de": "/releases/20261224-text-items-replace/reveal-de.webp"
+  },
+  "alt": {
+    "en": "The list of text items; beside it stand the details of a red potion with the prepared Potion of Healing and the button Reveal now",
+    "de": "Die Liste der Textgegenstände, daneben die Einzelheiten eines roten Tranks mit dem vorbereiteten Heiltrank und der Schaltfläche „Jetzt enthüllen“"
+  }
+}
