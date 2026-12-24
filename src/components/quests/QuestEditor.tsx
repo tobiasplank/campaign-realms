@@ -408,6 +408,7 @@ export default function QuestEditor(props: QuestEditorProps) {
         whereabouts={props.newBoard.whereabouts}
         recipients={props.newBoard.recipients}
         shops={props.newBoard.shops}
+        shopsOff={false}
         onSaved={async (id) => {
           await props.newBoard?.onCreated();
           setPaperValue((current) => ({ ...current, board: id }));

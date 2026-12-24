@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boardPlaceOf, boardQuestPlace, hiddenWithoutPlace, isHere, namedShopOf, questBoardOf, parseQuestBoard, placeAudience, showStorage } from '../board';
+import { boardPlaceLock, boardPlaceOf, boardQuestPlace, hiddenWithoutPlace, isHere, namedShopOf, questBoardOf, parseQuestBoard, placeAudience, showStorage } from '../board';
 import { type WhereaboutsPayload } from '../../world/whereabouts';
 import { isReleased, parseQuest, parseQuestImage, questPaperOf, type QuestPayload } from '../quest';
 import { emptyShopSecret, parseShop, parseShopSecret } from '../../shops/shop';
@@ -67,6 +67,14 @@ describe('quest boards', () => {
     expect(namedShopOf('always', shop('gm'))).toBeUndefined();
     expect(namedShopOf('hidden', shop('party'))).toBeUndefined();
     expect(namedShopOf('always', undefined)).toBeUndefined();
+  });
+
+  it('locks the place of a stored board the reconciler would set back', () => {
+    expect(boardPlaceLock(true, true, true, true)).toBe('off');
+    expect(boardPlaceLock(true, false, false, false)).toBe('unknown');
+    expect(boardPlaceLock(true, true, true, false)).toBeNull();
+    expect(boardPlaceLock(true, true, false, true)).toBeNull();
+    expect(boardPlaceLock(false, false, true, false)).toBeNull();
   });
 
   it('keeps the boards in the DM row of a shop', () => {

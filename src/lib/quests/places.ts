@@ -116,6 +116,30 @@ export async function setBoardShop(campaignId: string, boardId: string, shopId: 
   }
 }
 
+/**
+ * DM roles: stores a board and the shop it hangs in (undefined: none). It is
+ * taken out of its old shop first, else `reconcilePlaces` could run in between
+ * and set the new place back to that shop's. While `shops` is null they are
+ * unknown, and the board stays where it hangs. Returns the board's id.
+ */
+export async function saveBoardInShop(
+  campaignId: string,
+  board: Omit<QuestBoardPayload, 'audience' | 'shopId'>,
+  shop: OpenShop | undefined,
+  shops: readonly OpenShop[] | null,
+  previous: OpenBoard | null,
+  placeKey: (worldId: string) => string,
+  recipients: WikiRecipients,
+  keys: CampaignKeys,
+  identity: Identity,
+): Promise<string> {
+  const old = previous && shops ? shopOfBoard(previous.id, shops) : undefined;
+  if (previous && shops && old && old.id !== shop?.id) await setBoardShop(campaignId, previous.id, null, shops, keys, identity);
+  const id = await saveBoard(campaignId, board, shop, previous, placeKey, recipients, keys, identity);
+  if (shops && shop && old?.id !== shop.id) await setBoardShop(campaignId, id, shop.id, shops, keys, identity);
+  return id;
+}
+
 export async function deleteBoard(campaignId: string, board: OpenBoard, shops: readonly OpenShop[], keys: CampaignKeys, identity: Identity): Promise<void> {
   await deleteCampaignContent(campaignId, board.id);
   if (shopOfBoard(board.id, shops)) await setBoardShop(campaignId, board.id, null, shops, keys, identity);

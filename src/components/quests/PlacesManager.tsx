@@ -20,9 +20,9 @@ import type { OpenShop } from '../../lib/shops';
 import type { QuestRecipients } from '../../lib/quests';
 import { boardPlaceOf, hiddenWithoutPlace, shopOfBoard, SHOW_RULES, type ShowRule } from '../../lib/quests/board';
 import { placeKeys } from '../../lib/quests/placeKeys';
-import BoardForm, { NEW_BOARD, boardDraftOf, type BoardDraft } from './BoardForm';
+import BoardForm, { NEW_BOARD, boardDraftOf, placePath, type BoardDraft } from './BoardForm';
 import { deleteBoard, saveBoard, type OpenBoard, type Places } from '../../lib/quests/places';
-import { worldPath, type WorldGraph } from '../../lib/world';
+import type { WorldGraph } from '../../lib/world';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 
@@ -34,20 +34,16 @@ interface PlacesManagerProps {
   graph: WorldGraph | null;
   reloadGraph: () => Promise<void>;
   places: Places;
-  /** Shops a board may hang in; null while the shops module is off or they are unknown */
+  /** Shops a board may hang in; null while they are unknown */
   shops: readonly OpenShop[] | null;
+  /** The shops module is off */
+  shopsOff: boolean;
   recipients: QuestRecipients | null;
   parties: NamedOption[];
   characters: NamedOption[];
   /** Notices per board id */
   noticeCount: (boardId: string) => number;
   onChanged: () => Promise<void>;
-}
-
-export function placePath(graph: WorldGraph | null, worldId: string | null): string | null {
-  if (!worldId || !graph) return null;
-  const path = worldPath(graph, worldId);
-  return path.length > 0 ? path.map((node) => node.payload.title).join(' › ') : null;
 }
 
 /** Where a board hangs: the place, and before it the shop, for readers who can open it */
@@ -226,6 +222,7 @@ export default function PlacesManager(props: PlacesManagerProps) {
               whereabouts={props.places.whereabouts}
               recipients={recipients}
               shops={props.shops}
+              shopsOff={props.shopsOff}
               initial={draft}
               onSaved={async () => {
                 setDraft(null);

@@ -21,12 +21,13 @@ import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { QuestRecipients } from '../../lib/quests';
 import type { OpenShop } from '../../lib/shops';
-import { BOARD_LIMITS, boardPlaceOf, shopOfBoard, SHOW_RULES, type ShowRule } from '../../lib/quests/board';
+import { BOARD_LIMITS, boardPlaceLock, boardPlaceOf, shopOfBoard, SHOW_RULES, type ShowRule } from '../../lib/quests/board';
 import type { WhereaboutsPayload } from '../../lib/world/whereabouts';
 import { placeKeys } from '../../lib/quests/placeKeys';
-import { saveBoard, setBoardShop, type OpenBoard } from '../../lib/quests/places';
-import type { WorldGraph } from '../../lib/world';
+import { saveBoardInShop, type OpenBoard } from '../../lib/quests/places';
+import { worldPath, type WorldGraph } from '../../lib/world';
 import { showToast } from '../../lib/ui/toast';
+import { formatMessage } from '../../lib/ui/format';
 
 export interface BoardDraft {
   board: OpenBoard | null;
@@ -35,9 +36,17 @@ export interface BoardDraft {
   /** Shop the board hangs in */
   shopId: string | null;
   show: ShowRule;
+  /** False when the shops were not loaded yet: whether the board hangs in one is unknown */
+  shopsKnown: boolean;
 }
 
-export const NEW_BOARD: BoardDraft = { board: null, name: '', worldId: null, shopId: null, show: 'place' };
+export const NEW_BOARD: BoardDraft = { board: null, name: '', worldId: null, shopId: null, show: 'place', shopsKnown: true };
+
+export function placePath(graph: WorldGraph | null, worldId: string | null): string | null {
+  if (!worldId || !graph) return null;
+  const path = worldPath(graph, worldId);
+  return path.length > 0 ? path.map((node) => node.payload.title).join(' › ') : null;
+}
 
 /** The form's values for a stored board */
 export const boardDraftOf = (board: OpenBoard, shops: readonly OpenShop[] | null): BoardDraft => ({
@@ -46,6 +55,7 @@ export const boardDraftOf = (board: OpenBoard, shops: readonly OpenShop[] | null
   worldId: boardPlaceOf(board, shops ?? []),
   shopId: shopOfBoard(board.id, shops ?? [])?.id ?? null,
   show: board.payload.show,
+  shopsKnown: shops !== null,
 });
 
 export interface BoardFormProps {
@@ -57,8 +67,10 @@ export interface BoardFormProps {
   reloadGraph: () => Promise<void>;
   whereabouts: WhereaboutsPayload;
   recipients: QuestRecipients | null;
-  /** Shops the board may hang in; null while the shops module is off or they are unknown */
+  /** Shops the board may hang in; null while they are unknown */
   shops: readonly OpenShop[] | null;
+  /** The shops module is off: a board stays in its shop, but none is offered */
+  shopsOff: boolean;
   initial: BoardDraft;
   /** After the board is stored; gets its id */
   onSaved: (id: string) => Promise<void> | void;
@@ -74,9 +86,12 @@ export default function BoardForm(props: BoardFormProps) {
   // Shown by place, a board is stored for the characters there now
   const placeKey = useMemo(() => (graph && recipients ? placeKeys(graph, props.whereabouts, recipients) : null), [graph, recipients, props.whereabouts]);
   // In a shop the board has the shop's place; picking another place takes it out of the shop
-  const shopList = props.shops ?? [];
+  const shops = draft.shopsKnown ? props.shops : null;
+  const shopList = shops ?? [];
   const shop = shopList.find((entry) => entry.id === draft.shopId);
   const worldId = shop ? shop.payload.worldId : draft.worldId;
+  // `reconcilePlaces` would set the place back to the shop's
+  const lock = boardPlaceLock(draft.board !== null, shops !== null, props.shopsOff, shop !== undefined);
   // Without a place nobody would see it
   const placeMissing = draft.show === 'place' && !worldId;
   const name = draft.name.trim().slice(0, BOARD_LIMITS.name);
@@ -85,8 +100,7 @@ export default function BoardForm(props: BoardFormProps) {
     if (!name || !placeKey || !recipients || placeMissing) return;
     setBusy(true);
     try {
-      const id = await saveBoard(props.campaignId, { v: 1, name, worldId, show: draft.show }, shop, draft.board, placeKey, recipients, props.keys, props.identity);
-      if (props.shops) await setBoardShop(props.campaignId, id, draft.shopId, props.shops, props.keys, props.identity);
+      const id = await saveBoardInShop(props.campaignId, { v: 1, name, worldId, show: draft.show }, shop, shops, draft.board, placeKey, recipients, props.keys, props.identity);
       showToast(b.boardSaved);
       await props.onSaved(id);
     } catch (err) {
@@ -100,8 +114,16 @@ export default function BoardForm(props: BoardFormProps) {
   return (
     <div className="space-y-3">
       <TextField label={b.boardName} value={draft.name} onChange={(value) => setDraft({ ...draft, name: value })} maxLength={BOARD_LIMITS.name} required />
-      <WorldPicker label={b.boardPlace} graph={graph} value={worldId} onChange={(next) => setDraft({ ...draft, worldId: next, shopId: null })} kind="place" labels={dictionary.world} types={dictionary.codex.types} create={worldCreate} />
-      {shopList.length > 0 && (
+      {lock ? (
+        <div className="space-y-1">
+          <p className="text-xs font-medium text-fg-secondary">{b.boardPlace}</p>
+          <p className="text-sm text-fg">{placePath(graph, worldId) ?? b.noPlace}</p>
+          <p className="text-2xs text-fg-muted">{lock === 'off' ? formatMessage(b.placeLockedOff, { shop: shop?.payload.name ?? '' }) : b.placeLockedUnknown}</p>
+        </div>
+      ) : (
+        <WorldPicker label={b.boardPlace} graph={graph} value={worldId} onChange={(next) => setDraft({ ...draft, worldId: next, shopId: null })} kind="place" labels={dictionary.world} types={dictionary.codex.types} create={worldCreate} />
+      )}
+      {!props.shopsOff && shopList.length > 0 && (
         <SelectField
           label={b.boardShop}
           value={draft.shopId ?? ''}

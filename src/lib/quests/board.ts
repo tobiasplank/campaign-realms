@@ -129,6 +129,16 @@ export function namedShopOf(show: ShowRule, shop: BoardShop | undefined): string
   return shop.visibility === 'party' || (shop.payload.show === 'place' && show === 'place') ? shop.id : undefined;
 }
 
+/**
+ * Why a stored board's place can't be changed: 'off' while it hangs in a shop
+ * and shops are switched off, 'unknown' while the shops are not loaded.
+ */
+export function boardPlaceLock(stored: boolean, shopsKnown: boolean, shopsOff: boolean, inShop: boolean): 'off' | 'unknown' | null {
+  if (!stored) return null;
+  if (!shopsKnown) return 'unknown';
+  return shopsOff && inShop ? 'off' : null;
+}
+
 type PlacedBoard = { id: string; payload: Pick<QuestBoardPayload, 'worldId'> };
 
 /** The place a board belongs to now: that of its shop, else its own. A shop without a place leaves the board without one. */
