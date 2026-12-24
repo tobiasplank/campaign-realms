@@ -1,0 +1,104 @@
+/**
+ * How a map picture is cut (plan 09, phase 2; measured in phase 1): tiles of
+ * 512 px on several zoom levels, about 16 of them packed into one encrypted
+ * file. Level 0 is the full size, every further level halves it until the
+ * whole map fits into one tile. Pure: cutting itself happens in the worker.
+ */
+
+export const TILE_EDGE = 512;
+/** Longest side of a stored map; larger pictures are scaled down first */
+export const MAP_EDGE_MAX = 8192;
+/** Tiles of one level that share a file: a block of 4 x 4 neighbours */
+export const PACK_SIDE = 4;
+
+export interface MapSize {
+  width: number;
+  height: number;
+}
+
+export interface TileAt {
+  level: number;
+  x: number;
+  y: number;
+}
+
+export interface TileGrid {
+  columns: number;
+  rows: number;
+}
+
+/** Size a picture is stored in: never larger than MAP_EDGE_MAX, never enlarged */
+export function storedSize({ width, height }: MapSize): MapSize {
+  const scale = Math.min(1, MAP_EDGE_MAX / Math.max(width, height));
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
+
+/** Zoom levels of a map: 1 when it fits into one tile */
+export function levelCount({ width, height }: MapSize): number {
+  let levels = 1;
+  for (let edge = Math.max(width, height); edge > TILE_EDGE; edge /= 2) levels += 1;
+  return levels;
+}
+
+export function tileGrid({ width, height }: MapSize, level: number): TileGrid {
+  const edge = TILE_EDGE * 2 ** level;
+  return { columns: Math.ceil(width / edge), rows: Math.ceil(height / edge) };
+}
+
+/** Name of a tile inside its map; its key is derived from it */
+export const tileName = ({ level, x, y }: TileAt): string => `${level}/${x}/${y}`;
+
+/** The part of the map a tile shows, in pixels of the full size; tiles at the rim are smaller */
+export function tileArea(size: MapSize, { level, x, y }: TileAt): { x: number; y: number; width: number; height: number } {
+  const edge = TILE_EDGE * 2 ** level;
+  return { x: x * edge, y: y * edge, width: Math.min(edge, size.width - x * edge), height: Math.min(edge, size.height - y * edge) };
+}
+
+/**
+ * The files of a map in a fixed order, each with its tiles in a fixed order.
+ * Writer and reader both compute it, so only the lengths are stored.
+ */
+export function packPlan(size: MapSize): TileAt[][] {
+  const packs: TileAt[][] = [];
+  for (let level = 0; level < levelCount(size); level += 1) {
+    const { columns, rows } = tileGrid(size, level);
+    for (let top = 0; top < rows; top += PACK_SIDE) {
+      for (let left = 0; left < columns; left += PACK_SIDE) {
+        const pack: TileAt[] = [];
+        for (let y = top; y < Math.min(rows, top + PACK_SIDE); y += 1) {
+          for (let x = left; x < Math.min(columns, left + PACK_SIDE); x += 1) pack.push({ level, x, y });
+        }
+        packs.push(pack);
+      }
+    }
+  }
+  return packs;
+}
+
+/** What the screen shows: the map point at its top left corner and screen pixels per map pixel */
+export interface MapView {
+  x: number;
+  y: number;
+  scale: number;
+  width: number;
+  height: number;
+}
+
+/** The level whose tiles are at least about as sharp as the screen */
+export function levelFor(size: MapSize, scale: number, pixelRatio: number): number {
+  const wanted = Math.floor(Math.log2(1 / (scale * pixelRatio)) + 0.35);
+  return Math.max(0, Math.min(levelCount(size) - 1, wanted));
+}
+
+/** Tiles of a level the view touches */
+export function visibleTiles(size: MapSize, view: MapView, level: number): TileAt[] {
+  const edge = TILE_EDGE * 2 ** level;
+  const { columns, rows } = tileGrid(size, level);
+  const tiles: TileAt[] = [];
+  const right = Math.min(columns - 1, Math.ceil((view.x + view.width / view.scale) / edge) - 1);
+  const bottom = Math.min(rows - 1, Math.ceil((view.y + view.height / view.scale) / edge) - 1);
+  for (let y = Math.max(0, Math.floor(view.y / edge)); y <= bottom; y += 1) {
+    for (let x = Math.max(0, Math.floor(view.x / edge)); x <= right; x += 1) tiles.push({ level, x, y });
+  }
+  return tiles;
+}
