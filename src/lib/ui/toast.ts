@@ -10,6 +10,7 @@
  */
 import { isPageOutdated } from '../versions/outdated';
 import type { AlertTone } from './alert';
+import { shownMessage } from './serverMessage';
 
 export interface ToastDetail {
   message: string;
@@ -147,7 +148,7 @@ export function initToaster(root: HTMLElement, template: HTMLTemplateElement): v
       });
     }
 
-    // "Undo": runs once, then confirms (or reports that it failed)
+    // "Undo": runs once, then confirms (or reports that it failed, with the server's reason if it gave one)
     const undoButton = toast.querySelector<HTMLButtonElement>('[data-toast-undo]');
     // The labels come from Toaster.astro in the user's language
     if (undoButton && undo && root.dataset.undoLabel) {
@@ -164,7 +165,7 @@ export function initToaster(root: HTMLElement, template: HTMLTemplateElement): v
         } catch (err) {
           console.warn('[toast] Undo failed:', err);
           remove(toast);
-          showToast(root.dataset.undoFailedLabel ?? '', 'danger');
+          showToast(shownMessage(err, root.dataset.undoFailedLabel ?? ''), 'danger');
         }
       });
     }

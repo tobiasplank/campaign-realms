@@ -117,7 +117,7 @@ describe('booking an exchange', () => {
     for (const waiting of [offer('pending'), offer('applied', 'waiting')]) {
       const entries = [writes(1, BRAM, key), waiting];
       expect(sortDrafts(state, entries, [exchange])).toEqual({ write: [], missed: [{ draft: exchange, why: 'offered' }] });
-      expect(board(entries).held).toEqual([{ holder: BRAM, item: key, offered: true }]);
+      expect(board(entries).held).toEqual([{ holder: BRAM, item: key, offered: true, trades: waiting.entry.status === 'pending' ? [id(6)] : [] }]);
     }
     const withdrawn = offer('pending');
     const entries = [writes(1, BRAM, key), { ...withdrawn, entry: { ...withdrawn.entry, status: 'withdrawn' as const } }];

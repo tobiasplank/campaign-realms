@@ -30,6 +30,8 @@ export interface AttentionCharacter {
 export interface CampaignAttention {
   /** DM roles: party requests to accept or decline */
   partyRequests: AttentionPartyRequest[];
+  /** DM roles: requests of players for items (plan 20261221_plan_next_stage/06_text_items.md, phase 6) */
+  itemRequests: { characterId: string; createdAt: string }[];
   /** DM roles: completed characters whose current sheet has no approval */
   unapproved: AttentionCharacter[];
   /** DM roles: proposals the player answered. Players: proposals sent to their characters */
@@ -71,11 +73,12 @@ export async function listUnapprovedCharacters(supabase: ServerClient, campaignI
 }
 
 export async function countPlayerAttention(supabase: ServerClient, campaignId: string): Promise<number> {
-  const [{ count: requests }, unapproved] = await Promise.all([
+  const [{ count: requests }, { count: items }, unapproved] = await Promise.all([
     supabase.from('campaign_party_members').select('party_id', { count: 'exact', head: true }).eq('campaign_id', campaignId).eq('status', 'requested'),
+    supabase.from('campaign_inventory_entries').select('id', { count: 'exact', head: true }).eq('campaign_id', campaignId).eq('is_request', true).eq('status', 'pending'),
     listUnapprovedCharacters(supabase, campaignId),
   ]);
-  return (requests ?? 0) + unapproved.length;
+  return (requests ?? 0) + (items ?? 0) + unapproved.length;
 }
 
 /**
@@ -88,16 +91,28 @@ export async function loadCampaignAttention(supabase: ServerClient, campaignId: 
     .select('character_id, status, updated_at, characters!inner(public_id, owner_id)')
     .eq('campaign_id', campaignId)
     .eq('status', isDm ? 'answered' : 'sent');
-  const [{ data: requests }, unapproved, { data: proposals }] = await Promise.all([
+  const itemRequestsQuery = supabase
+    .from('campaign_inventory_entries')
+    .select('created_at, campaign_inventory_parties(character_id)')
+    .eq('campaign_id', campaignId)
+    .eq('is_request', true)
+    .eq('status', 'pending')
+    .order('created_at');
+  const [{ data: requests }, unapproved, { data: proposals }, { data: items }] = await Promise.all([
     isDm
       ? supabase.from('campaign_party_members').select('party_id, character_id, created_at').eq('campaign_id', campaignId).eq('status', 'requested')
       : Promise.resolve({ data: [] as { party_id: string; character_id: string; created_at: string }[] }),
     isDm ? listUnapprovedCharacters(supabase, campaignId) : Promise.resolve([]),
     proposalsQuery,
+    isDm ? itemRequestsQuery : Promise.resolve({ data: [] as { created_at: string; campaign_inventory_parties: { character_id: string | null }[] }[] }),
   ]);
   return {
     partyRequests: (requests ?? []).map((row) => ({ partyId: row.party_id, characterId: row.character_id, createdAt: row.created_at })),
     unapproved,
+    itemRequests: (items ?? []).flatMap((row) => {
+      const characterId = row.campaign_inventory_parties[0]?.character_id;
+      return characterId ? [{ characterId, createdAt: row.created_at }] : [];
+    }),
     proposals: (proposals ?? [])
       // Players act only on proposals to their own characters
       .filter((row) => isDm || row.characters.owner_id === userId)

@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "inventory",
+  "title": {
+    "en": "Ask the DM for an item",
+    "de": "Den DM um einen Gegenstand bitten"
+  },
+  "points": [
+    {
+      "en": "On the “Inventory” tab of the character sheet, “Add” now offers “Ask for an item”: you pick a real item and send the DM a request.",
+      "de": "Im Tab „Inventar“ des Charakterbogens kannst du über „Hinzufügen“ jetzt den DM um einen echten Gegenstand bitten."
+    },
+    {
+      "en": "In the details of a text item, “Ask for a real item” asks the DM to turn it into an item with values.",
+      "de": "In den Einzelheiten eines Textgegenstands bittest du mit „Um echten Gegenstand bitten“ darum, dass daraus etwas mit Spielwerten wird."
+    },
+    {
+      "en": "DMs find all requests under “Players & characters” on the tab “Distribution”, where they give the item, give something else or decline.",
+      "de": "DMs finden alle Anfragen unter „Spieler & Charaktere“ im Tab „Verteilung“ und geben dort den Gegenstand, geben etwas anderes oder lehnen ab."
+    },
+    {
+      "en": "If a text item is in an open offer between two characters, a DM can now end that offer from the menu of the text item.",
+      "de": "Steckt ein Textgegenstand in einem offenen Angebot, kann ein DM das Angebot jetzt über das Menü des Textgegenstands beenden."
+    }
+  ],
+  "details": {
+    "en": "You choose the quantity and can add a sentence, such as where the item comes from. If you don't know what fits, leave the choice to the DM. Until the DM decides, the request stands in your inventory as “Asked” and counts nowhere; you can withdraw it at any time. A character can have up to 10 open requests. The answer appears at the top of the inventory, with the DM's sentence if there is one. When giving an item, the DM can let the character pay its price. If you don't want requests as a DM, switch off “Ask for items” in the campaign's rules.",
+    "de": "Du wählst die Anzahl und kannst einen Satz dazuschreiben, etwa woher der Gegenstand kommt. Weißt du nicht, was passt, überlässt du dem DM die Auswahl. Bis der DM entscheidet, steht die Anfrage als „Angefragt“ in deinem Inventar und zählt nirgends. Du kannst sie jederzeit zurückziehen. Ein Charakter kann bis zu 10 offene Anfragen haben. Die Antwort steht oben im Inventar, mit dem Satz des DMs, falls es einen gibt. Beim Geben kann der DM den Charakter den Preis bezahlen lassen. Wenn du als DM keine Anfragen möchtest, schalte in den Regeln der Kampagne „Um Gegenstände bitten“ aus."
+  },
+  "image": {
+    "en": "/releases/20261224-item-requests/ask-en.webp",
+    "de": "/releases/20261224-item-requests/ask-de.webp"
+  },
+  "alt": {
+    "en": "The dialog Ask for an item: the search for lantern shows three items, one is chosen, below stand the quantity and a message to the DM",
+    "de": "Der Dialog „Um Gegenstand bitten“: Die Suche nach Laterne zeigt drei Gegenstände, einer ist gewählt, darunter stehen Anzahl und Nachricht an den DM"
+  }
+}

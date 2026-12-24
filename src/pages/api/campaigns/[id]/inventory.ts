@@ -41,7 +41,7 @@ import type { HybridPublicKeys, SigningPublicKeys } from '../../../../lib/crypto
 import type { Json } from '../../../../types/database.types';
 import { errorCode } from '../../../../lib/api/errors';
 import { limitErrorResponse } from '../../../../lib/storage/media';
-import { isObject } from '../../../../lib/validate';
+import { hasOnly, isObject } from '../../../../lib/validate';
 
 const MAX_HOLDERS = 200;
 const MAX_RECIPIENTS = 100;
@@ -114,6 +114,13 @@ export const GET: APIRoute = async (context) => {
     const { data, error } = await supabase.rpc('party_inventory_missing', { p_party_id: missing });
     if (error) return rpcError(error, locale, 'Listing missing keys');
     return json({ success: true, missing: (data ?? []).map((row) => ({ entryId: row.entry_id, userId: row.user_id })) });
+  }
+  // DM roles: how many requests for items are open (the number on the tab "Distribution")
+  if (context.url.searchParams.get('asked') === '1') {
+    if (!UUID.test(campaignId)) return errorResponse('notFound', 404, locale);
+    const { count, error } = await supabase.from('campaign_inventory_entries').select('id', { count: 'exact', head: true }).eq('campaign_id', campaignId).eq('is_request', true).eq('status', 'pending');
+    if (error) return rpcError(error, locale, 'Counting requests for items');
+    return json({ success: true, open: count ?? 0 });
   }
   // DM roles: open requests of the campaign (the automatic shop booking, phase H)
   const pending = context.url.searchParams.get('pending') === '1';
@@ -206,16 +213,25 @@ export const GET: APIRoute = async (context) => {
   }
   const { data: campaign, error: campaignError } = await supabase.from('campaigns').select('character_rules, owner_id, members:campaign_members(role)').eq('id', campaignId).eq('members.user_id', userId).maybeSingle();
   if (campaignError) return failed(campaignError);
-  // Who became a guest keeps the character, but no longer writes text items
+  // Who became a guest keeps the character, but no longer writes text items or asks for items
   const plays = campaign !== null && canBringCharacters(campaignRoleOf(campaign.owner_id, userId, campaign.members[0]?.role));
-  const textItems = plays ? parseCharacterRules(campaign.character_rules).freeTextItems : 'dm';
-  const body: InventoryResponse = { entries, authors, owners, members, textItems };
+  const rules = plays ? parseCharacterRules(campaign.character_rules) : null;
+  const body: InventoryResponse = { entries, authors, owners, members, textItems: rules?.freeTextItems ?? 'dm', itemRequests: rules?.itemRequests ?? false };
   return json({ success: true, ...body });
+};
+
+/** Refusals whose reason the member should read */
+const REFUSED: Record<string, [key: string, status: number]> = {
+  passed_on: ['undoPassedOn', 403],
+  item_requests_full: ['itemRequestsFull', 409],
+  item_requests_off: ['itemRequestsOff', 403],
 };
 
 function rpcError(error: { code?: string; message: string; details?: string }, locale: Parameters<typeof errorResponse>[2], what: string): Response {
   const limit = limitErrorResponse(error, locale);
   if (limit) return limit;
+  const refused = REFUSED[error.details ?? ''];
+  if (refused) return errorResponse(...refused, locale);
   if (error.code === '42501') return errorResponse('forbidden', 403, locale);
   if (error.code === '40001' || error.code === '23505') return errorResponse('revisionConflict', 409, locale);
   if (error.code === '23503') return errorResponse('notFound', 404, locale);
@@ -264,9 +280,35 @@ export const POST: APIRoute = async (context) => {
     return json({ success: true, ids: data ? [data] : [] });
   }
 
+  if ('askItem' in input) {
+    if (Object.keys(input).length !== 1 || !isCharacterEntry(input.askItem)) return errorResponse('invalidRequest', 400, locale);
+    const { error } = await supabase.rpc('request_item', { p_campaign_id: campaignId, p_entry: toJson(input.askItem) });
+    if (error) return rpcError(error, locale, 'Asking for an item');
+    return json({ success: true });
+  }
+
+  if ('decideItem' in input) {
+    const decide = input.decideItem;
+    if (Object.keys(input).length !== 1 || !isObject(decide) || !isUuid(decide.distributionId)) return errorResponse('invalidRequest', 400, locale);
+    const answered = decide.decision === 'applied' || decide.decision === 'declined';
+    if (answered ? !hasOnly(decide, ['distributionId', 'decision', 'answer']) || !isCharacterEntry(decide.answer) : decide.decision !== 'withdrawn' || !hasOnly(decide, ['distributionId', 'decision'])) {
+      return errorResponse('invalidRequest', 400, locale);
+    }
+    const { error } = await supabase.rpc('decide_item_request', {
+      p_campaign_id: campaignId,
+      p_distribution_id: decide.distributionId,
+      p_decision: decide.decision as string,
+      ...(answered ? { p_answer: toJson(decide.answer as CharacterEntryWrite) } : {}),
+    });
+    if (error) return rpcError(error, locale, 'Deciding a request for an item');
+    return json({ success: true });
+  }
+
   if ('undo' in input) {
     if (Object.keys(input).length !== 1 || !isUuid(input.undo)) return errorResponse('invalidRequest', 400, locale);
     const { error } = await supabase.rpc('undo_own_inventory_entry', { p_campaign_id: campaignId, p_entry_id: input.undo });
+    // Without a reason of its own: older than 15 minutes
+    if (error?.code === '42501' && !error.details) return errorResponse('undoTooLate', 403, locale);
     if (error) return rpcError(error, locale, 'Undoing an entry');
     return json({ success: true });
   }
