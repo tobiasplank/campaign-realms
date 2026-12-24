@@ -35,6 +35,7 @@ import {
   type Purse,
 } from './currency';
 import { hasOnly, isObject, UUID } from '../validate';
+import { FREE_TEXT_ITEM_RULES, type FreeTextItemRule } from './freeTextRule';
 import { parseWikiImage, type WikiImage } from '../wiki/imagePayload';
 
 export const INVENTORY_VERSION = 2;
@@ -54,9 +55,7 @@ export const INVENTORY_LIMITS = {
   requests: 10,
 } as const;
 
-/** Who may create items without rules values (campaign rule `freeTextItems`) */
-export const FREE_TEXT_ITEM_RULES = ['dm', 'everyone'] as const;
-export type FreeTextItemRule = (typeof FREE_TEXT_ITEM_RULES)[number];
+export { FREE_TEXT_ITEM_RULES, type FreeTextItemRule };
 
 /**
  * Description and picture of a text item (plan 06, phase 2). They stand in

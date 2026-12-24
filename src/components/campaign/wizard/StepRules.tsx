@@ -6,7 +6,7 @@ import Checkbox from '../../base/Checkbox';
 import SegmentedControl from '../../base/SegmentedControl';
 import Toggle from '../../base/Toggle';
 import { fitPlayerAdvancement, playerAdvancementsFor } from '../../../lib/campaign/rules';
-import { FREE_TEXT_ITEM_RULES } from '../../../lib/campaign/inventory';
+import { FREE_TEXT_ITEM_RULES } from '../../../lib/campaign/freeTextRule';
 import { ABILITY_METHODS, ADVANCEMENTS, type AbilityMethod, type Advancement } from '../../../lib/rules/srd521/types';
 import { UNIT_CHOICES, type UnitChoice } from '../../../lib/campaign/units';
 import type { CampaignStepProps } from './types';

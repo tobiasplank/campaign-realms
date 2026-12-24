@@ -2,7 +2,7 @@
  * Proficiency bonus, saving throws, skills, tools, armor and weapon training,
  * languages and weapon masteries.
  */
-import { ABILITIES, SKILLS, SKILL_ABILITY, type Ability, type Skill } from '../../srd/schema.ts';
+import { ABILITIES, SKILLS, SKILL_ABILITY, type Ability, type Skill } from '../../srd/vocabulary.ts';
 import { abilityModifier } from './abilities.ts';
 import { extraTraining, picksOfKind, proficientSkills, proficientWeaponCategories, proficientWeapons, type ResolvedBuild } from './choices.ts';
 import type { RulesContent } from './content.ts';

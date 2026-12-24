@@ -8,7 +8,7 @@
  */
 import type { WornArmor } from '../../play/equipment.ts';
 import type { ContentKind, LocalizedText } from '../../srd/content.ts';
-import { ABILITIES, ARMOR_TRAINING, SKILLS, WEAPON_CATEGORIES } from '../../srd/schema.ts';
+import { ABILITIES, ARMOR_TRAINING, SKILLS, WEAPON_CATEGORIES } from '../../srd/vocabulary.ts';
 import type { Ability, ChoiceKind, DamageType, ContentDataByKind, RerollRoll, RestKind, Sense, Size, Skill, SpeedMode } from '../../srd/schema.ts';
 import type { GrantUse, TraitAction, TraitRollMode } from './grantEffects.ts';
 import type { ConditionStage } from '../../items/conditions.ts';

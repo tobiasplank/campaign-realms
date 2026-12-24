@@ -1,21 +1,19 @@
 /**
  * DM-only links of world persons to an NPC sheet and a stat block
- * (questions 7 and 17): loading, the two pickers of the node form and the
- * "Into the fight" link to the encounters page. Used by the world register
- * and by shops (merchants are persons).
+ * (questions 7 and 17): loading and the two pickers of the node form in the
+ * world register. The "Into the fight" link stands in fightLinks.ts.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Icon from '../base/Icon';
+import { reportFailure } from '../base/Later';
 import SelectField from '../base/SelectField';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { formatMessage } from '../../lib/ui/format';
-import { loadEncounterSources, type SourceOption } from '../../lib/encounters/sources';
+import type { SourceOption } from '../../lib/encounters/sources';
 import { loadWorldSecrets, type OpenWorldSecret } from '../../lib/world';
-import { fightParam, fighterOf, type StatBlockLink, type WorldSecretPayload } from '../../lib/world/secret';
-import { fightLabelTarget, storeHandoff } from '../../lib/ui/handoff';
-import { PARTICIPANT_LABEL_MAX } from '../../lib/encounters/prepared';
+import type { StatBlockLink, WorldSecretPayload } from '../../lib/world/secret';
 
 type Labels = TranslationDictionary['world']['combat'];
 
@@ -41,14 +39,19 @@ export function usePersonLinks(campaignId: string, keys: CampaignKeys | null, id
   useEffect(() => {
     if (!enabled || !keys) return;
     let active = true;
-    void Promise.all([loadWorldSecrets(campaignId, keys, identity), loadEncounterSources(campaignId, keys, identity, [], locale)])
+    // Only DM roles read the sources, so players never load the encounters' files (fix plan S8)
+    const loadSources = async () => (await import('../../lib/encounters/sources')).loadEncounterSources(campaignId, keys, identity, [], locale);
+    void Promise.all([loadWorldSecrets(campaignId, keys, identity), loadSources()])
       .then(([loaded, options]) => {
         if (!active) return;
         setSecrets(loaded);
         const byName = (a: SourceOption, b: SourceOption) => a.name.localeCompare(b.name, locale);
         setSources({ npcs: [...options.npcs].sort(byName), statBlocks: [...options.creatures.sort(byName), ...options.srd.sort(byName)] });
       })
-      .catch((err) => console.error('[world] Loading person links failed:', err));
+      .catch((err: unknown) => {
+        console.error('[world] Loading person links failed:', err);
+        if (active) reportFailure(err, false);
+      });
     return () => {
       active = false;
     };
@@ -96,19 +99,6 @@ export function PersonLinkFields(props: {
       </div>
     </fieldset>
   );
-}
-
-/** URL of the encounters page that brings the person into the fight; null when nothing is linked. Never carries the name (WP-03) */
-export function fightHref(encountersHref: string | null, secret: Pick<WorldSecretPayload, 'npcId' | 'statBlock'> | null | undefined): string | null {
-  const fighter = fighterOf(secret);
-  if (!encountersHref || !fighter) return null;
-  return `${encountersHref}?fight=${encodeURIComponent(fightParam(fighter))}`;
-}
-
-/** Hands the person's name to the encounters page in this tab (on click of the fight link) */
-export function rememberFightLabel(secret: Pick<WorldSecretPayload, 'npcId' | 'statBlock'> | null | undefined, name: string): void {
-  const fighter = fighterOf(secret);
-  if (fighter) storeHandoff(fightLabelTarget(fightParam(fighter)), name, PARTICIPANT_LABEL_MAX);
 }
 
 /** What the person is linked to, for the details view */

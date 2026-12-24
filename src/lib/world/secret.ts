@@ -65,3 +65,19 @@ export function parseFightParam(value: string | null): { source: ParticipantSour
   if (source === 'srd') return SLUG.test(ref) ? { source, ref } : null;
   return null;
 }
+
+export type PersonLinkValue = Pick<WorldSecretPayload, 'npcId' | 'statBlock'>;
+
+export const NO_PERSON_LINKS: PersonLinkValue = { npcId: null, statBlock: null };
+
+/**
+ * What saving a node writes as its links; null leaves the stored links alone.
+ * `stored` is undefined while the links are not loaded: then nothing is
+ * known about them, so nothing is written. `edited` is null while nobody
+ * touched the pickers. A person that becomes something else loses its links.
+ */
+export function personLinksToSave(stored: PersonLinkValue | null | undefined, edited: PersonLinkValue | null, isPerson: boolean): PersonLinkValue | null {
+  if (stored === undefined) return null;
+  if (isPerson) return edited;
+  return stored && (stored.npcId || stored.statBlock) ? NO_PERSON_LINKS : null;
+}

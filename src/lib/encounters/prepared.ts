@@ -29,9 +29,11 @@ import { parsePreparedFactions, parseRelations, FACTION_NAME_MAX, isFactionId, t
 import { campOf, ENCOUNTER_SIDES, type Camp, type EncounterSide } from './sides';
 import { parseSlideImage, type SlideImage } from './slideImage';
 import { readAiMark, type AiMarked } from '../campaignContent/aiMark';
+import { PARTICIPANT_LABEL_MAX } from './participantLabel';
 
 export { campOf, ENCOUNTER_SIDES, type Camp, type EncounterSide } from './sides';
 export type { SlideImage } from './slideImage';
+export { PARTICIPANT_LABEL_MAX } from './participantLabel';
 
 export const ENCOUNTER_PAYLOAD_VERSION = 1;
 export const ENCOUNTER_NAME_MAX = 120;
@@ -41,7 +43,6 @@ export const ENCOUNTER_TAGS_MAX = 8;
 export const ENCOUNTER_TAG_MAX = 40;
 export const ENCOUNTER_PARTICIPANTS_MAX = 60;
 export const PARTICIPANT_COUNT_MAX = 20;
-export const PARTICIPANT_LABEL_MAX = 80;
 export const LOOT_LINES_MAX = 40;
 export const SLIDES_MAX = 10;
 export const SLIDE_TEXT_MAX = 400;

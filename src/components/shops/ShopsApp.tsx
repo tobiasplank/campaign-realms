@@ -16,11 +16,11 @@ import SearchField from '../base/SearchField';
 import Tag from '../base/Tag';
 import IdentityGate from '../identity/IdentityGate';
 import { WorldLink } from '../world/WorldPicker';
-import { fightHref, rememberFightLabel } from '../world/PersonLinks';
+import { fightHref, rememberFightLabel } from '../world/fightLinks';
 import { loadWorldSecrets, type OpenWorldSecret } from '../../lib/world';
 import { storeLootPrefill } from '../../lib/items/loot';
 import { useWorldGraph } from '../world/useWorldGraph';
-import { createRulesLabels } from '../character/labels';
+import { createEntryNames } from '../character/entryNames';
 import { formatPurse } from '../campaign/currency/labels';
 import type { ShopDraft } from './ShopEditor';
 import AiTag from '../campaign/assistant/AiTag';
@@ -170,7 +170,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
       const content = createRulesContent(
         campaign ? characterContentSources(props.sources, campaign.library.ruleset.manifest, campaign.library.entries, campaign.revisions, { characterId: null, partyIds: [] }) : props.sources,
       );
-      const labels = createRulesLabels(dictionary, props.lang, content);
+      const { entry: nameOf } = createEntryNames(dictionary, props.lang, content);
       // Campaign items by id, so a newer revision still prices the same line
       const campaignInfo = new Map<string, ItemInfo>();
       for (const entry of campaign?.library.entries ?? []) if (entry.kind === 'item') campaignInfo.set(`campaign:${entry.id}`, itemInfoOf(entry.payload.data, `campaign:${entry.id}`));
@@ -181,7 +181,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
       };
       const items = content
         .list('item')
-        .map((entry) => ({ ref: entry.ref, label: labels.entry('item', entry.ref), info: infoOf(entry.ref) ?? itemInfoOf(entry.data, entry.ref) }))
+        .map((entry) => ({ ref: entry.ref, label: nameOf('item', entry.ref), info: infoOf(entry.ref) ?? itemInfoOf(entry.data, entry.ref) }))
         .sort((a, b) => a.label.localeCompare(b.label, props.lang));
       if (!active) return;
       setContext({
@@ -190,7 +190,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
         characters: [...names].map(([id, name]) => ({ id, name })).sort(byName),
         memberships,
         items,
-        itemLabel: (ref) => labels.entry('item', ref),
+        itemLabel: (ref) => nameOf('item', ref),
         infoOf,
         stages: activeStages(conditions),
         conditions,

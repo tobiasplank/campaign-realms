@@ -86,7 +86,6 @@
       "css": 66
     },
     "/campaigns/[publicId]/shops": {
-      "js": 407,
       "css": 66
     },
     "/campaigns/[publicId]/welcome": {
@@ -99,7 +98,6 @@
       "css": 44
     },
     "/campaigns/new": {
-      "js": 251,
       "css": 53
     },
     "/catalog": {
@@ -128,7 +126,6 @@
       "css": 55
     },
     "/dashboard": {
-      "js": 258,
       "css": 60
     },
     "/imprint": {
