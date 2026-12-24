@@ -21,7 +21,7 @@ type ServiceClient = NonNullable<ReturnType<typeof createSupabaseServiceClient>>
 
 /** Edge of the part a view shows, in pixels; monsters also fill the cards of fights */
 const EDGE: Record<PictureKind, number> = { item: 256, spell: 256, monster: 384 };
-/** Longest edge of a picture of which views show only a part */
+/** Largest shorter edge of a picture of which views show only a part */
 const EDGE_MAX = 640;
 const QUALITY = 75;
 /** Part of every version: a change of the values above renews the packs */
@@ -72,10 +72,12 @@ export async function picturePackAddresses(supabase: ServerClient): Promise<stri
   );
 }
 
-/** The picture small enough for a pack, its avatar crop still `EDGE` wide */
-export function smallPicture(bytes: Uint8Array, kind: PictureKind, image: SrdImage): Promise<Buffer> {
-  const edge = Math.min(EDGE_MAX, Math.round(EDGE[kind] / Math.max(0.1, image.crops?.avatar?.width ?? 1)));
-  return sharp(bytes).rotate().resize(edge, edge, { fit: 'outside', withoutEnlargement: true }).webp({ quality: QUALITY }).toBuffer();
+/** The picture small enough for a pack: the part shown as avatar (the crop, else the middle square) still has the edge `EDGE` */
+export function smallPicture(bytes: Uint8Array, kind: PictureKind, { width, height, crops }: SrdImage): Promise<Buffer> {
+  const { avatar } = crops ?? {};
+  const shown = Math.min(width * (avatar?.width ?? 1), height * (avatar?.height ?? 1));
+  const scale = Math.min(1, EDGE[kind] / shown, EDGE_MAX / Math.min(width, height));
+  return sharp(bytes).rotate().resize({ width: Math.round(width * scale) }).webp({ quality: QUALITY }).toBuffer();
 }
 
 interface PackFile {

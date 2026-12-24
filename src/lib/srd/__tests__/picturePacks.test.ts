@@ -195,6 +195,12 @@ describe('packs on the server', () => {
     const cropped = { ...image, crops: { avatar: { x: 0, y: 0, width: 0.5, height: 0.5 } } };
     expect(await sharp(await smallPicture(source, 'item', cropped)).metadata()).toMatchObject({ width: 640, height: 512 });
   });
+
+  it('keeps a wide monster picture with its square on the right at the height of a fight card', async () => {
+    const source = new Uint8Array(await sharp({ create: { width: 1280, height: 720, channels: 3, background: 'gray' } }).jpeg().toBuffer());
+    const image = { path: pathOf('monster', 'wolf'), width: 1280, height: 720, crops: { avatar: { x: 0.4375, y: 0, width: 0.5625, height: 1 } } };
+    expect(await sharp(await smallPicture(source, 'monster', image)).metadata()).toMatchObject({ width: 683, height: 384 });
+  });
 });
 
 describe('what a page asks for', () => {
