@@ -9,7 +9,7 @@ import { join, posix, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SRC = join(import.meta.dirname, '../..');
-const AREAS = ['play', 'sheet', 'fight', 'chase', 'campaign', 'writing', 'releases', 'releases.late', 'factions'] as const;
+const AREAS = ['play', 'sheet', 'fight', 'chase', 'campaign', 'writing', 'releases', 'releases.late', 'factions', 'banners'] as const;
 
 /** Shown only by components that bring the styles, so that a page doesn't carry them for a part that loads later */
 const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number]; by: readonly string[]; /** Parts that stand only inside those of `by` */ inside?: readonly string[] }>> = {
@@ -60,6 +60,24 @@ function named(source: string): (candidate: string) => boolean {
 describe('styles by area', () => {
   const everywhere = classesOf('global');
   const sources = components.map((path) => ({ path, source: readFileSync(join(SRC, path), 'utf8') }));
+  const byPath = new Map(sources.map(({ path, source }) => [path, source]));
+
+  /** Who shows a component, also by a later import */
+  const shownBy = new Map<string, string[]>();
+  for (const { path, source } of sources) {
+    for (const [, target] of source.matchAll(/(?:from |import\()'(\.{1,2}\/[^']+)'/g)) {
+      const file = posix.join(posix.dirname(path), target);
+      for (const found of [file, `${file}.tsx`, `${file}.ts`]) if (byPath.has(found)) shownBy.set(found, [...(shownBy.get(found) ?? []), path]);
+    }
+  }
+  /** Ways from a component up to a page on which nobody brings the area's styles */
+  function unstyled(path: string, area: string, way: readonly string[] = []): string[] {
+    const source = byPath.get(path) ?? '';
+    if (brings(path, source, area) || way.includes(path)) return [];
+    const here = [...way, path];
+    const users = shownBy.get(path) ?? [];
+    return users.length === 0 ? [here.join(' < ')] : users.flatMap((user) => unstyled(user, area, here));
+  }
 
   it.each(AREAS)('%s.css is imported by every component that uses its classes', (area) => {
     // A class of another area that only a stronger variant names here belongs to that area
@@ -75,6 +93,9 @@ describe('styles by area', () => {
     const users = sources.filter((other) => other.source.includes(`/${posix.basename(folder)}/${name}'`) || (posix.dirname(other.path) === folder && other.source.includes(`'./${name}'`)));
     expect(users.map((user) => user.path).sort()).toEqual([...by, ...inside].sort());
     for (const user of users.filter((user) => by.includes(user.path))) expect(brings(user.path, user.source, area), user.path).toBe(true);
+    // Parts of `inside` bring nothing: whoever shows them, up to the page, has to
+    const without = inside.flatMap((part) => unstyled(part, area));
+    expect(without).toEqual([]);
   });
 
   it('keeps the classes of an area in one file', () => {

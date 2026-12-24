@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import type { OpenDocument } from '../../lib/documents';
-import { SEEN_EVENT, parseSeen, seenKey } from '../../lib/documents/seen';
+import { SEEN_EVENT, parseSeen, rememberSeen, seenKey } from '../../lib/documents/seen';
 
 interface Input {
   campaignId: string;
@@ -22,12 +22,9 @@ export function useSeenDocuments({ campaignId, userId, isDm, documents, selected
   useEffect(() => {
     if (!documents || isDm) return;
     const read = documents.filter((document) => document.record.creatorId === userId || (document.id === selected && document.inside.state === 'open')).map((document) => document.id);
-    setSeen((before) => {
-      if (read.every((id) => before.has(id))) return before;
-      const next = new Set([...before, ...read]);
-      window.localStorage.setItem(seenKey(campaignId), JSON.stringify([...next].slice(-500)));
-      return next;
-    });
+    // Another tab (the sheet beside the documents) may have opened some since: its entries stay
+    const next = rememberSeen(window.localStorage, campaignId, read);
+    setSeen((before) => (next.size === before.size && [...next].every((id) => before.has(id)) ? before : next));
   }, [documents, selected, isDm, userId, campaignId]);
   const loaded = documents !== null;
   useEffect(() => {

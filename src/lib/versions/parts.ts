@@ -131,6 +131,7 @@ export const PARTS = {
       'src/pages/campaigns/new.astro',
       'src/pages/dashboard.astro',
       'src/styles/campaign.css',
+      'src/styles/banners.css',
       `${CAMPAIGN}/index.astro`,
       `${CAMPAIGN}/settings.astro`,
       `${CAMPAIGN}/welcome.astro`,

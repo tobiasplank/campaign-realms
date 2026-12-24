@@ -10,11 +10,12 @@ import { fetchContentOutline } from '../../lib/campaignContent/client';
 import { SEEN_EVENT, parseSeen, seenKey, unreadIds } from '../../lib/documents/seen';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 
+// A signal doesn't tell which kind changed, so every save in the campaign arrives here: the number may lag a few seconds behind
 const TABLES = ['campaign_content'] as const;
 
 export default function UnreadDocuments({ campaignId, own }: { campaignId: string; own: readonly string[] }) {
   const count = useCallback(() => {
-    fetchContentOutline(campaignId).then(
+    fetchContentOutline(campaignId, 'document').then(
       (outline) => {
         const open = unreadIds(outline, new Set([...own, ...parseSeen(window.localStorage.getItem(seenKey(campaignId)))])).length;
         window.dispatchEvent(new CustomEvent('realm:ribbon-badge', { detail: { id: 'ribbon-documents', open } }));
@@ -24,9 +25,17 @@ export default function UnreadDocuments({ campaignId, own }: { campaignId: strin
   }, [campaignId, own]);
   useEffect(() => {
     count();
+    // The storage event comes from the member's other tabs
+    const elsewhere = (event: StorageEvent) => {
+      if (event.key === seenKey(campaignId)) count();
+    };
     window.addEventListener(SEEN_EVENT, count);
-    return () => window.removeEventListener(SEEN_EVENT, count);
-  }, [count]);
-  useRealtime(campaignId, TABLES, count, { throttleMs: 1500 });
+    window.addEventListener('storage', elsewhere);
+    return () => {
+      window.removeEventListener(SEEN_EVENT, count);
+      window.removeEventListener('storage', elsewhere);
+    };
+  }, [count, campaignId]);
+  useRealtime(campaignId, TABLES, count, { throttleMs: 10_000 });
   return null;
 }

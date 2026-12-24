@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BUILT_IN_IDS, builtInDraft, copyDraft, draftOf, emptyDraft, fitDraft, textTooLong } from '../draft';
-import { parseSeen, unreadIds } from '../seen';
+import { SEEN_MAX, parseSeen, rememberSeen, seenKey, unreadIds } from '../seen';
 import { carriedDocuments, holdersOf, matchesSearch, plainPage, searchText } from '../view';
 import type { OpenDocument } from '../index';
 import { parseDocument, parseDocumentText } from '../document';
@@ -91,6 +91,19 @@ describe('lists of documents', () => {
   it('counts documents this device has not opened', () => {
     expect(parseSeen('{"a":1}').size + parseSeen('nonsense').size + parseSeen(null).size).toBe(0);
     expect(unreadIds([{ id: 'a', kind: 'document' }, { id: 'b', kind: 'document' }, { id: 'c', kind: 'document_text' }], parseSeen('["a",3]'))).toEqual(['b']);
+  });
+
+  it('keeps what another tab has noted as opened since', () => {
+    const stored = new Map<string, string>();
+    const storage = { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => void stored.set(key, value) };
+    rememberSeen(storage, 'camp', ['a']);
+    // The other tab read the list before 'a' was in it
+    expect([...rememberSeen(storage, 'camp', ['b'])]).toEqual(['a', 'b']);
+    expect([...parseSeen(storage.getItem(seenKey('camp')))]).toEqual(['a', 'b']);
+    expect([...rememberSeen(storage, 'camp', ['a'])]).toEqual(['a', 'b']);
+    const many = rememberSeen(storage, 'camp', Array.from({ length: SEEN_MAX }, (_, index) => `n${index}`));
+    expect(many.size).toBe(SEEN_MAX);
+    expect(many.has('a')).toBe(false);
   });
 });
 
