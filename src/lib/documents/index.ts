@@ -15,7 +15,7 @@ import { deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openC
 import { keepAiMark } from '../campaignContent/aiMark';
 import { saveWithRetry } from '../campaignContent/library';
 import type { ContentRecord } from '../campaignContent/wire';
-import { deleteFragments, loadFragments, saveFragments, type FragmentDraft, type OpenFragment } from '../textFragments';
+import { alignFragments, deleteFragments, loadFragments, saveFragments, type FragmentDraft, type OpenFragment } from '../textFragments';
 import { toRecipients } from '../wiki/audience';
 import { audiencePlan, fetchWikiRecipients, type WikiRecipients } from '../wiki/store';
 import { uuidV7 } from '../crypto/campaignContent';
@@ -185,8 +185,7 @@ const passageReaders = (document: OpenDocument): string[] => {
 async function alignPassages(campaignId: string, document: OpenDocument, holders: readonly string[], whole: boolean, recipients: WikiRecipients, keys: CampaignKeys, identity: Identity): Promise<void> {
   if (document.inside.state !== 'open' || document.inside.fragments.length === 0) return;
   const { row, fragments } = document.inside;
-  const drafts = fragments.map((fragment): FragmentDraft => ({ id: fragment.id, audience: fragment.payload.audience, text: fragment.payload.text }));
-  await saveFragments(campaignId, row.id, pagesText(row.payload), drafts, fragments, recipients, keys, identity, whole ? 'gm' : undefined, [], holders);
+  await alignFragments(campaignId, row.id, pagesText(row.payload), fragments, recipients, keys, identity, whole ? 'gm' : undefined, holders);
 }
 
 /** Whether anyone behind an audience key can receive a document now: a party without players can't */
@@ -300,6 +299,15 @@ export async function reconcileDocuments(campaignId: string, keys: CampaignKeys,
   if (half.length === 0 && withPassages.length === 0) return true;
   const recipients = await fetchWikiRecipients(campaignId, identity);
   let done = true;
+  // One document that can't be stored now must not keep the others waiting
+  const attempt = async (work: () => Promise<unknown>) => {
+    try {
+      await work();
+    } catch (err) {
+      console.error('[documents] Looking after a document failed:', err);
+      done = false;
+    }
+  };
   for (const document of half) {
     if (document.inside.state !== 'open') continue;
     const { row } = document.inside;
@@ -311,11 +319,13 @@ export async function reconcileDocuments(campaignId: string, keys: CampaignKeys,
       done = false;
       continue;
     }
-    await saveWithRetry(() =>
-      saveCampaignContent(DOCUMENT_CONTENT, { campaignId, kind: 'document_text', visibility: to.length > 0 ? 'selected' : 'gm', payload: row.payload, previous: row.handle, rekey: true, ...(to.length > 0 ? { recipients: to } : {}) }, keys, identity),
+    await attempt(() =>
+      saveWithRetry(() =>
+        saveCampaignContent(DOCUMENT_CONTENT, { campaignId, kind: 'document_text', visibility: to.length > 0 ? 'selected' : 'gm', payload: row.payload, previous: row.handle, rekey: true, ...(to.length > 0 ? { recipients: to } : {}) }, keys, identity),
+      ),
     );
   }
-  for (const document of withPassages) await alignPassages(campaignId, document, passageReaders(document), isWhole(document.seal), recipients, keys, identity);
+  for (const document of withPassages) await attempt(() => alignPassages(campaignId, document, passageReaders(document), isWhole(document.seal), recipients, keys, identity));
   return done;
 }
 

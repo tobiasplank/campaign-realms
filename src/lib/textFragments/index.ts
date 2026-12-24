@@ -48,12 +48,8 @@ export async function loadFragments(campaignId: string, keys: CampaignKeys, iden
 /** Passage texts by fragment id, for rendering */
 export const passagesOf = (fragments: readonly OpenFragment[] | undefined): Map<string, string> => new Map((fragments ?? []).map((fragment) => [fragment.id, fragment.payload.text]));
 
-/**
- * Stores the passages of one text: new and changed ones for their audience,
- * and deletes the saver's own passages the text no longer refers to.
- * Passages the saver can't open are never touched.
- */
-export async function saveFragments(
+/** Stores new and changed passages of a text for their audience; passages the text has no mark for are left alone */
+async function storeFragments(
   campaignId: string,
   entryId: string,
   text: string,
@@ -100,7 +96,29 @@ export async function saveFragments(
       ),
     );
   }
+}
+
+/**
+ * Stores the passages of one text: new and changed ones for their audience,
+ * and deletes the saver's own passages the text no longer refers to.
+ * Passages the saver can't open are never touched. Only for whoever writes
+ * the text: `previous` must be the passages the writer had open with it.
+ */
+export async function saveFragments(...args: Parameters<typeof storeFragments>): Promise<void> {
+  await storeFragments(...args);
+  const [campaignId, , text, , previous] = args;
+  const used = new Set(veilIdsOf(text));
   for (const fragment of previous) if (!used.has(fragment.id)) await deleteCampaignContent(campaignId, fragment.id);
+}
+
+/**
+ * Holds the passages of a stored text back or hands them out. Never deletes
+ * and never changes words: text and passages are loaded one after the other,
+ * so a passage without a mark may be one another tab has just written.
+ */
+export async function alignFragments(campaignId: string, entryId: string, text: string, fragments: readonly OpenFragment[], recipients: WikiRecipients, keys: CampaignKeys, identity: Identity, hold: 'gm' | undefined, only?: readonly string[]): Promise<void> {
+  const drafts = fragments.map(({ id, payload }): FragmentDraft => ({ id, audience: payload.audience, text: payload.text }));
+  await storeFragments(campaignId, entryId, text, drafts, fragments, recipients, keys, identity, hold, [], only);
 }
 
 /** Deletes every passage of a text the caller can open (the text is deleted) */

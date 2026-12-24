@@ -24,6 +24,7 @@ vi.mock('../../textFragments', () => ({
   loadFragments: async () => server.passages,
   deleteFragments: async () => undefined,
   saveFragments: async (...args: unknown[]) => step(['passages', args[8] ?? 'audience', ...(args[10] as string[])].join(':')),
+  alignFragments: async (...args: unknown[]) => step(['passages', args[7] ?? 'audience', ...(args[8] as string[])].join(':')),
 }));
 vi.mock('../seals', () => ({
   fetchSeals: async () => server.seals,
@@ -260,6 +261,17 @@ describe('bringing documents in line', () => {
     add('b', ['ole'], ['mira', 'ole']);
     expect(await run()).toBe(false);
     expect(steps).toEqual([]);
+  });
+
+  it('goes on with the others when one can’t be stored, and comes back for it', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    add('a', ['mira'], ['mira', 'tam']);
+    add('b', ['tam'], ['mira', 'tam']);
+    server.failOn = 'document_text:selected:rekey:mira';
+    expect(await run()).toBe(false);
+    expect(steps).toEqual(['document_text:selected:rekey:tam']);
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
   });
 
   it('looks for half given documents only when asked', async () => {
