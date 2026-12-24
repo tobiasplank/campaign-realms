@@ -1,6 +1,9 @@
 {
-  "parts": { "inventory": "major", "players": "minor", "character-sheet": "minor", "content": "patch", "design-system": "patch" },
+  "parts": { "inventory": "major", "players": "minor", "character-sheet": "minor", "content": "patch", "design-system": "patch", "dashboard": "none" },
   "summary": "Let Dungeon Masters replace text items with real ones, prepare in secret what is behind them and reveal it",
   "note": "20261224-text-items-replace",
-  "minClient": true
+  "minClient": true,
+  "rollback": false,
+  "rollbackReason": "Older releases can't read inventory entries that exchange a text item, so exchanged items would show as text items again",
+  "reason": "The dashboard only holds the shared link to the overview of the text items"
 }
