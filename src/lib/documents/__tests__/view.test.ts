@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BUILT_IN_IDS, builtInDraft, copyDraft, draftOf, emptyDraft, fitDraft, textTooLong } from '../draft';
 import { parseSeen, unreadIds } from '../seen';
-import { holdersOf, matchesSearch, plainPage, searchText } from '../view';
+import { carriedDocuments, holdersOf, matchesSearch, plainPage, searchText } from '../view';
 import type { OpenDocument } from '../index';
 import { parseDocument, parseDocumentText } from '../document';
 import { en } from '../../../i18n/en';
@@ -80,6 +80,12 @@ describe('lists of documents', () => {
     expect(holdersOf(open({ users: ['u1', 'u3'] }), recipients)).toEqual({ parties: [], characters: ['mira', 'tolin'] });
     expect(holdersOf(open({ users: ['u1'] }), recipients)).toEqual({ parties: [], characters: ['mira'] });
     expect(holdersOf(open(), recipients)).toEqual({ parties: [], characters: [] });
+    // On a sheet: what its player holds, nothing from the storage; a player reads only their own
+    const [stored, held, kept] = [open({ users: ['u1', 'u2'] }), open({ users: ['u1'] }), open()];
+    expect(carriedDocuments([stored, held, kept], 'mira', recipients)).toEqual([held]);
+    expect(carriedDocuments([held], 'bram', recipients)).toEqual([]);
+    expect(carriedDocuments([held], 'mira', null)).toEqual([]);
+    expect(carriedDocuments([held], 'mira', 'reader')).toEqual([held]);
   });
 
   it('counts documents this device has not opened', () => {

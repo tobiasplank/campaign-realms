@@ -13,7 +13,10 @@ import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/documents';
 import '../../i18n/parts/quests';
 import type { DocumentImage, DocumentKind, DocumentPayload, DocumentTextPayload } from '../../lib/documents/document';
+import type { OpenDocument } from '../../lib/documents';
+import { plainPage } from '../../lib/documents/view';
 import type { QuestPaper } from '../../lib/quests/quest';
+import { passagesOf } from '../../lib/textFragments';
 import { formatMessage } from '../../lib/ui/format';
 
 type Dictionary = TranslationDictionary;
@@ -72,6 +75,30 @@ export function SmallDocument({ id, outside, inside, excerpt, isNew, dictionary,
         )}
       </div>
     </button>
+  );
+}
+
+const EXCERPT = 90;
+const excerptOf = (text: string) => (text.length > EXCERPT ? `${text.slice(0, EXCERPT).trimEnd()} …` : text);
+
+interface LyingProps extends Pick<SmallProps, 'isNew' | 'dictionary' | 'onOpen'> {
+  document: OpenDocument;
+  nameOf: (ref: string) => string;
+}
+
+/** A document of the campaign as a small paper: on the cloth and on the character sheet */
+export function LyingDocument({ document, nameOf, ...rest }: LyingProps) {
+  const inside = document.inside.state === 'open' ? document.inside : null;
+  return (
+    <div className="contents" data-document={document.id}>
+      <SmallDocument
+        id={document.id}
+        outside={document.payload}
+        inside={inside?.row.payload ?? null}
+        excerpt={inside ? excerptOf(plainPage(inside.row.payload.pages[0], passagesOf(inside.fragments), nameOf)) : ''}
+        {...rest}
+      />
+    </div>
   );
 }
 

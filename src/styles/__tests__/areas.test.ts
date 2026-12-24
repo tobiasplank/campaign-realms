@@ -12,14 +12,29 @@ const SRC = join(import.meta.dirname, '../..');
 const AREAS = ['play', 'sheet', 'fight', 'chase', 'campaign', 'writing', 'releases', 'releases.late', 'factions'] as const;
 
 /** Shown only by components that bring the styles, so that a page doesn't carry them for a part that loads later */
-const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number]; by: readonly string[] }>> = {
+const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number]; by: readonly string[]; /** Parts that stand only inside those of `by` */ inside?: readonly string[] }>> = {
   'components/releases/FullPicture.tsx': { area: 'releases', by: ['components/releases/NoteView.tsx', 'components/releases/WhatsNewDialog.tsx'] },
+  // The character sheet shows documents that load later
+  'components/codex/Veil.tsx': {
+    area: 'writing',
+    by: ['components/codex/GalleryEditor.tsx', 'components/codex/WikiDocView.tsx', 'components/codex/WikiGallery.tsx'],
+    inside: ['components/mentions/mentions.tsx', 'components/quests/VeiledQuest.tsx'],
+  },
+  'components/mentions/mentions.tsx': {
+    area: 'writing',
+    by: ['components/campaign/cockpit/CockpitNotes.tsx', 'components/documents/DocumentsApp.tsx', 'components/documents/SheetDocuments.tsx', 'components/journal/JournalApp.tsx', 'components/mentions/MentionField.tsx', 'components/mentions/MentionTextEditor.tsx', 'components/quests/QuestsApp.tsx'],
+    inside: ['components/documents/DocumentPaper.tsx', 'components/documents/DocumentPassages.tsx', 'components/quests/QuestDetails.tsx'],
+  },
 };
 
 /** The component brings the area's styles: with the page, or by address for `later` (lib/ui/lateStyles.ts) */
 const brings = (path: string, source: string, area: string): boolean => {
   const file = posix.join(relative(posix.dirname(path), 'styles').replaceAll('\\', '/'), `${area}.css`);
-  return source.includes(`import '${file}'`) || (/^export (const styles = |\{ styles \})/m.test(source) && source.includes(`from '${file.replace(/(\.late)?\.css$/, '.late.css')}?url'`));
+  if (source.includes(`import '${file}'`)) return true;
+  // A late file may bring more than its own area
+  const late = /from '[./]*styles\/([\w-]+\.late\.css)\?url'/.exec(source)?.[1];
+  if (late && /^export \{ styles \}/m.test(source) && readFileSync(join(SRC, 'styles', late), 'utf8').includes(`@import './${area}.css'`)) return true;
+  return (/^export (const styles = |\{ styles \})/m.test(source) && source.includes(`from '${file.replace(/(\.late)?\.css$/, '.late.css')}?url'`));
 };
 
 const classesOf = (name: string): Set<string> => {
@@ -55,10 +70,11 @@ describe('styles by area', () => {
     expect(missing).toEqual([]);
   });
 
-  it.each(Object.entries(BROUGHT_BY))('%s is shown only by components that bring its styles', (path, { area, by }) => {
-    const users = sources.filter(({ source }) => source.includes(`/${posix.basename(path, '.tsx')}'`));
-    expect(users.map((user) => user.path).sort()).toEqual([...by].sort());
-    for (const user of users) expect(brings(user.path, user.source, area), user.path).toBe(true);
+  it.each(Object.entries(BROUGHT_BY))('%s is shown only by components that bring its styles', (path, { area, by, inside = [] }) => {
+    const [folder, name] = [posix.dirname(path), posix.basename(path, '.tsx')];
+    const users = sources.filter((other) => other.source.includes(`/${posix.basename(folder)}/${name}'`) || (posix.dirname(other.path) === folder && other.source.includes(`'./${name}'`)));
+    expect(users.map((user) => user.path).sort()).toEqual([...by, ...inside].sort());
+    for (const user of users.filter((user) => by.includes(user.path))) expect(brings(user.path, user.source, area), user.path).toBe(true);
   });
 
   it('keeps the classes of an area in one file', () => {

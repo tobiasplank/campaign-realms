@@ -11,6 +11,7 @@ import { SOURCE_PARTS } from '../../../lib/srd/rulesFiles';
 import { pageRulesFiles } from '../../../lib/srd/rulesFilesServer';
 import { parseCharacterRules } from '../../../lib/campaign/rules';
 import { toCampaignRole } from '../../../lib/campaign/roles';
+import { parseCampaignModules } from '../../../lib/campaign/modules';
 import { campaignUnitSystem } from '../../../lib/campaign/units';
 import { isCampaignDm } from '../../../lib/rbac';
 import { resolveLocale } from '../../../i18n';
@@ -30,7 +31,7 @@ const locale = Astro.locals.locale || resolveLocale(Astro);
 const [rulesFiles, campaignRow, approvals, ownRole] = await Promise.all([
   pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS),
   record.campaignId
-    ? page.supabase.from('campaigns').select('id, public_id, title, character_rules, module_settings').eq('id', record.campaignId).maybeSingle().then(({ data }) => data)
+    ? page.supabase.from('campaigns').select('id, public_id, title, character_rules, module_settings, modules').eq('id', record.campaignId).maybeSingle().then(({ data }) => data)
     : Promise.resolve(null),
   record.campaignId ? loadApprovals(page.supabase, [record.id]) : Promise.resolve(new Map()),
   record.campaignId
@@ -47,6 +48,7 @@ const campaign =
         advancement: campaignRules.advancement,
         playerAdvancement: campaignRules.playerAdvancement,
         rules: campaignRules,
+        modules: parseCampaignModules(campaignRow.modules),
         // Characters of DM roles need no approval
         ownerIsDm: isCampaignDm(ownRole),
       }

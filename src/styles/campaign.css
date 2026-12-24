@@ -217,6 +217,8 @@ svg.realm-crown * {
   border-right: 1px solid var(--realm-navbar-border);
   user-select: none;
   transition: width 250ms;
+  /* More entries than a low window holds */
+  overflow: hidden auto;
 }
 
 .realm-ribbon[data-collapsed="true"] {
@@ -244,6 +246,11 @@ svg.realm-crown * {
   color: var(--realm-text-brand-hover);
   background-color: var(--realm-bg-card-hover);
   border-color: var(--realm-border-accent);
+}
+
+/* Low windows (laptops): every entry stays in sight as long as possible */
+@media (min-width: 40rem) and (max-height: 50rem) {
+  .realm-ribbon__item { min-height: 2.375rem; }
 }
 
 /* The area the page shows (aria-current="page") */

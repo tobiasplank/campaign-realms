@@ -12,7 +12,7 @@
  * add items right here (DmInventoryDialog).
  */
 import { durabilityOf } from '../../../lib/rules/srd521/durability';
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import ActionMenu from '../../base/ActionMenu';
 import Button from '../../base/Button';
 import DetailDrawer from '../../base/DetailDrawer';
@@ -72,6 +72,7 @@ import PaperDoll from './PaperDoll';
 import ItemCards, { type ItemCard } from './ItemCards';
 import TradeDialog, { TradeList } from '../trades/TradeDialog';
 import DmInventoryDialog from './DmInventoryDialog';
+import { SheetPapersContext } from '../../documents/SheetPapers';
 import type { TextItemView } from './TextItems';
 import { formatMeasure } from '../../../lib/ui/units';
 import { StatCapsule } from '../../play/Vitals';
@@ -80,6 +81,7 @@ import '../../../styles/sheet.css';
 
 // Loaded with the first text item someone opens or writes down
 const TextItems = later(() => import('./TextItems'));
+const SheetDocuments = later(() => import('../../documents/SheetDocuments'), { start: 'seen' });
 // Loaded once a text item was replaced
 // Loaded with the first request for an item
 const ItemNotices = later(() => import('./ItemNotices'));
@@ -127,6 +129,7 @@ interface InventoryTabProps {
 
 export default function InventoryTab({ sheet, content, labels, dictionary, lang, ledger = null, portrait, equipment, roller, companions = [] }: InventoryTabProps) {
   const t = dictionary.characters.sheet;
+  const papers = useContext(SheetPapersContext);
   const e = dictionary.characters.equipment;
   const tr = dictionary.trades;
   const c = dictionary.itemConditions;
@@ -740,6 +743,8 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
       </div>
 
       </div>
+
+      {papers && <SheetDocuments {...papers} lang={lang} dictionary={dictionary} />}
 
       {equipment && (
         <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card" data-drawing="2">

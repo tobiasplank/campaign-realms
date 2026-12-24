@@ -212,3 +212,16 @@
   .realm-docs-editor { grid-template-columns: minmax(0, 1fr) 27rem; }
   .realm-docs-preview { position: sticky; top: 1rem; }
 }
+
+/* Papers on the character sheet and in the party storage */
+.realm-docs-tray {
+  display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1.4em 1.8em;
+  margin-top: 0.75rem; padding: 1.4em 1.6em;
+  border: 1px solid var(--realm-border-subtle); border-radius: 0.75rem;
+  background-color: var(--realm-bg-sunken);
+  font-size: 0.72rem;
+}
+@media (max-width: 39.99rem) {
+  .realm-docs-tray { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4em 1.2em; padding: 1.2em 1em; font-size: 0.68rem; }
+  .realm-docs-tray .realm-qp { width: 100%; }
+}

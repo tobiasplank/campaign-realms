@@ -9,7 +9,7 @@ import type { IconName } from '../icons/registry.generated';
 export type CampaignModuleId = keyof CampaignModules;
 
 /** Fixed campaign areas the ribbon links to (not modules) */
-export type RibbonArea = 'overview' | 'players' | 'logs' | 'codex' | 'encounters' | 'journal' | 'world' | 'planning' | 'quests' | 'shops' | 'content' | 'settings';
+export type RibbonArea = 'overview' | 'players' | 'logs' | 'codex' | 'encounters' | 'journal' | 'world' | 'planning' | 'quests' | 'documents' | 'shops' | 'content' | 'settings';
 
 /**
  * Thematic icon of each area (own icons, src/lib/icons/custom.mjs): the
@@ -26,6 +26,7 @@ export const AREA_EMBLEMS: Record<RibbonArea, IconName> = {
   world: 'area-world',
   planning: 'area-planning',
   quests: 'area-quests',
+  documents: 'area-documents',
   shops: 'area-shops',
   content: 'area-content',
   settings: 'area-settings',
