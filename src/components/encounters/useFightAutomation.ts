@@ -3,12 +3,14 @@
  * EncounterRun.tsx, fix plan documentation/20261223_audit_2a_fixplan.md, S9):
  * settles attacks against a known Armor Class and rolled saves, keeps the
  * health description in line, rolls Recharge abilities, the concentration
- * saves of creatures and their saves against Grapple and Shove. Several DM browsers may do it at once; an outcome counts
- * only once.
+ * saves of creatures and their saves against Grapple and Shove, and compares
+ * attempts to escape a pursuit. Several DM browsers may do it at once; an
+ * outcome counts only once.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import '../../i18n/parts/encounters';
 import { attackOutcome, rollD6, saveOutcome } from '../../lib/encounters/events';
+import { compareQueue } from '../../lib/encounters/escape';
 import { betterAbility, grabMods, grabSave } from '../../lib/encounters/grabbing';
 import type { AttackRecord } from '../../lib/encounters/state';
 import { formatMessage } from '../../lib/ui/format';
@@ -17,7 +19,7 @@ import { resourceName } from './CombatantResources';
 import type { Fight } from './fightActions';
 import { combatantOf } from './useFight';
 
-export function useFightAutomation({ dictionary, isDm, busy, state, loaded, pcArmor, send, resolve, followHp, concentrationSave, exhaustionNow }: Fight): void {
+export function useFightAutomation({ dictionary, isDm, busy, state, loaded, pcArmor, pcChase, bodyOf, send, resolve, followHp, concentrationSave, exhaustionNow }: Fight): void {
   // DM roles resolve attacks against a known armor class right away
   const resolving = useRef(new Set<string>());
   useEffect(() => {
@@ -111,4 +113,25 @@ export function useFightAutomation({ dictionary, isDm, busy, state, loaded, pcAr
     void send(`grabsave:${grab.seq}`, [{ scope: 'all', event: grabSave(grab, betterAbility(mods), mods) }]);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when grabs change; the grabbed set stops repeats
   }, [isDm, busy, state.grabs]);
+
+  // DM roles compare a Stealth roll with the passive Perception of the pursuers (phase 5); a roll other than suggested waits for them
+  const [compared] = useState(compareQueue);
+  const retry = useRef<number | undefined>(undefined);
+  const [retried, setRetried] = useState(0);
+  useEffect(() => () => window.clearTimeout(retry.current), []);
+  useEffect(() => {
+    const { track } = state;
+    if (!isDm || busy !== null || !track?.closing) return;
+    const due = compared.take(state, bodyOf);
+    if (due.length === 0) return;
+    void send('slipped', [{ scope: 'all', event: { t: 'slipped', round: track.closing.round, results: due.map(({ pid, seq, escaped }) => ({ pid, roll: seq, escaped })) } }]).then((stored) => {
+      const wait = compared.settle(stored);
+      if (wait === null) return;
+      retry.current = window.setTimeout(() => {
+        compared.release(due);
+        setRetried((count) => count + 1);
+      }, wait);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the closing step or the sheets change, or a failed comparison is due again; the queue stops repeats
+  }, [isDm, busy, state.track, pcChase, retried]);
 }

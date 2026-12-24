@@ -4,7 +4,8 @@
  * documentation/20261223_audit_2a_fixplan.md, S9). Pure.
  */
 import { frontRunner, mayEscape, nearestDistance } from './pursuitTrack';
-import type { Combatant, EncounterState, TrackPursuit, TrackRunner } from './stateTypes';
+import type { RunnerFate } from './events';
+import type { ChaseEnd, Combatant, EncounterState, TrackPursuit, TrackRunner, TrackState } from './stateTypes';
 
 /** Whether a combatant can still move (pursuits): not defeated, dying or dead */
 export const canMove = (item: Combatant) => (item.kind === 'pc' ? !(item.pc && (item.pc.dying || item.pc.dead)) : item.health !== 'defeated');
@@ -45,9 +46,57 @@ export function pursuitStanding(state: EncounterState, { quarry, pursuers }: Tra
     round,
     quarry: hunted.map((runner) => {
       const nearest = nearestDistance(runner, hunters);
-      return { runner, nearest, mayEscape: mayEscape(track.rules, round, nearest) };
+      const held = state.holds.some((hold) => hold.target === runner.pid);
+      return { runner, nearest, mayEscape: !held && mayEscape(track.rules, round, nearest) };
     }),
     pursuers: hunters,
     front: frontRunner(hunted, hunters),
   };
+}
+
+/** Quarries that may try to get away at the end of this round if a DM role says they are out of sight; whoever nobody hunts needs no roll */
+export function escapeCandidates(state: EncounterState): string[] {
+  const standings = (state.track?.pursuits ?? []).flatMap((pursuit) => pursuitStanding(state, pursuit) ?? []);
+  const hunted = standings.filter((standing) => standing.pursuers.length > 0).flatMap((standing) => standing.quarry);
+  return [...new Set(hunted.flatMap(({ runner, mayEscape: may }) => (may ? [runner.pid] : [])))];
+}
+
+/** Whose side no longer runs, so the pursuit has nothing left to decide; null while it goes on */
+export function trackDecided(state: EncounterState): 'quarry' | 'pursuers' | null {
+  const standings = (state.track?.pursuits ?? []).flatMap((pursuit) => pursuitStanding(state, pursuit) ?? []);
+  if (standings.length === 0 || standings.some((standing) => standing.quarry.length > 0 && standing.pursuers.length > 0)) return null;
+  return standings.some((standing) => standing.quarry.length > 0) ? 'pursuers' : 'quarry';
+}
+
+/** How it stands for a quarry when the pursuit ends now: whoever nobody hunts any more got away, whoever is held or down among its hunters is caught */
+export function quarryFate(state: EncounterState, pid: string): RunnerFate | null {
+  const { track } = state;
+  const runner = track?.runners.find((entry) => entry.pid === pid);
+  if (!track || !runner) return null;
+  if (runner.fate) return runner.fate;
+  const hunted = track.pursuits.some((pursuit) => pursuit.quarry.includes(pid) && (pursuitStanding(state, pursuit)?.pursuers.length ?? 0) > 0);
+  const item = state.combatants.find((entry) => entry.pid === pid);
+  if (!hunted) return item && canMove(item) ? 'escaped' : null;
+  return state.holds.some((hold) => hold.target === pid) || (item && !canMove(item)) ? 'caught' : null;
+}
+
+/** Characters whose flight ended with their capture; not the opponents the party caught */
+export function caughtCharacters({ track, combatants }: EncounterState): Combatant[] {
+  const caught = track?.runners.filter((runner) => runner.fate === 'caught' && track.pursuits.some((pursuit) => pursuit.quarry.includes(runner.pid))).map((runner) => runner.pid) ?? [];
+  return combatants.filter((item) => item.kind === 'pc' && caught.includes(item.pid));
+}
+
+/** Everyone who hunts this quarry, in all pursuits it is part of */
+export const huntersOf = (track: Pick<TrackState, 'pursuits'>, pid: string): string[] => [...new Set(track.pursuits.filter((pursuit) => pursuit.quarry.includes(pid)).flatMap((pursuit) => pursuit.pursuers))];
+
+/** The pursuit as it would end now, for everyone on the track */
+export function trackEnds(state: EncounterState): ChaseEnd[] {
+  const { track } = state;
+  if (!track) return [];
+  return track.runners.flatMap((runner) => {
+    const quarry = track.pursuits.some((pursuit) => pursuit.quarry.includes(runner.pid));
+    const fate = quarry ? quarryFate(state, runner.pid) : runner.fate;
+    const round = Math.max(1, (runner.out ?? state.round) - track.since + 1);
+    return [{ pid: runner.pid, side: quarry ? ('quarry' as const) : ('pursuer' as const), fate, ...(fate ? { round } : {}) }];
+  });
 }

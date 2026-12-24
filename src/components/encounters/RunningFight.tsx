@@ -63,7 +63,7 @@ export default function RunningFight({ dictionary, campaignId, userId, encounter
         place={state.brief?.place}
         meta={[
           pill && pill.round > 0 ? formatMessage(t.pill.round, { round: pill.round }) : t.card.start,
-          ...(pill?.turnName ? [<strong key="turn" className="text-fg">{formatMessage(t.pill.turn, { name: pill.turnName })}</strong>] : []),
+          ...(pill?.closing ? [t.pill.closing] : pill?.turnName ? [<strong key="turn" className="text-fg">{formatMessage(t.pill.turn, { name: pill.turnName })}</strong>] : []),
           ...(next ? [formatMessage(t.card.upNext, { name: next.name })] : []),
         ]}
         image={sides.lead?.image ?? null}

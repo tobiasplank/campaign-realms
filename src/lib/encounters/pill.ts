@@ -18,6 +18,9 @@ export interface FightPill {
   ownTurn: boolean;
   /** An own character acts next */
   ownNext: boolean;
+  /** The round of a pursuit closes; `ownEscape`: an own character may try to get away */
+  closing: boolean;
+  ownEscape: boolean;
 }
 
 /** The pill for `userId`, or null when no fight runs */
@@ -26,11 +29,14 @@ export function fightPill(state: EncounterState | null, authority: Authority, us
   const view = authority.dmIds.has(userId) ? state : playerView(state, unknown);
   const own = (item: Combatant) => !!item.characterId && authority.owners.get(item.characterId) === userId;
   const current = view.turn === null ? undefined : view.combatants.find((item) => item.pid === view.turn);
+  const closing = view.track?.closing ?? null;
   return {
     title: view.title,
     round: view.round,
     turnName: current ? current.name : null,
-    ownTurn: !!current && own(current),
-    ownNext: upNext(view, own) !== null,
+    ownTurn: !closing && !!current && own(current),
+    ownNext: !closing && upNext(view, own) !== null,
+    closing: closing !== null,
+    ownEscape: !!closing && view.combatants.some((item) => own(item) && closing.tries.some((entry) => entry.pid === item.pid && entry.outcome === 'open')),
   };
 }

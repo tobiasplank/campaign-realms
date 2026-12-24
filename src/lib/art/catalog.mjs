@@ -32,7 +32,7 @@ export const ART_CATALOG = [
     ...SPECIES.flatMap((name) => [`species-${name}-2`, `species-${name}-3`]),
     ...MONSTER_TYPES.map((name) => `monster-${name}`),
   ]),
-  ...list('event', ['event-session', 'event-combat', 'event-victory', 'event-defeat', 'event-escape', 'event-ended', 'event-level-up', 'event-death', 'page-404', 'page-maintenance']),
+  ...list('event', ['event-session', 'event-combat', 'event-victory', 'event-defeat', 'event-escape', 'event-caught', 'event-ended', 'event-level-up', 'event-death', 'page-404', 'page-maintenance']),
 ];
 
 /** The English words ids are made of */
@@ -43,7 +43,7 @@ export const ART_WORDS = [
   'class', ...CLASSES,
   'species', ...new Set(SPECIES.flatMap((name) => name.split('-'))),
   'monster', ...MONSTER_TYPES,
-  'event', 'session', 'combat', 'victory', 'defeat', 'escape', 'ended', 'level', 'up', 'death',
+  'event', 'session', 'combat', 'victory', 'defeat', 'escape', 'caught', 'ended', 'level', 'up', 'death',
   'page', 'maintenance',
 ];
 
