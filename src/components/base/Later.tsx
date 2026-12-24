@@ -96,7 +96,12 @@ export function later<P extends object>(load: () => Promise<{ default: Component
         setAsked(true);
         void fetchPart().then(
           (part) => active && setView(() => part),
-          (err: unknown) => active && reportFailure(err, start === 'idle' && heard.current === null),
+          (err: unknown) => {
+            if (!active) return;
+            // Nothing is on its way any more, so nothing spins behind the message
+            setAsked(false);
+            reportFailure(err, start === 'idle' && heard.current === null);
+          },
         );
       };
       const listener = (incoming: Event) => {
