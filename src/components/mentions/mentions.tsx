@@ -28,11 +28,10 @@ import { loadQuests } from '../../lib/quests';
 import { formatMessage } from '../../lib/ui/format';
 import { parseMentionRef, splitMentions } from '../../lib/mentions';
 import type { VeilHints } from '../../lib/textFragments/fragment';
-import { Veil } from '../codex/WikiDocView';
+import Veil from '../codex/Veil';
 import { compareLabels } from '../../lib/ui/collate';
 import { fetchSrdNames } from '../../lib/srd/client';
 import { fetchNpcs, openNpcSection } from '../../lib/npcs/client';
-import '../../styles/writing.css';
 
 /** Only the details of SRD entries need it, and it brings the character sheet */
 const EntryDetail = later(() => import('../content/EntryDetail'), { spinner: true });

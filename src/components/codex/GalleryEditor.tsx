@@ -10,11 +10,12 @@ import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import type { WikiGallerySlot } from '../../lib/wiki/entry';
 import { uploadWikiImage, WikiImageError, WIKI_IMAGE_LIMITS } from '../../lib/wiki/images';
-import { Veil } from './WikiDocView';
+import Veil from './Veil';
 import { WikiImageView } from './WikiGallery';
 import SecretScope from './SecretScope';
 import type { AudienceOptions } from './AudiencePicker';
 import type { CodexLabels } from './shared';
+import '../../styles/writing.css';
 
 interface GalleryEditorProps {
   campaignId: string;

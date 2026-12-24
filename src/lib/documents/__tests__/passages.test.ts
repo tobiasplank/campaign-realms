@@ -15,14 +15,16 @@ vi.mock('../../campaignContent/library', () => ({ saveWithRetry: (work: () => Pr
 vi.mock('../../wiki/store', async (original) => ({ ...(await original<typeof import('../../wiki/store')>()), fetchWikiRecipients: async () => ({ characters: [{ characterId: X, ownerId: 'mira' }], memberships: [], publicKeys: [{ userId: 'mira', publicKeys: {} }] }) }));
 vi.mock('../seals', () => ({ fetchSeals: async () => [], sealDocument: async () => null, breakSeal: async () => null, isWhole: (seal: { brokenAt: string | null } | null | undefined) => Boolean(seal && seal.brokenAt === null) }));
 
-import { reconcileDocumentPassages } from '..';
+import { reconcileDocuments } from '..';
 import { veilToken } from '../../textFragments';
 
 const [X, OLD, NEW] = [1, 2, 3].map((n) => `01a2a900-0000-7000-8000-00000000000${n}`);
-const [keys, me] = [{}, {}] as [Parameters<typeof reconcileDocumentPassages>[1], Parameters<typeof reconcileDocumentPassages>[2]];
+const [keys, me] = [{}, {}] as [Parameters<typeof reconcileDocuments>[1], Parameters<typeof reconcileDocuments>[2]];
 
 const add = (id: string, kind: string, payload: object) => {
-  const record = { id, kind, visibility: 'gm', createdAt: '2026-12-24T10:00:00Z', grants: [] };
+  // Mira holds the paper; its passages still wait with the Dungeon Masters
+  const holds = kind !== 'text_fragment';
+  const record = { id, kind, visibility: holds ? 'selected' : 'gm', rekeyRequired: false, createdAt: '2026-12-24T10:00:00Z', grants: holds ? [{ recipientKind: 'user', recipientId: 'mira' }] : [] };
   server.records.push(record);
   server.opened[id] = { ok: true, value: { kind, payload }, handle: { id } };
 };
@@ -39,12 +41,12 @@ it('hands out waiting passages and keeps one another tab has just written', asyn
   add('inside', 'document_text', { v: 1, documentId: 'paper', title: 'To Mira', pages: [`Come. ${veilToken(OLD)}`] });
   held(OLD);
   held(NEW);
-  await reconcileDocumentPassages('c', keys, me);
+  await reconcileDocuments('c', keys, me, false);
   expect(steps).toEqual([`text_fragment:selected:${OLD}`]);
   // With the new text the next run brings the new one
   steps.length = 0;
   add('inside', 'document_text', { v: 1, documentId: 'paper', title: 'To Mira', pages: [`Come. ${veilToken(OLD)} ${veilToken(NEW)}`] });
-  await reconcileDocumentPassages('c', keys, me);
+  await reconcileDocuments('c', keys, me, false);
   expect(steps).toContain(`text_fragment:selected:${NEW}`);
   expect(steps.filter((step) => step.startsWith('delete'))).toEqual([]);
 });
