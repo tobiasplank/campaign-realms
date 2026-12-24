@@ -22,12 +22,11 @@ export function outLabel({ encounters: { run } }: TranslationDictionary, state: 
 }
 
 export default function ComeBack({ fight, item }: { fight: Fight; item: Combatant }) {
-  const { t, full, busy, send, sheetMod } = fight;
+  const { t, busy, send, sheetMod } = fight;
   const [asking, setAsking] = useState(false);
   const { initiative } = item;
   const back = (anew: boolean) => {
-    const events = comeBack(full, item, anew ? () => rollInitiative(sheetMod(item) ?? item.initMod) : null);
-    void send(`away:${item.pid}`, events.map((event) => ({ scope: 'all' as const, event })));
+    void send(`away:${item.pid}`, [{ scope: 'all', event: comeBack(item, anew ? () => rollInitiative(sheetMod(item) ?? item.initMod) : null) }]);
   };
   if (!asking || initiative === null)
     return (

@@ -24,6 +24,7 @@ import '../../styles/chase.css';
 
 const ART: Record<Surroundings, ArtId> = {
   town: 'banner-city',
+  market: 'banner-market',
   village: 'banner-village',
   outpost: 'banner-outpost',
   indoors: 'banner-indoors',

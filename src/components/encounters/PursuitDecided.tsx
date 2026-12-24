@@ -14,13 +14,10 @@ import { combatantOf } from './useFight';
 import '../../styles/chase.css';
 
 export default function PursuitDecided({ fight, decided, onFight }: { fight: Fight; decided: 'quarry' | 'pursuers'; onFight: () => void }) {
-  const { dictionary, state, isDm, busy, portraits, onLoot, send, end } = fight;
+  const { dictionary, state, isDm, busy, portraits, onLoot, endPursuit } = fight;
   const t = dictionary.chase.result;
   const ends = trackEnds(state);
-  const finish = async () => {
-    if (!(await send('chaseoff', [{ scope: 'all', event: chaseEnding(state) }]))) return;
-    await end(!!onLoot);
-  };
+  const finish = () => endPursuit(chaseEnding(state), onLoot ? 'loot' : 'end');
   return (
     <section className="rounded-xl border border-line-gold bg-surface space-y-4 p-4" aria-labelledby="pursuit-decided">
       <div role="status">

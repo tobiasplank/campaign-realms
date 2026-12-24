@@ -7,9 +7,10 @@ import { naturalOf, type PublicEvent } from './events';
 import { find, type Fold } from './fold';
 import { applyHitPoints, type HitPointEvent } from './foldHitPoints';
 import { HIDE_FROM_LEAD, LEAD_MAX, strainDc } from './pursuit';
-import { chaseEnds, pursuitSide } from './pursuitState';
+import { pursuitSide } from './pursuitState';
 import { applyClosing, type ClosingEvent } from './foldEscape';
-import { applyPlaces, applyTrack, endTrack } from './foldTrack';
+import { comesBack, endPursuit } from './foldReturn';
+import { applyPlaces, applyTrack } from './foldTrack';
 import type { PursuitMoveRecord } from './stateTypes';
 
 type PursuitEvent = Extract<PublicEvent, { t: 'chase' | 'move' | 'chaseround' | 'chaseoff' | 'pursuit' | 'run' | 'place' | 'away' | ClosingEvent['t'] }>;
@@ -59,13 +60,13 @@ export function applyPursuit(fold: Fold, event: PursuitEvent | HitPointEvent, se
     }
     case 'chaseoff':
       state.pursuit = null;
-      endTrack(fold, event, seq);
+      endPursuit(fold, event, seq);
       break;
     case 'away': {
       const item = find(fold, event.pid);
       if (!item) break;
-      item.away = event.on;
-      if (!event.on && chaseEnds(state).has(item.pid)) state.chaseMarks.push({ seq, kind: 'back', pid: item.pid });
+      if (event.on) item.away = true;
+      else comesBack(fold, item, event.init, seq);
       break;
     }
     case 'place':

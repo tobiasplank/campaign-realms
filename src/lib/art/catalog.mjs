@@ -16,7 +16,7 @@ export const CLASSES = ['barbarian', 'bard', 'cleric', 'druid', 'fighter', 'monk
 export const SPECIES = ['dragonborn', 'dwarf', 'elf', 'gnome', 'goliath', 'halfling', 'human', 'orc', 'tiefling', 'half-elf', 'half-orc'];
 export const MONSTER_TYPES = ['aberration', 'beast', 'celestial', 'construct', 'dragon', 'elemental', 'fey', 'fiend', 'giant', 'humanoid', 'monstrosity', 'ooze', 'plant', 'undead'];
 export const EMPTY = ['campaigns', 'characters', 'encounters', 'quests', 'wiki', 'journal', 'invite', 'world', 'shops', 'planning', 'companions'];
-export const BANNERS = ['forest', 'coast', 'mountains', 'city', 'underdark', 'desert', 'ice', 'village', 'outpost', 'indoors', 'swamp', 'road'];
+export const BANNERS = ['forest', 'coast', 'mountains', 'city', 'underdark', 'desert', 'ice', 'village', 'outpost', 'indoors', 'swamp', 'road', 'market'];
 
 /** Id and kind of every slot, in the order of the brief */
 export const ART_CATALOG = [
@@ -70,7 +70,7 @@ export const ART_ORIGINS = [
   },
   {
     // The kinds of places a pursuit runs through (src/lib/encounters/placeSurroundings.ts)
-    ids: ['banner-village', 'banner-outpost', 'banner-indoors', 'banner-swamp', 'banner-road'],
+    ids: ['banner-village', 'banner-outpost', 'banner-indoors', 'banner-swamp', 'banner-road', 'banner-market'],
     tool: 'Google Gemini image model "Nano Banana 3" (model id gemini-nano-banana-3, labelled stable), through OpenRouter (google/gemini-nano-banana-3, images API at 2K, impressionist landscape with a calm middle, scripts/paint-art.mjs)',
     date: '2026-12-24',
     terms:

@@ -11,7 +11,7 @@ import type { PursuitQuarry } from './pursuit';
 import type { RoundRules } from './pursuitRules';
 
 /** Where a pursuit runs: every kind of place has its table of complications (plan 20261221/05, section 5) */
-export const SURROUNDINGS = ['town', 'village', 'outpost', 'indoors', 'forest', 'road', 'desert', 'snow', 'mountains', 'swamp', 'caves', 'coast'] as const;
+export const SURROUNDINGS = ['town', 'market', 'village', 'outpost', 'indoors', 'forest', 'road', 'desert', 'snow', 'mountains', 'swamp', 'caves', 'coast'] as const;
 export type Surroundings = (typeof SURROUNDINGS)[number];
 
 /** What a prepared encounter says about its pursuit; `distance` in feet */
@@ -136,7 +136,14 @@ export const END_FATES = ['escaped', 'caught', 'open'] as const;
 export interface ChaseOffEvent {
   t: 'chaseoff';
   fates?: { pid: string; fate: (typeof END_FATES)[number] }[];
+  /** The fight goes on in the same step: the `open` ones and the pursuers that still ran are in it, everyone else on the track stays out */
+  fight?: true;
+  /** Only with `fight`: new initiative, as short as it gets so everyone fits into one event */
+  rolls?: InitiativeDie[];
 }
+
+/** Who rolled, the d20 and the modifier */
+export type InitiativeDie = [pid: string, die: number, mod: number];
 
 /**
  * Everyone had their turn and someone could slip away: the closing step of
