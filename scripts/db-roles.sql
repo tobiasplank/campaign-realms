@@ -654,8 +654,18 @@ begin
   perform pg_temp.expect('and still reads it', pg_temp.try_as('player', format(v_read, v_own_text)), 'ok');
   perform pg_temp.expect('and gives it away', pg_temp.try_as('player', format('insert into public.campaign_content_key_grants (content_id, campaign_id, key_version, recipient_kind, recipient_id, wrapped_key) values (%L, %L, 1, ''user'', %L, ''\x00'')', v_own_text, v_camp, v_other)), 'ok');
   perform pg_temp.expect('the receiver reads the sealed inside', pg_temp.try_as('player2', format(v_read, v_own_text)), 'nothing');
+  perform pg_temp.expect('the writer still has it and sees who else does', pg_temp.try_as('player', format('select 1 from public.campaign_content_key_grants where content_id = %L and recipient_id = %L', v_own_text, v_other)), 'ok');
   perform pg_temp.expect('the receiver breaks the seal', pg_temp.try_as('player2', format('select * from public.break_campaign_document_seal(%L, %L)', v_camp, v_own_text)), 'ok');
   perform pg_temp.expect('and reads', pg_temp.try_as('player2', format(v_read, v_own_text)), 'ok');
+  -- Given to player2 alone: its writer learns nothing about it any more
+  delete from public.campaign_content_key_grants where content_id in (v_own, v_own_text) and recipient_id = v_player;
+  perform pg_temp.expect('the former holder sees who has it', pg_temp.try_as('player', format('select 1 from public.campaign_content_key_grants where content_id in (%L, %L) and recipient_kind = ''user''', v_own, v_own_text)), 'nothing');
+  -- Taken back by a DM role: it is theirs now
+  delete from public.campaign_content_key_grants where content_id in (v_own, v_own_text) and recipient_id = v_other;
+  perform pg_temp.expect('the writer seals a document taken back', pg_temp.try_as('player', format('select public.seal_campaign_document(%L, %L)', v_camp, v_own_text)), '42501');
+  perform pg_temp.expect('the writer changes a document taken back', pg_temp.try_as('player', pg_temp.save_doc(v_camp, v_own_text, 'document_text', 'selected', 1, 3, null)), '42501');
+  perform pg_temp.expect('the writer takes its key again', pg_temp.try_as('player', format('insert into public.campaign_content_key_grants (content_id, campaign_id, key_version, recipient_kind, recipient_id, wrapped_key) values (%L, %L, 1, ''user'', %L, ''\x00'')', v_own_text, v_camp, v_player)), '42501');
+  perform pg_temp.expect('the writer deletes a document taken back', pg_temp.try_as('player', format('delete from public.campaign_content where id = %L', v_own_text)), 'nothing');
   for i in 1..9 loop
     perform pg_temp.expect('document ' || i, pg_temp.try_as('player', pg_temp.save_doc(v_camp, gen_random_uuid(), 'document_text', 'selected', 1, 1, array[v_player])), 'ok');
   end loop;

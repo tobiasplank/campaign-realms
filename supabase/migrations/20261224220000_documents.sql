@@ -19,8 +19,8 @@ alter table public.campaign_content add constraint campaign_content_kind_check c
   'shop', 'shop_secret', 'quest_veil', 'text_fragment', 'quest_settings', 'world_secret', 'language', 'encounter_report',
   'quest_board', 'whereabouts', 'encounter_note', 'text_item_notes',
   'document', 'document_text', 'document_secret',
-  -- Plan 09 adds maps; listed here too, so the order of the two migrations does not matter
-  'map'
+  -- Plan 09 adds maps; listed here too, so the order of the migrations does not matter
+  'map', 'map_secret'
 ));
 
 alter table public.campaign_content
@@ -113,8 +113,28 @@ as $$
   ), false);
 $$;
 
--- An own document nobody else has received. Once it is given away its writer
--- can't change it any more, as with a real letter.
+-- A document the caller wrote and still has. Who gave it away, or whose
+-- document a DM role took back, is no longer its holder.
+create function private.holds_own_document(p_content_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.campaign_content c
+      join public.campaign_content_key_grants g on g.content_id = c.id and g.key_version = c.key_version
+     where c.id = p_content_id
+       and c.kind in ('document', 'document_text')
+       and c.creator_id = (select auth.uid())
+       and g.recipient_kind = 'user'
+       and g.recipient_id = c.creator_id
+  );
+$$;
+
+-- An own document nobody else has received. Once it is given away or taken
+-- back its writer can't change it any more, as with a real letter.
 create function private.is_own_unshared_document(p_content_id uuid)
 returns boolean
 language sql
@@ -129,6 +149,7 @@ as $$
        and c.creator_id = (select auth.uid())
        and private.has_campaign_role(c.campaign_id, array['owner', 'co_owner', 'dm', 'player'])
        and private.documents_enabled(c.campaign_id)
+       and private.holds_own_document(c.id)
        and not exists (
          select 1 from public.campaign_content_key_grants g
           where g.content_id = c.id
@@ -186,11 +207,12 @@ create policy campaign_content_key_grants_delete_document on public.campaign_con
   for delete to authenticated
   using (private.is_own_unshared_document(content_id));
 
--- The writer sees who received the document
+-- The writer sees who else has the document, but only while holding it: who gets
+-- a letter later is not the writer's to know
 create policy campaign_content_key_grants_select_document on public.campaign_content_key_grants
   for select to authenticated
   using (
-    (private.is_content_creator(content_id, 'document') or private.is_content_creator(content_id, 'document_text'))
+    private.holds_own_document(content_id)
     and private.is_campaign_member(campaign_id)
   );
 
@@ -298,10 +320,12 @@ grant execute on function public.break_campaign_document_seal(uuid, uuid) to aut
 revoke all on function private.holds_document_text(uuid) from public, anon;
 revoke all on function private.document_text_open(uuid, uuid, uuid) from public, anon;
 revoke all on function private.documents_enabled(uuid) from public, anon;
+revoke all on function private.holds_own_document(uuid) from public, anon;
 revoke all on function private.is_own_unshared_document(uuid) from public, anon;
 revoke all on function private.may_grant_own_document(uuid) from public, anon;
 grant execute on function private.holds_document_text(uuid) to authenticated;
 grant execute on function private.document_text_open(uuid, uuid, uuid) to authenticated;
 grant execute on function private.documents_enabled(uuid) to authenticated;
+grant execute on function private.holds_own_document(uuid) to authenticated;
 grant execute on function private.is_own_unshared_document(uuid) to authenticated;
 grant execute on function private.may_grant_own_document(uuid) to authenticated;
