@@ -17,7 +17,6 @@ import TextField from '../base/TextField';
 import AiTag from '../campaign/assistant/AiTag';
 import CoinPurse from '../campaign/currency/CoinPurse';
 import { formatPurse } from '../campaign/currency/labels';
-import { Veil } from '../codex/WikiDocView';
 import { MentionText, VeilProvider } from '../mentions/mentions';
 import { usePaper } from '../paper/context';
 import PaperButton, { PaperAsk, PaperMenu } from '../paper/PaperButton';
@@ -25,6 +24,7 @@ import { PaperInk, PaperMark } from '../paper/PaperMark';
 import { WorldLink } from '../world/WorldPicker';
 import type { useWorldGraph } from '../world/useWorldGraph';
 import DeadlineOffer from './DeadlineOffer';
+import { STATUS_ICONS } from './statusIcons';
 import { useQuestImage } from './QuestPaper';
 import type { NamedOption, QuestContext } from './QuestsApp';
 import type { Locale } from '../../i18n';
@@ -41,7 +41,7 @@ import { passagesOf } from '../../lib/textFragments';
 import { formatMessage } from '../../lib/ui/format';
 import { audienceLabel } from '../../lib/wiki/audience';
 import { parseWorldRef } from '../../lib/world';
-import type { OpenQuest, QuestAcceptance, QuestRecipients, VeiledQuest } from '../../lib/quests';
+import type { OpenQuest, QuestAcceptance, QuestRecipients } from '../../lib/quests';
 import {
   MAIN_CATEGORY,
   QUEST_ENDINGS,
@@ -60,22 +60,10 @@ import {
   type QuestObjective,
   type QuestPayload,
   type QuestReward,
-  type QuestStatus,
 } from '../../lib/quests/quest';
 
 type Dictionary = TranslationDictionary;
 type Labels = Dictionary['quests'];
-
-export const STATUS_ICONS: Record<QuestStatus, IconName> = {
-  draft: 'pencil',
-  offered: 'scroll-text',
-  active: 'flag',
-  completed: 'check',
-  failed: 'ban',
-  abandoned: 'close',
-  void: 'link-off',
-  expired: 'hourglass',
-};
 
 const OBJECTIVE_ICONS: Record<QuestObjective['state'], IconName> = { open: 'circle', done: 'check', failed: 'ban' };
 
@@ -627,33 +615,5 @@ function Acceptance(props: {
       )}
       {((kind === 'single' && choices.length === 0) || (kind === 'party' && partyChoices.length === 0)) && <p className="text-2xs text-fg-muted">{kind === 'single' ? a.noCharacter : a.noLead}</p>}
     </div>
-  );
-}
-
-/** A quest meant for others, in the plain list: the reader only knows that it exists */
-export function VeiledDetails({ entry, t, dictionary, categoryName }: { entry: VeiledQuest; t: Labels; dictionary: Dictionary; categoryName: (id: string) => string }) {
-  return (
-    <article className="space-y-4 rounded-lg border border-dashed border-line-subtle bg-surface p-5">
-      <h2 className="flex items-center gap-2 font-serif text-xl font-bold text-fg-secondary">
-        <Icon name="eye-off" />
-        {t.veiledQuest}
-      </h2>
-      <p className="text-2xs text-fg-muted">
-        {t.kinds[entry.payload.kind]} · {categoryName(entry.payload.category)}
-      </p>
-      <Veil size={4} block seed={entry.questId} hint={entry.payload.hint || undefined} label={dictionary.secretPassages.veilLabel} />
-      <p className="text-xs text-fg-muted">{t.veiledHint}</p>
-    </article>
-  );
-}
-
-/** The words below a sealed letter or a sealed charter */
-export function SealedText({ entry, t }: { entry: VeiledQuest; t: Labels }) {
-  return (
-    <>
-      <h2 className="sr-only">{t.veiledQuest}</h2>
-      <p>{entry.payload.paper === 'charter' ? t.sealed.charter : t.sealed.letter}</p>
-      {entry.payload.hint && <p className="realm-paper__sealhint">{entry.payload.hint}</p>}
-    </>
   );
 }

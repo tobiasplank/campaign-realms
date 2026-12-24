@@ -17,7 +17,8 @@ import Tag from '../base/Tag';
 import IdentityGate from '../identity/IdentityGate';
 import { WorldLink } from '../world/WorldPicker';
 import { fightHref, rememberFightLabel } from '../world/fightLinks';
-import { loadWorldSecrets, type OpenWorldSecret } from '../../lib/world';
+import { loadWhereabouts, loadWorldSecrets, type OpenWorldSecret } from '../../lib/world';
+import { placeKeys } from '../../lib/quests/placeKeys';
 import { storeLootPrefill } from '../../lib/items/loot';
 import { useWorldGraph } from '../world/useWorldGraph';
 import { createEntryNames } from '../character/entryNames';
@@ -52,7 +53,7 @@ import { localize } from '../../lib/srd/content';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
-import { itemInfoOf, plunderShop, type ItemInfo } from '../../lib/shops/order';
+import { itemInfoOf, plunderShop, recordedStages, type ItemInfo } from '../../lib/shops/order';
 import type { RepairRecord, ShopCategory, ShopEvent } from '../../lib/shops/shop';
 import { deleteShop, fetchShopRecipients, loadShops, previewUndo, restockFromBase, saveShop, undoShopTrade, updateShop, type OpenShop, type ShopRecipients, type UndoPreview } from '../../lib/shops';
 import EmptyArt from '../base/EmptyArt';
@@ -247,8 +248,16 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
     if (!context || !recipients) return;
     setBusy(true);
     try {
+      // By place: stored for the characters there now, later moves follow in `reconcilePlaces`
+      const worldId = draft.payload.worldId;
+      let payload = draft.payload;
+      if (draft.visibility === 'place') {
+        if (!graph || !worldId) throw new Error('the world is not loaded');
+        const { whereabouts } = await loadWhereabouts(props.campaignId, context.keys, identity);
+        payload = { ...payload, show: 'place', audience: placeKeys(graph, whereabouts, recipients)(worldId) };
+      }
       const id = await saveShop(
-        { campaignId: props.campaignId, id: previous?.id ?? uuidV7(), payload: draft.payload, visibility: draft.visibility, cash: draft.cash, notes: draft.notes, baseStock: draft.baseStock, previous },
+        { campaignId: props.campaignId, id: previous?.id ?? uuidV7(), payload, visibility: draft.visibility === 'place' ? 'selected' : draft.visibility, cash: draft.cash, notes: draft.notes, baseStock: draft.baseStock, previous },
         recipients,
         context.keys,
         identity,
@@ -400,7 +409,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
                         {(shop.payload.merchant.name || location) && <span className="block truncate text-xs text-fg-secondary">{[shop.payload.merchant.name, location].filter(Boolean).join(' · ')}</span>}
                       </span>
                       {!shop.payload.open && <Tag variant="warning">{t.closed}</Tag>}
-                      {isDm && shop.visibility === 'gm' && <Tag variant="neutral">{t.hidden}</Tag>}
+                      {isDm && shop.visibility === 'gm' && shop.payload.show !== 'place' && <Tag variant="neutral">{t.hidden}</Tag>}
                       <AiTag lang={props.lang} marked={shop.payload.ai} />
                     </span>
                   </button>
@@ -542,8 +551,12 @@ function ShopJournal(props: JournalProps) {
     const stage = stageLabel(context, dictionary, line.condition);
     return `${line.quantity} x ${line.stockId ? (shop.payload.stock.find((entry) => entry.id === line.stockId)?.name ?? context.itemLabel(line.ref)) : context.itemLabel(line.ref)}${stage ? ` (${stage})` : ''}`;
   };
-  const fallback = defaultStage(context.stages);
-  const stageText = (id: string | undefined) => stageLabel(context, dictionary, id ?? fallback?.id) ?? '';
+  // Old repairs keep the names of their stages while item conditions are off
+  const stages = recordedStages(context.conditions);
+  const stageText = (id: string | undefined) => {
+    const stage = id ? stages.find((entry) => entry.id === id) : defaultStage(context.stages.length > 0 ? context.stages : stages);
+    return stage ? stageName(stage, dictionary.itemConditions.stages) : '';
+  };
   const repairText = (line: RepairRecord) => {
     const text = line.to
       ? formatMessage(t.repairLine, { count: line.quantity, item: context.itemLabel(line.ref), from: stageText(line.from), to: stageText(line.to) })
