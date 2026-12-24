@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { isWriter, mergeEntries, newWriter, parseEntries, parseEntry, partsOf, removePart, replaces, setPart, STEP_MAX, tooManyParts, withoutMarks, type Drawing, type DrawingEntry } from '../merge';
-import { DRAWING_LIMITS } from '../parts';
-import { barrel, idOf } from './examples';
+import { isWriter, joinEntries, MARKS_MAX, mergeEntries, newWriter, parseEntries, parseEntry, partsOf, removePart, setPart, STEP_MAX, tooManyParts, withoutMarks, type Drawing, type DrawingEntry } from '../merge';
+import { DRAWING_LIMITS, type RoomPart } from '../parts';
+import { barrel, idOf, room } from './examples';
 
 const ANNA = 'a'.repeat(16);
 const BEN = 'b'.repeat(16);
@@ -79,6 +79,57 @@ describe('two Dungeon Masters on the same object', () => {
   });
 });
 
+describe('what is secret', () => {
+  const door = (id: number, change = {}): RoomPart['openings'][number] => ({ id: idOf(id), kind: 'door', wall: 0, at: 0.5, width: 1, ...change });
+  const before = drawingOf(setPart(new Map(), room(1, { openings: [door(2)] }), ANNA));
+  const both = (one: DrawingEntry, two: DrawingEntry) => {
+    const [first, second] = [[one, two], [two, one]].map((arrival) => mergeEntries(before, arrival).drawing);
+    expect(first).toEqual(second);
+    return partsOf(first)[0];
+  };
+
+  it.each([[ANNA, BEN], [BEN, ANNA]])('stays secret when one hides a room or its door and one changes it (%s hides)', (hider, mover) => {
+    const change = setPart(before, room(1, { name: 'Vault', openings: [door(2, { at: 0.2 })] }), mover);
+    expect(both(setPart(before, room(1, { secret: true, openings: [door(2)] }), hider), change)).toEqual(room(1, { name: 'Vault', secret: true, openings: [door(2, { at: 0.2 })] }));
+    expect(both(setPart(before, room(1, { openings: [door(2, { secret: true })] }), hider), change)).toEqual(room(1, { name: 'Vault', openings: [door(2, { at: 0.2, secret: true })] }));
+  });
+
+  it('wins over showing it at the same time, and can be taken back afterwards', () => {
+    const hidden = drawingOf(setPart(before, room(1, { secret: true, openings: [door(2)] }), ANNA));
+    const shown = setPart(hidden, room(1, { openings: [door(2)] }), BEN);
+    const again = { ...shown, secrets: [{ of: idOf(1), step: 2, on: true }], part: room(1, { secret: true, openings: [door(2)] }) };
+    expect(joinEntries(shown, again).part).toEqual(joinEntries(again, shown).part);
+    expect(joinEntries(shown, again).part?.secret).toBe(true);
+    expect(partsOf(mergeEntries(hidden, [shown]).drawing)).toEqual([room(1, { openings: [door(2)] })]);
+  });
+
+  it('survives deleting and undoing, also of a door alone', () => {
+    const hidden = drawingOf(setPart(before, room(1, { secret: true, openings: [door(2, { secret: true })] }), ANNA));
+    const gone = mergeEntries(hidden, [removed(hidden, idOf(1), BEN)]).drawing;
+    const back = room(1, { secret: true, openings: [door(2, { secret: true })] });
+    expect(partsOf(mergeEntries(gone, [setPart(gone, back, BEN)]).drawing)).toEqual([back]);
+    const without = mergeEntries(hidden, [setPart(hidden, room(1, { secret: true }), BEN)]).drawing;
+    expect(partsOf(mergeEntries(hidden, [setPart(without, back, BEN)]).drawing)).toEqual([back]);
+  });
+
+  it('leaves the counter of the part alone, and changes nothing without a change', () => {
+    const entry = setPart(before, room(1, { secret: true, openings: [door(2)] }), BEN);
+    expect(entry).toMatchObject({ step: 1, writer: ANNA, secrets: [{ of: idOf(1), step: 1, on: true }] });
+    expect(mergeEntries(before, [setPart(before, room(1, { openings: [door(2)] }), BEN)]).changed).toEqual([]);
+    expect(parseEntry(JSON.parse(JSON.stringify(entry)))).toEqual(entry);
+  });
+
+  it('refuses more marks than a room can keep', () => {
+    let drawing = before;
+    const hide = (from: number) => {
+      const entry = setPart(drawing, room(1, { openings: Array.from({ length: 50 }, (_, index) => door(from + index, { secret: true })) }), ANNA);
+      drawing = mergeEntries(drawing, [entry]).drawing;
+    };
+    for (let from = 100; from < 100 + MARKS_MAX; from += 50) hide(from);
+    expect(() => hide(1000)).toThrow(RangeError);
+  });
+});
+
 describe('merging', () => {
   it('ends with the same drawing for every order, repetition and way of arrival', () => {
     for (let seed = 1; seed <= 300; seed += 1) {
@@ -89,7 +140,7 @@ describe('merging', () => {
       for (let change = 0; change < 40; change += 1) {
         const who = Math.floor(random() * writers.length);
         const id = Math.floor(random() * 5);
-        const entry = random() < 0.35 ? removePart(devices[who], idOf(id), writers[who]) : setPart(devices[who], barrel(id, { x: Math.floor(random() * 100) }), writers[who]);
+        const entry = random() < 0.35 ? removePart(devices[who], idOf(id), writers[who]) : setPart(devices[who], barrel(id, { x: Math.floor(random() * 100), ...(random() < 0.4 ? { secret: true } : {}) }), writers[who]);
         if (!entry) continue;
         sent.push(entry);
         devices[who] = mergeEntries(devices[who], [entry]).drawing;
@@ -105,11 +156,11 @@ describe('merging', () => {
 
   it('picks one of two states also when they carry the same stamp', () => {
     const [one, two] = [setPart(new Map(), barrel(1, { x: 1 }), ANNA), setPart(new Map(), barrel(1, { x: 2 }), ANNA)];
-    expect(replaces(one, two)).toBe(!replaces(two, one));
-    expect(replaces(one, one)).toBe(false);
+    expect(joinEntries(one, two)).toEqual(joinEntries(two, one));
+    expect(joinEntries(one, one)).toBe(one);
     // The order of the fields says nothing
     const turned: DrawingEntry = { part: one.part, writer: one.writer, step: one.step, id: one.id };
-    expect([replaces(turned, one), replaces(one, turned)]).toEqual([false, false]);
+    expect([joinEntries(turned, one), joinEntries(one, turned)]).toEqual([turned, one]);
   });
 
   it('names what changed and leaves the drawing alone when nothing did', () => {
@@ -143,7 +194,7 @@ describe('entries from outside', () => {
     expect(parseEntries(JSON.parse(JSON.stringify([entry, { ...mark, id: idOf(2) }])))).toEqual([entry, { ...mark, id: idOf(2) }]);
   });
 
-  it.each([{ step: 0 }, { step: 1.5 }, { step: STEP_MAX + 1 }, { writer: 'Anna' }, { writer: 'A'.repeat(16) }, { id: idOf(2) }, { part: undefined }, { part: {} }, { time: 5 }])('refuses an entry with %j', (change) => {
+  it.each([{ step: 0 }, { step: 1.5 }, { step: STEP_MAX + 1 }, { writer: 'Anna' }, { writer: 'A'.repeat(16) }, { id: idOf(2) }, { part: undefined }, { part: {} }, { time: 5 }, { secrets: [] }, { secrets: [{ of: idOf(1), step: 0, on: true }] }, { secrets: [{ of: idOf(1), step: 1 }] }, { secrets: [{ of: idOf(1), step: 1, on: true }] }, { part: barrel(1, { secret: true }) }])('refuses an entry with %j', (change) => {
     expect(parseEntry({ ...entry, ...change })).toBeNull();
   });
 
@@ -159,8 +210,13 @@ describe('entries from outside', () => {
     expect(newWriter()).not.toBe(newWriter());
   });
 
+  it('rounds and checks parts of our own like received ones', () => {
+    expect(setPart(new Map(), barrel(1, { x: 1.23456 }), ANNA).part).toEqual(barrel(1, { x: 1.235 }));
+    expect(() => setPart(new Map(), barrel(1, { x: Number.NaN }), ANNA)).toThrow(TypeError);
+  });
+
   it('never counts past the last step', () => {
     const last = drawingOf({ ...entry, step: STEP_MAX });
-    expect(() => setPart(last, barrel(1), BEN)).toThrow(RangeError);
+    expect(() => setPart(last, barrel(1, { x: 1 }), BEN)).toThrow(RangeError);
   });
 });

@@ -14,7 +14,7 @@ import { wallCount, type CellPoint, type Corner, type Outline } from './outline'
 /** Longest side of a map in cells */
 export const CELLS_MAX = 2000;
 
-export const DRAWING_LIMITS = { parts: 10_000, points: 1000, openings: 60, name: 80, text: 200, order: 1_000_000 } as const;
+export const DRAWING_LIMITS = { parts: 10_000, points: 1000, cuts: 100, cutPoints: 1000, openings: 60, name: 80, text: 200, order: 1_000_000 } as const;
 
 interface PartBase {
   /** Random, without a time (`crypto.randomUUID`) */
@@ -30,10 +30,27 @@ interface PartBase {
   ai?: AiStage;
 }
 
-/** One stroke of the brush; without a material it rubs out the strokes and areas below it */
-export interface StrokePart extends PartBase {
+/** One stroke of the eraser */
+export interface Cut {
+  points: CellPoint[];
+  width: number;
+  /** Percent of the width that fades out */
+  soft: number;
+}
+
+/**
+ * What was rubbed out of a stroke or an area belongs to it and is never a
+ * part of its own (`rubOut`): it moves with it, and it is hidden from players
+ * exactly when the whole part is. So nothing that was rubbed out comes back.
+ */
+interface Erasable extends PartBase {
+  cuts?: Cut[];
+}
+
+/** One stroke of the brush */
+export interface StrokePart extends Erasable {
   kind: 'stroke';
-  material: string | null;
+  material: string;
   points: CellPoint[];
   width: number;
   /** Percent */
@@ -42,7 +59,7 @@ export interface StrokePart extends PartBase {
   soft: number;
 }
 
-export interface AreaPart extends PartBase {
+export interface AreaPart extends Erasable {
   kind: 'area';
   material: string;
   outline: Outline;
@@ -60,6 +77,8 @@ export interface LinePart extends PartBase {
 
 export const OPENING_KINDS = ['passage', 'door', 'gate', 'window'] as const;
 export interface RoomOpening {
+  /** Random; the counter of its `secret` goes by it (merge.ts) */
+  id: string;
   kind: (typeof OPENING_KINDS)[number];
   /** Wall it sits in: from this corner to the next one; 0 in an oval */
   wall: number;
@@ -176,13 +195,17 @@ function parseOutline(value: unknown): Outline | null {
 function parseOpenings(value: unknown, walls: number): RoomOpening[] | null {
   if (!Array.isArray(value) || value.length > DRAWING_LIMITS.openings) return null;
   const openings: RoomOpening[] = [];
+  const seen = new Set<string>();
   for (const entry of value) {
-    const raw = objectWith(entry, ['kind', 'wall', 'at', 'width', 'secret']);
+    const raw = objectWith(entry, ['id', 'kind', 'wall', 'at', 'width', 'secret']);
     if (!raw || !isOneOf(OPENING_KINDS, raw.kind) || !isInt(raw.wall, 0, walls - 1) || !isFlag(raw.secret)) return null;
     const at = number(raw.at, 0, 1);
     const width = length(raw.width);
-    if (at === null || width === null) return null;
-    openings.push({ kind: raw.kind, wall: raw.wall, at, width, ...(raw.secret ? { secret: true as const } : {}) });
+    if (at === null || width === null || !isUuid(raw.id)) return null;
+    const id = raw.id.toLowerCase();
+    if (seen.has(id)) return null;
+    seen.add(id);
+    openings.push({ id, kind: raw.kind, wall: raw.wall, at, width, ...(raw.secret ? { secret: true as const } : {}) });
   }
   return openings;
 }
@@ -202,22 +225,41 @@ function parseBase(raw: Partial<Record<(typeof BASE)[number], unknown>>): PartBa
   };
 }
 
+/** Missing means none; an empty list is written by nobody */
+function parseCuts(value: unknown): { cuts?: Cut[] } | null {
+  if (value === undefined) return {};
+  if (!Array.isArray(value) || value.length < 1 || value.length > DRAWING_LIMITS.cuts) return null;
+  const cuts: Cut[] = [];
+  let count = 0;
+  for (const entry of value) {
+    const raw = objectWith(entry, ['points', 'width', 'soft']);
+    const points = parsePoints(raw?.points, 1);
+    const width = length(raw?.width);
+    if (!points || width === null || !isPercent(raw?.soft)) return null;
+    count += points.length;
+    cuts.push({ points, width, soft: raw.soft });
+  }
+  return count > DRAWING_LIMITS.cutPoints ? null : { cuts };
+}
+
 function parseStroke(value: unknown): StrokePart | null {
-  const raw = objectWith(value, [...BASE, 'material', 'points', 'width', 'opacity', 'soft']);
+  const raw = objectWith(value, [...BASE, 'material', 'points', 'width', 'opacity', 'soft', 'cuts']);
   const base = raw && parseBase(raw);
-  if (!base || (raw.material !== null && !isAsset(raw.material)) || !isPercent(raw.opacity) || !isPercent(raw.soft)) return null;
+  if (!base || !isAsset(raw.material) || !isPercent(raw.opacity) || !isPercent(raw.soft)) return null;
   // One point is a dab of the brush
   const points = parsePoints(raw.points, 1);
   const width = length(raw.width);
-  return points && width !== null ? { ...base, kind: 'stroke', material: raw.material, points, width, opacity: raw.opacity, soft: raw.soft } : null;
+  const cuts = parseCuts(raw.cuts);
+  return points && width !== null && cuts ? { ...base, kind: 'stroke', material: raw.material, points, width, opacity: raw.opacity, soft: raw.soft, ...cuts } : null;
 }
 
 function parseArea(value: unknown): AreaPart | null {
-  const raw = objectWith(value, [...BASE, 'material', 'outline', 'soft']);
+  const raw = objectWith(value, [...BASE, 'material', 'outline', 'soft', 'cuts']);
   const base = raw && parseBase(raw);
   if (!base || !isAsset(raw.material) || !isPercent(raw.soft)) return null;
   const outline = parseOutline(raw.outline);
-  return outline && { ...base, kind: 'area', material: raw.material, outline, soft: raw.soft };
+  const cuts = parseCuts(raw.cuts);
+  return outline && cuts && { ...base, kind: 'area', material: raw.material, outline, soft: raw.soft, ...cuts };
 }
 
 function parseLine(value: unknown): LinePart | null {

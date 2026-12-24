@@ -84,25 +84,40 @@ export function outlinePoints(outline: Outline): CellPoint[] {
 /** What the straight pieces cut off a round wall, as a share of the outline's size, with room to spare */
 const CUT_OFF = 0.002;
 
-function nearPiece(point: CellPoint, a: CellPoint, b: CellPoint, distance: number): boolean {
+/** How far a point is from a straight piece */
+export function awayFrom(point: CellPoint, a: CellPoint, b: CellPoint): number {
   const [dx, dy] = [b.x - a.x, b.y - a.y];
   const square = dx * dx + dy * dy;
   const at = square === 0 ? 0 : Math.min(1, Math.max(0, ((point.x - a.x) * dx + (point.y - a.y) * dy) / square));
-  return Math.hypot(point.x - a.x - at * dx, point.y - a.y - at * dy) <= distance;
+  return Math.hypot(point.x - a.x - at * dx, point.y - a.y - at * dy);
+}
+
+/**
+ * How deep a point lies inside, in cells: 0 on the wall and a hair beyond it,
+ * null outside. An outline that crosses itself has no holes: the middle of a
+ * star is inside (the fill rule "nonzero", which the painter has to use too).
+ */
+export function depthOf(outline: Outline): (point: CellPoint) => number | null {
+  const points = outlinePoints(outline);
+  const [xs, ys] = [points.map((point) => point.x), points.map((point) => point.y)];
+  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const near = CUT_OFF * Math.max(right - left, bottom - top);
+  return (point) => {
+    if (point.x < left - near || point.x > right + near || point.y < top - near || point.y > bottom + near) return null;
+    let turns = 0;
+    let wall = Infinity;
+    for (const [index, a] of points.entries()) {
+      const b = points[(index + 1) % points.length];
+      wall = Math.min(wall, awayFrom(point, a, b));
+      if (a.y > point.y !== b.y > point.y && point.x < a.x + ((point.y - a.y) * (b.x - a.x)) / (b.y - a.y)) turns += b.y > a.y ? 1 : -1;
+    }
+    if (wall <= near) return 0;
+    return turns === 0 ? null : wall;
+  };
 }
 
 /** Tells whether points lie inside. The wall counts as inside, also a hair beyond it. */
 export function insideOf(outline: Outline): (point: CellPoint) => boolean {
-  const points = outlinePoints(outline);
-  const [xs, ys] = [points.map((point) => point.x), points.map((point) => point.y)];
-  const near = CUT_OFF * Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-  return (point) => {
-    let within = false;
-    for (const [index, a] of points.entries()) {
-      const b = points[(index + 1) % points.length];
-      if (nearPiece(point, a, b, near)) return true;
-      if (a.y > point.y !== b.y > point.y && point.x < a.x + ((point.y - a.y) * (b.x - a.x)) / (b.y - a.y)) within = !within;
-    }
-    return within;
-  };
+  const depth = depthOf(outline);
+  return (point) => depth(point) !== null;
 }

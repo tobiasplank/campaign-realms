@@ -12,7 +12,7 @@ describe('parts of a drawing', () => {
   it.each(EVERY_KIND)('refuses a $kind with an unknown or a missing field', (part) => {
     expect(parsePart({ ...part, note: 'x' })).toBeNull();
     for (const key of Object.keys(part)) {
-      if (['secret', 'group', 'locked', 'ai', 'mirrored'].includes(key)) continue;
+      if (['secret', 'group', 'locked', 'ai', 'mirrored', 'cuts'].includes(key)) continue;
       expect(parsePart(Object.fromEntries(Object.entries(part).filter(([name]) => name !== key))), key).toBeNull();
     }
   });
@@ -54,9 +54,9 @@ describe('parts of a drawing', () => {
   });
 
   it('reads round rooms with doors in their one wall', () => {
-    const tower = room(1, { outline: { shape: 'oval', x: 3, y: 3, width: 4, height: 4, turn: 0 }, openings: [{ kind: 'door', wall: 0, at: 0.25, width: 1 }] });
+    const tower = room(1, { outline: { shape: 'oval', x: 3, y: 3, width: 4, height: 4, turn: 0 }, openings: [{ id: idOf(2), kind: 'door', wall: 0, at: 0.25, width: 1 }] });
     expect(parsePart(wire(tower))).toEqual(tower);
-    expect(parsePart({ ...tower, openings: [{ kind: 'door', wall: 1, at: 0.25, width: 1 }] })).toBeNull();
+    expect(parsePart({ ...tower, openings: [{ id: idOf(2), kind: 'door', wall: 1, at: 0.25, width: 1 }] })).toBeNull();
   });
 
   it('reads bent walls and drops a bend of nothing', () => {
@@ -73,14 +73,28 @@ describe('parts of a drawing', () => {
     { outline: { shape: 'oval', x: 1, y: 1, width: 0, height: 2, turn: 0 } },
     { outline: { shape: 'oval', x: 1, y: 1, width: 2, height: 2, turn: 0, corners: [] } },
     { outline: { shape: 'star' } },
-    { openings: [{ kind: 'door', wall: 4, at: 0.5, width: 1 }] },
-    { openings: [{ kind: 'door', wall: 0, at: 1.1, width: 1 }] },
-    { openings: [{ kind: 'hole', wall: 0, at: 0.5, width: 1 }] },
-    { openings: [{ kind: 'door', wall: 0, at: 0.5, width: 1, secret: false }] },
-    { openings: Array.from({ length: DRAWING_LIMITS.openings + 1 }, () => ({ kind: 'door', wall: 0, at: 0.5, width: 1 })) },
+    { openings: [{ id: idOf(2), kind: 'door', wall: 4, at: 0.5, width: 1 }] },
+    { openings: [{ id: idOf(2), kind: 'door', wall: 0, at: 1.1, width: 1 }] },
+    { openings: [{ kind: 'door', wall: 0, at: 0.5, width: 1 }] },
+    { openings: [0.2, 0.8].map((at) => ({ id: idOf(2), kind: 'door', wall: 0, at, width: 1 })) },
+    { openings: [{ id: idOf(2), kind: 'hole', wall: 0, at: 0.5, width: 1 }] },
+    { openings: [{ id: idOf(2), kind: 'door', wall: 0, at: 0.5, width: 1, secret: false }] },
+    { openings: Array.from({ length: DRAWING_LIMITS.openings + 1 }, (_, index) => ({ id: idOf(index), kind: 'door', wall: 0, at: 0.5, width: 1 })) },
     { decay: 101 },
   ])('refuses a room with %j', (change) => {
     expect(parsePart({ ...room(1), ...change })).toBeNull();
+  });
+
+  it.each([
+    { material: null },
+    { cuts: [] },
+    { cuts: [{ points: [], width: 1, soft: 0 }] },
+    { cuts: [{ points: [{ x: 0, y: 0 }], width: 0, soft: 0 }] },
+    { cuts: [{ points: [{ x: 0, y: 0 }], width: 1, soft: 0, order: 1 }] },
+    { cuts: Array.from({ length: DRAWING_LIMITS.cuts + 1 }, () => ({ points: [{ x: 0, y: 0 }], width: 1, soft: 0 })) },
+    { cuts: [600, 600].map((length) => ({ points: Array.from({ length }, () => ({ x: 0, y: 0 })), width: 1, soft: 0 })) },
+  ])('refuses a stroke with %j', (change) => {
+    expect(parsePart({ ...EVERY_KIND[0], ...change })).toBeNull();
   });
 
   it('refuses a line of too many points and a secret place', () => {

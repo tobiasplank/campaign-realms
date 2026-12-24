@@ -10,6 +10,10 @@
  * it doesn't matter in which order, how often or by which way changes arrive:
  * every browser ends with the same drawing.
  *
+ * What is secret has counters of its own (`secrets`), one for the part and one
+ * for each door of a room: when one DM makes a part secret while another moves
+ * it, both changes stay. With equal counters secret wins.
+ *
  * Known limit: the counter doesn't tell who saw what. Someone who changed a
  * part several times without a connection and then deleted it wins against a
  * single change made elsewhere meanwhile. Holding parts and the live channel
@@ -21,12 +25,26 @@ import { DRAWING_LIMITS, parsePart, type DrawingPart } from './parts';
 /** Far above what anyone changes by hand, and exact in every browser */
 export const STEP_MAX = 1_000_000_000;
 
+/** Whether a part or an opening of it is secret; missing means it never was */
+export interface SecretMark {
+  /** Id of the part or of the opening */
+  of: string;
+  /** Counter of this mark alone, from 1 */
+  step: number;
+  on: boolean;
+}
+
+/** Marks of removed openings stay, so that undoing can't bring back an older state. A room gets there only on purpose. */
+export const MARKS_MAX = 200;
+
 interface Stamp {
   id: string;
   /** Counter of this part, from 1 */
   step: number;
   /** Random id of the open editor that made the change (`newWriter`) */
   writer: string;
+  /** Sorted by `of`; the marks `secret` in `part` always say the same */
+  secrets?: SecretMark[];
 }
 
 /** A part as it stands, or the mark a deleted one leaves, so that older states of it can't bring it back */
@@ -43,13 +61,52 @@ export function newWriter(random: (bytes: Uint8Array<ArrayBuffer>) => Uint8Array
   return Array.from(random(new Uint8Array(8)), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+function parseMarks(value: unknown): SecretMark[] | null {
+  // Two editors that both filled a room come to twice the limit
+  if (!Array.isArray(value) || value.length < 1 || value.length > 2 * MARKS_MAX) return null;
+  const marks: SecretMark[] = [];
+  for (const entry of value) {
+    const raw = objectWith(entry, ['of', 'step', 'on']);
+    if (!raw || !isUuid(raw.of) || !isInt(raw.step, 1, STEP_MAX) || typeof raw.on !== 'boolean') return null;
+    const of = raw.of.toLowerCase();
+    if (marks.some((mark) => mark.of === of)) return null;
+    marks.push({ of, step: raw.step, on: raw.on });
+  }
+  return sorted(marks);
+}
+
+const sorted = (marks: SecretMark[]): SecretMark[] => marks.sort((a, b) => (a.of < b.of ? -1 : 1));
+
+/** The part without its marks, or with those of `secrets` */
+function marked(part: DrawingPart, secrets: readonly SecretMark[] = []): DrawingPart {
+  if (part.kind === 'place') return part;
+  const on = new Set(secrets.flatMap((mark) => (mark.on ? [mark.of] : [])));
+  const mark = <T extends { id: string; secret?: true }>(value: T): T => {
+    const open = { ...value };
+    delete open.secret;
+    return on.has(open.id) ? { ...open, secret: true as const } : open;
+  };
+  return part.kind === 'room' ? { ...mark(part), openings: part.openings.map(mark) } : mark(part);
+}
+
+const entryOf = (stamp: { id: string; step: number; writer: string }, part: DrawingPart | null, secrets: SecretMark[]): DrawingEntry => ({
+  ...stamp,
+  ...(secrets.length > 0 ? { secrets } : {}),
+  part: part && marked(part, secrets),
+});
+
 export function parseEntry(value: unknown): DrawingEntry | null {
-  const raw = objectWith(value, ['id', 'step', 'writer', 'part']);
+  const raw = objectWith(value, ['id', 'step', 'writer', 'secrets', 'part']);
   if (!raw || !isUuid(raw.id) || !isInt(raw.step, 1, STEP_MAX) || !isWriter(raw.writer)) return null;
   const stamp = { id: raw.id.toLowerCase(), step: raw.step, writer: raw.writer };
-  if (raw.part === null) return { ...stamp, part: null };
+  const secrets = raw.secrets === undefined ? [] : parseMarks(raw.secrets);
+  if (!secrets) return null;
+  if (raw.part === null) return entryOf(stamp, null, secrets);
   const part = parsePart(raw.part);
-  return part && part.id === stamp.id ? { ...stamp, part } : null;
+  if (!part || part.id !== stamp.id) return null;
+  const entry = entryOf(stamp, part, secrets);
+  // A part that says something else than its counters is broken
+  return stable(entry.part) === stable(part) ? entry : null;
 }
 
 /** A list of entries without two of the same part, or null */
@@ -78,13 +135,25 @@ function stable(value: unknown): string {
     .join(',')}}`;
 }
 
-/** True when `next` replaces `current`. A total order: of two different states exactly one replaces the other. */
-export function replaces(next: DrawingEntry, current: DrawingEntry): boolean {
+/** True when the part of `next` replaces the one of `current`. A total order: of two different states exactly one replaces the other. */
+function replaces(next: DrawingEntry, current: DrawingEntry): boolean {
   if (next.step !== current.step) return next.step > current.step;
   if ((next.part === null) !== (current.part === null)) return next.part !== null;
   if (next.writer !== current.writer) return next.writer > current.writer;
   // Only broken or forged data gets here with two contents; every browser still has to pick the same one
-  return next.part !== null && stable(next.part) > stable(current.part);
+  return next.part !== null && current.part !== null && stable(marked(next.part)) > stable(marked(current.part));
+}
+
+const markReplaces = (next: SecretMark, current: SecretMark | undefined): boolean => !current || next.step > current.step || (next.step === current.step && next.on && !current.on);
+
+/** Both states of one part put together; `current` itself when it knows everything already */
+export function joinEntries(current: DrawingEntry, next: DrawingEntry): DrawingEntry {
+  const marks = new Map(current.secrets?.map((mark) => [mark.of, mark]));
+  const newer = (next.secrets ?? []).filter((mark) => markReplaces(mark, marks.get(mark.of)));
+  const winner = replaces(next, current) ? next : current;
+  if (winner === current && newer.length === 0) return current;
+  for (const mark of newer) marks.set(mark.of, mark);
+  return entryOf({ id: winner.id, step: winner.step, writer: winner.writer }, winner.part, sorted([...marks.values()]));
 }
 
 /** Takes over what is newer. `changed` names the parts whose state is another one now. */
@@ -93,8 +162,9 @@ export function mergeEntries(drawing: Drawing, incoming: Iterable<DrawingEntry>)
   const changed = new Set<string>();
   for (const entry of incoming) {
     const current = next.get(entry.id);
-    if (current && !replaces(entry, current)) continue;
-    next.set(entry.id, entry);
+    const joined = current ? joinEntries(current, entry) : entry;
+    if (joined === current) continue;
+    next.set(entry.id, joined);
     changed.add(entry.id);
   }
   return changed.size > 0 ? { drawing: next, changed: [...changed] } : { drawing, changed: [] };
@@ -106,13 +176,32 @@ const nextStep = (current: DrawingEntry | undefined): number => {
   return step;
 };
 
-/** Adds a part or changes it. Undoing is a change like any other: it never goes back to an older counter. */
-export const setPart = (drawing: Drawing, part: DrawingPart, writer: string): DrawingEntry => ({ id: part.id, step: nextStep(drawing.get(part.id)), writer, part });
+/**
+ * Adds a part or changes it; the part is rounded and checked like one that was
+ * received. Undoing is a change like any other: it never goes back to an older
+ * counter. A change of `secret` alone leaves the counter of the part as it is,
+ * so it can't undo what somebody else does to the part meanwhile.
+ */
+export function setPart(drawing: Drawing, value: DrawingPart, writer: string): DrawingEntry {
+  const part = parsePart(value);
+  if (!part) throw new TypeError('drawing part');
+  const current = drawing.get(part.id);
+  const marks = new Map(current?.secrets?.map((mark) => [mark.of, mark]));
+  for (const { id, secret } of part.kind === 'room' ? [part, ...part.openings] : [part]) {
+    const mark = marks.get(id);
+    if ((mark?.on ?? false) === (secret ?? false)) continue;
+    if (mark && mark.step >= STEP_MAX) throw new RangeError('drawing step');
+    marks.set(id, { of: id, step: (mark?.step ?? 0) + 1, on: secret ?? false });
+  }
+  if (marks.size > Math.max(MARKS_MAX, current?.secrets?.length ?? 0)) throw new RangeError('drawing marks');
+  const same = current?.part && stable(marked(current.part)) === stable(marked(part));
+  return entryOf(same ? { id: part.id, step: current.step, writer: current.writer } : { id: part.id, step: nextStep(current), writer }, part, sorted([...marks.values()]));
+}
 
 /** Deletes a part; null when it is gone already */
 export function removePart(drawing: Drawing, id: string, writer: string): DrawingEntry | null {
   const current = drawing.get(id);
-  return current?.part ? { id, step: nextStep(current), writer, part: null } : null;
+  return current?.part ? entryOf({ id, step: nextStep(current), writer }, null, current.secrets ?? []) : null;
 }
 
 export const partsOf = (drawing: Drawing): DrawingPart[] => [...drawing.values()].flatMap((entry) => entry.part ?? []);
