@@ -213,7 +213,7 @@ export default function PartyStorage(props: PartyStorageProps) {
       </div>
 
       {empty ? (
-        <p className="text-2xs text-fg-muted">{t.empty}</p>
+        <p className="text-2xs text-fg-muted">{props.modules.handouts ? t.noItems : t.empty}</p>
       ) : (
         <div className="space-y-2 text-xs">
           {Object.keys(holdings.coins).length > 0 && <CoinPurse purse={holdings.coins} book={book} labels={dictionary.currencies} lang={lang} />}

@@ -486,6 +486,7 @@ export const texts = {
   partyStorage: {
     heading: "Party chest",
     empty: "The chest is empty.",
+    noItems: "No items in the chest.",
     loading: "Loading the chest...",
     failed: "The chest could not be loaded.",
     coins: "Coins",

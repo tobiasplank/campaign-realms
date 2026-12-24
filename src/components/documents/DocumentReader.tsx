@@ -90,7 +90,7 @@ function Sealed({ document, dictionary, busy, onBreak, ...actions }: ReaderProps
   const t = dictionary.documents;
   const { cover, kind } = document.payload;
   return (
-    <div className="space-y-4">
+    <div className="realm-docs-envelope">
       <h2>{cover || t.kinds[kind]}</h2>
       <Actions
         {...actions}
