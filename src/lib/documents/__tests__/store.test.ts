@@ -24,6 +24,7 @@ vi.mock('../../textFragments', () => ({
   loadFragments: async () => new Map(),
   deleteFragments: async () => undefined,
   saveFragments: async (...args: unknown[]) => void steps.push(`passages:${args[8] ?? 'audience'}`),
+  alignFragments: async () => undefined,
 }));
 vi.mock('../seals', () => ({
   fetchSeals: async () => [],

@@ -1,0 +1,5 @@
+{
+  "parts": { "documents": "patch", "codex": "none" },
+  "summary": "Keep a secret passage of a document that was written while another Dungeon Master's page looked after the passages",
+  "reason": "Quests and journal store their passages as before"
+}
