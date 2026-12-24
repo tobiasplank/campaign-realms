@@ -42,14 +42,17 @@
     },
     "/campaigns/[publicId]/encounters": {
       "js": 450,
+      "views": 450,
       "css": 66
     },
     "/campaigns/[publicId]/encounters/history": {
       "js": 450,
+      "views": 346,
       "css": 66
     },
     "/campaigns/[publicId]/fight": {
       "js": 450,
+      "views": 531,
       "css": 66
     },
     "/campaigns/[publicId]/journal": {
