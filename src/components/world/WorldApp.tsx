@@ -347,10 +347,21 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
                     showToast(dictionary.world.combat.saveFailed, 'danger');
                   }
                 }
+                // Players must not find a hidden place on a map: only then it counts as hidden
+                const offMaps =
+                  previous?.visibility !== 'party' ||
+                  input.visibility === 'party' ||
+                  (await import('../../lib/maps/marksStore')
+                    .then(({ takeOffMaps }) => takeOffMaps(props.campaignId, id, keys, identity))
+                    .catch((err: unknown) => {
+                      console.error('[world] Taking a hidden place off the maps failed:', err instanceof Error ? err.name : 'unknown');
+                      return false;
+                    }));
                 await world.reload();
                 setEditing(null);
                 setSelected(id);
-                showToast(t.saved, 'success');
+                if (offMaps) showToast(t.saved, 'success');
+                else showToast(formatMessage(t.stillOnMaps, { name: input.title }), 'warning');
               }}
             />
           ) : node && graph ? (

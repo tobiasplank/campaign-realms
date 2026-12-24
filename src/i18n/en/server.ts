@@ -362,6 +362,7 @@ export const texts = {
       codex: "Wiki & rules",
       journal: "Journal",
       world: "World",
+      maps: "Maps",
       planning: "Planning",
       quests: "Quests",
       shops: "Shops",

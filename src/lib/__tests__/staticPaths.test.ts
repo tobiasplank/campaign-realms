@@ -3,7 +3,7 @@ import { isStaticPath } from '../staticPaths';
 
 describe('isStaticPath', () => {
   it('knows the files we serve', () => {
-    for (const path of ['/favicon.ico', '/_astro/page.B1x.js', '/_image', '/art/species-elf.avif', '/releases/20261223-x/shot-de.webp']) {
+    for (const path of ['/favicon.ico', '/_astro/page.B1x.js', '/_image', '/art/species-elf.avif', '/maps/parchment.webp', '/releases/20261223-x/shot-de.webp']) {
       expect(isStaticPath(path), path).toBe(true);
     }
   });

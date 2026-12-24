@@ -63,14 +63,15 @@ const encounterSettings = parseEncounterSettings(row.module_settings);
 
 // Quota overview (plan section 8.6)
 // Breakdown per area (chat & rolls, log, content, other); the function checks membership with the caller's session
-const [{ data: usageRow }, { data: planLimits }, { data: breakdownRows }] = await Promise.all([
+const [{ data: usageRow }, { data: mapRow }, { data: planLimits }, { data: breakdownRows }] = await Promise.all([
   db.from('storage_usage').select('text_bytes, media_bytes').eq('subject_type', 'campaign').eq('subject_id', row.id).maybeSingle(),
+  db.from('campaign_map_usage').select('bytes').eq('campaign_id', row.id).maybeSingle(),
   db.from('plan_limits').select('*').eq('plan', 'free').maybeSingle(),
   supabase.rpc('campaign_storage_breakdown', { p_campaign_id: row.id }),
 ]);
 const storage = planLimits
   ? {
-      usage: { textBytes: usageRow?.text_bytes ?? 0, mediaBytes: usageRow?.media_bytes ?? 0 },
+      usage: { textBytes: usageRow?.text_bytes ?? 0, mediaBytes: usageRow?.media_bytes ?? 0, mapBytes: mapRow?.bytes ?? 0 },
       limits: limitsFor('campaign', planLimits),
       modules: campaignStorageBreakdown(breakdownRows ?? [], usageRow?.text_bytes ?? 0),
     }

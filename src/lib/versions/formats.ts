@@ -42,7 +42,7 @@ import type { ChaseEnd } from '../encounters/stateTypes';
 import type { ConditionSettings, ConditionStage, RepairRules } from '../items/conditions';
 import type { LeftText, PreparedText, TextItemNotes } from '../items/textNotes';
 import type { RepairAnswerBody, RepairOfferBody } from '../items/repairOffers';
-import type { MapGridSettings, MapLink, MapPayload } from '../maps/map';
+import type { MapGridSettings, MapLink, MapPayload, MapPlace, MapSecretPayload } from '../maps/map';
 import type { CockpitNotesPayload, JournalCommentPayload, JournalEntryPayload, JournalPrivatePayload } from '../journal/entry';
 import type { NpcStatBlockPlay, NpcStatBlockSheet } from '../npcs/statBlock';
 import type { PlanEntryPayload, PlanFolderPayload } from '../planning/entry';
@@ -121,7 +121,8 @@ interface OptionalFields {
   calendar: OptionalKeys<CalendarPayload>;
   plan_folder: OptionalKeys<PlanFolderPayload>;
   plan_entry: OptionalKeys<PlanEntryPayload>;
-  map: OptionalKeys<MapPayload> | Inside<'grid', MapGridSettings> | Inside<'links[]', MapLink>;
+  map: OptionalKeys<MapPayload> | Inside<'grid', MapGridSettings> | Inside<'links[]', MapLink> | Inside<'places[]', MapPlace>;
+  map_secret: OptionalKeys<MapSecretPayload>;
   text_item_notes: OptionalKeys<TextItemNotes> | Inside<'prepared[]', PreparedText> | Inside<'left[]', LeftText>;
   item_conditions: OptionalKeys<ConditionSettings> | Inside<'stages[]', ConditionStage> | Inside<'repair', RepairRules>;
   quest: OptionalKeys<QuestPayload> | Inside<'objectives[]', QuestObjective> | RewardFields<'reward'>;
@@ -242,7 +243,8 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   encounter_event_gm: { ...v1('encounters', 'src/lib/encounters/eventParse.ts', '0.30.0-alpha'), changed: { entry: '20261224-pursuit-track' }, optional: { 'planned.distance': true, 'planned.surroundings': true, 'stats.entries[].chase.grab': true, 'stats.entries[].attacks[].reach': true, 'stats.entries[].attacks[].range': true, 'factions.relations': true, 'factions.factions[].image': true, 'roll.pid': true, 'reward.xp': true, 'reward.items': true, 'reward.coins': true, 'stats.entries[].name': true, 'stats.entries[].source': true, 'stats.entries[].image': true, 'stats.entries[].npcId': true, 'stats.entries[].temp': true, 'stats.entries[].saves': true, 'stats.entries[].hp': true, 'stats.entries[].chase': true, 'stats.entries[].chase.exhaustion': true, 'stats.entries[].chase.breath': true, 'stats.entries[].attacks': true, 'stats.entries[].conSave': true, 'stats.entries[].multi': true, 'stats.entries[].resources': true, 'stats.entries[].attacks[].concentration': true, 'stats.entries[].attacks[].cost': true, 'stats.entries[].attacks[].condition': true, 'stats.entries[].attacks[].save': true, 'stats.entries[].attacks[].ranged': true, 'stats.entries[].attacks[].effect': true, 'stats.entries[].attacks[].heal': true, 'stats.entries[].attacks[].mastery': true, 'stats.entries[].resources[].name': true, 'stats.entries[].resources[].min': true, 'stats.entries[].resources[].spent': true, 'reward.groups[].xp': true, 'reward.groups[].loot': true } },
 
   // Maps
-  map: { part: 'maps', file: 'src/lib/maps/map.ts', writes: 1, reads: [1], changed: { entry: '20261224-map-files' }, optional: {} },
+  map: { part: 'maps', file: 'src/lib/maps/map.ts', writes: 1, reads: [1], changed: { entry: '20261224-maps-page' }, optional: { places: true, audience: true, 'places[].ownMap': true } },
+  map_secret: { part: 'maps', file: 'src/lib/maps/map.ts', writes: 1, reads: [1], changed: { entry: '20261224-map-foundation' }, optional: {} },
 
   // Quests
   quest: { ...v1('quests', 'src/lib/quests/quest.ts', '0.30.0-alpha'), changed: { entry: '20261222-quest-papers' }, optional: { ai: true, category: true, kind: true, audience: true, veil: true, image: true, veils: true, share: true, advance: true, paper: true, board: true, place: true, endNote: true, 'objectives[].reward': true, 'reward.share': true, 'reward.items[].condition': true } },

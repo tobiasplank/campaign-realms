@@ -105,7 +105,11 @@ export interface SaveContentBody {
   grants: ContentGrantInput[];
   /** Kinds of `namesHolders`, and only they: members who hold the row as the page knows it */
   holders?: string[];
-  /** The outside of a document, and only it: id of its inside, which the server knows only encrypted otherwise */
+  /**
+   * The outside of a document, and only it: id of its inside, which the server
+   * knows only encrypted otherwise. Missing where nobody can vouch that both
+   * belong together (`reconcileDocumentKeys`); the server then keeps what it knows.
+   */
   textId?: string;
 }
 
@@ -115,6 +119,16 @@ export interface SaveContentBody {
  * that is out of date would hand the new key to a former holder.
  */
 export const namesHolders = (kind: CampaignContentKind): boolean => kind === 'document' || kind === 'document_text';
+
+/** The body of a save; `holders` of the row as the page knows it, for the kinds that name them */
+export const toSaveBody = ({ kind, visibility, textId }: Pick<SaveContentBody, 'kind' | 'visibility' | 'textId'>, envelope: ContentEnvelope, grants: ContentGrantInput[], holders: readonly string[] = []): SaveContentBody => ({
+  kind,
+  visibility,
+  envelope,
+  grants,
+  ...(namesHolders(kind) ? { holders: [...holders] } : {}),
+  ...(textId ? { textId } : {}),
+});
 
 const isPositiveInt = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0;
 
@@ -156,7 +170,7 @@ export function parseSaveContentBody(value: unknown): SaveContentBody | null {
   if (!kind || !visibility || !envelope || !grants) return null;
   if ((kind === 'ruleset' || kind === 'advancements' || kind === 'currencies') && visibility !== 'party') return null;
   const { holders, textId } = record;
-  if ((kind === 'document') !== (textId !== undefined)) return null;
+  if (kind !== 'document' && textId !== undefined) return null;
   if (!namesHolders(kind)) return holders === undefined ? { kind, visibility, envelope, grants } : null;
   if (!Array.isArray(holders) || holders.length > MAX_CONTENT_GRANTS || !holders.every(isUuid)) return null;
   if (textId === undefined) return { kind, visibility, envelope, grants, holders };

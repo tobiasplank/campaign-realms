@@ -325,6 +325,8 @@ const KEPT_ROWS = ['document', 'document_text', 'document_place'] as const;
  * DM roles (`AudienceAutomat`): documents get a new key once a holder left the
  * campaign or passed them on (`rekeyRequired`), for those who still hold them;
  * without any they go back to the DM roles. Returns how many rows were stored.
+ * A document that can't be stored now never keeps the others waiting: one that
+ * a member built by hand would otherwise leave every former holder their keys.
  */
 export async function reconcileDocumentKeys(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<number> {
   const due = new Set((await fetchContentOutline(campaignId)).filter((row) => (KEPT_ROWS as readonly string[]).includes(row.kind) && row.rekeyRequired).map((row) => row.id));
@@ -346,10 +348,14 @@ export async function reconcileDocumentKeys(campaignId: string, keys: CampaignKe
     // A holder whose changed key nobody has confirmed yet would lose the document for good: later
     if (to.length < new Set(holders).size) continue;
     const pair = opened.value.kind === 'document' ? await pairOf(record.id, opened.value.payload.textId) : null;
-    await saveWithRetry(() =>
-      saveCampaignContent(DOCUMENT_CONTENT, { campaignId, kind: opened.value.kind, visibility: to.length > 0 ? 'selected' : 'gm', payload: opened.value.payload, previous: opened.handle, rekey: true, ...(pair ?? {}), ...(to.length > 0 ? { recipients: to } : {}) }, keys, identity),
-    );
-    stored++;
+    try {
+      await saveWithRetry(() =>
+        saveCampaignContent(DOCUMENT_CONTENT, { campaignId, kind: opened.value.kind, visibility: to.length > 0 ? 'selected' : 'gm', payload: opened.value.payload, previous: opened.handle, rekey: true, ...(pair ?? {}), ...(to.length > 0 ? { recipients: to } : {}) }, keys, identity),
+      );
+      stored++;
+    } catch (err) {
+      console.error('[documents] A new key for a document failed:', err instanceof ContentRequestError ? err.status : 'unknown');
+    }
   }
   return stored;
 }

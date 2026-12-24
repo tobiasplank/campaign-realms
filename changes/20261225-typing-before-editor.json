@@ -1,6 +1,7 @@
 {
   "parts": {
-    "codex": "patch"
+    "codex": "patch",
+    "design-system": "patch"
   },
-  "summary": "Keep what is typed into a text field while its editor is still loading"
+  "summary": "Keep what is typed into a text field while its editor is still loading, say when a text is loading or could not be loaded, and ask before a reload throws typed text away"
 }

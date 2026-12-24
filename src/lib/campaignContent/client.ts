@@ -24,7 +24,7 @@ import { KeyWrapError } from '../crypto/keyWrap';
 import { localStorageRevisionStore, type RevisionStore } from '../crypto/revisionGuard';
 import type { CampaignContentKind, CampaignContentVisibility } from '../../types/database.types';
 import { parseContentPayload, type ContentIn, type ContentKinds, type KindIn } from './registry';
-import { contentOutlineWire, contentRecordWire, contentRevisionWire, namesHolders, type ContentGrant, type ContentGrantInput, type ContentRecord, type ContentRevisionRecord, type SaveContentBody } from './wire';
+import { contentOutlineWire, contentRecordWire, contentRevisionWire, type ContentGrant, type ContentGrantInput, type ContentRecord, type ContentRevisionRecord, toSaveBody } from './wire';
 import { fetchWire, type ErrorFactory } from '../api/client';
 import { arr, looseObject, raw, type Parser } from '../api/wire';
 import { peekShared, share, shared } from '../api/shared';
@@ -298,7 +298,7 @@ export async function saveCampaignContent<M extends ContentKinds>(kinds: M, inpu
   const ctx: ContentContext = { campaignId: input.campaignId, contentId: id, kind: input.kind, visibility: input.visibility, keyVersion, revision };
   const envelope = await sealContent(key, ctx, input.payload, identity.signingKeys);
   const grants = needsNewKey ? await buildContentGrants(key, id, keyVersion, input.visibility, keys, input.recipients) : [];
-  const body: SaveContentBody = { kind: input.kind, visibility: input.visibility, envelope, grants, ...(namesHolders(input.kind) ? { holders: [...(previous?.holders ?? [])] } : {}), ...(input.textId ? { textId: input.textId } : {}) };
+  const body = toSaveBody(input, envelope, grants, previous?.holders);
   await request(contentUrl(input.campaignId, id), { method: 'PUT', body: JSON.stringify(body) });
   checkContentRevision(id, revision);
   const holders = needsNewKey ? grants.flatMap((grant) => (grant.recipientKind === 'user' ? [grant.recipientId] : [])) : previous.holders;

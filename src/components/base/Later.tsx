@@ -18,6 +18,7 @@ import '../../i18n/parts/base';
 import { pageLocale } from '../../i18n/load';
 import { latePart } from '../../lib/ui/latePart';
 import { showLastingToast } from '../../lib/ui/toast';
+import { reloadPage } from '../../lib/ui/unsavedText';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 import { whenIdle } from '../../lib/ui/whenIdle';
 
@@ -59,7 +60,7 @@ export function reportFailure(err: unknown, silent: boolean): void {
   console.error('[later] Loading a part of the page failed:', err instanceof Error ? err.name : 'unknown');
   if (silent) return;
   const t = getTranslations(pageLocale()).ui;
-  showLastingToast(t.partFailed, { label: t.reload, run: () => window.location.reload() }, 'danger');
+  showLastingToast(t.partFailed, { label: t.reload, run: reloadPage }, 'danger');
 }
 
 export function later<P extends object>(load: () => Promise<{ default: ComponentType<P>; styles?: string }>, { start = 'now', event, ahead = false, spinner = false, placeholder: Placeholder, className = '', failed }: Options<P> = {}): LaterPart<P> {

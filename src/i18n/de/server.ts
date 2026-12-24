@@ -364,6 +364,7 @@ export const texts: typeof english = {
       codex: "Wiki & Regeln",
       journal: "Journal",
       world: "Welt",
+      maps: "Karten",
       planning: "Planung",
       quests: "Quests",
       shops: "Läden",
