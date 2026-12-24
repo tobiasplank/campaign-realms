@@ -4,7 +4,7 @@
  * documentation/20261223_audit_2a_fixplan.md, S9). Pure.
  */
 import { frontRunner, mayEscape, nearestDistance } from './pursuitTrack';
-import type { RunnerFate } from './events';
+import type { ChaseOffEvent, RunnerFate } from './events';
 import type { ChaseEnd, Combatant, EncounterState, TrackPursuit, TrackRunner, TrackState } from './stateTypes';
 
 /** Whether a combatant can still move (pursuits): not defeated, dying or dead */
@@ -78,6 +78,27 @@ export function quarryFate(state: EncounterState, pid: string): RunnerFate | nul
   const item = state.combatants.find((entry) => entry.pid === pid);
   if (!hunted) return item && canMove(item) ? 'escaped' : null;
   return state.holds.some((hold) => hold.target === pid) || (item && !canMove(item)) ? 'caught' : null;
+}
+
+/** What a DM role picks for a quarry when it ends the pursuit */
+export type EndChoice = Extract<RunnerFate, 'escaped' | 'caught'> | 'open';
+
+/**
+ * The event that ends the pursuit: what the DM role picked, and how it stands
+ * for whoever has no stored end. A stored end is never repeated, and an open
+ * one is named only when it was picked: another window may have entered an end
+ * this one doesn't show yet, and `endTrack` lets the event win over it.
+ */
+export function chaseEnding(state: EncounterState, chosen: ReadonlyMap<string, EndChoice> = new Map()): ChaseOffEvent {
+  const { track } = state;
+  const fates = (track?.runners ?? []).flatMap(({ pid, fate: stored }) => {
+    if (!track?.pursuits.some((pursuit) => pursuit.quarry.includes(pid))) return [];
+    const picked = chosen.get(pid);
+    if (picked) return [{ pid, fate: picked }];
+    const fate = stored ? null : quarryFate(state, pid);
+    return fate === 'escaped' || fate === 'caught' ? [{ pid, fate }] : [];
+  });
+  return { t: 'chaseoff', ...(fates.length > 0 ? { fates } : {}) };
 }
 
 /** Characters whose flight ended with their capture; not the opponents the party caught */

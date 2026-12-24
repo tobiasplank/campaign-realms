@@ -182,6 +182,13 @@ for (const entry of pages) {
   lines.push(`| \`${entry.page}\` | ${kb(entry.js)}${entry.js > budget ? ' (above)' : ''} | ${kb(budget)} | ${kb(limit)} | ${kb(entry.css)} |`);
 }
 
+// Astro deletes small style files it wrote into the pages, also one a script loads by its address (src/lib/ui/lateStyles.ts)
+for (const file of readdirSync(join(CLIENT, '_astro')).filter((name) => name.endsWith('.js'))) {
+  for (const [address] of readFileSync(join(CLIENT, '_astro', file), 'utf8').matchAll(/_astro\/[\w.-]+\.css/g)) {
+    if (!existsSync(join(CLIENT, address))) problems.push(`${file} loads ${address}, which is not in the build: name it <area>.late.css`);
+  }
+}
+
 const wanted = args.find((arg) => arg.startsWith('--files='))?.slice(8);
 if (wanted) {
   const page = pages.find((entry) => entry.page === wanted);

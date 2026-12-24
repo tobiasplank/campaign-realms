@@ -44,7 +44,7 @@ export const texts: typeof english = {
     hiddenToast: "Der NPC ist wieder verborgen.",
     assign: "Zuweisen",
     assignTitle: "Einem Mitglied zuweisen",
-    assignHint: "Das Mitglied handelt in Gruppen und Lagern für den NPC. Ohne Spielerlaubnis behält der DM den Bogen.",
+    assignHint: "Das Mitglied handelt in Gruppen und an Gruppentruhen für den NPC. Ohne Spielerlaubnis behält der DM den Bogen.",
     nobody: "Niemand (bleibt beim DM)",
     member: "Mitglied",
     canPlay: "Darf den Bogen spielen",

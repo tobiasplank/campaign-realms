@@ -2,6 +2,7 @@
 export const texts = {
   ui: {
     partFailed: "This part of the page could not be loaded.",
+    paperOpening: "Opening the paper ...",
     reload: "Reload page",
     noMatches: "Nothing matches your search.",
     options: "Options",
