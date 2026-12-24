@@ -472,4 +472,39 @@ begin
 end
 $test$;
 
+-- What is secretly behind text items (plan 06, phases 4 and 7) stays with DM roles
+do $test$
+declare
+  v_owner uuid := pg_temp.uid('dm');
+  v_camp uuid;
+  v_logs bigint;
+  v_insert text;
+  v_row text;
+begin
+  insert into public.campaigns (owner_id, title) values (v_owner, 'Text notes test') returning id into v_camp;
+  insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, v_owner, 'dm'), (v_camp, pg_temp.uid('player'), 'player'), (v_camp, pg_temp.uid('guest'), 'guest')
+    on conflict do nothing;
+  select count(*) into v_logs from public.campaign_logs where campaign_id = v_camp;
+  v_insert := $q$insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+    values (gen_random_uuid(), %L, %L, 'text_item_notes', %L, 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01')$q$;
+  begin
+    execute format(v_insert, v_camp, v_owner, 'party');
+    raise exception 'Notes about text items are stored for the whole party';
+  exception when check_violation then null;
+  end;
+  execute format(v_insert, v_camp, v_owner, 'gm');
+  begin
+    execute format(v_insert, v_camp, v_owner, 'gm');
+    raise exception 'A campaign has two rows of notes about text items';
+  exception when unique_violation then null;
+  end;
+  v_row := format($q$select id from public.campaign_content where campaign_id = %L and kind = 'text_item_notes'$q$, v_camp);
+  perform pg_temp.expect('a DM reads the notes', pg_temp.try_as('dm', v_row), 'ok');
+  perform pg_temp.expect('a player looks for the notes', pg_temp.try_as('player', v_row), 'nothing');
+  perform pg_temp.expect('a guest looks for the notes', pg_temp.try_as('guest', v_row), 'nothing');
+  perform pg_temp.expect('the log says nothing', (select count(*) - v_logs from public.campaign_logs where campaign_id = v_camp)::text, '0');
+  raise notice 'Notes about text items stay with DM roles.';
+end
+$test$;
+
 rollback;

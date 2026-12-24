@@ -1,0 +1,5 @@
+{
+  "parts": { "inventory": "major", "players": "minor" },
+  "summary": "Let Dungeon Masters replace text items with real ones, prepare in secret what is behind them and reveal it",
+  "minClient": true
+}

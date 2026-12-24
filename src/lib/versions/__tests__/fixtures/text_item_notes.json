@@ -1,0 +1,10 @@
+[
+  {
+    "name": "first shape",
+    "value": {
+      "v": 1,
+      "prepared": [{"name": "brass compass", "mark": "0123456789abcd", "ref": "srd:item:dagger"}, {"name": "old key", "ref": "srd:item:torch"}],
+      "left": [{"name": "brass compass", "mark": "0123456789abcd", "holder": "00000000-0000-7000-8000-0000000000c1"}, {"name": "old key", "holder": "party:00000000-0000-7000-8000-0000000000d1"}]
+    }
+  }
+]
