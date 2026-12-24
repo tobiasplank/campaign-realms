@@ -57,8 +57,9 @@ export default defineConfig({
       target: 'es2022',
       cssTarget: ['chrome111', 'edge111', 'firefox114', 'safari16.4'],
       // Astro writes style files under 4 KB into the pages and deletes them. One that a part loads by its address
-      // (`loadStyles`, src/lib/ui/lateStyles.ts) has to stay a file; scripts/perf/bundle.mjs checks that it is there
-      assetsInlineLimit: (file) => (/\.late\.([\w-]+\.)?css$/.test(file) ? false : undefined),
+      // (`loadStyles`, src/lib/ui/lateStyles.ts) has to stay a file; scripts/perf/bundle.mjs checks that it is there.
+      // Theme textures stay files too: a page loads only the one of its theme
+      assetsInlineLimit: (file) => (/\.late\.([\w-]+\.)?css$|\/styles\/textures\//.test(file) ? false : undefined),
     },
   },
 });

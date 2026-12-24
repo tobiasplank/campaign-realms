@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { buildWorldGraph, type WorldNode } from '../../world';
+import type { WorldType } from '../../world/node';
+import type { MapMarks } from '../marks';
+import { mapFolders, mapOfPlace, mapsAbove, personsAt, shortText, withoutPlace, withPlace } from '../overview';
+
+const node = (id: string, type: WorldType, parentId: string | null = null): WorldNode => ({ id, visibility: 'party', updatedAt: '', payload: { v: 1, title: id, type, parentId, summary: '', wikiId: null } });
+const graph = buildWorldGraph([node('Vale', 'region'), node('Mill', 'city', 'Vale'), node('Inn', 'building', 'Mill'), node('Mira', 'person', 'Inn'), node('Guild', 'organization', 'Mill')], 'en');
+const map = (id: string, placeId: string | null, on: string[] = [], folder = '') => ({
+  id,
+  title: id,
+  folder,
+  marks: { placeId, places: on.map((nodeId) => ({ id: `${id}-${nodeId}`, nodeId, x: 1, y: 2 })), links: [] } satisfies MapMarks,
+});
+
+describe('mapFolders', () => {
+  const maps = [map('zoo', null, [], 'Woods'), map('attic', null, [], 'Coast'), map('cellar', 'Mill'), map('barn', null, [], 'Woods')];
+
+  it('puts maps without a folder first and sorts by name', () => {
+    expect(mapFolders(maps, '', graph, 'en').map(({ name, maps: list }) => [name, ...list.map(({ id }) => id)])).toEqual([['', 'cellar'], ['Coast', 'attic'], ['Woods', 'barn', 'zoo']]);
+  });
+  it('finds every word in title, folder or place', () => {
+    const found = (query: string) => mapFolders(maps, query, graph, 'en').flatMap((folder) => folder.maps.map(({ id }) => id));
+    expect(found(' WOODS bar')).toEqual(['barn']);
+    expect(found('mill')).toEqual(['cellar']);
+    expect(found('nothing')).toEqual([]);
+  });
+});
+
+describe('maps above a map', () => {
+  it('follows the places upwards', () => {
+    const maps = [map('world', null, ['Vale']), map('region', 'Vale', ['Mill']), map('town', 'Mill')];
+    expect(mapsAbove(maps, 'town').map(({ id }) => id)).toEqual(['world', 'region']);
+    expect(mapsAbove(maps, 'world')).toEqual([]);
+    expect(mapsAbove(maps, 'gone')).toEqual([]);
+    expect(mapOfPlace(maps, 'Mill')?.id).toBe('town');
+    expect(mapOfPlace(maps, 'Inn')).toBeNull();
+  });
+  it('ends when maps stand on each other', () => {
+    expect(mapsAbove([map('a', 'Vale', ['Mill']), map('b', 'Mill', ['Vale'])], 'a').map(({ id }) => id)).toEqual(['b']);
+    expect(mapsAbove([map('a', 'Vale', ['Vale'])], 'a')).toEqual([]);
+  });
+});
+
+describe('what the window says', () => {
+  it('takes two sentences and cuts long ones at a word', () => {
+    expect(shortText('One.  Two!\nThree.', 'en')).toBe('One. Two!');
+    expect(shortText('', 'en')).toBe('');
+    const long = shortText('word '.repeat(100), 'en');
+    expect(long.length).toBeLessThanOrEqual(261);
+    expect(long).toMatch(/word…$/);
+  });
+  it('counts only persons, at any depth', () => {
+    expect(personsAt(graph, 'Vale')).toBe(1);
+    expect(personsAt(graph, 'Mira')).toBe(0);
+  });
+});
+
+describe('putting a place on a map', () => {
+  it('adds it once and moves it afterwards', () => {
+    const empty = map('a', null).marks;
+    const once = withPlace(empty, 'Mill', { x: 1.23, y: 4 }, () => 'new');
+    expect(once.places).toEqual([{ id: 'new', nodeId: 'Mill', x: 1.2, y: 4 }]);
+    expect(withPlace(once, 'Mill', { x: 9, y: 9 }, () => 'other').places).toEqual([{ id: 'new', nodeId: 'Mill', x: 9, y: 9 }]);
+    expect(withoutPlace(once, 'Mill').places).toEqual([]);
+    expect(withoutPlace(once, 'Inn').places).toHaveLength(1);
+  });
+});

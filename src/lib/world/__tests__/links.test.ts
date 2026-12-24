@@ -24,6 +24,11 @@ describe('row of hidden links', () => {
     for (const different of [linksRowId('c', GM, key), linksRowId('d', NODE, key), linksRowId('c', NODE, other)]) expect(await different).not.toBe(own);
   });
 
+  it('keeps the ids it made before the calculation was shared (rowId.ts), so two releases never write two rows', async () => {
+    const [campaign, entry] = ['01900000-0000-7000-8000-00000000000c', '01900000-0000-7000-8000-000000000001'];
+    expect(await linksRowId(campaign, entry, new Uint8Array(32).fill(1))).toBe('7aaff226-b133-85bd-9d89-cee7e8811d9a');
+  });
+
   it('refuses anything else', () => {
     for (const value of [null, { v: 2, worldId: NODE, parentId: GM }, { v: 1, parentId: GM }, { v: 1, worldId: NODE, parentId: null }, { v: 1, worldId: NODE, parentId: 'x' }, { v: 1, worldId: NODE, parentId: GM, title: 'x' }]) {
       expect(parseWorldLinks(value), JSON.stringify(value)).toBeNull();

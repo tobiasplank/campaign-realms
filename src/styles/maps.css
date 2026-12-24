@@ -1,0 +1,30 @@
+/*
+ * Cards of the maps overview (plan 20261221_plan_next_stage/09_maps_core.md).
+ * An open map brings its own styles: maps.late.css.
+ */
+.realm-map-card {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--realm-border-default);
+  border-radius: 0.75rem;
+  background: var(--realm-bg-card);
+  text-align: left;
+  cursor: pointer;
+}
+
+.realm-map-card:hover {
+  border-color: var(--realm-border-accent);
+}
+
+.realm-map-card:focus-visible {
+  outline: 3px solid var(--realm-border-accent-strong);
+}
+
+.realm-map-card__picture {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--realm-bg-sunken);
+}

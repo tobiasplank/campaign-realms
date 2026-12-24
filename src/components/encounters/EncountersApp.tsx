@@ -7,7 +7,7 @@
  * encrypted events. Everything is decrypted in the browser.
  *
  * This file opens the reader's identity and picks the page, which loads on its
- * own (laterViews.tsx) (fix plan
+ * own (laterViews.ts) (fix plan
  * documentation/20261223_audit_2a_fixplan.md, S9): DM roles DmEncounters.tsx,
  * players PlayerEncounters.tsx, ended fights HistoryEncounters.tsx.
  */

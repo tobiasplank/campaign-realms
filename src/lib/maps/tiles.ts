@@ -88,6 +88,10 @@ export interface MapView {
   scale: number;
   width: number;
   height: number;
+  /** Screen pixels at the bottom that a window covers (`covered`) */
+  below?: number;
+  /** Screen pixels of parchment that may show around the map */
+  rim?: number;
 }
 
 /** The level whose tiles are at least about as sharp as the screen */

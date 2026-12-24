@@ -11,8 +11,7 @@
  * the row. The entry itself always wins: a link named there counts, whatever
  * the row still says after an interrupted save.
  */
-import { utf8ToBytes } from '../crypto/encoding';
-import { hkdfSha256 } from '../crypto/kdf';
+import { keyedRowId } from '../crypto/rowId';
 import { UUID, isObject } from '../validate';
 import type { CampaignContentVisibility } from '../../types/database.types';
 import { parseWorldSecret, type WorldSecretPayload } from './secret';
@@ -50,22 +49,8 @@ export function parseWorldLinks(value: unknown): WorldLinksPayload | null {
   return payload;
 }
 
-/**
- * Id of a new row of hidden links: the same for every DM role with this DM
- * key, so of two who create it at once one is refused. Players can't compute
- * it: with an id they know they could take it for a row of their own, which
- * keeps the link from being hidden, or ask the server whether it exists.
- * After a change of the DM key new rows get other ids; stored rows are found
- * by the entry they name, never by their id.
- */
-export async function linksRowId(campaignId: string, worldId: string, dmKey: Uint8Array): Promise<string> {
-  const bytes = await hkdfSha256(dmKey, utf8ToBytes(campaignId.toLowerCase()), utf8ToBytes(`campaign-realms/world-links/v1:${worldId.toLowerCase()}`), 16);
-  // UUID version 8: bits of our own
-  bytes[6] = (bytes[6] & 0x0f) | 0x80;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
-}
+/** Id of a new row of hidden links (rowId.ts); stored rows are found by the entry they name, never by their id */
+export const linksRowId = (campaignId: string, worldId: string, dmKey: Uint8Array): Promise<string> => keyedRowId('world-links', campaignId, worldId, dmKey);
 
 /** Every shape of a 'world_secret' row */
 export const parseWorldSecretRow = (value: unknown): WorldSecretPayload | WorldLinksPayload | null => parseWorldSecret(value) ?? parseWorldLinks(value);
