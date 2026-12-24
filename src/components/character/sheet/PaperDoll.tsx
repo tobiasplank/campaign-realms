@@ -23,6 +23,8 @@ import { imageColors, rgbText } from '../../../lib/ui/palette';
 import Button from '../../base/Button';
 import Dialog from '../../base/Dialog';
 import Icon, { type IconName } from '../../base/Icon';
+import ItemSymbol from './ItemSymbol';
+import { entryImage } from '../../../lib/srd/entryImage';
 import SearchField from '../../base/SearchField';
 import SegmentedControl from '../../base/SegmentedControl';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -64,7 +66,7 @@ const RIGHT: EquipmentSlot[] = ['neck', 'belt', 'ringLeft', 'ringRight', 'wrists
 /** Below the portrait */
 const HANDS: EquipmentSlot[] = ['mainHand', 'offHand'];
 
-type ItemOf = (ref: string) => { data: ItemData } | null | undefined;
+type ItemOf = (ref: string) => { data: ItemData; image?: unknown } | null | undefined;
 
 interface PaperDollProps {
   equipped: Equipped;
@@ -191,7 +193,7 @@ export default function PaperDoll({ equipped, onChange, items, itemOf, labelOf, 
           }
         })}
       >
-        <Icon name={kind ? KIND_ICONS[kind] : SLOT_ICONS[slot]} className="realm-socket__icon" />
+        <ItemSymbol image={worn && entryImage(itemOf(worn.ref))} icon={kind ? KIND_ICONS[kind] : SLOT_ICONS[slot]} className="realm-socket__symbol" iconClassName="realm-socket__icon" />
         {worn && (
           <span className="realm-socket__slot-icon" aria-hidden="true">
             <Icon name={SLOT_ICONS[slot]} />

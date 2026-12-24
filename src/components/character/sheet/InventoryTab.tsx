@@ -48,6 +48,10 @@ import { currencyName, formatPurse, purseLines } from '../../campaign/currency/l
 import Tag from '../../base/Tag';
 import { showToast, showUndoToast } from '../../../lib/ui/toast';
 import type { InventoryLedgerView } from '../useInventoryLedger';
+import EntityAvatar from '../../base/EntityAvatar';
+import { srdImageUrl } from '../../../lib/assets';
+import { entryImage } from '../../../lib/srd/entryImage';
+import { KIND_ICONS } from './itemIcons';
 import type { RulesLabels } from '../labels';
 import type { Roller } from '../../play/useRoller';
 import SearchAlias from './SearchAlias';
@@ -314,6 +318,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         name: labels.entry('item', entry.ref),
         quantity: loose,
         kind: cardKind(entry.ref, rules?.data),
+        image: entryImage(rules),
         rarity: cardRarity(rules?.data),
         weight: itemWeight(rules),
         value: rules?.data.cost ?? 0,
@@ -506,6 +511,8 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     if (durability) facts.push([e.facts.durability, formatMessage(e.facts.durabilityPerStage, { total: durability.stageTotal })]);
     return facts;
   };
+
+  const detailImage = entryImage(item);
 
   return (
     <section className="realm-inventory space-y-6">
@@ -891,6 +898,12 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         {item && detailRef && (
           <div className="space-y-4">
             <AiStageTag labels={dictionary.assistant} marked={item.ai} />
+            {detailImage && (
+              <div className="flex items-center gap-4">
+                <EntityAvatar src={srdImageUrl(detailImage.path)} crop={detailImage.crops?.avatar} size="xl" shape="square" fallback={KIND_ICONS[cardKind(detailRef, item.data)]} />
+                {detailImage.credit && <p className="min-w-0 break-words text-2xs text-fg-muted">{detailImage.credit}</p>}
+              </div>
+            )}
             <dl className="realm-item-facts">
               {itemFacts(detailRef, detail?.condition, item).map(([label, value]) => (
                 <div key={label}>

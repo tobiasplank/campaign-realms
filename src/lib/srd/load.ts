@@ -21,10 +21,10 @@ type ServerClient = ReturnType<typeof createSupabaseServerClient>;
 /** Told when a table could not be read, so nobody keeps what is incomplete (rulesFilesServer.ts) */
 type OnMissing = () => void;
 
-/** Told what travels beside the sources (rulesFilesServer.ts): every spell's English rules text, which the sources of another language leave out, and the picture of a spell that has one */
-interface SpellExtras {
+/** Told what travels beside the sources (rulesFilesServer.ts): every spell's English rules text, which the sources of another language leave out, and the picture of an entry that has one */
+interface SourceExtras {
   onText?: (slug: string, text: string) => void;
-  onImage?: (slug: string, image: SrdImage) => void;
+  onImage?: (kind: ContentKind, slug: string, image: SrdImage) => void;
 }
 
 /** Admin overrides of these kinds by `<kind>:<slug>`; empty when they can't be read (the SRD original is shown) */
@@ -83,7 +83,7 @@ export function pickText(text: LocalizedText, languages: readonly string[]): Loc
 }
 
 /** The wizard's content in the language of `locale`; null keeps every language (the assistant answers in the one its reader asks for) */
-export async function loadWizardContent(supabase: ServerClient, locale: string | null, kinds?: readonly string[], onMissing?: OnMissing, spellExtras?: SpellExtras): Promise<ContentSource[]> {
+export async function loadWizardContent(supabase: ServerClient, locale: string | null, kinds?: readonly string[], onMissing?: OnMissing, extras?: SourceExtras): Promise<ContentSource[]> {
   const languages = locale === null ? null : locale === 'en' ? ['en'] : [locale, 'en'];
   const tables = WIZARD_TABLES.filter(([kind]) => !kinds || kinds.includes(kind));
   const overrides = await loadSrdOverrides(supabase, tables.map(([kind]) => kind), onMissing);
@@ -102,10 +102,8 @@ export async function loadWizardContent(supabase: ServerClient, locale: string |
         if (!parsed) return null;
         const category = isObject(row) && typeof row.category === 'string' && row.category ? row.category : null;
         const entry = applySrdOverride(parsed, overrides.get(overrideKey(kind, parsed.slug)));
-        if (kind === 'spell') {
-          if (entry.description.en) spellExtras?.onText?.(parsed.slug, entry.description.en);
-          if (entry.image) spellExtras?.onImage?.(parsed.slug, entry.image);
-        }
+        if (kind === 'spell' && entry.description.en) extras?.onText?.(parsed.slug, entry.description.en);
+        if (entry.image) extras?.onImage?.(kind, parsed.slug, entry.image);
         const source: ContentSource = {
           kind,
           slug: parsed.slug,
