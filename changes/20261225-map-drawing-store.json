@@ -1,0 +1,5 @@
+{
+  "parts": { "maps": "none", "content": "none", "realtime": "none" },
+  "summary": "Store drawn maps in encrypted pieces that only Dungeon Masters can read",
+  "reason": "No page uses it yet"
+}

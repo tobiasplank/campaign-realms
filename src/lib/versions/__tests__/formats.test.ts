@@ -22,6 +22,7 @@ import { parseHybridPrivateKeys, parseVaultEnvelope } from '../../crypto/vaultWi
 import { parseEventBody } from '../../encounters/events';
 import { parseRepairAnswerBody, parseRepairOfferBody } from '../../items/repairOffers';
 import { parseCockpitNotes, parseJournalPrivate } from '../../journal/entry';
+import { parsePiece } from '../../maps/drawing/pieces';
 import { parseNpcStatBlockPlay, parseNpcStatBlockSheet } from '../../npcs/statBlock';
 import { openPlayRequest, sealPlayRequest, type PlayRequestBody } from '../../play/requests';
 import { parseNoteContent } from '../../releases/notes';
@@ -86,6 +87,7 @@ const PARSERS: Record<Exclude<FormatId, CampaignContentKind | `character_${Chara
   cockpit_notes: parseCockpitNotes,
   catalog_index: parseCatalogIndex,
   // The vault row stores the envelope as text
+  map_piece: parsePiece,
   key_vault: (value) => parseVaultEnvelope(JSON.stringify(value)),
   vault_keys: parseHybridPrivateKeys,
   release_note: (value) => parseNoteContent(value),

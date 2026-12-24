@@ -41,6 +41,11 @@ import type { ChaseEnd } from '../encounters/stateTypes';
 import type { ConditionSettings, ConditionStage, RepairRules } from '../items/conditions';
 import type { LeftText, PreparedText, TextItemNotes } from '../items/textNotes';
 import type { RepairAnswerBody, RepairOfferBody } from '../items/repairOffers';
+import type { DrawingHead } from '../maps/drawing/head';
+import type { DrawingEntry } from '../maps/drawing/merge';
+import type { Corner } from '../maps/drawing/outline';
+import type { DrawingPart, RoomOpening } from '../maps/drawing/parts';
+import type { PiecePayload } from '../maps/drawing/pieces';
 import type { MapGridSettings, MapLink, MapPayload, MapPlace, MapSecretPayload } from '../maps/map';
 import type { CockpitNotesPayload, JournalCommentPayload, JournalEntryPayload, JournalPrivatePayload } from '../journal/entry';
 import type { NpcStatBlockPlay, NpcStatBlockSheet } from '../npcs/statBlock';
@@ -122,6 +127,8 @@ interface OptionalFields {
   plan_entry: OptionalKeys<PlanEntryPayload>;
   map: OptionalKeys<MapPayload> | Inside<'grid', MapGridSettings> | Inside<'links[]', MapLink> | Inside<'places[]', MapPlace>;
   map_secret: OptionalKeys<MapSecretPayload>;
+  map_drawing: OptionalKeys<DrawingHead>;
+  map_piece: OptionalKeys<PiecePayload> | Inside<'entries[]', DrawingEntry> | Inside<'entries[].part', DrawingPart> | Inside<'entries[].part.openings[]', RoomOpening> | Inside<'entries[].part.outline.corners[]', Corner>;
   text_item_notes: OptionalKeys<TextItemNotes> | Inside<'prepared[]', PreparedText> | Inside<'left[]', LeftText>;
   item_conditions: OptionalKeys<ConditionSettings> | Inside<'stages[]', ConditionStage> | Inside<'repair', RepairRules>;
   quest: OptionalKeys<QuestPayload> | Inside<'objectives[]', QuestObjective> | RewardFields<'reward'>;
@@ -243,6 +250,9 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   // Maps
   map: { part: 'maps', file: 'src/lib/maps/map.ts', writes: 1, reads: [1], changed: { entry: '20261224-maps-page' }, optional: { places: true, audience: true, 'places[].ownMap': true } },
   map_secret: { part: 'maps', file: 'src/lib/maps/map.ts', writes: 1, reads: [1], changed: { entry: '20261224-map-foundation' }, optional: {} },
+  map_drawing: { part: 'maps', file: 'src/lib/maps/drawing/head.ts', writes: 1, reads: [1], changed: { entry: '20261225-map-drawing-store' }, optional: {} },
+  // Unpacked; stored as deflated JSON (pieces.ts)
+  map_piece: { part: 'maps', file: 'src/lib/maps/drawing/pieces.ts', writes: 1, reads: [1], changed: { entry: '20261225-map-drawing-store' }, optional: { 'entries[].secrets': true, 'entries[].part.secret': true, 'entries[].part.group': true, 'entries[].part.locked': true, 'entries[].part.ai': true, 'entries[].part.cuts': true, 'entries[].part.mirrored': true, 'entries[].part.openings[].secret': true, 'entries[].part.outline.corners[].bend': true } },
 
   // Quests
   quest: { ...v1('quests', 'src/lib/quests/quest.ts', '0.30.0-alpha'), changed: { entry: '20261222-quest-papers' }, optional: { ai: true, category: true, kind: true, audience: true, veil: true, image: true, veils: true, share: true, advance: true, paper: true, board: true, place: true, endNote: true, 'objectives[].reward': true, 'reward.share': true, 'reward.items[].condition': true } },
@@ -312,6 +322,7 @@ const GM_EVENTS: Kinds<DmEvent['t']> = { stats: true, notes: true, planned: true
 const CHANGES: Kinds<ChangeKind> = { exchange: true, deposit: true, withdrawal: true, leader: true, trade: true, condition: true, shop: true, use: true, gift: true, text: true, replace: true, ask: true, answer: true };
 const OCCASIONS: Kinds<RollOccasion['kind']> = { 'ability-scores': true, 'starting-hit-points': true, 'hit-points': true, sheet: true, cast: true };
 const PROPOSED: Kinds<BuildChange['kind']> = { field: true, pick: true, level: true, remove: true, choice: true, abilities: true, 'background-bonus': true, story: true, alignment: true, profile: true, training: true, note: true, companion: true };
+const DRAWN: Kinds<DrawingPart['kind']> = { stroke: true, area: true, line: true, room: true, object: true, label: true, place: true };
 const REQUESTS: Kinds<PlayRequestBody['kind']> = { change: true, roll: true };
 
 /** Formats that hold values of several kinds: where the kind stands, and every kind; each one needs an example */
@@ -322,4 +333,5 @@ export const FORMAT_KINDS: Partial<Record<FormatId, { at: string; kinds: Record<
   roll_message: { at: 'occasion.kind', kinds: OCCASIONS },
   character_proposal: { at: 'items[].change.kind', kinds: PROPOSED },
   play_request: { at: 'kind', kinds: REQUESTS },
+  map_piece: { at: 'entries[].part.kind', kinds: DRAWN },
 };
