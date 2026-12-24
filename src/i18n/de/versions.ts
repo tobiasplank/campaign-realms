@@ -114,6 +114,7 @@ export const texts: typeof english = {
       dashboard: "Kampagnenübersicht",
       players: "Spieler und Charaktere",
       world: "Welt und Kalender",
+      maps: "Karten",
       logs: "Protokoll",
       content: "Kampagneninhalte",
       streams: "Chat und Würfe",

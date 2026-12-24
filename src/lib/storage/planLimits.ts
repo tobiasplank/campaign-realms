@@ -15,6 +15,7 @@ export const PLAN_LIMIT_FIELDS = [
   { key: 'user_media_bytes', unit: 'mb', min: 1, max: 10240 },
   { key: 'campaign_text_bytes', unit: 'mb', min: 1, max: 1024 },
   { key: 'campaign_media_bytes', unit: 'mb', min: 1, max: 10240 },
+  { key: 'campaign_map_bytes', unit: 'mb', min: 1, max: 10240 },
   { key: 'max_owned_campaigns', unit: 'count', min: 1, max: 100 },
   { key: 'max_owned_characters', unit: 'count', min: 1, max: 500 },
   { key: 'max_reserve_characters', unit: 'count', min: 1, max: 500 },

@@ -1071,6 +1071,32 @@ export type Database = {
           },
         ]
       }
+      campaign_map_usage: {
+        Row: {
+          bytes: number
+          campaign_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          bytes?: number
+          campaign_id: string
+          updated_at?: string
+        }
+        Update: {
+          bytes?: number
+          campaign_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_map_usage_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaign_member_visits: {
         Row: {
           campaign_id: string
@@ -2349,6 +2375,25 @@ export type Database = {
         }
         Relationships: []
       }
+      media_removals: {
+        Row: {
+          bucket_id: string
+          object_path: string
+          queued_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          bucket_id: string
+          object_path: string
+          queued_at?: string
+        }
+        Update: {
+          bucket_id?: string
+          object_path?: string
+          queued_at?: string
+        }
+        Relationships: []
+      }
       monsters: {
         Row: {
           challenge_rating: number
@@ -2484,6 +2529,7 @@ export type Database = {
       }
       plan_limits: {
         Row: {
+          campaign_map_bytes: number
           campaign_media_bytes: number
           campaign_text_bytes: number
           max_campaign_seats: number
@@ -2498,6 +2544,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          campaign_map_bytes?: number
           campaign_media_bytes: number
           campaign_text_bytes: number
           max_campaign_seats?: number
@@ -2511,6 +2558,7 @@ export type Database = {
           user_text_bytes: number
         }
         Update: {
+          campaign_map_bytes?: number
           campaign_media_bytes?: number
           campaign_text_bytes?: number
           max_campaign_seats?: number
@@ -3374,6 +3422,10 @@ export type Database = {
         Args: { p_character_id: string; p_grants: Json; p_sections: Json }
         Returns: number
       }
+      finish_media_removal: {
+        Args: { p_bucket_id: string; p_object_paths: string[] }
+        Returns: undefined
+      }
       flag_inventory_dm_wraps: {
         Args: { p_campaign_id: string; p_entry_ids: string[] }
         Returns: number
@@ -3459,6 +3511,13 @@ export type Database = {
       mark_wiki_read: {
         Args: { p_campaign_id: string; p_content_id: string }
         Returns: string
+      }
+      media_to_remove: {
+        Args: { p_limit: number }
+        Returns: {
+          bucket_id: string
+          object_path: string
+        }[]
       }
       note_account_device: {
         Args: { p_device_hash: string; p_user_id: string }
