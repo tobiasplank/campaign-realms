@@ -1,0 +1,10 @@
+{
+  "parts": {
+    "encounters": "major"
+  },
+  "summary": "Let several factions take part in a fight, each with its own name, color, picture or symbol and relations that can change",
+  "note": "20261224-factions",
+  "minClient": true,
+  "rollback": false,
+  "rollbackReason": "Older releases can't read prepared encounters with factions and ignore factions in running fights"
+}

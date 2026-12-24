@@ -20,7 +20,8 @@ import { buildLaunch, rewardPlan } from '../../lib/encounters/launch';
 import { loadNpcCombatStats } from '../../lib/encounters/npcCombat';
 import { stateOf } from '../../lib/encounters/openedFights';
 import { loadOpponentFacts } from '../../lib/encounters/opponents';
-import { participantKey, type EncounterPayload, type EncounterSide, type PreparedParticipant } from '../../lib/encounters/prepared';
+import { launchFactions, withoutSides } from '../../lib/encounters/factionLaunch';
+import { campOf, participantKey, type EncounterPayload, type EncounterSide, type PreparedParticipant } from '../../lib/encounters/prepared';
 import { factsKey, opponentGroups, opponentsXp } from '../../lib/encounters/reward';
 import { savePreparedEncounter, type CombatStats, type EncounterSources, type OpenEncounter, type SourceOption } from '../../lib/encounters/sources';
 import type { useRunningFight } from '../../lib/encounters/useRunningFight';
@@ -142,11 +143,16 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
       const built = await buildLaunch(payload.participants, launchContext(surprised, npcStats, images, complete));
       // Hidden opponents join without name and picture (G7); with the kind shown players see their creature type
       const kinds = payload.hideOpponents && payload.hideKind ? await loadCreatureTypes(payload.participants, creatureType) : null;
-      const launch = payload.hideOpponents && !payload.pursuit ? { ...built, ...concealOpponents(built.combatants, built.stats, kinds ? (source) => kinds.get(source) ?? null : undefined) } : built;
+      // Members of a hidden faction are hidden too, and join without their side (plan 20261221/05)
+      const factions = launchFactions(payload.pursuit ? { participants: [] } : payload, built, t.sides);
+      const hides = (item: { pid: string; side: EncounterSide }) => factions.secret.has(item.pid) || (payload.hideOpponents === true && !payload.pursuit && campOf(item.side) === 'foe');
+      const concealed = concealOpponents(built.combatants, built.stats, kinds ? (source) => kinds.get(source) ?? null : undefined, hides);
+      const launch = { ...built, combatants: withoutSides(concealed.combatants, factions.secret), stats: concealed.stats };
       // All events are ready and checked before the encounter exists, so a failure leaves no empty one behind
       const events: OutgoingEvent[] = [{ scope: 'all', event: { t: 'start', title: payload.name } }];
       for (const combatants of joinChunks(launch.combatants)) events.push({ scope: 'all', event: { t: 'join', combatants } });
       for (const entries of statsChunks(launch.stats)) events.push({ scope: 'gm', event: { t: 'stats', entries } });
+      events.push(...factions.events);
       if (payload.dmNotes) events.push({ scope: 'gm', event: { t: 'notes', text: payload.dmNotes } });
       // The lobby: description, place and presentation for every member; a place hidden from players stays out
       const locationId = payload.location ? parseWorldRef(payload.location) : null;
@@ -199,6 +205,9 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
       if (launch.combatants.length === 1 && launch.combatants[0].kind !== 'pc' && same > 0) launch.combatants[0].name = `${launch.combatants[0].name} ${same + 1}`;
       const events: OutgoingEvent[] = joinChunks(launch.combatants).map((combatants) => ({ scope: 'all', event: { t: 'join', combatants } }));
       for (const entries of statsChunks(launch.stats)) events.push({ scope: 'gm', event: { t: 'stats', entries } });
+      // In a fight with factions they join the first one of their side that everyone knows
+      const faction = state.factions.find((item) => !item.hidden && item.side === participant.side);
+      if (faction) events.push({ scope: 'all', event: { t: 'belong', faction: faction.id, pids: launch.combatants.map((item) => item.pid) } });
       for (const rolls of initChunks(launch.initiatives)) events.push({ scope: 'all', event: { t: 'inits', rolls } });
       await appendEvents(props.campaignId, encounter.id, keys, events, state.combatants.length);
       showToast(formatMessage(t.joined, { name: label || option.name }));

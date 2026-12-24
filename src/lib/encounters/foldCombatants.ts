@@ -5,6 +5,8 @@
  * opponents, the end. Changes the fold it is given.
  */
 import type { PublicEvent } from './events';
+import { applyFactions, isFactionEvent } from './foldFactions';
+import { campOf } from './sides';
 import { find, reorder, startTurn, type Fold } from './fold';
 import { applyPursuit } from './foldPursuit';
 import { nextTurn } from './turns';
@@ -14,6 +16,10 @@ type CourseEvent = Exclude<PublicEvent, { t: 'attack' | 'act' | 'roll' | 'dmg' |
 /** Changes the course of the fight; hands on the events of pursuits and hit points */
 export function applyCourse(fold: Fold, event: CourseEvent, seq: number): void {
   const { state } = fold;
+  if (isFactionEvent(event)) {
+    applyFactions(fold, event, seq, false);
+    return;
+  }
   switch (event.t) {
     case 'start':
       state.title = event.title;
@@ -33,6 +39,8 @@ export function applyCourse(fold: Fold, event: CourseEvent, seq: number): void {
           pid: item.pid,
           name: item.name,
           side: item.side,
+          camp: campOf(item.side),
+          faction: null,
           kind: item.kind,
           ...(item.characterId ? { characterId: item.characterId } : {}),
           surprised: item.surprised === true,

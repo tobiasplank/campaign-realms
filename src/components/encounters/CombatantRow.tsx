@@ -14,7 +14,7 @@ import SelectField from '../base/SelectField';
 import Tag from '../base/Tag';
 import '../../i18n/parts/encounters';
 import { HEALTH_STATES, type HealthState } from '../../lib/encounters/events';
-import { lastPause, type Combatant } from '../../lib/encounters/state';
+import { isUnknown, lastPause, type Combatant } from '../../lib/encounters/state';
 import { rollD20 } from '../../lib/play/dice';
 import { formatMessage } from '../../lib/ui/format';
 import CombatantAvatar from './CombatantAvatar';
@@ -80,7 +80,7 @@ export default function CombatantRow({ fight, item, correcting, edit: { editing,
           {compact && !active && next?.pid === item.pid && state.turn !== null && <span className="text-2xs font-normal text-fg-muted">{t.upNext}</span>}
         </p>
         <p className="text-2xs text-fg-muted">
-          {sides[item.side]}
+          {item.faction?.name ?? (isUnknown(item) ? dictionary.encounters.factions.unknown : sides[item.side])}
           {isMonster && !isDm && ` · ${t.health[item.health]}`}
           {!isMonster && !isDm && item.pc && ` · ${formatMessage(t.hpValue, { hp: item.pc.hp, hpMax: item.pc.hpMax })}${item.pc.temp > 0 ? ` ${formatMessage(t.hpTemp, { temp: item.pc.temp })}` : ''}${item.pc.dead ? ` · ${t.dead}` : item.pc.dying ? ` · ${t.dying}` : ''}`}
           {item.revealed && ` · ${formatMessage(t.values, { ac: item.revealed.ac, hp: item.revealed.hp, hpMax: item.revealed.hpMax })}`}

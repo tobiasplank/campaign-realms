@@ -128,6 +128,12 @@ export const texts: typeof english = {
       chaseRound: "Verfolgungsrunde {round} abgeschlossen: Vorsprung {lead}.",
       chaseHidden: "Die Fliehenden haben sich versteckt und sind entkommen.",
       chaseOff: "Die Verfolgung ist vorbei; der Kampf geht weiter.",
+      factions: {
+        hostile: "{a} und {b} sind jetzt verfeindet.",
+        neutral: "{a} und {b} sind jetzt neutral zueinander.",
+        allied: "{a} und {b} sind jetzt verbündet.",
+        reveal: "Eine Fraktion gibt sich zu erkennen: {name}.",
+      },
       end: "Das Encounter ist vorbei.",
     },
   },

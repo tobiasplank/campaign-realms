@@ -5,11 +5,16 @@
  * rolls. Changes the fold it is given.
  */
 import { applyHpChange, type DmEvent } from './events';
+import { applyFactions, isFactionEvent } from './foldFactions';
 import { damaged, find, spentChanged, type Fold } from './fold';
 import { rollRecord } from './foldAttacks';
 
 export function applyDm(fold: Fold, event: DmEvent, seq: number) {
   const { state } = fold;
+  if (isFactionEvent(event)) {
+    applyFactions(fold, event, seq, true);
+    return;
+  }
   if (event.t === 'notes') {
     state.notes = event.text;
     return;

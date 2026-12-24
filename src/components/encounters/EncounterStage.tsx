@@ -22,6 +22,8 @@ export interface StageSide {
 interface EncounterStageProps {
   combatants: StageSide;
   log: StageSide;
+  /** Stands above the log, and below the turn where the log is a drawer */
+  extra?: ReactNode;
   labels: { show: string; hide: string; close: string };
   children: ReactNode;
 }
@@ -49,7 +51,7 @@ function useStagePanels(): [StagePanels, (panel: StagePanel) => void] {
   return [open, toggle];
 }
 
-export default function EncounterStage({ combatants, log, labels, children }: EncounterStageProps) {
+export default function EncounterStage({ combatants, log, extra, labels, children }: EncounterStageProps) {
   const host = useRef<HTMLDivElement>(null);
   const [wide, setWide] = useState(false);
   const [open, toggle] = useStagePanels();
@@ -99,7 +101,14 @@ export default function EncounterStage({ combatants, log, labels, children }: En
         <>
           {side('combatants')}
           <div className="realm-stage__main">{children}</div>
-          {side('log')}
+          {extra ? (
+            <div className="realm-stage__right">
+              {extra}
+              {side('log')}
+            </div>
+          ) : (
+            side('log')
+          )}
         </>
       ) : (
         <>
@@ -111,6 +120,7 @@ export default function EncounterStage({ combatants, log, labels, children }: En
             ))}
           </div>
           {children}
+          {extra}
           <DetailDrawer open={drawer !== null} title={drawer ? sides[drawer].title : ''} onClose={() => setDrawer(null)} closeLabel={labels.close}>
             {drawer && sides[drawer].content}
           </DetailDrawer>

@@ -2,17 +2,16 @@
  * Participants of an encounter (wizard step 2): a search over every source
  * with category chips (monsters, campaign creatures, NPCs, characters,
  * parties), rows that open their details as a whole and an "Add" button,
- * and the chosen participants face to face: our side, opponents and the
- * neutral rest. Characters, NPCs and parties take part once.
+ * and the chosen participants: a fight's by faction (FactionBoard.tsx), a
+ * pursuit's face to face as our side, opponents and the neutral rest. Characters, NPCs and parties take part once.
  */
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ComponentProps, type ReactNode } from 'react';
+import type { ActionMenuItem } from '../base/ActionMenu';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import DetailDrawer from '../base/DetailDrawer';
-import Icon, { type IconName } from '../base/Icon';
-import NumberStepper from '../base/NumberStepper';
+import Icon from '../base/Icon';
 import SearchField from '../base/SearchField';
-import SelectField from '../base/SelectField';
 import { InfoMarker } from '../character/sheet/InfoDot';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
@@ -27,24 +26,18 @@ import {
   PARTICIPANT_SOURCES,
   participantKey,
   type Camp,
-  type EncounterSide,
   type ParticipantSource,
   type PreparedParticipant,
 } from '../../lib/encounters/prepared';
 import { sourceKey, type SourceOption } from '../../lib/encounters/sources';
 import { formatMessage } from '../../lib/ui/format';
+import FactionBoard, { type FactionPatch } from './FactionBoard';
+import ParticipantTile from './ParticipantTile';
+import { SOURCE_ICONS } from './sourceIcons';
 import '../../styles/play.css';
 import '../../styles/fight.css';
 
 const SHOWN = 40;
-
-export const SOURCE_ICONS: Record<ParticipantSource, IconName> = {
-  srd: 'skull',
-  creature: 'paw-print',
-  npc: 'user',
-  pc: 'shield',
-  party: 'users',
-};
 
 type Filter = 'all' | ParticipantSource;
 
@@ -56,9 +49,11 @@ interface ParticipantBoardProps {
   nameOf: (participant: Pick<PreparedParticipant, 'source' | 'ref' | 'label'>) => string;
   partyMembers: (partyId: string) => string[];
   details: (option: Pick<SourceOption, 'source' | 'ref' | 'name'>) => ReactNode;
+  /** Fights stand by faction; null for a pursuit, which has two sides */
+  factions: { draft: FactionPatch; onChange: (patch: FactionPatch) => void; sources: ComponentProps<typeof FactionBoard>['sources'] } | null;
 }
 
-export default function ParticipantBoard({ dictionary, options, participants, onChange, nameOf, partyMembers, details }: ParticipantBoardProps) {
+export default function ParticipantBoard({ dictionary, options, participants, onChange, nameOf, partyMembers, details, factions }: ParticipantBoardProps) {
   const t = dictionary.encounters;
   const w = t.wizard;
   const [filter, setFilter] = useState<Filter>('all');
@@ -86,7 +81,22 @@ export default function ParticipantBoard({ dictionary, options, participants, on
   const remove = (key: string) => onChange(participants.filter((item) => item.key !== key));
 
   const filters: { value: Filter; label: string }[] = [{ value: 'all', label: w.allSources }, ...PARTICIPANT_SOURCES.map((source) => ({ value: source, label: t.sources[source] }))];
-  const sideOptions = ENCOUNTER_SIDES.map((side) => ({ value: side, label: t.sides[side] }));
+  const tile = (item: PreparedParticipant, moves: ActionMenuItem[]) => {
+    const name = nameOf(item);
+    return (
+      <ParticipantTile
+        key={item.key}
+        dictionary={dictionary}
+        item={item}
+        name={name}
+        members={item.source === 'party' ? partyMembers(item.ref) : []}
+        moves={moves}
+        onCount={(count) => update(item.key, { count })}
+        onRemove={() => remove(item.key)}
+        onOpen={() => setOpen({ source: item.source, ref: item.ref, name })}
+      />
+    );
+  };
   const camps: { camp: Camp; title: string; hint: string }[] = [
     { camp: 'friend', title: w.ourSide, hint: w.ourSideHint },
     { camp: 'foe', title: w.opponents, hint: w.opponentsHint },
@@ -133,65 +143,36 @@ export default function ParticipantBoard({ dictionary, options, participants, on
         {matches.length > SHOWN && <p className="text-2xs text-fg-muted">{t.moreMatches}</p>}
       </section>
 
-      <section className="space-y-3" aria-labelledby="participant-sides">
-        <h2 id="participant-sides" className="font-serif font-bold text-heading">
-          {t.participants}
-        </h2>
-        <div className="grid gap-3 lg:grid-cols-2">
-          {camps.map(({ camp, title, hint }) => {
-            const items = participants.filter((item) => campOf(item.side) === camp);
-            if (camp === 'neutral' && items.length === 0) return null;
-            return (
-              <div key={camp} className={`realm-camp space-y-3 p-3 ${camp === 'neutral' ? 'lg:col-span-2' : ''}`} data-camp={camp}>
-                <div>
-                  <h3 className="font-semibold text-heading">{title}</h3>
-                  <p className="text-2xs text-fg-muted">{hint}</p>
+      {factions ? (
+        <FactionBoard dictionary={dictionary} {...factions} tile={tile} />
+      ) : (
+        <section className="space-y-3" aria-labelledby="participant-sides">
+          <h2 id="participant-sides" className="font-serif font-bold text-heading">
+            {t.participants}
+          </h2>
+          <div className="grid gap-3 lg:grid-cols-2">
+            {camps.map(({ camp, title, hint }) => {
+              const items = participants.filter((item) => campOf(item.side) === camp);
+              if (camp === 'neutral' && items.length === 0) return null;
+              return (
+                <div key={camp} className={`realm-camp space-y-3 p-3 ${camp === 'neutral' ? 'lg:col-span-2' : ''}`} data-camp={camp}>
+                  <div>
+                    <h3 className="font-semibold text-heading">{title}</h3>
+                    <p className="text-2xs text-fg-muted">{hint}</p>
+                  </div>
+                  {items.length === 0 ? (
+                    <p className="text-xs text-fg-muted">{w.nobody}</p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {items.map((item) => tile(item, ENCOUNTER_SIDES.map((side) => ({ id: `move:${side}`, label: t.sides[side], selected: item.side === side, onSelect: () => update(item.key, { side }) }))))}
+                    </ul>
+                  )}
                 </div>
-                {items.length === 0 ? (
-                  <p className="text-xs text-fg-muted">{w.nobody}</p>
-                ) : (
-                  <ul className="space-y-2">
-                    {items.map((item) => {
-                      const name = nameOf(item);
-                      const members = item.source === 'party' ? partyMembers(item.ref) : [];
-                      return (
-                        <li key={item.key} className="realm-tile space-y-2 px-3 py-2">
-                          <div className="flex items-start gap-2">
-                            <Icon name={SOURCE_ICONS[item.source]} className="mt-0.5 shrink-0 text-fg-muted" />
-                            <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setOpen({ source: item.source, ref: item.ref, name })}>
-                              <span className="block truncate text-sm font-semibold text-fg hover:text-accent">{name}</span>
-                              <span className="block text-2xs text-fg-muted">
-                                {t.sourceNames[item.source]}
-                                {item.source === 'party' && ` · ${members.join(', ') || w.noMembers}`}
-                              </span>
-                            </button>
-                            <Button size="sm" variant="ghost" icon="trash" onClick={() => remove(item.key)} aria-label={formatMessage(w.removeNamed, { name })} />
-                          </div>
-                          <div className="flex flex-wrap items-end gap-3">
-                            {isCountable(item.source) && (
-                              <NumberStepper
-                                value={item.count}
-                                min={1}
-                                max={PARTICIPANT_COUNT_MAX}
-                                onChange={(count) => update(item.key, { count })}
-                                label={t.count}
-                                decreaseLabel={t.countLess}
-                                increaseLabel={t.countMore}
-                                format={(value) => `× ${value}`}
-                              />
-                            )}
-                            <SelectField<EncounterSide> label={t.side} value={item.side} options={sideOptions} onChange={(side) => update(item.key, { side })} className="w-40" />
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </section>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       <DetailDrawer open={open !== null} title={open?.name ?? ''} onClose={() => setOpen(null)} closeLabel={dictionary.ui.close}>
         {open && details(open)}

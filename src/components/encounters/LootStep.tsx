@@ -26,7 +26,7 @@ import { factsKey, opponentGroups, opponentsXp, type OpponentFacts } from '../..
 import { cleanLines, LOOT_LINES_MAX, LOOT_MODES, LOOT_QUANTITY_MAX, XP_MAX, type EncounterLoot, type LootLine, type LootMode, type PreparedParticipant } from '../../lib/encounters/prepared';
 import { formatMessage } from '../../lib/ui/format';
 import type { LootContext } from './useLootContext';
-import { SOURCE_ICONS } from './ParticipantBoard';
+import { SOURCE_ICONS } from './sourceIcons';
 import '../../styles/play.css';
 import '../../styles/fight.css';
 

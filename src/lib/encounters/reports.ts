@@ -13,7 +13,8 @@ import { loadEndedEncounter } from './client';
 import { playerView } from './conceal';
 import { reportWithNote } from './note';
 import { loadEncounterNotes } from './notes';
-import { buildReport, editReport, type EncounterReport, type ReportEdit } from './report';
+import { editReport, type EncounterReport, type ReportEdit } from './report';
+import { buildReport } from './reportState';
 import { stateOf } from './openedFights';
 
 /** A report with the handle to store it again */

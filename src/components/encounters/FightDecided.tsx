@@ -10,11 +10,13 @@ import type { EncounterResult } from '../../lib/encounters/events';
 import type { Fight } from './fightActions';
 
 export default function FightDecided({ fight, decided, onPursue, onFightOn }: { fight: Fight; decided: EncounterResult; onPursue: () => void; onFightOn: () => void }) {
-  const { dictionary, t, busy, onLoot, end } = fight;
+  const { dictionary, t, state, busy, onLoot, end } = fight;
+  // Opponents who made peace still stand, so nobody was defeated
+  const peace = state.combatants.some((item) => item.side === 'enemies' && item.camp !== 'foe' && item.health !== 'defeated');
   return (
     <Alert tone={decided === 'victory' ? 'success' : 'warning'}>
-      <span className="block font-semibold">{decided === 'victory' ? t.decided.victory : t.decided.defeat}</span>
-      <span className="block">{decided === 'victory' ? t.decided.victoryHint : t.decided.defeatHint}</span>
+      <span className="block font-semibold">{decided === 'victory' ? (peace ? dictionary.encounters.factions.peace : t.decided.victory) : t.decided.defeat}</span>
+      <span className="block">{decided === 'victory' ? (state.factions.length > 0 ? dictionary.encounters.factions.victoryHint : t.decided.victoryHint) : t.decided.defeatHint}</span>
       <span className="mt-2 flex flex-wrap gap-2">
         {decided === 'victory' && onLoot && (
           <Button size="sm" variant="primary" icon="package" busy={busy === 'loot'} disabled={busy !== null} onClick={() => void end(true, 'victory')}>

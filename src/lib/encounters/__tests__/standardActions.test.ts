@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { parsePublicEvent, type DmEvent, type EncounterEvent, type PublicEvent } from '../events';
 import { describeEncounter } from '../describe';
-import { buildReport, parseEncounterReport, reportState } from '../report';
+import { parseEncounterReport } from '../report';
+import { buildReport, reportState } from '../reportState';
 import { deriveState } from '../state';
 import { playerView } from '../conceal';
 import { en } from '../../../i18n/en';

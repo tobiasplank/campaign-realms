@@ -23,7 +23,14 @@
  */
 import { isLead, isStrainFrom, PURSUIT_QUARRIES, type PursuitQuarry, type PursuitSettings } from './pursuit';
 import { isObject } from '../validate';
+import { aligned } from './factionDraft';
+import { parsePreparedFactions, parseRelations, FACTION_NAME_MAX, isFactionId, type PreparedFaction, type RelationEntry } from './factions';
+import { campOf, ENCOUNTER_SIDES, type Camp, type EncounterSide } from './sides';
+import { parseSlideImage, type SlideImage } from './slideImage';
 import { readAiMark, type AiMarked } from '../campaignContent/aiMark';
+
+export { campOf, ENCOUNTER_SIDES, type Camp, type EncounterSide } from './sides';
+export type { SlideImage } from './slideImage';
 
 export const ENCOUNTER_PAYLOAD_VERSION = 1;
 export const ENCOUNTER_NAME_MAX = 120;
@@ -37,15 +44,6 @@ export const PARTICIPANT_LABEL_MAX = 80;
 export const LOOT_LINES_MAX = 40;
 export const SLIDES_MAX = 10;
 export const SLIDE_TEXT_MAX = 400;
-
-/** An encrypted image in the secure bucket, as wiki images store it */
-export interface SlideImage {
-  path: string;
-  /** Base64 AES key of the file */
-  key: string;
-  width: number;
-  height: number;
-}
 
 export interface Slide {
   image: SlideImage;
@@ -76,9 +74,6 @@ export interface EncounterLoot {
 export const PARTICIPANT_SOURCES = ['srd', 'creature', 'npc', 'pc', 'party'] as const;
 export type ParticipantSource = (typeof PARTICIPANT_SOURCES)[number];
 
-export const ENCOUNTER_SIDES = ['players', 'allies', 'enemies', 'neutral'] as const;
-export type EncounterSide = (typeof ENCOUNTER_SIDES)[number];
-
 export interface PreparedParticipant {
   /** Stable key within the encounter */
   key: string;
@@ -94,6 +89,8 @@ export interface PreparedParticipant {
   loot?: LootLine[];
   /** XP of one of these creatures, instead of the stat block's */
   xp?: number;
+  /** Id of its faction, whose side it has; absent without factions */
+  faction?: string;
 }
 
 export interface EncounterPayload extends AiMarked {
@@ -124,6 +121,10 @@ export interface EncounterPayload extends AiMarked {
   hideOpponents?: true;
   /** Hidden opponents show their creature type to players ("Unknown undead", plan 20261220 phase 8) */
   hideKind?: true;
+  /** Factions beside the four sides (plan 20261221/05, phase 1); absent: the sides are all there is */
+  factions?: PreparedFaction[];
+  /** Relations between factions a DM role set; towards the players' faction the side says it */
+  relations?: RelationEntry[];
 }
 
 /** `world:<id>` (same format as src/lib/world; checked here to keep content parsing free of import cycles) */
@@ -137,17 +138,6 @@ const KEY = /^[a-z0-9-]{1,40}$/;
 const ITEM_REF = /^srd:item:[a-z0-9]+(?:-[a-z0-9]+)*$|^campaign:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}@\d{1,9}$/;
 const STAGE = /^[a-z0-9_-]{1,40}$/;
 const DENOMINATION = /^[a-z0-9_-]{1,20}$/;
-
-const IMAGE_PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.bin$/;
-const IMAGE_KEY = /^[A-Za-z0-9+/]{43}=$/;
-const isEdge = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0 && (value as number) <= 10_000;
-
-function parseSlideImage(value: unknown): SlideImage | null {
-  if (!isObject(value)) return null;
-  const { path, key, width, height, ...rest } = value;
-  if (Object.keys(rest).length > 0 || typeof path !== 'string' || !IMAGE_PATH.test(path) || typeof key !== 'string' || !IMAGE_KEY.test(key)) return null;
-  return isEdge(width) && isEdge(height) ? { path, key, width, height } : null;
-}
 
 /** Slides of a presentation (payload and the public `story` event) */
 export function parseSlides(value: unknown): Slide[] | null {
@@ -212,7 +202,7 @@ export const defaultSide = (source: ParticipantSource): EncounterSide => (source
 
 export function parseParticipant(value: unknown): PreparedParticipant | null {
   if (!isObject(value)) return null;
-  const { key, source, ref, count, side, label, loot, xp, ...rest } = value;
+  const { key, source, ref, count, side, label, loot, xp, faction, ...rest } = value;
   if (Object.keys(rest).length > 0) return null;
   if (typeof key !== 'string' || !KEY.test(key)) return null;
   if (!(PARTICIPANT_SOURCES as readonly unknown[]).includes(source)) return null;
@@ -221,6 +211,7 @@ export function parseParticipant(value: unknown): PreparedParticipant | null {
   if (!Number.isInteger(count) || (count as number) < 1 || (count as number) > (isCountable(typedSource) ? PARTICIPANT_COUNT_MAX : 1)) return null;
   if (!(ENCOUNTER_SIDES as readonly unknown[]).includes(side)) return null;
   if (label !== undefined && !isText(label, PARTICIPANT_LABEL_MAX)) return null;
+  if (faction !== undefined && !isFactionId(faction)) return null;
   // Loot and XP belong to creatures and NPCs, never to characters or parties
   const fights = typedSource !== 'pc' && typedSource !== 'party';
   const parsedLoot = loot === undefined ? undefined : fights ? parseLootLines(loot) : null;
@@ -234,6 +225,7 @@ export function parseParticipant(value: unknown): PreparedParticipant | null {
     ...(label !== undefined ? { label: label as string } : {}),
     ...(parsedLoot ? { loot: parsedLoot } : {}),
     ...(xp !== undefined ? { xp: xp as number } : {}),
+    ...(faction !== undefined ? { faction } : {}),
   };
 }
 
@@ -263,7 +255,7 @@ export function parseEncounterPayload(value: unknown): EncounterPayload | null {
   // Encounters saved before the overhaul kept their DM notes in `notes`
   if ('notes' in record && 'dmNotes' in record) return null;
   const { notes, ...current } = record;
-  const { v, name, description, dmNotes = notes, location, tags, slides, participants, loot, lootMode, xp, playedAt, pursuit, hideOpponents, hideKind, ai, ...rest } = current;
+  const { v, name, description, dmNotes = notes, location, tags, slides, participants, loot, lootMode, xp, playedAt, pursuit, hideOpponents, hideKind, factions, relations, ai, ...rest } = current;
   if (Object.keys(rest).length > 0 || v !== ENCOUNTER_PAYLOAD_VERSION) return null;
   if (!isText(name, ENCOUNTER_NAME_MAX)) return null;
   if (description !== undefined && !isText(description, ENCOUNTER_DESCRIPTION_MAX)) return null;
@@ -284,6 +276,11 @@ export function parseEncounterPayload(value: unknown): EncounterPayload | null {
   if (parsedPursuit === null) return null;
   if (hideOpponents !== undefined && hideOpponents !== true) return null;
   if (hideKind !== undefined && (hideKind !== true || !hideOpponents)) return null;
+  const parsedFactions = factions === undefined ? undefined : parsePreparedFactions(factions);
+  const parsedRelations = relations === undefined ? undefined : parseRelations(relations);
+  if (parsedFactions === null || parsedRelations === null) return null;
+  const known = new Set(parsedFactions?.map((item) => item.id));
+  if (list.some((item) => item.faction !== undefined && !known.has(item.faction)) || parsedRelations?.some((item) => !known.has(item.a) || !known.has(item.b))) return null;
   const mark = readAiMark(ai);
   if (!mark) return null;
   return {
@@ -302,6 +299,8 @@ export function parseEncounterPayload(value: unknown): EncounterPayload | null {
     ...(parsedPursuit ? { pursuit: parsedPursuit } : {}),
     ...(hideOpponents ? { hideOpponents: true as const } : {}),
     ...(hideKind ? { hideKind: true as const } : {}),
+    ...(parsedFactions ? { factions: parsedFactions } : {}),
+    ...(parsedRelations ? { relations: parsedRelations } : {}),
     ...mark,
   };
 }
@@ -332,6 +331,9 @@ export interface EncounterDraft {
   hideOpponents: boolean;
   /** Hidden opponents show their creature type */
   hideKind: boolean;
+  /** Null while the encounter has no factions of its own */
+  factions?: PreparedFaction[] | null;
+  relations?: RelationEntry[];
 }
 
 const clampXp = (value: number) => Math.min(XP_MAX, Math.max(0, Math.round(value)));
@@ -364,7 +366,12 @@ export function buildEncounterPayload(input: EncounterDraft): EncounterPayload |
       return true;
     })
     .slice(0, ENCOUNTER_TAGS_MAX);
-  const participants = input.participants.slice(0, ENCOUNTER_PARTICIPANTS_MAX).map((participant) => {
+  // A pursuit has two sides and no factions
+  const own = input.factions && !input.pursuit ? aligned(input.factions, input.participants) : null;
+  const factions = own?.factions.map(({ name: typed, ...faction }) => ({ ...faction, ...(typed?.trim() ? { name: typed.trim().slice(0, FACTION_NAME_MAX).trim() } : {}) }));
+  const ids = new Set(factions?.map((item) => item.id));
+  const relations = (input.relations ?? []).filter((item) => ids.has(item.a) && ids.has(item.b));
+  const participants = (own?.members ?? input.participants).slice(0, ENCOUNTER_PARTICIPANTS_MAX).map((participant) => {
     const label = participant.label?.trim().slice(0, PARTICIPANT_LABEL_MAX);
     const count = isCountable(participant.source) ? Math.min(PARTICIPANT_COUNT_MAX, Math.max(1, Math.round(participant.count))) : 1;
     const fights = participant.source !== 'pc' && participant.source !== 'party';
@@ -377,6 +384,7 @@ export function buildEncounterPayload(input: EncounterDraft): EncounterPayload |
       ...(label ? { label } : {}),
       ...(fights && participant.loot ? { loot: cleanLines(participant.loot) } : {}),
       ...(fights && participant.xp !== undefined ? { xp: clampXp(participant.xp) } : {}),
+      ...(own && participant.faction ? { faction: participant.faction } : {}),
     };
   });
   const slides = input.slides.slice(0, SLIDES_MAX).map((slide) => {
@@ -403,6 +411,8 @@ export function buildEncounterPayload(input: EncounterDraft): EncounterPayload |
     ...(input.pursuit ? { pursuit: input.pursuit } : {}),
     // A pursuit has no combatant list to hide them in
     ...(input.hideOpponents && !input.pursuit ? { hideOpponents: true, ...(input.hideKind ? { hideKind: true } : {}) } : {}),
+    ...(factions ? { factions } : {}),
+    ...(relations.length > 0 ? { relations } : {}),
   });
 }
 
@@ -424,12 +434,10 @@ export function draftOf(payload: EncounterPayload | null, defaultLootMode: LootM
     hideOpponents: payload?.hideOpponents === true,
     // The kind shows by default; encounters stored hidden before the choice keep it unknown
     hideKind: payload?.hideOpponents ? payload.hideKind === true : true,
+    factions: payload?.factions ?? null,
+    relations: payload?.relations ?? [],
   };
 }
-
-/** Which side a participant fights on, in two camps and the neutral rest */
-export type Camp = 'friend' | 'foe' | 'neutral';
-export const campOf = (side: EncounterSide): Camp => (side === 'players' || side === 'allies' ? 'friend' : side === 'enemies' ? 'foe' : 'neutral');
 
 /** Number of combatants per camp (counts of monsters; a party counts as its members when they are known) */
 export function campCounts(participants: readonly PreparedParticipant[], partySize: (id: string) => number = () => 1): Record<Camp, number> {
@@ -443,3 +451,9 @@ export function participantKey(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(8));
   return Array.from(bytes, (byte) => byte.toString(36).padStart(2, '0')).join('').slice(0, 12);
 }
+
+/** Stored pictures that belong to the encounter alone: slides and own pictures of factions, never those of articles or parties */
+export const ownImages = (payload: Pick<EncounterPayload, 'slides' | 'factions'>): string[] => [
+  ...(payload.slides ?? []).map((slide) => slide.image.path),
+  ...(payload.factions ?? []).flatMap((faction) => (faction.own && faction.image ? [faction.image.path] : [])),
+];

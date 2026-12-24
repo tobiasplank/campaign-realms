@@ -1,6 +1,8 @@
 /**
  * Actions in a running encounter (phase P6c, E5): the panel to act (actor,
- * action, targets, advantage), results on the target cards and the log.
+ * action, targets, advantage). The target tab, the rolls, the cards and the
+ * words of actions stand in files of their own (TargetTab.tsx,
+ * ActionRolls.tsx, ActionCards.tsx, actionTexts.ts).
  * Players use everything their sheet offers: weapons and spells (slots are
  * spent in the owner's play state as on the sheet). Monsters use their stat
  * block's attacks, save actions and Multiattack. The actor's browser rolls
@@ -12,16 +14,16 @@
 import type { CharacterPicture } from './useCharacterPortraits';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Tabs, { tabPanelProps, type TabItem } from '../base/Tabs';
-import ActionResult from './ActionResult';
-import { resultText } from './resultText';
-import TargetPicker from './TargetPicker';
+import { ActionCard, CostSection } from './ActionCards';
+import ActionRolls from './ActionRolls';
+import { actionTexts, iconOf, signed } from './actionTexts';
 import { ACT_ICONS } from './logSymbols';
+import TargetTab, { type AttackQueue } from './TargetTab';
 import { actionTargets, lastTargetOf } from '../../lib/encounters/targets';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Icon, { type IconName } from '../base/Icon';
 import NumberStepper from '../base/NumberStepper';
-import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -34,7 +36,7 @@ import { setSpentUses, spentUses } from '../../lib/play/state';
 import { poolHealing, type FeatureAction } from '../../lib/encounters/features';
 import { actionEvents, damageRoll, type SpellAction } from '../../lib/encounters/actions';
 import type { OutgoingEvent } from '../../lib/encounters/client';
-import { ACTION_COSTS, actionKind, parseDamage, type ActionCost, type AttackMode, type AttackOption, type AttackOutcome } from '../../lib/encounters/events';
+import { ACTION_COSTS, actionKind, parseDamage, type ActionCost, type AttackMode, type AttackOption } from '../../lib/encounters/events';
 import { lastAction, type AttackRecord, type Combatant, type EncounterState } from '../../lib/encounters/state';
 import { paidForCast, paidForUse, refundPaid, type ActionPaid } from '../../lib/play/paid';
 import { showToast } from '../../lib/ui/toast';
@@ -46,12 +48,6 @@ import { turnMovement } from '../../lib/encounters/movement';
 import { formatMeasure } from '../../lib/ui/units';
 import '../../styles/play.css';
 import '../../styles/fight.css';
-
-/** Opposing sides: the players' side against the enemies; neutral against everyone */
-const opposes = (actor: Combatant, other: Combatant) =>
-  actor.side === 'neutral' || other.side === 'neutral'
-    ? actor.pid !== other.pid
-    : (actor.side === 'enemies') !== (other.side === 'enemies');
 
 /** `reaction`: a melee attack taken as an Opportunity Attack (S2); `act`: a standard action that names a creature (Help) */
 type Choice = { from: 'option'; index: number; reaction?: true } | { from: 'spell'; index: number } | { from: 'feature'; index: number } | { from: 'custom' } | { from: 'act'; action: ActAction };
@@ -110,9 +106,6 @@ export interface ReactionPreset {
 export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks, pcAttackCount, pcSpells, pcFeatures, pcSpeed, ownPlay, blockedPlay, portraits, busy, onSend, preset, sheetParts, reactionMode = false }: ActionPanelProps) {
   const t = dictionary.encounters.attack;
   const economy = t.economy;
-  const play = dictionary.characters.play;
-  const card = dictionary.characters.spellbook.card;
-  const abilities = dictionary.rules.abilities;
   const actors = state.combatants.filter(canAttackWith);
   const preferred = actors.find((item) => item.pid === state.turn) ?? actors[0];
   const [actorPid, setActorPid] = useState(preset && actors.some((item) => item.pid === preset.actor) ? preset.actor : (preferred?.pid ?? ''));
@@ -123,8 +116,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   const [castIndex, setCastIndex] = useState('0');
   /** Points taken from a pool feature (Lay On Hands) */
   const [poolPoints, setPoolPoints] = useState(1);
-  /** Several attacks in a row: a stat block's Multiattack (fixed steps) or the Attack action of Extra Attack (`free`: any weapon per step) */
-  const [queue, setQueue] = useState<{ steps: string[]; step: number; free?: true } | null>(null);
+  const [queue, setQueue] = useState<AttackQueue | null>(null);
   const [customName, setCustomName] = useState('');
   const [customHit, setCustomHit] = useState(3);
   const [customDamage, setCustomDamage] = useState('1d6');
@@ -254,17 +246,8 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   const poolPids = pool.map((item) => item.pid);
   const targets = actionTargets(chosenTargets, poolPids);
   const lastTarget = lastTargetOf(state, actor.pid, poolPids);
-  // The points of a pool go to one creature at a time
-  const toggleTarget = (pid: string) => setChosenTargets(poolLeft !== null && !targets.includes(pid) ? [pid] : targets.includes(pid) ? targets.filter((other) => other !== pid) : [...targets, pid]);
-  const opponents = pool.filter((item) => opposes(actor, item));
 
-  const signed = (value: number) => (value >= 0 ? `+${value}` : String(value));
-  const masteryName = (item: AttackOption) => (item.mastery ? dictionary.vocabulary.masteries[item.mastery] : null);
-  /** `withCost` false on the cards, whose section already names the cost (S2) */
-  const summary = (item: AttackOption, withCost = true): string => {
-    const name = masteryName(item);
-    return [withCost && item.cost ? economy[item.cost] : null, values(item), name ? formatMessage(t.mastery, { name }) : null].filter(Boolean).join(' · ');
-  };
+  const { masteryName, summary, values } = actionTexts(dictionary);
   const masteryTexts = dictionary.characters.info.weapon.masteryTexts;
   /** The attacker's hint when the weapon's mastery comes into play: on a hit, Graze on a miss */
   const masteryNote = (record: AttackRecord): string | undefined => {
@@ -274,32 +257,6 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     const applies = used.mastery === 'graze' ? record.outcome === 'miss' : landed;
     return applies ? formatMessage(t.masteryApplies, { name: masteryName(used) ?? '', text: masteryTexts[used.mastery] }) : undefined;
   };
-  const values = (item: AttackOption): string => {
-    const kindOf = actionKind(item);
-    if (kindOf === 'attack') return item.damage ? `${signed(item.toHit)} · ${item.damage}` : signed(item.toHit);
-    if (kindOf === 'save' && item.save) {
-      const save = formatMessage(t.saveDc, { ability: abilities[item.save.ability], dc: item.save.dc });
-      return [save, item.damage, item.save.half ? t.halfOnSuccess : null].filter(Boolean).join(' · ');
-    }
-    if (item.heal) return formatMessage(t.heals, { dice: item.heal });
-    return item.damage ? formatMessage(t.autoDamage, { dice: item.damage }) : t.noRoll;
-  };
-  const castLabel = (entry: CastOption): string => {
-    const left = 'left' in entry ? formatMessage(card.optionLeft, { left: entry.left }) : null;
-    const item = (ref: string) => spell?.itemNames.get(ref) ?? '';
-    const label =
-      entry.kind === 'slot'
-        ? formatMessage(card.optionSlot, { level: entry.level })
-        : entry.kind === 'pact'
-          ? formatMessage(card.optionPact, { level: entry.level })
-          : entry.kind === 'at-will'
-            ? formatMessage(card.optionAtWill, { item: item(entry.item) })
-            : entry.kind === 'item'
-              ? formatMessage(card.optionItem, { item: item(entry.item), cost: entry.cost })
-              : card.optionFree;
-    return left ? `${label} · ${left}` : label;
-  };
-
   /** A standard action (S2): sent at once, or after the target for Help */
   const takeAction = async (action: ActAction, target?: string, cost?: 'bonus', from?: FeatureAction) => {
     const count = from?.spend ?? 1;
@@ -358,24 +315,9 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
       {label}
     </button>
   );
-  /** The symbol of an action: weapon attack, save, healing, other effect */
-  const iconOf = (item: AttackOption): IconName => {
-    const kindOf = actionKind(item);
-    if (kindOf === 'save') return 'shield-alert';
-    if (kindOf === 'effect') return item.heal ? 'heart' : item.damage ? 'zap' : 'sparkles';
-    return item.ranged ? 'ranged-weapon' : 'slot-weapon';
-  };
   /** A large action card like the sheet's tiles: symbol, name and its values */
   const actionCard = (key: string, icon: IconName, label: string, detail: string | null, pressed: boolean, onClick: () => void, disabled = false, locked = !!queue) => (
-    <button key={key} type="button" className="realm-action-card" aria-pressed={pressed} disabled={disabled || locked} onClick={onClick}>
-      <span className="realm-action-card__icon">
-        <Icon name={icon} />
-      </span>
-      <span className="flex min-w-0 flex-col">
-        <span className="break-words font-serif text-base font-semibold text-heading">{label}</span>
-        {detail && <span className="text-xs text-fg-secondary">{detail}</span>}
-      </span>
-    </button>
+    <ActionCard key={key} icon={icon} label={label} detail={detail} pressed={pressed} disabled={disabled || locked} onClick={onClick} />
   );
   const pick = (next: Choice) => {
     setChoice(next);
@@ -417,13 +359,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
       return [actionCard(`f${index}`, entry.kind === 'attack' ? 'swords' : iconOf(entry.option), entry.name, detail, !queue && choice.from === 'feature' && choice.index === index, () => pick({ from: 'feature', index }), locked || used)];
     });
   /** Cards grouped by what they use of the turn (S2); empty groups stay out */
-  const costSection = (cost: ActionCost, cards: ReactNode[]) =>
-    cards.length === 0 ? null : (
-      <section key={cost} className="space-y-1.5" aria-label={economy[cost]}>
-        <h4 className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">{economy[cost]}</h4>
-        <div className="grid gap-2 @md:grid-cols-2 @3xl:grid-cols-3">{cards}</div>
-      </section>
-    );
+  const costSection = (cost: ActionCost, cards: ReactNode[]) => <CostSection key={cost} label={economy[cost]} cards={cards} />;
   const tabs: TabItem<PanelTab>[] = [
     { id: 'actions', label: t.tabs.actions, icon: 'swords' },
     ...(spells.length > 0 ? [{ id: 'spells' as const, label: t.tabs.spells, icon: 'book-open' as const }] : []),
@@ -594,175 +530,39 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
       </div>
 
       <div {...tabPanelProps(prefix, 'target', shown === 'target')} className="space-y-3">
-      {chosenLabel && (
-        <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
-          <span className="font-serif text-base font-semibold text-heading">{chosenLabel}</span>
-          {option && <span className="text-xs text-fg-secondary">{summary(option)}</span>}
-        </p>
-      )}
-      {queue && (
-        <div className="flex flex-wrap items-center gap-2 rounded-md border border-line-accent bg-surface px-3 py-2 text-xs">
-          <span className="font-semibold text-fg">{formatMessage(queue.free ? t.attackStep : t.multiStep, { step: queue.step + 1, count: queue.steps.length })}</span>
-          <ol className="flex flex-wrap gap-1.5">
-            {queue.steps.map((name, index) => (
-              <li key={index} className={index === queue.step ? 'font-semibold text-accent' : index < queue.step ? 'text-fg-faint line-through' : 'text-fg-muted'}>
-                {!queue.free || index < queue.step ? name : index === queue.step ? (option?.name ?? name) : formatMessage(t.attackNumber, { number: index + 1 })}
-              </li>
-            ))}
-          </ol>
-          <Button size="sm" variant="ghost" onClick={() => setQueue(null)}>
-            {t.multiStop}
-          </Button>
-        </div>
-      )}
-
-
-      {option?.mastery && (
-        <p className="rounded-md border border-line-subtle bg-surface px-3 py-2 text-xs text-fg-secondary">
-          {formatMessage(t.masteryRule, { name: masteryName(option) ?? '', text: masteryTexts[option.mastery] })}
-        </p>
-      )}
-
-      {spell && spell.entry.level > 0 && casts.length > 0 && (
-        <SelectField label={t.castWith} value={String(Math.min(Number(castIndex), casts.length - 1))} options={casts.map((entry, index) => ({ value: String(index), label: castLabel(entry) }))} onChange={setCastIndex} className="max-w-sm" />
-      )}
-
-      {poolLeft !== null && poolLeft > 0 && (
-        <div className="flex flex-wrap items-center gap-3">
-          <span aria-hidden="true" className="text-sm text-fg-secondary">{formatMessage(t.poolPoints, { left: poolLeft })}</span>
-          <NumberStepper value={points} min={1} max={poolLeft} onChange={setPoolPoints} label={formatMessage(t.poolPoints, { left: poolLeft })} decreaseLabel={t.less} increaseLabel={t.more} />
-        </div>
-      )}
-
-      {needsTargets && (
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold text-fg">{kind === 'attack' ? t.targetsEach : t.targets}</span>
-            {opponents.length > 1 && (
-              <Button size="sm" variant="ghost" onClick={() => setChosenTargets(opponents.filter((item) => item.health !== 'defeated').map((item) => item.pid))}>
-                {t.allOpponents}
-              </Button>
-            )}
-            {lastTarget && !targets.includes(lastTarget) && (
-              <Button size="sm" variant="ghost" icon="history" onClick={() => setChosenTargets([...targets, lastTarget])}>
-                {formatMessage(t.lastTarget, { name: nameOf(lastTarget) })}
-              </Button>
-            )}
-            {targets.length > 0 && (
-              <Button size="sm" variant="ghost" onClick={() => setChosenTargets([])}>
-                {t.clearTargets}
-              </Button>
-            )}
-          </div>
-          <TargetPicker dictionary={dictionary} pool={pool} chosen={targets} isDm={isDm} portraits={portraits} label={t.targets} onToggle={toggleTarget} />
-        </div>
-      )}
-
-      <div className="flex flex-wrap items-center gap-3">
-        {kind === 'attack' && !acting && (
-          <SegmentedControl
-            options={[
-              { value: 'normal' as const, label: play.normal },
-              { value: 'advantage' as const, label: play.advantage },
-              { value: 'disadvantage' as const, label: play.disadvantage },
-            ]}
-            value={mode}
-            onChange={setMode}
-            label={t.mode}
-          />
-        )}
-        {needsTargets && targets.length === 0 && <span className="text-xs text-fg-muted">{t.chooseTarget}</span>}
-        {acting ? (
-          <Button variant="primary" icon={ACT_ICONS[acting]} disabled={targets.length !== 1 || busy} onClick={() => void act()}>
-            {t.takeAction}
-          </Button>
-        ) : (
-          <Button variant="primary" icon={heals ? 'heart' : spell ? 'wand' : 'swords'} disabled={!option || (needsTargets && targets.length === 0) || busy || (!!option && spent(option))} onClick={() => void act()}>
-            {kind === 'attack' ? (targets.length > 1 ? formatMessage(t.rollEach, { count: targets.length }) : t.roll) : spell ? t.cast : t.use}
-          </Button>
-        )}
-      </div>
+        <TargetTab
+          dictionary={dictionary}
+          state={state}
+          isDm={isDm}
+          portraits={portraits}
+          busy={busy}
+          actor={actor}
+          chosenLabel={chosenLabel}
+          option={option}
+          acting={acting}
+          spell={spell}
+          casts={casts}
+          castIndex={castIndex}
+          onCastIndex={setCastIndex}
+          poolPoints={poolLeft === null ? null : { value: points, left: poolLeft }}
+          onPoolPoints={setPoolPoints}
+          queue={queue}
+          onStopQueue={() => setQueue(null)}
+          needsTargets={needsTargets}
+          pool={pool}
+          targets={targets}
+          lastTarget={lastTarget}
+          onTargets={setChosenTargets}
+          mode={mode}
+          onMode={setMode}
+          spent={!!option && spent(option)}
+          onAct={() => void act()}
+        />
       </div>
 
       <div {...tabPanelProps(prefix, 'rolls', shown === 'rolls')}>
-        {actsThisTurn.length > 0 && (
-          <ul className="mb-2 flex flex-wrap gap-1.5">
-            {actsThisTurn.map((record) => (
-              <li key={record.seq} className="realm-economy-chip">
-                <Icon name={ACT_ICONS[record.action]} />
-                {record.target ? formatMessage(t.actLineTarget, { name: actor.name, action: sheetTexts[record.action].name, target: nameOf(record.target) }) : formatMessage(t.actLine, { name: actor.name, action: sheetTexts[record.action].name })}
-              </li>
-            ))}
-          </ul>
-        )}
-        {rolled.length === 0 ? (
-          actsThisTurn.length === 0 && <p className="text-sm text-fg-muted">{t.tabs.noRolls}</p>
-        ) : (
-          <ul className="grid gap-2 @md:grid-cols-2" aria-live="polite">
-            {rolled.map((record) => (
-              <ActionResult key={`${record.seq}:${record.target}`} record={record} dictionary={dictionary} nameOf={nameOf} busy={busy} onDamage={rollDamage} note={masteryNote(record)} />
-            ))}
-          </ul>
-        )}
+        <ActionRolls dictionary={dictionary} actor={actor} actsThisTurn={actsThisTurn} rolled={rolled} nameOf={nameOf} busy={busy} onDamage={rollDamage} noteOf={masteryNote} />
       </div>
     </div>
-  );
-}
-
-interface ResultChipsProps {
-  dictionary: TranslationDictionary;
-  records: readonly AttackRecord[];
-  isDm: boolean;
-  /** Results a pause made final: DM roles can no longer change them */
-  settled?: (record: AttackRecord) => boolean;
-  busy: boolean;
-  name: (pid: string) => string;
-  onResolve: (record: AttackRecord, outcome: AttackOutcome) => void;
-}
-
-/** Results of this turn on a target's card; DM roles adjust them (Half, No effect, Undo) */
-export function ResultChips({ dictionary, records, isDm, settled, busy, name, onResolve }: ResultChipsProps) {
-  const t = dictionary.encounters.attack;
-  if (records.length === 0) return null;
-  return (
-    <ul className="flex flex-wrap gap-1.5" aria-label={t.results}>
-      {records.map((record) => {
-        const failedSave = record.kind === 'save' && record.save?.total !== null && record.save !== undefined && record.save.total! < record.save.dc;
-        const tone = record.outcome === 'void' || record.outcome === 'miss' || record.outcome === 'none' ? 'border-line-subtle text-fg-muted' : record.heals ? 'border-success-line text-success' : record.outcome === 'pending' ? 'border-line text-fg-secondary' : 'border-danger-line text-danger';
-        const adjustable = isDm && record.outcome !== 'pending' && record.outcome !== 'void' && !settled?.(record);
-        return (
-          <li key={`${record.seq}:${record.target}`} className={`flex flex-wrap items-center gap-1 rounded-full border bg-surface px-2.5 py-0.5 text-2xs ${tone}`}>
-            <span title={`${name(record.pid)}: ${record.name}`}>
-              <span className="text-fg-muted">{record.name}</span> {resultText(record, dictionary)}
-            </span>
-            {adjustable && !record.heals && record.damage > 0 && (record.outcome === 'hit' || failedSave) && (
-              <button type="button" className="realm-chip-action" disabled={busy} onClick={() => onResolve(record, 'half')}>
-                {t.outcomes.half}
-              </button>
-            )}
-            {adjustable && !record.heals && record.applied > 0 && (
-              <button type="button" className="realm-chip-action" disabled={busy} onClick={() => onResolve(record, 'none')}>
-                {t.outcomes.none}
-              </button>
-            )}
-            {adjustable && (
-              <button type="button" className="realm-chip-action" disabled={busy} onClick={() => onResolve(record, 'void')}>
-                {t.undo}
-              </button>
-            )}
-            {isDm && record.kind === 'effect' && record.outcome === 'pending' && (
-              <>
-                <button type="button" className="realm-chip-action" disabled={busy} onClick={() => onResolve(record, 'hit')}>
-                  {t.applyEffect}
-                </button>
-                <button type="button" className="realm-chip-action" disabled={busy} onClick={() => onResolve(record, 'none')}>
-                  {t.outcomes.none}
-                </button>
-              </>
-            )}
-          </li>
-        );
-      })}
-    </ul>
   );
 }

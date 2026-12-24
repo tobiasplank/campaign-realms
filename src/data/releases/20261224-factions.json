@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "encounters",
+  "title": {
+    "en": "More than two sides in a fight",
+    "de": "Mehr als zwei Seiten in einem Kampf"
+  },
+  "points": [
+    {
+      "en": "Up to eight factions can take part in a fight, each with its own name, color and picture or emblem.",
+      "de": "An einem Kampf können bis zu acht Fraktionen teilnehmen, jede mit eigenem Namen, eigener Farbe und einem Bild oder Symbol."
+    },
+    {
+      "en": "DMs add them on the Encounters page, in the step Participants: an organization of the world, an adventuring party or a new faction.",
+      "de": "DMs fügen auf der Seite „Encounters“ im Schritt „Teilnehmende“ Organisationen der Welt, Abenteuergruppen oder neue Fraktionen hinzu."
+    },
+    {
+      "en": "Factions are hostile, neutral or allied to each other, and DMs can change that during the fight.",
+      "de": "Fraktionen sind einander feindlich, neutral oder verbündet, und DMs können das während des Kampfes ändern."
+    },
+    {
+      "en": "When you choose a target, hostile, neutral and allied creatures stand in separate groups, and the app asks before you attack an ally.",
+      "de": "Bei der Zielwahl stehen Feindliche, Neutrale und Verbündete getrennt, und vor einem Angriff auf Verbündete fragt die App nach."
+    }
+  ],
+  "details": {
+    "en": "A DM can hide a faction. Players then see its creatures as unknown until the DM reveals the faction, before or during the fight. In a running fight, DMs change relations and reveal factions with the button “Factions” at the top. Everyone reads each change in the action log. Prepared encounters without factions work as before.",
+    "de": "DMs können eine Fraktion verbergen. Spielende sehen ihre Kreaturen dann als unbekannt, bis die Fraktion vor oder während des Kampfes aufgedeckt wird. In einem laufenden Kampf ändern DMs Beziehungen und decken Fraktionen über den Knopf „Fraktionen“ oben auf. Jede Änderung steht für alle im Aktionsprotokoll. Vorbereitete Encounters ohne Fraktionen funktionieren wie bisher."
+  },
+  "image": {
+    "en": "/releases/20261224-factions/fight-en.webp",
+    "de": "/releases/20261224-factions/fight-de.webp"
+  },
+  "alt": {
+    "en": "A fight with four factions: every combatant carries the sign of its faction, and a list shows who is allied, hostile or neutral",
+    "de": "Ein Kampf mit vier Fraktionen: Alle Beteiligten tragen das Zeichen ihrer Fraktion, und eine Liste zeigt, wer verbündet, feindlich oder neutral ist"
+  }
+}

@@ -210,6 +210,16 @@
     --realm-status-hold-text: #ffffff;
     --realm-status-hold-bg: rgba(255, 255, 255, 0.08);
     --realm-status-hold-border: rgba(255, 255, 255, 0.75);
+    /* Factions of a fight (plan 20261221/05, phase 1): ring, symbol and line; `on` is a sign upon the tone */
+    --realm-faction-moss: #5fae7e;
+    --realm-faction-ruby: #d9695f;
+    --realm-faction-gold: #d8b45a;
+    --realm-faction-river: #5f9fd0;
+    --realm-faction-plum: #b184cf;
+    --realm-faction-copper: #cf8a55;
+    --realm-faction-slate: #93a3b0;
+    --realm-faction-ivory: #e3dcc6;
+    --realm-faction-on: #14171a;
     --realm-status-danger-text: #fca5a5;
     --realm-status-danger-bg: rgba(127, 29, 29, 0.3);
     --realm-status-danger-border: rgba(185, 28, 28, 0.5);
@@ -839,6 +849,15 @@
     --realm-status-hold-text: #2b2a26;
     --realm-status-hold-bg: #ffffff;
     --realm-status-hold-border: #8b8577;
+    --realm-faction-moss: #2f6f4a;
+    --realm-faction-ruby: #a63a33;
+    --realm-faction-gold: #80600f;
+    --realm-faction-river: #2a638f;
+    --realm-faction-plum: #734794;
+    --realm-faction-copper: #8c4f1f;
+    --realm-faction-slate: #4d5b66;
+    --realm-faction-ivory: #6b634c;
+    --realm-faction-on: #fffdf6;
     --realm-status-danger-text: #a3261f;
     --realm-status-danger-bg: rgba(190, 48, 42, 0.1);
     --realm-status-danger-border: rgba(180, 48, 42, 0.38);

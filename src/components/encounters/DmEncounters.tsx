@@ -18,7 +18,7 @@ import type { CombatantImage } from '../../lib/encounters/events';
 import { loadNpcPortraits, srdCombatantImage } from '../../lib/encounters/images';
 import { withTitle } from '../../lib/encounters/note';
 import { stateOf } from '../../lib/encounters/openedFights';
-import { PARTICIPANT_LABEL_MAX, participantKey, type EncounterPayload, type PreparedParticipant } from '../../lib/encounters/prepared';
+import { ownImages, PARTICIPANT_LABEL_MAX, participantKey, type EncounterPayload, type PreparedParticipant } from '../../lib/encounters/prepared';
 import { DEFAULT_PURSUIT } from '../../lib/encounters/pursuit';
 import { deletePreparedEncounter, loadEncounterSources, loadPreparedEncounters, savePreparedEncounter, sourceKey, type EncounterSources, type OpenEncounter } from '../../lib/encounters/sources';
 import type { Combatant, EncounterState } from '../../lib/encounters/state';
@@ -197,9 +197,9 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
     try {
       const stored = editing.id ? prepared?.find((item) => item.id === editing.id) : undefined;
       await savePreparedEncounter(props.campaignId, payload, stored ?? null, keys, identity);
-      // Images of removed slides leave the storage once the encounter no longer needs them
-      const kept = new Set((payload.slides ?? []).map((slide) => slide.image.path));
-      for (const slide of stored?.payload.slides ?? []) if (!kept.has(slide.image.path)) void deleteWikiImage(slide.image.path);
+      // Images the encounter no longer needs leave the storage
+      const kept = new Set(ownImages(payload));
+      for (const path of stored ? ownImages(stored.payload) : []) if (!kept.has(path)) void deleteWikiImage(path);
       showToast(t.saved);
       setEditing(null);
       reload();
@@ -213,9 +213,9 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
 
   const remove = async (id: string) => {
     try {
-      const slides = prepared?.find((item) => item.id === id)?.payload.slides ?? [];
+      const stored = prepared?.find((item) => item.id === id);
       await deletePreparedEncounter(props.campaignId, id);
-      for (const slide of slides) void deleteWikiImage(slide.image.path);
+      for (const path of stored ? ownImages(stored.payload) : []) void deleteWikiImage(path);
       showToast(t.deleted);
       reload();
     } catch (err) {
@@ -355,6 +355,9 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
           key={quick ? (editing.pursuit ? 'quick-pursuit' : 'quick') : (editing.id ?? 'new')}
           dictionary={dictionary}
           campaignId={props.campaignId}
+          keys={keys}
+          identity={identity}
+          parties={parties}
           mode={quick ? 'quick' : 'prepared'}
           initial={initial}
           editing={!quick && editing.id !== null}

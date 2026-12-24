@@ -126,6 +126,12 @@ export const texts = {
       chaseRound: "Pursuit round {round} closed: lead {lead}.",
       chaseHidden: "The quarry hid and escaped.",
       chaseOff: "The pursuit is over; the fight goes on.",
+      factions: {
+        hostile: "{a} and {b} are now hostile to each other.",
+        neutral: "{a} and {b} are now neutral to each other.",
+        allied: "{a} and {b} are now allies.",
+        reveal: "A faction shows itself: {name}.",
+      },
       end: "The encounter is over.",
     },
   },

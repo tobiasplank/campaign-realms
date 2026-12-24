@@ -13,7 +13,7 @@ import type { JoinedCombatant, PublicEvent, StatsEntry } from './events';
 import type { EncounterState } from './state';
 
 /** Whether a combatant of the launch is hidden when the switch is on: monsters and NPCs among the opponents */
-export const concealable = (item: Pick<JoinedCombatant, 'side' | 'kind'>): boolean => item.kind !== 'pc' && campOf(item.side) === 'foe';
+const concealable = (item: Pick<JoinedCombatant, 'side' | 'kind'>): boolean => item.kind !== 'pc' && campOf(item.side) === 'foe';
 
 /**
  * The launch with its opponents hidden: name and picture move into their
@@ -24,9 +24,11 @@ export function concealOpponents(
   combatants: readonly JoinedCombatant[],
   stats: readonly StatsEntry[],
   kindOf?: (source: string) => CreatureType | null,
+  /** Whom to hide: the opponents, or the members of hidden factions too */
+  hides: (item: JoinedCombatant) => boolean = concealable,
 ): { combatants: JoinedCombatant[]; stats: StatsEntry[] } {
   const sources = new Map(stats.flatMap((entry) => (entry.source ? [[entry.pid, entry.source] as const] : [])));
-  const hidden = new Map(combatants.filter(concealable).map((item) => [item.pid, item]));
+  const hidden = new Map(combatants.filter((item) => item.kind !== 'pc' && hides(item)).map((item) => [item.pid, item]));
   const joined = combatants.map((item): JoinedCombatant => {
     if (!hidden.has(item.pid)) return item;
     const { image: _image, ...rest } = item;

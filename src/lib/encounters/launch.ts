@@ -42,6 +42,8 @@ export interface Launch {
   combatants: JoinedCombatant[];
   stats: StatsEntry[];
   initiatives: InitEntry[];
+  /** Combatants of every participant, by participant key (for the factions) */
+  members: { key: string; pids: string[] }[];
   /** Combatants of each monster or NPC participant, by participant key (for the reward plan) */
   groups: { key: string; pids: string[] }[];
 }
@@ -67,13 +69,14 @@ async function loadSrdStats(slug: string, locale: string): Promise<CombatStats |
 
 export async function buildLaunch(participants: readonly PreparedParticipant[], ctx: LaunchContext, existingCharacters: ReadonlySet<string> = new Set()): Promise<Launch> {
   const srdStats = ctx.srdStats ?? loadSrdStats;
-  const launch: Launch = { combatants: [], stats: [], initiatives: [], groups: [] };
+  const launch: Launch = { combatants: [], stats: [], initiatives: [], members: [], groups: [] };
   const seen = new Set(existingCharacters);
 
-  const addCharacter = (characterId: string, side: EncounterSide) => {
+  const addCharacter = (characterId: string, side: EncounterSide, members: string[]) => {
     if (seen.has(characterId) || !ctx.characters.has(characterId)) return;
     seen.add(characterId);
     const pid = newPid();
+    members.push(pid);
     const initMod = ctx.characterInitMods?.get(characterId);
     if (initMod !== undefined) launch.stats.push({ pid, ac: null, hpMax: null, initMod });
     launch.combatants.push({
@@ -88,12 +91,14 @@ export async function buildLaunch(participants: readonly PreparedParticipant[], 
 
   for (const participant of participants) {
     const surprised = ctx.surprised.has(participant.side);
+    const pids: string[] = [];
+    launch.members.push({ key: participant.key, pids });
     if (participant.source === 'pc') {
-      addCharacter(participant.ref, participant.side);
+      addCharacter(participant.ref, participant.side, pids);
       continue;
     }
     if (participant.source === 'party') {
-      for (const characterId of ctx.partyMembers.get(participant.ref) ?? []) addCharacter(characterId, participant.side);
+      for (const characterId of ctx.partyMembers.get(participant.ref) ?? []) addCharacter(characterId, participant.side, pids);
       continue;
     }
     const base = clip(participant.label ?? ctx.names.get(sourceKey(participant.source, participant.ref)) ?? ctx.unknownName, 70) || ctx.unknownName;
@@ -104,11 +109,10 @@ export async function buildLaunch(participants: readonly PreparedParticipant[], 
           ? (ctx.creatureStats.get(participant.ref) ?? null)
           : (ctx.npcStats?.get(participant.ref) ?? null);
     const image = ctx.images?.get(sourceKey(participant.source, participant.ref));
-    const group = { key: participant.key, pids: [] as string[] };
-    launch.groups.push(group);
+    launch.groups.push({ key: participant.key, pids });
     for (let index = 1; index <= participant.count; index++) {
       const pid = newPid();
-      group.pids.push(pid);
+      pids.push(pid);
       launch.combatants.push({
         pid,
         name: participant.count > 1 ? `${base} ${index}` : base,

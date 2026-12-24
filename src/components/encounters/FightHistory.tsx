@@ -17,7 +17,7 @@ import { outcomeOf } from '../../lib/encounters/card';
 import { deleteEncounter, loadBookings, type PastFight } from '../../lib/encounters/client';
 import { showToast } from '../../lib/ui/toast';
 import { formatMessage } from '../../lib/ui/format';
-import { reportState } from '../../lib/encounters/report';
+import { reportState } from '../../lib/encounters/reportState';
 import FightLog, { logCount } from './FightLog';
 import EncounterSummary from './EncounterSummary';
 import { STATUS_ICONS } from './FightCard';

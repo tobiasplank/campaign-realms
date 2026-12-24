@@ -28,6 +28,7 @@ import type { Authority, Combatant, EncounterState } from './stateTypes';
 
 export * from './stateTypes';
 export * from './turns';
+export { isUnknown, opposes, ownFaction, relationBetween } from './factionState';
 export { pursuitSide } from './pursuitState';
 export { closePursuitRound, pursuitExhaustion, pursuitSpeedBonus } from './pursuitRound';
 
@@ -69,18 +70,21 @@ function markAction(fold: Fold, event: PublicEvent, seq: number, isDm: boolean):
 
 /**
  * Whether the fight looks decided (phase E4), for the DM's end prompt:
- * victory when every opponent is defeated; defeat when more than half of the
+ * victory when nobody hostile to the players stands; defeat when more than half of the
  * player characters gave up, or when every player character is dying or dead
  * and every ally is defeated.
  */
 export function decidedResult(state: EncounterState): EncounterResult | null {
   if (state.ended || state.turn === null) return null;
-  const foes = state.combatants.filter((item) => item.side === 'enemies');
+  // Hidden factions count too: only DM roles are asked
+  const foes = state.combatants.filter((item) => item.camp === 'foe');
   const players = state.combatants.filter((item) => item.kind === 'pc' && item.side === 'players');
-  const allies = state.combatants.filter((item) => item.side === 'allies');
+  const allies = state.combatants.filter((item) => item.camp === 'friend' && item.side !== 'players');
   if (players.length > 0 && players.filter((item) => item.gaveUp).length * 2 > players.length) return 'defeat';
   const down = (item: Combatant) => (item.kind === 'pc' ? !!item.pc && (item.pc.dying || item.pc.dead) : item.health === 'defeated');
   if (players.length > 0 && players.every(down) && allies.every(down)) return 'defeat';
-  if (foes.length > 0 && foes.every((item) => item.health === 'defeated')) return 'victory';
+  // Opponents who made peace no longer stand against the players
+  const opposed = foes.length > 0 || state.combatants.some((item) => item.side === 'enemies');
+  if (opposed && foes.every((item) => item.health === 'defeated')) return 'victory';
   return null;
 }

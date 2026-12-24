@@ -15,17 +15,20 @@ import Icon from '../base/Icon';
 import Alert from '../base/Alert';
 import Artwork from '../base/Artwork';
 import { artFor } from '../../lib/art';
+import { later } from '../base/Later';
 import Tag from '../base/Tag';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/encounters';
 import type { Camp } from '../../lib/encounters/prepared';
-import { entryReady, lobbyEntries } from '../../lib/encounters/lobby';
+import { entryReady, lobbyEntries, lobbySections, type LobbyEntry, type LobbySection } from '../../lib/encounters/lobby';
 import type { Combatant, EncounterState } from '../../lib/encounters/state';
 import { formatMessage } from '../../lib/ui/format';
 import SlideViewer from './SlideViewer';
 import CombatantAvatar from './CombatantAvatar';
 import '../../styles/fight.css';
+
+const FactionHeading = later(() => import('./FactionHeading'));
 
 interface EncounterLobbyProps {
   dictionary: TranslationDictionary;
@@ -44,6 +47,8 @@ interface EncounterLobbyProps {
   onStart: () => void;
   /** DM roles: reveal hidden opponents (G7, phase 8) */
   onUnveil: (pids: string[]) => void;
+  /** DM roles: reveal a hidden faction with all its members */
+  onReveal: (faction: string) => void;
   /** Players: the own characters want to flee, or stay after all (phase 8) */
   onFlee: (on: boolean) => void;
   /** DM roles: answer the wish to flee with a pursuit */
@@ -51,7 +56,7 @@ interface EncounterLobbyProps {
   lang: string;
 }
 
-export default function EncounterLobby({ dictionary, state, isDm, mine, portraits, busy, onReady, onRollMissing, onStart, onUnveil, onFlee, onPursue, lang }: EncounterLobbyProps) {
+export default function EncounterLobby({ dictionary, state, isDm, mine, portraits, busy, onReady, onRollMissing, onStart, onUnveil, onReveal, onFlee, onPursue, lang }: EncounterLobbyProps) {
   const t = dictionary.encounters.lobby;
   const w = dictionary.encounters.wizard;
   const missing = state.combatants.filter((item) => item.initiative === null);
@@ -63,11 +68,62 @@ export default function EncounterLobby({ dictionary, state, isDm, mine, portrait
   const fleeNames = new Intl.ListFormat(lang, { type: 'conjunction' }).format(fleeing.map((item) => item.name));
   const hasNeutral = state.combatants.some((item) => item.side === 'neutral');
   /** The opponents' faces for the header: one per group, at most five */
-  const faces = lobbyEntries(state.combatants, 'foe').slice(0, 5);
+  const faces = lobbyEntries(state.combatants, (item) => item.camp === 'foe').slice(0, 5);
   const painted = artFor('event-combat') !== null;
   const difficulty = state.brief?.difficulty;
   /** Trivial and Beyond High are our own bands (`[LEGAL-3]`) */
   const ownBand = difficulty === 'trivial' || difficulty === 'deadly';
+
+  const fighters = (entries: readonly LobbyEntry[], inline = false) => (
+    <ul className={inline ? 'flex flex-wrap gap-x-6 gap-y-3' : 'space-y-3'}>
+      {entries.map((entry) => {
+        // Keyed by the first member, so a revealed opponent keeps its picture element and plays the reveal
+        const first = entry.members[0]!;
+        const ready = entryReady(entry);
+        const isPc = first.kind === 'pc';
+        return (
+          <li key={first.pid} className="realm-lobby-fighter flex items-center gap-3" data-waiting={ready ? undefined : 'true'}>
+            <CombatantAvatar combatant={first} portraits={portraits} size="md-lg" plain sheetOf={first.name} />
+            <span className="flex min-w-0 flex-col gap-1">
+              <span className={`break-words font-serif text-lg font-semibold sm:text-2xl ${isPc && mine(first) ? 'text-accent' : 'text-heading'}`}>
+                {entry.name}
+                {entry.members.length > 1 && <span className="ml-2 whitespace-nowrap text-gold">{formatMessage(t.count, { count: entry.members.length })}</span>}
+              </span>
+              {isPc && first.flees && (
+                <span className="flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-warning">
+                  <Icon name="footprints" />
+                  {t.wantsToFlee}
+                </span>
+              )}
+              {isDm && first.hidden && !first.faction?.hidden && (
+                <span className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
+                  <span className="flex items-center gap-1 whitespace-nowrap">
+                    <Icon name="eye-off" />
+                    {t.hiddenUntilTurn}
+                  </span>
+                  <Button size="sm" variant="secondary" icon="eye" busy={busy === `unveil:${first.pid}`} disabled={busy !== null} onClick={() => onUnveil(entry.members.map((item) => item.pid))}>
+                    {dictionary.encounters.run.unveilNow}
+                  </Button>
+                </span>
+              )}
+              {(isPc || !ready) &&
+                (ready ? (
+                  <span className="flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-success">
+                    <Icon name="check" />
+                    {t.ready}
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-1 whitespace-nowrap text-xs text-warning">
+                    <Icon name="hourglass" />
+                    {t.notReady}
+                  </span>
+                ))}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
 
   const camp = (which: Camp, title: string) => {
     const entries = lobbyEntries(state.combatants, which);
@@ -83,58 +139,27 @@ export default function EncounterLobby({ dictionary, state, isDm, mine, portrait
             {which === 'foe' && !isDm ? t.unknownOpponents : w.nobody}
           </span>
         ) : (
-          <ul className="space-y-3">
-            {entries.map((entry) => {
-              // Keyed by the first member, so a revealed opponent keeps its picture element and plays the reveal
-              const first = entry.members[0]!;
-              const ready = entryReady(entry);
-              const isPc = first.kind === 'pc';
-              return (
-                <li key={first.pid} className="realm-lobby-fighter flex items-center gap-3" data-waiting={ready ? undefined : 'true'}>
-                  <CombatantAvatar combatant={first} portraits={portraits} size="md-lg" sheetOf={first.name} />
-                  <span className="flex min-w-0 flex-col gap-1">
-                    <span className={`break-words font-serif text-lg font-semibold sm:text-2xl ${isPc && mine(first) ? 'text-accent' : 'text-heading'}`}>
-                      {entry.name}
-                      {entry.members.length > 1 && <span className="ml-2 whitespace-nowrap text-gold">{formatMessage(t.count, { count: entry.members.length })}</span>}
-                    </span>
-                    {isPc && first.flees && (
-                      <span className="flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-warning">
-                        <Icon name="footprints" />
-                        {t.wantsToFlee}
-                      </span>
-                    )}
-                    {isDm && first.hidden && (
-                      <span className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
-                        <span className="flex items-center gap-1 whitespace-nowrap">
-                          <Icon name="eye-off" />
-                          {t.hiddenUntilTurn}
-                        </span>
-                        <Button size="sm" variant="secondary" icon="eye" busy={busy === `unveil:${first.pid}`} disabled={busy !== null} onClick={() => onUnveil(entry.members.map((item) => item.pid))}>
-                          {dictionary.encounters.run.unveilNow}
-                        </Button>
-                      </span>
-                    )}
-                    {(isPc || !ready) &&
-                      (ready ? (
-                        <span className="flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-success">
-                          <Icon name="check" />
-                          {t.ready}
-                        </span>
-                      ) : (
-                        <span className="flex items-center gap-1 whitespace-nowrap text-xs text-warning">
-                          <Icon name="hourglass" />
-                          {t.notReady}
-                        </span>
-                      ))}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+          fighters(entries)
         )}
       </div>
     );
   };
+
+  /** Fights with factions (plan 20261221/05): one line-up per faction */
+  const sections = state.factions.length > 0 ? lobbySections(state) : [];
+  const lineUp = (section: LobbySection, inline = false) => (
+    <section key={section.key} className="space-y-3">
+      <FactionHeading section={section} state={state} dictionary={dictionary} />
+      {fighters(section.entries, inline)}
+      {isDm && section.faction?.hidden && (
+        <Button size="sm" variant="secondary" icon="eye" busy={busy === `reveal:${section.faction.id}`} disabled={busy !== null} onClick={() => onReveal(section.faction!.id)}>
+          {dictionary.encounters.factions.reveal}
+        </Button>
+      )}
+    </section>
+  );
+  const lineUps = (which: Camp) => <div className="space-y-5">{sections.filter((section) => section.camp === which).map((section) => lineUp(section, which === 'neutral'))}</div>;
+  const plain = sections.length === 0;
 
   return (
     <section className="space-y-5" aria-labelledby="encounter-lobby">
@@ -146,7 +171,7 @@ export default function EncounterLobby({ dictionary, state, isDm, mine, portrait
             <ul className="realm-lobby-hero__faces flex items-center justify-center" aria-label={t.facesLabel}>
               {faces.map((entry) => (
                 <li key={entry.members[0]!.pid} title={entry.name}>
-                  <CombatantAvatar combatant={entry.members[0]!} portraits={portraits} size="lg" />
+                  <CombatantAvatar combatant={entry.members[0]!} portraits={portraits} size="lg" plain />
                   <span className="sr-only">{entry.name}</span>
                 </li>
               ))}
@@ -177,13 +202,13 @@ export default function EncounterLobby({ dictionary, state, isDm, mine, portrait
       {state.slides.length > 0 && <SlideViewer slides={state.slides} dictionary={dictionary} />}
 
       <div className="realm-lobby-versus">
-        {camp('friend', w.ourSide)}
+        {plain ? camp('friend', w.ourSide) : lineUps('friend')}
         <span className="realm-lobby-vs font-serif" aria-label={t.versusLabel}>
           {t.versus}
         </span>
-        {camp('foe', w.opponents)}
+        {plain || !sections.some((section) => section.camp === 'foe') ? camp('foe', w.opponents) : lineUps('foe')}
       </div>
-      {hasNeutral && camp('neutral', dictionary.encounters.sides.neutral)}
+      {plain ? hasNeutral && camp('neutral', dictionary.encounters.sides.neutral) : lineUps('neutral')}
 
       {isDm && fleeing.length > 0 && (
         <Alert tone="warning">

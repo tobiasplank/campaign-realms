@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { emptyState } from '../state';
 import { encounterNote, parseEncounterNote, reportWithNote, spentNotes, withTitle } from '../note';
-import { buildReport, parseEncounterReport, REPORT_NOTE_MAX } from '../report';
+import { parseEncounterReport, REPORT_NOTE_MAX } from '../report';
+import { buildReport } from '../reportState';
 
 const ID = '01a00000-0000-7000-8000-0000000000e1';
 

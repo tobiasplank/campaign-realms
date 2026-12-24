@@ -30,4 +30,5 @@ export const LOG_ICONS: Record<LogSymbol, IconName> = {
   condition: 'shield-alert',
   roll: 'dices',
   pause: 'circle-pause',
+  faction: 'flag',
 };

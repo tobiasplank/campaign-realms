@@ -543,6 +543,32 @@
 }
 
 /* Both panels lean against the middle, so the free room stays at the edges */
+/* The factions above the log: both scroll away together with the page's top edge */
+.realm-stage__right {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 24rem;
+  max-height: calc(100dvh - 7rem);
+  min-width: 0;
+}
+
+.realm-stage__right > section {
+  flex-shrink: 0;
+  max-height: 45%;
+  overflow-y: auto;
+}
+
+.realm-stage__right > .realm-stage__side {
+  position: static;
+  flex: 1 1 auto;
+  max-height: none;
+  min-height: 0;
+}
+
 .realm-stage__side[data-side='combatants'] {
   justify-self: end;
 }

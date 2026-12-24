@@ -8,6 +8,7 @@ import { isLead, isStrainFrom, LEAD_MAX, PURSUIT_MOVES, PURSUIT_QUARRIES, type P
 import { ENCOUNTER_DESCRIPTION_MAX, parseSlides, XP_MAX } from './prepared';
 import { DIFFICULTIES, type Difficulty } from './difficulty';
 import type { ToggleCondition } from '../play/conditions';
+import { isFactionId, isRelation, parseFactions, parseRelations } from './factions';
 import { isObject } from '../validate';
 import { ACT_TARGETED, isActAction } from '../play/standardActions';
 import { parseActionPaid, type ActionPaid } from '../play/paid';
@@ -36,6 +37,7 @@ import {
   type EffectEvent,
   type EncounterResult,
   type ExtraCost,
+  type FactionEvent,
   type HealthState,
   type HpChange,
   type InitEntry,
@@ -153,6 +155,22 @@ function parseAct(value: Unknown): ActEvent | null {
   if (value.cost !== undefined && value.cost !== 'bonus') return null;
   const paid = value.paid === undefined ? null : parseActionPaid(value.paid);
   return { t: 'act', pid: value.pid, action: value.action, ...(value.target !== undefined ? { target: value.target as string } : {}), ...(value.cost ? { cost: 'bonus' as const } : {}), ...(paid ? { paid } : {}) };
+}
+
+/** Events of factions, the same in both scopes */
+function parseFactionEvent(value: Unknown): FactionEvent | null {
+  if (value.t === 'factions') {
+    const factions = only(value, ['t', 'factions', 'relations']) ? parseFactions(value.factions) : null;
+    const relations = value.relations === undefined ? undefined : parseRelations(value.relations);
+    return factions && relations !== null ? { t: 'factions', factions, ...(relations ? { relations } : {}) } : null;
+  }
+  if (value.t === 'belong') {
+    const { faction, pids } = value;
+    if (!only(value, ['t', 'faction', 'pids']) || !isFactionId(faction) || !Array.isArray(pids) || pids.length === 0 || pids.length > COMBATANTS_MAX || !pids.every(isPid)) return null;
+    return new Set(pids).size === pids.length ? { t: 'belong', faction, pids } : null;
+  }
+  const { a, b, relation } = value;
+  return only(value, ['t', 'a', 'b', 'relation']) && isFactionId(a) && isFactionId(b) && a !== b && isRelation(relation) ? { t: 'relate', a, b, relation } : null;
 }
 
 export function parsePublicEvent(value: unknown): PublicEvent | null {
@@ -315,6 +333,10 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
       return { t: 'chaseround', round: value.round, lead: value.lead, ...(value.hidden ? { hidden: true as const } : {}) };
     case 'chaseoff':
       return only(value, ['t']) ? { t: 'chaseoff' } : null;
+    case 'factions':
+    case 'belong':
+    case 'relate':
+      return parseFactionEvent(value);
     case 'giveup':
       return only(value, ['t', 'pid', 'on']) && isPid(value.pid) && typeof value.on === 'boolean' ? { t: 'giveup', pid: value.pid, on: value.on } : null;
     case 'flee':
@@ -352,6 +374,7 @@ export function parseDmEvent(value: unknown): DmEvent | null {
       : null;
   }
   if (value.t === 'roll') return parseRoll(value);
+  if (value.t === 'factions' || value.t === 'belong' || value.t === 'relate') return parseFactionEvent(value);
   if (value.t === 'hp') {
     if (!only(value, ['t', 'pid', 'change', 'amount']) || !isPid(value.pid) || !(HP_CHANGES as readonly unknown[]).includes(value.change)) return null;
     const min = value.change === 'max' ? 1 : value.change === 'temp' ? 0 : 1;

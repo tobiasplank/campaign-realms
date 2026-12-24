@@ -18,6 +18,7 @@ import '../../i18n/parts/encounters';
 import { settledBeforePause } from '../../lib/encounters/pause';
 import { naturalOf, type AttackOutcome } from '../../lib/encounters/events';
 import { fightLog, LOG_FILTERS, logActions, type LogAction, type LogFilter } from '../../lib/encounters/fightLog';
+import { factionMarkText } from '../../lib/encounters/factionState';
 import type { AttackRecord, Combatant, EncounterState } from '../../lib/encounters/state';
 import type { CharacterPicture } from './useCharacterPortraits';
 import { formatMessage } from '../../lib/ui/format';
@@ -46,7 +47,7 @@ interface FightLogProps {
 }
 
 /** Number of actions in the log, for its heading */
-export const logCount = (state: Pick<EncounterState, 'attacks' | 'acts' | 'rolls' | 'selfEffects'>) => logActions(state).filter((action) => action.kind !== 'pause').length;
+export const logCount = (state: Pick<EncounterState, 'attacks' | 'acts' | 'rolls' | 'selfEffects' | 'factionMarks'>) => logActions(state).filter((action) => action.kind !== 'pause').length;
 
 const pauseTime = (lang: string) => new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -57,7 +58,7 @@ export default function FightLog({ dictionary, lang, state, isDm, busy, onResolv
   const byPid = useMemo(() => new Map(state.combatants.map((item) => [item.pid, item])), [state.combatants]);
   const time = useMemo(() => pauseTime(lang), [lang]);
   const waiting = state.attacks.some((record) => record.outcome === 'pending');
-  const hiddenRolls = isDm && state.rolls.some((roll) => roll.hidden);
+  const hiddenRolls = isDm && (state.rolls.some((roll) => roll.hidden) || state.factionMarks.some((mark) => mark.secret));
   const filters = LOG_FILTERS.filter((value) => (value === 'mine' ? !!mine : value === 'open' ? waiting : value === 'hidden' ? hiddenRolls : true));
   const shown: LogFilter = filters.includes(filter) ? filter : 'all';
   const reader = useMemo(() => ({ mine: (pid: string) => { const item = byPid.get(pid); return !!item && !!mine?.(item); } }), [byPid, mine]);
@@ -105,6 +106,17 @@ export default function FightLog({ dictionary, lang, state, isDm, busy, onResolv
                       {formatMessage(dictionary.encounters.pause.log, { from: time.format(new Date(action.pause.pausedAt)), to: action.pause.resumedAt ? time.format(new Date(action.pause.resumedAt)) : '' })}
                     </li>
                   );
+                if (action.mark) {
+                  const text = factionMarkText(state, action.mark, dictionary.cockpitChat.encounter.factions);
+                  return (
+                    text && (
+                      <li key={`faction:${action.seq}`} className="flex items-start gap-1.5 rounded-lg border border-line-subtle bg-surface px-3 py-2 text-xs font-semibold text-fg">
+                        <Icon name={action.mark.secret ? 'eye-off' : action.mark.kind === 'reveal' ? 'eye' : LOG_ICONS.faction} className="mt-0.5 shrink-0 text-accent" label={action.mark.secret ? texts.hiddenRoll : undefined} />
+                        {text}
+                      </li>
+                    )
+                  );
+                }
                 const targets = targetsOf(action);
                 return (
                   <li key={`${action.kind}:${action.seq}`} className="space-y-1 rounded-lg border border-line-subtle bg-surface px-3 py-2 text-xs">

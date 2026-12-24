@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildReport, editReport, parseEncounterReport, reportState, REPORT_LINES_MAX, REPORT_NOTE_MAX, type EncounterReport } from '../report';
+import { editReport, parseEncounterReport, REPORT_LINES_MAX, REPORT_NOTE_MAX, type EncounterReport } from '../report';
+import { buildReport, reportState } from '../reportState';
 import { playerView } from '../conceal';
 import { summarize } from '../summary';
 
