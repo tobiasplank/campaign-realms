@@ -54,6 +54,12 @@ export function tileArea(size: MapSize, { level, x, y }: TileAt): { x: number; y
   return { x: x * edge, y: y * edge, width: Math.min(edge, size.width - x * edge), height: Math.min(edge, size.height - y * edge) };
 }
 
+/** Pixels a tile's own picture has: the area it shows, made smaller by its level */
+export function tilePixels(size: MapSize, tile: TileAt): MapSize {
+  const area = tileArea(size, tile);
+  return { width: Math.ceil(area.width / 2 ** tile.level), height: Math.ceil(area.height / 2 ** tile.level) };
+}
+
 /**
  * The files of a map in a fixed order, each with its tiles in a fixed order.
  * Writer and reader both compute it, so only the lengths are stored.

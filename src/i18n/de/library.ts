@@ -234,6 +234,7 @@ export const texts: typeof english = {
       campaignKeysMissing: "Die Kampagne hat noch keine Schlüssel.",
       saveFailed: "Der Inhalt konnte nicht gespeichert werden.",
       loadFailed: "Der Inhalt konnte nicht geladen werden.",
+      filesStayed: "Nicht alle Dateien konnten gelöscht werden. Bitte versuche es noch einmal.",
       liveRateLimited: "Zu viele Live-Änderungen in kurzer Zeit. Bitte warte einen Moment.",
       liveUnavailable: "Live-Bearbeiten ist gerade nicht verfügbar.",
     },

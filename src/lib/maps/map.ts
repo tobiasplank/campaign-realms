@@ -16,7 +16,7 @@ export const GRID_COLORS = ['light', 'dark', 'gold'] as const;
 export const CELL_UNITS = ['ft', 'mi'] as const;
 
 export interface MapFile {
-  /** Object path in the secure bucket: `<uploader id>/<uuid>.bin` */
+  /** Object path in the map bucket: `<uploader id>/<uuid>.bin` */
   path: string;
   /** Bytes of each locked tile, in the order of `packPlan` */
   lengths: number[];
@@ -62,7 +62,9 @@ export interface MapPayload {
   links: MapLink[];
 }
 
-const PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.bin$/;
+const PATH = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.bin$/;
+/** Path of a map file in its bucket: `<uploader id>/<uuid>.bin` */
+export const isMapPath = (value: unknown): value is string => typeof value === 'string' && PATH.test(value);
 const between = (value: unknown, min: number, max: number): value is number => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
 
 function parsePicture(value: unknown): MapPicture | null {
@@ -74,7 +76,7 @@ function parsePicture(value: unknown): MapPicture | null {
   const files: MapFile[] = [];
   for (const [index, entry] of raw.files.entries()) {
     const file = objectWith(entry, ['path', 'lengths']);
-    if (!file || typeof file.path !== 'string' || !PATH.test(file.path) || !Array.isArray(file.lengths)) return null;
+    if (!file || !isMapPath(file.path) || !Array.isArray(file.lengths)) return null;
     const lengths = file.lengths.filter((length): length is number => isInt(length, LOCK_BYTES + 1, MAP_LIMITS.tileBytes));
     if (lengths.length !== file.lengths.length || lengths.length !== plan[index].length) return null;
     files.push({ path: file.path, lengths });

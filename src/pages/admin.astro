@@ -103,10 +103,10 @@ try {
     // Text and media bytes from the quota table (plan section 8)
     const { data: usageRows } = await db
       .from('storage_usage')
-      .select('subject_id, text_bytes, media_bytes')
+      .select('subject_id, text_bytes, media_bytes, map_bytes')
       .eq('subject_type', 'campaign')
       .in('subject_id', campaignData.map((c) => c.id));
-    const usage = new Map((usageRows ?? []).map((u) => [u.subject_id, u.text_bytes + u.media_bytes]));
+    const usage = new Map((usageRows ?? []).map((u) => [u.subject_id, u.text_bytes + u.media_bytes + u.map_bytes]));
 
     campaigns = campaignData.map((c) => ({
       ...c,

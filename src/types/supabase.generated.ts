@@ -2443,6 +2443,7 @@ export type Database = {
       }
       plan_limits: {
         Row: {
+          campaign_map_bytes: number
           campaign_media_bytes: number
           campaign_text_bytes: number
           max_campaign_seats: number
@@ -2457,6 +2458,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          campaign_map_bytes?: number
           campaign_media_bytes: number
           campaign_text_bytes: number
           max_campaign_seats?: number
@@ -2470,6 +2472,7 @@ export type Database = {
           user_text_bytes: number
         }
         Update: {
+          campaign_map_bytes?: number
           campaign_media_bytes?: number
           campaign_text_bytes?: number
           max_campaign_seats?: number
@@ -2805,6 +2808,7 @@ export type Database = {
       }
       storage_usage: {
         Row: {
+          map_bytes: number
           media_bytes: number
           row_count: number
           subject_id: string
@@ -2814,6 +2818,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          map_bytes?: number
           media_bytes?: number
           row_count?: number
           subject_id: string
@@ -2822,6 +2827,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          map_bytes?: number
           media_bytes?: number
           row_count?: number
           subject_id?: string

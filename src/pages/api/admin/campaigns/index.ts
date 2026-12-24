@@ -69,11 +69,11 @@ export const GET: APIRoute = async ({ locals, url }) => {
     const { data: usageRows } = campaignIds.length
       ? await db
           .from('storage_usage')
-          .select('subject_id, text_bytes, media_bytes')
+          .select('subject_id, text_bytes, media_bytes, map_bytes')
           .eq('subject_type', 'campaign')
           .in('subject_id', campaignIds)
       : { data: [] };
-    const usage = new Map((usageRows ?? []).map((u) => [u.subject_id, u.text_bytes + u.media_bytes]));
+    const usage = new Map((usageRows ?? []).map((u) => [u.subject_id, u.text_bytes + u.media_bytes + u.map_bytes]));
 
     const enrichedCampaigns = (campaigns || []).map((c) => ({
       ...c,

@@ -1,0 +1,5 @@
+{
+  "parts": { "maps": "none", "accounts": "none", "content": "none" },
+  "summary": "Store map pictures cut into encrypted tiles, with 200 MB of their own per campaign",
+  "reason": "Groundwork without a page: members can't open or upload maps yet; platform admins get one more limit to set"
+}

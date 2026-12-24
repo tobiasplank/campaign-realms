@@ -411,6 +411,7 @@ declare
   v_write text;
   v_undo text;
   v_role text;
+  v_media bigint;
 begin
   insert into public.campaigns (owner_id, title) values (v_owner, 'Text items test') returning id into v_camp;
   insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, v_owner, 'dm'), (v_camp, v_player, 'player'), (v_camp, pg_temp.uid('player2'), 'player'), (v_camp, pg_temp.uid('guest'), 'guest')
@@ -466,6 +467,27 @@ begin
   perform public.reserve_media(v_owner, 'campaign-assets-secure', v_owner || '/h.bin', 2000000, v_camp);
   perform public.release_media('campaign-assets-secure', v_player || '/full-1.bin');
   perform public.reserve_media(v_player, 'campaign-assets-secure', v_player || '/again.bin', 1048576, v_camp);
+  -- Maps (migration 20261224230000): DM roles only, counted apart from the pictures
+  v_media := (select u.media_bytes from public.storage_usage u where u.subject_type = 'campaign' and u.subject_id = v_camp);
+  perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/map-1.bin', 5000000, v_camp);
+  perform pg_temp.expect('map files count apart', (select (u.media_bytes - v_media) || ' ' || u.map_bytes from public.storage_usage u where u.subject_type = 'campaign' and u.subject_id = v_camp), '0 5000000');
+  begin
+    perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/map-2.bin', (private.current_plan_limits()).campaign_map_bytes - 4999999, v_camp);
+    raise exception 'Maps grow past their quota';
+  exception when sqlstate 'PT413' then null;
+  end;
+  begin
+    perform public.reserve_media(v_player, 'campaign-maps', v_player || '/map-3.bin', 10, v_camp);
+    raise exception 'A player adds a map file';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/map-4.bin', 10, null);
+    raise exception 'A map file belongs to a user';
+  exception when check_violation then null;
+  end;
+  perform public.release_media('campaign-maps', v_owner || '/map-1.bin');
+  perform pg_temp.expect('a deleted map gives its room back', (select u.map_bytes::text from public.storage_usage u where u.subject_type = 'campaign' and u.subject_id = v_camp), '0');
   update public.campaign_members set role = 'guest' where campaign_id = v_camp and user_id = v_player;
   perform pg_temp.expect('a player who became a guest', pg_temp.try_as('player', v_write), '42501');
   update public.campaign_members set role = 'player' where campaign_id = v_camp and user_id = v_player;

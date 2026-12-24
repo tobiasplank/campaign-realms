@@ -104,6 +104,8 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'encounter_note',
   /** What is secretly behind text items, and those left as they are (plan 06, one row, DM roles only) */
   'text_item_notes',
+  /** A map: name, grid, scale and the places and key of its picture files (plan 09, DM roles write) */
+  'map',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 
