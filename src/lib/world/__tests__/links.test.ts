@@ -1,7 +1,8 @@
 /** Links to what players can't read: the row's parser and where a link belongs (links.ts) */
 import { describe, expect, it } from 'vitest';
-import { parseWorldLinks, parseWorldSecretRow, isPersonSecret, splitLinks, type VisibilityOf } from '../links';
+import { fitsWithoutRow, linksRowId, parseWorldLinks, parseWorldSecretRow, isPersonSecret, splitLinks, type NodeLinks, type VisibilityOf } from '../links';
 import { parseWorldSecret } from '../secret';
+import { isUuid } from '../../validate';
 
 const id = (n: number) => `01900000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const [NODE, PARTY, GM, SOME, GONE] = [1, 2, 3, 4, 5].map(id);
@@ -11,10 +12,18 @@ describe('row of hidden links', () => {
   it('reads one or both links', () => {
     expect(parseWorldLinks({ v: 1, worldId: NODE, parentId: GM })).toEqual({ v: 1, worldId: NODE, parentId: GM });
     expect(parseWorldLinks({ v: 1, worldId: NODE, parentId: GM, wikiId: SOME })).toEqual({ v: 1, worldId: NODE, parentId: GM, wikiId: SOME });
+    // Emptied, never deleted
+    expect(parseWorldLinks({ v: 1, worldId: NODE })).toEqual({ v: 1, worldId: NODE });
+  });
+
+  it('has the same id for an entry every time, and another for every entry', async () => {
+    expect(await linksRowId(NODE)).toBe(await linksRowId(NODE.toUpperCase()));
+    expect(await linksRowId(NODE)).not.toBe(await linksRowId(GM));
+    expect(isUuid(await linksRowId(NODE))).toBe(true);
   });
 
   it('refuses anything else', () => {
-    for (const value of [null, { v: 2, worldId: NODE, parentId: GM }, { v: 1, worldId: NODE }, { v: 1, parentId: GM }, { v: 1, worldId: NODE, parentId: null }, { v: 1, worldId: NODE, parentId: 'x' }, { v: 1, worldId: NODE, parentId: GM, title: 'x' }]) {
+    for (const value of [null, { v: 2, worldId: NODE, parentId: GM }, { v: 1, parentId: GM }, { v: 1, worldId: NODE, parentId: null }, { v: 1, worldId: NODE, parentId: 'x' }, { v: 1, worldId: NODE, parentId: GM, title: 'x' }]) {
       expect(parseWorldLinks(value), JSON.stringify(value)).toBeNull();
     }
   });
@@ -44,5 +53,26 @@ describe('where a link belongs', () => {
     expect(splitLinks('party', links, links, readers).open.parentId).toBe(GONE);
     expect(splitLinks('party', links, { parentId: null, wikiId: null }, readers).hidden.parentId).toBe(GONE);
     expect(splitLinks('party', links, null, readers).hidden.parentId).toBe(GONE);
+  });
+});
+
+describe('saves that may not touch the row', () => {
+  const none = { parentId: null, wikiId: null };
+  const fits = (links: NodeLinks, previous: { stored: NodeLinks; links?: NodeLinks } | null) => fitsWithoutRow(splitLinks('party', links, previous?.stored ?? null, readers), previous);
+
+  it('fit while nothing hidden changes', () => {
+    expect(fits({ parentId: PARTY, wikiId: null }, null)).toBe(true);
+    expect(fits({ parentId: GM, wikiId: null }, { stored: none, links: { parentId: GM, wikiId: null } })).toBe(true);
+    expect(fits({ parentId: GM, wikiId: PARTY }, { stored: none, links: { parentId: GM, wikiId: null } })).toBe(true);
+    // Left over from an interrupted save, the entry wins
+    expect(fits({ parentId: PARTY, wikiId: null }, { stored: { parentId: PARTY, wikiId: null }, links: { parentId: GM, wikiId: null } })).toBe(true);
+  });
+
+  it('do not fit when a link has to be hidden, taken away or brought back', () => {
+    expect(fits({ parentId: GM, wikiId: null }, null)).toBe(false);
+    expect(fits({ parentId: GM, wikiId: null }, { stored: { parentId: GM, wikiId: null } })).toBe(false);
+    expect(fits({ parentId: GM, wikiId: GM }, { stored: none, links: { parentId: GM, wikiId: null } })).toBe(false);
+    expect(fits(none, { stored: none, links: { parentId: GM, wikiId: null } })).toBe(false);
+    expect(fits({ parentId: PARTY, wikiId: null }, { stored: none, links: { parentId: PARTY, wikiId: null } })).toBe(false);
   });
 });

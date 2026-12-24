@@ -51,7 +51,8 @@ vi.mock('../../campaignContent/client', () => {
       const parsed = kinds[row.kind](row.payload);
       return parsed.ok ? { ok: true, value: { kind: row.kind, payload: parsed.value }, handle: { id: row.id, revision: row.revision, visibility: row.visibility } } : { ok: false, reason: 'damaged' };
     },
-    saveCampaignContent: async (_kinds: unknown, input: { kind: string; visibility: string; payload: Record<string, unknown>; id?: string; previous?: { id: string; revision: number } }) => {
+    saveCampaignContent: async (_kinds: unknown, input: { kind: string; visibility: string; payload: Record<string, unknown>; id?: string; previous?: { id: string; revision: number } }, _keys: unknown, who: { turn?: () => Promise<void> }) => {
+      await who.turn?.();
       const id = input.previous?.id ?? input.id!;
       const known = list().find((row) => row.id === id);
       if ((known?.revision ?? 0) !== (input.previous?.revision ?? 0)) throw new RequestError(409);
@@ -71,7 +72,8 @@ vi.mock('../../campaignContent/library', () => ({ saveWithRetry: (work: () => Pr
 
 import type { CampaignKeys } from '../../campaign/keys';
 import type { Identity } from '../../crypto/identity';
-import { deleteWorldNode, importWorldNodes, loadWorldNodes, loadWorldSecrets, saveWorldNode, type WorldNode, type WorldNodeInput } from '..';
+import { deleteWorldNode, HiddenLinksError, importWorldNodes, loadWorldNodes, loadWorldSecrets, saveWorldNode, type WorldNode, type WorldNodeInput } from '..';
+import { linksRowId } from '../links';
 import { reconcileWorldLinks } from '../reconcileLinks';
 
 const id = (n: number) => `01900000-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -85,12 +87,18 @@ const put = (row: Partial<Row> & Pick<Row, 'id' | 'kind' | 'visibility'>, payloa
 };
 const entry = (nodeId: string, visibility: string, links: { parentId?: string | null; wikiId?: string | null } = {}) =>
   put({ id: nodeId, kind: 'world', visibility }, { v: 1, title: `Entry ${nodeId.slice(-1)}`, type: 'city', parentId: null, summary: '', wikiId: null, ...links });
-const linksRow = (rowId: string, worldId: string, links: { parentId?: string; wikiId?: string }) => put({ id: rowId, kind: 'world_secret', visibility: 'gm' }, { v: 1, worldId, ...links });
+const linksRow = async (worldId: string, links: { parentId?: string; wikiId?: string }) => put({ id: await linksRowId(worldId), kind: 'world_secret', visibility: 'gm' }, { v: 1, worldId, ...links });
 const row = (rowId: string) => rows().find((item) => item.id === rowId)!;
 const openTo = (rowId: string, visibility: string) => {
   row(rowId).visibility = visibility;
 };
 const secretRows = () => rows().filter((item) => item.kind === 'world_secret');
+/** What the row of an entry hides; undefined without a row */
+const held = (worldId: string) => {
+  const found = secretRows().filter((item) => item.payload.worldId === worldId && !('npcId' in item.payload));
+  expect(found.length).toBeLessThan(2);
+  return found[0] && [found[0].payload.parentId, found[0].payload.wikiId];
+};
 const links = (node: WorldNode | undefined) => [node?.payload.parentId, node?.payload.wikiId];
 const load = async (keys: CampaignKeys, nodeId: string) => {
   server.dm = keys === dm;
@@ -104,10 +112,15 @@ const reconcile = () => reconcileWorldLinks('c', dm, me);
 /** Everything players' browsers receive */
 const playersReceive = () => JSON.stringify(rows().filter((item) => item.visibility !== 'gm').map((item) => item.payload));
 
+/** Nothing remembered of earlier runs */
+const newTab = () => {
+  const kept = new Map<string, string>();
+  vi.stubGlobal('sessionStorage', { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value), removeItem: (key: string) => void kept.delete(key) });
+};
+
 beforeEach(() => {
   Object.assign(server, { rows: [], writes: [], clock: 0, dm: true, fail: null });
-  const kept = new Map<string, string>();
-  vi.stubGlobal('sessionStorage', { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value) });
+  newTab();
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   entry(LAIR, 'gm');
   entry(KINGDOM, 'party');
@@ -137,7 +150,8 @@ describe('saving an entry', () => {
     const node = await change(null, { parentId: LAIR });
     server.writes = [];
     await change((await load(dm, node))!, { parentId: KINGDOM });
-    expect(server.writes).toEqual(['world', 'delete']);
+    expect(server.writes).toEqual(['world', 'world_secret']);
+    expect(held(node)).toEqual([undefined, undefined]);
     expect(links(await load(player, node))[0]).toBe(KINGDOM);
     server.writes = [];
     await change((await load(dm, node))!, { parentId: LAIR });
@@ -148,7 +162,7 @@ describe('saving an entry', () => {
   it('forgets a hidden link the DM removes', async () => {
     const node = await change(null, { parentId: LAIR });
     await change((await load(dm, node))!, { parentId: null });
-    expect(secretRows()).toEqual([]);
+    expect(held(node)).toEqual([undefined, undefined]);
     expect(links(await load(dm, node))[0]).toBeNull();
   });
 
@@ -156,7 +170,7 @@ describe('saving an entry', () => {
     const node = await change(null, { parentId: LAIR, wikiId: SECRET_ARTICLE });
     await change((await load(dm, node))!, { title: 'Reedport the Old' });
     expect(links(await load(dm, node))).toEqual([LAIR, SECRET_ARTICLE]);
-    expect(secretRows()).toHaveLength(1);
+    expect(row(await linksRowId(node)).revision).toBe(1);
   });
 
   it('takes the hidden links back when the entry was changed by another DM', async () => {
@@ -164,7 +178,7 @@ describe('saving an entry', () => {
     const stale = (await load(dm, CITY))!;
     await change((await load(dm, CITY))!, { parentId: null });
     await expect(change(stale, { parentId: LAIR })).rejects.toMatchObject({ status: 409 });
-    expect(secretRows()).toEqual([]);
+    expect(held(CITY)).toEqual([undefined, undefined]);
     expect(links(await load(dm, CITY))[0]).toBeNull();
   });
 
@@ -181,17 +195,18 @@ describe('saving an entry', () => {
     server.fail = (write) => (write === 'world' ? new Error('offline') : null);
     await expect(change((await load(dm, CITY))!, {})).rejects.toThrow('offline');
     expect(links(await load(dm, CITY))[0]).toBe(LAIR);
-    expect(secretRows()).toHaveLength(1);
+    expect(held(CITY)).toEqual([LAIR, undefined]);
   });
 
   it('counts as saved when only the clearing afterwards fails', async () => {
     const node = await change(null, { parentId: LAIR });
-    server.fail = (write) => (write === 'delete' ? new RequestError(403) : null);
+    server.fail = (write) => (write === 'world_secret' ? new RequestError(403) : null);
     await change((await load(dm, node))!, { parentId: KINGDOM });
     expect(links(await load(dm, node))[0]).toBe(KINGDOM);
     server.fail = null;
+    expect(held(node)).toEqual([LAIR, undefined]);
     await reconcile();
-    expect(secretRows()).toEqual([]);
+    expect(held(node)).toEqual([undefined, undefined]);
   });
 
   it('imports with parents that come later in the same run', async () => {
@@ -213,6 +228,36 @@ describe('saving an entry', () => {
   });
 });
 
+describe('a writer who may not touch the row (the assistant)', () => {
+  const save = (node: WorldNode | null, input: Partial<WorldNodeInput>) =>
+    saveWorldNode({ campaignId: 'c', title: 'Reedport', type: 'city', parentId: null, visibility: 'party', ...node?.payload, ...input } as WorldNodeInput, node, dm, me, { rowLocked: true });
+
+  it('is refused before anything is written', async () => {
+    await expect(save(null, { parentId: LAIR })).rejects.toThrow(HiddenLinksError);
+    await expect(save(null, { wikiId: SECRET_ARTICLE })).rejects.toThrow(HiddenLinksError);
+    const node = await change(null, { parentId: LAIR });
+    server.writes = [];
+    await expect(save((await load(dm, node))!, { parentId: KINGDOM })).rejects.toThrow(HiddenLinksError);
+    await expect(save((await load(dm, node))!, { parentId: null })).rejects.toThrow(HiddenLinksError);
+    expect(server.writes).toEqual([]);
+  });
+
+  it('may rename an entry with hidden links, which keep their row', async () => {
+    const node = await change(null, { parentId: LAIR });
+    server.writes = [];
+    await save((await load(dm, node))!, { title: 'Reedport the Old' });
+    expect(server.writes).toEqual(['world']);
+    expect(links(await load(dm, node))[0]).toBe(LAIR);
+    expect(playersReceive()).not.toContain(LAIR);
+  });
+
+  it('may create what hides nothing', async () => {
+    await save(null, { parentId: KINGDOM, wikiId: ARTICLE });
+    await save(null, { parentId: LAIR, visibility: 'gm' });
+    expect(secretRows()).toEqual([]);
+  });
+});
+
 describe('reading an entry', () => {
   it('does not tell players of an article only others read', async () => {
     put({ id: id(6), kind: 'wiki', visibility: 'selected' });
@@ -222,15 +267,6 @@ describe('reading an entry', () => {
     server.rows = rows().filter((item) => item.id !== id(6));
     expect(links(await load(player, CITY))[1]).toBeNull();
     expect(links(await load(dm, CITY))[1]).toBe(id(6));
-  });
-
-  it('takes each link from the newest row that names it', async () => {
-    entry(CITY, 'party');
-    linksRow(id(31), CITY, { parentId: KINGDOM, wikiId: SECRET_ARTICLE });
-    linksRow(id(32), CITY, { parentId: LAIR });
-    expect(links(await load(dm, CITY))).toEqual([LAIR, SECRET_ARTICLE]);
-    await reconcile();
-    expect(secretRows().map((item) => item.payload)).toEqual([{ v: 1, worldId: CITY, parentId: LAIR, wikiId: SECRET_ARTICLE }]);
   });
 });
 
@@ -264,7 +300,7 @@ describe('bringing entries in line', () => {
     openTo(KINGDOM, 'party');
     await reconcile();
     expect(links(await load(player, CITY))).toEqual([KINGDOM, ARTICLE]);
-    expect(secretRows()).toEqual([]);
+    expect(held(CITY)).toEqual([undefined, undefined]);
   });
 
   it('knows an unreadable place from a deleted one', async () => {
@@ -282,11 +318,12 @@ describe('bringing entries in line', () => {
 
   it('changes nothing while hidden links are closed to these keys, and looks again later', async () => {
     entry(CITY, 'party', { parentId: LAIR });
-    linksRow(id(31), id(7), { parentId: LAIR });
-    row(id(31)).closed = 'no-key';
+    await linksRow(id(7), { parentId: LAIR });
+    const closed = await linksRowId(id(7));
+    row(closed).closed = 'no-key';
     expect(await reconcile()).toBe(0);
     expect(server.writes).toEqual([]);
-    delete row(id(31)).closed;
+    delete row(closed).closed;
     expect(await reconcile()).toBe(1);
   });
 
@@ -301,15 +338,166 @@ describe('bringing entries in line', () => {
     };
     expect(await reconcile()).toBe(0);
     expect(links(await load(dm, CITY))[0]).toBeNull();
-    expect(secretRows()).toEqual([]);
+    expect(held(CITY)).toEqual([undefined, undefined]);
   });
 
-  it('ends with the same entry when two DMs run at once', async () => {
-    entry(CITY, 'party', { parentId: LAIR, wikiId: SECRET_ARTICLE });
-    await Promise.all([reconcile(), reconcile()]);
+  it('forgets what it knew once anything changed, and looks again after ten minutes', async () => {
+    entry(CITY, 'party', { parentId: KINGDOM });
     await reconcile();
-    expect(links(await load(dm, CITY))).toEqual([LAIR, SECRET_ARTICLE]);
+    // Hidden and opened up again before a run found everything in order
+    openTo(KINGDOM, 'gm');
+    expect(await reconcile()).toBe(1);
+    openTo(KINGDOM, 'party');
+    expect(await reconcile()).toBe(1);
+    expect(await reconcile()).toBe(0);
+    // What another browser left behind
+    Object.assign(row(CITY).payload, { parentId: LAIR });
+    expect(await reconcile()).toBe(0);
+    vi.useFakeTimers({ now: Date.now() + 601_000, toFake: ['Date'] });
+    expect(await reconcile()).toBe(1);
+    vi.useRealTimers();
+  });
+
+  it('looks again while an entry could not be opened', async () => {
+    entry(CITY, 'party', { parentId: LAIR });
+    row(CITY).closed = 'no-key';
+    expect(await reconcile()).toBe(0);
+    delete row(CITY).closed;
+    expect(await reconcile()).toBe(1);
     expect(playersReceive()).not.toContain(LAIR);
-    expect(secretRows()).toHaveLength(1);
+  });
+});
+
+/**
+ * Two browsers at once: every write waits for its turn, and every order of
+ * the turns is played through. The first turn of a browser is its loading.
+ */
+describe('two DMs at once', () => {
+  interface Browser {
+    who: Identity;
+    /** Lets the browser do its next step and waits until it stands before another one; false once it is done */
+    step: () => Promise<boolean>;
+  }
+
+  function browser(work: (who: Identity) => Promise<unknown>): Browser {
+    let go: () => void = () => undefined;
+    let arrived: (waiting: boolean) => void = () => undefined;
+    let done = false;
+    const turn = () =>
+      new Promise<void>((resolve) => {
+        go = resolve;
+        arrived(true);
+      });
+    const who = { turn } as unknown as Identity;
+    void turn()
+      .then(() => work(who))
+      .catch(() => undefined)
+      .then(() => {
+        done = true;
+        arrived(false);
+      });
+    return {
+      who,
+      step: () => {
+        if (done) return Promise.resolve(false);
+        const next = new Promise<boolean>((resolve) => {
+          arrived = resolve;
+        });
+        go();
+        return next;
+      },
+    };
+  }
+
+  /** Plays every order of the turns of two browsers; `check` gets the order for its message */
+  async function everyOrder(start: () => void, works: ((who: Identity) => Promise<unknown>)[], check: (order: string) => Promise<void>) {
+    const played = new Set<string>();
+    const open: string[] = [''];
+    while (open.length > 0) {
+      const prefix = open.pop()!;
+      Object.assign(server, { rows: [], writes: [] });
+      newTab();
+      start();
+      const browsers = works.map(browser);
+      const running = works.map(() => true);
+      let order = '';
+      while (running.some(Boolean)) {
+        const planned = order.length < prefix.length ? Number(prefix[order.length]) : running.indexOf(true);
+        if (order.length >= prefix.length && running.every(Boolean)) open.push(`${order}1`);
+        order += planned;
+        running[planned] = await browsers[planned].step();
+      }
+      if (played.has(order)) continue;
+      played.add(order);
+      await check(order);
+    }
+    return played.size;
+  }
+
+  const hidden = () => {
+    entry(LAIR, 'gm');
+    entry(KINGDOM, 'party');
+    put({ id: SECRET_ARTICLE, kind: 'wiki', visibility: 'gm' });
+    entry(CITY, 'party', { parentId: LAIR, wikiId: SECRET_ARTICLE });
+  };
+  const run = (who: Identity) => reconcileWorldLinks('c', dm, who);
+  const twice = async (who: Identity) => {
+    await run(who);
+    await run(who);
+  };
+  const settle = async () => {
+    await reconcile();
+    await reconcile();
+  };
+  const edit = (input: Partial<WorldNodeInput>, saved: { ok: boolean }) => async (who: Identity) => {
+    saved.ok = false;
+    const node = (await loadWorldNodes('c', dm, me)).find((item) => item.id === CITY)!;
+    await saveWorldNode({ campaignId: 'c', visibility: 'party', ...node.payload, ...input }, node, dm, who);
+    saved.ok = true;
+  };
+
+  it('never lose a link while both hide it', async () => {
+    const orders = await everyOrder(hidden, [twice, twice], async (order) => {
+      expect(links(await load(dm, CITY)), order).toEqual([LAIR, SECRET_ARTICLE]);
+      await settle();
+      expect(links(await load(dm, CITY)), order).toEqual([LAIR, SECRET_ARTICLE]);
+      expect(playersReceive(), order).not.toContain(LAIR);
+      expect(playersReceive(), order).not.toContain(SECRET_ARTICLE);
+    });
+    expect(orders).toBeGreaterThan(10);
+  });
+
+  it('never lose a link while both open it up again', async () => {
+    const opened = async () => {
+      hidden();
+      row(LAIR).visibility = 'party';
+      row(CITY).payload = { ...row(CITY).payload, parentId: null, wikiId: null };
+    };
+    const rowId = await linksRowId(CITY);
+    await everyOrder(
+      () => {
+        void opened();
+        put({ id: rowId, kind: 'world_secret', visibility: 'gm' }, { v: 1, worldId: CITY, parentId: LAIR, wikiId: SECRET_ARTICLE });
+      },
+      [twice, twice],
+      async (order) => {
+        await settle();
+        expect(links(await load(dm, CITY)), order).toEqual([LAIR, SECRET_ARTICLE]);
+        expect(links(await load(player, CITY)), order).toEqual([LAIR, null]);
+        expect(held(CITY), order).toEqual([undefined, SECRET_ARTICLE]);
+      },
+    );
+  });
+
+  it('follow the one who edits the entry, and lose nothing when that one is refused', async () => {
+    for (const input of [{ parentId: null }, { parentId: KINGDOM }, { title: 'Reedport the Old' }]) {
+      const saved = { ok: false };
+      await everyOrder(hidden, [twice, edit(input, saved)], async (order) => {
+        await settle();
+        const parent = saved.ok && 'parentId' in input ? input.parentId : LAIR;
+        expect(links(await load(dm, CITY)), `${JSON.stringify(input)} ${order} ${saved.ok}`).toEqual([parent, SECRET_ARTICLE]);
+        expect(playersReceive(), order).not.toContain(LAIR);
+      });
+    }
   });
 });

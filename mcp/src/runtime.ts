@@ -100,14 +100,13 @@ const CONTENT_PUT = new RegExp(`^/api/campaigns/${ID}/content/${ID}$`);
 
 /**
  * Kinds of campaign content the assistant stores (the `kind` of a content
- * PUT is plaintext): world register (with the DM row for
- * links players must not see), journal, planning, quests (with their
+ * PUT is plaintext): world register, journal, planning, quests (with their
  * DM part, the outsiders' veil and secret passages that `saveQuest` writes
  * along), codex, calendar, prepared encounters and the XP ledger. Shops, item conditions,
  * rules content and its manifest, parties and everything else stay in the
  * app, even where the member's rights would allow them.
  */
-export const ASSISTANT_CONTENT_KINDS: ReadonlySet<string> = new Set(['world', 'world_secret', 'journal', 'plan_folder', 'plan_entry', 'quest', 'quest_secret', 'quest_veil', 'text_fragment', 'wiki', 'calendar', 'encounter', 'shop', 'shop_secret', 'item', 'spell', 'creature', 'background', 'feat', 'species', 'class', 'subclass', 'language', 'advancements']);
+export const ASSISTANT_CONTENT_KINDS: ReadonlySet<string> = new Set(['world', 'journal', 'plan_folder', 'plan_entry', 'quest', 'quest_secret', 'quest_veil', 'text_fragment', 'wiki', 'calendar', 'encounter', 'shop', 'shop_secret', 'item', 'spell', 'creature', 'background', 'feat', 'species', 'class', 'subclass', 'language', 'advancements']);
 
 const PROPOSALS = new RegExp(`^/api/campaigns/${ID}/proposals$`);
 const PLAY_REQUESTS = new RegExp(`^/api/characters/${ID}/play-requests$`);

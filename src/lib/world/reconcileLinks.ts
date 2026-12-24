@@ -14,7 +14,7 @@ import type { CampaignKeys } from '../campaign/keys';
 import type { Identity } from '../crypto/identity';
 import { ContentRequestError, fetchContentOutline, type ContentOutline } from '../campaignContent/client';
 import { contentVisibility, openWorldNodes, storeWorldNode, type WorldNode } from './index';
-import { sameLinks, splitLinks, type SplitLinks, type VisibilityOf } from './links';
+import { NO_LINKS, sameLinks, splitLinks, type SplitLinks, type VisibilityOf } from './links';
 
 export interface MisplacedLinks {
   node: WorldNode;
@@ -26,8 +26,7 @@ export function misplacedLinks(nodes: readonly WorldNode[], visibilityOf: Visibi
   return nodes.flatMap((node) => {
     if (!node.stored || !node.handle) return [];
     const split = splitLinks(node.visibility, node.payload, node.stored, visibilityOf);
-    const row = node.links?.stored ?? { parentId: null, wikiId: null };
-    return sameLinks(split.open, node.stored) && sameLinks(split.hidden, row) && !node.links?.older.length ? [] : [{ node, split }];
+    return sameLinks(split.open, node.stored) && sameLinks(split.hidden, node.links ?? NO_LINKS) ? [] : [{ node, split }];
   });
 }
 
@@ -40,20 +39,25 @@ const stateOf = (outline: readonly ContentOutline[]): string =>
     .join();
 
 const SETTLED_PREFIX = 'campaign-realms.world-links.';
+/** The outline shows no change of a link itself, so what another browser left half done is found by looking again now and then */
+const SETTLED_MS = 600_000;
 
 /** Digest of the state the last run of this tab found in order, so the next page opens no entry to learn it again */
 const settledState = {
-  get(campaignId: string): string | null {
+  matches(campaignId: string, digest: string): boolean {
     try {
-      return sessionStorage.getItem(`${SETTLED_PREFIX}${campaignId}`);
+      const [stored, at] = (sessionStorage.getItem(`${SETTLED_PREFIX}${campaignId}`) ?? '').split(' ');
+      return stored === digest && Date.now() - Number(at) < SETTLED_MS;
     } catch {
       // sessionStorage can be blocked (privacy settings): then every page looks
-      return null;
+      return false;
     }
   },
-  set(campaignId: string, digest: string): void {
+  /** null: something changed, so the state seen before counts no longer, even if it returns */
+  set(campaignId: string, digest: string | null): void {
     try {
-      sessionStorage.setItem(`${SETTLED_PREFIX}${campaignId}`, digest);
+      if (digest) sessionStorage.setItem(`${SETTLED_PREFIX}${campaignId}`, `${digest} ${Date.now()}`);
+      else sessionStorage.removeItem(`${SETTLED_PREFIX}${campaignId}`);
     } catch {
       // As above
     }
@@ -72,14 +76,16 @@ export async function reconcileWorldLinks(campaignId: string, keys: CampaignKeys
   const hidden = outline.some((row) => row.kind === 'world_secret' || (row.visibility === 'gm' && (row.kind === 'world' || row.kind === 'wiki')));
   if (!shown || !hidden) return 0;
   const state = await digestOf(stateOf(outline));
-  if (settledState.get(campaignId) === state) return 0;
+  if (settledState.matches(campaignId, state)) return 0;
+  settledState.set(campaignId, null);
 
-  const { nodes, whole } = await openWorldNodes(campaignId, keys, identity);
+  const { nodes, complete, whole } = await openWorldNodes(campaignId, keys, identity);
   // Hidden links these keys don't open yet: nobody knows whose they are, so nothing moves
   if (!whole) return 0;
   const known = new Map(outline.map((row) => [row.id, row.visibility]));
   if (misplacedLinks(nodes, (id) => known.get(id)).length === 0) {
-    settledState.set(campaignId, state);
+    // An entry that did not open may still name something hidden: look again next time
+    if (complete) settledState.set(campaignId, state);
     return 0;
   }
   // The shared outline may be a minute old; before anything is written, ask again

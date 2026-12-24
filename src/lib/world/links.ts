@@ -9,7 +9,7 @@
  * The shape differs from the person links in secret.ts, so both can stand
  * beside each other for one entry and a release that doesn't know it skips
  * the row. The entry itself always wins: a link named there counts, whatever
- * a row left over from an interrupted save says.
+ * the row still says after an interrupted save.
  */
 import { UUID, isObject } from '../validate';
 import type { CampaignContentVisibility } from '../../types/database.types';
@@ -28,7 +28,7 @@ export const NO_LINKS: NodeLinks = { parentId: null, wikiId: null };
 export interface WorldLinksPayload {
   v: 1;
   worldId: string;
-  /** Only hidden links are named; at least one is */
+  /** Only hidden links are named; without any the row is empty, it stays while the entry exists */
   parentId?: string;
   wikiId?: string;
 }
@@ -45,7 +45,17 @@ export function parseWorldLinks(value: unknown): WorldLinksPayload | null {
     if (!isId(id)) return null;
     payload[field] = id.toLowerCase();
   }
-  return payload.parentId || payload.wikiId ? payload : null;
+  return payload;
+}
+
+/** Id of the row of hidden links of an entry: always the same, so an entry never gets two */
+export async function linksRowId(worldId: string): Promise<string> {
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`world-links:${worldId.toLowerCase()}`))).slice(0, 16);
+  // UUID version 8: bits of our own
+  bytes[6] = (bytes[6] & 0x0f) | 0x80;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
 }
 
 /** Every shape of a 'world_secret' row */
@@ -84,4 +94,17 @@ export function splitLinks(visibility: CampaignContentVisibility, links: NodeLin
     (secret ? hidden : open)[field] = id;
   }
   return { open, hidden };
+}
+
+/**
+ * Whether an entry can be stored like this without touching its row of hidden
+ * links, for writers who may not change such rows (the assistant). A link
+ * left in the row although the entry names it counts as untouched.
+ */
+export function fitsWithoutRow({ open, hidden }: SplitLinks, previous: { stored?: NodeLinks; links?: NodeLinks } | null): boolean {
+  return LINK_FIELDS.every((field) => {
+    const kept = previous?.links?.[field] ?? null;
+    if (hidden[field]) return kept === hidden[field];
+    return !kept || (open[field] !== null && previous?.stored?.[field] === open[field]);
+  });
 }
