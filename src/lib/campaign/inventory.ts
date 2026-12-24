@@ -122,8 +122,11 @@ export type ItemChange = ({ ref: string; quantity: number } | ({ name: string; q
  *   (phase M6); waits until a DM browser checked it against the approved build
  * - text: the owner writes down, renames or recounts text items: names only,
  *   no coins, no rules items, no stages (plan 20261221_plan_next_stage/06_text_items.md)
+ * - replace: a DM role exchanges a text item for another item, or takes that
+ *   back; one line goes, one comes, the same number of pieces. It counts only
+ *   while the holder holds what goes, so two DM roles never exchange it twice
  */
-export const CHANGE_KINDS = ['exchange', 'deposit', 'withdrawal', 'leader', 'trade', 'condition', 'shop', 'use', 'gift', 'text'] as const;
+export const CHANGE_KINDS = ['exchange', 'deposit', 'withdrawal', 'leader', 'trade', 'condition', 'shop', 'use', 'gift', 'text', 'replace'] as const;
 export type ChangeKind = (typeof CHANGE_KINDS)[number];
 
 /** Coins and items of one side of a transfer */
@@ -161,7 +164,7 @@ export type InventoryChange = ChangeBody & ({ characterId: string; partyId?: und
 
 /**
  * A change as it counts for a holder. `strict`: written by a member, not a
- * DM role; it applies only as a whole and only while the holder holds every
+ * DM role, or an exchange of a text item; it applies only as a whole and only while the holder holds every
  * coin and item it takes (audit WP-05, F-A5-1). DM changes are clamped.
  */
 export type CountedChange = InventoryChange & { strict?: true };
@@ -256,6 +259,10 @@ function parseTransfer(value: unknown): Record<string, TransferLine> | null {
   return result;
 }
 
+/** One line goes and one comes, as many pieces, and at least one of them is a text item */
+const isExchangeOfOne = (items: readonly ItemChange[]) =>
+  items.length === 2 && items[0].quantity === -items[1].quantity && items.some((item) => 'name' in item) && itemKey(items[0]) !== itemKey(items[1]);
+
 /** Checks a decrypted change; null when anything is off */
 export function parseInventoryChange(value: unknown): InventoryChange | null {
   if (!isObject(value) || (value.v !== 1 && value.v !== INVENTORY_VERSION)) return null;
@@ -283,11 +290,12 @@ export function parseInventoryChange(value: unknown): InventoryChange | null {
   if (kind === 'exchange' && (list.length > 0 || 'partyId' in holder)) return null;
   if (kind === 'use' && 'partyId' in holder) return null;
   if (kind === 'text' && ('partyId' in holder || Object.keys(purse).length > 0 || !list.every((item) => 'name' in item && item.condition === undefined))) return null;
+  if (kind === 'replace' && !(Object.keys(purse).length === 0 && isExchangeOfOne(list))) return null;
   let transfer: Record<string, TransferLine> | undefined;
   if (value.transfer !== undefined) {
     // The storage side of a transfer lists the characters; both sides of a trade list each other
     const parsed = parseTransfer(value.transfer);
-    if (!parsed || kind === undefined || kind === 'exchange' || kind === 'text' || ('partyId' in holder) === (kind === 'trade')) return null;
+    if (!parsed || kind === undefined || kind === 'exchange' || kind === 'text' || kind === 'replace' || ('partyId' in holder) === (kind === 'trade')) return null;
     transfer = parsed;
   }
   if (kind === 'trade' && (!transfer || Object.keys(transfer).length !== 2)) return null;
@@ -572,7 +580,7 @@ function addClamped(held: Purse, change: Purse): Purse {
 }
 
 /** Lines get the default stage while item conditions are on; without them conditions are dropped */
-const withDefaultCondition =
+export const withDefaultCondition =
   (defaultCondition: string | null) =>
   <T extends HeldItem | ItemChange>(item: T): T => {
     const { condition, ...rest } = item;
@@ -631,7 +639,7 @@ function takeByName(lines: Map<string, HeldItem>, taken: ItemChange & { name: st
  * character. Changes with the same id count once. Coins and quantities
  * never drop below zero; a line at zero goes. A `strict` change that takes
  * more than the holder holds at that point, or brings more different text
- * items than allowed, is skipped as a whole.
+ * items than allowed, is skipped as a whole; `skipped` collects their ids.
  *
  * `defaultCondition`: with item conditions on, the stage of lines without
  * one (starting equipment, entries from before phase L); lines then carry
@@ -642,6 +650,7 @@ export function applyInventoryChanges(
   changes: readonly CountedChange[],
   book: CurrencyBook = defaultCurrencyBook(),
   defaultCondition: string | null = null,
+  skipped?: Set<string>,
 ): Holdings {
   const lines = new Map<string, HeldItem>();
   const withCondition = withDefaultCondition(defaultCondition);
@@ -662,7 +671,13 @@ export function applyInventoryChanges(
       const taken = takeFromPurse(coins, copperToCoins(-legacy, book), book);
       coins = taken ? addPurses(coins, taken) : Object.fromEntries(Object.entries(coins).filter(([key]) => !key.startsWith(`${STANDARD_CURRENCY}:`)));
     }
-    if (change.strict && (!covered(coins, lines, change, defaultCondition) || tooManyTexts(lines, change, defaultCondition))) continue;
+    if (change.strict && (!covered(coins, lines, change, defaultCondition) || tooManyTexts(lines, change, defaultCondition))) {
+      skipped?.add(change.id);
+      // Taking an exchange back has a fixed id; it may be tried again once the item is there
+      if (change.kind === 'replace') seen.delete(change.id);
+      continue;
+    }
+    skipped?.delete(change.id);
     coins = addClamped(coins, change.coins);
     for (const raw of change.items) {
       const item = withCondition(raw);
