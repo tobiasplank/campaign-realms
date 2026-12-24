@@ -102,6 +102,12 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'whereabouts',
   /** Title and note of a fight that hasn't ended (audit plan FB-5, DM roles write) */
   'encounter_note',
+  /** The outside of a document: kind of paper, seal, what is written on it (plan 07, phase 2) */
+  'document',
+  /** The inside of a document; withheld by the server while its seal is whole (plan 07, phase 2) */
+  'document_text',
+  /** DM notes and folder of a document (plan 07, phase 2, DM roles only) */
+  'document_secret',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 

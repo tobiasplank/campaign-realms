@@ -94,6 +94,11 @@ export const PARTS = {
       `${CAMPAIGN_API}/quest-status.ts`,
     ],
   },
+  documents: {
+    group: 'modules',
+    nameKey: 'versions.parts.documents',
+    paths: ['src/lib/documents/'],
+  },
   shops: {
     group: 'modules',
     nameKey: 'versions.parts.shops',
@@ -460,7 +465,7 @@ export const MODULE_PARTS: Record<CampaignModuleId, PartId | null> = {
   battlemaps: null,
   codex: 'codex',
   encounters: 'encounters',
-  handouts: null,
+  handouts: 'documents',
   journal: 'journal',
   planning: 'planning',
   quests: 'quests',
