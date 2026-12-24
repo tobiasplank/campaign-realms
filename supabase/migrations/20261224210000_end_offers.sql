@@ -3,6 +3,8 @@
 -- offer nobody answers would otherwise keep a text item from being
 -- exchanged, removed or given in answer to a request. Nothing changes
 -- hands, the offer counts as withdrawn and the log says who ended it.
+-- Two decisions at the same moment wait for each other: the second one finds
+-- nothing open, so an offer is never both accepted and ended.
 -- Same signature; everything else as in
 -- 20261215090000_inventory_decide_campaign_scope.sql.
 create or replace function public.decide_character_trade(p_distribution_id uuid, p_decision text)
@@ -21,6 +23,11 @@ begin
   if p_decision not in ('applied', 'declined', 'withdrawn') then
     raise exception 'Unknown decision' using errcode = '22023', detail = 'decision';
   end if;
+  -- A statement of its own: what follows reads what the first decision left
+  perform 1 from public.campaign_inventory_entries e
+    where e.distribution_id = p_distribution_id and e.status = 'pending'
+    order by e.id
+      for update;
   select e.campaign_id, e.author_id, p.character_id into v_campaign, v_author, v_to
     from public.campaign_inventory_entries e
     join public.campaign_inventory_parties p on p.entry_id = e.id and p.must_confirm

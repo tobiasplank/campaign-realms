@@ -31,6 +31,7 @@ import { cardKind } from '../../../lib/items/cards';
 import { closedState } from '../../../lib/items/exchangeItems';
 import { certainSuggestion } from '../../../lib/items/suggest';
 import { formatMessage } from '../../../lib/ui/format';
+import { clip } from '../../../lib/validate';
 import ItemChoice, { useItemSuggestions } from './ItemChoice';
 import type { DistributionLedger } from './useDistributionLedger';
 import '../../../styles/campaign.css';
@@ -57,7 +58,8 @@ export default function AnswerDialog({ request, ledger, holder, labelOf, working
   const { content } = ledger.items;
   const { book } = ledger;
   const wished = 'ref' in wish ? (content.get('item', content.current(wish.ref))?.ref ?? null) : null;
-  const words = from && 'name' in from ? from.name : labelOf(wish);
+  // The name of a rules or campaign item can be longer than a text item's may be
+  const words = clip(from && 'name' in from ? from.name : labelOf(wish), INVENTORY_LIMITS.name);
   const looked = useMemo(() => ({ name: words }), [words]);
   const { candidates, suggestions } = useItemSuggestions(ledger, ledger.board, looked);
   const [mode, setMode] = useState<Mode>(wished ? 'asked' : 'other');

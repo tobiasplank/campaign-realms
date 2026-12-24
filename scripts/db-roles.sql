@@ -411,6 +411,7 @@ declare
   v_write text;
   v_undo text;
   v_role text;
+  v_way text;
   v_dist uuid;
   v_answer text;
 begin
@@ -525,6 +526,29 @@ begin
   select e.distribution_id into v_dist from public.campaign_inventory_entries e where e.campaign_id = v_camp and e.is_request and e.status = 'pending' limit 1;
   perform pg_temp.expect('the player withdraws an open one', pg_temp.try_as('player', format('select public.decide_item_request(%L, %L, ''withdrawn'')', v_camp, v_dist)), 'ok');
   perform pg_temp.expect('nothing comes of it', (select count(*)::text from public.campaign_inventory_entries e where e.distribution_id = v_dist), '1');
+
+  -- A character that leaves in any way takes its open requests along
+  foreach v_way in array array['taken out', 'member gone', 'deleted', 'campaign gone'] loop
+    begin
+      perform pg_temp.expect('open before ' || v_way, (select (count(*) > 0)::text from public.campaign_inventory_entries e where e.campaign_id = v_camp and e.is_request and e.status = 'pending'), 'true');
+      if v_way = 'taken out' then
+        update public.characters set campaign_id = null where id = v_char;
+      elsif v_way = 'member gone' then
+        delete from public.campaign_members where campaign_id = v_camp and user_id = v_player;
+      elsif v_way = 'deleted' then
+        delete from public.characters where id = v_char;
+      else
+        delete from public.campaigns where id = v_camp;
+      end if;
+      perform pg_temp.expect('open after ' || v_way, (select count(*)::text from public.campaign_inventory_entries e where e.campaign_id = v_camp and e.is_request and e.status = 'pending'), '0');
+      if v_way <> 'campaign gone' then
+        perform pg_temp.expect('answers stay after ' || v_way, (select count(*)::text from public.campaign_inventory_entries e where e.campaign_id = v_camp and e.author_role = 'dm' and e.status = 'applied'), '1');
+      end if;
+      -- Each way starts from the same campaign
+      raise exception 'back' using errcode = 'RB001';
+    exception when sqlstate 'RB001' then null;
+    end;
+  end loop;
 
   -- An open offer (migration 20261224210000): a DM ends it, other players don't
   with written as (

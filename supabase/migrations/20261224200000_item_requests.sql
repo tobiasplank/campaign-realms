@@ -91,10 +91,11 @@ declare
   v_distribution uuid := private.uuid_v7();
   v_id uuid;
 begin
-  if not exists (
-    select 1 from public.characters ch
-     where ch.id = v_character and ch.campaign_id = p_campaign_id and private.character_reader(ch.id) = v_uid
-  ) or not private.is_campaign_member(p_campaign_id) then
+  -- Locked, so a character that leaves at this moment takes the request along (withdraw_item_requests)
+  perform 1 from public.characters ch
+    where ch.id = v_character and ch.campaign_id = p_campaign_id and private.character_reader(ch.id) = v_uid
+      for share;
+  if not found or not private.is_campaign_member(p_campaign_id) then
     raise exception 'Only the owner asks for items of a character' using errcode = '42501';
   end if;
   -- Someone who became a guest keeps the character, but no longer writes
@@ -172,3 +173,37 @@ $$;
 
 revoke all on function public.decide_item_request(uuid, uuid, text, jsonb) from public, anon;
 grant execute on function public.decide_item_request(uuid, uuid, text, jsonb) to authenticated;
+
+-- A character that leaves the campaign, whether on its own, removed, with its
+-- player or deleted, takes its open requests back: nobody could answer or
+-- withdraw them any more, and they would be counted as open for good.
+create function private.withdraw_item_requests()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.campaign_inventory_entries e
+     set status = 'withdrawn', decided_at = now(), decided_by = null
+    from public.campaign_inventory_parties p
+   where p.character_id = old.id
+     and e.id = p.entry_id
+     and e.campaign_id = old.campaign_id
+     and e.is_request and e.status = 'pending';
+  return case when tg_op = 'DELETE' then old else null end;
+end;
+$$;
+
+revoke all on function private.withdraw_item_requests() from public, anon, authenticated;
+
+create trigger withdraw_item_requests
+  after update of campaign_id on public.characters
+  for each row when (old.campaign_id is not null and old.campaign_id is distinct from new.campaign_id)
+  execute function private.withdraw_item_requests();
+
+-- Before the row goes: the link between request and character goes with it
+create trigger withdraw_item_requests_deleted
+  before delete on public.characters
+  for each row when (old.campaign_id is not null)
+  execute function private.withdraw_item_requests();
