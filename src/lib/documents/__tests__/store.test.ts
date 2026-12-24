@@ -107,11 +107,32 @@ describe('storing documents', () => {
     expect(steps).toEqual(['document_text:gm', 'break', 'document:gm']);
     steps.length = 0;
     await saveDocument(input({ outside: { kind: 'letter', cover: '', seal: 'red' }, previous: stored(seal('ta', '2026-12-24T11:00:00Z')) }), recipients, writer(true));
-    expect(steps).toContain('seal');
+    // Holders already have the key: the seal comes before the new text
+    expect(steps).toEqual(['seal', 'document_text:gm', 'document:gm']);
     steps.length = 0;
     // Broken by a player: an ordinary save doesn't mend it
     await saveDocument(input({ outside: { kind: 'letter', cover: 'New', seal: 'red' }, previous: stored(seal('ta', '2026-12-24T11:00:00Z'), { seal: 'red' }) }), recipients, writer(true));
     expect(steps).not.toContain('seal');
+  });
+
+  it('keeps a document closed when a step fails, and goes on from there', async () => {
+    const waxed = { outside: { kind: 'letter', cover: '', seal: 'red' } } as const;
+    server.failOn = 'document_text:gm';
+    await expect(saveDocument(input({ ...waxed, previous: stored(null) }), recipients, writer(true))).rejects.toThrow('refused');
+    expect(steps).toEqual(['seal']);
+    steps.length = 0;
+    server.failOn = '';
+    await saveDocument(input({ ...waxed, previous: stored(seal('ta')) }), recipients, writer(true));
+    expect(steps).toEqual(['document_text:gm', 'document:gm']);
+    steps.length = 0;
+    // Not sealed: the text isn't sent
+    server.failOn = 'seal';
+    await expect(saveDocument(input({ ...waxed, previous: stored(null) }), recipients, writer(true))).rejects.toThrow('refused');
+    expect(steps).toEqual([]);
+    // The wax stays on when it can't be broken
+    server.failOn = 'break';
+    await expect(saveDocument(input({ previous: stored(seal('ta'), { seal: 'red' }) }), recipients, writer(true))).rejects.toThrow('refused');
+    expect(steps).toEqual(['document_text:gm']);
   });
 
   it('gives the inside first and takes the outside back first', async () => {

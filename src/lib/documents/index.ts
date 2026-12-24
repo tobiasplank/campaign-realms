@@ -135,15 +135,22 @@ export async function saveDocument(input: SaveDocumentInput, recipients: WikiRec
   const forWriter: { visibility: 'gm' } | { visibility: 'selected'; recipients: ContentRecipient[] } = writer.isDm ? { visibility: 'gm' } : { visibility: 'selected', recipients: [{ userId: identity.userId, publicKeys: identity.publicKeys }] };
   const target = (row: OpenRow<unknown> | null | undefined, newId: string) => (row ? { visibility: row.record.visibility, previous: row.handle } : { ...forWriter, id: newId });
 
+  // New wax is a whole seal; taking the wax off opens the document
+  let whole = isWhole(previous?.seal);
+  const sealing = Boolean(input.outside.seal) && !whole && (!previous?.seal || !previous.payload.seal);
+  // Holders have the key already: they must not receive the new text before its seal. Should the text then
+  // fail to save, the document stays closed, and saving again goes on from there.
+  if (sealing && before) await sealDocument(campaignId, textId);
+
   const inside: DocumentTextPayload = keepAiMark({ ...input.inside, v: 1, documentId: id }, before?.row.payload);
   await saveWithRetry(() => saveCampaignContent(DOCUMENT_CONTENT, { campaignId, kind: 'document_text', payload: inside, ...target(before?.row, textId) }, keys, identity));
 
-  // New wax is a whole seal; taking the wax off opens the document
-  let whole = isWhole(previous?.seal);
-  if (input.outside.seal && !whole && (!previous?.seal || !previous.payload.seal)) {
-    await sealDocument(campaignId, textId);
+  if (sealing) {
+    // A new inside must exist before it can be sealed; nobody else has its key yet
+    if (!before) await sealDocument(campaignId, textId);
     whole = true;
   } else if (!input.outside.seal && whole) {
+    // Last, so holders read the new text, never the one it replaces
     await breakSeal(campaignId, textId);
     whole = false;
   }
