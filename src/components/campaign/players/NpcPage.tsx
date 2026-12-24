@@ -4,6 +4,7 @@
  * carries through the distribution wizard; the assigned member reads both.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { later } from '../../base/Later';
 import { withRules } from '../../base/withRules';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
@@ -39,7 +40,6 @@ import { textBoardPath } from '../../../lib/campaign/invites';
 import { campaignPlayersPath } from '../../../lib/campaign/dashboard';
 import { fetchNpcs, openNpcSection, openNpcSectionWith, saveNpcSection, setNpcCombat } from '../../../lib/npcs/client';
 import { parseNpcStatBlockPlay, parseNpcStatBlockSheet, type NpcStatBlockPlay, type NpcStatBlockSheet } from '../../../lib/npcs/statBlock';
-import NpcStatBlockPlayCard from './NpcStatBlockPlay';
 import type { NpcCombat, NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';
 import type { SectionHandle } from '../../../lib/characters/client';
 import { SECTION_VERSION, STORY_FIELDS, type CharacterCardSection, type CharacterSheetSection, type CharacterStorySection } from '../../../lib/rules/srd521/parse';
@@ -49,6 +49,9 @@ import { showToast } from '../../../lib/ui/toast';
 import { activeStages } from '../../../lib/items/conditions';
 import { loadConditionSettings } from '../../../lib/items/conditionStore';
 import { withConditionLabels } from '../distribution/shared';
+
+// Only named persons who fight with a stat block show it
+const NpcStatBlockPlayCard = later(() => import('./NpcStatBlockPlay'), { spinner: true });
 
 export interface NpcPageProps {
   lang: Locale;

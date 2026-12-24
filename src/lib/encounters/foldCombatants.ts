@@ -9,9 +9,10 @@ import { applyFactions, isFactionEvent } from './foldFactions';
 import { campOf } from './sides';
 import { find, reorder, startTurn, type Fold } from './fold';
 import { applyPursuit } from './foldPursuit';
+import { closeRound, giveUpRun, leaveTrack } from './foldTrack';
 import { nextTurn } from './turns';
 
-type CourseEvent = Exclude<PublicEvent, { t: 'attack' | 'act' | 'roll' | 'dmg' | 'reroll' | 'saveact' | 'save' | 'effect' | 'resolve' | 'withdraw' }>;
+type CourseEvent = Exclude<PublicEvent, { t: 'attack' | 'act' | 'roll' | 'dmg' | 'reroll' | 'saveact' | 'save' | 'effect' | 'resolve' | 'withdraw' | 'grab' | 'break' | 'letgo' }>;
 
 /** Changes the course of the fight; hands on the events of pursuits and hit points */
 export function applyCourse(fold: Fold, event: CourseEvent, seq: number): void {
@@ -67,6 +68,7 @@ export function applyCourse(fold: Fold, event: CourseEvent, seq: number): void {
           concentrating: false,
           concBack: null,
           gaveUp: false,
+          away: false,
           wish: null,
           concChecks: [],
           joined: fold.joined++,
@@ -101,12 +103,14 @@ export function applyCourse(fold: Fold, event: CourseEvent, seq: number): void {
         const next = nextTurn(state);
         state.turn = next && next.pid !== event.pid ? next.pid : null;
         if (next && next.pid !== event.pid) {
+          if (next.round > state.round) closeRound(fold, seq);
           state.round = next.round;
           startTurn(fold, next.pid, seq);
         }
       }
       state.combatants = state.combatants.filter((item) => item.pid !== event.pid);
       fold.fixed = fold.fixed.filter((pid) => pid !== event.pid);
+      leaveTrack(fold, event.pid);
       break;
     case 'init':
     case 'inits':
@@ -125,6 +129,7 @@ export function applyCourse(fold: Fold, event: CourseEvent, seq: number): void {
       break;
     case 'turn':
       if (find(fold, event.pid)) {
+        if (event.round > state.round) closeRound(fold, seq);
         state.turn = event.pid;
         state.turnSeq = seq;
         state.round = event.round;
@@ -148,6 +153,8 @@ export function applyCourse(fold: Fold, event: CourseEvent, seq: number): void {
     }
     case 'giveup': {
       const item = find(fold, event.pid);
+      // In a pursuit nobody gives up the fight, only the run
+      if (item && event.on && giveUpRun(fold, event.pid, seq)) break;
       if (item?.kind === 'pc') item.gaveUp = event.on;
       break;
     }

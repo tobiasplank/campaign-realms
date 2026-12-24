@@ -30,14 +30,28 @@ export function turnOrder(combatants: readonly Combatant[], fixed: readonly stri
   return result;
 }
 
+/** Quarries someone has held since the round before: at the end of this round they are caught (plan 20261221/05, phase 4) */
+export function heldTooLong(state: EncounterState): string[] {
+  const { track } = state;
+  if (!track) return [];
+  return track.runners.filter(({ pid, out }) => out === null && track.pursuits.some((pursuit) => pursuit.quarry.includes(pid)) && state.holds.some((hold) => hold.target === pid && hold.round < state.round)).map((runner) => runner.pid);
+}
+
 /** Who acts after `pid`, and in which round; the first in order when nobody acted yet */
 export function nextTurn(state: EncounterState): { pid: string; round: number } | null {
   const ready = state.combatants.filter((item) => item.initiative !== null);
   if (ready.length === 0) return null;
   const index = state.turn ? ready.findIndex((item) => item.pid === state.turn) : -1;
-  if (index === -1) return { pid: ready[0].pid, round: Math.max(1, state.round) };
-  const next = index + 1 < ready.length ? ready[index + 1] : ready[0];
-  return { pid: next.pid, round: index + 1 < ready.length ? state.round : state.round + 1 };
+  const first = Math.max(1, state.round);
+  const order = index === -1 ? ready.map((item) => ({ pid: item.pid, round: first })) : ready.map((_, step) => ({ pid: ready[(index + 1 + step) % ready.length].pid, round: index + 1 + step < ready.length ? state.round : state.round + 1 }));
+  // Whoever is away, out of the pursuit or already ran with others has no turn; without anyone left the plain order counts
+  const caught = new Set(heldTooLong(state));
+  const acts = ({ pid, round }: { pid: string; round: number }) => {
+    if (ready.find((item) => item.pid === pid)?.away) return false;
+    const runner = state.track?.runners.find((entry) => entry.pid === pid);
+    return !runner || (runner.out === null && runner.led !== round && !(round > state.round && caught.has(pid)));
+  };
+  return order.find(acts) ?? order[0];
 }
 
 /**

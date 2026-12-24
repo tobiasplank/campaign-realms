@@ -2,10 +2,10 @@
  * Strict parsers of the encounter events (split from events.ts, fix plan
  * documentation/20261223_audit_2a_fixplan.md, S9): only known keys, ranges and
  * sizes; anything else is null. What events carry (combatants, stats, dice) is
- * parsed in eventParts.ts.
+ * parsed in eventParts.ts, pursuits and grabbing in pursuitParse.ts.
  */
-import { isLead, isStrainFrom, LEAD_MAX, PURSUIT_MOVES, PURSUIT_QUARRIES, type PursuitMove, type PursuitQuarry } from './pursuit';
-import { parseRoundRules } from './pursuitRules';
+import { isLead, isStrainFrom, LEAD_MAX, PURSUIT_QUARRIES, type PursuitQuarry } from './pursuit';
+import { parseBreak, parseChaseOff, parseGrab, parseMove, parsePlace, parsePlanned, parsePursuit, parseRun } from './pursuitParse';
 import { ENCOUNTER_DESCRIPTION_MAX, parseSlides, XP_MAX } from './prepared';
 import { DIFFICULTIES, type Difficulty } from './difficulty';
 import type { ToggleCondition } from '../play/conditions';
@@ -13,7 +13,7 @@ import { isFactionId, isRelation, parseFactions, parseRelations } from './factio
 import { isObject } from '../validate';
 import { ACT_TARGETED, isActAction } from '../play/standardActions';
 import { parseActionPaid, type ActionPaid } from '../play/paid';
-import { isAbility, isCondition, isD20s, isExtraCost, isInt, isPid, isText, only, parseCombatant, parseCombatantImage, parseDeathSaves, parseInitEntry, parseRewardPlan, parseRolled, parseStatsEntry, parseTargets, RESOURCE_KEY_MAX, type Unknown } from './eventParts';
+import { isAbility, isCondition, isExtraCost, isInt, isPid, isText, only, parseCombatant, parseCombatantImage, parseDeathSaves, parseInitEntry, parseRewardPlan, parseRolled, parseStatsEntry, parseTargets, RESOURCE_KEY_MAX, type Unknown } from './eventParts';
 import { naturalOf, parseDamage } from './eventRules';
 import {
   ATTACK_NAME_MAX,
@@ -27,13 +27,9 @@ import {
   LOBBY_MODES,
   PC_HP_CHANGES,
   PLACE_MAX,
-  POSITION_MAX,
   REROLL_KEEPS_IN_EVENTS,
   ROLL_LABEL_MAX,
   ROLL_MODES,
-  RUNS_MAX,
-  SPRINT_COSTS,
-  SURROUNDINGS,
   TITLE_MAX,
   type ActEvent,
   type AttackEvent,
@@ -48,91 +44,16 @@ import {
   type HpChange,
   type InitEntry,
   type JoinedCombatant,
-  type MoveEvent,
   type PcHpChange,
   type PublicEvent,
-  type PursuitEvent,
   type RerollEvent,
   type RollEvent,
-  type RunEntry,
-  type RunEvent,
-  type RunnerEntry,
   type SaveActionEvent,
   type StatsEntry,
 } from './eventTypes';
 
 /** Highest event number an event may name (`pcundo`, `applied`) */
 const SEQ_MAX = 1_000_000;
-
-function parseMove(value: Record<string, unknown>): MoveEvent | null {
-  if (!only(value, ['t', 'pid', 'round', 'move', 'mode', 'dice', 'mod', 'perception', 'speed', 'con']) || !isPid(value.pid) || !isInt(value.round, 1, 1000) || !isInt(value.mod, -30, 30)) return null;
-  if (!(PURSUIT_MOVES as readonly unknown[]).includes(value.move) || !isD20s(value.dice, value.mode)) return null;
-  if (value.perception !== undefined && !isInt(value.perception, 0, 40)) return null;
-  if (value.speed !== undefined && !isInt(value.speed, 0, 300)) return null;
-  let con: MoveEvent['con'];
-  if (value.con !== undefined) {
-    if (!isObject(value.con) || !only(value.con, ['dice', 'mod']) || !isD20s(value.con.dice, 'normal') || !isInt(value.con.mod, -30, 30)) return null;
-    con = { dice: value.con.dice, mod: value.con.mod };
-  }
-  return {
-    t: 'move',
-    pid: value.pid,
-    round: value.round,
-    move: value.move as PursuitMove,
-    mode: value.mode as AttackMode,
-    dice: value.dice,
-    mod: value.mod,
-    ...(value.perception !== undefined ? { perception: value.perception as number } : {}),
-    ...(value.speed !== undefined ? { speed: value.speed as number } : {}),
-    ...(con ? { con } : {}),
-  };
-}
-
-function parseRunner(value: unknown): RunnerEntry | null {
-  if (!isObject(value) || !only(value, ['pid', 'at', 'speed', 'breath', 'exhaustion']) || !isPid(value.pid)) return null;
-  const { at, speed, breath, exhaustion } = value;
-  if (!isInt(at, -POSITION_MAX, POSITION_MAX) || !isInt(speed, 0, 300) || !isInt(breath, 1, 30)) return null;
-  if (exhaustion === undefined) return { pid: value.pid, at, speed, breath };
-  return isInt(exhaustion, 1, 6) ? { pid: value.pid, at, speed, breath, exhaustion } : null;
-}
-
-function parsePursuit(value: Unknown): PursuitEvent | null {
-  if (!only(value, ['t', 'id', 'quarry', 'pursuers', 'runners', 'rules', 'surroundings']) || !isPid(value.id)) return null;
-  const quarry = parseTargets(value.quarry, COMBATANTS_MAX);
-  const pursuers = parseTargets(value.pursuers, COMBATANTS_MAX);
-  if (!quarry?.length || !pursuers?.length || quarry.some((pid) => pursuers.includes(pid))) return null;
-  if (!Array.isArray(value.runners) || value.runners.length > COMBATANTS_MAX) return null;
-  const runners = value.runners.flatMap((item) => parseRunner(item) ?? []);
-  const rules = parseRoundRules(value.rules);
-  if (!rules || runners.length !== value.runners.length || new Set(runners.map((item) => item.pid)).size !== runners.length) return null;
-  const surroundings = SURROUNDINGS.find((item) => item === value.surroundings);
-  if (value.surroundings !== undefined && !surroundings) return null;
-  return { t: 'pursuit', id: value.id, quarry, pursuers, runners, rules, ...(surroundings ? { surroundings } : {}) };
-}
-
-/** A d20 roll with its modifier; undefined when absent, null when malformed */
-function parseCheck(value: unknown): RunEntry['push'] | null {
-  if (value === undefined) return undefined;
-  if (!isObject(value) || !only(value, ['mode', 'dice', 'mod']) || !isD20s(value.dice, value.mode) || !isInt(value.mod, -30, 30)) return null;
-  const mode = ROLL_MODES.find((item) => item === value.mode);
-  return mode ? { mode, dice: value.dice, mod: value.mod } : null;
-}
-
-function parseRunEntry(value: unknown): RunEntry | null {
-  if (!isObject(value) || !only(value, ['pid', 'feet', 'sprint', 'push', 'con']) || !isPid(value.pid) || !isInt(value.feet, 0, 900)) return null;
-  const sprint = SPRINT_COSTS.find((item) => item === value.sprint);
-  const push = parseCheck(value.push);
-  const con = parseCheck(value.con);
-  // Only a sprint can be pushed or ask for a save
-  if (push === null || con === null || (value.sprint !== undefined && !sprint) || ((push || con) && !sprint)) return null;
-  return { pid: value.pid, feet: value.feet, ...(sprint ? { sprint } : {}), ...(push ? { push } : {}), ...(con ? { con } : {}) };
-}
-
-function parseRun(value: Unknown): RunEvent | null {
-  if (!only(value, ['t', 'round', 'runs']) || !isInt(value.round, 1, 10_000) || !Array.isArray(value.runs) || value.runs.length === 0 || value.runs.length > RUNS_MAX) return null;
-  const runs = value.runs.flatMap((item) => parseRunEntry(item) ?? []);
-  return runs.length === value.runs.length && new Set(runs.map((item) => item.pid)).size === runs.length ? { t: 'run', round: value.round, runs } : null;
-}
 
 const isLevel = (value: unknown) => value === undefined || isInt(value, 1, 9);
 const isConc = (value: unknown) => value === undefined || value === true;
@@ -358,10 +279,10 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
     case 'roll':
       return parseRoll(value);
     case 'save': {
-      if (!only(value, ['t', 'act', 'pid', 'mode', 'dice', 'mod']) || !isInt(value.act, 1, 1_000_000) || !isPid(value.pid) || !(ROLL_MODES as readonly unknown[]).includes(value.mode) || !isInt(value.mod, -10, 30)) return null;
+      if (!only(value, ['t', 'act', 'pid', 'mode', 'dice', 'mod', 'ability']) || (value.ability !== undefined && value.ability !== 'str' && value.ability !== 'dex') || !isInt(value.act, 1, 1_000_000) || !isPid(value.pid) || !(ROLL_MODES as readonly unknown[]).includes(value.mode) || !isInt(value.mod, -10, 30)) return null;
       const count = value.mode === 'normal' ? 1 : 2;
       if (!Array.isArray(value.dice) || value.dice.length !== count || !value.dice.every((die) => isInt(die, 1, 20))) return null;
-      return { t: 'save', act: value.act, pid: value.pid, mode: value.mode as AttackMode, dice: value.dice as number[], mod: value.mod };
+      return { t: 'save', act: value.act, pid: value.pid, mode: value.mode as AttackMode, dice: value.dice as number[], mod: value.mod, ...(value.ability !== undefined ? { ability: value.ability } : {}) };
     }
     case 'resolve':
       if (!only(value, ['t', 'attack', 'target', 'outcome', 'amount', 'override']) || !isInt(value.attack, 1, 1_000_000) || !(ATTACK_OUTCOMES as readonly unknown[]).includes(value.outcome)) return null;
@@ -388,19 +309,30 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
       if (!only(value, ['t', 'round', 'lead', 'hidden']) || !isInt(value.round, 1, 1000) || !isInt(value.lead, 0, LEAD_MAX) || (value.hidden !== undefined && value.hidden !== true)) return null;
       return { t: 'chaseround', round: value.round, lead: value.lead, ...(value.hidden ? { hidden: true as const } : {}) };
     case 'chaseoff':
-      return only(value, ['t']) ? { t: 'chaseoff' } : null;
+      return parseChaseOff(value);
     case 'pursuit':
       return parsePursuit(value);
     case 'run':
       return parseRun(value);
+    case 'place':
+      return parsePlace(value);
+    case 'grab':
+      return parseGrab(value);
+    case 'break':
+      return parseBreak(value);
+    case 'letgo':
+      return only(value, ['t', 'by', 'target']) && isPid(value.by) && isPid(value.target) && value.by !== value.target ? { t: 'letgo', by: value.by, target: value.target } : null;
     case 'factions':
     case 'belong':
     case 'relate':
       return parseFactionEvent(value);
     case 'giveup':
-      return only(value, ['t', 'pid', 'on']) && isPid(value.pid) && typeof value.on === 'boolean' ? { t: 'giveup', pid: value.pid, on: value.on } : null;
+      return only(value, ['t', 'pid', 'on', 'run']) && isPid(value.pid) && typeof value.on === 'boolean' && (value.run === undefined || (value.run === true && value.on))
+        ? { t: 'giveup', pid: value.pid, on: value.on, ...(value.run ? { run: true as const } : {}) }
+        : null;
     case 'flee':
-      return only(value, ['t', 'pid', 'on']) && isPid(value.pid) && typeof value.on === 'boolean' ? { t: 'flee', pid: value.pid, on: value.on } : null;
+    case 'away':
+      return only(value, ['t', 'pid', 'on']) && isPid(value.pid) && typeof value.on === 'boolean' ? { t: value.t, pid: value.pid, on: value.on } : null;
     case 'lobbymode': {
       const mode = LOBBY_MODES.find((item) => item === value.mode);
       return only(value, ['t', 'mode']) && mode ? { t: 'lobbymode', mode } : null;
@@ -422,6 +354,7 @@ export function parseDmEvent(value: unknown): DmEvent | null {
     const entries = value.entries.map(parseStatsEntry);
     return entries.every((item) => item !== null) ? { t: 'stats', entries: entries as StatsEntry[] } : null;
   }
+  if (value.t === 'planned') return parsePlanned(value);
   if (value.t === 'notes') return only(value, ['t', 'text']) && isText(value.text, 4000) ? { t: 'notes', text: value.text } : null;
   if (value.t === 'reward') {
     const plan = parseRewardPlan(value);

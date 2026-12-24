@@ -50,7 +50,7 @@ export const GET: APIRoute = async (context) => {
       slug: entry.slug,
       name: entry.name,
       description: pickText(entry.description, languages),
-      data: pickLanguages(entry.data, languages),
+      data: pickLanguages(entry.data, languages, true),
       ...(entry.modified ? { modified: true } : {}),
       ...(entry.image ? { image: entry.image } : {}),
     },

@@ -9,17 +9,17 @@
  * changes of the factions are entries too (secret ones for DM roles only).
  */
 import type { ActAction } from '../play/standardActions';
-import type { ActRecord, AttackRecord, EncounterState, FactionMark, PauseRecord, RollRecord } from './state';
+import type { ActRecord, AttackRecord, BreakRecord, ChaseMark, EncounterState, FactionMark, GrabRecord, PauseRecord, RollRecord } from './state';
 
 /** The symbol of an action in the log */
-export type LogSymbol = 'melee' | 'ranged' | 'spell' | 'heal' | 'effect' | 'save' | 'condition' | 'roll' | 'pause' | 'faction' | ActAction;
+export type LogSymbol = 'melee' | 'ranged' | 'spell' | 'heal' | 'effect' | 'save' | 'condition' | 'roll' | 'pause' | 'faction' | 'chase' | 'grab' | ActAction;
 
 export interface LogAction {
   seq: number;
   /** Empty for a free roll without a combatant */
   pid: string;
   name: string;
-  kind: AttackRecord['kind'] | 'act' | 'roll' | 'pause' | 'faction';
+  kind: AttackRecord['kind'] | 'act' | 'roll' | 'pause' | 'faction' | 'chase' | 'grab';
   symbol: LogSymbol;
   /** One per target; empty for standard actions and effects without a target */
   records: AttackRecord[];
@@ -28,7 +28,14 @@ export interface LogAction {
   pause?: PauseRecord;
   /** A changed relation or a revealed faction */
   mark?: FactionMark;
+  /** What happened in a pursuit, a grab with its save, and tearing loose (words: chaseLog.ts) */
+  chase?: ChaseMark;
+  grab?: GrabRecord;
+  tear?: BreakRecord;
 }
+
+/** Records only some states carry (reports keep fewer) */
+type LogExtras = Partial<Pick<EncounterState, 'selfEffects' | 'pauses' | 'factionMarks' | 'chaseMarks' | 'grabs' | 'breaks'>>;
 
 export interface LogTurn {
   /** Event number that started the turn; 0 before the first turn */
@@ -51,7 +58,7 @@ export function symbolOf(record: AttackRecord): LogSymbol {
 }
 
 /** The actions of the fight in the order they happened */
-export function logActions(state: Pick<EncounterState, 'attacks' | 'acts' | 'rolls'> & Partial<Pick<EncounterState, 'selfEffects' | 'pauses' | 'factionMarks'>>): LogAction[] {
+export function logActions(state: Pick<EncounterState, 'attacks' | 'acts' | 'rolls'> & LogExtras): LogAction[] {
   const actions: LogAction[] = [];
   for (const record of [...state.attacks].sort((a, b) => a.seq - b.seq)) {
     const last = actions.at(-1);
@@ -65,6 +72,9 @@ export function logActions(state: Pick<EncounterState, 'attacks' | 'acts' | 'rol
   // Between the last event before the pause and the first one after it
   for (const pause of state.pauses ?? []) actions.push({ seq: pause.seq + 0.5, pid: '', name: '', kind: 'pause', symbol: 'pause', records: [], pause });
   for (const mark of state.factionMarks ?? []) actions.push({ seq: mark.seq, pid: '', name: '', kind: 'faction', symbol: 'faction', records: [], mark });
+  for (const mark of state.chaseMarks ?? []) actions.push({ seq: mark.seq, pid: mark.kind === 'run' ? mark.run.pid : 'pid' in mark ? mark.pid : '', name: '', kind: 'chase', symbol: 'chase', records: [], chase: mark });
+  for (const grab of state.grabs ?? []) actions.push({ seq: grab.seq, pid: grab.pid, name: '', kind: 'grab', symbol: 'grab', records: [], grab });
+  for (const tear of state.breaks ?? []) actions.push({ seq: tear.seq, pid: tear.pid, name: '', kind: 'grab', symbol: 'grab', records: [], tear });
   return actions.sort((a, b) => a.seq - b.seq);
 }
 
@@ -79,11 +89,11 @@ export function logMatches(action: LogAction, filter: LogFilter, reader: LogRead
     case 'all':
       return true;
     case 'mine':
-      return (action.pid !== '' && reader.mine(action.pid)) || action.records.some((record) => reader.mine(record.target)) || (!!action.act?.target && reader.mine(action.act.target));
+      return (action.pid !== '' && reader.mine(action.pid)) || action.records.some((record) => reader.mine(record.target)) || (!!action.act?.target && reader.mine(action.act.target)) || (!!action.grab && reader.mine(action.grab.target));
     case 'hp':
       return action.records.some((record) => record.applied > 0);
     case 'open':
-      return action.records.some((record) => record.outcome === 'pending');
+      return action.records.some((record) => record.outcome === 'pending') || action.grab?.outcome === 'pending';
     case 'hidden':
       return action.roll?.hidden === true || action.mark?.secret === true;
   }
@@ -94,7 +104,7 @@ export function logMatches(action: LogAction, filter: LogFilter, reader: LogRead
  * happened in (newest turn first). Actions before the first turn form a group
  * without a turn.
  */
-export function fightLog(state: Pick<EncounterState, 'attacks' | 'acts' | 'rolls' | 'turns'> & Partial<Pick<EncounterState, 'selfEffects' | 'pauses' | 'factionMarks'>>, filter: LogFilter, reader: LogReader, limit: number): LogTurn[] {
+export function fightLog(state: Pick<EncounterState, 'attacks' | 'acts' | 'rolls' | 'turns'> & LogExtras, filter: LogFilter, reader: LogReader, limit: number): LogTurn[] {
   const shown = logActions(state)
     .filter((action) => logMatches(action, filter, reader))
     .slice(-limit);

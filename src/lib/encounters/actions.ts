@@ -6,7 +6,7 @@
  * (`creatureAttack`, `spellFacts` / `spellAt`).
  */
 import { clip } from '../validate';
-import { creatureAttack } from '../play/companions';
+import { creatureAttack, germanFeet } from '../play/companions';
 import { TOGGLE_CONDITIONS, type ToggleCondition } from '../play/conditions';
 import { castingStats, statsFor, spellbookEntries, type CastingStats, type ItemSpellGrant, type SpellbookEntry } from '../play/spellbook';
 import type { RulesContent } from '../rules/srd521/content';
@@ -14,7 +14,7 @@ import { spellAt, spellFacts } from '../rules/srd521/spellFacts';
 import type { CharacterSheet } from '../rules/srd521/types';
 import { localize, type LocalizedText } from '../srd/content';
 import { ABILITIES, type Ability, type SpellFactsData } from '../srd/schema';
-import { actionKind, ATTACK_NAME_MAX, ATTACK_OPTIONS_MAX, MULTIATTACK_MAX, parseDamage, parseRolledDice, ROLL_LABEL_MAX, type AttackEvent, type RollEvent, type AttackMode, type AttackOption, type ExtraCost, type PublicEvent, type RolledDice } from './events';
+import { actionKind, ATTACK_NAME_MAX, ATTACK_OPTIONS_MAX, MULTIATTACK_MAX, parseDamage, parseRolledDice, RANGE_MAX, REACH_MAX, ROLL_LABEL_MAX, type AttackEvent, type RollEvent, type AttackMode, type AttackOption, type ExtraCost, type PublicEvent, type RolledDice } from './events';
 import type { AttackRecord } from './state';
 import type { OutgoingEvent } from './client';
 import { cryptoRng, rollD20, rollFormula, type Rng } from '../play/dice';
@@ -113,6 +113,21 @@ const baseName = (name: string) => name.replace(/\s*\([^)]*\)\s*/g, ' ').trim().
 /** What the entries of a stat block section use of the turn (G5) */
 const SECTION_COSTS: Record<string, ExtraCost | undefined> = { actions: undefined, bonusActions: 'bonus', reactions: 'reaction' };
 
+/** Reach and range as events carry them; what a homebrew text says beyond their limits is left out */
+const sentDistances = ({ reach, range }: Pick<AttackOption, 'reach' | 'range'>): Pick<AttackOption, 'reach' | 'range'> => ({
+  ...(reach !== undefined && reach <= REACH_MAX ? { reach } : {}),
+  ...(range && range[0] >= 5 && range[1] >= range[0] && range[1] <= RANGE_MAX ? { range } : {}),
+});
+
+/** How far a spell gets, from its range in English or German: Touch, feet or metres; undefined for Self and everything else */
+export function spellReach(text: string | undefined): Pick<AttackOption, 'reach' | 'range'> {
+  const value = (text ?? '').trim();
+  if (/^(?:touch|berührung)/i.test(value)) return { reach: 5 };
+  const metres = /^(\d{1,4}(?:,\d)?) (?:m|Meter)\b/i.exec(value)?.[1];
+  const feet = metres ? germanFeet(metres) : Number(/^(\d{1,4}) (?:feet|ft)\b/i.exec(value)?.[1] ?? 0);
+  return sentDistances(feet ? { range: [feet, feet] } : {});
+}
+
 /** Actions of a stat block: attack rolls and save actions among its actions, bonus actions and reactions, and every other reaction as an effect */
 export function statBlockActions(data: Record<string, unknown>, locale: string): AttackOption[] {
   const sections = data.sections as Sections | undefined;
@@ -126,7 +141,7 @@ export function statBlockActions(data: Record<string, unknown>, locale: string):
       const text = entry.text.en ?? localize(entry.text, locale);
       const attack = creatureAttack(text);
       if (attack) {
-        if (attack.toHit >= -10 && attack.toHit <= 30) options.push({ name, toHit: attack.toHit, damage: attack.damage, ...(attack.ranged ? { ranged: true as const } : {}), ...extra });
+        if (attack.toHit >= -10 && attack.toHit <= 30) options.push({ name, toHit: attack.toHit, damage: attack.damage, ...(attack.ranged ? { ranged: true as const } : {}), ...sentDistances(attack), ...extra });
         continue;
       }
       const save = creatureSave(text, legacy);
@@ -194,11 +209,14 @@ export interface SpellAction {
   itemNames: ReadonlyMap<string, string>;
 }
 
-/** What casting a spell uses of the turn, from its English casting time (G5); undefined: an action or longer */
+/** What casting a spell uses of the turn, from its casting time in English or German (G5); undefined: an action or longer */
 export function castingCost(text: string | undefined): ExtraCost | undefined {
   const value = (text ?? '').trim().toLowerCase();
-  return value.startsWith('bonus action') ? 'bonus' : value.startsWith('reaction') ? 'reaction' : undefined;
+  return /^(?:bonus action|bonusaktion)/.test(value) ? 'bonus' : /^(?:reaction|reaktion)/.test(value) ? 'reaction' : undefined;
 }
+
+/** The rules files hold the page's language alone (srd/load.ts) */
+const anyLanguage = (text: LocalizedText | undefined): string | undefined => text?.en ?? text?.de;
 
 const HALF_DAMAGE = /half as much damage|Success:\*{0,2}\s*Half damage/i;
 
@@ -255,10 +273,11 @@ export function sheetSpellActions(sheet: CharacterSheet, content: RulesContent, 
       const text = spell.description?.en ?? Object.values(spell.description ?? {})[0];
       const name = localize(spell.name, locale);
       const concentration = spell.data.concentration === true;
-      const cost = castingCost(spell.data.castingTime?.en);
+      const cost = castingCost(anyLanguage(spell.data.castingTime));
       const at = (castLevel: number) => spellAction(text, entry.level, castLevel, sheet.level, own, sheet.proficiencyBonus, name, concentration, spell.data.facts);
       const itemNames = new Map(entry.sources.flatMap((source) => (source.kind === 'item' ? [[source.ref, localize(content.get('item', source.ref)?.name ?? {}, locale)] as const] : [])));
-      return [{ entry, name, concentration, itemNames, at: cost ? (castLevel) => ({ ...at(castLevel), cost }) : at }];
+      const reach = spellReach(anyLanguage(spell.data.range));
+      return [{ entry, name, concentration, itemNames, at: (castLevel) => ({ ...at(castLevel), ...reach, ...(cost ? { cost } : {}) }) }];
     })
     .sort((a, b) => a.entry.level - b.entry.level || a.name.localeCompare(b.name, locale));
 }

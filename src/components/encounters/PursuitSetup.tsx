@@ -18,7 +18,7 @@ import '../../i18n/parts/encounters';
 import '../../i18n/parts/fightStart';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { CampaignKeys } from '../../lib/campaign/keys';
-import { newPid, SURROUNDINGS, type PursuitEvent, type Surroundings } from '../../lib/encounters/events';
+import { newPid, SURROUNDINGS, type PlannedPursuit, type PursuitEvent, type Surroundings } from '../../lib/encounters/events';
 import type { ChaseValues } from '../../lib/encounters/pursuit';
 import { pursuitOdds, steadyDice } from '../../lib/encounters/pursuitOdds';
 import { RULE_RANGES, type PursuitRules } from '../../lib/encounters/pursuitRules';
@@ -42,6 +42,8 @@ interface PursuitSetupProps {
   keys: CampaignKeys;
   state: EncounterState;
   rules: PursuitRules;
+  /** What the prepared encounter says, for the first pursuit */
+  planned: PlannedPursuit | null;
   /** Pursuit values of player characters from their sheets, by character id */
   pcChase: ReadonlyMap<string, ChaseValues>;
   portraits: ReadonlyMap<string, CharacterPicture>;
@@ -50,12 +52,12 @@ interface PursuitSetupProps {
   onClose: () => void;
 }
 
-export default function PursuitSetup({ dictionary, lang, campaignId, keys, state, rules, pcChase, portraits, busy, onStart, onClose }: PursuitSetupProps) {
+export default function PursuitSetup({ dictionary, lang, campaignId, keys, state, rules, planned, pcChase, portraits, busy, onStart, onClose }: PursuitSetupProps) {
   const t = dictionary.fightStart.setup;
   const [id] = useState(newPid);
-  const [roles, setRoles] = useState<ReadonlyMap<string, PursuitRole>>(() => defaultRoles(state));
-  const [distances, setDistances] = useState<ReadonlyMap<string, number>>(new Map());
-  const [surroundings, setSurroundings] = useState<Surroundings | null>('town');
+  const [roles, setRoles] = useState<ReadonlyMap<string, PursuitRole>>(() => defaultRoles(state, planned?.quarry));
+  const [distances, setDistances] = useState<ReadonlyMap<string, number>>(() => new Map(planned?.distance === undefined ? [] : state.combatants.map((item) => [item.pid, planned.distance ?? rules.medium])));
+  const [surroundings, setSurroundings] = useState<Surroundings | null>(planned ? (planned.surroundings ?? null) : 'town');
   /** Exhaustion on the sheets, null until read */
   const [levels, setLevels] = useState<ReadonlyMap<string, number> | null>(null);
   const characterIds = state.combatants.flatMap((item) => item.characterId ?? []).join(' ');

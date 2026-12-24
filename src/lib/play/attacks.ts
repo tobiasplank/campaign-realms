@@ -51,6 +51,10 @@ export interface WeaponAttack {
   unusable: boolean;
   /** A ranged weapon (encounter action cards show a bow, G4) */
   ranged?: true;
+  /** Feet a melee weapon reaches */
+  reach?: number;
+  /** Normal and long range in feet of what is shot or thrown */
+  distance?: readonly [number, number];
   /** The weapon's mastery property, when the character may use it */
   mastery?: WeaponMastery;
   /**
@@ -112,6 +116,8 @@ export function weaponAttacks(sheet: CharacterSheet, content: RulesContent): Wea
       damagePercent: stage && penalty ? 100 - stage.weapon : 100,
       unusable: weaponUnusable(stage, penalty),
       ...(weapon.range === 'ranged' ? { ranged: true as const } : {}),
+      ...(weapon.range === 'melee' ? { reach: weapon.properties.includes('reach') ? 10 : 5 } : {}),
+      ...(weapon.distance ? { distance: weapon.distance } : {}),
       ...(weapon.mastery && mastered ? { mastery: weapon.mastery } : {}),
       ...(lightCount >= 2 && weapon.properties.includes('light') ? { offHand: damageFormula(weapon.damage.dice, (twoWeapons ? modifier : Math.min(0, modifier)) + magic + edge) } : {}),
     });
@@ -128,6 +134,7 @@ export function weaponAttacks(sheet: CharacterSheet, content: RulesContent): Wea
     proficient: true,
     damagePercent: 100,
     unusable: false,
+    reach: 5,
   });
   return attacks;
 }

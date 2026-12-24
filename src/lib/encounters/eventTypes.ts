@@ -5,7 +5,7 @@
  * eventRules.ts, the parsers in eventParts.ts and eventParse.ts.
  */
 import type { ChaseValues, PursuitMove, PursuitQuarry } from './pursuit';
-import type { RoundRules } from './pursuitRules';
+import type { BreakEvent, ChaseOffEvent, GrabEvent, PlaceEvent, PlannedPursuit, PursuitEvent, RunEvent } from './pursuitEvents';
 import type { EncounterSide, LootLine, LootMode, Slide } from './prepared';
 import type { Faction, FactionRelation, RelationEntry } from './factions';
 import type { Difficulty } from './difficulty';
@@ -133,8 +133,8 @@ export type PublicEvent =
   | AttackEvent
   /** A save action (phase E5): damage rolled once, every target saves */
   | SaveActionEvent
-  /** A target's saving throw against a save action */
-  | { t: 'save'; act: number; pid: string; mode: AttackMode; dice: number[]; mod: number }
+  /** A target's saving throw against a save action, or against a grab: then with the ability it chose */
+  | { t: 'save'; act: number; pid: string; mode: AttackMode; dice: number[]; mod: number; ability?: GrabAbility }
   /** An action without a roll against its targets (phase E5): healing, automatic damage, a spell that only starts concentration */
   | EffectEvent
   /**
@@ -160,7 +160,7 @@ export type PublicEvent =
   /** A death save of a player character at 0 hit points; booked into the sheet */
   | { t: 'deathsave'; pid: string; die: number }
   /** A player character gives up the fight, or rejoins it (phase E4) */
-  | { t: 'giveup'; pid: string; on: boolean }
+  | { t: 'giveup'; pid: string; on: boolean; run?: true }
   /** The wish of a player's character in the lobby (plan 20261221/05, phase 3): `on` to flee, off to fight; the DM roles decide */
   | { t: 'flee'; pid: string; on: boolean }
   | LobbyModeEvent
@@ -174,10 +174,16 @@ export type PublicEvent =
   | MoveEvent
   /** DM roles close a pursuit round with the new lead; `hidden`: the quarry hid */
   | { t: 'chaseround'; round: number; lead: number; hidden?: true }
-  /** DM roles leave the pursuit: back to the fight */
-  | { t: 'chaseoff' }
+  | ChaseOffEvent
   | PursuitEvent
   | RunEvent
+  | PlaceEvent
+  | GrabEvent
+  | BreakEvent
+  /** Whoever holds lets go */
+  | { t: 'letgo'; by: string; target: string }
+  /** Away from the fight without being defeated (escaped from a pursuit), or back again */
+  | { t: 'away'; pid: string; on: boolean }
   | FactionEvent
   /** `result`: how the fight ended, when the DM chose it (phase E4) */
   /** `xp`: Experience Points of the defeated opponents, computed by the ending DM's browser for the end screen (plan G7) */
@@ -239,69 +245,10 @@ export interface LobbyModeEvent {
   mode: (typeof LOBBY_MODES)[number];
 }
 
-/** Where a pursuit runs: every kind of place has its table of complications (plan 20261221/05, section 5) */
-export const SURROUNDINGS = ['town', 'forest', 'road', 'desert', 'snow', 'mountains', 'swamp', 'caves', 'coast'] as const;
-export type Surroundings = (typeof SURROUNDINGS)[number];
-
-/** Who takes part in a pursuit, where it starts and what its body gives (plan 20261221/05, phase 2) */
-export interface RunnerEntry {
-  pid: string;
-  /** Feet along the track; larger is further ahead */
-  at: number;
-  /** Speed without Exhaustion. Everyone sees the distances run (D17), so it is no secret, unlike the rest of a stat block */
-  speed: number;
-  /** Free sprints */
-  breath: number;
-  /** Exhaustion level before the pursuit */
-  exhaustion?: number;
-}
-
-/**
- * DM roles start a pursuit on the distance track, or change who hunts whom
- * in the one with this `id`; all pursuits of a fight share the track.
- * `runners` places everyone who isn't on it yet. `rules`: the campaign's
- * numbers, taken along so that every reader derives the same.
- */
-export interface PursuitEvent {
-  t: 'pursuit';
-  id: string;
-  quarry: string[];
-  pursuers: string[];
-  runners: RunnerEntry[];
-  rules: RoundRules;
-  /** Missing: no table */
-  surroundings?: Surroundings;
-}
-
-/** The Dash taken as the action, as a Bonus Action, or both */
-export const SPRINT_COSTS = ['action', 'bonus', 'both'] as const;
-export type SprintCost = (typeof SPRINT_COSTS)[number];
-
-/** One combatant's run in its turn */
-export interface RunEntry {
-  pid: string;
-  /** Feet run without the push */
-  feet: number;
-  sprint?: SprintCost;
-  /** Athletics or Acrobatics to push the sprint */
-  push?: { mode: AttackMode; dice: number[]; mod: number };
-  /** The Constitution save, exactly when the sprint was beyond the free ones */
-  con?: { mode: AttackMode; dice: number[]; mod: number };
-}
-
-/** Runs of a round: a player's own character on its turn, or several creatures of a DM role */
-export interface RunEvent {
-  t: 'run';
-  round: number;
-  runs: RunEntry[];
-}
-
-export const PURSUITS_MAX = 4;
-export const RUNS_MAX = 20;
-export const POSITION_MAX = 100_000;
-
 export const ROLL_MODES = ['normal', 'advantage', 'disadvantage'] as const;
 export type AttackMode = (typeof ROLL_MODES)[number];
+/** The two abilities a grabbed creature may save with */
+export type GrabAbility = Extract<Ability, 'str' | 'dex'>;
 export const ATTACK_NAME_MAX = 80;
 
 /**
@@ -411,11 +358,19 @@ export interface AttackOption {
   concentration?: true;
   /** A ranged attack (G4; only the symbol of the action card) */
   ranged?: true;
+  /** Feet a melee attack reaches (plan 20261221/05, phase 4: who is close enough on the track). Neither reach nor range: not known */
+  reach?: number;
+  /** Normal and long range in feet of what is shot, thrown or cast; the same number twice without a long range */
+  range?: [number, number];
   /** A Bonus Action or a Reaction instead of an action (G5) */
   cost?: ExtraCost;
   /** Weapon attacks of characters who may use the weapon's mastery (G4; a hint, nothing is applied) */
   mastery?: WeaponMastery;
 }
+
+/** Longest reach and range an option may name */
+export const REACH_MAX = 100;
+export const RANGE_MAX = 5280;
 
 export const ATTACK_OPTIONS_MAX = 16;
 export const MULTIATTACK_MAX = 6;
@@ -535,6 +490,8 @@ export const HP_MAX = 10_000;
 export type DmEvent =
   | { t: 'stats'; entries: StatsEntry[] }
   | { t: 'notes'; text: string }
+  /** A prepared pursuit: what the set-up in the lobby opens with (plan 20261221/05, phase 4) */
+  | ({ t: 'planned' } & PlannedPursuit)
   /** Planned loot and XP of the encounter (phase E2), read when it ends */
   | ({ t: 'reward' } & RewardPlan)
   /** 'temp' sets temporary hit points (they don't stack), 'max' sets the maximum (NPCs without values) */

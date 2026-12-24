@@ -7,14 +7,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/campaign';
-import '../../../i18n/parts/characters';
-import '../../../i18n/parts/encounters';
-import '../../../i18n/parts/vocabulary';
 import { loadIdentityState, type Identity } from '../../../lib/crypto/identity';
 import { loadChat, type ChatEntry } from '../../../lib/campaign/chat';
 import { loadRolls, type StreamRoll } from '../../../lib/campaign/rollStream';
-import { describeEncounter, type EventLine } from '../../../lib/encounters/describe';
-import { stateOf } from '../../../lib/encounters/openedFights';
+import type { EventLine } from '../../../lib/encounters/describe';
 import type { Combatant } from '../../../lib/encounters/state';
 import { useRunningFight } from '../../../lib/encounters/useRunningFight';
 import { onIdentityUnlocked } from '../../../lib/realtime/events';
@@ -37,7 +33,6 @@ export interface CampaignStreams {
 }
 
 export function useCampaignStreams(campaignId: string, userId: string, encounters: boolean, dictionary: TranslationDictionary): CampaignStreams {
-  const t = dictionary.cockpitChat;
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [locked, setLocked] = useState(false);
   const [chat, setChat] = useState<ChatEntry[] | null>(null);
@@ -80,15 +75,28 @@ export function useCampaignStreams(campaignId: string, userId: string, encounter
     };
   }, [campaignId, identity, run]);
 
-  const encounterLines = useMemo(
-    () => (encounter?.encounter ? describeEncounter(encounter.events, encounter.authority, t.encounter, dictionary.encounters.run.health, dictionary.encounters.attack.outcomes, dictionary.vocabulary.conditions, dictionary.rules.abilities, dictionary.characters.sheet.actions, (type) => (type ? dictionary.encounters.run.unknownKinds[type] : dictionary.encounters.run.unknownCreature)) : []),
-    [encounter, t.encounter, dictionary.encounters.run, dictionary.encounters.attack.outcomes, dictionary.vocabulary.conditions, dictionary.rules.abilities, dictionary.characters.sheet.actions],
-  );
-
-  const encounterCombatants = useMemo(() => new Map(encounter?.encounter ? stateOf(encounter).combatants.map((item) => [item.pid, item] as const) : []), [encounter]);
+  // The words for a fight's events load only while one runs
+  const fighting = !!encounter?.encounter;
+  const [lines, setLines] = useState<typeof import('./encounterLines') | null>(null);
+  const [linesFailed, setLinesFailed] = useState(false);
+  useEffect(() => {
+    if (!fighting || lines) return;
+    let active = true;
+    import('./encounterLines')
+      .then((loaded) => active && setLines(loaded))
+      .catch((err: unknown) => {
+        console.error('[cockpit] Loading the lines of the fight failed:', err instanceof Error ? err.name : 'unknown');
+        if (active) setLinesFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [fighting, lines]);
+  const encounterLines = useMemo(() => (encounter?.encounter && lines ? lines.encounterLines(encounter, dictionary) : []), [encounter, lines, dictionary]);
+  const encounterCombatants = useMemo(() => (encounter?.encounter && lines ? lines.encounterCombatants(encounter) : new Map<string, Combatant>()), [encounter, lines]);
 
   // The fight's lines come with the first chat, so the list is drawn once; a failing fight must not hide the chat
-  const ready = !encounters || fight.loaded !== null || fight.failed;
+  const ready = !encounters || fight.failed || (fight.loaded !== null && (!fighting || lines !== null || linesFailed));
 
   return { identity, locked, chat: ready ? chat : null, rolls: ready ? rolls : null, encounterLines, encounterCombatants, failed, reload };
 }

@@ -3,7 +3,6 @@
  * characteristics, lifestyle and faith, story, notes).
  */
 import Alert from '../../base/Alert';
-import Artwork from '../../base/Artwork';
 import Button from '../../base/Button';
 import Icon from '../../base/Icon';
 import ImageCropEditor from '../../base/ImageCropEditor';
@@ -12,11 +11,10 @@ import SelectField from '../../base/SelectField';
 import TextField from '../../base/TextField';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import { formatMessage } from '../../../lib/ui/format';
+import PortraitImage from '../PortraitImage';
 import { usePortraitUrl } from '../usePortraitUrl';
 import { ALIGNMENTS } from '../../../lib/rules/srd521/types';
-import { LIFESTYLES, LIMITS, PROFILE_FIELDS, STORY_FIELDS, type CharacterProfile, type Lifestyle, type PortraitRef } from '../../../lib/rules/srd521/parse';
-import { cropStyle } from '../../../lib/images/crop';
-import { portraitArt } from '../../../lib/art';
+import { LIFESTYLES, LIMITS, PROFILE_FIELDS, STORY_FIELDS, type CharacterProfile, type Lifestyle } from '../../../lib/rules/srd521/parse';
 import type { CharacterDraft, StepProps } from './types';
 import { usePortraitUpload } from './usePortraitUpload';
 import '../../../styles/sheet.css';
@@ -46,25 +44,6 @@ export function StepAlignment({ data, update, dictionary, t }: StepProps) {
         />
       </div>
     </div>
-  );
-}
-
-/**
- * Shows a decrypted portrait in its chosen square (phase F8); without an own
- * portrait the card's painted species portrait (`art`, plan 20261220 phase 8)
- */
-export function PortraitImage({ portrait, art, alt, className, tall = false }: { portrait: PortraitRef | null; art?: string | null; alt: string; className?: string; tall?: boolean }) {
-  const url = usePortraitUrl(portrait);
-  const painted = portrait ? null : portraitArt(art);
-  // The upright portrait (paper doll) uses its own crop when set
-  const crop = tall ? (portrait?.cropTall ?? null) : portrait?.crop;
-  let picture = <Icon name="emblem-character" size={40} className="text-fg-faint" />;
-  if (url) picture = <img src={url} alt={alt} className="w-full h-full object-cover" style={cropStyle(crop)} />;
-  else if (painted) picture = <Artwork id={painted} alt={alt} sizes={tall ? '16rem' : '6rem'} className="w-full h-full" />;
-  return (
-    <span className={`flex items-center justify-center overflow-hidden rounded-xl border border-line bg-surface-sunken ${className ?? 'w-24 h-24'}`}>
-      {picture}
-    </span>
   );
 }
 

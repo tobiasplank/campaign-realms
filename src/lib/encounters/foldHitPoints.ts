@@ -85,7 +85,8 @@ export function applyHitPoints(fold: Fold, event: HitPointEvent, seq: number): v
       item.awaiting = false;
       item.pc = { hp: event.hp, hpMax: event.hpMax, temp: event.temp, dying: event.dying, dead: event.dead, conditions: event.conditions, deathSaves: event.deathSaves };
       item.pendingHp = state.pcEffects.filter((effect) => effect.pid === item.pid && effect.rev > applied).length;
-      item.conditions = event.conditions;
+      // A report from before the owner booked a hold doesn't loosen it
+      item.conditions = !event.conditions.includes('grappled') && state.holds.some((hold) => hold.target === item.pid && hold.seq > applied) ? [...event.conditions, 'grappled'] : event.conditions;
       const change = state.pauses.at(-1)?.changes.find((entry) => entry.pid === item.pid);
       if (change && !change.after) change.after = item.pc;
       if (event.dying || event.dead) endConcentration(fold, item, fold.lastHit.get(item.pid) ?? null);

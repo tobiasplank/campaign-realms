@@ -9,7 +9,7 @@ import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Icon from '../../base/Icon';
 import IdentityGate from '../../identity/IdentityGate';
-import { PortraitImage } from '../../character/wizard/StepDetails';
+import PortraitImage from '../../character/PortraitImage';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/characterWizard';
 import '../../../i18n/parts/characters';

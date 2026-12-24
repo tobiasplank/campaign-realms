@@ -9,7 +9,6 @@ import SegmentedControl from '../../base/SegmentedControl';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { Locale } from '../../../i18n';
 import { HISTORY_KEEP, REACTION_SECONDS } from '../../../lib/encounters/settings';
-import { TRACK_SHOWN } from '../../../lib/encounters/trackRelease';
 import { formatMessage } from '../../../lib/ui/format';
 import type { CampaignStepProps } from './types';
 
@@ -44,7 +43,7 @@ export default function StepEncounterOptions({ data, update, lang, t }: Campaign
         />
         <p className="text-xs text-fg-muted">{o.historyHint}</p>
       </section>
-      {TRACK_SHOWN && data.encounters.pursuit && <PursuitRulesFields lang={lang} rules={data.encounters.pursuit} onChange={(pursuit) => update({ encounters: { ...data.encounters, pursuit } })} />}
+      {data.encounters.pursuit && <PursuitRulesFields lang={lang} rules={data.encounters.pursuit} onChange={(pursuit) => update({ encounters: { ...data.encounters, pursuit } })} />}
     </div>
   );
 }
