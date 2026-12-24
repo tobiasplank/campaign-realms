@@ -1,8 +1,9 @@
 /**
  * A map with its places (plan 09, building plan 3 and 6): the picture on a
  * canvas, names as buttons above it, so that keyboard and screen readers reach
- * every place. Names stand in the light map script and turn gold while someone
- * points at the place or its name, on focus, and while the place is open. The
+ * every place. Names lie on the map like ink: always at the same spot and as large
+ * as the picture under them. They turn gold while someone points at the place or
+ * its name, on focus, and while the place is open. The
  * window of the open place moves with the map; on phones it stands at the bottom.
  */
 import { useCallback, useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
@@ -13,11 +14,8 @@ import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/maps';
 import type { Point } from '../../lib/maps/grid';
 import type { MapPicture } from '../../lib/maps/map';
-import type { MapView as MapCamera } from '../../lib/maps/tiles';
-import { toScreen } from '../../lib/maps/view/camera';
-import { haveRoom, underPanel, type NameBox } from '../../lib/maps/view/names';
+import { inkScale } from '../../lib/maps/view/names';
 import { formatMessage } from '../../lib/ui/format';
-import '../../styles/maps.css';
 import { useMapView } from './useMapView';
 import { useWide } from './useWide';
 
@@ -36,6 +34,8 @@ interface MapViewProps {
   title: string;
   /** Must stay the same object while the same map is shown */
   picture: MapPicture;
+  /** Degrees the north is turned clockwise from the top */
+  north: number;
   places: readonly ShownPlace[];
   /** Mark whose place is open */
   openPlace: string | null;
@@ -52,15 +52,17 @@ interface MapViewProps {
 
 /** Room for the window of a place, which opens beside it, with its gaps */
 const WINDOW_WIDTH = 390;
-/** From a point to the upper edge of its name (`.realm-map-name`) */
+/** Kept free above a place whose window stands at the bottom */
+const TOP_ROOM = 80;
+/** Between a name and the window below */
+const NAME_GAP = 10;
+/** From a place to its name, as in maps.late.css */
 const NAME_TOP = 14;
-/** From the point over its name to the window below */
-const NAME_GAP = 24;
 
 /** Position on the map; the layer's scale turns it into pixels of the screen */
 const placed = ({ x, y }: Point): CSSProperties => ({ transform: `translate(calc(${x}px * var(--scale)), calc(${y}px * var(--scale)))` });
 
-export default function MapView({ lang, title, picture, places, openPlace, onPlace, onEmpty, window: placeWindow, onPoint, children }: MapViewProps) {
+export default function MapView({ lang, title, picture, north, places, openPlace, onPlace, onEmpty, window: placeWindow, onPoint, children }: MapViewProps) {
   const t = getTranslations(lang).maps.view;
   const wide = useWide();
   const root = useRef<HTMLDivElement>(null);
@@ -68,35 +70,22 @@ export default function MapView({ lang, title, picture, places, openPlace, onPla
   const layer = useRef<HTMLDivElement>(null);
   const scale = useRef(1);
 
-  const putting = onPoint !== undefined;
-  const names = useRef<{ label: HTMLElement; box: NameBox }[]>([]);
-
-  /** Names that would lie on others give way to a dot */
-  const makeRoom = useCallback(() => {
-    const labels = [...(layer.current?.querySelectorAll<HTMLElement>('.realm-map-name') ?? [])];
-    names.current = labels.map((label) => ({ label, box: { x: Number(label.dataset.x), y: Number(label.dataset.y), width: label.offsetWidth, height: label.offsetHeight } }));
-    const boxes = names.current.map(({ box }) => ({ ...box, x: box.x * scale.current, y: box.y * scale.current }));
-    haveRoom(boxes).forEach((room, index) => labels[index].parentElement?.toggleAttribute('data-crowded', !room));
-  }, []);
-  /** Names under a bar give way as long as they lie there */
-  const clearPanels = useCallback((view: MapCamera) => {
-    const panels = [...(root.current?.parentElement?.querySelectorAll<HTMLElement>('.realm-map-panel') ?? [])].map(({ offsetLeft: left, offsetTop: top, offsetWidth, offsetHeight }) => ({ left, top, right: left + offsetWidth, bottom: top + offsetHeight }));
-    for (const { label, box } of names.current) {
-      const at = toScreen(view, box);
-      label.toggleAttribute('data-under', underPanel({ ...box, x: at.x, y: at.y + NAME_TOP }, panels));
-    }
-  }, []);
+  const ink = inkScale(picture);
+  /** How far the open place's name reaches, on screen; a quarter of the screen at most, so its window stays near the place */
+  const openName = useCallback(() => {
+    const name = layer.current?.querySelector<HTMLElement>('[aria-expanded="true"] .realm-map-name');
+    const [width, height] = [root.current?.clientWidth ?? 0, root.current?.clientHeight ?? 0];
+    const size = scale.current * ink;
+    const reach = { half: Math.min(width / 4, ((name?.offsetWidth ?? 0) / 2) * size), height: Math.min(height / 4, ((name?.offsetHeight ?? 0) + NAME_TOP) * size) };
+    // The window beside an open place starts behind its name
+    const beside = layer.current?.querySelector<HTMLElement>('.realm-map__beside');
+    if (beside) beside.dataset.half = String(reach.half);
+    return reach;
+  }, [ink]);
   const { controls, percent, problem } = useMapView(picture, { root, canvas, layer }, (camera, zoomed) => {
     scale.current = camera.scale;
-    if (zoomed) makeRoom();
-    clearPanels(camera);
+    if (zoomed) openName();
   });
-  // New places, and bars that came or went, count from the next drawn view on
-  useEffect(() => {
-    makeRoom();
-    controls.redraw();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `controls` is new with every render and always does the same
-  }, [places, putting, makeRoom]);
 
   const open = places.find((place) => place.id === openPlace);
   const view = useRef(controls);
@@ -106,12 +95,8 @@ export default function MapView({ lang, title, picture, places, openPlace, onPla
     const box = root.current;
     if (!box || openX === undefined || openY === undefined) return;
     const point = { x: openX, y: openY };
-    const name = layer.current?.querySelector<HTMLElement>('[aria-expanded="true"] .realm-map-name');
     if (wide) {
-      const beside = layer.current?.querySelector<HTMLElement>('.realm-map__beside');
-      const half = (name?.offsetWidth ?? 0) / 2;
-      if (beside) beside.dataset.half = String(half);
-      view.current.show(point, { right: WINDOW_WIDTH + half });
+      view.current.show(point, { right: WINDOW_WIDTH + openName().half });
       return;
     }
     const below = box.parentElement?.querySelector<HTMLElement>('.realm-map__below');
@@ -120,14 +105,16 @@ export default function MapView({ lang, title, picture, places, openPlace, onPla
     const watch = new ResizeObserver(() => {
       const covers = Math.max(0, box.getBoundingClientRect().bottom - below.getBoundingClientRect().top);
       view.current.cover(covers);
-      view.current.show(point, { bottom: covers + (name?.offsetHeight ?? 0) + NAME_GAP });
+      const bottom = covers + openName().height + NAME_GAP;
+      // On a very small screen the name counts more than the picture above it
+      view.current.show(point, { bottom, top: Math.min(TOP_ROOM, Math.max(0, box.clientHeight - bottom)) });
     });
     watch.observe(below);
     return () => {
       watch.disconnect();
       view.current.cover(0);
     };
-  }, [openPlace, openX, openY, wide]);
+  }, [openPlace, openX, openY, wide, openName]);
 
   const choose = (at?: { clientX: number; clientY: number }) => {
     const point = controls.pointAt(at);
@@ -161,7 +148,7 @@ export default function MapView({ lang, title, picture, places, openPlace, onPla
         }
       >
         <canvas ref={canvas} className="realm-map__canvas" aria-hidden="true" />
-        <div ref={layer} className="realm-map__layer">
+        <div ref={layer} className="realm-map__layer" style={{ '--ink': ink } as CSSProperties}>
           {places.map((place) => (
             <button
               key={place.id}
@@ -173,7 +160,7 @@ export default function MapView({ lang, title, picture, places, openPlace, onPla
               onClick={() => onPlace(place.id)}
               onFocus={(event) => event.currentTarget.matches(':focus-visible') && openPlace === null && controls.show(place)}
             >
-              <span className="realm-map-name" data-x={place.x} data-y={place.y}>
+              <span className="realm-map-name">
                 {place.hidden && (
                   <>
                     <Icon name="eye-off" className="realm-map-name__hidden" />
@@ -201,6 +188,7 @@ export default function MapView({ lang, title, picture, places, openPlace, onPla
         </div>
       )}
       {!wide && open && placeWindow && <div className="realm-map__below">{placeWindow}</div>}
+      <img src="/maps/compass.webp" width="88" height="88" className="realm-map__compass" style={north === 0 ? undefined : { rotate: `${north}deg` }} alt={north === 0 ? t.compass : formatMessage(t.compassTurned, { degrees: Math.round(north) })} />
       <div className="realm-map__zoom realm-map-panel" role="group" aria-label={t.zoom}>
         <Button variant="ghost" size="sm" aria-label={t.zoomOut} title={t.zoomOut} onClick={controls.zoomOut}>
           <Icon name="minus" />

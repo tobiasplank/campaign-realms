@@ -2,8 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { levelCount, tileName, type TileAt } from '../../tiles';
 import { fitView, zoomAt } from '../camera';
-import { neededTiles, piecesOf } from '../draw';
-import { haveRoom, underPanel } from '../names';
+import { edgeParts, neededTiles, piecesOf, sidesInSight } from '../draw';
 
 const size = { width: 4000, height: 2000 };
 const screen = { width: 1000, height: 800 };
@@ -46,19 +45,30 @@ describe('piecesOf', () => {
   });
 });
 
-describe('haveRoom', () => {
-  it('lets the earlier name stay where two would lie on each other', () => {
-    const box = (x: number, y: number) => ({ x, y, width: 100, height: 20 });
-    expect(haveRoom([box(0, 0), box(60, 10), box(100, 10), box(60, 20)])).toEqual([true, false, true, false]);
+describe('the sheet around a map', () => {
+  it('finds the sides the canvas shows, clockwise and cut to it', () => {
+    expect(sidesInSight({ left: 50, top: 40, right: 950, bottom: 760 }, 1000, 800, 10)).toEqual([
+      { x: 50, y: 40, quarter: 0, length: 900, from: 0, to: 900 },
+      { x: 950, y: 40, quarter: 1, length: 720, from: 0, to: 720 },
+      { x: 950, y: 760, quarter: 2, length: 900, from: 0, to: 900 },
+      { x: 50, y: 760, quarter: 3, length: 720, from: 0, to: 720 },
+    ]);
+    // Only its upper left corner
+    expect(sidesInSight({ left: 100, top: 200, right: 9000, bottom: 9000 }, 1000, 800, 10)).toEqual([
+      { x: 100, y: 200, quarter: 0, length: 8900, from: 0, to: 910 },
+      { x: 100, y: 9000, quarter: 3, length: 8800, from: 8190, to: 8800 },
+    ]);
+    expect(sidesInSight({ left: -5000, top: -5000, right: 5000, bottom: 5000 }, 1000, 800, 10)).toEqual([]);
   });
-});
 
-describe('underPanel', () => {
-  const bar = { left: 16, top: 16, right: 300, bottom: 60 };
-  it('hides a name that lies partly under a bar, not one beside it', () => {
-    expect(underPanel({ x: 320, y: 40, width: 80, height: 30 }, [bar])).toBe(true);
-    expect(underPanel({ x: 200, y: 59, width: 80, height: 30 }, [bar])).toBe(true);
-    expect(underPanel({ x: 200, y: 60, width: 80, height: 30 }, [bar])).toBe(false);
-    expect(underPanel({ x: 341, y: 40, width: 80, height: 30 }, [bar])).toBe(false);
+  it('covers a side with the strip without gaps', () => {
+    const parts = edgeParts({ from: 30, to: 4000 }, 0.5, 410);
+    expect(parts[0]).toEqual({ from: 470, length: 1834, at: 30 });
+    let end = 30;
+    for (const { at, length } of parts) {
+      expect(at).toBeCloseTo(end);
+      end = at + length * 0.5;
+    }
+    expect(end).toBeCloseTo(4000);
   });
 });

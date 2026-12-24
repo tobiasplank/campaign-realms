@@ -133,6 +133,8 @@ export const texts: typeof english = {
       keys: "Pfeiltasten verschieben die Karte, Plus und Minus zoomen, 0 zeigt die ganze Karte. Die Tabulatortaste führt zu den Orten darauf.",
       zoom: "Ausschnitt der Karte",
       zoomIn: "Vergrößern",
+      compass: "Kompass: Norden ist oben",
+      compassTurned: "Kompass: Norden ist um {degrees}° im Uhrzeigersinn gedreht",
       zoomOut: "Verkleinern",
       fit: "Ganze Karte zeigen",
       percent: "{percent} %",

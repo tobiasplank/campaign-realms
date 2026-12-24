@@ -15,7 +15,6 @@ import '../../i18n/parts/maps';
 import { personsAt, shortText } from '../../lib/maps/overview';
 import { formatMessage } from '../../lib/ui/format';
 import type { WorldGraph, WorldNode } from '../../lib/world';
-import '../../styles/maps.css';
 import type { PlaceFacts } from './placeSources';
 
 interface PlaceWindowProps {

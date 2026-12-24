@@ -131,6 +131,8 @@ export const texts = {
       keys: "Arrow keys move the map, plus and minus zoom, 0 shows the whole map. The Tab key leads to the places on it.",
       zoom: "Zoom",
       zoomIn: "Zoom in",
+      compass: "Compass: north is at the top",
+      compassTurned: "Compass: north is turned {degrees}° clockwise",
       zoomOut: "Zoom out",
       fit: "Show the whole map",
       percent: "{percent}%",

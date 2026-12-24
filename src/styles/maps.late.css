@@ -1,0 +1,304 @@
+/*
+ * An open map (plan 20261221_plan_next_stage/09_maps_core.md): the view and
+ * what lies on it. `later` loads it by address with `OpenMapPage.tsx`
+ * (src/lib/ui/lateStyles.ts), so pages start without it. Never import it any
+ * other way. Colors of the script stand in global.css.
+ */
+.realm-map {
+  position: relative;
+  height: 100%;
+  min-height: 20rem;
+  overflow: hidden;
+  /* Opaque: the page of the area lies below */
+  background: linear-gradient(var(--realm-bg-sunken), var(--realm-bg-sunken)), var(--realm-bg-canvas);
+}
+
+.realm-map__screen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  cursor: grab;
+  /* Fingers move the map, not the page */
+  touch-action: none;
+  user-select: none;
+}
+
+.realm-map__screen[data-dragging] {
+  cursor: grabbing;
+}
+
+.realm-map__screen:focus-visible {
+  outline: 3px solid var(--realm-border-accent-strong);
+  outline-offset: -3px;
+}
+
+.realm-map__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.realm-map__layer {
+  --scale: 1;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+
+/* Lies on the point itself; the circle around it is what a pointer or finger hits */
+.realm-map-place {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.realm-map-place:focus {
+  outline: none;
+}
+
+.realm-map-place::before {
+  content: '';
+  position: absolute;
+  inset: -1.5rem;
+  border-radius: 50%;
+}
+
+/* Ink on the map (names.ts): scaled around the point of its place, drawn anew as text at every size */
+.realm-map-name {
+  --size: calc(var(--scale) * var(--ink));
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0.125rem 0.375rem;
+  transform: scale(var(--size)) translate(-50%, 0.875rem);
+  transform-origin: 0 0;
+  border-radius: 0.375rem;
+  color: var(--realm-map-name);
+  font-family: var(--font-serif);
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  /* A thin rim with a soft edge: a thick one shows the corners of its strokes on a name seen up close */
+  -webkit-text-stroke: 0.14em var(--realm-map-name-rim);
+  paint-order: stroke fill;
+  text-shadow: 0 0 0.12em var(--realm-map-name-rim), 0 0 0.2em var(--realm-map-name-rim);
+}
+
+.realm-map-place:is(:hover, :focus-visible, [aria-expanded='true']) {
+  z-index: 1;
+}
+
+.realm-map-place:is(:hover, :focus-visible, [aria-expanded='true']) .realm-map-name {
+  color: var(--realm-map-name-active);
+}
+
+.realm-map-place:focus-visible .realm-map-name {
+  outline: calc(3px / var(--size)) solid var(--realm-border-accent-strong);
+}
+
+.realm-map-panel {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--realm-border-default);
+  border-radius: 0.75rem;
+  z-index: 2;
+  background: var(--realm-bg-card);
+}
+
+.realm-map__zoom {
+  right: 1rem;
+  bottom: calc(1rem + var(--realm-bottom-inset));
+}
+
+/* Above the zoom bar; what lies under it can still be reached */
+.realm-map__compass {
+  position: absolute;
+  right: 1rem;
+  bottom: calc(4.5rem + var(--realm-bottom-inset));
+  z-index: 1;
+  width: 5.5rem;
+  height: 5.5rem;
+  pointer-events: none;
+}
+
+/* An open map covers the page of its area */
+.realm-map-page {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+}
+
+.realm-map__head {
+  top: 1rem;
+  left: 1rem;
+  max-width: calc(100% - 2rem);
+}
+
+.realm-map__path {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0 0.375rem;
+}
+
+.realm-map__crumb {
+  overflow: hidden;
+  flex-shrink: 1;
+  min-width: 2rem;
+  min-height: 1.5rem;
+  color: var(--realm-text-secondary);
+  font-size: 0.9375rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.realm-map__crumb:hover {
+  color: var(--realm-text-primary);
+  text-decoration: underline;
+}
+
+.realm-map__crumb::after {
+  content: '/';
+  display: inline-block;
+  padding: 0 0.375rem;
+  color: var(--realm-text-faint);
+}
+
+.realm-map__placing {
+  top: 4.75rem;
+  left: 1rem;
+  width: min(34rem, calc(100% - 2rem));
+}
+
+.realm-map[data-placing] .realm-map__screen {
+  cursor: crosshair;
+}
+
+.realm-map[data-placing] .realm-map-place {
+  pointer-events: none;
+}
+
+.realm-map__middle {
+  display: none;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--realm-map-name-active);
+  font-size: 2rem;
+  filter: drop-shadow(0 0 2px var(--realm-map-name-rim));
+  pointer-events: none;
+}
+
+/* Only the keyboard takes the middle of the map */
+.realm-map__screen:focus-visible > .realm-map__middle {
+  display: block;
+}
+
+.realm-map__beside {
+  position: absolute;
+  z-index: 3;
+  width: 0;
+  height: 0;
+}
+
+.realm-map__beside > .realm-map-window {
+  position: absolute;
+  /* `top` and `left` come with every step of the view (useMapView.ts) */
+  width: 22rem;
+  transform: translateY(-50%);
+}
+
+.realm-map__below {
+  position: absolute;
+  right: 0.75rem;
+  bottom: calc(0.75rem + var(--realm-bottom-inset));
+  left: 0.75rem;
+  z-index: 3;
+}
+
+.realm-map-window {
+  position: relative;
+  max-height: min(32rem, 60dvh);
+  overflow-y: auto;
+  border: 1px solid var(--realm-border-default);
+  border-radius: 0.75rem;
+  background: var(--realm-bg-card);
+  box-shadow: var(--realm-card-shadow-raised);
+  cursor: auto;
+  user-select: text;
+  touch-action: pan-y;
+}
+
+.realm-map-window:focus {
+  outline: none;
+}
+
+.realm-map-window__picture {
+  display: block;
+  width: 100%;
+  height: 8.5rem;
+  object-fit: cover;
+}
+
+.realm-map-window__corner {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 1;
+  display: flex;
+  gap: 0.25rem;
+  border-radius: 0.5rem;
+  background: var(--realm-bg-card);
+}
+
+.realm-map-name__hidden {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 0.25em;
+  vertical-align: -0.05em;
+}
+
+@media (max-width: 39.99rem) {
+  /* Only the name of the map fits; the arrow leads back */
+  .realm-map__crumb {
+    display: none;
+  }
+
+  .realm-map-window {
+    max-height: 50dvh;
+  }
+
+  /* The window needs the room */
+  .realm-map:has(.realm-map__below) :is(.realm-map__zoom, .realm-map__compass) {
+    display: none;
+  }
+
+  .realm-map__compass {
+    width: 3.5rem;
+    height: 3.5rem;
+  }
+}
+
+.realm-map__problem {
+  position: absolute;
+  top: 1rem;
+  left: 50%;
+  width: min(28rem, calc(100% - 2rem));
+  transform: translateX(-50%);
+}

@@ -11,7 +11,7 @@ export const SCALE_MAX = 4;
 /** One step of the zoom buttons and keys */
 export const ZOOM_STEP = 1.4;
 
-type Screen = Pick<MapView, 'width' | 'height'>;
+type Screen = Pick<MapView, 'width' | 'height' | 'rim'>;
 
 interface Margin {
   left: number;
@@ -20,23 +20,26 @@ interface Margin {
   bottom: number;
 }
 
-/** The scale that shows the whole map */
-export const fitScale = (size: MapSize, screen: Screen): number => Math.min(SCALE_MAX, Math.max(1e-6, Math.min(screen.width / size.width, screen.height / size.height)));
+/** The scale that shows the whole map with its rim of parchment */
+export function fitScale(size: MapSize, { width, height, rim = 0 }: Screen): number {
+  return Math.min(SCALE_MAX, Math.max(1e-6, Math.min((width - 2 * rim) / size.width, (height - 2 * rim) / size.height)));
+}
 
-/** Start of the shown part along one side: a map smaller than the screen stands in the middle, a larger one never leaves a gap */
-const held = (start: number, shown: number, length: number): number => (shown >= length ? (length - shown) / 2 : Math.min(Math.max(start, 0), length - shown));
+/** Start of the shown part along one side: a map smaller than the screen stands in the middle, a larger one leaves at most its rim free */
+const held = (start: number, shown: number, length: number, rim: number): number => (shown >= length + 2 * rim ? (length - shown) / 2 : Math.min(Math.max(start, 0 - rim), length + rim - shown));
 
 /** The view inside what the map allows */
 export function holdView(size: MapSize, view: MapView): MapView {
   const least = fitScale(size, view);
   const scale = Math.min(SCALE_MAX, Math.max(least, view.scale));
-  return { ...view, scale, x: held(view.x, view.width / scale, size.width), y: held(view.y, (view.height - (view.below ?? 0)) / scale, size.height) };
+  const rim = (view.rim ?? 0) / scale;
+  return { ...view, scale, x: held(view.x, view.width / scale, size.width, rim), y: held(view.y, (view.height - (view.below ?? 0)) / scale, size.height, rim) };
 }
 
 /** The same view while a window covers `below` pixels at the bottom: the map may slide up behind it, and settles back at 0 */
 export const covered = (size: MapSize, view: MapView, below: number): MapView => holdView(size, { ...view, below });
 
-export const fitView = (size: MapSize, { width, height }: Screen): MapView => holdView(size, { x: 0, y: 0, scale: 0, width, height });
+export const fitView = (size: MapSize, { width, height, rim }: Screen): MapView => holdView(size, { x: 0, y: 0, scale: 0, width, height, rim });
 
 /** A map much wider or higher than the screen would show only a sliver of itself */
 const FILL_MAX = 4;
@@ -46,9 +49,9 @@ const fillScale = (size: MapSize, screen: Screen): number => Math.min(SCALE_MAX,
 
 /** What a map shows first: its middle, filling the screen. The whole map is one step away (`fitView`). */
 export function startView(size: MapSize, screen: Screen): MapView {
-  const { width, height } = screen;
+  const { width, height, rim } = screen;
   const scale = fillScale(size, screen);
-  return holdView(size, { x: (size.width - width / scale) / 2, y: (size.height - height / scale) / 2, scale, width, height });
+  return holdView(size, { x: (size.width - width / scale) / 2, y: (size.height - height / scale) / 2, scale, width, height, rim });
 }
 
 export const panBy = (size: MapSize, view: MapView, dx: number, dy: number): MapView => holdView(size, { ...view, x: view.x - dx / view.scale, y: view.y - dy / view.scale });

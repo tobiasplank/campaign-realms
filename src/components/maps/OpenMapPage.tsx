@@ -24,11 +24,14 @@ import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import type { WorldGraph } from '../../lib/world';
-import '../../styles/maps.css';
+import styles from '../../styles/maps.late.css?url';
 import type { MapItem, MapsAppProps } from './MapsApp';
 import MapView, { type ShownPlace } from './MapView';
 import type { PlaceSources } from './placeSources';
 import PlaceWindow from './PlaceWindow';
+
+/** By address, so that the overview starts without them; `later` loads them before the map shows */
+export { styles };
 
 const EditMapDialog = later(() => import('./EditMapDialog'));
 const MapAudienceDialog = later(() => import('./MapAudienceDialog'));
@@ -162,6 +165,7 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
         lang={lang}
         title={item.title}
         picture={picture}
+        north={item.open.map.payload.north}
         places={places}
         openPlace={openMark}
         onPlace={(id) => setOpenNode(places.find((place) => place.id === id)?.nodeId ?? null)}

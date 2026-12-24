@@ -43,6 +43,18 @@ describe('camera', () => {
     close(toScreen(far, { x: 4000, y: 2000 }), { x: 1000, y: 800 });
   });
 
+  it('leaves a rim of parchment free around the map, but not at the start', () => {
+    const framed = { ...screen, rim: 50 };
+    const all = fitView(size, framed);
+    close(toScreen(all, { x: 0, y: 1000 }), { x: 50, y: 400 });
+    close(toScreen(all, { x: 4000, y: 1000 }), { x: 950, y: 400 });
+    const start = startView(size, framed);
+    close(toScreen(start, { x: 2000, y: 0 }), { x: 500, y: 0 });
+    close(toScreen(panBy(size, start, 1e6, 1e6), { x: 0, y: 0 }), { x: 50, y: 50 });
+    close(toScreen(panBy(size, start, -1e6, -1e6), { x: 4000, y: 2000 }), { x: 950, y: 750 });
+    expect(resized(size, all, { width: 600, height: 500, rim: 20 })).toEqual(fitView(size, { width: 600, height: 500, rim: 20 }));
+  });
+
   it('follows two fingers', () => {
     const from = [{ x: 400, y: 400 }, { x: 600, y: 400 }] as const;
     const to = [{ x: 350, y: 420 }, { x: 650, y: 420 }] as const;

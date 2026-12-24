@@ -9,16 +9,19 @@ import type { Point } from '../../lib/maps/grid';
 import type { MapPicture } from '../../lib/maps/map';
 import type { MapView } from '../../lib/maps/tiles';
 import { besidePoint, between, covered, fitView, panBy, pinch, resized, reveal, startView, toMap, toScreen, zoomAt, ZOOM_STEP } from '../../lib/maps/view/camera';
-import { drawMap, neededTiles } from '../../lib/maps/view/draw';
+import { drawMap, neededTiles, type SheetPictures } from '../../lib/maps/view/draw';
 import { openTilePictures, type TilePictures } from '../../lib/maps/view/tilePictures';
 import { reducedMotion } from '../../lib/ui/motion';
 
 const GLIDE_MS = 260;
+/** Room beside the map for its sheet of parchment (`SHEET_RIM`, draw.ts), on wide and on narrow screens */
+const RIM_PX = { wide: 40, narrow: 12 } as const;
+const NARROW_PX = 640;
 /** A pointer that moved less still clicks */
 const CLICK_PX = 5;
 const KEY_PAN_PX = 90;
-/** More pixels than twice the screen's cost time and show nothing more */
-const PIXEL_RATIO_MAX = 2;
+/** Phones have three pixels for one of the page; more show nothing more */
+const PIXEL_RATIO_MAX = 3;
 /** Open tiles kept, about 1 MB each */
 const TILES_KEPT = { fine: 180, coarse: 80 } as const;
 /** What a step of the wheel is worth when the browser counts lines or pages */
@@ -33,8 +36,6 @@ export interface MapControls {
   show: (point: Point, room?: Partial<Room>) => void;
   /** A window covers this many pixels at the bottom; 0 when it is gone */
   cover: (below: number) => void;
-  /** Draws the same view again */
-  redraw: () => void;
   /** The point of the map under a point of the window; without one the middle of the view. Null beside the map. */
   pointAt: (at?: { clientX: number; clientY: number }) => Point | null;
 }
@@ -64,13 +65,12 @@ export function useMapView(picture: MapPicture, { root, canvas, layer }: Refs, o
   moving.current = onMove;
   const move = useRef<((change: (view: MapView) => MapView, glide: boolean) => void) | null>(null);
   const find = useRef<MapControls['pointAt']>(() => null);
-  const again = useRef(() => {});
 
   useEffect(() => {
     const [box, surface, names] = [root.current, canvas.current, layer.current];
     if (!box || !surface || !names) return;
     setProblem(false);
-    const screen = () => ({ width: Math.max(1, box.clientWidth), height: Math.max(1, box.clientHeight) });
+    const screen = () => ({ width: Math.max(1, box.clientWidth), height: Math.max(1, box.clientHeight), rim: box.clientWidth < NARROW_PX ? RIM_PX.narrow : RIM_PX.wide });
     const ratio = () => Math.min(PIXEL_RATIO_MAX, window.devicePixelRatio || 1);
     let view = startView(picture, screen());
     let glide: { from: MapView; to: MapView; start: number } | null = null;
@@ -86,7 +86,7 @@ export function useMapView(picture: MapPicture, { root, canvas, layer }: Refs, o
         if (part >= 1) glide = null;
         else request();
       }
-      drawMap(surface, picture, view, ratio(), tiles.get);
+      drawMap(surface, picture, view, ratio(), tiles.get, sheet);
       // While gliding, only what is needed at its end
       tiles.want(neededTiles(picture, glide?.to ?? view, ratio()));
       names.style.transform = `translate(${-view.x * view.scale}px, ${-view.y * view.scale}px)`;
@@ -116,6 +116,17 @@ export function useMapView(picture: MapPicture, { root, canvas, layer }: Refs, o
       if (frame === 0) frame = requestAnimationFrame(draw);
     };
     const tiles: TilePictures = openTilePictures(picture, { onChange: request, onProblem: () => setProblem(true), kept: window.matchMedia('(pointer: coarse)').matches ? TILES_KEPT.coarse : TILES_KEPT.fine });
+    // Without these pictures the map stands on the page alone
+    let sheet: SheetPictures | null = null;
+    const [parchment, edge] = ['parchment', 'edge'].map((name) => Object.assign(new Image(), { src: `/maps/${name}.webp` }));
+    void Promise.all([parchment.decode(), edge.decode()]).then(
+      () => {
+        if (stop.signal.aborted) return;
+        sheet = { parchment, edge };
+        request();
+      },
+      () => console.error('[maps] Loading the parchment failed'),
+    );
     const change = (next: (view: MapView) => MapView, smooth: boolean) => {
       const to = next(glide?.to ?? view);
       if (smooth && !reducedMotion()) glide = { from: view, to, start: performance.now() };
@@ -126,7 +137,6 @@ export function useMapView(picture: MapPicture, { root, canvas, layer }: Refs, o
       request();
     };
     move.current = change;
-    again.current = request;
 
     const at = (event: { clientX: number; clientY: number }): Point => {
       const rect = box.getBoundingClientRect();
@@ -225,7 +235,6 @@ export function useMapView(picture: MapPicture, { root, canvas, layer }: Refs, o
       tiles.close();
       move.current = null;
       find.current = () => null;
-      again.current = () => {};
     };
   }, [picture, root, canvas, layer]);
 
@@ -236,7 +245,6 @@ export function useMapView(picture: MapPicture, { root, canvas, layer }: Refs, o
     fit: () => move.current?.((view) => fitView(picture, view), true),
     show: (point, room) => move.current?.((view) => reveal(picture, view, point, { ...ROOM, ...room }), true),
     cover: (below) => move.current?.((view) => covered(picture, view, below), true),
-    redraw: () => again.current(),
     pointAt: (at) => find.current(at),
   };
   return { controls, percent, problem };
