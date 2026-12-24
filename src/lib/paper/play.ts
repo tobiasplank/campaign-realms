@@ -3,7 +3,7 @@
  * 20261221_plan_next_stage/02, phase 6): which version of the opening plays
  * and how long it takes. In full the first time a device opens a kind of
  * paper, then short; with reduced motion the paper is simply open (null).
- * Times match the keyframes in `src/styles/paper.css`.
+ * Times match the keyframes in `src/styles/paper-open.css`.
  */
 export const PAPER_LOOKS = ['charter', 'notice', 'wanted', 'letter', 'note', 'deed', 'page', 'receipt', 'picture', 'sealed', 'sealed-charter'] as const;
 export type PaperLook = (typeof PAPER_LOOKS)[number];

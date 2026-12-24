@@ -89,6 +89,7 @@ export const PARTS = {
       'src/lib/paper/',
       'src/lib/quests/',
       'src/styles/paper.css',
+      'src/styles/paper-open.css',
       'src/styles/quests.css',
       `${CAMPAIGN}/quests.astro`,
       `${CAMPAIGN_API}/quest-acceptances.ts`,

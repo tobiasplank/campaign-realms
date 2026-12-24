@@ -10,7 +10,7 @@ import type { ActionMenuItem } from '../base/ActionMenu';
 import Button from '../base/Button';
 import type { IconName } from '../base/Icon';
 import PaperButton, { PaperAsk, PaperMenu } from '../paper/PaperButton';
-import PaperDialog from '../paper/PaperDialog';
+import { PaperDialog } from '../paper/paperDialogLater';
 import { DocumentPassages, type DocumentNames } from './DocumentPassages';
 import { DocumentInk, DocumentPlain, PageTurner } from './DocumentPaper';
 import type { TranslationDictionary } from '../../i18n/en';
