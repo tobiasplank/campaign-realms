@@ -9,19 +9,34 @@ import { join, posix, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SRC = join(import.meta.dirname, '../..');
-const AREAS = ['play', 'sheet', 'fight', 'chase', 'campaign', 'writing', 'releases', 'releases.late', 'factions', 'maps', 'maps.late', 'auth', 'legal', 'admin'] as const;
+const AREAS = ['play', 'sheet', 'fight', 'chase', 'campaign', 'writing', 'releases', 'releases.late', 'factions', 'maps', 'maps.late', 'banners', 'auth', 'legal', 'admin'] as const;
 
 /** Shown only by components that bring the styles, so that a page doesn't carry them for a part that loads later */
-const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number]; by: readonly string[] }>> = {
+const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number]; by: readonly string[]; /** Parts that stand only inside those of `by` */ inside?: readonly string[] }>> = {
   'components/releases/FullPicture.tsx': { area: 'releases', by: ['components/releases/NoteView.tsx', 'components/releases/WhatsNewDialog.tsx'] },
   'components/maps/MapView.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
   'components/maps/PlaceWindow.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
+  // The character sheet shows documents that load later
+  'components/codex/Veil.tsx': {
+    area: 'writing',
+    by: ['components/codex/GalleryEditor.tsx', 'components/codex/WikiDocView.tsx', 'components/codex/WikiGallery.tsx'],
+    inside: ['components/mentions/mentions.tsx', 'components/quests/VeiledQuest.tsx'],
+  },
+  'components/mentions/mentions.tsx': {
+    area: 'writing',
+    by: ['components/campaign/cockpit/CockpitNotes.tsx', 'components/documents/DocumentsApp.tsx', 'components/documents/SheetDocuments.tsx', 'components/journal/JournalApp.tsx', 'components/mentions/MentionField.tsx', 'components/mentions/MentionTextEditor.tsx', 'components/quests/QuestsApp.tsx'],
+    inside: ['components/documents/DocumentPaper.tsx', 'components/documents/DocumentPassages.tsx', 'components/quests/QuestDetails.tsx'],
+  },
 };
 
 /** The component brings the area's styles: with the page, or by address for `later` (lib/ui/lateStyles.ts) */
 const brings = (path: string, source: string, area: string): boolean => {
   const file = posix.join(relative(posix.dirname(path), 'styles').replaceAll('\\', '/'), `${area}.css`);
-  return source.includes(`import '${file}'`) || (/^export (const styles = |\{ styles \})/m.test(source) && source.includes(`from '${file.replace(/(\.late)?\.css$/, '.late.css')}?url'`));
+  if (source.includes(`import '${file}'`)) return true;
+  // A late file may bring more than its own area
+  const late = /from '[./]*styles\/([\w-]+\.late\.css)\?url'/.exec(source)?.[1];
+  if (late && /^export \{ styles \}/m.test(source) && readFileSync(join(SRC, 'styles', late), 'utf8').includes(`@import './${area}.css'`)) return true;
+  return (/^export (const styles = |\{ styles \})/m.test(source) && source.includes(`from '${file.replace(/(\.late)?\.css$/, '.late.css')}?url'`));
 };
 
 const classesOf = (name: string): Set<string> => {
@@ -47,6 +62,24 @@ function named(source: string): (candidate: string) => boolean {
 describe('styles by area', () => {
   const everywhere = classesOf('global');
   const sources = components.map((path) => ({ path, source: readFileSync(join(SRC, path), 'utf8') }));
+  const byPath = new Map(sources.map(({ path, source }) => [path, source]));
+
+  /** Who shows a component, also by a later import */
+  const shownBy = new Map<string, string[]>();
+  for (const { path, source } of sources) {
+    for (const [, target] of source.matchAll(/(?:from |import\()'(\.{1,2}\/[^']+)'/g)) {
+      const file = posix.join(posix.dirname(path), target);
+      for (const found of [file, `${file}.tsx`, `${file}.ts`]) if (byPath.has(found)) shownBy.set(found, [...(shownBy.get(found) ?? []), path]);
+    }
+  }
+  /** Ways from a component up to a page on which nobody brings the area's styles */
+  function unstyled(path: string, area: string, way: readonly string[] = []): string[] {
+    const source = byPath.get(path) ?? '';
+    if (brings(path, source, area) || way.includes(path)) return [];
+    const here = [...way, path];
+    const users = shownBy.get(path) ?? [];
+    return users.length === 0 ? [here.join(' < ')] : users.flatMap((user) => unstyled(user, area, here));
+  }
 
   it.each(AREAS)('%s.css is imported by every component that uses its classes', (area) => {
     // A class of another area that only a stronger variant names here belongs to that area
@@ -57,10 +90,14 @@ describe('styles by area', () => {
     expect(missing).toEqual([]);
   });
 
-  it.each(Object.entries(BROUGHT_BY))('%s is shown only by components that bring its styles', (path, { area, by }) => {
-    const users = sources.filter(({ source }) => source.includes(`/${posix.basename(path, '.tsx')}'`));
-    expect(users.map((user) => user.path).sort()).toEqual([...by].sort());
-    for (const user of users) expect(brings(user.path, user.source, area), user.path).toBe(true);
+  it.each(Object.entries(BROUGHT_BY))('%s is shown only by components that bring its styles', (path, { area, by, inside = [] }) => {
+    const [folder, name] = [posix.dirname(path), posix.basename(path, '.tsx')];
+    const users = sources.filter((other) => other.source.includes(`/${posix.basename(folder)}/${name}'`) || (posix.dirname(other.path) === folder && other.source.includes(`'./${name}'`)));
+    expect(users.map((user) => user.path).sort()).toEqual([...by, ...inside].sort());
+    for (const user of users.filter((user) => by.includes(user.path))) expect(brings(user.path, user.source, area), user.path).toBe(true);
+    // Parts of `inside` bring nothing: whoever shows them, up to the page, has to
+    const without = inside.flatMap((part) => unstyled(part, area));
+    expect(without).toEqual([]);
   });
 
   it('keeps the classes of an area in one file', () => {

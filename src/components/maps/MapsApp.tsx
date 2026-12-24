@@ -5,7 +5,7 @@
  * when they are needed.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { later, whenIdle } from '../base/Later';
+import { later } from '../base/Later';
 import Alert from '../base/Alert';
 import Icon from '../base/Icon';
 import IdentityGate from '../identity/IdentityGate';
@@ -21,6 +21,7 @@ import type { ListedMap } from '../../lib/maps/overview';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
+import { whenIdle } from '../../lib/ui/whenIdle';
 import { isUuid } from '../../lib/validate';
 import MapOverview from './MapOverview';
 

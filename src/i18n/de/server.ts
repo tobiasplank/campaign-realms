@@ -370,7 +370,6 @@ export const texts: typeof english = {
       shops: "Läden",
       audio: "Audio & Sounds",
       handouts: "Dokumente",
-      papers: "Quests und Dokumente",
       content: "Kampagneninhalte",
       players: "Spieler & Charaktere",
       logs: "Protokoll",

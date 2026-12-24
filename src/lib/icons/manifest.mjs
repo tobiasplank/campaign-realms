@@ -43,6 +43,7 @@ export const ICON_MANIFEST = {
   'area-maps': 'realm:maps',
   'area-planning': 'realm:planning',
   'area-quests': 'realm:quests',
+  'area-documents': 'realm:documents',
   'area-shops': 'realm:shops',
   'area-content': 'realm:content',
   'area-settings': 'realm:settings',

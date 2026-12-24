@@ -89,11 +89,12 @@ async function loadGrants(supabase: ServerClient, campaignId: string, ids: reado
   return parts.some((part) => part === null) ? null : parts.flatMap((part) => part ?? []);
 }
 
-/** Kind, visibility and pending key change of every row the caller may read (RLS) */
-export async function loadContentOutline(supabase: ServerClient, campaignId: string): Promise<Pick<ContentRecord, 'id' | 'kind' | 'visibility' | 'rekeyRequired'>[] | null> {
-  const rows = await allPages('campaign-content', (from, to) =>
-    supabase.from('campaign_content').select('id, kind, visibility, rekey_required').eq('campaign_id', campaignId).order('id').range(from, to),
-  );
+/** Kind, visibility and pending key change of every row the caller may read (RLS). With `kinds` the database checks the rights of those rows only. */
+export async function loadContentOutline(supabase: ServerClient, campaignId: string, kinds: readonly CampaignContentKind[] = []): Promise<Pick<ContentRecord, 'id' | 'kind' | 'visibility' | 'rekeyRequired'>[] | null> {
+  const rows = await allPages('campaign-content', (from, to) => {
+    const query = supabase.from('campaign_content').select('id, kind, visibility, rekey_required').eq('campaign_id', campaignId);
+    return (kinds.length > 0 ? query.in('kind', [...kinds]) : query).order('id').range(from, to);
+  });
   return (
     rows?.flatMap((row) => {
       const kind = toCampaignContentKind(row.kind);

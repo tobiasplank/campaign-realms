@@ -20,6 +20,7 @@ import type { RunningSession } from '../lib/campaign/sessionTimer';
 import { canManageCampaign, hasCampaignRight, isCampaignDm } from '../lib/rbac';
 import { campaignKeysUrl, campaignPath } from '../lib/campaign/invites';
 import { countPlayerAttention } from '../lib/campaign/players';
+import { ownDocumentIds } from '../lib/documents/server';
 import { createSupabaseServerClient } from '../lib/supabase';
 import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
 import SettingsModal from '../components/settings/SettingsModal.astro';
@@ -76,13 +77,15 @@ const encountersHref = campaign.public_id ? `${campaignPath(campaign.public_id)}
 const journalHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/journal` : undefined;
 const worldHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/world` : undefined;
 const mapsHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/maps` : undefined;
-// One entry for quests and documents: it leads to the module that is on
-const papersHref = campaign.public_id && (modules.quests || modules.handouts) ? `${campaignPath(campaign.public_id)}/${modules.quests ? 'quests' : 'documents'}` : undefined;
+const questsHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/quests` : undefined;
+const documentsHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/documents` : undefined;
 const shopsHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/shops` : undefined;
 const planningHref = campaign.public_id && isCampaignDm(userRole) ? `${campaignPath(campaign.public_id)}/planning` : undefined;
 // The dashboard: always the first ribbon entry
 const overviewHref = campaign.public_id ? campaignPath(campaign.public_id) : undefined;
 const playersAttention = playersHref && campaign.id && isCampaignDm(userRole) ? await countPlayerAttention(createSupabaseServerClient(Astro), campaign.id).catch(() => 0) : 0;
+// Players see at the menu entry how many documents they have not opened yet
+const ownDocuments = modules.handouts && campaign.id && user && !isCampaignDm(userRole) ? await ownDocumentIds(createSupabaseServerClient(Astro), campaign.id, user.id) : undefined;
 // Running play session with its planned end: the timer bar under the navbar (phase S)
 let runningSession: RunningSession | null = null;
 // The campaign's unit system for every measure on its pages
@@ -180,6 +183,7 @@ if (campaign.id) {
         isDm={isCampaignDm(userRole)}
         modules={modules}
         fightHref={modules.encounters && encountersHref && current !== 'encounters' ? encountersHref.replace(/\/encounters$/, '/fight') : undefined}
+        ownDocuments={ownDocuments}
         invite={canInvite ? { title: campaignTitle, cover: inviteCover, canInviteDms: hasCampaignRight(userRole, 'appoint_dms') } : undefined}
       />
     )}
@@ -194,7 +198,7 @@ if (campaign.id) {
     <!-- Main Workspace Viewport -->
     <div class="flex-1 flex overflow-hidden relative">
       <!-- Left Navigation Ribbon -->
-      <DmRibbon modules={modules} overviewHref={overviewHref} current={current} settingsHref={settingsHref} contentHref={contentHref} playersHref={playersHref} playersAttention={playersAttention} logsHref={logsHref} codexHref={codexHref} encountersHref={encountersHref} journalHref={journalHref} worldHref={worldHref} mapsHref={mapsHref} planningHref={planningHref} papersHref={papersHref} shopsHref={shopsHref} />
+      <DmRibbon modules={modules} overviewHref={overviewHref} current={current} settingsHref={settingsHref} contentHref={contentHref} playersHref={playersHref} playersAttention={playersAttention} logsHref={logsHref} codexHref={codexHref} encountersHref={encountersHref} journalHref={journalHref} worldHref={worldHref} mapsHref={mapsHref} planningHref={planningHref} questsHref={questsHref} documentsHref={documentsHref} countsDocuments={ownDocuments !== undefined} shopsHref={shopsHref} />
 
       <!-- Center Main Workspace / Stage -->
       <main class="realm-workspace-main flex-1 overflow-auto relative flex flex-col bg-surface-sunken">

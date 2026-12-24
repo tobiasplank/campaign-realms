@@ -6,7 +6,8 @@
  * in useParticipants.tsx.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { later, whenIdle } from '../base/Later';
+import { whenIdle } from '../../lib/ui/whenIdle';
+import { later } from '../base/Later';
 import Alert from '../base/Alert';
 import Icon from '../base/Icon';
 import '../../i18n/parts/base';

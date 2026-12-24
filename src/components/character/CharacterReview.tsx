@@ -15,6 +15,8 @@ import Icon from '../base/Icon';
 import BackLink from '../base/BackLink';
 import IdentityGate from '../identity/IdentityGate';
 import CharacterSheetTabs from './sheet/CharacterSheetTabs';
+import { SheetPapersProvider } from '../documents/SheetPapers';
+import type { CampaignModules } from '../../types/database.types';
 import CoreStats from './sheet/CoreStats';
 import { useInventoryLedger } from './useInventoryLedger';
 import { useCampaignSheet } from './useCampaignSheet';
@@ -77,6 +79,7 @@ interface CharacterReviewProps {
   sources: ContentSource[];
   record: CampaignCharacterRecord;
   campaignPublicId: string;
+  modules: CampaignModules;
   isDm: boolean;
   /** Another DM role exists, so the owner may not approve their own character */
   otherDmExists: boolean;
@@ -663,6 +666,9 @@ function CharacterReview({ lang, userId, sources, ...initialProps }: CharacterRe
   const dictionary = getTranslations(lang);
   const [record, setRecord] = useState(initialProps.record);
   const props = { ...initialProps, record };
+  // Other members don't see what a character carries
+  const { campaignPublicId, isDm, modules } = initialProps;
+  const papers = useMemo(() => (isDm && record.campaignId ? { id: record.campaignId, publicId: campaignPublicId, modules } : null), [isDm, record.campaignId, campaignPublicId, modules]);
 
   // The player edits, shares or the character gets approved (phase F3).
   useRealtime(record.campaignId, REVIEW_TABLES, () => {
@@ -675,7 +681,11 @@ function CharacterReview({ lang, userId, sources, ...initialProps }: CharacterRe
     <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) => (
         <CampaignRulesGate sources={sources} campaignId={props.record.campaignId} characterId={props.record.id} identity={identity} dictionary={dictionary}>
-          {(content) => <Review {...props} lang={lang} identity={identity} content={content} dictionary={dictionary} />}
+          {(content) => (
+            <SheetPapersProvider campaign={papers} characterId={props.record.id} identity={identity} isDm={props.isDm}>
+              <Review {...props} lang={lang} identity={identity} content={content} dictionary={dictionary} />
+            </SheetPapersProvider>
+          )}
         </CampaignRulesGate>
       )}
     </IdentityGate>

@@ -15,8 +15,9 @@ import IdentityGate from '../identity/IdentityGate';
 import { MentionProvider, useMentionDirectory } from '../mentions/mentions';
 import { SheetLinkProvider } from '../character/SheetLink';
 import { useWorldGraph } from '../world/useWorldGraph';
-import { SmallDocument } from './DocumentPaper';
+import { LyingDocument } from './DocumentPaper';
 import { useDocuments, type NamedOption } from './useDocuments';
+import { useSeenDocuments } from './useSeenDocuments';
 import { getTranslations, type Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../styles/play.css';
@@ -29,11 +30,10 @@ import { uuidV7 } from '../../lib/crypto/campaignContent';
 import type { Identity } from '../../lib/crypto/identity';
 import { canReceive, type OpenDocument } from '../../lib/documents';
 import { copyDraft, draftOf, emptyDraft, type DocumentDraft } from '../../lib/documents/draft';
-import { SEEN_EVENT, parseSeen, seenKey } from '../../lib/documents/seen';
-import { holdersOf, matchesSearch, plainPage, searchText } from '../../lib/documents/view';
-import { passagesOf } from '../../lib/textFragments';
+import { holdersOf, matchesSearch, searchText } from '../../lib/documents/view';
 import { compareLabels } from '../../lib/ui/collate';
 import { formatMessage } from '../../lib/ui/format';
+import '../../styles/writing.css';
 
 // Loaded when they are shown (fix plan S8)
 const DocumentList = later(() => import('./DocumentList'), { spinner: true });
@@ -75,9 +75,6 @@ interface Editing {
   draft: DocumentDraft;
 }
 
-const EXCERPT = 90;
-const excerptOf = (text: string) => (text.length > EXCERPT ? `${text.slice(0, EXCERPT).trimEnd()} …` : text);
-
 function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: TranslationDictionary }) {
   const { dictionary, identity, isDm, campaignId, lang, userId } = props;
   const t = dictionary.documents;
@@ -95,7 +92,7 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
   const [filing, setFiling] = useState<OpenDocument[] | null>(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'unread' | 'own'>('all');
-  const [seen, setSeen] = useState<ReadonlySet<string>>(() => parseSeen(window.localStorage.getItem(seenKey(campaignId))));
+  const isNew = useSeenDocuments({ campaignId, userId, isDm, documents, selected });
 
   const select = useCallback((id: string | null) => {
     setSelected(id);
@@ -110,21 +107,6 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
   useEffect(() => {
     if (loaded) DocumentReader.preload();
   }, [loaded]);
-  // Own papers were never unread, an opened one is not any more; a sealed one stays new until its seal is broken
-  useEffect(() => {
-    if (!documents || isDm) return;
-    const read = documents.filter((document) => document.record.creatorId === userId || (document.id === selected && document.inside.state === 'open')).map((document) => document.id);
-    setSeen((before) => {
-      if (read.every((id) => before.has(id))) return before;
-      const next = new Set([...before, ...read]);
-      window.localStorage.setItem(seenKey(campaignId), JSON.stringify([...next].slice(-500)));
-      return next;
-    });
-  }, [documents, selected, isDm, userId, campaignId]);
-  useEffect(() => {
-    if (loaded) window.dispatchEvent(new Event(SEEN_EVENT));
-  }, [loaded, documents, seen]);
-
   // Dialogs and the editor take the button that opened them along: focus goes back to the document's own
   const worked = selected ?? giving ?? filing?.[0]?.id ?? (editing ? (editing.document?.id ?? 'new') : null);
   const lastWorked = useRef<string | null>(null);
@@ -335,7 +317,6 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
     );
   }
 
-  const isNew = (document: OpenDocument) => document.record.creatorId !== userId && !seen.has(document.id);
   const shown = documents.filter((document) => (filter === 'all' || (filter === 'unread' ? isNew(document) : document.record.creatorId === userId)) && matchesSearch(texts.get(document.id) ?? '', query));
   return (
     <MentionProvider value={mentions}>
@@ -361,22 +342,9 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
             <p className="realm-cloth__empty">{t.noMatches}</p>
           ) : (
             <div className="realm-cloth__papers">
-              {shown.map((document) => {
-                const inside = document.inside.state === 'open' ? document.inside : null;
-                return (
-                  <div key={document.id} className="contents" data-document={document.id}>
-                    <SmallDocument
-                      id={document.id}
-                      outside={document.payload}
-                      inside={inside?.row.payload ?? null}
-                      excerpt={inside ? excerptOf(plainPage(inside.row.payload.pages[0], passagesOf(inside.fragments), nameOf)) : ''}
-                      isNew={isNew(document)}
-                      dictionary={dictionary}
-                      onOpen={() => select(document.id)}
-                    />
-                  </div>
-                );
-              })}
+              {shown.map((document) => (
+                <LyingDocument key={document.id} document={document} nameOf={nameOf} isNew={isNew(document)} dictionary={dictionary} onOpen={() => select(document.id)} />
+              ))}
             </div>
           )}
         </section>

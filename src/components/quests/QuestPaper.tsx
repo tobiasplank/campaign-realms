@@ -31,6 +31,8 @@ export interface PaperContent {
   sign?: string | null;
   /** Color of the seal of a letter or charter, null for none; missing: the usual one */
   wax?: WaxColor | null;
+  /** Sealed letters: words on the envelope itself instead of a line below it */
+  written?: string;
 }
 
 export interface PaperLabels {
@@ -141,12 +143,13 @@ function Sheet({ content, labels }: { content: PaperContent; labels: PaperLabels
           <div className="realm-qp__envelope" aria-hidden="true">
             <b className="realm-paper__pocket" />
             <b className="realm-paper__flap--down" />
+            {content.written && <span className="realm-qp__written">{content.written}</span>}
             <span className="realm-qp__seal">
               <WaxSeal color={content.wax ?? 'blue'} />
             </span>
           </div>
         )}
-        <p className="realm-qp__body">{content.body || labels.sealedText}</p>
+        {!content.written && <p className="realm-qp__body">{content.body || labels.sealedText}</p>}
       </div>
     );
   }

@@ -1,0 +1,14 @@
+/* Items of a holder (HeldItems.tsx): the item cards of sheet.css in one row each, two beside each other on a party card */
+.realm-storage-grid {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.5rem), 1fr));
+}
+
+.realm-item-card.realm-storage-item {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.5rem 0.75rem 0.5rem 0.625rem;
+  background-color: var(--realm-bg-card);
+}

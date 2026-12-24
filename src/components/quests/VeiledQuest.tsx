@@ -4,7 +4,7 @@
  * the sealed papers.
  */
 import Icon from '../base/Icon';
-import { Veil } from '../codex/WikiDocView';
+import Veil from '../codex/Veil';
 import '../../i18n/parts/campaign';
 import '../../i18n/parts/codex';
 import '../../i18n/parts/quests';
