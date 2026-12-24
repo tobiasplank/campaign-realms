@@ -34,7 +34,8 @@ import {
 import { isLevelOrderConsistent } from '../../../lib/rules/srd521/levelOrder';
 import type { CharacterBuild, ChoiceSlot, HitPointMethod, Issue, MulticlassLevel, SpellcastingInfo } from '../../../lib/rules/srd521/types';
 import ChoiceSlots from './ChoiceSlots';
-import { PortraitFileInput, PortraitImage, PortraitTools } from './StepDetails';
+import PortraitImage from '../PortraitImage';
+import { PortraitFileInput, PortraitTools } from './StepDetails';
 import { usePortraitUpload } from './usePortraitUpload';
 import PortraitGallery from './PortraitGallery';
 import type { StepProps } from './types';

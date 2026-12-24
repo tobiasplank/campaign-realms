@@ -1,15 +1,15 @@
 /**
- * Pursuits in a running encounter (phase E6, house rule): DM roles start
- * one with who flees, the opening lead and the first strain round; every
- * round each combatant rolls a move (players their own characters, DM roles
- * the rest), DM roles close the round and the lead track moves. The round
- * is decided in the DM's browser, which knows the monsters' values.
+ * A pursuit on the lead track in a running encounter (phase E6, house rule).
+ * New pursuits run on the distance track (PursuitView.tsx); this panel stays
+ * for encounters that began before it. Every round each combatant rolls a
+ * move (players their own characters, DM roles the rest), DM roles close the
+ * round and the lead track moves. The round is decided in the DM's browser,
+ * which knows the monsters' values.
  */
 import { useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
-import NumberStepper from '../base/NumberStepper';
 import Tag from '../base/Tag';
 import SegmentedControl from '../base/SegmentedControl';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -18,56 +18,11 @@ import '../../i18n/parts/campaign';
 import '../../i18n/parts/encounters';
 import type { EncounterResult, MoveEvent } from '../../lib/encounters/events';
 import type { OutgoingEvent } from '../../lib/encounters/client';
-import { DEFAULT_PURSUIT, exhaustedSpeed, exhaustionPenalty, HIDE_FROM_LEAD, LEAD_MAX, PURSUIT_QUARRIES, strainDc, type ChaseValues, type PursuitMove, type PursuitQuarry, type PursuitSettings } from '../../lib/encounters/pursuit';
+import { exhaustedSpeed, exhaustionPenalty, HIDE_FROM_LEAD, LEAD_MAX, strainDc, type ChaseValues, type PursuitMove } from '../../lib/encounters/pursuit';
 import { closePursuitRound, pursuitSpeedBonus } from '../../lib/encounters/pursuitRound';
 import { pursuitSide, type Combatant, type EncounterState, type PursuitMoveRecord } from '../../lib/encounters/state';
 import { rollD20 } from '../../lib/play/dice';
 import { formatMessage } from '../../lib/ui/format';
-
-/** DM form: who flees, the lead and the first strain round */
-export function PursuitStart({ dictionary, initial, busy, onStart, onCancel }: { dictionary: TranslationDictionary; initial: PursuitQuarry; busy: boolean; onStart: (settings: PursuitSettings) => void; onCancel: () => void }) {
-  const t = dictionary.encounters.pursuit;
-  const [settings, setSettings] = useState<PursuitSettings>({ ...DEFAULT_PURSUIT, quarry: initial });
-  return (
-    <section className="space-y-3 rounded-lg border border-line-gold bg-surface-sunken p-3" aria-label={t.startTitle}>
-      <PursuitFields dictionary={dictionary} value={settings} onChange={setSettings} />
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="primary" icon="footprints" busy={busy} onClick={() => onStart(settings)}>
-          {t.start}
-        </Button>
-        <Button size="sm" variant="ghost" onClick={onCancel}>
-          {dictionary.ui.cancel}
-        </Button>
-      </div>
-    </section>
-  );
-}
-
-/** The pursuit settings, shared by the start form and the encounter wizard */
-export function PursuitFields({ dictionary, value, onChange }: { dictionary: TranslationDictionary; value: PursuitSettings; onChange: (value: PursuitSettings) => void }) {
-  const t = dictionary.encounters.pursuit;
-  return (
-    <div className="space-y-3">
-      <p className="text-xs text-fg-muted">{t.houseRule}</p>
-      <div className="space-y-1">
-        <p className="text-xs font-semibold text-fg">{t.quarry}</p>
-        <SegmentedControl label={t.quarry} value={value.quarry} options={PURSUIT_QUARRIES.map((quarry) => ({ value: quarry, label: t.quarries[quarry] }))} onChange={(quarry) => onChange({ ...value, quarry })} />
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1">
-          <p className="text-xs font-semibold text-fg">{t.lead}</p>
-          <NumberStepper label={t.lead} decreaseLabel={t.less} increaseLabel={t.more} value={value.lead} min={1} max={LEAD_MAX - 1} onChange={(lead) => onChange({ ...value, lead })} />
-          <p className="text-2xs text-fg-muted">{t.leadHint}</p>
-        </div>
-        <div className="space-y-1">
-          <p className="text-xs font-semibold text-fg">{t.strainFrom}</p>
-          <NumberStepper label={t.strainFrom} decreaseLabel={t.less} increaseLabel={t.more} value={value.strainFrom} min={2} max={10} onChange={(strainFrom) => onChange({ ...value, strainFrom })} />
-          <p className="text-2xs text-fg-muted">{t.strainHint}</p>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 interface PursuitPanelProps {
   dictionary: TranslationDictionary;

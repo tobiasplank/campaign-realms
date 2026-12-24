@@ -6,8 +6,8 @@
  *
  * This file is the entrance (fix plan
  * documentation/20261223_audit_2a_fixplan.md, S9): the envelope and its size
- * stand here, the types in eventTypes.ts, the numbers and dice in
- * eventRules.ts, the parsers in eventParts.ts and eventParse.ts. Other code
+ * stand here, the types in eventTypes.ts and pursuitEvents.ts, the numbers and dice in
+ * eventRules.ts, the parsers in eventParts.ts, pursuitParse.ts and eventParse.ts. Other code
  * imports from here.
  */
 import { isObject } from '../validate';
@@ -16,6 +16,7 @@ import { only } from './eventParts';
 import { EVENT_VERSION, type DmEvent, type EventScope, type InitEntry, type JoinedCombatant, type PublicEvent, type StatsEntry } from './eventTypes';
 
 export * from './eventTypes';
+export * from './pursuitEvents';
 export * from './eventRules';
 export { isPid, parseAttackOption, parseCombatantImage, parseRewardPlan, parseRolledDice } from './eventParts';
 export { parseDmEvent, parsePublicEvent } from './eventParse';

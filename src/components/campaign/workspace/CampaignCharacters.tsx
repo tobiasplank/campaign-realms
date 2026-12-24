@@ -15,7 +15,7 @@ import ActionMenu, { type ActionMenuItem } from '../../base/ActionMenu';
 import Icon from '../../base/Icon';
 import { KeptArea, PlaceholderCards } from '../../base/Placeholder';
 import UnlockNotice from '../../identity/UnlockNotice';
-import { PortraitImage } from '../../character/wizard/StepDetails';
+import PortraitImage from '../../character/PortraitImage';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/campaign';
 import '../../../i18n/parts/characterWizard';

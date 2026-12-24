@@ -353,6 +353,8 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
         <div className="space-y-6">
         {banner}
         <EncounterWizard
+          lang={props.lang}
+          pursuitRules={props.pursuitRules}
           key={quick ? (editing.pursuit ? 'quick-pursuit' : 'quick') : (editing.id ?? 'new')}
           dictionary={dictionary}
           campaignId={props.campaignId}

@@ -17,7 +17,7 @@ import IdentityGate from '../identity/IdentityGate';
 import CampaignRulesGate from './CampaignRulesGate';
 import CharacterSheetTabs from './sheet/CharacterSheetTabs';
 import CoreStats from './sheet/CoreStats';
-import { PortraitImage } from './wizard/StepDetails';
+import PortraitImage from './PortraitImage';
 import { createRulesLabels } from './labels';
 import { reportSheetSave } from './logReport';
 import { getTranslations, type Locale } from '../../i18n';

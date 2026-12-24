@@ -12,6 +12,7 @@ import TextField from '../base/TextField';
 import SelectField from '../base/SelectField';
 import type { PartyData } from '../campaign/workspace/CampaignParties';
 import WorldPicker, { WorldBreadcrumb } from '../world/WorldPicker';
+import type { Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/codex';
@@ -40,7 +41,8 @@ import { aligned } from '../../lib/encounters/factionDraft';
 import type { PreparedFaction } from '../../lib/encounters/factions';
 import type { LootMode } from '../../lib/encounters/prepared';
 import { DEFAULT_PURSUIT } from '../../lib/encounters/pursuit';
-import { PursuitFields } from './EncounterPursuit';
+import type { PursuitRules } from '../../lib/encounters/pursuitRules';
+import { later } from '../base/Later';
 import SegmentedControl from '../base/SegmentedControl';
 import Toggle from '../base/Toggle';
 import type { SourceOption } from '../../lib/encounters/sources';
@@ -67,8 +69,13 @@ interface WizardData extends EncounterDraft {
   surprise: Surprise;
 }
 
+/** Pursuits are rare: their fields load when one is planned */
+const PursuitWizardFields = later(() => import('./PursuitWizardFields'));
+
 export interface EncounterWizardProps {
   dictionary: TranslationDictionary;
+  lang: Locale;
+  pursuitRules: PursuitRules;
   campaignId: string;
   keys: CampaignKeys | null;
   identity: Identity;
@@ -201,7 +208,7 @@ export default function EncounterWizard(props: EncounterWizardProps) {
             ]}
             onChange={(kind) => set({ pursuit: kind === 'pursuit' ? (current.pursuit ?? DEFAULT_PURSUIT) : null })}
           />
-          {current.pursuit && <PursuitFields dictionary={dictionary} value={current.pursuit} onChange={(pursuit) => set({ pursuit })} />}
+          {current.pursuit && <PursuitWizardFields dictionary={dictionary} lang={props.lang} rules={props.pursuitRules} value={current.pursuit} onChange={(pursuit) => set({ pursuit })} />}
           {!current.pursuit && <Toggle checked={current.hideOpponents} onChange={(hideOpponents) => set({ hideOpponents })} label={w.hideOpponents} description={w.hideOpponentsHint} />}
           {!current.pursuit && current.hideOpponents && (
             <div className="space-y-2">

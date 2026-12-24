@@ -1,0 +1,165 @@
+import { describe, expect, it } from 'vitest';
+import { translate } from '../../../i18n';
+import { en } from '../../../i18n/en';
+import { chaseLogLines } from '../chaseLog';
+import { chaseAttacks, chaseTurn, reachOn, runEvent, saveAfter, strikesTaken, wayOf } from '../chaseTurn';
+import type { DmEvent, EncounterEvent, PublicEvent } from '../events';
+import { betterAbility, grabEvent, grabMods, grabSave, tearEvent } from '../grabbing';
+import type { ChaseValues } from '../pursuit';
+import { DEFAULT_PURSUIT_RULES as rules, roundRules } from '../pursuitRules';
+import { defaultRoles } from '../pursuitSetup';
+import { deriveState } from '../state';
+import { summarize } from '../summary';
+import { figureNumbers, hidingLine, layoutTrack, trackFigures } from '../trackView';
+
+const DM = 'dm-user';
+const PLAYER = 'player-user';
+const MIRA = '01a24f67-bae7-77a8-bb61-c224b3b185b8';
+const authority = { dmIds: new Set([DM]), owners: new Map([[MIRA, PLAYER]]) };
+const state = (...events: (PublicEvent | DmEvent)[]) =>
+  deriveState(
+    events.map((event, index): EncounterEvent => ({ seq: index + 1, authorId: DM, scope: event.t === 'planned' ? 'gm' : 'all', createdAt: '2026-12-24T10:00:00Z', event })),
+    authority,
+  );
+
+const guard = (number: number) => ({ pid: `g${number}`, name: `Guard ${number}`, side: 'enemies' as const, kind: 'monster' as const });
+const join: PublicEvent = { t: 'join', combatants: [{ pid: 'mira', name: 'Mira', side: 'players', kind: 'pc', characterId: MIRA }, guard(1), guard(2), guard(3)] };
+const inits: PublicEvent = { t: 'inits', rolls: ['mira', 'g1', 'g2', 'g3'].map((pid, index) => ({ pid, value: 18 - index, dice: [18 - index], mod: 0 })) };
+const runner = (pid: string, at: number) => ({ pid, at, speed: 30, breath: 3 });
+/** Mira 50 feet ahead of three guards */
+const pursuit = (third = 0): PublicEvent => ({ t: 'pursuit', id: 'h1', quarry: ['mira'], pursuers: ['g1', 'g2', 'g3'], runners: [runner('mira', 50), runner('g1', 0), runner('g2', 0), runner('g3', third)], rules: roundRules(rules) });
+const turn = (pid: string, round = 1): PublicEvent => ({ t: 'turn', pid, round });
+const chase = (third = 0) => [join, inits, pursuit(third), turn('g1')];
+
+/** Dice in the order given, each 1 to 20 */
+const dice = (...faces: number[]) => {
+  let index = 0;
+  return () => faces[index++];
+};
+const body: ChaseValues = { speed: 30, run: 2, stealth: 0, conSave: 1, perception: 10, exhaustion: 0 };
+
+describe('figures on the track', () => {
+  it('shows equal creatures side by side as one figure', () => {
+    const figures = trackFigures(state(...chase()));
+    expect(figures.map(({ members, role, behind }) => [members.length, role, behind])).toEqual([[1, 'quarry', null], [3, 'pursuer', 50]]);
+    expect(figureNumbers(figures[1].members)).toEqual({ stem: 'Guard', numbers: [1, 2, 3], range: true });
+  });
+
+  it('keeps apart whoever stands elsewhere, and marks the front runner', () => {
+    const figures = trackFigures(state(...chase(10)));
+    expect(figures.map(({ members, behind, front }) => [members.length, behind, front])).toEqual([[1, null, false], [1, 40, true], [2, 50, false]]);
+    expect(figureNumbers(figures[2].members)).toMatchObject({ numbers: [1, 2], range: false });
+    expect(figureNumbers(figures[1].members)).toBeNull();
+  });
+
+  it('puts the front at the right and moves up whoever would cover someone', () => {
+    const layout = layoutTrack([90, 0, 5], 500, 100);
+    expect(layout.places[0]).toEqual({ x: 450, lane: 0 });
+    expect(layout.places[1]).toEqual({ x: 50, lane: 0 });
+    expect(layout.places[2].lane).toBe(1);
+    expect(layout.lanes).toBe(2);
+    expect(layout.spots.map((spot) => spot.feet)).toEqual([0, 5, 90]);
+    // A close race does not fill the whole width
+    expect(layoutTrack([5, 0], 500, 100).places[1].x).toBeGreaterThan(350);
+  });
+
+  it('draws the line behind which a quarry may hide', () => {
+    const running = state(...chase());
+    expect(hidingLine(running, trackFigures(running))).toBe(50 - rules.escapeFeet);
+  });
+});
+
+describe('a turn in a pursuit', () => {
+  it('knows the way, the breath, the quarry and who may run along', () => {
+    const own = chaseTurn(state(...chase()), 'g1');
+    if (!own) throw new Error('no turn');
+    expect(own).toMatchObject({ role: 'pursuer', feet: 30, ran: false, acted: false, aims: [{ pid: 'mira', feet: 50 }] });
+    expect(own.mates.map((mate) => mate.pid)).toEqual(['g2', 'g3']);
+    expect([wayOf(own, null), wayOf(own, 'action'), wayOf(own, 'both')]).toEqual([30, 60, 90]);
+    expect(saveAfter(own, 'action')).toBeNull();
+    expect(saveAfter({ ...own, runner: { ...own.runner, sprints: 3 } }, 'action')).toBeGreaterThan(0);
+    expect(chaseTurn(state(join, inits, turn('g1')), 'g1')).toBeNull();
+  });
+
+  it('stops a pursuer beside its quarry and rolls no push it does not need', () => {
+    const running = state(...chase());
+    const event = runEvent(running, ['g1', 'g2'], { sprint: 'action', push: true, aim: 'mira' }, () => body, dice(20));
+    expect(event.runs).toEqual([{ pid: 'g1', feet: 50, sprint: 'action' }, { pid: 'g2', feet: 50, sprint: 'action' }]);
+  });
+
+  it('rolls one push for everyone who runs together', () => {
+    const running = state(join, inits, { ...pursuit(), runners: [runner('mira', 200), runner('g1', 0), runner('g2', 0), runner('g3', 0)] } as PublicEvent, turn('g1'));
+    const event = runEvent(running, ['g1', 'g2'], { sprint: 'action', push: true, aim: 'mira' }, () => body, dice(14, 1));
+    expect(event.runs.map((run) => [run.feet, run.push])).toEqual([[60, { mode: 'normal', dice: [14], mod: 2 }], [60, { mode: 'normal', dice: [14], mod: 2 }]]);
+  });
+
+  it('asks for the save when the breath is used up', () => {
+    const tired = state(join, inits, { ...pursuit(), runners: [{ ...runner('mira', 50), breath: 1 }, runner('g1', 0), runner('g2', 0), runner('g3', 0)] } as PublicEvent, turn('mira'), { t: 'run', round: 1, runs: [{ pid: 'mira', feet: 60, sprint: 'action' }] }, turn('mira', 2));
+    const event = runEvent(tired, ['mira'], { sprint: 'action', push: false, aim: null }, () => body, dice(7));
+    expect(event.runs).toEqual([{ pid: 'mira', feet: 60, sprint: 'action', con: { mode: 'normal', dice: [7], mod: 1 } }]);
+  });
+});
+
+describe('attacks over the distance', () => {
+  const running = state(...chase());
+  it('tells what is missing and when it is far or too close', () => {
+    expect(reachOn(running, 'g1', 'mira', { reach: 5 })).toEqual({ feet: 50, missing: 45, far: false, close: false });
+    expect(reachOn(running, 'g1', 'mira', { range: [30, 120] })).toEqual({ feet: 50, missing: 0, far: true, close: false });
+    expect(reachOn(running, 'g1', 'g2', { range: [30, 120] })).toMatchObject({ missing: 0, close: true });
+    expect(reachOn(running, 'g1', 'mira', {})).toMatchObject({ missing: 0 });
+    expect(reachOn(state(join, inits), 'g1', 'mira', { reach: 5 })).toBeNull();
+  });
+
+  it('offers a thrown weapon apart from its blow', () => {
+    const own = chaseTurn(running, 'g1');
+    if (!own) throw new Error('no turn');
+    const attacks = chaseAttacks(running, own, [{ name: 'Spear', toHit: 3, damage: '1d6+1', reach: 5, range: [20, 60] }], (name) => `${name}, thrown`);
+    expect(attacks.map(({ option, base, usable }) => [option.name, base, usable])).toEqual([['Spear', 'Spear', false], ['Spear, thrown', 'Spear', true]]);
+  });
+});
+
+describe('sending a grab', () => {
+  it('uses the Reaction outside the own turn, and nothing as part of the Dash', () => {
+    expect(grabEvent({ turn: 'g1' }, 'g1', 'mira', 12, 'hold')).toEqual({ t: 'grab', pid: 'g1', target: 'mira', dc: 12, way: 'hold' });
+    expect(grabEvent({ turn: 'mira' }, 'g1', 'mira', 12, 'prone')).toMatchObject({ cost: 'reaction' });
+    expect(grabEvent({ turn: 'g1' }, 'g1', 'mira', 12, 'hold', true)).toEqual({ t: 'grab', pid: 'g1', target: 'mira', dc: 12, way: 'hold', run: true });
+  });
+
+  it('lowers saves by 2 for each level of Exhaustion and takes the better ability', () => {
+    expect(grabMods({ str: 1, dex: 4 }, 2)).toEqual({ str: -3, dex: 0 });
+    expect(betterAbility({ str: 1, dex: 4 })).toBe('dex');
+    expect(betterAbility({ str: 2, dex: 2 })).toBe('str');
+    expect(grabSave({ seq: 7, target: 'mira', mode: 'advantage' }, 'dex', { str: 0, dex: 4 }, dice(3, 15))).toEqual({ t: 'save', act: 7, pid: 'mira', mode: 'advantage', dice: [3, 15], mod: 4, ability: 'dex' });
+    expect(tearEvent({ by: 'g1', target: 'mira' }, 5, dice(9))).toEqual({ t: 'break', pid: 'mira', by: 'g1', mode: 'normal', dice: [9], mod: 5 });
+  });
+
+  it('counts attacks and grabs against the attacks of one action', () => {
+    const grab: PublicEvent = { t: 'grab', pid: 'g1', target: 'mira', dc: 12, way: 'hold' };
+    expect(strikesTaken(state(join, inits, turn('g1'), grab), 'g1')).toBe(1);
+    expect(strikesTaken(state(join, inits, turn('g1'), grab, turn('g2')), 'g1')).toBe(0);
+  });
+});
+
+describe('a prepared pursuit', () => {
+  it('opens with who flees', () => {
+    expect(state(join, { t: 'planned', quarry: 'opponents', distance: 45 }).planned).toEqual({ quarry: 'opponents', distance: 45 });
+    expect([...defaultRoles(state(join), 'opponents')].slice(0, 2)).toEqual([['mira', 'pursuer'], ['g1', 'quarry']]);
+    expect([...defaultRoles(state(join))].slice(0, 2)).toEqual([['mira', 'quarry'], ['g1', 'pursuer']]);
+  });
+});
+
+describe('the end of a pursuit', () => {
+  const over = (fate: 'escaped' | 'caught') => state(...chase(), { t: 'chaseoff', fates: [{ pid: 'mira', fate }] });
+  it('tells the summary who got away', () => {
+    expect(summarize(over('escaped')).partyEscaped).toBe(true);
+    expect(summarize(over('caught')).partyEscaped).toBe(false);
+  });
+
+  it('is written down in words', () => {
+    const texts = { t: en.chase.log, abilities: { str: 'Strength', dex: 'Dexterity' }, lang: 'en' as const, nameOf: (pid: string) => pid };
+    const lines = over('escaped').chaseMarks.map((chaseMark) => chaseLogLines({ chase: chaseMark }, texts));
+    expect(lines[0][1]).toContain('mira');
+    expect(lines.at(-1)?.[0]).toBe(translate('en', 'chase.log.end.one', { count: 1 }));
+    expect(lines.at(-1)?.[1]).toContain('mira');
+  });
+});

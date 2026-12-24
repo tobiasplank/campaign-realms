@@ -164,8 +164,11 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
       // Planned loot and XP stay with the DM until the fight is won
       events.push({ scope: 'gm', event: { t: 'reward', ...rewardPlan(payload, launch.groups, props.lootMode) } });
       for (const rolls of initChunks(launch.initiatives)) events.push({ scope: 'all', event: { t: 'inits', rolls } });
-      // A prepared pursuit starts right away (phase E6)
-      if (payload.pursuit) events.push({ scope: 'all', event: { t: 'chase', ...payload.pursuit } });
+      // The lobby's pursuit set-up opens with what was prepared (plan 20261221/05, phase 4)
+      if (payload.pursuit) {
+        const { quarry, distance, surroundings } = payload.pursuit;
+        events.push({ scope: 'gm', event: { t: 'planned', quarry, ...(distance !== undefined ? { distance } : {}), ...(surroundings ? { surroundings } : {}) } });
+      }
       await launchEncounter(props.campaignId, keys, events);
       queueToast(t.started);
       onStarted();

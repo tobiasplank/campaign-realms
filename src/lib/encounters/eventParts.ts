@@ -20,6 +20,8 @@ import {
   COMBATANT_KINDS,
   COMBATANT_NAME_MAX,
   MULTIATTACK_MAX,
+  RANGE_MAX,
+  REACH_MAX,
   RESOURCE_RESETS,
   RESOURCES_MAX,
   REWARD_GROUPS_MAX,
@@ -110,8 +112,15 @@ export function parseInitEntry(value: unknown): InitEntry | null {
   return { pid, value: value.value as number, dice: dice as number[], mod };
 }
 
+/** Normal and long range, the long one at least as far */
+function parseRange(value: unknown): [number, number] | null {
+  if (!Array.isArray(value) || value.length !== 2) return null;
+  const [normal, long]: unknown[] = value;
+  return isInt(normal, 5, RANGE_MAX) && isInt(long, normal, RANGE_MAX) ? [normal, long] : null;
+}
+
 export function parseAttackOption(value: unknown): AttackOption | null {
-  if (!isObject(value) || !only(value, ['name', 'toHit', 'damage', 'save', 'condition', 'effect', 'heal', 'concentration', 'ranged', 'cost', 'mastery']) || !isText(value.name, ATTACK_NAME_MAX) || !isInt(value.toHit, -10, 30)) return null;
+  if (!isObject(value) || !only(value, ['name', 'toHit', 'damage', 'save', 'condition', 'effect', 'heal', 'concentration', 'ranged', 'reach', 'range', 'cost', 'mastery']) || !isText(value.name, ATTACK_NAME_MAX) || !isInt(value.toHit, -10, 30)) return null;
   if (value.damage !== null && (typeof value.damage !== 'string' || !parseDamage(value.damage))) return null;
   let save: AttackOption['save'];
   if (value.save !== undefined) {
@@ -124,6 +133,9 @@ export function parseAttackOption(value: unknown): AttackOption | null {
   if (value.heal !== undefined && (value.effect !== true || typeof value.heal !== 'string' || !parseDamage(value.heal))) return null;
   if (value.concentration !== undefined && value.concentration !== true) return null;
   if (value.ranged !== undefined && (value.ranged !== true || save || value.effect !== undefined)) return null;
+  if (value.reach !== undefined && !isInt(value.reach, 0, REACH_MAX)) return null;
+  const range = value.range === undefined ? undefined : parseRange(value.range);
+  if (range === null) return null;
   if (value.cost !== undefined && !isExtraCost(value.cost)) return null;
   const mastery = WEAPON_MASTERIES.find((item) => item === value.mastery);
   if (value.mastery !== undefined && (!mastery || save || value.effect !== undefined)) return null;
@@ -137,6 +149,8 @@ export function parseAttackOption(value: unknown): AttackOption | null {
     ...(value.heal !== undefined ? { heal: value.heal as string } : {}),
     ...(value.concentration ? { concentration: true as const } : {}),
     ...(value.ranged ? { ranged: true as const } : {}),
+    ...(value.reach !== undefined ? { reach: value.reach as number } : {}),
+    ...(range ? { range } : {}),
     ...(isExtraCost(value.cost) ? { cost: value.cost } : {}),
     ...(mastery ? { mastery } : {}),
   };

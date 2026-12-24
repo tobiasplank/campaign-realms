@@ -1,0 +1,410 @@
+/**
+ * Whose turn it is in a pursuit and what it may still do (plan
+ * documentation/20261221_plan_next_stage/05_pursuits_and_factions.md, phase
+ * 4, house rule): run or sprint, attack instead, tear loose, give up. The
+ * numbers come from chaseTurn.ts; on phones the button that acts stands in
+ * the bar at the bottom (`bar`).
+ */
+import { useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import '../../i18n/parts/characters';
+import '../../i18n/parts/chase';
+import '../../i18n/parts/encounters';
+import type { ActionCost } from '../../lib/encounters/events';
+import { chaseAttacks, chaseTurn, reachOn, runEvent, saveAfter, sprintsOf, strikesTaken, wayOf } from '../../lib/encounters/chaseTurn';
+import { chaseLogLines } from '../../lib/encounters/chaseLog';
+import type { SprintCost } from '../../lib/encounters/events';
+import { grabEvent, tearEvent } from '../../lib/encounters/grabbing';
+import { exhaustionPenalty, type ChaseValues } from '../../lib/encounters/pursuit';
+import { BESIDE_FEET } from '../../lib/encounters/pursuitTrack';
+import type { Combatant } from '../../lib/encounters/state';
+import { setSpentUses, spentUses } from '../../lib/play/state';
+import { attacksPerAction } from '../../lib/play/attacks';
+import { formatMessage } from '../../lib/ui/format';
+import { formatMeasure } from '../../lib/ui/units';
+import Button from '../base/Button';
+import Checkbox from '../base/Checkbox';
+import ConfirmBar from '../base/ConfirmBar';
+import Icon, { type IconName } from '../base/Icon';
+import SegmentedControl from '../base/SegmentedControl';
+import { ActionCard } from './ActionCards';
+import ActionResult from './ActionResult';
+import { signed } from './actionTexts';
+import CombatantAvatar from './CombatantAvatar';
+import type { Fight } from './fightActions';
+import PursuitAttack from './PursuitAttack';
+import { Breath } from './PursuitTrack';
+import '../../styles/fight.css';
+import '../../styles/chase.css';
+
+type Move = 'walk' | SprintCost | 'tear';
+
+const isSprint = (move: Move | null): move is SprintCost => move === 'action' || move === 'bonus' || move === 'both';
+
+interface PursuitTurnProps {
+  fight: Fight;
+  current: Combatant;
+  /** The reader acts for it: its player or a DM role */
+  acts: boolean;
+  /** Place of the button that acts on phones */
+  bar: HTMLElement | null;
+  /** What opens the fight's own action panel */
+  extra: ReactNode;
+  /** Ends the turn, right where the last action was taken */
+  finish: ReactNode;
+}
+
+export default function PursuitTurn({ fight, current, acts, bar, extra, finish }: PursuitTurnProps) {
+  const { dictionary, lang, state, isDm, busy, send, pcChase, pcAttacks, pcSheets, pcFeatures, ownPlay, ownInFight, portraits, nameOf, mine, rollDamage } = fight;
+  const t = dictionary.chase.turn;
+  const { tear: tearTexts, attack: attackTexts, grab: grabTexts } = dictionary.chase;
+  const [move, setMove] = useState<Move | null>(null);
+  const [attacking, setAttacking] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [push, setPush] = useState(true);
+  const [together, setTogether] = useState(true);
+  const [aim, setAim] = useState<string | null>(null);
+  const [holder, setHolder] = useState<string | null>(null);
+  const [skill, setSkill] = useState<'athletics' | 'acrobatics' | null>(null);
+
+  const feet = (value: number) => formatMeasure(value, 'foot', lang);
+  const names = (pids: readonly string[]) => new Intl.ListFormat(lang, { type: 'conjunction' }).format(pids.map(nameOf));
+  const plural = (forms: { one: string; other: string }, count: number) => (new Intl.PluralRules(lang).select(count) === 'one' ? forms.one : forms.other);
+  const bodyOf = (item: Combatant): ChaseValues | null | undefined => (item.characterId ? pcChase.get(item.characterId) : item.chase);
+  const working = busy !== null;
+  /** "You" for the player on turn, the name for DM roles */
+  const you = acts && !isDm;
+  const turn = chaseTurn(state, current.pid);
+  const runner = state.track?.runners.find((entry) => entry.pid === current.pid);
+
+  /** Another choice than giving up closes that question */
+  const pick = (next: Move) => {
+    setLeaving(false);
+    setMove(next);
+  };
+
+  const button = ({ label, icon, disabled, onClick }: { label: string; icon: IconName; disabled: boolean; onClick: () => void }) => (
+    <>
+      <Button variant="primary" icon={icon} disabled={disabled} onClick={onClick} className="realm-chase-twin justify-self-start">
+        {label}
+      </Button>
+      {bar &&
+        createPortal(
+          <Button variant="primary" icon={icon} disabled={disabled} onClick={onClick}>
+            {label}
+          </Button>,
+          bar,
+        )}
+    </>
+  );
+
+  /** Where it stands to the reader's own character, for players who wait */
+  const seen = () => {
+    const own = ownInFight.map((item) => state.track?.runners.find((entry) => entry.pid === item.pid && entry.out === null)).find(Boolean);
+    if (!own || !turn || turn.runner.position === own.position) return null;
+    const apart = own.position - turn.runner.position;
+    return formatMessage(apart > 0 ? t.behindYou : t.aheadOfYou, { distance: feet(Math.abs(apart)), name: nameOf(own.pid) });
+  };
+
+  const head = (
+    <div className="flex flex-wrap items-center gap-3">
+      <CombatantAvatar combatant={current} portraits={portraits} size="md" />
+      <div className="min-w-0 flex-1">
+        <h3 className="font-serif text-lg font-semibold text-heading">{you ? t.yours : formatMessage(t.of, { name: current.name })}</h3>
+        <p className="flex flex-wrap items-center gap-x-3 text-sm text-fg-secondary">
+          {!turn && <span>{formatMessage(runner ? t.out : t.outside, { name: current.name })}</span>}
+          {turn && turn.heldBy.length > 0 && <span className="text-warning">{formatMessage(you ? t.heldBy : t.heldOther, { names: names(turn.heldBy.map((hold) => hold.by)) })}</span>}
+          {turn && turn.heldBy.length === 0 && <span>{formatMessage(t.speed, { distance: feet(turn.feet) })}</span>}
+          {turn && (
+            <span className="inline-flex items-center gap-1.5">
+              {t.breath}
+              <Breath runner={turn.runner} dictionary={dictionary} />
+            </span>
+          )}
+          {turn && turn.exhaustion > 0 && <span className="text-warning">{formatMessage(t.exhaustion, { level: turn.exhaustion })}</span>}
+          {turn && acts && turn.aims[0] && <span>{formatMessage(t.toAim, { distance: feet(Math.abs(turn.aims[0].feet)), name: nameOf(turn.aims[0].pid) })}</span>}
+          {!acts && seen()}
+        </p>
+      </div>
+    </div>
+  );
+
+  const recent = state.attacks.filter((record) => record.pid === current.pid && record.seq > state.turnSeq);
+  const logTexts = { t: dictionary.chase.log, abilities: dictionary.rules.abilities, lang, nameOf };
+  const lines = [
+    ...state.chaseMarks.filter((mark) => mark.kind === 'run' && mark.run.pid === current.pid).map((chase) => ({ seq: chase.seq, lines: chaseLogLines({ chase }, logTexts) })),
+    ...state.breaks.filter((record) => record.pid === current.pid).map((tear) => ({ seq: tear.seq, lines: chaseLogLines({ tear }, logTexts) })),
+    ...state.grabs.filter((record) => record.pid === current.pid).map((grab) => ({ seq: grab.seq, lines: chaseLogLines({ grab }, logTexts) })),
+  ]
+    .filter((entry) => entry.seq > state.turnSeq)
+    .sort((a, b) => a.seq - b.seq);
+  const results = (lines.length > 0 || recent.length > 0) && (
+    <div className="space-y-2" aria-live="polite">
+      <h4 className="font-serif text-xs text-fg-secondary">{t.thisTurn}</h4>
+      {lines.map((entry) => (
+        <p key={entry.seq} className="rounded-lg border border-line-subtle bg-surface-sunken px-3 py-2 text-sm text-fg">
+          {entry.lines.join(' ')}
+        </p>
+      ))}
+      {recent.length > 0 && (
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {recent.map((record) => (
+            <ActionResult key={`${record.seq}:${record.target}`} record={record} dictionary={dictionary} nameOf={nameOf} busy={working} onDamage={isDm || mine(current) ? rollDamage : undefined} />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+
+  if (!acts || !turn) {
+    return (
+      <section className="rounded-xl border border-line-subtle bg-surface space-y-4 p-4">
+        {head}
+        {results}
+        {extra}
+      </section>
+    );
+  }
+
+  const held = turn.heldBy.length > 0;
+  const play = current.characterId ? ownPlay.get(current.characterId) : undefined;
+  /** A feature that takes the Dash as a Bonus Action (Cunning Action) */
+  const quick = current.characterId ? pcFeatures.get(current.characterId)?.find((entry) => entry.kind === 'acts' && entry.cost === 'bonus' && entry.acts?.includes('dash')) : undefined;
+  const usesLeft = quick?.use && play ? (play.limits.uses.find((use) => use.key === quick.use)?.max ?? 0) - spentUses(play.state, quick.use) : 0;
+  const quickReady = !!quick && !current.spent.includes('bonus' satisfies ActionCost) && (!quick.use || usesLeft >= (quick.spend ?? 1));
+
+  const canRun = !held && !turn.ran && turn.feet > 0;
+  const possible: Record<Move, boolean> = { walk: canRun, action: canRun && !turn.acted, bonus: canRun && quickReady, both: canRun && quickReady && !turn.acted, tear: held && !turn.acted };
+  const fallback: Move | null = possible.tear ? 'tear' : possible.action ? 'action' : possible.walk ? 'walk' : null;
+  const chosen = move !== null && possible[move] ? move : fallback;
+  const sprint = isSprint(chosen) ? chosen : null;
+
+  const target = turn.aims.find((entry) => entry.pid === aim) ?? turn.aims[0] ?? null;
+  const way = wayOf(turn, sprint);
+  const { rules } = turn.track;
+  const pushes = sprint !== null && (target === null || target.feet > way);
+  const mates = isDm && (sprint === 'action' || chosen === 'walk') ? turn.mates : [];
+  const runs = [current.pid, ...(together ? mates.map((mate) => mate.pid) : [])];
+  const dc = saveAfter(turn, sprint);
+  const grabDc = bodyOf(current)?.grab;
+
+  const run = async () => {
+    const event = runEvent(state, runs, { sprint, push: pushes && push, aim: target?.pid ?? null }, bodyOf);
+    if (event.runs.length === 0) return;
+    const stored = await send('run', [{ scope: 'all', event }]);
+    if (stored && quick?.use && play && (sprint === 'bonus' || sprint === 'both')) play.update(setSpentUses(play.state, play.limits, quick.use, spentUses(play.state, quick.use) + (quick.spend ?? 1)));
+  };
+
+  const costText = (kind: SprintCost) => {
+    const save = saveAfter(turn, kind);
+    const left = Math.max(0, turn.runner.breath - turn.runner.sprints);
+    const breath = Math.min(sprintsOf(kind), left);
+    return [breath > 0 ? formatMessage(plural(t.breathCost, breath), { count: breath }) : null, save === null ? null : formatMessage(t.saveCost, { dc: save })].filter((part): part is string => part !== null);
+  };
+  const reason = held ? (you ? t.cannotRun : t.cannotRunOther) : turn.ran ? t.alreadyRan : turn.feet === 0 ? t.noWay : null;
+  const sprintDetail = (kind: SprintCost, text: string) => {
+    if (reason) return reason;
+    if (kind !== 'bonus' && turn.acted) return t.noAction;
+    return formatMessage(text, { distance: feet(wayOf(turn, kind)), feature: quick?.name ?? '', breath: new Intl.ListFormat(lang, { type: 'conjunction' }).format(costText(kind)) });
+  };
+  const runCards = (
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2">
+      <ActionCard icon="footprints" label={t.walk} detail={reason ?? (turn.acted ? feet(turn.feet) : formatMessage(you ? t.walkDetail : t.walkDetailOther, { distance: feet(turn.feet) }))} pressed={!leaving && chosen === 'walk'} disabled={!possible.walk} onClick={() => pick('walk')} />
+      <ActionCard icon="zap" label={t.sprint} detail={sprintDetail('action', t.sprintDetail)} pressed={!leaving && chosen === 'action'} disabled={!possible.action} onClick={() => pick('action')} />
+      {quick && !held && (
+        <>
+          <ActionCard icon="zap" label={t.bonusSprint} detail={sprintDetail('bonus', t.bonusSprintDetail)} pressed={!leaving && chosen === 'bonus'} disabled={!possible.bonus} onClick={() => pick('bonus')} />
+          <ActionCard icon="zap" label={t.doubleSprint} detail={sprintDetail('both', t.doubleSprintDetail)} pressed={!leaving && chosen === 'both'} disabled={!possible.both} onClick={() => pick('both')} />
+        </>
+      )}
+    </div>
+  );
+
+  const options = current.characterId ? (pcAttacks.get(current.characterId) ?? []) : current.attacks;
+  const derived = current.characterId ? pcSheets.get(current.characterId) : undefined;
+  const strikes = strikesTaken(state, current.pid);
+  const strikesMax = Math.max(1, derived ? attacksPerAction(derived.sheet) : current.multi.length);
+  const mayStrike = !turn.acted || (strikes > 0 && strikes < strikesMax);
+  const attackDetail = () => {
+    if (!mayStrike) return t.noAction;
+    const attacks = chaseAttacks(state, turn, options, (weapon) => formatMessage(attackTexts.thrown, { weapon }));
+    const ready = attacks.find((entry) => entry.usable);
+    if (ready) return formatMessage(t.attackReach, { attack: ready.option.name, name: nameOf(ready.targets[0].pid) });
+    const closest = attacks.filter((entry) => entry.targets.length > 0).sort((a, b) => a.targets[0].reached.missing - b.targets[0].reached.missing)[0];
+    return closest ? formatMessage(t.attackShort, { attack: closest.option.name, distance: feet(closest.targets[0].reached.missing) }) : t.attackNone;
+  };
+  const quarry = turn.role === 'quarry';
+  const side = quarry ? ('quarry' as const) : ('pursuer' as const);
+  const leaveDetail = you ? (quarry ? (held ? t.giveUpHeld : t.giveUpQuarry) : t.giveUpPursuer) : formatMessage(t.giveUpOther[side], { name: current.name });
+  const actionCards = (
+    <>
+      <ActionCard icon="swords" label={strikes > 0 && mayStrike ? t.attackAgain : t.attack} detail={attackDetail()} pressed={false} disabled={!mayStrike} onClick={() => { setLeaving(false); setAttacking(true); }} />
+      <ActionCard icon={quarry ? 'flag' : 'undo'} label={quarry ? t.giveUp : t.turnBack} detail={leaveDetail} pressed={leaving} disabled={false} onClick={() => setLeaving(true)} />
+    </>
+  );
+  const leaveBar = leaving && (
+    <ConfirmBar
+      cancel={t.keepRunning[side]}
+      onClose={() => setLeaving(false)}
+      confirm={{ key: 'leave', text: formatMessage(t.giveUpAsk[side], { name: current.name }), label: t.giveUpYes[side], run: async () => void (await send(`giveup:${current.pid}`, [{ scope: 'all', event: { t: 'giveup', pid: current.pid, on: true, run: true } }])) }}
+    />
+  );
+
+  const waiting = state.grabs.filter((grab) => grab.pid === current.pid && grab.outcome === 'pending');
+  const letGo = turn.holding.length > 0 && (
+    <div className="flex flex-wrap gap-2">
+      {turn.holding.map((hold) => (
+        <Button key={hold.target} size="sm" variant="ghost" icon="handshake" disabled={working} onClick={() => void send('letgo', [{ scope: 'all', event: { t: 'letgo', by: current.pid, target: hold.target } }])}>
+          {formatMessage(grabTexts.letGo, { name: nameOf(hold.target) })}
+        </Button>
+      ))}
+    </div>
+  );
+
+  if (attacking && mayStrike) {
+    return (
+      <section className="rounded-xl border border-line-subtle bg-surface grid content-start gap-4 p-4">
+        {head}
+        {results}
+        <PursuitAttack
+          key={state.attacks.length + state.grabs.length}
+          dictionary={dictionary}
+          lang={lang}
+          state={state}
+          turn={turn}
+          options={options}
+          grab={grabDc}
+          portraits={portraits}
+          isDm={isDm}
+          busy={working}
+          onSend={async (events) => {
+            const stored = await send('attack', events);
+            if (stored) setAttacking(false);
+            return stored;
+          }}
+          onBack={() => setAttacking(false)}
+          action={button}
+        />
+      </section>
+    );
+  }
+
+  if (held) {
+    const hold = turn.heldBy.find((entry) => entry.by === holder) ?? turn.heldBy[0];
+    const skills = derived ? { athletics: derived.sheet.skills.athletics.bonus, acrobatics: derived.sheet.skills.acrobatics.bonus } : null;
+    const penalty = exhaustionPenalty(turn.exhaustion);
+    const better = skills && skills.acrobatics > skills.athletics ? 'acrobatics' : 'athletics';
+    const mod = (skills ? skills[skill ?? better] : (bodyOf(current)?.run ?? 0)) - penalty;
+    const walk = wayOf({ ...turn, item: { ...current, conditions: current.conditions.filter((condition) => condition !== 'grappled') } }, null);
+    const now = turn.heldBy.some((entry) => entry.round < state.round);
+    return (
+      <section className="rounded-xl border border-line-subtle bg-surface grid content-start gap-4 p-4">
+        {head}
+        {results}
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2">
+          {turn.heldBy.map((entry) => (
+            <ActionCard
+              key={entry.by}
+              icon="handshake"
+              label={turn.heldBy.length > 1 ? formatMessage(tearTexts.cardOf, { name: nameOf(entry.by) }) : tearTexts.card}
+              detail={turn.acted ? t.noAction : formatMessage(tearTexts.detail, { dc: entry.dc })}
+              pressed={!leaving && chosen === 'tear' && entry === hold}
+              disabled={turn.acted}
+              onClick={() => { pick('tear'); setHolder(entry.by); }}
+            />
+          ))}
+          {actionCards}
+        </div>
+        {leaveBar}
+        {runCards}
+        {quarry && (
+          <p className="flex items-start gap-2 text-sm text-fg-secondary">
+            <Icon name="info" className="mt-0.5 shrink-0 text-gold" />
+            {you && !turn.acted && !turn.ran ? formatMessage(now ? tearTexts.hint : tearTexts.hintLater, { distance: feet(walk) }) : tearTexts.hintOther}
+          </p>
+        )}
+        {chosen === 'tear' && !leaving && (
+          <>
+            {skills && (
+              <SegmentedControl
+                label={tearTexts.skill}
+                value={skill ?? better}
+                options={(['athletics', 'acrobatics'] as const).map((value) => ({ value, label: `${dictionary.rules.skills[value]} ${signed(skills[value] - penalty)}` }))}
+                onChange={setSkill}
+              />
+            )}
+            {button({ label: you ? tearTexts.go : formatMessage(tearTexts.goFor, { name: current.name }), icon: 'dices', disabled: working, onClick: () => void send('break', [{ scope: 'all', event: tearEvent(hold, mod) }]) })}
+          </>
+        )}
+        {extra}
+      </section>
+    );
+  }
+
+  const runLabel = () => {
+    if (runs.length > 1) return formatMessage(sprint ? t.goGroup : t.goGroupWalk, { count: runs.length });
+    if (!sprint) return you ? t.goWalk : formatMessage(t.goWalkFor, { name: current.name });
+    if (!you) return formatMessage(t.goSprintFor, { name: current.name });
+    return dc !== null || (pushes && push) ? t.goSprint : t.goSprintPlain;
+  };
+  // The grab a pursuer may try when its sprint ends beside the quarry
+  const within = target !== null && turn.role === 'pursuer' && rules.sprintGrab && grabDc !== undefined && sprint !== null && target.feet - way - (pushes && push ? rules.pushFeet : 0) <= BESIDE_FEET;
+  const grabbable = grabDc === undefined ? [] : turn.grabs.filter((pid) => (reachOn(state, current.pid, pid, { reach: BESIDE_FEET })?.missing ?? 1) === 0);
+
+  return (
+    <section className="rounded-xl border border-line-subtle bg-surface grid content-start gap-4 p-4">
+      {head}
+      {results}
+      {waiting.map((grab) => (
+        <p key={grab.seq} role="status" className="flex items-center gap-2 text-sm text-warning">
+          <Icon name="hourglass" className="shrink-0" />
+          {formatMessage(t.waits, { name: nameOf(grab.target) })}
+        </p>
+      ))}
+      {!leaving && grabbable.map((pid) => (
+        <div key={pid} className="flex flex-wrap items-center gap-3 rounded-lg border border-line-gold bg-surface-sunken p-3">
+          <p className="min-w-40 flex-1 text-sm text-fg-secondary">{formatMessage(t.grabNowHint, { name: nameOf(pid) })}</p>
+          {button({ label: formatMessage(t.grabNow, { name: nameOf(pid) }), icon: 'handshake', disabled: working, onClick: () => void send('grab', [{ scope: 'all', event: grabEvent(state, current.pid, pid, grabDc ?? 0, 'hold', true) }]) })}
+        </div>
+      ))}
+      {!turn.ran && (
+        <div className="space-y-2">
+          <h4 className="font-serif text-xs text-fg-secondary">{t.run}</h4>
+          {runCards}
+          {turn.aims.length > 1 && (
+            <div className="space-y-1">
+              <p className="text-xs text-fg-secondary">{t.after}</p>
+              <SegmentedControl label={t.after} value={target?.pid ?? null} options={turn.aims.map((entry) => ({ value: entry.pid, label: nameOf(entry.pid) }))} onChange={setAim} />
+            </div>
+          )}
+          {pushes && <Checkbox checked={push} onChange={setPush} label={formatMessage(t.push, { dc: rules.pushDc, distance: feet(rules.pushFeet) })} />}
+          {mates.length > 0 && <Checkbox checked={together} onChange={setTogether} label={formatMessage(plural(t.mates, mates.length), { names: names(mates.map((mate) => mate.pid)) })} />}
+        </div>
+      )}
+      {(!turn.acted || mayStrike || !turn.ran) && (
+        <div className="space-y-2">
+          {!turn.acted && !turn.ran && <h4 className="font-serif text-xs text-fg-secondary">{t.instead}</h4>}
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2">{actionCards}</div>
+          {leaveBar}
+        </div>
+      )}
+      {letGo}
+      {within && !leaving && (
+        <p className="flex items-start gap-2 text-sm text-fg-secondary">
+          <Icon name="handshake" className="mt-0.5 shrink-0 text-gold" />
+          {formatMessage(t.grabHint, { distance: feet(BESIDE_FEET), name: nameOf(target.pid), actor: current.name, dc: grabDc })}
+        </p>
+      )}
+      {/* Not beside the open question whether to give up */}
+      {chosen !== null && chosen !== 'tear' && !leaving && button({ label: runLabel(), icon: sprint && (dc !== null || (pushes && push)) ? 'dices' : 'footprints', disabled: working, onClick: () => void run() })}
+      {turn.ran && turn.acted && grabbable.length === 0 && !(mayStrike && strikes > 0) && waiting.length === 0 && (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-sm text-fg-secondary">{t.done}</p>
+          {finish}
+        </div>
+      )}
+      {extra}
+    </section>
+  );
+}
+

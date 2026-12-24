@@ -12,7 +12,6 @@
  * band; hidden opponents show to players as unknown (they get `playerView`),
  * DM roles see them marked and may reveal them.
  */
-import type { ReactNode } from 'react';
 import type { CharacterPicture } from './useCharacterPortraits';
 import Button from '../base/Button';
 import Icon, { type IconName } from '../base/Icon';
@@ -26,7 +25,6 @@ import '../../i18n/parts/encounters';
 import type { Camp } from '../../lib/encounters/prepared';
 import { entryReady, lobbyEntries, lobbySections, stillRolling, wishCounts, type LobbyEntry, type LobbySection } from '../../lib/encounters/lobby';
 import type { Combatant, EncounterState } from '../../lib/encounters/state';
-import { TRACK_SHOWN } from '../../lib/encounters/trackRelease';
 import { formatMessage } from '../../lib/ui/format';
 import SlideViewer from './SlideViewer';
 import CombatantAvatar from './CombatantAvatar';
@@ -65,14 +63,12 @@ interface EncounterLobbyProps {
   onFight: () => void;
   /** DM roles: a pursuit begins, its set-up opens */
   onPursue: () => void;
-  /** DM roles: the simple pursuit's form, instead of the choice, until phase 4 of plan 05 */
-  pursuitForm: ReactNode;
   /** DM roles: back to the choice between fight and pursuit */
   onReopen: () => void;
   lang: string;
 }
 
-export default function EncounterLobby({ dictionary, state, isDm, mine, portraits, busy, onRoll, onRollMissing, onStart, onUnveil, onReveal, onWish, onFight, onPursue, pursuitForm, onReopen, lang }: EncounterLobbyProps) {
+export default function EncounterLobby({ dictionary, state, isDm, mine, portraits, busy, onRoll, onRollMissing, onStart, onUnveil, onReveal, onWish, onFight, onPursue, onReopen, lang }: EncounterLobbyProps) {
   const t = dictionary.encounters.lobby;
   const w = dictionary.encounters.wizard;
   const missing = state.combatants.filter((item) => item.initiative === null);
@@ -230,8 +226,7 @@ export default function EncounterLobby({ dictionary, state, isDm, mine, portrait
           {t.startPursuit}
         </Button>
       </div>
-      {/* The simple pursuit online until phase 4 has no initiative */}
-      <p className="text-xs text-fg-muted">{TRACK_SHOWN ? t.decideHint : t.decideHintFight}</p>
+      <p className="text-xs text-fg-muted">{t.decideHint}</p>
     </>
   );
 
@@ -321,7 +316,7 @@ export default function EncounterLobby({ dictionary, state, isDm, mine, portrait
             {t.begins[mode]}
           </p>
         )}
-        {mode === null ? (isDm ? pursuitForm ? <div className="w-full max-w-2xl text-left">{pursuitForm}</div> : choice : ownCharacters.length > 0 ? wishes : <p className="text-sm text-fg-secondary">{t.watching}</p>) : rolls}
+        {mode === null ? (isDm ? choice : ownCharacters.length > 0 ? wishes : <p className="text-sm text-fg-secondary">{t.watching}</p>) : rolls}
       </div>
     </section>
   );

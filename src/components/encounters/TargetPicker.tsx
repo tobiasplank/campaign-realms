@@ -14,6 +14,12 @@ import { isUnknown, type Combatant } from '../../lib/encounters/state';
 import CombatantAvatar from './CombatantAvatar';
 import '../../styles/fight.css';
 
+/** How far a target is, on the track of a pursuit; `out`: nothing gets there */
+export interface TargetNote {
+  text: string;
+  out: boolean;
+}
+
 interface TargetPickerProps {
   dictionary: TranslationDictionary;
   pool: readonly Combatant[];
@@ -22,6 +28,7 @@ interface TargetPickerProps {
   portraits: ReadonlyMap<string, CharacterPicture>;
   label: string;
   onToggle: (pid: string) => void;
+  noteOf?: (item: Combatant) => TargetNote | null;
 }
 
 /** How a combatant is doing, as far as the reader may know it */
@@ -41,7 +48,7 @@ export function conditionText(item: Combatant, isDm: boolean, dictionary: Transl
   return t.health[item.health];
 }
 
-export default function TargetPicker({ dictionary, pool, chosen, isDm, portraits, label, onToggle }: TargetPickerProps) {
+export default function TargetPicker({ dictionary, pool, chosen, isDm, portraits, label, onToggle, noteOf }: TargetPickerProps) {
   const sides = dictionary.encounters.sides;
   // Standing targets first; the order of the fight stays within each group
   const ordered = [...pool.filter((item) => item.health !== 'defeated'), ...pool.filter((item) => item.health === 'defeated')];
@@ -50,12 +57,14 @@ export default function TargetPicker({ dictionary, pool, chosen, isDm, portraits
       {ordered.map((item) => {
         const defeated = item.health === 'defeated';
         const state = conditionText(item, isDm, dictionary);
+        const note = noteOf?.(item);
         return (
-          <button key={item.pid} type="button" className="realm-target-card" aria-pressed={chosen.includes(item.pid)} data-defeated={defeated ? 'true' : undefined} onClick={() => onToggle(item.pid)}>
+          <button key={item.pid} type="button" className="realm-target-card" aria-pressed={chosen.includes(item.pid)} data-defeated={defeated ? 'true' : undefined} disabled={note?.out && !chosen.includes(item.pid)} onClick={() => onToggle(item.pid)}>
             <CombatantAvatar combatant={item} portraits={portraits} size="md" />
             <span className="min-w-0">
               <span className="block truncate text-sm font-semibold text-fg">{item.name}</span>
               <span className="block truncate text-2xs text-fg-muted">{(item.faction ? [state, item.faction.name] : isUnknown(item) ? [state] : [sides[item.side], state]).filter(Boolean).join(' · ')}</span>
+              {note && <span className={`block text-2xs ${note.out ? 'text-warning' : 'text-fg-secondary'}`}>{note.text}</span>}
             </span>
           </button>
         );

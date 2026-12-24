@@ -132,8 +132,8 @@ describe('legendary limits', () => {
 
 describe('stat block attacks', () => {
   it('reads English first and German otherwise', () => {
-    expect(entryAttack(goblin.sections.actions!.entries[0])).toEqual({ toHit: 4, damage: '1d6+2' });
-    expect(entryAttack({ name: { de: 'Hieb' }, text: { de: '*Nahkampfangriffswurf:* +6, Reichweite 1,5 m. *Treffer:* 9 (2W6+2) Hiebschaden.' } })).toEqual({ toHit: 6, damage: '2d6+2' });
+    expect(entryAttack(goblin.sections.actions!.entries[0])).toEqual({ toHit: 4, damage: '1d6+2', reach: 5 });
+    expect(entryAttack({ name: { de: 'Hieb' }, text: { de: '*Nahkampfangriffswurf:* +6, Reichweite 1,5 m. *Treffer:* 9 (2W6+2) Hiebschaden.' } })).toEqual({ toHit: 6, damage: '2d6+2', reach: 5 });
   });
 });
 

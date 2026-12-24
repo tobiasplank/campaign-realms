@@ -31,4 +31,6 @@ export const LOG_ICONS: Record<LogSymbol, IconName> = {
   roll: 'dices',
   pause: 'circle-pause',
   faction: 'flag',
+  chase: 'footprints',
+  grab: 'handshake',
 };

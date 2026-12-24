@@ -40,13 +40,14 @@ export const freeSprints = (rules: Pick<PursuitRules, 'sprintBase'>, { proficien
 /** DC of the save at the end of a turn after `sprints` sprints in all; null while they are free */
 export const sprintDc = (rules: Pick<RoundRules, 'strainDc'>, sprints: number, breath: number): number | null => (sprints > breath ? rules.strainDc + (sprints - breath) : null);
 
-/** Feet a creature may move in its turn: its Speed, and once more for each Dash */
+/** Feet a creature may move in its turn: its Speed, and once more for each Dash; whoever is Prone first stands up for half its Speed */
 export function turnFeet(speed: number, exhaustion: number, conditions: readonly ToggleCondition[], sprints: number): number {
-  return speedWithConditions(
+  const once = speedWithConditions(
     speed,
     conditions.map((condition) => ({ condition, from: null })),
     exhaustion,
-  ) * (1 + sprints);
+  );
+  return once * (1 + sprints) - (conditions.includes('prone') ? Math.floor(once / 2) : 0);
 }
 
 /** What a turn gains on the track: a push adds feet, a failed complication costs some, nobody ends up further back */

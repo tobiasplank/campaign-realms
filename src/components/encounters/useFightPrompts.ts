@@ -11,7 +11,7 @@ import { dmReactionTriggers, reactionStart, reactionTriggers } from '../../lib/e
 import { parseSheetAct, SHEET_ACT_MAX, sheetActTarget } from '../../lib/encounters/sheetAct';
 import type { Combatant } from '../../lib/encounters/state';
 import { takeHandoff } from '../../lib/ui/handoff';
-import type { ReactionPreset } from './EncounterAttacks';
+import type { ReactionPreset } from './actionPanel';
 import type { Fight } from './fightActions';
 import { combatantOf } from './useFight';
 

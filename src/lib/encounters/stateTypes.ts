@@ -12,7 +12,7 @@ import type { ToggleCondition } from '../play/conditions';
 import type { ActionPaid } from '../play/paid';
 import type { ActAction } from '../play/standardActions';
 import type { Ability, CreatureType } from '../srd/schema';
-import type { ActionCost, AttackMode, AttackOption, AttackOutcome, CombatantImage, CombatantKind, EncounterResult, HealthState, HitPoints, PcHitPoints, ResourceEntry, Revealed, RewardPlan, RolledDice, SprintCost, Surroundings } from './events';
+import type { ActionCost, AttackMode, AttackOption, AttackOutcome, CombatantImage, CombatantKind, EncounterResult, HealthState, HitPoints, PcHitPoints, ResourceEntry, Revealed, RewardPlan, RolledDice, GrabAbility, GrabWay, PlaceEntry, PlannedPursuit, RunnerFate, SprintCost, Surroundings } from './events';
 
 /** A faction of the fight; `hidden` ones only DM roles know */
 export interface FightFaction extends Faction {
@@ -78,6 +78,8 @@ export interface Combatant {
   concBack: { at: number; since: number } | null;
   /** Player characters: gave up the fight (phase E4) */
   gaveUp: boolean;
+  /** Escaped from a pursuit: no longer in the fight, without being defeated */
+  away: boolean;
   /** What a player's character wants before the first turn (lobby); null without a wish */
   wish: 'fight' | 'flee' | null;
   /** DCs of Constitution saves the combatant still owes after damage */
@@ -152,8 +154,11 @@ export interface TrackRunner {
   gained: number;
   /** The round of the fight it last ran in; 0 before the first run */
   ran: number;
-  /** Out of the pursuit since this round of the fight, out of breath */
+  /** The round of the fight it last ran in on another creature's turn (creatures that run together); its own turn is skipped then */
+  led: number;
+  /** Out of the pursuit since this round of the fight, and why */
   out: number | null;
+  fate: RunnerFate | null;
 }
 
 /** A run that counted, for the log */
@@ -184,6 +189,61 @@ export interface TrackState {
   runs: RunRecord[];
   /** Null without a table of complications */
   surroundings: Surroundings | null;
+}
+
+/** What happened in the pursuits of a fight, for the log and the end screen; it stays when the track is gone */
+export type ChaseMark = { seq: number } & (
+  | { kind: 'start'; quarry: string[]; pursuers: string[]; nearest: number }
+  | { kind: 'run'; run: RunRecord }
+  /** A DM role changed someone by hand; `feet`: how far it was moved */
+  | { kind: 'place'; pid: string; feet: number; fate?: PlaceEntry['fate']; role?: PlaceEntry['role'] }
+  | { kind: 'fate'; pid: string; fate: RunnerFate }
+  | { kind: 'end'; rounds: number; runners: { pid: string; side: 'quarry' | 'pursuer'; fate: RunnerFate | null }[] }
+);
+
+/** A Grapple or a Shove (plan 20261221/05, phase 4) */
+export interface GrabRecord {
+  seq: number;
+  pid: string;
+  target: string;
+  way: GrabWay;
+  dc: number;
+  /** Part of a Dash in a pursuit */
+  run: boolean;
+  /** How the target rolls its save by the rules of a pursuit */
+  mode: AttackMode;
+  round: number;
+  save: { ability: GrabAbility; natural: number; total: number } | null;
+  outcome: 'pending' | 'success' | 'resisted' | 'void';
+  /** The save that knocked the target prone; null when it already lay there */
+  laid: number | null;
+  /** The target was Grappled without anyone here holding it */
+  grappledBefore: boolean;
+  /** The hold of the same grabber this one took the place of */
+  replaced: Hold | null;
+}
+
+/** Someone holds someone: the target is Grappled */
+export interface Hold {
+  /** The save that failed, and the grab it answered */
+  seq: number;
+  grab: number;
+  by: string;
+  target: string;
+  /** What the target must reach to tear loose */
+  dc: number;
+  /** The round of the fight it began in */
+  round: number;
+}
+
+/** Someone held tried to tear loose */
+export interface BreakRecord {
+  seq: number;
+  pid: string;
+  by: string;
+  dc: number;
+  total: number;
+  success: boolean;
 }
 
 /** An attack and how it was resolved (phase P6c) */
@@ -376,6 +436,8 @@ export interface EncounterState {
   /** Experience Points the ending DM's browser counted (end screen, plan G7) */
   xp: number | null;
   notes: string | null;
+  /** DM roles only: the prepared pursuit */
+  planned: PlannedPursuit | null;
   /** Lobby text for everyone (phase E3) */
   brief: { description?: string; place?: string; difficulty?: Difficulty } | null;
   /** Presentation for everyone (phase E3) */
@@ -404,6 +466,11 @@ export interface EncounterState {
   pursuit: PursuitState | null;
   /** The distance track, while pursuits run on it (plan 20261221/05, phase 2) */
   track: TrackState | null;
+  chaseMarks: ChaseMark[];
+  grabs: GrabRecord[];
+  /** Who holds whom now */
+  holds: Hold[];
+  breaks: BreakRecord[];
   /** The pauses the fight came back from, in order (plan 20261221_plan_next_stage/02, phase 4) */
   pauses: PauseRecord[];
   /** Empty when the fight goes by its sides alone */
@@ -439,4 +506,4 @@ export interface Authority extends Roles {
   pauses?: readonly EncounterPause[];
 }
 
-export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, lobbyMode: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], selfEffects: [], turns: [], rolls: [], actionMarks: [], pcEffects: [], conditionMarks: [], npcEffects: [], pursuit: null, track: null, pauses: [], factions: [], relations: [], factionMarks: [] });
+export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, lobbyMode: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, planned: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], selfEffects: [], turns: [], rolls: [], actionMarks: [], pcEffects: [], conditionMarks: [], npcEffects: [], pursuit: null, track: null, chaseMarks: [], grabs: [], holds: [], breaks: [], pauses: [], factions: [], relations: [], factionMarks: [] });

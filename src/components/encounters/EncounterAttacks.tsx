@@ -11,13 +11,15 @@
  * override or take back any result. Players never see a monster's armor
  * class or save values: they only learn the outcome.
  */
-import type { CharacterPicture } from './useCharacterPortraits';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { later } from '../base/Later';
 import Tabs, { tabPanelProps, type TabItem } from '../base/Tabs';
 import { ActionCard, CostSection } from './ActionCards';
 import ActionRolls from './ActionRolls';
 import { actionTexts, iconOf, signed } from './actionTexts';
 import { ACT_ICONS } from './logSymbols';
+import type { ActionPanelProps, Choice, PanelTab } from './actionPanel';
+import type { GrabChoice } from './GrabPart';
 import TargetTab, { type AttackQueue } from './TargetTab';
 import { actionTargets, lastTargetOf } from '../../lib/encounters/targets';
 import Alert from '../base/Alert';
@@ -26,7 +28,6 @@ import Icon, { type IconName } from '../base/Icon';
 import NumberStepper from '../base/NumberStepper';
 import SelectField from '../base/SelectField';
 import TextField from '../base/TextField';
-import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
 import '../../i18n/parts/vocabulary';
@@ -34,76 +35,25 @@ import { formatMessage } from '../../lib/ui/format';
 import { castOptions, castWith, type CastOption } from '../../lib/play/spellbook';
 import { setSpentUses, spentUses } from '../../lib/play/state';
 import { poolHealing, type FeatureAction } from '../../lib/encounters/features';
-import { actionEvents, damageRoll, type SpellAction } from '../../lib/encounters/actions';
-import type { OutgoingEvent } from '../../lib/encounters/client';
+import { actionEvents, damageRoll } from '../../lib/encounters/actions';
 import { ACTION_COSTS, actionKind, parseDamage, type ActionCost, type AttackMode, type AttackOption } from '../../lib/encounters/events';
-import { lastAction, type AttackRecord, type Combatant, type EncounterState } from '../../lib/encounters/state';
+import { lastAction, type AttackRecord } from '../../lib/encounters/state';
 import { paidForCast, paidForUse, refundPaid, type ActionPaid } from '../../lib/play/paid';
 import { showToast } from '../../lib/ui/toast';
 import { ACT_ACTIONS, ACT_TARGETED, type ActAction } from '../../lib/play/standardActions';
 import { clip } from '../../lib/validate';
 import { ATTACK_NAME_MAX } from '../../lib/encounters/events';
-import type { OwnPlay, PlayBlock } from './CharacterLink';
 import { turnMovement } from '../../lib/encounters/movement';
 import { formatMeasure } from '../../lib/ui/units';
 import '../../styles/play.css';
 import '../../styles/fight.css';
 
-/** `reaction`: a melee attack taken as an Opportunity Attack (S2); `act`: a standard action that names a creature (Help) */
-type Choice = { from: 'option'; index: number; reaction?: true } | { from: 'spell'; index: number } | { from: 'feature'; index: number } | { from: 'custom' } | { from: 'act'; action: ActAction };
+const GrabPart = later(() => import('./GrabPart'));
 
 /** What an option uses of the turn when taken on the own turn */
 const costOf = (item: AttackOption): ActionCost => item.cost ?? 'action';
 
-interface ActionPanelProps {
-  dictionary: TranslationDictionary;
-  state: EncounterState;
-  isDm: boolean;
-  /** Combatants the reader may act with */
-  canAttackWith: (item: Combatant) => boolean;
-  /** Weapon attacks of player characters from their sheets, by character id */
-  pcAttacks: ReadonlyMap<string, AttackOption[]>;
-  /** Attacks per Attack action of player characters (Extra Attack, G4), by character id */
-  pcAttackCount: ReadonlyMap<string, number>;
-  /** Spells of player characters from their sheets, by character id */
-  pcSpells: ReadonlyMap<string, SpellAction[]>;
-  /** Class features with a Bonus Action or Reaction, by character id (S2) */
-  pcFeatures: ReadonlyMap<string, FeatureAction[]>;
-  /** Play states of the reader's own characters (spell slots) */
-  /** Speed of each player character's sheet, for the movement chip */
-  pcSpeed: ReadonlyMap<string, number>;
-  ownPlay: ReadonlyMap<string, OwnPlay>;
-  /** Own characters whose play state can't be written here, with the reason (S0, B4) */
-  blockedPlay: ReadonlyMap<string, PlayBlock>;
-  /** Card portraits of player characters (G1) */
-  portraits: ReadonlyMap<string, CharacterPicture>;
-  busy: boolean;
-  /** Sends the events; resolves to whether they were stored */
-  onSend: (events: OutgoingEvent[]) => Promise<boolean>;
-  /** A reaction prompt's choice (G5): who reacts, with which spell, against whom; read once when the panel mounts */
-  preset?: ReactionPreset;
-  /** The acting character's sheet parts (limited uses, standard actions), shown in the Actions tab (G2) */
-  sheetParts?: ReactNode;
-  /** Players outside their turn: the panel offers their Reactions first (S2) */
-  reactionMode?: boolean;
-}
-
-/** The panel's tabs (G2): pick an action or a spell, then the target, then read the rolls */
-type PanelTab = 'actions' | 'spells' | 'target' | 'rolls';
-
-/** What a reaction prompt or the character's sheet (S2) opens the panel with */
-export interface ReactionPreset {
-  key: string;
-  actor: string;
-  spell?: string;
-  /** Key of a class feature (a reaction prompt chose Uncanny Dodge, Deflect Attacks, ...) */
-  feature?: string;
-  /** Name of a weapon's attack option (the sheet's weapon cards) */
-  attack?: string;
-  target?: string;
-}
-
-export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks, pcAttackCount, pcSpells, pcFeatures, pcSpeed, ownPlay, blockedPlay, portraits, busy, onSend, preset, sheetParts, reactionMode = false }: ActionPanelProps) {
+export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks, pcAttackCount, pcSpells, pcFeatures, pcSpeed, pcChase, exhaustionNow, distance, ownPlay, blockedPlay, portraits, busy, onSend, preset, sheetParts, reactionMode = false }: ActionPanelProps) {
   const t = dictionary.encounters.attack;
   const economy = t.economy;
   const actors = state.combatants.filter(canAttackWith);
@@ -117,6 +67,8 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   /** Points taken from a pool feature (Lay On Hands) */
   const [poolPoints, setPoolPoints] = useState(1);
   const [queue, setQueue] = useState<AttackQueue | null>(null);
+  /** Grapple or Shove, chosen instead of the actions of the sheet */
+  const [grabbing, setGrabbing] = useState<GrabChoice | null>(null);
   const [customName, setCustomName] = useState('');
   const [customHit, setCustomHit] = useState(3);
   const [customDamage, setCustomDamage] = useState('1d6');
@@ -148,6 +100,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
 
   useEffect(() => {
     setQueue(null);
+    setGrabbing(null);
     // A reaction prompt chose the spell and its target
     const wanted = presetRef.current;
     const spellIndex = wanted?.actor === actorPid && wanted.spell !== undefined ? spells.findIndex((item) => item.name === wanted.spell) : -1;
@@ -241,8 +194,9 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   const needsTargets = !selfOnly && (acting !== null || feature?.kind === 'target' || kind !== 'effect' || heals || !!option?.damage);
 
   // No target is chosen for the actor: every target is picked on purpose (S0, B3)
-  const others = state.combatants.filter((item) => item.pid !== actor.pid);
-  const pool = acting || feature?.kind === 'target' ? others : heals ? state.combatants : kind === 'effect' && !option?.damage ? state.combatants : others;
+  const present = state.combatants.filter((item) => !item.away);
+  const others = present.filter((item) => item.pid !== actor.pid);
+  const pool = acting || feature?.kind === 'target' ? others : heals || (kind === 'effect' && !option?.damage) ? present : others;
   const poolPids = pool.map((item) => item.pid);
   const targets = actionTargets(chosenTargets, poolPids);
   const lastTarget = lastTargetOf(state, actor.pid, poolPids);
@@ -320,6 +274,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     <ActionCard key={key} icon={icon} label={label} detail={detail} pressed={pressed} disabled={disabled || locked} onClick={onClick} />
   );
   const pick = (next: Choice) => {
+    setGrabbing(null);
     setChoice(next);
     // During the Attack action the target stays for the next attack
     if (!queue?.free) setChosenTargets(null);
@@ -334,6 +289,30 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   /** Standard actions the actor took this turn (S2) */
   const actsThisTurn = state.acts.filter((record) => record.pid === actor.pid && record.seq > state.turnSeq);
   const reactionOnly = reactionMode && !readied;
+  // Grapple and Shove need the values of a sheet or stat block (plan 20261221/05, phase 4)
+  const body = actor.characterId ? pcChase.get(actor.characterId) : actor.chase;
+  const grabPart = (part: 'cards' | 'target') =>
+    body && (
+      <GrabPart
+        key="grab"
+        {...{ part, dictionary, state, actor, body, isDm, portraits, distance, onSend }}
+        exhaustion={exhaustionNow(actor)}
+        chosen={grabbing}
+        pool={others}
+        busy={busy || !!queue}
+        onChoose={(next) => {
+          setGrabbing(next);
+          setTab('target');
+        }}
+        onDone={() => {
+          setGrabbing(null);
+          setTab('actions');
+        }}
+      />
+    );
+  /** On the track the Dash is the sprint of the turn */
+  const running = !!distance && !!state.track?.runners.some((runner) => runner.pid === actor.pid && runner.out === null);
+  const standard = running ? ACT_ACTIONS.filter((action) => action !== 'dash') : ACT_ACTIONS;
   const indexed = options.map((item, index) => ({ item, index }));
   const optionCard = (item: AttackOption, index: number) =>
     actionCard(`o${index}`, iconOf(item), item.name, spent(item) ? t.spentUse : summary(item, false), (!queue || !!queue.free) && choice.from === 'option' && choice.index === index && !opportunity, () => pick({ from: 'option', index }), spent(item), lockedBy(item));
@@ -352,7 +331,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
       const used = left !== null && left < (entry.spend ?? 1);
       if (entry.kind === 'acts') {
         const note = locked ? t.castBlocked.short : used ? t.spentUse : [entry.use ? entry.name : null, left !== null ? formatMessage(t.featureUsesLeft, { left }) : economy[cost]].filter(Boolean).join(' · ');
-        return (entry.acts ?? []).map((action) => actionCard(`f${index}-${action}`, ACT_ICONS[action], sheetTexts[action].name, note, false, () => void takeAction(action, undefined, cost === 'bonus' ? 'bonus' : undefined, entry), busy || !!queue || locked || used));
+        return (entry.acts ?? []).filter((action) => action !== 'dash' || !running).map((action) => actionCard(`f${index}-${action}`, ACT_ICONS[action], sheetTexts[action].name, note, false, () => void takeAction(action, undefined, cost === 'bonus' ? 'bonus' : undefined, entry), busy || !!queue || locked || used));
       }
       if (!entry.option) return [];
       const detail = locked ? t.castBlocked.short : used ? t.spentUse : [entry.kind === 'heal-pool' ? null : values(entry.option), left !== null ? formatMessage(entry.kind === 'heal-pool' ? t.featurePoolLeft : t.featureUsesLeft, { left }) : null].filter(Boolean).join(' · ');
@@ -372,6 +351,8 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   const lastName = last
     ? (() => {
         const act = state.acts.find((record) => record.seq === last.seq);
+        const grab = state.grabs.find((record) => record.seq === last.seq);
+        if (grab) return grab.way === 'hold' ? t.grabbed.hold : t.grabbed.shove;
         return act ? sheetTexts[act.action].name : (state.attacks.find((record) => record.seq === last.seq)?.name ?? '');
       })()
     : '';
@@ -434,6 +415,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
           costSection('action', [
             ...indexed.filter(({ item }) => costOf(item) === 'action').map(({ item, index }) => optionCard(item, index)),
             ...featureCards('action'),
+            ...(body ? [grabPart('cards')] : []),
             ...(attackCount > 1 && firstAttack >= 0
               ? [
                   actionCard('attack-action', 'swords', formatMessage(t.attackAction, { count: attackCount }), t.attackActionDetail, !!queue?.free, () => {
@@ -479,7 +461,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
           <section className="space-y-1.5" aria-label={t.standardActions}>
             <h4 className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">{t.standardActions}</h4>
             <div className="flex flex-wrap gap-1.5">
-              {ACT_ACTIONS.map((action) => (
+              {standard.map((action) => (
                 <Button
                   key={action}
                   size="sm"
@@ -530,7 +512,9 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
       </div>
 
       <div {...tabPanelProps(prefix, 'target', shown === 'target')} className="space-y-3">
-        <TargetTab
+        {grabbing && grabPart('target')}
+        {!grabbing && <TargetTab
+          distance={distance}
           dictionary={dictionary}
           state={state}
           isDm={isDm}
@@ -557,7 +541,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
           onMode={setMode}
           spent={!!option && spent(option)}
           onAct={() => void act()}
-        />
+        />}
       </div>
 
       <div {...tabPanelProps(prefix, 'rolls', shown === 'rolls')}>

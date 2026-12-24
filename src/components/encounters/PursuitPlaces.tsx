@@ -1,0 +1,198 @@
+/**
+ * DM roles change a running pursuit by hand (plan
+ * documentation/20261221_plan_next_stage/05_pursuits_and_factions.md, phase
+ * 4, house rule): places on the track after a spell, who has escaped or is
+ * caught, who changes sides, and who joins. Everything goes out at once.
+ */
+import { useState, type ReactNode } from 'react';
+import '../../i18n/parts/base';
+import '../../i18n/parts/chase';
+import type { OutgoingEvent } from '../../lib/encounters/client';
+import type { PlaceEntry, RunnerEntry } from '../../lib/encounters/events';
+import { runnerBody } from '../../lib/encounters/pursuitSetup';
+import { loadSheetExhaustion } from '../../lib/encounters/sheetExhaustion';
+import type { Combatant } from '../../lib/encounters/state';
+import { roleOn, type TrackRole } from '../../lib/encounters/trackView';
+import { formatMessage } from '../../lib/ui/format';
+import { formatMeasure } from '../../lib/ui/units';
+import ActionMenu, { type ActionMenuItem } from '../base/ActionMenu';
+import Button from '../base/Button';
+import NumberStepper from '../base/NumberStepper';
+import CombatantAvatar from './CombatantAvatar';
+import type { Fight } from './fightActions';
+import '../../styles/fight.css';
+import '../../styles/chase.css';
+
+/** Feet a press moves someone, and the room behind the last one */
+const STEP = 5;
+const ROOM = 60;
+const FURTHEST = 1000;
+
+type Change = Omit<PlaceEntry, 'pid'>;
+
+export default function PursuitPlaces({ fight, onClose }: { fight: Fight; onClose: () => void }) {
+  const { dictionary, lang, state, portraits, busy, send, pcChase, pursuitRules, campaignId, keys, nameOf } = fight;
+  const t = dictionary.chase.places;
+  const [changes, setChanges] = useState<ReadonlyMap<string, Change>>(new Map());
+  /** Who comes onto the track, with its part */
+  const [joining, setJoining] = useState<ReadonlyMap<string, { role: TrackRole; at: number }>>(new Map());
+  const [saving, setSaving] = useState(false);
+  const { track } = state;
+  const [base] = useState(() => Math.min(0, ...(track?.runners ?? []).map((runner) => runner.position)) - ROOM);
+  if (!track) return null;
+
+  const feet = (value: number) => formatMeasure(value, 'foot', lang);
+  const change = (pid: string, next: Change) => setChanges((all) => new Map(all).set(pid, { ...all.get(pid), ...next }));
+  const roleNow = (pid: string): TrackRole | null => changes.get(pid)?.role ?? roleOn(state, pid);
+  const placeNow = (pid: string) => changes.get(pid)?.at ?? track.runners.find((runner) => runner.pid === pid)?.position ?? 0;
+  const fateNow = (pid: string) => {
+    const chosen = changes.get(pid)?.fate;
+    return chosen === 'running' ? null : (chosen ?? track.runners.find((runner) => runner.pid === pid)?.fate ?? null);
+  };
+  const active = track.runners.filter((runner) => fateNow(runner.pid) === null).map((runner) => runner.pid);
+  const others = (pid: string) => {
+    const role = roleNow(pid);
+    return active
+      .filter((other) => other !== pid && roleNow(other) !== role)
+      .map((other) => ({ pid: other, feet: Math.abs(placeNow(other) - placeNow(pid)) }))
+      .sort((a, b) => a.feet - b.feet);
+  };
+  const standing = (pid: string): string => {
+    const fate = fateNow(pid);
+    if (fate) return t.changed[fate];
+    const role = roleNow(pid);
+    const closest = others(pid)[0];
+    if (!closest) return role === 'quarry' ? t.flees : t.pursues;
+    return formatMessage(role === 'quarry' ? t.fleesFrom : t.pursuesTo, { distance: feet(closest.feet), name: nameOf(closest.pid) });
+  };
+  const onTrack = track.runners
+    .flatMap((runner) => state.combatants.find((item) => item.pid === runner.pid) ?? [])
+    .sort((a, b) => placeNow(b.pid) - placeNow(a.pid) || a.joined - b.joined);
+  const off = state.combatants.filter((item) => !track.runners.some((runner) => runner.pid === item.pid));
+
+  const menu = (item: Combatant): ActionMenuItem[] => {
+    const role = roleNow(item.pid);
+    const fate = fateNow(item.pid);
+    return [
+      ...(fate !== null ? [{ id: 'running', label: t.running, icon: 'footprints' as const, onSelect: () => change(item.pid, { fate: 'running' }) }] : []),
+      ...(fate === null && role === 'quarry'
+        ? [
+            { id: 'escaped', label: t.escaped, icon: 'check-circle' as const, onSelect: () => change(item.pid, { fate: 'escaped' }) },
+            { id: 'caught', label: t.caught, icon: 'lock' as const, onSelect: () => change(item.pid, { fate: 'caught' }) },
+          ]
+        : []),
+      ...(fate === null ? [{ id: 'role', label: role === 'quarry' ? t.toPursuer : t.toQuarry, icon: 'footprints' as const, onSelect: () => change(item.pid, { role: role === 'quarry' ? 'pursuer' : 'quarry' }) }] : []),
+      ...(fate !== 'gone' ? [{ id: 'gone', label: t.remove, icon: 'close' as const, tone: 'danger' as const, separated: true, onSelect: () => change(item.pid, { fate: 'gone' }) }] : []),
+    ];
+  };
+  const join = (pid: string, role: TrackRole) => {
+    // Beside the last of its side, or at the end of the track
+    const side = active.filter((other) => roleNow(other) === role).map(placeNow);
+    setJoining((all) => new Map(all).set(pid, { role, at: side.length > 0 ? Math.min(...side) : Math.min(0, ...active.map(placeNow)) }));
+  };
+
+  const apply = async () => {
+    setSaving(true);
+    try {
+      const events: OutgoingEvent[] = [];
+      const [pursuit] = track.pursuits;
+      if (joining.size > 0 && pursuit) {
+        const items = off.filter((item) => joining.has(item.pid));
+        const levels = await loadSheetExhaustion(campaignId, keys, items.flatMap((item) => item.characterId ?? [])).catch((err: unknown) => {
+          console.error('[encounters] Reading the Exhaustion failed:', err instanceof Error ? err.name : 'unknown');
+          return new Map<string, number>();
+        });
+        const runners = items.map((item): RunnerEntry => {
+          const body = item.characterId ? runnerBody(item, pcChase.get(item.characterId), pursuitRules, levels.get(item.characterId) ?? 0) : runnerBody(item, item.chase, pursuitRules);
+          return { pid: item.pid, at: joining.get(item.pid)!.at, speed: body.speed, breath: body.breath, ...(body.exhaustion ? { exhaustion: body.exhaustion } : {}) };
+        });
+        const joined = (role: TrackRole) => items.filter((item) => joining.get(item.pid)?.role === role).map((item) => item.pid);
+        events.push({
+          scope: 'all',
+          event: { t: 'pursuit', id: pursuit.id, quarry: [...pursuit.quarry, ...joined('quarry')], pursuers: [...pursuit.pursuers, ...joined('pursuer')], runners, rules: track.rules, ...(track.surroundings ? { surroundings: track.surroundings } : {}) },
+        });
+      }
+      if (changes.size > 0) events.push({ scope: 'all', event: { t: 'place', places: [...changes].map(([pid, entry]) => ({ pid, ...entry })) } });
+      if (await send('places', events)) onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const stepper = (item: Combatant, at: number, set: (value: number) => void) => (
+    <NumberStepper
+      value={at - base}
+      min={0}
+      max={Math.max(FURTHEST, at - base)}
+      step={STEP}
+      onChange={(value) => set(value + base)}
+      label={formatMessage(t.place, { name: item.name })}
+      decreaseLabel={formatMessage(t.back, { name: item.name })}
+      increaseLabel={formatMessage(t.forward, { name: item.name })}
+      format={feet}
+    />
+  );
+  const row = (item: Combatant, text: string | null, controls: ReactNode) => (
+    <li key={item.pid} className="realm-start-row">
+      <CombatantAvatar combatant={item} portraits={portraits} size="sm" plain />
+      <span className="min-w-28 flex-1 break-words">
+        <strong className="text-fg">{item.name}</strong>
+        {text && <span className="block text-2xs text-fg-secondary">{text}</span>}
+      </span>
+      <span className="flex items-center gap-2">{controls}</span>
+    </li>
+  );
+
+  return (
+    <section className="rounded-xl border border-line-subtle bg-surface space-y-4 p-4" aria-labelledby="pursuit-places">
+      <h3 id="pursuit-places" className="font-serif text-lg font-semibold text-heading">
+        {t.title}
+      </h3>
+      <ul className="space-y-2">
+        {onTrack.map((item) =>
+          row(
+            item,
+            standing(item.pid),
+            <>
+              {fateNow(item.pid) === null && stepper(item, placeNow(item.pid), (at) => change(item.pid, { at }))}
+              <ActionMenu label={formatMessage(t.actions, { name: item.name })} items={menu(item)} />
+            </>,
+          ),
+        )}
+      </ul>
+      {off.length > 0 && (
+        <div className="space-y-2">
+          <h4 className="font-serif text-xs text-fg-secondary">{t.notOn}</h4>
+          <ul className="space-y-2">
+            {off.map((item) => {
+              const entry = joining.get(item.pid);
+              return row(
+                item,
+                entry ? (entry.role === 'quarry' ? t.toQuarry : t.toPursuer) : null,
+                <>
+                  {entry && stepper(item, entry.at, (at) => setJoining((all) => new Map(all).set(item.pid, { ...entry, at })))}
+                  <ActionMenu
+                    label={formatMessage(t.actions, { name: item.name })}
+                    items={[
+                      { id: 'quarry', label: t.toQuarry, icon: 'footprints', selected: entry?.role === 'quarry', onSelect: () => join(item.pid, 'quarry') },
+                      { id: 'pursuer', label: t.toPursuer, icon: 'footprints', selected: entry?.role === 'pursuer', onSelect: () => join(item.pid, 'pursuer') },
+                    ]}
+                  />
+                </>,
+              );
+            })}
+          </ul>
+        </div>
+      )}
+      <p className="text-xs text-fg-muted">{t.hint}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="primary" icon="check" busy={saving} disabled={busy !== null || (changes.size === 0 && joining.size === 0)} onClick={() => void apply()}>
+          {t.apply}
+        </Button>
+        <Button variant="ghost" onClick={onClose}>
+          {t.cancel}
+        </Button>
+      </div>
+    </section>
+  );
+}

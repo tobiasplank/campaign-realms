@@ -18,7 +18,7 @@ import { useInventoryLedger } from './useInventoryLedger';
 import CharacterSheetTabs from './sheet/CharacterSheetTabs';
 import { CharacterHeader, OwnerActions } from './CharacterHeader';
 import CoreStats from './sheet/CoreStats';
-import { PortraitImage } from './wizard/StepDetails';
+import PortraitImage from './PortraitImage';
 import RekeyNotice from './RekeyNotice';
 import { CampaignApproval } from './CampaignSharing';
 import { createRulesLabels } from './labels';
