@@ -16,6 +16,7 @@ import { later } from '../base/Later';
 import Tabs, { tabPanelProps, type TabItem } from '../base/Tabs';
 import { ActionCard, CostSection } from './ActionCards';
 import ActionRolls from './ActionRolls';
+import { SCHOOL_ICONS } from '../character/schoolIcons';
 import { actionTexts, iconOf, signed } from './actionTexts';
 import { ACT_ICONS } from './logSymbols';
 import type { ActionPanelProps, Choice, PanelTab } from './actionPanel';
@@ -32,10 +33,12 @@ import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
 import '../../i18n/parts/vocabulary';
 import { formatMessage } from '../../lib/ui/format';
+import { srdImageUrl } from '../../lib/assets';
 import { castOptions, castWith, type CastOption } from '../../lib/play/spellbook';
 import { setSpentUses, spentUses } from '../../lib/play/state';
 import { poolHealing, type FeatureAction } from '../../lib/encounters/features';
 import { actionEvents, damageRoll } from '../../lib/encounters/actions';
+import type { SpellAction } from '../../lib/encounters/spellActions';
 import { ACTION_COSTS, actionKind, parseDamage, type ActionCost, type AttackMode, type AttackOption } from '../../lib/encounters/events';
 import { lastAction, type AttackRecord } from '../../lib/encounters/state';
 import { paidForCast, paidForUse, refundPaid, type ActionPaid } from '../../lib/play/paid';
@@ -48,12 +51,13 @@ import { formatMeasure } from '../../lib/ui/units';
 import '../../styles/play.css';
 import '../../styles/fight.css';
 
+const FightSpellDetails = later(() => import('./FightSpellDetails'));
 const GrabPart = later(() => import('./GrabPart'));
 
 /** What an option uses of the turn when taken on the own turn */
 const costOf = (item: AttackOption): ActionCost => item.cost ?? 'action';
 
-export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks, pcAttackCount, pcSpells, pcFeatures, pcSpeed, pcChase, exhaustionNow, distance, ownPlay, blockedPlay, portraits, busy, onSend, preset, sheetParts, reactionMode = false }: ActionPanelProps) {
+export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks, pcAttackCount, pcSpells, pcSheets, lang, pcFeatures, pcSpeed, pcChase, exhaustionNow, distance, ownPlay, blockedPlay, portraits, busy, onSend, preset, sheetParts, reactionMode = false }: ActionPanelProps) {
   const t = dictionary.encounters.attack;
   const economy = t.economy;
   const actors = state.combatants.filter(canAttackWith);
@@ -66,6 +70,8 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   const [castIndex, setCastIndex] = useState('0');
   /** Points taken from a pool feature (Lay On Hands) */
   const [poolPoints, setPoolPoints] = useState(1);
+  /** The spell whose details are open */
+  const [lookup, setLookup] = useState<SpellAction | null>(null);
   const [queue, setQueue] = useState<AttackQueue | null>(null);
   /** Grapple or Shove, chosen instead of the actions of the sheet */
   const [grabbing, setGrabbing] = useState<GrabChoice | null>(null);
@@ -337,6 +343,40 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
       const detail = locked ? t.castBlocked.short : used ? t.spentUse : [entry.kind === 'heal-pool' ? null : values(entry.option), left !== null ? formatMessage(entry.kind === 'heal-pool' ? t.featurePoolLeft : t.featureUsesLeft, { left }) : null].filter(Boolean).join(' · ');
       return [actionCard(`f${index}`, entry.kind === 'attack' ? 'swords' : iconOf(entry.option), entry.name, detail, !queue && choice.from === 'feature' && choice.index === index, () => pick({ from: 'feature', index }), locked || used)];
     });
+  // The spellbook of a fight goes by level, cantrips first; each card names its casting time
+  const spellLevels = [...new Set(spells.map((item) => item.entry.level))].sort((a, b) => a - b);
+  /** "2 of 4 free" beside a level's heading; Pact Magic pays for every level up to its own */
+  const freeSlots = (level: number): string | undefined => {
+    if (!ownState || level === 0) return undefined;
+    const { limits, state: play } = ownState;
+    const max = limits.slots[level - 1] ?? 0;
+    const pact = limits.pact && level <= limits.pact.level ? limits.pact.count : 0;
+    return [
+      max > 0 ? formatMessage(t.slotsFree, { left: max - (play.spentSlots[level - 1] ?? 0), max }) : null,
+      pact > 0 ? formatMessage(t.pactFree, { left: pact - play.spentPact, max: pact }) : null,
+    ].filter(Boolean).join(' · ') || undefined;
+  };
+  const spellCard = (item: SpellAction, index: number): ReactNode[] => {
+    const { level } = item.entry;
+    const cast = item.at(level);
+    if (reactionOnly && costOf(cast) !== 'reaction') return [];
+    const locked = level > 0 && !ownState;
+    const none = level > 0 && !!ownState && castOptions(item.entry, ownState.state, ownState.limits).length === 0;
+    const detail = [item.longCast ?? economy[costOf(cast)], locked ? t.castBlocked.short : none ? t.noSlots : summary(cast, false)].join(' · ');
+    return [
+      <ActionCard
+        key={`s${index}`}
+        icon={SCHOOL_ICONS[item.school]}
+        picture={item.image && { src: srdImageUrl(item.image.path), crop: item.image.crops?.avatar }}
+        label={item.name}
+        detail={detail}
+        pressed={!queue && choice.from === 'spell' && choice.index === index}
+        disabled={locked || none || !!queue}
+        onClick={() => pick({ from: 'spell', index })}
+        info={{ label: formatMessage(dictionary.characters.info.details, { name: item.name }), onOpen: () => setLookup(item) }}
+      />,
+    ];
+  };
   /** Cards grouped by what they use of the turn (S2); empty groups stay out */
   const costSection = (cost: ActionCost, cards: ReactNode[]) => <CostSection key={cost} label={economy[cost]} cards={cards} />;
   const tabs: TabItem<PanelTab>[] = [
@@ -365,6 +405,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     if (last.paid && play) play.update(refundPaid(play.state, play.limits, last.paid));
     showToast(formatMessage(t.takenBack, { action: lastName }), 'success');
   };
+  const looked = actor.characterId ? pcSheets.get(actor.characterId) : undefined;
   const prefix = `action-panel-${actor.pid}`;
   const movement = actor.characterId ? turnMovement(state, actor, pcSpeed.get(actor.characterId), ownState?.state.exhaustion ?? 0) : null;
 
@@ -497,18 +538,9 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
 
       <div {...tabPanelProps(prefix, 'spells', shown === 'spells')} className="space-y-3">
         {blocked && spells.some((item) => item.entry.level > 0) && <Alert tone="warning">{t.castBlocked[blocked]}</Alert>}
-        {(reactionOnly ? (['reaction'] as const) : ACTION_COSTS).map((cost) =>
-          costSection(
-            cost,
-            spells.flatMap((item, index) => {
-              if (costOf(item.at(item.entry.level)) !== cost) return [];
-              const locked = item.entry.level > 0 && !ownState;
-              const none = item.entry.level > 0 && !!ownState && castOptions(item.entry, ownState.state, ownState.limits).length === 0;
-              const label = item.entry.level === 0 ? item.name : formatMessage(t.spellLevel, { name: item.name, level: item.entry.level });
-              return [actionCard(`s${index}`, 'wand', label, locked ? t.castBlocked.short : none ? t.noSlots : summary(item.at(item.entry.level), false), !queue && choice.from === 'spell' && choice.index === index, () => pick({ from: 'spell', index }), locked || none)];
-            }),
-          ),
-        )}
+        {spellLevels.map((level) => (
+          <CostSection key={level} label={level === 0 ? dictionary.characters.view.cantrips : formatMessage(dictionary.rules.spellLevel, { level })} note={freeSlots(level)} cards={spells.flatMap((item, index) => (item.entry.level === level ? spellCard(item, index) : []))} />
+        ))}
       </div>
 
       <div {...tabPanelProps(prefix, 'target', shown === 'target')} className="space-y-3">
@@ -525,6 +557,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
           option={option}
           acting={acting}
           spell={spell}
+          onSpellDetails={setLookup}
           casts={casts}
           castIndex={castIndex}
           onCastIndex={setCastIndex}
@@ -547,6 +580,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
       <div {...tabPanelProps(prefix, 'rolls', shown === 'rolls')}>
         <ActionRolls dictionary={dictionary} actor={actor} actsThisTurn={actsThisTurn} rolled={rolled} nameOf={nameOf} busy={busy} onDamage={rollDamage} noteOf={masteryNote} />
       </div>
+      {lookup && looked && <FightSpellDetails spell={lookup} derived={looked} dictionary={dictionary} lang={lang} onClose={() => setLookup(null)} />}
     </div>
   );
 }

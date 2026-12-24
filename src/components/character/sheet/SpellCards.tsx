@@ -16,10 +16,11 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/vocabulary';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
+import { entryTextFacts } from '../../../lib/srd/spellFactsWire';
 import { spellAt, spellFacts, type SpellAtLevel, type SpellFacts } from '../../../lib/rules/srd521/spellFacts';
 import type { CastChoice, CastOption, CastingStats, SpellbookEntry } from '../../../lib/play/spellbook';
 import type { FreeCast } from '../../../lib/rules/srd521/types';
-import { SPELL_LEVELS, type PlayResource } from '../../../lib/play/state';
+import type { PlayResource } from '../../../lib/play/state';
 import { formatMessage } from '../../../lib/ui/format';
 import type { Roller } from '../../play/useRoller';
 import { localDice } from '../../../lib/play/dice';
@@ -37,14 +38,14 @@ import '../../../styles/sheet.css';
 
 type Labels = TranslationDictionary['characters']['spellbook'];
 
-/** Facts of a spell from its stored facts or its English text (cached per reference, which names the revision) */
+/** Facts of a spell from its stored facts, its English text or what the server read from it (cached per reference, which names the revision) */
 const factsCache = new Map<string, SpellFacts>();
 export function factsOf(content: RulesContent, ref: string): SpellFacts {
   const cached = factsCache.get(ref);
   if (cached) return cached;
   const spell = content.get('spell', ref);
   const description = spell?.description;
-  const facts = spellFacts(description?.en ?? Object.values(description ?? {})[0], spell?.data.facts);
+  const facts = spellFacts(description?.en ?? Object.values(description ?? {})[0], spell?.data.facts, entryTextFacts(spell));
   factsCache.set(ref, facts);
   return facts;
 }
@@ -340,15 +341,16 @@ export function SpellSources({ entry, stats, labels, dictionary, itemName }: { e
   );
 }
 
-/** What each higher slot changes, for the details */
-export function HigherLevels({ entry, content, dictionary, locale, characterLevel, abilityModifier }: { entry: SpellbookEntry; content: RulesContent; dictionary: TranslationDictionary; locale: string; characterLevel: number; abilityModifier: number }) {
+/** What each higher slot the character has changes, for the details */
+export function HigherLevels({ entry, content, dictionary, locale, characterLevel, levels, abilityModifier }: { entry: SpellbookEntry; content: RulesContent; dictionary: TranslationDictionary; locale: string; characterLevel: number; levels: readonly number[]; abilityModifier: number }) {
   const t = dictionary.characters.spellbook;
   const facts = factsOf(content, entry.ref);
   if (entry.level === 0 || !facts.upcast || facts.upcast.kind === 'text') return null;
-  const rows = Array.from({ length: SPELL_LEVELS - entry.level }, (_, index) => entry.level + index + 1).map((level) => {
+  const rows = levels.filter((level) => level > entry.level).map((level) => {
     const at = spellAt(facts, entry.level, level, characterLevel);
     return [level, [effectText(at, facts, dictionary, abilityModifier), areaText(at.area, t, locale), ...extrasOf(at, t, locale)].filter(Boolean).join(' · ')] as const;
   });
+  if (rows.length === 0) return null;
   return (
     <section className="space-y-2">
       <h4 className="text-2xs font-semibold text-fg-muted">{t.higherLevels}</h4>

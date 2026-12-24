@@ -7,8 +7,9 @@ import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
 import '../../i18n/parts/vocabulary';
-import type { SpellAction } from '../../lib/encounters/actions';
+import type { SpellAction } from '../../lib/encounters/spellActions';
 import { actionKind, type AttackOption } from '../../lib/encounters/events';
+import { localDice } from '../../lib/play/dice';
 import type { CastOption } from '../../lib/play/spellbook';
 import { formatMessage } from '../../lib/ui/format';
 import type { IconName } from '../base/Icon';
@@ -31,13 +32,14 @@ export function actionTexts(dictionary: TranslationDictionary) {
   const masteryName = (item: AttackOption) => (item.mastery ? dictionary.vocabulary.masteries[item.mastery] : null);
   const values = (item: AttackOption): string => {
     const kindOf = actionKind(item);
-    if (kindOf === 'attack') return item.damage ? `${signed(item.toHit)} · ${item.damage}` : signed(item.toHit);
+    const damage = item.damage ? localDice(item.damage, dictionary.characters.rolls) : null;
+    if (kindOf === 'attack') return damage ? `${signed(item.toHit)} · ${damage}` : signed(item.toHit);
     if (kindOf === 'save' && item.save) {
       const save = formatMessage(t.saveDc, { ability: abilities[item.save.ability], dc: item.save.dc });
-      return [save, item.damage, item.save.half ? t.halfOnSuccess : null].filter(Boolean).join(' · ');
+      return [save, damage, item.save.half ? t.halfOnSuccess : null].filter(Boolean).join(' · ');
     }
-    if (item.heal) return formatMessage(t.heals, { dice: item.heal });
-    return item.damage ? formatMessage(t.autoDamage, { dice: item.damage }) : t.noRoll;
+    if (item.heal) return formatMessage(t.heals, { dice: localDice(item.heal, dictionary.characters.rolls) });
+    return damage ? formatMessage(t.autoDamage, { dice: damage }) : t.noRoll;
   };
   /** `withCost` false on the cards, whose section already names the cost (S2) */
   const summary = (item: AttackOption, withCost = true): string => {

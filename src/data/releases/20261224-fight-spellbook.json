@@ -1,0 +1,35 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "encounters",
+  "title": {
+    "en": "Look up spells during a fight",
+    "de": "Zauber im Kampf nachschlagen"
+  },
+  "points": [
+    {
+      "en": "In a fight, the “Spellbook” tab now lists your spells by level, cantrips first.",
+      "de": "Im Kampf ordnet der Reiter „Zauberbuch“ deine Zauber jetzt nach Grad, die Zaubertricks stehen oben."
+    },
+    {
+      "en": "The “i” on the spell under your mouse opens its full description without casting it.",
+      "de": "Das „i“, das unter der Maus auf einem Zauber erscheint, öffnet die ganze Beschreibung, ohne ihn zu wirken."
+    },
+    {
+      "en": "On German pages, spells of the SRD now roll the same damage, healing and saving throws as on English ones.",
+      "de": "Auf deutschen Seiten würfeln die Zauber des SRD jetzt denselben Schaden, dieselbe Heilung und dieselben Rettungswürfe wie auf englischen."
+    }
+  ],
+  "details": {
+    "en": "You find the “Spellbook” tab on the Encounters page in the action area of your character. Every card names the casting time, for example Action or Bonus Action, and shows a symbol for the spell's school of magic. On a phone, tap a spell and then “Details”. You can also look up a spell when no spell slot is left. On the character sheet, sorting spells by casting time and range is now right in German too.",
+    "de": "Den Reiter „Zauberbuch“ findest du auf der Seite „Encounters“ im Aktionsbereich deines Charakters. Auf jeder Karte steht der Zeitaufwand, zum Beispiel Aktion oder Bonusaktion, und ein Symbol zeigt die Schule des Zaubers. Am Handy tippst du einen Zauber an und dann auf „Details“. Du kannst einen Zauber auch nachschlagen, wenn kein Zauberplatz mehr frei ist. Auf dem Charakterbogen stimmt jetzt auch auf Deutsch die Sortierung nach Zeitaufwand und Reichweite."
+  },
+  "image": {
+    "en": "/releases/20261224-fight-spellbook/spellbook-en.webp",
+    "de": "/releases/20261224-fight-spellbook/spellbook-de.webp"
+  },
+  "alt": {
+    "en": "The spellbook of a fight with spells grouped by level, the details of Cure Wounds are open on the right",
+    "de": "Das Zauberbuch im Kampf mit Zaubern nach Grad, rechts sind die Details von Lenkendes Geschoss offen"
+  }
+}

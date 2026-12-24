@@ -562,7 +562,8 @@ export const texts: typeof english = {
       mode: "Wurfart",
       actions: "Aktionen",
       spells: "Zauber",
-      spellLevel: "{name} ({level})",
+      slotsFree: "{left} von {max} Plätzen frei",
+      pactFree: "Paktmagie: {left} von {max} Plätzen frei",
       noSlots: "Kein Zauberplatz mehr frei",
       castBlocked: {
         short: "Auf dem Gerät der spielenden Person wirken",
