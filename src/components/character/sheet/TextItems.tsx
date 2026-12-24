@@ -25,10 +25,12 @@ import { INVENTORY_LIMITS, itemKey, textMark, type HeldItem, type ItemChange, ty
 import { uuidV7 } from '../../../lib/crypto/campaignContent';
 import { isImageFile } from '../../../lib/images/compressor';
 import { uploadWikiImage, WikiImageError } from '../../../lib/wiki/images';
+import { rememberTextItem } from '../../../lib/items/textItemHandoff';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast, showUndoToast } from '../../../lib/ui/toast';
 import { useDelayedFlag } from '../../../lib/ui/useDelayedFlag';
 import type { InventoryLedgerView } from '../useInventoryLedger';
+import TextItemPicture from './TextItemPicture';
 
 type TextItem = Extract<HeldItem, { name: string }>;
 type Picture = NonNullable<TextDetails['image']>;
@@ -110,6 +112,20 @@ export default function TextItems({ view, onView, items, available, ledger, onRe
                 {t.give}
               </Button>
             )}
+            {ledger.textBoardHref && (
+              <Button
+                variant="primary"
+                size="sm"
+                icon="swap"
+                disabled={offered}
+                onClick={() => {
+                  rememberTextItem(ledger.campaignId, { mode: 'replace', held: [{ holder: ledger.characterId, name: item.name, mark: textMark(item) }] });
+                  window.location.assign(ledger.textBoardHref!);
+                }}
+              >
+                {t.replace}
+              </Button>
+            )}
             {ledger.writeText && (
               <Button variant="secondary" size="sm" icon="pencil" disabled={offered} onClick={() => onView({ kind: 'form', line: itemKey(item), changeId: uuidV7() })}>
                 {t.edit}
@@ -134,15 +150,6 @@ export default function TextItems({ view, onView, items, available, ledger, onRe
         )}
       </div>
     </DetailDrawer>
-  );
-}
-
-function TextItemPicture({ image, name, label }: { image: Picture; name: string; label: string }) {
-  const url = useWikiImage(image);
-  return (
-    <div className="flex h-56 items-center justify-center overflow-hidden rounded-lg border border-line-subtle bg-surface-sunken text-2xl text-fg-muted">
-      {url ? <img src={url} alt={formatMessage(label, { item: name })} width={image.width} height={image.height} className="h-full w-full object-contain" /> : <Icon name={url === null ? 'image' : 'loader'} className={url === null ? undefined : 'animate-spin'} />}
-    </div>
   );
 }
 

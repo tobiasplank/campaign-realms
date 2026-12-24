@@ -48,7 +48,7 @@ import type { CharacterCardSection, CharacterSheetSection } from '../../../lib/r
 // Loaded when they are shown (fix plan S8)
 const MembersPanel = later(() => import('./MembersPanel'), { spinner: true });
 const NpcOverview = later(() => import('./NpcOverview'), { spinner: true });
-const DistributionHistory = later(() => import('../distribution/DistributionHistory'), { spinner: true });
+const DistributionTab = later(() => import('../distribution/DistributionTab'), { spinner: true });
 const KeyFingerprints = later(() => import('../workspace/KeyFingerprints'), { spinner: true });
 
 interface PlayerManagementProps {
@@ -301,7 +301,7 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
       </div>
 
       {props.isDm && (
-        <div {...tabPanelProps(TAB_PREFIX, 'distribution', tab === 'distribution')} className="space-y-4">
+        <div {...tabPanelProps(TAB_PREFIX, 'distribution', tab === 'distribution')} className="space-y-8">
           {tab === 'distribution' && (
             <>
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-subtle bg-surface-sunken/40 p-4">
@@ -317,7 +317,7 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
                 </a>
               </div>
               <section aria-labelledby="players-distribution">
-                <DistributionHistory campaignId={props.campaignId} identity={identity} records={records} members={members} parties={parties} sources={props.sources} dictionary={dictionary} lang={props.lang} />
+                <DistributionTab campaignId={props.campaignId} campaignPublicId={props.campaignPublicId} identity={identity} records={records} members={members} parties={parties} sources={props.sources} dictionary={dictionary} lang={props.lang} />
               </section>
             </>
           )}

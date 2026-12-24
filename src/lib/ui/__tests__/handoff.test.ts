@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contentNameTarget, fightLabelTarget, storeHandoff, takeHandoff, type HandoffStorage } from '../handoff';
+import { contentNameTarget, fightLabelTarget, storeContentDetails, storeHandoff, takeContentDetails, takeHandoff, type HandoffStorage } from '../handoff';
 
 function memoryStore(): HandoffStorage & { data: Map<string, string> } {
   const data = new Map<string, string>();
@@ -56,5 +56,16 @@ describe('handoff', () => {
     expect(store.data.size).toBe(0);
     expect(() => storeHandoff('t', 'x', 80, now, null)).not.toThrow();
     expect(takeHandoff('t', 80, now, null)).toBeNull();
+  });
+});
+
+describe('what new content starts with', () => {
+  it('is read back once and only in its own shape', () => {
+    const store = memoryStore();
+    storeContentDetails('c1', 'item', { description: 'Line one\nLine "two"', secret: true }, 1000, store);
+    expect(takeContentDetails('c1', 'item', 1001, store)).toEqual({ description: 'Line one\nLine "two"', secret: true });
+    expect(takeContentDetails('c1', 'item', 1001, store)).toEqual({});
+    storeHandoff('content-details:c1:item', '{"other":1}', 100, 1000, store);
+    expect(takeContentDetails('c1', 'item', 1001, store)).toEqual({});
   });
 });

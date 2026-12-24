@@ -24,8 +24,6 @@ import { useWorldGraph } from '../world/useWorldGraph';
 import { createRulesLabels } from '../character/labels';
 import { formatPurse } from '../campaign/currency/labels';
 import type { ShopDraft } from './ShopEditor';
-import ShopCart from './ShopCart';
-import ShopDecisions from './ShopDecisions';
 import AiTag from '../campaign/assistant/AiTag';
 import { keepAiMark } from '../../lib/campaignContent/aiMark';
 import { getTranslations, type Locale } from '../../i18n';
@@ -62,6 +60,9 @@ import EmptyArt from '../base/EmptyArt';
 
 // Loaded when they are shown (fix plan S8)
 const ShopEditor = later(() => import('./ShopEditor'), { spinner: true });
+// A shop is open as soon as the shops are loaded; the files come while they load
+const ShopCart = later(() => import('./ShopCart'), { spinner: true });
+const ShopDecisions = later(() => import('./ShopDecisions'));
 
 interface ShopsAppProps {
   lang: Locale;
@@ -144,6 +145,11 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
       active = false;
     };
   }, [isDm, keys, identity, props.campaignId, props.encountersHref]);
+
+  useEffect(() => {
+    ShopCart.preload();
+    if (isDm) ShopDecisions.preload();
+  }, [isDm]);
 
   // Names, items, stages and coins: loaded once
   useEffect(() => {

@@ -50,6 +50,7 @@ import { loadConditionSettings } from '../../lib/items/conditionStore';
 
 export interface InventoryLedgerView {
   campaignId: string;
+  characterId: string;
   /** Who acts on the sheet: the owner, or a DM role (DM entries; no trades, gifts or exchanges) */
   actor: 'owner' | 'dm';
   /** Changes that count, member changes marked `strict` (see `applyInventoryChanges`) */
@@ -110,6 +111,10 @@ export interface InventoryLedgerView {
   bookGift: (gift: OwedGift) => Promise<void>;
   /** DM roles: one DM entry (coins and items, negative counts take away) that counts at once; null for others */
   dmChange: ((coins: Purse, items: ItemChange[], reason: string) => Promise<void>) | null;
+  /** DM roles: the overview of the text items, where one is replaced with a real item (plan 06); null for others */
+  textBoardHref: string | null;
+  /** When each exchange of a text item was written, by change id (for the notice on the owner's sheet) */
+  replacedAt: ReadonlyMap<string, string>;
 }
 
 export interface OpenTrade {
@@ -168,8 +173,9 @@ export function useInventoryLedger(
   locale = 'en',
   reader: 'owner' | 'dm' = 'owner',
   dmRole = reader === 'dm',
+  textBoardHref: string | null = null,
 ): InventoryLedgerView | null {
-  const [state, setState] = useState<Omit<InventoryLedgerView, 'campaignId' | 'actor' | 'exchange' | 'deposit' | 'offer' | 'decideTrade' | 'changeCondition' | 'withdrawRepair' | 'negotiate' | 'reviseOffer' | 'confirmTrade' | 'cancelTrade' | 'use' | 'writeText' | 'freePictures' | 'undo' | 'dmChange' | 'bookGift'> & { textItems: FreeTextItemRule; spent: string[] } | null>(null);
+  const [state, setState] = useState<Omit<InventoryLedgerView, 'campaignId' | 'characterId' | 'actor' | 'exchange' | 'deposit' | 'offer' | 'decideTrade' | 'changeCondition' | 'withdrawRepair' | 'negotiate' | 'reviseOffer' | 'confirmTrade' | 'cancelTrade' | 'use' | 'writeText' | 'freePictures' | 'undo' | 'dmChange' | 'bookGift' | 'textBoardHref'> & { textItems: FreeTextItemRule; spent: string[] } | null>(null);
   const [run, setRun] = useState(0);
   useRealtime(campaignId, LIVE_TABLES, () => setRun((count) => count + 1), { enabled: campaignId !== null, throttleMs: 1200 });
 
@@ -250,9 +256,10 @@ export function useInventoryLedger(
         .filter((item) => item.entry.characterId === characterId && item.entry.distributionId)
         .map((item) => ({ distributionId: item.entry.distributionId!, items: item.change.items, coins: item.change.coins }));
       const waitingCount = trades.filter((trade) => !trade.outgoing).length + negotiations.filter((item) => item.waitingForMe).length;
+      const replacedAt = new Map(entries.flatMap(({ entry, change }) => (change.kind === 'replace' ? [[change.id, entry.createdAt] as const] : [])));
       if (reader === 'dm') {
         // DM roles change the holdings with their own entries; trades and gifts stay with the owner
-        return { textItems: response.textItems ?? 'dm', spent: [], changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests: [], parties: [], partners: [], trades: [], reserved: [], negotiations: [], waitingCount: 0, gifts: [] };
+        return { textItems: response.textItems ?? 'dm', spent: [], changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests: [], parties: [], partners: [], trades: [], reserved: [], negotiations: [], waitingCount: 0, gifts: [], replacedAt };
       }
       const gifts: GiftBooking[] = entries.flatMap(({ entry, change }) =>
         entry.characterId === characterId && change.kind === 'gift' && change.gift
@@ -263,7 +270,7 @@ export function useInventoryLedger(
         textItems: response.textItems ?? 'dm',
         // An entry that can't be opened may be the one that passed a picture on
         spent: unreadable > 0 ? [] : spentPictures(entries, countingChanges(entries, characterId, book, conditions), characterId, identity.userId, Date.now()),
-        changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests, parties: ownParties, partners, trades, reserved, negotiations, waitingCount, gifts };
+        changes: countingChanges(entries, characterId, book, conditions), unreadable, book, conditions, repairRequests, parties: ownParties, partners, trades, reserved, negotiations, waitingCount, gifts, replacedAt };
     })()
       .then((next) => active && setState(next))
       .catch((err) => console.warn('[inventory] Loading the ledger failed:', err));
@@ -463,7 +470,7 @@ export function useInventoryLedger(
 
   if (!state || !campaignId) return null;
   const { textItems, spent: _spent, ...view } = state;
-  return { ...view, campaignId, actor: reader, exchange, deposit, offer, decideTrade, changeCondition, withdrawRepair, negotiate, reviseOffer, confirmTrade: confirm, cancelTrade: cancel, use, writeText: mayCreateFreeText(textItems, dmRole) ? writeText : null, freePictures, undo, bookGift, dmChange: dmRole ? recordAsDm : null };
+  return { ...view, campaignId, characterId, actor: reader, exchange, deposit, offer, decideTrade, changeCondition, withdrawRepair, negotiate, reviseOffer, confirmTrade: confirm, cancelTrade: cancel, use, writeText: mayCreateFreeText(textItems, dmRole) ? writeText : null, freePictures, undo, bookGift, dmChange: dmRole ? recordAsDm : null, textBoardHref: dmRole ? textBoardHref : null };
 }
 
 /**

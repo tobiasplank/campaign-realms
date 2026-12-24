@@ -37,6 +37,7 @@ import type { Faction, PreparedFaction } from '../encounters/factions';
 import type { EncounterNotePayload } from '../encounters/note';
 import type { EncounterReport, ReportFighter, ReportLine } from '../encounters/report';
 import type { ConditionSettings, ConditionStage, RepairRules } from '../items/conditions';
+import type { LeftText, PreparedText, TextItemNotes } from '../items/textNotes';
 import type { RepairAnswerBody, RepairOfferBody } from '../items/repairOffers';
 import type { CockpitNotesPayload, JournalCommentPayload, JournalEntryPayload, JournalPrivatePayload } from '../journal/entry';
 import type { NpcStatBlockPlay, NpcStatBlockSheet } from '../npcs/statBlock';
@@ -115,6 +116,7 @@ interface OptionalFields {
   calendar: OptionalKeys<CalendarPayload>;
   plan_folder: OptionalKeys<PlanFolderPayload>;
   plan_entry: OptionalKeys<PlanEntryPayload>;
+  text_item_notes: OptionalKeys<TextItemNotes> | Inside<'prepared[]', PreparedText> | Inside<'left[]', LeftText>;
   item_conditions: OptionalKeys<ConditionSettings> | Inside<'stages[]', ConditionStage> | Inside<'repair', RepairRules>;
   quest: OptionalKeys<QuestPayload> | Inside<'objectives[]', QuestObjective> | RewardFields<'reward'>;
   quest_secret: OptionalKeys<QuestSecretPayload>;
@@ -219,6 +221,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   ruleset: { ...v1('content', 'src/lib/campaignContent/payload.ts', '0.4.0-alpha'), optional: { 'characterOptions.*.requiresApproval': true } },
   advancements: { ...v1('character-sheet', 'src/lib/campaign/advancements.ts', '0.23.0-alpha'), optional: { gifts: true, 'log[].request': true } },
   currencies: { ...v1('inventory', 'src/lib/campaign/currency.ts', '0.11.0-alpha'), optional: { 'currencies[].coins[].archived': true, 'currencies[].coins[].noChange': true } },
+  text_item_notes: { part: 'inventory', file: 'src/lib/items/textNotes.ts', writes: 1, reads: [1], changed: { entry: '20261224-text-items-replace' }, optional: { 'prepared[].mark': true, 'left[].mark': true } },
   item_conditions: { ...v1('inventory', 'src/lib/items/conditions.ts', '0.27.0-alpha'), optional: { repair: true, quality: true, 'stages[].name': true, 'stages[].bonus': true, 'repair.materials': true } },
 
   // Encounters
@@ -288,7 +291,7 @@ const EVENTS: Kinds<PublicEvent['t']> = {
   concsave: true, deathsave: true, giveup: true, flee: true, lobbymode: true, act: true, roll: true, chase: true, move: true, chaseround: true, chaseoff: true, pursuit: true, run: true, place: true, grab: true, break: true, letgo: true, away: true, factions: true, belong: true, relate: true, end: true,
 };
 const GM_EVENTS: Kinds<DmEvent['t']> = { stats: true, notes: true, planned: true, reward: true, hp: true, use: true, recharge: true, roll: true, factions: true, belong: true, relate: true };
-const CHANGES: Kinds<ChangeKind> = { exchange: true, deposit: true, withdrawal: true, leader: true, trade: true, condition: true, shop: true, use: true, gift: true, text: true };
+const CHANGES: Kinds<ChangeKind> = { exchange: true, deposit: true, withdrawal: true, leader: true, trade: true, condition: true, shop: true, use: true, gift: true, text: true, replace: true };
 const OCCASIONS: Kinds<RollOccasion['kind']> = { 'ability-scores': true, 'starting-hit-points': true, 'hit-points': true, sheet: true, cast: true };
 const PROPOSED: Kinds<BuildChange['kind']> = { field: true, pick: true, level: true, remove: true, choice: true, abilities: true, 'background-bonus': true, story: true, alignment: true, profile: true, training: true, note: true, companion: true };
 const REQUESTS: Kinds<PlayRequestBody['kind']> = { change: true, roll: true };
