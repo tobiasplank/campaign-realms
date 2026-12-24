@@ -26,7 +26,7 @@ import type { WhereaboutsPayload } from '../world/whereabouts';
 import { loadShops, updateShop, type OpenShop } from '../shops';
 import { SHOP_CONTENT } from '../shops/kinds';
 import { SHOP_LIMITS } from '../shops/shop';
-import { boardPlaceOf, boardQuestPlace, namedShopOf, shopOfBoard, showStorage, type QuestBoardPayload } from './board';
+import { boardPlaceOf, boardQuestPlace, namedShopOf, shopOfBoard, showStorage, type QuestBoardPayload, type ShowRule } from './board';
 import { placeKeys } from './placeKeys';
 import { loadQuestBook, questShare, saveQuest, storedFragments } from './index';
 
@@ -121,45 +121,67 @@ export async function setBoardShop(campaignId: string, boardId: string, shopId: 
 /** The board is stored, but the shop it was to hang in is not */
 export class BoardNotHungError extends Error {}
 
+/** Someone else changed the board since it was opened */
+export class BoardChangedError extends Error {}
+
+/** What one try wanted to store */
+export interface BoardTry {
+  name: string;
+  worldId: string | null;
+  show: ShowRule;
+  /** Shop it was to hang in */
+  shopId: string | null;
+}
+
 export interface BoardTarget {
   /** Of the stored board, or chosen for the new one before the first try */
   id: string;
+  /** The board and its shop as the form opened them */
   previous: OpenBoard | null;
-  /** A try before this one failed and may have stored the board already */
-  again: boolean;
+  previousShopId: string | null;
+  /** Tries before this one, which failed and may have stored the board or changed its shop */
+  tries: readonly BoardTry[];
 }
 
-/** The board as it is stored now */
-async function boardNow(campaignId: string, { id, previous }: BoardTarget, keys: CampaignKeys, identity: Identity): Promise<OpenBoard | null> {
-  const { boards, unreadable } = await loadPlaces(campaignId, keys, identity);
-  const stored = boards.find((board) => board.id === id) ?? null;
-  if (!stored && (previous || unreadable.includes(id))) throw new Error('board-not-readable');
-  return stored;
+/** Whether the stored board is still the opened one or what an earlier try made of it, so storing it takes nothing from anyone */
+function isOurs(stored: OpenBoard, shops: readonly OpenShop[] | null, { previous, previousShopId, tries }: BoardTarget): boolean {
+  const { name, show, worldId } = stored.payload;
+  const states: Omit<BoardTry, 'shopId'>[] = [...tries];
+  // The audience run may have given the board its shop's place meanwhile
+  if (previous) states.push(previous.payload, { ...previous.payload, worldId: boardPlaceOf(previous, shops ?? []) });
+  if (!states.some((state) => state.name === name && state.show === show && state.worldId === worldId)) return false;
+  if (!shops) return true;
+  const shopId = shopOfBoard(stored.id, shops)?.id ?? null;
+  // A try that changes the shop takes the board out of the old one first
+  return shopId === previousShopId || tries.some((entry) => entry.shopId === shopId || (shopId === null && entry.shopId !== previousShopId));
 }
 
 /**
  * DM roles: stores a board and the shop it hangs in (undefined: none). It is
  * taken out of its old shop first, else `reconcilePlaces` could run in between
- * and set the new place back to that shop's. While `knownShops` is null they are
- * unknown, and the board stays where it hangs. A new try goes on with what
- * the last one stored. Returns the board's id.
+ * and set the new place back to that shop's. While the shops are not known to
+ * the form, the board stays where it hangs. Everything is read afresh: a new
+ * try goes on with what the last one stored, and nothing is touched when
+ * someone else changed the board (`BoardChangedError`). Returns the board's id.
  */
 export async function saveBoardInShop(
   campaignId: string,
   board: Omit<QuestBoardPayload, 'audience' | 'shopId'>,
   shop: OpenShop | undefined,
-  knownShops: readonly OpenShop[] | null,
+  shopsKnown: boolean,
   target: BoardTarget,
   placeKey: (worldId: string) => string,
   recipients: WikiRecipients,
   keys: CampaignKeys,
   identity: Identity,
 ): Promise<string> {
-  const previous = target.again ? await boardNow(campaignId, target, keys, identity) : target.previous;
-  const shops = knownShops && target.again ? await loadShops(campaignId, keys, identity) : knownShops;
-  const old = previous && shops ? shopOfBoard(previous.id, shops) : undefined;
-  if (previous && shops && old && old.id !== shop?.id) await setBoardShop(campaignId, previous.id, null, shops, keys, identity);
-  const id = await saveBoard(campaignId, board, shop, previous, placeKey, recipients, keys, identity, target.id);
+  const [{ boards, unreadable }, shops] = await Promise.all([loadPlaces(campaignId, keys, identity), shopsKnown ? loadShops(campaignId, keys, identity) : null]);
+  const stored = boards.find((entry) => entry.id === target.id) ?? null;
+  if (!stored && (target.previous || unreadable.includes(target.id))) throw new Error('board-not-readable');
+  if (stored && !isOurs(stored, shops, target)) throw new BoardChangedError('board-changed');
+  const old = stored && shops ? shopOfBoard(stored.id, shops) : undefined;
+  if (stored && shops && old && old.id !== shop?.id) await setBoardShop(campaignId, stored.id, null, shops, keys, identity);
+  const id = await saveBoard(campaignId, board, shop, stored, placeKey, recipients, keys, identity, target.id);
   if (shops && shop && old?.id !== shop.id) {
     try {
       await setBoardShop(campaignId, id, shop.id, shops, keys, identity);

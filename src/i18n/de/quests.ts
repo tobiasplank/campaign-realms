@@ -88,6 +88,7 @@ export const texts: typeof english = {
       saveBoard: "Brett speichern",
       deleteBoard: "Löschen",
       boardSaved: "Brett gespeichert.",
+      changedMeanwhile: "Jemand anderes hat dieses Brett geändert. Deine Eingaben stehen noch im Formular, sind aber nicht gespeichert. Öffne das Brett neu, um den aktuellen Stand zu sehen.",
       savedNotHung: "Das Brett ist gespeichert, hängt aber noch nicht in „{shop}“. Speichere noch einmal, um es dort aufzuhängen.",
       boardDeleted: "Brett gelöscht.",
       showSaved: "Sichtbarkeit gespeichert.",

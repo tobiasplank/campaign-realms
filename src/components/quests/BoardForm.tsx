@@ -23,7 +23,7 @@ import type { OpenShop } from '../../lib/shops';
 import { BOARD_LIMITS, boardPlaceLock, SHOW_RULES } from '../../lib/quests/board';
 import type { WhereaboutsPayload } from '../../lib/world/whereabouts';
 import { placeKeys } from '../../lib/quests/placeKeys';
-import { BoardNotHungError, saveBoardInShop } from '../../lib/quests/places';
+import { BoardChangedError, BoardNotHungError, saveBoardInShop, type BoardTry } from '../../lib/quests/places';
 import type { WorldGraph } from '../../lib/world';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
 import { showToast } from '../../lib/ui/toast';
@@ -55,7 +55,7 @@ export default function BoardForm(props: BoardFormProps) {
   const [draft, setDraft] = useState<BoardDraft>(props.initial);
   const [busy, setBusy] = useState(false);
   // One id for every try, so saving again goes on with a board the last try already stored
-  const target = useRef({ id: draft.board?.id ?? uuidV7(), again: false });
+  const target = useRef({ id: draft.board?.id ?? uuidV7(), previousShopId: draft.shopId, tries: [] as BoardTry[] });
   const worldCreate = useMemo(() => ({ campaignId: props.campaignId, keys: props.keys, identity: props.identity, onCreated: props.reloadGraph }), [props.campaignId, props.keys, props.identity, props.reloadGraph]);
   // Shown by place, a board is stored for the characters there now
   const placeKey = useMemo(() => (graph && recipients ? placeKeys(graph, props.whereabouts, recipients) : null), [graph, recipients, props.whereabouts]);
@@ -74,13 +74,15 @@ export default function BoardForm(props: BoardFormProps) {
     if (!name || !placeKey || !recipients || placeMissing) return;
     setBusy(true);
     try {
-      const id = await saveBoardInShop(props.campaignId, { v: 1, name, worldId, show: draft.show }, shop, shops, { ...target.current, previous: draft.board }, placeKey, recipients, props.keys, props.identity);
+      const id = await saveBoardInShop(props.campaignId, { v: 1, name, worldId, show: draft.show }, shop, shops !== null, { ...target.current, previous: draft.board }, placeKey, recipients, props.keys, props.identity);
       showToast(b.boardSaved);
       await props.onSaved(id);
     } catch (err) {
       console.error('[quests] Saving the board failed:', err);
-      target.current.again = true;
-      showToast(err instanceof BoardNotHungError ? formatMessage(b.savedNotHung, { shop: shop?.payload.name ?? '' }) : b.saveFailed, 'danger');
+      const changed = err instanceof BoardChangedError;
+      // Nothing was stored when someone else changed the board
+      if (!changed) target.current.tries.push({ name, worldId, show: draft.show, shopId: shop?.id ?? null });
+      showToast(changed ? b.changedMeanwhile : err instanceof BoardNotHungError ? formatMessage(b.savedNotHung, { shop: shop?.payload.name ?? '' }) : b.saveFailed, 'danger');
     } finally {
       setBusy(false);
     }
