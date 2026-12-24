@@ -5,9 +5,9 @@
 -- Whoever holds a document alone can give it to others, put it into a party's
 -- storage or burn it; when several hold it, one of them can only take it. The
 -- key grants stay the only truth about who holds a document. The server learns
--- who took the last step and when, how often the holders changed, and that a
--- row 'document_place' belongs to the document; never which character or
--- storage is meant, nor anything written on the paper.
+-- who took the last step and when, that a document was passed on at all, and
+-- that a row 'document_place' belongs to it; never which character or storage
+-- is meant, nor anything written on the paper.
 --
 -- Additive for the release before: it never asks for the new kind, and its
 -- saves go on through save_campaign_content. The list of kinds names the maps
@@ -28,39 +28,15 @@ alter table public.campaign_content
   add constraint campaign_content_document_place_scope check (kind <> 'document_place' or visibility <> 'party');
 
 -- ============================================================
--- How often the holders of a document changed
+-- Once passed on, always passed on
 -- ============================================================
 
--- In a table of its own, so that only DM roles can read it. No row: never passed on.
-create table public.campaign_document_handovers (
-  content_id uuid primary key,
-  campaign_id uuid not null,
-  handovers integer not null default 1 check (handovers > 0),
-  foreign key (content_id, campaign_id) references public.campaign_content (id, campaign_id) on delete cascade
+-- Outsides and insides somebody besides their writer has received. Server only.
+create table private.received_documents (
+  content_id uuid primary key references public.campaign_content (id) on delete cascade
 );
-create index campaign_document_handovers_campaign_idx on public.campaign_document_handovers (campaign_id);
-
-comment on table public.campaign_document_handovers is
-  'How often the holders of a document (outside and inside each) changed. DM pages name the number they loaded, so an outdated page can''t hand a new key to a former holder.';
-
-alter table public.campaign_document_handovers enable row level security;
-revoke all on public.campaign_document_handovers from public, anon, authenticated;
-grant select on public.campaign_document_handovers to authenticated;
-
-create policy campaign_document_handovers_select_dm on public.campaign_document_handovers
-  for select to authenticated
-  using (private.has_campaign_role(campaign_id, array['owner', 'co_owner', 'dm']));
-
-create function private.raise_document_handovers(p_content_id uuid, p_campaign_id uuid)
-returns void
-language sql
-security definer
-set search_path = ''
-as $$
-  insert into public.campaign_document_handovers as h (content_id, campaign_id)
-  values (p_content_id, p_campaign_id)
-  on conflict (content_id) do update set handovers = h.handovers + 1;
-$$;
+alter table private.received_documents enable row level security;
+revoke all on private.received_documents from public, anon, authenticated;
 
 -- A letter is fixed for good from its first receiver on, also when that
 -- member leaves the campaign and the grant is gone again
@@ -71,8 +47,8 @@ security definer
 set search_path = ''
 as $$
 begin
-  insert into public.campaign_document_handovers (content_id, campaign_id)
-  select c.id, c.campaign_id
+  insert into private.received_documents (content_id)
+  select c.id
     from public.campaign_content c
    where c.id = new.content_id
      and c.kind in ('document', 'document_text')
@@ -88,8 +64,8 @@ create trigger mark_document_received
   execute function private.mark_document_received();
 
 -- Documents somebody besides their writer holds today
-insert into public.campaign_document_handovers (content_id, campaign_id)
-select c.id, c.campaign_id
+insert into private.received_documents (content_id)
+select c.id
   from public.campaign_content c
  where c.kind in ('document', 'document_text')
    and exists (
@@ -115,7 +91,7 @@ as $$
        and private.has_campaign_role(c.campaign_id, array['owner', 'co_owner', 'dm', 'player'])
        and private.documents_enabled(c.campaign_id)
        and private.holds_own_document(c.id)
-       and not exists (select 1 from public.campaign_document_handovers h where h.content_id = c.id)
+       and not exists (select 1 from private.received_documents r where r.content_id = c.id)
        and not exists (
          select 1 from public.campaign_content_key_grants g
           where g.content_id = c.id
@@ -206,22 +182,79 @@ alter table private.document_step_counts enable row level security;
 revoke all on private.document_step_counts from public, anon, authenticated;
 
 -- ============================================================
+-- Signals only for those it concerns
+-- ============================================================
+
+-- A step is one transaction with a pattern of its own (a row more, two
+-- changed, one gone). Sent to the whole campaign, everyone could see that a
+-- paper of others just changed hands. So signals about documents and their
+-- seals go to the DM roles and to whoever holds the document before or after
+-- the change, on their own topics. The table 'campaign_document_steps' stands
+-- for the outside of a document, so counting the unread ones needs no look
+-- after every other save.
+create function private.announce_document_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_row jsonb := to_jsonb(case when tg_op = 'DELETE' then old else new end);
+  v_campaign uuid := (v_row ->> 'campaign_id')::uuid;
+  v_content uuid := coalesce(v_row ->> 'text_id', v_row ->> 'id')::uuid;
+  v_user uuid;
+begin
+  for v_user in
+    -- Every key version: a save removes the older ones only after this trigger
+    select g.recipient_id from public.campaign_content_key_grants g where g.content_id = v_content and g.recipient_kind = 'user'
+    union
+    select c.owner_id from public.campaigns c where c.id = v_campaign
+    union
+    select m.user_id from public.campaign_members m where m.campaign_id = v_campaign and m.role in ('co_owner', 'dm')
+  loop
+    continue when v_user is null;
+    perform realtime.send(jsonb_build_object('table', tg_table_name, 'op', tg_op, 'campaign', v_campaign), 'change', 'user:' || v_user::text, true);
+    if v_row ->> 'kind' = 'document' then
+      perform realtime.send(jsonb_build_object('table', 'campaign_document_steps', 'op', tg_op, 'campaign', v_campaign), 'change', 'user:' || v_user::text, true);
+    end if;
+  end loop;
+  return case when tg_op = 'DELETE' then old else new end;
+end;
+$$;
+
+drop trigger broadcast_change on public.campaign_content;
+create trigger broadcast_change
+  after insert or update on public.campaign_content
+  for each row when (new.kind not in ('document', 'document_text', 'document_secret', 'document_place'))
+  execute function private.broadcast_change();
+create trigger broadcast_removal
+  after delete on public.campaign_content
+  for each row when (old.kind not in ('document', 'document_text', 'document_secret', 'document_place'))
+  execute function private.broadcast_change();
+-- Runs before archive_campaign_content (triggers go by name), which removes the grants of older keys
+create trigger announce_document_change
+  after insert or update on public.campaign_content
+  for each row when (new.kind in ('document', 'document_text', 'document_secret', 'document_place'))
+  execute function private.announce_document_change();
+-- Before: the grants go with the row
+create trigger announce_document_removal
+  before delete on public.campaign_content
+  for each row when (old.kind in ('document', 'document_text', 'document_secret', 'document_place'))
+  execute function private.announce_document_change();
+
+drop trigger broadcast_change on public.campaign_document_seals;
+create trigger announce_document_change
+  after insert or update on public.campaign_document_seals
+  for each row execute function private.announce_document_change();
+
+-- ============================================================
 -- Saves that know who holds the document
 -- ============================================================
 
 -- save_campaign_content for the outside and the inside of a document. The
--- caller names the number of handovers they loaded: when a member passed the
--- document on in between, nothing is stored. Runs with the caller's rights.
-create function private.document_handovers_of(p_content_id uuid)
-returns integer
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select coalesce((select h.handovers from public.campaign_document_handovers h where h.content_id = p_content_id), 0);
-$$;
-
+-- caller names the members who hold it on their page: when one of them passed
+-- it on in between, nothing is stored, otherwise a page that is out of date
+-- would hand the new key to a former holder. Runs with the caller's rights.
 create function private.content_holders(p_content_id uuid)
 returns uuid[]
 language sql
@@ -235,7 +268,7 @@ as $$
    where c.id = p_content_id and g.recipient_kind = 'user';
 $$;
 
--- After a save of a DM role that changed the holders: counts it and notes who did it
+-- After a save of a DM role that changed the holders of the outside, which makes a document visible: notes who did it
 create function private.note_document_given(p_content_id uuid)
 returns void
 language plpgsql
@@ -247,16 +280,13 @@ declare
 begin
   select c.id, c.campaign_id, c.kind into v_content from public.campaign_content c where c.id = p_content_id;
   if not found
-     or v_content.kind not in ('document', 'document_text')
+     or v_content.kind <> 'document'
      or not private.has_campaign_role(v_content.campaign_id, array['owner', 'co_owner', 'dm']) then
     return;
   end if;
-  perform private.raise_document_handovers(v_content.id, v_content.campaign_id);
-  if v_content.kind = 'document' then
-    insert into public.campaign_document_steps as s (document_id, campaign_id, step_by)
-    values (v_content.id, v_content.campaign_id, (select auth.uid()))
-    on conflict (document_id) do update set step_by = excluded.step_by, stepped_at = now();
-  end if;
+  insert into public.campaign_document_steps as s (document_id, campaign_id, step_by)
+  values (v_content.id, v_content.campaign_id, (select auth.uid()))
+  on conflict (document_id) do update set step_by = excluded.step_by, stepped_at = now();
 end;
 $$;
 
@@ -270,10 +300,10 @@ create function public.save_campaign_document(
   p_iv bytea,
   p_ciphertext bytea,
   p_signature bytea,
-  p_handovers integer,
+  p_holders uuid[],
   p_grants jsonb default '[]'::jsonb
 )
-returns table (revision integer, handovers integer)
+returns integer
 language plpgsql
 set search_path = ''
 as $$
@@ -290,10 +320,10 @@ begin
     if not found then
       raise exception 'Content not found' using errcode = '42501';
     end if;
-    if private.document_handovers_of(p_content_id) is distinct from p_handovers then
+    v_before := private.content_holders(p_content_id);
+    if v_before is distinct from (select coalesce(array_agg(distinct h order by h), '{}') from unnest(p_holders) h) then
       raise exception 'handover_conflict' using errcode = '40001', detail = 'handover_conflict';
     end if;
-    v_before := private.content_holders(p_content_id);
   end if;
 
   v_revision := public.save_campaign_content(p_campaign_id, p_content_id, p_kind, p_visibility, p_key_version, p_revision, p_iv, p_ciphertext, p_signature, p_grants);
@@ -301,8 +331,7 @@ begin
   if v_before is distinct from private.content_holders(p_content_id) then
     perform private.note_document_given(p_content_id);
   end if;
-  return query select v_revision,
-    case when private.has_campaign_role(p_campaign_id, array['owner', 'co_owner', 'dm']) then private.document_handovers_of(p_content_id) else 0 end;
+  return v_revision;
 end;
 $$;
 
@@ -414,11 +443,6 @@ begin
     raise exception 'The content key must be granted to the campaign' using errcode = '23514', detail = 'grants_missing';
   end if;
 
-  delete from public.campaign_content_key_grants g
-   where g.recipient_kind = 'user'
-     and ((g.content_id = p_document_id and (g.key_version <> v_document.key_version or g.recipient_id <> all (v_receivers)))
-       or (g.content_id = p_text_id and (g.key_version <> v_text.key_version or g.recipient_id <> all (v_receivers))));
-
   -- Triggers of campaign_content look at writes of members only; this runs as the owner of the table.
   -- No creator: a later holder would learn from it who passed the document on first.
   insert into public.campaign_content
@@ -447,6 +471,15 @@ begin
     on conflict (content_id, key_version, recipient_kind, recipient_id) do nothing;
   end loop;
 
+  -- Former holders know these keys: the next DM browser renews them. While both
+  -- the former and the new ones have theirs, so that the signal reaches all.
+  update public.campaign_content c set rekey_required = true where c.id in (p_document_id, p_text_id);
+
+  delete from public.campaign_content_key_grants g
+   where g.recipient_kind = 'user'
+     and ((g.content_id = p_document_id and (g.key_version <> v_document.key_version or g.recipient_id <> all (v_receivers)))
+       or (g.content_id = p_text_id and (g.key_version <> v_text.key_version or g.recipient_id <> all (v_receivers))));
+
   if private.content_holders(p_document_id) <> v_receivers
      or private.content_holders(p_text_id) <> v_receivers
      or private.content_holders(p_place_id) <> v_receivers
@@ -457,10 +490,8 @@ begin
     raise exception 'Everyone gets every part' using errcode = '23514', detail = 'grants_missing';
   end if;
 
-  -- Former holders know these keys: the next DM browser renews them
-  update public.campaign_content c set rekey_required = true where c.id in (p_document_id, p_text_id);
-  perform private.raise_document_handovers(p_document_id, p_campaign_id);
-  perform private.raise_document_handovers(p_text_id, p_campaign_id);
+  -- Also between two own characters: from the first step on it is a passed on letter
+  insert into private.received_documents (content_id) values (p_document_id), (p_text_id) on conflict do nothing;
 
   select s.place_id into v_old_place from public.campaign_document_steps s where s.document_id = p_document_id;
   insert into public.campaign_document_steps as s (document_id, campaign_id, step_by, place_id)
@@ -511,22 +542,20 @@ $$;
 -- Rights
 -- ============================================================
 
-revoke all on function public.save_campaign_document(uuid, uuid, text, text, integer, integer, bytea, bytea, bytea, integer, jsonb) from public, anon;
+revoke all on function public.save_campaign_document(uuid, uuid, text, text, integer, integer, bytea, bytea, bytea, uuid[], jsonb) from public, anon;
 revoke all on function public.pass_campaign_document(uuid, uuid, integer, uuid, integer, uuid, bytea, bytea, bytea, uuid[], jsonb) from public, anon;
 revoke all on function public.drop_own_passages(uuid, uuid[]) from public, anon;
-grant execute on function public.save_campaign_document(uuid, uuid, text, text, integer, integer, bytea, bytea, bytea, integer, jsonb) to authenticated;
+grant execute on function public.save_campaign_document(uuid, uuid, text, text, integer, integer, bytea, bytea, bytea, uuid[], jsonb) to authenticated;
 grant execute on function public.pass_campaign_document(uuid, uuid, integer, uuid, integer, uuid, bytea, bytea, bytea, uuid[], jsonb) to authenticated;
 grant execute on function public.drop_own_passages(uuid, uuid[]) to authenticated;
 
-revoke all on function private.raise_document_handovers(uuid, uuid) from public, anon, authenticated;
+revoke all on function private.announce_document_change() from public, anon, authenticated;
 revoke all on function private.mark_document_received() from public, anon, authenticated;
 revoke all on function private.is_later_content_key(uuid, integer) from public, anon;
 revoke all on function private.holds_content_key(uuid) from public, anon;
-revoke all on function private.document_handovers_of(uuid) from public, anon;
 revoke all on function private.content_holders(uuid) from public, anon;
 revoke all on function private.note_document_given(uuid) from public, anon;
 grant execute on function private.is_later_content_key(uuid, integer) to authenticated;
 grant execute on function private.holds_content_key(uuid) to authenticated;
-grant execute on function private.document_handovers_of(uuid) to authenticated;
 grant execute on function private.content_holders(uuid) to authenticated;
 grant execute on function private.note_document_given(uuid) to authenticated;
