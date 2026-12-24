@@ -193,6 +193,12 @@ export const PARTS = {
       `${CAMPAIGN}/world.astro`,
     ],
   },
+  // Members see it once maps can be opened (plan 09, phase 2): then the group becomes 'modules'
+  maps: {
+    group: 'core',
+    nameKey: 'versions.parts.maps',
+    paths: ['src/lib/maps/', `${CAMPAIGN_API}/map-files.ts`],
+  },
   logs: {
     group: 'areas',
     nameKey: 'versions.parts.logs',
