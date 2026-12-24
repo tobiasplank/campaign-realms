@@ -1,7 +1,7 @@
 /**
  * Keeps content for parties and single characters with the right players
  * (phase 10b and P4, audit WP-15): unlocked character options, wiki entries,
- * quests, shops and secret passages are re-encrypted when a character joins
+ * quests, shops, secret passages and the places on maps are re-encrypted when a character joins
  * or leaves a party or a scope changes. Mounted on every campaign page of
  * DM roles, so party changes made anywhere are followed at once.
  * Renders nothing; runs once the vault is unlocked in this tab, on start and
@@ -11,6 +11,7 @@
  * on the first page after they are switched on again.
  */
 import { reconcileUnlocks } from '../../../lib/campaignContent/unlocks';
+import { reconcileMapMarks } from '../../../lib/maps/marksStore';
 import { reconcileWikiAudiences } from '../../../lib/wiki/store';
 import { reconcileQuestAudiences } from '../../../lib/quests';
 import { reconcileShopAudiences } from '../../../lib/shops';
@@ -43,6 +44,8 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
         ['quest audiences', modules.quests, () => reconcileQuestAudiences(campaignId, keys, identity)],
         ['shop audiences', modules.shops, () => reconcileShopAudiences(campaignId, keys, identity)],
         ['passage audiences', modules.quests || modules.journal, () => reconcileFragmentAudiences(campaignId, keys, identity)],
+        // Last: they follow what the runs above did to places
+        ['places on maps', true, () => reconcileMapMarks(campaignId, keys, identity)],
       ];
       for (const [what, on, step] of steps) {
         if (!on) continue;

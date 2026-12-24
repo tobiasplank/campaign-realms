@@ -413,6 +413,8 @@ declare
   v_role text;
   v_media bigint;
   v_gone uuid;
+  v_map uuid := gen_random_uuid();
+  v_seen text;
   v_way text;
   v_dist uuid;
   v_answer text;
@@ -473,20 +475,20 @@ begin
   perform public.reserve_media(v_player, 'campaign-assets-secure', v_player || '/again.bin', 1048576, v_camp);
   -- Maps (migration 20261224230000): DM roles only, counted apart from the pictures
   v_media := (select u.media_bytes from public.storage_usage u where u.subject_type = 'campaign' and u.subject_id = v_camp);
-  perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/map-1.bin', 5000000, v_camp);
+  perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/map-1.bin', 5000000, v_camp, v_map);
   perform pg_temp.expect('map files count apart', (select (u.media_bytes - v_media) || ' ' || (select m.bytes from public.campaign_map_usage m where m.campaign_id = v_camp) from public.storage_usage u where u.subject_type = 'campaign' and u.subject_id = v_camp), '0 5000000');
   begin
-    perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/map-2.bin', (private.current_plan_limits()).campaign_map_bytes - 4999999, v_camp);
+    perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/map-2.bin', (private.current_plan_limits()).campaign_map_bytes - 4999999, v_camp, v_map);
     raise exception 'Maps grow past their quota';
   exception when sqlstate 'PT413' then null;
   end;
   begin
-    perform public.reserve_media(v_player, 'campaign-maps', v_player || '/map-3.bin', 10, v_camp);
+    perform public.reserve_media(v_player, 'campaign-maps', v_player || '/map-3.bin', 10, v_camp, v_map);
     raise exception 'A player adds a map file';
   exception when insufficient_privilege then null;
   end;
   begin
-    perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/map-4.bin', 10, null);
+    perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/map-4.bin', 10, null, v_map);
     raise exception 'A map file belongs to a user';
   exception when check_violation then null;
   end;
@@ -503,13 +505,47 @@ begin
   -- Raises when the five million bytes of the map count among the player's pictures
   perform public.release_media('campaign-assets-secure', v_player || '/again.bin');
   perform public.reserve_media(v_player, 'campaign-assets-secure', v_player || '/beside-maps.bin', 1048576, v_camp);
-  perform public.release_media('campaign-maps', v_owner || '/map-1.bin');
+
+  -- Files of a map (migration 20261224234000): read by whoever may read the map, listed by DM roles only
+  begin
+    perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/map-5.bin', 10, v_camp);
+    raise exception 'A map file without its map';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.reserve_media(v_owner, 'campaign-assets-secure', v_owner || '/map-6.bin', 10, v_camp, v_map);
+    raise exception 'Another picture names a map';
+  exception when invalid_parameter_value then null;
+  end;
+  insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+  values (v_map, v_camp, v_owner, 'map', 'gm', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), decode('00', 'hex'));
+  foreach v_seen in array array['gm', 'party', 'selected', 'selected for the player', 'selected before', 'gm again'] loop
+    update public.campaign_content set visibility = split_part(v_seen, ' ', 1), key_version = key_version + 1, revision = revision + 1 where id = v_map;
+    if v_seen = 'selected for the player' then
+      insert into public.campaign_content_key_grants (content_id, campaign_id, key_version, recipient_kind, recipient_id, wrapped_key)
+      select v_map, v_camp, c.key_version, 'user', v_player, decode(repeat('00', 1181), 'hex') from public.campaign_content c where c.id = v_map;
+    end if;
+    perform pg_temp.expect('who reads the file of a map: ' || v_seen,
+      (select string_agg(r.name || ' ' || public.can_read_media(pg_temp.uid(r.name), 'campaign-maps', v_owner || '/map-1.bin')::text, ', ' order by r.name) from unnest(array['dm', 'guest', 'player', 'stranger']) as r(name)),
+      case v_seen when 'party' then 'dm true, guest true, player true, stranger false' when 'selected for the player' then 'dm true, guest false, player true, stranger false' else 'dm true, guest false, player false, stranger false' end);
+    perform pg_temp.expect('a player lists map files: ' || v_seen, pg_temp.try_as('player', 'select 1 from public.media_objects where bucket_id = ''campaign-maps'''), 'nothing');
+  end loop;
+  begin
+    insert into public.campaign_content (campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+    values (v_camp, v_owner, 'map_secret', 'party', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), decode('00', 'hex'));
+    raise exception 'The hidden part of a map is shared';
+  exception when check_violation then null;
+  end;
+  delete from public.campaign_content where id = v_map;
+  perform pg_temp.expect('files of a deleted map wait', (select r.object_path from public.media_to_remove(1000) r where r.object_path = v_owner || '/map-1.bin'), v_owner || '/map-1.bin');
   perform pg_temp.expect('a deleted map gives its room back', (select m.bytes::text from public.campaign_map_usage m where m.campaign_id = v_camp), '0');
 
   -- Files of a deleted campaign wait until they are gone from the storage; a file of a campaign never does
   insert into public.campaigns (owner_id, title) values (pg_temp.uid('stranger'), 'Deleted soon') returning id into v_gone;
   insert into public.media_objects (bucket_id, object_path, subject_type, subject_id, byte_size) values
     ('campaign-maps', 'gone/1.bin', 'campaign', v_gone, 5), ('campaign-assets-secure', 'gone/2.bin', 'campaign', v_gone, 5), ('campaign-maps', 'kept/1.bin', 'campaign', v_camp, 5);
+  insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+  values (v_map, v_camp, v_owner, 'map', 'gm', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), decode('00', 'hex'));
   delete from public.campaigns where id = v_gone;
   insert into public.media_removals (bucket_id, object_path) values ('campaign-maps', 'kept/1.bin');
   perform pg_temp.expect('files of a deleted campaign wait', (select string_agg(r.object_path, ' ' order by r.object_path) from public.media_to_remove(1000) r where r.object_path like '%/_.bin' and r.object_path ~ '^(gone|kept)'), 'gone/1.bin gone/2.bin');
@@ -529,10 +565,15 @@ begin
   -- The nightly check: files without an entry after a day, never younger ones or those with an entry
   insert into storage.objects (bucket_id, name, created_at, metadata) values
     ('campaign-maps', 'night/old.bin', now() - interval '25 hours', '{"size": 5}'), ('campaign-maps', 'night/young.bin', now() - interval '23 hours', '{"size": 5}'), ('campaign-maps', 'kept/1.bin', now() - interval '9 days', '{"size": 7}');
+  update public.media_objects set content_id = v_map, created_at = now() - interval '9 days' where object_path = 'kept/1.bin';
+  insert into public.media_objects (bucket_id, object_path, subject_type, subject_id, byte_size, content_id, created_at) values
+    ('campaign-maps', 'night/lost.bin', 'campaign', v_camp, 5, gen_random_uuid(), now() - interval '25 hours'), ('campaign-maps', 'night/running.bin', 'campaign', v_camp, 5, gen_random_uuid(), now() - interval '23 hours');
+  insert into storage.objects (bucket_id, name, created_at, metadata) values ('campaign-maps', 'night/lost.bin', now() - interval '25 hours', '{"size": 5}'), ('campaign-maps', 'night/running.bin', now() - interval '23 hours', '{"size": 5}');
   perform private.reconcile_media();
-  perform pg_temp.expect('the nightly check', (select string_agg(r.object_path, ' ') from public.media_to_remove(1000) r where r.object_path ~ '^(night|kept)/'), 'night/old.bin');
-  perform pg_temp.expect('and counts the maps', (select m.bytes::text from public.campaign_map_usage m where m.campaign_id = v_camp), '7');
-  delete from public.media_objects where object_path = 'kept/1.bin';
+  perform pg_temp.expect('the nightly check', (select string_agg(r.object_path, ' ' order by r.object_path) from public.media_to_remove(1000) r where r.object_path ~ '^(night|kept)/'), 'night/lost.bin night/old.bin');
+  perform pg_temp.expect('and counts the maps', (select m.bytes::text from public.campaign_map_usage m where m.campaign_id = v_camp), '12');
+  delete from public.media_objects where object_path in ('kept/1.bin', 'night/running.bin');
+  delete from public.campaign_content where id = v_map;
   update public.campaign_members set role = 'guest' where campaign_id = v_camp and user_id = v_player;
   perform pg_temp.expect('a player who became a guest', pg_temp.try_as('player', v_write), '42501');
   update public.campaign_members set role = 'player' where campaign_id = v_camp and user_id = v_player;

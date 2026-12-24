@@ -1,93 +1,135 @@
+/** Creating a map and following its marks (plan 09): the calls to the server, which is replaced here */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CampaignKeys } from '../../campaign/keys';
 import type { Identity } from '../../crypto/identity';
+import type { MapPayload, MapSecretPayload } from '../map';
 
+interface Row {
+  kind: string;
+  visibility: string;
+  payload?: MapPayload | MapSecretPayload;
+}
 const server = vi.hoisted(() => ({
-  files: [] as { path: string; bytes: number; storedAt: string }[],
-  /** Maps by id with the files they use; null for one that can't be opened */
-  maps: {} as Record<string, string[] | null>,
-  /** Ids the outline names beyond the loaded maps */
-  unseen: [] as string[],
-  deleted: [] as string[],
-  loads: 0,
+  rows: {} as Record<string, Row>,
+  /** Rows that can't be opened */
+  locked: [] as string[],
+  saved: [] as { id: string; kind: string }[],
+  removed: [] as string[],
+  takenBack: [] as string[],
+  uploadedFor: '',
   uploadTakes: 0,
+  refuse: null as Error | null,
 }));
 
-vi.mock('../client', () => ({
-  fetchMapStorage: () => Promise.resolve({ used: 0, limit: 0, now: '2026-12-24T12:00:00Z', files: server.files }),
-  deleteMapFiles: (_: string, paths: string[]) => {
-    server.deleted.push(...paths);
-    return Promise.resolve();
-  },
-}));
+vi.mock('../client', () => ({ deleteMapFiles: (_: string, paths: string[]) => Promise.resolve(void server.takenBack.push(...paths)) }));
 vi.mock('../upload', async (original) => ({
   ...(await original<object>()),
-  uploadMapPicture: () => {
+  uploadMapPicture: ({ mapId }: { mapId: string }) => {
+    server.uploadedFor = mapId;
     vi.setSystemTime(Date.now() + server.uploadTakes);
     return Promise.resolve({ width: 1, height: 1, key: '', files: [{ path: 'new', lengths: [1] }] });
   },
 }));
-vi.mock('../../campaignContent/client', async (original) => ({
-  ...(await original<object>()),
-  fetchCampaignContent: () => {
-    server.loads += 1;
-    return Promise.resolve(Object.keys(server.maps).map((id) => ({ id })));
-  },
-  requestContentOutline: () => Promise.resolve([...Object.keys(server.maps), ...server.unseen].map((id) => ({ id, kind: 'map' })).concat({ id: 'q', kind: 'quest' })),
-  openCampaignContent: (_: unknown, { id }: { id: string }) => {
-    const paths = server.maps[id];
-    return Promise.resolve(paths ? { ok: true, value: { payload: { picture: { files: paths.map((path) => ({ path })) } } } } : { ok: false });
-  },
-  saveCampaignContent: () => Promise.resolve({ id: 'saved' }),
-}));
+vi.mock('../../campaignContent/client', async (original) => {
+  const outline = () => Promise.resolve(Object.entries(server.rows).map(([id, { kind, visibility }]) => ({ id, kind, visibility, rekeyRequired: false })));
+  return {
+    ...(await original<object>()),
+    fetchContentOutline: outline,
+    requestContentOutline: outline,
+    fetchCampaignContent: async (_: string, kinds: string[]) => (await outline()).filter(({ kind }) => kinds.includes(kind)),
+    openCampaignContent: (_: unknown, { id }: { id: string }) => {
+      const { kind, visibility, payload } = server.rows[id];
+      return Promise.resolve(server.locked.includes(id) ? { ok: false } : { ok: true, value: { kind, payload }, handle: { id, visibility } });
+    },
+    saveCampaignContent: (_: unknown, input: Row & { id?: string; previous?: { id: string } }) => {
+      if (server.refuse) return Promise.reject(server.refuse);
+      const id = input.previous?.id ?? input.id ?? '';
+      server.rows[id] = { kind: input.kind, visibility: input.visibility, payload: input.payload };
+      server.saved.push({ id, kind: input.kind });
+      return Promise.resolve({ id, visibility: input.visibility });
+    },
+    deleteCampaignContent: (_: string, id: string) => {
+      delete server.rows[id];
+      server.removed.push(id);
+      return Promise.resolve();
+    },
+  };
+});
 
-const { createMap, tidyMapFiles } = await import('../store');
+const { ContentRequestError } = await import('../../campaignContent/client');
+const { createMap, deleteMap } = await import('../store');
+const { reconcileMapMarks, secretIdOf } = await import('../marksStore');
 const keys = {} as CampaignKeys;
 const identity = {} as Identity;
-const tidy = () => tidyMapFiles('c', keys, identity);
-const old = (path: string) => ({ path, bytes: 1, storedAt: '2026-12-22T12:00:00Z' });
-const young = (path: string) => ({ path, bytes: 1, storedAt: '2026-12-24T09:00:00Z' });
+const reconcile = () => reconcileMapMarks('c', keys, identity);
+const map: MapPayload = { v: 1, title: 'a', folder: '', placeId: null, picture: { width: 9, height: 9, key: '', files: [] }, grid: null, cell: null, north: 0, links: [], places: [{ id: 'p', x: 1, y: 1, nodeId: 'mill' }] };
+const secretId = await secretIdOf('m');
 
 beforeEach(() => {
   vi.useFakeTimers();
-  Object.assign(server, { files: [], maps: {}, unseen: [], deleted: [], loads: 0, uploadTakes: 0 });
+  Object.assign(server, { rows: {}, locked: [], saved: [], removed: [], takenBack: [], uploadedFor: '', uploadTakes: 0, refuse: null });
   return () => vi.useRealTimers();
-});
-
-describe('tidyMapFiles', () => {
-  it('deletes only old files no map uses, whatever the clock of the device says', async () => {
-    vi.setSystemTime(new Date('2027-06-01T00:00:00Z'));
-    Object.assign(server, { files: [old('gone'), old('used'), young('running')], maps: { a: ['used'] } });
-    expect(await tidy()).toBe(1);
-    expect(server.deleted).toEqual(['gone']);
-  });
-
-  it('loads no map when no file is old enough', async () => {
-    server.files = [young('running')];
-    expect(await tidy()).toBe(0);
-    expect(server.loads).toBe(0);
-  });
-
-  it('deletes nothing while a map can not be opened or was not loaded', async () => {
-    Object.assign(server, { files: [old('gone')], maps: { a: null } });
-    expect(await tidy()).toBe(0);
-    Object.assign(server, { maps: { a: ['used'] }, unseen: ['b'] });
-    expect(await tidy()).toBe(0);
-    expect(server.deleted).toEqual([]);
-  });
 });
 
 describe('createMap', () => {
   const create = () => createMap({ campaignId: 'c', title: 'a', folder: '', picture: new Blob([]) }, keys, identity);
 
-  it('saves the map after its files', async () => {
-    expect((await create()).map.picture.files).toHaveLength(1);
-    expect(server.deleted).toEqual([]);
+  it('saves the map under the id its files were sent with', async () => {
+    const { handle } = await create();
+    expect(handle.id).toBe(server.uploadedFor);
+    expect(server.takenBack).toEqual([]);
   });
 
-  it('gives up an upload that took so long that its files may be tidied up', async () => {
+  it('gives up an upload that took so long that the nightly check may have deleted files', async () => {
     server.uploadTakes = 13 * 60 * 60 * 1000;
     await expect(create()).rejects.toMatchObject({ problem: 'failed' });
-    expect(server.deleted).toEqual(['new']);
+    expect(server.takenBack).toEqual(['new']);
+  });
+
+  it('takes the files back only when the map was refused for certain', async () => {
+    server.refuse = new Error('broken line');
+    await expect(create()).rejects.toThrow();
+    expect(server.takenBack).toEqual([]);
+    server.refuse = new ContentRequestError(403, '');
+    await expect(create()).rejects.toThrow();
+    expect(server.takenBack).toEqual(['new']);
+  });
+});
+
+describe('reconcileMapMarks', () => {
+  it('moves a place that was hidden, and back', async () => {
+    server.rows = { m: { kind: 'map', visibility: 'party', payload: map }, mill: { kind: 'world', visibility: 'gm' } };
+    expect(await reconcile()).toBe(1);
+    expect(server.saved).toEqual([{ id: secretId, kind: 'map_secret' }, { id: 'm', kind: 'map' }]);
+    expect(server.rows.m.payload).not.toHaveProperty('places');
+    expect(server.rows[secretId]).toMatchObject({ visibility: 'gm', payload: { mapId: 'm', places: [{ nodeId: 'mill' }] } });
+    expect(await reconcile()).toBe(0);
+
+    server.rows.mill.visibility = 'party';
+    expect(await reconcile()).toBe(1);
+    expect(server.rows.m.payload).toMatchObject({ places: [{ nodeId: 'mill' }] });
+    expect(server.rows[secretId].payload).toMatchObject({ places: [] });
+  });
+
+  it('moves nothing while a row can not be opened', async () => {
+    server.rows = { m: { kind: 'map', visibility: 'party', payload: map }, x: { kind: 'map_secret', visibility: 'gm' }, mill: { kind: 'world', visibility: 'gm' } };
+    server.locked = ['x'];
+    await reconcile();
+    expect(server.saved).toEqual([]);
+  });
+
+  it('leaves it to another DM role that was faster', async () => {
+    server.rows = { m: { kind: 'map', visibility: 'party', payload: map }, mill: { kind: 'world', visibility: 'gm' } };
+    server.refuse = new ContentRequestError(409, '');
+    expect(await reconcile()).toBe(0);
+  });
+
+  it('deletes the DM part together with its map, or later when that failed', async () => {
+    server.rows = { m: { kind: 'map', visibility: 'gm', payload: map }, [secretId]: { kind: 'map_secret', visibility: 'gm', payload: { v: 1, mapId: 'm', placeId: null, places: [], links: [] } }, mill: { kind: 'world', visibility: 'party' } };
+    await deleteMap('c', 'm');
+    expect(server.removed).toEqual(['m', secretId]);
+    server.rows = { [secretId]: { kind: 'map_secret', visibility: 'gm', payload: { v: 1, mapId: 'm', placeId: null, places: [], links: [] } } };
+    await reconcile();
+    expect(server.rows).toEqual({});
   });
 });

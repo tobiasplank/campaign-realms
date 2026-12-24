@@ -22,6 +22,8 @@ export interface MediaUpload {
   contentType: string;
   /** Charged to this campaign (DM roles only); otherwise to the user */
   campaignId?: string | null;
+  /** The map a file of `campaign-maps` is meant for */
+  contentId?: string | null;
 }
 
 export type MediaResult =
@@ -36,6 +38,7 @@ export async function uploadMedia(service: ServiceClient, upload: MediaUpload): 
     p_object_path: upload.path,
     p_byte_size: upload.body.byteLength,
     p_campaign_id: upload.campaignId ?? undefined,
+    p_content_id: upload.contentId ?? undefined,
   });
   if (reserveError) {
     const quota = parseQuotaError(reserveError);
