@@ -206,7 +206,6 @@ export const texts: typeof english = {
       addAdjustment: "Rabatt oder Aufschlag hinzufügen",
       smith: "Reparaturen",
       smithHint: "Kundschaft gibt Gegenstände beim Schmied ab, bezahlt und bekommt sie in der erreichten Stufe zurück.",
-      smithOff: "Gegenstandszustände sind in dieser Kampagne aus, der Schmied hat also nichts zu reparieren.",
       repairs: "Repariert diese Arten",
       smithBest: "Beste Stufe",
       smithMode: "Ergebnis",

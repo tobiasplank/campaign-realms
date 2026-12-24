@@ -204,7 +204,6 @@ export const texts = {
       addAdjustment: "Add discount or surcharge",
       smith: "Repairs",
       smithHint: "Customers hand items to the smith, pay and get them back at the stage reached.",
-      smithOff: "Item conditions are off in this campaign, so the smith has nothing to repair.",
       repairs: "Repairs these kinds",
       smithBest: "Best stage",
       smithMode: "Outcome",

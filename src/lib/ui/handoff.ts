@@ -5,7 +5,7 @@
  * for, is read once and expires after a few minutes, so a value from an
  * abandoned click never shows up for another target.
  */
-import { isObject } from '../validate';
+import { hasOnly, isObject, isText } from '../validate';
 
 const PREFIX = 'realm-handoff:';
 const MAX_AGE_MS = 10 * 60 * 1000;
@@ -43,7 +43,7 @@ export function storeHandoff(target: string, value: string, maxLength: number, n
 }
 
 /** Takes the value for `target` once; null when none, expired or malformed */
-export function takeHandoff(target: string, maxLength: number, now = Date.now(), store = sessionStore()): string | null {
+export function takeHandoff(target: string, maxLength: number, now = Date.now(), store = sessionStore(), maxAge = MAX_AGE_MS): string | null {
   const key = keyOf(target);
   if (!store || !key) return null;
   let raw: string | null;
@@ -65,7 +65,7 @@ export function takeHandoff(target: string, maxLength: number, now = Date.now(),
   if (Object.keys(record).some((name) => name !== 'v' && name !== 'value' && name !== 'at')) return null;
   const { v, value, at } = record;
   if (v !== 1 || typeof value !== 'string' || typeof at !== 'number' || !Number.isFinite(at)) return null;
-  if (at > now || now - at > MAX_AGE_MS) return null;
+  if (at > now || now - at > maxAge) return null;
   const trimmed = value.trim().slice(0, maxLength);
   return trimmed || null;
 }
@@ -78,3 +78,32 @@ export const CONTENT_NAME_MAX = 200;
 
 /** Target of the suggested name of a new content entry of `kind` */
 export const contentNameTarget = (campaignId: string, kind: string) => `content-name:${campaignId}:${kind}`;
+
+const contentDetailsTarget = (campaignId: string, kind: string) => `content-details:${campaignId}:${kind}`;
+/** Longest suggested description, and room for its envelope with escaped characters */
+export const CONTENT_DESCRIPTION_MAX = 2000;
+const CONTENT_DETAILS_MAX = CONTENT_DESCRIPTION_MAX * 6 + 100;
+
+/** What a new content entry starts with besides its name */
+export interface ContentDetails {
+  description?: string;
+  /** Only DM roles see it at first */
+  secret?: true;
+}
+
+export function storeContentDetails(campaignId: string, kind: string, details: ContentDetails, now = Date.now(), store = sessionStore()): void {
+  storeHandoff(contentDetailsTarget(campaignId, kind), JSON.stringify(details), CONTENT_DETAILS_MAX, now, store);
+}
+
+export function takeContentDetails(campaignId: string, kind: string, now = Date.now(), store = sessionStore()): ContentDetails {
+  const stored = takeHandoff(contentDetailsTarget(campaignId, kind), CONTENT_DETAILS_MAX, now, store);
+  if (!stored) return {};
+  let value: unknown;
+  try {
+    value = JSON.parse(stored);
+  } catch {
+    return {};
+  }
+  if (!isObject(value) || !hasOnly(value, ['description', 'secret'])) return {};
+  return { ...(isText(value.description, CONTENT_DESCRIPTION_MAX) ? { description: value.description } : {}), ...(value.secret === true ? { secret: true } : {}) };
+}

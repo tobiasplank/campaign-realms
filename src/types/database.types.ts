@@ -108,6 +108,8 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'document_text',
   /** DM notes and folder of a document (plan 07, phase 2, DM roles only) */
   'document_secret',
+  /** What is secretly behind text items, and those left as they are (plan 06, one row, DM roles only) */
+  'text_item_notes',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 

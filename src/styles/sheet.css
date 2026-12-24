@@ -2032,3 +2032,30 @@ button.realm-medal:focus-visible .realm-medal__ring {
   0%, 55% { background-position: 160% 0; }
   85%, 100% { background-position: -60% 0; }
 }
+
+/* Kind filters of the items: wrapped on wide screens, one line to swipe on phones. The fade at the end shows that more follows */
+.realm-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+@media (max-width: 40rem) {
+  .realm-filter-row {
+    flex-wrap: nowrap;
+    margin-inline: -0.25rem;
+    padding: 0.25rem 2rem 0.25rem 0.25rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, black calc(100% - 2rem), transparent);
+  }
+
+  .realm-filter-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .realm-filter-row > * {
+    flex-shrink: 0;
+  }
+}

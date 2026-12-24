@@ -80,7 +80,7 @@ export const texts = {
       placeRequired: "Choose a place first. Otherwise nobody would see a board shown by place.",
       unreadableBoard: "A board this page can't read",
       shopPlaceRequired: "This shop has no place yet. Give it one, or choose who sees the board.",
-      boardShopHint: "A board in a shop is at the shop's place and moves with it. Players only see the place, never the shop's name.",
+      boardShopHint: "A board in a shop is at the shop's place and moves with it. Only members who can see the shop read its name there.",
       saveBoard: "Save board",
       deleteBoard: "Delete",
       boardSaved: "Board saved.",

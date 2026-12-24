@@ -295,7 +295,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
         fetchRoster(props.campaignId).catch(() => EMPTY_ROSTER),
         isDm ? fetchQuestRecipients(props.campaignId, identity).catch(() => null) : Promise.resolve(null),
         loadPlaces(props.campaignId, keys, identity).catch(() => null),
-        isDm && props.hasShops ? loadShops(props.campaignId, keys, identity).catch(() => null) : Promise.resolve(null),
+        props.hasShops ? loadShops(props.campaignId, keys, identity).catch(() => null) : Promise.resolve(null),
       ]);
       setBook(loaded);
       setPlaces(placesLoaded);
