@@ -4,6 +4,7 @@
  * action closes it. Arrow keys move between the actions.
  */
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { isHeldEnter } from '../../lib/ui/heldKey';
 import Icon, { type IconName } from './Icon';
 
 export interface ActionMenuItem {
@@ -84,7 +85,10 @@ export default function ActionMenu({ label, items, align = 'right', busy = false
   };
 
   const onKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key === 'Escape' && open) {
+    if (isHeldEnter(event)) {
+      // The press that opened the menu or chose an entry, still held: it clicks once
+      event.preventDefault();
+    } else if (event.key === 'Escape' && open) {
       // Inside a dialog Escape closes the menu first, not the dialog
       event.preventDefault();
       event.stopPropagation();
