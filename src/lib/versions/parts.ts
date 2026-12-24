@@ -396,6 +396,7 @@ export const PARTS = {
       'src/pages/register/',
       'src/pages/versions.astro',
       'src/styles/releases.css',
+      'src/styles/releases.late.css',
     ],
   },
   'design-system': {
