@@ -115,8 +115,6 @@ export class CampaignKeyError extends Error {
   }
 }
 
-const MAX_ROTATE_ATTEMPTS = 3;
-
 export const request = <T>(url: string, init: RequestInit, parser: Parser<T>): Promise<T> =>
   fetchWire(url, init, parser, (status, message) => new CampaignKeyError(status, message ?? String(status)));
 
@@ -194,7 +192,7 @@ export async function openOwnKeys(state: CampaignKeyState, identity: Identity): 
  * server stores. A mismatch means the stored public key was replaced; the DM
  * key is then not used, so nothing new is granted to a foreign key.
  */
-async function openDmKeypair(state: CampaignKeyState, keys: CampaignKeys['keys'], waiting: CampaignKeyKind[]): Promise<DmKeypair | null> {
+export async function openDmKeypair(state: CampaignKeyState, keys: CampaignKeys['keys'], waiting: CampaignKeyKind[]): Promise<DmKeypair | null> {
   const dm = keys.dm;
   if (!dm) return null;
   const keypair = await deriveDmKeypair(dm.key, state.campaignId, dm.version);
@@ -252,56 +250,10 @@ const loadRotation = () =>
 async function openCampaignKeys(campaignId: string, identity: Identity): Promise<CampaignKeys> {
   let state = await fetchCampaignKeyState(campaignId);
 
-  for (let attempt = 0; attempt < MAX_ROTATE_ATTEMPTS && state.isDm; attempt += 1) {
-    const missing = CAMPAIGN_KEY_KINDS.filter((keyKind) => state.versions[keyKind] === 0);
-    if (missing.length === 0) break;
-    try {
-      const { createKey } = await import('./keyRotation');
-      for (const keyKind of missing) await createKey(state, keyKind, identity);
-    } catch (err) {
-      // Another DM created the key at the same moment: use theirs.
-      if (!(err instanceof CampaignKeyError) || err.status !== 409) throw err;
-    }
-    state = await fetchCampaignKeyState(campaignId);
-  }
-
-  const rotated: CampaignKeyKind[] = [];
-  let refused = false;
-  for (let attempt = 0; attempt < MAX_ROTATE_ATTEMPTS && state.isDm; attempt += 1) {
-    refused = false;
-    const due = CAMPAIGN_KEY_KINDS.filter((keyKind) => state.rotation[keyKind] && state.versions[keyKind] > 0 && !rotated.includes(keyKind));
-    if (due.length === 0) break;
-    const current = await openOwnKeys(state, identity);
-    const currentDm = await openDmKeypair(state, current.keys, current.waiting);
-    const rotation = await loadRotation();
-    if (!rotation) break;
-    let progressed = false;
-    for (const keyKind of due) {
-      try {
-        if (!(await rotation.rotateKey(state, keyKind, identity, current.keys, currentDm))) continue;
-        rotated.push(keyKind);
-      } catch (err) {
-        const status = err instanceof CampaignKeyError ? err.status : null;
-        if (status !== 409) {
-          // The rotation stays due; the current keys still open the campaign.
-          console.error('[campaign-keys] Rotation failed:', status ?? err);
-          refused = true;
-          if (status !== null) continue;
-        }
-        // Another DM rotated, a character joined in between, or no answer came: fetch and retry.
-      }
-      progressed = true;
-    }
-    if (!progressed) break;
-    try {
-      state = await fetchCampaignKeyState(campaignId);
-    } catch (err) {
-      // Without a connection the state read before still opens the campaign
-      if (err instanceof CampaignKeyError) throw err;
-      refused = true;
-      break;
-    }
-  }
+  if (state.isDm && CAMPAIGN_KEY_KINDS.some((keyKind) => state.versions[keyKind] === 0)) state = await (await import('./keyRotation')).createMissingKeys(state, identity);
+  const due = state.isDm && CAMPAIGN_KEY_KINDS.some((keyKind) => state.rotation[keyKind] && state.versions[keyKind] > 0);
+  const change = due ? await (await loadRotation())?.rotateDueKeys(state, identity) : undefined;
+  if (change) state = change.state;
 
   const { keys, waiting, broken: unopened } = await openOwnKeys(state, identity);
   const dmKeypair = await openDmKeypair(state, keys, waiting);
@@ -310,7 +262,7 @@ async function openCampaignKeys(campaignId: string, identity: Identity): Promise
   // Rare, so it loads only then
   const { broken, held } = unopened.length > 0 ? await (await import('./lostKeys')).setAsideBroken(state, unopened) : { broken: [], held: [] };
   const lost = waiting.filter((keyKind) => isLost(state, keyKind));
-  const result: CampaignKeys = { campaignId, keys, dmKeypair, state, waiting, broken, held, lost, delivered, rotated, keyChanges, handoverFailed: refused || handoverFailed };
+  const result: CampaignKeys = { campaignId, keys, dmKeypair, state, waiting, broken, held, lost, delivered, rotated: change?.rotated ?? [], keyChanges, handoverFailed: change?.refused || handoverFailed };
   const reader = `${identity.userId}:${campaignId}`;
   const versions = `${state.versions.campaign}:${state.versions.dm}`;
   if (versionsSeen.get(reader) !== versions) olderCache.delete(reader);
