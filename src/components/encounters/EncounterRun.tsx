@@ -65,8 +65,8 @@ const GrabSaves = later(() => import('./GrabSaves'));
 const InitiativeDialog = later(() => import('./InitiativeDialog'));
 // Asked for once in a fight
 const PauseDialog = later(() => import('./PauseDialog'));
-// Shows only after a roll of this member's that a trait lets them roll again
 const ConcentrationBack = later(() => import('./ConcentrationBack'), { start: 'idle' });
+// Shows only after a roll of this member's that a trait lets them roll again
 const RerollOffers = later(() => import('./RerollOffers'));
 const SincePause = later(() => import('./SincePause'));
 const FightDecided = later(() => import('./FightDecided'));
