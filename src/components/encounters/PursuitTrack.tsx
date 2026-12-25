@@ -3,7 +3,9 @@
  * documentation/20261221_plan_next_stage/05_pursuits_and_factions.md, phase
  * 4, house rule): everyone's picture where it runs, the feet between them,
  * free sprints as dots and the line from which hiding becomes possible.
- * What it shows is computed in trackView.ts.
+ * What it shows is computed in trackView.ts. The surroundings behind it come
+ * from a pack with all of them, asked for also where none are chosen, so the
+ * server never learns which ones ([SEC-1]).
  */
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -13,10 +15,10 @@ import type { ArtId } from '../../lib/art';
 import type { Surroundings } from '../../lib/encounters/events';
 import type { EncounterState, TrackRunner } from '../../lib/encounters/state';
 import { figureNumbers, hidingLine, layoutTrack, trackFigures, type TrackFigure } from '../../lib/encounters/trackView';
-import { useSrdPictures } from '../../lib/srd/useSrdPicture';
+import { artPicturePath } from '../../lib/srd/pictureKinds';
+import { useSrdPicture } from '../../lib/srd/useSrdPicture';
 import { formatMessage } from '../../lib/ui/format';
 import { formatMeasure } from '../../lib/ui/units';
-import Artwork from '../base/Artwork';
 import Icon from '../base/Icon';
 import CombatantAvatar from './CombatantAvatar';
 import type { CharacterPicture } from './useCharacterPortraits';
@@ -64,8 +66,8 @@ interface PursuitTrackProps {
 
 export default function PursuitTrack({ dictionary, lang, state, portraits, onSelect }: PursuitTrackProps) {
   const t = dictionary.chase;
-  // The member's setting and data saver count for the surroundings too
-  const pictures = useSrdPictures(null);
+  const surroundings = state.track?.surroundings;
+  const painting = useSrdPicture('place', surroundings && artPicturePath(ART[surroundings]));
   const place = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
@@ -105,9 +107,9 @@ export default function PursuitTrack({ dictionary, lang, state, portraits, onSel
   return (
     <div className="space-y-2">
       <section className="rounded-xl border border-line-subtle bg-surface realm-chase-track" aria-label={t.track}>
-        {track.surroundings && pictures && (
+        {painting && (
           <span className="realm-chase-track__art" aria-hidden="true">
-            <Artwork id={ART[track.surroundings]} sizes="(min-width: 64rem) 70vw, 100vw" />
+            <img src={painting} alt="" />
           </span>
         )}
         <div ref={place} className="relative" style={{ height: ground + 54 }}>
