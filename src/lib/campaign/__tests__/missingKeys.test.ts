@@ -1,0 +1,24 @@
+/** What a campaign page says about missing keys (missingKeys.ts) */
+import { describe, expect, it, vi } from 'vitest';
+import { missingKeys, noteKeys, onMissingKeys, setPageCampaign } from '../missingKeys';
+
+describe('missingKeys', () => {
+  it('tells of the campaign of the page only, and of every change once', () => {
+    const heard = vi.fn();
+    const stop = onMissingKeys(heard);
+    noteKeys('here', { waiting: ['dm'], broken: [] });
+    expect(missingKeys()).toBeNull();
+    setPageCampaign('here');
+    expect(missingKeys()).toBe('waiting');
+    noteKeys('elsewhere', { waiting: ['campaign'], broken: ['campaign'] });
+    expect(missingKeys()).toBe('waiting');
+    noteKeys('here', { waiting: ['campaign', 'dm'], broken: ['dm'] });
+    expect(missingKeys()).toBe('broken');
+    heard.mockClear();
+    noteKeys('here', { waiting: ['dm'], broken: ['dm'] });
+    expect(heard).not.toHaveBeenCalled();
+    noteKeys('here', { waiting: [], broken: [] });
+    expect([missingKeys(), heard.mock.calls.length]).toEqual([null, 1]);
+    stop();
+  });
+});

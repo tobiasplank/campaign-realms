@@ -15,6 +15,7 @@ import { CAMPAIGN_IMAGE_USES, parseImageCrops } from '../lib/images/crop';
 import CrownAnswer from '../components/campaign/crowns/CrownAnswer';
 import { loadOwnerCrownRequests } from '../lib/campaign/crownRequests';
 import SessionTimer from '../components/campaign/workspace/SessionTimer';
+import KeyNotice from '../components/campaign/workspace/KeyNotice';
 import WorkspaceParts from '../components/campaign/workspace/WorkspaceParts';
 import type { RunningSession } from '../lib/campaign/sessionTimer';
 import { canManageCampaign, hasCampaignRight, isCampaignDm } from '../lib/rbac';
@@ -202,6 +203,7 @@ if (campaign.id) {
 
       <!-- Center Main Workspace / Stage -->
       <main class="realm-workspace-main flex-1 overflow-auto relative flex flex-col bg-surface-sunken">
+        {campaign.id && user?.id && <KeyNotice client:only="react" lang={locale} campaignId={campaign.id} />}
         <slot />
       </main>
 

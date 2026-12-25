@@ -14,6 +14,7 @@
  */
 import type { Identity } from '../crypto/identity';
 import { campaignKeysUrl } from './invites';
+import { noteKeys } from './missingKeys';
 import { keyTrust } from '../crypto/keyTrust';
 import { campaignKeyCheck, deriveDmKeypair, generateCampaignKey, unwrapCampaignKey, unwrapOlderCampaignKey, wrapCampaignKey, type DmKeypair } from '../crypto/campaignKeys';
 import type { HybridPublicKeys } from '../crypto/types';
@@ -414,6 +415,7 @@ async function openCampaignKeys(campaignId: string, identity: Identity): Promise
   const { delivered, keyChanges } = await deliverKeys(state, keys, identity);
   const result: CampaignKeys = { campaignId, keys, dmKeypair, state, waiting, broken, delivered, rotated, keyChanges };
   cache.set(campaignId, result);
+  noteKeys(campaignId, result);
   rewrapInventoryOnce(result, identity);
   return result;
 }

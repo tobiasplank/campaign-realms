@@ -5,7 +5,7 @@
  * missing keys and rotates keys after a member left or lost a DM role (DM
  * roles), checks the member's own copies and delivers keys
  * to members still waiting. It only shows something when the member has to
- * act (unlock or set up encryption) or is still waiting for a key.
+ * act (unlock or set up encryption); that a key is missing says `KeyNotice`.
  */
 import { useEffect, useRef, useState } from 'react';
 import Alert from '../../base/Alert';
@@ -87,8 +87,6 @@ function Runner({ campaignId, campaignPublicId, identity, labels }: { campaignId
   if (!result) return null;
   return (
     <>
-      {result.broken.length > 0 && <Alert tone="warning">{labels.broken}</Alert>}
-      {result.waiting.some((kind) => !result.broken.includes(kind)) && <Alert tone="info">{labels.waiting}</Alert>}
       {result.keyChanges.length > 0 && (
         <Alert tone="warning">
           {formatMessage(labels.keyChanges, { count: result.keyChanges.length })}{' '}
