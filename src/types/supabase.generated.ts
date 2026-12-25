@@ -1203,6 +1203,59 @@ export type Database = {
           },
         ]
       }
+      campaign_map_fogs: {
+        Row: {
+          author_id: string | null
+          campaign_id: string
+          ciphertext: string
+          files: string[]
+          group_key: string
+          iv: string
+          map_id: string
+          revision: number
+          updated_at: string
+          view_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id?: string | null
+          campaign_id: string
+          ciphertext: string
+          files?: string[]
+          group_key: string
+          iv: string
+          map_id: string
+          revision: number
+          updated_at?: string
+          view_id: string
+        }
+        Update: {
+          author_id?: string | null
+          campaign_id?: string
+          ciphertext?: string
+          files?: string[]
+          group_key?: string
+          iv?: string
+          map_id?: string
+          revision?: number
+          updated_at?: string
+          view_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_map_fogs_author_id_fkey"
+            columns: ["author_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_map_fogs_view_id_campaign_id_fkey"
+            columns: ["view_id", "campaign_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id", "campaign_id"]
+          },
+        ]
+      }
       campaign_map_pieces: {
         Row: {
           author_id: string | null
@@ -1273,6 +1326,41 @@ export type Database = {
             columns: ["campaign_id"]
             referencedRelation: "campaigns"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaign_map_views: {
+        Row: {
+          campaign_id: string
+          ciphertext: string
+          id: string
+          iv: string
+          revision: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          ciphertext: string
+          id: string
+          iv: string
+          revision: number
+          updated_at?: string
+        }
+        Update: {
+          campaign_id?: string
+          ciphertext?: string
+          id?: string
+          iv?: string
+          revision?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_map_views_id_campaign_id_fkey"
+            columns: ["id", "campaign_id"]
+            referencedRelation: "campaign_map_fogs"
+            referencedColumns: ["view_id", "campaign_id"]
           },
         ]
       }
@@ -3679,6 +3767,20 @@ export type Database = {
           title: string
         }[]
       }
+      lift_map_fog: {
+        Args: {
+          p_campaign_id: string
+          p_ciphertext: string
+          p_grants?: Json
+          p_iv: string
+          p_key_version: number
+          p_map_id: string
+          p_revision: number
+          p_signature: string
+          p_visibility: string
+        }
+        Returns: number
+      }
       link_map_drawing: {
         Args: { p_drawing_id: string; p_map_id: string }
         Returns: undefined
@@ -3951,6 +4053,10 @@ export type Database = {
         }
         Returns: number
       }
+      save_map_fog: {
+        Args: { p_groups: Json; p_map_id: string }
+        Returns: undefined
+      }
       save_map_pieces: {
         Args: { p_drawing_id: string; p_pieces: Json }
         Returns: undefined
@@ -4024,6 +4130,10 @@ export type Database = {
       start_encounter: {
         Args: { p_campaign_id: string; p_character_ids?: string[] }
         Returns: string
+      }
+      take_back_view_files: {
+        Args: { p_campaign_id: string; p_paths: string[] }
+        Returns: undefined
       }
       tidy_map_files: {
         Args: {

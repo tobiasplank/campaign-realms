@@ -3,6 +3,7 @@
  */
 import { strict, type ContentKinds } from '../campaignContent/registry';
 import { parseDrawingHead } from './drawing/head';
+import { parseViewHead } from './fog/view';
 import { parseMap, parseMapSecret } from './map';
 
 export const MAP_CONTENT = {
@@ -13,4 +14,9 @@ export const MAP_CONTENT = {
 /** Apart from the maps: only DM roles' pages that draw ever ask for it (plan map drawing) */
 export const DRAWING_CONTENT = {
   map_drawing: strict(parseDrawingHead),
+} as const satisfies ContentKinds;
+
+/** What a group sees of a map with fog; players read it without knowing of the map (plan map fog) */
+export const VIEW_CONTENT = {
+  map_view: strict(parseViewHead),
 } as const satisfies ContentKinds;

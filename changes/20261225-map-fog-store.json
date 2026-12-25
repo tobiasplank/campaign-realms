@@ -1,0 +1,5 @@
+{
+  "parts": { "maps": "none", "content": "none", "realtime": "none", "dashboard": "none" },
+  "summary": "Store the fog of each group and what its players see of a map, closed at once with the group, and try deleting a campaign again when something else was saved in it at that moment",
+  "reason": "No page uses the fog yet"
+}

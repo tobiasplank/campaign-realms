@@ -118,6 +118,8 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'map_secret',
   /** The head of a drawn map: the key of its pieces in `campaign_map_pieces` (plan map drawing, step 2, DM roles only) */
   'map_drawing',
+  /** The head of what a group sees of a map with fog: the keys of its pictures and of its row in `campaign_map_views` (plan map fog, DM roles write) */
+  'map_view',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 

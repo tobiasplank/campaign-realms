@@ -1582,4 +1582,296 @@ begin
 end;
 $keys$;
 
+
+-- Fog on maps: DM roles write, a group's players read their own view and nothing else
+do $test$
+declare
+  v_owner uuid := pg_temp.uid('dm');
+  v_camp uuid; v_far uuid; v_char uuid; v_solo uuid;
+  v_map uuid := gen_random_uuid(); v_map2 uuid := gen_random_uuid(); v_far_map uuid := gen_random_uuid(); v_note uuid := gen_random_uuid();
+  v_a uuid := gen_random_uuid(); v_b uuid := gen_random_uuid(); v_far_view uuid := gen_random_uuid(); v_new uuid;
+  v_head text := $q$insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+    values (%L, %L, %L, 'map_view', %L, 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01')$q$;
+  v_show text := $q$update public.campaign_content set visibility = 'selected', key_version = 2, revision = 2 where id = %L$q$;
+  v_save text := 'select public.save_map_fog(%L, %L)';
+  v_lift text := $q$select public.lift_map_fog(%L, %L, 'party', 2, %s, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01', %L)$q$;
+  v_grants text;
+  v_who text; v_what text; v_json jsonb; v_seen text; v_n integer;
+  s constant bigint := 1024 + 12;
+begin
+  -- Every view has a party of its own; everyone reads those
+  create function pg_temp.party_of(p_view uuid) returns uuid language sql as $f$ select md5(p_view::text)::uuid $f$;
+  create function pg_temp.party(p_view uuid, p_campaign uuid) returns void language sql as $f$
+    insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+    select pg_temp.party_of(p_view), p_campaign, null, 'party', 'party', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01'
+     where p_campaign is not null and not exists (select 1 from public.campaign_content c where c.id = pg_temp.party_of(p_view))
+  $f$;
+  create function pg_temp.fog(p_view uuid, p_revision integer, p_seen jsonb default 'null', p_size integer default 1024) returns jsonb language sql as $f$
+    select pg_temp.party(p_view, (select c.campaign_id from public.campaign_content c where c.id = p_view and c.kind = 'map_view')) where p_revision = 1;
+    select jsonb_build_array(jsonb_build_object('view', p_view, 'group', case when p_revision = 1 then 'p:' || pg_temp.party_of(p_view) end, 'revision', p_revision, 'seen', p_seen, 'iv', encode(decode(repeat('00', 12), 'hex'), 'base64'), 'ciphertext', translate(encode(decode(repeat('00', p_size), 'hex'), 'base64'), E'\n', '')))
+  $f$;
+  create function pg_temp.sees(p_files text[]) returns jsonb language sql as $f$
+    select jsonb_build_object('files', to_jsonb(p_files), 'iv', encode(decode(repeat('00', 12), 'hex'), 'base64'), 'ciphertext', translate(encode(decode(repeat('00', 1024), 'hex'), 'base64'), E'\n', ''))
+  $f$;
+  -- Everything a member can read of maps and signals
+  create function pg_temp.fog_view(p_name text, p_campaign uuid) returns text language plpgsql as $f$
+  declare v text;
+  begin
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', pg_temp.uid(p_name), 'role', 'authenticated')::text, true), set_config('request.jwt.claim.sub', pg_temp.uid(p_name)::text, true);
+    set local role authenticated;
+    select concat_ws(' ', (select count(*) from public.campaign_content c where c.campaign_id = p_campaign), (select count(*) from public.campaign_map_fogs f where f.campaign_id = p_campaign),
+      (select count(*) from public.campaign_map_views f where f.campaign_id = p_campaign), (select count(*) from public.campaign_map_usage f where f.campaign_id = p_campaign),
+      (select count(*) from public.media_objects f where f.subject_id = p_campaign), (select count(*) from public.campaign_content_key_grants f where f.campaign_id = p_campaign)) into v;
+    reset role;
+    perform set_config('request.jwt.claims', '', true), set_config('request.jwt.claim.sub', '', true);
+    return v || ' | ' || (select count(*) from realtime.messages m where m.topic in ('user:' || pg_temp.uid(p_name), 'campaign:' || p_campaign) and m.payload ->> 'campaign' = p_campaign::text);
+  end $f$;
+  create function pg_temp.can(p_name text, p_path text) returns text language sql as $f$ select public.can_read_media(pg_temp.uid(p_name), 'campaign-maps', p_path)::text $f$;
+  create function pg_temp.picture(p_camp uuid, p_view uuid, p_path text, p_age interval default '0') returns void language sql as $f$
+    insert into public.media_objects (bucket_id, object_path, subject_type, subject_id, uploaded_by, byte_size, content_id, created_at) values ('campaign-maps', p_path, 'campaign', p_camp, pg_temp.uid('dm'), 100, p_view, now() - p_age)
+  $f$;
+
+  insert into t_users (name) values ('fogdm');
+  insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, last_sign_in_at)
+    select id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'roles-fogdm@example.test', jsonb_build_object('username', 'rolestestfogdm'), now(), now() from t_users where name = 'fogdm';
+  delete from public.campaigns where owner_id in (v_owner, pg_temp.uid('stranger'));
+  insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
+    values (v_owner, 'Fog test', 1, decode(repeat('00', 32), 'hex'), 1, decode(repeat('00', 32), 'hex'), repeat('A', 43) || '=', repeat('A', 1579) || '=') returning id into v_camp;
+  insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
+    values (pg_temp.uid('stranger'), 'Fog elsewhere', 1, decode(repeat('00', 32), 'hex'), 1, decode(repeat('00', 32), 'hex'), repeat('A', 43) || '=', repeat('A', 1579) || '=') returning id into v_far;
+  insert into public.campaign_members (campaign_id, user_id, role) values
+    (v_camp, v_owner, 'dm'), (v_camp, pg_temp.uid('fogdm'), 'dm'), (v_camp, pg_temp.uid('player'), 'player'), (v_camp, pg_temp.uid('player2'), 'player'), (v_camp, pg_temp.uid('guest'), 'guest'), (v_far, pg_temp.uid('stranger'), 'dm')
+    on conflict do nothing;
+  insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+    select r.id, r.camp, r.author, r.kind, r.vis, 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01'
+      from (values (v_map, v_camp, v_owner, 'map', 'gm'), (v_map2, v_camp, v_owner, 'map', 'party'), (v_far_map, v_far, pg_temp.uid('stranger'), 'map', 'gm'), (v_note, v_camp, v_owner, 'note', 'gm')) as r(id, camp, author, kind, vis);
+
+  -- Heads
+  foreach v_who in array array['player', 'guest', 'stranger'] loop
+    perform pg_temp.expect(v_who || ' makes a view', pg_temp.try_as(v_who, format(v_head, gen_random_uuid(), v_camp, pg_temp.uid(v_who), 'gm')), case v_who when 'stranger' then '23503' else '42501' end);
+  end loop;
+  perform pg_temp.expect('a view for everyone', left(pg_temp.try_as('dm', format(v_head, gen_random_uuid(), v_camp, v_owner, 'party')), 5), '23514');
+
+  perform pg_temp.party(v_a, v_camp), pg_temp.party(v_b, v_camp);
+  v_seen := pg_temp.fog_view('player2', v_camp) || pg_temp.fog_view('guest', v_camp) || pg_temp.fog_view('stranger', v_camp);
+  perform pg_temp.expect('a view shown at once', pg_temp.try_as('dm', format(v_head, v_a, v_camp, v_owner, 'selected')), '23514 map_view_empty');
+  perform pg_temp.expect('view a', pg_temp.try_as('dm', format(v_head, v_a, v_camp, v_owner, 'gm')), 'ok');
+  perform pg_temp.expect('view b', pg_temp.try_as('dm', format(v_head, v_b, v_camp, v_owner, 'gm')), 'ok');
+  perform pg_temp.expect('far view', pg_temp.try_as('stranger', format(v_head, v_far_view, v_far, pg_temp.uid('stranger'), 'gm')), 'ok');
+
+  -- Who may write
+  foreach v_who in array array['player', 'guest', 'stranger'] loop
+    foreach v_new in array array[v_map, gen_random_uuid(), v_note] loop
+      perform pg_temp.expect(v_who || ' uncovers', pg_temp.try_as(v_who, format(v_save, v_new, pg_temp.fog(v_a, 1))), '42501');
+    end loop;
+  end loop;
+  perform pg_temp.expect('null map', pg_temp.try_as('dm', format(v_save, null, pg_temp.fog(v_a, 1))), '42501');
+  perform pg_temp.expect('a DM on a map elsewhere', pg_temp.try_as('dm', format(v_save, v_far_map, pg_temp.fog(v_far_view, 1))), '42501');
+  perform pg_temp.expect('a view elsewhere', pg_temp.try_as('dm', format(v_save, v_map, pg_temp.fog(v_far_view, 1))), '22023');
+  perform pg_temp.expect('a note as view', pg_temp.try_as('dm', format(v_save, v_map, pg_temp.fog(v_note, 1))), '22023');
+  perform pg_temp.expect('a map players still see', pg_temp.try_as('dm', format(v_save, v_map2, pg_temp.fog(v_a, 1))), '23514 map_visible');
+  foreach v_what in array array['insert into public.campaign_map_views (id, campaign_id, revision, iv, ciphertext) select view_id, campaign_id, 1, iv, ciphertext from public.campaign_map_fogs', 'update public.campaign_map_fogs set revision = 1', 'delete from public.campaign_map_fogs', 'delete from public.campaign_map_views', 'update public.campaign_map_views set revision = 9',
+    format('select private.tell_map_fog(%L, null)', v_camp), format('select private.map_row_bytes(%L)', v_camp)] loop
+    perform pg_temp.expect(v_what, pg_temp.try_as('dm', v_what), '42501');
+  end loop;
+
+  -- Malformed
+  for v_json in values ('[]'::jsonb), ('{}'), ('null'), ('[null]'), (pg_temp.fog(v_a, 0)), (pg_temp.fog(v_a, 1) || pg_temp.fog(v_a, 1)),
+      (jsonb_build_array(pg_temp.fog(v_a, 1) -> 0 || '{"map": "x"}')), (jsonb_build_array((pg_temp.fog(v_a, 1) -> 0) - 'seen')), (jsonb_build_array((pg_temp.fog(v_a, 1) -> 0) - 'group')), (jsonb_build_array(pg_temp.fog(v_a, 1) -> 0 || '{"group": null}')), (jsonb_build_array(pg_temp.fog(v_a, 1) -> 0 || '{"view": "x"}')),
+      (pg_temp.fog(v_a, 1, '{}')), (pg_temp.fog(v_a, 1, '[]')), (pg_temp.fog(v_a, 1, '{"files": ["x"]}')), (pg_temp.fog(v_a, 1, pg_temp.sees('{}'))), (pg_temp.fog(v_a, 1, pg_temp.sees('{nowhere}'))),
+      (pg_temp.fog(v_a, 1, '{"files": [1]}')), (pg_temp.fog(v_a, 1, '{"files": [], "x": 1}')), ((select jsonb_agg(pg_temp.fog(gen_random_uuid(), 1) -> 0) from generate_series(1, 13))) loop
+    perform pg_temp.expect('malformed ' || left(v_json::text, 60), pg_temp.try_as('dm', format(v_save, v_map, v_json)), '22023');
+  end loop;
+  perform pg_temp.expect('a fog of odd size', left(pg_temp.try_as('dm', format(v_save, v_map, pg_temp.fog(v_a, 1, 'null', 1000))), 5), '23514');
+  perform pg_temp.expect('nothing is stored', (select count(*)::text from public.campaign_map_fogs f where f.campaign_id = v_camp), '0');
+
+  -- First stroke: both groups, only a sees something
+  perform pg_temp.picture(v_camp, v_a, 'a1'), pg_temp.picture(v_camp, v_a, 'a2'), pg_temp.picture(v_camp, v_a, 'old', '2 days'), pg_temp.picture(v_camp, v_a, 'running'), pg_temp.picture(v_camp, v_map, 'whole'), pg_temp.picture(v_camp, v_b, 'b1');
+  perform pg_temp.expect('pictures of another view', pg_temp.try_as('dm', format(v_save, v_map, pg_temp.fog(v_a, 1, pg_temp.sees('{b1}')))), '22023');
+  perform pg_temp.expect('pictures of the map', pg_temp.try_as('dm', format(v_save, v_map, pg_temp.fog(v_a, 1, pg_temp.sees('{whole}')))), '22023');
+  delete from realtime.messages where payload ->> 'campaign' = v_camp::text and payload ->> 'table' = 'campaign_content' and topic = 'user:' || pg_temp.uid('player');
+  update public.campaign_content set updated_at = now() - interval '1 minute' where id in (v_a, v_b);
+  perform pg_temp.expect('shown before anything is uncovered', pg_temp.try_as('dm', format(v_show, v_a)), '23514 map_view_empty');
+  perform pg_temp.expect('first stroke', pg_temp.try_as('dm', format(v_save, v_map, pg_temp.fog(v_a, 1, pg_temp.sees('{a1,a2}')) || pg_temp.fog(v_b, 1))), 'ok');
+  perform pg_temp.expect('room', (select u.bytes::text from public.campaign_map_usage u where u.campaign_id = v_camp), (3 * s + 600)::text);
+  -- The group still can't tell that there is a map
+  perform pg_temp.expect('before the head is shown', split_part(pg_temp.fog_view('player', v_camp), ' |', 1) || pg_temp.can('player', 'a1'), '3 0 0 0 0 0false');
+  perform pg_temp.expect('b stays covered', pg_temp.try_as('dm', format(v_show, v_b)), '23514 map_view_empty');
+  insert into public.campaign_content_key_grants (content_id, campaign_id, key_version, recipient_kind, recipient_id, wrapped_key)
+    select v_a, v_camp, 2, 'user', pg_temp.uid('player'), g.wrapped_key from (select decode(repeat('00', 1200), 'hex') as wrapped_key) g;
+  perform pg_temp.expect('a is shown', pg_temp.try_as('dm', format(v_show, v_a)), 'ok');
+  perform pg_temp.expect('a save deletes only what it replaces', (select string_agg(m.object_path, ' ' order by m.object_path) from public.media_objects m where m.subject_id = v_camp), 'a1 a2 b1 old running whole');
+  -- What each one reads: contents, fogs, views, room, files, grants | signals
+  perform pg_temp.expect('player', split_part(pg_temp.fog_view('player', v_camp), ' |', 1) || ' ' || (select string_agg(distinct m.payload ->> 'table', ' ') from realtime.messages m where m.topic = 'user:' || pg_temp.uid('player') and m.payload ->> 'campaign' = v_camp::text and m.payload ->> 'table' <> 'campaign_members'), '4 0 1 0 0 1 campaign_content');
+  perform pg_temp.expect('others notice nothing', pg_temp.fog_view('player2', v_camp) || pg_temp.fog_view('guest', v_camp) || pg_temp.fog_view('stranger', v_camp), v_seen);
+  foreach v_who in array array['player', 'player2', 'guest', 'stranger'] loop
+    perform pg_temp.expect(v_who || ' opens files', pg_temp.can(v_who, 'a1') || pg_temp.can(v_who, 'whole') || pg_temp.can(v_who, 'b1') || pg_temp.can(v_who, 'running'), case v_who when 'player' then 'true' else 'false' end || 'falsefalsefalse');
+  end loop;
+  perform pg_temp.expect('a DM opens files', pg_temp.can('fogdm', 'a1') || pg_temp.can('fogdm', 'whole'), 'truetrue');
+
+  -- Two DMs, and all or nothing
+  v_new := gen_random_uuid();
+  perform pg_temp.expect('a second view', pg_temp.try_as('fogdm', format(v_head, v_new, v_camp, pg_temp.uid('fogdm'), 'gm')), 'ok');
+  perform pg_temp.expect('for the same group', pg_temp.try_as('fogdm', format(v_save, v_map, jsonb_build_array(pg_temp.fog(v_new, 1) -> 0 || jsonb_build_object('group', 'p:' || pg_temp.party_of(v_a))))), '40001 revision_conflict');
+  foreach v_what in array array['p:' || gen_random_uuid(), 'c:' || gen_random_uuid(), 'c:' || pg_temp.party_of(v_a), 'p:' || v_note, 'p:' || pg_temp.party_of(v_far_view), 'x', ''] loop
+    perform pg_temp.expect('for ' || v_what, pg_temp.try_as('dm', format(v_save, v_map, jsonb_build_array(pg_temp.fog(v_new, 1) -> 0 || jsonb_build_object('group', v_what)))), '23514 map_group_gone');
+  end loop;
+  perform pg_temp.expect('a view changes its group', pg_temp.try_as('dm', format(v_save, v_map, jsonb_build_array(pg_temp.fog(v_a, 2) -> 0 || jsonb_build_object('group', 'p:' || pg_temp.party_of(v_b))))), '22023');
+  delete from public.campaign_content where id = v_new;
+  perform pg_temp.expect('second DM', pg_temp.try_as('fogdm', format(v_save, v_map, pg_temp.fog(v_a, 2))), 'ok');
+  perform pg_temp.expect('too late', pg_temp.try_as('dm', format(v_save, v_map, pg_temp.fog(v_b, 2) || pg_temp.fog(v_a, 2))), '40001 revision_conflict');
+  perform pg_temp.expect('first again', pg_temp.try_as('dm', format(v_save, v_map, pg_temp.fog(v_a, 1))), '40001 revision_conflict');
+  perform pg_temp.expect('revisions', (select f.revision || ' ' || w.revision from public.campaign_map_fogs f join public.campaign_map_views w on w.id = f.view_id where f.view_id = v_a) || ' ' || (select f.revision from public.campaign_map_fogs f where f.view_id = v_b), '2 1 1');
+  update public.campaign_content set visibility = 'gm' where id = v_map2;
+  perform pg_temp.expect('a fog moves to another map', pg_temp.try_as('dm', format(v_save, v_map2, pg_temp.fog(v_a, 3))), '40001 revision_conflict');
+
+  -- Covering again
+  perform pg_temp.expect('covering', pg_temp.try_as('dm', format(v_save, v_map, pg_temp.fog(v_a, 3, pg_temp.sees('{a1}')))), 'ok');
+  perform pg_temp.expect('covered picture', pg_temp.can('player', 'a1') || pg_temp.can('player', 'a2') || pg_temp.can('dm', 'a2'), 'truefalsefalse');
+  perform pg_temp.expect('and queued', (select string_agg(r.object_path, ' ') from public.media_removals r where r.object_path in ('old', 'running', 'a1', 'a2')), 'a2');
+  perform pg_temp.expect('one signal', (select count(*)::text from realtime.messages m where m.topic = 'user:' || pg_temp.uid('player') and m.payload ->> 'campaign' = v_camp::text and m.payload ->> 'table' = 'campaign_map_views'), '1');
+  perform pg_temp.expect('all covered', pg_temp.try_as('dm', format(v_save, v_map, pg_temp.fog(v_a, 4, '{"files": []}'))), 'ok');
+  perform pg_temp.expect('no view', (select count(*)::text from public.campaign_map_views where campaign_id = v_camp) || pg_temp.can('player', 'a1'), '0false');
+  perform pg_temp.expect('open again', pg_temp.try_as('dm', format(v_save, v_map, pg_temp.fog(v_a, 5, pg_temp.sees('{running}')))), 'ok');
+  perform pg_temp.expect('picture again', pg_temp.can('player', 'running'), 'true');
+
+  -- Nightly totals
+  update public.campaign_map_usage set bytes = 1 where campaign_id = v_camp;
+  -- Without real files the check would drop the entries, so only its sum is asked here
+  perform pg_temp.expect('nightly sum', private.map_row_bytes(v_camp)::text, (3 * s)::text);
+  update public.campaign_map_usage set bytes = 3 * s + 300 where campaign_id = v_camp;
+
+  -- The nightly run, with the files these rows name: unnamed pictures and heads without fog go after a day
+  insert into storage.objects (bucket_id, name, metadata) select m.bucket_id, m.object_path, jsonb_build_object('size', 100) from public.media_objects m where m.subject_id = v_camp;
+  v_new := gen_random_uuid();
+  perform pg_temp.expect('a head without fog', pg_temp.try_as('dm', format(v_head, v_new, v_camp, v_owner, 'gm')), 'ok');
+  perform private.reconcile_media();
+  perform pg_temp.expect('after a night', (select string_agg(m.object_path, ' ' order by m.object_path) from public.media_objects m where m.subject_id = v_camp) || (select count(*) from public.campaign_content c where c.id = v_new), 'b1 running whole1');
+  perform pg_temp.expect('queued by night', (select string_agg(r.object_path, ' ' order by r.object_path) from public.media_removals r where r.object_path in ('old', 'running', 'a2', 'b1')), 'a2 old');
+  update public.media_objects set created_at = now() - interval '2 days' where subject_id = v_camp;
+  update public.campaign_content set created_at = now() - interval '2 days' where campaign_id = v_camp;
+  perform private.reconcile_media();
+  perform pg_temp.expect('after a day', (select string_agg(m.object_path, ' ' order by m.object_path) from public.media_objects m where m.subject_id = v_camp) || (select count(*) from public.campaign_content c where c.campaign_id = v_camp and c.kind = 'map_view'), 'running whole2');
+  perform pg_temp.expect('room after a night', (select u.bytes::text from public.campaign_map_usage u where u.campaign_id = v_camp), (3 * s + 200)::text);
+
+  -- Leaving: the row, the view and the pictures are closed at once
+  delete from public.campaign_members where campaign_id = v_camp and user_id = pg_temp.uid('player');
+  perform pg_temp.expect('left', split_part(pg_temp.fog_view('player', v_camp), ' |', 1) || pg_temp.can('player', 'running'), '0 0 0 0 0 0false');
+
+  -- Lifting: while there is fog nobody shows the whole map by the usual way; then all at once or nothing
+  update public.campaign_content set updated_at = now() - interval '1 minute' where campaign_id = v_camp;
+  v_new := gen_random_uuid();
+  perform pg_temp.expect('view of the second map', pg_temp.try_as('dm', format(v_head, v_new, v_camp, v_owner, 'gm')), 'ok');
+  perform pg_temp.picture(v_camp, v_new, 'c1');
+  perform pg_temp.expect('fog on the second map', pg_temp.try_as('dm', format(v_save, v_map2, pg_temp.fog(v_new, 1, pg_temp.sees('{c1}')))), 'ok');
+  v_grants := (select jsonb_build_array(jsonb_build_object('recipientKind', 'campaign', 'recipientId', v_camp, 'campaignKeyVersion', 1, 'wrappedKey', translate(encode(decode(repeat('00', 60), 'hex'), 'base64'), E'\n', '')))::text);
+  foreach v_what in array array['party', 'selected'] loop
+    perform pg_temp.expect('fog and ' || v_what, pg_temp.try_as('dm', format('update public.campaign_content set visibility = %L, key_version = 2, revision = 2 where id = %L', v_what, v_map2)), '23514 map_fog');
+  end loop;
+  perform pg_temp.expect('a map with fog is still edited', pg_temp.try_as('dm', format('update public.campaign_content set revision = 2 where id = %L', v_map2)), 'ok');
+  update public.campaign_content set updated_at = now() - interval '1 minute' where id = v_map2;
+  foreach v_who in array array['player2', 'guest', 'stranger'] loop
+    perform pg_temp.expect(v_who || ' lifts', pg_temp.try_as(v_who, format(v_lift, v_camp, v_map2, 3, v_grants)), '42501');
+  end loop;
+  perform pg_temp.expect('lifts elsewhere', pg_temp.try_as('dm', format(v_lift, v_far, v_map2, 3, v_grants)), '42501');
+  perform pg_temp.expect('lifts too late', pg_temp.try_as('dm', format(v_lift, v_camp, v_map2, 2, v_grants)), '40001 revision_conflict');
+  perform pg_temp.expect('lifts without keys', pg_temp.try_as('dm', format(v_lift, v_camp, v_map2, 3, '[]')), '23514 grants_missing');
+  perform pg_temp.expect('nothing lifted', (select count(*)::text from public.campaign_map_views w where w.id = v_new) || (select c.visibility from public.campaign_content c where c.id = v_map2), '1gm');
+  perform pg_temp.expect('lifted by another DM', pg_temp.try_as('fogdm', format(v_lift, v_camp, v_map2, 3, v_grants)), 'ok');
+  perform pg_temp.expect('no fog left', (select count(*) from public.campaign_content c where c.id = v_new) || ' ' || (select count(*) from public.campaign_map_fogs f where f.map_id = v_map2) || ' ' || (select count(*) from public.media_objects m where m.content_id = v_new)
+    || (select c.visibility from public.campaign_content c where c.id = v_map2), '0 0 0party');
+  perform pg_temp.expect('other maps keep their fog', (select count(*)::text from public.campaign_map_fogs f where f.map_id = v_map), '2');
+
+  -- At most twelve groups
+  for v_n in 1..10 loop
+    v_new := gen_random_uuid();
+    perform pg_temp.try_as('dm', format(v_head, v_new, v_camp, v_owner, 'gm'));
+    perform pg_temp.expect('group ' || v_n, pg_temp.try_as('dm', format(v_save, v_map, pg_temp.fog(v_new, 1))), 'ok');
+  end loop;
+  v_new := gen_random_uuid();
+  perform pg_temp.try_as('dm', format(v_head, v_new, v_camp, v_owner, 'gm'));
+  perform pg_temp.expect('group 13', pg_temp.try_as('dm', format(v_save, v_map, pg_temp.fog(v_new, 1))), 'PT413 map_groups');
+  update private.map_action_counts set amount = 240 where campaign_id = v_camp and action = 'fog';
+  perform pg_temp.expect('too fast', pg_temp.try_as('dm', format(v_save, v_map, pg_temp.fog(v_b, 2))), 'PT429 map_fog');
+  update private.map_action_counts set amount = 0 where campaign_id = v_camp;
+  update public.campaigns set is_archived = true where id = v_camp;
+  perform pg_temp.expect('archived', pg_temp.try_as('dm', format(v_save, v_map, pg_temp.fog(v_b, 2))), '23514 campaign_inactive');
+  update public.campaigns set is_archived = false where id = v_camp;
+
+  -- With its party a view is closed at once, also for those who could read it; the others stay
+  update public.campaign_content set visibility = 'selected', key_version = 2 where id = v_a and visibility = 'gm';
+  insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, pg_temp.uid('player'), 'player') on conflict do nothing;
+  insert into public.campaign_content_key_grants (content_id, campaign_id, key_version, recipient_kind, recipient_id, wrapped_key)
+    values (v_a, v_camp, 2, 'user', pg_temp.uid('player'), decode(repeat('00', 1200), 'hex')) on conflict do nothing;
+  perform pg_temp.expect('before', pg_temp.can('player', 'running'), 'true');
+  foreach v_who in array array['player', 'guest', 'stranger'] loop
+    perform pg_temp.expect(v_who || ' deletes a party', pg_temp.try_as(v_who, format('delete from public.campaign_content where id = %L', pg_temp.party_of(v_a))), 'nothing');
+  end loop;
+  v_n := (select count(*) from public.campaign_map_fogs where campaign_id = v_camp);
+  perform pg_temp.expect('a DM deletes the party', pg_temp.try_as('dm', format('delete from public.campaign_content where id = %L', pg_temp.party_of(v_a))), 'ok');
+  perform pg_temp.expect('its view is closed', (select count(*) from public.campaign_content where id = v_a) || ' ' || (select count(*) from public.campaign_map_views where id = v_a) || ' ' || (select count(*) from public.media_objects where content_id = v_a)
+    || pg_temp.can('player', 'running') || (v_n - (select count(*) from public.campaign_map_fogs where campaign_id = v_camp)), '0 0 0false1');
+
+  -- The same with a character of nobody's party
+  v_solo := gen_random_uuid();
+  insert into public.characters (owner_id, campaign_id, status) values (pg_temp.uid('player2'), v_camp, 'complete') returning id into v_char;
+  perform pg_temp.try_as('dm', format(v_head, v_solo, v_camp, v_owner, 'gm'));
+  perform pg_temp.expect('fog for a character', pg_temp.try_as('dm', format(v_save, v_map, jsonb_build_array(pg_temp.fog(v_solo, 1) -> 0 || jsonb_build_object('group', 'c:' || v_char)))), 'ok');
+  delete from public.characters where id = v_char;
+  perform pg_temp.expect('goes with it', (select count(*)::text from public.campaign_content where id = v_solo), '0');
+
+  -- And with one that leaves the campaign, whoever takes it out and however many leave at once
+  for v_n in 1..2 loop
+    v_solo := gen_random_uuid();
+    insert into public.characters (owner_id, campaign_id, status) values (pg_temp.uid('player2'), v_camp, 'complete') returning id into v_char;
+    perform pg_temp.try_as('dm', format(v_head, v_solo, v_camp, v_owner, 'gm'));
+    perform pg_temp.expect('fog for character ' || v_n, pg_temp.try_as('dm', format(v_save, v_map, jsonb_build_array(pg_temp.fog(v_solo, 1) -> 0 || jsonb_build_object('group', 'c:' || v_char)))), 'ok');
+    if v_n = 1 then
+      update public.characters set campaign_id = null where id = v_char;
+      perform pg_temp.expect('left with its view', (select count(*)::text from public.campaign_map_fogs where group_key = 'c:' || v_char), '0');
+    end if;
+  end loop;
+  v_n := (select count(*) from public.campaign_map_fogs where campaign_id = v_camp and group_key like 'p:%');
+  update public.characters set campaign_id = null where campaign_id = v_camp;
+  perform pg_temp.expect('all have left', (select string_agg(distinct left(group_key, 2), '') || (count(*) - v_n) from public.campaign_map_fogs where campaign_id = v_camp), 'p:0');
+  v_solo := gen_random_uuid();
+  perform pg_temp.try_as('dm', format(v_head, v_solo, v_camp, v_owner, 'gm'));
+  perform pg_temp.expect('fog for one who left', pg_temp.try_as('dm', format(v_save, v_map, jsonb_build_array(pg_temp.fog(v_solo, 1) -> 0 || jsonb_build_object('group', 'c:' || v_char)))), '23514 map_group_gone');
+  delete from public.campaign_content where id = v_solo;
+
+  -- Taking back pictures of a refused save: own ones that no view in force names
+  perform pg_temp.picture(v_camp, v_b, 'late');
+  perform pg_temp.picture(v_camp, v_b, 'named');
+  perform pg_temp.picture(v_camp, v_map, 'drawn');
+  update public.campaign_map_fogs set files = files || '{named}' where view_id = v_b;
+  v_what := format('select public.take_back_view_files(%L, %L)', v_camp, '{late,named,drawn,nothing}');
+  foreach v_who in array array['player2', 'guest', 'stranger'] loop
+    perform pg_temp.expect(v_who || ' takes back', pg_temp.try_as(v_who, v_what), '42501');
+  end loop;
+  perform pg_temp.expect('another DM takes back', pg_temp.try_as('fogdm', v_what), 'ok');
+  perform pg_temp.expect('other people''s pictures stay', (select count(*)::text from public.media_objects where object_path in ('late', 'named', 'drawn')), '3');
+  perform pg_temp.expect('takes back', pg_temp.try_as('dm', v_what), 'ok');
+  perform pg_temp.expect('only what is not in force', (select string_agg(object_path, ' ' order by object_path) from public.media_objects where object_path in ('late', 'named', 'drawn')), 'drawn named');
+  perform pg_temp.expect('and it is queued', (select string_agg(object_path, ' ') from public.media_removals where object_path in ('late', 'named', 'drawn')), 'late');
+
+  -- Deleting
+  perform pg_temp.expect('a DM deletes the map', pg_temp.try_as('dm', format('delete from public.campaign_content where id = %L', v_map)), 'ok');
+  perform pg_temp.expect('views, pictures and room are gone', (select count(*) from public.campaign_map_fogs where campaign_id = v_camp) || ' ' || (select count(*) from public.campaign_map_views where campaign_id = v_camp) || ' '
+    || (select count(*) from public.campaign_content where campaign_id = v_camp and kind = 'map_view' and id <> v_new) || ' ' || (select count(*) from public.media_objects where subject_id = v_camp) || ' ' || (select bytes from public.campaign_map_usage where campaign_id = v_camp), '0 0 0 0 0');
+  perform pg_temp.expect('fog elsewhere', pg_temp.try_as('stranger', format(v_save, v_far_map, pg_temp.fog(v_far_view, 1))), 'ok');
+  delete from public.campaigns where id = v_far;
+  perform pg_temp.expect('a deleted campaign', (select count(*)::text from public.campaign_map_fogs where campaign_id = v_far), '0');
+  -- A campaign that goes with fog for a character: it leaves and is closed in the same step
+  v_map := gen_random_uuid();
+  v_solo := gen_random_uuid();
+  insert into public.characters (owner_id, campaign_id, status) values (pg_temp.uid('player2'), v_camp, 'complete') returning id into v_char;
+  insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+    select v, v_camp, v_owner, k, 'gm', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01' from (values (v_map, 'map'), (v_solo, 'map_view')) x (v, k);
+  perform pg_temp.expect('fog before the end', pg_temp.try_as('dm', format(v_save, v_map, jsonb_build_array(pg_temp.fog(v_solo, 1) -> 0 || jsonb_build_object('group', 'c:' || v_char)))), 'ok');
+  delete from public.campaigns where id = v_camp;
+  perform pg_temp.expect('the campaign is gone, the character stays', (select count(*) from public.campaign_map_fogs where campaign_id = v_camp) || ' ' || (select count(*) from public.characters where id = v_char), '0 1');
+  raise notice 'Fog stays with its group.';
+end
+$test$;
+
 rollback;
