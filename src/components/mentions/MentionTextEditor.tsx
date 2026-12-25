@@ -5,7 +5,7 @@
  * show as chips with the name the reader resolves; the stored text never
  * holds a name.
  */
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Node, mergeAttributes, type Range } from '@tiptap/core';
 import { Placeholder } from '@tiptap/extensions';
 import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, type NodeViewProps } from '@tiptap/react';
@@ -14,6 +14,7 @@ import Button from '../base/Button';
 import Icon from '../base/Icon';
 import { MENTION_ICONS, MentionPicker, searchMentions, useMentions, type MentionGroup, type MentionTarget } from './mentions';
 import { isMentionRef, mentionDocPosition, mentionDocToText, mentionQuery, mentionToken, textToMentionDoc } from '../../lib/mentions';
+import { fieldReplaced } from '../../lib/ui/unsavedText';
 import '../../styles/writing.css';
 import '../../i18n/parts/campaign';
 
@@ -103,6 +104,12 @@ const MentionNode = Node.create({
 
 export type EditorStart = 'write' | 'mention' | 'secret';
 
+/** Offsets in the plain text; the same twice for a cursor */
+export interface TextRange {
+  from: number;
+  to: number;
+}
+
 export interface MentionTextEditorProps {
   label: string;
   value: string;
@@ -118,8 +125,10 @@ export interface MentionTextEditorProps {
   secrets?: EditorSecrets;
   /** What the member asked for before the editor was there (MentionField.tsx): the cursor, the mention list or a secret passage */
   startWith?: EditorStart;
-  /** With 'write': where the cursor stood in the plain text; without it goes to the end */
-  startAt?: number;
+  /** With 'write': what was selected in the plain text, or where the cursor stood; without it goes to the end */
+  startAt?: TextRange;
+  /** The field text was typed into before the editor took its place, so that it still counts as unsaved */
+  typedIn?: RefObject<HTMLElement | null>;
 }
 
 interface PickerState {
@@ -231,12 +240,18 @@ export default function MentionTextEditor(props: MentionTextEditorProps) {
     },
   });
 
+  const { typedIn } = props;
+  useLayoutEffect(() => {
+    if (typedIn?.current) fieldReplaced(typedIn.current, editor.view.dom);
+  }, [editor, typedIn]);
+
   // The plain field leaves the page in this very step: focused any later, the next keys would go nowhere
   const cursorAsked = useRef(props.startWith === 'write');
   useLayoutEffect(() => {
     if (!cursorAsked.current) return;
     cursorAsked.current = false;
-    editor.commands.setTextSelection(mentionDocPosition(props.value, props.startAt ?? props.value.length));
+    const { from, to } = props.startAt ?? { from: props.value.length, to: props.value.length };
+    editor.commands.setTextSelection({ from: mentionDocPosition(props.value, from), to: mentionDocPosition(props.value, to) });
     editor.view.focus();
   });
 

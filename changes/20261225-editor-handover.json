@@ -1,0 +1,4 @@
+{
+  "parts": { "codex": "patch", "design-system": "patch" },
+  "summary": "Keep the selection and the place of the cursor when the text editor arrives, and count text typed before that as unsaved"
+}

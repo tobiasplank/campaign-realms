@@ -30,6 +30,14 @@ export class UnsavedText {
     this.fields.set(key, { source, text: source.read() ?? '' });
   }
 
+  /** Another field took the place of `before` with its text, as an editor does for the plain field it was loaded behind; without typed text nothing happens */
+  replaced(before: object, now: object, source: TextSource): void {
+    const field = this.fields.get(before);
+    if (!field) return;
+    this.fields.delete(before);
+    this.fields.set(now, { source, text: source.read() ?? field.text });
+  }
+
   /** From now on the text of fields that leave the page stays */
   keepClosed(): void {
     this.refresh();
@@ -75,8 +83,19 @@ function labelOf(field: HTMLElement): string {
   return text.replace(/\s*\*\s*$/, '').trim();
 }
 
+const sourceOf = (field: HTMLElement): TextSource => ({
+  read: () => {
+    if (!field.isConnected) return null;
+    return field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement ? field.value : field.innerText;
+  },
+  label: labelOf(field),
+});
+
 /** What the page watches (OutdatedBar.astro, on every page) */
 let watched: UnsavedText | null = null;
+
+/** Text typed into `before` stands in `now` from here on and is still unsaved (MentionField.tsx) */
+export const fieldReplaced = (before: HTMLElement, now: HTMLElement): void => watched?.replaced(before, now, sourceOf(now));
 
 /**
  * Loads the page again. With typed text on it the browser asks first, and
@@ -96,11 +115,7 @@ export function watchUnsavedText(onType: () => void): UnsavedText {
     (event) => {
       const field = textField(event.target);
       if (!field) return;
-      const read = () => {
-        if (!field.isConnected) return null;
-        return field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement ? field.value : field.innerText;
-      };
-      unsaved.typed(field, { read, label: labelOf(field) });
+      unsaved.typed(field, sourceOf(field));
       onType();
     },
     { capture: true },

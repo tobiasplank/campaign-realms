@@ -9,7 +9,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import Button from '../base/Button';
 import { later } from '../base/Later';
-import type { EditorStart, MentionTextEditorProps } from './MentionTextEditor';
+import type { EditorStart, MentionTextEditorProps, TextRange } from './MentionTextEditor';
 import { useMentions } from './mentions';
 import { splitMentions } from '../../lib/mentions';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
@@ -19,8 +19,8 @@ import '../../i18n/parts/campaign';
 interface FrameProps extends MentionTextEditorProps {
   /** The editor waits until the member asks for it */
   onAsk?: (start: EditorStart) => void;
-  /** Where the cursor stands in the field, null without one, so the editor takes it over */
-  onHold?: (at: number | null) => void;
+  /** What is selected in the field or where the cursor stands, so the editor takes it over; 'end' while the text is not shown yet, null without a cursor */
+  onHold?: (at: TextRange | 'end' | null) => void;
   /** The editor could not be loaded */
   onFailed?: () => void;
   failed?: boolean;
@@ -37,6 +37,7 @@ function FieldFrame({ onAsk, onHold, onFailed: _onFailed, failed = false, ...pro
   const waiting = useDelayedFlag(!plain && !failed);
   // Someone who focused the field before keeps the cursor
   const field = useRef<HTMLTextAreaElement>(null);
+  const hold = ({ selectionStart, selectionEnd }: HTMLTextAreaElement) => onHold?.(plain ? { from: selectionStart, to: selectionEnd } : 'end');
   const focusAtStart = useRef(props.startWith === 'write');
   useEffect(() => {
     if (focusAtStart.current) field.current?.focus();
@@ -70,12 +71,13 @@ function FieldFrame({ onAsk, onHold, onFailed: _onFailed, failed = false, ...pro
           placeholder={plain ? props.placeholder : failed ? labels?.textFailed : waiting ? labels?.textLoading : undefined}
           onChange={(event) => {
             // `select` comes only after the next key
-            onHold?.(event.target.selectionEnd);
+            hold(event.target);
+            if (props.typedIn) props.typedIn.current = event.target;
             props.onChange(event.target.value);
           }}
-          onSelect={(event) => onHold?.(event.currentTarget.selectionEnd)}
+          onSelect={(event) => hold(event.currentTarget)}
           onFocus={(event) => {
-            onHold?.(event.currentTarget.selectionEnd);
+            hold(event.currentTarget);
             onAsk?.('write');
           }}
           onBlur={() => onHold?.(null)}
@@ -96,10 +98,11 @@ function FieldFrame({ onAsk, onHold, onFailed: _onFailed, failed = false, ...pro
 
 export default function MentionField({ waits = false, ...props }: MentionTextEditorProps & { waits?: boolean }) {
   const [asked, setAsked] = useState<EditorStart>();
-  const [held, setHeld] = useState<number | null>(null);
+  const [held, setHeld] = useState<TextRange | 'end' | null>(null);
   const [failed, setFailed] = useState(false);
-  if (waits && !asked && props.value === '') return <FieldFrame {...props} onAsk={setAsked} onHold={setHeld} />;
+  const typedIn = useRef<HTMLElement>(null);
+  if (waits && !asked && props.value === '') return <FieldFrame {...props} typedIn={typedIn} onAsk={setAsked} onHold={setHeld} />;
   // Who went on to another field meanwhile keeps the cursor there
   const startWith = asked === 'mention' || asked === 'secret' ? asked : held !== null ? 'write' : undefined;
-  return <Editor {...props} startWith={startWith} startAt={held ?? undefined} onHold={setHeld} failed={failed} onFailed={() => setFailed(true)} />;
+  return <Editor {...props} typedIn={typedIn} startWith={startWith} startAt={held === null || held === 'end' ? undefined : held} onHold={setHeld} failed={failed} onFailed={() => setFailed(true)} />;
 }
