@@ -286,6 +286,7 @@ export const texts: typeof english = {
     noCharacters: "In dieser Kampagne gibt es noch keine aktiven Charaktere.",
     storageNoMembers: "Noch keine aktiven Mitglieder",
     storageNoMembersError: "Diese Gruppe hat noch keine aktiven Mitglieder. An ihrer Truhe lässt sich erst etwas ändern, wenn jemand beigetreten ist.",
+    storageNoKeysError: "Noch kein aktives Mitglied dieser Gruppe hat seinen Tresor eingerichtet. An ihrer Truhe lässt sich erst etwas ändern, wenn das jemand getan hat.",
     noStorages: "Es gibt noch keine aktiven Gruppen.",
     direction: "Richtung",
     give: "Geben",

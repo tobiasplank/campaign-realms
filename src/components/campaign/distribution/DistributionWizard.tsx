@@ -52,8 +52,8 @@ import {
   recordInventoryChanges,
   recordPartyTransfer,
   InventoryError,
-  isPartyWithoutMembers,
   isTooLarge,
+  lockedChest,
   type ChangeDraft,
   type OpenedEntry,
 } from '../../../lib/campaign/inventoryStore';
@@ -1108,7 +1108,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       window.location.assign(props.backHref);
     } catch (err) {
       console.error('[distribution] Saving failed:', err);
-      setNotice({ tone: 'danger', message: err instanceof InventoryError && err.message === 'owner-keys-missing' ? t.ownerKeysMissing : isPartyWithoutMembers(err) ? t.storageNoMembersError : isTooLarge(err) ? dictionary.trades.tooLarge : t.failed });
+      const locked = lockedChest(err);
+      setNotice({ tone: 'danger', message: err instanceof InventoryError && err.message === 'owner-keys-missing' ? t.ownerKeysMissing : locked ? t[locked] : isTooLarge(err) ? dictionary.trades.tooLarge : t.failed });
       setSubmitting(false);
     }
   };

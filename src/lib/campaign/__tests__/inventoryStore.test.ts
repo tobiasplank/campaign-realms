@@ -10,7 +10,7 @@ import { generateHybridKeypair, serializePublicKeys } from '../../crypto/hybridK
 import { sealInventoryChange, wrapInventoryKeyFor } from '../../crypto/inventory';
 import { generateSigningKeypair, serializeSigningPrivateKeys, serializeSigningPublicKeys } from '../../crypto/signing';
 import { dropAllShared } from '../../api/shared';
-import { isBrokenDmWrap, InventoryError, isPartyWithoutMembers, isTooLarge, openInventory, recordInventoryChanges } from '../inventoryStore';
+import { isBrokenDmWrap, InventoryError, isTooLarge, lockedChest, openInventory, recordInventoryChanges } from '../inventoryStore';
 import type { InventoryResponse, StoredInventoryEntry } from '../inventoryWire';
 
 const CAMPAIGN = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
@@ -132,8 +132,9 @@ describe('a chest nobody could open', () => {
     const identity = { userId: AUTHOR, signingKeys: serializeSigningPrivateKeys(generateSigningKeypair()) } as never;
     const write = (members: { id: string; publicKeys: ReturnType<typeof serializePublicKeys> | null }[]) =>
       recordInventoryChanges(CAMPAIGN, keys, identity, { owners: {}, members: { [ids[1]]: members } }, [{ id: ids[0], partyId: ids[1], coins: {}, items: [{ name: 'Rope', quantity: 1 }], reason: '' }], null);
-    expect(isPartyWithoutMembers(await write([]).catch((err: unknown) => err))).toBe(true);
-    expect(isPartyWithoutMembers(await write([{ id: AUTHOR, publicKeys: null }]).catch((err: unknown) => err))).toBe(true);
+    expect(lockedChest(await write([]).catch((err: unknown) => err))).toBe('storageNoMembersError');
+    expect(lockedChest(await write([{ id: AUTHOR, publicKeys: null }]).catch((err: unknown) => err))).toBe('storageNoKeysError');
+    expect(lockedChest(new InventoryError(409, 'entry-too-large'))).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
     await write([{ id: AUTHOR, publicKeys: serializePublicKeys(generateHybridKeypair()) }]);
     expect(fetchMock).toHaveBeenCalledTimes(1);

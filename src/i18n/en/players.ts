@@ -284,6 +284,7 @@ export const texts = {
     noCharacters: "There are no active characters in this campaign yet.",
     storageNoMembers: "No active members yet",
     storageNoMembersError: "This party has no active members yet. Its chest can only be changed once someone has joined.",
+    storageNoKeysError: "No active member of this party has set up their vault yet. Its chest can only be changed once someone has done so.",
     noStorages: "There are no active parties yet.",
     direction: "Direction",
     give: "Give",
