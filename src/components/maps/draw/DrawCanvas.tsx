@@ -62,6 +62,11 @@ interface DrawCanvasProps {
 const placed = ({ x, y }: CellPoint): string => `translate(calc(${x * CELL}px * var(--scale)), calc(${y * CELL}px * var(--scale)))`;
 const inCells = ({ x, y }: CellPoint): CellPoint => ({ x: x / CELL, y: y / CELL });
 
+/** A name or text being typed is taken over when its field loses the focus; one that vanishes first tells nobody */
+export function endTyping(): void {
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+}
+
 export default function DrawCanvas(props: DrawCanvasProps) {
   const { lang, title, size, settings, parts, tool, options, picked } = props;
   const t = getTranslations(lang).mapDrawing.canvas;
@@ -288,6 +293,8 @@ export default function DrawCanvas(props: DrawCanvasProps) {
       : {
           down: (point) => {
             byPointer();
+            // Picking something else takes the field away before the press moves the focus
+            endTyping();
             held.current = hand.current?.down(inCells(point)) ?? false;
             return held.current;
           },
@@ -313,7 +320,7 @@ export default function DrawCanvas(props: DrawCanvasProps) {
   useEffect(() => redraw.current(), [parts, picked, ground, shape]);
   const { object, label: writing, place: next } = options;
   useEffect(() => void hand.current?.again(), [object, writing, next]);
-  // A half drawn thing belongs to the tool it was begun with
+  // A half drawn thing belongs to the tool it was begun with; what is worth keeping DrawPage has stored before
   const roomShape = options.room.shape;
   useEffect(() => {
     pressed.current = false;

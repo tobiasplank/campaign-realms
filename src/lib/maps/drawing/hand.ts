@@ -113,6 +113,8 @@ export interface Hand {
   cancel: () => boolean;
   /** Ends a wall or polygon at its last corner; true when there was one */
   finish: () => boolean;
+  /** Before another tool or the end: a wall or polygon that is one already is stored, everything else dropped */
+  leave: () => void;
   /** Takes back the last corner; true when there was one */
   back: () => boolean;
 }
@@ -403,6 +405,7 @@ export function openHand(needs: HandNeeds): Hand {
     again: () => over && hover(over),
     cancel,
     finish,
+    leave: () => void (finish() || cancel()),
     back: () => {
       if (corners.length === 0) return false;
       corners.pop();
