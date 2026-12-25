@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parsePublicEvent, parseEventBody, type DmEvent, type EncounterEvent, type PublicEvent } from '../events';
 import { closePursuitRound, deriveState, pursuitExhaustion, pursuitSide, pursuitSpeedBonus } from '../state';
 import { bookNpcBuild, bookNpcStatBlock } from '../npcSync';
-import { exhaustedSpeed, isChase, leadChange, monsterChase, strainDc, type ChaseValues } from '../pursuit';
+import { exhaustedSpeed, isChase, leadChange, monsterChase, skillBonus, strainDc, type ChaseValues } from '../pursuit';
 import { rollTrinket } from '../trinketRoll';
 import { trinketOf, TRINKETS } from '../trinkets';
 import { parseEncounterSettings } from '../settings';
@@ -35,8 +35,20 @@ describe('pursuit rules', () => {
 
   it('reads pursuit values from a stat block', () => {
     const goblin = { abilities: { str: { score: 8 }, dex: { score: 15 }, con: { score: 10, save: 0 } }, details: { skills: { en: 'Stealth +6' } }, passivePerception: 9, speed: { walk: 30 } };
-    expect(monsterChase(goblin)).toEqual({ run: 2, stealth: 6, perception: 9, speed: 30, conSave: 0 });
+    expect(monsterChase(goblin)).toEqual({ run: 2, stealth: 6, perception: 9, speed: 30, conSave: 0, mods: { str: -1, dex: 2, con: 0 }, skills: { stealth: 6 } });
     expect(monsterChase({})).toBeNull();
+  });
+
+  it('knows what a creature adds to any skill check', () => {
+    const block = { abilities: { str: { score: 14 }, dex: { score: 12 }, wis: { score: 8 } }, details: { skills: { en: 'Athletics +4, Sleight of Hand +3' } }, passivePerception: 9 };
+    const body = monsterChase(block);
+    expect(isChase(body)).toBe(true);
+    expect((['athletics', 'acrobatics', 'sleight-of-hand', 'survival'] as const).map((skill) => skillBonus(body, skill))).toEqual([4, 1, 3, -1]);
+    // Fights from before know only the values of a run
+    const old: ChaseValues = { run: 3, stealth: 5, perception: 13, speed: 30, conSave: 0 };
+    expect((['athletics', 'stealth', 'perception', 'survival'] as const).map((skill) => skillBonus(old, skill))).toEqual([3, 5, 3, 0]);
+    expect(isChase({ ...old, skills: { flying: 2 } })).toBe(false);
+    expect(isChase({ ...old, mods: { str: 40 } })).toBe(false);
   });
 
   it('parses the events strictly', () => {

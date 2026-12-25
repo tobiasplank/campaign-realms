@@ -5,7 +5,7 @@
  * loot of the encounter with coins, the loot mode and the difficulty hint.
  * Players never see any of this before the distribution.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Icon, { type IconName } from '../base/Icon';
@@ -25,6 +25,7 @@ import { generateLoot } from '../../lib/encounters/lootGenerator';
 import { factsKey, opponentGroups, opponentsXp, type OpponentFacts } from '../../lib/encounters/reward';
 import { cleanLines, LOOT_LINES_MAX, LOOT_MODES, LOOT_QUANTITY_MAX, XP_MAX, type EncounterLoot, type LootLine, type LootMode, type PreparedParticipant } from '../../lib/encounters/prepared';
 import { formatMessage } from '../../lib/ui/format';
+import { reloadPage } from '../../lib/ui/unsavedText';
 import type { LootContext } from './useLootContext';
 import { SOURCE_ICONS } from './sourceIcons';
 import '../../styles/play.css';
@@ -114,9 +115,25 @@ function LinesEditor({ dictionary, context, lines, onChange, emptyStage, label }
   );
 }
 
+/** The items did not load: asks for them again, or offers to load the page again when a file of it is missing */
+export function LootItemsFailed({ dictionary, reason, retry }: { dictionary: TranslationDictionary; reason: 'items' | 'code'; retry: () => void }) {
+  const l = dictionary.encounters.loot;
+  const code = reason === 'code';
+  return (
+    <div className="space-y-3">
+      <Alert tone="danger">{code ? l.itemsFailedReload : l.itemsFailed}</Alert>
+      <Button variant="secondary" size="sm" icon="rotate-ccw" onClick={code ? reloadPage : retry}>
+        {code ? dictionary.ui.reload : dictionary.srdEntry.retry}
+      </Button>
+    </div>
+  );
+}
+
 export interface LootStepProps {
   dictionary: TranslationDictionary;
   context: LootContext | null;
+  /** What could not be loaded, shown instead of the step */
+  missing: ReactNode;
   facts: ReadonlyMap<string, OpponentFacts> | null;
   participants: PreparedParticipant[];
   loot: EncounterLoot;
@@ -133,6 +150,7 @@ export default function LootStep(props: LootStepProps) {
   const { dictionary, context, facts, participants, loot, nameOf } = props;
   const t = dictionary.encounters;
   const l = t.loot;
+  if (props.missing) return props.missing;
   if (!context || !facts) return <Icon name="loader" className="animate-spin text-accent" />;
 
   const groups = opponentGroups(participants);

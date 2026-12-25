@@ -20,7 +20,7 @@ import type { DerivedSheet } from '../../lib/encounters/initiative';
 import { buildLaunch, rewardPlan } from '../../lib/encounters/launch';
 import { loadNpcCombatStats } from '../../lib/encounters/npcCombat';
 import { stateOf } from '../../lib/encounters/openedFights';
-import { loadOpponentFacts } from '../../lib/encounters/opponents';
+import { loadOpponentFacts, NO_GEAR } from '../../lib/encounters/opponents';
 import { launchFactions, withoutSides } from '../../lib/encounters/factionLaunch';
 import { placeSurroundings } from '../../lib/encounters/placeSurroundings';
 import { campOf, participantKey, type EncounterPayload, type EncounterSide, type PreparedParticipant } from '../../lib/encounters/prepared';
@@ -37,8 +37,6 @@ import type { useWorldGraph } from '../world/useWorldGraph';
 import { fightHref, type OpenEncountersProps } from './encounterPages';
 import type { Surprise } from './EncounterWizard';
 import type { useCharacterSheets } from './useCharacterSheets';
-import { srdItemsOf } from './useFightLoot';
-import type { useLootContext } from './useLootContext';
 import type { useParticipants } from './useParticipants';
 
 interface StartContext {
@@ -48,7 +46,6 @@ interface StartContext {
   parties: ReturnType<typeof usePartyData>;
   running: ReturnType<typeof useRunningFight>;
   graph: ReturnType<typeof useWorldGraph>['graph'];
-  lootContext: ReturnType<typeof useLootContext>;
   sheets: ReadonlyMap<string, DerivedSheet>;
   loadSheets: ReturnType<typeof useCharacterSheets>['load'];
   participants: Pick<ReturnType<typeof useParticipants>, 'options' | 'names' | 'levelsOf'>;
@@ -58,7 +55,7 @@ interface StartContext {
   onStarted: () => void;
 }
 
-export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, sources, parties, running, graph, lootContext, sheets, loadSheets, participants: { options, names, levelsOf }, setBusy, onStarted }: StartContext) {
+export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, sources, parties, running, graph, sheets, loadSheets, participants: { options, names, levelsOf }, setBusy, onStarted }: StartContext) {
   const { identity, dictionary } = props;
   const t = dictionary.encounters;
 
@@ -124,7 +121,7 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
   const difficultyFor = async (payload: EncounterPayload): Promise<Difficulty | null> => {
     const levels = levelsOf(payload.participants);
     if (levels.length === 0) return null;
-    const facts = await loadOpponentFacts([...new Set(opponentGroups(payload.participants).flatMap((item) => factsKey(item) ?? []))], creatures, srdItemsOf(lootContext));
+    const facts = await loadOpponentFacts(opponentGroups(payload.participants).flatMap((item) => factsKey(item) ?? []), creatures, NO_GEAR);
     return difficultyOf(payload.xp ?? opponentsXp(payload.participants, facts), partyBudget(levels));
   };
 

@@ -4,9 +4,9 @@
  * opponents, notes, planned loot, limited abilities, hit points and hidden
  * rolls. Changes the fold it is given.
  */
-import { applyHpChange, type DmEvent } from './events';
+import type { DmEvent } from './events';
 import { applyFactions, isFactionEvent } from './foldFactions';
-import { damaged, find, spentChanged, type Fold } from './fold';
+import { changeCreatureHp, damaged, find, spentChanged, type Fold } from './fold';
 import { rollRecord } from './foldAttacks';
 
 export function applyDm(fold: Fold, event: DmEvent, seq: number) {
@@ -54,9 +54,7 @@ export function applyDm(fold: Fold, event: DmEvent, seq: number) {
   if (event.t === 'hp') {
     const item = find(fold, event.pid);
     if (item && item.kind !== 'pc') {
-      item.hp = applyHpChange(item.hp, event.change, event.amount);
-      // The maximum stays the NPC sheet's; only changes within it are booked
-      if (item.kind === 'npc' && item.hp && event.change !== 'max') state.npcEffects.push({ seq, pid: item.pid, change: event.change, amount: event.amount, critical: false });
+      changeCreatureHp(fold, item, event.change, event.amount, seq);
       if (event.change === 'damage') damaged(fold, item, event.amount, seq);
     }
     return;

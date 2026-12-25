@@ -6,6 +6,7 @@
  */
 import type { ChaseValues, PursuitMove, PursuitQuarry } from './pursuit';
 import type { BreakEvent, ChaseOffEvent, GrabEvent, PlaceEvent, PlannedPursuit, PursuitEvent, RoundEndEvent, RunEvent, SightEvent, SlipEvent, SlippedEvent, Surroundings } from './pursuitEvents';
+import type { ComplicationEvents } from './complicationEvents';
 import type { EncounterSide, LootLine, LootMode, Slide } from './prepared';
 import type { Faction, FactionRelation, RelationEntry } from './factions';
 import type { Difficulty } from './difficulty';
@@ -182,6 +183,8 @@ export type PublicEvent =
   | SightEvent
   | SlipEvent
   | SlippedEvent
+  /** What gets in the way of a pursuit, own ideas and what a quarry throws behind it */
+  | ComplicationEvents
   | GrabEvent
   | BreakEvent
   /** Whoever holds lets go */
@@ -293,6 +296,8 @@ export interface AttackEvent {
   ranged?: true;
   /** One more target of the attack event before it: the log shows both as one action (S3) */
   more?: true;
+  /** An Opportunity Attack from the side of a pursuit's way: the run that passed (plan 20261221/05, phase 4) */
+  run?: number;
 }
 
 /** A rolled formula: its dice in order and the modifier */

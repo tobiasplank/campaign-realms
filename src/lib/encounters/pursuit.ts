@@ -15,6 +15,7 @@
  */
 import type { CharacterSheet } from '../rules/srd521/types';
 import { abilityModifier } from '../rules/srd521/abilities';
+import { ABILITIES, SKILLS, SKILL_ABILITY, type Ability, type Skill } from '../srd/vocabulary';
 import { isObject } from '../validate';
 import type { Surroundings } from './pursuitEvents';
 import { monsterBreath, sheetBreath, type BreathValues } from './pursuitTrack';
@@ -65,7 +66,26 @@ export interface ChaseValues {
   breath?: BreathValues;
   /** DC of its Grapple and Shove: 8 + Strength modifier + Proficiency Bonus */
   grab?: number;
+  /** Ability modifiers, and the skills that add something else: what gets past a complication (plan 20261221/05, release 2) */
+  mods?: Partial<Record<Ability, number>>;
+  skills?: Partial<Record<Skill, number>>;
 }
+
+const CHECK_MIN = -10;
+const CHECK_MAX = 30;
+
+/** What someone adds to a skill check; Athletics and Acrobatics fall back to the better of both, Perception to the passive value */
+export function skillBonus(body: ChaseValues | null | undefined, skill: Skill): number {
+  if (!body) return 0;
+  const known = body.skills?.[skill] ?? body.mods?.[SKILL_ABILITY[skill]];
+  if (known !== undefined) return known;
+  if (skill === 'athletics' || skill === 'acrobatics') return body.run;
+  return skill === 'stealth' ? body.stealth : skill === 'perception' ? body.perception - 10 : 0;
+}
+
+/** Skills whose bonus isn't the ability modifier alone */
+const ownSkills = (mods: Partial<Record<Ability, number>>, bonusOf: (skill: Skill) => number | null): Partial<Record<Skill, number>> =>
+  Object.fromEntries(SKILLS.flatMap((skill) => { const bonus = bonusOf(skill); return bonus === null || bonus === mods[SKILL_ABILITY[skill]] ? [] : [[skill, bonus]]; }));
 
 export { exhaustedSpeed, exhaustionPenalty } from '../play/conditions';
 
@@ -93,7 +113,7 @@ export const sheetGrabDc = (sheet: CharacterSheet): number =>
 
 /** Chase values of a stat block: skills from the English skill line, ability modifiers otherwise */
 export function monsterChase(data: Record<string, unknown>): ChaseValues | null {
-  const abilities = data.abilities as Partial<Record<'str' | 'dex' | 'con', { score?: unknown; save?: unknown }>> | undefined;
+  const abilities = data.abilities as Partial<Record<Ability, { score?: unknown; save?: unknown }>> | undefined;
   const str = abilities?.str?.score;
   const dex = abilities?.dex?.score;
   if (!Number.isInteger(str) || !Number.isInteger(dex)) return null;
@@ -108,6 +128,7 @@ export function monsterChase(data: Record<string, unknown>): ChaseValues | null 
   const perception = data.passivePerception;
   const con = abilities?.con?.save;
   const breath = monsterBreath(data);
+  const mods = Object.fromEntries(ABILITIES.flatMap((ability) => (Number.isInteger(abilities?.[ability]?.score) ? [[ability, abilityModifier(abilities?.[ability]?.score as number)]] : [])));
   return {
     run: Math.max(skill('Athletics') ?? strMod, skill('Acrobatics') ?? dexMod),
     stealth: skill('Stealth') ?? dexMod,
@@ -115,11 +136,15 @@ export function monsterChase(data: Record<string, unknown>): ChaseValues | null 
     speed: Number.isInteger(speed) ? (speed as number) : 30,
     conSave: Number.isInteger(con) ? (con as number) : 0,
     ...(breath ? { breath, grab: grabDc(strMod, breath.proficiency) } : {}),
+    mods,
+    skills: ownSkills(mods, (name) => skill(name.replaceAll('-', ' '))),
   };
 }
 
 /** Chase values of a derived character sheet */
-export const sheetChase = (sheet: CharacterSheet): ChaseValues => ({
+export const sheetChase = (sheet: CharacterSheet): ChaseValues => {
+  const mods = Object.fromEntries(ABILITIES.map((ability) => [ability, sheet.abilities[ability].modifier]));
+  return {
   run: Math.max(sheet.skills.athletics.bonus, sheet.skills.acrobatics.bonus),
   stealth: sheet.skills.stealth.bonus,
   perception: sheet.passivePerception,
@@ -127,7 +152,13 @@ export const sheetChase = (sheet: CharacterSheet): ChaseValues => ({
   conSave: sheet.abilities.con.save,
   breath: sheetBreath(sheet),
   grab: sheetGrabDc(sheet),
-});
+  mods,
+  skills: ownSkills(mods, (skill) => sheet.skills[skill].bonus),
+  };
+};
+
+const isBonuses = (value: unknown, names: readonly string[]): boolean =>
+  isObject(value) && Object.entries(value).every(([name, bonus]) => names.includes(name) && typeof bonus === 'number' && Number.isInteger(bonus) && bonus >= CHECK_MIN && bonus <= CHECK_MAX);
 
 export const isChase = (value: unknown): value is ChaseValues => {
   if (!isObject(value)) return false;
@@ -135,7 +166,9 @@ export const isChase = (value: unknown): value is ChaseValues => {
   const keys = Object.keys(entry);
   const int = (item: unknown, min: number, max: number) => Number.isInteger(item) && (item as number) >= min && (item as number) <= max;
   return (
-    keys.length === 5 + (entry.exhaustion === undefined ? 0 : 1) + (entry.breath === undefined ? 0 : 1) + (entry.grab === undefined ? 0 : 1) &&
+    keys.length === 5 + ['exhaustion', 'breath', 'grab', 'mods', 'skills'].filter((key) => entry[key] !== undefined).length &&
+    (entry.mods === undefined || isBonuses(entry.mods, ABILITIES)) &&
+    (entry.skills === undefined || isBonuses(entry.skills, SKILLS)) &&
     (entry.grab === undefined || int(entry.grab, 1, 40)) &&
     (entry.breath === undefined || (isObject(entry.breath) && Object.keys(entry.breath).length === 2 && int(entry.breath.proficiency, 0, 20) && int(entry.breath.con, -5, 10))) &&
     (entry.exhaustion === undefined || int(entry.exhaustion, 1, 6)) &&

@@ -16,7 +16,6 @@ import { loadConditionSettings } from '../../lib/items/conditionStore';
 import { isConsumable } from '../../lib/play/equipment';
 import { createRulesContent, type ContentSource } from '../../lib/rules/srd521/content';
 import { durabilityOf } from '../../lib/rules/srd521/durability';
-import { localize } from '../../lib/srd/content';
 import type { ItemRarity } from '../../lib/srd/schema';
 import { createEntryNames } from '../character/entryNames';
 import type { LootItemOption, LootItems } from './useLootContext';
@@ -31,9 +30,8 @@ export async function loadLootItems(
 ): Promise<LootItems> {
   const [campaign, conditions] = await Promise.all([
     loadCampaignContext(campaignId, keys, identity),
-    loadConditionSettings(campaignId, keys, identity)
-      .then((open) => open.settings)
-      .catch(() => null),
+    // Without its answer the house rule would look switched off
+    loadConditionSettings(campaignId, keys, identity).then((open) => open.settings),
   ]);
   const content = createRulesContent(
     characterContentSources(sources, campaign.library.ruleset.manifest, campaign.library.entries, campaign.revisions, { characterId: null, partyIds: [] }),
@@ -47,7 +45,6 @@ export async function loadLootItems(
       return {
         ref: entry.ref,
         label: nameOf('item', entry.ref),
-        englishName: localize(entry.name, 'en'),
         ...(entry.ref.startsWith('srd:item:') ? { slug: entry.ref.slice('srd:item:'.length) } : {}),
         ...(data.cost ? { cost: data.cost } : {}),
         ...(rarity ? { rarity } : {}),
@@ -59,5 +56,5 @@ export async function loadLootItems(
     })
     .sort((a, b) => a.label.localeCompare(b.label, lang));
   const stages = activeStages(conditions);
-  return { items, stages, defaultStage: defaultConditionOf(conditions), wearAuto: stages.length > 0 && conditions?.wear === 'automatic' };
+  return { items, stages, defaultStage: defaultConditionOf(conditions), wearAuto: stages.length > 0 && conditions.wear === 'automatic' };
 }

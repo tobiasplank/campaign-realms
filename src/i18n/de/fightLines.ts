@@ -235,6 +235,16 @@ export const texts: typeof english = {
       names: "Du würfelst Heimlichkeit, um zu entkommen.",
       namesAlso: "Du würfelst Heimlichkeit, um zu entkommen, ebenso {names}.",
     },
+    complication: "Im Weg: {text}",
+    wayFree: "Der Weg ist frei.",
+    idea: {
+      other: "{name} hat eine eigene Idee: {text}",
+      name: "Du hast eine eigene Idee: {text}",
+    },
+    obstructs: {
+      other: "{name} wirft den Verfolgern etwas in den Weg.",
+      name: "Du wirfst den Verfolgern etwas in den Weg.",
+    },
     slipped: {
       other: "Entkommen: {names}.",
       names: "Du bist entkommen.",

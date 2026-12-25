@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { gearItems } from '../gear';
+import { gearItems, srdItemSlugs } from '../gear';
+import { factsOf } from '../opponents';
 
-const items = (JSON.parse(readFileSync('src/data/srd/5.2.1/items.json', 'utf8')) as { slug: string; name: { en: string } }[]).map((item) => ({ slug: item.slug, name: item.name.en }));
+// Only the slugs: on a German page the items carry no English names
+const items = srdItemSlugs(JSON.parse(readFileSync('src/data/srd/5.2.1/items.json', 'utf8')) as { slug: string }[]);
 const monsters = JSON.parse(readFileSync('src/data/srd/5.2.1/monsters.json', 'utf8')) as { slug: string; data: { details?: { gear?: { en: string } } } }[];
 
 describe('stat block gear', () => {
@@ -15,6 +17,13 @@ describe('stat block gear', () => {
     ]);
     expect(gearItems('Javelins (6)', items).lines).toEqual([{ ref: 'srd:item:javelin', quantity: 6 }]);
     expect(gearItems('Dragon scale, Rope', items)).toEqual({ lines: [{ ref: 'srd:item:rope', quantity: 1 }], unmatched: ['Dragon scale'] });
+  });
+
+  it('gives the guard its shirt, shield and spear from its stat block', () => {
+    const guard = monsters.find((monster) => monster.slug === 'guard')!;
+    expect(factsOf(guard.data as Parameters<typeof factsOf>[0], items).gear.map((line) => line.ref)).toEqual(['srd:item:chain-shirt', 'srd:item:shield', 'srd:item:spear']);
+    expect(gearItems('Holy Symbol, Thieves’ Tools', items).lines.map((line) => line.ref)).toEqual(['srd:item:amulet', 'srd:item:thieves-tools']);
+    expect(gearItems('Shield', srdItemSlugs([{ slug: 'spear' }, {}]))).toEqual({ lines: [], unmatched: ['Shield'] });
   });
 
   it('finds an item for every gear word of the SRD monsters', () => {

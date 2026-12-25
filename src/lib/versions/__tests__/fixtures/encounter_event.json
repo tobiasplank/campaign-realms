@@ -188,6 +188,10 @@
     }
   },
   {
+    "name": "Opportunity Attack on a run that passed",
+    "value": {"v": 1, "event": {"t": "attack", "pid": "b1", "target": "a1", "name": "Spear", "mode": "normal", "dice": [14], "mod": 3, "damage": null, "later": "1d6+1", "cost": "reaction", "run": 27}}
+  },
+  {
     "name": "attack without damage",
     "value": {"v": 1, "event": {"t": "attack", "pid": "b1", "target": "a1", "name": "Longsword", "mode": "normal", "dice": [14], "mod": 5, "damage": null}}
   },
@@ -460,5 +464,16 @@
   {"name": "roundend", "value": {"v": 1, "event": {"t": "roundend", "round": 3}}},
   {"name": "sight", "value": {"v": 1, "event": {"t": "sight", "round": 3, "quarry": [{"pid": "a1", "mode": "normal"}, {"pid": "a2", "mode": "advantage", "reason": "crowd"}]}}},
   {"name": "slip", "value": {"v": 1, "event": {"t": "slip", "round": 3, "rolls": [{"pid": "a2", "mode": "advantage", "dice": [7, 15], "mod": 4}]}}},
-  {"name": "slipped", "value": {"v": 1, "event": {"t": "slipped", "round": 3, "results": [{"pid": "a1", "roll": 41, "escaped": false}, {"pid": "a2", "roll": 42, "escaped": true}]}}}
+  {"name": "slipped", "value": {"v": 1, "event": {"t": "slipped", "round": 3, "results": [{"pid": "a1", "roll": 41, "escaped": false}, {"pid": "a2", "roll": 42, "escaped": true}]}}},
+  {"name": "pursuit with the numbers for complications", "value": {"v": 1, "event": {"t": "pursuit", "id": "h2", "quarry": ["a1"], "pursuers": ["b1"], "runners": [{"pid": "a1", "at": 0, "speed": 30, "breath": 3}, {"pid": "b1", "at": -50, "speed": 30, "breath": 2}], "rules": {"pushDc": 15, "pushFeet": 10, "strainDc": 10, "breathless": 10, "sprintGrab": true, "escapeRound": 2, "escapeFeet": 30, "complicationDc": 12, "complicationLoss": 15}, "surroundings": "town"}}},
+  {"name": "roundend with the die for complications", "value": {"v": 1, "event": {"t": "roundend", "round": 3, "die": 17}}},
+  {"name": "complication, the way is free", "value": {"v": 1, "event": {"t": "complication", "round": 4, "die": 17}}},
+  {"name": "complication, own words of the DM", "value": {"v": 1, "event": {"t": "complication", "round": 4, "entry": {"text": "A herd of goats blocks the lane", "affects": "all", "ways": [], "loss": 0}}}},
+  {"name": "complication from a table", "value": {"v": 1, "event": {"t": "complication", "round": 5, "die": 3, "entry": {"id": "forest-3", "affects": "pursuers", "ways": [{"skill": "athletics", "dc": 12}, {"save": "dex", "dc": 12}], "loss": 15, "damage": "1d4", "veil": true}}}},
+  {"name": "idea", "value": {"v": 1, "event": {"t": "idea", "round": 5, "pid": "a1", "text": "I swing across on the rope"}}},
+  {"name": "ideaanswer with a check", "value": {"v": 1, "event": {"t": "ideaanswer", "round": 5, "pid": "a1", "way": {"skill": "acrobatics", "dc": 10}}}},
+  {"name": "ideaanswer, without a check", "value": {"v": 1, "event": {"t": "ideaanswer", "round": 5, "pid": "a1", "free": true}}},
+  {"name": "ideaanswer, not this time", "value": {"v": 1, "event": {"t": "ideaanswer", "round": 5, "pid": "a2"}}},
+  {"name": "obstruct", "value": {"v": 1, "event": {"t": "obstruct", "pid": "a1"}}},
+  {"name": "run past two hurdles", "value": {"v": 1, "event": {"t": "run", "round": 5, "runs": [{"pid": "b1", "feet": 15, "past": [{"hurdle": "scene", "way": 0, "mode": "normal", "dice": [4], "mod": 3, "harm": {"formula": "1d4", "dice": [2], "mod": 0}}, {"hurdle": "thrown", "way": 0, "mode": "advantage", "dice": [9, 16], "mod": 3}]}]}}}
 ]

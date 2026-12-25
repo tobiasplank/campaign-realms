@@ -8,12 +8,11 @@
  * by foldEscape.ts.
  */
 import { cryptoRng, rollD20, type Rng } from '../play/dice';
-import type { AttackMode, PublicEvent, SightReason, SlipEntry } from './events';
+import type { AttackMode, SightReason, SlipEntry } from './events';
 import { exhaustionPenalty, type ChaseValues } from './pursuit';
-import { canMove, escapeCandidates } from './pursuitState';
+import { canMove } from './pursuitState';
 import { nearestDistance, slipsAway } from './pursuitTrack';
 import type { Combatant, EncounterState, SlipTry, TrackRunner } from './stateTypes';
-import { nextTurn } from './turns';
 
 /** What a creature brings to the pursuit: the sheet of a character, the stat block of a creature; DM roles only for creatures */
 export type BodyOf = (item: Combatant) => ChaseValues | null | undefined;
@@ -22,16 +21,6 @@ export type BodyOf = (item: Combatant) => ChaseValues | null | undefined;
 const PERCEPTION_UNKNOWN = 10;
 
 const tired = (runner: Pick<TrackRunner, 'before' | 'gained'>): number => exhaustionPenalty(runner.before + runner.gained);
-
-/** The next turn would open a new round, but first someone could slip away */
-export const closingDue = (state: EncounterState): boolean => !!state.track && !state.track.closing && state.turn !== null && (nextTurn(state)?.round ?? 0) > state.round && escapeCandidates(state).length > 0;
-
-/** What "End turn" sends */
-export function turnEnd(state: EncounterState): PublicEvent | null {
-  if (closingDue(state)) return { t: 'roundend', round: state.round };
-  const next = nextTurn(state);
-  return next && { t: 'turn', pid: next.pid, round: next.round };
-}
 
 /** What the conditions of a quarry say about its attempt; creatures that run together roll once, so one poisoned member hinders all, and only a group without a visible one is unseen */
 export function suggestSight(members: readonly Pick<Combatant, 'conditions'>[]): { mode: AttackMode; reason?: SightReason } {

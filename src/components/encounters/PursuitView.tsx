@@ -12,9 +12,11 @@ import '../../i18n/parts/chase';
 import '../../i18n/parts/encounters';
 import '../../i18n/parts/fightStart';
 import { reachOn } from '../../lib/encounters/chaseTurn';
+import { hurdlesOf, passedBy, passingStrikes } from '../../lib/encounters/complications';
 import type { AttackOption, RunnerFate } from '../../lib/encounters/events';
+import { roleOn } from '../../lib/encounters/trackView';
 import type { Combatant } from '../../lib/encounters/state';
-import { caughtCharacters, trackDecided } from '../../lib/encounters/pursuitState';
+import { caughtCharacters, escapeCandidates, trackDecided } from '../../lib/encounters/pursuitState';
 import { formatMessage } from '../../lib/ui/format';
 import { formatMeasure } from '../../lib/ui/units';
 import ActionMenu from '../base/ActionMenu';
@@ -34,6 +36,8 @@ export { styles };
 
 const PursuitPlaces = later(() => import('./PursuitPlaces'), { spinner: true });
 const PursuitClosing = later(() => import('./PursuitClosing'), { spinner: true });
+const PursuitIdea = later(() => import('./PursuitIdea'));
+const PursuitPassing = later(() => import('./PursuitPassing'));
 const PursuitDecided = later(() => import('./PursuitDecided'), { spinner: true });
 const PursuitCaught = later(() => import('./PursuitCaught'));
 const PursuitEnd = later(() => import('./PursuitEnd'));
@@ -54,15 +58,16 @@ export interface PursuitViewProps {
   onSelect: (pid: string) => void;
 }
 
-type Status = 'running' | 'held' | RunnerFate;
-const STATUSES: readonly Status[] = ['running', 'held', 'escaped', 'caught', 'breathless', 'stopped'];
+type Status = 'running' | 'held' | 'wayside' | RunnerFate;
+const STATUSES: readonly Status[] = ['running', 'wayside', 'held', 'escaped', 'caught', 'breathless', 'stopped'];
 /** Shown only once someone has it */
-const RARE: ReadonlySet<Status> = new Set(['stopped']);
+const RARE: ReadonlySet<Status> = new Set(['stopped', 'wayside']);
 
 export default function PursuitView({ fight, panel, asked, log, prompts, adding, onAdd, onPause, onSelect }: PursuitViewProps) {
   const { dictionary, lang, t: run, state, isDm, busy, current, mine, myTurn, next, title, advance, ownInFight, you, say, portraits, hiddenRolls } = fight;
   const t = dictionary.chase;
   const [bar, setBar] = useState<HTMLElement | null>(null);
+  const [barNote, setBarNote] = useState<HTMLElement | null>(null);
   const [placing, setPlacing] = useState(false);
   const [ending, setEnding] = useState(false);
   /** The fight's action panel is open for this turn */
@@ -77,11 +82,19 @@ export default function PursuitView({ fight, panel, asked, log, prompts, adding,
   const feet = (value: number) => formatMeasure(value, 'foot', lang);
   const round = Math.max(1, state.round - track.since + 1);
   const surroundings = track.surroundings ? dictionary.fightStart.setup.places[track.surroundings] : null;
-  const runner = current && track.runners.find((entry) => entry.pid === current.pid && entry.out === null);
+  const runner = current && track.runners.find((entry) => entry.pid === current.pid && entry.out === null && roleOn(state, entry.pid) !== null);
   const acts = !!current && (isDm || mine(current));
   const { closing } = track;
+  /** Nobody could slip away: the closing step only asks what gets in the way */
+  const noSight = closing?.tries.length === 0 && escapeCandidates(state).length === 0;
   /** Nobody flees or nobody hunts any more */
   const decided = trackDecided(state);
+  /** Own ideas of players that wait for a DM role's answer */
+  const ideas = isDm && !closing ? (track.complication?.ideas ?? []).filter((idea) => idea.answer === null && hurdlesOf(state, idea.pid).some((open) => open.hurdle === 'scene')) : [];
+  /** Someone runs past a creature at the side of the way: DM roles are asked for creatures, players for their characters */
+  const asks = (pid: string) => state.combatants.some((item) => item.pid === pid && (item.kind === 'pc' ? mine(item) : isDm));
+  const passings = passedBy(state).filter(({ by }) => asks(by));
+  const strikes = passingStrikes(state).filter(({ pid }) => asks(pid));
   /** Own characters the pursuers caught; for DM roles the list beside the track says it */
   const caught = isDm ? [] : caughtCharacters(state).filter(mine);
   const endable = !!next && !closing && !decided && (isDm || myTurn);
@@ -105,7 +118,7 @@ export default function PursuitView({ fight, panel, asked, log, prompts, adding,
   const acted = (item: Combatant) => track.runners.find((entry) => entry.pid === item.pid)?.led === state.round || state.turns.some((turn) => turn.pid === item.pid && turn.round === state.round);
   const statusOf = (pid: string): Status => {
     const fate = track.runners.find((entry) => entry.pid === pid)?.fate;
-    return fate ?? (state.holds.some((hold) => hold.target === pid) ? 'held' : 'running');
+    return fate ?? (roleOn(state, pid) === null ? 'wayside' : state.holds.some((hold) => hold.target === pid) ? 'held' : 'running');
   };
   const parts = state.combatants.filter((item) => track.runners.some((entry) => entry.pid === item.pid));
 
@@ -178,8 +191,8 @@ export default function PursuitView({ fight, panel, asked, log, prompts, adding,
         {closing && (
           <li aria-current="step">
             <span className="realm-chase-order__entry text-xs" data-current="true">
-              <Icon name="eye" />
-              {t.closing.step}
+              <Icon name={noSight ? 'dices' : 'eye'} />
+              {noSight ? t.scene.step : t.closing.step}
             </span>
           </li>
         )}
@@ -188,6 +201,8 @@ export default function PursuitView({ fight, panel, asked, log, prompts, adding,
       <PursuitTrack dictionary={dictionary} lang={lang} state={state} portraits={portraits} onSelect={onSelect} />
       {adding}
       {prompts}
+
+      {passings.length + strikes.length > 0 && <PursuitPassing fight={fight} passings={passings} strikes={strikes} />}
 
       {placing ? (
         <PursuitPlaces fight={fight} onClose={() => setPlacing(false)} />
@@ -198,7 +213,14 @@ export default function PursuitView({ fight, panel, asked, log, prompts, adding,
           ) : closing ? (
             <PursuitClosing key={state.round} fight={fight} />
           ) : (
-            current && <PursuitTurn key={state.turnSeq} fight={fight} current={current} acts={acts} bar={bar} extra={extra} finish={endable && acts && endTurn('realm-turn-bar-twin')} />
+            current && (
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+                {ideas.map((idea) => (
+                  <PursuitIdea key={idea.seq} fight={fight} idea={idea} />
+                ))}
+                <PursuitTurn key={state.turnSeq} fight={fight} current={current} acts={acts} bar={bar} barNote={barNote} extra={extra} finish={endable && acts && endTurn('realm-turn-bar-twin')} />
+              </div>
+            )
           )}
           <div className="grid content-start gap-3">
             <section className="rounded-xl border border-line-subtle bg-surface space-y-2 p-3" aria-labelledby="pursuit-parts">
@@ -243,8 +265,11 @@ export default function PursuitView({ fight, panel, asked, log, prompts, adding,
       {endable && !placing && (
         <div className="realm-turn-bar">
           <div className="realm-chase-bar__inner">
-            <span ref={setBar} className="contents" />
-            {endTurn()}
+            <div ref={setBarNote} className="realm-chase-bar__note" />
+            <div className="realm-chase-bar__buttons">
+              <span ref={setBar} className="contents" />
+              {endTurn()}
+            </div>
           </div>
         </div>
       )}

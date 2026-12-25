@@ -17,6 +17,7 @@ import { EVENT_VERSION, type DmEvent, type EventScope, type InitEntry, type Join
 
 export * from './eventTypes';
 export * from './pursuitEvents';
+export type { Affected, Complication, ComplicationEvent, Hurdle, IdeaAnswerEvent, IdeaEvent, ObstructEvent, PastEntry, Way } from './complicationEvents';
 export * from './eventRules';
 export { isPid, parseAttackOption, parseCombatantImage, parseRewardPlan, parseRolledDice } from './eventParts';
 export { parseDmEvent, parsePublicEvent } from './eventParse';

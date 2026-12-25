@@ -8,6 +8,7 @@
  * tests keep the defaults in balance with it, the settings and the start of
  * a pursuit show what a change does. Pure; dice come from `random`.
  */
+import { lostFeet } from './complications';
 import type { PursuitRules } from './pursuitRules';
 import { BESIDE_FEET, freeSprints, grabSaveMode, isBreathless, mayEscape, mayGrab, nearestDistance, runGain, slipsAway, sprintDc, turnFeet, type Placed } from './pursuitTrack';
 
@@ -61,7 +62,8 @@ export function pursuitOdds({ rules, distance, pursuers, random, plays = 2000, q
   const run = (runner: Runner, lost: number, limit = Infinity): boolean => {
     const penalty = 2 * runner.exhaustion;
     const pushed = d20() + AVERAGE.check - penalty >= rules.pushDc ? rules.pushFeet : 0;
-    runner.position = Math.min(Math.max(limit, runner.position), runner.position + runGain(turnFeet(runner.speed, runner.exhaustion, [], 1), pushed, lost));
+    const way = turnFeet(runner.speed, runner.exhaustion, [], 1) + pushed;
+    runner.position = Math.min(Math.max(limit, runner.position), runner.position + runGain(way, 0, lostFeet(way, lost)));
     runner.sprints++;
     const dc = sprintDc(rules, runner.sprints, breath);
     if (dc !== null && d20() + AVERAGE.con - penalty < dc) runner.exhaustion++;

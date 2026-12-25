@@ -10,7 +10,7 @@ import { damageRoll } from '../../lib/encounters/actions';
 import { appendEvents, encounterErrorText, endEncounter, hasEnded, pauseEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { unveilEvent } from '../../lib/encounters/conceal';
 import { applyHpChange, healthOf, manualInitiative, outcomeAmount, rollInitiative, type AttackOutcome, type EncounterResult, type HpChange } from '../../lib/encounters/events';
-import { turnEnd } from '../../lib/encounters/escape';
+import { endTurn } from '../../lib/encounters/complications';
 import type { AttackRecord, Combatant } from '../../lib/encounters/state';
 import { rollD20 } from '../../lib/play/dice';
 import type { Ability } from '../../lib/srd/schema';
@@ -26,10 +26,10 @@ export function fightActions(fight: FightState) {
     const event = isDm ? unveilEvent(full, pid) : null;
     return event ? [{ scope: 'all', event }] : [];
   };
-  /** The next turn; a pursuit's round closes first when someone could slip away (plan 20261221/05, phase 5) */
+  /** The next turn; a pursuit's round closes first when someone could slip away or something gets in the way (plan 20261221/05, phases 4 and 5) */
   const advance = () => {
-    const event = turnEnd(full);
-    if (event) void send('turn', [{ scope: 'all', event }]);
+    const events = endTurn(full);
+    if (events.length > 0) void send('turn', events.map((event) => ({ scope: 'all', event })));
   };
   const rollMissing = () =>
     missing.length > 0 &&
@@ -88,8 +88,9 @@ export function fightActions(fight: FightState) {
       ...extra,
     ]);
   };
-  /** Rolls a target's saving throw against a save action */
+  /** What a combatant adds to a saving throw */
   const saveMod = (item: Combatant, ability: Ability) => (item.characterId ? (pcSaves.get(item.characterId)?.[ability] ?? 0) : (item.saves[ability] ?? (ability === 'con' ? item.conSave : null) ?? 0));
+  /** Rolls a target's saving throw against a save action */
   const saveEvent = (record: AttackRecord): OutgoingEvent => {
     const item = combatantOf(state, record.target)!;
     const mod = saveMod(item, record.save!.ability);
@@ -201,7 +202,7 @@ export function fightActions(fight: FightState) {
     await send(`look:${item.pid}`, [{ scope: 'all', event: { t: 'look', pid: item.pid, image } }]);
   };
 
-  return { unveil, advance, rollMissing, rollOwn, rollOwnMissing, sendWish, setLobby, setValue, changeHp, changePcHp, changeGroupHp, followHp, resolve, saveEvent, owedSaves, owedMonsterSaves, concentrationSave, move, end, pause, rollDamage, togglePicture };
+  return { unveil, advance, rollMissing, rollOwn, rollOwnMissing, sendWish, setLobby, setValue, changeHp, changePcHp, changeGroupHp, followHp, resolve, saveEvent, owedSaves, owedMonsterSaves, saveMod, concentrationSave, move, end, pause, rollDamage, togglePicture };
 }
 
 /** The running fight with everything members do in it, as the parts of its page take it */

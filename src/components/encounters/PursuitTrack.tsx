@@ -37,6 +37,9 @@ const ART: Record<Surroundings, ArtId> = {
   coast: 'banner-coast',
 };
 
+/** Room of the running direction at the end of the line, which the name of the hiding line keeps clear */
+const DIRECTION = 112;
+
 /** Below this width figures stand closer; long names take two lines everywhere */
 const NARROW = 560;
 const FIGURE = { wide: 118, narrow: 84, height: 146 };
@@ -95,6 +98,7 @@ export default function PursuitTrack({ dictionary, lang, state, portraits, onSel
   };
   const standing = ({ role, behind, held }: TrackFigure): string => {
     if (held) return t.held;
+    if (role === null) return t.wayside;
     if (role === 'quarry') return t.flees;
     // Nobody flees any more
     if (behind === null) return t.pursues;
@@ -117,7 +121,7 @@ export default function PursuitTrack({ dictionary, lang, state, portraits, onSel
               {hidingAt !== null && hidingAt >= 0 && (
                 <>
                   <div className="realm-chase-hiding" style={{ width: hidingAt, height: ground }} />
-                  <span className="absolute inline-flex items-center gap-1 whitespace-nowrap text-2xs text-gold" style={hidingAt > 150 ? { top: ground + 30, right: width - hidingAt } : { top: ground + 30, left: 0 }}>
+                  <span className="absolute inline-flex items-center gap-1 whitespace-nowrap text-2xs text-gold" style={hidingAt > 150 ? { top: ground + 30, right: Math.max(width - hidingAt, DIRECTION) } : { top: ground + 30, left: 0 }}>
                     {formatMessage(t.hiding, { distance: feet(track.rules.escapeFeet) })}
                   </span>
                 </>
@@ -137,7 +141,7 @@ export default function PursuitTrack({ dictionary, lang, state, portraits, onSel
                       <button
                         type="button"
                         className="realm-chase-figure"
-                        data-role={role}
+                        data-role={role ?? undefined}
                         data-front={front ? 'true' : undefined}
                         style={{ left: x, top: (layout.lanes - 1 - lane) * size.height, width: size.width }}
                         aria-label={formatMessage(t.openFigure, { name, state: front ? `${text}, ${t.legend.front}` : text })}
@@ -150,7 +154,7 @@ export default function PursuitTrack({ dictionary, lang, state, portraits, onSel
                         <span className="realm-chase-figure__text">
                           <span className="realm-chase-figure__name text-xs">{name}</span>
                           <span className={`whitespace-nowrap text-2xs ${figure.held ? 'text-warning' : 'text-fg-secondary'}`}>{text}</span>
-                          <Breath runner={runner} dictionary={dictionary} />
+                          {role && <Breath runner={runner} dictionary={dictionary} />}
                         </span>
                       </button>
                     </li>

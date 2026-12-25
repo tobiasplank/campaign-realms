@@ -26,7 +26,9 @@ import type { Combatant, EncounterState } from '../../lib/encounters/state';
 import { useRunningFight } from '../../lib/encounters/useRunningFight';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { fightLabelTarget, takeHandoff } from '../../lib/ui/handoff';
-import { showToast } from '../../lib/ui/toast';
+import { CodeFileError } from '../../lib/ui/codeFile';
+import { showLastingToast, showToast } from '../../lib/ui/toast';
+import { reloadPage } from '../../lib/ui/unsavedText';
 import { deleteWikiImage } from '../../lib/wiki/images';
 import { fightParam, parseFightParam } from '../../lib/world/secret';
 import { usePartyData } from '../campaign/workspace/usePartyData';
@@ -117,7 +119,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   const paused = usePausedFights(props.campaignId, identity, running.loaded);
   const { notes, reload: reloadNotes } = useEncounterNotes(props.campaignId, keys, identity);
   // Items and stages for the loot step and for the loot of a won fight
-  const lootContext = useLootContext(props.campaignId, editing || running.loaded?.encounter ? keys : null, identity, props.sources, dictionary, props.lang);
+  const loot = useLootContext(props.campaignId, keys, editing !== null || Boolean(running.loaded?.encounter), identity, props.sources, dictionary, props.lang);
   useNpcBooking({ campaignId: props.campaignId, identity, keys, loaded: running.loaded, sources: props.sources, enabled: true });
   // The list needs only levels; the start form and the wizard come before a start
   const { sheets, load: loadSheets } = useCharacterSheets(props, identity, keys, props.view === 'fight' || editing !== null || starting !== null);
@@ -125,10 +127,10 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   const [ownPlay, reportPlay, blockedPlay] = useOwnPlay();
   const combat = useSheetCombat(sheets, dictionary, props.lang);
   const [hiddenRolls, changeHiddenRolls] = useHiddenRolls(props.campaignId, props.hiddenRolls, t.settings.failed);
-  const { countXp, prepareLoot } = useFightLoot(allProps, keys, lootContext);
+  const { countXp, prepareLoot } = useFightLoot(allProps, keys, loot.load);
   const participants = useParticipants(allProps, sources, parties, sheets);
   const { options, nameOf, characterNames, partyMembers, details, characterIdsOf, levelsOf } = participants;
-  const { start, addToRunning, imagesFor, creatures } = useEncounterStart(allProps, { keys, prepared, sources, parties, running, graph, lootContext, sheets, loadSheets, participants, setBusy, onStarted: () => setStarting(null) });
+  const { start, addToRunning, imagesFor, creatures } = useEncounterStart(allProps, { keys, prepared, sources, parties, running, graph, sheets, loadSheets, participants, setBusy, onStarted: () => setStarting(null) });
 
   // `?start=<id>` (from the planning module) opens the start form of a prepared encounter once
   const [linked, setLinked] = useState(() => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('start')));
@@ -243,7 +245,8 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
       return true;
     } catch (err) {
       console.error('[encounters] Opening the distribution failed:', err);
-      showToast(err instanceof StatBlocksError ? dictionary.srdEntry.errors.statBlocksFailed : t.run.sendFailed, 'danger');
+      if (err instanceof CodeFileError) showLastingToast(t.loot.itemsFailed, { label: dictionary.ui.reload, run: reloadPage }, 'danger');
+      else showToast(err instanceof StatBlocksError ? dictionary.srdEntry.errors.statBlocksFailed : t.loot.prepareFailed, 'danger');
       return false;
     }
   };
@@ -383,7 +386,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
           partyMembers={partyMembers}
           world={{ graph, create: worldCreate }}
           details={details}
-          loot={lootContext}
+          loot={loot}
           defaultLootMode={props.lootMode}
           xpUsed={props.xpUsed}
           levelsOf={levelsOf}

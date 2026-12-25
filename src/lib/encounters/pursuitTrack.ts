@@ -50,7 +50,7 @@ export function turnFeet(speed: number, exhaustion: number, conditions: readonly
   return once * (1 + sprints) - (conditions.includes('prone') ? Math.floor(once / 2) : 0);
 }
 
-/** What a turn gains on the track: a push adds feet, a failed complication costs some, nobody ends up further back */
+/** What a turn gains on the track: a push adds feet, something in the way costs some (`lostFeet`), nobody ends up further back */
 export const runGain = (feet: number, pushed: number, lost = 0): number => Math.max(0, feet + pushed - lost);
 
 /** Exhaustion has lowered the Speed so far that the run is over */

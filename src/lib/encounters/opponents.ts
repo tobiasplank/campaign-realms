@@ -11,10 +11,13 @@ import { statBlockXp } from './difficulty';
 import { gearItems } from './gear';
 import type { OpponentFacts } from './reward';
 
+/** For XP and creature types alone, which need no items: the facts then name no printed gear */
+export const NO_GEAR: ReadonlySet<string> = new Set();
+
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-/** Facts of a stat block; `srdItems` are the SRD items with their English names */
-export function factsOf(data: Partial<MonsterData>, srdItems: readonly { slug: string; name: string }[]): OpponentFacts {
+/** Facts of a stat block; `srdItems` are the slugs of the SRD items the campaign has */
+export function factsOf(data: Partial<MonsterData>, srdItems: ReadonlySet<string>): OpponentFacts {
   const refs = (data.gear ?? []).flatMap((value) => (SLUG.test(value) ? [`srd:item:${value}`] : value.startsWith('campaign:') ? [value] : []));
   const counted = new Map<string, number>();
   for (const ref of refs) counted.set(ref, (counted.get(ref) ?? 0) + 1);
@@ -33,7 +36,7 @@ export function factsOf(data: Partial<MonsterData>, srdItems: readonly { slug: s
 export async function loadOpponentFacts(
   sources: Iterable<string>,
   creatures: ReadonlyMap<string, Partial<MonsterData>>,
-  srdItems: readonly { slug: string; name: string }[],
+  srdItems: ReadonlySet<string>,
 ): Promise<Map<string, OpponentFacts>> {
   const found = new Map<string, OpponentFacts>();
   await Promise.all(

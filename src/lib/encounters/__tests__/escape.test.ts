@@ -4,7 +4,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { playerView } from '../conceal';
-import { closingDue, compareQueue, slipDeviates, slipMod, slipResult, slipRolls, slipSettles, suggestSight, turnEnd, watchersOf, type BodyOf } from '../escape';
+import { endTurn } from '../complications';
+import { compareQueue, slipDeviates, slipMod, slipResult, slipRolls, slipSettles, suggestSight, watchersOf, type BodyOf } from '../escape';
 import { parsePublicEvent, type DmEvent, type EncounterEvent, type PublicEvent, type PursuitEvent, type SlipEntry } from '../events';
 import { logActions } from '../fightLog';
 import { fightPill } from '../pill';
@@ -94,16 +95,15 @@ describe('end of a round', () => {
   it('comes before the next round only when someone may escape', () => {
     const state = derive(lastTurn());
     expect(escapeCandidates(state)).toEqual(['mira']);
-    expect(closingDue(state)).toBe(true);
-    expect(turnEnd(state)).toEqual({ t: 'roundend', round: 2 });
+    expect(endTurn(state)).toEqual([{ t: 'roundend', round: 2 }]);
     const closing = derive([...lastTurn(), roundend(PLAYER)]);
     expect(closing.track?.closing).toEqual({ round: 2, tries: [] });
-    expect(turnEnd(closing)).toEqual({ t: 'turn', pid: 'a', round: 3 });
+    expect(endTurn(closing)).toEqual([{ t: 'turn', pid: 'a', round: 3 }]);
     // Round 1, too close, or held
     const early = derive([...lastTurn().slice(0, -1), ev({ t: 'turn', pid: 'mira', round: 1 })]);
-    expect(turnEnd(early)).toEqual({ t: 'turn', pid: 'a', round: 2 });
+    expect(endTurn(early)).toEqual([{ t: 'turn', pid: 'a', round: 2 }]);
     const near = derive(lastTurn(pursuit({ runners: [runner('mira', 35), runner('tam', 20), runner('a', 0), runner('b', 10)] })));
-    expect(closingDue(near)).toBe(false);
+    expect(endTurn(near)).toEqual([{ t: 'turn', pid: 'a', round: 3 }]);
     const held = derive([...lastTurn(pursuit({ runners: [runner('mira', 60), runner('tam', 20), runner('a', 0), runner('b', 10)] })), ev({ t: 'cond', pid: 'mira', condition: 'grappled', on: true })]);
     expect(escapeCandidates({ ...held, holds: [{ target: 'mira', by: 'a' } as never] })).toEqual([]);
   });

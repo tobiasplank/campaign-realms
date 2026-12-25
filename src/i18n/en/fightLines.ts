@@ -233,6 +233,16 @@ export const texts = {
       names: "You roll Stealth to escape.",
       namesAlso: "You roll Stealth to escape. Also rolling: {names}.",
     },
+    complication: "In the way: {text}",
+    wayFree: "The way is free.",
+    idea: {
+      other: "{name} has an idea: {text}",
+      name: "You have an idea: {text}",
+    },
+    obstructs: {
+      other: "{name} throws something in the way of the pursuers.",
+      name: "You throw something in the way of the pursuers.",
+    },
     slipped: {
       other: "Escaped: {names}.",
       names: "You escaped.",

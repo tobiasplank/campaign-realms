@@ -414,6 +414,9 @@ export const texts = {
       openCharacter: "Open character sheet",
     },
     loot: {
+      itemsFailed: "The items could not be loaded.",
+      itemsFailedReload: "The items could not be loaded. The page has to be loaded again for that, and what you have not saved here is lost.",
+      prepareFailed: "The loot could not be prepared. Please try again.",
       mode: "How loot comes about",
       modes: { auto: "Automatic", semi: "Suggested", manual: "Manual" },
       modeHints: {

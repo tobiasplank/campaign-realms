@@ -24,7 +24,7 @@ export interface PursuitRules {
   strainDc: number;
   /** Exhaustion that lowers the Speed to this many feet ends the run */
   breathless: number;
-  /** The usual check against a complication and the feet a failure costs */
+  /** The usual check against a complication and the feet a failure costs, at most half of the way of that turn */
   complicationDc: number;
   complicationLoss: number;
   /** A pursuer whose Dash ends beside the quarry may grab as part of it */
@@ -44,7 +44,7 @@ export const DEFAULT_PURSUIT_RULES: Readonly<PursuitRules> = {
   strainDc: 10,
   breathless: 10,
   complicationDc: 12,
-  complicationLoss: 30,
+  complicationLoss: 15,
   sprintGrab: true,
   escapeRound: 2,
   escapeFeet: 30,
@@ -105,15 +105,19 @@ export const changedRules = (rules: PursuitRules): { [key: string]: Json } =>
  * everyone derives the same distances and a later change of the settings
  * never touches a running pursuit.
  */
-export type RoundRules = Pick<PursuitRules, 'pushDc' | 'pushFeet' | 'strainDc' | 'breathless' | 'sprintGrab' | 'escapeRound' | 'escapeFeet'>;
+export type RoundRules = Pick<PursuitRules, 'pushDc' | 'pushFeet' | 'strainDc' | 'breathless' | 'sprintGrab' | 'escapeRound' | 'escapeFeet'> & Partial<Pick<PursuitRules, 'complicationDc' | 'complicationLoss'>>;
 
 const ROUND_KEYS: readonly string[] = ['pushDc', 'pushFeet', 'strainDc', 'breathless', 'sprintGrab', 'escapeRound', 'escapeFeet'];
+/** Came with complications; pursuits begun before carry none */
+const LATER_KEYS = ['complicationDc', 'complicationLoss'] as const;
 
-export const roundRules = ({ pushDc, pushFeet, strainDc, breathless, sprintGrab, escapeRound, escapeFeet }: PursuitRules): RoundRules => ({ pushDc, pushFeet, strainDc, breathless, sprintGrab, escapeRound, escapeFeet });
+export const roundRules = ({ pushDc, pushFeet, strainDc, breathless, sprintGrab, escapeRound, escapeFeet, complicationDc, complicationLoss }: PursuitRules): Required<RoundRules> => ({ pushDc, pushFeet, strainDc, breathless, sprintGrab, escapeRound, escapeFeet, complicationDc, complicationLoss });
 
 /** Strict parser of the rules a pursuit event carries */
 export function parseRoundRules(value: unknown): RoundRules | null {
-  const fields = objectWith(value, ROUND_KEYS);
-  if (!fields || !ROUND_KEYS.every((key) => fits(key, fields[key]))) return null;
-  return roundRules({ ...DEFAULT_PURSUIT_RULES, ...fields });
+  const fields = objectWith(value, [...ROUND_KEYS, ...LATER_KEYS]);
+  if (!fields || !ROUND_KEYS.every((key) => fits(key, fields[key])) || !LATER_KEYS.every((key) => fields[key] === undefined || fits(key, fields[key]))) return null;
+  const rules: RoundRules = roundRules({ ...DEFAULT_PURSUIT_RULES, ...fields });
+  for (const key of LATER_KEYS) if (fields[key] === undefined) delete rules[key];
+  return rules;
 }

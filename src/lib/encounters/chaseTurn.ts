@@ -6,6 +6,8 @@
  * whether the events count is decided by foldTrack.ts and foldGrabs.ts.
  */
 import { cryptoRng, rollD20, type Rng } from '../play/dice';
+import type { Hurdle, Way } from './complicationEvents';
+import { hurdlesOf, pastRolls, type PastPlan } from './complications';
 import type { AttackOption, RunEntry, RunEvent, SprintCost } from './events';
 import { mayGrabFromRun } from './foldGrabs';
 import { exhaustionPenalty, type ChaseValues } from './pursuit';
@@ -96,6 +98,8 @@ export interface RunPlan {
   push: boolean;
   /** The quarry a pursuer runs after: it stops beside it */
   aim: string | null;
+  /** How it gets past what stands in the way; the first way when nothing is chosen */
+  past?: readonly PastPlan[];
 }
 
 /**
@@ -103,9 +107,10 @@ export interface RunPlan {
  * dice. Exhaustion lowers every roll. A pursuer never runs past its quarry
  * and pushes only when the way alone doesn't get there.
  */
-export function runEvent(state: EncounterState, pids: readonly string[], plan: RunPlan, bodyOf: (item: Combatant) => ChaseValues | null | undefined, rng: Rng = cryptoRng): RunEvent {
+export function runEvent(state: EncounterState, pids: readonly string[], plan: RunPlan, bodyOf: (item: Combatant) => ChaseValues | null | undefined, rng: Rng = cryptoRng, bonusOf: (item: Combatant, way: Way) => number = () => 0): RunEvent {
   const pushDie = plan.push && plan.sprint ? rollD20(0, 'normal', rng).rolls : null;
   let saveDie: number[] | null = null;
+  const pastDice = new Map<Hurdle, number[]>();
   const runs = pids.flatMap((pid): RunEntry[] => {
     const turn = chaseTurn(state, pid);
     if (!turn) return [];
@@ -118,7 +123,8 @@ export function runEvent(state: EncounterState, pids: readonly string[], plan: R
     const pushed = push && push.dice[0] + push.mod >= rules.pushDc ? rules.pushFeet : 0;
     const feet = Math.min(way, Math.max(0, gap - pushed));
     const save = saveAfter(turn, plan.sprint) === null ? null : { mode: 'normal' as const, dice: (saveDie ??= rollD20(0, 'normal', rng).rolls), mod: (body?.conSave ?? 0) - penalty };
-    return [{ pid, feet, ...(plan.sprint ? { sprint: plan.sprint } : {}), ...(push ? { push } : {}), ...(save ? { con: save } : {}) }];
+    const past = feet > 0 ? pastRolls(hurdlesOf(state, pid), plan.past ?? [], turn.runner, (choice) => bonusOf(turn.item, choice), pastDice, rng) : [];
+    return [{ pid, feet, ...(plan.sprint ? { sprint: plan.sprint } : {}), ...(push ? { push } : {}), ...(save ? { con: save } : {}), ...(past.length > 0 ? { past } : {}) }];
   });
   return { t: 'run', round: state.round, runs };
 }
