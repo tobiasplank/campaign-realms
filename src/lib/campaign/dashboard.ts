@@ -3,12 +3,11 @@
  * section 2): grouping of log entries for "since your last visit" and the
  * place every row leads to. Pure functions; the island loads the data.
  */
-import { campaignPath } from './invites';
 import { campaignCharacterPath, characterPath } from '../characters/paths';
 import { severityRank, type LogCategory, type LogEntry, type LogSeverity } from './logs';
 import type { CampaignAttention } from './players';
-import { codexPath } from '../wiki/titles';
-import { encountersPath } from '../encounters/titles';
+import { codexPath } from '../wiki/paths';
+import { campaignLogsPath, campaignPlayersPath, characterReviewPath, encountersPath } from './paths';
 
 /** Entries of one subject and category, newest first */
 export interface LogGroup {
@@ -66,15 +65,6 @@ export interface TargetContext {
   /** Encounters module on */
   encounters?: boolean;
 }
-
-export const campaignLogsPath = (campaignPublicId: string): string => `${campaignPath(campaignPublicId)}/logs`;
-export const campaignPlayersPath = (campaignPublicId: string): string => `${campaignPath(campaignPublicId)}/players`;
-/** Element id of a party on the players page, for links from elsewhere */
-/** An NPC's page, by the character's public id */
-export const npcPath = (campaignPublicId: string, characterPublicId: string): string => `${campaignPlayersPath(campaignPublicId)}/npcs/${characterPublicId}`;
-export const partyAnchor = (partyId: string): string => `party-${partyId}`;
-export const characterReviewPath = (campaignPublicId: string, characterPublicId: string): string =>
-  `${campaignPlayersPath(campaignPublicId)}/${characterPublicId}/review`;
 
 /**
  * Where a group leads: the character (own sheet, or the campaign view of

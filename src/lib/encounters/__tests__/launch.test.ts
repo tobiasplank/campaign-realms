@@ -22,6 +22,17 @@ const ctx = {
 };
 
 describe('buildLaunch', () => {
+  it('asks for stat blocks only when an SRD monster takes part, so a failed file stops no other encounter', async () => {
+    const srdStats = async () => Promise.reject(new Error('no file'));
+    const own: PreparedParticipant[] = [
+      { key: 'c', source: 'creature', ref: 'wolf', count: 1, side: 'enemies' },
+      { key: 'n', source: 'npc', ref: TAMSIN, count: 1, side: 'enemies' },
+      { key: 'b', source: 'pc', ref: BRAM, count: 1, side: 'players' },
+    ];
+    expect((await buildLaunch(own, { ...ctx, srdStats })).combatants).toHaveLength(3);
+    await expect(buildLaunch([...own, { key: 'a', source: 'srd', ref: 'bandit', count: 1, side: 'enemies' }], { ...ctx, srdStats })).rejects.toThrow('no file');
+  });
+
   it('numbers monsters, expands parties once and rolls monster initiative', async () => {
     const participants: PreparedParticipant[] = [
       { key: 'a', source: 'srd', ref: 'bandit', count: 3, side: 'enemies' },

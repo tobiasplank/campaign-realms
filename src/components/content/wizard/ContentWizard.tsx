@@ -31,8 +31,7 @@ import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { WizardStep } from '../../base/wizard/types';
 import IdentityGate from '../../identity/IdentityGate';
 import StatBlock, { formatChallengeRating } from '../StatBlock';
-import { useCommonerBuild } from './commonerBuild';
-import { createEmptyBuild } from '../../../lib/rules/srd521/index';
+import type { CommonerBuild, useCommonerBuild } from './commonerBuild';
 import { CreatureAbilityFields, creatureProblem, CreatureSectionFields, CreatureTypeFields, CreatureVitalsFields } from './CreatureFields';
 import { ItemBasicsFields, itemBaseOptions, itemProblem, ItemPropertiesFields, SpellBasicsFields, SpellMechanicsFields, spellProblem } from './SpellItemFields';
 import {
@@ -72,6 +71,7 @@ import '../../../i18n/parts/items';
 import '../../../i18n/parts/library';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
+import { whenIdle } from '../../../lib/ui/whenIdle';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
 import { activeCoins, coinKey, defaultCurrencyBook, type CurrencyBook } from '../../../lib/campaign/currency';
 import { loadCurrencyBook } from '../../../lib/campaign/currencyStore';
@@ -110,7 +110,8 @@ import {
   type StatBlockNames,
   type WizardKind,
 } from '../../../lib/campaignContent/drafts';
-import { CONTENT_NAME_MAX, contentNameTarget, storeHandoff, takeContentDetails, takeHandoff, type ContentDetails } from '../../../lib/ui/handoff';
+import { startingUnlock, startsHidden, withChoices } from '../../../lib/campaignContent/newAddress';
+import { CONTENT_NAME_MAX, contentNameTarget, contentTemplateTarget, storeHandoff, takeContentDetails, takeHandoff, takePageHandoff, type ContentDetails } from '../../../lib/ui/handoff';
 import { parseContentData, problemFields } from '../../../lib/srd/schema';
 
 export type WizardMode = { type: 'new'; template: string | null; variant: boolean } | { type: 'edit' };
@@ -147,7 +148,12 @@ interface Stored {
   ai?: AiStage;
 }
 
+/** Everything but commoners: no class levels */
+const useNoBuild = (): CommonerBuild | null => null;
+
 interface Session {
+  /** Commoners only: their class levels, loaded with the rules of the character wizard */
+  useBuild?: typeof useCommonerBuild;
   kind: WizardKind;
   lang: string;
   keys: CampaignKeys;
@@ -201,6 +207,7 @@ async function openSession(props: ContentWizardProps, identity: Identity): Promi
   const stash = params.get('resume') === '1' ? takeStashedDraft(props.campaignId, (value): value is ContentDraft => isStashedDraftData(value, props.lang)) : null;
   if (stash?.contentId) setEditTarget({ campaignId: props.campaignId, contentId: stash.contentId });
   const state = await openStored(props, identity);
+  if (state.kind === 'ready' && state.session.kind === 'commoner') state.session.useBuild = (await import('./commonerBuild')).useCommonerBuild;
   if (params.has('resume') || params.has('created')) {
     const clean = new URL(window.location.href);
     clean.searchParams.delete('resume');
@@ -254,7 +261,7 @@ async function openStored(props: ContentWizardProps, identity: Identity): Promis
       }
     }
     if (props.prefill?.description) initial = { ...initial, description: props.prefill.description };
-    if (props.prefill?.secret) initial = { ...initial, visibility: 'gm' };
+    if (props.prefill?.secret || startsHidden(window.location.search)) initial = { ...initial, visibility: 'gm' };
     return { kind: 'ready', session: { kind, lang: props.lang, keys, library, itemConditions, currencyBook, stored: null, initial } };
   }
 
@@ -389,7 +396,8 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
     };
   const setCreature = setForm('creature');
   const setCommoner = setForm('commoner');
-  const commonerBuild = useCommonerBuild({ data, setBuild: (build) => setCommoner({ build }), library, lang, dictionary });
+  const [useBuild] = useState<typeof useCommonerBuild | typeof useNoBuild>(() => session.useBuild ?? useNoBuild);
+  const commonerBuild = useBuild({ data, setBuild: (build) => setCommoner({ build }), library, lang, dictionary });
   const [requestedStep, setRequestedStep] = useState<{ key: string; nonce: number } | null>(() =>
     session.resumeStep ? { key: session.resumeStep, nonce: Date.now() } : null,
   );
@@ -427,9 +435,27 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   const unlockRule = storedId ? library.ruleset.manifest.characterOptions[storedId] : undefined;
   const isVariant = isNew ? variantKey !== null : parseContentRef(session.stored?.lineageId)?.source === 'srd';
   const unlockable = isCharacterOptionKind(kind) && !isVariant;
-  const [rule, setRule] = useState<CharacterOptionRule | null>(() => unlockRule ?? (isNew && kind !== 'item' ? { scope: 'all' } : null));
+  const [rule, setRule] = useState<CharacterOptionRule | null>(() => unlockRule ?? (isNew ? startingUnlock(window.location.search, kind === 'item' || props.prefill?.secret ? null : { scope: 'all' }) : null));
   const targets = useUnlockTargets(props.campaignId, keys, identity, lang, dictionary.characters.card.unnamed);
   const unlockForAll = unlockable && rule?.scope === 'all';
+
+  // Loading the page again never opens the entry for more people, also on older steps of the tab's history
+  const hidden = data.visibility === 'gm';
+  useEffect(() => {
+    if (!isNew) return;
+    const remember = () => {
+      const { pathname, search, hash, href } = window.location;
+      const next = withChoices(href, hidden, unlockable ? rule : undefined);
+      if (next !== pathname + search + hash) window.history.replaceState(window.history.state, '', next);
+    };
+    remember();
+    window.addEventListener('popstate', remember);
+    return () => window.removeEventListener('popstate', remember);
+  }, [isNew, hidden, unlockable, rule]);
+
+  // A later step of these kinds edits effects: their editor is there before the step opens
+  const withEffects = isCharacterOptionKind(kind) && kind !== 'spell' && kind !== 'item' && kind !== 'language';
+  useEffect(() => (withEffects ? whenIdle(() => GrantEditor.preload()) : undefined), [withEffects]);
 
   const required = (field: string) => formatMessage(t.required, { field });
   const nameProblem = (draft: ContentDraft) => (draft.name.trim() ? null : required(t.fields.name));
@@ -745,14 +771,14 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
                   variant="secondary"
                   icon="plus"
                   onClick={() => {
-                    update({ template: null, commoner: { ...data.commoner, statBlock: null, build: createEmptyBuild() } });
+                    update({ template: null, commoner: { ...data.commoner, statBlock: null, build: commonerBuild?.empty() ?? null } });
                     setRequestedStep({ key: 'commoner-class', nonce: Date.now() });
                   }}
                 >
                   {t.commoner.useClassLevels}
                 </Button>
               )}
-              {commonerBuild.status}
+              {commonerBuild?.status}
             </section>
             {!data.commoner.build && (
             <>
@@ -788,7 +814,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
           undefined,
           t.commoner.statBlockIntro,
         ),
-        children: statBlock ? statBlockSteps(statBlock, setStatBlock, 'statBlock-', false) : data.commoner.build ? commonerBuild.steps : undefined,
+        children: statBlock ? statBlockSteps(statBlock, setStatBlock, 'statBlock-', false) : data.commoner.build ? commonerBuild?.steps : undefined,
       },
     );
   }
@@ -1001,7 +1027,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   // -------------------------------------------------------------------------
 
   const previewForm = kind === 'creature' ? data.creature : kind === 'commoner' ? data.commoner.statBlock : null;
-  const aside = kind === 'commoner' && commonerBuild.aside ? commonerBuild.aside : previewForm ? (
+  const aside = commonerBuild?.aside ? commonerBuild.aside : previewForm ? (
     data.name.trim() ? (
       <StatBlock name={{ [lang]: data.name.trim() }} data={creatureToMonster(previewForm, lang)} locale={lang} dictionary={dictionary} />
     ) : (
@@ -1083,12 +1109,13 @@ function Loader({ props, identity }: { props: ContentWizardProps; identity: Iden
 
 function ContentWizard(props: ContentWizardProps) {
   const dictionary = getTranslations(props.lang);
-  // Taken once: the handoff is read and removed on first use
+  // Taken once: the handoff is read and removed on first use; the template stays with this page for a reload
   const [withPrefill] = useState<ContentWizardProps>(() => {
     const kind = props.mode.type === 'new' ? props.kind : null;
     const prefillName = kind ? takeHandoff(contentNameTarget(props.campaignId, kind), CONTENT_NAME_MAX) : null;
     const prefill = kind ? takeContentDetails(props.campaignId, kind) : {};
-    return { ...props, ...(prefillName ? { prefillName } : {}), ...(Object.keys(prefill).length > 0 ? { prefill } : {}) };
+    const template = kind ? takePageHandoff(contentTemplateTarget(props.campaignId, kind), CONTENT_NAME_MAX) : null;
+    return { ...props, ...(template && props.mode.type === 'new' ? { mode: { ...props.mode, template } } : {}), ...(prefillName ? { prefillName } : {}), ...(Object.keys(prefill).length > 0 ? { prefill } : {}) };
   });
   return (
     <IdentityGate userId={props.userId} labels={dictionary.identity}>

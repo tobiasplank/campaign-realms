@@ -47,7 +47,7 @@ export const PARTS = {
     paths: [
       'src/components/encounters/',
       'src/lib/encounters/',
-      'src/styles/chase.css',
+      'src/styles/chase.late.css',
       'src/styles/fight.css',
       'src/styles/fight.late.css',
       'src/styles/factions.css',
@@ -105,7 +105,7 @@ export const PARTS = {
   shops: {
     group: 'modules',
     nameKey: 'versions.parts.shops',
-    paths: ['src/components/shops/', 'src/lib/shops/', `${CAMPAIGN}/shops.astro`, `${CAMPAIGN_API}/shop-event.ts`],
+    paths: ['src/components/shops/', 'src/lib/shops/', `${CAMPAIGN}/shops.astro`, `${CAMPAIGN_API}/shop-event.ts`, `${CAMPAIGN_API}/shop-rows.ts`],
   },
   dashboard: {
     group: 'areas',
@@ -120,6 +120,7 @@ export const PARTS = {
       'src/layouts/CampaignWorkspaceLayout.astro',
       'src/lib/campaign/campaign.ts',
       'src/lib/campaign/dashboard.ts',
+      'src/lib/campaign/paths.ts',
       'src/lib/campaign/modules.ts',
       'src/lib/campaign/readiness.ts',
       'src/lib/campaign/sessionTimer.ts',

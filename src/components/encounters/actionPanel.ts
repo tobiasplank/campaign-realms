@@ -3,6 +3,7 @@
  * P6c, G2; EncounterAttacks.tsx): its props, the chosen action, its tabs and
  * how a reaction prompt or the sheet opens it.
  */
+import type { Say } from '../../lib/ui/address';
 import type { ReactNode } from 'react';
 import type { SpellAction } from '../../lib/encounters/spellActions';
 import type { OutgoingEvent } from '../../lib/encounters/client';
@@ -52,6 +53,7 @@ export interface ActionPanelProps {
   /** Card portraits of player characters (G1) */
   portraits: ReadonlyMap<string, CharacterPicture>;
   busy: boolean;
+  say: Say;
   /** Sends the events; resolves to whether they were stored */
   onSend: (events: OutgoingEvent[]) => Promise<boolean>;
   /** A reaction prompt's choice (G5): who reacts, with which spell, against whom; read once when the panel mounts */

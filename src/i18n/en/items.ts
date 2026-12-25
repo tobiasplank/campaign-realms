@@ -179,6 +179,7 @@ export const texts = {
     accepted: "Repair accepted.",
     declined: "Repair declined.",
     decideFailed: "The request could not be decided.",
+    alreadyDecided: "This request has already been decided.",
     repairRules: "Repair",
     repairTools: "Repair with tools",
     repairToolsHint: "Smith's, leatherworker's, woodcarver's, weaver's or tinker's tools by material; up to the default stage.",

@@ -4,7 +4,7 @@
  * one): every browser waits, and the next run decides once they open. Real
  * sealed entries; the server and the shop rows are kept in memory.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateRawAesKey } from '../../crypto/aes';
 import { deriveDmKeypair } from '../../crypto/campaignKeys';
 import { sealInventoryChange, wrapInventoryKeyFor } from '../../crypto/inventory';
@@ -39,10 +39,7 @@ vi.mock('../../campaign/inventoryStore', async (original) => {
       return true;
     },
     decideShopRequest: async (_campaign: string, id: string, status: string) => decide(id, { status }),
-    recordInventoryChanges: async (_campaign: string, _keys: unknown, _identity: unknown, _recipients: unknown, drafts: unknown[]) => {
-      h.world.given.push(...drafts);
-      return [];
-    },
+    sealCharacterEntry: async (_campaign: string, _keys: unknown, _identity: unknown, _recipients: unknown, draft: unknown) => draft,
   };
 });
 vi.mock('../../campaignContent/client', async (original) => ({
@@ -50,11 +47,8 @@ vi.mock('../../campaignContent/client', async (original) => ({
   fetchCampaignContent: async () => [...h.world.rows].map(([id, row]) => ({ id, ...row, visibility: 'party', updatedAt: '' })),
   openCampaignContent: async (_kinds: unknown, record: { id: string; kind: string; payload: unknown }) =>
     h.world.closedRows.has(record.id) ? { ok: false, reason: 'no-key' } : { ok: true, value: { kind: record.kind, payload: record.payload }, handle: { id: record.id } },
-  saveCampaignContent: async (_kinds: unknown, input: { kind: string; payload: unknown }) => {
-    const id = input.kind === 'shop' ? h.SHOP : h.SECRET;
-    h.world.rows.set(id, { kind: input.kind, payload: input.payload });
-    return { id };
-  },
+  sealedStored: () => undefined,
+  sealCampaignContent: async (_kinds: unknown, input: { kind: string; payload: unknown; previous: { id: string } }) => ({ body: { kind: input.kind, payload: input.payload }, handle: { id: input.previous.id } }),
 }));
 vi.mock('../../campaignContent/library', async (original) => ({ ...(await original<object>()), loadCampaignLibrary: async () => {
     if (h.world.missing.library) throw new Error('ruleset-unreadable');
@@ -69,14 +63,13 @@ vi.mock('../../campaign/memberKeys', () => ({ fetchMemberKeys: async () => [] })
 vi.mock('../../items/conditionStore', () => ({ loadConditionSettings: async () => ({ settings: null, unreadable: !!h.world.missing.conditions }) }));
 vi.mock('../../characters/client', () => ({ fetchCampaignRecords: async () => [{ id: h.ALICE }, { id: h.BRAM }] }));
 vi.mock('../../srd/wizardSources', () => ({ loadWizardSources: async () => [] }));
-vi.mock('../../srd/client', async (original) => {
+vi.mock('../../srd/entries', async (original) => {
   const { srd } = await vi.importActual<typeof import('../../rules/srd521/__tests__/fixtures')>('../../rules/srd521/__tests__/fixtures');
-  const client = await original<typeof import('../../srd/client')>();
   return {
-    ...client,
-    fetchSrdEntry: async () => {
-      if (h.world.missing.prices) throw new client.SrdRequestError(h.world.missing.prices);
-      return { data: srd.get('item', 'longsword')!.data };
+    ...(await original<object>()),
+    srdEntries: async () => {
+      if (h.world.missing.prices === 503) throw new Error('offline');
+      return new Map(h.world.missing.prices === 404 ? [] : [['longsword', { data: srd.get('item', 'longsword')!.data }]]);
     },
   };
 });
@@ -169,8 +162,18 @@ beforeEach(() => {
     [SHOP, { kind: 'shop', payload: { ...emptyShop('Smithy'), smith: DEFAULT_SMITH, stock: [{ id: LINE, ref: 'srd:item:longsword', quantity: 2 }] } }],
     [SECRET, { kind: 'shop_secret', payload: emptyShopSecret(SHOP) }],
   ]);
+  // Rows, decision and entry of a booking arrive in one request
+  vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body)) as { rows: { id: string; kind: string; payload: unknown }[]; order?: { distributionId: string; decision: string }; entry?: unknown };
+    for (const { id, ...row } of body.rows) world.rows.set(id, row);
+    for (const entry of world.entries) if (body.order && entry.distributionId === body.order.distributionId) entry.status = body.order.decision;
+    if (body.entry) world.given.push(body.entry);
+    return Response.json({ success: true });
+  });
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 });
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('shop orders', () => {
   it('waits for an order that opens later, then books it', async () => {

@@ -14,7 +14,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/players';
 import type { Locale } from '../../../i18n';
-import { checkTransfer, decideConditionRequest, entryHolder, entryValid, incompleteHolders, openConditionRequests, type OpenedEntry } from '../../../lib/campaign/inventoryStore';
+import { checkTransfer, decideConditionRequest, isAlreadyDecided, entryHolder, entryValid, incompleteHolders, openConditionRequests, type OpenedEntry } from '../../../lib/campaign/inventoryStore';
 import { showToast } from '../../../lib/ui/toast';
 import type { CampaignPlayer } from '../../../lib/characters/server';
 import { formatMessage } from '../../../lib/ui/format';
@@ -92,6 +92,10 @@ export default function DistributionHistory({ campaignId, ledger: loaded, reload
       showToast(decision === 'applied' ? ic.accepted : ic.declined);
       reload();
     } catch (err) {
+      if (isAlreadyDecided(err)) {
+        showToast(ic.alreadyDecided, 'info');
+        return reload();
+      }
       console.error('[conditions] Deciding a repair request failed:', err);
       showToast(ic.decideFailed, 'danger');
     } finally {

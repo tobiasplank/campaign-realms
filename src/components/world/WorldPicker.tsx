@@ -1,7 +1,6 @@
 /**
- * World register (phase W0): choosing a place, organization or person, the
- * breadcrumb of a chosen node and its small card for campaigns without the
- * wiki page. DM roles may create a minimal node right here ("New place
+ * World register (phase W0): choosing a place, organization or person, and
+ * the small card of a chosen node for campaigns without the wiki page. DM roles may create a minimal node right here ("New place
  * here"), also without the codex module.
  */
 import { useMemo, useState, type ReactElement } from 'react';
@@ -12,6 +11,7 @@ import Icon from '../base/Icon';
 import SearchField from '../base/SearchField';
 import SelectField from '../base/SelectField';
 import TextField from '../base/TextField';
+import WorldBreadcrumb from './WorldBreadcrumb';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
@@ -22,22 +22,6 @@ import { createWorldNode, searchWorld, typesOf, worldPath, worldTree, type World
 
 type Labels = TranslationDictionary['world'];
 type TypeLabels = TranslationDictionary['codex']['types'];
-
-/** "Continent > Kingdom > City", or "unknown" for nodes the reader can't open */
-export function WorldBreadcrumb({ graph, id, labels, className }: { graph: WorldGraph | null; id: string; labels: Labels; className?: string }) {
-  const path = graph ? worldPath(graph, id) : [];
-  if (path.length === 0) return <span className={className}>{labels.unknown}</span>;
-  return (
-    <span className={className}>
-      {path.map((item, index) => (
-        <span key={item.id}>
-          {index > 0 && <span className="text-fg-faint"> › </span>}
-          {item.payload.title}
-        </span>
-      ))}
-    </span>
-  );
-}
 
 /**
  * A chosen node in a list: links to its wiki article when it has one and

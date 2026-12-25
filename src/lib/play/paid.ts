@@ -4,13 +4,16 @@
  * their own last action). The action's event names it, so the owner's
  * browser gives exactly that back when the action is taken back: a spell
  * slot, a Pact Magic slot, or uses of a counter (free casts, item charges,
- * limited features).
+ * limited features). Every reader of a fight parses it, so this file stays
+ * without the play state itself; `refundPaid` (`state.ts`) gives it back.
  */
 import { hasOnly, isInt, isObject, isText } from '../validate';
 import type { CastOption } from './spellbook';
-import { setSpentPact, setSpentSlots, setSpentUses, SPELL_LEVELS, type CharacterPlayState, type PlayLimits } from './state';
 
 export type ActionPaid = { kind: 'slot'; level: number } | { kind: 'pact' } | { kind: 'use'; key: string; count: number };
+
+/** Spell slots have levels 1 to 9 */
+export const SPELL_LEVELS = 9;
 
 const PAID_KEY_MAX = 200;
 /** As many as the largest pool holds (Lay On Hands at Paladin level 20) */
@@ -37,11 +40,4 @@ export function parseActionPaid(value: unknown): ActionPaid | null {
     return hasOnly(value, ['kind', 'key', 'count']) && isText(value.key, PAID_KEY_MAX) && isInt(value.count, 1, PAID_COUNT_MAX) ? { kind: 'use', key: value.key, count: value.count } : null;
   }
   return null;
-}
-
-/** The play state with the cost given back (never below nothing spent) */
-export function refundPaid(state: CharacterPlayState, limits: PlayLimits, paid: ActionPaid): CharacterPlayState {
-  if (paid.kind === 'slot') return setSpentSlots(state, limits, paid.level, (state.spentSlots[paid.level - 1] ?? 0) - 1);
-  if (paid.kind === 'pact') return setSpentPact(state, limits, state.spentPact - 1);
-  return setSpentUses(state, limits, paid.key, (state.spentUses[paid.key] ?? 0) - paid.count);
 }

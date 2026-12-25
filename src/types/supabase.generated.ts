@@ -3932,6 +3932,16 @@ export type Database = {
         Args: { p_drawing_id: string; p_pieces: Json }
         Returns: undefined
       }
+      save_shop_rows: {
+        Args: {
+          p_campaign_id: string
+          p_decision?: string
+          p_distribution_id?: string
+          p_entry?: Json
+          p_rows: Json
+        }
+        Returns: undefined
+      }
       seal_campaign_document: {
         Args: { p_campaign_id: string; p_text_id: string }
         Returns: string

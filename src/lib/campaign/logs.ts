@@ -18,7 +18,7 @@ import { LOG_SEVERITIES, isLogSeverity, type LogSeverity } from './logSeverity';
 import { isObject, UUID } from '../validate';
 import { fetchWire } from '../api/client';
 import type { TranslationDictionary } from '../../i18n/en';
-import { formatMessage } from '../ui/format';
+import { addressed, readerOf } from '../ui/address';
 import { arr, bool, int, looseObject, nullable, obj, oneOf, record, str, type Parser } from '../api/wire';
 
 export { LOG_SEVERITIES, isLogSeverity, type LogSeverity };
@@ -472,15 +472,37 @@ export interface LogNames {
   encounterTitles?: ReadonlyMap<string, string> | null;
 }
 
-/** The sentence of an entry as the log shows it (also read by the assistant) */
-export function logText(entry: Pick<LogEntry, 'event' | 'actorId' | 'subjectUserId' | 'characterId' | 'contentId' | 'encounterId' | 'details'>, t: TranslationDictionary['campaignLogs'], names: LogNames): string {
-  return formatMessage(t.events[entry.event], {
-    actor: (entry.actorId && names.people[entry.actorId]) || t.someone,
-    member: (entry.subjectUserId && names.people[entry.subjectUserId]) || t.someone,
-    character: (entry.characterId && names.characters.get(entry.characterId)) || entry.details?.character || t.unknownCharacter,
+/** Whose log it is: the member and their one character of the campaign, null with none or several (`readerOf`) */
+export interface LogReader {
+  userId: string;
+  character: string | null;
+}
+
+/** The reader of a campaign's log; null for DM roles, who read names. Inactive characters count */
+export function logReader(userId: string, isDm: boolean, characters: readonly { id: string; owner: { id: string } }[]): LogReader | null {
+  if (isDm) return null;
+  const own = new Set(characters.filter(({ owner }) => owner.id === userId).map(({ id }) => id));
+  return { userId, character: readerOf(own, () => true) };
+}
+
+/** The sentence of an entry as the log shows it. With a `reader` it says "you" (`[I18N-7]`); DM roles and the assistant read names */
+export function logText(entry: Pick<LogEntry, 'event' | 'actorId' | 'subjectUserId' | 'characterId' | 'contentId' | 'encounterId' | 'details'>, t: TranslationDictionary['campaignLogs'], names: LogNames, reader: LogReader | null = null): string {
+  const values = {
     entry: (entry.contentId && names.wikiTitles?.get(entry.contentId)) || t.unknownEntry,
     quest: (entry.contentId && names.questTitles?.get(entry.contentId)) || t.unknownQuest,
     shop: (entry.contentId && names.shopNames?.get(entry.contentId)) || t.unknownShop,
     encounter: (entry.encounterId && names.encounterTitles?.get(entry.encounterId)) || t.unknownEncounter,
-  });
+  };
+  const people: Record<string, string> = {
+    actor: (entry.actorId && names.people[entry.actorId]) || t.someone,
+    member: (entry.subjectUserId && names.people[entry.subjectUserId]) || t.someone,
+    character: (entry.characterId && names.characters.get(entry.characterId)) || entry.details?.character || t.unknownCharacter,
+  };
+  // Members and characters have ids of their own kind, so the roles stand for the ids
+  const own = new Set([
+    ...(reader && entry.actorId === reader.userId ? ['actor'] : []),
+    ...(reader && entry.subjectUserId === reader.userId ? ['member'] : []),
+    ...(reader?.character && entry.characterId === reader.character ? ['character'] : []),
+  ]);
+  return addressed(t.events[entry.event], { actor: 'actor', member: 'member', character: 'character' }, values, own, (role) => people[role]);
 }

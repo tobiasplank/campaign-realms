@@ -18,6 +18,8 @@ import { isObject, isUuid } from '../validate';
 /** 256 KiB ciphertext in base64 plus signature and up to 200 grants of 1.2 KB */
 export const MAX_CONTENT_BODY_BYTES = 700_000;
 export const MAX_CONTENT_GRANTS = 200;
+/** Code of the answer when a new row's id is in use already */
+export const CONTENT_TAKEN = 'content_taken';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 

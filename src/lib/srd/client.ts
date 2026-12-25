@@ -6,7 +6,7 @@
  * JSON here and read by the kind's own parsers where it is used.
  */
 import { fetchWire, type ErrorFactory } from '../api/client';
-import { arr, int, looseObject, narrowed, nullable, num, obj, oneOf, str, type Parser } from '../api/wire';
+import { arr, int, looseObject, narrowed, nullable, num, obj, oneOf, record, str, type Parser } from '../api/wire';
 import { SRD_LIBRARY_KINDS, type SrdIndexEntry } from '../campaignContent/resolve';
 import type { MonsterIndexEntry } from '../companions/creatures';
 import { CONTENT_KINDS, isSrdData, parseLocalizedText, type ContentKind, type LocalizedText, type SrdData } from './content';
@@ -54,6 +54,9 @@ const monsterWire: Parser<MonsterIndexEntry> = obj(
   { modified: trueWire, edition: oneOf(SRD_EDITIONS) },
 );
 
+/** XP and pictures stand beside the list: pages from before them refuse entries with unknown fields */
+const monstersWire = looseObject({ monsters: arr(monsterWire) }, { xp: record(int), images: record(narrowed(parseSrdImage)) });
+
 export const srdEntryWire: Parser<SrdEntryResponse> = obj(
   { kind: oneOf(CONTENT_KINDS), slug: str, name: localizedWire, description: localizedWire, data: dataWire },
   { modified: trueWire, image: narrowed(parseSrdImage) },
@@ -72,7 +75,8 @@ export async function fetchSrdNames(withSpecies = false, language?: string): Pro
 
 /** The monster index of the companion and encounter pickers */
 export async function fetchSrdMonsters(): Promise<MonsterIndexEntry[]> {
-  return (await fetchWire('/api/srd/monsters', undefined, looseObject({ monsters: arr(monsterWire) }), srdError)).monsters;
+  const { monsters, xp, images } = await fetchWire('/api/srd/monsters', undefined, monstersWire, srdError);
+  return monsters.map((monster) => ({ ...monster, ...(xp?.[monster.slug] !== undefined ? { xp: xp[monster.slug] } : {}), ...(images?.[monster.slug] ? { image: images[monster.slug] } : {}) }));
 }
 
 /** One SRD entry with its full data */

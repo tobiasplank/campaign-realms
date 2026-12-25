@@ -74,7 +74,7 @@ describe('act events (S2)', () => {
     list.push(ev({ t: 'act', pid: 'bram', action: 'help', target: 'b1' }, PLAYER));
     const state = deriveState(list, authority);
     expect(playerView(state).acts.map((record) => record.pid)).toEqual(['bram']);
-    const lines = describeEncounter(list, authority, en.cockpitChat.encounter, {}, {}, {}, {}, en.characters.sheet.actions).map((line) => line.text);
+    const lines = describeEncounter(list, authority, { ...en.cockpitChat.encounter, ...en.fightLines }, {}, {}, {}, {}, en.characters.sheet.actions).map((line) => line.text);
     expect(lines).toContain('Bram takes the Help action for Bandit.');
     const report = buildReport(playerView(state));
     const parsed = parseEncounterReport(JSON.parse(JSON.stringify(report)));

@@ -8,6 +8,7 @@ import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { loadPastFights, type PastFight } from '../../lib/encounters/client';
+import { showToast } from '../../lib/ui/toast';
 import { loadReports, storeReport, type OpenReport } from '../../lib/encounters/reports';
 
 /** A fight that ended, was changed or deleted, and confirmations; reports are campaign content */
@@ -34,14 +35,24 @@ function mark(encounterId: string, prefix = MARK_PREFIX): void {
   }
 }
 
+/** Fights whose report has no place: said once per page and tried again on the next one */
+const blocked = new Set<string>();
+
+/** Stores the report and remembers what came of it */
+async function writeReport(campaignId: string, encounterId: string, keys: CampaignKeys, identity: Identity, blockedText: string): Promise<void> {
+  if (blocked.has(encounterId)) return;
+  const outcome = await storeReport(campaignId, encounterId, keys, identity);
+  if (outcome !== 'blocked') return mark(encounterId, outcome === 'no-events' ? EMPTY_PREFIX : MARK_PREFIX);
+  if (!blocked.has(encounterId)) showToast(blockedText, 'danger');
+  blocked.add(encounterId);
+}
+
 /** DM roles: writes the report of the fight that ended last, once per device */
-export function useReportWriter(campaignId: string, keys: CampaignKeys | null, identity: Identity, encounterId: string | null, enabled: boolean): void {
+export function useReportWriter(campaignId: string, keys: CampaignKeys | null, identity: Identity, encounterId: string | null, enabled: boolean, blockedText: string): void {
   useEffect(() => {
-    if (!keys || !encounterId || !enabled || marked(encounterId)) return;
-    storeReport(campaignId, encounterId, keys, identity)
-      .then(() => mark(encounterId))
-      .catch((err: unknown) => console.error('[encounters] Storing the fight report failed:', err));
-  }, [campaignId, keys, identity, encounterId, enabled]);
+    if (!keys || !encounterId || !enabled || marked(encounterId) || marked(encounterId, EMPTY_PREFIX)) return;
+    writeReport(campaignId, encounterId, keys, identity, blockedText).catch((err: unknown) => console.error('[encounters] Storing the fight report failed:', err));
+  }, [campaignId, keys, identity, encounterId, enabled, blockedText]);
 }
 
 export interface FightHistory {
@@ -52,7 +63,7 @@ export interface FightHistory {
 }
 
 /** The ended fights and their reports; DM roles write missing reports from the events still stored */
-export function useFightHistory(campaignId: string, keys: CampaignKeys | null, identity: Identity, backfill: boolean) {
+export function useFightHistory(campaignId: string, keys: CampaignKeys | null, identity: Identity, backfill: boolean, blockedText = '') {
   const [history, setHistory] = useState<FightHistory | null>(null);
   const [failed, setFailed] = useState(false);
   const [run, setRun] = useState(0);
@@ -71,12 +82,12 @@ export function useFightHistory(campaignId: string, keys: CampaignKeys | null, i
       if (!backfill) return;
       // A report written here once may have been pruned since (history option): the
       // server's list decides, only fights without events are skipped for good
-      const missing = fights.filter((fight) => !reports.has(fight.id) && !marked(fight.id, EMPTY_PREFIX));
+      const missing = fights.filter((fight) => !reports.has(fight.id) && !marked(fight.id, EMPTY_PREFIX) && !blocked.has(fight.id));
       if (missing.length === 0) return;
       // One after the other: every report loads the fight's events first
       for (const fight of missing) {
-        const outcome = await storeReport(campaignId, fight.id, keys, identity);
-        mark(fight.id, outcome === 'no-events' ? EMPTY_PREFIX : MARK_PREFIX);
+        // One that fails leaves the history as it is and the others their turn
+        await writeReport(campaignId, fight.id, keys, identity, blockedText).catch((err: unknown) => console.error('[encounters] Storing the fight report failed:', err));
         if (!active) return;
       }
       const filled = await loadReports(campaignId, keys, identity);
@@ -88,6 +99,6 @@ export function useFightHistory(campaignId: string, keys: CampaignKeys | null, i
     return () => {
       active = false;
     };
-  }, [campaignId, keys, identity, backfill, run]);
+  }, [campaignId, keys, identity, backfill, blockedText, run]);
   return { history, failed, reload };
 }

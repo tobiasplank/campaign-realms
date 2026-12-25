@@ -26,7 +26,7 @@ import { formatMessage } from '../../../src/lib/ui/format';
 import { deriveState, type Combatant, type EncounterState } from '../../../src/lib/encounters/state';
 import { defaultSide, ENCOUNTER_DESCRIPTION_MAX, ENCOUNTER_NAME_MAX, ENCOUNTER_NOTES_MAX, ENCOUNTER_PARTICIPANTS_MAX, ENCOUNTER_SIDES, ENCOUNTER_TAG_MAX, ENCOUNTER_TAGS_MAX, PARTICIPANT_COUNT_MAX, PARTICIPANT_LABEL_MAX, parseEncounterPayload, participantKey, type EncounterPayload, type EncounterSide, type PreparedParticipant } from '../../../src/lib/encounters/prepared';
 import { savePreparedEncounter, sourceKey } from '../../../src/lib/encounters/sources';
-import { encountersPath } from '../../../src/lib/encounters/titles';
+import { encountersPath } from '../../../src/lib/campaign/paths';
 import { loadMonsterIndex } from '../../../src/lib/companions/creatures';
 import { fetchCampaignContent } from '../../../src/lib/campaignContent/client';
 import { characterNames } from '../../../src/lib/campaign/characterCards';
@@ -92,7 +92,7 @@ function render(loaded: LoadedEncounter, dm: boolean, dictionary: TranslationDic
   const state = dm ? full : playerView(full);
   if (!loaded.encounter && loaded.ended) return endedText(state, loaded.ended.endedAt);
   const words: StateWords = { health: dictionary.encounters.run.health, conditions: dictionary.vocabulary.conditions };
-  const lines = describeEncounter(loaded.events, loaded.authority, dictionary.cockpitChat.encounter, words.health, dictionary.encounters.attack.outcomes, words.conditions, dictionary.rules.abilities).map((line) => (line.kind === 'round' ? `${formatMessage(dictionary.cockpitChat.encounter.roundDivider, { round: line.round ?? 0 })}: ${line.text}` : line.text));
+  const lines = describeEncounter(loaded.events, loaded.authority, { ...dictionary.cockpitChat.encounter, ...dictionary.fightLines }, words.health, dictionary.encounters.attack.outcomes, words.conditions, dictionary.rules.abilities).map((line) => (line.kind === 'round' ? `${formatMessage(dictionary.cockpitChat.encounter.roundDivider, { round: line.round ?? 0 })}: ${line.text}` : line.text));
   return encounterStateText(state, lines.slice(-recent), dm, words);
 }
 

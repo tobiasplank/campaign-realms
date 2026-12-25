@@ -3,12 +3,11 @@
  * of an SRD monster or campaign creature, the members of a party, and a
  * link to the sheet of an NPC or player character.
  */
-import { useEffect, useState } from 'react';
 import Icon from '../base/Icon';
 import StatBlock from '../content/StatBlock';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/encounters';
-import { loadStatBlock, type CreatureStatBlock } from '../../lib/companions/creatures';
+import { StatBlockFailed, useStatBlock } from '../content/useStatBlock';
 import type { SourceOption } from '../../lib/encounters/sources';
 import { SOURCE_ICONS } from './sourceIcons';
 
@@ -24,14 +23,8 @@ interface ParticipantDetailsProps {
 }
 
 function SrdStatBlock({ slug, dictionary, locale }: { slug: string; dictionary: TranslationDictionary; locale: string }) {
-  const [block, setBlock] = useState<CreatureStatBlock | null | undefined>(undefined);
-  useEffect(() => {
-    let active = true;
-    void loadStatBlock(slug).then((loaded) => active && setBlock(loaded));
-    return () => {
-      active = false;
-    };
-  }, [slug]);
+  const { block, failed, retry } = useStatBlock(slug);
+  if (failed) return <StatBlockFailed dictionary={dictionary} retry={retry} />;
   if (block === undefined) return <Icon name="loader" className="animate-spin text-accent" />;
   if (block === null) return <p className="text-sm text-fg-muted">{dictionary.encounters.wizard.detailsMissing}</p>;
   return <StatBlock name={block.name} data={block.data} locale={locale} dictionary={dictionary} srd={{ modified: block.modified }} />;

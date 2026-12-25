@@ -362,8 +362,8 @@ export function useInventoryLedger(
   const withdrawRepair = useCallback(
     async (distributionId: string) => {
       if (!campaignId) return;
-      await decideConditionRequest(campaignId, distributionId, 'withdrawn');
-      setRun((count) => count + 1);
+      // Also when it was decided already: the sheet then shows what came of it
+      await decideConditionRequest(campaignId, distributionId, 'withdrawn').finally(() => setRun((count) => count + 1));
     },
     [campaignId],
   );

@@ -9,13 +9,17 @@ import { join, posix, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SRC = join(import.meta.dirname, '../..');
-const AREAS = ['play', 'sheet', 'fight', 'fight.late', 'chase', 'campaign', 'writing', 'releases', 'releases.late', 'factions', 'maps', 'maps.late', 'banners', 'auth', 'legal', 'admin'] as const;
+const AREAS = ['play', 'sheet', 'fight', 'fight.late', 'chase.late', 'campaign', 'writing', 'releases', 'releases.late', 'factions', 'maps', 'maps.late', 'banners', 'auth', 'legal', 'admin'] as const;
 
 /** Shown only by components that bring the styles, so that a page doesn't carry them for a part that loads later */
 const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number]; by: readonly string[]; /** Parts that stand only inside those of `by` */ inside?: readonly string[] }>> = {
   'components/releases/FullPicture.tsx': { area: 'releases', by: ['components/releases/NoteView.tsx', 'components/releases/WhatsNewDialog.tsx'] },
   'components/maps/MapView.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
   'components/maps/PlaceWindow.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
+  // Parts of the running pursuit, which loads its styles with itself
+  'components/encounters/PursuitTrack.tsx': { area: 'chase.late', by: ['components/encounters/PursuitView.tsx'], inside: ['components/encounters/PursuitTurn.tsx'] },
+  'components/encounters/PursuitTurn.tsx': { area: 'chase.late', by: ['components/encounters/PursuitView.tsx'] },
+  'components/encounters/PursuitAttack.tsx': { area: 'chase.late', by: [], inside: ['components/encounters/PursuitTurn.tsx'] },
   // The character sheet shows documents that load later
   'components/codex/Veil.tsx': {
     area: 'writing',

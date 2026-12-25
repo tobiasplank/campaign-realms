@@ -21,7 +21,7 @@ import { actionKind, type AttackMode, type AttackOption } from '../../lib/encoun
 import { opposes, relationBetween, type Combatant, type EncounterState } from '../../lib/encounters/state';
 import type { CastOption } from '../../lib/play/spellbook';
 import type { ActAction } from '../../lib/play/standardActions';
-import { pageLocale } from '../../i18n/load';
+import type { Say } from '../../lib/ui/address';
 import { formatMessage } from '../../lib/ui/format';
 import { actionTexts } from './actionTexts';
 import { ACT_ICONS } from './logSymbols';
@@ -44,6 +44,7 @@ interface TargetTabProps {
   portraits: ReadonlyMap<string, CharacterPicture>;
   busy: boolean;
   actor: Combatant;
+  say: Say;
   /** Name of the chosen action */
   chosenLabel: string | null;
   option: AttackOption | null;
@@ -75,7 +76,7 @@ interface TargetTabProps {
   distance?: (from: string, to: string, option: AttackOption | null) => TargetNote | null;
 }
 
-export default function TargetTab({ dictionary, state, isDm, portraits, busy, actor, chosenLabel, option, acting, spell, onSpellDetails, casts, castIndex, onCastIndex, poolPoints, onPoolPoints, queue, onStopQueue, needsTargets, pool, targets, lastTarget, onTargets, mode, onMode, spent, onAct, distance }: TargetTabProps) {
+export default function TargetTab({ dictionary, state, isDm, portraits, busy, actor, chosenLabel, option, acting, spell, onSpellDetails, casts, castIndex, onCastIndex, poolPoints, onPoolPoints, queue, onStopQueue, needsTargets, pool, targets, lastTarget, onTargets, mode, onMode, spent, onAct, distance, say }: TargetTabProps) {
   const t = dictionary.encounters.attack;
   const f = dictionary.encounters.factions;
   const play = dictionary.characters.play;
@@ -181,7 +182,7 @@ export default function TargetTab({ dictionary, state, isDm, portraits, busy, ac
         <div ref={question} tabIndex={-1} role="alert">
         <Alert tone="warning">
           <span className="block font-semibold">
-            {formatMessage((actor.kind === 'pc' && !isDm ? f.allyAskYou : f.allyAsk)[allies.length === 1 ? 'one' : 'many'], { names: new Intl.ListFormat(pageLocale(), { type: 'conjunction' }).format(allies.map((item) => item.name)), actor: actor.name })}
+            {say(f.allyAsk[allies.length === 1 ? 'one' : 'many'], { names: allies.map((item) => item.pid), actor: actor.pid })}
           </span>
           <span className="block">{f.allyQuestion}</span>
           <span className="mt-2 flex flex-wrap gap-2">

@@ -17,6 +17,7 @@ import { reportOutcome } from '../../lib/encounters/card';
 import { deleteEncounter, loadBookings, type PastFight } from '../../lib/encounters/client';
 import { showToast } from '../../lib/ui/toast';
 import { formatMessage } from '../../lib/ui/format';
+import { NOBODY, readerAmong } from '../../lib/encounters/reader';
 import { reportState } from '../../lib/encounters/reportState';
 import FightLog, { logCount } from './FightLog';
 import EncounterSummary from './EncounterSummary';
@@ -38,6 +39,8 @@ interface FightHistoryProps extends FightManagerInput {
   history: History | null;
   failed: boolean;
   listHref: string;
+  /** The reader's own characters, by id; none for DM roles, who read names */
+  own: ReadonlySet<string>;
 }
 
 function fightFromUrl(): string | null {
@@ -46,7 +49,7 @@ function fightFromUrl(): string | null {
   return value && /^[0-9a-f-]{36}$/.test(value) ? value : null;
 }
 
-export default function FightHistory({ history, failed, listHref, ...manager }: FightHistoryProps) {
+export default function FightHistory({ history, failed, listHref, own, ...manager }: FightHistoryProps) {
   const { dictionary, lang, portraits } = manager;
   const t = dictionary.encounters.history;
   const m = dictionary.encounters.manage;
@@ -82,6 +85,7 @@ export default function FightHistory({ history, failed, listHref, ...manager }: 
   const report = fight ? history.reports.get(fight.id)?.report : undefined;
   if (fight) {
     const state = report ? reportState(report) : null;
+    const you = state ? readerAmong(state.combatants, (id) => own.has(id)) : NOBODY;
     return (
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -93,13 +97,13 @@ export default function FightHistory({ history, failed, listHref, ...manager }: 
         </div>
         {state ? (
           <>
-            <EncounterSummary dictionary={dictionary} lang={lang} state={state} endedAt={fight.endedAt} portraits={portraits} onClose={() => setOpen(null)} note={report?.note} changed={report?.edited !== undefined} past />
+            <EncounterSummary dictionary={dictionary} lang={lang} state={state} endedAt={fight.endedAt} portraits={portraits} onClose={() => setOpen(null)} note={report?.note} changed={report?.edited !== undefined} you={you} past />
             <section className="space-y-2 rounded-xl border border-line-subtle realm-surface p-4" aria-labelledby="fight-log">
               <h2 id="fight-log" className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">
                 {formatMessage(dictionary.encounters.attack.logCount, { count: logCount(state) })}
               </h2>
               {logCount(state) > 0 ? (
-                <FightLog dictionary={dictionary} lang={lang} state={state} isDm={false} busy={false} portraits={portraits} onResolve={() => undefined} />
+                <FightLog dictionary={dictionary} lang={lang} state={state} isDm={false} busy={false} portraits={portraits} you={you} onResolve={() => undefined} />
               ) : (
                 <p className="text-xs text-fg-muted">{dictionary.encounters.stage.noActions}</p>
               )}

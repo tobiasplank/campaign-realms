@@ -37,7 +37,7 @@ import {
   type RosterAction,
 } from '../../../lib/campaign/roster';
 import { sheetHrefs } from '../../../lib/characters/paths';
-import { npcPath, partyAnchor } from '../../../lib/campaign/dashboard';
+import { npcPath, partyAnchor } from '../../../lib/campaign/paths';
 import type { NpcSummary } from './useNpcSummaries';
 import { useRoster } from './useRoster';
 import { useCharacterMenu, type MenuCharacter } from './CharacterMenu';

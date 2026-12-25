@@ -19,7 +19,7 @@ import { ensureCampaignKeys, fetchCampaignKeyState, type CampaignKeys, type Camp
 import { showToast } from '../../../lib/ui/toast';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { notifyCampaignKeysChanged, onIdentityUnlocked } from '../../../lib/realtime/events';
-import { campaignPlayersPath } from '../../../lib/campaign/dashboard';
+import { campaignPlayersPath } from '../../../lib/campaign/paths';
 
 interface CampaignKeyStatusProps {
   lang: Locale;

@@ -11,7 +11,7 @@
  * useFight.ts, what members do in fightActions.ts, what DM browsers do by
  * themselves in useFightAutomation.ts, reaction prompts in useFightPrompts.ts.
  */
-import { useMemo, useState, type ComponentProps } from 'react';
+import { useEffect, useMemo, useState, type ComponentProps } from 'react';
 import Button from '../base/Button';
 import DetailDrawer from '../base/DetailDrawer';
 import Icon from '../base/Icon';
@@ -29,12 +29,12 @@ import { attacksPerAction } from '../../lib/play/attacks';
 import { formatMessage } from '../../lib/ui/format';
 import { useSrdPictures } from '../../lib/srd/useSrdPicture';
 import { showToast } from '../../lib/ui/toast';
+import { whenIdle } from '../../lib/ui/whenIdle';
 import RollLogButton from '../play/RollLogButton';
 import ActionResult from './ActionResult';
 import CombatantRow from './CombatantRow';
 import ConcentrationBack from './ConcentrationBack';
 import { AttackPanel } from './EncounterAttacks';
-import EncounterLobby from './EncounterLobby';
 import type * as Pursuit from './EncounterPursuit';
 import EncounterStage from './EncounterStage';
 import { fightActions, type Fight } from './fightActions';
@@ -46,7 +46,6 @@ import OwedSaves from './OwedSaves';
 import { OwnCards, TurnStats } from './OwnFighters';
 import ReactionPrompt from './ReactionPrompt';
 import { TurnNoteReminder } from './TurnNote';
-import TurnSheetParts from './TurnSheetParts';
 import { useUpNext } from './UpNext';
 import { useInitiativeCall } from './useInitiativeCall';
 import { combatantOf, useFightState, type EncounterRunProps } from './useFight';
@@ -60,12 +59,16 @@ import '../../styles/fight.css';
 // Pursuits are rare: their views load when they are shown (fix plan S8). The panel serves fights that began on the older lead track
 const PursuitPanel = later<ComponentProps<typeof Pursuit.PursuitPanel>>(() => import('./EncounterPursuit').then((part) => ({ default: part.PursuitPanel })), { spinner: true });
 const PursuitView = later(() => import('./PursuitView'), { spinner: true });
+// Only before the first turn
+const EncounterLobby = later(() => import('./EncounterLobby'), { spinner: true });
 const PursuitSetup = later(() => import('./PursuitSetup'));
 const SlipDialog = later(() => import('./SlipDialog'));
 const GrabSaves = later(() => import('./GrabSaves'));
 const InitiativeDialog = later(() => import('./InitiativeDialog'));
-// Asked for once in a fight
-const PauseDialog = later(() => import('./PauseDialog'));
+// Only for members with a character in the fight, on its turn
+const TurnSheetParts = later(() => import('./TurnSheetParts'), { spinner: true });
+// Asked for once in a fight; closes when it can't load, so the next click asks for it again
+const PauseDialog = later(() => import('./PauseDialog'), { failed: (props) => props.onClose() });
 // Shows only after a roll of this member's that a trait lets them roll again
 const RerollOffers = later(() => import('./RerollOffers'));
 const SincePause = later(() => import('./SincePause'));
@@ -79,9 +82,16 @@ export default function EncounterRun(props: EncounterRunProps) {
   useSrdPictures('monster-large');
   const { dictionary, lang, userId, isDm, pcAttacks, pcSpeed, pcSheets, hiddenRolls, pcFeatures, pcChase, ownPlay, blockedPlay, portraits, loaded, addPanel, onLoot } = props;
   const base = useFightState(props);
+  // The turn never waits for the character's own actions
+  const ownSheets = pcSheets.size > 0;
+  useEffect(() => {
+    if (ownSheets) TurnSheetParts.preload();
+  }, [ownSheets]);
   const actions = fightActions(base);
   const fight: Fight = { ...base, ...actions, endPursuit: usePursuitEnd(base, actions.end) };
-  const { t, full, state, next, busy, mine, current, send, lobby, chasing, tracking, ownInFight, nameOf, myTurn, unveil, advance, rollMissing, rollOwnMissing, sendWish, setLobby, sheetMod, pcSpells, mods, setMods, resolve, end, pause, rollDamage } = fight;
+  // A pursuit can begin at any moment, for everyone at once: its view and styles are there by then
+  useEffect(() => whenIdle(PursuitView.preload), []);
+  const { t, full, state, next, busy, mine, current, send, lobby, chasing, tracking, ownInFight, you, say, myTurn, unveil, advance, rollMissing, rollOwnMissing, sendWish, setLobby, sheetMod, pcSpells, mods, setMods, resolve, end, pause, rollDamage } = fight;
   const initiative = useInitiativeCall(fight);
   const { preset, prompts, offersOf, choose, dismiss } = useFightPrompts(fight);
   useFightAutomation(fight);
@@ -114,10 +124,10 @@ export default function EncounterRun(props: EncounterRunProps) {
   const stage = !lobby && !chasing;
   // The log beside the turn (and under a pursuit); "Mine" are DM-run creatures for DM roles
   const fightLog = (
-    <FightLog dictionary={dictionary} lang={lang} state={state} isDm={isDm} busy={busy !== null} portraits={portraits} mine={(item) => (isDm ? !item.characterId : mine(item))} onResolve={(record, outcome) => void resolve(record, outcome)} />
+    <FightLog dictionary={dictionary} lang={lang} state={state} isDm={isDm} busy={busy !== null} portraits={portraits} you={you} mine={(item) => (isDm ? !item.characterId : mine(item))} onResolve={(record, outcome) => void resolve(record, outcome)} />
   );
   // "You're next" from the full order: an opponent hidden from players still takes its turn (S7); kept here, because the head moves between lobby and stage
-  const upNextText = useUpNext(full, (item) => !isDm && mine(item), dictionary);
+  const upNextText = useUpNext(full, (item) => !isDm && mine(item), dictionary, say);
   /** Phones: "End turn" waits at the bottom of the screen instead of the header (G8) */
   const turnBar = !lobby && !chasing && !state.ended && !!state.turn && !!next && (isDm || myTurn);
   /** What the acting combatant did this turn, for everyone to follow */
@@ -138,7 +148,7 @@ export default function EncounterRun(props: EncounterRunProps) {
     <>
       {isDm && relating && <FactionsDialog dictionary={dictionary} state={full} busy={busy !== null} onSend={(events) => send('factions', events)} onClose={() => setRelating(false)} />}
       {isDm && pausing && <PauseDialog open state={state} dictionary={dictionary} busy={busy === 'pause'} onClose={() => setPausing(false)} onPause={() => void pause(() => setPausing(false))} />}
-      {initiative.call && <InitiativeDialog dictionary={dictionary} call={initiative.call} state={state} portraits={portraits} lang={lang} sheetMod={sheetMod} mods={mods} onMod={(pid, value) => setMods((all) => ({ ...all, [pid]: value }))} busy={busy !== null} onRoll={rollOwnMissing} onClose={initiative.close} />}
+      {initiative.call && <InitiativeDialog dictionary={dictionary} call={initiative.call} state={state} you={you} portraits={portraits} lang={lang} sheetMod={sheetMod} mods={mods} onMod={(pid, value) => setMods((all) => ({ ...all, [pid]: value }))} busy={busy !== null} onRoll={rollOwnMissing} onClose={initiative.close} />}
     </>
   );
   const afterPause = (
@@ -170,8 +180,7 @@ export default function EncounterRun(props: EncounterRunProps) {
       key={prompt.trigger.key}
       dictionary={dictionary}
       trigger={prompt.trigger}
-      targetName={nameOf(prompt.trigger.target)}
-      actorName={nameOf(prompt.trigger.actor)}
+      say={say}
       {...offersOf(prompt)}
       secondsLeft={prompt.left}
       onChoose={(chosen) => choose(prompt, chosen)}
@@ -187,6 +196,7 @@ export default function EncounterRun(props: EncounterRunProps) {
           mine={mine}
           pcSheets={pcSheets}
           ownPlay={ownPlay}
+          say={say}
           busy={busy !== null}
           onSend={(event) => send('reroll', [{ scope: 'all', event }])}
         />
@@ -215,6 +225,7 @@ export default function EncounterRun(props: EncounterRunProps) {
           ownPlay={ownPlay}
           blockedPlay={blockedPlay}
           portraits={portraits}
+          say={say}
           busy={busy !== null}
           onSend={(events) => send('attack', events)}
           sheetParts={
@@ -290,7 +301,7 @@ export default function EncounterRun(props: EncounterRunProps) {
       )}
 
       {lobby && (
-        <EncounterLobby dictionary={dictionary} state={state} isDm={isDm} mine={mine} portraits={portraits} busy={busy} onRoll={initiative.reopen} onRollMissing={rollMissing} onStart={advance} onReveal={(faction) => void send(`reveal:${faction}`, revealFaction(full, faction))} onUnveil={(pids) => void send(`unveil:${pids[0] ?? ''}`, pids.flatMap(unveil))}
+        <EncounterLobby dictionary={dictionary} state={state} you={you} isDm={isDm} mine={mine} portraits={portraits} busy={busy} onRoll={initiative.reopen} onRollMissing={rollMissing} onStart={advance} onReveal={(faction) => void send(`reveal:${faction}`, revealFaction(full, faction))} onUnveil={(pids) => void send(`unveil:${pids[0] ?? ''}`, pids.flatMap(unveil))}
           onWish={sendWish}
           onFight={() => setLobby('fight')}
           onReopen={() => setLobby('open')}
@@ -338,7 +349,7 @@ export default function EncounterRun(props: EncounterRunProps) {
           {turnLines.length > 0 && (
             <ul className="grid gap-2 sm:grid-cols-2" aria-label={t.thisTurn} aria-live="polite">
               {turnLines.map((record) => (
-                <ActionResult key={`${record.seq}:${record.target}`} record={record} dictionary={dictionary} nameOf={nameOf} busy={!!busy} onDamage={mine(current) ? rollDamage : undefined} />
+                <ActionResult key={`${record.seq}:${record.target}`} record={record} dictionary={dictionary} say={say} busy={!!busy} onDamage={mine(current) ? rollDamage : undefined} />
               ))}
             </ul>
           )}

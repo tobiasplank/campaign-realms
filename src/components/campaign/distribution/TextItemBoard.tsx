@@ -40,7 +40,8 @@ import { textLineOf, withLeft, withPrepared } from '../../../lib/items/textNoteL
 import { type TextItemNotes } from '../../../lib/items/textNotes';
 import { changeTextNotes } from '../../../lib/items/textNotesStore';
 import { parseContentRef } from '../../../lib/srd/content';
-import { CONTENT_NAME_MAX, contentNameTarget, storeContentDetails, storeHandoff } from '../../../lib/ui/handoff';
+import { withHidden } from '../../../lib/campaignContent/newAddress';
+import { CONTENT_NAME_MAX, contentNameTarget, contentTemplateTarget, storeContentDetails, storeHandoff } from '../../../lib/ui/handoff';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast, showUndoToast } from '../../../lib/ui/toast';
 import { useDelayedFlag } from '../../../lib/ui/useDelayedFlag';
@@ -217,8 +218,9 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
     storeContentDetails(campaignId, 'item', { ...(item.text ? { description: item.text } : {}), ...(mode === 'prepare' ? { secret: true } : {}) });
     const parsed = template ? parseContentRef(template) : null;
     const params = new URLSearchParams({ kind: 'item', return: textBoardPath(campaignPublicId) });
-    if (parsed?.source === 'srd') params.set('template', parsed.slug);
-    window.location.assign(`${campaignPath(campaignPublicId)}/content/new?${params}`);
+    if (parsed?.source === 'srd') storeHandoff(contentTemplateTarget(campaignId, 'item'), parsed.slug, CONTENT_NAME_MAX);
+    const address = new URL(`${campaignPath(campaignPublicId)}/content/new?${params}`, window.location.origin);
+    window.location.assign(withHidden(address.href, mode === 'prepare'));
   };
 
   const menu = (row: TextRow): ActionMenuItem[] => [

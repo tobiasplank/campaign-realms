@@ -2,7 +2,8 @@
  * Commoners with class levels (plan section 7.2): the build steps of the
  * character wizard inside the commoner wizard. The SRD rules content is loaded
  * only once a commoner has class levels; campaign content counts as unlocked,
- * because commoners are DM content.
+ * because commoners are DM content. The content wizard loads this file only
+ * for commoners, before their wizard opens.
  */
 import { useEffect, useMemo, useState } from 'react';
 import Alert from '../../base/Alert';
@@ -38,6 +39,8 @@ export interface CommonerBuild {
   status: React.ReactNode;
   /** Preview column while the commoner has class levels */
   aside: React.ReactNode;
+  /** The build a commoner starts with when class levels are added */
+  empty: () => CharacterBuild;
 }
 
 export function useCommonerBuild({
@@ -137,5 +140,5 @@ export function useCommonerBuild({
   // Open points don't block saving: the DM may finish a commoner later
   const optional = (list: WizardStep<ContentDraft>[]): WizardStep<ContentDraft>[] =>
     list.map((step) => ({ ...step, validate: undefined, children: step.children ? optional(step.children) : undefined }));
-  return { steps: ready ? optional(embedSteps([...inner, sheetStep], view, update)) : [], status, aside };
+  return { steps: ready ? optional(embedSteps([...inner, sheetStep], view, update)) : [], status, aside, empty: createEmptyBuild };
 }

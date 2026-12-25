@@ -57,6 +57,7 @@ export const texts = {
       notFound: "This SRD entry does not exist.",
       loadFailed: "The SRD entry could not be loaded.",
       rulesFailed: "The rules data could not be loaded.",
+      statBlocksFailed: "The monster stat blocks could not be loaded. Please try again.",
     },
     notice: "From the System Reference Document 5.2.1 by Wizards of the Coast LLC, licensed under CC-BY-4.0.",
     notice51: "From the System Reference Document 5.1 by Wizards of the Coast LLC, licensed under CC-BY-4.0.",

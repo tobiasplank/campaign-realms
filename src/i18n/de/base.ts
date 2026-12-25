@@ -59,6 +59,7 @@ export const texts: typeof english = {
       notFound: "Diesen SRD-Eintrag gibt es nicht.",
       loadFailed: "Der SRD-Eintrag konnte nicht geladen werden.",
       rulesFailed: "Die Regeldaten konnten nicht geladen werden.",
+      statBlocksFailed: "Die Werte der Monster konnten nicht geladen werden. Bitte versuch es noch einmal.",
     },
     notice: "Aus dem Systemreferenzdokument 5.2.1 von Wizards of the Coast LLC, lizenziert unter CC-BY-4.0.",
     notice51: "Nach dem Systemreferenzdokument 5.1 von Wizards of the Coast LLC, lizenziert unter CC-BY-4.0; von CampaignRealms aus dem Englischen übersetzt.",

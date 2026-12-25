@@ -23,6 +23,7 @@ import type { CurrencyBook, Purse } from '../../../lib/campaign/currency';
 import { holdingsCover, negateLine, withKnownDetails, type Holdings, type ItemChange } from '../../../lib/campaign/inventory';
 import {
   decidePartyRequest,
+  isAlreadyDecided,
   entryValid,
   fetchInventory,
   holdingsOf,
@@ -33,7 +34,7 @@ import {
   type InventoryReader,
   type OpenedEntry,
 } from '../../../lib/campaign/inventoryStore';
-import { campaignPlayersPath } from '../../../lib/campaign/dashboard';
+import { campaignPlayersPath } from '../../../lib/campaign/paths';
 import type { ContentSource } from '../../../lib/rules/srd521/content';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import type { CampaignModules } from '../../../types/database.types';
@@ -137,6 +138,10 @@ export default function PartyStorage(props: PartyStorageProps) {
       showToast(done);
       reload();
     } catch (err) {
+      if (isAlreadyDecided(err)) {
+        showToast(t.alreadyDecided, 'info');
+        return reload();
+      }
       console.error('[party storage] Action failed:', err);
       showToast(t.actionFailed, 'danger');
     } finally {
@@ -158,6 +163,10 @@ export default function PartyStorage(props: PartyStorageProps) {
       showToast(t.approved);
       setLoaded(await load());
     } catch (err) {
+      if (isAlreadyDecided(err)) {
+        showToast(t.alreadyDecided, 'info');
+        return reload();
+      }
       console.error('[party storage] Approving failed:', err);
       showToast(t.actionFailed, 'danger');
     } finally {

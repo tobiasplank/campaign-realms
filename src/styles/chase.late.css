@@ -1,5 +1,5 @@
 /* The pursuit on its distance track (plan 20261221/05, phase 4): house rule, PursuitView.tsx and its parts.
-   A file of its own: only the running fight loads it, and only for a pursuit. */
+   PursuitView brings it for all of them, so only a page that shows a pursuit loads it. */
 .realm-chase {
   display: grid;
   gap: 0.75rem;
@@ -72,8 +72,37 @@
   pointer-events: none;
 }
 
+/* The landscape stays visible: only the foot with the distances lies on the surface, and the texts of the figures
+   carry a tight glow of it around their letters. It moves with them, so they keep 4.5:1 wherever a figure stands */
+.realm-chase-track {
+  --realm-chase-shade: color-mix(in srgb, var(--realm-bg-card) 97%, transparent);
+}
+
+.realm-chase-track__art ~ * .realm-chase-figure__text {
+  --glow: var(--realm-bg-card);
+  text-shadow: 0 0 2px var(--glow), 0 0 2px var(--glow), 0 0 2px var(--glow), 0 0 2px var(--glow), 0 0 3px var(--glow), 0 0 3px var(--glow), 0 0 3px var(--glow), 0 0 3px var(--glow), 0 0 4px var(--glow), 0 0 4px var(--glow), 0 0 5px var(--glow), 0 0 6px var(--glow), 0 0 8px var(--glow), 0 0 12px var(--glow);
+}
+
+.realm-chase-track__art ~ * .realm-chase-breath i {
+  box-shadow: 0 0 3px 1px var(--realm-bg-card);
+}
+
 .realm-chase-track__art {
-  opacity: 0.16;
+  opacity: 0.7;
+}
+
+/* Painted darker than the others, so the dark surface may take less of them */
+:root:not([data-mode='light']) .realm-chase-track__art[data-surroundings='market'],
+:root:not([data-mode='light']) .realm-chase-track__art[data-surroundings='caves'] {
+  opacity: 0.88;
+}
+
+.realm-chase-track__foot {
+  position: absolute;
+  inset: auto 0 0;
+  height: 6.25rem;
+  background: linear-gradient(to top, var(--realm-chase-shade) 58%, transparent);
+  pointer-events: none;
 }
 
 .realm-chase-figure {
@@ -98,14 +127,28 @@
   box-shadow: var(--realm-focus-ring);
 }
 
-.realm-chase-figure__name {
+.realm-chase-figure__text {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.12rem;
   max-width: 100%;
   margin-top: 0.3rem;
+}
+
+/* The padding leaves room for the glow, which the cut would end at the letters */
+.realm-chase-figure__name {
+  display: -webkit-box;
+  max-width: calc(100% + 1rem);
+  margin: -0.35rem -0.5rem -0.2rem;
+  padding: 0.35rem 0.5rem 0.2rem;
   overflow: hidden;
   color: var(--realm-text-primary);
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
 }
 
 .realm-chase-figure[data-role='quarry'] .realm-chase-figure__name {
@@ -154,7 +197,7 @@
   position: absolute;
   top: 0;
   left: 0;
-  border-right: 2px dashed var(--realm-border-gold);
+  border-right: 2px dashed var(--realm-text-gold);
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--realm-border-gold) 12%, transparent));
 }
 

@@ -24,6 +24,10 @@ export const texts = {
       surroundings: "Surroundings",
       places: {
         town: "Town",
+        market: "Market square",
+        village: "Village",
+        outpost: "Outpost",
+        indoors: "Inside a building",
         forest: "Forest",
         road: "Country road",
         desert: "Desert",

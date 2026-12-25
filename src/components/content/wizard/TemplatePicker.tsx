@@ -1,6 +1,6 @@
 /**
  * Search over the SRD entries of one kind; picking one loads its full data
- * from /api/srd/<kind>/<slug> as the template of a content wizard.
+ * from the rules files (lib/srd/entries.ts) as the template of a content wizard.
  */
 import { useMemo, useState } from 'react';
 import Alert from '../../base/Alert';
@@ -14,7 +14,7 @@ import '../../../i18n/parts/content';
 import '../../../i18n/parts/library';
 import { localize, type ContentKind, type LocalizedText } from '../../../lib/srd/content';
 import type { SrdIndexEntry } from '../../../lib/campaignContent/resolve';
-import { fetchSrdEntry } from '../../../lib/srd/client';
+import { srdEntry } from '../../../lib/srd/entries';
 
 export interface SrdTemplate {
   kind: ContentKind;
@@ -24,8 +24,10 @@ export interface SrdTemplate {
   data: Record<string, unknown>;
 }
 
+/** Never names the entry to the server: the wizard also loads what encrypted content refers to ([SEC-1]) */
 export async function fetchSrdTemplate(kind: ContentKind, slug: string): Promise<SrdTemplate> {
-  const entry = await fetchSrdEntry(kind, slug);
+  const entry = await srdEntry(kind, slug);
+  if (!entry) throw new Error('No such SRD entry');
   return { kind, slug, name: entry.name, description: entry.description, data: entry.data };
 }
 

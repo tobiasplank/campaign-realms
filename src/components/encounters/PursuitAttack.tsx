@@ -18,6 +18,7 @@ import { ATTACK_NAME_MAX, type AttackMode, type AttackOption, type GrabWay } fro
 import { grabEvent } from '../../lib/encounters/grabbing';
 import { BESIDE_FEET } from '../../lib/encounters/pursuitTrack';
 import type { Combatant, EncounterState } from '../../lib/encounters/state';
+import type { Say } from '../../lib/ui/address';
 import { formatMessage } from '../../lib/ui/format';
 import { formatMeasure } from '../../lib/ui/units';
 import { clip } from '../../lib/validate';
@@ -29,7 +30,6 @@ import { actionTexts, iconOf } from './actionTexts';
 import CombatantAvatar from './CombatantAvatar';
 import type { CharacterPicture } from './useCharacterPortraits';
 import '../../styles/fight.css';
-import '../../styles/chase.css';
 
 interface PursuitAttackProps {
   dictionary: TranslationDictionary;
@@ -44,6 +44,7 @@ interface PursuitAttackProps {
   busy: boolean;
   onSend: (events: OutgoingEvent[]) => Promise<boolean>;
   onBack: () => void;
+  say: Say;
   /** Shows the button that acts: in the panel, and in the bar on phones */
   action: (props: { label: string; icon: 'swords' | 'handshake' | 'swap'; disabled: boolean; onClick: () => void }) => ReactNode;
 }
@@ -53,7 +54,7 @@ type Shove = Exclude<GrabWay, 'hold'>;
 /** Limited uses of a stat block's attack that are left */
 const spentUse = (item: Combatant, name: string) => item.resources.some((resource) => resource.name === name && resource.spent >= resource.max);
 
-export default function PursuitAttack({ dictionary, lang, state, turn, options, grab, portraits, isDm, busy, onSend, onBack, action }: PursuitAttackProps) {
+export default function PursuitAttack({ dictionary, lang, state, turn, options, grab, portraits, isDm, busy, onSend, onBack, say, action }: PursuitAttackProps) {
   const t = dictionary.chase.attack;
   const g = dictionary.chase.grab;
   const play = dictionary.characters.play;
@@ -191,7 +192,7 @@ export default function PursuitAttack({ dictionary, lang, state, turn, options, 
       {walk > 0 && turn.heldBy.length === 0 && (
         <p className="flex items-start gap-2 text-sm text-fg-secondary">
           <Icon name="info" className="mt-0.5 shrink-0 text-gold" />
-          {formatMessage(t.afterwards, { name: item.name, distance: feet(walk) })}
+          {say(t.afterwards, { name: item.pid }, { distance: feet(walk) })}
         </p>
       )}
       {action({

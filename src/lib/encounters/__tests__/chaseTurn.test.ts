@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { translate } from '../../../i18n';
 import { en } from '../../../i18n/en';
+import { sayTo } from '../../ui/address';
 import { chaseLogLines } from '../chaseLog';
 import { chaseAttacks, chaseTurn, reachOn, runEvent, saveAfter, strikesTaken, wayOf } from '../chaseTurn';
 import type { DmEvent, EncounterEvent, PublicEvent } from '../events';
@@ -156,10 +157,36 @@ describe('the end of a pursuit', () => {
   });
 
   it('is written down in words', () => {
-    const texts = { t: en.chase.log, abilities: { str: 'Strength', dex: 'Dexterity' }, lang: 'en' as const, nameOf: (pid: string) => pid };
+    const texts = { t: en.chase.log, abilities: { str: 'Strength', dex: 'Dexterity' }, lang: 'en' as const, say: sayTo(null, (pid) => pid, 'en') };
     const lines = over('escaped').chaseMarks.map((chaseMark) => chaseLogLines({ chase: chaseMark }, texts));
     expect(lines[0][1]).toContain('mira');
     expect(lines.at(-1)?.[0]).toBe(translate('en', 'chase.log.end.one', { count: 1 }));
     expect(lines.at(-1)?.[1]).toContain('mira');
+  });
+
+  it('is written in whole sentences for the one it is about', () => {
+    const wordsFor = (you: string, fate: 'escaped' | 'caught' = 'caught') => {
+      const texts = { t: en.chase.log, abilities: { str: 'Strength', dex: 'Dexterity' }, lang: 'en' as const, say: sayTo(you, (pid) => pid, 'en') };
+      return over(fate).chaseMarks.flatMap((chaseMark) => chaseLogLines({ chase: chaseMark }, texts));
+    };
+    expect(wordsFor('mira')).toContain('You were caught.');
+    expect(wordsFor('mira', 'escaped')).toContain('You have escaped.');
+    expect(wordsFor('mira').some((line) => line.startsWith('You flee from g1'))).toBe(true);
+    expect(wordsFor('mira').join(' ')).not.toContain('mira');
+    expect(wordsFor('g1').some((line) => line.startsWith('You are after mira') && line.includes('Also pursuing: g2 and g3.'))).toBe(true);
+  });
+
+  it('says who grabs, runs and tears loose', () => {
+    const { t, abilities, lang } = { t: en.chase.log, abilities: { str: 'Strength', dex: 'Dexterity' }, lang: 'en' as const };
+    const forReader = (you: string | null) => ({ t, abilities, lang, say: sayTo(you, (pid) => pid, 'en') });
+    const run = { chase: { seq: 1, kind: 'run', run: { seq: 1, pid: 'mira', round: 1, feet: 60, sprint: 'action' } } } as unknown as Parameters<typeof chaseLogLines>[0];
+    const tear = { tear: { seq: 2, pid: 'mira', by: 'g1', total: 16, dc: 12, success: true } } as unknown as Parameters<typeof chaseLogLines>[0];
+    const grab = { grab: { seq: 3, pid: 'g1', target: 'mira', way: 'hold', dc: 12, outcome: 'pending' } } as unknown as Parameters<typeof chaseLogLines>[0];
+    expect(chaseLogLines(run, forReader('mira'))[0]).toMatch(/^You sprint /);
+    expect(chaseLogLines(run, forReader(null))[0]).toMatch(/^Sprints /);
+    expect(chaseLogLines(tear, forReader('mira'))).toEqual(['You tear loose from g1: 16 against DC 12.']);
+    expect(chaseLogLines(tear, forReader('g1'))).toEqual(['Tears loose from you: 16 against DC 12.']);
+    expect(chaseLogLines(grab, forReader('mira'))[0]).toBe('Grabs you.');
+    expect(chaseLogLines(grab, forReader('g1'))[0]).toBe('You grab mira.');
   });
 });

@@ -9,7 +9,7 @@ import Button from '../base/Button';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/encounters';
 import { upNext, type Combatant, type EncounterState } from '../../lib/encounters/state';
-import { formatMessage } from '../../lib/ui/format';
+import type { Say } from '../../lib/ui/address';
 import { showToast } from '../../lib/ui/toast';
 
 const SIGNAL_KEY = 'realm:up-next-signal';
@@ -44,7 +44,7 @@ function playTone() {
 }
 
 /** Tells the player once per turn that one of their characters acts next; returns the live text */
-export function useUpNext(state: EncounterState, own: (item: Combatant) => boolean, dictionary: TranslationDictionary): string {
+export function useUpNext(state: EncounterState, own: (item: Combatant) => boolean, dictionary: TranslationDictionary, say: Say): string {
   const t = dictionary.encounters.run.youreNext;
   const item = upNext(state, own);
   const key = item ? `${state.turnSeq}:${item.pid}` : null;
@@ -53,13 +53,13 @@ export function useUpNext(state: EncounterState, own: (item: Combatant) => boole
   useEffect(() => {
     if (!key || !item || told.current === key) return;
     told.current = key;
-    const text = formatMessage(t.text, { name: item.name });
+    const text = say(t.text, { name: item.pid });
     setLive(text);
     showToast(text);
     if (!readSignal()) return;
     playTone();
     navigator.vibrate?.(VIBRATE_MS);
-  }, [key, item, t]);
+  }, [key, item, t, say]);
   return item ? live : '';
 }
 

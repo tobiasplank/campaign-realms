@@ -8,6 +8,7 @@ import { isLead, isStrainFrom, LEAD_MAX, PURSUIT_QUARRIES, type PursuitQuarry } 
 import { parseBreak, parseChaseOff, parseGrab, parseMove, parsePlace, parsePlanned, parsePursuit, parseRoundEnd, parseRun, parseSight, parseSlip, parseSlipped } from './pursuitParse';
 import { ENCOUNTER_DESCRIPTION_MAX, parseSlides, XP_MAX } from './prepared';
 import { DIFFICULTIES, type Difficulty } from './difficulty';
+import { SURROUNDINGS } from './pursuitEvents';
 import type { ToggleCondition } from '../play/conditions';
 import { isFactionId, isRelation, parseFactions, parseRelations } from './factions';
 import { isObject } from '../validate';
@@ -369,6 +370,10 @@ export function parseDmEvent(value: unknown): DmEvent | null {
     return entries.every((item) => item !== null) ? { t: 'stats', entries: entries as StatsEntry[] } : null;
   }
   if (value.t === 'planned') return parsePlanned(value);
+  if (value.t === 'ground') {
+    const surroundings = SURROUNDINGS.find((item) => item === value.surroundings);
+    return only(value, ['t', 'surroundings']) && surroundings ? { t: 'ground', surroundings } : null;
+  }
   if (value.t === 'notes') return only(value, ['t', 'text']) && isText(value.text, 4000) ? { t: 'notes', text: value.text } : null;
   if (value.t === 'reward') {
     const plan = parseRewardPlan(value);

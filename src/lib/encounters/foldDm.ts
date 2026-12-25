@@ -24,6 +24,10 @@ export function applyDm(fold: Fold, event: DmEvent, seq: number) {
     state.planned = planned;
     return;
   }
+  if (event.t === 'ground') {
+    state.ground = event.surroundings;
+    return;
+  }
   if (event.t === 'reward') {
     const { t: _t, ...plan } = event;
     state.reward = plan;

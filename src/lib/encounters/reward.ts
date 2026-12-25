@@ -31,7 +31,7 @@ export const opponentGroups = (participants: readonly PreparedParticipant[]) =>
   participants.filter((item) => campOf(item.side) === 'foe' && item.source !== 'pc' && item.source !== 'party');
 
 /** XP of all opponents: overrides first, then the stat blocks */
-export function opponentsXp(participants: readonly PreparedParticipant[], facts: ReadonlyMap<string, OpponentFacts>): number {
+export function opponentsXp(participants: readonly PreparedParticipant[], facts: ReadonlyMap<string, Pick<OpponentFacts, 'xp'>>): number {
   return opponentGroups(participants).reduce((sum, item) => {
     const key = factsKey(item);
     return sum + (item.xp ?? (key ? (facts.get(key)?.xp ?? 0) : 0)) * item.count;

@@ -21,7 +21,7 @@ import type { Identity } from '../../../lib/crypto/identity';
 import { partiesOf } from '../../../lib/campaign/parties';
 import { changeRoster, isCharacterInactive, type Roster } from '../../../lib/campaign/roster';
 import { changePartyRole, partyRoles, type PartyRole, type PartyRoleChoice } from '../../../lib/campaign/partyRoles';
-import { characterReviewPath } from '../../../lib/campaign/dashboard';
+import { characterReviewPath } from '../../../lib/campaign/paths';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import { PartyAssign } from '../workspace/CampaignParties';

@@ -23,7 +23,6 @@ import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import CombatantAvatar from './CombatantAvatar';
 import type { Fight } from './fightActions';
-import '../../styles/chase.css';
 
 const MODES: readonly AttackMode[] = ['normal', 'advantage', 'disadvantage'];
 /** Distances named, the closest first */
@@ -38,7 +37,7 @@ interface Choice {
 }
 
 export default function PursuitClosing({ fight }: { fight: Fight }) {
-  const { dictionary, lang, state, isDm, busy, bodyOf, portraits, nameOf, send, advance } = fight;
+  const { dictionary, lang, state, isDm, busy, bodyOf, portraits, nameOf, say, send, advance } = fight;
   const t = dictionary.chase.closing;
   const [chosen, setChosen] = useState<ReadonlyMap<string, Choice>>(new Map());
   const comparing = isDm && comparisons(state, bodyOf).length > 0;
@@ -54,7 +53,7 @@ export default function PursuitClosing({ fight }: { fight: Fight }) {
           {t.step}
         </h3>
         <div className="space-y-1 text-sm text-fg-secondary" role="status">
-          {tries.length === 0 ? <p>{t.dmDecides}</p> : tries.map((entry) => <p key={entry.pid}>{formatMessage(t.players[entry.outcome], { name: nameOf(entry.pid), total: entry.slip?.total ?? 0 })}</p>)}
+          {tries.length === 0 ? <p>{t.dmDecides}</p> : tries.map((entry) => <p key={entry.pid}>{say(t.players[entry.outcome], { name: entry.pid }, { total: entry.slip?.total ?? 0 })}</p>)}
         </div>
       </section>
     );
@@ -127,7 +126,7 @@ export default function PursuitClosing({ fight }: { fight: Fight }) {
         );
       case 'rolled':
         // As suggested and every value known: the comparison is on its way
-        if (slipSettles(state, entry, bodyOf) && !byHand) return <p>{formatMessage(t.players.rolled, { name, total })}</p>;
+        if (slipSettles(state, entry, bodyOf) && !byHand) return <p>{say(t.players.rolled, { name: entry.pid }, { total })}</p>;
         return (
           <>
             <p className="text-warning">{slipDeviates(entry) && entry.slip ? formatMessage(t.deviates[entry.slip.mode], { total, mode: t.modes[entry.mode] }) : formatMessage(slipSettles(state, entry, bodyOf) ? t.stuck : t.check, { total })}</p>

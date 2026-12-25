@@ -19,8 +19,8 @@ import { showToast } from '../../lib/ui/toast';
 import FightCard, { FightSides } from './FightCard';
 import type { CharacterPicture } from './useCharacterPortraits';
 
-// Loaded when it is shown (fix plan S8)
-const PauseDialog = later(() => import('./PauseDialog'));
+/** Closes when it can't load, so the next click asks for it again (browsers that keep the failure offer to load the page again) */
+const PauseDialog = later(() => import('./PauseDialog'), { failed: (props) => props.onClose() });
 
 interface RunningFightProps {
   dictionary: TranslationDictionary;

@@ -14,10 +14,10 @@ import { campaignPath } from '../../lib/campaign/invites';
 import { isCampaignDm } from '../../lib/rbac';
 import { loadCampaignPlayers, loadOwnCharacters } from '../../lib/characters/server';
 import { SOURCE_PARTS } from '../../lib/srd/rulesFiles';
-import { pageRulesFiles } from '../../lib/srd/rulesFilesServer';
+import { monstersAddress, pageRulesFiles } from '../../lib/srd/rulesFilesServer';
 import { parseEncounterSettings } from '../../lib/encounters/settings';
 import { campaignPursuitRules } from '../../lib/encounters/pursuitRules';
-import { runningFightPath } from '../../lib/encounters/titles';
+import { runningFightPath } from '../../lib/campaign/paths';
 
 interface Props {
   page: MemberPage;
@@ -30,10 +30,11 @@ const { campaign, locale, publicId, role } = page;
 const isDm = isCampaignDm(role);
 const xpUsed = page.workspace.character_rules?.advancement === 'xp';
 // The sheets give initiative modifiers; the play states take hit point changes (P6b)
-const [{ records: allRecords }, own, rulesFiles, moduleRow] = await Promise.all([
+const [{ records: allRecords }, own, rulesFiles, statBlocksFile, moduleRow] = await Promise.all([
   loadCampaignPlayers(page.supabase, campaign.id),
   loadOwnCharacters(page.supabase, page.userId, { sections: ['sheet', 'state'] }),
   pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS),
+  isDm ? monstersAddress(page.supabase, locale) : null,
   page.supabase.from('campaigns').select('module_settings').eq('id', campaign.id).maybeSingle(),
 ]);
 const { lootMode, reactionSeconds, history, hiddenRolls } = parseEncounterSettings(moduleRow.data?.module_settings);
@@ -68,6 +69,6 @@ const titleKey = fight ? 'encounters.stage.pageTitle' : historyView ? 'encounter
         />
       )
     }
-    <EncountersApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} campaignPublicId={publicId} campaignBase={campaignBase} view={view} isDm={isDm} records={records} ownRecords={ownRecords} rulesFiles={rulesFiles} xpUsed={xpUsed} lootMode={lootMode} reactionSeconds={reactionSeconds} history={history} hiddenRolls={hiddenRolls} pursuitRules={campaignPursuitRules(moduleRow.data?.module_settings)} />
+    <EncountersApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} campaignPublicId={publicId} campaignBase={campaignBase} view={view} isDm={isDm} records={records} ownRecords={ownRecords} rulesFiles={rulesFiles} statBlocksFile={statBlocksFile} xpUsed={xpUsed} lootMode={lootMode} reactionSeconds={reactionSeconds} history={history} hiddenRolls={hiddenRolls} pursuitRules={campaignPursuitRules(moduleRow.data?.module_settings)} />
   </div>
 </CampaignAreaLayout>

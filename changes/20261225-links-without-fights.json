@@ -1,0 +1,4 @@
+{
+  "parts": { "players": "patch", "encryption": "patch", "dashboard": "patch", "encounters": "patch", "codex": "patch", "character-sheet": "patch", "logs": "patch", "inventory": "patch", "assistant": "patch" },
+  "summary": "Load the pages of a campaign without the code of fights when they only link to them"
+}

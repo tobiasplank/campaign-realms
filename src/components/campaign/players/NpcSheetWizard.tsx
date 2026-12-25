@@ -30,7 +30,7 @@ import type { Identity } from '../../../lib/crypto/identity';
 import { formatMessage } from '../../../lib/ui/format';
 import { queueToast } from '../../../lib/ui/toast';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
-import { campaignPlayersPath } from '../../../lib/campaign/dashboard';
+import { campaignPlayersPath } from '../../../lib/campaign/paths';
 import { loadCampaignContext } from '../../../lib/characters/campaignCheck';
 import { commonerContentSources } from '../../../lib/campaignContent/characterContent';
 import { createRulesContent, type ContentSource, type RulesContent } from '../../../lib/rules/srd521/content';

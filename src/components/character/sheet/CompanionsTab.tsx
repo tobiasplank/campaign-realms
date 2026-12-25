@@ -23,7 +23,8 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/vocabulary';
-import { loadMonsterIndex, loadStatBlock, type CreatureStatBlock, type MonsterIndexEntry } from '../../../lib/companions/creatures';
+import { StatBlockFailed, useStatBlock } from '../../content/useStatBlock';
+import { loadMonsterIndex, type MonsterIndexEntry } from '../../../lib/companions/creatures';
 import { activeConditions } from '../../../lib/play/conditions';
 import {
   abilityModifier,
@@ -50,6 +51,7 @@ import { AmountField, HitPointPill, RollModeSwitch, TempHitPointPill } from '../
 import { useRoller } from '../../play/useRoller';
 import { searchId, useSearchFilter } from './searchContext';
 import SearchAlias from './SearchAlias';
+import { useCreatureNames } from './useCreatureNames';
 import EmptyArt from '../../base/EmptyArt';
 import '../../../styles/play.css';
 import '../../../styles/sheet.css';
@@ -368,7 +370,6 @@ function CompanionCard({
   const p = dictionary.characters.play;
   const abilityShort = dictionary.rules.abilityShort;
   const abilityNames = dictionary.rules.abilities;
-  const [block, setBlock] = useState<CreatureStatBlock | null | undefined>(undefined);
   const [statOpen, setStatOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [newName, setNewName] = useState(companion.name);
@@ -379,17 +380,9 @@ function CompanionCard({
   const closeRename = useCallback(() => setRenaming(false), []);
   const slug = creatureSlug(companion.creature);
 
-  useEffect(() => {
-    let active = true;
-    if (!slug) {
-      setBlock(null);
-      return;
-    }
-    void loadStatBlock(slug).then((loaded) => active && setBlock(loaded));
-    return () => {
-      active = false;
-    };
-  }, [slug]);
+  const { block, failed, retry } = useStatBlock(slug);
+  // The list of monsters names the creature while its stat block is missing
+  const creatureName = useCreatureNames(!block, lang);
 
   const state = play ? companionPlay(play.state, companion.id) : null;
   const maxHp = block ? creatureMaxHp(block.data) : 0;
@@ -436,7 +429,7 @@ function CompanionCard({
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="font-serif text-lg font-bold text-heading">{companion.name}</h3>
-          <p className="text-xs text-fg-muted">{block ? [text(block.name), text(block.data.typeLine)].join(' · ') : companion.creature}</p>
+          <p className="text-xs text-fg-muted">{block ? [text(block.name), text(block.data.typeLine)].join(' · ') : creatureName(companion.creature)}</p>
           {summon && <p className="text-2xs text-fg-faint">{formatMessage(t.summonedBy, { spell: summon.spellName })}</p>}
           <SearchAlias id={searchId.companion(companion.id)} />
         </div>
@@ -480,7 +473,8 @@ function CompanionCard({
           {t.loadingStatBlock}
         </p>
       )}
-      {block === null && <Alert tone="warning">{t.statBlockMissing}</Alert>}
+      {failed && <StatBlockFailed dictionary={dictionary} retry={retry} />}
+      {block === null && !failed && <Alert tone="warning">{t.statBlockMissing}</Alert>}
 
       {block && (
         <>

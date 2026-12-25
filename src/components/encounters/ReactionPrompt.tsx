@@ -8,6 +8,7 @@ import Button from '../base/Button';
 import Icon from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/encounters';
+import type { Say } from '../../lib/ui/address';
 import { formatMessage } from '../../lib/ui/format';
 import type { ReactionTrigger } from '../../lib/encounters/reactions';
 import '../../styles/fight.css';
@@ -15,8 +16,7 @@ import '../../styles/fight.css';
 interface ReactionPromptProps {
   dictionary: TranslationDictionary;
   trigger: ReactionTrigger;
-  targetName: string;
-  actorName: string;
+  say: Say;
   /** Names of the reaction spells the character can cast */
   spells: readonly string[];
   /** Class features the character can use as its Reaction (attacks only) */
@@ -26,9 +26,9 @@ interface ReactionPromptProps {
   onDismiss: () => void;
 }
 
-export default function ReactionPrompt({ dictionary, trigger, targetName, actorName, spells, features, secondsLeft, onChoose, onDismiss }: ReactionPromptProps) {
+export default function ReactionPrompt({ dictionary, trigger, say, spells, features, secondsLeft, onChoose, onDismiss }: ReactionPromptProps) {
   const t = dictionary.encounters.run.reactPrompt;
-  const what = formatMessage(trigger.kind === 'save' ? t.saving : t.attacked, { target: targetName, actor: actorName, action: trigger.name });
+  const what = say(trigger.kind === 'save' ? t.saving : t.attacked, { target: trigger.target, actor: trigger.actor }, { action: trigger.name });
   return (
     <section className="realm-reaction-prompt" aria-labelledby={`reaction-${trigger.key}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">

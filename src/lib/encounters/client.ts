@@ -5,7 +5,7 @@
  * already opened on this page are kept (openedFights.ts); a load asks for the
  * later ones only.
  */
-import { runningFightPath } from './titles';
+import { runningFightPath } from '../campaign/paths';
 import { decryptCampaignMessage, encryptCampaignMessage } from '../crypto/campaignCrypto';
 import type { Identity } from '../crypto/identity';
 import { freeTurn } from '../crypto/turns';
@@ -136,6 +136,13 @@ const parseLoaded = looseObject({
 export async function fetchRunningId(campaignId: string): Promise<string | null> {
   return (await request(campaignId, undefined, parseLoaded)).encounter?.id ?? null;
 }
+
+/** Whether the encounter is over, whoever ended it; false too when nobody can say */
+export const hasEnded = (campaignId: string, encounterId: string): Promise<boolean> =>
+  request(campaignId, undefined, parseLoaded, `?encounter=${encounterId}`).then(
+    ({ ended }) => ended?.id === encounterId,
+    () => false,
+  );
 
 /** An ended fight of the history: ids and times are plaintext, its report is campaign content (S1b) */
 export interface PastFight {

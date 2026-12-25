@@ -65,6 +65,9 @@ export class InventoryError extends Error {
   }
 }
 
+/** The server's answer to a decision that came too late: another device, or the member who asked, was first */
+export const isAlreadyDecided = (err: unknown): boolean => err instanceof InventoryError && err.status === 404;
+
 const url = (campaignId: string) => `/api/campaigns/${campaignId}/inventory`;
 
 const request = <T>(target: string, init: RequestInit, parser: Parser<T>): Promise<T> =>
@@ -437,6 +440,14 @@ async function sealDraft(campaignId: string, keys: CampaignKeys, identity: Ident
   const owner = recipients.owners[characterId];
   if (!owner?.publicKeys) throw new InventoryError(409, 'owner-keys-missing');
   return { ...base, characterId, ownerWrappedKey: await wrapInventoryKeyFor(key, ctx, 'owner', dm.version, owner.publicKeys) };
+}
+
+/** DM roles: an entry for one character, sealed but not stored; `recipients` holds the keys of its owner */
+export async function sealCharacterEntry(campaignId: string, keys: CampaignKeys, identity: Identity, recipients: Recipients, draft: ChangeDraft): Promise<CharacterEntryWrite> {
+  if (!keys.dmKeypair) throw new InventoryError(409, 'dm-key-missing');
+  const entry = await sealDraft(campaignId, keys, identity, recipients, draft);
+  if (!('characterId' in entry)) throw new InventoryError(400, 'invalid-change');
+  return entry;
 }
 
 /**

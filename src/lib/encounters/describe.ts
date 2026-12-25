@@ -4,11 +4,13 @@
  * the join events.
  */
 import type { TranslationDictionary } from '../../i18n/en';
+import { addressed, type AddressedText, type People } from '../ui/address';
 import { formatMessage } from '../ui/format';
 import { formatMeasure } from '../ui/units';
 import { rolledTotal, type EncounterEvent, type PublicEvent } from './events';
 import { factionMarkText } from './factionState';
 import { stateOf } from './openedFights';
+import { NOBODY, type FightReader } from './reader';
 import type { Authority } from './state';
 import { symbolOf, type LogSymbol } from './fightLog';
 import { unknownNames } from './conceal';
@@ -36,16 +38,21 @@ export interface EventLine {
   round?: number;
 }
 
+/** The lines, and the few words the fight's own views share with them */
+export type FightLineTexts = TranslationDictionary['fightLines'] & Pick<TranslationDictionary['cockpitChat']['encounter'], 'someone' | 'factions'>;
+
+/** `you`: the reader's own character, when exactly one takes part (`fightReader`); lines about it say "you" (`[I18N-7]`) */
 export function describeEncounter(
   events: readonly EncounterEvent[],
   authority: Authority,
-  t: TranslationDictionary['cockpitChat']['encounter'],
+  t: FightLineTexts,
   health: Record<string, string>,
   outcomes: Record<string, string>,
   conditions: Record<string, string> = {},
   abilities: Record<string, string> = {},
   actions: Record<string, { name: string }> = {},
   unknown?: (creatureType: CreatureType | null) => string,
+  you: FightReader = NOBODY,
 ): EventLine[] {
   const derived = stateOf({ events, authority });
   const accepted = new Set(derived.accepted);
@@ -54,6 +61,8 @@ export function describeEncounter(
   const names = new Map<string, string>();
   for (const entry of events) if (entry.scope === 'all' && entry.event.t === 'join') for (const item of entry.event.combatants) names.set(item.pid, item.name);
   const name = (pid: string) => names.get(pid) || t.someone;
+  /** The line for this reader: "you" where its character takes part */
+  const say = (text: AddressedText, people: People, values: Record<string, string | number> = {}) => addressed(text, people, values, you, name);
   // Hidden opponents (G7) show under unknown names; without `unknown` they stay out of the lines until unveiled
   const hiddenJoins = events.flatMap((entry) => (entry.scope === 'all' && entry.event.t === 'join' ? entry.event.combatants.filter((item) => item.hidden) : []));
   if (unknown) for (const [pid, label] of unknownNames(hiddenJoins, unknown)) names.set(pid, label);
@@ -210,62 +219,62 @@ export function describeEncounter(
         return formatMessage(t.start, { title: event.title });
       case 'join': {
         const shown = event.combatants.filter((item) => !item.hidden || unknown);
-        return shown.length > 0 ? formatMessage(t.join, { names: shown.map((item) => name(item.pid)).join(', ') }) : null;
+        return shown.length > 0 ? say(t.join, { names: shown.map((item) => item.pid) }) : null;
       }
       case 'unveil':
         return formatMessage(t.unveil, { name: event.name });
       case 'leave':
-        return formatMessage(t.leave, { name: name(event.pid) });
+        return say(t.leave, { name: event.pid });
       case 'init':
-        return formatMessage(t.init, { name: name(event.pid), value: event.value });
+        return say(t.init, { name: event.pid }, { value: event.value });
       case 'inits': {
         const shown = event.rolls.filter((roll) => !concealed.has(roll.pid));
-        return shown.length > 0 ? formatMessage(t.inits, { list: shown.map((roll) => `${name(roll.pid)} ${roll.value}`).join(', ') }) : null;
+        return shown.length > 0 ? formatMessage(t.inits, { list: shown.map((roll) => `${you.has(roll.pid) ? t.you : name(roll.pid)} ${roll.value}`).join(', ') }) : null;
       }
       case 'order':
         return t.order;
       case 'turn':
-        return formatMessage(t.turnOnly, { name: name(event.pid) });
+        return say(t.turnOnly, { name: event.pid });
       case 'health':
-        return formatMessage(t.health, { name: name(event.pid), state: health[event.state] ?? event.state });
+        return say(t.health, { name: event.pid }, { state: health[event.state] ?? event.state });
       case 'reveal':
-        return formatMessage(t.reveal, { name: name(event.pid), ac: event.ac, hp: event.hp, hpMax: event.hpMax });
+        return say(t.reveal, { name: event.pid }, { ac: event.ac, hp: event.hp, hpMax: event.hpMax });
       case 'hide':
-        return formatMessage(t.hide, { name: name(event.pid) });
+        return say(t.hide, { name: event.pid });
       case 'pchp':
-        return formatMessage(event.change === 'damage' ? t.pcDamage : event.change === 'heal' ? t.pcHeal : event.change === 'revive' ? t.pcRevive : t.pcTemp, { name: name(event.pid), amount: event.amount });
+        return say(event.change === 'damage' ? t.pcDamage : event.change === 'heal' ? t.pcHeal : event.change === 'revive' ? t.pcRevive : t.pcTemp, { name: event.pid }, { amount: event.amount });
       case 'pcset':
-        return formatMessage(t.pcSet, { name: name(event.pid), amount: event.hp });
+        return say(t.pcSet, { name: event.pid }, { amount: event.hp });
       case 'pcundo': {
         const effect = derived.pcEffects.find((item) => item.seq === event.event && !item.attack);
-        return effect ? formatMessage(t.pcUndo, { name: name(effect.pid) }) : null;
+        return effect ? say(t.pcUndo, { name: effect.pid }) : null;
       }
       case 'attack': {
         const record = attacks.get(seq);
-        return record ? formatMessage(record.critical ? t.attackCritical : t.attack, { attacker: name(event.pid), target: name(event.target), attack: event.name, total: record.total }) : null;
+        return record ? say(record.critical ? t.attackCritical : t.attack, { attacker: event.pid, target: event.target }, { attack: event.name, total: record.total }) : null;
       }
       case 'saveact':
-        return formatMessage(t.saveAction, { actor: name(event.pid), action: event.name, targets: event.targets.map(name).join(', '), ability: abilities[event.ability] ?? event.ability });
+        return say(t.saveAction, { actor: event.pid, targets: event.targets }, { action: event.name, ability: abilities[event.ability] ?? event.ability });
       case 'save': {
         const total = (event.mode === 'advantage' ? Math.max(...event.dice) : event.mode === 'disadvantage' ? Math.min(...event.dice) : event.dice[0]) + event.mod;
-        return formatMessage(t.save, { name: name(event.pid), total });
+        return say(t.save, { name: event.pid }, { total });
       }
       case 'effect':
-        return event.targets.length > 0 ? formatMessage(t.effect, { actor: name(event.pid), action: event.name, targets: event.targets.map(name).join(', ') }) : formatMessage(t.effectAlone, { actor: name(event.pid), action: event.name });
+        return event.targets.length > 0 ? say(t.effect, { actor: event.pid, targets: event.targets }, { action: event.name }) : say(t.effectAlone, { actor: event.pid }, { action: event.name });
       case 'act': {
         const action = actions[event.action]?.name ?? event.action;
-        return event.target ? formatMessage(t.actHelp, { name: name(event.pid), action, target: name(event.target) }) : formatMessage(t.act, { name: name(event.pid), action });
+        return event.target ? say(t.actHelp, { name: event.pid, target: event.target }, { action }) : say(t.act, { name: event.pid }, { action });
       }
       case 'roll': {
         const record = derived.rolls.find((item) => item.seq === seq);
         const values = { label: event.label, total: rolledTotal(event.roll) };
-        if (event.pid !== undefined) return formatMessage(t.roll, { name: name(event.pid), ...values });
+        if (event.pid !== undefined) return say(t.roll, { name: event.pid }, values);
         return formatMessage(record?.byDm ? t.rollDm : t.rollSomeone, values);
       }
       case 'giveup':
-        return formatMessage(event.on ? t.gaveUp : t.fightsOn, { name: name(event.pid) });
+        return say(event.on ? t.gaveUp : t.fightsOn, { name: event.pid });
       case 'flee':
-        return formatMessage(event.on ? t.flees : t.staysToFight, { name: name(event.pid) });
+        return say(event.on ? t.flees : t.staysToFight, { name: event.pid });
       case 'lobbymode':
         return t.lobbyModes[event.mode];
       case 'resolve': {
@@ -273,55 +282,55 @@ export function describeEncounter(
         if (!record) return null;
         const outcome = outcomes[event.outcome];
         return event.outcome === 'miss' || event.outcome === 'none'
-          ? formatMessage(t.resolvedNoDamage, { attacker: name(record.pid), target: name(record.target), outcome })
-          : formatMessage(t.resolved, { attacker: name(record.pid), target: name(record.target), outcome, amount: event.amount });
+          ? say(t.resolvedNoDamage, { attacker: record.pid, target: record.target }, { outcome })
+          : say(t.resolved, { attacker: record.pid, target: record.target }, { outcome, amount: event.amount });
       }
       case 'dmg': {
         const record = recordOf(event.attack, event.target);
-        return record ? formatMessage(t.damageRolled, { attacker: name(record.pid), target: name(record.target), amount: rolledTotal(event.damage) }) : null;
+        return record ? say(t.damageRolled, { attacker: record.pid, target: record.target }, { amount: rolledTotal(event.damage) }) : null;
       }
       case 'reroll': {
         const entry = recordOf(event.attack, event.target)?.rerolls?.find((item) => item.pid === event.pid);
-        return entry ? formatMessage(t.reroll, { name: name(event.pid), old: entry.old, die: entry.die, kept: entry.keep === 'new' ? entry.die : entry.old }) : null;
+        return entry ? say(t.reroll, { name: event.pid }, { old: entry.old, die: entry.die, kept: entry.keep === 'new' ? entry.die : entry.old }) : null;
       }
       case 'cond':
-        return formatMessage(event.on ? t.conditionOn : t.conditionOff, { name: name(event.pid), condition: conditions[event.condition] ?? event.condition });
+        return say(event.on ? t.conditionOn : t.conditionOff, { name: event.pid }, { condition: conditions[event.condition] ?? event.condition });
       case 'conc':
-        return formatMessage(event.on ? t.concentrationOn : t.concentrationOff, { name: name(event.pid) });
+        return say(event.on ? t.concentrationOn : t.concentrationOff, { name: event.pid });
       case 'concsave': {
         const total = (event.mode === 'advantage' ? Math.max(...event.dice) : event.mode === 'disadvantage' ? Math.min(...event.dice) : event.dice[0]) + event.mod;
-        return formatMessage(total >= event.dc ? t.concentrationKept : t.concentrationLost, { name: name(event.pid), total, dc: event.dc });
+        return say(total >= event.dc ? t.concentrationKept : t.concentrationLost, { name: event.pid }, { total, dc: event.dc });
       }
       case 'deathsave':
-        return formatMessage(t.deathSave, { name: name(event.pid), die: event.die });
+        return say(t.deathSave, { name: event.pid }, { die: event.die });
       case 'chase':
         return formatMessage(t.chase, { quarry: t.quarries[event.quarry], lead: event.lead });
       case 'move': {
         const total = event.dice[0] + event.mod;
-        return formatMessage(t.move, { name: name(event.pid), move: t.moves[event.move], total });
+        return say(t.move, { name: event.pid }, { move: t.moves[event.move], total });
       }
       case 'chaseround':
         return event.hidden ? t.chaseHidden : formatMessage(t.chaseRound, { round: event.round, lead: event.lead });
       case 'chaseoff':
         return t.chaseOff;
       case 'pursuit':
-        return formatMessage(t.pursuit, { pursuers: event.pursuers.map(name).join(', '), quarry: event.quarry.map(name).join(', ') });
+        return say(t.pursuit, { pursuers: event.pursuers, quarry: event.quarry });
       case 'run':
         return derived.chaseMarks
-          .flatMap((mark) => (mark.seq === seq && mark.kind === 'run' ? [formatMessage(mark.run.sprint ? t.sprints : t.runs, { name: name(mark.run.pid), distance: formatMeasure(mark.run.feet, 'foot') })] : []))
+          .flatMap((mark) => (mark.seq === seq && mark.kind === 'run' ? [say(mark.run.sprint ? t.sprints : t.runs, { name: mark.run.pid }, { distance: formatMeasure(mark.run.feet, 'foot') })] : []))
           .join(' ');
       case 'place':
-        return formatMessage(t.placed, { names: event.places.map((place) => name(place.pid)).join(', ') });
+        return say(t.placed, { names: event.places.map((place) => place.pid) });
       case 'slip':
-        return formatMessage(t.slips, { names: event.rolls.map((roll) => name(roll.pid)).join(', ') });
+        return say(t.slips, { names: event.rolls.map((roll) => roll.pid) });
       case 'slipped':
-        return [[t.slipped, event.results.filter((item) => item.escaped)] as const, [t.seen, event.results.filter((item) => !item.escaped)] as const].flatMap(([text, items]) => (items.length > 0 ? [formatMessage(text, { names: items.map((item) => name(item.pid)).join(', ') })] : [])).join(' ');
+        return [[t.slipped, event.results.filter((item) => item.escaped)] as const, [t.seen, event.results.filter((item) => !item.escaped)] as const].flatMap(([text, items]) => (items.length > 0 ? [say(text, { names: items.map((item) => item.pid) })] : [])).join(' ');
       case 'grab':
-        return formatMessage(event.way === 'hold' ? t.grabs : t.shoves, { name: name(event.pid), target: name(event.target) });
+        return say(event.way === 'hold' ? t.grabs : t.shoves, { name: event.pid, target: event.target });
       case 'break':
-        return formatMessage(derived.breaks.some((record) => record.seq === seq && record.success) ? t.tears : t.tearFails, { name: name(event.pid), by: name(event.by) });
+        return say(derived.breaks.some((record) => record.seq === seq && record.success) ? t.tears : t.tearFails, { name: event.pid, by: event.by });
       case 'letgo':
-        return formatMessage(t.letsGo, { name: name(event.by), target: name(event.target) });
+        return say(t.letsGo, { name: event.by, target: event.target });
       case 'factions':
       case 'relate':
         return derived.factionMarks.flatMap((mark) => (mark.seq === seq ? (factionMarkText(derived, mark, t.factions) ?? []) : [])).join(' ') || null;

@@ -5,8 +5,8 @@
  * crop does not reload it.
  */
 import { useEffect, useState } from 'react';
-import { loadPortraitUrl } from '../../lib/characters/client';
-import type { PortraitRef } from '../../lib/rules/srd521/parse';
+import { loadPortraitUrl } from '../../lib/characters/portrait';
+import type { PortraitRef } from '../../lib/rules/srd521/portrait';
 
 export function usePortraitUrl(portrait: PortraitRef | null): string | null {
   const [url, setUrl] = useState<string | null>(null);

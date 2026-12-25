@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch", "character-sheet": "patch", "srd-content": "patch" },
+  "summary": "End an encounter without an error when another window was faster, and offer its loot again when it could not be prepared"
+}

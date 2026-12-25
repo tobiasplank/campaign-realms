@@ -1,0 +1,4 @@
+{
+  "parts": { "srd-content": "patch", "codex": "patch", "shops": "patch" },
+  "summary": "Look up mentioned rules entries without naming them to the server, and keep shop orders waiting when prices did not load"
+}

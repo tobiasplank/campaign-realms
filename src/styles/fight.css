@@ -905,7 +905,7 @@
   }
 }
 
-/* How a pursuit ended, one column for each group: the end screen shows it without the rest of chase.css */
+/* How a pursuit ended, one column for each group: the end screen shows it without the rest of chase.late.css */
 .realm-chase-ends {
   display: grid;
   gap: 1rem;

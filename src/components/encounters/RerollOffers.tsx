@@ -9,7 +9,6 @@
 import { useState } from 'react';
 import Button from '../base/Button';
 import type { TranslationDictionary } from '../../i18n/en';
-import '../../i18n/parts/campaign';
 import '../../i18n/parts/encounters';
 import type { RerollEvent } from '../../lib/encounters/events';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
@@ -18,6 +17,7 @@ import { cryptoRng, type Rng } from '../../lib/play/dice';
 import { keptDie, rerollChoices, spendReroll, type RerollChoice } from '../../lib/play/rerolls';
 import { localize } from '../../lib/srd/content';
 import type { RerollRoll } from '../../lib/srd/schema';
+import type { Say } from '../../lib/ui/address';
 import { formatMessage } from '../../lib/ui/format';
 import type { OwnPlay } from './CharacterLink';
 
@@ -30,6 +30,7 @@ interface RerollOffersProps {
   mine: (item: Combatant) => boolean;
   pcSheets: ReadonlyMap<string, DerivedSheet>;
   ownPlay: ReadonlyMap<string, OwnPlay>;
+  say: Say;
   busy: boolean;
   /** Sends the event; resolves to whether it was stored */
   onSend: (event: RerollEvent) => Promise<boolean>;
@@ -55,11 +56,10 @@ interface Picking {
   die: number;
 }
 
-export default function RerollOffers({ dictionary, lang, records, combatants, mine, pcSheets, ownPlay, busy, onSend, rng = cryptoRng }: RerollOffersProps) {
+export default function RerollOffers({ dictionary, lang, records, combatants, mine, pcSheets, ownPlay, say, busy, onSend, rng = cryptoRng }: RerollOffersProps) {
   const t = dictionary.encounters.attack.reroll;
   const [picking, setPicking] = useState<Picking | null>(null);
   const find = (pid: string) => combatants.find((item) => item.pid === pid);
-  const nameOf = (pid: string) => find(pid)?.name ?? dictionary.cockpitChat.encounter.someone;
 
   const offers: Offer[] = [];
   const consider = (record: AttackRecord, pid: string, whose: 'own' | 'against', roll: RerollRoll, old: number | null | undefined) => {
@@ -99,10 +99,7 @@ export default function RerollOffers({ dictionary, lang, records, combatants, mi
     void finish(offer, choice, die, keptDie(choice.trait.keep, offer.whose, offer.old, die));
   };
 
-  const label = (offer: Offer) => {
-    const values = { name: nameOf(offer.pid), action: offer.record.name, target: nameOf(offer.record.target), attacker: nameOf(offer.record.pid), die: offer.old };
-    return formatMessage(offer.roll === 'save' ? t.save : offer.whose === 'against' ? t.against : t.own, values);
-  };
+  const label = ({ pid, record, roll, whose, old }: Offer) => say(roll === 'save' ? t.save : whose === 'against' ? t.against : t.own, { name: pid, target: record.target, attacker: record.pid }, { action: record.name, die: old });
 
   return (
     <section className="space-y-2 rounded-lg border border-line-gold bg-surface-sunken p-3" aria-labelledby="reroll-offers">

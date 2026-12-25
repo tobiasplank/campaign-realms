@@ -163,6 +163,12 @@ describe('database error mappers', () => {
     }
   });
 
+  it('tell a taken id from the other conflicts of campaign content', async () => {
+    expect(await contentWriteError({ code: '23505' }, 'en').json()).toMatchObject({ code: 'content_taken' });
+    expect(await contentWriteError({ code: '40001' }, 'en').json()).not.toHaveProperty('code');
+    expect(await contentWriteError({ code: '23514', details: 'campaign_inactive' }, 'en').json()).not.toHaveProperty('code');
+  });
+
   it('answer 500 with a translated text and log only the code', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const response = contentWriteError({ code: 'XX000', message: 'secret row text' }, 'de');

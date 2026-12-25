@@ -10,7 +10,7 @@ import { waitsEarly } from '../api/early';
 import { subscribeRealtime } from '../realtime/client';
 import type { RealtimeTable } from '../realtime/signal';
 import { loadRunningEncounter, type LoadedEncounter } from './client';
-import { runningFightPath } from './titles';
+import { runningFightPath } from '../campaign/paths';
 
 const TABLES: readonly RealtimeTable[] = ['campaign_encounters', 'campaign_encounter_events', 'campaign_encounter_bookings', 'campaign_keys', 'campaign_members'];
 /** Several events of one action arrive together */

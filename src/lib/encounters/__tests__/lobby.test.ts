@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { en } from '../../../i18n/en';
 import { describeEncounter } from '../describe';
-import { entryReady, lobbyEntries, stillRolling, wishCounts } from '../lobby';
+import { entryReady, lobbyEntries, stillRolling, stillRollingText, wishCounts } from '../lobby';
 import type { Combatant } from '../state';
 import { deriveState } from '../state';
 import { parsePublicEvent, type EncounterEvent, type PublicEvent } from '../events';
@@ -53,7 +53,12 @@ describe('what DM roles read before they choose and while everyone rolls', () =>
 
   it('names who still rolls, equal opponents once', () => {
     const open = { initiative: null };
-    expect(stillRolling([c({ pid: 'a', name: 'Bram', kind: 'pc', ...open }), c({ pid: '1', name: 'Wolf 1', ...open }), c({ pid: '2', name: 'Wolf 2', ...open }), c({ pid: 't', name: 'Tamsin', kind: 'pc' })])).toEqual(['Bram', 'Wolf']);
+    const waiting = stillRolling([c({ pid: 'a', name: 'Bram', kind: 'pc', ...open }), c({ pid: '1', name: 'Wolf', ...open })]);
+    const { stillRolling: forms } = en.encounters.lobby;
+    expect(stillRollingText(waiting, forms, new Set(['a']), 'en')).toBe('You still have to roll. Also still rolling: Wolf.');
+    expect(stillRollingText(waiting.slice(0, 1), forms, new Set(['a']), 'en')).toBe('You still have to roll.');
+    expect(stillRollingText(waiting, forms, new Set(), 'en')).toBe('Bram and Wolf are still rolling.');
+    expect(stillRolling([c({ pid: 'a', name: 'Bram', kind: 'pc', ...open }), c({ pid: '1', name: 'Wolf 1', ...open }), c({ pid: '2', name: 'Wolf 2', ...open }), c({ pid: 't', name: 'Tamsin', kind: 'pc' })]).map((entry) => entry.name)).toEqual(['Bram', 'Wolf']);
   });
 });
 
@@ -108,7 +113,7 @@ describe('the wish to flee in the lobby (plan 20261220 phase 8)', () => {
 
   it('stands in the log as wish and choice', () => {
     const events = [...opening(), ev({ t: 'flee', pid: 'bram', on: false }, PLAYER), ev({ t: 'lobbymode', mode: 'fight' }), ev({ t: 'lobbymode', mode: 'open' })];
-    const t = en.cockpitChat.encounter;
+    const t = { ...en.cockpitChat.encounter, ...en.fightLines };
     expect(describeEncounter(events, authority, t, {}, {}).slice(-3).map((line) => [line.text, line.symbol])).toEqual([
       ['Bram wants to fight.', 'info'],
       [t.lobbyModes.fight, 'initiative'],

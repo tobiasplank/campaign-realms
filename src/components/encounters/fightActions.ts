@@ -7,7 +7,7 @@
  */
 import '../../i18n/parts/encounters';
 import { damageRoll } from '../../lib/encounters/actions';
-import { appendEvents, encounterErrorText, endEncounter, pauseEncounter, type OutgoingEvent } from '../../lib/encounters/client';
+import { appendEvents, encounterErrorText, endEncounter, hasEnded, pauseEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { unveilEvent } from '../../lib/encounters/conceal';
 import { applyHpChange, healthOf, manualInitiative, outcomeAmount, rollInitiative, type AttackOutcome, type EncounterResult, type HpChange } from '../../lib/encounters/events';
 import { turnEnd } from '../../lib/encounters/escape';
@@ -148,12 +148,16 @@ export function fightActions(fight: FightState) {
       await appendEvents(campaignId, loaded.encounter.id, keys, [{ scope: 'all', event: { t: 'end', ...(result ? { result } : {}), ...(xp !== null ? { xp } : {}) } }]);
       await endEncounter(campaignId, loaded.encounter.id);
       showToast(t.ended);
-      if (withLoot && onLoot) {
-        await onLoot(state, result);
-        return;
-      }
+      // Without the distribution the end screen shows, which offers it again
+      if (withLoot && onLoot && (await onLoot(state, result))) return;
       onChanged();
     } catch (err) {
+      // Another window was faster: the encounter is over, as wanted here
+      if (await hasEnded(campaignId, loaded.encounter.id)) {
+        showToast(t.ended);
+        onChanged();
+        return;
+      }
       console.error('[encounters] Ending failed:', err);
       showToast(t.sendFailed, 'danger');
     } finally {

@@ -18,12 +18,14 @@ import type { BodyOf } from '../../lib/encounters/escape';
 import type { FeatureAction } from '../../lib/encounters/features';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
 import { stateOf } from '../../lib/encounters/openedFights';
+import { fightReader } from '../../lib/encounters/reader';
 import type { ChaseValues } from '../../lib/encounters/pursuit';
 import type { PursuitRules } from '../../lib/encounters/pursuitRules';
 import { nextTurn, type Combatant, type EncounterState } from '../../lib/encounters/state';
 import type { Ability } from '../../lib/srd/schema';
 import { bookedThrough } from '../../lib/encounters/pcSync';
 import { pursuitExhaustion } from '../../lib/encounters/pursuitRound';
+import { sayTo } from '../../lib/ui/address';
 import { showToast } from '../../lib/ui/toast';
 import type { OwnPlay, PlayBlock } from './CharacterLink';
 import type { CharacterPicture } from './useCharacterPortraits';
@@ -42,7 +44,7 @@ export interface EncounterRunProps {
   loaded: LoadedEncounter & { encounter: NonNullable<LoadedEncounter['encounter']> };
   onChanged: () => void;
   /** DM roles: after ending, opens the distribution with the loot of the defeated opponents (phase L4) */
-  onLoot?: (state: EncounterState, result?: EncounterResult) => Promise<void>;
+  onLoot?: (state: EncounterState, result?: EncounterResult) => Promise<boolean>;
   /** DM roles: Experience Points of the defeated opponents, sent with the end for the end screen (G7) */
   countXp?: (state: EncounterState) => Promise<number | null>;
   /** Initiative modifiers from the character sheets, by character id */
@@ -143,6 +145,9 @@ export function useFightState(props: EncounterRunProps) {
   const chasing = !state.ended && !!state.pursuit;
   const ownInFight = state.combatants.filter((item) => item.kind === 'pc' && mine(item));
   const nameOf = (pid: string) => combatantOf(state, pid)?.name ?? dictionary.cockpitChat.encounter.someone;
+  /** The reader's one character of this fight: sentences about it say "you" (`[I18N-7]`) */
+  const you = useMemo(() => fightReader(loaded, userId), [loaded, userId]);
+  const say = sayTo(you, nameOf, props.lang);
   /** Players: one of their characters is on turn (G2) */
   const myTurn = !isDm && !!current && mine(current) && !chasing && !lobby && !state.track?.closing;
 
@@ -167,7 +172,7 @@ export function useFightState(props: EncounterRunProps) {
   /** What someone brings to a pursuit: the sheet of a character, the stat block of a creature */
   const bodyOf: BodyOf = (item) => (item.characterId ? props.pcChase.get(item.characterId) : item.chase);
 
-  return { ...props, pcSpells, tracking, exhaustionNow, bodyOf, t, full, state, next, busy, setBusy, mods, setMods, mine, current, missing, sheetMod, send, lobby, chasing, ownInFight, nameOf, myTurn };
+  return { ...props, pcSpells, tracking, exhaustionNow, bodyOf, t, full, state, next, busy, setBusy, mods, setMods, mine, current, missing, sheetMod, send, lobby, chasing, ownInFight, nameOf, you, say, myTurn };
 }
 
 /** The running fight and how to send to it */

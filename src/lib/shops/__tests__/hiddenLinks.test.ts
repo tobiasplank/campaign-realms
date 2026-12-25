@@ -51,11 +51,20 @@ vi.mock('../../campaignContent/client', () => {
       server.rows = [...server.rows.filter((other) => other.id !== id), row];
       return { id, revision: row.revision };
     },
+    // Rows of one step (shop-rows): stored together once the server has answered
+    sealCampaignContent: async (_kinds: unknown, input: { kind: string; visibility: string; payload: Record<string, unknown>; id?: string; previous?: { id: string; revision: number } }) => ({
+      body: { kind: input.kind, visibility: input.visibility, payload: input.payload },
+      handle: { id: input.previous?.id ?? input.id!, revision: (input.previous?.revision ?? 0) + 1 },
+    }),
+    sealedStored: ({ body, handle }: { body: Pick<Row, 'kind' | 'visibility' | 'payload'>; handle: { id: string; revision: number } }) => {
+      server.writes.push(body.kind);
+      server.rows = [...server.rows.filter((other) => other.id !== handle.id), { ...body, ...handle }];
+    },
     deleteCampaignContent: async () => undefined,
   };
 });
 vi.mock('../../campaignContent/library', () => ({ saveWithRetry: (work: () => Promise<unknown>) => work(), loadCampaignLibrary: async () => null }));
-vi.mock('../../api/request', () => ({ apiFetch: async () => ({ ok: true }) }));
+vi.mock('../../api/request', () => ({ apiFetch: async () => Response.json({ success: true }) }));
 
 import type { CampaignKeys } from '../../campaign/keys';
 import type { Identity } from '../../crypto/identity';

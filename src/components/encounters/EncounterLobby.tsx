@@ -23,7 +23,8 @@ import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/encounters';
 import type { Camp } from '../../lib/encounters/prepared';
-import { entryReady, lobbyEntries, lobbySections, stillRolling, wishCounts, type LobbyEntry, type LobbySection } from '../../lib/encounters/lobby';
+import { entryReady, lobbyEntries, lobbySections, stillRolling, stillRollingText, wishCounts, type LobbyEntry, type LobbySection } from '../../lib/encounters/lobby';
+import type { FightReader } from '../../lib/encounters/reader';
 import type { Combatant, EncounterState } from '../../lib/encounters/state';
 import { formatMessage } from '../../lib/ui/format';
 import SlideViewer from './SlideViewer';
@@ -41,6 +42,7 @@ const WISHES = [
 interface EncounterLobbyProps {
   dictionary: TranslationDictionary;
   state: EncounterState;
+  you: FightReader;
   isDm: boolean;
   mine: (item: Combatant) => boolean;
   /** Card portraits of player characters (G1) */
@@ -68,7 +70,7 @@ interface EncounterLobbyProps {
   lang: string;
 }
 
-export default function EncounterLobby({ dictionary, state, isDm, mine, portraits, busy, onRoll, onRollMissing, onStart, onUnveil, onReveal, onWish, onFight, onPursue, onReopen, lang }: EncounterLobbyProps) {
+export default function EncounterLobby({ dictionary, state, you, isDm, mine, portraits, busy, onRoll, onRollMissing, onStart, onUnveil, onReveal, onWish, onFight, onPursue, onReopen, lang }: EncounterLobbyProps) {
   const t = dictionary.encounters.lobby;
   const w = dictionary.encounters.wizard;
   const missing = state.combatants.filter((item) => item.initiative === null);
@@ -79,8 +81,7 @@ export default function EncounterLobby({ dictionary, state, isDm, mine, portrait
   const counts = wishCounts(state.combatants);
   const plural = new Intl.PluralRules(lang);
   const pluralOf = (forms: { one: string; other: string }, count: number) => (plural.select(count) === 'one' ? forms.one : forms.other);
-  const waitingNames = stillRolling(state.combatants);
-  const waitingText = formatMessage(pluralOf(t.stillRolling, waitingNames.length), { names: new Intl.ListFormat(lang, { type: 'conjunction' }).format(waitingNames) });
+  const waiting = stillRolling(state.combatants);
   const foes = state.combatants.filter((item) => item.camp === 'foe');
   const foesRolled = foes.length > 0 && foes.every((item) => item.initiative !== null);
   const hasNeutral = state.combatants.some((item) => item.side === 'neutral');
@@ -233,8 +234,8 @@ export default function EncounterLobby({ dictionary, state, isDm, mine, portrait
   const rolls = (
     <>
       <p className="text-sm text-fg-secondary" aria-live="polite">
-        {waitingNames.length === 0 ? (isDm ? t.allRolled : t.waitForDm) : waitingText}
-        {isDm && waitingNames.length > 0 && foesRolled && ` ${t.foesRolled}`}
+        {waiting.length === 0 ? (isDm ? t.allRolled : t.waitForDm) : stillRollingText(waiting, t.stillRolling, you, lang)}
+        {isDm && waiting.length > 0 && foesRolled && ` ${t.foesRolled}`}
       </p>
       {isDm ? (
         <>

@@ -59,8 +59,57 @@ describe('rules files', () => {
     const { rulesFile } = await load();
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     tables.items = { data: null, error: { code: '57014' } };
-    expect(JSON.parse((await rulesFile(supabase, 'items', 'en')).body)).toMatchObject({ sources: [] });
+    expect((await rulesFile(supabase, 'items', 'en')).complete).toBe(false);
     tables.items = { data: [item('Rope')], error: null };
-    expect((await rulesFile(supabase, 'items', 'en')).body).toContain('Rope');
+    const file = await rulesFile(supabase, 'items', 'en');
+    expect(file.body).toContain('Rope');
+    expect(file.complete).toBe(true);
+  });
+
+  it.each(['items', 'options', 'names', 'monsters'])('answers %s with an error nobody keeps while a table or the admin changes can not be read', async (part) => {
+    vi.doMock('../../supabase', () => ({ createSupabaseServerClient: () => ({ ...supabase, auth: { getUser: async () => ({ data: { user: { id: 'u' } } }) } }) }));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { GET } = await import('../../../pages/api/srd/rules/[part]');
+    const { rulesFile } = await load();
+    const ask = async () => {
+      // The very address the broken file would have had
+      const version = await rulesFile(supabase, part as 'items', 'en').then((file) => file.version, () => 'x'.repeat(16));
+      const url = new URL(`https://app.test/api/srd/rules/${part}?lang=en&v=${version}`);
+      return GET({ params: { part }, url, locals: { locale: 'en' } } as unknown as Parameters<typeof GET>[0]) as Promise<Response>;
+    };
+    for (const table of [{ items: 'items', options: 'feats', names: 'monsters', monsters: 'monsters' }[part]!, 'srd_overrides']) {
+      const before = tables[table];
+      tables[table] = { data: null, error: { code: '57014' } };
+      const refused = await ask();
+      expect([refused.status, refused.headers.get('Cache-Control')]).toEqual([500, 'no-store']);
+      tables[table] = before ?? { data: [], error: null };
+    }
+    const answer = await ask();
+    expect([answer.status, answer.headers.get('Cache-Control')]).toEqual([200, 'private, max-age=31536000, immutable']);
+    vi.doUnmock('../../supabase');
+  });
+
+  it('names the stat blocks by their content, admin changes included', async () => {
+    const { rulesFile, monstersAddress } = await load();
+    tables.monsters = { data: [{ id: 'm', ruleset: 'srd-5.2.1', slug: 'wolf', name: { en: 'Wolf', de: 'Wolf', fr: 'Loup' }, description: { en: '' }, data: { armorClass: 12, typeLine: { en: 'Beast', de: 'Tier', fr: 'Bête' } } }], error: null };
+    const before = await monstersAddress(supabase, 'de');
+    expect(JSON.parse((await rulesFile(supabase, 'monsters', 'de')).body)).toMatchObject({ monsters: [{ kind: 'monster', slug: 'wolf', data: { armorClass: 12, typeLine: { en: 'Beast', de: 'Tier' } } }] });
+    expect((await rulesFile(supabase, 'monsters', 'de')).body).not.toContain('Bête');
+    tables.srd_overrides = { data: [{ kind: 'monster', slug: 'wolf', name: null, description: null, data: { armorClass: 15 }, image: null, revision: 2, updated_at: '2026-12-23T10:00:00Z' }], error: null };
+    const after = await monstersAddress(supabase, 'de');
+    expect(after).toMatch(/^\/api\/srd\/rules\/monsters\?lang=de&v=/);
+    expect(after).not.toBe(before);
+    expect(JSON.parse((await rulesFile(supabase, 'monsters', 'de')).body)).toMatchObject({ monsters: [{ slug: 'wolf', modified: true, data: { armorClass: 15 } }] });
+  });
+
+  it('sends no stat blocks at all when a table could not be read', async () => {
+    const { rulesFile, monstersAddress } = await load();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    tables.monsters = { data: null, error: { code: '57014' } };
+    await expect(rulesFile(supabase, 'monsters', 'en')).rejects.toThrow();
+    expect(await monstersAddress(supabase, 'en')).toBeNull();
+    tables.monsters = { data: [], error: null };
+    tables.srd_overrides = { data: null, error: { code: '57014' } };
+    await expect(rulesFile(supabase, 'monsters', 'en')).rejects.toThrow();
   });
 });
