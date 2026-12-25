@@ -6,6 +6,7 @@
  * pursuitParse.ts, what the events do in foldTrack.ts, foldGrabs.ts and
  * foldEscape.ts.
  */
+import type { PastEntry } from './complicationEvents';
 import type { AttackMode, ExtraCost } from './eventTypes';
 import type { PursuitQuarry } from './pursuit';
 import type { RoundRules } from './pursuitRules';
@@ -65,6 +66,8 @@ export interface RunEntry {
   push?: { mode: AttackMode; dice: number[]; mod: number };
   /** The Constitution save, exactly when the sprint was beyond the free ones */
   con?: { mode: AttackMode; dice: number[]; mod: number };
+  /** What stood in the way, each with its roll */
+  past?: PastEntry[];
 }
 
 /** Runs of a round: a player's own character on its turn, or several creatures of a DM role */
@@ -147,12 +150,14 @@ export type InitiativeDie = [pid: string, die: number, mod: number];
 
 /**
  * Everyone had their turn and someone could slip away: the closing step of
- * the round begins (phase 5). Sent instead of the next round's first turn by
+ * the round begins (phase 5), also when something gets in the way of the next one. Sent instead of the next round's first turn by
  * whoever ends the last one.
  */
 export interface RoundEndEvent {
   t: 'roundend';
   round: number;
+  /** The die for what gets in the way of the next round */
+  die?: number;
 }
 
 /** Why DM roles suggest Advantage or Disadvantage on an escape attempt */

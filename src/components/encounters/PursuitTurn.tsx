@@ -129,7 +129,7 @@ export default function PursuitTurn({ fight, current, acts, bar, extra, finish }
   );
 
   const recent = state.attacks.filter((record) => record.pid === current.pid && record.seq > state.turnSeq);
-  const logTexts = { t: dictionary.chase.log, abilities: dictionary.rules.abilities, lang, say };
+  const logTexts = { t: dictionary.chase.log, abilities: dictionary.rules.abilities, skills: dictionary.rules.skills, lang, say };
   const lines = [
     ...state.chaseMarks.filter((mark) => mark.kind === 'run' && mark.run.pid === current.pid).map((chase) => ({ seq: chase.seq, lines: chaseLogLines({ chase }, logTexts) })),
     ...state.breaks.filter((record) => record.pid === current.pid).map((tear) => ({ seq: tear.seq, lines: chaseLogLines({ tear }, logTexts) })),

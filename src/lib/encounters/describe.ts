@@ -8,6 +8,7 @@ import { addressed, type AddressedText, type People } from '../ui/address';
 import { formatMessage } from '../ui/format';
 import { formatMeasure } from '../ui/units';
 import { rolledTotal, type EncounterEvent, type PublicEvent } from './events';
+import type { Complication } from './complicationEvents';
 import { factionMarkText } from './factionState';
 import { stateOf } from './openedFights';
 import { NOBODY, type FightReader } from './reader';
@@ -53,6 +54,7 @@ export function describeEncounter(
   actions: Record<string, { name: string }> = {},
   unknown?: (creatureType: CreatureType | null) => string,
   you: FightReader = NOBODY,
+  entryText: (entry: Complication) => string = (entry) => entry.text ?? '',
 ): EventLine[] {
   const derived = stateOf({ events, authority });
   const accepted = new Set(derived.accepted);
@@ -197,6 +199,11 @@ export function describeEncounter(
         return action('chase', event.rolls[0].pid, undefined, { value: String(saveTotal(event.rolls[0])), tone: 'neutral' });
       case 'slipped':
         return action('chase', event.results[0].pid);
+      case 'complication':
+        return action('chase', undefined, undefined, event.die !== undefined ? { value: String(event.die), tone: 'neutral' } : undefined);
+      case 'idea':
+      case 'obstruct':
+        return action('chase', event.pid);
       case 'grab':
         return action('grab', event.pid, event.target);
       case 'break':
@@ -323,6 +330,12 @@ export function describeEncounter(
         return say(t.placed, { names: event.places.map((place) => place.pid) });
       case 'slip':
         return say(t.slips, { names: event.rolls.map((roll) => roll.pid) });
+      case 'complication':
+        return event.entry ? formatMessage(t.complication, { text: entryText(event.entry) }) : t.wayFree;
+      case 'idea':
+        return say(t.idea, { name: event.pid }, { text: event.text });
+      case 'obstruct':
+        return say(t.obstructs, { name: event.pid });
       case 'slipped':
         return [[t.slipped, event.results.filter((item) => item.escaped)] as const, [t.seen, event.results.filter((item) => !item.escaped)] as const].flatMap(([text, items]) => (items.length > 0 ? [say(text, { names: items.map((item) => item.pid) })] : [])).join(' ');
       case 'grab':

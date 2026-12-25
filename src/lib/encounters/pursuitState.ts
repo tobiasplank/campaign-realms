@@ -116,6 +116,8 @@ export function trackEnds(state: EncounterState): ChaseEnd[] {
   if (!track) return [];
   return track.runners.flatMap((runner) => {
     const quarry = track.pursuits.some((pursuit) => pursuit.quarry.includes(runner.pid));
+    // Creatures at the side of the way take no part
+    if (!quarry && !track.pursuits.some((pursuit) => pursuit.pursuers.includes(runner.pid))) return [];
     const fate = quarry ? quarryFate(state, runner.pid) : runner.fate;
     const round = Math.max(1, (runner.out ?? state.round) - track.since + 1);
     return [{ pid: runner.pid, side: quarry ? ('quarry' as const) : ('pursuer' as const), fate, ...(fate ? { round } : {}) }];

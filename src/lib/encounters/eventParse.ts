@@ -4,6 +4,7 @@
  * sizes; anything else is null. What events carry (combatants, stats, dice) is
  * parsed in eventParts.ts, pursuits and grabbing in pursuitParse.ts.
  */
+import { parseComplication, parseIdea, parseIdeaAnswer, parseObstruct } from './complicationEvents';
 import { isLead, isStrainFrom, LEAD_MAX, PURSUIT_QUARRIES, type PursuitQuarry } from './pursuit';
 import { parseBreak, parseChaseOff, parseGrab, parseMove, parsePlace, parsePlanned, parsePursuit, parseRoundEnd, parseRun, parseSight, parseSlip, parseSlipped } from './pursuitParse';
 import { ENCOUNTER_DESCRIPTION_MAX, parseSlides, XP_MAX } from './prepared';
@@ -325,6 +326,14 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
       return parseSlip(value);
     case 'slipped':
       return parseSlipped(value);
+    case 'complication':
+      return parseComplication(value);
+    case 'idea':
+      return parseIdea(value);
+    case 'ideaanswer':
+      return parseIdeaAnswer(value);
+    case 'obstruct':
+      return parseObstruct(value);
     case 'grab':
       return parseGrab(value);
     case 'break':

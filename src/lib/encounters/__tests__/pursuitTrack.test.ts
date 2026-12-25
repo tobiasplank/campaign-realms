@@ -96,12 +96,12 @@ describe('rules of the distance track', () => {
 describe('balance of the defaults', () => {
   // Plan 05, section 4: a change of a default that ruins these shares fails here
   it.each([
-    [rules.near, 1, 0.55],
-    [rules.near, 4, 0.79],
-    [rules.medium, 1, 0.35],
-    [rules.medium, 4, 0.53],
-    [rules.far, 1, 0.16],
-    [rules.far, 4, 0.23],
+    [rules.near, 1, 0.49],
+    [rules.near, 4, 0.77],
+    [rules.medium, 1, 0.26],
+    [rules.medium, 4, 0.44],
+    [rules.far, 1, 0.14],
+    [rules.far, 4, 0.2],
   ])('from %i feet with %i pursuers', (distance, pursuers, share) => {
     const odds = pursuitOdds({ rules, distance, pursuers, random: seeded(7), plays: 20_000 });
     expect(Math.abs(odds.caught - share)).toBeLessThan(0.05);

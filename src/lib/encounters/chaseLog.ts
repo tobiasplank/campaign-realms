@@ -6,24 +6,35 @@
 import type { Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Say } from '../ui/address';
+import type { Ability } from '../srd/schema';
+import type { Skill } from '../srd/vocabulary';
 import { formatMessage } from '../ui/format';
 import { formatMeasure } from '../ui/units';
+import type { Complication } from './complicationEvents';
 import type { LogAction } from './fightLog';
 import { BESIDE_FEET } from './pursuitTrack';
 import type { ChaseMark, GrabRecord, RunRecord } from './stateTypes';
 
 export interface ChaseLogTexts {
   t: TranslationDictionary['chase']['log'];
-  abilities: Record<'str' | 'dex', string>;
+  abilities: Record<Ability, string>;
+  skills: Record<Skill, string>;
+  /** Words of what stood in the way; only where such entries show */
+  entryText?: (entry: Complication) => string;
   lang: Locale;
   /** Words a line for the reader: a line about the own character is a whole sentence, every other stands under its actor's name */
   say: Say;
 }
 
-function runLines({ t, lang, say }: ChaseLogTexts, { pid, feet, sprint, push, strain }: RunRecord): string[] {
+function runLines({ t, lang, abilities, skills, say }: ChaseLogTexts, { pid, feet, sprint, push, strain, past, lost }: RunRecord): string[] {
   return [
     say(sprint ? t.sprints : t.walks, { name: pid }, { distance: formatMeasure(feet, 'foot', lang) }),
     ...(push ? [formatMessage(push.success ? t.push.success : t.push.failed, { total: push.total, dc: push.dc })] : []),
+    ...past.flatMap(({ way, total, success, harm }) => [
+      formatMessage(success ? t.past.success : t.past.failed, { check: 'skill' in way ? skills[way.skill] : formatMessage(t.saveOf, { ability: abilities[way.save] }), total, dc: way.dc }),
+      ...(harm ? [formatMessage(t.past.harm, { amount: harm })] : []),
+    ]),
+    ...(lost > 0 ? [formatMessage(t.past.lost, { distance: formatMeasure(lost, 'foot', lang) })] : []),
     ...(strain ? [formatMessage(strain.failed ? t.strain.failed : t.strain.made, { total: strain.total, dc: strain.dc })] : []),
   ];
 }
@@ -48,6 +59,10 @@ function markLines(texts: ChaseLogTexts, mark: ChaseMark): string[] {
       return [say(t.seen, { name: mark.pid })];
     case 'back':
       return [say(t.back, { name: mark.pid })];
+    case 'complication':
+      return [mark.entry ? formatMessage(t.complication.shown, { round: mark.round, text: texts.entryText?.(mark.entry) ?? mark.entry.text ?? '' }) : formatMessage(t.complication.free, { round: mark.round })];
+    case 'obstruct':
+      return [say(t.obstruct, { name: mark.pid })];
     case 'fate':
       return [say(t.fates[mark.fate], { name: mark.pid })];
     case 'end': {

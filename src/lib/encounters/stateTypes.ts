@@ -3,6 +3,7 @@
  * fix plan documentation/20261223_audit_2a_fixplan.md, S9): combatants,
  * attacks, turns, effects to book, pauses and who may do what.
  */
+import type { Complication, Hurdle, Way } from './complicationEvents';
 import type { Faction, FactionRelation, RelationEntry } from './factions';
 import type { Difficulty } from './difficulty';
 import type { Camp, EncounterSide, Slide } from './prepared';
@@ -173,6 +174,30 @@ export interface RunRecord {
   sprint: SprintCost | null;
   push: { total: number; dc: number; success: boolean } | null;
   strain: { total: number; dc: number; failed: boolean } | null;
+  /** Where it began */
+  from: number;
+  past: PastRecord[];
+  /** Feet lost at what stood in the way */
+  lost: number;
+}
+
+/** How a run got past something in its way */
+export interface PastRecord {
+  hurdle: Hurdle;
+  way: Way;
+  total: number;
+  success: boolean;
+  /** Damage of a failure */
+  harm?: number;
+}
+
+/** What stands in the way of a round; without an entry the way is free */
+export interface ComplicationState {
+  round: number;
+  die: number | null;
+  entry: Complication | null;
+  /** Own ways past, one per combatant; `answer`: null while a DM role hasn't said */
+  ideas: { seq: number; pid: string; text: string; answer: Way | 'free' | 'no' | null }[];
 }
 
 export interface TrackPursuit {
@@ -193,6 +218,11 @@ export interface TrackState {
   surroundings: Surroundings | null;
   /** The closing step of the round, while it runs (phase 5) */
   closing: ClosingState | null;
+  complication: ComplicationState | null;
+  /** Entries of the default tables that already came */
+  used: string[];
+  /** What quarries threw behind them; `at`: where */
+  thrown: { seq: number; by: string; round: number; at: number }[];
 }
 
 /** A quarry out of sight and its attempt to get away */
@@ -206,6 +236,8 @@ export interface SlipTry extends SightEntry {
 /** After everyone's turn: who could be out of sight? */
 export interface ClosingState {
   round: number;
+  /** The die for what gets in the way of the next round */
+  die?: number;
   tries: SlipTry[];
 }
 
@@ -232,6 +264,8 @@ export type ChaseMark = { seq: number } & (
   | { kind: 'end'; rounds: number; runners: ChaseEnd[]; fights?: string[] }
   /** Came back into the fight later: its end no longer says how it came out of the fight */
   | { kind: 'back'; pid: string }
+  | { kind: 'complication'; round: number; die: number | null; entry: Complication | null }
+  | { kind: 'obstruct'; pid: string }
 );
 
 /** A Grapple or a Shove (plan 20261221/05, phase 4) */
