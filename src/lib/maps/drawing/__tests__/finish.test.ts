@@ -1,5 +1,5 @@
 /** "Done": what reaches the players' map, and what happens when something goes wrong on the way; server and painter are replaced here */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CampaignKeys } from '../../../campaign/keys';
 import type { Identity } from '../../../crypto/identity';
 import type { MapPayload } from '../../map';
@@ -31,12 +31,19 @@ const world = vi.hoisted(() => ({
   /** Reading the maps fails once the picture is sent */
   deaf: false,
   outline: [] as { id: string }[],
-  loseMade: null as 'stored' | 'unknown' | null,
+  /** Id of the stored map */
+  id: 'm',
+  loseMade: null as 'stored' | 'unknown' | 'taken' | null,
   keepMade: false,
   refuseAction: null as { action: string; error: Error } | null,
   uploadFails: false,
+  /** The device sleeps this long while it uploads, or before its second try */
+  sleeps: 0,
+  sleepsLater: 0,
 }));
 
+const HOUR = 60 * 60 * 1000;
+const asleep = (hours: number) => hours > 0 && vi.setSystemTime(Date.now() + hours * HOUR);
 const paint = async (source: MapSource) => {
   if (source instanceof Blob) throw new Error('a drawing is painted, not cut');
   await source(new Uint8Array(32));
@@ -56,6 +63,7 @@ vi.mock('../../upload', async (original) => ({
       await parts.remove(target.campaignId, ['half']);
       throw new Error('stopped');
     }
+    asleep(world.sleeps);
     const { pixels, scene } = world.painted[world.painted.length - 1];
     return { width: scene.width * pixels, height: scene.height * pixels, key: 'new key', files: [{ path: 'new', lengths: [1] }] };
   },
@@ -66,6 +74,7 @@ vi.mock('../../store', async (original) => ({
     await paint(picture);
     world.created.push(rest);
     if (world.loseMade) {
+      if (world.loseMade === 'taken') throw new ContentRequestError(409, '');
       if (world.loseMade === 'stored') world.outline = [{ id }];
       throw new TypeError('line');
     }
@@ -77,9 +86,9 @@ vi.mock('../../marksStore', async (original) => ({
   ...(await original<object>()),
   loadMaps: () => {
     if (world.deaf && world.painted.length > 0) return Promise.reject(new TypeError('line'));
-    const handle = { id: 'm', visibility: 'party', revision: world.map?.revision };
-    const maps = world.map && !world.locked ? [{ id: 'm', map: { payload: world.map.payload, handle, rekeyRequired: false, savedAt: '' }, secret: null, secretIds: [] }] : [];
-    return Promise.resolve({ maps, locked: world.locked ? [{ id: 'm' }] : [], secretRows: [] });
+    const handle = { id: world.id, visibility: 'party', revision: world.map?.revision };
+    const maps = world.map && !world.locked ? [{ id: world.id, map: { payload: world.map.payload, handle, rekeyRequired: false, savedAt: '' }, secret: null, secretIds: [] }] : [];
+    return Promise.resolve({ maps, locked: world.locked ? [{ id: world.id }] : [], secretRows: [] });
   },
   saveMarks: (_: string, __: OpenMap, marks: MapMarks) => Promise.resolve(void world.marks.push(marks)),
 }));
@@ -100,6 +109,7 @@ vi.mock('../../../campaignContent/client', async (original) => {
       if (world.refuseSave) return Promise.reject(world.refuseSave);
       if (world.between > 0) {
         world.between -= 1;
+        asleep(world.sleepsLater);
         world.map = { payload: { ...world.map.payload, title: 'Renamed', ...(world.movePlaces ? { places: world.movePlaces } : {}) }, revision: world.map.revision + 1 };
       }
       if (world.map.revision !== previous.revision) return Promise.reject(new actual.ContentRequestError(409, ''));
@@ -112,7 +122,7 @@ vi.mock('../../../campaignContent/client', async (original) => {
 
 const { ContentRequestError } = await import('../../../campaignContent/client');
 const { DrawingRequestError } = await import('../client');
-const { finishDrawing, FinishConflictError, FinishOverwritesError, FinishUnknownError, marksIn, pixelsFor } = await import('../finish');
+const { finishDrawing, firstMapId, FinishConflictError, FinishOverwritesError, FinishUnknownError, marksIn, pixelsFor } = await import('../finish');
 
 const settings: DrawingSettings = { title: 'Lantern house', x: 0, y: 0, width: 32, height: 20, ground: 'meadow@1', cell: { value: 5, unit: 'ft' }, grid: { shape: 'square', color: 'dark', opacity: 40, shown: true } };
 const parts: DrawingPart[] = [room(1), barrel(2)];
@@ -122,8 +132,9 @@ const finish = (change: { parts?: DrawingPart[]; settings?: Partial<DrawingSetti
 
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
-  Object.assign(world, { map: { payload: old, revision: 4 }, locked: false, painted: [], created: [], deleted: [], actions: [], marks: [], between: 0, refuseSave: null, loseAnswer: false, movePlaces: null, deaf: false, outline: [], loseMade: null, keepMade: false, refuseAction: null, uploadFails: false });
+  Object.assign(world, { map: { payload: old, revision: 4 }, locked: false, painted: [], created: [], deleted: [], actions: [], marks: [], between: 0, refuseSave: null, loseAnswer: false, movePlaces: null, deaf: false, outline: [], id: 'm', loseMade: null, keepMade: false, refuseAction: null, uploadFails: false, sleeps: 0, sleepsLater: 0 });
 });
+afterEach(() => vi.useRealTimers());
 
 describe('the first "Done"', () => {
   it('makes a map and names it in the drawing', async () => {
@@ -155,6 +166,25 @@ describe('the first "Done"', () => {
     expect(world.actions).toMatchObject([{ action: 'link', mapId }]);
     world.loseMade = 'unknown';
     await expect(finish({ mapId: null })).rejects.toBeInstanceOf(FinishUnknownError);
+  });
+
+  it('finds the map of an earlier try instead of making a second one', async () => {
+    const id = await firstMapId(idOf(9));
+    expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(await firstMapId(idOf(8))).not.toBe(id);
+    world.id = id;
+    expect(await finish({ mapId: null })).toMatchObject({ mapId: id, outcome: 'new' });
+    expect(world.created).toEqual([]);
+    expect(world.actions).toMatchObject([{ action: 'link', mapId: id }, { action: 'tidy', mapId: id, keep: ['new'], replaced: ['old'] }]);
+    world.refuseAction = { action: 'link', error: new DrawingRequestError(500, '') };
+    await expect(finish({ mapId: null })).rejects.toMatchObject({ status: 500 });
+    expect(world.deleted).toEqual([]);
+  });
+
+  it('is a conflict when another DM made the map meanwhile', async () => {
+    world.loseMade = 'taken';
+    await expect(finish({ mapId: null })).rejects.toBeInstanceOf(FinishConflictError);
+    expect(world.actions).toEqual([]);
   });
 
   it('makes a new one when the map was deleted, but none beside a map that can not be opened', async () => {
@@ -225,6 +255,21 @@ describe('a later "Done"', () => {
     await expect(finish()).rejects.toBeInstanceOf(FinishUnknownError);
     expect(world.map?.payload.picture.key).toBe('new key');
     expect(world.actions).toEqual([]);
+  });
+
+  it('never names files that may be gone when the device slept for long', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    world.sleeps = 11;
+    expect((await finish()).outcome).toBe('changed');
+    Object.assign(world, { map: { payload: old, revision: 4 }, actions: [], sleeps: 13 });
+    await expect(finish()).rejects.toMatchObject({ name: 'MapUploadError', problem: 'failed' });
+    expect(world.map).toEqual({ payload: old, revision: 4 });
+    expect(world.actions).toEqual([{ action: 'tidy', drawingId: idOf(9), mapId: 'm', revision: 4, keep: ['old'], replaced: ['new'] }]);
+    // Also between two tries
+    Object.assign(world, { actions: [], sleeps: 0, sleepsLater: 13, between: 1 });
+    await expect(finish()).rejects.toMatchObject({ problem: 'failed' });
+    expect(world.map?.payload.picture.key).toBe('old key');
+    expect(world.actions).toMatchObject([{ action: 'tidy', keep: ['old'], replaced: ['new'] }]);
   });
 
   it('takes half an upload back without touching the map', async () => {
