@@ -4,7 +4,7 @@
  * too. The species come from the rules content, so their names follow the
  * page's language; species without painted portraits are left out.
  */
-import Artwork from '../../base/Artwork';
+import ArtPicture from '../../base/ArtPicture';
 import Dialog from '../../base/Dialog';
 import Icon from '../../base/Icon';
 import { speciesPortraits } from '../../../lib/art';
@@ -49,7 +49,7 @@ export default function PortraitGallery({ open, onClose, selected, onSelect, con
                     onClose();
                   }}
                 >
-                  <Artwork id={id} sizes="8rem" />
+                  <ArtPicture id={id} />
                   {selected === id && <Icon name="check" className="realm-portrait-choice__mark" />}
                 </button>
               ))}

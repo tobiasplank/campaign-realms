@@ -83,14 +83,16 @@ export function CombatStats({ sheet, labels, dictionary }: Omit<SheetProps, 'con
     [t.passivePerception, String(sheet.passivePerception)],
   ];
   return (
-    <dl className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+    <div className="@container">
+    <dl className="grid grid-cols-2 @md:grid-cols-3 gap-2">
       {stats.map(([label, value]) => (
-        <div key={label} className="rounded-lg border border-line-subtle bg-surface-sunken/60 px-3 py-2">
-          <dt className="text-2xs text-fg-muted">{label}</dt>
+        <div key={label} className="min-w-0 rounded-lg border border-line-subtle bg-surface-sunken/60 px-3 py-2">
+          <dt className="hyphens-auto break-words text-2xs text-fg-muted">{label}</dt>
           <dd className="font-mono font-semibold text-fg">{value}</dd>
         </div>
       ))}
     </dl>
+    </div>
   );
 }
 
@@ -111,7 +113,8 @@ export function AbilityGrid({
   const play = dictionary?.characters.play;
   const visible = useSearchFilter();
   return (
-    <div className="grid grid-cols-3 sm:grid-cols-6 gap-x-2 gap-y-4">
+    <div className="@container">
+    <div className="grid grid-cols-3 @lg:grid-cols-6 gap-x-2 gap-y-4">
       {ABILITIES.filter((ability) => visible(searchId.check(ability))).map((ability) => {
         const value = sheet.abilities[ability];
         // Medallion: modifier large in the ring, the score in the ribbon below (phase F2)
@@ -159,6 +162,7 @@ export function AbilityGrid({
           </div>,
         );
       })}
+    </div>
     </div>
   );
 }

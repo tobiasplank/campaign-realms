@@ -19,6 +19,7 @@ import type { Combatant } from '../../lib/encounters/state';
 import { caughtCharacters, escapeCandidates, trackDecided } from '../../lib/encounters/pursuitState';
 import { formatMessage } from '../../lib/ui/format';
 import { formatMeasure } from '../../lib/ui/units';
+import { whenIdle } from '../../lib/ui/whenIdle';
 import ActionMenu from '../base/ActionMenu';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
@@ -29,6 +30,7 @@ import type { Fight } from './fightActions';
 import PursuitTrack from './PursuitTrack';
 import PursuitTurn from './PursuitTurn';
 import type { TargetNote } from './TargetPicker';
+import { useCreatureKinds } from './useChains';
 import '../../styles/fight.css';
 import styles from '../../styles/chase.late.css?url';
 
@@ -76,6 +78,16 @@ export default function PursuitView({ fight, panel, asked, log, prompts, adding,
     if (asked !== null) setOpened(state.turnSeq);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a prompt opens the panel once
   }, [asked]);
+  // A capture shows with what is here by then: asking for it only then would tell the server ([SEC-1])
+  useCreatureKinds();
+  useEffect(
+    () =>
+      whenIdle(() => {
+        PursuitCaught.preload();
+        PursuitDecided.preload();
+      }),
+    [],
+  );
   const { track } = state;
   if (!track) return null;
 

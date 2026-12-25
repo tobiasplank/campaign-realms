@@ -28,7 +28,9 @@ import Icon, { type IconName } from '../../base/Icon';
 import { KeptArea, PlaceholderBar, PlaceholderRows } from '../../base/Placeholder';
 import UserAvatar from '../../base/UserAvatar';
 import { usePortraitUrl } from '../../character/usePortraitUrl';
-import { artThumbUrl, portraitArt } from '../../../lib/art';
+import { portraitArt } from '../../../lib/art';
+import { artPicturePath } from '../../../lib/srd/pictureKinds';
+import { useSrdPicture } from '../../../lib/srd/useSrdPicture';
 import type { PortraitRef } from '../../../lib/rules/srd521/parse';
 import IdentityGate from '../../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../../i18n';
@@ -402,6 +404,7 @@ function ReadinessAvatar({ line, member, name, characterLabel, portrait, art, se
 }) {
   const portraitUrl = usePortraitUrl(portrait);
   const painted = portrait ? null : portraitArt(art);
+  const paintedUrl = useSrdPicture('art', painted && artPicturePath(painted));
   const ring = line.ready ? 'success' : 'warning';
   const presence = presenceText(line, t, when);
   const status = `${line.ready ? t.ready : t.notReady}, ${presence}`;
@@ -418,7 +421,7 @@ function ReadinessAvatar({ line, member, name, characterLabel, portrait, art, se
         name={name}
         size="md"
         ring={ring}
-        characterSrc={portraitUrl ?? (painted ? artThumbUrl(painted) : null)}
+        characterSrc={portraitUrl ?? paintedUrl}
         presence={line.online ? 'online' : 'offline'}
         presenceLabel={presence}
       />

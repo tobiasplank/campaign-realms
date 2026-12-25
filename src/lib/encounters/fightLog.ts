@@ -83,6 +83,9 @@ export interface LogReader {
   mine: (pid: string) => boolean;
 }
 
+/** Number of actions in the log, for its heading */
+export const logCount = (state: Pick<EncounterState, 'attacks' | 'acts' | 'rolls' | 'selfEffects' | 'factionMarks' | 'chaseMarks' | 'grabs' | 'breaks'>) => logActions(state).filter((action) => action.kind !== 'pause').length;
+
 /** Whether an action passes the filter */
 export function logMatches(action: LogAction, filter: LogFilter, reader: LogReader): boolean {
   switch (filter) {

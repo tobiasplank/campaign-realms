@@ -18,8 +18,9 @@ import { deleteEncounter, loadBookings, type PastFight } from '../../lib/encount
 import { showToast } from '../../lib/ui/toast';
 import { formatMessage } from '../../lib/ui/format';
 import { NOBODY, readerAmong } from '../../lib/encounters/reader';
+import { logCount } from '../../lib/encounters/fightLog';
 import { reportState } from '../../lib/encounters/reportState';
-import FightLog, { logCount } from './FightLog';
+import FightLog from './FightLog';
 import EncounterSummary from './EncounterSummary';
 import { STATUS_ICONS } from './FightCard';
 import { pastTitle, useFightManager, type FightManagerInput } from './useFightManager';

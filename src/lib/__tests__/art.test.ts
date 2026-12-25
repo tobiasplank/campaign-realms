@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ART_CATALOG as SOURCE, ART_ORIGINS, ART_WORDS } from '../art/catalog.mjs';
-import { ART_CATALOG, AUTH_SCENES, BANNER_PRESETS, artFor, artSrcSet, artUrl, bannerPresetOf, campaignBanner, entryArt, isArtId, artThumbUrl, portraitArt, speciesPortraits } from '../art';
+import { ART_CATALOG, AUTH_SCENES, BANNER_PRESETS, artFor, artSrcSet, artUrl, bannerPresetOf, campaignBanner, entryArt, isArtId, portraitArt, speciesPortraits } from '../art';
 
 describe('default artwork', () => {
   it('names every slot once, in English words', () => {
@@ -75,9 +75,6 @@ describe('default artwork', () => {
     expect(portraitArt('class-wizard')).toBeNull();
     expect(portraitArt('species-unknown')).toBeNull();
     expect(portraitArt(undefined)).toBeNull();
-    if (artFor('species-dwarf')) {
-      expect(portraitArt('species-dwarf')).toBe('species-dwarf');
-      expect(artThumbUrl('species-dwarf')).toMatch(/^\/art\/species-dwarf-256\.webp\?v=/);
-    }
+    if (artFor('species-dwarf')) expect(portraitArt('species-dwarf')).toBe('species-dwarf');
   });
 });

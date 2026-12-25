@@ -12,7 +12,7 @@ import Icon from '../../base/Icon';
 import Button from '../../base/Button';
 import NumberStepper from '../../base/NumberStepper';
 import OptionCard from '../../base/OptionCard';
-import Artwork from '../../base/Artwork';
+import ArtPicture from '../../base/ArtPicture';
 import { entryArt, portraitArt, speciesPortraits } from '../../../lib/art';
 import { WizardSearchHit } from '../../base/wizard/WizardSearch';
 import RulesText from '../../base/RulesText';
@@ -191,7 +191,7 @@ export function StepClass(props: StepClassProps) {
                 hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
                 badge={formatMessage(t.classStep.hitDie, { die: data.hitDie })}
                 description={formatMessage(t.classStep.primary, { abilities: primary })}
-                media={art ? <Artwork id={art} sizes="4.5rem" /> : undefined}
+                media={art ? <ArtPicture id={art} icon="swords" /> : undefined}
               >
                 <span className="block text-2xs text-fg-faint">{formatMessage(t.classStep.saves, { abilities: saves })}</span>
               </OptionCard>
@@ -547,7 +547,7 @@ export function StepSpecies(props: StepProps) {
           return (
           <WizardSearchHit key={entry.ref} texts={Object.values(entry.name)}>
             <OptionCard
-              media={art ? <Artwork id={art} sizes="4.5rem" /> : undefined}
+              media={art ? <ArtPicture id={art} /> : undefined}
               title={labels.text(entry.name)}
               origin={labels.origin(entry.ref)}
               checked={data.build.species === entry.ref}
@@ -583,14 +583,14 @@ export function StepSpecies(props: StepProps) {
                   className="realm-portrait-choice"
                   onClick={() => choosePainted(id)}
                 >
-                  <Artwork id={id} sizes="8rem" />
+                  <ArtPicture id={id} />
                   {checked && <Icon name="check" className="realm-portrait-choice__mark" />}
                 </button>
               );
             })}
             {foreign && (
               <button type="button" role="radio" aria-checked aria-label={t.speciesStep.portraitChosen} className="realm-portrait-choice">
-                <Artwork id={foreign} sizes="8rem" />
+                <ArtPicture id={foreign} />
                 <Icon name="check" className="realm-portrait-choice__mark" />
               </button>
             )}

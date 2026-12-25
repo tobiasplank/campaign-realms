@@ -2,7 +2,7 @@
  * Server-side render of the wizard steps with real SRD data: catches
  * runtime errors in the components and checks the key output.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { getTranslations } from '../../../../i18n';
 import { createRulesLabels } from '../../labels';
@@ -15,8 +15,12 @@ import { StepClass, StepClassOptions, StepSpecies, StepSpells, StepSubclass } fr
 import PortraitImage from '../../PortraitImage';
 import PortraitGallery from '../PortraitGallery';
 import { artFor } from '../../../../lib/art';
+import { artPicturePath } from '../../../../lib/srd/pictureKinds';
 import { SpellDetails } from '../SpellPicker';
 import type { CharacterDraft, StepProps } from '../types';
+
+// As if the packs were there: the path stands for the picture
+vi.mock('../../../../lib/srd/useSrdPicture', () => ({ useSrdPicture: (_kind: string, path: string | null | undefined) => path ?? null }));
 
 const dictionary = getTranslations('de');
 const labels = createRulesLabels(dictionary, 'de', srd);
@@ -105,11 +109,13 @@ describe('wizard steps', () => {
     const draft = props(build);
     const html = renderToStaticMarkup(<StepSpecies {...{ ...draft, data: { ...draft.data, art: 'species-dwarf-2' } }} />);
     expect(html).toContain(dictionary.characterWizard.speciesStep.portraitTitle);
-    expect(html).toContain('/art/species-dwarf-2.webp');
+    expect(html).toContain(artPicturePath('species-dwarf-2'));
     expect(html).toMatch(/aria-checked="true"[^>]*aria-label="Porträt 2"/);
-    expect(renderToStaticMarkup(<PortraitImage portrait={null} art="species-dwarf-2" alt="Brunhild" />)).toContain('/art/species-dwarf-2.webp');
+    expect(renderToStaticMarkup(<PortraitImage portrait={null} art="species-dwarf-2" alt="Brunhild" />)).toContain(artPicturePath('species-dwarf-2'));
     // Unknown or foreign ids show the emblem, never a broken picture
-    expect(renderToStaticMarkup(<PortraitImage portrait={null} art="class-wizard" alt="Brunhild" />)).not.toContain('/art/');
+    expect(renderToStaticMarkup(<PortraitImage portrait={null} art="class-wizard" alt="Brunhild" />)).not.toContain('<img');
+    // Never an address of their own, which would tell the server the choice ([SEC-1])
+    expect(html).not.toContain('"/art/');
   });
 
   it('the portrait gallery groups every painted portrait by species', () => {
@@ -118,7 +124,7 @@ describe('wizard steps', () => {
       <PortraitGallery open onClose={() => undefined} selected="species-elf-2" onSelect={() => undefined} content={srd} labels={labels} t={dictionary.characterWizard.speciesStep} closeLabel="x" />,
     );
     expect(html).toContain('Zwerg');
-    expect(html).toContain('/art/species-elf-2.webp');
+    expect(html).toContain(artPicturePath('species-elf-2'));
     expect(html).toMatch(/aria-checked="true"[^>]*aria-label="Elf, Porträt 2"/);
   });
 });

@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch", "srd-content": "patch", "character-sheet": "patch" },
+  "summary": "Show the pictures of how a fight ended and of a death at once, and leave them out with data saver or pictures turned off"
+}

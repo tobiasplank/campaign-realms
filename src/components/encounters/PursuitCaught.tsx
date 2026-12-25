@@ -2,8 +2,9 @@
  * What a player sees from the moment their character is caught in a pursuit
  * (plan documentation/20261221_plan_next_stage/05_pursuits_and_factions.md,
  * phase 5, house rule): that the flight is over for them and who still runs.
- * Loads only then, and its painting with it; without a painting, or when no
- * humanoid pursues (`useChains`), the words stand alone.
+ * Its file, its painting (EndPicture.tsx) and the kinds of monsters load while
+ * the pursuit runs; without a painting, or when no humanoid pursues
+ * (`useChains`), the words stand alone.
  */
 import '../../i18n/parts/chase';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -12,8 +13,8 @@ import { huntersOf, pursuitStanding, trackDecided } from '../../lib/encounters/p
 import type { FightReader } from '../../lib/encounters/reader';
 import type { Say } from '../../lib/ui/address';
 import { formatMessage } from '../../lib/ui/format';
-import Artwork from '../base/Artwork';
 import Icon from '../base/Icon';
+import EndPicture from './EndPicture';
 import { useChains } from './useChains';
 import styles from '../../styles/fight.late.css?url';
 
@@ -42,11 +43,7 @@ export default function PursuitCaught({ dictionary, lang, state, caught, you, sa
   const names = state.combatants.filter((item) => fleeing.has(item.pid)).map((item) => item.name);
   return (
     <section className="realm-chase-caught overflow-hidden rounded-xl border border-line-gold bg-surface md:flex md:items-center" role="status">
-      {chains && (
-        <div className="realm-encounter-summary__picture md:w-1/2 md:max-w-md" data-art="event-caught">
-          <Artwork id="event-caught" sizes="(min-width: 48rem) 28rem, 100vw" eager />
-        </div>
-      )}
+      {chains && <EndPicture id="event-caught" className="md:w-1/2 md:max-w-md" />}
       <div className="min-w-0 flex-1 space-y-1 p-4">
         <h3 className="flex items-center gap-2 font-serif text-xl font-semibold text-heading">
           <Icon name="lock" className="shrink-0 text-gold" />

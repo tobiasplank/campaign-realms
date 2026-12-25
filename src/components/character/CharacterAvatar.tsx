@@ -5,11 +5,14 @@
  */
 import EntityAvatar, { type EntityAvatarSize } from '../base/EntityAvatar';
 import { usePortraitUrl } from './usePortraitUrl';
-import { artThumbUrl, portraitArt } from '../../lib/art';
+import { portraitArt } from '../../lib/art';
+import { artPicturePath } from '../../lib/srd/pictureKinds';
+import { useSrdPicture } from '../../lib/srd/useSrdPicture';
 import type { PortraitRef } from '../../lib/rules/srd521/parse';
 
 export default function CharacterAvatar({ portrait, art, size = 'md' }: { portrait: PortraitRef | null; art?: string; size?: EntityAvatarSize }) {
   const url = usePortraitUrl(portrait);
   const painted = portrait ? null : portraitArt(art);
-  return <EntityAvatar src={url ?? (painted ? artThumbUrl(painted) : null)} crop={url ? portrait?.crop : null} size={size} />;
+  const paintedUrl = useSrdPicture('art', painted && artPicturePath(painted));
+  return <EntityAvatar src={url ?? paintedUrl} crop={url ? portrait?.crop : null} size={size} />;
 }

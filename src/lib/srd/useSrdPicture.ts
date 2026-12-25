@@ -24,6 +24,8 @@ function subscribe(listener: () => void): () => void {
 }
 
 const keyOf = (kind: PackKind, path: string) => `${kind}:${path}`;
+/** Kinds whose load has ended, with all packs or without some */
+const ended = new Set<PackKind>();
 /** Kinds asked for so far, from the moment a view asks until all their packs are there */
 const loading = new Map<PackKind, Promise<void>>();
 
@@ -41,25 +43,26 @@ async function load(kind: PackKind, others: readonly Promise<void>[]): Promise<v
     asked.delete(kind);
     console.error('[srd] Loading pictures failed:', err);
   }
+  ended.add(kind);
+  for (const listener of listeners) listener();
 }
-
-/** Wide pictures and the squares every page has before them */
-const AFTER: Partial<Record<PackKind, PackKind>> = { wide: 'monster' };
 
 /**
  * Starts loading a kind, once per page. Wide pictures come after all others
- * and always ask for the squares first themselves: the order
- * of the requests must not tell which entry asked ([SEC-1])
+ * and always ask for the squares first themselves; the paintings of endings and
+ * of a death wait for every kind asked for before them: the order of the
+ * requests must not tell which entry asked ([SEC-1])
  */
 export function askForPictures(kind: PackKind): void {
-  const first = AFTER[kind];
-  if (first) askForPictures(first);
+  const last = kind === 'end' || kind === 'death';
+  if (kind === 'wide') askForPictures('monster');
   if (asked.has(kind)) return;
   asked.add(kind);
-  const others = first ? [...loading.values()] : [];
+  const others = last || kind === 'wide' ? [...loading.values()] : [];
   // Not cancelled when the view goes: other views of the page wait for the same packs
   const work = new Promise<void>((resolve) => whenIdle(() => resolve(load(kind, others))));
-  loading.set(kind, work);
+  // Nothing waits for those
+  if (!last) loading.set(kind, work);
 }
 
 /** Asks for the pictures of a kind; null for what never shows one (player characters). Returns whether pictures are on */
@@ -70,6 +73,9 @@ export function useSrdPictures(kind: PackKind | null): boolean {
   }, [kind, wanted]);
   return wanted;
 }
+
+/** Whether the pictures of a kind have loaded or failed: one that isn't there then won't come, and its place shows something else */
+export const usePicturesEnded = (kind: PackKind): boolean => useSyncExternalStore(subscribe, () => ended.has(kind), () => false);
 
 /** AVIF files (default pictures) name their type from the fifth byte on; admins' pictures are WebP */
 const typeOf = (bytes: Uint8Array): string => (String.fromCharCode(...bytes.subarray(4, 8)) === 'ftyp' ? 'image/avif' : 'image/webp');
