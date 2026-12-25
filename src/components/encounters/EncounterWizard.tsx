@@ -55,6 +55,7 @@ import SlidesEditor from './SlidesEditor';
 import LootStep, { LootModeChooser } from './LootStep';
 import { factsKey, opponentGroups, opponentsXp } from '../../lib/encounters/reward';
 import type { LootContext } from './useLootContext';
+import { srdItemSlugs } from '../../lib/encounters/gear';
 import { loadOpponentFacts } from '../../lib/encounters/opponents';
 import type { OpponentFacts } from '../../lib/encounters/reward';
 import { difficultyOf, partyBudget } from '../../lib/encounters/difficulty';
@@ -140,7 +141,7 @@ export default function EncounterWizard(props: EncounterWizardProps) {
   const [factsFailed, setFactsFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const factKeys = [...new Set(opponentGroups(data.participants).flatMap((item) => factsKey(item) ?? []))].sort().join(',');
-  const srdItems = useMemo(() => (props.loot?.items ?? []).flatMap((item) => (item.slug ? [{ slug: item.slug, name: item.englishName }] : [])), [props.loot]);
+  const srdItems = useMemo(() => srdItemSlugs(props.loot?.items ?? []), [props.loot]);
   useEffect(() => {
     if (!props.loot) return;
     let active = true;

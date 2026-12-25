@@ -18,9 +18,8 @@ import { whenIdle } from '../../lib/ui/whenIdle';
 
 export interface LootItemOption extends PoolItem {
   label: string;
-  /** SRD slug (gear of stat blocks is matched by English name) */
+  /** SRD slug (gear of stat blocks is matched by it) */
   slug?: string;
-  englishName: string;
   armor: boolean;
   weapon: boolean;
   /** Uses per stage under automatic wear; null when the item doesn't wear */

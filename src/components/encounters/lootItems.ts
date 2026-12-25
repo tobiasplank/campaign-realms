@@ -16,7 +16,6 @@ import { loadConditionSettings } from '../../lib/items/conditionStore';
 import { isConsumable } from '../../lib/play/equipment';
 import { createRulesContent, type ContentSource } from '../../lib/rules/srd521/content';
 import { durabilityOf } from '../../lib/rules/srd521/durability';
-import { localize } from '../../lib/srd/content';
 import type { ItemRarity } from '../../lib/srd/schema';
 import { createEntryNames } from '../character/entryNames';
 import type { LootItemOption, LootItems } from './useLootContext';
@@ -47,7 +46,6 @@ export async function loadLootItems(
       return {
         ref: entry.ref,
         label: nameOf('item', entry.ref),
-        englishName: localize(entry.name, 'en'),
         ...(entry.ref.startsWith('srd:item:') ? { slug: entry.ref.slice('srd:item:'.length) } : {}),
         ...(data.cost ? { cost: data.cost } : {}),
         ...(rarity ? { rarity } : {}),

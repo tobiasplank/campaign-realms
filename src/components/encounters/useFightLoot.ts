@@ -10,6 +10,7 @@ import type { CampaignKeys } from '../../lib/campaign/keys';
 import { fetchCampaignContent, openCampaignContent } from '../../lib/campaignContent/client';
 import { LIBRARY_CONTENT } from '../../lib/campaignContent/kinds';
 import type { EncounterResult } from '../../lib/encounters/events';
+import { srdItemSlugs } from '../../lib/encounters/gear';
 import { loadOpponentFacts } from '../../lib/encounters/opponents';
 import { computeReward, rewardXp } from '../../lib/encounters/reward';
 import type { EncounterState } from '../../lib/encounters/state';
@@ -20,15 +21,12 @@ import type { useLootContext } from './useLootContext';
 
 type LootContext = ReturnType<typeof useLootContext>;
 
-/** SRD items by the names stat blocks use for them */
-export const srdItemsOf = (lootContext: LootContext) => (lootContext?.items ?? []).flatMap((item) => (item.slug ? [{ slug: item.slug, name: item.englishName }] : []));
-
 export function useFightLoot({ campaignId, campaignBase, identity }: OpenEncountersProps, keys: CampaignKeys | null, lootContext: LootContext) {
   /** XP, gear and values of the defeated opponents (SRD monsters and campaign creatures) */
   const defeatedFacts = useCallback(
     async (state: EncounterState, campaignKeys: CampaignKeys) => {
       const defeated = state.combatants.filter((item) => item.kind !== 'pc' && item.side === 'enemies' && item.health === 'defeated');
-      const srdItems = srdItemsOf(lootContext);
+      const srdItems = srdItemSlugs(lootContext?.items ?? []);
       const creatureIds = new Set(defeated.flatMap((item) => (item.source?.startsWith('creature:') ? [item.source.slice('creature:'.length)] : [])));
       const creatures = new Map<string, Partial<MonsterData>>();
       if (creatureIds.size > 0) {

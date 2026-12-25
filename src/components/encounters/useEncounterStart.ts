@@ -20,6 +20,7 @@ import type { DerivedSheet } from '../../lib/encounters/initiative';
 import { buildLaunch, rewardPlan } from '../../lib/encounters/launch';
 import { loadNpcCombatStats } from '../../lib/encounters/npcCombat';
 import { stateOf } from '../../lib/encounters/openedFights';
+import { srdItemSlugs } from '../../lib/encounters/gear';
 import { loadOpponentFacts } from '../../lib/encounters/opponents';
 import { launchFactions, withoutSides } from '../../lib/encounters/factionLaunch';
 import { placeSurroundings } from '../../lib/encounters/placeSurroundings';
@@ -37,7 +38,6 @@ import type { useWorldGraph } from '../world/useWorldGraph';
 import { fightHref, type OpenEncountersProps } from './encounterPages';
 import type { Surprise } from './EncounterWizard';
 import type { useCharacterSheets } from './useCharacterSheets';
-import { srdItemsOf } from './useFightLoot';
 import type { useLootContext } from './useLootContext';
 import type { useParticipants } from './useParticipants';
 
@@ -124,7 +124,7 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
   const difficultyFor = async (payload: EncounterPayload): Promise<Difficulty | null> => {
     const levels = levelsOf(payload.participants);
     if (levels.length === 0) return null;
-    const facts = await loadOpponentFacts([...new Set(opponentGroups(payload.participants).flatMap((item) => factsKey(item) ?? []))], creatures, srdItemsOf(lootContext));
+    const facts = await loadOpponentFacts([...new Set(opponentGroups(payload.participants).flatMap((item) => factsKey(item) ?? []))], creatures, srdItemSlugs(lootContext?.items ?? []));
     return difficultyOf(payload.xp ?? opponentsXp(payload.participants, facts), partyBudget(levels));
   };
 
