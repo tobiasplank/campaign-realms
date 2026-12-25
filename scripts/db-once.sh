@@ -2,8 +2,8 @@
 # Decided once, booked once (documentation/rules/shops.md): what two devices
 # decide at the same moment counts once, and the second hears that it is too
 # late. scripts/db-roles.sql runs in one connection and can't show that, so
-# this one opens two: the first decides and keeps its transaction open, the
-# second decides meanwhile.
+# this one opens two: the first decides and keeps its transaction open until
+# the second waits for it. Neither depends on how fast the machine is.
 #
 # The rows have to be stored for that, so it runs only on a database made for
 # tests (CI, or a throwaway container with all migrations), never on the local
@@ -49,11 +49,30 @@ insert into public.characters (id, owner_id, campaign_id) values (once.id('chara
 insert into public.campaign_content (id, campaign_id, author_id, creator_id, kind, visibility, key_version, revision, iv, ciphertext, signature, updated_at)
 select once.id(name), once.id('camp'), once.id('dm'), once.id('dm'), kind, visibility, 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), decode(repeat('00', 64), 'hex'), now() - interval '1 minute'
   from (values ('party', 'party', 'party'), ('shop', 'shop', 'party'), ('secret', 'shop_secret', 'gm')) v (name, kind, visibility);
+-- The first device: its request is through (an advisory lock says so), then it
+-- waits until someone waits for it. After 20 seconds it goes on, and what the
+-- second device hears shows that nothing held it.
+create function once.hold() returns void language plpgsql as $$
+declare v_until timestamptz := clock_timestamp() + interval '20 seconds';
+begin
+  perform pg_advisory_xact_lock(20261225, 4);
+  while clock_timestamp() < v_until and not exists (select 1 from pg_locks l where not l.granted and pg_backend_pid() = any (pg_blocking_pids(l.pid))) loop
+    perform pg_sleep(0.02);
+  end loop;
+end $$;
+-- The second device starts once the first one's request is through
+create function once.follow() returns void language plpgsql as $$
+declare v_until timestamptz := clock_timestamp() + interval '20 seconds';
+begin
+  while clock_timestamp() < v_until and not exists (select 1 from pg_locks l where l.locktype = 'advisory' and l.classid = 20261225 and l.objid = 4 and l.granted) loop
+    perform pg_sleep(0.02);
+  end loop;
+end $$;
 -- A waiting entry of the player; returns nothing, its distribution goes by the given name
 create function once.ask(p_name text, p_party boolean, p_shop boolean, p_check boolean default false) returns void language plpgsql as $$
 declare v_entry uuid := gen_random_uuid();
 begin
-  insert into once.ids (name) values (p_name);
+  insert into once.ids (name) values (p_name) on conflict do nothing;
   insert into public.campaign_inventory_entries
     (id, campaign_id, distribution_id, author_id, author_role, status, dm_key_version, reader_key_version, dm_wrapped_key, iv, ciphertext, signature, shop_id)
   values (v_entry, once.id('camp'), once.id(p_name), once.id('player'), 'owner', case when p_check then 'applied' else 'pending' end, 1, 1,
@@ -74,13 +93,17 @@ end $$;
 SQL
 
 # What one member's request answers: the result, or the error's code and detail
-as() { # <member> <statement> [<seconds the transaction stays open>]
+as() { # <member> <statement> [first|second]
+  local before="" after=""
+  if [ "${3:-}" = first ]; then after="reset role; select once.hold() is null;"; fi
+  if [ "${3:-}" = second ]; then before="select once.follow() is null;"; fi
   { sql 2>&1 || true; } <<SQL | sed -nE 's/^=(.*)$/\1/p; s/^ERROR:  ([0-9A-Z]{5}):.*/\1/p; s/^DETAIL:  ([a-z_]+)$/\1/p' | paste -sd' '
+$before
 begin;
 select set_config('request.jwt.claims', jsonb_build_object('sub', once.id('$1'), 'role', 'authenticated')::text, true) is null;
 set local role authenticated;
 select '=' || coalesce(nullif(($2)::text, ''), 'done');
-select pg_sleep(${3:-0}) is null;
+$after
 commit;
 SQL
 }
@@ -90,14 +113,13 @@ expect() { # <what> <got> <wanted>
   if [ "$2" = "$3" ]; then echo "ok    $1"; else echo "WRONG $1: expected '$3', got '$2'"; failed=1; fi
 }
 
-# Both DMs send at the same moment; the first one keeps its transaction open
+# Both DMs send at the same moment
 both() { # <what> <first statement> <second statement> <first answer> <second answer>
   local out
   out="$(mktemp)"
-  as dm "$2" 1.5 > "$out" &
-  sleep 0.6
+  as dm "$2" first > "$out" &
   local second
-  second="$(as dm2 "$3")"
+  second="$(as dm2 "$3" second)"
   wait
   expect "$1, first" "$(cat "$out")" "$4"
   expect "$1, second" "$second" "$5"
@@ -139,11 +161,58 @@ expect "Decided without rows, nothing stored" "$(state order-3)" "3 3 declined"
 both "Booked, decided without rows meanwhile" "$(book order-4 null 4 declined)" "public.decide_shop_trade(once.id('order-4'), 'withdrawn')" "done" "P0002 request_not_found"
 expect "Booked, only the secret row stored" "$(state order-4)" "3 4 declined"
 
-# --- A distribution is written once ---
-sql -c "insert into once.ids (name) values ('loot')" > /dev/null
-loot="(select count(*) from public.record_inventory_changes(once.id('camp'), once.changes(), once.id('loot')))"
-sql -c "create function once.changes() returns jsonb language sql stable as \$\$ select jsonb_build_array(jsonb_build_object('characterId', once.id('character'), 'ownerWrappedKey', encode(decode(repeat('00', 32), 'hex'), 'base64'), 'dmKeyVersion', 1, 'dmWrappedKey', encode(decode(repeat('00', 32), 'hex'), 'base64'), 'iv', encode(decode(repeat('00', 12), 'hex'), 'base64'), 'ciphertext', encode(decode(repeat('00', 32), 'hex'), 'base64'), 'signature', translate(encode(decode(repeat('00', 64), 'hex'), 'base64'), E'\n', ''))) \$\$"
-both "Same distribution on two devices" "$loot" "$loot" "1" "23505 distribution_recorded"
-expect "Same distribution, entries" "$(sql -c "select count(*) from public.campaign_inventory_entries where distribution_id = once.id('loot')")" 1
+# --- The entry of a DM role that belongs to the rows (undo, repaired items) ---
+sql > /dev/null <<'SQL'
+create function once.entry(p_character text) returns jsonb language sql stable as $$
+  select jsonb_build_object('characterId', once.id(p_character), 'ownerWrappedKey', encode(decode(repeat('00', 32), 'hex'), 'base64'), 'dmKeyVersion', 1,
+           'dmWrappedKey', encode(decode(repeat('00', 32), 'hex'), 'base64'), 'iv', encode(decode(repeat('00', 12), 'hex'), 'base64'),
+           'ciphertext', encode(decode(repeat('00', 32), 'hex'), 'base64'), 'signature', translate(encode(decode(repeat('00', 64), 'hex'), 'base64'), E'\n', ''))
+$$;
+SQL
+rested
+entries() { sql -c "select count(*) from public.campaign_inventory_entries where campaign_id = once.id('camp') and author_role = 'dm'"; }
+undo="public.save_shop_rows(once.id('camp'), once.rows(4, 5), null, null, once.entry('character'))"
+both "Same undo on two devices" "$undo" "$undo" "done" "40001 revision_conflict"
+expect "Same undo, one entry" "$(entries)" 1
+rested
+expect "An entry without the journal" "$(as dm "public.save_shop_rows(once.id('camp'), once.rows(5, null), null, null, once.entry('character'))")" "22023"
+expect "An entry for a character of nowhere" "$(as dm "public.save_shop_rows(once.id('camp'), once.rows(5, 6), null, null, once.entry('party'))")" "23514 character_not_in_campaign"
+expect "Refused entries store no row" "$(sql -c "select string_agg(revision::text, ' ' order by kind) from public.campaign_content where id in (once.id('shop'), once.id('secret'))")/$(entries)" "4 5/1"
+
+# --- The same distribution id in two campaigns ---
+# A member runs a campaign of their own and writes entries there under the ids
+# of requests here. That neither gives them a say here nor stops anyone.
+sql > /dev/null <<'SQL'
+insert into once.ids (name) values ('camp2'), ('character2'), ('party2');
+insert into public.campaigns (id, owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
+values (once.id('camp2'), once.id('player'), 'Once more', 1, decode(repeat('00', 32), 'hex'), 1, decode(repeat('00', 32), 'hex'), repeat('A', 43) || '=', repeat('A', 1579) || '=');
+insert into public.campaign_members (campaign_id, user_id, role) values (once.id('camp2'), once.id('player'), 'dm') on conflict do nothing;
+insert into public.characters (id, owner_id, campaign_id) values (once.id('character2'), once.id('player'), once.id('camp2'));
+insert into public.campaign_content (id, campaign_id, author_id, creator_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+values (once.id('party2'), once.id('camp2'), once.id('player'), once.id('player'), 'party', 'party', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), decode(repeat('00', 64), 'hex'));
+insert into public.campaign_party_members (party_id, character_id, campaign_id, status) values (once.id('party2'), once.id('character2'), once.id('camp2'), 'active');
+insert into public.campaign_party_settings (party_id, campaign_id, leader_character_id, leader_source, leader_since)
+values (once.id('party2'), once.id('camp2'), once.id('character2'), 'dm', now())
+  on conflict (party_id) do update set leader_character_id = excluded.leader_character_id, leader_source = 'dm', leader_since = now();
+insert into once.ids (name) values ('far-withdrawal'), ('far-repair'), ('far-transfer'), ('far-order');
+-- What a DM role may write in the campaign of its own: a party's entry under any id
+create function once.far(p_name text) returns text language sql as $$
+  select count(*)::text from public.record_inventory_changes(once.id('camp2'), jsonb_build_array(
+    (once.entry('character2') - 'characterId' - 'ownerWrappedKey') || jsonb_build_object('partyId', once.id('party2'), 'recipients',
+      jsonb_build_array(jsonb_build_object('userId', once.id('player'), 'wrappedKey', encode(decode(repeat('00', 32), 'hex'), 'base64'))))), once.id(p_name))
+$$;
+SQL
+for name in far-withdrawal far-repair far-transfer far-order; do
+  expect "An entry elsewhere under the id of $name" "$(as player "once.far('$name')")" 1
+done
+# Stored after the entries elsewhere, so a search without the campaign finds those first
+sql -c "select once.ask('far-withdrawal', true, false), once.ask('far-repair', false, false), once.ask('far-transfer', true, false, true), once.ask('far-order', false, true)" > /dev/null
+expect "Own withdrawal approved from elsewhere" "$(as player "public.decide_party_request(once.id('far-withdrawal'), 'applied')")" "42501"
+expect "Own order booked from elsewhere" "$(as player "public.decide_shop_trade(once.id('far-order'), 'applied')")" "42501"
+expect "Own transfer checked from elsewhere" "$(as player "public.check_inventory_transfer(once.id('far-transfer'), true)")" "42501"
+expect "The DM still decides the withdrawal" "$(as dm "public.decide_party_request(once.id('far-withdrawal'), 'applied')")" "done"
+expect "The DM still decides the repair" "$(as dm "public.decide_condition_request(once.id('far-repair'), 'applied')")" "done"
+expect "The DM still checks the transfer" "$(as dm "public.check_inventory_transfer(once.id('far-transfer'), true)")" "true"
+expect "Nothing elsewhere waits or changed" "$(sql -c "select count(*) from public.campaign_inventory_entries where campaign_id = once.id('camp2') and status = 'applied' and check_state is null and decided_by is null")" 4
 
 exit "$failed"

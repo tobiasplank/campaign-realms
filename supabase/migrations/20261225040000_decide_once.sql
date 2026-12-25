@@ -2,8 +2,12 @@
 -- Two devices that decided the same request at the same moment both heard
 -- "done": the functions read the waiting entry without holding it. Now the
 -- entry is held first, and the second hears that it is decided
--- (request_not_found). A shop's order, its stock, cash and journal are stored
--- in one step (save_shop_rows), and a distribution id is written only once.
+-- (request_not_found). A shop's order, its stock, cash and journal, and what
+-- the smith gives back or an undo takes back, are stored in one step
+-- (save_shop_rows).
+-- DM roles choose the distribution id of their own entries, so the same id may
+-- stand in two campaigns: everything looked up by it now also matches the
+-- campaign whose role check passed, as 20261215090000 did for the updates.
 -- Every function keeps its name and arguments, so the release before runs on.
 
 -- Holds the entries of a request until the transaction ends. A statement of
@@ -99,7 +103,7 @@ begin
   select p.party_id into v_party
     from public.campaign_inventory_parties p
     join public.campaign_inventory_entries e on e.id = p.entry_id
-   where e.distribution_id = p_distribution_id and p.party_id is not null
+   where e.distribution_id = p_distribution_id and e.campaign_id = v_campaign and p.party_id is not null
    limit 1;
   if v_campaign is null or v_party is null then
     raise exception 'No open request' using errcode = 'P0002', detail = 'request_not_found';
@@ -107,7 +111,7 @@ begin
   select p.character_id into v_character
     from public.campaign_inventory_parties p
     join public.campaign_inventory_entries e on e.id = p.entry_id
-   where e.distribution_id = p_distribution_id and p.character_id is not null
+   where e.distribution_id = p_distribution_id and e.campaign_id = v_campaign and p.character_id is not null
    limit 1;
 
   if p_decision = 'withdrawn' then
@@ -151,11 +155,11 @@ begin
      and p.character_id is not null
    limit 1;
   if v_campaign is null
-     or (select count(*) from public.campaign_inventory_entries e where e.distribution_id = p_distribution_id) <> 1
+     or (select count(*) from public.campaign_inventory_entries e where e.distribution_id = p_distribution_id and e.campaign_id = v_campaign) <> 1
      or exists (
        select 1 from public.campaign_inventory_parties p
          join public.campaign_inventory_entries e on e.id = p.entry_id
-        where e.distribution_id = p_distribution_id and p.party_id is not null
+        where e.distribution_id = p_distribution_id and e.campaign_id = v_campaign and p.party_id is not null
      ) then
     raise exception 'No open request' using errcode = 'P0002', detail = 'request_not_found';
   end if;
@@ -203,7 +207,7 @@ begin
   select p.character_id into v_character
     from public.campaign_inventory_parties p
     join public.campaign_inventory_entries e on e.id = p.entry_id
-   where e.distribution_id = p_distribution_id and p.character_id is not null
+   where e.distribution_id = p_distribution_id and e.campaign_id = v_campaign and p.character_id is not null
    order by e.created_at
    limit 1;
 
@@ -225,51 +229,141 @@ begin
 end;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.record_inventory_changes(p_campaign_id uuid, p_entries jsonb, p_distribution_id uuid DEFAULT NULL::uuid)
- RETURNS SETOF uuid
+CREATE OR REPLACE FUNCTION private.await_transfer_check(p_distribution_id uuid, p_campaign_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  if exists (
+    select 1
+      from public.campaign_inventory_entries e
+      join public.campaign_inventory_parties p on p.entry_id = e.id and p.character_id is not null
+     where e.distribution_id = p_distribution_id and e.campaign_id = p_campaign_id
+       and not private.user_has_campaign_role(p_campaign_id, private.character_reader(p.character_id), array['owner', 'co_owner', 'dm'])
+  ) then
+    perform set_config('app.inventory_check', 'on', true);
+    update public.campaign_inventory_entries
+       set check_state = 'waiting'
+     where distribution_id = p_distribution_id and campaign_id = p_campaign_id and status = 'applied';
+    perform set_config('app.inventory_check', 'off', true);
+  end if;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.decide_character_trade(p_distribution_id uuid, p_decision text)
+ RETURNS void
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
 declare
-  v_entry jsonb;
-  v_id uuid;
+  v_uid uuid := (select auth.uid());
+  v_campaign uuid;
+  v_author uuid;
+  v_to uuid;
+  v_kind text;
 begin
-  if not private.has_campaign_role(p_campaign_id, array['owner', 'co_owner', 'dm']) then
-    raise exception 'Only DM roles change inventories directly' using errcode = '42501';
+  if p_decision not in ('applied', 'declined', 'withdrawn') then
+    raise exception 'Unknown decision' using errcode = '22023', detail = 'decision';
   end if;
-  if jsonb_typeof(p_entries) <> 'array' or jsonb_array_length(p_entries) not between 1 and 200 then
-    raise exception 'Between 1 and 200 entries' using errcode = '22023', detail = 'entries';
+  -- A statement of its own: what follows reads what the first decision left
+  perform 1 from public.campaign_inventory_entries e
+    where e.distribution_id = p_distribution_id and e.status = 'pending'
+    order by e.id
+      for update;
+  select e.campaign_id, e.author_id, p.character_id into v_campaign, v_author, v_to
+    from public.campaign_inventory_entries e
+    join public.campaign_inventory_parties p on p.entry_id = e.id and p.must_confirm
+   where e.distribution_id = p_distribution_id and e.status = 'pending'
+   limit 1;
+  if v_campaign is null then
+    raise exception 'No open offer' using errcode = 'P0002', detail = 'offer_not_found';
   end if;
-  -- A distribution is written once: who sends it again, or at the same moment, hears so
-  if p_distribution_id is not null then
-    perform pg_advisory_xact_lock(hashtextextended('distribution:' || p_distribution_id::text, 0));
-    if exists (select 1 from public.campaign_inventory_entries e where e.distribution_id = p_distribution_id) then
-      raise exception 'The distribution is recorded already' using errcode = '23505', detail = 'distribution_recorded';
+
+  if p_decision = 'withdrawn' then
+    if v_author <> v_uid and not private.is_campaign_dm(v_campaign) then
+      raise exception 'Only the member who offered, or a DM role, ends an offer' using errcode = '42501';
+    end if;
+  else
+    select ch.kind into v_kind from public.characters ch where ch.id = v_to;
+    if not (
+      private.character_reader(v_to) = v_uid
+      or (v_kind = 'npc' and private.has_campaign_role(v_campaign, array['owner', 'co_owner', 'dm']))
+    ) then
+      raise exception 'Only the receiving character decides' using errcode = '42501';
     end if;
   end if;
 
-  for v_entry in select e from jsonb_array_elements(p_entries) e loop
-    v_id := private.insert_inventory_entry(p_campaign_id, v_entry, p_distribution_id, 'dm', 'applied');
-    if v_entry ? 'partyId' then
-      perform private.write_campaign_log(p_campaign_id, 'inventory', 'inventory.party_changed', null);
-    else
-      perform private.write_campaign_log(p_campaign_id, 'inventory', 'inventory.dm_changed', (v_entry ->> 'characterId')::uuid);
-    end if;
-    return next v_id;
-  end loop;
+  update public.campaign_inventory_entries
+     set status = p_decision, decided_at = now(), decided_by = v_uid
+   where distribution_id = p_distribution_id and status = 'pending' and campaign_id = v_campaign;
+  if p_decision = 'applied' then
+    perform private.await_transfer_check(p_distribution_id, v_campaign);
+    update public.campaign_inventory_parties p
+       set confirmed_at = now()
+      from public.campaign_inventory_entries e
+     where e.id = p.entry_id and e.distribution_id = p_distribution_id and e.campaign_id = v_campaign and p.must_confirm;
+  end if;
+
+  if p_decision <> 'withdrawn' or v_author <> v_uid then
+    perform private.write_campaign_log(
+      v_campaign, 'inventory',
+      case when p_decision = 'applied' then 'inventory.trade_accepted' else 'inventory.trade_declined' end,
+      v_to
+    );
+  end if;
 end;
 $function$;
 
--- One or both rows of a shop (kind 'shop' and 'shop_secret') and, with
--- p_distribution_id, the decision of an order, in one transaction: a refused
--- decision stores no row, an outdated row decides nothing. Runs with the
+CREATE OR REPLACE FUNCTION public.revise_character_trade(p_trade_id uuid, p_distribution_id uuid, p_entries jsonb)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_trade public.campaign_trades;
+  v_side text;
+  v_distribution uuid;
+begin
+  select * into v_trade from public.campaign_trades t where t.id = p_trade_id for update;
+  if v_trade.id is null or v_trade.status <> 'open' then
+    raise exception 'No open trade' using errcode = 'P0002', detail = 'trade_not_found';
+  end if;
+  v_side := private.trade_side(v_trade);
+  if v_side is null then
+    raise exception 'Only the two sides change a trade' using errcode = '42501';
+  end if;
+  if v_trade.distribution_id <> p_distribution_id then
+    raise exception 'The trade changed meanwhile' using errcode = '40001', detail = 'trade_changed';
+  end if;
+
+  update public.campaign_inventory_entries
+     set status = 'withdrawn', decided_at = now(), decided_by = (select auth.uid())
+   where distribution_id = v_trade.distribution_id and status = 'pending' and campaign_id = v_trade.campaign_id;
+  v_distribution := private.insert_trade_pair(v_trade.campaign_id, v_trade.from_character_id, v_trade.to_character_id, p_entries);
+  update public.campaign_trades
+     set distribution_id = v_distribution, changed_by_side = v_side,
+         from_confirmed = false, to_confirmed = false, updated_at = now()
+   where id = p_trade_id;
+  return v_distribution;
+end;
+$function$;
+
+-- One or both rows of a shop (kind 'shop' and 'shop_secret') in one
+-- transaction with what belongs to them: the decision of an order
+-- (p_distribution_id) and an entry of the DM role for the customer (p_entry:
+-- repaired items back, or the counter entry of an undo). A refused decision
+-- stores nothing, an outdated row decides and records nothing. Runs with the
 -- caller's rights, so RLS and the checks of save_campaign_content hold.
 create or replace function public.save_shop_rows(
   p_campaign_id uuid,
   p_rows jsonb,
   p_distribution_id uuid default null,
-  p_decision text default null
+  p_decision text default null,
+  p_entry jsonb default null
 )
 returns void
 language plpgsql
@@ -282,7 +376,9 @@ begin
      or exists (select 1 from jsonb_array_elements(p_rows) r where coalesce(r ->> 'kind', '') not in ('shop', 'shop_secret'))
      or (select count(distinct r ->> 'kind') from jsonb_array_elements(p_rows) r) <> jsonb_array_length(p_rows)
      or (p_distribution_id is null) <> (p_decision is null)
-     or p_decision not in ('applied', 'declined') then
+     or p_decision not in ('applied', 'declined')
+     -- What is recorded stands in the journal, or it could be recorded twice
+     or (p_entry is not null and not exists (select 1 from jsonb_array_elements(p_rows) r where r ->> 'kind' = 'shop_secret')) then
     raise exception 'Malformed shop rows' using errcode = '22023';
   end if;
 
@@ -312,7 +408,11 @@ begin
       coalesce(v_row -> 'grants', '[]'::jsonb)
     );
   end loop;
+
+  if p_entry is not null then
+    perform public.record_inventory_changes(p_campaign_id, jsonb_build_array(p_entry), null);
+  end if;
 end;
 $$;
-revoke all on function public.save_shop_rows(uuid, jsonb, uuid, text) from public, anon;
-grant execute on function public.save_shop_rows(uuid, jsonb, uuid, text) to authenticated, service_role;
+revoke all on function public.save_shop_rows(uuid, jsonb, uuid, text, jsonb) from public, anon;
+grant execute on function public.save_shop_rows(uuid, jsonb, uuid, text, jsonb) to authenticated, service_role;
