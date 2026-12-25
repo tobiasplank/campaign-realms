@@ -382,9 +382,13 @@ begin
     raise exception 'Malformed shop rows' using errcode = '22023';
   end if;
 
-  -- Always the rows of the shop first, then the order, then the storage counters
+  -- Always the rows of the shop first, then the order, then the storage counters.
+  -- The order's shop is among them also when only the secret row is stored:
+  -- its decision needs it, and taking it later could cross another device's save
   perform 1 from public.campaign_content c
-    where c.campaign_id = p_campaign_id and c.id in (select (r ->> 'id')::uuid from jsonb_array_elements(p_rows) r)
+    where c.campaign_id = p_campaign_id
+      and (c.id in (select (r ->> 'id')::uuid from jsonb_array_elements(p_rows) r)
+        or c.id in (select e.shop_id from public.campaign_inventory_entries e where e.distribution_id = p_distribution_id and e.campaign_id = p_campaign_id))
     order by c.id
       for update;
 

@@ -36,6 +36,11 @@ create function once.rows(p_shop integer, p_secret integer) returns jsonb langua
    where revision is not null
 $$;
 insert into once.ids (name) values ('dm'), ('dm2'), ('player'), ('camp'), ('character'), ('party'), ('shop'), ('secret');
+-- Rows are held in the order of their ids: the shop before its secret row, the
+-- order in which two saves could cross
+update once.ids i set id = case i.name when 'shop' then o.low else o.high end
+  from (select least(a.id, b.id) as low, greatest(a.id, b.id) as high from once.ids a, once.ids b where a.name = 'shop' and b.name = 'secret') o
+ where i.name in ('shop', 'secret');
 update public.system_settings set registration_open = true;
 insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, last_sign_in_at)
 select id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'once-' || id || '@example.test',
@@ -161,6 +166,22 @@ expect "Decided without rows, nothing stored" "$(state order-3)" "3 3 declined"
 both "Booked, decided without rows meanwhile" "$(book order-4 null 4 declined)" "public.decide_shop_trade(once.id('order-4'), 'withdrawn')" "done" "P0002 request_not_found"
 expect "Booked, only the secret row stored" "$(state order-4)" "3 4 declined"
 
+# A save of both rows holds the shop and goes on to the secret row while an
+# order is booked with the secret row alone: one waits, neither breaks off
+sql > /dev/null <<'SQL'
+create function once.save_slowly(p_rows jsonb) returns text language plpgsql as $$
+begin
+  perform 1 from public.campaign_content where id = once.id('shop') for update;
+  perform once.hold();
+  return public.save_shop_rows(once.id('camp'), p_rows)::text;
+end $$;
+select once.ask('order-5', false, true);
+SQL
+rested
+both "Booked with the secret row alone while both rows are saved" "once.save_slowly(once.rows(4, 5))" "$(book order-5 null 5 applied)" "done" "40001 revision_conflict"
+expect "Booked while both rows are saved, the order still waits" "$(state order-5)" "4 5 pending"
+expect "The next try books it" "$(rested; as dm2 "$(book order-5 null 6 applied)")" "done"
+
 # --- The entry of a DM role that belongs to the rows (undo, repaired items) ---
 sql > /dev/null <<'SQL'
 create function once.entry(p_character text) returns jsonb language sql stable as $$
@@ -171,13 +192,13 @@ $$;
 SQL
 rested
 entries() { sql -c "select count(*) from public.campaign_inventory_entries where campaign_id = once.id('camp') and author_role = 'dm'"; }
-undo="public.save_shop_rows(once.id('camp'), once.rows(4, 5), null, null, once.entry('character'))"
+undo="public.save_shop_rows(once.id('camp'), once.rows(5, 7), null, null, once.entry('character'))"
 both "Same undo on two devices" "$undo" "$undo" "done" "40001 revision_conflict"
 expect "Same undo, one entry" "$(entries)" 1
 rested
-expect "An entry without the journal" "$(as dm "public.save_shop_rows(once.id('camp'), once.rows(5, null), null, null, once.entry('character'))")" "22023"
-expect "An entry for a character of nowhere" "$(as dm "public.save_shop_rows(once.id('camp'), once.rows(5, 6), null, null, once.entry('party'))")" "23514 character_not_in_campaign"
-expect "Refused entries store no row" "$(sql -c "select string_agg(revision::text, ' ' order by kind) from public.campaign_content where id in (once.id('shop'), once.id('secret'))")/$(entries)" "4 5/1"
+expect "An entry without the journal" "$(as dm "public.save_shop_rows(once.id('camp'), once.rows(6, null), null, null, once.entry('character'))")" "22023"
+expect "An entry for a character of nowhere" "$(as dm "public.save_shop_rows(once.id('camp'), once.rows(6, 8), null, null, once.entry('party'))")" "23514 character_not_in_campaign"
+expect "Refused entries store no row" "$(sql -c "select string_agg(revision::text, ' ' order by kind) from public.campaign_content where id in (once.id('shop'), once.id('secret'))")/$(entries)" "5 7/1"
 
 # --- The same distribution id in two campaigns ---
 # A member runs a campaign of their own and writes entries there under the ids
