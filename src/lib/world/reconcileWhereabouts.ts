@@ -10,7 +10,7 @@
 import type { CampaignKeys } from '../campaign/keys';
 import type { Identity } from '../crypto/identity';
 import { ContentRequestError, deleteCampaignContent, fetchContentOutline } from '../campaignContent/client';
-import { contentVisibility, loadWhereabouts, storeWhereabouts, whereaboutsInPlace, type OpenWhereabouts } from './index';
+import { contentVisibility, loadWhereabouts, stillPlaced, storeWhereabouts, whereaboutsInPlace, type OpenWhereabouts } from './index';
 import { NO_PLACES, samePlaces, splitWhereabouts } from './hiddenWhereabouts';
 import type { VisibilityOf } from './links';
 
@@ -27,7 +27,7 @@ export interface WhereaboutsRun {
   failed: boolean;
 }
 
-export async function reconcileWhereabouts(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<WhereaboutsRun> {
+export async function reconcileWhereabouts(campaignId: string, keys: CampaignKeys, identity: Identity, onHiding?: () => void): Promise<WhereaboutsRun> {
   const outline = await fetchContentOutline(campaignId);
   const hides = outline.some((row) => row.kind === 'world_secret' || (row.kind === 'world' && row.visibility === 'gm'));
   if (!hides || !outline.some((row) => row.kind === 'whereabouts')) return { stored: false, failed: false };
@@ -46,6 +46,7 @@ export async function reconcileWhereabouts(campaignId: string, keys: CampaignKey
     try {
       const split = wanted(visibilityOf);
       // Characters marked as apart whose place may stand in a row these keys don't open keep their mark
+      if (stillPlaced(current.stored, split.hidden)) onHiding?.();
       const waits = current.closed && !current.hidden && samePlaces(split.hidden, NO_PLACES);
       if (!waits && !whereaboutsInPlace(current, split)) await storeWhereabouts(campaignId, split, current, keys, identity);
       for (const row of exposing(current, visibilityOf)) await deleteCampaignContent(campaignId, row.id);

@@ -15,7 +15,7 @@
 import { keyedRowId } from '../crypto/rowId';
 import { parseWorldRef } from '../world';
 import { splitByReaders, type VisibilityOf } from '../world/links';
-import type { HiddenQuestLinks, QuestInvolved, QuestPayload, QuestSecretPayload } from './quest';
+import { parseQuestSecret, type HiddenQuestLinks, type QuestInvolved, type QuestPayload, type QuestSecretPayload } from './quest';
 
 export type LinkedQuest = Pick<QuestPayload, 'origin' | 'involved'>;
 
@@ -83,20 +83,49 @@ export const emptySecret = (questId: string): QuestSecretPayload => ({ v: 1, que
 
 export const isEmptySecret = ({ notes, objectives, paid, ignoredDeadline, links }: QuestSecretPayload): boolean => !notes && objectives.length === 0 && !paid?.length && !ignoredDeadline && !links;
 
-/** What several secret rows of one quest say together, newest first: of each part the newest that says anything */
-export function gatherSecrets(questId: string, rows: readonly QuestSecretPayload[]): QuestSecretPayload {
-  const paid = rows.find((row) => row.paid?.length)?.paid;
-  const ignoredDeadline = rows.find((row) => row.ignoredDeadline)?.ignoredDeadline;
-  const links = rows.find((row) => row.links)?.links;
+const paragraphs = (text: string): string => `\n\n${text.trim()}\n\n`;
+
+/** Both notes below each other; one that holds the other already stays as it is, so joining twice adds nothing twice */
+const joinNotes = (first: string, second: string): string =>
+  paragraphs(first).includes(paragraphs(second)) || !second.trim() ? first : paragraphs(second).includes(paragraphs(first)) || !first.trim() ? second : `${first.trim()}\n\n${second.trim()}`;
+
+function joinSecrets(first: QuestSecretPayload, second: QuestSecretPayload): QuestSecretPayload {
+  const known = new Set(first.objectives.map((objective) => objective.id));
+  const paid = [...new Set([...(first.paid ?? []), ...(second.paid ?? [])])];
+  const ignoredDeadline = first.ignoredDeadline ?? second.ignoredDeadline;
+  const links = first.links && second.links ? joinHidden(second.links, first.links) : (first.links ?? second.links);
   return {
     v: 1,
-    questId,
-    notes: rows.find((row) => row.notes)?.notes ?? '',
-    objectives: rows.find((row) => row.objectives.length > 0)?.objectives ?? [],
-    ...(paid ? { paid } : {}),
+    questId: first.questId,
+    notes: joinNotes(first.notes, second.notes),
+    objectives: [...first.objectives, ...second.objectives.filter((objective) => !known.has(objective.id))],
+    ...(paid.length > 0 ? { paid } : {}),
     ...(ignoredDeadline ? { ignoredDeadline } : {}),
     ...(links ? { links } : {}),
   };
+}
+
+/**
+ * What several secret rows of one quest say together, newest first: notes
+ * below each other, objectives, paid parts and links of all, and the newer
+ * one where two say different things. Should that be too large to store, the
+ * row that is written to (`first`) comes before the others, and whatever
+ * finds no room stays in its own row (`kept`): nothing is cut off.
+ */
+export function gatherSecrets<R extends { payload: QuestSecretPayload }>(questId: string, first: R, newest: readonly R[]): { payload: QuestSecretPayload; kept: R[] } {
+  const all = joinAll(questId, newest);
+  return all.kept.length === 0 ? all : joinAll(questId, [first, ...newest.filter((row) => row !== first)]);
+}
+
+function joinAll<R extends { payload: QuestSecretPayload }>(questId: string, rows: readonly R[]): { payload: QuestSecretPayload; kept: R[] } {
+  const kept: R[] = [];
+  let payload = emptySecret(questId);
+  for (const row of rows) {
+    const joined = joinSecrets(payload, row.payload);
+    if (parseQuestSecret(joined)) payload = joined;
+    else kept.push(row);
+  }
+  return { payload, kept };
 }
 
 /** The quest row as it stands on the server, for writers that change nothing else of it than its readers */

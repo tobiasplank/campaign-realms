@@ -16,7 +16,7 @@ import { getTranslations } from '../../../i18n';
 import '../../../i18n/parts/base';
 import { pageLocale } from '../../../i18n/load';
 import { formatMessage } from '../../../lib/ui/format';
-import { showLastingToast } from '../../../lib/ui/toast';
+import { dismissToast, showLastingToast } from '../../../lib/ui/toast';
 import { reconcileUnlocks } from '../../../lib/campaignContent/unlocks';
 import { reconcileWikiAudiences } from '../../../lib/wiki/store';
 import { reconcileQuestAudiences, reconcileQuestLinks } from '../../../lib/quests';
@@ -24,6 +24,7 @@ import { reconcileShopAudiences, reconcileShopLinks } from '../../../lib/shops';
 import { reconcileMapAudiences } from '../../../lib/maps/audience';
 import { reconcileBoardPlaces, reconcilePlaces } from '../../../lib/quests/places';
 import { reconcileFragmentAudiences } from '../../../lib/textFragments';
+import type { OnHiding } from '../../../lib/world/links';
 import { reconcileWorldLinks } from '../../../lib/world/reconcileLinks';
 import { reconcileWhereabouts } from '../../../lib/world/reconcileWhereabouts';
 import type { CampaignModules } from '../../../types/database.types';
@@ -45,14 +46,24 @@ const MOVING_TABLES = ['campaign_party_members', 'campaign_document_steps'] as c
 /** Names in the message; more would fill the screen */
 const NAMES_MAX = 3;
 
-/** Tells a DM role that something hidden is still named in entries players receive; true while it is so */
-function warnOfLinks(where: 'linksExposed' | 'linksExposedShops' | 'linksExposedBoards' | 'linksExposedQuests' | 'linksExposedWhereabouts', titles: readonly string[]): boolean {
-  if (titles.length === 0) return false;
+type Where = 'linksExposed' | 'linksExposedShops' | 'linksExposedBoards' | 'linksExposedQuests' | 'linksExposedWhereabouts';
+
+/** Hiding takes a moment; when the server makes it wait, a DM role hears that players can still read it */
+const STILL_HIDING_MS = 8000;
+
+function listed(titles: readonly string[]): string {
   const locale = pageLocale();
   const t = getTranslations(locale).ui;
   const names = titles.slice(0, NAMES_MAX).map((title) => formatMessage(t.quoted, { title }));
   if (titles.length > NAMES_MAX) names.push(formatMessage(t.andMore, { count: titles.length - NAMES_MAX }));
-  showLastingToast(formatMessage(t[where], { names: new Intl.ListFormat(locale, { type: 'conjunction' }).format(names) }), { label: t.reload, run: () => window.location.reload() }, 'danger');
+  return new Intl.ListFormat(locale, { type: 'conjunction' }).format(names);
+}
+
+/** Tells a DM role that something hidden is still named in entries players receive; true while it is so */
+function warnOfLinks(where: Where, titles: readonly string[]): boolean {
+  if (titles.length === 0) return false;
+  const t = getTranslations(pageLocale()).ui;
+  showLastingToast(formatMessage(t[where], { names: listed(titles) }), { label: t.reload, run: () => window.location.reload() }, 'danger', where);
   return true;
 }
 
@@ -62,8 +73,27 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
   useEffect(() => maps.stop, [maps]);
   /** The message stands already; a later run without failures lets it come again */
   const warned = useRef({ linksExposed: false, linksExposedShops: false, linksExposedBoards: false, linksExposedQuests: false, linksExposedWhereabouts: false });
-  const told = (where: keyof typeof warned.current, titles: readonly string[]) => {
+  const told = (where: Where, titles: readonly string[]) => {
     warned.current[where] = warned.current[where] ? titles.length > 0 : warnOfLinks(where, titles);
+  };
+  const waiting = useRef(new Set<Where>());
+  /** Runs one step that hides links; says so while it is still at it after a few seconds, and what is left at the end */
+  const hide = async (where: Where, step: (onHiding: OnHiding) => Promise<readonly string[]>) => {
+    let timer: number | undefined;
+    const onHiding: OnHiding = (names) => {
+      if (names.length === 0 || timer !== undefined || warned.current[where]) return;
+      timer = window.setTimeout(() => {
+        waiting.current.add(where);
+        showLastingToast(formatMessage(getTranslations(pageLocale()).ui.linksHiding, { names: listed(names) }), null, 'warning', where);
+      }, STILL_HIDING_MS);
+    };
+    try {
+      const failed = await step(onHiding);
+      if (waiting.current.delete(where)) dismissToast(where);
+      told(where, failed);
+    } finally {
+      window.clearTimeout(timer);
+    }
   };
   useDmAutomat(
     userId,
@@ -76,13 +106,13 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
         ['unlocked content', true, () => reconcileUnlocks(campaignId, keys, identity)],
         ['wiki audiences', modules.codex, () => reconcileWikiAudiences(campaignId, keys, identity)],
         // After the articles, whose readers decide where a link to them stands
-        ['world links', true, async () => told('linksExposed', (await reconcileWorldLinks(campaignId, keys, identity)).failed)],
+        ['world links', true, () => hide('linksExposed', async (onHiding) => (await reconcileWorldLinks(campaignId, keys, identity, onHiding)).failed)],
         // Also while the shops are off: their rows can still be read
-        ['shop links', true, async () => told('linksExposedShops', (await reconcileShopLinks(campaignId, keys, identity)).failed)],
-        ['places of boards', true, async () => told('linksExposedBoards', (await reconcileBoardPlaces(campaignId, keys, identity)).failed)],
-        ['quest links', true, async () => told('linksExposedQuests', (await reconcileQuestLinks(campaignId, keys, identity)).failed)],
+        ['shop links', true, () => hide('linksExposedShops', async (onHiding) => (await reconcileShopLinks(campaignId, keys, identity, onHiding)).failed)],
+        ['places of boards', true, () => hide('linksExposedBoards', async (onHiding) => (await reconcileBoardPlaces(campaignId, keys, identity, onHiding)).failed)],
+        ['quest links', true, () => hide('linksExposedQuests', async (onHiding) => (await reconcileQuestLinks(campaignId, keys, identity, onHiding)).failed)],
         // The message names nobody: there is one row for everyone
-        ['whereabouts', true, async () => told('linksExposedWhereabouts', (await reconcileWhereabouts(campaignId, keys, identity)).failed ? [''] : [])],
+        ['whereabouts', true, () => hide('linksExposedWhereabouts', async (onHiding) => ((await reconcileWhereabouts(campaignId, keys, identity, () => onHiding([getTranslations(pageLocale()).ui.whereabouts]))).failed ? [''] : []))],
         // Places first: they set the audience keys the runs below follow
         ['places', modules.quests || modules.shops, () => reconcilePlaces(campaignId, keys, identity)],
         ['quest audiences', modules.quests, () => reconcileQuestAudiences(campaignId, keys, identity)],

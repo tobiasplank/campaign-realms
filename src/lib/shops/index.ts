@@ -59,7 +59,7 @@ import { addJournalEvent, emptyShopSecret, splitAdjustmentNotes, type BaseStockL
 import { bookCash, bookStock, checkTrade, restockShop, plunderShop, itemInfoOf, orderItems, repairTargets, smithOutcome, type Customer, type ItemInfo, type PricedOrder, type ShopOrder } from './order';
 import { hiddenLinksOf, keptShopLinks, linksOfShop, mergeShopLinks, NO_SHOP_LINKS, sameShopLinks, SHOP_LINK_FIELDS, splitShopLinks, storedShop, withHiddenLinks, withShopLinks, type ShopLinks, type SplitShopLinks } from './links';
 import { contentVisibility } from '../world';
-import type { VisibilityOf } from '../world/links';
+import { stillNamed, type OnHiding, type VisibilityOf } from '../world/links';
 import { compareLabels } from '../ui/collate';
 
 export type ShopVisibility = Extract<CampaignContentVisibility, 'party' | 'gm' | 'selected'>;
@@ -138,14 +138,16 @@ async function storeShop({ campaignId, id, current, payload, secret, split, row 
   let handle = current?.secret?.handle;
   const wasHidden = hiddenLinksOf(before);
   const during: ShopLinks = { worldId: split.hidden.worldId ?? wasHidden.worldId, merchantId: split.hidden.merchantId ?? wasHidden.merchantId };
-  const leaving = SHOP_LINK_FIELDS.some((field) => split.hidden[field] && current?.stored?.[field]);
+  const leaving = stillNamed(SHOP_LINK_FIELDS, split.hidden, current?.stored);
   if (current && (leaving || !sameShopLinks(during, wasHidden))) {
     held = withHiddenLinks(before, during);
     handle = await saveSecret(held, handle);
   }
 
   const stored = withShopLinks(payload, split.open);
-  if (row || !current || JSON.stringify(stored) !== JSON.stringify(storedShop(current))) {
+  // The shop is stored first also when it names the link already: another browser that is still hiding it is refused then
+  const clearing = !sameShopLinks(during, split.hidden);
+  if (row || !current || clearing || JSON.stringify(stored) !== JSON.stringify(storedShop(current))) {
     try {
       await saveWithRetry(() =>
         saveCampaignContent(
@@ -293,7 +295,7 @@ const LINK_TRIES = 3;
  * stored before. Touches no other shop. Returns the names of shops that still
  * name something hidden because it could not be stored.
  */
-export async function reconcileShopLinks(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<{ stored: number; failed: string[] }> {
+export async function reconcileShopLinks(campaignId: string, keys: CampaignKeys, identity: Identity, onHiding?: OnHiding): Promise<{ stored: number; failed: string[] }> {
   const run = { stored: 0, failed: [] as string[] };
   const outline = await fetchContentOutline(campaignId);
   if (!outline.some((row) => row.kind === 'shop')) return run;
@@ -313,7 +315,9 @@ export async function reconcileShopLinks(campaignId: string, keys: CampaignKeys,
     // The secret row of this shop may be one this page can't read: it must not get a second one beside it
     const closed = rows.some((row) => row.kind === 'shop_secret' && (closedIds.has(row.id) || !loaded.has(row.id)));
     run.failed = [];
-    for (const { shop, split } of misplaced(shops, (id) => fresh.get(id))) {
+    const wrong = misplaced(shops, (id) => fresh.get(id));
+    onHiding?.(wrong.flatMap(({ shop, split }) => (stillNamed(SHOP_LINK_FIELDS, split.hidden, shop.stored) ? [shop.payload.name] : [])));
+    for (const { shop, split } of wrong) {
       try {
         if (closed && !shop.secret) throw new Error('row-not-readable');
         await storeShop({ campaignId, id: shop.id, current: shop, payload: shop.payload, secret: shop.secret?.payload ?? emptyShopSecret(shop.id), split }, keys, identity);

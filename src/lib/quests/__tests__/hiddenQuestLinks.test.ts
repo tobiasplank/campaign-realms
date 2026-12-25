@@ -232,6 +232,37 @@ describe('two browsers at once', () => {
       expect((await reconcile()).stored).toBe(0);
     }
   });
+
+  it('keep different notes and hidden objectives of several rows, each of them once', async () => {
+    const objective = (n: number, text: string) => ({ id: id(n), text, state: 'open' });
+    const both = ['Pays late', 'Lies about the mill'];
+    put(QUEST, 'quest', 'party', questWith(null));
+    put(id(20), 'quest_secret', 'gm', { v: 1, questId: QUEST, notes: both[0], objectives: [objective(30, 'Find the ledger')], paid: ['advance'] });
+    put(id(21), 'quest_secret', 'gm', { v: 1, questId: QUEST, notes: both[1], objectives: [objective(30, 'Find the ledger'), objective(31, 'Spare the miller')], paid: ['final'] });
+    // The other browser joins them while this one stores, at the first and at the second row
+    for (const kind of ['quest_secret', 'quest']) {
+      between(kind, reconcile);
+      expect((await reconcile()).failed).toEqual([]);
+    }
+    const { payload } = (await load()).secret!;
+    expect(payload.notes.split('\n\n').sort()).toEqual([...both].sort());
+    expect(payload.objectives.map((entry) => entry.text).sort()).toEqual(['Find the ledger', 'Spare the miller']);
+    expect([...(payload.paid ?? [])].sort()).toEqual(['advance', 'final']);
+    expect(row(id(20)).payload).toEqual(payload);
+    expect((await reconcile()).stored).toBe(0);
+  });
+
+  it('leave a row alone that finds no room', async () => {
+    const long = (letter: string) => letter.repeat(15_000);
+    put(QUEST, 'quest', 'party', questWith(null));
+    put(id(20), 'quest_secret', 'gm', { v: 1, questId: QUEST, notes: long('a'), objectives: [] });
+    put(id(21), 'quest_secret', 'gm', { v: 1, questId: QUEST, notes: long('b'), objectives: [] });
+    const mine = await load();
+    expect(mine.secret?.payload.notes).toBe(long('a'));
+    await save({ ...mine.payload, title: 'The old mill' }, mine);
+    expect([row(id(20)), row(id(21))].map((item) => item.payload.notes)).toEqual([long('a'), long('b')]);
+    expect((await reconcile()).stored).toBe(0);
+  });
 });
 
 describe('hidden links in the secret row', () => {

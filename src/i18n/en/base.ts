@@ -6,6 +6,8 @@ export const texts = {
     reload: "Reload page",
     quoted: "\"{title}\"",
     andMore: "{count} more",
+    linksHiding: "Still being hidden: {names}. Until that is stored, players can still read it.",
+    whereabouts: "Whereabouts",
     linksExposed: "Not fully hidden from players: {names} in \"World\".",
     linksExposedShops: "Not fully hidden from players: the place or merchant of {names} in \"Shops\".",
     linksExposedBoards: "Not fully hidden from players: the place of the notice board {names} in \"Quests\".",

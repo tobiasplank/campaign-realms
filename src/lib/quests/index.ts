@@ -16,7 +16,7 @@ import { isBoardPlace } from './boardPlace';
 import { QUEST_CONTENT } from './kinds';
 import { emptySecret, gatherSecrets, isEmptySecret, joinHidden, linksWorld, mergeQuestLinks, namesHidden, questSecretRowId, splitQuestLinks, storedQuest, type LinkedQuest } from './links';
 import { contentVisibility } from '../world';
-import type { VisibilityOf } from '../world/links';
+import type { OnHiding, VisibilityOf } from '../world/links';
 import { keepAiMark } from '../campaignContent/aiMark';
 import { saveWithRetry } from '../campaignContent/library';
 import { unreadableRow } from '../campaignContent/unreadable';
@@ -98,8 +98,8 @@ export interface QuestBook {
 function gatherRows(questId: string, rows: readonly (SecretRow & { at: string })[]): NonNullable<OpenQuest['secret']> {
   const [first, ...others] = [...rows].sort((a, b) => (a.id < b.id ? -1 : 1));
   if (others.length === 0) return { id: first.id, payload: first.payload, handle: first.handle };
-  const newest = [...rows].sort((a, b) => (a.at < b.at ? 1 : -1)).map((row) => row.payload);
-  return { id: first.id, handle: first.handle, payload: gatherSecrets(questId, newest), others };
+  const { payload, kept } = gatherSecrets(questId, first, [...rows].sort((a, b) => (a.at < b.at ? 1 : -1)));
+  return { id: first.id, handle: first.handle, payload, others: others.filter((row) => !kept.includes(row)) };
 }
 
 /** Rows beside the one that is written to still say something */
@@ -373,7 +373,7 @@ const LINK_TRIES = 3;
  * before. Touches no other quest. Returns the titles of quests that still
  * name something hidden because it could not be stored.
  */
-export async function reconcileQuestLinks(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<{ stored: number; failed: string[] }> {
+export async function reconcileQuestLinks(campaignId: string, keys: CampaignKeys, identity: Identity, onHiding?: OnHiding): Promise<{ stored: number; failed: string[] }> {
   const run = { stored: 0, failed: [] as string[] };
   const outline = await fetchContentOutline(campaignId);
   if (!outline.some((row) => row.kind === 'quest')) return run;
@@ -394,6 +394,12 @@ export async function reconcileQuestLinks(campaignId: string, keys: CampaignKeys
     const wrong = misplaced(book.quests, (id) => fresh.get(id));
     run.failed = [];
     if (wrong.length === 0) break;
+    onHiding?.(
+      wrong.flatMap((quest) => {
+        const { hidden } = splitQuestLinks(quest.payload, quest.stored, (id) => fresh.get(id));
+        return hidden && namesHidden(quest.stored, hidden) ? [quest.payload.title] : [];
+      }),
+    );
     const recipients = await fetchWikiRecipients(campaignId, identity);
     for (const quest of wrong) {
       try {

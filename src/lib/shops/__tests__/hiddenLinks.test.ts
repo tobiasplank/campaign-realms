@@ -17,7 +17,7 @@ interface Row {
 }
 
 const { server, RequestError } = vi.hoisted(() => ({
-  server: { rows: [] as Row[], writes: [] as string[], fail: null as null | ((kind: string) => unknown) },
+  server: { rows: [] as Row[], writes: [] as string[], fail: null as null | ((kind: string) => unknown), gate: null as null | ((kind: string) => Promise<void>) },
   RequestError: class extends Error {
     readonly status: number;
     constructor(status: number) {
@@ -40,6 +40,7 @@ vi.mock('../../campaignContent/client', () => {
       return parsed.ok ? { ok: true, value: { kind: row.kind, payload: parsed.value }, handle: { id: row.id, revision: row.revision } } : { ok: false, reason: 'damaged' };
     },
     saveCampaignContent: async (_kinds: unknown, input: { kind: string; visibility: string; payload: Record<string, unknown>; id?: string; previous?: { id: string; revision: number } }) => {
+      await server.gate?.(input.kind);
       const id = input.previous?.id ?? input.id!;
       const known = server.rows.find((row) => row.id === id);
       if ((known?.revision ?? 0) !== (input.previous?.revision ?? 0)) throw new RequestError(409);
@@ -85,7 +86,7 @@ const playersReceive = () => JSON.stringify(server.rows.filter((item) => item.vi
 const secrets = () => server.rows.filter((item) => item.kind === 'shop_secret');
 
 beforeEach(() => {
-  Object.assign(server, { rows: [], writes: [], fail: null });
+  Object.assign(server, { rows: [], writes: [], fail: null, gate: null });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   put(TOWN, 'world', 'party');
   put(LAIR, 'world', 'gm');
@@ -196,5 +197,20 @@ describe('bringing shops in line', () => {
     put(id(9), 'shop_secret', 'gm', emptyShopSecret(id(8)));
     expect(await reconcile()).toEqual({ stored: 1, failed: [] });
     expect(playersReceive()).not.toContain(LAIR);
+  });
+
+  it('loses no place that is opened again while another browser still hides it', async () => {
+    stored(TOWN);
+    row(TOWN).visibility = 'gm';
+    server.gate = async (kind) => {
+      if (kind !== 'shop') return;
+      server.gate = null;
+      row(TOWN).visibility = 'party';
+      await reconcile();
+    };
+    await reconcile();
+    await reconcile();
+    expect(await seen()).toEqual([TOWN, null]);
+    expect(row(SHOP).payload.worldId).toBe(TOWN);
   });
 });

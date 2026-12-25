@@ -25,7 +25,7 @@ import type { ContentRecord } from '../campaignContent/wire';
 import type { CampaignContentVisibility } from '../../types/database.types';
 import { audiencePlan, fetchWikiRecipients, type WikiRecipients } from '../wiki/store';
 import { buildWorldGraph, contentVisibility, loadWhereabouts, loadWorldNodes } from '../world';
-import type { Split, VisibilityOf } from '../world/links';
+import type { OnHiding, Split, VisibilityOf } from '../world/links';
 import type { WhereaboutsPayload } from '../world/whereabouts';
 import { loadShops, updateShop, type OpenShop } from '../shops';
 import { SHOP_CONTENT } from '../shops/kinds';
@@ -121,7 +121,9 @@ async function storeBoard({ campaignId, id, current, payload, split, row }: Stor
   // Also when the row holds it already: another browser that prepared the same and is refused then can't take it back
   const hiding = split.hidden.worldId !== null && (split.hidden.worldId !== held || Boolean(current?.stored));
   if (hiding) await saveRow(split.hidden.worldId);
-  if (row || !current || split.open.worldId !== current.stored) {
+  // The board is stored first also when it names the place already: another browser that is still hiding it is refused then
+  const clearing = split.hidden.worldId === null && held !== null;
+  if (row || !current || clearing || split.open.worldId !== current.stored) {
     try {
       await saveWithRetry(() =>
         saveCampaignContent(
@@ -144,7 +146,7 @@ async function storeBoard({ campaignId, id, current, payload, split, row }: Stor
       throw err;
     }
   }
-  if (split.hidden.worldId === null && held !== null) await saveRow(null);
+  if (clearing) await saveRow(null);
 }
 
 /** DM roles: stores a board for its show rule; `shop` is the one it hangs in. Returns its id. */
@@ -288,7 +290,7 @@ const PLACE_TRIES = 3;
  * Touches no other board. Returns the names of boards that still name
  * something hidden because it could not be stored.
  */
-export async function reconcileBoardPlaces(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<{ stored: number; failed: string[] }> {
+export async function reconcileBoardPlaces(campaignId: string, keys: CampaignKeys, identity: Identity, onHiding?: OnHiding): Promise<{ stored: number; failed: string[] }> {
   const run = { stored: 0, failed: [] as string[] };
   const outline = await fetchContentOutline(campaignId);
   if (!outline.some((row) => row.kind === 'quest_board')) return run;
@@ -307,7 +309,9 @@ export async function reconcileBoardPlaces(campaignId: string, keys: CampaignKey
     // The place of this board may stand in a row this page can't read: it must not get a second one beside it
     const closed = rows.some((row) => row.kind === 'quest_secret' && (closedIds.has(row.id) || !loaded.has(row.id)));
     run.failed = [];
-    for (const { board, split } of misplaced(boards, (id) => fresh.get(id))) {
+    const wrong = misplaced(boards, (id) => fresh.get(id));
+    onHiding?.(wrong.flatMap(({ board, split }) => (split.hidden.worldId && board.stored ? [board.payload.name] : [])));
+    for (const { board, split } of wrong) {
       try {
         if (closed && !board.placeRow) throw new Error('row-not-readable');
         await storeBoard({ campaignId, id: board.id, current: board, payload: board.payload, split }, keys, identity);

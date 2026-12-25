@@ -76,6 +76,12 @@ export interface Split<L> {
 
 export type SplitLinks = Split<NodeLinks>;
 
+/** Hears before anything is stored whose links players still receive although they are hidden by now */
+export type OnHiding = (names: string[]) => void;
+
+/** Whether the row players read names a link that belongs into the row for DM roles */
+export const stillNamed = <F extends string>(fields: readonly F[], hidden: Record<F, string | null>, stored: Record<F, string | null> | null | undefined): boolean => fields.some((field) => hidden[field] && stored?.[field]);
+
 /**
  * Where links belong, for everything players read that names entries of the
  * register or articles (world entries here, shops in src/lib/shops/links.ts):

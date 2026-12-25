@@ -8,6 +8,8 @@ export const texts: typeof english = {
     reload: "Seite neu laden",
     quoted: "„{title}“",
     andMore: "{count} weitere",
+    linksHiding: "Wird noch verborgen: {names}. Bis das gespeichert ist, können Spieler es noch lesen.",
+    whereabouts: "Aufenthaltsorte",
     linksExposed: "Für Spieler nicht ganz verborgen: {names} in „Welt“.",
     linksExposedShops: "Für Spieler nicht ganz verborgen: Ort oder Händler von {names} in „Läden“.",
     linksExposedBoards: "Für Spieler nicht ganz verborgen: Ort des Anschlagbretts {names} in „Quests“.",

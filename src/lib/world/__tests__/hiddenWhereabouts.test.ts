@@ -17,7 +17,7 @@ interface Row {
 }
 
 const { server, RequestError } = vi.hoisted(() => ({
-  server: { rows: [] as unknown[], writes: [] as string[], clock: 0, fail: null as null | ((write: string) => unknown) },
+  server: { rows: [] as unknown[], writes: [] as string[], clock: 0, fail: null as null | ((write: string) => unknown), gate: null as null | ((kind: string) => Promise<void>) },
   RequestError: class extends Error {
     readonly status: number;
     constructor(status: number) {
@@ -48,6 +48,7 @@ vi.mock('../../campaignContent/client', () => {
       return parsed.ok ? { ok: true, value: { kind: row.kind, payload: parsed.value }, handle: { id: row.id, revision: row.revision, visibility: row.visibility } } : { ok: false, reason: 'damaged' };
     },
     saveCampaignContent: async (_kinds: unknown, input: { kind: string; visibility: string; payload: Record<string, unknown>; id?: string; previous?: { id: string; revision: number } }) => {
+      await server.gate?.(input.kind);
       const id = input.previous?.id ?? input.id!;
       const known = list().find((row) => row.id === id);
       if ((known?.revision ?? 0) !== (input.previous?.revision ?? 0)) throw new RequestError(409);
@@ -90,7 +91,7 @@ const reconcile = () => reconcileWhereabouts('c', dm, me);
 const inLair = withCharacterPlace(withPartyPlace(EMPTY_WHEREABOUTS, PARTY, TOWN), BRAM, LAIR);
 
 beforeEach(() => {
-  Object.assign(server, { rows: [], writes: [], clock: 0, fail: null });
+  Object.assign(server, { rows: [], writes: [], clock: 0, fail: null, gate: null });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   place(TOWN, 'party');
   place(LAIR, 'gm');
@@ -219,5 +220,21 @@ describe('bringing whereabouts in line', () => {
     await reconcile();
     expect(server.writes).toEqual([]);
     expect(placeOfCharacter(BRAM, await seen(player), memberships)).toBeNull();
+  });
+
+  it('loses no place that is opened again while another DM still hides it', async () => {
+    show(LAIR, 'party');
+    await save(inLair);
+    show(LAIR, 'gm');
+    server.gate = async (kind) => {
+      if (kind !== 'whereabouts') return;
+      server.gate = null;
+      show(LAIR, 'party');
+      await reconcile();
+    };
+    await reconcile();
+    await reconcile();
+    expect(await seen()).toEqual(inLair);
+    expect(await seen(player)).toEqual(inLair);
   });
 });

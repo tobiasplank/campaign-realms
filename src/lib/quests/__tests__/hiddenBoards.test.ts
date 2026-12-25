@@ -210,4 +210,27 @@ describe('two browsers at once', () => {
     await reconcile();
     expect((await load()).payload.worldId).toBe(TOWN);
   });
+
+  it('lose no place that is opened again while the first still hides it', async () => {
+    hung(TOWN);
+    row(TOWN).visibility = 'gm';
+    between('quest_board', async () => {
+      row(TOWN).visibility = 'party';
+      await reconcile();
+    });
+    await reconcile();
+    await reconcile();
+    expect((await load()).payload.worldId).toBe(TOWN);
+    expect(row(BOARD).payload.worldId).toBe(TOWN);
+  });
+
+  it('name only what players still receive while it is being hidden', async () => {
+    const told: string[][] = [];
+    hung(TOWN);
+    row(TOWN).visibility = 'gm';
+    await reconcileBoardPlaces('c', keys, me, (names) => told.push(names));
+    row(TOWN).visibility = 'party';
+    await reconcileBoardPlaces('c', keys, me, (names) => told.push(names));
+    expect(told).toEqual([['Old oak'], []]);
+  });
 });

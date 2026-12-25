@@ -25,7 +25,7 @@ import { saveWithRetry } from '../campaignContent/library';
 import { unreadableRow } from '../campaignContent/unreadable';
 import { keepAiMark, type AiMarked } from '../campaignContent/aiMark';
 import type { ContentRecord } from '../campaignContent/wire';
-import { fitsWithoutRow, isHiddenWhereabouts, isPersonSecret, LINK_FIELDS, linksRowId, NO_LINKS, sameLinks, splitLinks, type NodeLinks, type SplitLinks, type VisibilityOf, type WorldLinksPayload, type WorldSecretRow } from './links';
+import { fitsWithoutRow, isHiddenWhereabouts, isPersonSecret, LINK_FIELDS, linksRowId, NO_LINKS, sameLinks, splitLinks, stillNamed, type NodeLinks, type SplitLinks, type VisibilityOf, type WorldLinksPayload, type WorldSecretRow } from './links';
 import { mergeWhereabouts, NO_PLACES, samePlaces, sameWhereabouts, splitWhereabouts, whereaboutsRowId, type HiddenPlaces, type SplitWhereabouts } from './hiddenWhereabouts';
 import type { WorldSecretPayload } from './secret';
 import { WORLD_GROUP_TYPES, WORLD_LIMITS, WORLD_PERSON_TYPES, WORLD_PLACE_TYPES, WORLD_TYPES, type WorldNodePayload, type WorldType } from './node';
@@ -359,7 +359,7 @@ export async function storeWorldNode(
   // A link on its way back into the entry stays in the row until the entry holds it
   const during = { ...hidden };
   for (const field of LINK_FIELDS) if (open[field] && before) during[field] = before[field];
-  const leaving = LINK_FIELDS.some((field) => hidden[field] && previous?.stored?.[field]);
+  const leaving = stillNamed(LINK_FIELDS, hidden, previous?.stored);
   const row = leaving || isScattered(before) || !sameLinks(during, before ?? NO_LINKS) ? await writeLinks(campaignId, id, during, before, keys, identity) : null;
   try {
     if (row) await emptyOthers(campaignId, id, row, keys, identity);
@@ -561,6 +561,10 @@ export const whereaboutsInPlace = (current: OpenWhereabouts, { open, hidden }: S
  * shows a hidden one: a place is written to the hidden row before it leaves
  * the open one, and leaves the hidden row only after the open one is stored.
  */
+/** Whether the row everyone reads names a party or character at a place that belongs into the hidden row */
+export const stillPlaced = (stored: WhereaboutsPayload | null, hidden: HiddenPlaces): boolean =>
+  Object.keys(hidden.parties).some((id) => stored?.parties[id]) || Object.keys(hidden.characters).some((id) => stored?.characters[id]);
+
 export async function storeWhereabouts(campaignId: string, { open, hidden }: SplitWhereabouts, current: OpenWhereabouts, keys: CampaignKeys, identity: Identity): Promise<void> {
   const dm = keys.keys.dm;
   if (!dm) throw new WorldNodeError('keys-missing');
@@ -573,10 +577,12 @@ export async function storeWhereabouts(campaignId: string, { open, hidden }: Spl
   };
   const during: HiddenPlaces = { parties: { ...before.parties, ...hidden.parties }, characters: { ...before.characters, ...hidden.characters } };
   // Also when the row holds the place already: another DM who prepared the same and is refused then can't take it back
-  const leaving = Object.keys(hidden.parties).some((id) => current.stored?.parties[id]) || Object.keys(hidden.characters).some((id) => current.stored?.characters[id]);
+  const leaving = stillPlaced(current.stored, hidden);
   const hiding = leaving || !samePlaces(during, before);
   if (hiding) await writeHidden(during);
-  if (!current.handle || !sameWhereabouts(open, current.stored ?? EMPTY_WHEREABOUTS)) {
+  // The open row is stored first also when it names the place already: another DM who is still hiding it is refused then
+  const clearing = !samePlaces(during, hidden);
+  if (!current.handle || clearing || !sameWhereabouts(open, current.stored ?? EMPTY_WHEREABOUTS)) {
     const at = current.handle ? { previous: current.handle } : { id: await whereaboutsRowId(campaignId, 'open', dm.key) };
     try {
       await saveWithRetry(() => saveCampaignContent(WORLD_CONTENT, { campaignId, kind: 'whereabouts', visibility: 'party', payload: open, ...at }, keys, identity));
@@ -586,7 +592,7 @@ export async function storeWhereabouts(campaignId: string, { open, hidden }: Spl
       throw err;
     }
   }
-  if (!samePlaces(during, hidden)) await writeHidden(hidden);
+  if (clearing) await writeHidden(hidden);
 }
 
 /** DM roles: stores where parties and characters are; `current` as it was loaded */
