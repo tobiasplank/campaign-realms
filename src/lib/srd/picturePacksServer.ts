@@ -22,7 +22,7 @@ type ServerClient = ReturnType<typeof createSupabaseServerClient>;
 type ServiceClient = NonNullable<ReturnType<typeof createSupabaseServiceClient>>;
 
 /** Edge of the part a view shows, in pixels, as the default pictures have it */
-const EDGE: Record<PackKind, number> = { item: 160, spell: 160, monster: 160, 'spell-large': 288, 'monster-large': 288, wide: 384 };
+const EDGE: Record<PackKind, number> = { item: 160, spell: 192, monster: 160, 'monster-large': 288, wide: 384 };
 /** Largest shorter edge of a picture of which views show only a part */
 const EDGE_MAX = 640;
 const QUALITY = 75;

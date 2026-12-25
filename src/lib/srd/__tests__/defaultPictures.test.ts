@@ -39,12 +39,12 @@ describe('delivered files', () => {
     for (const picture of Object.values(list)) expect(picture).toMatchObject({ version: expect.stringMatching(/^[0-9a-f]{12}$/), sheet: expect.any(String), model: expect.any(String), painted: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
   });
 
-  it('stand with a larger one for spells and monsters and a wide one for monsters, in the sizes the views need', async () => {
+  it('stand with a larger and a wide one for monsters, in the sizes the views need', async () => {
     expect(defaultPicturesOf('monster').every(({ large, wide }) => large && wide)).toBe(true);
-    expect(defaultPicturesOf('spell').every(({ large, wide }) => large && !wide)).toBe(true);
-    expect(defaultPicturesOf('item').some(({ large, wide }) => large || wide)).toBe(false);
+    expect([...defaultPicturesOf('item'), ...defaultPicturesOf('spell')].some(({ large, wide }) => large || wide)).toBe(false);
     const { slug } = defaultPicturesOf('monster')[0];
     expect(await sharp(await readDefaultPicture('monster', slug, 'small')).metadata()).toMatchObject({ width: 160, height: 160 });
+    expect(await sharp(await readDefaultPicture('spell', defaultPicturesOf('spell')[0].slug, 'small')).metadata()).toMatchObject({ width: 192, height: 192 });
     expect(await sharp(await readDefaultPicture('monster', slug, 'large')).metadata()).toMatchObject({ width: 288, height: 288 });
     expect(await sharp(await readDefaultPicture('monster', slug, 'wide')).metadata()).toMatchObject({ width: 683, height: 384 });
   });

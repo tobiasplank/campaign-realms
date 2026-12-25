@@ -1,0 +1,4 @@
+{
+  "parts": { "srd-content": "patch", "encounters": "patch", "character-sheet": "patch" },
+  "summary": "Show a painted picture for every SRD spell in the spellbook's details and in fights"
+}

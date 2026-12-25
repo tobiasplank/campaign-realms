@@ -6,9 +6,8 @@
  *   node scripts/art/deliver.ts <cut dir> [--leave item/emblem,item/...]
  *
  * Writes `src/data/srd-pictures/<kind>/<slug>.avif`, a square, for monsters
- * the part chosen as profile picture; for spells and monsters the same larger
- * (`<slug>.large.avif`), and for monsters `<slug>.wide.avif`, the whole picture
- * for the cards of fights. `pictures.json` there names them all
+ * the part chosen as profile picture, for them also larger (`<slug>.large.avif`)
+ * and as `<slug>.wide.avif`, the whole picture for the cards of fights. `pictures.json` there names them all
  * with their version, sheet, model and day ([ASSET-3]); the server reads it
  * (src/lib/srd/defaultPictures.ts), `pnpm icons` writes the origins into
  * THIRD_PARTY_LICENSES.md. Entries already there keep their picture unless the
@@ -27,11 +26,14 @@ const TARGET = join(import.meta.dirname, '../../src/data/srd-pictures');
 const LIST = join(TARGET, 'pictures.json');
 /** Lists show at most 48 px, slots of worn items 76 px */
 const SQUARE = 160;
+/** The open spell shows its picture at 96 px: a little larger with less quality is smaller and sharper than a second file */
+const SPELL_SQUARE = 192;
 /** Kinds that some view shows at 96 px get a second, larger square */
 const LARGE_SQUARE = 288;
 /** A fight card is at most 384 px high */
 const WIDE = { width: 683, height: 384 };
 const AVIF = { quality: 55, effort: 6 };
+const SPELL_AVIF = { quality: 45, effort: 6 };
 /** Wide pictures fade out under text; this size with less quality looks better than a smaller one with more */
 const WIDE_AVIF = { quality: 45, effort: 6 };
 
@@ -72,7 +74,8 @@ for (const [name, picture] of Object.entries(cut)) {
     writeFileSync(join(TARGET, `${name}.large.avif`), file);
     files.push(file);
   }
-  const small = await square.resize(SQUARE, SQUARE).avif(AVIF).toBuffer();
+  const edge = kind === 'spell' ? SPELL_SQUARE : SQUARE;
+  const small = await square.resize(edge, edge).avif(kind === 'spell' ? SPELL_AVIF : AVIF).toBuffer();
   writeFileSync(join(TARGET, `${name}.avif`), small);
   const version = [small, ...files].reduce((hash, file) => hash.update(file), createHash('sha256')).digest('hex').slice(0, 12);
   list[name] = { version, ...(large && { large: true }), ...(isObject(avatar) && { wide: true }), sheet: `${String(sheet)}:${String(tile)}`, model, painted };

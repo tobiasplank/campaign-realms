@@ -189,3 +189,10 @@ The default pictures in public/art are AI-generated for CampaignRealms; the prom
 - Tool: Google Gemini image model "Nano Banana 3", through OpenRouter (google/gemini-nano-banana-3); painted as sheets and cut with scripts/art/split.ts. Sheet and tile of every picture: src/data/srd-pictures/pictures.json
 - Generated: 2026-12-24
 - Terms: Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.
+
+### Pictures of SRD entries, 2026-12-25: 331 of kind `spell`
+
+- Our own AI-generated artwork, no third-party copyright; no attribution required
+- Tool: Google Gemini image model "Nano Banana 3", through OpenRouter (google/gemini-nano-banana-3); painted as sheets and cut with scripts/art/split.ts. Sheet and tile of every picture: src/data/srd-pictures/pictures.json
+- Generated: 2026-12-25
+- Terms: Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.
