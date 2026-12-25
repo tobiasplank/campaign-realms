@@ -4,14 +4,15 @@ export type PictureKind = (typeof PICTURE_KINDS)[number];
 export const isPictureKind = (value: unknown): value is PictureKind => PICTURE_KINDS.some((kind) => kind === value);
 
 /**
- * What packs hold: the pictures of a kind for lists; the same ones larger, for
- * the few views that show them at 96 px (items never do); and the pictures of
- * monsters for the cards of fights (`wide`)
+ * What packs hold: the pictures of a kind for lists; those of monsters larger,
+ * for the views that show them at 96 px; and as landscapes for the cards of
+ * fights (`wide`). All spells larger would be 2.9 MB, so spells have one size
+ * between both
  */
-export const PACK_KINDS = [...PICTURE_KINDS, 'spell-large', 'monster-large', 'wide'] as const;
+export const PACK_KINDS = [...PICTURE_KINDS, 'monster-large', 'wide'] as const;
 export type PackKind = (typeof PACK_KINDS)[number];
 /** The packs with the larger pictures of a kind; null without any */
-export const largeOf = (kind: PackKind): PackKind | null => (kind === 'spell' ? 'spell-large' : kind === 'monster' ? 'monster-large' : null);
+export const largeOf = (kind: PackKind): PackKind | null => (kind === 'monster' ? 'monster-large' : null);
 export const isPackKind = (value: unknown): value is PackKind => PACK_KINDS.some((kind) => kind === value);
 
 /**

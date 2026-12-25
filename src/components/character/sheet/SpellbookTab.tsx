@@ -39,6 +39,7 @@ import { searchId, useSearchFilter, useSearchModule } from './searchContext';
 import { resolveBuild } from '../../../lib/rules/srd521/choices';
 import { restOverride, restSwapSlots, withRestChoices } from '../../../lib/rules/srd521/restChoices';
 import { castChoices, castOptions, castWayOf, castWith, castingStats, distinctStats, itemSpellGrants, optionFor, preparedCounts, spellbookEntries, statsFor, type CastChoice, type CastOption, type CastingStats, type SpellbookEntry } from '../../../lib/play/spellbook';
+import { useSrdPictures } from '../../../lib/srd/useSrdPicture';
 import { SpellCard } from './SpellCards';
 import SpellDetailBody from './SpellDetailBody';
 import SpellFilterBar from './SpellFilterBar';
@@ -166,6 +167,8 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
   const p = dictionary.characters.play;
   const shows = useSearchModule();
   const visible = useSearchFilter();
+  // With the tab, not with the details: opening a spell asks for nothing ([SEC-1])
+  useSrdPictures('spell');
   const [detailRef, setDetailRef] = useState<string | null>(null);
   const close = useCallback(() => setDetailRef(null), []);
   const [filter, setFilter] = useState<SpellFilter>(emptySpellFilter());

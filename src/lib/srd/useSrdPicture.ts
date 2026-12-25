@@ -44,7 +44,7 @@ async function load(kind: PackKind, others: readonly Promise<void>[]): Promise<v
 }
 
 /** Large pictures and the small ones every page has before them */
-const AFTER: Partial<Record<PackKind, PackKind>> = { 'spell-large': 'spell', 'monster-large': 'monster', wide: 'monster' };
+const AFTER: Partial<Record<PackKind, PackKind>> = { 'monster-large': 'monster', wide: 'monster' };
 
 /**
  * Starts loading a kind, once per page. Large pictures come after all others

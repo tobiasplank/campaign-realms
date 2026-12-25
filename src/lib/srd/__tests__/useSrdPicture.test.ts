@@ -46,7 +46,6 @@ describe('askForPictures', () => {
 
   it.each<[PackKind, PackKind]>([
     ['monster', 'monster-large'],
-    ['spell', 'spell-large'],
   ])('loads the small pictures (%s) before the larger ones, also when only those are asked for', async (small, large) => {
     const { askForPictures } = await import('../useSrdPicture');
     askForPictures(large);
