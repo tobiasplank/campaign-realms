@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from 'react';
 import WaxSeal, { type WaxColor } from '../base/WaxSeal';
-import { loadPortraitUrl } from '../../lib/characters/client';
+import { loadPortraitUrl } from '../../lib/characters/portrait';
 import { PaperInk, PaperMark, PaperTear } from '../paper/PaperMark';
 import type { QuestEnding, QuestImage, QuestPaper as PaperKind } from '../../lib/quests/quest';
 

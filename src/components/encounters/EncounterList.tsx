@@ -13,7 +13,7 @@ import { useConfirmation } from '../base/ConfirmBar';
 import Icon from '../base/Icon';
 import SearchField from '../base/SearchField';
 import SelectField from '../base/SelectField';
-import { WorldBreadcrumb } from '../world/WorldPicker';
+import WorldBreadcrumb from '../world/WorldBreadcrumb';
 import AiTag from '../campaign/assistant/AiTag';
 import type { Locale } from '../../i18n';
 import '../../i18n/parts/base';

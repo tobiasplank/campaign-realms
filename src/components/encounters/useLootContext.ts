@@ -11,19 +11,10 @@ import '../../i18n/parts/items';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
 import type { ContentSource } from '../../lib/rules/srd521/content';
-import { createRulesContent } from '../../lib/rules/srd521/content';
-import { characterContentSources } from '../../lib/campaignContent/characterContent';
-import { loadCampaignContext } from '../../lib/characters/campaignCheck';
-import { activeStages, stageName, type ConditionStage } from '../../lib/items/conditions';
-import { defaultConditionOf } from '../../lib/items/carried';
-import { loadConditionSettings } from '../../lib/items/conditionStore';
-import { isConsumable } from '../../lib/play/equipment';
-import { localize } from '../../lib/srd/content';
-import type { ItemRarity } from '../../lib/srd/schema';
+import { stageName, type ConditionStage } from '../../lib/items/conditions';
 import type { PoolItem } from '../../lib/encounters/lootGenerator';
 import type { LootLine } from '../../lib/encounters/prepared';
-import { createEntryNames } from '../character/entryNames';
-import { durabilityOf } from '../../lib/rules/srd521/durability';
+import { whenIdle } from '../../lib/ui/whenIdle';
 
 export interface LootItemOption extends PoolItem {
   label: string;
@@ -35,6 +26,9 @@ export interface LootItemOption extends PoolItem {
   /** Uses per stage under automatic wear; null when the item doesn't wear */
   durability: number | null;
 }
+
+/** What is loaded: the items and the item condition house rule */
+export type LootItems = Pick<LootContext, 'items' | 'stages' | 'defaultStage' | 'wearAuto'>;
 
 export interface LootContext {
   items: LootItemOption[];
@@ -58,43 +52,18 @@ export function useLootContext(
   dictionary: TranslationDictionary,
   lang: string,
 ): LootContext | null {
-  const [loaded, setLoaded] = useState<{ items: LootItemOption[]; stages: readonly ConditionStage[]; defaultStage: string | null; wearAuto: boolean } | null>(null);
+  const [loaded, setLoaded] = useState<LootItems | null>(null);
+
+  // The code that names every item of the campaign: there before a fight ends, never in the way of the page
+  useEffect(() => whenIdle(() => void import('./lootItems').catch(() => undefined)), []);
 
   useEffect(() => {
     if (!keys) return;
     let active = true;
     void (async () => {
-      const [campaign, conditions] = await Promise.all([
-        loadCampaignContext(campaignId, keys, identity),
-        loadConditionSettings(campaignId, keys, identity)
-          .then((open) => open.settings)
-          .catch(() => null),
-      ]);
-      const content = createRulesContent(
-        characterContentSources(sources, campaign.library.ruleset.manifest, campaign.library.entries, campaign.revisions, { characterId: null, partyIds: [] }),
-      );
-      const { entry: nameOf } = createEntryNames(dictionary, lang, content);
-      const items = content
-        .list('item')
-        .map((entry): LootItemOption => {
-          const data = entry.data;
-          const rarity: ItemRarity | undefined = data.magic?.rarity;
-          return {
-            ref: entry.ref,
-            label: nameOf('item', entry.ref),
-            englishName: localize(entry.name, 'en'),
-            ...(entry.ref.startsWith('srd:item:') ? { slug: entry.ref.slice('srd:item:'.length) } : {}),
-            ...(data.cost ? { cost: data.cost } : {}),
-            ...(rarity ? { rarity } : {}),
-            consumable: isConsumable({ ref: entry.ref, data }),
-            armor: Boolean(data.armor),
-            weapon: Boolean(data.weapon),
-            durability: durabilityOf(entry.ref, data),
-          };
-        })
-        .sort((a, b) => a.label.localeCompare(b.label, lang));
-      const stages = activeStages(conditions);
-      if (active) setLoaded({ items, stages, defaultStage: defaultConditionOf(conditions), wearAuto: stages.length > 0 && conditions?.wear === 'automatic' });
+      const { loadLootItems } = await import('./lootItems');
+      const items = await loadLootItems(campaignId, keys, identity, sources, dictionary, lang);
+      if (active) setLoaded(items);
     })().catch((err) => console.error('[encounters] Loading the items failed:', err));
     return () => {
       active = false;

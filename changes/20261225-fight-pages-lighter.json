@@ -1,0 +1,4 @@
+{
+  "parts": { "world": "patch", "encounters": "patch", "character-sheet": "patch", "rules-engine": "patch", "documents": "patch", "quests": "patch" },
+  "summary": "Load the code for loot names, portraits and the sheet in a fight after the pages of the encounters"
+}

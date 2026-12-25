@@ -19,6 +19,7 @@ import { EXHAUSTION_MAX, TOGGLE_CONDITIONS, type ToggleCondition } from './condi
 import { emptyCompanionPlay, isUntouched, parseCompanionPlay, restCompanion, type CompanionPlay } from './companions';
 import { COMPANION_LIMITS, isCompanionId } from '../rules/srd521/companions';
 import { parseRestChoices } from '../rules/srd521/parse';
+import { SPELL_LEVELS, type ActionPaid } from './paid';
 import { parseEquipped, stowFuel, type Equipped } from './equipment';
 import { parsePacks, type Packs } from './packs';
 import { endDay, foodSaveExhaustion, parseLiquids, parseSustenance, type DayEnd, type Sustenance } from './sustenance';
@@ -27,7 +28,6 @@ import { clip, hasOnly, isObject } from '../validate';
 import { parseEncounterTrack, type EncounterTrack } from './encounterTrack';
 
 export const PLAY_STATE_VERSION = 1;
-export const SPELL_LEVELS = 9;
 
 export const PLAY_LIMITS = { hitPoints: 9999 } as const;
 
@@ -413,6 +413,13 @@ export function setSpentUses(state: CharacterPlayState, limits: PlayLimits, key:
   const use = limits.uses.find((candidate) => candidate.key === key);
   if (!use) return state;
   return { ...state, spentUses: { ...state.spentUses, [key]: clamp(spent, 0, use.max) } };
+}
+
+/** The play state with the cost given back (never below nothing spent) */
+export function refundPaid(state: CharacterPlayState, limits: PlayLimits, paid: ActionPaid): CharacterPlayState {
+  if (paid.kind === 'slot') return setSpentSlots(state, limits, paid.level, (state.spentSlots[paid.level - 1] ?? 0) - 1);
+  if (paid.kind === 'pact') return setSpentPact(state, limits, state.spentPact - 1);
+  return setSpentUses(state, limits, paid.key, (state.spentUses[paid.key] ?? 0) - paid.count);
 }
 
 // ---------------------------------------------------------------------------

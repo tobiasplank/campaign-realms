@@ -45,7 +45,6 @@ import OwedSaves from './OwedSaves';
 import { OwnCards, TurnStats } from './OwnFighters';
 import ReactionPrompt from './ReactionPrompt';
 import { TurnNoteReminder } from './TurnNote';
-import TurnSheetParts from './TurnSheetParts';
 import { useUpNext } from './UpNext';
 import { useInitiativeCall } from './useInitiativeCall';
 import { combatantOf, useFightState, type EncounterRunProps } from './useFight';
@@ -65,6 +64,8 @@ const PursuitSetup = later(() => import('./PursuitSetup'));
 const SlipDialog = later(() => import('./SlipDialog'));
 const GrabSaves = later(() => import('./GrabSaves'));
 const InitiativeDialog = later(() => import('./InitiativeDialog'));
+// Only for members with a character in the fight, on its turn
+const TurnSheetParts = later(() => import('./TurnSheetParts'), { spinner: true });
 // Asked for once in a fight; closes when it can't load, so the next click asks for it again
 const PauseDialog = later(() => import('./PauseDialog'), { failed: (props) => props.onClose() });
 // Shows only after a roll of this member's that a trait lets them roll again
@@ -78,6 +79,11 @@ const FactionsDialog = later(() => import('./FactionsDialog'));
 export default function EncounterRun(props: EncounterRunProps) {
   const { dictionary, lang, userId, isDm, pcAttacks, pcSpeed, pcSheets, hiddenRolls, pcFeatures, pcChase, ownPlay, blockedPlay, portraits, loaded, addPanel, onLoot } = props;
   const base = useFightState(props);
+  // The turn never waits for the character's own actions
+  const ownSheets = pcSheets.size > 0;
+  useEffect(() => {
+    if (ownSheets) TurnSheetParts.preload();
+  }, [ownSheets]);
   const actions = fightActions(base);
   const fight: Fight = { ...base, ...actions, endPursuit: usePursuitEnd(base, actions.end) };
   // A pursuit can begin at any moment, for everyone at once: its view and styles are there by then
