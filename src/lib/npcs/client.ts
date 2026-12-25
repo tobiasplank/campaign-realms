@@ -26,7 +26,6 @@ import { emptyStatBlockPlay, npcStatBlockSheet, parseNpcStatBlockPlay, type NpcS
 import type { LocalizedText } from '../srd/content';
 import type { MonsterData } from '../srd/schema';
 import type { CharacterBuild } from '../rules/srd521/types';
-import { shareNpcEntries } from '../campaign/inventoryStore';
 import { npcListWire, type NpcAction, type NpcCombat, type NpcGrantWrite, type NpcListResponse, type NpcRecord } from './wire';
 
 const base = (campaignId: string) => `/api/campaigns/${campaignId}/npcs`;
@@ -266,6 +265,8 @@ async function rekeyCard(record: NpcRecord, list: NpcListResponse, keys: Campaig
  * and with play permission also sheet and play state.
  */
 export async function assignNpc(record: NpcRecord, userId: string | null, canPlay: boolean, list: NpcListResponse, keys: CampaignKeys, identity: Identity): Promise<void> {
+  // Every list of NPCs reads this file and few assign one, so the ledger loads here; before the first write, so nothing stays half done
+  const { shareNpcEntries } = await import('../campaign/inventoryStore');
   await post(record.campaignId, record.id, { action: 'controller', userId, canPlay });
   // The ledger entries follow the reader: the member, or the owner again
   const readerKeys = list.memberKeys[userId ?? record.ownerId];

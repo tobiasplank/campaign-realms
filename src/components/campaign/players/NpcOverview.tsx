@@ -24,7 +24,7 @@ import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { showToast } from '../../../lib/ui/toast';
 import CharacterAvatar from '../../character/CharacterAvatar';
 import { formatMessage } from '../../../lib/ui/format';
-import { campaignPlayersPath } from '../../../lib/campaign/dashboard';
+import { campaignPlayersPath } from '../../../lib/campaign/paths';
 import { loadCampaignLibrary } from '../../../lib/campaignContent/library';
 import { localize } from '../../../lib/srd/content';
 import { validateContentData, type CommonerGmData, type CommonerProfileData } from '../../../lib/srd/schema';

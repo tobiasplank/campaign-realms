@@ -34,7 +34,7 @@ import {
   type InventoryReader,
   type OpenedEntry,
 } from '../../../lib/campaign/inventoryStore';
-import { campaignPlayersPath } from '../../../lib/campaign/dashboard';
+import { campaignPlayersPath } from '../../../lib/campaign/paths';
 import type { ContentSource } from '../../../lib/rules/srd521/content';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import type { CampaignModules } from '../../../types/database.types';

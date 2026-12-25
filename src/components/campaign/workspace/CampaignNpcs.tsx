@@ -19,7 +19,7 @@ import '../../../i18n/parts/npcs';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { loadIdentityState, type Identity } from '../../../lib/crypto/identity';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
-import { campaignPlayersPath } from '../../../lib/campaign/dashboard';
+import { campaignPlayersPath } from '../../../lib/campaign/paths';
 import { fetchNpcs, openNpcSection } from '../../../lib/npcs/client';
 import type { NpcRecord } from '../../../lib/npcs/wire';
 import type { CharacterCardSection } from '../../../lib/rules/srd521/parse';

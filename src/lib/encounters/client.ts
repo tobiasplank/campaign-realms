@@ -5,7 +5,7 @@
  * already opened on this page are kept (openedFights.ts); a load asks for the
  * later ones only.
  */
-import { runningFightPath } from './titles';
+import { runningFightPath } from '../campaign/paths';
 import { decryptCampaignMessage, encryptCampaignMessage } from '../crypto/campaignCrypto';
 import type { Identity } from '../crypto/identity';
 import { freeTurn } from '../crypto/turns';

@@ -37,7 +37,7 @@ import type { CurrencyBook } from '../../../lib/campaign/currency';
 import type { Holdings } from '../../../lib/campaign/inventory';
 import { fetchInventory, holdingsOf, openInventory } from '../../../lib/campaign/inventoryStore';
 import { textBoardPath } from '../../../lib/campaign/invites';
-import { campaignPlayersPath } from '../../../lib/campaign/dashboard';
+import { campaignPlayersPath } from '../../../lib/campaign/paths';
 import { fetchNpcs, openNpcSection, openNpcSectionWith, saveNpcSection, setNpcCombat } from '../../../lib/npcs/client';
 import { parseNpcStatBlockPlay, parseNpcStatBlockSheet, type NpcStatBlockPlay, type NpcStatBlockSheet } from '../../../lib/npcs/statBlock';
 import type { NpcCombat, NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';

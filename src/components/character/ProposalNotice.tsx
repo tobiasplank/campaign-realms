@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Alert from '../base/Alert';
 import type { TranslationDictionary } from '../../i18n/en';
-import { characterReviewPath } from '../../lib/campaign/dashboard';
+import { characterReviewPath } from '../../lib/campaign/paths';
 import { fetchProposal } from '../../lib/characters/proposals';
 import type { ProposalStatus } from '../../lib/characters/proposalWire';
 import { useRealtime } from '../../lib/realtime/useRealtime';
