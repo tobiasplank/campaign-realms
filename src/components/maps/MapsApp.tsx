@@ -27,11 +27,11 @@ import { useDrawings } from './draw/useDrawings';
 import MapOverview from './MapOverview';
 
 const OpenMapPage = later(() => import('./OpenMapPage'), { spinner: true });
-// Not for members yet: the finished map is missing (plan 20261224_plan_map_drawing.md, step 6)
-const DrawPage = import.meta.env.DEV ? later(() => import('./draw/DrawPage'), { spinner: true }) : null;
-const DrawingDialog = import.meta.env.DEV ? later(() => import('./draw/DrawingDialog')) : null;
-const DraftList = import.meta.env.DEV ? later(() => import('./draw/DraftList')) : null;
-const WaysToMap = import.meta.env.DEV ? later(() => import('./draw/WaysToMap')) : null;
+// Only in campaigns that may draw (src/lib/maps/drawing/open.ts)
+const DrawPage = later(() => import('./draw/DrawPage'), { spinner: true });
+const DrawingDialog = later(() => import('./draw/DrawingDialog'));
+const DraftList = later(() => import('./draw/DraftList'));
+const WaysToMap = later(() => import('./draw/WaysToMap'));
 const AddMapDialog = later(() => import('./AddMapDialog'));
 
 export interface MapsAppProps {
@@ -39,6 +39,8 @@ export interface MapsAppProps {
   userId: string;
   campaignId: string;
   isDm: boolean;
+  /** This DM may draw maps in this campaign */
+  canDraw: boolean;
   /** Characters a map can be shown to (DM roles) */
   records: CampaignCharacterRecord[];
   /** Modules whose content the window at a place counts or shows */
@@ -68,14 +70,14 @@ export default function MapsApp(props: MapsAppProps) {
 }
 
 function Maps(props: MapsAppProps & { identity: Identity }) {
-  const { campaignId, identity, isDm, lang } = props;
+  const { campaignId, identity, isDm, canDraw, lang } = props;
   const t = getTranslations(lang).maps.page;
   const [keys, setKeys] = useState<CampaignKeys | null>(null);
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState<{ items: MapItem[]; locked: number } | null>(null);
   const [mapId, setMapId] = useState(() => inAddress('map'));
   /** The drawing that is open in the editor */
-  const [drawingId, setDrawingId] = useState(() => (DrawPage && isDm ? inAddress('draw') : null));
+  const [drawingId, setDrawingId] = useState(() => (canDraw ? inAddress('draw') : null));
   const guard = useRef<(() => void) | null>(null);
   /** The dialog for a new map is open; `placeId`: for the map of a place */
   const [adding, setAdding] = useState<{ placeId: string | null; way: 'draw' | 'upload' } | null>(null);
@@ -96,7 +98,7 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
 
   const drawn = useRef(drawingId);
   drawn.current = drawingId;
-  const { drawings, reload: reloadDrawings } = useDrawings(campaignId, keys, identity, { enabled: DrawPage !== null && isDm, covered: drawingId !== null });
+  const { drawings, reload: reloadDrawings } = useDrawings(campaignId, keys, identity, { enabled: canDraw, covered: drawingId !== null });
 
   const reload = useCallback(async () => {
     if (!keys) return;
@@ -120,11 +122,11 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
         return guard.current();
       }
       setMapId(inAddress('map'));
-      setDrawingId(DrawPage && isDm ? inAddress('draw') : null);
+      setDrawingId(canDraw ? inAddress('draw') : null);
     };
     window.addEventListener('popstate', back);
     return () => window.removeEventListener('popstate', back);
-  }, [isDm]);
+  }, [canDraw]);
   const show = useCallback((id: string | null, as: 'map' | 'draw' = 'map') => {
     window.history.pushState(null, '', `${window.location.pathname}${id ? `?${as}=${id}` : ''}`);
     setMapId(as === 'map' ? id : null);
@@ -170,7 +172,7 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
     await Promise.all([reload(), reloadDrawings()]);
     show(mapId);
   };
-  const add = (placeId: string | null) => setAdding({ placeId, way: DrawingDialog ? 'draw' : 'upload' });
+  const add = (placeId: string | null) => setAdding({ placeId, way: canDraw ? 'draw' : 'upload' });
   return (
     <div className="space-y-5">
       {failed && <Alert tone="danger">{t.loadFailed}</Alert>}
@@ -185,11 +187,11 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
         covered={item !== null || drawing !== null}
         onOpen={show}
         onAdd={() => add(null)}
-        drafts={DraftList && drawings && drawings.drafts.length > 0 && <DraftList lang={lang} campaignId={campaignId} drafts={drawings.drafts} onOpen={(id) => show(id, 'draw')} onDeleted={() => void reloadDrawings()} />}
+        drafts={canDraw && drawings && drawings.drafts.length > 0 && <DraftList lang={lang} campaignId={campaignId} drafts={drawings.drafts} onOpen={(id) => show(id, 'draw')} onDeleted={() => void reloadDrawings()} />}
       />
-      {DrawPage && drawing && <DrawPage key={drawing.id} lang={lang} access={access} drawing={drawing} graph={world.graph} reloadGraph={world.reload} guard={guard} map={items.find(({ id }) => id === drawing.mapId) ?? null} onClose={() => show(drawing.mapId)} onFinished={finished} />}
+      {canDraw && drawing && <DrawPage key={drawing.id} lang={lang} access={access} drawing={drawing} graph={world.graph} reloadGraph={world.reload} guard={guard} map={items.find(({ id }) => id === drawing.mapId) ?? null} onClose={() => show(drawing.mapId)} onFinished={finished} />}
       {item && <OpenMapPage key={item.id} {...props} access={access} item={item} items={items} graph={world.graph} reloadGraph={world.reload} reload={reload} onOpen={show} onAdd={add} drawing={itsDrawing} />}
-      {DrawingDialog && adding?.way === 'draw' && (
+      {canDraw && adding?.way === 'draw' && (
         <DrawingDialog
           lang={lang}
           access={access}
@@ -209,7 +211,7 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
       )}
       {adding?.way === 'upload' && (
         <AddMapDialog
-          ways={WaysToMap && <WaysToMap lang={lang} value="upload" onChange={(way) => setAdding({ ...adding, way })} />}
+          ways={canDraw && <WaysToMap lang={lang} value="upload" onChange={(way) => setAdding({ ...adding, way })} />}
           lang={lang}
           access={access}
           items={items}
