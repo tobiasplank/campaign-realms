@@ -3796,6 +3796,7 @@ export type Database = {
           p_campaign_id: string
           p_decision?: string
           p_distribution_id?: string
+          p_entry?: Json
           p_rows: Json
         }
         Returns: undefined

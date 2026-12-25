@@ -1,8 +1,9 @@
 /** What the server takes as the rows of a shop */
 import { describe, expect, it } from 'vitest';
 import { bytesToBase64 } from '../../crypto/encoding';
+import { HYBRID_WRAPPED_BYTES } from '../../crypto/keyWrap';
 import { HYBRID_SIGNATURE_BYTES } from '../../crypto/signing';
-import { parseShopRowsBody, toShopRowsArgs } from '../rowsWire';
+import { parseShopRowsBody, toShopRowsArgs } from '../rowsServer';
 
 const id = (n: number) => `01900000-0000-7000-8000-00000000000${n}`;
 const row = (kind: string, n: number) => ({
@@ -13,12 +14,22 @@ const row = (kind: string, n: number) => ({
   grants: [],
 });
 const ENVELOPE = { v: 1, keyVersion: 1, revision: 2, iv: bytesToBase64(new Uint8Array(12)), ct: bytesToBase64(new Uint8Array(1024)), sig: bytesToBase64(new Uint8Array(HYBRID_SIGNATURE_BYTES)) };
+const zeros = (length: number) => bytesToBase64(new Uint8Array(length));
+const entry = { characterId: id(7), ownerWrappedKey: zeros(HYBRID_WRAPPED_BYTES), dmKeyVersion: 1, dmWrappedKey: zeros(HYBRID_WRAPPED_BYTES), iv: zeros(12), ciphertext: zeros(1024), signature: zeros(HYBRID_SIGNATURE_BYTES) };
 const order = { distributionId: id(9), decision: 'applied' };
 
 describe('parseShopRowsBody', () => {
   it('takes a shop, its secret row or both, with or without an order', () => {
     expect(parseShopRowsBody({ rows: [row('shop', 1), row('shop_secret', 2)], order })?.order).toEqual(order);
     expect(parseShopRowsBody({ rows: [row('shop_secret', 2)] })?.rows).toHaveLength(1);
+  });
+
+  it('takes an entry only together with the secret row, whose journal names it', () => {
+    const args = toShopRowsArgs(id(8), parseShopRowsBody({ rows: [row('shop_secret', 2)], entry })!);
+    expect(args.p_entry).toEqual(entry);
+    expect(parseShopRowsBody({ rows: [row('shop', 1)], entry })).toBeNull();
+    expect(parseShopRowsBody({ rows: [row('shop_secret', 2)], entry: { ...entry, partyId: id(6) } })).toBeNull();
+    expect(parseShopRowsBody({ rows: [row('shop_secret', 2)], entry: null })).toBeNull();
   });
 
   it('refuses other kinds, the same kind twice, unknown keys and unknown decisions', () => {

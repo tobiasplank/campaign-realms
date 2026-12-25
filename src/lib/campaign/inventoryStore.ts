@@ -405,6 +405,14 @@ async function sealDraft(campaignId: string, keys: CampaignKeys, identity: Ident
   return { ...base, characterId, ownerWrappedKey: await wrapInventoryKeyFor(key, ctx, 'owner', dm.version, owner.publicKeys) };
 }
 
+/** DM roles: an entry for one character, sealed but not stored; `recipients` holds the keys of its owner */
+export async function sealCharacterEntry(campaignId: string, keys: CampaignKeys, identity: Identity, recipients: Recipients, draft: ChangeDraft): Promise<CharacterEntryWrite> {
+  if (!keys.dmKeypair) throw new InventoryError(409, 'dm-key-missing');
+  const entry = await sealDraft(campaignId, keys, identity, recipients, draft);
+  if (!('characterId' in entry)) throw new InventoryError(400, 'invalid-change');
+  return entry;
+}
+
 /**
  * DM roles: records one change per holder (a distribution when there are
  * several). Every entry gets its own key, wrapped for the DM keypair and

@@ -8,7 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Identity } from '../../crypto/identity';
 import type { CampaignKeys } from '../../campaign/keys';
 import { STANDARD_CURRENCY } from '../../campaign/currency';
-import { emptyShop, emptyShopSecret, type ShopPayload, type ShopSecretPayload } from '../shop';
+import { defaultConditionSettings } from '../../items/conditions';
+import { DEFAULT_SMITH, emptyShop, emptyShopSecret, type ShopPayload, type ShopSecretPayload } from '../shop';
 
 const { SHOP, SECRET, LINE, CHARACTER, ORDER, world } = vi.hoisted(() => ({
   SHOP: '01900000-0000-7000-8000-0000000000f1',
@@ -16,7 +17,7 @@ const { SHOP, SECRET, LINE, CHARACTER, ORDER, world } = vi.hoisted(() => ({
   LINE: '01900000-0000-7000-8000-000000000001',
   CHARACTER: '01900000-0000-7000-8000-0000000000c1',
   ORDER: '01900000-0000-7000-8000-0000000000e1',
-  world: { ref: '', status: 'pending', decisions: [] as string[], rows: new Map<string, { kind: string; payload: unknown; version: number }>(), library: async (): Promise<{ entries: unknown[] }> => ({ entries: [] }) },
+  world: { ref: '', status: 'pending', decisions: [] as string[], entries: [] as unknown[], ledger: [] as unknown[], request: null as object | null, stages: null as object | null, rows: new Map<string, { kind: string; payload: unknown; version: number }>(), library: async (): Promise<{ entries: unknown[] }> => ({ entries: [] }) },
 }));
 
 vi.mock('../../campaignContent/client', async (original) => {
@@ -44,12 +45,14 @@ vi.mock('../../campaign/inventoryStore', async (original) => {
     items: [{ ref: world.ref, quantity: 1 }],
     reason: '',
     shop: { id: SHOP, order: { buy: [{ stockId: LINE, quantity: 1 }], sell: [], haggle: {} } },
+    ...world.request,
   });
   const actual = await original<typeof import('../../campaign/inventoryStore')>();
   return {
     ...actual,
     fetchPendingInventory: async () => ({ entries: world.status === 'pending' ? [entry()] : [] }),
-    fetchInventory: async () => ({ entries: [] }),
+    fetchInventory: async () => ({ entries: world.ledger }),
+    sealCharacterEntry: async (_campaign: string, _keys: unknown, _identity: unknown, _recipients: unknown, draft: unknown) => draft,
     openInventory: async (_campaign: string, response: { entries: unknown[] }) => ({ entries: response.entries.map((stored) => ({ entry: stored, change: change() })) }),
     openShopRequests: (entries: readonly unknown[]) => entries,
     countingChanges: () => [],
@@ -65,13 +68,13 @@ vi.mock('../../campaign/currencyStore', async () => {
   return { loadCurrencyBook: async () => ({ book: defaultCurrencyBook() }) };
 });
 vi.mock('../../campaign/parties', async (original) => ({ ...(await original<object>()), fetchMemberships: async () => [] }));
-vi.mock('../../items/conditionStore', () => ({ loadConditionSettings: async () => ({ settings: null }) }));
+vi.mock('../../items/conditionStore', () => ({ loadConditionSettings: async () => ({ settings: world.stages }) }));
 vi.mock('../../characters/client', () => ({ fetchCampaignRecords: async () => [{ id: CHARACTER }] }));
 vi.mock('../../srd/wizardSources', () => ({ loadWizardSources: async () => [] }));
 vi.mock('../../encounters/initiative', () => ({ loadCharacterSheets: async () => new Map([[CHARACTER, { sheet: { equipment: { items: [], coins: { [`${STANDARD_CURRENCY}:gp`]: 50 } } } }]]) }));
 vi.mock('../../campaign/inventory', async (original) => ({ ...(await original<object>()), holdingsCover: () => true, applyInventoryChanges: (base: unknown) => base }));
 
-const { decideShopOrder, processShopRequests, updateShop } = await import('../index');
+const { decideShopOrder, processShopRequests, undoShopTrade, updateShop } = await import('../index');
 
 const keys = { dmKeypair: {} } as CampaignKeys;
 const identity = {} as Identity;
@@ -80,7 +83,7 @@ const stock = () => (world.rows.get(SHOP)!.payload as ShopPayload).stock[0].quan
 const journal = () => (world.rows.get(SECRET)!.payload as ShopSecretPayload).journal;
 
 /** public.save_shop_rows: the decision first, then the rows; one refusal stores nothing */
-function storeRows({ rows, order }: { rows: { id: string; payload: unknown; version: number }[]; order?: { decision: string } }): Response {
+function storeRows({ rows, order, entry }: { rows: { id: string; payload: unknown; version: number }[]; order?: { decision: string }; entry?: unknown }): Response {
   beforeStore();
   if (order && world.status !== 'pending') return Response.json({ success: false, code: 'request_decided' }, { status: 404 });
   if (rows.some((row) => world.rows.get(row.id)!.version !== row.version)) return Response.json({ success: false }, { status: 409 });
@@ -88,6 +91,7 @@ function storeRows({ rows, order }: { rows: { id: string; payload: unknown; vers
     world.status = order.decision;
     world.decisions.push(order.decision);
   }
+  if (entry) world.entries.push(entry);
   for (const row of rows) world.rows.set(row.id, { ...world.rows.get(row.id)!, payload: row.payload, version: row.version + 1 });
   return Response.json({ success: true });
 }
@@ -110,6 +114,10 @@ beforeEach(async () => {
   vi.spyOn(Date, 'now').mockReturnValue(version * 120_000);
   world.status = 'pending';
   world.decisions = [];
+  world.entries = [];
+  world.ledger = [];
+  world.request = null;
+  world.stages = null;
   world.library = async () => ({ entries: [] });
   const sell = (ref: string) => {
     world.ref = ref;
@@ -248,5 +256,88 @@ describe('one booking per order', () => {
     };
     await updateShop('campaign', SHOP, (shop, secret) => ({ shop: { ...shop, stock: shop.stock.map((line) => ({ ...line, quantity: line.quantity! + 1 })) }, secret: { ...secret, cash: 5 } }), keys, identity);
     expect([stock(), cash()]).toEqual([3, 5]);
+  });
+});
+
+describe('undoing a trade', () => {
+  const change = { id: ORDER, characterId: CHARACTER, coins: { [`${STANDARD_CURRENCY}:gp`]: -15 }, items: [{ ref: 'srd:item:longsword', quantity: 1 }], reason: '' };
+  const undo = (moneyOnly = false) => undoShopTrade('campaign', SHOP, journal()[0], { change, missingItems: [], missingCoins: false } as unknown as Parameters<typeof undoShopTrade>[3], moneyOnly, keys, identity);
+
+  it('gives coins, goods and stock back once when two devices undo it', async () => {
+    await run();
+    const [first, second] = await Promise.allSettled([undo(), undo()]);
+    expect([first.status, second.status]).toEqual(['fulfilled', 'fulfilled']);
+    expect(world.entries).toMatchObject([{ coins: { [`${STANDARD_CURRENCY}:gp`]: 15 }, items: [{ ref: 'srd:item:longsword', quantity: -1 }] }]);
+    expect([stock(), journal()[0].status]).toEqual([2, 'undone']);
+  });
+
+  it('changes nothing when it breaks off, and is whole the next time', async () => {
+    await run();
+    beforeStore = () => {
+      throw new TypeError('offline');
+    };
+    await expect(undo()).rejects.toThrow('offline');
+    expect([stock(), journal()[0].status, world.entries]).toEqual([1, 'booked', []]);
+    beforeStore = () => undefined;
+    await undo();
+    expect([stock(), journal()[0].status, world.entries.length]).toEqual([2, 'undone', 1]);
+  });
+
+  it('leaves the goods with the customer when only the money goes back', async () => {
+    await run();
+    await undo(true);
+    expect(world.entries).toMatchObject([{ items: [] }]);
+    expect([stock(), journal()[0].status]).toEqual([1, 'undone']);
+  });
+});
+
+describe('repaired items', () => {
+  const line = { ref: 'srd:item:longsword', quantity: 1 };
+  const back = [{ ...line, condition: 'good' }];
+
+  it('come back in the same step as the order is booked, and an undo takes them again', async () => {
+    world.stages = { ...defaultConditionSettings(), mode: 'standard' };
+    world.request = { coins: { [`${STANDARD_CURRENCY}:sp`]: -15 }, items: [{ ...line, condition: 'worn', quantity: -1 }], shop: { id: SHOP, order: { buy: [], sell: [], repair: [{ ...line, condition: 'worn', target: 'good' }], haggle: {} } } };
+    const shop = world.rows.get(SHOP)!;
+    world.rows.set(SHOP, { ...shop, payload: { ...(shop.payload as ShopPayload), type: 'smithy', services: { buys: ['gear'], repairs: ['gear', 'weapon'] }, smith: DEFAULT_SMITH } });
+    beforeStore = () => {
+      throw new TypeError('offline');
+    };
+    await run();
+    expect([world.status, world.entries, journal()]).toEqual(['pending', [], []]);
+    beforeStore = () => undefined;
+    expect(await run()).toEqual({ booked: 1, declined: 0 });
+    expect(world.entries).toMatchObject([{ id: journal()[0].returnId, characterId: CHARACTER, coins: {}, items: back }]);
+    expect(journal()[0].returned).toBe(true);
+    await run();
+    expect(world.entries).toHaveLength(1);
+
+    const change = { id: ORDER, characterId: CHARACTER, reason: '', ...world.request };
+    await undoShopTrade('campaign', SHOP, journal()[0], { change, missingItems: [], missingCoins: false } as unknown as Parameters<typeof undoShopTrade>[3], false, keys, identity);
+    expect(world.entries[1]).toMatchObject({ coins: { [`${STANDARD_CURRENCY}:sp`]: 15 }, items: [{ ...line, condition: 'worn', quantity: 1 }, { ...line, condition: 'good', quantity: -1 }] });
+  });
+
+  /** A trade the release before booked without giving the items back */
+  const older = () => {
+    const secret = world.rows.get(SECRET)!;
+    world.status = 'applied';
+    world.rows.set(SECRET, {
+      ...secret,
+      payload: { ...(secret.payload as ShopSecretPayload), journal: [{ id: ORDER, at: '2026-12-24T10:00:00.000Z', characterId: CHARACTER, status: 'booked', bought: [], sold: [], total: 150, repaired: [{ ...line, from: 'worn', target: 'good', to: 'good', price: 150 }], returnId: ORDER, returned: false }] },
+    });
+  };
+
+  it('of an older trade come back once when two devices look after them', async () => {
+    older();
+    await Promise.all([run(), run()]);
+    expect(world.entries).toMatchObject([{ id: ORDER, items: back }]);
+    expect(journal()[0].returned).toBe(true);
+  });
+
+  it('of an older trade are only marked when the ledger already has them', async () => {
+    older();
+    world.ledger = [{ id: ORDER }];
+    await run();
+    expect([world.entries, journal()[0].returned]).toEqual([[], true]);
   });
 });

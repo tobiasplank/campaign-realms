@@ -2,10 +2,11 @@
  * Both rows of a shop in one step, with the decision of an order when it is
  * booked (documentation/rules/shops.md, [DOM-SHOPS]): stock, cash and journal
  * count only together with the decision, so an order is booked once however
- * many devices try. Ciphertext only; the database checks the DM role, the
+ * many devices try. An entry of the DM role (repaired items back, an undo) is
+ * recorded in the same step. Ciphertext only; the database checks the DM role, the
  * order and the revisions (public.save_shop_rows).
  *
- * POST { rows: [{ id, kind, visibility, envelope, grants }, ...], order?: { distributionId, decision } }
+ * POST { rows: [{ id, kind, visibility, envelope, grants }, ...], order?: { distributionId, decision }, entry?: <sealed inventory entry> }
  *
  * 404 with the code `request_decided`: the order was decided meanwhile and
  * nothing was stored. 409: a row changed meanwhile, the order still waits.
@@ -14,7 +15,8 @@ import type { APIRoute } from 'astro';
 import { json, readJsonBody } from '../../../../lib/http';
 import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
 import { translate } from '../../../../i18n';
-import { MAX_SHOP_ROWS_BYTES, parseShopRowsBody, REQUEST_DECIDED, toShopRowsArgs } from '../../../../lib/shops/rowsWire';
+import { MAX_SHOP_ROWS_BYTES, parseShopRowsBody, toShopRowsArgs } from '../../../../lib/shops/rowsServer';
+import { REQUEST_DECIDED } from '../../../../lib/shops/rowsWire';
 
 export const POST: APIRoute = async (context) => {
   const request = await contentRequest(context);
