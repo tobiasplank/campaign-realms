@@ -102,6 +102,20 @@
   }
 }
 
+/* Every tool in sight: closer together on a tablet, side by side where even that is too high */
+@media (max-height: 55rem) {
+  .realm-draw-tool {
+    gap: 0;
+    padding-block: 0.25rem;
+  }
+}
+@media (max-height: 48rem) {
+  .realm-draw__tools {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* What is being drawn shines through (DrawCanvas.tsx) */
 .realm-draw .realm-map-panel {
   transition: opacity 120ms ease-out;
