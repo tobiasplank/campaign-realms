@@ -24,7 +24,7 @@ import { parseCharacterRulesInput } from '../../../../lib/campaign/rules';
 import { deleteMedia, limitErrorResponse, mediaWithPreview } from '../../../../lib/storage/media';
 import { startRemoval } from '../../../../lib/storage/removals';
 import { resolveLocale, translate } from '../../../../i18n';
-import { apiError, dbErrorResponse, logApiError } from '../../../../lib/api/errors';
+import { againAfterDeadlock, apiError, dbErrorResponse, logApiError } from '../../../../lib/api/errors';
 
 const SETTINGS_KEYS = [
   'title',
@@ -453,10 +453,7 @@ export const DELETE: APIRoute = async (context) => {
     // 5. Delete the record (cascade deletes members, messages, usage rows). The
     //    database puts the files on the list of removals in the same step, so a
     //    failed delete leaves the campaign with all its files.
-    const { error: deleteError } = await db
-      .from('campaigns')
-      .delete()
-      .eq('id', campaignId);
+    const { error: deleteError } = await againAfterDeadlock(() => db.from('campaigns').delete().eq('id', campaignId));
 
     if (deleteError) {
       logApiError('campaigns', 'Deleting the campaign failed', deleteError);

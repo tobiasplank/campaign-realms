@@ -6,9 +6,12 @@
  * DELETE  { paths } takes back files of the caller's own upload that was
  *         broken off and gives their room back. Paths that are no map file of
  *         the campaign, come from somebody else or belong to a saved map are
- *         ignored: those go with their map. Only the browser that uploads
- *         saves the map, and it asks for this only when it does not (any
- *         more), so no map is saved between looking and deleting.
+ *         ignored: those go with their map. The head of a view is saved
+ *         before its first pictures, so there the files in force are kept
+ *         (campaign_map_fogs.files) and only the others go. Only the browser
+ *         that uploads saves the map or the view, and it asks for this only
+ *         when it does not (any more) or was refused for certain, so nothing
+ *         is saved between looking and deleting.
  *
  * Uploads go through /api/assets/upload, where each file names its map.
  */
@@ -64,11 +67,21 @@ export const DELETE: APIRoute = async (context) => {
     found.push(...data.map((row) => ({ path: row.object_path, mapId: row.content_id })));
   }
   const saved = new Set<string>();
+  const views: string[] = [];
   for (const chunk of idChunks([...new Set(found.flatMap(({ mapId }) => mapId ?? []))])) {
-    const { data, error } = await supabase.from('campaign_content').select('id').eq('campaign_id', campaignId).in('id', chunk);
+    const { data, error } = await supabase.from('campaign_content').select('id, kind').eq('campaign_id', campaignId).in('id', chunk);
     if (error) return contentError('loadFailed', 500, locale);
-    for (const row of data) saved.add(row.id);
+    for (const row of data) {
+      if (row.kind === 'map_view') views.push(row.id);
+      else saved.add(row.id);
+    }
   }
-  const own = found.filter(({ mapId }) => mapId === null || !saved.has(mapId)).map(({ path }) => path);
+  const inForce = new Set<string>();
+  for (const chunk of idChunks(views)) {
+    const { data, error } = await supabase.from('campaign_map_fogs').select('files').eq('campaign_id', campaignId).in('view_id', chunk);
+    if (error) return contentError('loadFailed', 500, locale);
+    for (const path of data.flatMap((row) => row.files)) inForce.add(path);
+  }
+  const own = found.filter(({ path, mapId }) => !inForce.has(path) && (mapId === null || !saved.has(mapId))).map(({ path }) => path);
   return (await deleteMedia(service, MAP_BUCKET, own)) ? json({ success: true }) : contentError('filesStayed', 500, locale);
 };

@@ -47,6 +47,7 @@ import type { DrawingEntry } from '../maps/drawing/merge';
 import type { Corner } from '../maps/drawing/outline';
 import type { DrawingPart, RoomOpening } from '../maps/drawing/parts';
 import type { PiecePayload } from '../maps/drawing/pieces';
+import type { MapViewPayload, ViewFile, ViewHead } from '../maps/fog/view';
 import type { StampedSettings } from '../maps/drawing/settings';
 import type { MapGridSettings, MapLink, MapPayload, MapPlace, MapSecretPayload } from '../maps/map';
 import type { CockpitNotesPayload, JournalCommentPayload, JournalEntryPayload, JournalPrivatePayload } from '../journal/entry';
@@ -131,6 +132,8 @@ interface OptionalFields {
   map_secret: OptionalKeys<MapSecretPayload>;
   map_drawing: OptionalKeys<DrawingHead>;
   map_piece: OptionalKeys<PiecePayload> | Inside<'settings', StampedSettings> | Inside<'settings.finished', NonNullable<StampedSettings['finished']>> | Inside<'entries[]', DrawingEntry> | Inside<'entries[].part', DrawingPart> | Inside<'entries[].part.openings[]', RoomOpening> | Inside<'entries[].part.outline.corners[]', Corner>;
+  map_view: OptionalKeys<ViewHead>;
+  map_view_state: OptionalKeys<MapViewPayload> | Inside<'grid', MapGridSettings> | Inside<'files[]', ViewFile> | Inside<'places[]', MapPlace>;
   text_item_notes: OptionalKeys<TextItemNotes> | Inside<'prepared[]', PreparedText> | Inside<'left[]', LeftText>;
   item_conditions: OptionalKeys<ConditionSettings> | Inside<'stages[]', ConditionStage> | Inside<'repair', RepairRules>;
   quest: OptionalKeys<QuestPayload> | Inside<'objectives[]', QuestObjective> | RewardFields<'reward'>;
@@ -256,6 +259,9 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   map_drawing: { part: 'maps', file: 'src/lib/maps/drawing/head.ts', writes: 1, reads: [1], changed: { entry: '20261225-map-drawing-store' }, optional: {} },
   // Unpacked; stored as deflated JSON (pieces.ts)
   map_piece: { part: 'maps', file: 'src/lib/maps/drawing/pieces.ts', writes: 1, reads: [1], changed: { entry: '20261225-map-drawing-editor' }, optional: { settings: true, 'settings.placeId': true, 'settings.finished': true, 'settings.finished.places': true, 'entries[].secrets': true, 'entries[].part.secret': true, 'entries[].part.group': true, 'entries[].part.locked': true, 'entries[].part.ai': true, 'entries[].part.cuts': true, 'entries[].part.mirrored': true, 'entries[].part.shownIn': true, 'entries[].part.openings[].secret': true, 'entries[].part.outline.corners[].bend': true } },
+  map_view: { part: 'maps', file: 'src/lib/maps/fog/view.ts', writes: 1, reads: [1], changed: { entry: '20261225-map-fog-store' }, optional: {} },
+  // What a group's players see, in campaign_map_views
+  map_view_state: { part: 'maps', file: 'src/lib/maps/fog/view.ts', writes: 1, reads: [1], changed: { entry: '20261225-map-fog-store' }, optional: { 'places[].ownMap': true } },
 
   // Quests
   quest: { ...v1('quests', 'src/lib/quests/quest.ts', '0.30.0-alpha'), changed: { entry: '20261222-quest-papers' }, optional: { ai: true, category: true, kind: true, audience: true, veil: true, image: true, veils: true, share: true, advance: true, paper: true, board: true, place: true, endNote: true, 'objectives[].reward': true, 'reward.share': true, 'reward.items[].condition': true } },

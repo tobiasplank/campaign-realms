@@ -227,6 +227,8 @@ export const texts: typeof english = {
       notFound: "Diesen Inhalt gibt es nicht oder du kannst ihn nicht öffnen.",
       forbidden: "Nur DMs können Kampagneninhalte ändern.",
       drawingClosed: "Das Zeichnen von Karten ist für diese Kampagne nicht freigeschaltet.",
+      mapVisible: "Diese Karte ist noch ganz zu sehen. Zeig sie zuerst nur DMs, dann kannst du Nebel darüberlegen.",
+      mapFog: "Auf dieser Karte liegt Nebel. Heb ihn zuerst auf, dann kannst du die ganze Karte zeigen.",
       invalidRequest: "Die Anfrage ist ungültig.",
       invalidEnvelope: "Der verschlüsselte Inhalt ist ungültig.",
       bodyTooLarge: "Der Inhalt ist zu groß.",

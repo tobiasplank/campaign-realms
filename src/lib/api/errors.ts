@@ -62,3 +62,13 @@ export function exceptionResponse(error: unknown, locale: Locale, area: string, 
   logApiError(area, 'Unexpected error', error);
   return apiError(locale, fallbackKey, 500);
 }
+
+/**
+ * Runs a database write once more when it and another one waited for each other
+ * (40P01). The database took all of it back, so nothing is done twice. Only
+ * for writes nobody else can repeat for the caller, as deleting a campaign.
+ */
+export async function againAfterDeadlock<T extends { error: DbError | null }>(work: () => PromiseLike<T>): Promise<T> {
+  const first = await work();
+  return first.error?.code === '40P01' ? work() : first;
+}
