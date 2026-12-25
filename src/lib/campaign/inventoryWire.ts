@@ -180,3 +180,4 @@ export const staleEntriesWire = looseObject({
 });
 
 export const missingWrapsWire = looseObject({ missing: arr(obj({ entryId: str, userId: str })) });
+export const missingChestWrapsWire = looseObject({ missing: arr(obj({ partyId: str, entryId: str, userId: str })) });

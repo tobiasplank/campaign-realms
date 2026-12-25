@@ -1,0 +1,5 @@
+{
+  "parts": { "inventory": "patch", "players": "patch", "dashboard": "none" },
+  "summary": "Give members who join a party later the keys of its storage as soon as somebody opens the campaign, and say until then that the storage is not complete",
+  "reason": "The campaign pages only start the work in the background"
+}

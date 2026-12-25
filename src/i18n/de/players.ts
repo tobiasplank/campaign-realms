@@ -520,6 +520,12 @@ export const texts: typeof english = {
     approve: "Freigeben",
     decline: "Ablehnen",
     withdrawRequest: "Anfrage zurückziehen",
+    gap: {
+      waiting: "Noch nicht alles in dieser Truhe ist für dich lesbar. Es kann mehr oder weniger darin sein, als hier steht. Der Rest kommt von selbst dazu, sobald ein DM oder ein anderes Mitglied der Gruppe die Kampagne öffnet.",
+      waitingLeader: "So lange kannst du nichts freigeben oder verteilen.",
+      unreadable: "Einige Einträge dieser Truhe lassen sich hier nicht öffnen. Es kann mehr oder weniger darin sein, als hier steht.",
+    },
+    approveAnyway: "Trotzdem freigeben?",
     alreadyDecided: "Über diese Anfrage wurde schon entschieden.",
     notEnough: "Davon ist nicht mehr genug in der Truhe.",
     approved: "Anfrage freigegeben.",
