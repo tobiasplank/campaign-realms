@@ -33,7 +33,6 @@ import { whenIdle } from '../../lib/ui/whenIdle';
 import RollLogButton from '../play/RollLogButton';
 import ActionResult from './ActionResult';
 import CombatantRow from './CombatantRow';
-import ConcentrationBack from './ConcentrationBack';
 import { AttackPanel } from './EncounterAttacks';
 import type * as Pursuit from './EncounterPursuit';
 import EncounterStage from './EncounterStage';
@@ -69,6 +68,7 @@ const InitiativeDialog = later(() => import('./InitiativeDialog'));
 const TurnSheetParts = later(() => import('./TurnSheetParts'), { spinner: true });
 // Asked for once in a fight; closes when it can't load, so the next click asks for it again
 const PauseDialog = later(() => import('./PauseDialog'), { failed: (props) => props.onClose() });
+const ConcentrationBack = later(() => import('./ConcentrationBack'), { start: 'idle' });
 // Shows only after a roll of this member's that a trait lets them roll again
 const RerollOffers = later(() => import('./RerollOffers'));
 const SincePause = later(() => import('./SincePause'));
@@ -78,8 +78,8 @@ const FactionLegend = later(() => import('./FactionLegend'));
 const FactionsDialog = later(() => import('./FactionsDialog'));
 
 export default function EncounterRun(props: EncounterRunProps) {
-  // The lobby and the turn show large pictures; asked for whoever fights ([SEC-1])
-  useSrdPictures('monster-large');
+  // Asked for whoever fights ([SEC-1])
+  useSrdPictures('monster');
   const { dictionary, lang, userId, isDm, pcAttacks, pcSpeed, pcSheets, hiddenRolls, pcFeatures, pcChase, ownPlay, blockedPlay, portraits, loaded, addPanel, onLoot } = props;
   const base = useFightState(props);
   // The turn never waits for the character's own actions

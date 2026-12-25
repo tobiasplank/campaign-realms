@@ -50,12 +50,12 @@ export default function OptionCard({
 }: OptionCardProps) {
   const body = (
     <>
-      <span className="flex items-start justify-between gap-2 w-full">
+      <span className={`flex items-start justify-between gap-2 w-full ${media && badge ? 'flex-wrap' : ''}`}>
         <span className="flex items-center gap-2 min-w-0">
           {icon && <Icon name={icon} className="text-accent text-lg" />}
-          <span className="font-serif font-bold text-sm text-fg truncate">{title}</span>
+          <span className={`min-w-0 font-serif font-bold text-sm text-fg ${media ? 'break-words' : 'truncate'}`}>{title}</span>
         </span>
-        <span className="flex items-center gap-1.5 shrink-0">
+        <span className={`flex items-center gap-1.5 ${media ? 'min-w-0 max-w-full' : 'shrink-0'}`}>
           {activeLabel && <span className="realm-option-card__active">{activeLabel}</span>}
           {origin && <span className="realm-option-card__origin">{origin}</span>}
           {badge && <span className="realm-option-card__badge">{badge}</span>}

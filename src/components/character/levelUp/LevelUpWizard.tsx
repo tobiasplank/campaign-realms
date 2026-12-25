@@ -31,6 +31,7 @@ import CampaignRulesGate from '../CampaignRulesGate';
 import { AbilityGrid, CombatStats } from '../CharacterSheetView';
 import { sheetDifferences } from '../proposalText';
 import ChoiceSlots from '../wizard/ChoiceSlots';
+import { useOptionPictures } from '../wizard/optionPictures';
 import { isSlotOpen } from '../../../lib/characters/wizardChecklist';
 import { rollDie } from '../wizard/StepContent';
 import { RollStreamProvider, useRollStream } from '../../play/RollStream';
@@ -543,7 +544,7 @@ function LevelStep({
             <h3 className="text-sm font-semibold text-fg">{t.levelStep.classTitle}</h3>
             <p className="text-xs text-fg-muted">{t.levelStep.classText}</p>
           </div>
-          <div role="radiogroup" aria-label={t.levelStep.classTitle} className="grid gap-3 sm:grid-cols-2">
+          <div role="radiogroup" aria-label={t.levelStep.classTitle} className="realm-option-grid">
             {choices.map((ref) => {
               const entry = content.get('class', ref);
               if (!entry) return null;
@@ -758,6 +759,8 @@ function Loader({ record, identity, ...rest }: Omit<Parameters<typeof Editor>[0]
 }
 
 function LevelUpWizard({ lang, userId, sources, record, campaign }: LevelUpWizardProps) {
+  // Whatever the new levels offer ([SEC-1])
+  useOptionPictures();
   const dictionary = getTranslations(lang);
   return (
     <IdentityGate userId={userId} labels={dictionary.identity}>

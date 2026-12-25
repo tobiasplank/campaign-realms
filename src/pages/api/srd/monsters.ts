@@ -15,6 +15,7 @@ import { isSlug, parseSrdLocalizedText, SRD_RULESET } from '../../../lib/srd/con
 import { CREATURE_TYPES, SRD_EDITIONS } from '../../../lib/srd/schema';
 import type { Json } from '../../../types/supabase.generated';
 import type { MonsterIndexEntry } from '../../../lib/companions/creatures';
+import { defaultImage } from '../../../lib/srd/defaultPictures';
 import { loadSrdOverrides } from '../../../lib/srd/load';
 import { mergeLocalizedText, overrideChangesEntry, overriddenFacts, overrideKey, type SrdImage } from '../../../lib/srd/overrides';
 import { statBlockXp } from '../../../lib/encounters/difficulty';
@@ -58,7 +59,8 @@ export const GET: APIRoute = async (context) => {
     const edition = SRD_EDITIONS.find((value) => value === row.edition);
     const ownXp = statBlockXp({ xp: override?.data ? override.data.xp : row.xp, challengeRating });
     if (ownXp !== statBlockXp({ challengeRating })) xp[row.slug] = ownXp;
-    if (override?.image) images[row.slug] = override.image;
+    const image = override?.image ?? defaultImage('monster', row.slug);
+    if (image) images[row.slug] = image;
     return [{ slug: row.slug, name, challengeRating, creatureType, ...(overrideChangesEntry(override) ? { modified: true as const } : {}), ...(edition ? { edition } : {}) }];
   });
   const response = json({ success: true, monsters, xp, images });

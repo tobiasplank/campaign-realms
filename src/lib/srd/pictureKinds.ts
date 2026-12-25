@@ -1,18 +1,17 @@
 /** Kinds of SRD entries whose pictures members see (picturePacks.ts), apart so that views load nothing else at first */
-export const PICTURE_KINDS = ['item', 'spell', 'monster'] as const;
+export const PICTURE_KINDS = ['item', 'spell', 'monster', 'feat', 'subclass', 'background', 'language'] as const;
 export type PictureKind = (typeof PICTURE_KINDS)[number];
 export const isPictureKind = (value: unknown): value is PictureKind => PICTURE_KINDS.some((kind) => kind === value);
 
 /**
- * What packs hold: the pictures of a kind for lists; those of monsters larger,
- * for the views that show them at 96 px; and as landscapes for the cards of
- * fights (`wide`). All spells larger would be 2.9 MB, so spells have one size
- * between both
+ * What packs hold: the pictures of a kind for lists; the few of all choices of
+ * the character wizard together (`option`); and monsters as landscapes for the
+ * cards of fights (`wide`)
  */
-export const PACK_KINDS = [...PICTURE_KINDS, 'monster-large', 'wide'] as const;
+export const PACK_KINDS = ['item', 'spell', 'monster', 'option', 'wide'] as const;
 export type PackKind = (typeof PACK_KINDS)[number];
-/** The packs with the larger pictures of a kind; null without any */
-export const largeOf = (kind: PackKind): PackKind | null => (kind === 'monster' ? 'monster-large' : null);
+/** The packs that hold the pictures of a kind for lists */
+export const packKindOf = (kind: PictureKind): PackKind => (kind === 'item' || kind === 'spell' || kind === 'monster' ? kind : 'option');
 export const isPackKind = (value: unknown): value is PackKind => PACK_KINDS.some((kind) => kind === value);
 
 /**

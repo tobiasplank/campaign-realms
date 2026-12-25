@@ -1777,13 +1777,24 @@
 }
 
 .realm-option-card[data-media] {
-  display: grid;
-  grid-template-columns: 4.5rem minmax(0, 1fr);
+  /* The picture stands beside the name, a single line beside its middle; where the card itself is too narrow for both, above it */
+  flex-flow: row wrap;
   column-gap: 0.875rem;
-  align-items: center;
+  align-content: start;
+}
+
+/* Cards with pictures: as many beside each other as the step has room for, not the window */
+.realm-option-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 0.75rem;
 }
 
 .realm-option-card__body {
+  flex: 1 1 9rem;
+  align-self: center;
+  hyphens: auto;
+  overflow-wrap: break-word;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -1798,8 +1809,19 @@
   box-shadow: 0 0 0 1px var(--realm-border-gold), 0 2px 6px -2px rgba(0, 0, 0, 0.35);
 }
 
+/* Pictures of SRD options (optionPictures.tsx), an icon until they are there */
+.realm-art.realm-option-picture {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--realm-bg-surface-sunken);
+  color: var(--realm-text-muted);
+  font-size: 1.5rem;
+}
+
 @media (max-width: 26rem) {
-  .realm-option-card[data-media] { grid-template-columns: 3.5rem minmax(0, 1fr); }
   .realm-option-card__media .realm-art { width: 3.5rem; }
 }
 
@@ -1849,12 +1871,19 @@
   color: var(--realm-text-muted);
 }
 
+/* In a very narrow card the badge breaks instead of leaving it */
+.realm-option-card__badge {
+  min-width: 0;
+}
+
 .realm-option-card__origin {
+  hyphens: manual;
   color: var(--realm-text-gold);
   border-color: var(--realm-border-gold);
 }
 
 .realm-option-card__active {
+  hyphens: manual;
   display: none;
   color: var(--realm-text-brand);
   border-color: var(--realm-border-accent-strong);

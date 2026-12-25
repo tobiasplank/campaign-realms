@@ -13,6 +13,7 @@ import type { Locale } from '../../i18n';
 import { readSpellFacts, type SpellFacts } from '../rules/srd521/spellFacts';
 import { SRD_RULESET } from './content';
 import { loadSrdIndex, loadSrdMonsters, loadWizardContent } from './load';
+import { isPictureKind } from './pictureKinds';
 import type { SrdImage } from './overrides';
 import { RULES_PARTS, type RulesPart } from './rulesFiles';
 
@@ -34,19 +35,21 @@ const OPTION_KINDS = ['class', 'subclass', 'spell', 'species', 'background', 'fe
 /**
  * Rolls and saves of spells are read from the English text (spellFacts.ts).
  * Files in another language carry what was read beside the sources, not in
- * them, and so does every file with the pictures admins gave spells: pages
+ * them, and so does every file with the pictures of spells and other options: pages
  * from before these fields drop them instead of refusing the file.
  */
 async function optionsFile(supabase: ServerClient, locale: Locale, onMissing: () => void): Promise<object> {
   const spellFacts: Record<string, SpellFacts> = {};
   const spellImages: Record<string, SrdImage> = {};
+  const optionImages: Partial<Record<string, Record<string, SrdImage>>> = {};
   const sources = await loadWizardContent(supabase, locale, OPTION_KINDS, onMissing, {
     ...(locale === 'en' ? {} : { onText: (slug: string, text: string) => void (spellFacts[slug] = readSpellFacts(text)) }),
     onImage: (kind, slug, image) => {
       if (kind === 'spell') spellImages[slug] = image;
+      else if (isPictureKind(kind)) (optionImages[kind] ??= {})[slug] = image;
     },
   });
-  return { sources, ...(locale === 'en' ? {} : { spellFacts }), ...(Object.keys(spellImages).length > 0 ? { spellImages } : {}) };
+  return { sources, ...(locale === 'en' ? {} : { spellFacts }), ...(Object.keys(spellImages).length > 0 ? { spellImages } : {}), ...(Object.keys(optionImages).length > 0 ? { optionImages } : {}) };
 }
 
 /** Items, their pictures beside the sources as with spells */
