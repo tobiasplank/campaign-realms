@@ -123,18 +123,26 @@ export default function Wizard<TData>({
 
   const rootRef = useRef<HTMLElement>(null);
   const messageRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
 
   // A new step starts at its top, even when it was opened from the footer.
+  // Where the list of steps stands above it (phones, narrow columns), at its
+  // own content, or every step would begin with that list.
+  const shownKey = useRef(wizard.currentKey);
   useEffect(() => {
-    const root = rootRef.current;
-    if (root && root.getBoundingClientRect().top < 0) root.scrollIntoView({ block: 'start' });
+    const [root, content] = [rootRef.current, contentRef.current];
+    if (!root || !content) return;
+    const changed = shownKey.current !== wizard.currentKey;
+    shownKey.current = wizard.currentKey;
+    const stacked = content.getBoundingClientRect().left - root.getBoundingClientRect().left < 8;
+    if (changed && stacked) content.scrollIntoView({ block: 'start' });
+    else if (root.getBoundingClientRect().top < 0) root.scrollIntoView({ block: 'start' });
   }, [wizard.currentKey]);
 
   // Validation errors and notices sit above the step content; bring them
   // into view when they are triggered from the footer buttons.
   // A validation error jumps to the first open field of the step and flashes
   // it (feedback 3.4); without such a field the message comes into view.
-  const contentRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!wizard.error && !notice) return;
     const frame = requestAnimationFrame(() =>
@@ -198,7 +206,7 @@ export default function Wizard<TData>({
           footerNote={navFooterNote}
         />
 
-        <div ref={contentRef} className="realm-wizard__content">
+        <div ref={contentRef} className="realm-wizard__content scroll-mt-20">
           <div ref={messageRef} className="scroll-mt-24" aria-live="polite">
             {notice && (
               <Alert tone={notice.tone} className="mb-5">

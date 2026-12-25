@@ -3007,6 +3007,7 @@ textarea.realm-input {
   /* clip, not hidden: hidden would make the card the scroll container and
      break the sticky footer and preview below. */
   overflow: clip;
+  container: realm-wizard / inline-size;
 }
 
 .realm-wizard__header {
@@ -3024,7 +3025,8 @@ textarea.realm-input {
   flex: 1;
 }
 
-@media (min-width: 768px) {
+/* By its own width, not the window's: beside the campaign's navigation little is left on tablets */
+@container realm-wizard (min-width: 42rem) {
   .realm-wizard__body {
     grid-template-columns: 16rem minmax(0, 1fr);
   }
@@ -3046,7 +3048,7 @@ textarea.realm-input {
   background-color: var(--realm-bg-sunken);
 }
 
-@media (min-width: 768px) {
+@container realm-wizard (min-width: 42rem) {
   .realm-wizard__nav {
     border-bottom: 0;
     border-right: 1px solid var(--realm-border-subtle);

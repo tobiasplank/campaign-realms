@@ -5,13 +5,16 @@ export const isPictureKind = (value: unknown): value is PictureKind => PICTURE_K
 
 /**
  * What packs hold: the pictures of a kind for lists; the few of all choices of
- * the character wizard together (`option`); and monsters as landscapes for the
- * cards of fights (`wide`)
+ * the character wizard together (`option`); monsters as landscapes for the
+ * cards of fights (`wide`); and our painted portraits, classes and creature
+ * types (`art`, src/lib/art)
  */
-export const PACK_KINDS = ['item', 'spell', 'monster', 'option', 'wide'] as const;
+export const PACK_KINDS = ['item', 'spell', 'monster', 'option', 'wide', 'art'] as const;
 export type PackKind = (typeof PACK_KINDS)[number];
+/** Packs with pictures of entries, which admins may replace */
+export type EntryPackKind = Exclude<PackKind, 'art'>;
 /** The packs that hold the pictures of a kind for lists */
-export const packKindOf = (kind: PictureKind): PackKind => (kind === 'item' || kind === 'spell' || kind === 'monster' ? kind : 'option');
+export const packKindOf = (kind: PictureKind): EntryPackKind => (kind === 'item' || kind === 'spell' || kind === 'monster' ? kind : 'option');
 export const isPackKind = (value: unknown): value is PackKind => PACK_KINDS.some((kind) => kind === value);
 
 /**
@@ -22,4 +25,6 @@ export const isPackKind = (value: unknown): value is PackKind => PACK_KINDS.some
  */
 const DEFAULT_FILE = '00000000-0000-0000-0000-000000000000.webp';
 export const defaultPicturePath = (kind: PictureKind, slug: string): string => `${kind}/${slug}/${DEFAULT_FILE}`;
+/** A painting of ours (`ArtId`) in the packs of the kind `art` */
+export const artPicturePath = (id: string): string => `art/${id}/${DEFAULT_FILE}`;
 export const isDefaultPicture = (path: string): boolean => path.endsWith(`/${DEFAULT_FILE}`);

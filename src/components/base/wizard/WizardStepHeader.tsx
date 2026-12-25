@@ -19,7 +19,7 @@ export default function WizardStepHeader({ title, description, badge, children }
           <h3 className="text-base font-serif font-bold text-heading">{title}</h3>
           {badge}
         </div>
-        {description && <p className="text-xs text-fg-muted mt-1 max-w-2xl leading-relaxed">{description}</p>}
+        {description && <p className="text-xs text-fg-muted mt-1 max-w-2xl hyphens-auto break-words leading-relaxed">{description}</p>}
       </div>
       {children && <div className="shrink-0">{children}</div>}
     </div>

@@ -13,9 +13,10 @@ import subclasses from '../../../data/srd/5.2.1/subclasses.json';
 import list from '../../../data/srd-pictures/pictures.json';
 import type { createSupabaseServerClient, createSupabaseServiceClient } from '../../supabase';
 import { parseCombatantImage } from '../../encounters/eventParts';
+import { artPictures } from '../artPictures';
 import { defaultImage, defaultPicturesOf, defaultPictureVersion, readDefaultPicture } from '../defaultPictures';
 import { parseSrdImage } from '../overrides';
-import { defaultPicturePath, isDefaultPicture, PICTURE_KINDS, type PackKind } from '../pictureKinds';
+import { artPicturePath, defaultPicturePath, isDefaultPicture, PICTURE_KINDS, type PackKind } from '../pictureKinds';
 import { parsePack } from '../picturePacks';
 import { packOf, picturePack, picturePackAddresses } from '../picturePacksServer';
 
@@ -89,6 +90,14 @@ describe('packs with default pictures', () => {
     for (const kind of ['monster', 'wide'] as const) expect(await pathsIn([], kind, 'goblin-warrior')).toContain(defaultPicturePath('monster', 'goblin-warrior'));
     expect(download).not.toHaveBeenCalled();
     expect((await picturePackAddresses(serverWith([]))).join()).not.toMatch(/longsword|goblin/);
+  });
+
+  it('hold the painted portraits, classes and creature types', async () => {
+    const all = artPictures().map(({ id }) => id);
+    expect(all).toEqual(expect.arrayContaining(['species-dwarf-2', 'class-wizard', 'monster-undead']));
+    expect(all.some((id) => /^(event|banner|empty)-/.test(id))).toBe(false);
+    for (const id of all) expect(await pathsIn([], 'art', id)).toContain(artPicturePath(id));
+    expect((await picturePackAddresses(serverWith([]))).join()).not.toMatch(/dwarf|wizard|undead/);
   });
 
   it("hold an admin's picture instead, while the wide one stays for stored fights", async () => {
