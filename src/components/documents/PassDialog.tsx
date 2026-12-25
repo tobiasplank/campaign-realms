@@ -52,6 +52,7 @@ export default function PassDialog({ name, carrier, sealed, characters, npcs, di
   ].filter((group) => group.entries.length > 0);
   // What the search hides is not given away by accident
   const target = groups.flatMap((group) => group.entries).find((entry) => entry.key === chosen && !entry.blocked);
+  const meaning = target ? [isNpc(target.key) ? t.npc : formatMessage(t.arrives, { name: target.name }), carrier ? formatMessage(t.goneNamed, { name: carrier }) : t.gone, sealed && t.sealed].filter(Boolean).join(' ') : '';
   return (
     <Dialog
       open
@@ -75,6 +76,9 @@ export default function PassDialog({ name, carrier, sealed, characters, npcs, di
       ) : (
         <div className="space-y-4">
           <SearchField label={t.search} hideLabel value={query} onChange={setQuery} placeholder={t.search} clearLabel={dictionary.documents.clearSearch} />
+          <p className="sr-only" aria-live="polite">
+            {meaning}
+          </p>
           {groups.length === 0 && <p className="text-sm text-fg-muted">{t.noMatches}</p>}
           {groups.map((group) => (
             <section key={group.title} className="space-y-2" aria-label={group.title}>
@@ -86,6 +90,8 @@ export default function PassDialog({ name, carrier, sealed, characters, npcs, di
                     <Icon name="user" className="shrink-0 text-accent" />
                     <span className="min-w-0 flex-1">
                       <span className={`block text-sm font-semibold wrap-anywhere ${entry.blocked ? 'text-fg-muted' : 'text-fg'}`}>{entry.name}</span>
+                      {/* In the row itself: below a long list nobody would see it before giving the paper away */}
+                      {on && <span className="block text-xs text-fg-secondary">{meaning}</span>}
                       {entry.blocked && <span className="block text-2xs text-fg-muted">{t.blocked}</span>}
                     </span>
                     {on && <Icon name="check-circle" className="shrink-0 text-accent" />}
@@ -94,9 +100,6 @@ export default function PassDialog({ name, carrier, sealed, characters, npcs, di
               })}
             </section>
           ))}
-          <p className="text-sm text-fg-secondary" aria-live="polite">
-            {target && [sealed && t.sealed, isNpc(target.key) ? t.npc : formatMessage(t.arrives, { name: target.name }), carrier ? formatMessage(t.goneNamed, { name: carrier }) : t.gone].filter(Boolean).join(' ')}
-          </p>
         </div>
       )}
     </Dialog>
