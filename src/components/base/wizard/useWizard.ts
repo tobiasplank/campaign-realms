@@ -53,8 +53,8 @@ function writeStepToUrl(key: string, mode: 'push' | 'replace') {
   const url = new URL(window.location.href);
   if (url.searchParams.get(URL_PARAM) === key) return;
   url.searchParams.set(URL_PARAM, key);
-  if (mode === 'push') window.history.pushState({ wizardStep: key }, '', url);
-  else window.history.replaceState({ wizardStep: key }, '', url);
+  if (mode === 'push') window.history.pushState({ ...window.history.state, wizardStep: key }, '', url);
+  else window.history.replaceState({ ...window.history.state, wizardStep: key }, '', url);
 }
 
 export function useWizard<TData>(steps: WizardStep<TData>[], data: TData): WizardState<TData> {

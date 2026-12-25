@@ -109,7 +109,7 @@ import {
   type StatBlockNames,
   type WizardKind,
 } from '../../../lib/campaignContent/drafts';
-import { CONTENT_NAME_MAX, contentNameTarget, contentTemplateTarget, storeHandoff, takeContentDetails, takeHandoff, type ContentDetails } from '../../../lib/ui/handoff';
+import { CONTENT_NAME_MAX, contentNameTarget, contentTemplateTarget, storeHandoff, takeContentDetails, takeHandoff, takePageHandoff, type ContentDetails } from '../../../lib/ui/handoff';
 import { parseContentData, problemFields } from '../../../lib/srd/schema';
 
 export type WizardMode = { type: 'new'; template: string | null; variant: boolean } | { type: 'edit' };
@@ -1082,12 +1082,12 @@ function Loader({ props, identity }: { props: ContentWizardProps; identity: Iden
 
 function ContentWizard(props: ContentWizardProps) {
   const dictionary = getTranslations(props.lang);
-  // Taken once: the handoff is read and removed on first use
+  // Taken once: the handoff is read and removed on first use; the template stays with this page for a reload
   const [withPrefill] = useState<ContentWizardProps>(() => {
     const kind = props.mode.type === 'new' ? props.kind : null;
     const prefillName = kind ? takeHandoff(contentNameTarget(props.campaignId, kind), CONTENT_NAME_MAX) : null;
     const prefill = kind ? takeContentDetails(props.campaignId, kind) : {};
-    const template = kind ? takeHandoff(contentTemplateTarget(props.campaignId, kind), CONTENT_NAME_MAX) : null;
+    const template = kind ? takePageHandoff(contentTemplateTarget(props.campaignId, kind), CONTENT_NAME_MAX) : null;
     return { ...props, ...(template && props.mode.type === 'new' ? { mode: { ...props.mode, template } } : {}), ...(prefillName ? { prefillName } : {}), ...(Object.keys(prefill).length > 0 ? { prefill } : {}) };
   });
   return (
