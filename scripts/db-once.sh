@@ -260,4 +260,146 @@ expect "The DM still checks the transfer" "$(as dm "public.check_inventory_trans
 expect "A fight elsewhere" "$(as player "public.distribute_encounter_loot(once.id('camp2'), once.id('running'), once.id('loot-4'), null, '[]')")" "P0002 encounter_not_found"
 expect "Nothing elsewhere waits or changed" "$(sql -c "select count(*) from public.campaign_inventory_entries where campaign_id = once.id('camp2') and status = 'applied' and check_state is null and decided_by is null")" 4
 
+# --- A character leaves or is deleted while someone decides ---
+# What it asked for ends for both sides, whichever of the two comes first: a
+# chest never gives something to a character that is gone.
+sql > /dev/null <<'SQL'
+-- A withdrawal as pages send it: the chest's entry and the character's, for a character of its own
+create function once.withdrawal(p_name text) returns void language plpgsql as $$
+declare v_entry uuid; v_party boolean;
+begin
+  insert into once.ids (name) values (p_name), (p_name || '-character');
+  insert into public.characters (id, owner_id, campaign_id) values (once.id(p_name || '-character'), once.id('player'), once.id('camp'));
+  foreach v_party in array array[true, false] loop
+    insert into public.campaign_inventory_entries
+      (campaign_id, distribution_id, author_id, author_role, status, dm_key_version, reader_key_version, dm_wrapped_key, iv, ciphertext, signature)
+    values (once.id('camp'), once.id(p_name), once.id('player'), 'owner', 'pending', 1, 1,
+            decode(repeat('00', 64), 'hex'), decode(repeat('00', 12), 'hex'), decode(repeat('00', 64), 'hex'), decode(repeat('00', 64), 'hex'))
+    returning id into v_entry;
+    insert into public.campaign_inventory_parties (entry_id, campaign_id, character_id, party_id, recipient_id, wrapped_key)
+    values (v_entry, once.id('camp'), case when not v_party then once.id(p_name || '-character') end, case when v_party then once.id('party') end,
+            once.id('player'), decode(repeat('00', 64), 'hex'));
+  end loop;
+end $$;
+create function once.leave(p_name text) returns text language plpgsql security definer as $$
+begin update public.characters set campaign_id = null where id = once.id(p_name || '-character'); return ''; end $$;
+create function once.remove(p_name text) returns text language plpgsql security definer as $$
+begin delete from public.characters where id = once.id(p_name || '-character'); return ''; end $$;
+-- An open trade of that character with another one
+create function once.trade(p_name text) returns void language sql as $$
+  insert into public.campaign_trades (campaign_id, from_character_id, to_character_id, created_by, distribution_id, changed_by_side)
+  values (once.id('camp'), once.id(p_name || '-character'), once.id('character'), once.id('player'), once.id(p_name), 'from')
+$$;
+SQL
+sides() { sql -c "select string_agg(status, ' ' order by status) from public.campaign_inventory_entries where distribution_id = once.id('$1')"; }
+approve() { echo "public.decide_party_request(once.id('$1'), 'applied')"; }
+for how in leave remove; do
+  sql -c "select once.withdrawal('$how-1'), once.withdrawal('$how-2'), once.withdrawal('$how-3')" -c "select once.trade('$how-3')" > /dev/null
+  both "Approved, then $how" "$(approve "$how-1")" "once.$how('$how-1')" "done" "done"
+  expect "Approved, then $how, both sides" "$(sides "$how-1")" "applied applied"
+  both "First $how, then approved" "once.$how('$how-2')" "$(approve "$how-2")" "done" "P0002 request_not_found"
+  expect "First $how, then approved, both sides" "$(sides "$how-2")" "withdrawn withdrawn"
+  expect "With an open trade, $how" "$(as player "once.$how('$how-3')")" "done"
+  expect "With an open trade, $how, nothing open" "$(sides "$how-3") $(sql -c "select count(*) from public.campaign_trades where distribution_id = once.id('$how-3') and status = 'open'")" "withdrawn withdrawn 0"
+done
+
+# --- A character leaves in the middle of a decision ---
+# The decision holds the character and the entries, but hasn't booked them yet.
+# A finished character does more when it leaves than a draft (its log entry).
+sql > /dev/null <<'SQL'
+create function once.decide_slowly(p_name text) returns text language plpgsql security definer as $$
+begin
+  perform private.hold_inventory_entries(once.id(p_name));
+  perform once.hold();
+  perform public.decide_party_request(once.id(p_name), 'applied');
+  return '';
+end $$;
+create function once.finish(p_name text) returns void language sql as $$ update public.characters set status = 'complete' where id = once.id(p_name || '-character') $$;
+SQL
+for how in leave remove; do
+  for state in draft complete; do
+    name="$how-amid-$state"
+    sql -c "select once.withdrawal('$name')" > /dev/null
+    if [ "$state" = complete ]; then sql -c "select once.finish('$name')" > /dev/null; fi
+    out="$(mktemp)"
+    as dm "once.decide_slowly('$name')" > "$out" &
+    second="$(as player "once.$how('$name')" second)"
+    wait
+    expect "Amid a decision, $how ($state)" "$(cat "$out") / $second, $(sides "$name")" "done / done, applied applied"
+    rm -f "$out"
+  done
+done
+
+# --- A character leaves or is deleted while something is asked for it ---
+# Whichever comes first: nothing stays open for a character that is gone, and
+# neither of the two breaks off.
+sql > /dev/null <<'SQL'
+insert into once.ids (name) values ('other');
+insert into public.characters (id, owner_id, campaign_id) values (once.id('other'), once.id('dm2'), once.id('camp'));
+-- Not in SQL: the planner would drop the call together with its unused answer
+create function once.done(uuid) returns text language plpgsql as $$ begin return ''; end $$;
+create function once.said(text) returns text language plpgsql as $$ begin return ''; end $$;
+-- A character of the player's own in the party, with an open trade the other side has confirmed
+create function once.asker(p_name text) returns void language plpgsql as $$
+begin
+  perform once.withdrawal(p_name);
+  insert into public.campaign_party_members (party_id, character_id, campaign_id, status) values (once.id('party'), once.id(p_name || '-character'), once.id('camp'), 'active');
+  insert into public.campaign_trades (campaign_id, from_character_id, to_character_id, created_by, distribution_id, changed_by_side, to_confirmed)
+  values (once.id('camp'), once.id(p_name || '-character'), once.id('other'), once.id('player'), once.id(p_name), 'from', true);
+end $$;
+create function once.trade_of(p_name text) returns uuid language sql stable security definer as $$ select id from public.campaign_trades where from_character_id = once.id(p_name || '-character') and created_at <= now() order by created_at limit 1 $$;
+create function once.pair(p_name text) returns jsonb language sql stable as $$ select jsonb_build_array(once.entry(p_name || '-character'), once.entry('other')) $$;
+create function once.open_for(p_name text) returns text language sql as $$
+  select (select count(*) from public.campaign_inventory_entries e join public.campaign_inventory_parties p on p.entry_id = e.id
+           where e.status = 'pending' and (p.character_id = once.id(p_name || '-character')
+             or not exists (select 1 from public.campaign_inventory_parties q join public.characters c on c.id = q.character_id join public.campaign_inventory_entries f on f.id = q.entry_id
+                             where f.distribution_id = e.distribution_id and c.owner_id = once.id('player') and c.campaign_id = e.campaign_id)
+                and e.created_at > (select created_at from public.characters where id = once.id('other'))))
+      || ' ' || (select count(*) from public.campaign_trades t where t.status = 'open' and once.id(p_name || '-character') in (t.from_character_id, t.to_character_id))
+$$;
+SQL
+asks() { # <what> <name>
+  case "$1" in
+    order) echo "once.done(public.request_shop_trade(once.id('camp'), once.id('shop'), once.entry('$2-character')))" ;;
+    withdrawal) echo "once.done(public.record_party_transfer(once.id('camp'), once.id('party'), 'withdrawal', jsonb_build_array(once.entry('$2-character'), (once.entry('$2-character') - 'characterId' - 'ownerWrappedKey') || jsonb_build_object('partyId', once.id('party'), 'recipients', '[]'::jsonb))))" ;;
+    offer) echo "once.done(public.record_character_trade(once.id('camp'), once.id('$2-character'), once.id('other'), once.pair('$2')))" ;;
+    trade) echo "once.done(public.open_character_trade(once.id('camp'), once.id('$2-character'), once.id('other'), once.pair('$2')))" ;;
+    repair) echo "once.done(public.record_own_condition_change(once.id('camp'), once.entry('$2-character'), 'request'))" ;;
+    change) echo "once.done(public.revise_character_trade(once.trade_of('$2'), once.id('$2'), once.pair('$2')))" ;;
+    confirm) echo "once.said(public.confirm_character_trade(once.trade_of('$2'), once.id('$2'), true))" ;;
+    cancel) echo "public.cancel_character_trade(once.trade_of('$2'))" ;;
+  esac
+}
+# Like both, but the player asks and leaves
+crossing() { # <what> <first statement> <second statement> <second answer>
+  local out second
+  out="$(mktemp)"
+  as player "$2" first > "$out" &
+  second="$(as player "$3" second)"
+  wait
+  expect "$1" "$(cat "$out") / $second" "done / $4"
+  rm -f "$out"
+}
+# More entries than one member may write in a minute; the limit comes back however this ends
+trap 'sql -c "alter table public.campaign_inventory_entries enable trigger limit_inventory_entries" > /dev/null' EXIT
+sql -c "alter table public.campaign_inventory_entries disable trigger limit_inventory_entries" > /dev/null
+for how in leave remove; do
+  for what in order withdrawal offer trade repair change confirm cancel; do
+    case "$what" in
+      order | repair) refused="42501" ;;
+      withdrawal) refused="23514 character_not_member" ;;
+      offer | trade) refused="23514 character_not_in_campaign" ;;
+      cancel) refused="done" ;;
+      *) refused="P0002 trade_not_found" ;;
+    esac
+    sql -c "select once.asker('$how-$what-1'), once.asker('$how-$what-2')" > /dev/null
+    crossing "First $how, then $what" "once.$how('$how-$what-1')" "$(asks "$what" "$how-$what-1")" "$refused"
+    expect "First $how, then $what, nothing open" "$(sql -c "select once.open_for('$how-$what-1')")" "0 0"
+    crossing "First $what, then $how" "$(asks "$what" "$how-$what-2")" "once.$how('$how-$what-2')" "done"
+    expect "First $what, then $how, nothing open" "$(sql -c "select once.open_for('$how-$what-2')")" "0 0"
+    # A member may own only so many
+    sql -c "delete from public.characters where id in (once.id('$how-$what-1-character'), once.id('$how-$what-2-character'))" > /dev/null
+  done
+done
+
 exit "$failed"
