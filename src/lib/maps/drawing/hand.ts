@@ -6,11 +6,12 @@
  */
 import { isFlat, naturalSize, objectOf } from './objects';
 import type { CellPoint, Outline } from './outline';
-import { DRAWING_LIMITS, type AreaPart, type DrawingPart, type LabelPart, type LinePart, type ObjectPart, type RoomOpening, type RoomPart, type StrokePart } from './parts';
+import { DRAWING_LIMITS, type AreaPart, type DrawingPart, type LabelPart, type LinePart, type ObjectPart, type PlacePart, type RoomOpening, type RoomPart, type StrokePart } from './parts';
+import { placesOf } from './places';
 import { rubOut } from './rub';
 import { boundsOf, cornersOf, fullTurn, gripsOf, isThing, moved, nearestWall, openingSpot, oval, pickAt, polygon, rectangle, reshaped, simplified, snapped, WALL_WIDTH, withOpening, type Grip, type Picked } from './shapes';
 
-export const TOOLS = ['select', 'ground', 'water', 'path', 'room', 'wall', 'door', 'object', 'label', 'erase'] as const;
+export const TOOLS = ['select', 'ground', 'water', 'path', 'room', 'wall', 'door', 'object', 'label', 'place', 'erase'] as const;
 export type ToolName = (typeof TOOLS)[number];
 export const ROOM_SHAPES = ['rectangle', 'circle', 'oval', 'polygon', 'free'] as const;
 
@@ -23,6 +24,8 @@ export interface ToolOptions {
   door: { kind: RoomOpening['kind'] };
   object: { asset: string; /** Percent of its real size */ size: number; turn: number; /** Trees and rocks lie another way each time */ vary: boolean };
   label: { text: string; /** Percent of the size of place names */ size: number; turn: number };
+  /** Node of the world register that is put next */
+  place: { nodeId: string | null };
   erase: { width: number; soft: number };
   /** Corners, doors and moved things lie on the lines of the grid */
   snap: boolean;
@@ -39,6 +42,7 @@ export const FIRST_OPTIONS: ToolOptions = {
   door: { kind: 'door' },
   object: { asset: 'table@1', size: 100, turn: 0, vary: true },
   label: { text: '', size: 100, turn: 0 },
+  place: { nodeId: null },
   erase: { width: 2, soft: 20 },
   snap: true,
   snapObjects: false,
@@ -57,8 +61,8 @@ export interface Draft {
   way: readonly CellPoint[];
   ring: (CellPoint & { width: number }) | null;
   opening: { outline: Outline; opening: RoomOpening } | null;
-  /** An object or text that would stand here */
-  ghost: ObjectPart | LabelPart | null;
+  /** An object, text or place that would stand here */
+  ghost: ObjectPart | LabelPart | PlacePart | null;
   /** Cells, for the label beside it */
   measure: { width: number; height: number } | { length: number } | null;
 }
@@ -78,6 +82,8 @@ export interface HandNeeds {
   metres: () => number;
   /** Cells the names of places are high */
   nameSize: () => number;
+  /** Null for a place the reader can't open */
+  nameOf: (nodeId: string) => string | null;
   /** From 0 to 1 */
   random: () => number;
   /** The nearest corner of the grid */
@@ -114,6 +120,8 @@ const HAND_REACH = 0.015;
 /** Degrees an object is turned by when it lies on the grid */
 const TURN_STEP = 15;
 const FREE_REACH = 0.06;
+/** Stands anywhere and moves with its middle */
+const isLoose = (part: DrawingPart): part is ObjectPart | LabelPart | PlacePart => isThing(part) || part.kind === 'place';
 const ERASER_POINTS = 200;
 
 export function openHand(needs: HandNeeds): Hand {
@@ -134,8 +142,8 @@ export function openHand(needs: HandNeeds): Hand {
     draft = { ...NO_DRAFT, ...next };
     needs.drawn();
   };
-  const isPlacing = (): boolean => needs.tool() === 'object' || needs.tool() === 'label';
-  const onGrid = (): boolean => (isPlacing() || (holds && isThing(holds)) ? needs.options().snapObjects : needs.options().snap);
+  const isPlacing = (): boolean => needs.tool() === 'object' || needs.tool() === 'label' || needs.tool() === 'place';
+  const onGrid = (): boolean => (isPlacing() || (holds && isLoose(holds)) ? needs.options().snapObjects : needs.options().snap);
   const placed = (point: CellPoint): CellPoint => (onGrid() ? needs.onGrid(point) : snapped(point, 0.01));
   const base = () => ({ id: needs.id(), order: Math.min(DRAWING_LIMITS.order, needs.parts().reduce((top, part) => Math.max(top, part.order + 1), 0)) });
   let mark = { id: '', order: 0 };
@@ -209,7 +217,13 @@ export function openHand(needs: HandNeeds): Hand {
     const text = written.trim();
     return text === '' ? null : { ...mark, kind: 'label', text, ...placed(point), size: (needs.nameSize() * size) / 100, turn };
   };
-  const ghostAt = (point: CellPoint) => (needs.tool() === 'object' ? objectAt(point) : labelAt(point));
+  /** A place stands on a map once, so one that is there moves */
+  const placeAt = (point: CellPoint): PlacePart | null => {
+    const { nodeId } = needs.options().place;
+    if (nodeId === null) return null;
+    return { ...(placesOf(needs.parts()).find((part) => part.nodeId === nodeId) ?? { ...mark, kind: 'place', nodeId }), ...placed(point) };
+  };
+  const ghostAt = (point: CellPoint) => (needs.tool() === 'object' ? objectAt(point) : needs.tool() === 'label' ? labelAt(point) : placeAt(point));
   /** Rugs go under the furniture that is there already */
   const orderOf = (object: ObjectPart): number => {
     const standing = isFlat(object.asset) ? needs.parts().filter((part) => part.kind === 'object' && !isFlat(part.asset)) : [];
@@ -268,7 +282,7 @@ export function openHand(needs: HandNeeds): Hand {
   const down = (point: CellPoint): boolean => {
     const tool = needs.tool();
     if (tool === 'select') {
-      const picked = pickAt(needs.parts(), point, needs.reach());
+      const picked = pickAt(needs.parts(), point, needs.reach(), { of: needs.nameOf, size: needs.nameSize() });
       const chosen = needs.chosen();
       const part = chosen && !chosen.opening ? needs.parts().find(({ id }) => id === chosen.id) : undefined;
       // A door in the middle of a wall is picked; the corners still pull that wall
@@ -313,8 +327,8 @@ export function openHand(needs: HandNeeds): Hand {
         return;
       }
       // A thing lies on the grid with its middle, everything else keeps its distance to it
-      const spot = isThing(holds) ? placed({ x: holds.x + to.x - from.x, y: holds.y + to.y - from.y }) : null;
-      const by = spot && isThing(holds) ? { x: spot.x - holds.x, y: spot.y - holds.y } : placed({ x: to.x - from.x, y: to.y - from.y });
+      const spot = isLoose(holds) ? placed({ x: holds.x + to.x - from.x, y: holds.y + to.y - from.y }) : null;
+      const by = spot && isLoose(holds) ? { x: spot.x - holds.x, y: spot.y - holds.y } : placed({ x: to.x - from.x, y: to.y - from.y });
       show(by.x === 0 && by.y === 0 ? {} : { parts: [moved(holds, by.x, by.y)] });
       return;
     }

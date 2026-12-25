@@ -81,6 +81,8 @@ export const texts = {
       reaching: "These parts reach into a hidden room, players see them:",
       doors: "These rooms have open doors into a hidden room:",
       hidden: "These parts lie in a hidden room, players don't see them:",
+      places: "These places stand in a hidden room, players see their names there:",
+      withPlaces: "The names of the places come on top.",
       unnamed: "Room without a name",
       parts: {
         stroke: "Painted ground",
@@ -97,6 +99,7 @@ export const texts = {
       progressLabel: "Finishing the map",
       stop: "Stop",
       made: "The map “{title}” is finished.",
+      placesLost: "The map “{title}” is finished, but its places could not be stored. Choose “Done” once more.",
       placeLost: "The map “{title}” is finished, but its place could not be stored. You can choose it again at the map.",
       changed: "The map is up to date.",
       same: "Nothing changed for players, the map stays as it is.",
@@ -129,6 +132,7 @@ export const texts = {
       door: "Doors",
       object: "Objects",
       label: "Text",
+      place: "Places",
       erase: "Eraser",
     },
     titles: {
@@ -141,6 +145,7 @@ export const texts = {
       door: "Place doors and windows",
       object: "Place objects",
       label: "Write on the map",
+      place: "Put places on the map",
       erase: "Rub out the ground",
     },
     shapes: {
@@ -184,6 +189,12 @@ export const texts = {
       remove: "Delete",
       text: "Text",
       textHint: "Then click on the map. Players read it too, unless you hide it.",
+      place: "Place in the world",
+      placeHint: "Choose a place of your world, or create a new one.",
+      placeClick: "Now click on the map where it lies.",
+      placeShown: "Players see its name on the finished map.",
+      placeHidden: "Only DM roles see it. You change that in the world.",
+      placeRemove: "Take off the map",
       search: "Search objects",
       searchClear: "Clear the search",
       searchNone: "Nothing found.",
@@ -213,6 +224,7 @@ export const texts = {
       length: "{cells} squares · {measure}",
       cursor: "Column {x}, row {y}",
       set: "Drawn",
+      hiddenPlace: "Hidden:",
       materialMissing: "Some materials could not be loaded. Reload the page to see them.",
     },
     objects: {

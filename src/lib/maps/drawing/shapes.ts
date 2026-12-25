@@ -5,6 +5,7 @@
  */
 import { textWidth } from './letters';
 import { waterOf } from './materials';
+import { placesOf } from './places';
 import { awayFrom, depthOf, outlinePoints, wallCount, wallSpot, type CellPoint, type Outline } from './outline';
 import { inDrawingOrder, type AreaPart, type DrawingPart, type LabelPart, type LinePart, type ObjectPart, type RoomOpening, type RoomPart } from './parts';
 
@@ -195,6 +196,15 @@ function liesUnder(part: Thing, point: CellPoint, reach: number): boolean {
   return Math.abs(dx * Math.cos(angle) - dy * Math.sin(angle)) <= Math.max(reach, width / 2) && Math.abs(dx * Math.sin(angle) + dy * Math.cos(angle)) <= Math.max(reach, height / 2);
 }
 
+/** What the places on a drawing are called; null for one the reader can't open */
+export interface PlaceNames {
+  of: (nodeId: string) => string | null;
+  /** Height of the letters in cells */
+  size: number;
+}
+/** From a spot to the lower edge of its name, in heights of its letters (maps.late.css) */
+const NAME_REACH = 2;
+
 export interface Picked {
   id: string;
   /** A door or window of the room */
@@ -205,8 +215,15 @@ const distanceTo = (points: readonly CellPoint[], point: CellPoint): number =>
   points.length === 1 ? awayFrom(point, points[0], points[0]) : points.slice(1).reduce((least, next, index) => Math.min(least, awayFrom(point, points[index], next)), Infinity);
 
 /** What lies uppermost under a point. The ground is not picked, except for lakes: strokes lie over each other everywhere. */
-export function pickAt(parts: readonly DrawingPart[], point: CellPoint, reach: number): Picked | null {
+export function pickAt(parts: readonly DrawingPart[], point: CellPoint, reach: number, names: PlaceNames | null = null): Picked | null {
   const upper = inDrawingOrder(parts).reverse();
+  for (const part of names ? placesOf(parts) : []) {
+    const name = names?.of(part.nodeId);
+    if (!names || !name) continue;
+    const half = Math.max(reach, (textWidth(name) * names.size) / 2);
+    // The name stands below its spot
+    if (Math.abs(point.x - part.x) <= half && point.y >= part.y - reach && point.y <= part.y + NAME_REACH * names.size) return { id: part.id };
+  }
   for (const part of upper) if (isThing(part) && liesUnder(part, point, reach)) return { id: part.id };
   for (const part of upper) {
     if (part.kind !== 'room') continue;

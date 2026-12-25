@@ -16,12 +16,14 @@ import { finishDrawing, FinishConflictError, pictureScene } from '../../../lib/m
 import { isObjectId } from '../../../lib/maps/drawing/objects';
 import { paintDrawing } from '../../../lib/maps/drawing/paint';
 import type { DrawingPart } from '../../../lib/maps/drawing/parts';
+import { placesOf } from '../../../lib/maps/drawing/places';
 import type { DrawingSettings } from '../../../lib/maps/drawing/settings';
 import { openTextures } from '../../../lib/maps/drawing/textures';
-import { doorsIntoSecret, hiddenWithSecret, reachingIntoSecret } from '../../../lib/maps/drawing/visible';
+import { doorsIntoSecret, hiddenWithSecret, placesInSecret, reachingIntoSecret } from '../../../lib/maps/drawing/visible';
 import { MapUploadError } from '../../../lib/maps/upload';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
+import type { WorldGraph } from '../../../lib/world';
 import type { MapAccess } from '../OpenMapPage';
 import type { DrawingInHand } from './useDrawing';
 
@@ -30,6 +32,7 @@ interface FinishDialogProps {
   access: MapAccess;
   source: OpenableDrawing;
   drawing: DrawingInHand;
+  graph: WorldGraph | null;
   settings: DrawingSettings;
   title: string;
   onClose: () => void;
@@ -59,7 +62,7 @@ function Preview({ settings, parts, label }: { settings: DrawingSettings; parts:
   return <canvas ref={canvas} role="img" aria-label={label} width={Math.round(scene.width * scale)} height={Math.round(scene.height * scale)} className="mx-auto max-h-80 max-w-full rounded-lg border border-line" />;
 }
 
-export default function FinishDialog({ lang, access, source, drawing, settings, title, onClose, onShow, onFinished }: FinishDialogProps) {
+export default function FinishDialog({ lang, access, source, drawing, graph, settings, title, onClose, onShow, onFinished }: FinishDialogProps) {
   const { finish: t, objects } = getTranslations(lang).mapDrawing;
   const stop = useRef<AbortController | null>(null);
   const [progress, setProgress] = useState<{ stored: number; files: number } | null>(null);
@@ -69,16 +72,18 @@ export default function FinishDialog({ lang, access, source, drawing, settings, 
   useEffect(() => () => stop.current?.abort(), []);
 
   const { parts } = drawing;
+  const seenPlaces = placesOf(parts).filter(({ nodeId }) => graph?.byId.get(nodeId)?.visibility === 'party').length;
   const notes = useMemo(
     () =>
       [
         { text: t.reaching, parts: reachingIntoSecret(parts) },
         { text: t.doors, parts: [...new Set(doorsIntoSecret(parts).map(({ room }) => room))] },
         { text: t.hidden, parts: hiddenWithSecret(parts) },
+        { text: t.places, parts: placesInSecret(parts).filter(({ nodeId }) => graph?.byId.get(nodeId)?.visibility === 'party') },
       ].filter((note) => note.parts.length > 0),
-    [parts, t],
+    [parts, graph, t],
   );
-  const nameOf = (part: DrawingPart) => (part.kind === 'room' ? part.name || t.unnamed : part.kind === 'place' ? '' : part.kind === 'object' && isObjectId(part.asset) ? objects[part.asset] : t.parts[part.kind]);
+  const nameOf = (part: DrawingPart) => (part.kind === 'room' ? part.name || t.unnamed : part.kind === 'place' ? (graph?.byId.get(part.nodeId)?.payload.title ?? '') : part.kind === 'object' && isObjectId(part.asset) ? objects[part.asset] : t.parts[part.kind]);
 
   const problemText = (err: unknown): string => {
     if (err instanceof FinishConflictError) return t.conflict;
@@ -95,14 +100,15 @@ export default function FinishDialog({ lang, access, source, drawing, settings, 
         setProgress(null);
         return setProblem(t.unsaved);
       }
-      const { mapId, finished, outcome, placed } = await finishDrawing({ campaignId: access.campaignId, drawing: source, settings: drawing.currentSettings(), parts: drawing.current() }, access.keys, access.identity, { signal: controller.signal, onProgress: ({ stored, files }) => setProgress({ stored, files }) });
+      const { mapId, finished, outcome, placed, marked, followed } = await finishDrawing({ campaignId: access.campaignId, drawing: source, settings: drawing.currentSettings(), parts: drawing.current() }, access.keys, access.identity, { signal: controller.signal, onProgress: ({ stored, files }) => setProgress({ stored, files }) });
+      if (outcome !== 'same' || JSON.stringify(finished) !== JSON.stringify(drawing.currentSettings().finished)) drawing.follow(followed, { finished });
       if (outcome !== 'same') {
-        drawing.setUp({ finished });
         // The state to go back to is a copy of what is stored; the map is right without it
         if (await drawing.flush()) await sendDrawingAction(access.campaignId, { action: 'copy', drawingId: source.id }).catch((err: unknown) => console.error('[maps] Keeping a copy of a drawing failed:', err instanceof Error ? err.name : 'unknown'));
       }
       await onFinished(mapId);
-      showToast(outcome === 'new' ? formatMessage(placed ? t.made : t.placeLost, { title }) : t[outcome], placed ? 'success' : 'warning');
+      if (!marked) showToast(formatMessage(t.placesLost, { title }), 'warning');
+      else showToast(outcome === 'new' ? formatMessage(placed ? t.made : t.placeLost, { title }) : t[outcome], placed ? 'success' : 'warning');
     } catch (err) {
       console.error('[maps] Finishing a map failed:', err instanceof Error ? err.name : 'unknown');
       setProblem(problemText(err));
@@ -140,6 +146,7 @@ export default function FinishDialog({ lang, access, source, drawing, settings, 
         <div className="space-y-2">
           <p className="text-sm font-medium text-fg">{t.preview}</p>
           <Preview settings={settings} parts={parts} label={t.preview} />
+          {seenPlaces > 0 && <p className="text-sm text-fg-muted">{t.withPlaces}</p>}
         </div>
         {!busy && notes.length > 0 && (
           <Alert tone="warning">

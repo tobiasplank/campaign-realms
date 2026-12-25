@@ -13,6 +13,7 @@ import type { DrawingSettings } from '../../../lib/maps/drawing/settings';
 import { isThing, type Picked } from '../../../lib/maps/drawing/shapes';
 import { AREAS, formatLength } from '../../../lib/maps/drawing/measures';
 import { LabelTool, ObjectPicker, ThingFields } from './ObjectFields';
+import { PlacePicked, PlaceTool, type PlaceWorld } from './PlaceFields';
 import Slider from './Slider';
 import Swatches from './Swatches';
 import type { DrawingInHand } from './useDrawing';
@@ -36,9 +37,10 @@ interface DrawPanelProps {
   onChange: (part: DrawingPart) => void;
   onHide: (of: string, on: boolean) => void;
   onCopy: () => void;
+  world: PlaceWorld;
 }
 
-export default function DrawPanel({ lang, tool, options, onOptions, settings, drawing, picked, onRemove, onChange, onHide, onCopy }: DrawPanelProps) {
+export default function DrawPanel({ lang, tool, options, onOptions, settings, drawing, picked, onRemove, onChange, onHide, onCopy, world }: DrawPanelProps) {
   const t = getTranslations(lang).mapDrawing;
   const { grid } = settings;
   const cell = settings.cell ?? AREAS.house.cell;
@@ -70,6 +72,13 @@ export default function DrawPanel({ lang, tool, options, onOptions, settings, dr
       );
     }
     if (part?.kind === 'room') return <RoomFields key={part.id} {...{ lang, part, onChange, onHide, onRemove }} />;
+    if (part?.kind === 'place') {
+      return (
+        <PlacePicked lang={lang} graph={world.graph} nodeId={part.nodeId} onRemove={onRemove}>
+          {snapObjects}
+        </PlacePicked>
+      );
+    }
     if (part && isThing(part)) {
       return (
         <ThingFields key={part.id} {...{ lang, part, settings, onChange, onCopy, onRemove }} others={drawing.parts} onHide={(on) => onHide(part.id, on)}>
@@ -184,6 +193,13 @@ export default function DrawPanel({ lang, tool, options, onOptions, settings, dr
       <LabelTool lang={lang} value={options.label} onChange={(change) => set('label', change)}>
         {snapObjects}
       </LabelTool>
+    );
+  }
+  if (tool === 'place') {
+    return (
+      <PlaceTool lang={lang} {...world} value={options.place.nodeId} onChange={(nodeId) => set('place', { nodeId })}>
+        {snapObjects}
+      </PlaceTool>
     );
   }
   if (tool === 'wall') {

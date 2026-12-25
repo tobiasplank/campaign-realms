@@ -126,7 +126,10 @@ export function paintOverlay(context: CanvasRenderingContext2D, { width, height,
   if (chosen) {
     const opening = chosen.kind === 'room' ? chosen.openings.find(({ id }) => id === picked.opening) : undefined;
     if (chosen.kind === 'room' && opening) inWall(chosen.outline, opening, GOLD);
-    else {
+    else if (chosen.kind === 'place') {
+      dot(chosen, 4);
+      line(GOLD, 2);
+    } else {
       frame(chosen);
       line(GOLD, 2.5, chosen.locked ? DASH : []);
     }

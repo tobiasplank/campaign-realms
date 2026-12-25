@@ -81,6 +81,8 @@ export const texts = {
       reaching: "Diese Teile ragen in einen verborgenen Raum, Spieler sehen sie:",
       doors: "Diese Räume haben offene Türen in einen verborgenen Raum:",
       hidden: "Diese Teile liegen in einem verborgenen Raum, Spieler sehen sie nicht:",
+      places: "Diese Orte stehen in einem verborgenen Raum, Spieler sehen dort ihre Namen:",
+      withPlaces: "Dazu kommen die Namen der Orte.",
       unnamed: "Raum ohne Namen",
       parts: {
         stroke: "Gemalter Boden",
@@ -97,6 +99,7 @@ export const texts = {
       progressLabel: "Karte wird fertiggestellt",
       stop: "Abbrechen",
       made: "Die Karte „{title}“ ist fertig.",
+      placesLost: "Die Karte „{title}“ ist fertig, aber ihre Orte konnten nicht gespeichert werden. Wähle noch einmal „Fertig“.",
       placeLost: "Die Karte „{title}“ ist fertig, ihr Ort konnte aber nicht gespeichert werden. Du kannst ihn bei der Karte noch einmal wählen.",
       changed: "Die Karte ist auf dem neuesten Stand.",
       same: "Für Spieler hat sich nichts geändert, die Karte bleibt, wie sie ist.",
@@ -129,6 +132,7 @@ export const texts = {
       door: "Türen",
       object: "Objekte",
       label: "Text",
+      place: "Orte",
       erase: "Radierer",
     },
     titles: {
@@ -141,6 +145,7 @@ export const texts = {
       door: "Türen und Fenster setzen",
       object: "Objekte setzen",
       label: "Auf die Karte schreiben",
+      place: "Orte auf die Karte setzen",
       erase: "Gelände wegradieren",
     },
     shapes: {
@@ -184,6 +189,12 @@ export const texts = {
       remove: "Löschen",
       text: "Text",
       textHint: "Klicke danach auf die Karte. Spieler lesen ihn auch, außer du verbirgst ihn.",
+      place: "Ort in der Welt",
+      placeHint: "Wähle einen Ort deiner Welt oder lege einen neuen an.",
+      placeClick: "Klicke jetzt auf die Karte, wo er liegt.",
+      placeShown: "Spieler sehen seinen Namen auf der fertigen Karte.",
+      placeHidden: "Nur DM-Rollen sehen ihn. Das änderst du in der Welt.",
+      placeRemove: "Von der Karte nehmen",
       search: "Objekte suchen",
       searchClear: "Suche leeren",
       searchNone: "Nichts gefunden.",
@@ -213,6 +224,7 @@ export const texts = {
       length: "{cells} Felder · {measure}",
       cursor: "Spalte {x}, Zeile {y}",
       set: "Gezeichnet",
+      hiddenPlace: "Verborgen:",
       materialMissing: "Einige Materialien konnten nicht geladen werden. Lade die Seite neu, um sie zu sehen.",
     },
     objects: {

@@ -7,6 +7,7 @@ import type { MapMarks } from '../../marks';
 import type { OpenMap } from '../../marksStore';
 import type { MapSource, MapUploadParts } from '../../upload';
 import type { DrawnScene } from '../paint';
+import type { DrawingPart, PlacePart } from '../parts';
 import type { DrawingSettings } from '../settings';
 import type { DrawingAction } from '../wire';
 import { barrel, idOf, room } from './examples';
@@ -98,9 +99,9 @@ const { DrawingRequestError } = await import('../client');
 const { finishDrawing, FinishConflictError, marksIn, pixelsFor } = await import('../finish');
 
 const settings: DrawingSettings = { title: 'Lantern house', x: 0, y: 0, width: 32, height: 20, ground: 'meadow@1', cell: { value: 5, unit: 'ft' }, grid: { shape: 'square', color: 'dark', opacity: 40, shown: true } };
-const parts = [room(1), barrel(2)];
+const parts: DrawingPart[] = [room(1), barrel(2)];
 const old: MapPayload = { v: 1, title: 'Lantern house', folder: 'Harbour', placeId: null, picture: { width: 4096, height: 2560, key: 'old key', files: [{ path: 'old', lengths: [1] }] }, grid: null, cell: null, north: 30, links: [], places: [{ id: 'p', x: 100, y: 200, nodeId: 'mill' }] };
-const finish = (change: { parts?: typeof parts; settings?: Partial<DrawingSettings>; mapId?: string | null } = {}) =>
+const finish = (change: { parts?: DrawingPart[]; settings?: Partial<DrawingSettings>; mapId?: string | null } = {}) =>
   finishDrawing({ campaignId: 'c', drawing: { id: idOf(9), mapId: change.mapId === undefined ? 'm' : change.mapId }, settings: { ...settings, ...change.settings }, parts: change.parts ?? parts }, {} as CampaignKeys, {} as Identity);
 
 beforeEach(() => {
@@ -139,12 +140,15 @@ describe('a later "Done"', () => {
   });
 
   it('sends nothing when players would see no difference', async () => {
-    const { finished } = await finish();
+    const { finished, followed } = await finish();
+    const [mill] = followed.changed;
+    expect(mill).toMatchObject({ kind: 'place', nodeId: 'mill', x: 100 / 128, y: 200 / 128 });
     world.painted = [];
     const secret = [room(3, { secret: true, outline: { shape: 'corners', corners: [{ x: 20, y: 5 }, { x: 24, y: 5 }, { x: 24, y: 8 }, { x: 20, y: 8 }] } }), barrel(4, { x: 22, y: 6 })];
-    expect((await finish({ settings: { finished }, parts: [room(1, { name: 'Wine cellar' }), barrel(2), ...secret] })).outcome).toBe('same');
+    expect((await finish({ settings: { finished }, parts: [room(1, { name: 'Wine cellar' }), barrel(2), mill, ...secret] })).outcome).toBe('same');
+    expect(world.marks).toEqual([]);
     expect(world.painted).toEqual([]);
-    expect((await finish({ settings: { finished }, parts: [room(1), barrel(2, { x: 5 })] })).outcome).toBe('changed');
+    expect((await finish({ settings: { finished }, parts: [room(1), barrel(2, { x: 5 }), mill] })).outcome).toBe('changed');
     expect((await finish({ settings: { finished, grid: null } })).outcome).toBe('changed');
   });
 
@@ -198,6 +202,33 @@ describe('a later "Done"', () => {
     await finish({ settings: { width: 128, height: 80, finished: { pixels: 128, digest: `${'A'.repeat(43)}=` } } });
     expect(world.painted[0].pixels).toBe(64);
     expect(world.map?.payload.places).toEqual([{ id: 'p', x: 50, y: 100, nodeId: 'mill' }]);
+  });
+});
+
+describe('places', () => {
+  const mill = (x: number, y: number): PlacePart => ({ kind: 'place', id: idOf(20), order: 0, nodeId: 'mill', x, y });
+
+  it('go onto a new map', async () => {
+    world.map = null;
+    const first = await finish({ mapId: null, parts: [...parts, mill(4, 2)] });
+    // The map was made here, but not found again
+    expect(first).toMatchObject({ outcome: 'new', marked: false });
+    expect(await finish({ mapId: null, parts })).toMatchObject({ outcome: 'new', marked: true });
+  });
+
+  it('move on the map when only they changed, without a new picture', async () => {
+    const { finished } = await finish();
+    world.painted = [];
+    const moved = await finish({ settings: { finished }, parts: [...parts, mill(4, 2)] });
+    expect(moved).toMatchObject({ outcome: 'changed', marked: true, finished: { places: [{ nodeId: 'mill', x: 4, y: 2 }] } });
+    expect(world.painted).toEqual([]);
+    expect(world.marks).toEqual([{ placeId: null, links: [], places: [{ id: 'p', nodeId: 'mill', x: 512, y: 256 }] }]);
+  });
+
+  it('go when they are taken off the drawing', async () => {
+    const { finished } = await finish();
+    await finish({ settings: { finished } });
+    expect(world.marks).toMatchObject([{ places: [] }]);
   });
 });
 

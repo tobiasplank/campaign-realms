@@ -8,6 +8,7 @@
  */
 import { awayFrom, depthOf, outlinePoints, wallSpot, type CellPoint, type Outline } from './outline';
 import { inDrawingOrder, type DrawingPart, type ObjectPart, type PlacePart, type RoomOpening, type RoomPart } from './parts';
+import { placesOf } from './places';
 import { cornersOf } from './shapes';
 
 /** Everything that is painted; places are marks of the map and go through `saveMarks` */
@@ -216,4 +217,10 @@ export function hiddenWithSecret(parts: readonly DrawingPart[]): PicturePart[] {
     const edge = part.kind === 'object' ? closedCorners(part) : 'outline' in part ? [...along(closed(part.outline))] : 'points' in part ? [...along(part.points), ...sides(part.points, part.width / 2)] : [part];
     return edge.every(within) ? [] : [part];
   });
+}
+
+/** Places that stand in secret rooms: players who may read them see their names there, although they see no room */
+export function placesInSecret(parts: readonly DrawingPart[]): PlacePart[] {
+  const secret = secretRoomsOf(parts);
+  return placesOf(parts).filter(secret.deep);
 }

@@ -84,6 +84,7 @@ function desk(tool: ToolName, change: Partial<ToolOptions> = {}, parts: DrawingP
     pixel: () => PIXEL,
     metres: () => 1.5,
     nameSize: () => 0.5,
+    nameOf: () => 'Lindau',
     random: () => 0.25,
     onGrid: ({ x, y }) => ({ x: Math.round(x), y: Math.round(y) }),
     id: () => idOf(next++),

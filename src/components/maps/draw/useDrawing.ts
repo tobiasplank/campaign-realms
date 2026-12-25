@@ -8,6 +8,7 @@ import { pieceStore } from '../../../lib/maps/drawing/client';
 import { noted, NO_HISTORY, turned, type History } from '../../../lib/maps/drawing/history';
 import { mergeEntries, newWriter, partsOf, removePart, setPart, setSecret, tooManyParts, type Drawing, type DrawingEntry } from '../../../lib/maps/drawing/merge';
 import type { DrawingPart } from '../../../lib/maps/drawing/parts';
+import type { Followed } from '../../../lib/maps/drawing/places';
 import { openDrawing, type DrawingSaver, type SaveState } from '../../../lib/maps/drawing/saving';
 import { setSettings, type DrawingSettings, type StampedSettings } from '../../../lib/maps/drawing/settings';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
@@ -23,6 +24,8 @@ export interface DrawingInHand {
   currentSettings: () => StampedSettings;
   /** Stores one step; false when the drawing can't take it */
   change: (changed: readonly DrawingPart[], removed?: readonly string[]) => boolean;
+  /** Takes over what changed on the finished map; no step to undo */
+  follow: (followed: Followed, settings: Partial<DrawingSettings>) => void;
   /** Hides a part or an opening from players, or shows it again */
   hide: (partId: string, of: string, on: boolean) => boolean;
   /** Changes some or all settings */
@@ -140,6 +143,12 @@ export function useDrawing(campaignId: string, { saver, settings: first, listen 
     saver.change([], setSettings(newest.current.settings, { ...before, ...change }, writer));
     show(newest.current.history);
   }, [saver, show, writer]);
+  const follow = useCallback<DrawingInHand['follow']>(({ changed, removed }, settings) => {
+    const { drawing, history } = newest.current;
+    const entries = [...changed.map((part) => setPart(drawing, part, writer)), ...removed.map((id) => removePart(drawing, id, writer))].filter((entry) => entry !== null);
+    if (entries.length > 0 && !tooManyParts(drawing, mergeEntries(drawing, entries).drawing)) take(entries, history);
+    setUp(settings);
+  }, [take, setUp, writer]);
   const turn = useCallback(
     (way: 'undo' | 'redo') => {
       const next = turned(newest.current.history, way, newest.current.drawing, writer);
@@ -158,10 +167,11 @@ export function useDrawing(campaignId: string, { saver, settings: first, listen 
       change,
       hide,
       setUp,
+      follow,
       undo: history.done.length > 0 ? () => turn('undo') : null,
       redo: history.undone.length > 0 ? () => turn('redo') : null,
       flush: saver.flush,
     }),
-    [parts, settings, saved, history, change, hide, setUp, turn, saver],
+    [parts, settings, saved, history, change, hide, setUp, follow, turn, saver],
   );
 }

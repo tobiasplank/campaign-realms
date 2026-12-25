@@ -12,6 +12,19 @@
   cursor: default;
 }
 
+/* The hand tools find a name by its spot (hand.ts) */
+.realm-draw__names {
+  pointer-events: none;
+}
+
+.realm-draw__names .realm-map-place[hidden] {
+  display: none;
+}
+
+.realm-draw__names .realm-map-place[data-picked] .realm-map-name {
+  color: var(--realm-map-name-active);
+}
+
 .realm-draw__measure {
   position: absolute;
   top: 0;

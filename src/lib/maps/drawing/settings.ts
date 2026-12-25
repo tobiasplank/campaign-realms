@@ -7,9 +7,10 @@
  */
 import { isInt, isOneOf, isText, isUuid, objectWith } from '../../validate';
 import { GRID_SHAPES } from '../grid';
-import { CELL_UNITS, GRID_COLORS, MAP_LIMITS, type MapPayload, type MapGridSettings } from '../map';
+import { CELL_UNITS, GRID_COLORS, HIDDEN_LIMITS, MAP_LIMITS, type MapPayload, type MapGridSettings } from '../map';
 import { isWriter, STEP_MAX } from './merge';
 import { CELLS_MAX, isAsset } from './parts';
+import type { PlaceSpot } from './places';
 
 export interface DrawingSettings {
   title: string;
@@ -24,8 +25,8 @@ export interface DrawingSettings {
   cell: MapPayload['cell'];
   /** Place of the world register it shows; a finished map keeps that itself (marksStore.ts) */
   placeId?: string;
-  /** What the finished map was painted from: its pixels for one cell, and a digest of what is seen on it */
-  finished?: { pixels: number; digest: string };
+  /** What the finished map was painted from: its pixels for one cell, a digest of what is seen on it, and where its places stood when drawing and map last agreed (places.ts) */
+  finished?: { pixels: number; digest: string; places?: PlaceSpot[] };
   /** Lines at whole cells */
   grid: Pick<MapGridSettings, 'shape' | 'color' | 'opacity' | 'shown'> | null;
 }
@@ -42,10 +43,26 @@ function parseCell(value: unknown): DrawingSettings['cell'] {
   return raw && typeof raw.value === 'number' && Number.isFinite(raw.value) && raw.value > 0 && raw.value <= 10_000 && isOneOf(CELL_UNITS, raw.unit) ? { value: raw.value, unit: raw.unit } : null;
 }
 
+const isOnMap = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= CELLS_MAX;
+function parseSpots(value: unknown): PlaceSpot[] | null {
+  // As many as visible and hidden marks together
+  if (!Array.isArray(value) || value.length > MAP_LIMITS.places + HIDDEN_LIMITS.places) return null;
+  const spots: PlaceSpot[] = [];
+  for (const entry of value) {
+    const raw = objectWith(entry, ['nodeId', 'x', 'y']);
+    if (!raw || !isUuid(raw.nodeId) || !isOnMap(raw.x) || !isOnMap(raw.y)) return null;
+    spots.push({ nodeId: raw.nodeId.toLowerCase(), x: Math.round(raw.x * 1000) / 1000, y: Math.round(raw.y * 1000) / 1000 });
+  }
+  return spots;
+}
+
 const DIGEST = /^[A-Za-z0-9+/]{43}=$/;
 function parseFinished(value: unknown): DrawingSettings['finished'] | null {
-  const raw = objectWith(value, ['pixels', 'digest']);
-  return raw && isInt(raw.pixels, 1, 1024) && typeof raw.digest === 'string' && DIGEST.test(raw.digest) ? { pixels: raw.pixels, digest: raw.digest } : null;
+  const raw = objectWith(value, ['pixels', 'digest', 'places']);
+  if (!raw || !isInt(raw.pixels, 1, 1024) || typeof raw.digest !== 'string' || !DIGEST.test(raw.digest)) return null;
+  if (raw.places === undefined) return { pixels: raw.pixels, digest: raw.digest };
+  const places = parseSpots(raw.places);
+  return places && { pixels: raw.pixels, digest: raw.digest, places };
 }
 
 function parseGrid(value: unknown): DrawingSettings['grid'] {

@@ -15,6 +15,7 @@ import { FIRST_OPTIONS, TOOLS, type Hand, type ToolName } from '../../../lib/map
 import type { OpenableDrawing } from '../../../lib/maps/drawing/drawings';
 import type { CellPoint } from '../../../lib/maps/drawing/outline';
 import { DRAWING_LIMITS, type DrawingPart } from '../../../lib/maps/drawing/parts';
+import { followMap, spotsOf } from '../../../lib/maps/drawing/places';
 import { boundsOf, fullTurn, isThing, moved, type Picked } from '../../../lib/maps/drawing/shapes';
 import type { SaveState } from '../../../lib/maps/drawing/saving';
 import { showToast } from '../../../lib/ui/toast';
@@ -32,7 +33,7 @@ import { useDrawing, useSaver } from './useDrawing';
 /** By address, so that the overview starts without them (src/lib/ui/lateStyles.ts) */
 export { styles };
 
-const ICONS: Record<ToolName, IconName> = { select: 'pointer', ground: 'brush', water: 'waves', path: 'route', room: 'room', wall: 'wall', door: 'door', object: 'armchair', label: 'type', erase: 'eraser' };
+const ICONS: Record<ToolName, IconName> = { select: 'pointer', ground: 'brush', water: 'waves', path: 'route', room: 'room', wall: 'wall', door: 'door', object: 'armchair', label: 'type', place: 'map-pin', erase: 'eraser' };
 /** As in map-drawing.late.css */
 const TABLET = '(max-width: 80rem)';
 const FinishDialog = later(() => import('./FinishDialog'));
@@ -128,6 +129,17 @@ function Editor({ lang, access, drawing: source, map, onFinished, graph, reloadG
     return () => void ribbon(false);
   }, []);
   useEffect(() => root.current?.querySelector<HTMLElement>('[data-draw-back]')?.focus({ preventScroll: true }), []);
+
+  // Places a DM has put, moved or taken off on the finished map
+  const { follow, current, currentSettings } = drawing;
+  const onMap = map && map.open.secret !== 'locked' ? map.marks : null;
+  useEffect(() => {
+    const { finished } = currentSettings();
+    if (!onMap || !finished || stopped) return;
+    const places = spotsOf(onMap, finished.pixels);
+    const followed = followMap(current(), finished.places ?? [], onMap, finished.pixels);
+    if (followed.changed.length > 0 || followed.removed.length > 0) follow(followed, { finished: { ...finished, places } });
+  }, [onMap, stopped, follow, current, currentSettings]);
 
   const leaving = useRef(false);
   const leave = async () => {
@@ -264,7 +276,12 @@ function Editor({ lang, access, drawing: source, map, onFinished, graph, reloadG
           options={options}
           picked={picked}
           onPicked={setPicked}
-          onDone={change}
+          onDone={(changed, removed) => {
+            change(changed, removed);
+            // Every place stands on the map once, so the next one is chosen anew
+            if (tool === 'place') setOptions((before) => ({ ...before, place: { nodeId: null } }));
+          }}
+          graph={graph}
           onFull={() => showToast(t.page.rubbedFull, 'info')}
           hand={hand}
           look={look}
@@ -279,7 +296,7 @@ function Editor({ lang, access, drawing: source, map, onFinished, graph, reloadG
             </div>
             {open && (
               <div className="realm-draw__fields">
-                <DrawPanel lang={lang} tool={tool} options={options} onOptions={setOptions} settings={settings} drawing={drawing} picked={picked} onRemove={remove} onCopy={copy} onChange={(part) => change([part])} onHide={(of, on) => picked && !drawing.hide(picked.id, of, on) && showToast(t.page.full, 'danger')} />
+                <DrawPanel lang={lang} tool={tool} options={options} onOptions={setOptions} settings={settings} drawing={drawing} picked={picked} world={{ access, graph, reloadGraph }} onRemove={remove} onCopy={copy} onChange={(part) => change([part])} onHide={(of, on) => picked && !drawing.hide(picked.id, of, on) && showToast(t.page.full, 'danger')} />
               </div>
             )}
           </section>
@@ -310,6 +327,7 @@ function Editor({ lang, access, drawing: source, map, onFinished, graph, reloadG
             access={access}
             source={source}
             drawing={drawing}
+            graph={graph}
             settings={settings}
             title={title}
             onClose={() => setDialog(null)}

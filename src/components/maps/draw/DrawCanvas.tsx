@@ -3,14 +3,15 @@
  * painted drawing, the overlay of the tools, and what pointer, pen and keys do
  * to it. The keys draw too: the arrows move a cross, Enter presses and lets go.
  */
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import Alert from '../../base/Alert';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapDrawing';
 import { NO_DRAFT, openHand, type Draft, type Hand, type ToolName, type ToolOptions } from '../../../lib/maps/drawing/hand';
 import { outlinePoints, type CellPoint } from '../../../lib/maps/drawing/outline';
 import { paintOverlay } from '../../../lib/maps/drawing/overlay';
-import type { DrawingPart } from '../../../lib/maps/drawing/parts';
+import type { DrawingPart, PlacePart } from '../../../lib/maps/drawing/parts';
+import { placesOf } from '../../../lib/maps/drawing/places';
 import { AREAS, cellMetres, formatLength, nameSize, snappedTo } from '../../../lib/maps/drawing/measures';
 import type { DrawingSettings } from '../../../lib/maps/drawing/settings';
 import { boundsOf, type Bounds, type Picked } from '../../../lib/maps/drawing/shapes';
@@ -18,6 +19,9 @@ import { paintLabel, paintObject } from '../../../lib/maps/drawing/paint';
 import { openTextures } from '../../../lib/maps/drawing/textures';
 import { openDrawnTiles } from '../../../lib/maps/drawing/tiles';
 import type { MapSize } from '../../../lib/maps/tiles';
+import { inkScale } from '../../../lib/maps/view/names';
+import type { WorldGraph } from '../../../lib/world';
+import Icon from '../../base/Icon';
 import { formatMessage } from '../../../lib/ui/format';
 import MapZoom from '../MapZoom';
 import { useCamera, type Frame, type MapSurface, type MapTool } from '../useCamera';
@@ -46,11 +50,14 @@ interface DrawCanvasProps {
   onPicked: (picked: Picked | null) => void;
   onDone: (changed: readonly DrawingPart[], removed: readonly string[]) => void;
   onFull: () => void;
+  graph: WorldGraph | null;
   hand: RefObject<Hand | null>;
   /** Brings a point in cells onto the screen */
   look: RefObject<((point: CellPoint) => void) | null>;
 }
 
+/** A spot in the layer of the names, as in MapView.tsx */
+const placed = ({ x, y }: CellPoint): string => `translate(calc(${x * CELL}px * var(--scale)), calc(${y * CELL}px * var(--scale)))`;
 const inCells = ({ x, y }: CellPoint): CellPoint => ({ x: x / CELL, y: y / CELL });
 
 export default function DrawCanvas(props: DrawCanvasProps) {
@@ -59,6 +66,9 @@ export default function DrawCanvas(props: DrawCanvasProps) {
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const label = useRef<HTMLParagraphElement>(null);
+  const names = useRef<HTMLDivElement>(null);
+  /** The place whose name was moved beside React */
+  const pulled = useRef<PlacePart | null>(null);
   const [problem, setProblem] = useState(false);
   const [spoken, setSpoken] = useState('');
   const now = useRef(props);
@@ -89,6 +99,7 @@ export default function DrawCanvas(props: DrawCanvasProps) {
     pixel: () => 1 / (scale.current * CELL),
     metres: () => cellMetres(now.current.settings.cell ?? AREAS.house.cell),
     nameSize: () => nameSize(now.current.settings),
+    nameOf: (nodeId) => now.current.graph?.byId.get(nodeId)?.payload.title ?? null,
     random: Math.random,
     onGrid: (point) => snappedTo(now.current.settings.grid?.shape ?? 'square', point),
     id: () => crypto.randomUUID(),
@@ -110,6 +121,29 @@ export default function DrawCanvas(props: DrawCanvasProps) {
       const over = box !== undefined && spots.length > 0 && rect.left - box.left < right && rect.right - box.left > left && rect.top - box.top < bottom && rect.bottom - box.top > top;
       if (over !== 'aside' in panel.dataset) panel.toggleAttribute('data-aside', over);
     }
+  };
+
+  const nameAt = (id: string) => names.current?.querySelector<HTMLElement>(`[data-place="${CSS.escape(id)}"]`);
+  /** Names lie on the canvas like on the finished map (MapView.tsx); one that is moved follows the hand at once */
+  const layNames = ({ parts: drafted, ghost }: Draft, view: Frame['view']) => {
+    const layer = names.current;
+    if (!layer) return;
+    layer.style.transform = `translate(${-view.x * view.scale}px, ${-view.y * view.scale}px)`;
+    layer.style.setProperty('--scale', String(view.scale));
+    const moving = ghost?.kind === 'place' ? ghost : (drafted.find((part) => part.kind === 'place') ?? null);
+    const last = pulled.current;
+    if (last && last.id !== moving?.id) {
+      const back = now.current.current().find(({ id }) => id === last.id);
+      const name = nameAt(last.id);
+      if (name && back?.kind === 'place') name.style.transform = placed(back);
+    }
+    const name = moving && nameAt(moving.id);
+    if (name) name.style.transform = placed(moving);
+    pulled.current = moving;
+    const next = layer.querySelector<HTMLElement>('[data-place="next"]');
+    if (!next) return;
+    next.hidden = ghost?.kind !== 'place' || Boolean(name);
+    if (ghost?.kind === 'place') next.style.transform = placed(ghost);
   };
 
   const open = (request: () => void): MapSurface | null => {
@@ -169,10 +203,11 @@ export default function DrawCanvas(props: DrawCanvasProps) {
           context.save();
           context.globalAlpha = 0.75;
           if (draft.ghost.kind === 'object') paintObject(context, part, draft.ghost, textures.get);
-          else paintLabel(context, part, draft.ghost, textures.get);
+          else if (draft.ghost.kind === 'label') paintLabel(context, part, draft.ghost, textures.get);
           context.restore();
         }
         paintOverlay(context, { width, height, grid: now.current.settings.grid?.shape ?? null, parts: now.current.current(), picked: now.current.picked, draft, cursor: cursor.current }, { ...part, ratio });
+        layNames(draft, view);
         clearWay(held.current ? draft : null, view);
         const text = measureText(draft.measure);
         if (!label.current) return;
@@ -205,7 +240,7 @@ export default function DrawCanvas(props: DrawCanvasProps) {
     if (event.key === 'Backspace') return drawing.back();
     const ways: Partial<Record<string, [number, number]>> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     const way = ways[event.key];
-    const byCorner = active === 'wall' || active === 'door' || active === 'object' || active === 'label' || (active === 'room' && now.current.options.room.shape === 'polygon');
+    const byCorner = active === 'wall' || active === 'door' || active === 'object' || active === 'label' || active === 'place' || (active === 'room' && now.current.options.room.shape === 'polygon');
     if (way) {
       const middle = camera.controls.pointAt();
       const from = cursor.current ?? (middle ? { x: Math.round(middle.x / CELL), y: Math.round(middle.y / CELL) } : { x: 0, y: 0 });
@@ -271,8 +306,8 @@ export default function DrawCanvas(props: DrawCanvasProps) {
 
   // What the panel, undo and others changed
   useEffect(() => redraw.current(), [parts, picked, ground, shape]);
-  const { object, label: writing } = options;
-  useEffect(() => void hand.current?.again(), [object, writing]);
+  const { object, label: writing, place: next } = options;
+  useEffect(() => void hand.current?.again(), [object, writing, next]);
   // A half drawn thing belongs to the tool it was begun with
   const roomShape = options.room.shape;
   useEffect(() => {
@@ -280,6 +315,24 @@ export default function DrawCanvas(props: DrawCanvasProps) {
     hand.current?.cancel();
   }, [tool, roomShape]);
 
+  const name = (nodeId: string, id: string, at: CellPoint | null) => {
+    const node = props.graph?.byId.get(nodeId);
+    return (
+      node && (
+        <span key={id} data-place={id} className="realm-map-place" data-picked={picked?.id === id ? '' : undefined} hidden={at === null} style={at ? { transform: placed(at) } : undefined}>
+          <span className="realm-map-name">
+            {node.visibility !== 'party' && (
+              <>
+                <Icon name="eye-off" className="realm-map-name__hidden" />
+                <span className="sr-only">{t.hiddenPlace} </span>
+              </>
+            )}
+            {node.payload.title}
+          </span>
+        </span>
+      )
+    );
+  };
   return (
     <>
       <div
@@ -293,6 +346,10 @@ export default function DrawCanvas(props: DrawCanvasProps) {
         tabIndex={0}
       >
         <canvas ref={canvas} className="realm-map__canvas" aria-hidden="true" />
+        <div ref={names} className="realm-map__layer realm-draw__names" style={{ '--ink': inkScale(size) } as CSSProperties}>
+          {placesOf(parts).map((part) => name(part.nodeId, part.id, part))}
+          {next.nodeId !== null && name(next.nodeId, 'next', null)}
+        </div>
         <p ref={label} className="realm-draw__measure" hidden />
       </div>
       <p id="realm-draw-keys" className="sr-only">

@@ -19,6 +19,7 @@ function desk(tool: ToolName, change: Partial<ToolOptions> = {}, first: DrawingP
     pixel: () => 0.015,
     metres: () => 1.5,
     nameSize: () => 0.5,
+    nameOf: () => 'Lindau',
     random: () => 0.25,
     id: () => idOf(next++),
     done: (changed, removed) => {
@@ -181,5 +182,26 @@ describe('the tools of the drawing editor', () => {
     expect(hand.cancel()).toBe(true);
     hand.up();
     expect([state.steps, hand.cancel()]).toEqual([0, false]);
+  });
+});
+
+describe('the tool for places', () => {
+  it('puts a place once and moves one that stands there already', () => {
+    const { state, hand, click } = desk('place', { place: { nodeId: idOf(90) } });
+    hand.hover({ x: 3.337, y: 4 });
+    expect(hand.draft().ghost).toMatchObject({ kind: 'place', x: 3.34, y: 4 });
+    click([3, 4], [7.5, 8]);
+    expect(state.parts).toMatchObject([{ kind: 'place', nodeId: idOf(90), x: 7.5, y: 8 }]);
+    expect(readable(state.parts)).toBe(true);
+    const none = desk('place');
+    none.click([3, 4]);
+    expect(none.state.parts).toEqual([]);
+  });
+
+  it('picks a place by its name and moves it freely', () => {
+    const { state, drag } = desk('select', {}, [{ kind: 'place', id: idOf(1), order: 0, nodeId: idOf(90), x: 5, y: 5 }]);
+    drag([5.4, 5.7], [6.6, 5.9]);
+    expect(state.picked).toEqual({ id: idOf(1) });
+    expect(state.parts[0]).toMatchObject({ x: 6.2, y: 5.2 });
   });
 });

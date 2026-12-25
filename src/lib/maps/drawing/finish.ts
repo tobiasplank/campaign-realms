@@ -22,6 +22,7 @@ import { DrawingRequestError, sendDrawingAction } from './client';
 import { gridLines } from './measures';
 import type { DrawnScene } from './paint';
 import type { DrawingPart } from './parts';
+import { followMap, marksWith, placesOf, spotsOf, withFollowed, type Followed } from './places';
 import { openPictureCutter } from './picture';
 import type { DrawingSettings } from './settings';
 import { pictureParts } from './visible';
@@ -61,6 +62,9 @@ export function marksIn(marks: MapMarks, factor: number, { width, height }: { wi
   return { ...marks, places: marks.places.map(move), links: marks.links.map(move) };
 }
 
+const byId = <T extends { id: string }>(marks: readonly T[]): T[] => [...marks].sort((a, b) => (a.id < b.id ? -1 : 1));
+const sameMarks = (one: MapMarks, other: MapMarks): boolean => JSON.stringify([one.placeId, byId(one.places), byId(one.links)]) === JSON.stringify([other.placeId, byId(other.places), byId(other.links)]);
+
 export interface FinishInput {
   campaignId: string;
   drawing: { id: string; mapId: string | null };
@@ -75,6 +79,10 @@ export interface FinishResult {
   outcome: 'new' | 'changed' | 'same';
   /** False when the map was stored without its place */
   placed: boolean;
+  /** False when the map is right but its places are the old ones */
+  marked: boolean;
+  /** Places someone changed on the map, for the drawing */
+  followed: Followed;
 }
 
 const isStatus = (err: unknown, status: number) => (err instanceof ContentRequestError || err instanceof DrawingRequestError) && err.status === status;
@@ -99,12 +107,28 @@ export async function finishDrawing({ campaignId, drawing, settings, parts }: Fi
       async () => openPictureCutter(scene, pixels, key),
     );
   const [grid, cell] = [gridOf(settings, pixels), settings.cell];
-  const find = async (): Promise<OpenMap | null> => {
-    if (drawing.mapId === null) return null;
+  const find = async (id = drawing.mapId): Promise<OpenMap | null> => {
+    if (id === null) return null;
     const { maps, locked } = await loadMaps(campaignId, keys, identity);
     // It exists, so a second map would be wrong
-    if (locked.some(({ id }) => id === drawing.mapId)) throw new Error('map locked');
-    return maps.find(({ id }) => id === drawing.mapId) ?? null;
+    if (locked.some((map) => map.id === id)) throw new Error('map locked');
+    return maps.find((map) => map.id === id) ?? null;
+  };
+
+  const seen = settings.finished?.places ?? [];
+  /** Brings the places of the drawing onto the map. `marks`: those of the map, for its picture as it is now */
+  const place = async (open: OpenMap, marks: MapMarks): Promise<Pick<FinishResult, 'finished' | 'followed' | 'marked'> & { changed: boolean }> => {
+    const followed = followMap(parts, seen, marks, pixels);
+    const next = marksWith(marks, withFollowed(parts, followed), pixels, open.map.payload.picture, () => crypto.randomUUID());
+    const changed = !sameMarks(next, marksOf(open));
+    try {
+      if (changed) await saveMarks(campaignId, open, next, knownFrom(await requestContentOutline(campaignId)), keys, identity);
+      return { finished: { ...finished, places: spotsOf(next, pixels) }, followed, marked: true, changed };
+    } catch (err) {
+      console.error('[maps] Storing the places of a drawn map failed:', err instanceof Error ? err.name : 'unknown');
+      // As before, so the next "Done" tries again
+      return { finished: { ...finished, places: seen }, followed: { changed: [], removed: [] }, marked: false, changed: false };
+    }
   };
 
   const before = await find();
@@ -117,10 +141,19 @@ export async function finishDrawing({ campaignId, drawing, settings, parts }: Fi
       await deleteMap(campaignId, { id: handle.id, secretIds: [] }).catch(() => undefined);
       throw isStatus(err, 409) ? new FinishConflictError() : err;
     }
-    return { mapId: handle.id, finished, outcome: 'new', placed };
+    const made = placesOf(parts).length > 0 ? await find(handle.id).catch(() => null) : null;
+    if (!made) return { mapId: handle.id, finished, outcome: 'new', placed, marked: placesOf(parts).length === 0, followed: { changed: [], removed: [] } };
+    const { changed: _changed, ...marks } = await place(made, marksOf(made));
+    return { mapId: handle.id, outcome: 'new', placed, ...marks };
   }
   const mapId = before.id;
-  if (settings.finished?.digest === finished.digest) return { mapId, finished, outcome: 'same', placed: true };
+  // Hidden places can't be read: the map keeps all of its places as they are
+  const locked = before.secret === 'locked';
+  const kept: Awaited<ReturnType<typeof place>> = { finished: { ...finished, places: seen }, followed: { changed: [], removed: [] }, marked: !locked, changed: false };
+  if (settings.finished?.digest === finished.digest) {
+    const { changed, ...marks } = locked ? kept : await place(before, marksOf(before));
+    return { mapId, outcome: changed ? 'changed' : 'same', placed: true, ...marks };
+  }
 
   const tidy = (map: { revision: number }, keep: string[], replaced: string[]) => sendDrawingAction(campaignId, { action: 'tidy', drawingId: drawing.id, mapId, revision: map.revision, keep, replaced });
   /** Files of a picture that never came into force */
@@ -154,13 +187,9 @@ export async function finishDrawing({ campaignId, drawing, settings, parts }: Fi
     }
   }
   // Hidden marks stand in the DM part; they follow only when spots have moved
-  if (JSON.stringify(stored.marks) !== JSON.stringify(marksOf(stored.open))) {
-    await saveMarks(campaignId, stored.open, stored.marks, knownFrom(await requestContentOutline(campaignId)), keys, identity).catch((err: unknown) => {
-      console.error('[maps] Moving hidden places of a map failed:', err instanceof Error ? err.name : 'unknown');
-    });
-  }
+  const { changed: _changed, ...marks } = stored.open.secret === 'locked' ? kept : await place(stored.open, stored.marks);
   await tidyUp(stored.handle, stored.old);
-  return { mapId, finished, outcome: 'changed', placed: true };
+  return { mapId, outcome: 'changed', placed: true, ...marks };
 
   /** The old picture goes. The map is right without it: what stays now goes with the next "Done", in an archived campaign with the map. */
   async function tidyUp(handle: { revision: number }, old: MapPicture): Promise<void> {
