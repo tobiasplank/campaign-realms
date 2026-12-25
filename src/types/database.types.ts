@@ -116,6 +116,8 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'map',
   /** Places and links of a map players must not know (plan 09, DM roles only) */
   'map_secret',
+  /** The head of a drawn map: the key of its pieces in `campaign_map_pieces` (plan map drawing, step 2, DM roles only) */
+  'map_drawing',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 

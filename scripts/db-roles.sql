@@ -1065,4 +1065,239 @@ begin
 end
 $test$;
 
+-- Drawn maps (plan 20261224_plan_map_drawing.md, step 2): DM roles alone, only in their own campaign
+do $test$
+declare
+  v_owner uuid := pg_temp.uid('dm');
+  v_camp uuid;
+  v_far uuid;
+  v_drawing uuid := gen_random_uuid();
+  v_far_drawing uuid := gen_random_uuid();
+  v_map uuid := gen_random_uuid();
+  v_far_map uuid := gen_random_uuid();
+  v_note uuid := gen_random_uuid();
+  v_head text := $q$insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+    values (%L, %L, %L, %L, %L, 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01')$q$;
+  v_save text := 'select public.save_map_pieces(%L, %L)';
+  v_tidy text := 'select public.tidy_map_files(%L, %s, %L, %L)';
+  v_who text;
+  v_what text;
+  v_seen jsonb;
+  v_bytes bigint;
+  v_quiet text;
+  v_small constant bigint := 1024 + 12;
+begin
+  -- One piece as the browser sends it
+  create function pg_temp.piece(p_slot integer, p_revision integer, p_size integer default 1024) returns jsonb language sql as $f$
+    select jsonb_build_object('slot', p_slot, 'revision', p_revision, 'iv', encode(decode(repeat('00', 12), 'hex'), 'base64'), 'ciphertext', translate(encode(decode(repeat('00', p_size), 'hex'), 'base64'), E'\n', ''))
+  $f$;
+  create function pg_temp.map_room(p_campaign uuid) returns bigint language sql as $f$
+    select coalesce((select u.bytes from public.campaign_map_usage u where u.campaign_id = p_campaign), 0)
+  $f$;
+  create function pg_temp.map_signs(p_campaign uuid) returns text language sql as $f$
+    select (select to_jsonb(u)::text from public.storage_usage u where u.subject_type = 'campaign' and u.subject_id = p_campaign) || (select count(*) from realtime.messages m where m.topic = 'campaign:' || p_campaign)
+  $f$;
+  create function pg_temp.map_rows(p_campaign uuid) returns text language sql as $f$
+    select (select count(*) from public.campaign_map_drawings d where d.campaign_id = p_campaign) || ' ' || (select count(*) from public.campaign_map_pieces p where p.campaign_id = p_campaign)
+      || ' ' || (select count(distinct k.copy_id) from public.campaign_map_copies k where k.campaign_id = p_campaign)
+  $f$;
+
+  -- An account owns only so many campaigns
+  delete from public.campaigns where owner_id in (v_owner, pg_temp.uid('stranger'));
+  insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
+    values (v_owner, 'Drawings test', 1, decode(repeat('00', 32), 'hex'), 1, decode(repeat('00', 32), 'hex'), repeat('A', 43) || '=', repeat('A', 1579) || '=') returning id into v_camp;
+  insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
+    values (pg_temp.uid('stranger'), 'Drawings elsewhere', 1, decode(repeat('00', 32), 'hex'), 1, decode(repeat('00', 32), 'hex'), repeat('A', 43) || '=', repeat('A', 1579) || '=') returning id into v_far;
+  insert into public.campaign_members (campaign_id, user_id, role) values
+    (v_camp, v_owner, 'dm'), (v_camp, pg_temp.uid('player2'), 'dm'), (v_camp, pg_temp.uid('player'), 'player'), (v_camp, pg_temp.uid('guest'), 'guest'), (v_far, pg_temp.uid('stranger'), 'dm')
+    on conflict do nothing;
+
+  -- The head: DM roles only, and never shown
+  foreach v_who in array array['player', 'guest', 'stranger'] loop
+    perform pg_temp.expect(v_who || ' starts a drawing', pg_temp.try_as(v_who, format(v_head, gen_random_uuid(), v_camp, pg_temp.uid(v_who), 'map_drawing', 'gm')), case v_who when 'stranger' then '23503' else '42501' end);
+  end loop;
+  foreach v_what in array array['party', 'selected'] loop
+    perform pg_temp.expect('a drawing for ' || v_what, left(pg_temp.try_as('dm', format(v_head, gen_random_uuid(), v_camp, v_owner, 'map_drawing', v_what)), 5), '23514');
+  end loop;
+  -- What everyone who isn't a DM can read of the campaign must not change from here on
+  create function pg_temp.map_view(p_name text, p_campaign uuid) returns jsonb language plpgsql as $f$
+  declare
+    v_view jsonb;
+  begin
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', pg_temp.uid(p_name), 'role', 'authenticated')::text, true), set_config('request.jwt.claim.sub', pg_temp.uid(p_name)::text, true);
+    set local role authenticated;
+    select jsonb_build_object(
+      'maps', (select count(*) from public.campaign_map_usage u where u.campaign_id = p_campaign), 'files', (select count(*) from public.media_objects m where m.bucket_id = 'campaign-maps' and m.subject_id = p_campaign),
+      'content', (select count(*) from public.campaign_content c where c.campaign_id = p_campaign), 'logs', (select count(*) from public.campaign_logs l where l.campaign_id = p_campaign),
+      'drawings', (select count(*) from public.campaign_map_drawings d where d.campaign_id = p_campaign), 'pieces', (select count(*) from public.campaign_map_pieces d where d.campaign_id = p_campaign),
+      'copies', (select count(*) from public.campaign_map_copies d where d.campaign_id = p_campaign)
+    ) into v_view;
+    reset role;
+    perform set_config('request.jwt.claims', '', true), set_config('request.jwt.claim.sub', '', true);
+    return v_view;
+  end;
+  $f$;
+  perform pg_temp.expect('a DM starts a drawing', pg_temp.try_as('dm', format(v_head, v_drawing, v_camp, v_owner, 'map_drawing', 'gm')), 'ok');
+  perform pg_temp.expect('elsewhere too', pg_temp.try_as('stranger', format(v_head, v_far_drawing, v_far, pg_temp.uid('stranger'), 'map_drawing', 'gm')), 'ok');
+  insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+    select r.id, r.camp, r.author, r.kind, 'gm', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01'
+      from (values (v_map, v_camp, v_owner, 'map'), (v_far_map, v_far, pg_temp.uid('stranger'), 'map'), (v_note, v_camp, v_owner, 'note')) as r(id, camp, author, kind);
+  perform pg_temp.expect('every head has its drawing', pg_temp.map_rows(v_camp) || ', ' || pg_temp.map_rows(v_far), '1 0 0, 1 0 0');
+  select jsonb_object_agg(r.name, pg_temp.map_view(r.name, v_camp)) into v_seen from unnest(array['player', 'guest', 'stranger']) as r(name);
+
+  -- Every function answers strangers, players and guests the same, for a drawing that exists and one that doesn't
+  foreach v_who in array array['player', 'guest', 'stranger'] loop
+    foreach v_note in array array[v_drawing, gen_random_uuid()] loop
+      perform pg_temp.expect(v_who || ' saves pieces', pg_temp.try_as(v_who, format(v_save, v_note, jsonb_build_array(pg_temp.piece(0, 1)))), '42501');
+      perform pg_temp.expect(v_who || ' saves broken pieces', pg_temp.try_as(v_who, format(v_save, v_note, '[]')), '42501');
+      perform pg_temp.expect(v_who || ' links a drawing', pg_temp.try_as(v_who, format('select public.link_map_drawing(%L, %L)', v_note, v_map)), '42501');
+      perform pg_temp.expect(v_who || ' keeps a copy', pg_temp.try_as(v_who, format('select public.keep_map_copy(%L)', v_note)), '42501');
+    end loop;
+    perform pg_temp.expect(v_who || ' tidies a map', pg_temp.try_as(v_who, format(v_tidy, v_map, 1, '{a}', '{}')), '42501');
+    perform pg_temp.expect(v_who || ' calls a helper', pg_temp.try_as(v_who, format('select private.lock_map_drawing(%L)', v_drawing)), '42501');
+  end loop;
+  perform pg_temp.expect('null instead of a drawing', pg_temp.try_as('dm', format(v_save, null, '[]')), '42501');
+  -- Nobody writes the tables past the functions, not even a DM
+  foreach v_what in array array[format('insert into public.campaign_map_drawings (id, campaign_id) values (%L, %L)', v_map, v_camp), 'update public.campaign_map_drawings set map_id = null',
+    'delete from public.campaign_map_drawings', 'update public.campaign_map_pieces set revision = 1', 'delete from public.campaign_map_pieces', 'delete from public.campaign_map_copies',
+    'truncate public.campaign_map_pieces', 'select * from private.map_action_counts', format('select private.charge_maps(%L, -5)', v_camp), format('select private.tell_map_drawing(%L)', v_camp)] loop
+    perform pg_temp.expect('a DM runs ' || left(v_what, 50), pg_temp.try_as('dm', v_what), '42501');
+  end loop;
+
+  -- Saving: all pieces or none, only on top of the stored version
+  perform pg_temp.expect('first pieces', pg_temp.try_as('dm', format(v_save, v_drawing, jsonb_build_array(pg_temp.piece(0, 1), pg_temp.piece(63, 1, 65536)))), 'ok');
+  perform pg_temp.expect('they count as maps', pg_temp.map_room(v_camp)::text, (v_small + 65536 + 12)::text);
+  perform pg_temp.expect('another DM goes on', pg_temp.try_as('player2', format(v_save, v_drawing, jsonb_build_array(pg_temp.piece(0, 2)))), 'ok');
+  foreach v_what in array array['0 1', '0 2', '0 4', '5 2'] loop
+    perform pg_temp.expect('a piece on top of the wrong version: ' || v_what, pg_temp.try_as('dm', format(v_save, v_drawing, jsonb_build_array(pg_temp.piece(7, 1), pg_temp.piece(split_part(v_what, ' ', 1)::integer, split_part(v_what, ' ', 2)::integer)))), '40001 revision_conflict');
+  end loop;
+  perform pg_temp.expect('a refused save leaves nothing', pg_temp.map_rows(v_camp) || ' ' || pg_temp.map_room(v_camp), '1 2 0 ' || (v_small + 65536 + 12));
+  for v_note, v_what in select r.id, r.pieces::text from (values
+      (v_drawing, '[]'::jsonb), (v_drawing, '{}'), (v_drawing, 'null'), (v_drawing, '[null]'), (v_drawing, '[[1,2,3,4]]'),
+      (v_drawing, jsonb_build_array(pg_temp.piece(64, 1))), (v_drawing, jsonb_build_array(pg_temp.piece(-1, 1))), (v_drawing, jsonb_build_array(pg_temp.piece(1, 0))),
+      (v_drawing, jsonb_build_array(pg_temp.piece(1, 1), pg_temp.piece(1, 1))), (v_drawing, jsonb_build_array(pg_temp.piece(1, 1) || '{"campaign_id": "x"}')), (v_drawing, jsonb_build_array(pg_temp.piece(1, 1) - 'iv')),
+      (v_drawing, jsonb_build_array(pg_temp.piece(1, 1) || '{"slot": 1.5}')), (v_drawing, jsonb_build_array(pg_temp.piece(1, 1) || '{"slot": "1"}')), (v_drawing, jsonb_build_array(pg_temp.piece(1, 1) || '{"revision": 1e20}')),
+      (v_drawing, jsonb_build_array(pg_temp.piece(1, 1) || '{"iv": null}')), (v_drawing, jsonb_build_array(pg_temp.piece(1, 1) || '{"ciphertext": "%%%"}')),
+      (v_drawing, (select jsonb_agg(pg_temp.piece(1, 1)) from generate_series(1, 65)))
+    ) as r(id, pieces) loop
+    perform pg_temp.expect('broken pieces ' || left(v_what, 60), pg_temp.try_as('dm', format(v_save, v_note, v_what)), '22023');
+  end loop;
+  foreach v_what in array array['0', '1000', '65537', '262144'] loop
+    perform pg_temp.expect('a piece of ' || v_what || ' bytes', left(pg_temp.try_as('dm', format(v_save, v_drawing, jsonb_build_array(pg_temp.piece(1, 1, v_what::integer)))), 5), '23514');
+  end loop;
+  perform pg_temp.expect('a DM saves into another campaign', pg_temp.try_as('dm', format(v_save, v_far_drawing, jsonb_build_array(pg_temp.piece(0, 1)))), '42501');
+  perform pg_temp.expect('a DM reads another campaign', pg_temp.try_as('dm', format('select 1 from public.campaign_map_drawings where campaign_id = %L', v_far)), 'nothing');
+  foreach v_what in array array['drawings', 'pieces'] loop
+    perform pg_temp.expect('a DM reads ' || v_what, pg_temp.try_as('player2', 'select 1 from public.campaign_map_' || v_what), 'ok');
+  end loop;
+
+  -- The finished map: one of this campaign, a map, and only once
+  perform pg_temp.expect('a map of another campaign', pg_temp.try_as('dm', format('select public.link_map_drawing(%L, %L)', v_drawing, v_far_map)), '22023');
+  perform pg_temp.expect('another kind', pg_temp.try_as('dm', format('select public.link_map_drawing(%L, %L)', v_drawing, (select c.id from public.campaign_content c where c.campaign_id = v_camp and c.kind = 'note'))), '22023');
+  perform pg_temp.expect('no map', pg_temp.try_as('dm', format('select public.link_map_drawing(%L, null)', v_drawing)), '22023');
+  perform pg_temp.expect('a map without a drawing is tidied', pg_temp.try_as('dm', format(v_tidy, v_map, 1, '{a}', '{}')), '42501');
+  perform pg_temp.expect('its map', pg_temp.try_as('dm', format('select public.link_map_drawing(%L, %L)', v_drawing, v_map)), 'ok');
+  perform pg_temp.expect('its map again', pg_temp.try_as('player2', format('select public.link_map_drawing(%L, %L)', v_drawing, v_map)), 'ok');
+  v_note := gen_random_uuid();
+  perform pg_temp.expect('a second map', pg_temp.try_as('dm', format(v_head, v_note, v_camp, v_owner, 'map', 'gm')), 'ok');
+  perform pg_temp.expect('instead of the first', pg_temp.try_as('dm', format('select public.link_map_drawing(%L, %L)', v_drawing, v_note)), '40001 revision_conflict');
+
+  -- Copies: the last five, none without a change. Neither the campaign's usage nor its topic, which players follow, tells of drawing.
+  v_quiet := pg_temp.map_signs(v_camp);
+  perform pg_temp.expect('there is something to compare', (v_quiet is not null)::text, 'true');
+  for i in 1..7 loop
+    perform pg_temp.expect('copy ' || i, pg_temp.try_as('dm', format('select public.keep_map_copy(%L)', v_drawing)), 'ok');
+    if i = 1 then
+      select k.copy_id into v_note from public.campaign_map_copies k where k.drawing_id = v_drawing limit 1;
+      perform pg_temp.expect('the same again', pg_temp.try_as('dm', format('select 1 from public.keep_map_copy(%L) as k(id) where k.id = %L', v_drawing, v_note)), 'ok');
+    end if;
+    perform pg_temp.expect('change ' || i, pg_temp.try_as('dm', format(v_save, v_drawing, jsonb_build_array(pg_temp.piece(0, 2 + i)))), 'ok');
+  end loop;
+  perform pg_temp.expect('players notice nothing', pg_temp.map_signs(v_camp), v_quiet);
+  perform pg_temp.expect('DM roles hear of it', (select string_agg(u.name, ' ' order by u.name) from t_users u where exists (select 1 from realtime.messages m where m.topic = 'user:' || u.id and m.payload ->> 'table' = 'campaign_map_drawings' and m.payload ->> 'campaign' = v_camp::text)), 'dm player2');
+  perform pg_temp.expect('five copies stay, the oldest are gone', pg_temp.map_rows(v_camp) || ' ' || (select min(k.revision) from public.campaign_map_copies k where k.drawing_id = v_drawing and k.slot = 0), '1 2 5 4');
+  perform pg_temp.expect('copies count too', pg_temp.map_room(v_camp)::text, (6 * (v_small + 65536 + 12))::text);
+
+  -- Tidying: the files players see stay
+  foreach v_what in array array['a', 'b', 'c', 'young'] loop
+    perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/drawn-' || v_what || '.bin', 10, v_camp, v_map);
+  end loop;
+  perform public.reserve_media(pg_temp.uid('stranger'), 'campaign-maps', pg_temp.uid('stranger') || '/far.bin', 10, v_far, v_far_map);
+  update public.media_objects set created_at = now() - interval '2 days' where object_path = v_owner || '/drawn-c.bin';
+  update public.campaign_content set revision = 2 where id = v_map;
+  foreach v_what in array array['{}', '{NULL}', format('{%s/drawn-a.bin,%s/far.bin}', v_owner, pg_temp.uid('stranger')), format('{%s/none.bin}', v_owner)] loop
+    perform pg_temp.expect('tidying with the wrong files ' || left(v_what, 20), pg_temp.try_as('dm', format(v_tidy, v_map, 2, v_what, '{}')), '22023');
+  end loop;
+  perform pg_temp.expect('kept and replaced', pg_temp.try_as('dm', format(v_tidy, v_map, 2, format('{%s/drawn-a.bin}', v_owner), format('{%s/drawn-a.bin}', v_owner))), '22023');
+  perform pg_temp.expect('an old version', pg_temp.try_as('dm', format(v_tidy, v_map, 1, format('{%s/drawn-a.bin}', v_owner), '{}')), '40001 revision_conflict');
+  perform pg_temp.expect('nothing is gone yet', (select count(*)::text from public.media_objects m where m.content_id in (v_map, v_far_map)), '5');
+  perform pg_temp.expect('tidying', pg_temp.try_as('dm', format(v_tidy, v_map, 2, format('{%s/drawn-a.bin}', v_owner), format('{%s/drawn-b.bin,%s/far.bin}', v_owner, pg_temp.uid('stranger')))), 'ok');
+  perform pg_temp.expect('the replaced and the old file go', (select string_agg(split_part(m.object_path, '/', 2), ' ' order by m.object_path) from public.media_objects m where m.content_id = v_map), 'drawn-a.bin drawn-young.bin');
+  perform pg_temp.expect('they wait for the bucket', (select count(*)::text from public.media_removals r where r.object_path in (v_owner || '/drawn-b.bin', v_owner || '/drawn-c.bin')), '2');
+  perform pg_temp.expect('another campaign keeps its file', (select count(*)::text from public.media_objects m where m.content_id = v_far_map), '1');
+  perform pg_temp.expect('no older version names them', (select count(*)::text from public.campaign_content_revisions r where r.content_id = v_map and r.revision < 2), '0');
+
+  -- The nightly check comes to the same sum
+  v_bytes := pg_temp.map_room(v_camp);
+  update public.campaign_map_usage set bytes = 7 where campaign_id = v_camp;
+  perform private.reconcile_media();
+  perform pg_temp.expect('the nightly check counts drawings', pg_temp.map_room(v_camp)::text, v_bytes::text);
+
+  -- Limits: room, and how often per minute
+  update public.campaign_map_usage set bytes = (private.current_plan_limits()).campaign_map_bytes - 100 where campaign_id = v_camp;
+  perform pg_temp.expect('no room left', pg_temp.try_as('dm', format(v_save, v_drawing, jsonb_build_array(pg_temp.piece(1, 1)))), 'PT413 campaign_maps');
+  update public.campaign_map_usage set bytes = v_bytes where campaign_id = v_camp;
+  update private.map_action_counts set amount = 320 where campaign_id = v_camp and action = 'pieces';
+  perform pg_temp.expect('too many pieces', pg_temp.try_as('dm', format(v_save, v_drawing, jsonb_build_array(pg_temp.piece(1, 1)))), 'PT429 map_pieces');
+  update private.map_action_counts set since = now() - interval '61 seconds' where campaign_id = v_camp;
+  perform pg_temp.expect('a minute later', pg_temp.try_as('dm', format(v_save, v_drawing, jsonb_build_array(pg_temp.piece(1, 1)))), 'ok');
+  update private.map_action_counts set amount = 1000, since = now() where campaign_id = v_camp;
+  perform pg_temp.expect('too many copies', pg_temp.try_as('dm', format('select public.keep_map_copy(%L)', v_drawing)), 'PT429 map_copy');
+  perform pg_temp.expect('too many links', pg_temp.try_as('dm', format('select public.link_map_drawing(%L, %L)', v_drawing, v_map)), 'PT429 map_link');
+  perform pg_temp.expect('too much tidying', pg_temp.try_as('dm', format(v_tidy, v_map, 2, '{a}', '{}')), 'PT429 map_tidy');
+  update private.map_action_counts set amount = 0 where campaign_id = v_camp;
+
+  -- An archived or suspended campaign takes nothing new, and still tells strangers nothing
+  foreach v_what in array array['is_archived', 'is_suspended'] loop
+    execute format('update public.campaigns set %I = true where id = %L', v_what, v_camp);
+    perform pg_temp.expect(v_what || ': saving', pg_temp.try_as('dm', format(v_save, v_drawing, jsonb_build_array(pg_temp.piece(2, 1)))), '23514 campaign_inactive');
+    perform pg_temp.expect(v_what || ': a map', pg_temp.try_as('dm', format('select public.link_map_drawing(%L, %L)', v_drawing, v_map)), '23514 campaign_inactive');
+    perform pg_temp.expect(v_what || ': a copy', pg_temp.try_as('dm', format('select public.keep_map_copy(%L)', v_drawing)), '23514 campaign_inactive');
+    perform pg_temp.expect(v_what || ': tidying', pg_temp.try_as('dm', format(v_tidy, v_map, 2, format('{%s/drawn-a.bin}', v_owner), '{}')), '23514 campaign_inactive');
+    perform pg_temp.expect(v_what || ': a stranger', pg_temp.try_as('stranger', format(v_save, v_drawing, '[]')), '42501');
+    perform pg_temp.expect(v_what || ': a DM reads', pg_temp.try_as('dm', 'select 1 from public.campaign_map_pieces'), 'ok');
+    execute format('update public.campaigns set %I = false where id = %L', v_what, v_camp);
+  end loop;
+  perform pg_temp.expect('active again', pg_temp.try_as('dm', format(v_save, v_drawing, jsonb_build_array(pg_temp.piece(2, 1)))), 'ok');
+  delete from public.campaign_map_pieces where drawing_id = v_drawing and slot = 2;
+
+  -- After all of this nobody else can read anything new
+  foreach v_who in array array['player', 'guest', 'stranger'] loop
+    perform pg_temp.expect('what ' || v_who || ' can read', pg_temp.map_view(v_who, v_camp)::text, (v_seen -> v_who)::text);
+  end loop;
+  -- A DM who becomes a player is out at once
+  update public.campaign_members set role = 'player' where campaign_id = v_camp and user_id = pg_temp.uid('player2');
+  perform pg_temp.expect('a former DM saves', pg_temp.try_as('player2', format(v_save, v_drawing, jsonb_build_array(pg_temp.piece(2, 1)))), '42501');
+  perform pg_temp.expect('a former DM reads', pg_temp.try_as('player2', 'select 1 from public.campaign_map_pieces'), 'nothing');
+
+  -- A deleted map leaves its drawing, a deleted drawing takes everything with it but the map
+  delete from public.campaign_content where id = v_map;
+  perform pg_temp.expect('the drawing stays as a draft', (select d.map_id is null from public.campaign_map_drawings d where d.id = v_drawing)::text || ' ' || pg_temp.map_rows(v_camp), 'true 1 3 5');
+  perform pg_temp.expect('a player deletes the drawing', pg_temp.try_as('player', format('delete from public.campaign_content where id = %L', v_drawing)), 'nothing');
+  insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+    values (v_map, v_camp, v_owner, 'map', 'gm', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01');
+  perform pg_temp.expect('it gets a new map', pg_temp.try_as('dm', format('select public.link_map_drawing(%L, %L)', v_drawing, v_map)), 'ok');
+  perform pg_temp.expect('a DM deletes the drawing', pg_temp.try_as('dm', format('delete from public.campaign_content where id = %L', v_drawing)), 'ok');
+  perform pg_temp.expect('nothing of it is left', pg_temp.map_rows(v_camp) || ' ' || pg_temp.map_room(v_camp) || ' ' || (select count(*) from public.campaign_content c where c.id = v_map), '0 0 0 0 1');
+
+  -- A deleted campaign takes all of it along
+  perform pg_temp.expect('a drawing elsewhere', pg_temp.try_as('stranger', format(v_save, v_far_drawing, jsonb_build_array(pg_temp.piece(0, 1)))), 'ok');
+  perform pg_temp.expect('with a copy', pg_temp.try_as('stranger', format('select public.keep_map_copy(%L)', v_far_drawing)), 'ok');
+  delete from public.campaigns where id = v_far;
+  perform pg_temp.expect('nothing of the campaign is left', pg_temp.map_rows(v_far) || ' ' || (select count(*) from public.campaign_map_usage u where u.campaign_id = v_far) || ' ' || (select count(*) from private.map_action_counts n where n.campaign_id = v_far), '0 0 0 0 0');
+  delete from public.campaigns where id = v_camp;
+  raise notice 'Drawn maps stay with DM roles.';
+end
+$test$;
+
 rollback;
