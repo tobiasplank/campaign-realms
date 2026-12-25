@@ -33,6 +33,9 @@ interface ShopDecisionsProps {
   onChanged: () => Promise<void>;
 }
 
+/** What can't be priced can only wait or be declined */
+const CLOSED: readonly DecisionRequest['unchecked'][] = ['order', 'shop', 'rules'];
+
 const LIVE_TABLES = ['campaign_inventory_entries'] as const;
 
 export default function ShopDecisions(props: ShopDecisionsProps) {
@@ -69,7 +72,7 @@ export default function ShopDecisions(props: ShopDecisionsProps) {
   const chosen = (request: DecisionRequest) => (request.priced?.repaired ?? []).map((line, index) => results[request.distributionId]?.[index] ?? line.target);
 
   const hintOf = ({ unchecked, outlook }: DecisionRequest) =>
-    unchecked === 'holdings' || unchecked === 'order' ? t.decisions.unread[unchecked][outlook] : unchecked === 'shop' ? t.decisions.unread.shop : t.decisions.unchecked;
+    unchecked === 'holdings' || unchecked === 'order' ? t.decisions.unread[unchecked][outlook] : unchecked === 'shop' || unchecked === 'rules' ? t.decisions.unread[unchecked] : t.decisions.unchecked;
 
   const decide = async (request: DecisionRequest, approve: boolean) => {
     setBusy(request.distributionId);
@@ -137,7 +140,7 @@ export default function ShopDecisions(props: ShopDecisionsProps) {
               </>
             )}
             <div className="flex flex-wrap gap-2 pt-1">
-              {request.unchecked !== 'order' && request.unchecked !== 'shop' && (
+              {!CLOSED.includes(request.unchecked) && (
                 <Button variant="primary" size="sm" icon="check" busy={busy === request.distributionId} disabled={busy !== null} onClick={() => void decide(request, true)}>
                   {t.decisions.approve}
                 </Button>

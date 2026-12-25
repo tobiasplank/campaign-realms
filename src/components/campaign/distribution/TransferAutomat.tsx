@@ -21,7 +21,8 @@ interface TransferAutomatProps {
   campaignId: string;
 }
 
-const LIVE_TABLES = ['campaign_inventory_entries'] as const;
+/** Keys too: what waited for one can be decided once it arrives */
+const LIVE_TABLES = ['campaign_inventory_entries', 'campaign_keys'] as const;
 const GIFT_TABLES = ['character_approvals'] as const;
 
 export default function TransferAutomat({ lang, userId, campaignId }: TransferAutomatProps) {

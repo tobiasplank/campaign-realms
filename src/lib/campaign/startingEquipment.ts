@@ -16,6 +16,7 @@ import { owedGifts, type OwedGift } from '../rules/srd521/gifts';
 import type { ContentSource } from '../rules/srd521/content';
 import type { CharacterSheetSection } from '../rules/srd521/parse';
 import type { CharacterSheet } from '../rules/srd521/types';
+import { buildUnreadable } from './decisionRules';
 import type { CampaignKeys } from './keys';
 
 export type StartingEquipment = CharacterSheet['equipment'];
@@ -25,6 +26,8 @@ export interface CharacterBase {
   /** Gifts the build owes; null while the current sheet isn't approved */
   gifts: OwedGift[] | null;
   level: number;
+  /** Rules content it uses can't be read: equipment or gifts may be missing */
+  incomplete: boolean;
 }
 
 /** Starting equipment and owed gifts by character id; characters whose sheet can't be opened are left out */
@@ -47,7 +50,7 @@ export async function loadCharacterBases(
         const content = contentForCharacter(sources, context, record.id);
         const resolved = resolveBuild(value.build, content);
         const approval = await approvalState(approvalTarget(record), sheet.plaintext);
-        result.set(record.id, { equipment: deriveFromResolved(resolved, content).equipment, gifts: approval.kind === 'approved' ? owedGifts(resolved) : null, level: resolved.build.level });
+        result.set(record.id, { equipment: deriveFromResolved(resolved, content).equipment, gifts: approval.kind === 'approved' ? owedGifts(resolved) : null, level: resolved.build.level, incomplete: buildUnreadable(value.build, context.library) });
       } catch (err) {
         console.warn('[inventory] Deriving the starting equipment failed:', record.id, err);
       }

@@ -69,7 +69,7 @@ export default function DistributionHistory({ campaignId, ledger: loaded, reload
   const listed = new Intl.ListFormat(lang, { type: 'conjunction' });
   const holdingsHint = (transfer: WaitingTransfer): string | null => {
     const holders = checkedHolders(transfer).filter((holder) => incomplete.has(holder));
-    if (holders.length === 0) return null;
+    if (holders.length === 0) return checkedHolders(transfer).some((holder) => loaded.uncertain === null || loaded.uncertain.has(holder)) ? ch.unread.rules : null;
     return formatMessage(ch.unread.holdings[holders.some((holder) => incomplete.get(holder) === 'lasting') ? 'lasting' : 'waiting'], { names: listed.format(holders.map(nameOf)) });
   };
   const check = async (distributionId: string, confirmed: boolean) => {

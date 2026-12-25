@@ -38,6 +38,8 @@ export interface DistributionLedger {
   /** Ledger keys of the holders with unreadable entries */
   unreadableHolders: string[];
   unread: UnreadEntry[];
+  /** Characters whose holdings can't be told because currencies, conditions or their rules content can't be read; null: nobody's can */
+  uncertain: ReadonlySet<string> | null;
   book: CurrencyBook;
   conditions: ConditionSettings | null;
   equipment: Map<string, StartingEquipment>;
@@ -63,13 +65,12 @@ export function useDistributionLedger(campaignId: string, identity: Identity, re
     let active = true;
     (async (): Promise<DistributionLedger> => {
       const keys = await ensureCampaignKeys(campaignId, identity);
-      const [response, { book }, cards, context, conditions, notes, npcs] = await Promise.all([
+      const [response, { book, unreadable: bookUnread }, cards, context, stages, notes, npcs] = await Promise.all([
         fetchAllInventory(campaignId),
         loadCurrencyBook(campaignId, keys, identity),
         openCharacterCards(campaignId, records, identity),
         loadCampaignContext(campaignId, keys, identity),
         loadConditionSettings(campaignId, keys, identity)
-          .then((loaded) => loaded.settings)
           .catch(() => null),
         loadTextNotes(campaignId, keys, identity).catch((err) => {
           console.error('[text items] Loading the notes failed:', err);
@@ -77,6 +78,7 @@ export function useDistributionLedger(campaignId: string, identity: Identity, re
         }),
         fetchNpcs(campaignId),
       ]);
+      const conditions = stages?.settings ?? null;
       const names = new Map([...cards].map(([id, card]) => [id, card.name]));
       const [opened, bases] = await Promise.all([
         openInventory(campaignId, response, { kind: 'dm', keys }),
@@ -96,6 +98,7 @@ export function useDistributionLedger(campaignId: string, identity: Identity, re
         unreadable,
         unreadableHolders,
         unread,
+        uncertain: !keys.keys.campaign || bookUnread || !stages || stages.unreadable || context.library.unreadable.some((row) => row.reason === 'no-key') ? null : new Set([...bases].flatMap(([id, base]) => (base.incomplete ? [id] : []))),
         book,
         conditions,
         equipment,
