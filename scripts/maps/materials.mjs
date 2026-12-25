@@ -7,7 +7,7 @@
  *
  * `materials.json` lists every material with page, author, licence and the
  * checksum of its download (`<source>.jpg`, 1k, from its page); a file with
- * another checksum is refused. Brightness and saturation are part of the
+ * another checksum is refused. Brightness, saturation and hue are part of the
  * picture, because not every browser can change them while drawing. The files
  * are kept for good by browsers and drawings: a changed picture gets a new
  * version (`meadow@2`) and the old one stays.
@@ -37,10 +37,10 @@ if (!folder) throw new Error('Usage: node scripts/maps/materials.mjs <folder wit
 mkdirSync(OUT, { recursive: true });
 
 const swatches = [];
-for (const { id, source, sha256, brightness, saturation } of list) {
+for (const { id, source, sha256, brightness, saturation, hue = 0 } of list) {
   const file = readFileSync(join(folder, `${source}.jpg`));
   if (createHash('sha256').update(file).digest('hex') !== sha256) throw new Error(`${source}.jpg is not the checked file`);
-  const toned = await sharp(file).modulate({ brightness, saturation }).png().toBuffer();
+  const toned = await sharp(file).modulate({ brightness, saturation, hue }).png().toBuffer();
   for (const edge of EDGES) {
     const target = join(OUT, `${id.replace('@', '-')}-${edge}.webp`);
     await sharp(toned).resize(edge, edge, { kernel: 'lanczos3' }).webp({ quality: 80, effort: 6 }).toFile(target);

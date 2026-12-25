@@ -46,16 +46,21 @@ export function oval(a: CellPoint, b: CellPoint, circle: boolean): Outline | nul
   return width < SHAPE_MIN || height < SHAPE_MIN ? null : { shape: 'oval', x: a.x + dx / 2, y: a.y + dy / 2, width, height, turn: 0 };
 }
 
+/** Twice the area, below zero against the clock */
+const twiceOf = (corners: readonly CellPoint[]): number =>
+  corners.reduce((sum, { x, y }, index) => {
+    const next = corners[(index + 1) % corners.length];
+    return sum + x * next.y - next.x * y;
+  }, 0);
+const isClockwise = (corners: readonly CellPoint[]): boolean => twiceOf(corners) / 2 >= SHAPE_MIN * SHAPE_MIN;
+
 /** Set corners as an outline, clockwise as everywhere */
 export function polygon(points: readonly CellPoint[]): Outline | null {
   const corners = points.filter((point, index) => {
     const before = points[(index + points.length - 1) % points.length];
     return point.x !== before.x || point.y !== before.y;
   });
-  const twice = corners.reduce((sum, { x, y }, index) => {
-    const next = corners[(index + 1) % corners.length];
-    return sum + x * next.y - next.x * y;
-  }, 0);
+  const twice = twiceOf(corners);
   if (corners.length < 3 || Math.abs(twice) / 2 < SHAPE_MIN * SHAPE_MIN) return null;
   return { shape: 'corners', corners: twice > 0 ? corners : [...corners].reverse() };
 }
@@ -186,4 +191,69 @@ export function pickAt(parts: readonly DrawingPart[], point: CellPoint, reach: n
     if (part.kind === 'room' && depthOf(part.outline)(point) !== null) return { id: part.id };
   }
   return null;
+}
+
+/** Where a picked part is pulled into another shape: one of its corners, or a side or corner of the box around it */
+export type Grip = CellPoint & ({ corner: number } | { across: -1 | 0 | 1; down: -1 | 0 | 1 });
+/** More corners than this come from drawing by hand; pulling at one of them would say nothing */
+const GRIPS_MOST = 40;
+
+const isLevel = (outline: Outline): boolean =>
+  outline.shape === 'oval' ? outline.turn === 0 : outline.corners.length === 4 && outline.corners.every(({ x, y, bend }, index) => !bend && (x === outline.corners[(index + 1) % 4].x) !== (y === outline.corners[(index + 1) % 4].y));
+const boxOf = (outline: Outline): Bounds => {
+  const points = outline.shape === 'oval' ? [{ x: outline.x - outline.width / 2, y: outline.y - outline.height / 2 }, { x: outline.x + outline.width / 2, y: outline.y + outline.height / 2 }] : outlinePoints(outline);
+  const [xs, ys] = [points.map(({ x }) => x), points.map(({ y }) => y)];
+  return { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
+};
+
+export function gripsOf(part: DrawingPart): Grip[] {
+  if (part.locked || (part.kind !== 'room' && part.kind !== 'area' && part.kind !== 'line')) return [];
+  const points = part.kind === 'line' ? part.points : part.outline.shape === 'corners' ? part.outline.corners : [];
+  if (part.kind === 'line' || (!isLevel(part.outline) && points.length > 0 && points.length <= GRIPS_MOST)) return points.length > GRIPS_MOST ? [] : points.map(({ x, y }, corner) => ({ x, y, corner }));
+  // An oval that is turned has no level box to pull at
+  if (part.outline.shape === 'oval' && part.outline.turn !== 0) return [];
+  const { left, top, right, bottom } = boxOf(part.outline);
+  const steps = [-1, 0, 1] as const;
+  return steps.flatMap((down) => steps.filter((across) => across !== 0 || down !== 0).map((across) => ({ x: left + ((across + 1) / 2) * (right - left), y: top + ((down + 1) / 2) * (bottom - top), across, down })));
+}
+
+/** Doors stay at their share of the wall, moved off its ends; those it has become too short for are gone */
+const refitted = (room: RoomPart): RoomPart => ({
+  ...room,
+  openings: room.openings.flatMap((opening) => {
+    const at = openingSpot({ room, wall: opening.wall, at: opening.at }, opening.width, null);
+    return at === null ? [] : [{ ...opening, at }];
+  }),
+});
+
+/** The part with one grip pulled to a point; null when nothing sensible would be left */
+export function reshaped(part: DrawingPart, grip: Grip, to: CellPoint): DrawingPart | null {
+  if (part.kind === 'line') {
+    if (!('corner' in grip)) return null;
+    const points = part.points.map((point, index) => (index === grip.corner ? { x: to.x, y: to.y } : point));
+    const beside = [points[grip.corner - 1], points[grip.corner + 1]];
+    return beside.some((point) => point && point.x === to.x && point.y === to.y) ? null : { ...part, points };
+  }
+  if (part.kind !== 'room' && part.kind !== 'area') return null;
+  let outline: Outline;
+  if ('corner' in grip) {
+    if (part.outline.shape === 'oval') return null;
+    const corners = part.outline.corners.map((corner, index) => (index === grip.corner ? { ...corner, x: to.x, y: to.y } : corner));
+    // Turned inside out, the walls would count the other way round and doors change places
+    if (!isClockwise(corners)) return null;
+    outline = { ...part.outline, corners };
+  } else {
+    const old = boxOf(part.outline);
+    const round = part.outline.shape === 'oval' && part.outline.width === part.outline.height && grip.across !== 0 && grip.down !== 0;
+    let [width, height] = [grip.across === 0 ? old.right - old.left : grip.across * (to.x - (grip.across > 0 ? old.left : old.right)), grip.down === 0 ? old.bottom - old.top : grip.down * (to.y - (grip.down > 0 ? old.top : old.bottom))];
+    if (round) width = height = Math.max(width, height);
+    if (width < SHAPE_MIN || height < SHAPE_MIN) return null;
+    const [left, top] = [grip.across < 0 ? old.right - width : old.left, grip.down < 0 ? old.bottom - height : old.top];
+    if (part.outline.shape === 'oval') outline = { ...part.outline, x: left + width / 2, y: top + height / 2, width, height };
+    else {
+      const [across, down] = [width / (old.right - old.left), height / (old.bottom - old.top)];
+      outline = { ...part.outline, corners: part.outline.corners.map((corner) => ({ ...corner, x: left + (corner.x - old.left) * across, y: top + (corner.y - old.top) * down })) };
+    }
+  }
+  return part.kind === 'room' ? refitted({ ...part, outline }) : { ...part, outline };
 }

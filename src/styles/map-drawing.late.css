@@ -25,6 +25,8 @@
   font-weight: 600;
   white-space: nowrap;
   pointer-events: none;
+  /* Never below the panels */
+  z-index: 3;
 }
 
 .realm-draw__measure[hidden] {
@@ -85,6 +87,25 @@
   .realm-draw__panel {
     width: 17.5rem;
   }
+}
+
+/* What is being drawn shines through (DrawCanvas.tsx) */
+.realm-draw .realm-map-panel {
+  transition: opacity 120ms ease-out;
+}
+
+.realm-draw .realm-map-panel[data-aside] {
+  opacity: 0.12;
+}
+
+/* The running fight stays one step away, but doesn't lie across the drawing */
+body:has(.realm-draw) .realm-fight-pill {
+  gap: 0.375rem;
+  padding: 0.25rem 0.25rem 0.25rem 0.75rem;
+}
+
+body:has(.realm-draw) .realm-fight-pill:not([data-stress]) > div {
+  display: none;
 }
 
 /* A drag that starts beside a button marks no words */

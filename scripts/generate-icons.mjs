@@ -260,7 +260,7 @@ const licenses = [
   rulesSection,
   '## Map materials',
   '',
-  'The textures of drawn maps in public/maps/materials come from Poly Haven under CC0 1.0, which asks for no attribution. We changed their size, brightness and saturation.',
+  'The textures of drawn maps in public/maps/materials come from Poly Haven under CC0 1.0, which asks for no attribution. We changed their size, brightness, saturation and hue.',
   '',
   ...materials.map(materialLine),
   '',

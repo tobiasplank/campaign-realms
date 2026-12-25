@@ -23,6 +23,8 @@ import { useDrawing } from './useDrawing';
 export { styles };
 
 const ICONS: Record<ToolName, IconName> = { select: 'pointer', ground: 'brush', path: 'route', room: 'room', wall: 'wall', door: 'door', erase: 'eraser' };
+/** As in map-drawing.late.css */
+const TABLET = '(max-width: 80rem)';
 /** Cells of a new map */
 const NEW = { width: 40, height: 30, ground: 'meadow@1' } as const;
 
@@ -37,6 +39,13 @@ export default function DrawPage({ lang, onClose }: { lang: Locale; onClose: () 
   const [picked, setPicked] = useState<Picked | null>(null);
   const [open, setOpen] = useState(true);
   const size = useMemo(() => ({ width: NEW.width * CELL, height: NEW.height * CELL }), []);
+  // On a tablet the names of the areas would take half of the map
+  useEffect(() => {
+    if (!window.matchMedia(TABLET).matches) return;
+    const ribbon = (small: boolean) => window.dispatchEvent(new CustomEvent('realm:ribbon-small', { detail: { small } }));
+    ribbon(true);
+    return () => void ribbon(false);
+  }, []);
   useEffect(() => root.current?.querySelector<HTMLElement>('[data-draw-back]')?.focus({ preventScroll: true }), []);
 
   const change = (changed: readonly DrawingPart[], removed: readonly string[] = []) => {

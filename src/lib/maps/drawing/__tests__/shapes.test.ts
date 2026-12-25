@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { MATERIAL_EDGES, MATERIALS, materialPicture } from '../materials';
 import type { LinePart } from '../parts';
 import { roughBlobs } from '../rough';
-import { boundsOf, moved, nearestWall, openingSpot, oval, pickAt, polygon, rectangle, simplified, snapped, withOpening } from '../shapes';
+import { boundsOf, gripsOf, moved, nearestWall, openingSpot, oval, pickAt, polygon, rectangle, reshaped, simplified, snapped, withOpening } from '../shapes';
 import { idOf, room } from './examples';
 
 const point = (x: number, y: number) => ({ x, y });
@@ -49,6 +49,31 @@ describe('drawing tools', () => {
     const both = withOpening(withOpening(room(1), door(11, 0.2)), door(12, 0.7));
     expect(both.openings).toHaveLength(2);
     expect(withOpening(both, door(13, 0.25)).openings.map(({ id }) => id)).toEqual([idOf(12), idOf(13)]);
+  });
+
+  it('pull rooms into another shape and keep their doors on the wall', () => {
+    const door = (id: number, wall: number, at: number) => ({ id: idOf(id), kind: 'door' as const, wall, at, width: 1 });
+    const hall = room(1, { openings: [door(11, 0, 0.5), door(12, 1, 0.5)] });
+    const grips = gripsOf(hall);
+    expect(grips).toHaveLength(8);
+    const [right] = grips.filter((grip) => 'across' in grip && grip.across === 1 && grip.down === 0);
+    // The other way of a side grip counts nothing
+    expect(reshaped(hall, right, point(18, 99))).toMatchObject({ outline: rectangle(point(10, 5), point(18, 8)), openings: [{ at: 0.5 }, { at: 0.5 }] });
+    const small = reshaped(hall, right, point(11, 5));
+    expect(small?.kind === 'room' && small.openings.map(({ id }) => id)).toEqual([idOf(12)]);
+    expect(reshaped(hall, right, point(8, 5))).toBeNull();
+    expect(gripsOf({ ...hall, locked: true })).toEqual([]);
+  });
+
+  it('keep circles round at their corners, and polygons from turning inside out', () => {
+    const tower = room(1, { outline: { shape: 'oval', x: 5, y: 5, width: 4, height: 4, turn: 0 } });
+    const pull = (across: number, down: number) => gripsOf(tower).filter((grip) => 'across' in grip && grip.across === across && grip.down === down)[0];
+    expect(reshaped(tower, pull(-1, -1), point(1, 2))).toMatchObject({ outline: { x: 4, y: 4, width: 6, height: 6 } });
+    expect(reshaped(tower, pull(1, 0), point(9, 0))).toMatchObject({ outline: { x: 6, y: 5, width: 6, height: 4 } });
+    const wedge = room(2, { outline: { shape: 'corners', corners: [point(0, 0), point(4, 0), point(4, 4)] } });
+    expect(gripsOf(wedge)).toHaveLength(3);
+    expect(reshaped(wedge, gripsOf(wedge)[1], point(6, 0))).toMatchObject({ outline: { corners: [point(0, 0), point(6, 0), point(4, 4)] } });
+    expect(reshaped(wedge, gripsOf(wedge)[1], point(0, 4))).toBeNull();
   });
 
   it('pick what lies uppermost, doors first', () => {

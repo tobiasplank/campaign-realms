@@ -125,7 +125,7 @@ lines); the German texts are our own translation of the English SRD 5.1, not tak
 
 ## Map materials
 
-The textures of drawn maps in public/maps/materials come from Poly Haven under CC0 1.0, which asks for no attribution. We changed their size, brightness and saturation.
+The textures of drawn maps in public/maps/materials come from Poly Haven under CC0 1.0, which asks for no attribution. We changed their size, brightness, saturation and hue.
 
 - `meadow@1`: [Leafy Grass](https://polyhaven.com/a/leafy_grass) by Charlotte Baglioni, CC0-1.0
 - `dry-grass@1`: [Rocky Terrain 02](https://polyhaven.com/a/rocky_terrain_02) by Amal Kumar, CC0-1.0

@@ -24,6 +24,8 @@ import { useCamera, type Frame, type MapSurface, type MapTool } from '../useCame
 export const CELL = 64;
 /** Painted tiles kept, 1 MB each */
 const TILES_KEPT = { fine: 160, coarse: 70 } as const;
+/** Height of the label with its distance to the edge */
+const LABEL_PX = 48;
 /** A finger hits less exactly than a mouse */
 const REACH_PX = { fine: 9, coarse: 18 } as const;
 
@@ -60,6 +62,8 @@ export default function DrawCanvas(props: DrawCanvasProps) {
   const scale = useRef(1);
   const cursor = useRef<CellPoint | null>(null);
   const redraw = useRef(() => {});
+  /** The pointer is down and draws */
+  const held = useRef(false);
 
   const measureText = (measure: Draft['measure']): string => {
     if (!measure) return '';
@@ -74,6 +78,7 @@ export default function DrawCanvas(props: DrawCanvasProps) {
     tool: () => now.current.tool ?? 'select',
     options: () => now.current.options,
     parts: () => now.current.current(),
+    chosen: () => now.current.picked,
     reach: () => REACH_PX[window.matchMedia('(pointer: coarse)').matches ? 'coarse' : 'fine'] / (scale.current * CELL),
     id: () => crypto.randomUUID(),
     done: (changed, removed) => now.current.onDone(changed, removed),
@@ -82,6 +87,19 @@ export default function DrawCanvas(props: DrawCanvasProps) {
     full: () => now.current.onFull(),
   });
   props.hand.current = hand.current;
+
+  /** What stands over the thing being drawn lets it shine through until the hand is lifted */
+  const clearWay = (draft: Draft | null, view: Frame['view']) => {
+    const box = root.current?.getBoundingClientRect();
+    const spots = draft ? [...(draft.outline ? outlinePoints(draft.outline) : []), ...draft.way, ...(draft.ring ? [draft.ring] : [])] : [];
+    const [xs, ys] = [spots.map(({ x }) => (x * CELL - view.x) * view.scale), spots.map(({ y }) => (y * CELL - view.y) * view.scale)];
+    const [left, right, top, bottom] = [Math.min(...xs) - 12, Math.max(...xs) + 12, Math.min(...ys) - 12, Math.max(...ys) + 12];
+    for (const panel of root.current?.parentElement?.querySelectorAll<HTMLElement>('.realm-map-panel') ?? []) {
+      const rect = panel.getBoundingClientRect();
+      const over = box !== undefined && spots.length > 0 && rect.left - box.left < right && rect.right - box.left > left && rect.top - box.top < bottom && rect.bottom - box.top > top;
+      if (over !== 'aside' in panel.dataset) panel.toggleAttribute('data-aside', over);
+    }
+  };
 
   const open = (request: () => void): MapSurface | null => {
     const context = canvas.current?.getContext('2d');
@@ -134,6 +152,7 @@ export default function DrawCanvas(props: DrawCanvasProps) {
         if (!tiles.draw(context, part)) request();
         const draft = hand.current?.draft() ?? NO_DRAFT;
         paintOverlay(context, { width, height, parts: now.current.current(), picked: now.current.picked, draft, cursor: cursor.current }, { ...part, ratio });
+        clearWay(held.current ? draft : null, view);
         const text = measureText(draft.measure);
         if (!label.current) return;
         label.current.hidden = text === '';
@@ -142,8 +161,13 @@ export default function DrawCanvas(props: DrawCanvasProps) {
         // Below what is being drawn
         const points = draft.outline ? outlinePoints(draft.outline) : draft.way.slice(-1);
         const [xs, ys] = [points.map((point) => point.x), points.map((point) => point.y)];
-        const [x, y] = [(Math.min(...xs) + Math.max(...xs)) / 2, Math.max(...ys)];
-        label.current.style.transform = `translate(${(x * CELL - view.x) * view.scale}px, ${(y * CELL - view.y) * view.scale + 14}px) translateX(-50%)`;
+        const onScreen = (y: number) => (y * CELL - view.y) * view.scale;
+        const [half, below] = [label.current.offsetWidth / 2 + 8, onScreen(Math.max(...ys)) + 14];
+        const x = (((Math.min(...xs) + Math.max(...xs)) / 2) * CELL - view.x) * view.scale;
+        const lowest = view.height - LABEL_PX;
+        // At the lower edge it stands above, and it never leaves the screen
+        const y = below <= lowest ? below : Math.max(8, Math.min(lowest, onScreen(Math.min(...ys)) - LABEL_PX));
+        label.current.style.transform = `translate(${Math.min(view.width - half, Math.max(half, x))}px, ${y}px) translateX(-50%)`;
       },
       close: () => {
         redraw.current = () => {};
@@ -203,11 +227,18 @@ export default function DrawCanvas(props: DrawCanvasProps) {
       : {
           down: (point) => {
             byPointer();
-            return hand.current?.down(inCells(point)) ?? false;
+            held.current = hand.current?.down(inCells(point)) ?? false;
+            return held.current;
           },
           move: (points) => hand.current?.move(points.map(inCells)),
-          up: () => hand.current?.up(),
-          cancel: () => void hand.current?.cancel(),
+          up: () => {
+            held.current = false;
+            hand.current?.up();
+          },
+          cancel: () => {
+            held.current = false;
+            hand.current?.cancel();
+          },
           hover: (point) => {
             if (point) byPointer();
             if (cursor.current === null) hand.current?.hover(point && inCells(point));

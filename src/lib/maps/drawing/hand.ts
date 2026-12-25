@@ -7,7 +7,7 @@
 import type { CellPoint, Outline } from './outline';
 import { DRAWING_LIMITS, type AreaPart, type DrawingPart, type LinePart, type RoomOpening, type RoomPart, type StrokePart } from './parts';
 import { rubOut } from './rub';
-import { boundsOf, moved, nearestWall, openingSpot, oval, pickAt, polygon, rectangle, simplified, snapped, WALL_WIDTH, withOpening, type Picked } from './shapes';
+import { boundsOf, gripsOf, moved, nearestWall, openingSpot, oval, pickAt, polygon, rectangle, reshaped, simplified, snapped, WALL_WIDTH, withOpening, type Grip, type Picked } from './shapes';
 
 export const TOOLS = ['select', 'ground', 'path', 'room', 'wall', 'door', 'erase'] as const;
 export type ToolName = (typeof TOOLS)[number];
@@ -56,6 +56,8 @@ export interface HandNeeds {
   tool: () => ToolName;
   options: () => ToolOptions;
   parts: () => readonly DrawingPart[];
+  /** What is picked at the moment */
+  chosen: () => Picked | null;
   /** How near counts as "on it", in cells */
   reach: () => number;
   id: () => string;
@@ -95,6 +97,8 @@ export function openHand(needs: HandNeeds): Hand {
   /** Corners set one by one */
   let corners: CellPoint[] = [];
   let holds: DrawingPart | null = null;
+  /** Where the held part is pulled; null moves it as a whole */
+  let grip: Grip | null = null;
   let pressed = false;
 
   const show = (next: Partial<Draft>) => {
@@ -161,7 +165,7 @@ export function openHand(needs: HandNeeds): Hand {
   };
 
   const reset = () => {
-    [way, corners, holds, pressed] = [[], [], null, false];
+    [way, corners, holds, grip, pressed] = [[], [], null, null, false];
     mark = { id: '', order: 0 };
   };
   const stored = (changed: readonly DrawingPart[], removed: readonly string[] = []) => {
@@ -213,10 +217,18 @@ export function openHand(needs: HandNeeds): Hand {
     const tool = needs.tool();
     if (tool === 'select') {
       const picked = pickAt(needs.parts(), point, needs.reach());
+      const chosen = needs.chosen();
+      const part = chosen && !chosen.opening ? needs.parts().find(({ id }) => id === chosen.id) : undefined;
+      // A door in the middle of a wall is picked; the corners still pull that wall
+      const near = part && gripsOf(part).find((spot) => Math.hypot(spot.x - point.x, spot.y - point.y) <= 1.3 * needs.reach() && !(picked?.opening && 'across' in spot && (spot.across === 0 || spot.down === 0)));
+      if (part && near) {
+        [holds, grip, pressed, way] = [part, near, true, [point]];
+        return true;
+      }
       needs.picked(picked);
       if (!picked) return false;
-      const part = needs.parts().find(({ id }) => id === picked.id) ?? null;
-      holds = picked.opening || part?.locked ? null : part;
+      const found = needs.parts().find(({ id }) => id === picked.id) ?? null;
+      holds = picked.opening || found?.locked ? null : found;
     } else if (byCorners()) {
       setCorner(point);
       return true;
@@ -237,6 +249,14 @@ export function openHand(needs: HandNeeds): Hand {
     const [from, to] = [way[0], points.at(-1) ?? way[way.length - 1]];
     if (tool === 'select') {
       if (!holds) return;
+      if (grip) {
+        // The hand rarely starts in the middle of the grip
+        const part = reshaped(holds, grip, placed({ x: grip.x + to.x - from.x, y: grip.y + to.y - from.y }));
+        if (!part) return;
+        const outline = 'outline' in part ? part.outline : null;
+        show({ parts: [part], outline, measure: measured(outline) });
+        return;
+      }
       const by = placed({ x: to.x - from.x, y: to.y - from.y });
       show(by.x === 0 && by.y === 0 ? {} : { parts: [moved(holds, by.x, by.y)] });
       return;

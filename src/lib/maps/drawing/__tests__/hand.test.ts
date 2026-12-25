@@ -12,6 +12,7 @@ function desk(tool: ToolName, change: Partial<ToolOptions> = {}, first: DrawingP
     tool: () => state.tool,
     options: () => state.options,
     parts: () => state.parts,
+    chosen: () => state.picked,
     reach: () => 0.15,
     id: () => idOf(next++),
     done: (changed, removed) => {
@@ -136,6 +137,22 @@ describe('the tools of the drawing editor', () => {
     expect(corner()).toEqual([{ x: 10, y: 5 }]);
     // A click beside everything lets go and leaves the point to the camera
     expect(desk('select').hand.down({ x: 1, y: 1 })).toBe(false);
+  });
+
+  it('pulls a picked room at its corner, and a wall at one of its points', () => {
+    const { state, drag, click } = desk('select', {}, [room(1)]);
+    // Not picked yet, the corner moves all of it
+    click([12, 6]);
+    drag([14.05, 8.05], [16.2, 9.1]);
+    expect(state.parts).toMatchObject([{ outline: { corners: [{ x: 10, y: 5 }, { x: 16, y: 5 }, { x: 16, y: 9 }, { x: 10, y: 9 }] } }]);
+    expect(state.steps).toBe(1);
+    // Back to nothing is no step
+    drag([16, 9], [10, 5]);
+    expect(state.steps).toBe(1);
+    state.parts = [{ id: idOf(2), kind: 'line', order: 0, line: 'wall', material: 'stone@1', points: [{ x: 1, y: 1 }, { x: 5, y: 1 }], width: 0.32 }];
+    click([3, 1]);
+    drag([5, 1], [5, 4]);
+    expect(state.parts).toMatchObject([{ points: [{ x: 1, y: 1 }, { x: 5, y: 4 }] }]);
   });
 
   it('forgets what is called off', () => {

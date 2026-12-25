@@ -7,7 +7,7 @@
 import type { Draft } from './hand';
 import { outlinePoints, wallSpot, type CellPoint, type Outline } from './outline';
 import type { DrawingPart, RoomOpening } from './parts';
-import type { Picked } from './shapes';
+import { gripsOf, type Picked } from './shapes';
 
 export interface OverlayView {
   /** Upper left corner in cells, pixels of the canvas for one cell and for one of the page */
@@ -106,8 +106,14 @@ export function paintOverlay(context: CanvasRenderingContext2D, { width, height,
       along(chosen.points, false);
       line(GOLD, 2.5);
     }
+    for (const grip of opening ? [] : gripsOf(chosen)) {
+      dot(grip, 5);
+      line(PALE, 1.5);
+      context.fillStyle = GOLD;
+      context.fill();
+    }
   }
-  if (draft.outline) {
+  if (draft.outline && !chosen) {
     along(outlinePoints(draft.outline), true);
     line(GOLD, 2.5);
   }
