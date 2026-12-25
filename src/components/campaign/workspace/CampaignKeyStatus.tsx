@@ -5,7 +5,8 @@
  * missing keys and rotates keys after a member left or lost a DM role (DM
  * roles), checks the member's own copies and delivers keys
  * to members still waiting. It only shows something when the member has to
- * act (unlock or set up encryption); that a key is missing says `KeyNotice`.
+ * act (unlock or set up encryption), and to DM roles
+ * when others wait for keys that could not be handed on; that a key is missing says `KeyNotice`.
  */
 import { useEffect, useRef, useState } from 'react';
 import Alert from '../../base/Alert';
@@ -43,6 +44,8 @@ function reasonFor(state: CampaignKeyState): Reason {
 }
 
 const KEY_TABLES = ['campaign_keys', 'campaign_members', 'campaigns'] as const;
+/** Past the time an answer is shared, so the next run really asks */
+const RETRY_MS = 90_000;
 
 /** True when this run made keys usable that weren't before (received or rotated). */
 function keysChanged(before: CampaignKeys | null, after: CampaignKeys): boolean {
@@ -83,10 +86,18 @@ function Runner({ campaignId, campaignPublicId, identity, labels }: { campaignId
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the toast texts are fixed for the page
   }, [campaignId, identity, run]);
 
+  // Nothing signals that the server would accept them now
+  useEffect(() => {
+    if (!result?.handoverFailed) return;
+    const timer = window.setTimeout(() => setRun((count) => count + 1), RETRY_MS);
+    return () => window.clearTimeout(timer);
+  }, [result]);
+
   if (failed) return <Alert tone="danger">{labels.failed}</Alert>;
   if (!result) return null;
   return (
     <>
+      {result.handoverFailed && result.state.isDm && <Alert tone="warning">{labels.handoverFailed}</Alert>}
       {result.keyChanges.length > 0 && (
         <Alert tone="warning">
           {formatMessage(labels.keyChanges, { count: result.keyChanges.length })}{' '}

@@ -2,8 +2,8 @@
 -- phase 2): who may do what, the silver crown and every deadline of a
 -- take-over; and an own character of a DM that becomes an NPC
 -- (04_audit_speed_and_structure.md, FB-18); and text items of players
--- (06_text_items.md); documents with their seals; passing them on; and the
--- last copy of a campaign key. Works on accounts and campaigns of its own and rolls everything
+-- (06_text_items.md); documents with their seals; passing them on; the keys of a full
+-- campaign; and the last copy of a key. Works on accounts and campaigns of its own and rolls everything
 -- back. CI runs it after scripts/db-invariants.sql; locally:
 --
 --   podman exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-roles.sql
@@ -1063,6 +1063,68 @@ begin
   perform pg_temp.expect('a guest looks for the notes', pg_temp.try_as('guest', v_row), 'nothing');
   perform pg_temp.expect('the log says nothing', (select count(*) - v_logs from public.campaign_logs where campaign_id = v_camp)::text, '0');
   raise notice 'Notes about text items stay with DM roles.';
+end
+$test$;
+
+-- Keys of a campaign whose storage is full, and their own limit
+do $test$
+declare
+  v_owner uuid := pg_temp.uid('dm');
+  v_player uuid := pg_temp.uid('player');
+  v_player2 uuid := pg_temp.uid('player2');
+  v_camp uuid;
+  v_rotate text;
+  v_give text;
+  v_used bigint;
+begin
+  -- An account owns only so many
+  delete from public.campaigns where owner_id = v_owner and title = 'Text notes test';
+  insert into public.campaigns (owner_id, title) values (v_owner, 'Full storage test') returning id into v_camp;
+  insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, v_owner, 'dm'), (v_camp, v_player, 'player'), (v_camp, v_player2, 'player') on conflict do nothing;
+  v_rotate := format('select public.rotate_campaign_key(%L, ''campaign'', %%s, decode(repeat(''00'', 32), ''hex''), decode(repeat(''00'', 1181), ''hex''))', v_camp);
+  v_give := format('insert into public.campaign_keys (campaign_id, user_id, key_kind, key_version, wrapped_key) values (%L, %%L, ''campaign'', %%s, decode(repeat(''00'', %%s), ''hex''))', v_camp);
+  perform pg_temp.expect('the first key', pg_temp.try_as('dm', format(v_rotate, 0)), 'ok');
+  perform pg_temp.expect('the DM key', pg_temp.try_as('dm', format('select public.rotate_campaign_key(%L, ''dm'', 0, decode(repeat(''00'', 32), ''hex''), decode(repeat(''00'', 1181), ''hex''), %L, %L)',
+    v_camp, encode(decode(repeat('00', 32), 'hex'), 'base64'), translate(encode(decode(repeat('00', 1184), 'hex'), 'base64'), E'\n', ''))), 'ok');
+  perform pg_temp.expect('for the player', pg_temp.try_as('dm', format(v_give, v_player, 1, 1181)), 'ok');
+  perform pg_temp.expect('for the other', pg_temp.try_as('player', format(v_give, v_player2, 1, 1181)), 'ok');
+
+  insert into public.storage_usage (subject_type, subject_id) values ('campaign', v_camp) on conflict do nothing;
+  update public.storage_usage set text_bytes = (private.current_plan_limits()).campaign_text_bytes, row_count = (private.current_plan_limits()).max_rows_per_subject
+   where subject_type = 'campaign' and subject_id = v_camp returning text_bytes into v_used;
+  perform pg_temp.expect('the storage is full', pg_temp.try_as('dm', format($q$insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+    values (gen_random_uuid(), %L, %L, 'creature', 'party', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01')$q$, v_camp, v_owner)), 'PT413 campaign_text');
+
+  -- One leaves: the key changes at once and everybody left gets theirs
+  delete from public.campaign_members where campaign_id = v_camp and user_id = v_player2;
+  perform pg_temp.expect('who left has no key', (select count(*)::text from public.campaign_keys where campaign_id = v_camp and user_id = v_player2), '0');
+  perform pg_temp.expect('a change is due', (select campaign_key_rotation_required::text from public.campaigns where id = v_camp), 'true');
+  perform pg_temp.expect('a new key', pg_temp.try_as('dm', format(v_rotate, 1)), 'ok');
+  perform pg_temp.expect('nobody else yet hands it on', left(pg_temp.try_as('player', format(v_give, v_player, 2, 1181)), 5), '42501');
+  perform pg_temp.expect('the player gets it', pg_temp.try_as('dm', format(v_give, v_player, 2, 1181)), 'ok');
+  perform pg_temp.expect('not twice', left(pg_temp.try_as('dm', format(v_give, v_player, 2, 1181)), 5), '23505');
+  perform pg_temp.expect('who left gets none', left(pg_temp.try_as('dm', format(v_give, v_player2, 2, 1181)), 5), '42501');
+  perform pg_temp.expect('nothing larger is kept that way', left(pg_temp.try_as('dm', format(v_give, v_player, 2, 1182)), 5), '23514');
+  insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, v_player2, 'player');
+  perform pg_temp.expect('who joins gets it', pg_temp.try_as('player', format(v_give, v_player2, 2, 1181)), 'ok');
+  perform pg_temp.expect('keys cost no storage', (select (text_bytes <= v_used)::text from public.storage_usage where subject_type = 'campaign' and subject_id = v_camp), 'true');
+
+  -- The limit of their own: without room for everyone nothing changes. Two of three copies would fit.
+  insert into public.campaign_keys (campaign_id, user_id, key_kind, key_version, wrapped_key)
+    select v_camp, v_owner, 'campaign', 1000 + n, decode(repeat('00', 1181), 'hex')
+      from generate_series(1, private.max_campaign_key_copies() - 2 - (select count(*)::integer from public.campaign_keys where campaign_id = v_camp)) n;
+  delete from public.campaign_members where campaign_id = v_camp and user_id = v_player2;
+  insert into public.campaign_keys (campaign_id, user_id, key_kind, key_version, wrapped_key) values (v_camp, v_owner, 'campaign', 5000, decode(repeat('00', 1181), 'hex')), (v_camp, v_owner, 'campaign', 5001, decode(repeat('00', 1181), 'hex'));
+  perform pg_temp.expect('a key only for some', pg_temp.try_as('dm', format(v_rotate, 2)), '54000 key_copies');
+  perform pg_temp.expect('stays as it was', (select campaign_key_version || ' ' || campaign_key_rotation_required from public.campaigns where id = v_camp), '2 true');
+  perform pg_temp.expect('with every copy', (select count(*)::text from public.campaign_keys where campaign_id = v_camp and key_version = 2), '2');
+  perform pg_temp.expect('who left reads no key', pg_temp.try_as('player2', format('select 1 from public.campaign_keys where campaign_id = %L', v_camp)), 'nothing');
+  perform pg_temp.expect('nor content', pg_temp.try_as('player2', format('select 1 from public.campaign_content where campaign_id = %L', v_camp)), 'nothing');
+  perform pg_temp.expect('nor the campaign', pg_temp.try_as('player2', format('select 1 from public.campaigns where id = %L', v_camp)), 'nothing');
+  delete from public.campaign_keys where campaign_id = v_camp and key_version = 5001;
+  perform pg_temp.expect('with room for everyone', pg_temp.try_as('dm', format(v_rotate, 2)), 'ok');
+  perform pg_temp.expect('also for the last copy', pg_temp.try_as('dm', format(v_give, v_player, 3, 1181)), 'ok');
+  raise notice 'Keys of a full campaign hold.';
 end
 $test$;
 

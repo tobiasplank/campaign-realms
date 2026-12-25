@@ -12,7 +12,8 @@ declare
   -- [DB-1] tables read and written only with the service role
   policy_free constant text[] := array['account_devices', 'bug_reports', 'feedback_reports', 'media_removals', 'password_seed_challenges', 'registration_invite_uses', 'registration_invites', 'release_notes', 'user_recovery_codes'];
   -- [DB-2] ciphertext tables limited otherwise (check constraints and a strict parser)
-  quota_free constant text[] := array['user_key_vaults'];
+  -- Fixed size and a fixed number each: [DB-2] names them
+  quota_free constant text[] := array['user_key_vaults', 'campaign_keys'];
   -- Definer functions the sign-up page calls before there is a session
   anon_functions constant text[] := array['check_registration_invite', 'registration_invite_target'];
   -- [DB-1] profile columns users may change themselves
