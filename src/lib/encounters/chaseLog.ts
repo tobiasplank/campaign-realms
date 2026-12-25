@@ -8,9 +8,10 @@ import type { TranslationDictionary } from '../../i18n/en';
 import type { Say } from '../ui/address';
 import type { Ability } from '../srd/schema';
 import type { Skill } from '../srd/vocabulary';
+import { localDice } from '../play/dice';
 import { formatMessage } from '../ui/format';
 import { formatMeasure } from '../ui/units';
-import type { Complication } from './complicationEvents';
+import type { Complication, Way } from './complicationEvents';
 import type { LogAction } from './fightLog';
 import { BESIDE_FEET } from './pursuitTrack';
 import type { ChaseMark, GrabRecord, RunRecord } from './stateTypes';
@@ -26,12 +27,19 @@ export interface ChaseLogTexts {
   say: Say;
 }
 
-function runLines({ t, lang, abilities, skills, say }: ChaseLogTexts, { pid, feet, sprint, push, strain, past, lost }: RunRecord): string[] {
+/** "Acrobatics", "Dexterity saving throw" */
+export const wayName = (way: Way, { t, abilities, skills }: Pick<ChaseLogTexts, 't' | 'abilities' | 'skills'>): string => ('skill' in way ? skills[way.skill] : formatMessage(t.saveOf, { ability: abilities[way.save] }));
+
+/** "1d4 damage" in the reader's notation */
+export const damageText = (damage: string, dictionary: Pick<TranslationDictionary, 'chase' | 'characters'>): string => formatMessage(dictionary.chase.scene.damage, { dice: localDice(damage, dictionary.characters.rolls) });
+
+function runLines(texts: ChaseLogTexts, { pid, feet, sprint, push, strain, past, lost }: RunRecord): string[] {
+  const { t, lang, say } = texts;
   return [
     say(sprint ? t.sprints : t.walks, { name: pid }, { distance: formatMeasure(feet, 'foot', lang) }),
     ...(push ? [formatMessage(push.success ? t.push.success : t.push.failed, { total: push.total, dc: push.dc })] : []),
     ...past.flatMap(({ way, total, success, harm }) => [
-      formatMessage(success ? t.past.success : t.past.failed, { check: 'skill' in way ? skills[way.skill] : formatMessage(t.saveOf, { ability: abilities[way.save] }), total, dc: way.dc }),
+      formatMessage(success ? t.past.success : t.past.failed, { check: wayName(way, texts), total, dc: way.dc }),
       ...(harm ? [formatMessage(t.past.harm, { amount: harm })] : []),
     ]),
     ...(lost > 0 ? [formatMessage(t.past.lost, { distance: formatMeasure(lost, 'foot', lang) })] : []),

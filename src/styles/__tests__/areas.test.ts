@@ -20,6 +20,7 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number]; by: re
   'components/encounters/PursuitTrack.tsx': { area: 'chase.late', by: ['components/encounters/PursuitView.tsx'], inside: ['components/encounters/PursuitTurn.tsx'] },
   'components/encounters/PursuitTurn.tsx': { area: 'chase.late', by: ['components/encounters/PursuitView.tsx'] },
   'components/encounters/PursuitAttack.tsx': { area: 'chase.late', by: [], inside: ['components/encounters/PursuitTurn.tsx'] },
+  'components/encounters/PursuitComplication.tsx': { area: 'chase.late', by: [], inside: ['components/encounters/PursuitClosing.tsx'] },
   // The character sheet shows documents that load later
   'components/codex/Veil.tsx': {
     area: 'writing',

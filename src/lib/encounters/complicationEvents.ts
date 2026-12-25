@@ -18,6 +18,7 @@ export const COMPLICATION_TEXT_MAX = 200;
 export const IDEA_TEXT_MAX = 200;
 export const WAYS_MAX = 3;
 export const LOSS_MAX = 120;
+export const DC_MAX = 40;
 /** Largest table a die may be rolled on */
 const DIE_MAX = 100;
 
@@ -95,7 +96,7 @@ export interface PastEntry {
 }
 
 export function parseWay(value: unknown): Way | null {
-  if (!isObject(value) || !isInt(value.dc, 1, 40)) return null;
+  if (!isObject(value) || !isInt(value.dc, 1, DC_MAX)) return null;
   if (only(value, ['save', 'dc'])) return isAbility(value.save) ? { save: value.save, dc: value.dc } : null;
   const skill = SKILLS.find((item) => item === value.skill);
   return only(value, ['skill', 'dc']) && skill ? { skill, dc: value.dc } : null;

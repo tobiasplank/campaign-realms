@@ -14,7 +14,7 @@ import '../../i18n/parts/fightStart';
 import { reachOn } from '../../lib/encounters/chaseTurn';
 import type { AttackOption, RunnerFate } from '../../lib/encounters/events';
 import type { Combatant } from '../../lib/encounters/state';
-import { caughtCharacters, trackDecided } from '../../lib/encounters/pursuitState';
+import { caughtCharacters, escapeCandidates, trackDecided } from '../../lib/encounters/pursuitState';
 import { formatMessage } from '../../lib/ui/format';
 import { formatMeasure } from '../../lib/ui/units';
 import ActionMenu from '../base/ActionMenu';
@@ -80,6 +80,8 @@ export default function PursuitView({ fight, panel, asked, log, prompts, adding,
   const runner = current && track.runners.find((entry) => entry.pid === current.pid && entry.out === null);
   const acts = !!current && (isDm || mine(current));
   const { closing } = track;
+  /** Nobody could slip away: the closing step only asks what gets in the way */
+  const noSight = closing?.tries.length === 0 && escapeCandidates(state).length === 0;
   /** Nobody flees or nobody hunts any more */
   const decided = trackDecided(state);
   /** Own characters the pursuers caught; for DM roles the list beside the track says it */
@@ -178,8 +180,8 @@ export default function PursuitView({ fight, panel, asked, log, prompts, adding,
         {closing && (
           <li aria-current="step">
             <span className="realm-chase-order__entry text-xs" data-current="true">
-              <Icon name="eye" />
-              {t.closing.step}
+              <Icon name={noSight ? 'dices' : 'eye'} />
+              {noSight ? t.scene.step : t.closing.step}
             </span>
           </li>
         )}
