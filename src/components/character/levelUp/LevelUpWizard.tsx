@@ -544,7 +544,7 @@ function LevelStep({
             <h3 className="text-sm font-semibold text-fg">{t.levelStep.classTitle}</h3>
             <p className="text-xs text-fg-muted">{t.levelStep.classText}</p>
           </div>
-          <div role="radiogroup" aria-label={t.levelStep.classTitle} className="grid gap-3 sm:grid-cols-2">
+          <div role="radiogroup" aria-label={t.levelStep.classTitle} className="realm-option-grid">
             {choices.map((ref) => {
               const entry = content.get('class', ref);
               if (!entry) return null;

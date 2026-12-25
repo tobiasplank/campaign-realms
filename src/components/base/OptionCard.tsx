@@ -50,7 +50,7 @@ export default function OptionCard({
 }: OptionCardProps) {
   const body = (
     <>
-      <span className="flex items-start justify-between gap-2 w-full">
+      <span className={`flex items-start justify-between gap-2 w-full ${media && badge ? 'flex-wrap' : ''}`}>
         <span className="flex items-center gap-2 min-w-0">
           {icon && <Icon name={icon} className="text-accent text-lg" />}
           <span className={`min-w-0 font-serif font-bold text-sm text-fg ${media ? 'break-words' : 'truncate'}`}>{title}</span>

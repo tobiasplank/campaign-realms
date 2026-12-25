@@ -175,7 +175,7 @@ export function StepClass(props: StepClassProps) {
           />
         </div>
       )}
-      <div role="radiogroup" aria-label={t.classStep.title} className="grid gap-3 sm:grid-cols-2">
+      <div role="radiogroup" aria-label={t.classStep.title} className="realm-option-grid">
         {content.list('class').map((entry) => {
           const data = entry.data;
           const primary = data.primaryAbilities.abilities.map(labels.ability).join(data.primaryAbilities.mode === 'any' ? ' / ' : ', ');
@@ -338,7 +338,7 @@ export function StepSubclass(props: StepProps) {
                 <p className="text-xs text-fg-muted">{formatMessage(t.subclassStep.text, { levels: cls.entry.data.subclassFeatureLevels.join(', ') })}</p>
               </>
             )}
-            <div role="radiogroup" aria-label={multi ? title : t.subclassStep.title} className={(slot.options?.length ?? 0) > 1 ? 'grid gap-4 lg:grid-cols-2' : 'grid gap-4'}>
+            <div role="radiogroup" aria-label={multi ? title : t.subclassStep.title} className={(slot.options?.length ?? 0) > 1 ? 'realm-option-grid' : 'grid gap-4'}>
               {(slot.options ?? []).map((ref) => {
                 const entry = content.get('subclass', ref);
                 if (!entry) return null;
@@ -479,7 +479,7 @@ export function StepBackground(props: StepProps) {
   return (
     <div className="space-y-6">
       <WizardStepHeader title={t.originStep.title} description={t.originStep.text} />
-      <div role="radiogroup" aria-label={t.originStep.title} className="grid gap-3 sm:grid-cols-2">
+      <div role="radiogroup" aria-label={t.originStep.title} className="realm-option-grid">
         {backgrounds.map((entry) => {
           const feat = labels.backgroundFeat(entry.data);
           const skills = entry.data.skills.map(labels.skill).join(', ');
@@ -541,7 +541,7 @@ export function StepSpecies(props: StepProps) {
   return (
     <div className="space-y-6">
       <WizardStepHeader title={t.speciesStep.title} description={t.speciesStep.text} />
-      <div role="radiogroup" aria-label={t.speciesStep.title} className="grid gap-3 sm:grid-cols-2">
+      <div role="radiogroup" aria-label={t.speciesStep.title} className="realm-option-grid">
         {content.list('species').map((entry) => {
           const art = entryArt('species', entry.ref);
           return (

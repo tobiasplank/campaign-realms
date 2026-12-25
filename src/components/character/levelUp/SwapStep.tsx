@@ -92,7 +92,7 @@ export default function SwapStep({ index, level, slots, resolved, plan, onChange
             </div>
             <div className="space-y-2">
               <h4 className="text-xs font-semibold text-fg-secondary">{t.removeTitle}</h4>
-              <div role="radiogroup" aria-label={`${title}: ${t.removeTitle}`} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              <div role="radiogroup" aria-label={`${title}: ${t.removeTitle}`} className={picture ? 'realm-option-grid' : 'grid gap-2 sm:grid-cols-2 lg:grid-cols-3'}>
                 <OptionCard role="radio" title={t.keep} description={t.keepText} checked={!swap} onSelect={() => setSwap(slot.id, null)} />
                 {picks.map((value) => (
                   <OptionCard

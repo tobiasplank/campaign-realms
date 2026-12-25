@@ -186,7 +186,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
             <div
               role={single ? 'radiogroup' : 'group'}
               aria-label={title}
-              className={slot.kind === 'equipment-option' ? 'grid gap-2' : wide ? 'grid gap-3 lg:grid-cols-2' : picture ? 'grid gap-2 sm:grid-cols-2' : 'grid gap-2 sm:grid-cols-2 lg:grid-cols-3'}
+              className={slot.kind === 'equipment-option' ? 'grid gap-2' : picture ? 'realm-option-grid' : wide ? 'grid gap-3 lg:grid-cols-2' : 'grid gap-2 sm:grid-cols-2 lg:grid-cols-3'}
             >
               {shownOptions.map((value) => {
                 const times = count(picks, value);
