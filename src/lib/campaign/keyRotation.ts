@@ -136,7 +136,7 @@ export async function rotateKey(
  * delivery the server refuses never keeps the caller out: their own keys are
  * open, the others go on waiting and the next run tries again.
  */
-export async function deliverKeys(state: CampaignKeyState, keys: CampaignKeys['keys'], identity: Identity): Promise<Pick<CampaignKeys, 'delivered' | 'keyChanges' | 'storageFull'>> {
+export async function deliverKeys(state: CampaignKeyState, keys: CampaignKeys['keys'], identity: Identity): Promise<Pick<CampaignKeys, 'delivered' | 'keyChanges' | 'handoverFailed'>> {
   const deliveries = [];
   // Never hand keys to public keys that changed since this browser pinned them.
   const { trusted, changed } = keyTrust(identity.userId).screen(state.recipients);
@@ -160,7 +160,8 @@ export async function deliverKeys(state: CampaignKeyState, keys: CampaignKeys['k
     }
   } catch (err) {
     console.error('[campaign-keys] Handing on keys failed:', err instanceof CampaignKeyError ? err.status : err);
-    return { delivered, keyChanges: changed, storageFull: err instanceof CampaignKeyError && err.storageFull };
+    // 409: somebody changed the key meanwhile, and its signal starts the next run
+    return { delivered, keyChanges: changed, handoverFailed: !(err instanceof CampaignKeyError && err.status === 409) };
   }
-  return { delivered, keyChanges: changed, storageFull: false };
+  return { delivered, keyChanges: changed, handoverFailed: false };
 }

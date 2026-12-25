@@ -55,8 +55,8 @@ describe('a due key rotation', () => {
   });
 });
 
-describe('a full storage', () => {
-  const full = () => Response.json({ success: false, code: 'quota_exceeded', quota: 'campaign_text', error: 'full' }, { status: 413 });
+describe('keys the server refuses to take', () => {
+  const refuse = () => Response.json({ success: false, error: 'refused' }, { status: 403 });
   const { x25519PublicKey, mlkemPublicKey } = serializePublicKeys(pair);
   const waiting = (count: number) => Array.from({ length: count }, (_, index) => ({ userId: `0193a1b2-0000-7000-8000-${String(index).padStart(12, '0')}`, keyKind: 'campaign', keyVersion: 1, publicKeys: { x25519PublicKey, mlkemPublicKey } }));
 
@@ -69,26 +69,32 @@ describe('a full storage', () => {
   }
 
   it('keeps the campaign open and says so when a key can’t be handed on', async () => {
-    const keys = await open(1, [full]);
-    expect([keys.keys.campaign?.version, keys.dmKeypair !== null, keys.waiting, keys.delivered, keys.storageFull]).toEqual([1, true, [], 0, true]);
+    const keys = await open(1, [refuse]);
+    expect([keys.keys.campaign?.version, keys.dmKeypair !== null, keys.waiting, keys.delivered, keys.handoverFailed]).toEqual([1, true, [], 0, true]);
   });
 
   it('counts what was handed on before', async () => {
-    const keys = await open(60, [() => Response.json({ success: true }), full]);
-    expect([keys.delivered, keys.storageFull]).toEqual([50, true]);
+    const keys = await open(60, [() => Response.json({ success: true }), refuse]);
+    expect([keys.delivered, keys.handoverFailed]).toEqual([50, true]);
   });
 
   it('says so too when a due key can’t be replaced', async () => {
-    const keys = await open(0, [full], true);
-    expect([keys.keys.campaign?.version, keys.rotated, keys.storageFull]).toEqual([1, [], true]);
+    const keys = await open(0, [refuse], true);
+    expect([keys.keys.campaign?.version, keys.rotated, keys.handoverFailed]).toEqual([1, [], true]);
   });
 
-  it('keeps the campaign open after any other failed delivery, without that word', async () => {
-    for (const answer of [() => Response.json({ success: false }, { status: 500 }), () => Response.json({ success: false }, { status: 413 }), () => Promise.reject(new TypeError('offline'))]) {
+  it('keeps the campaign open after every kind of failure', async () => {
+    const status = (code: number) => () => Response.json({ success: false }, { status: code });
+    for (const answer of [status(500), status(413), status(429), () => Promise.reject(new TypeError('offline'))]) {
       const keys = await open(1, [answer]);
-      expect([keys.keys.campaign?.version, keys.delivered, keys.storageFull]).toEqual([1, 0, false]);
+      expect([keys.keys.campaign?.version, keys.delivered, keys.handoverFailed]).toEqual([1, 0, true]);
       forgetCampaignKeys();
     }
+  });
+
+  it('leaves it to the next run when somebody changed the key meanwhile', async () => {
+    const keys = await open(1, [() => Response.json({ success: false }, { status: 409 })]);
+    expect([keys.keys.campaign?.version, keys.handoverFailed]).toEqual([1, false]);
   });
 });
 

@@ -23,7 +23,6 @@ import { fetchWire } from '../api/client';
 import { dropAllShared, dropShared, shared } from '../api/shared';
 import { arr, bool, int, looseObject, nullable, obj, oneOf, str, type Parser } from '../api/wire';
 import { hybridKeysWire } from '../crypto/keysWire';
-import { isObject } from '../validate';
 import { CAMPAIGN_KEY_KINDS, type CampaignKeyKind } from '../../types/database.types';
 
 export interface CampaignKeyRecipient {
@@ -92,26 +91,23 @@ export interface CampaignKeys {
    * (keyTrust.ts); they get no copies until the change is accepted.
    */
   keyChanges: string[];
-  /** The campaign's storage had no room for a key in this run: replacing or handing on waits until there is some */
-  storageFull: boolean;
+  /** The server refused to replace or hand on a key in this run: others may lack it until a later run succeeds */
+  handoverFailed: boolean;
 }
 
 export class CampaignKeyError extends Error {
   readonly status: number;
-  /** Whether the server refused because the storage is full */
-  readonly storageFull: boolean;
 
-  constructor(status: number, message: string, storageFull = false) {
+  constructor(status: number, message: string) {
     super(message);
     this.status = status;
-    this.storageFull = storageFull;
   }
 }
 
 const MAX_ROTATE_ATTEMPTS = 3;
 
 export const request = <T>(url: string, init: RequestInit, parser: Parser<T>): Promise<T> =>
-  fetchWire(url, init, parser, (status, message, body) => new CampaignKeyError(status, message ?? String(status), isObject(body) && body.code === 'quota_exceeded'));
+  fetchWire(url, init, parser, (status, message) => new CampaignKeyError(status, message ?? String(status)));
 
 const keyKindWire = oneOf(['campaign', 'dm'] as const);
 const recipientKindWire = oneOf(['campaign', 'campaign_gm'] as const);
@@ -255,7 +251,7 @@ async function openCampaignKeys(campaignId: string, identity: Identity): Promise
   }
 
   const rotated: CampaignKeyKind[] = [];
-  let noRoom = false;
+  let refused = false;
   for (let attempt = 0; attempt < MAX_ROTATE_ATTEMPTS && state.isDm; attempt += 1) {
     const due = CAMPAIGN_KEY_KINDS.filter((keyKind) => state.rotation[keyKind] && state.versions[keyKind] > 0 && !rotated.includes(keyKind));
     if (due.length === 0) break;
@@ -273,7 +269,7 @@ async function openCampaignKeys(campaignId: string, identity: Identity): Promise
         if (err.status !== 409) {
           // The rotation stays due; the current keys still open the campaign.
           console.error('[campaign-keys] Rotation failed:', err.status);
-          noRoom ||= err.storageFull;
+          refused = true;
           continue;
         }
         // Another DM rotated, or a character joined in between: fetch and retry.
@@ -287,8 +283,8 @@ async function openCampaignKeys(campaignId: string, identity: Identity): Promise
   const { keys, waiting, broken } = await openOwnKeys(state, identity);
   const dmKeypair = await openDmKeypair(state, keys, waiting);
   const handover = state.recipients.length > 0 ? await loadRotation() : null;
-  const { delivered, keyChanges, storageFull } = handover ? await handover.deliverKeys(state, keys, identity) : { delivered: 0, keyChanges: [], storageFull: false };
-  const result: CampaignKeys = { campaignId, keys, dmKeypair, state, waiting, broken, delivered, rotated, keyChanges, storageFull: noRoom || storageFull };
+  const { delivered, keyChanges, handoverFailed } = handover ? await handover.deliverKeys(state, keys, identity) : { delivered: 0, keyChanges: [], handoverFailed: false };
+  const result: CampaignKeys = { campaignId, keys, dmKeypair, state, waiting, broken, delivered, rotated, keyChanges, handoverFailed: refused || handoverFailed };
   const reader = `${identity.userId}:${campaignId}`;
   const versions = `${state.versions.campaign}:${state.versions.dm}`;
   if (versionsSeen.get(reader) !== versions) olderCache.delete(reader);
