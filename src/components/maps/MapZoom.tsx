@@ -6,10 +6,15 @@ import '../../i18n/parts/maps';
 import { formatMessage } from '../../lib/ui/format';
 import type { MapControls } from './useCamera';
 
-export default function MapZoom({ lang, controls, percent }: { lang: Locale; controls: MapControls; percent: number }) {
-  const t = getTranslations(lang).maps.view;
+export default function MapZoom({ lang, controls, percent, onMeasure }: { lang: Locale; controls: MapControls; percent: number; onMeasure?: () => void }) {
+  const { view: t, measure } = getTranslations(lang).maps;
   return (
     <div className="realm-map__zoom realm-map-panel" role="group" aria-label={t.zoom} data-map-panel="">
+      {onMeasure && (
+        <Button variant="ghost" size="sm" aria-label={measure.start} title={measure.start} onClick={onMeasure}>
+          <Icon name="ruler" />
+        </Button>
+      )}
       <Button variant="ghost" size="sm" aria-label={t.zoomOut} title={t.zoomOut} onClick={controls.zoomOut}>
         <Icon name="minus" />
       </Button>

@@ -19,7 +19,7 @@ import { isFogged } from '../../lib/maps/fog/store';
 import type { Point } from '../../lib/maps/grid';
 import { MAP_LIMITS } from '../../lib/maps/map';
 import type { MapMarks } from '../../lib/maps/marks';
-import { knownFrom, MapMarksError, saveMarks } from '../../lib/maps/marksStore';
+import { knownFrom, MapMarksError, saveMarks, type MapSettings } from '../../lib/maps/marksStore';
 import { mapOfPlace, mapsAbove, withoutPlace, withPlace } from '../../lib/maps/overview';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
@@ -28,12 +28,17 @@ import type { WorldGraph } from '../../lib/world';
 import styles from '../../styles/maps.late.css?url';
 import type { MapItem, MapsAppProps } from './MapsApp';
 import MapView, { type ShownPlace } from './MapView';
+import MeasureBar, { measured } from './MeasureBar';
 import type { PlaceSources } from './placeSources';
 import PlaceWindow from './PlaceWindow';
+import GridFrame from './GridFrame';
+import { useGridSettings } from './useGridSettings';
+import { useMeasure } from './useMeasure';
 
 /** By address, so that the overview starts without them; `later` loads them before the map shows */
 export { styles };
 
+const GridPanel = later(() => import('./GridPanel'));
 const EditMapDialog = later(() => import('./EditMapDialog'));
 const FogDialog = later(() => import('./fog/FogDialog'));
 const FogPage = later(() => import('./fog/FogPage'), { spinner: true });
@@ -127,18 +132,20 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
   };
 
   /** Stores changed marks; the known places are asked anew, so a place hidden meanwhile stays hidden */
-  const change = async (marks: MapMarks, done: string) => {
-    if (!open) return;
+  const change = async (marks: MapMarks, done: string, settings?: Partial<MapSettings>): Promise<boolean> => {
+    if (!open) return false;
     setSaving(true);
     try {
-      await saveMarks(campaignId, open, marks, knownFrom(await requestContentOutline(campaignId)), keys, identity);
+      await saveMarks(campaignId, open, marks, knownFrom(await requestContentOutline(campaignId)), keys, identity, settings);
       await reload();
       showToast(done, 'success');
+      return true;
     } catch (err) {
       console.error('[maps] Storing the places of a map failed:', err instanceof Error ? err.name : 'unknown');
       const conflict = err instanceof ContentRequestError && err.status === 409;
       if (conflict) await reload();
       showToast(err instanceof MapMarksError ? (err.problem === 'locked' ? t.open.marksLocked : formatMessage(t.open.tooMany, { max: MAP_LIMITS.places })) : conflict ? t.open.conflict : t.open.changeFailed, conflict || err instanceof MapMarksError ? 'warning' : 'danger');
+      return false;
     } finally {
       setSaving(false);
     }
@@ -154,6 +161,17 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
     );
   };
 
+  const gridding = useGridSettings(item.scene.size);
+  const { grid, cell } = gridding.open ? gridding : item;
+  // Players see lines only when a DM shows them; a way along them would tell them otherwise
+  const seesGrid = grid !== null && (isDm || grid.shown);
+  const measure = useMeasure(grid, seesGrid);
+  const last = measure.points.at(-1);
+  const saveGrid = async () => {
+    // A grid that wasn't stored stays open, so that nothing set by hand is lost
+    if (await change(item.marks, t.grid.saved, { grid: gridding.grid, cell: gridding.grid && gridding.cell })) gridding.close();
+  };
+
   const above = mapsAbove(items, item.id);
   const parent = above.at(-1);
   const shownTo = isDm && open && !fogged ? audienceOf(open).shownTo : null;
@@ -167,7 +185,10 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
       className="realm-map-page"
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || event.defaultPrevented || dialog) return;
-        if (placing !== null) setPlacing(null);
+        if (measure.active) measure.stop();
+        else if (gridding.fit) gridding.dropFit();
+        else if (gridding.open) gridding.close();
+        else if (placing !== null) setPlacing(null);
         else if (openNode !== null) closeWindow();
       }}
     >
@@ -180,7 +201,20 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
         openPlace={openMark}
         onPlace={(id) => setOpenNode(places.find((place) => place.id === id)?.nodeId ?? null)}
         onEmpty={() => setOpenNode(null)}
-        onPoint={placing === null ? undefined : put}
+        onPoint={measure.active ? measure.add : placing === null ? undefined : put}
+        grid={seesGrid ? grid : null}
+        over={measure.over}
+        onMeasure={grid && (cell || seesGrid) && !measure.active && !gridding.open ? () => (setOpenNode(null), setPlacing(null), measure.start()) : undefined}
+        onMap={(controls) => (
+          <>
+            {gridding.fit && gridding.grid && <GridFrame lang={lang} controls={controls} line={gridding.grid.shape !== 'square'} from={gridding.fit.from} to={gridding.fit.to} onChange={(from, to) => gridding.fit && gridding.setFit({ ...gridding.fit, from, to })} />}
+            {last && measure.points.length > 1 && (
+              <span className="realm-map-length" style={{ transform: `translate(calc(${last.x}px * var(--scale)), calc(${last.y}px * var(--scale)))` }} aria-hidden="true">
+                <span>{measured(lang, measure.cells, cell)}</span>
+              </span>
+            )}
+          </>
+        )}
         window={
           shownNode &&
           graph && (
@@ -253,12 +287,15 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
                         { id: 'audience', label: t.open.seenBy, icon: 'eye' as const, onSelect: () => setDialog('audience') },
                         { id: 'fog', label: t.open.fogOn, icon: 'fog' as const, onSelect: () => setDialog('fog') },
                       ]),
+                  { id: 'grid', label: t.grid.title, icon: 'grid-lines' as const, onSelect: () => (setOpenNode(null), setPlacing(null), measure.stop(), gridding.begin(item)) },
                   { id: 'edit', label: t.open.edit, icon: 'pencil', onSelect: () => setDialog('edit') },
                 ]}
               />
             </>
           )}
         </div>
+        {measure.active && <MeasureBar lang={lang} cell={cell} byGrid={seesGrid} measure={measure} />}
+        {gridding.open && <GridPanel lang={lang} settings={gridding} busy={saving} onSave={() => void saveGrid()} onClose={gridding.close} />}
         {placing !== null && (
           <div className="realm-map__placing realm-map-panel" role="status">
             <p className="min-w-0 flex-1 px-2 text-sm text-fg">

@@ -7,7 +7,7 @@ import type { CampaignKeys } from '../../campaign/keys';
 import { fetchCampaignContent, openCampaignContent } from '../../campaignContent/client';
 import type { Identity } from '../../crypto/identity';
 import { VIEW_CONTENT } from '../kinds';
-import type { MapPlace } from '../map';
+import type { MapGridSettings, MapPayload, MapPlace } from '../map';
 import { sceneOfViews, type MapScene } from '../view/scene';
 import { fetchViews } from './client';
 import { openView } from './seal';
@@ -31,7 +31,9 @@ export interface SeenMap {
   id: string;
   title: string;
   north: number;
-  /** Counted in the scene */
+  /** Counted in the scene, as the places */
+  grid: MapGridSettings | null;
+  cell: MapPayload['cell'];
   places: MapPlace[];
   scene: MapScene;
   /** Changes with what is seen of it */
@@ -61,7 +63,8 @@ export function seenMaps(views: readonly OpenedView[]): SeenMap[] {
     const [{ payload }] = parts;
     const scene = sceneOfViews(sheet, parts.map(({ id, first, keys, payload: { mask, look, files } }) => ({ id, first, keys, mask, look, files })));
     const places = new Map(parts.flatMap((part) => part.payload.places).map((place) => [place.id, place]));
-    return { id: sheet, title: payload.title, north: payload.north, scene, version: parts.map(({ version }) => version).join(' '), places: [...places.values()].map((place) => ({ ...place, x: place.x - scene.start.x, y: place.y - scene.start.y })) };
+    const grid = payload.grid && { ...payload.grid, originX: payload.grid.originX - scene.start.x, originY: payload.grid.originY - scene.start.y };
+    return { id: sheet, title: payload.title, north: payload.north, grid, cell: payload.cell, scene, version: parts.map(({ version }) => version).join(' '), places: [...places.values()].map((place) => ({ ...place, x: place.x - scene.start.x, y: place.y - scene.start.y })) };
   });
 }
 

@@ -90,6 +90,8 @@ export const ICON_MANIFEST = {
   'hand-coins': 'lucide:hand-coins',
   circle: 'lucide:circle',
   hexagon: 'lucide:hexagon',
+  ruler: 'lucide:ruler',
+  'grid-lines': 'lucide:grid-3x3',
   octagon: 'lucide:octagon',
   diamond: 'lucide:diamond',
   gem: 'lucide:gem',

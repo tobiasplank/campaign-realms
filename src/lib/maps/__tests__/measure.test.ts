@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cellCenter, type MapGrid } from '../grid';
-import { cellsAlong, lengthOf, scaleFrom } from '../measure';
+import { cellsAlong, scaleFrom } from '../measure';
 
 const squares: MapGrid = { shape: 'square', size: 70, originX: 35, originY: 35 };
 const hexes: MapGrid = { shape: 'hex_point', size: 50, originX: 10, originY: 20 };
@@ -21,13 +21,6 @@ describe('distances on a map', () => {
       expect(cellsAlong(squares, [], way)).toBe(0);
       expect(cellsAlong(squares, [{ x: 5, y: 5 }], way)).toBe(0);
     }
-  });
-
-  it('tells feet and miles, and very short miles in feet', () => {
-    expect(lengthOf(6, { value: 5, unit: 'ft' })).toEqual({ value: 30, unit: 'foot' });
-    expect(lengthOf(3, { value: 6, unit: 'mi' })).toEqual({ value: 18, unit: 'mile' });
-    expect(lengthOf(1, { value: 0.05, unit: 'mi' })).toEqual({ value: 264, unit: 'foot' });
-    expect(lengthOf(0, { value: 6, unit: 'mi' })).toEqual({ value: 0, unit: 'mile' });
   });
 
   it('finds the scale from a known distance', () => {

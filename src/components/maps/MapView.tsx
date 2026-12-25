@@ -6,18 +6,20 @@
  * its name, on focus, and while the place is open. The
  * window of the open place moves with the map; on phones it stands at the bottom.
  */
-import { useCallback, useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import Alert from '../base/Alert';
 import Icon from '../base/Icon';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/maps';
 import type { Point } from '../../lib/maps/grid';
+import type { MapGridSettings } from '../../lib/maps/map';
 import { inkScale } from '../../lib/maps/view/names';
 import type { MapScene } from '../../lib/maps/view/scene';
 import { formatMessage } from '../../lib/ui/format';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 import MapZoom from './MapZoom';
-import { useMapView, type MapFogTool } from './useMapView';
+import type { MapControls } from './useCamera';
+import { useMapView, type MapFogTool, type MapLayers } from './useMapView';
 import { useWide } from './useWide';
 
 export interface ShownPlace {
@@ -51,6 +53,13 @@ interface MapViewProps {
   onPoint?: (point: Point) => void;
   /** What the keys do, when it isn't moving and opening */
   keysText?: string;
+  grid?: MapGridSettings | null;
+  /** Drawn over grid, picture and fog, below the names */
+  over?: MapLayers['over'];
+  /** What lies on the map and can be moved, such as the frame over printed cells */
+  onMap?: (controls: MapControls) => ReactNode;
+  /** Starts measuring; missing where nothing can be measured */
+  onMeasure?: () => void;
   /** Bars over the map */
   children?: ReactNode;
 }
@@ -67,7 +76,7 @@ const NAME_TOP = 14;
 /** Position on the map; the layer's scale turns it into pixels of the screen */
 const placed = ({ x, y }: Point): CSSProperties => ({ transform: `translate(calc(${x}px * var(--scale)), calc(${y}px * var(--scale)))` });
 
-export default function MapView({ lang, title, scene, fog, north, places, openPlace, onPlace, onEmpty, window: placeWindow, onPoint, keysText, children }: MapViewProps) {
+export default function MapView({ lang, title, scene, fog, north, places, openPlace, onPlace, onEmpty, window: placeWindow, onPoint, keysText, grid = null, over = null, onMap, onMeasure, children }: MapViewProps) {
   const t = getTranslations(lang).maps.view;
   const wide = useWide();
   const root = useRef<HTMLDivElement>(null);
@@ -88,9 +97,11 @@ export default function MapView({ lang, title, scene, fog, north, places, openPl
     if (beside) beside.dataset.half = String(reach.half);
     return reach;
   }, [ink]);
+  const layers = useMemo(() => ({ grid, over }), [grid, over]);
   const { controls, percent, loading, problem } = useMapView(
     scene,
     { root, canvas, veil, layer },
+    layers,
     (camera, zoomed) => {
       scale.current = camera.scale;
       if (zoomed) openName();
@@ -185,6 +196,7 @@ export default function MapView({ lang, title, scene, fog, north, places, openPl
               </span>
             </button>
           ))}
+          {onMap?.(controls)}
           {wide && open && placeWindow && (
             <div className="realm-map__beside" style={placed(open)} data-x={open.x} data-y={open.y}>
               {placeWindow}
@@ -209,7 +221,7 @@ export default function MapView({ lang, title, scene, fog, north, places, openPl
       </div>
       {!wide && open && placeWindow && <div className="realm-map__below">{placeWindow}</div>}
       <img src="/maps/compass.webp" width="88" height="88" className="realm-map__compass" style={north === 0 ? undefined : { rotate: `${north}deg` }} alt={north === 0 ? t.compass : formatMessage(t.compassTurned, { degrees: Math.round(north) })} />
-      <MapZoom lang={lang} controls={controls} percent={percent} />
+      <MapZoom lang={lang} controls={controls} percent={percent} onMeasure={onMeasure} />
     </div>
   );
 }
