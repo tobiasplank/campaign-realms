@@ -14,6 +14,7 @@ import { setSettings, type DrawingSettings, type StampedSettings } from '../../.
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 
 const LIVE_TABLES = ['campaign_map_drawings'] as const;
+const HEAD_TABLES = ['campaign_content'] as const;
 
 export interface DrawingInHand {
   parts: readonly DrawingPart[];
@@ -113,6 +114,8 @@ export function useDrawing(campaignId: string, { saver, settings: first, listen 
     return listen({ others: () => show(newest.current.history), state: setSaved });
   }, [listen, saver, show]);
   useRealtime(campaignId, LIVE_TABLES, () => void saver.refresh(), { throttleMs: 1000 });
+  // Deleting a drawing changes only its head; loading it then says that it is gone
+  useRealtime(campaignId, HEAD_TABLES, (signals) => signals.some(({ op }) => op === 'DELETE') && void saver.refresh(), { throttleMs: 1000 });
   // Whoever switches to another tab or closes the device
   useEffect(() => {
     const hidden = () => document.visibilityState === 'hidden' && void saver.flush();

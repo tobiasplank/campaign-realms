@@ -70,6 +70,30 @@ describe('the tools of the drawing editor', () => {
     expect(hand.begun()).toBe(false);
   });
 
+  it('keeps a wall or polygon that is one already when the tool changes', () => {
+    const wall = desk('wall');
+    wall.click([1, 1]);
+    wall.hand.leave();
+    expect([wall.state.steps, wall.hand.begun()]).toEqual([0, false]);
+    wall.click([1, 1], [5, 1]);
+    wall.hand.hover({ x: 7, y: 7 });
+    wall.hand.leave();
+    expect([wall.state.steps, wall.hand.begun()]).toEqual([1, false]);
+    expect(wall.state.parts.at(-1)).toMatchObject({ kind: 'line', line: 'wall', points: [{ x: 1, y: 1 }, { x: 5, y: 1 }] });
+    const room = desk('room', roomShape('polygon'));
+    room.click([1, 1], [5, 1]);
+    room.hand.leave();
+    expect(room.state.steps).toBe(0);
+    room.click([1, 1], [5, 1], [5, 5]);
+    room.hand.leave();
+    expect(room.state.parts.at(-1)).toMatchObject({ kind: 'room' });
+    // A stroke whose end is missing isn't one
+    const path = desk('path');
+    path.hand.down({ x: 1, y: 1 });
+    path.hand.leave();
+    expect([path.state.steps, path.hand.begun()]).toEqual([0, false]);
+  });
+
   it('draws a room on the lines of the grid', () => {
     const { state, hand, drag } = desk('room');
     hand.down({ x: 2.2, y: 2.9 });

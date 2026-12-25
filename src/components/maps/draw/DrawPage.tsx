@@ -11,7 +11,7 @@ import Dialog from '../../base/Dialog';
 import Icon, { type IconName } from '../../base/Icon';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapDrawing';
-import { FIRST_OPTIONS, TOOLS, type Hand, type ToolName } from '../../../lib/maps/drawing/hand';
+import { FIRST_OPTIONS, TOOLS, type Hand, type ToolName, type ToolOptions } from '../../../lib/maps/drawing/hand';
 import type { OpenableDrawing } from '../../../lib/maps/drawing/drawings';
 import type { CellPoint } from '../../../lib/maps/drawing/outline';
 import { DRAWING_LIMITS, type DrawingPart } from '../../../lib/maps/drawing/parts';
@@ -26,7 +26,7 @@ import { later } from '../../base/Later';
 import type { MapAccess } from '../OpenMapPage';
 import type { MapItem } from '../MapsApp';
 import { useWide } from '../useWide';
-import DrawCanvas, { CELL } from './DrawCanvas';
+import DrawCanvas, { CELL, endTyping } from './DrawCanvas';
 import DrawPanel from './DrawPanel';
 import { useDrawing, useSaver } from './useDrawing';
 
@@ -150,8 +150,8 @@ function Editor({ lang, access, drawing: source, map, onFinished, graph, reloadG
   const leave = async () => {
     if (leaving.current) return;
     leaving.current = true;
-    // A name being typed is taken over when its field loses the focus
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    endTyping();
+    hand.current?.leave();
     const stored = await drawing.flush();
     leaving.current = false;
     if (stored) onClose();
@@ -199,9 +199,16 @@ function Editor({ lang, access, drawing: source, map, onFinished, graph, reloadG
     else if (part && !part.locked) change([{ ...part, turn: fullTurn(part.turn + by) }]);
   };
   const choose = (next: ToolName) => {
+    // The tool still is the old one here
+    if (next !== tool) hand.current?.leave();
     setTool(next);
     setPicked(null);
     setOpen(true);
+  };
+
+  const changeOptions = (next: ToolOptions) => {
+    if (next.room.shape !== chosen.room.shape) hand.current?.leave();
+    setOptions(next);
   };
 
   const onKey = useRef((_event: KeyboardEvent) => {});
@@ -254,7 +261,11 @@ function Editor({ lang, access, drawing: source, map, onFinished, graph, reloadG
               <Button variant="ghost" size="sm" aria-label={t.page.settings} title={t.page.settings} disabled={stopped} onClick={() => setDialog('settings')}>
                 <Icon name="settings" />
               </Button>
-              <Button variant="primary" size="sm" className="ml-1" disabled={stopped} onClick={() => setDialog('finish')}>
+              <Button variant="primary" size="sm" className="ml-1" disabled={stopped} onClick={() => {
+                  hand.current?.leave();
+                  setDialog('finish');
+                }}
+              >
                 {t.finish.button}
               </Button>
             </>
@@ -304,7 +315,7 @@ function Editor({ lang, access, drawing: source, map, onFinished, graph, reloadG
             </div>
             {open && (
               <div className="realm-draw__fields">
-                <DrawPanel lang={lang} tool={tool} options={options} onOptions={setOptions} settings={settings} drawing={drawing} picked={picked} world={{ access, graph, reloadGraph }} onRemove={remove} onCopy={copy} onChange={(part) => change([part])} onTyping={setTyping} onHide={(of, on) => picked && !drawing.hide(picked.id, of, on) && showToast(t.page.full, 'danger')} />
+                <DrawPanel lang={lang} tool={tool} options={options} onOptions={changeOptions} settings={settings} drawing={drawing} picked={picked} world={{ access, graph, reloadGraph }} onRemove={remove} onCopy={copy} onChange={(part) => change([part])} onTyping={setTyping} onHide={(of, on) => picked && !drawing.hide(picked.id, of, on) && showToast(t.page.full, 'danger')} />
               </div>
             )}
           </section>
