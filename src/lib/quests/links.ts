@@ -12,9 +12,10 @@
  * needs no second look. The quest itself always wins: a link named there
  * counts, whatever the secret row still says after an interrupted save.
  */
+import { keyedRowId } from '../crypto/rowId';
 import { parseWorldRef } from '../world';
 import { splitByReaders, type VisibilityOf } from '../world/links';
-import type { HiddenQuestLinks, QuestInvolved, QuestPayload } from './quest';
+import type { HiddenQuestLinks, QuestInvolved, QuestPayload, QuestSecretPayload } from './quest';
 
 export type LinkedQuest = Pick<QuestPayload, 'origin' | 'involved'>;
 
@@ -67,6 +68,35 @@ export function joinHidden(before: HiddenQuestLinks | undefined, next: HiddenQue
   const involved = [...(next.involved ?? []), ...(before?.involved ?? []).filter((entry) => !named.has(keyOf(entry)))];
   const originId = next.originId ?? before?.originId;
   return { ...(originId ? { originId } : {}), ...(involved.length > 0 ? { involved } : {}) };
+}
+
+/** Whether the quest as it is on the server still names something that belongs in the secret row */
+export function namesHidden(stored: LinkedQuest, hidden: HiddenQuestLinks): boolean {
+  const named = new Set(stored.involved.map(keyOf));
+  return (hidden.originId !== undefined && stored.origin.worldId === hidden.originId) || (hidden.involved ?? []).some((entry) => named.has(keyOf(entry)));
+}
+
+/** Id of a new secret row: two browsers that hide a link at the same time write the same one, so one of them is refused */
+export const questSecretRowId = (campaignId: string, questId: string, dmKey: Uint8Array): Promise<string> => keyedRowId('quest-secret', campaignId, questId, dmKey);
+
+export const emptySecret = (questId: string): QuestSecretPayload => ({ v: 1, questId, notes: '', objectives: [] });
+
+export const isEmptySecret = ({ notes, objectives, paid, ignoredDeadline, links }: QuestSecretPayload): boolean => !notes && objectives.length === 0 && !paid?.length && !ignoredDeadline && !links;
+
+/** What several secret rows of one quest say together, newest first: of each part the newest that says anything */
+export function gatherSecrets(questId: string, rows: readonly QuestSecretPayload[]): QuestSecretPayload {
+  const paid = rows.find((row) => row.paid?.length)?.paid;
+  const ignoredDeadline = rows.find((row) => row.ignoredDeadline)?.ignoredDeadline;
+  const links = rows.find((row) => row.links)?.links;
+  return {
+    v: 1,
+    questId,
+    notes: rows.find((row) => row.notes)?.notes ?? '',
+    objectives: rows.find((row) => row.objectives.length > 0)?.objectives ?? [],
+    ...(paid ? { paid } : {}),
+    ...(ignoredDeadline ? { ignoredDeadline } : {}),
+    ...(links ? { links } : {}),
+  };
 }
 
 /** The quest row as it stands on the server, for writers that change nothing else of it than its readers */

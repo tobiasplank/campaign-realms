@@ -17,7 +17,7 @@ interface Row {
 }
 
 const { server, RequestError } = vi.hoisted(() => ({
-  server: { rows: [] as Row[], writes: [] as string[], fail: null as null | ((kind: string) => unknown) },
+  server: { rows: [] as Row[], writes: [] as string[], fail: null as null | ((kind: string) => unknown), gate: null as null | ((kind: string) => Promise<void>) },
   RequestError: class extends Error {
     readonly status: number;
     constructor(status: number) {
@@ -40,6 +40,7 @@ vi.mock('../../campaignContent/client', () => {
       return parsed.ok ? { ok: true, value: { kind: row.kind, payload: parsed.value }, handle: { id: row.id, revision: row.revision } } : { ok: false, reason: 'damaged' };
     },
     saveCampaignContent: async (_kinds: unknown, input: { kind: string; visibility: string; payload: Record<string, unknown>; id?: string; previous?: { id: string; revision: number } }) => {
+      await server.gate?.(input.kind);
       const id = input.previous?.id ?? input.id!;
       const known = server.rows.find((row) => row.id === id);
       if ((known?.revision ?? 0) !== (input.previous?.revision ?? 0)) throw new RequestError(409);
@@ -68,7 +69,7 @@ import { emptyReward, parseQuestSecret, type QuestInvolved, type QuestPayload } 
 
 const id = (n: number) => `01900000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const [TOWN, LAIR, SPY, PARTY, QUEST, SECRET] = [1, 2, 3, 4, 5, 6].map(id);
-const keys = { keys: {} } as unknown as CampaignKeys;
+const keys = { keys: { dm: { key: new Uint8Array(32).fill(1), version: 1 } } } as unknown as CampaignKeys;
 const me = {} as Identity;
 const nobody = { characters: [], memberships: [], publicKeys: [] } as unknown as WikiRecipients;
 const by = (worldId: string, role: QuestInvolved['role'], name = ''): QuestInvolved => ({ ref: `world:${worldId}`, name, role });
@@ -90,7 +91,7 @@ const reconcile = () => reconcileQuestLinks('c', keys, me);
 const linked = async () => { const { payload } = await load(); return [payload.origin.worldId, payload.involved]; };
 
 beforeEach(() => {
-  Object.assign(server, { rows: [], writes: [], fail: null });
+  Object.assign(server, { rows: [], writes: [], fail: null, gate: null });
   put(TOWN, 'world', 'party');
   put(LAIR, 'world', 'gm');
   put(SPY, 'world', 'gm');
@@ -106,11 +107,13 @@ describe('saving a quest with hidden links', () => {
     expect((await load()).secret?.payload.notes).toBe('Pays late');
   });
 
-  it('lets go of links that were taken out, and of the row without anything left in it', async () => {
+  it('lets go of links that were taken out, and keeps the emptied row', async () => {
     await save(questWith(LAIR, [by(SPY, 'rival')]), null);
     await save(questWith(TOWN), await load());
     expect(await linked()).toEqual([TOWN, []]);
-    expect(secrets()).toEqual([]);
+    expect(secrets().map((item) => item.payload)).toEqual([{ v: 1, questId: QUEST, notes: '', objectives: [] }]);
+    await save(questWith(TOWN), await load());
+    expect(secrets()).toHaveLength(1);
   });
 
   it('puts the secret row back when the server refuses the quest', async () => {
@@ -170,6 +173,64 @@ describe('bringing quests in line', () => {
     expect((await reconcile()).failed).toEqual([]);
     expect(secrets()).toHaveLength(1);
     expect(await linked()).toEqual([LAIR, []]);
+  });
+});
+
+describe('two browsers at once', () => {
+  /** The other browser runs completely right before the first stores a row of this kind */
+  const between = (kind: string, other: () => Promise<unknown>) => {
+    server.gate = async (stored) => {
+      if (stored !== kind) return;
+      server.gate = null;
+      await other();
+    };
+  };
+
+  for (const notes of ['Pays late', '']) {
+    for (const kind of ['quest_secret', 'quest']) {
+      it(`lose no link when one runs before the other stores the ${kind}, ${notes ? 'with' : 'without'} notes`, async () => {
+        const involved = [by(TOWN, 'rival', 'The baker')];
+        put(QUEST, 'quest', 'party', questWith(TOWN, involved));
+        if (notes) put(SECRET, 'quest_secret', 'gm', { v: 1, questId: QUEST, notes, objectives: [] });
+        row(TOWN).visibility = 'gm';
+        between(kind, reconcile);
+        expect((await reconcile()).failed).toEqual([]);
+        expect(await linked()).toEqual([TOWN, involved]);
+        expect(playersReceive()).not.toContain(TOWN);
+        expect(secrets()).toHaveLength(1);
+        row(TOWN).visibility = 'party';
+        between(kind, reconcile);
+        expect((await reconcile()).failed).toEqual([]);
+        expect(row(QUEST).payload).toMatchObject({ origin: { worldId: TOWN }, involved });
+        expect((await load()).secret?.payload.notes).toBe(notes);
+      });
+    }
+  }
+
+  it('lose no link when one saves the quest by hand meanwhile', async () => {
+    put(QUEST, 'quest', 'party', questWith(TOWN));
+    row(TOWN).visibility = 'gm';
+    between('quest', async () => {
+      const mine = await load();
+      await save({ ...mine.payload, title: 'The old mill' }, mine);
+    });
+    await reconcile();
+    const { payload } = await load();
+    expect([payload.title, payload.origin.worldId]).toEqual(['The old mill', TOWN]);
+  });
+
+  it('bring several rows of one quest together, whichever is loaded first', async () => {
+    const rowsOf = [{ v: 1, questId: QUEST, notes: '', objectives: [] }, { v: 1, questId: QUEST, notes: 'Pays late', objectives: [] }, { v: 1, questId: QUEST, notes: '', objectives: [], links: { originId: LAIR } }];
+    for (const order of [[0, 1, 2], [2, 1, 0], [1, 0, 2]]) {
+      server.rows = server.rows.filter((item) => item.kind === 'world');
+      put(QUEST, 'quest', 'party', questWith(null));
+      for (const n of order) put(id(20 + n), 'quest_secret', 'gm', rowsOf[n]);
+      expect((await linked())[0]).toBe(LAIR);
+      expect(await reconcile()).toEqual({ stored: 1, failed: [] });
+      expect(row(id(20)).payload).toEqual({ v: 1, questId: QUEST, notes: 'Pays late', objectives: [], links: { originId: LAIR } });
+      for (const n of [1, 2]) expect(row(id(20 + n)).payload).toEqual({ v: 1, questId: QUEST, notes: '', objectives: [] });
+      expect((await reconcile()).stored).toBe(0);
+    }
   });
 });
 

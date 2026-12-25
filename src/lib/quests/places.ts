@@ -118,7 +118,8 @@ async function storeBoard({ campaignId, id, current, payload, split, row }: Stor
     const target = handle ? { previous: handle } : { id: await boardPlaceRowId(campaignId, id, (dm as NonNullable<typeof dm>).key) };
     handle = await saveWithRetry(() => saveCampaignContent(QUEST_CONTENT, { campaignId, kind: 'quest_secret', visibility: 'gm', payload: { v: 1, boardId: id, ...(worldId ? { worldId } : {}) }, ...target }, keys, identity));
   };
-  const hiding = split.hidden.worldId !== null && split.hidden.worldId !== held;
+  // Also when the row holds it already: another browser that prepared the same and is refused then can't take it back
+  const hiding = split.hidden.worldId !== null && (split.hidden.worldId !== held || Boolean(current?.stored));
   if (hiding) await saveRow(split.hidden.worldId);
   if (row || !current || split.open.worldId !== current.stored) {
     try {

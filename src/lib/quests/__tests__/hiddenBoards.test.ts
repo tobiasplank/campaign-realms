@@ -17,7 +17,7 @@ interface Row {
 }
 
 const { server, RequestError } = vi.hoisted(() => ({
-  server: { rows: [] as Row[], writes: [] as string[], fail: null as null | ((kind: string) => unknown) },
+  server: { rows: [] as Row[], writes: [] as string[], fail: null as null | ((kind: string) => unknown), gate: null as null | ((kind: string) => Promise<void>) },
   RequestError: class extends Error {
     readonly status: number;
     constructor(status: number) {
@@ -40,6 +40,7 @@ vi.mock('../../campaignContent/client', () => {
       return parsed.ok ? { ok: true, value: { kind: row.kind, payload: parsed.value }, handle: { id: row.id, revision: row.revision } } : { ok: false, reason: 'damaged' };
     },
     saveCampaignContent: async (_kinds: unknown, input: { kind: string; visibility: string; payload: Record<string, unknown>; id?: string; previous?: { id: string; revision: number } }) => {
+      await server.gate?.(input.kind);
       const id = input.previous?.id ?? input.id!;
       const known = server.rows.find((row) => row.id === id);
       if ((known?.revision ?? 0) !== (input.previous?.revision ?? 0)) throw new RequestError(409);
@@ -83,7 +84,7 @@ const save = (worldId: string | null, previous: OpenBoard | null) => saveBoard('
 const reconcile = () => reconcileBoardPlaces('c', keys, me);
 
 beforeEach(() => {
-  Object.assign(server, { rows: [], writes: [], fail: null });
+  Object.assign(server, { rows: [], writes: [], fail: null, gate: null });
   put(TOWN, 'world', 'party');
   put(LAIR, 'world', 'gm');
 });
@@ -178,5 +179,35 @@ describe('the row of a hidden place', () => {
   it('takes only its own fields', () => {
     expect(parseBoardPlace({ v: 1, boardId: BOARD.toUpperCase(), worldId: LAIR })).toEqual({ v: 1, boardId: BOARD, worldId: LAIR });
     for (const bad of [null, { v: 2, boardId: BOARD }, { v: 1 }, { v: 1, boardId: 'x' }, { v: 1, boardId: BOARD, worldId: null }, { v: 1, boardId: BOARD, name: 'Old oak' }]) expect(parseBoardPlace(bad)).toBeNull();
+  });
+});
+
+describe('two browsers at once', () => {
+  const between = (kind: string, other: () => Promise<unknown>) => {
+    server.gate = async (stored) => {
+      if (stored !== kind) return;
+      server.gate = null;
+      await other();
+    };
+  };
+
+  for (const kind of ['quest_secret', 'quest_board']) {
+    it(`lose no place when one runs before the other stores the ${kind}`, async () => {
+      hung(TOWN);
+      row(TOWN).visibility = 'gm';
+      between(kind, reconcile);
+      expect((await reconcile()).failed).toEqual([]);
+      expect((await load()).payload.worldId).toBe(TOWN);
+      expect(playersReceive()).not.toContain(TOWN);
+      expect(placeRows()).toHaveLength(1);
+    });
+  }
+
+  it('lose no place when one saves the board by hand meanwhile', async () => {
+    hung(TOWN);
+    row(TOWN).visibility = 'gm';
+    between('quest_board', async () => save(TOWN, await load()));
+    await reconcile();
+    expect((await load()).payload.worldId).toBe(TOWN);
   });
 });

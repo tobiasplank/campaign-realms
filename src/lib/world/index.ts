@@ -22,6 +22,7 @@ import { uuidV7 } from '../crypto/campaignContent';
 import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, requestContentOutline, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import { WORLD_CONTENT } from './kinds';
 import { saveWithRetry } from '../campaignContent/library';
+import { unreadableRow } from '../campaignContent/unreadable';
 import { keepAiMark, type AiMarked } from '../campaignContent/aiMark';
 import type { ContentRecord } from '../campaignContent/wire';
 import { fitsWithoutRow, isHiddenWhereabouts, isPersonSecret, LINK_FIELDS, linksRowId, NO_LINKS, sameLinks, splitLinks, type NodeLinks, type SplitLinks, type VisibilityOf, type WorldLinksPayload, type WorldSecretRow } from './links';
@@ -289,20 +290,6 @@ export async function contentVisibility(campaignId: string): Promise<Map<string,
   return new Map((await requestContentOutline(campaignId)).map((row) => [row.id, row.visibility]));
 }
 
-/**
- * The row that holds this id but can't be read by anybody (damaged, or its
- * author is gone), as something to write over; null when it can be read or
- * only these keys don't open it.
- */
-async function unreadableRow(campaignId: string, id: string, keys: CampaignKeys, identity: Identity): Promise<ContentHandle | null> {
-  const record = (await fetchCampaignContent(campaignId, ['world_secret'])).find((row) => row.id === id);
-  const opened = record && (await openCampaignContent(WORLD_CONTENT, record, keys, identity));
-  if (!record || !opened || opened.ok || opened.reason === 'no-key') return null;
-  const { keyVersion, revision } = record.envelope;
-  // Stored with a new key, so the old one is not missed
-  return { id, campaignId, kind: 'world_secret', visibility: record.visibility, key: new Uint8Array(), keyVersion, revision };
-}
-
 /** Writes a row for DM roles, over `row` or as a new one with the id every DM role would give it */
 async function writeSecretRow(campaignId: string, payload: WorldSecretRow, row: { handle: ContentHandle; rekey: boolean } | null, newId: () => Promise<string>, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
   const save = (at: { previous: ContentHandle; rekey: boolean } | { id: string }) =>
@@ -310,7 +297,7 @@ async function writeSecretRow(campaignId: string, payload: WorldSecretRow, row: 
   if (row) return save({ previous: row.handle, rekey: row.rekey });
   const id = await newId();
   return save({ id }).catch(async (err: unknown) => {
-    const lost = err instanceof ContentRequestError && err.status === 409 ? await unreadableRow(campaignId, id, keys, identity) : null;
+    const lost = err instanceof ContentRequestError && err.status === 409 ? await unreadableRow(WORLD_CONTENT, campaignId, 'world_secret', id, keys, identity) : null;
     if (!lost) throw err;
     return save({ previous: lost, rekey: true });
   });

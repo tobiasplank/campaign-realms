@@ -14,11 +14,12 @@ import { uuidV7 } from '../crypto/campaignContent';
 import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, requestContentOutline, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import { isBoardPlace } from './boardPlace';
 import { QUEST_CONTENT } from './kinds';
-import { joinHidden, linksWorld, mergeQuestLinks, splitQuestLinks, storedQuest, type LinkedQuest } from './links';
+import { emptySecret, gatherSecrets, isEmptySecret, joinHidden, linksWorld, mergeQuestLinks, namesHidden, questSecretRowId, splitQuestLinks, storedQuest, type LinkedQuest } from './links';
 import { contentVisibility } from '../world';
 import type { VisibilityOf } from '../world/links';
 import { keepAiMark } from '../campaignContent/aiMark';
 import { saveWithRetry } from '../campaignContent/library';
+import { unreadableRow } from '../campaignContent/unreadable';
 import type { ContentRecord } from '../campaignContent/wire';
 import type { CampaignContentVisibility } from '../../types/database.types';
 import { audiencePlan, fetchWikiRecipients, mayHaveAudience, type WikiRecipients } from '../wiki/store';
@@ -47,6 +48,12 @@ import type { GameDate } from '../calendar';
 
 export type QuestVisibility = Extract<CampaignContentVisibility, 'party' | 'gm' | 'selected'>;
 
+interface SecretRow {
+  id: string;
+  payload: QuestSecretPayload;
+  handle: ContentHandle;
+}
+
 export interface OpenQuest {
   id: string;
   visibility: CampaignContentVisibility;
@@ -57,8 +64,12 @@ export interface OpenQuest {
   updatedAt: string;
   handle: ContentHandle;
   record: ContentRecord;
-  /** DM roles: hidden objectives and notes */
-  secret: { id: string; payload: QuestSecretPayload; handle: ContentHandle } | null;
+  /**
+   * DM roles: hidden objectives, notes and links. The row that is written to,
+   * with what all rows of the quest say; `others`: further rows, stored by
+   * two browsers at once before their id was fixed.
+   */
+  secret: { id: string; payload: QuestSecretPayload; handle: ContentHandle; others?: SecretRow[] } | null;
   /** The veil members outside the audience see (DM roles read it too) */
   veilRow: { id: string; payload: QuestVeilPayload; handle: ContentHandle } | null;
   /** Secret passages of the text the reader can open */
@@ -83,11 +94,22 @@ export interface QuestBook {
   known: ReadonlySet<string>;
 }
 
+/** The secret rows of one quest as one; every browser writes to the same of them */
+function gatherRows(questId: string, rows: readonly (SecretRow & { at: string })[]): NonNullable<OpenQuest['secret']> {
+  const [first, ...others] = [...rows].sort((a, b) => (a.id < b.id ? -1 : 1));
+  if (others.length === 0) return { id: first.id, payload: first.payload, handle: first.handle };
+  const newest = [...rows].sort((a, b) => (a.at < b.at ? 1 : -1)).map((row) => row.payload);
+  return { id: first.id, handle: first.handle, payload: gatherSecrets(questId, newest), others };
+}
+
+/** Rows beside the one that is written to still say something */
+const isScattered = (secret: OpenQuest['secret']): boolean => secret?.others?.some((row) => !isEmptySecret(row.payload)) ?? false;
+
 /** Quests, veils, categories and secret passages the reader can open */
 export async function loadQuestBook(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<QuestBook> {
   const [records, fragments] = await Promise.all([fetchCampaignContent(campaignId, ['quest', 'quest_secret', 'quest_veil', 'quest_settings']), loadFragments(campaignId, keys, identity)]);
   const quests: Omit<OpenQuest, 'secret' | 'veilRow' | 'fragments'>[] = [];
-  const secrets = new Map<string, NonNullable<OpenQuest['secret']>>();
+  const secretRows = new Map<string, (SecretRow & { at: string })[]>();
   const veils = new Map<string, NonNullable<OpenQuest['veilRow']>>();
   const closedIds = new Set<string>();
   let settings: { payload: QuestSettingsPayload; handle: ContentHandle; at: string } | null = null;
@@ -102,7 +124,9 @@ export async function loadQuestBook(campaignId: string, keys: CampaignKeys, iden
       if (value.kind === 'quest') quests.push({ id: record.id, visibility: record.visibility, payload: value.payload, stored: { origin: value.payload.origin, involved: value.payload.involved }, updatedAt: record.updatedAt, handle: opened.handle, record });
       else if (value.kind === 'quest_secret') {
         // The hidden place of a notice board is read with the boards (places.ts)
-        if (!isBoardPlace(value.payload) && !secrets.has(value.payload.questId)) secrets.set(value.payload.questId, { id: record.id, payload: value.payload, handle: opened.handle });
+        if (isBoardPlace(value.payload)) return;
+        const row = { id: record.id, payload: value.payload, handle: opened.handle, at: record.updatedAt };
+        secretRows.set(value.payload.questId, [...(secretRows.get(value.payload.questId) ?? []), row]);
       } else if (value.kind === 'quest_veil') {
         if (!veils.has(value.payload.questId)) veils.set(value.payload.questId, { id: record.id, payload: value.payload, handle: opened.handle });
       } else if (value.kind === 'quest_settings') {
@@ -111,6 +135,7 @@ export async function loadQuestBook(campaignId: string, keys: CampaignKeys, iden
       }
     }),
   );
+  const secrets = new Map([...secretRows].map(([questId, rows]) => [questId, gatherRows(questId, rows)]));
   const own = new Set(quests.map((quest) => quest.id));
   const chosen = settings as { payload: QuestSettingsPayload; handle: ContentHandle } | null;
   return {
@@ -211,15 +236,35 @@ export async function saveQuest(input: SaveQuestInput, recipients: QuestRecipien
   const { open, hidden } = splitQuestLinks(payload, previous?.stored ?? null, (linked) => visible?.get(linked));
   let secretHandle = previous?.secret?.handle;
   const saveSecret = async (content: QuestSecretPayload) => {
-    const handle = secretHandle;
-    secretHandle = await saveWithRetry(() => saveCampaignContent(QUEST_CONTENT, { campaignId, kind: 'quest_secret', visibility: 'gm', payload: content, ...(handle ? { previous: handle } : { id: uuidV7() }) }, keys, identity));
+    const store = (at: { previous: ContentHandle; rekey?: boolean } | { id: string }) =>
+      saveWithRetry(() => saveCampaignContent(QUEST_CONTENT, { campaignId, kind: 'quest_secret', visibility: 'gm', payload: content, ...at }, keys, identity));
+    if (secretHandle) {
+      secretHandle = await store({ previous: secretHandle });
+      return;
+    }
+    const dm = keys.keys.dm;
+    if (!dm) throw new Error('keys-missing');
+    const rowId = await questSecretRowId(campaignId, id, dm.key);
+    secretHandle = await store({ id: rowId }).catch(async (err: unknown) => {
+      const lost = err instanceof ContentRequestError && err.status === 409 ? await unreadableRow(QUEST_CONTENT, campaignId, 'quest_secret', rowId, keys, identity) : null;
+      if (!lost) throw err;
+      return store({ previous: lost, rekey: true });
+    });
   };
-  // The secret row holds a link before the quest stops naming it, so no interruption loses one
-  const before: QuestSecretPayload = previous?.secret?.payload ?? { v: 1, questId: id, notes: '', objectives: [] };
+  // The secret row holds a link before the quest stops naming it, so no interruption loses one. It is written even when
+  // it holds the link already: another browser that prepared the same and is refused then can't take it back.
+  const before: QuestSecretPayload = previous?.secret?.payload ?? emptySecret(id);
+  const links = hidden && joinHidden(before.links, hidden);
+  const scattered = isScattered(previous?.secret ?? null);
   let held = before;
-  if (previous && hidden && JSON.stringify(joinHidden(before.links, hidden)) !== JSON.stringify(before.links)) {
-    held = { ...before, links: joinHidden(before.links, hidden) };
+  let prepared = false;
+  if (previous && (scattered || (links && (namesHidden(previous.stored, hidden) || JSON.stringify(links) !== JSON.stringify(before.links))))) {
+    held = links ? { ...before, links } : before;
     await saveSecret(held);
+    prepared = true;
+    for (const row of previous.secret?.others ?? []) {
+      if (!isEmptySecret(row.payload)) await saveWithRetry(() => saveCampaignContent(QUEST_CONTENT, { campaignId, kind: 'quest_secret', visibility: 'gm', payload: emptySecret(id), previous: row.handle }, keys, identity));
+    }
   }
   await saveWithRetry(() =>
     saveCampaignContent(
@@ -230,7 +275,7 @@ export async function saveQuest(input: SaveQuestInput, recipients: QuestRecipien
     ),
   ).catch(async (err: unknown) => {
     // Somebody else changed the quest: what it says now must not meet the links meant for ours
-    if (held !== before && err instanceof ContentRequestError && err.status >= 400 && err.status < 500) {
+    if (prepared && held !== before && err instanceof ContentRequestError && err.status >= 400 && err.status < 500) {
       await saveSecret(before).catch((undoErr: unknown) => console.error('[quests] Taking hidden links back failed:', undoErr instanceof ContentRequestError ? undoErr.status : 'unknown'));
     }
     throw err;
@@ -239,10 +284,8 @@ export async function saveQuest(input: SaveQuestInput, recipients: QuestRecipien
   const paid = input.paid ?? previous?.secret?.payload.paid ?? [];
   const ignored = input.ignoredDeadline ?? previous?.secret?.payload.ignoredDeadline;
   const secret: QuestSecretPayload = { v: 1, questId: id, notes: input.notes.trim(), objectives: input.hiddenObjectives, ...(paid.length > 0 ? { paid } : {}), ...(ignored ? { ignoredDeadline: ignored } : {}), ...(hidden ? { links: hidden } : {}) };
-  const empty = !secret.notes && secret.objectives.length === 0 && paid.length === 0 && !ignored && !hidden;
-  if (empty) {
-    if (previous?.secret) await deleteCampaignContent(campaignId, previous.secret.id);
-  } else if (!secretHandle || JSON.stringify(held) !== JSON.stringify(secret)) await saveSecret(secret);
+  // A row is only emptied while its quest exists, never deleted: whoever read it before must find it changed
+  if (secretHandle ? JSON.stringify(held) !== JSON.stringify(secret) : !isEmptySecret(secret)) await saveSecret(secret);
 
   // The veil for members outside the audience, only once released
   const veil: QuestVeilPayload | null =
@@ -288,7 +331,7 @@ async function logQuestStatus(campaignId: string, questId: string, status: NonNu
 export async function deleteQuest(campaignId: string, quest: OpenQuest): Promise<void> {
   await deleteFragments(campaignId, quest.fragments);
   if (quest.veilRow) await deleteCampaignContent(campaignId, quest.veilRow.id);
-  if (quest.secret) await deleteCampaignContent(campaignId, quest.secret.id);
+  for (const row of quest.secret ? [quest.secret, ...(quest.secret.others ?? [])] : []) await deleteCampaignContent(campaignId, row.id);
   await deleteCampaignContent(campaignId, quest.id);
 }
 
@@ -337,7 +380,7 @@ export async function reconcileQuestLinks(campaignId: string, keys: CampaignKeys
   const misplaced = (quests: readonly OpenQuest[], visibilityOf: VisibilityOf) =>
     quests.filter((quest) => {
       const { open, hidden } = splitQuestLinks(quest.payload, quest.stored, visibilityOf);
-      return JSON.stringify([open, hidden]) !== JSON.stringify([quest.stored, quest.secret?.payload.links]);
+      return isScattered(quest.secret) || JSON.stringify([open, hidden]) !== JSON.stringify([quest.stored, quest.secret?.payload.links]);
     });
   const known = new Map(outline.map((row) => [row.id, row.visibility]));
   for (let left = LINK_TRIES; left > 0; left--) {
@@ -349,9 +392,9 @@ export async function reconcileQuestLinks(campaignId: string, keys: CampaignKeys
     // The secret row of this quest may be one this page can't read: it must not get a second one beside it
     const closed = rows.some((row) => row.kind === 'quest_secret' && (book.closedIds.has(row.id) || !book.known.has(row.id)));
     const wrong = misplaced(book.quests, (id) => fresh.get(id));
+    run.failed = [];
     if (wrong.length === 0) break;
     const recipients = await fetchWikiRecipients(campaignId, identity);
-    run.failed = [];
     for (const quest of wrong) {
       try {
         if (closed && !quest.secret) throw new Error('row-not-readable');
