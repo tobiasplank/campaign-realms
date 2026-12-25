@@ -398,7 +398,9 @@ export async function saveWorldNode(input: WorldNodeInput, previous: WorldNode |
   if (!title || title.length > WORLD_LIMITS.title || summary.length > WORLD_LIMITS.summary) throw new WorldNodeError('invalid');
   const id = previous?.id ?? input.id ?? uuidV7();
   const links: NodeLinks = { parentId: input.parentId && input.parentId !== id ? input.parentId : null, wikiId: input.wikiId ?? null };
-  const payload = keepAiMark<WorldNodePayload>({ v: 1, title, type: input.type, summary, ...links, ...(input.ai !== undefined ? { ai: input.ai } : {}) }, previous?.payload);
+  // No form knows these yet (plan 20261224_plan_world_tree.md, phase 4): what the entry holds stays
+  const { image, memberOf } = previous?.payload ?? {};
+  const payload = keepAiMark<WorldNodePayload>({ v: 1, title, type: input.type, summary, ...links, ...(image ? { image } : {}), ...(memberOf ? { memberOf } : {}), ...(input.ai !== undefined ? { ai: input.ai } : {}) }, previous?.payload);
   let readers = options.visibilityOf;
   if (!readers && input.visibility === 'party' && !sameLinks(links, NO_LINKS)) {
     const known = await contentVisibility(input.campaignId);

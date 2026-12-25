@@ -87,8 +87,8 @@ const player = { keys: {} } as unknown as CampaignKeys;
 const put = (row: Partial<Row> & Pick<Row, 'id' | 'kind' | 'visibility'>, payload: Record<string, unknown> = {}) => {
   server.rows.push({ revision: 1, updatedAt: String(++server.clock).padStart(6, '0'), payload, ...row });
 };
-const entry = (nodeId: string, visibility: string, links: { parentId?: string | null; wikiId?: string | null } = {}) =>
-  put({ id: nodeId, kind: 'world', visibility }, { v: 1, title: `Entry ${nodeId.slice(-1)}`, type: 'city', parentId: null, summary: '', wikiId: null, ...links });
+const entry = (nodeId: string, visibility: string, more: Record<string, unknown> = {}) =>
+  put({ id: nodeId, kind: 'world', visibility }, { v: 1, title: `Entry ${nodeId.slice(-1)}`, type: 'city', parentId: null, summary: '', wikiId: null, ...more });
 const linksRow = async (worldId: string, links: { parentId?: string; wikiId?: string }) => put({ id: await rowIdOf(worldId), kind: 'world_secret', visibility: 'gm' }, { v: 1, worldId, ...links });
 const row = (rowId: string) => rows().find((item) => item.id === rowId)!;
 const openTo = (rowId: string, visibility: string) => {
@@ -173,6 +173,26 @@ describe('saving an entry', () => {
     await change((await load(dm, node))!, { title: 'Reedport the Old' });
     expect(links(await load(dm, node))).toEqual([LAIR, SECRET_ARTICLE]);
     expect(row(await rowIdOf(node)).revision).toBe(1);
+  });
+
+  it('keeps the picture and the organizations of an entry over saves that know nothing of them', async () => {
+    const image = { path: `${id(30)}/${id(31)}.bin`, key: `${'A'.repeat(43)}=`, width: 800, height: 600 };
+    entry(CITY, 'party', { image, memberOf: [id(32)] });
+    const form = { campaignId: 'c', title: 'Reedport', type: 'city', parentId: LAIR, summary: 'Rebuilt', wikiId: null, visibility: 'party' } as const;
+    await saveWorldNode({ ...form, ai: false }, (await load(dm, CITY))!, dm, me);
+    expect((await load(dm, CITY))?.payload).toMatchObject({ summary: 'Rebuilt', parentId: LAIR, image, memberOf: [id(32)] });
+    // The automat stores the entry anew when a place above it is hidden
+    await saveWorldNode({ ...form, parentId: KINGDOM }, (await load(dm, CITY))!, dm, me);
+    row(KINGDOM).visibility = 'gm';
+    expect(await reconcile()).toBe(1);
+    expect((await load(dm, CITY))?.payload).toMatchObject({ image, memberOf: [id(32)] });
+  });
+
+  it('never touches an entry of a newer version it cannot read', async () => {
+    entry(CITY, 'party', { parentId: LAIR, later: true });
+    expect(await load(dm, CITY)).toBeUndefined();
+    expect(await reconcile()).toBe(0);
+    expect(row(CITY).payload).toMatchObject({ parentId: LAIR, later: true });
   });
 
   it('takes the hidden links back when the entry was changed by another DM', async () => {

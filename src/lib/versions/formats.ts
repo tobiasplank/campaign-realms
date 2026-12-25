@@ -282,7 +282,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   journal_comment: { ...v1('journal', 'src/lib/journal/entry.ts', '0.14.0-alpha'), optional: {} },
   journal_private: { ...v1('journal', 'src/lib/journal/entry.ts', '0.29.0-alpha'), optional: { ai: true, quick: true } },
   cockpit_notes: { ...v1('journal', 'src/lib/journal/entry.ts', '0.14.0-alpha'), optional: {} },
-  world: { ...v1('world', 'src/lib/world/node.ts', '0.29.0-alpha'), optional: { ai: true } },
+  world: { ...v1('world', 'src/lib/world/node.ts', '0.29.0-alpha'), changed: { entry: '20261225-world-tree-data' }, optional: { ai: true, image: true, memberOf: true } },
   world_secret: { ...v1('world', 'src/lib/world/links.ts', ''), changed: { entry: '20261224-hidden-world-links' }, optional: { parentId: true, wikiId: true } },
   whereabouts: { ...v1('world', 'src/lib/world/whereabouts.ts', '0.30.0-alpha'), optional: {} },
   calendar: { ...v1('world', 'src/lib/calendar/index.ts', '0.14.0-alpha'), optional: {} },
