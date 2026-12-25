@@ -50,4 +50,21 @@ describe('askForPictures', () => {
     await quiet(idle.splice(0).reverse());
     expect(order).toEqual(['monster']);
   });
+
+  it('loads the endings and the painting of a death after everything else, and nothing waits for them', async () => {
+    const { askForPictures } = await import('../useSrdPicture');
+    askForPictures('item');
+    askForPictures('end');
+    askForPictures('death');
+    await quiet();
+    expect(order).toEqual(['item']);
+    ends.get('item')?.();
+    await settled();
+    expect(order).toEqual(['item', 'end', 'death']);
+    askForPictures('wide');
+    await quiet();
+    ends.get('monster')?.();
+    await settled();
+    expect(order).toEqual(['item', 'end', 'death', 'monster', 'wide']);
+  });
 });

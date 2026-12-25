@@ -6,7 +6,7 @@ import { loadPacks, PACK_COUNT, parsePack, writePack } from '../picturePacks';
 import { packOf, picturePack, picturePackAddresses, smallPicture } from '../picturePacksServer';
 
 // Only what admins gave; the default pictures and painted portraits have their own test
-vi.mock('../artPictures', () => ({ artPictures: () => [], readArtPicture: () => Promise.reject(new Error('none')) }));
+vi.mock('../artPictures', () => ({ ART_PACKS: [], artPictures: () => [], readArtPicture: () => Promise.reject(new Error('none')) }));
 vi.mock('../../../data/srd-pictures/pictures.json', () => ({ default: {} }));
 
 afterEach(() => vi.unstubAllGlobals());

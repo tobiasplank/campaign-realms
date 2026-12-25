@@ -1,33 +1,37 @@
 /**
  * Whether a capture shows the painting of characters in chains
- * (`src/lib/encounters/chains.ts`): null while a monster's kind is being
- * looked up. Without a capture (`pursuers` null) or a painted slot nothing
- * is asked.
+ * (`src/lib/encounters/chains.ts`): null while the kinds of the SRD monsters
+ * are still loading. They come from the list of all monsters, which every
+ * pursuit asks for while it runs and every end screen however the fight ended:
+ * the server learns neither who hunted nor that someone was caught ([SEC-1]).
+ * Nothing is asked where no painting shows (pictures off, data saver).
  */
 import { useEffect, useState } from 'react';
-import { artFor } from '../../lib/art';
-import { anyHumanoid, chainClues } from '../../lib/encounters/chains';
+import { chainClues, type CreatureKinds } from '../../lib/encounters/chains';
+import { loadCreatureKinds } from '../../lib/encounters/creatureKinds';
 import type { Combatant } from '../../lib/encounters/state';
+import { useSrdPictures } from '../../lib/srd/useSrdPicture';
 
-export function useChains(pursuers: readonly Combatant[] | null): boolean | null {
-  const clues = pursuers && artFor('event-caught') ? chainClues(pursuers) : [];
-  const ask = clues === true ? '' : clues.join(' ');
-  const [answer, setAnswer] = useState<{ ask: string; chains: boolean } | null>(null);
+/** The kinds of all SRD monsters; null while they load. Views ask before anything is decided */
+export function useCreatureKinds(): CreatureKinds | null {
+  const wanted = useSrdPictures(null);
+  const [loaded, setLoaded] = useState<CreatureKinds | null>(null);
   useEffect(() => {
-    if (!ask) return;
+    if (!wanted) return;
     let active = true;
-    void import('../../lib/companions/creatures')
-      .then(({ loadStatBlock }) => anyHumanoid(ask.split(' '), async (slug) => (await loadStatBlock(slug))?.data.creatureType ?? null))
-      .catch((err: unknown) => {
-        console.error('[encounters] Looking up the pursuers failed:', err);
-        return false;
-      })
-      .then((chains) => active && setAnswer({ ask, chains }));
+    void loadCreatureKinds().then((list) => active && setLoaded(list));
     return () => {
       active = false;
     };
-  }, [ask]);
+  }, [wanted]);
+  return loaded;
+}
+
+/** `pursuers` null: nobody was caught */
+export function useChains(pursuers: readonly Combatant[] | null): boolean | null {
+  const list = useCreatureKinds();
+  const clues = pursuers ? chainClues(pursuers) : [];
   if (clues === true) return true;
-  if (!ask) return false;
-  return answer?.ask === ask ? answer.chains : null;
+  if (clues.length === 0) return false;
+  return list && clues.some((slug) => list.get(slug) === 'humanoid');
 }

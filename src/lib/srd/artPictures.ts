@@ -1,24 +1,28 @@
 /**
  * Our painted portraits of species, classes and creature types (src/lib/art)
- * and of how a fight ended for the picture packs. Server only: a file asked for by itself would tell
- * which species a character has, what someone fights or how it ended ([SEC-1]). The files
- * are the ones built for the public folder.
+ * and the paintings of endings and of a death for the picture packs. Server
+ * only: a file asked for by itself would tell which species a character has,
+ * what someone fights, how it ended or who died ([SEC-1]). The files are the
+ * ones built for the public folder.
  */
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { PackKind } from './pictureKinds';
 import { ART_CATALOG, artFor, isArtId, type ArtId } from '../art';
 
-type ArtPack = 'art' | 'end';
+export const ART_PACKS = ['art', 'end', 'death'] as const satisfies readonly PackKind[];
+type ArtPack = (typeof ART_PACKS)[number];
 
 /** Paintings whose choice depends on encrypted content */
 const TELLING: Record<ArtPack, RegExp> = {
   art: /^(species|class|monster)-/,
   end: /^event-(victory|defeat|escape|caught|ended)$/,
+  death: /^event-death$/,
 };
-/** Widest file used: all five endings load, though a fight shows one */
-const WIDTH_MAX: Record<ArtPack, number> = { art: Infinity, end: 960 };
+/** Widest file used: all of them load, though a fight shows one ending and most sheets no death */
+const WIDTH_MAX: Record<ArtPack, number> = { art: Infinity, end: 960, death: 960 };
 
 const widthOf = (kind: ArtPack, id: ArtId): number | undefined => artFor(id)?.widths.filter((width) => width <= WIDTH_MAX[kind]).at(-1);
 

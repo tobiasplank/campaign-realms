@@ -1,7 +1,8 @@
 /**
  * The painting of how a fight ended, or of a capture. It comes from a pack
- * with all endings that loads while the fight still runs (EncounterRun.tsx):
- * neither the address nor the moment tells the server how it ended ([SEC-1]).
+ * with all endings: a running fight has it before it ends (EncounterRun.tsx),
+ * and an end screen opened by itself asks for the whole pack however the fight
+ * ended. Neither the address nor the moment tells the server how ([SEC-1]).
  * Without it (pictures off, data saver, a failed load) its place closes.
  */
 import { artPicturePath } from '../../lib/srd/pictureKinds';

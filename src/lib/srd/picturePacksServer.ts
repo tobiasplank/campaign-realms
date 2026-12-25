@@ -12,7 +12,7 @@ import type { createSupabaseServerClient, createSupabaseServiceClient } from '..
 import { errorCode, logApiError } from '../api/errors';
 import { allPages } from '../api/paging';
 import { SRD_IMAGE_BUCKET } from '../assets';
-import { artPictures, readArtPicture } from './artPictures';
+import { ART_PACKS, artPictures, readArtPicture } from './artPictures';
 import { SRD_RULESET } from './content';
 import { defaultPicturesOf, readDefaultPicture } from './defaultPictures';
 import { parseSrdImage, type SrdImage } from './overrides';
@@ -89,7 +89,7 @@ async function packSources(supabase: ServerClient): Promise<PackSources> {
       if (wide) add('wide', slug, { path, version: [path, version], read: () => readDefaultPicture(kind, slug, 'wide') });
     }
   }
-  for (const kind of ['art', 'end'] as const) {
+  for (const kind of ART_PACKS) {
     for (const { id, version } of artPictures(kind)) {
       const path = artPicturePath(id);
       add(kind, id, { path, version: [path, version], read: () => readArtPicture(kind, id) });

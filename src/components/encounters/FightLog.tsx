@@ -19,7 +19,7 @@ import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
 import { settledBeforePause } from '../../lib/encounters/pause';
 import { naturalOf, type AttackOutcome } from '../../lib/encounters/events';
-import { fightLog, LOG_FILTERS, logActions, type LogAction, type LogFilter } from '../../lib/encounters/fightLog';
+import { fightLog, LOG_FILTERS, logCount, type LogAction, type LogFilter } from '../../lib/encounters/fightLog';
 import { factionMarkText } from '../../lib/encounters/factionState';
 import type { AttackRecord, Combatant, EncounterState } from '../../lib/encounters/state';
 import type { CharacterPicture } from './useCharacterPortraits';
@@ -49,9 +49,6 @@ interface FightLogProps {
   mine?: (item: Combatant) => boolean;
   portraits?: ReadonlyMap<string, CharacterPicture>;
 }
-
-/** Number of actions in the log, for its heading */
-export const logCount = (state: Pick<EncounterState, 'attacks' | 'acts' | 'rolls' | 'selfEffects' | 'factionMarks' | 'chaseMarks' | 'grabs' | 'breaks'>) => logActions(state).filter((action) => action.kind !== 'pause').length;
 
 const pauseTime = (lang: string) => new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' });
 

@@ -100,6 +100,8 @@ describe('packs with default pictures', () => {
     const endings = artPictures('end').map(({ id }) => id);
     expect([...endings].sort()).toEqual(['event-caught', 'event-defeat', 'event-ended', 'event-escape', 'event-victory']);
     for (const id of endings) expect(await pathsIn([], 'end', id)).toContain(artPicturePath(id));
+    expect(artPictures('death').map(({ id }) => id)).toEqual(['event-death']);
+    expect(await pathsIn([], 'death', 'event-death')).toEqual([artPicturePath('event-death')]);
     expect((await picturePackAddresses(serverWith([]))).join()).not.toMatch(/dwarf|wizard|undead|victory|defeat|caught/);
   });
 

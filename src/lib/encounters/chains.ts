@@ -13,7 +13,10 @@ import type { Combatant } from './state';
 
 type Pursuer = Pick<Combatant, 'kind' | 'hidden' | 'creatureType' | 'image'>;
 
-/** `true` when a humanoid is certain, otherwise the SRD monsters to ask about */
+/** Creature types of the SRD monsters by slug */
+export type CreatureKinds = ReadonlyMap<string, string | null>;
+
+/** `true` when a humanoid is certain, otherwise the SRD monsters whose kind decides */
 export function chainClues(pursuers: readonly Pursuer[]): true | string[] {
   const slugs = new Set<string>();
   for (const { kind, hidden, creatureType, image } of pursuers) {
@@ -26,10 +29,4 @@ export function chainClues(pursuers: readonly Pursuer[]): true | string[] {
     if (slug) slugs.add(slug);
   }
   return [...slugs];
-}
-
-/** Whether one of these SRD monsters is a humanoid; a failed lookup says no */
-export async function anyHumanoid(slugs: readonly string[], typeOf: (slug: string) => Promise<string | null>): Promise<boolean> {
-  const types = await Promise.all(slugs.map((slug) => typeOf(slug).catch(() => null)));
-  return types.includes('humanoid');
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anyHumanoid, chainClues } from '../chains';
+import { chainClues } from '../chains';
 
 type Pursuer = Parameters<typeof chainClues>[0][number];
 const foe = (more: Partial<Pursuer> = {}): Pursuer => ({ kind: 'monster', hidden: false, creatureType: null, image: null, ...more });
@@ -30,15 +30,5 @@ describe('characters in chains', () => {
     // A DM role sees the picture of a hidden opponent, players don't
     expect(chainClues([foe({ hidden: true, image: srd('guard') }), foe({ hidden: true, image: { art: 'monster-humanoid' } })])).toEqual([]);
     expect(chainClues([foe({ hidden: true, creatureType: 'undead' })])).toEqual([]);
-  });
-
-  it('asks about SRD monsters and takes a failure as no', async () => {
-    const typeOf = async (slug: string) => {
-      if (slug === 'broken') throw new Error('offline');
-      return slug === 'guard' ? 'humanoid' : 'beast';
-    };
-    expect(await anyHumanoid(['wolf', 'guard'], typeOf)).toBe(true);
-    expect(await anyHumanoid(['wolf', 'broken'], typeOf)).toBe(false);
-    expect(await anyHumanoid([], typeOf)).toBe(false);
   });
 });

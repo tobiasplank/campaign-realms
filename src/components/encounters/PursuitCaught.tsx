@@ -2,8 +2,9 @@
  * What a player sees from the moment their character is caught in a pursuit
  * (plan documentation/20261221_plan_next_stage/05_pursuits_and_factions.md,
  * phase 5, house rule): that the flight is over for them and who still runs.
- * Loads only then, its painting before (EndPicture.tsx); without a painting, or when no
- * humanoid pursues (`useChains`), the words stand alone.
+ * Its file, its painting (EndPicture.tsx) and the kinds of monsters load while
+ * the pursuit runs; without a painting, or when no humanoid pursues
+ * (`useChains`), the words stand alone.
  */
 import '../../i18n/parts/chase';
 import type { TranslationDictionary } from '../../i18n/en';

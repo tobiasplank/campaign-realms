@@ -11,7 +11,7 @@
  * useFight.ts, what members do in fightActions.ts, what DM browsers do by
  * themselves in useFightAutomation.ts, reaction prompts in useFightPrompts.ts.
  */
-import { useMemo, useState, type ComponentProps } from 'react';
+import { useEffect, useMemo, useState, type ComponentProps } from 'react';
 import Button from '../base/Button';
 import DetailDrawer from '../base/DetailDrawer';
 import Icon from '../base/Icon';
@@ -24,11 +24,13 @@ import '../../i18n/parts/vocabulary';
 import { trayRollEvent } from '../../lib/encounters/actions';
 import type { EncounterResult } from '../../lib/encounters/events';
 import { factionMarkText, factionNews, revealFaction } from '../../lib/encounters/factionState';
+import { logCount } from '../../lib/encounters/fightLog';
 import { decidedResult } from '../../lib/encounters/state';
 import { attacksPerAction } from '../../lib/play/attacks';
 import { formatMessage } from '../../lib/ui/format';
 import { useSrdPictures } from '../../lib/srd/useSrdPicture';
 import { showToast } from '../../lib/ui/toast';
+import { whenIdle } from '../../lib/ui/whenIdle';
 import RollLogButton from '../play/RollLogButton';
 import ActionResult from './ActionResult';
 import CombatantRow from './CombatantRow';
@@ -39,7 +41,6 @@ import EncounterStage from './EncounterStage';
 import { fightActions, type Fight } from './fightActions';
 import FightCombatants from './FightCombatants';
 import FightHeader from './FightHeader';
-import FightLog, { logCount } from './FightLog';
 import InitiativeTrack from './InitiativeTrack';
 import OwedSaves from './OwedSaves';
 import { OwnCards, TurnStats } from './OwnFighters';
@@ -63,6 +64,8 @@ const PursuitSetup = later(() => import('./PursuitSetup'));
 const SlipDialog = later(() => import('./SlipDialog'));
 const GrabSaves = later(() => import('./GrabSaves'));
 const InitiativeDialog = later(() => import('./InitiativeDialog'));
+// Stands beside the turn; empty until somebody has acted
+const FightLog = later(() => import('./FightLog'), { spinner: true });
 // Asked for once in a fight
 const PauseDialog = later(() => import('./PauseDialog'));
 const ConcentrationBack = later(() => import('./ConcentrationBack'), { start: 'idle' });
@@ -77,8 +80,10 @@ const FactionsDialog = later(() => import('./FactionsDialog'));
 export default function EncounterRun(props: EncounterRunProps) {
   // Asked for whoever fights ([SEC-1])
   useSrdPictures('monster');
-  // How it ends shows at once then, and the moment of loading says nothing about it
+  // How it ends shows at once then, and that a fight page asks says nothing about it
   useSrdPictures('end');
+  // The first action never waits for the log
+  useEffect(() => whenIdle(FightLog.preload), []);
   const { dictionary, lang, userId, isDm, pcAttacks, pcSpeed, pcSheets, hiddenRolls, pcFeatures, pcChase, ownPlay, blockedPlay, portraits, loaded, addPanel, onLoot } = props;
   const base = useFightState(props);
   const actions = fightActions(base);
