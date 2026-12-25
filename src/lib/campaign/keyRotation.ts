@@ -28,38 +28,40 @@ interface RewrappedGrants {
 /**
  * Creates version `from + 1` of a key and keeps the caller's own copy. For a
  * rotation, `rewrap` re-wraps every campaign grant of that kind for the new
- * key; the server moves them in the same transaction.
+ * key; the server moves them in the same transaction. A `restart` re-wraps
+ * nothing: nobody can open the old key any more.
  */
 export async function createKey(
   state: CampaignKeyState,
   keyKind: CampaignKeyKind,
   identity: Identity,
-  rewrap?: (newKey: Uint8Array, newDmKeypair: DmKeypair | null) => Promise<RewrappedGrants>,
+  rewrap?: 'restart' | ((newKey: Uint8Array, newDmKeypair: DmKeypair | null) => Promise<RewrappedGrants>),
 ): Promise<void> {
   const fromVersion = state.versions[keyKind];
   const ctx = { campaignId: state.campaignId, keyKind, keyVersion: fromVersion + 1 };
   const key = generateCampaignKey();
   const dmKeypair = keyKind === 'dm' ? await deriveDmKeypair(key, state.campaignId, ctx.keyVersion) : null;
-  const { rewrapped, rewrappedContent } = rewrap ? await rewrap(key, dmKeypair) : { rewrapped: [], rewrappedContent: [] };
+  const restarts = rewrap === 'restart';
+  const grants = typeof rewrap === 'function' ? await rewrap(key, dmKeypair) : { rewrapped: [], rewrappedContent: [] };
   await request(campaignKeysUrl(state.campaignId), {
     method: 'POST',
     body: JSON.stringify({
-      action: 'rotate',
+      action: restarts ? 'restart' : 'rotate',
       keyKind,
       fromVersion,
       keyCheck: await campaignKeyCheck(key, ctx),
       wrappedKey: await wrapCampaignKey(key, ctx, identity.userId, identity.publicKeys),
       ...(dmKeypair ? { dmPublicKeys: dmKeypair.publicKeys } : {}),
-      rewrapped,
-      rewrappedContent,
+      ...(restarts ? {} : grants),
     }),
   }, looseObject({}));
 }
 
 /**
  * Rotates a key after a member left or lost a DM role. The caller needs the
- * current key to re-wrap the character grants; without it (and with grants
- * to move) another DM has to rotate. Returns whether the key was rotated.
+ * current key: without it another DM has to rotate, or, when nobody holds it
+ * any more, someone starts over on purpose (`restartCampaignKeys`, lostKeys.ts). Returns whether the
+ * key was rotated.
  */
 export async function rotateKey(
   state: CampaignKeyState,
@@ -72,7 +74,7 @@ export async function rotateKey(
   const grants = state.grants.filter((grant) => grant.recipientKind === recipientKind);
   const contentGrants = state.contentGrants.filter((grant) => grant.recipientKind === recipientKind);
   const current = keys[keyKind];
-  if (grants.length + contentGrants.length > 0 && (!current || (keyKind === 'dm' && !dmKeypair))) return false;
+  if (!current || (keyKind === 'dm' && !dmKeypair)) return false;
 
   // Open every section and content key before anything is sent; a damaged grant stops the rotation.
   const sectionKeys: { grant: CampaignGrant; ctx: KeyWrapContext; key: Uint8Array }[] = [];
@@ -89,7 +91,7 @@ export async function rotateKey(
       const key =
         keyKind === 'dm'
           ? await unwrapKeyForDm(grant.wrappedKey, ctx, (dmKeypair as DmKeypair).privateKeys)
-          : await unwrapKeyWithCampaignKey(grant.wrappedKey, ctx, (current as { key: Uint8Array }).key);
+          : await unwrapKeyWithCampaignKey(grant.wrappedKey, ctx, current.key);
       sectionKeys.push({ grant, ctx, key });
     }
     for (const grant of contentGrants) {
@@ -97,7 +99,7 @@ export async function rotateKey(
       const key = await unwrapContentKey(
         grant.wrappedKey,
         ctx,
-        keyKind === 'dm' ? { privateKeys: (dmKeypair as DmKeypair).privateKeys } : { campaignKey: (current as { key: Uint8Array }).key },
+        keyKind === 'dm' ? { privateKeys: (dmKeypair as DmKeypair).privateKeys } : { campaignKey: current.key },
       );
       contentKeys.push({ grant, ctx, key });
     }

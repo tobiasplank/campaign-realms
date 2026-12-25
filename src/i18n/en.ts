@@ -18,6 +18,7 @@ import { texts as advancing } from './en/advancing';
 import { texts as items } from './en/items';
 import { texts as content } from './en/content';
 import { texts as keyNotice } from './en/keyNotice';
+import { texts as onlyKey } from './en/onlyKey';
 import { texts as library } from './en/library';
 import { texts as players } from './en/players';
 import { texts as npcs } from './en/npcs';
@@ -56,6 +57,7 @@ export const en = {
   ...items,
   ...content,
   ...keyNotice,
+  ...onlyKey,
   ...library,
   ...players,
   ...npcs,

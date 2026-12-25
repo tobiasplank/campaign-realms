@@ -312,11 +312,11 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
           size="stage"
           art="empty-planning"
           title={t.emptyPage.title}
-          action={
+          action={(first) => (
             <Button variant="primary" icon="plus" onClick={() => setFolderForm({ folder: null })}>
-              {t.emptyPage.action}
+              {first ? t.emptyPage.action : t.newFolder}
             </Button>
-          }
+          )}
         >
           {t.emptyPage.text}
         </KeyEmpty>

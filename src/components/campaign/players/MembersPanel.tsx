@@ -4,10 +4,12 @@
  * role with profile picture, crown, characters and led parties. The role
  * opens a menu for whoever may change it. Every change says first what it
  * means and is sent with a second click; the database does the rest (see
- * lib/campaign/memberRoles.ts). Above the list DMs read when the owner is
+ * lib/campaign/memberRoles.ts). While only one member holds a key, it says
+ * that before they go, and they can't go by themselves. Above the list DMs read when the owner is
  * away, below it everyone can leave.
  */
 import { useCallback, useEffect, useState } from 'react';
+import Alert from '../../base/Alert';
 import ActionMenu, { type ActionMenuItem } from '../../base/ActionMenu';
 import Button from '../../base/Button';
 import Icon from '../../base/Icon';
@@ -18,16 +20,19 @@ import { PassCrownDialog, SilverCrownDialog } from '../crowns/CrownDialogs';
 import type { PartyData } from '../workspace/usePartyData';
 import type { Locale } from '../../../i18n';
 import '../../../i18n/parts/crowns';
+import '../../../i18n/parts/onlyKey';
 import '../../../i18n/parts/players';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { CampaignPlayer } from '../../../lib/characters/server';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import { changeMemberRole, fetchCrowns, removeMember, setDeputy, type Crowns } from '../../../lib/campaign/crowns';
+import { fetchOnlyKeys } from '../../../lib/campaign/onlyKeys';
 import { CAMPAIGN_ROLE_ICONS, shownRole } from '../../../lib/campaign/roles';
 import { ASSIGNABLE_ROLES, assignableRoles, mayLeaveCampaign, mayRemoveMember, roleChangeEffect, type AssignableRole } from '../../../lib/campaign/memberRoles';
 import { fetchRoster, EMPTY_ROSTER, type Roster } from '../../../lib/campaign/roster';
 import { hasCampaignRight, isCampaignDm, ROLE_HIERARCHY } from '../../../lib/rbac';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
+import type { CampaignKeyKind } from '../../../types/database.types';
 import { compareLabels } from '../../../lib/ui/collate';
 import { formatMessage } from '../../../lib/ui/format';
 import { shownMessage } from '../../../lib/ui/serverMessage';
@@ -68,6 +73,26 @@ function useCrowns(campaignId: string): [Crowns | null, () => void] {
   return [crowns, reload];
 }
 
+/** The keys only `memberId` holds; null while that is being asked. When asking fails, the change goes on without the warning. */
+function useOnlyKeys(campaignId: string, memberId: string | null): CampaignKeyKind[] | null {
+  const [known, setKnown] = useState<{ memberId: string; kinds: CampaignKeyKind[] } | null>(null);
+  useEffect(() => {
+    if (!memberId) return;
+    let active = true;
+    setKnown(null);
+    fetchOnlyKeys(campaignId, memberId)
+      .catch((err: unknown) => {
+        console.error('[players] Asking for the only holder of a key failed:', err);
+        return [];
+      })
+      .then((kinds) => active && setKnown({ memberId, kinds }));
+    return () => {
+      active = false;
+    };
+  }, [campaignId, memberId]);
+  return memberId === null ? [] : known?.memberId === memberId ? known.kinds : null;
+}
+
 /** Names of the parties each character leads */
 function useLedParties(campaignId: string, parties: PartyData): (characterId: string) => string[] {
   const [roster, setRoster] = useState<Roster>(EMPTY_ROSTER);
@@ -85,18 +110,23 @@ function useLedParties(campaignId: string, parties: PartyData): (characterId: st
 }
 
 /** The consequence of a change and its two buttons */
-function Consequence({ text, label, danger = false, busy, onCancel, onConfirm, cancelLabel }: { text: string; label: string; danger?: boolean; busy: boolean; onCancel: () => void; onConfirm: () => void; cancelLabel: string }) {
+function Consequence({ text, warning = null, label, danger = false, ready = true, busy, onCancel, onConfirm, cancelLabel }: { text: string; warning?: string | null; label: string; danger?: boolean; ready?: boolean; busy: boolean; onCancel: () => void; onConfirm: () => void; cancelLabel: string }) {
   return (
     <div className="flex flex-wrap items-center gap-3 border-t border-line-subtle bg-surface-sunken px-4 py-3" role="status">
       <p className="flex min-w-0 flex-1 basis-64 gap-2 text-xs text-fg-secondary">
         <Icon name="info" className="mt-0.5 shrink-0 text-accent" />
         {text}
       </p>
+      {warning && (
+        <Alert tone="warning" className="basis-full text-xs">
+          {warning}
+        </Alert>
+      )}
       <div className="ml-auto flex flex-wrap justify-end gap-2">
         <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
           {cancelLabel}
         </Button>
-        <Button size="sm" variant={danger ? 'danger' : 'primary'} icon={danger ? undefined : 'check'} busy={busy} onClick={onConfirm}>
+        <Button size="sm" variant={danger ? 'danger' : 'primary'} icon={danger ? undefined : 'check'} busy={busy} disabled={!ready} onClick={onConfirm}>
           {label}
         </Button>
       </div>
@@ -106,6 +136,7 @@ function Consequence({ text, label, danger = false, busy, onCancel, onConfirm, c
 
 export default function MembersPanel({ campaignId, campaignTitle, userId, members, records, parties, characterName, focus, onChanged, lang, dictionary }: Props) {
   const t = dictionary.players.members;
+  const only = dictionary.onlyKey;
   const actor = members.find((member) => member.id === userId);
   const isDm = isCampaignDm(actor?.role);
   const givesCrowns = hasCampaignRight(actor?.role, 'assign_deputy');
@@ -115,6 +146,11 @@ export default function MembersPanel({ campaignId, campaignTitle, userId, member
   const [leaving, setLeaving] = useState(false);
   const [crown, setCrown] = useState<{ kind: 'gold' | 'silver'; member: CampaignPlayer } | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const goesFrom = members.find((member) => member.id === pending?.userId);
+  const asksKeys = isDm && goesFrom && (pending?.kind === 'remove' || (isCampaignDm(goesFrom.role) && pending?.kind === 'role' && !isCampaignDm(pending.role)));
+  const onlyTheirs = useOnlyKeys(campaignId, asksKeys ? goesFrom.id : null);
+  const onlyMine = useOnlyKeys(campaignId, leaving && isDm ? userId : null);
 
   const nameOf = (member: CampaignPlayer | undefined) => member?.name || dictionary.players.unnamedMember;
   const memberName = (id: string) => nameOf(members.find((member) => member.id === id));
@@ -184,6 +220,9 @@ export default function MembersPanel({ campaignId, campaignTitle, userId, member
     const items = menuOf(member);
     const change = pending?.userId === member.id ? pending : null;
     const nextRole = change?.kind === 'role' ? change.role : null;
+    // A change of role takes only the DM key away
+    const taken = change ? (onlyTheirs ?? []).filter((kind) => !nextRole || kind === 'dm') : [];
+    const warning = taken.length > 0 ? formatMessage(only[taken.includes('campaign') ? 'campaign' : 'dm'], { name }) : null;
     return (
       <li key={member.id} id={`member-${member.id}`} className={focus === member.id ? 'bg-surface-hover' : undefined}>
         <div className="flex items-center gap-3 px-4 py-3">
@@ -224,8 +263,10 @@ export default function MembersPanel({ campaignId, campaignTitle, userId, member
         {change && (
           <Consequence
             text={nextRole ? formatMessage(t.effects[roleChangeEffect(member.role, nextRole)], { name, role: dictionary.roles[nextRole] }) : formatMessage(t.removeText, { name })}
-            label={nextRole ? t.apply[nextRole] : t.removeButton}
-            danger={!nextRole}
+            warning={warning}
+            label={warning ? only[nextRole ? 'change' : 'remove'] : nextRole ? t.apply[nextRole] : t.removeButton}
+            danger={!nextRole || warning !== null}
+            ready={onlyTheirs !== null}
             busy={busy}
             cancelLabel={t.cancel}
             onCancel={() => setPending(null)}
@@ -272,11 +313,13 @@ export default function MembersPanel({ campaignId, campaignTitle, userId, member
             {t.leave}
           </Button>
           {!canLeave && <p className="text-xs text-fg-muted">{t.leaveBlocked}</p>}
-          {leaving && canLeave && (
+          {leaving && canLeave && onlyMine && onlyMine.length > 0 && <Alert tone="warning">{only.mine}</Alert>}
+          {leaving && canLeave && !onlyMine?.length && (
             <div className="overflow-hidden rounded-xl border border-line">
               <Consequence
                 text={actor.role === 'owner' ? `${t.leaveText} ${formatMessage(t.leaveOwner, { name: nameOf(deputy) })}` : t.leaveText}
                 label={t.leaveConfirm}
+                ready={onlyMine !== null}
                 danger
                 busy={busy}
                 cancelLabel={t.cancel}

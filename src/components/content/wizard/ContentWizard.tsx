@@ -83,7 +83,7 @@ import { uuidV7 } from '../../../lib/crypto/campaignContent';
 import { localize, parseContentRef, type ContentKind } from '../../../lib/srd/content';
 import type { ContentDataByKind, CommonerGmData, CommonerProfileData } from '../../../lib/srd/schema';
 import type { CampaignContentVisibility } from '../../../types/database.types';
-import { saveCampaignContent, type ContentHandle } from '../../../lib/campaignContent/client';
+import { ContentRequestError, saveCampaignContent, type ContentHandle } from '../../../lib/campaignContent/client';
 import { LIBRARY_CONTENT } from '../../../lib/campaignContent/kinds';
 import { loadCampaignLibrary, saveWithRetry, updateRulesetManifest, type CampaignLibrary } from '../../../lib/campaignContent/library';
 import { SOURCE_KINDS, SOURCE_TEXT_MAX, type EntryPayload } from '../../../lib/campaignContent/payload';
@@ -1017,7 +1017,8 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
       setDone(true);
     } catch (err) {
       console.error('[content] Saving failed:', err);
-      setNotice({ tone: 'danger', message: t.saveFailed });
+      // The server says why it refused; without its words it was the connection
+      setNotice({ tone: 'danger', message: (err instanceof ContentRequestError && err.message) || t.saveFailed });
       setSubmitting(false);
     }
   };

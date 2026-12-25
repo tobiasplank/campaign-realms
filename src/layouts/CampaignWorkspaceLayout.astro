@@ -221,7 +221,7 @@ if (campaign.id) {
 
       <!-- Center Main Workspace / Stage -->
       <main class="realm-workspace-main flex-1 overflow-auto relative flex flex-col bg-surface-sunken">
-        {campaign.id && user?.id && <KeyNotice client:only="react" lang={locale} userId={user.id} campaignId={campaign.id} />}
+        {campaign.id && user?.id && <KeyNotice client:only="react" lang={locale} userId={user.id} campaignId={campaign.id} isDm={isCampaignDm(userRole)} />}
         <slot />
       </main>
 

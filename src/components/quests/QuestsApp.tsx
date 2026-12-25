@@ -849,11 +849,11 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
           size="stage"
           art="empty-quests"
           title={isDm ? t.emptyPage.title : t.emptyPage.playerTitle}
-          action={
+          action={(first) =>
             isDm && (
               <>
                 <Button variant="primary" icon="plus" onClick={() => setEditing({ quest: null })}>
-                  {t.emptyPage.action}
+                  {first ? t.emptyPage.action : t.create}
                 </Button>
                 {keys && shownView === 'home' && (
                   <Button variant="secondary" icon="plus" onClick={() => setBoardDialog(NEW_BOARD)}>

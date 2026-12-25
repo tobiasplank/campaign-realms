@@ -3,7 +3,8 @@
  *
  * GET     key state for the caller: current versions and key checks, the
  *         caller's own wrapped copies and the members still waiting for a
- *         key the caller holds.
+ *         key the caller holds. Beside it `heldByOthers`: the keys another
+ *         member holds; without one nobody hands them on.
  *         ?older=1  the caller's own copies of earlier versions instead, to
  *         read what a paused fight holds from before a key change.
  * POST    { action: 'rotate', keyKind, fromVersion, keyCheck, wrappedKey, dmPublicKeys?, rewrapped?, rewrappedContent? }
@@ -14,8 +15,12 @@
  * POST    { action: 'distribute', keys: [{ userId, keyKind, keyVersion, wrappedKey }] }
  *         hands copies to waiting members. Copies someone else delivered
  *         first are skipped.
- * DELETE  { keyKind, keyVersion } discards the caller's own copy when it
- *         can't be opened, so another member can deliver it again.
+ * POST    { action: 'set-aside', keyKind } marks the caller's own copy, which
+ *         does not open, so another member delivers a new one beside it;
+ *         `setAside: false` when nobody could.
+ * POST    { action: 'restart', keyKind, fromVersion, keyCheck, wrappedKey, dmPublicKeys? }
+ *         the next version when nobody holds the current one any more; what
+ *         that one sealed stays closed. DM roles only.
  *
  * The server only checks sizes, versions and roles; it never sees a key.
  */
@@ -95,15 +100,18 @@ export const GET: APIRoute = async (context) => {
     });
     return json({ success: true, older });
   }
-  const [{ data: ownRows }, { data: recipientRows, error: recipientError }] = await Promise.all([
+  const [{ data: ownRows }, { data: recipientRows, error: recipientError }, { data: held, error: heldError }] = await Promise.all([
     supabase
       .from('campaign_keys')
       .select('key_kind, key_version, wrapped_key')
       .eq('campaign_id', campaignId)
       .eq('user_id', userId)
-      .in('key_version', [campaign.campaign_key_version, campaign.dm_key_version]),
+      .in('key_version', [campaign.campaign_key_version, campaign.dm_key_version])
+      .is('broken_at', null),
     supabase.rpc('campaign_key_recipients', { p_campaign_id: campaignId }),
+    supabase.rpc('campaign_keys_held_by_others', { p_campaign_id: campaignId }),
   ]);
+  if (heldError) console.error('[campaign-keys] Holders failed:', errorCode(heldError));
   if (recipientError) console.error('[campaign-keys] Recipients failed:', errorCode(recipientError));
 
   const versions = { campaign: campaign.campaign_key_version, dm: campaign.dm_key_version };
@@ -153,7 +161,8 @@ export const GET: APIRoute = async (context) => {
     own,
     recipients,
   };
-  return json({ success: true, state });
+  // Beside the state, whose parser in pages of older releases knows no other field
+  return json({ success: true, state, ...(held ? { heldByOthers: held.filter((kind) => toCampaignKeyKind(kind) !== null) } : {}) });
 };
 
 export const POST: APIRoute = async (context) => {
@@ -166,7 +175,15 @@ export const POST: APIRoute = async (context) => {
   const input = objectWith(body.value, ['action', 'keyKind', 'fromVersion', 'keyCheck', 'wrappedKey', 'dmPublicKeys', 'rewrapped', 'rewrappedContent', 'keys']);
   if (!input) return fail('invalidRequest', 400, locale);
 
-  if (input.action === 'rotate' && !('keys' in input)) {
+  if (input.action === 'set-aside' && hasOnly(input, ['action', 'keyKind'])) {
+    const keyKind = toCampaignKeyKind(input.keyKind);
+    if (!keyKind) return fail('invalidRequest', 400, locale);
+    const { data, error } = await supabase.rpc('set_aside_campaign_key', { p_campaign_id: campaignId, p_key_kind: keyKind });
+    return error ? writeError(error, locale) : json({ success: true, setAside: data });
+  }
+
+  const restarts = input.action === 'restart' && !('rewrapped' in input) && !('rewrappedContent' in input);
+  if ((input.action === 'rotate' || restarts) && !('keys' in input)) {
     const keyKind = toCampaignKeyKind(input.keyKind);
     const fromVersion = input.fromVersion;
     if (
@@ -183,17 +200,26 @@ export const POST: APIRoute = async (context) => {
     const x25519 = dmPublicKeys.x25519PublicKey;
     const mlkem = dmPublicKeys.mlkemPublicKey;
     if ((keyKind === 'dm') !== (typeof x25519 === 'string' && typeof mlkem === 'string')) return fail('invalidRequest', 400, locale);
-    const grantBytes = keyKind === 'dm' ? HYBRID_WRAPPED_BYTES : SYMMETRIC_WRAPPED_BYTES;
-    const cleaned = parseRewrapped(input.rewrapped, grantBytes);
-    const cleanedContent = parseRewrapped(input.rewrappedContent, grantBytes);
-    if (!cleaned || !cleanedContent) return fail('invalidRequest', 400, locale);
-    const { data, error } = await supabase.rpc('rotate_campaign_key', {
+    const key = {
       p_campaign_id: campaignId,
       p_key_kind: keyKind,
       p_from_version: fromVersion as number,
       p_key_check: base64ToBytea(input.keyCheck as string),
       p_wrapped_key: base64ToBytea(input.wrappedKey),
       ...(keyKind === 'dm' ? { p_dm_public_key_x25519: x25519 as string, p_dm_public_key_mlkem: mlkem as string } : {}),
+    };
+    if (restarts) {
+      const { data, error } = await supabase.rpc('restart_campaign_key', key);
+      // Somebody received or created a key in the meantime
+      if (error?.details === 'key_held_by_others') return fail('conflict', 409, locale);
+      return error ? writeError(error, locale) : json({ success: true, keyVersion: data });
+    }
+    const grantBytes = keyKind === 'dm' ? HYBRID_WRAPPED_BYTES : SYMMETRIC_WRAPPED_BYTES;
+    const cleaned = parseRewrapped(input.rewrapped, grantBytes);
+    const cleanedContent = parseRewrapped(input.rewrappedContent, grantBytes);
+    if (!cleaned || !cleanedContent) return fail('invalidRequest', 400, locale);
+    const { data, error } = await supabase.rpc('rotate_campaign_key', {
+      ...key,
       p_rewrapped: cleaned,
       p_rewrapped_content: cleanedContent,
     });

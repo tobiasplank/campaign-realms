@@ -550,11 +550,11 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
                     size="stage"
                     art="empty-journal"
                     title={t.party.emptyPage.title}
-                    action={
+                    action={(first) => (
                       <Button variant="primary" icon="pencil" onClick={() => setEditing({ kind: 'party', entry: null })}>
-                        {t.party.emptyPage.action}
+                        {first ? t.party.emptyPage.action : t.newEntry}
                       </Button>
-                    }
+                    )}
                   >
                     {t.party.emptyPage.text}
                   </KeyEmpty>

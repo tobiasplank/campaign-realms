@@ -2,6 +2,8 @@
  * /api/campaigns/<id>/members: roles and memberships (plan
  * documentation/20261221_plan_next_stage/03_roles.md).
  *
+ * GET    `?keysOf=<userId>` which current keys only this member holds, for the
+ *        question before a DM changes, removes or leaves (DM roles)
  * PATCH  `{ userId, role }` gives a member the role dm, player or guest
  * DELETE `{ userId }`       removes a member; with the own id: leaves
  *
@@ -18,12 +20,13 @@ import { contentRequest, type ContentRequest } from '../../../../lib/campaignCon
 import { campaignRoleOf } from '../../../../lib/campaign/roles';
 import { assignableRoles, isAssignableRole, mayRemoveMember } from '../../../../lib/campaign/memberRoles';
 import type { Locale } from '../../../../i18n';
-import type { CampaignRole } from '../../../../types/database.types';
+import { toCampaignKeyKind, type CampaignRole } from '../../../../types/database.types';
 
 const failure = (key: string, status: number, locale: Locale) => apiError(locale, `players.members.errors.${key}`, status);
 
 function writeError(error: DbError, locale: Locale): Response {
   if (error.details === 'owner_must_pass') return failure('ownerMustPass', 409, locale);
+  if (error.details === 'last_key_holder') return apiError(locale, 'onlyKey.mine', 409);
   if (error.code === '42501') return failure('forbidden', 403, locale);
   return dbErrorResponse(error, locale, 'members', 'players.members.errors.failed');
 }
@@ -63,6 +66,19 @@ async function preamble(context: APIContext, keys: readonly string[]) {
   if (!body.ok || !isUuid(body.value.userId)) return failure('invalid', 400, request.locale);
   return { request, targetId: body.value.userId, role: body.value.role };
 }
+
+export const GET: APIRoute = async (context) => {
+  const request = await contentRequest(context);
+  if (request instanceof Response) return request;
+  const { supabase, campaignId, locale } = request;
+  const target = context.url.searchParams.get('keysOf');
+  if (!isUuid(target)) return failure('invalid', 400, locale);
+  const { data, error } = await supabase.rpc('campaign_keys_only_with', { p_campaign_id: campaignId, p_user_id: target });
+  if (error) return writeError(error, locale);
+  // Null: the caller has no DM role
+  const kinds: unknown = data;
+  return Array.isArray(kinds) ? json({ success: true, onlyWith: kinds.filter((kind) => toCampaignKeyKind(kind) !== null) }) : failure('forbidden', 403, locale);
+};
 
 export const PATCH: APIRoute = async (context) => {
   const input = await preamble(context, ['userId', 'role']);

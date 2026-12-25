@@ -367,10 +367,10 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
         size="stage"
         art="empty-shops"
         title={isDm ? t.emptyPage.title : t.emptyPage.playerTitle}
-        action={
+        action={(first) =>
           isDm && (
             <Button variant="primary" icon="plus" onClick={() => setEditing({ shop: null })}>
-              {t.emptyPage.action}
+              {first ? t.emptyPage.action : t.create}
             </Button>
           )
         }

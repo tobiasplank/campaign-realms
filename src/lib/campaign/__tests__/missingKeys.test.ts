@@ -4,10 +4,12 @@ import type { CampaignKeyKind } from '../../../types/database.types';
 import { hasUnreadRows, missingKeys, noteKeys, noteRow, noteRows, onKeysArrived, onMissingKeys, setPageCampaign } from '../missingKeys';
 
 /** The keys of a member; those that wait are not held */
-const found = (waiting: CampaignKeyKind[], broken: CampaignKeyKind[] = [], version = 1) => ({
+const found = (waiting: CampaignKeyKind[], broken: CampaignKeyKind[] = [], version = 1, lost: CampaignKeyKind[] = [], held: CampaignKeyKind[] = []) => ({
   keys: { ...(waiting.includes('campaign') ? {} : { campaign: { version } }), ...(waiting.includes('dm') ? {} : { dm: { version } }) },
   waiting,
   broken,
+  lost,
+  held,
 });
 
 describe('missingKeys', () => {
@@ -25,6 +27,13 @@ describe('missingKeys', () => {
     heard.mockClear();
     noteKeys('here', found(['dm', 'campaign'], ['dm']));
     expect(heard).not.toHaveBeenCalled();
+    noteKeys('here', found(['dm', 'campaign'], [], 1, ['dm']));
+    expect([missingKeys(), missingKeys('campaign')]).toEqual(['lost', 'waiting']);
+    noteKeys('here', found(['dm', 'campaign'], [], 1, [], ['dm']));
+    expect([missingKeys(), missingKeys('campaign')]).toEqual(['held', 'waiting']);
+    noteKeys('here', found(['dm', 'campaign'], ['campaign'], 1, [], ['dm']));
+    expect(missingKeys()).toBe('broken');
+    heard.mockClear();
     noteKeys('here', found([]));
     expect([missingKeys(), heard.mock.calls.length]).toEqual([null, 1]);
     stop();

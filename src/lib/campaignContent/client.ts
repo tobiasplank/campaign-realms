@@ -6,7 +6,7 @@
  * payload parser runs; a row that fails any step is reported as damaged,
  * never shown in part.
  */
-import type { CampaignKeys } from '../campaign/keys';
+import { changedKeys, type CampaignKeys } from '../campaign/keys';
 import { noteRow, noteRows } from '../campaign/missingKeys';
 import type { Identity } from '../crypto/identity';
 import type { HybridPublicKeys } from '../crypto/types';
@@ -335,11 +335,26 @@ export function sealedStored({ handle }: SealedSave): ContentHandle {
   return handle;
 }
 
-/** Seals and stores a new revision. Returns the handle of the stored revision. */
+/**
+ * Seals and stores a new revision. Returns the handle of the stored revision.
+ * A form may have been open while the campaign's keys were replaced: then the
+ * new ones are fetched and it is sealed for them, so nothing typed is lost.
+ */
 export async function saveCampaignContent<M extends ContentKinds>(kinds: M, input: SaveContentInput<KindIn<M>>, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
+  const send = async (sealed: SealedSave) => {
+    await request(contentUrl(input.campaignId, sealed.handle.id), { method: 'PUT', body: JSON.stringify(sealed.body) });
+    return sealedStored(sealed);
+  };
   const sealed = await sealCampaignContent(kinds, input, keys, identity);
-  await request(contentUrl(input.campaignId, sealed.handle.id), { method: 'PUT', body: JSON.stringify(sealed.body) });
-  return sealedStored(sealed);
+  try {
+    return await send(sealed);
+  } catch (err) {
+    const newKey = sealed.handle.keyVersion !== input.previous?.keyVersion;
+    if (!newKey || !(err instanceof ContentRequestError) || err.status !== 409) throw err;
+    const changed = await changedKeys(keys, identity);
+    if (!changed) throw err;
+    return send(await sealCampaignContent(kinds, input.previous ? input : { ...input, id: sealed.handle.id }, changed, identity));
+  }
 }
 
 // ---------------------------------------------------------------------------

@@ -37,6 +37,7 @@ export const POST: APIRoute = async (context) => {
     p_become_deputy: becomeDeputy,
   });
   if (!error) return json({ success: true });
+  if (error.details === 'last_key_holder') return apiError(locale, 'onlyKey.mine', 409);
   const known = error.details ? DETAILS[error.details] : undefined;
   return known ? apiError(locale, `crowns.errors.${known[0]}`, known[1]) : dbErrorResponse(error, locale, 'crowns', 'crowns.errors.failed');
 };

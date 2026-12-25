@@ -265,11 +265,11 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
           size="stage"
           art="empty-world"
           title={props.isDm ? t.emptyPage.title : t.emptyPage.playerTitle}
-          action={
+          action={(first) =>
             props.isDm && (
               <>
                 <Button variant="primary" icon="plus" onClick={() => setEditing({ mode: 'new', parentId: null })} disabled={!keys}>
-                  {t.emptyPage.action}
+                  {first ? t.emptyPage.action : t.newEntry}
                 </Button>
                 {importPlan.length > 0 && (
                   <Button variant="secondary" icon="link" busy={importing} onClick={() => void runImport()} title={t.importHint}>

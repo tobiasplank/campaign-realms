@@ -207,10 +207,10 @@ export default function CodexHome({ t, dictionary, graph, isDm, view, navigate, 
         size="stage"
         art="empty-wiki"
         title={isDm ? t.emptyPage.title : t.emptyPage.playerTitle}
-        action={
+        action={(first) =>
           isDm && (
             <Button variant="primary" icon="plus" onClick={() => navigate({ page: 'edit', code: null })}>
-              {t.emptyPage.action}
+              {first ? t.emptyPage.action : t.newEntry}
             </Button>
           )
         }
