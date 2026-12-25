@@ -29,6 +29,10 @@ async function notHere({ supabase, locale, campaignId }: ContentRequest, drawing
   return data ? null : contentError('notFound', 404, locale);
 }
 
+/** An archived or suspended campaign is no conflict: trying again changes nothing, so an open drawing stops (saving.ts) */
+const refused = (error: Parameters<typeof contentWriteError>[0], locale: ContentRequest['locale']): Response =>
+  error.details === 'campaign_inactive' ? contentError('campaignInactive', 403, locale) : contentWriteError(error, locale);
+
 export const GET: APIRoute = async (context) => {
   const request = await contentRequest(context);
   if (request instanceof Response) return request;
@@ -70,7 +74,7 @@ export const PUT: APIRoute = async (context) => {
   const missing = await notHere(request, body.value.drawingId);
   if (missing) return missing;
   const { error } = await supabase.rpc('save_map_pieces', { p_drawing_id: body.value.drawingId, p_pieces: pieces.map(({ slot, revision, iv, ciphertext }) => ({ slot, revision, iv, ciphertext })) });
-  return error ? contentWriteError(error, locale) : json({ success: true });
+  return error ? refused(error, locale) : json({ success: true });
 };
 
 export const POST: APIRoute = async (context) => {
@@ -84,5 +88,5 @@ export const POST: APIRoute = async (context) => {
   if (missing) return missing;
   // Two drawings that name the same map answer 23505, which is a conflict like any other
   const { error } = action.action === 'link' ? await supabase.rpc('link_map_drawing', { p_drawing_id: action.drawingId, p_map_id: action.mapId }) : await supabase.rpc('keep_map_copy', { p_drawing_id: action.drawingId });
-  return error ? contentWriteError(error, locale) : json({ success: true });
+  return error ? refused(error, locale) : json({ success: true });
 };

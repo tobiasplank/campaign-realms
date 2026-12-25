@@ -80,6 +80,12 @@ describe('route of drawn maps', () => {
     expect(database.rpc).toHaveBeenCalledOnce();
   });
 
+  it('refuses for good in an archived campaign', async () => {
+    database.rpc.mockResolvedValue({ error: { code: '23514', details: 'campaign_inactive' } });
+    expect((await ask(PUT, { body: { drawingId: DRAWING, pieces: [PIECE] } })).status).toBe(403);
+    expect((await ask(POST, { body: { action: 'copy', drawingId: DRAWING } })).status).toBe(403);
+  });
+
   it('answers a conflict whatever the database calls it', async () => {
     const link = { action: 'link', drawingId: DRAWING, mapId: MAP };
     for (const error of [{ code: '40001', details: 'revision_conflict' }, { code: '23505', details: 'Key (map_id) exists' }, { code: '40P01', details: 'Process 1 waits' }]) {
