@@ -15,11 +15,16 @@ import type { MapPayload } from './map';
 import { deleteSecrets, knownFrom, saveMarks, type OpenMap } from './marksStore';
 import { MapUploadError, uploadMapPicture, type MapSource, type MapUploadOptions } from './upload';
 
-/** The nightly check deletes files without a map after a day (private.reconcile_media); half of it is left for saving */
+/** After a day files no map names are deleted: by the nightly check (private.reconcile_media) and by other browsers (drawing/leftovers.ts). Half of it is left for saving. */
 const UPLOAD_ENDS_AFTER_MS = 12 * 60 * 60 * 1000;
+
+/** Asked right before a map that names uploaded files is stored: on a device that slept in between, the first files may be gone by now */
+export const uploadTooOld = (started: number): boolean => Date.now() - started > UPLOAD_ENDS_AFTER_MS;
 
 export interface NewMap {
   campaignId: string;
+  /** Chosen by the caller when it has to find the map without an answer; otherwise a new one */
+  id?: string;
   title: string;
   folder: string;
   /** Place of the world register the map shows */
@@ -34,13 +39,11 @@ export interface NewMap {
 export const surelyNotStored = (err: unknown): boolean => err instanceof ContentSaveError || (err instanceof ContentRequestError && err.status >= 400 && err.status < 500);
 
 /** `placed` is false when the map was stored without its place, which can be chosen again */
-export async function createMap({ campaignId, title, folder, placeId, picture, grid = null, cell = null }: NewMap, keys: CampaignKeys, identity: Identity, options?: MapUploadOptions): Promise<{ map: MapPayload; handle: ContentHandle; placed: boolean }> {
+export async function createMap({ campaignId, id = uuidV7(), title, folder, placeId, picture, grid = null, cell = null }: NewMap, keys: CampaignKeys, identity: Identity, options?: MapUploadOptions): Promise<{ map: MapPayload; handle: ContentHandle; placed: boolean }> {
   const started = Date.now();
-  const id = uuidV7();
   const stored = await uploadMapPicture({ campaignId, mapId: id }, picture, options);
   const takeBack = () => deleteMapFiles(campaignId, stored.files.map((file) => file.path)).catch(() => undefined);
-  // A device that slept for a day: its first files may be gone by now
-  if (Date.now() - started > UPLOAD_ENDS_AFTER_MS) {
+  if (uploadTooOld(started)) {
     await takeBack();
     throw new MapUploadError('failed');
   }

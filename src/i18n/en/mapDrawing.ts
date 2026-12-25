@@ -6,6 +6,7 @@ export const texts = {
       saved: "Saved",
       saving: "Saving...",
       unsaved: "Not saved yet",
+      stopped: "No longer saving",
       settings: "Ground, size and grid",
       loading: "Opening the drawing...",
       loadFailed: "This drawing can't be opened. Go back to the maps and try again.",
@@ -21,7 +22,7 @@ export const texts = {
     saving: {
       waiting: "The drawing can't be saved right now. It is tried again by itself, so keep this page open.",
       quota: "There is no room left for maps in this campaign. Delete maps or drawings you no longer need, then it goes on.",
-      stopped: "This drawing can no longer be saved. Someone deleted it, the campaign is archived, or you are no longer a DM.",
+      stopped: "This drawing can no longer be saved. Someone deleted it, the campaign is archived, drawing is no longer enabled here, or you are no longer a DM.",
       full: "The drawing is full. Delete parts, then it is saved again.",
       tight: "The drawing is almost full. Soon it takes no new parts.",
       leaveTitle: "Not everything is saved",
@@ -94,6 +95,7 @@ export const texts = {
         off: "“{name}” is taken off the map.",
       },
       replacedNow: "Something was changed on the finished map just now. Look at the list, then choose “Finish” once more.",
+      replacedLate: "Someone changed places on the map while it was being painted: {names}. Your drawing counts now.",
       placeUnknown: "Unknown place",
       withPlaces: "The names of the places come on top.",
       unnamed: "Room without a name",
@@ -120,6 +122,7 @@ export const texts = {
       conflict: "Someone else finished this map just now. Look at it again.",
       full: "There is no room left for this map in the campaign. Nothing was changed.",
       stopped: "Stopped. Nothing was changed.",
+      unknown: "The connection broke before an answer came. The new map may be in place already. Choose “Finish” once more when you are connected again.",
       failed: "The map could not be finished. Nothing was changed, try again.",
     },
     drafts: {

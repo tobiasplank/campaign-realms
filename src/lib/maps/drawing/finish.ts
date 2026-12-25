@@ -15,9 +15,9 @@ import { MAP_CONTENT } from '../kinds';
 import type { MapPayload, MapPicture } from '../map';
 import type { MapMarks } from '../marks';
 import { knownFrom, loadMaps, marksOf, saveMarks, type OpenMap } from '../marksStore';
-import { createMap, deleteMap, surelyNotStored } from '../store';
+import { createMap, deleteMap, surelyNotStored, uploadTooOld } from '../store';
 import { MAP_EDGE_MAX } from '../tiles';
-import { UPLOAD_PARTS, uploadMapPicture, type MapSource, type MapUploadOptions } from '../upload';
+import { MapUploadError, UPLOAD_PARTS, uploadMapPicture, type MapSource, type MapUploadOptions } from '../upload';
 import { DrawingRequestError, sendDrawingAction } from './client';
 import { gridLines } from './measures';
 import type { DrawnScene } from './paint';
@@ -41,7 +41,7 @@ export function pixelsFor({ width, height, finished }: DrawingSettings): number 
 }
 
 /** What players will see, without anything secret */
-export const pictureScene = ({ width, height, ground }: DrawingSettings, parts: readonly DrawingPart[]) => ({ width, height, base: ground, parts: pictureParts(parts) }) satisfies DrawnScene;
+export const pictureScene = ({ width, height, ground }: Pick<DrawingSettings, 'width' | 'height' | 'ground'>, parts: readonly DrawingPart[]) => ({ width, height, base: ground, parts: pictureParts(parts) }) satisfies DrawnScene;
 
 const gridOf = ({ grid }: DrawingSettings, pixels: number): MapPayload['grid'] => {
   if (!grid) return null;
@@ -85,6 +85,8 @@ export interface FinishResult {
   marked: boolean;
   /** Places someone changed on the map, for the drawing */
   followed: Followed;
+  /** Changes on the map while the picture was on its way that the drawing replaced; nobody could be asked any more */
+  replacedLate: readonly Overwritten[];
 }
 
 const isStatus = (err: unknown, status: number) => (err instanceof ContentRequestError || err instanceof DrawingRequestError) && err.status === status;
@@ -98,6 +100,14 @@ export class FinishConflictError extends Error {
   }
 }
 
+/** The line broke and nobody answers: the new picture may be in force or not. Another "Done" brings both in line. */
+export class FinishUnknownError extends Error {
+  constructor() {
+    super('unknown whether the map was stored');
+    this.name = 'FinishUnknownError';
+  }
+}
+
 /** Changes on the finished map would be replaced that the DM was not told of; nothing was stored */
 export class FinishOverwritesError extends Error {
   readonly places: readonly Overwritten[];
@@ -107,6 +117,19 @@ export class FinishOverwritesError extends Error {
     this.name = 'FinishOverwritesError';
     this.places = places;
   }
+}
+
+/**
+ * The id of the first map a drawing makes, always the same: a map that was
+ * stored without anybody hearing of it is found again by the next "Done",
+ * also after the page was closed, and two DMs never make two maps.
+ */
+export async function firstMapId(drawingId: string): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`map of drawing ${drawingId.toLowerCase()}`)));
+  // Version 8: made by a rule of our own
+  digest[6] = (digest[6] & 0x0f) | 0x80;
+  digest[8] = (digest[8] & 0x3f) | 0x80;
+  return [...digest.slice(0, 16)].map((byte) => byte.toString(16).padStart(2, '0')).join('').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
 }
 
 /** What "Done" would replace on the map as it is now */
@@ -159,22 +182,43 @@ export async function finishDrawing({ campaignId, drawing, settings, parts, agre
     }
   };
 
-  const before = await find();
+  const id = await firstMapId(drawing.id);
+  const named = await find();
+  // Stored by an earlier "Done" that never got an answer
+  const before = named ?? (drawing.mapId === id ? null : await find(id));
   if (!before) {
-    const { handle, placed } = await createMap({ campaignId, title: settings.title, folder: '', placeId: settings.placeId ?? null, picture: source, grid, cell }, keys, identity, options);
+    const { placed } = await createMap({ campaignId, id, title: settings.title, folder: '', placeId: settings.placeId ?? null, picture: source, grid, cell }, keys, identity, options).catch(async (err: unknown) => {
+      // Another DM finished the same drawing first; or an earlier try is there after all, which the next "Done" finds
+      if (isStatus(err, 409)) throw new FinishConflictError();
+      if (surelyNotStored(err) || err instanceof MapUploadError) throw err;
+      // The answer got lost: a map that was stored is this drawing's map
+      const outline = await requestContentOutline(campaignId).catch(() => null);
+      if (!outline?.some((row) => row.id === id)) throw new FinishUnknownError();
+      return { placed: !settings.placeId };
+    });
     try {
-      await sendDrawingAction(campaignId, { action: 'link', drawingId: drawing.id, mapId: handle.id });
+      await sendDrawingAction(campaignId, { action: 'link', drawingId: drawing.id, mapId: id });
     } catch (err) {
       // Without the link nobody would know the drawing it belongs to, and the next "Done" would make a second map
-      await deleteMap(campaignId, { id: handle.id, secretIds: [] }).catch(() => undefined);
-      throw isStatus(err, 409) ? new FinishConflictError() : err;
+      const gone = await deleteMap(campaignId, { id, secretIds: [] }).then(
+        () => true,
+        () => false,
+      );
+      if (isStatus(err, 409)) throw new FinishConflictError();
+      throw gone ? err : new FinishUnknownError();
     }
-    const made = placesOf(parts).length > 0 ? await find(handle.id).catch(() => null) : null;
-    if (!made) return { mapId: handle.id, finished, outcome: 'new', placed, marked: placesOf(parts).length === 0, followed: { changed: [], removed: [] } };
+    const made = placesOf(parts).length > 0 ? await find(id).catch(() => null) : null;
+    if (!made) return { mapId: id, finished, outcome: 'new', placed, marked: placesOf(parts).length === 0, followed: { changed: [], removed: [] }, replacedLate: [] };
     const { changed: _changed, ...marks } = await place(made, marksOf(made));
-    return { mapId: handle.id, outcome: 'new', placed, ...marks };
+    return { mapId: id, outcome: 'new', placed, replacedLate: [], ...marks };
   }
   const mapId = before.id;
+  if (!named) {
+    await sendDrawingAction(campaignId, { action: 'link', drawingId: drawing.id, mapId }).catch((err: unknown) => {
+      throw isStatus(err, 409) ? new FinishConflictError() : err;
+    });
+  }
+  const outcome = named ? 'changed' : 'new';
   const locked = before.secret === 'locked';
   /** Hidden places can't be read: the map keeps its places as they are, but for those players must not get */
   const keep = async (open: OpenMap, marks: MapMarks): ReturnType<typeof place> => {
@@ -188,14 +232,15 @@ export async function finishDrawing({ campaignId, drawing, settings, parts, agre
     }
     return { finished: { ...finished, places: seen }, followed: { changed: [], removed: [] }, marked: false, changed };
   };
+  const known = new Set(agreed.map(({ nodeId, how }) => `${how} ${nodeId}`));
+  const isNews = ({ nodeId, how }: Overwritten) => !known.has(`${how} ${nodeId}`);
   if (!locked) {
-    const known = new Set(agreed.map(({ nodeId, how }) => `${how} ${nodeId}`));
     const replaced = replacedBy(settings, parts, marksOf(before));
-    if (replaced.some(({ nodeId, how }) => !known.has(`${how} ${nodeId}`))) throw new FinishOverwritesError(replaced);
+    if (replaced.some(isNews)) throw new FinishOverwritesError(replaced);
   }
   if (settings.finished?.digest === finished.digest) {
     const { changed, ...marks } = await (locked ? keep : place)(before, marksOf(before));
-    return { mapId, outcome: changed ? 'changed' : 'same', placed: true, ...marks };
+    return { mapId, outcome: changed ? outcome : 'same', placed: true, replacedLate: [], ...marks };
   }
 
   const tidy = (map: { revision: number }, keep: string[], replaced: string[]) => sendDrawingAction(campaignId, { action: 'tidy', drawingId: drawing.id, mapId, revision: map.revision, keep, replaced });
@@ -204,6 +249,7 @@ export async function finishDrawing({ campaignId, drawing, settings, parts, agre
     const now = await find();
     if (now) await tidy(now.map.handle, pathsOf(now.map.payload.picture), [...paths]);
   };
+  const started = Date.now();
   const picture = await uploadMapPicture({ campaignId, mapId }, source, options, { ...UPLOAD_PARTS, remove: (_campaign, paths) => takeBack(paths) });
 
   const store = async (open: OpenMap): Promise<{ handle: ContentHandle; old: MapPicture; open: OpenMap; marks: MapMarks }> => {
@@ -213,32 +259,55 @@ export async function finishDrawing({ campaignId, drawing, settings, parts, agre
     // A place in a room that is hidden now goes together with the room, not a step later
     const held = locked ? placesHeldBack(parts) : drawnWith(marks).held;
     const { places, links } = marksIn({ placeId: null, places: (payload.places ?? []).filter(({ nodeId }) => !held.has(nodeId)), links: payload.links }, factor, picture);
-    const next: MapPayload = { ...payload, picture, grid, cell, links, };
+    const next: MapPayload = { ...payload, picture, grid, cell, links };
     if (places.length > 0) next.places = places;
     else delete next.places;
     // A new key for chosen players needs their list, as in saveMarks
     const rekey = rekeyRequired && handle.visibility !== 'selected';
-    const saved = await saveWithRetry(() => saveCampaignContent(MAP_CONTENT, { campaignId, kind: 'map', visibility: handle.visibility, payload: next, previous: handle, rekey }, keys, identity));
+    const saved = await saveWithRetry(() => {
+      // Before every try: a device can fall asleep while it waits, too
+      if (uploadTooOld(started)) throw new MapUploadError('failed');
+      return saveCampaignContent(MAP_CONTENT, { campaignId, kind: 'map', visibility: handle.visibility, payload: next, previous: handle, rekey }, keys, identity);
+    });
     return { handle: saved, old: payload.picture, marks, open: { ...open, map: { ...open.map, payload: next, handle: saved, rekeyRequired: rekeyRequired && !rekey } } };
   };
   let stored: Awaited<ReturnType<typeof store>> | null = null;
+  let replacedLate: Overwritten[] = [];
+  /** The picture in force before the last try */
+  let old = before.map.payload.picture;
+  /** The map, when an earlier try reached it although its answer got lost */
+  const reached = (open: OpenMap | null) => (open?.map.payload.picture.key === picture.key ? { handle: open.map.handle, old, open, marks: marksOf(open) } : null);
   for (let tries = 1; !stored; tries += 1) {
-    const open = tries === 1 ? before : await find();
+    const open = tries === 1 ? before : await find().catch(() => Promise.reject(new FinishUnknownError()));
+    stored = reached(open);
+    if (stored) break;
     try {
       if (!open) throw new FinishConflictError();
+      old = open.map.payload.picture;
+      if (tries > 1 && open.secret !== 'locked') replacedLate = replacedBy(settings, parts, marksOf(open)).filter(isNews);
       stored = await store(open);
     } catch (err) {
       if (isStatus(err, 409) && tries < CONFLICTS_MAX) continue;
-      if (surelyNotStored(err)) await takeBack(pathsOf(picture)).catch(() => undefined);
+      if (err instanceof FinishConflictError) throw err;
+      if (err instanceof MapUploadError) {
+        await takeBack(pathsOf(picture)).catch(() => undefined);
+        throw err;
+      }
+      // A conflict can also mean that a try before was stored without an answer
+      if (isStatus(err, 409) || !surelyNotStored(err)) stored = reached(await find().catch(() => null));
+      if (stored) break;
+      // Not in force now, but the request may still be on its way: its files stay for a later run (leftovers.ts)
+      if (!surelyNotStored(err)) throw new FinishUnknownError();
+      await takeBack(pathsOf(picture)).catch(() => undefined);
       throw isStatus(err, 409) ? new FinishConflictError() : err;
     }
   }
   // Hidden marks stand in the DM part; they follow only when spots have moved
   const { changed: _changed, ...marks } = await (stored.open.secret === 'locked' ? keep : place)(stored.open, stored.marks);
   await tidyUp(stored.handle, stored.old);
-  return { mapId, outcome: 'changed', placed: true, ...marks };
+  return { mapId, outcome, placed: true, replacedLate, ...marks };
 
-  /** The old picture goes. The map is right without it: what stays now goes with the next "Done", in an archived campaign with the map. */
+  /** The old picture goes. The map is right without it: what stays now goes with the next "Done" or a day later by itself (`leftovers.ts`), in an archived campaign with the map. */
   async function tidyUp(handle: { revision: number }, old: MapPicture): Promise<void> {
     try {
       await tidy(handle, pathsOf(picture), pathsOf(old));

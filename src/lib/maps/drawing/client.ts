@@ -4,7 +4,7 @@
  * DM roles only; the server checks.
  */
 import { fetchWire } from '../../api/client';
-import { arr, looseObject, narrowed, nullable, obj, str } from '../../api/wire';
+import { arr, int, looseObject, narrowed, nullable, obj, str } from '../../api/wire';
 import type { DrawingEntry } from './merge';
 import { unpackPiece } from './pieces';
 import { openPiece, sealPiece } from './seal';
@@ -60,6 +60,11 @@ const parsePieces = looseObject({ pieces: arr(narrowed(parseSealedPiece)) });
 
 /** Every drawing of the campaign with the finished map it made */
 export const fetchDrawings = async (campaignId: string): Promise<{ id: string; mapId: string | null }[]> => (await fetchWire(urlOf(campaignId), undefined, parseList, toError, { requireSuccess: true })).drawings;
+
+const parseFiles = looseObject({ files: arr(obj({ id: str, mapId: str, files: int, old: int })) });
+
+/** Stored files of every finished map, and how many of them are older than a day */
+export const fetchDrawnFiles = async (campaignId: string): Promise<{ id: string; mapId: string; files: number; old: number }[]> => (await fetchWire(`${urlOf(campaignId)}?files=1`, undefined, parseFiles, toError, { requireSuccess: true })).files;
 
 /** Names the finished map, or keeps the stored state as one to go back to */
 export const sendDrawingAction = async (campaignId: string, action: DrawingAction): Promise<void> => void (await send(campaignId, 'POST', action));

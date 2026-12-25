@@ -13,7 +13,7 @@ import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapDrawing';
 import { sendDrawingAction } from '../../../lib/maps/drawing/client';
 import type { OpenableDrawing } from '../../../lib/maps/drawing/drawings';
-import { finishDrawing, FinishConflictError, FinishOverwritesError, pictureScene, replacedBy } from '../../../lib/maps/drawing/finish';
+import { finishDrawing, FinishConflictError, FinishOverwritesError, FinishUnknownError, pictureScene, replacedBy } from '../../../lib/maps/drawing/finish';
 import { isObjectId } from '../../../lib/maps/drawing/objects';
 import { paintDrawing } from '../../../lib/maps/drawing/paint';
 import { DRAWING_LIMITS, type DrawingPart } from '../../../lib/maps/drawing/parts';
@@ -46,11 +46,14 @@ interface FinishDialogProps {
 }
 
 const PREVIEW = { width: 1200, height: 640 } as const;
+/** Materials arrive one by one, and a large drawing takes a second to paint: they wait for each other this long */
+const GATHER_MS = 150;
 
 /** The players' picture, small, from the same painter as the finished one */
-function Preview({ settings, parts, label }: { settings: DrawingSettings; parts: readonly DrawingPart[]; label: string }) {
+function Preview({ settings: { width, height, ground }, parts, label }: { settings: DrawingSettings; parts: readonly DrawingPart[]; label: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const scene = useMemo(() => pictureScene(settings, parts), [settings, parts]);
+  // Only what is seen: "Done" itself changes the settings and must not paint it again
+  const scene = useMemo(() => pictureScene({ width, height, ground }, parts), [width, height, ground, parts]);
   const scale = Math.min(PREVIEW.width / scene.width, PREVIEW.height / scene.height);
   useEffect(() => {
     const context = canvas.current?.getContext('2d');
@@ -59,9 +62,17 @@ function Preview({ settings, parts, label }: { settings: DrawingSettings; parts:
       context.reset();
       paintDrawing(context, scene, { x: 0, y: 0, scale }, textures.get);
     };
-    const textures = openTextures(paint, () => undefined);
+    let gathering: ReturnType<typeof setTimeout> | undefined;
+    const arrived = () => {
+      clearTimeout(gathering);
+      gathering = setTimeout(paint, GATHER_MS);
+    };
+    const textures = openTextures(arrived, () => undefined);
     paint();
-    return textures.close;
+    return () => {
+      clearTimeout(gathering);
+      textures.close();
+    };
   }, [scene, scale]);
   return <canvas ref={canvas} role="img" aria-label={label} width={Math.round(scene.width * scale)} height={Math.round(scene.height * scale)} className="mx-auto max-h-80 max-w-full rounded-lg border border-line" />;
 }
@@ -108,6 +119,7 @@ export default function FinishDialog({ lang, access, source, drawing, graph, set
 
   const problemText = (err: unknown): string => {
     if (err instanceof FinishConflictError) return t.conflict;
+    if (err instanceof FinishUnknownError) return t.unknown;
     if (!(err instanceof MapUploadError)) return t.failed;
     return err.problem === 'stopped' ? t.stopped : err.message || (err.problem === 'full' ? t.full : t.failed);
   };
@@ -121,13 +133,14 @@ export default function FinishDialog({ lang, access, source, drawing, graph, set
         setProgress(null);
         return setProblem(t.unsaved);
       }
-      const { mapId, finished, outcome, placed, marked, followed } = await finishDrawing({ campaignId: access.campaignId, drawing: source, settings: drawing.currentSettings(), parts: drawing.current(), agreed: replaced }, access.keys, access.identity, { signal: controller.signal, onProgress: ({ stored, files }) => setProgress({ stored, files }) });
+      const { mapId, finished, outcome, placed, marked, followed, replacedLate } = await finishDrawing({ campaignId: access.campaignId, drawing: source, settings: drawing.currentSettings(), parts: drawing.current(), agreed: replaced }, access.keys, access.identity, { signal: controller.signal, onProgress: ({ stored, files }) => setProgress({ stored, files }) });
       if (outcome !== 'same' || JSON.stringify(finished) !== JSON.stringify(drawing.currentSettings().finished)) drawing.follow(followed, { finished });
       if (outcome !== 'same') {
         // The state to go back to is a copy of what is stored; the map is right without it
         if (await drawing.flush()) await sendDrawingAction(access.campaignId, { action: 'copy', drawingId: source.id }).catch((err: unknown) => console.error('[maps] Keeping a copy of a drawing failed:', err instanceof Error ? err.name : 'unknown'));
       }
       await onFinished(mapId);
+      if (replacedLate.length > 0) showToast(formatMessage(t.replacedLate, { names: new Intl.ListFormat(lang).format(replacedLate.map(({ nodeId }) => placeName(nodeId))) }), 'warning');
       if (!marked) showToast(formatMessage(t.placesLost, { title }), 'warning');
       else showToast(outcome === 'new' ? formatMessage(placed ? t.made : t.placeLost, { title }) : t[outcome], placed ? 'success' : 'warning');
     } catch (err) {

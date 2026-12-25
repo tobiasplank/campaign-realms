@@ -6,6 +6,7 @@ export const texts = {
       saved: "Gespeichert",
       saving: "Speichert...",
       unsaved: "Noch nicht gespeichert",
+      stopped: "Speichert nicht mehr",
       settings: "Untergrund, Größe und Raster",
       loading: "Zeichnung wird geöffnet...",
       loadFailed: "Diese Zeichnung lässt sich nicht öffnen. Geh zurück zu den Karten und versuch es noch einmal.",
@@ -21,7 +22,7 @@ export const texts = {
     saving: {
       waiting: "Die Zeichnung lässt sich gerade nicht speichern. Es wird von selbst weiter versucht, lass diese Seite so lange offen.",
       quota: "In dieser Kampagne ist kein Platz mehr für Karten. Lösche Karten oder Zeichnungen, die ihr nicht mehr braucht, dann geht es weiter.",
-      stopped: "Diese Zeichnung lässt sich nicht mehr speichern. Jemand hat sie gelöscht, die Kampagne ist archiviert oder du bist kein DM mehr.",
+      stopped: "Diese Zeichnung lässt sich nicht mehr speichern. Jemand hat sie gelöscht, die Kampagne ist archiviert, das Zeichnen ist hier nicht mehr freigeschaltet oder du bist kein DM mehr.",
       full: "Die Zeichnung ist voll. Lösche Teile, dann wird sie wieder gespeichert.",
       tight: "Die Zeichnung ist fast voll. Bald nimmt sie keine neuen Teile mehr an.",
       leaveTitle: "Noch nicht alles gespeichert",
@@ -94,6 +95,7 @@ export const texts = {
         off: "„{name}“ wird von der Karte genommen.",
       },
       replacedNow: "Auf der fertigen Karte wurde gerade noch etwas geändert. Sieh dir die Liste an und wähle dann noch einmal „Fertigstellen“.",
+      replacedLate: "Während die Karte gemalt wurde, hat jemand dort Orte geändert: {names}. Jetzt gilt der Stand deiner Zeichnung.",
       placeUnknown: "Unbekannter Ort",
       withPlaces: "Dazu kommen die Namen der Orte.",
       unnamed: "Raum ohne Namen",
@@ -120,6 +122,7 @@ export const texts = {
       conflict: "Jemand anderes hat diese Karte gerade fertiggestellt. Sieh sie dir noch einmal an.",
       full: "In dieser Kampagne ist kein Platz mehr für diese Karte. Es wurde nichts geändert.",
       stopped: "Abgebrochen. Es wurde nichts geändert.",
+      unknown: "Die Verbindung ist abgebrochen, bevor eine Antwort kam. Vielleicht gilt die neue Karte schon. Wähle noch einmal „Fertigstellen“, sobald du wieder verbunden bist.",
       failed: "Die Karte konnte nicht fertig werden. Es wurde nichts geändert, versuch es noch einmal.",
     },
     drafts: {

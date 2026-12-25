@@ -43,6 +43,16 @@ export interface SaveState {
   room: RoomLeft;
 }
 
+/**
+ * What the editor says about it in one word. `saved` only when really nothing
+ * is open: `begun` is what the saver doesn't know yet, a line being drawn or a
+ * name being typed. Stopped, not even what was stored has to be there still.
+ */
+export function saveMark({ unsaved, problem }: Pick<SaveState, 'unsaved' | 'problem'>, begun: boolean): 'saved' | 'unsaved' | 'stopped' {
+  if (problem === 'stopped') return 'stopped';
+  return unsaved || begun || problem !== null ? 'unsaved' : 'saved';
+}
+
 export interface DrawingSaver {
   current: () => OpenDrawing;
   state: () => SaveState;

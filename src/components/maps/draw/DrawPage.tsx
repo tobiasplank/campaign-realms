@@ -17,7 +17,7 @@ import type { CellPoint } from '../../../lib/maps/drawing/outline';
 import { DRAWING_LIMITS, type DrawingPart } from '../../../lib/maps/drawing/parts';
 import { followMap, seenAfter } from '../../../lib/maps/drawing/places';
 import { boundsOf, fullTurn, isThing, moved, type Picked } from '../../../lib/maps/drawing/shapes';
-import type { SaveState } from '../../../lib/maps/drawing/saving';
+import { saveMark, type SaveState } from '../../../lib/maps/drawing/saving';
 import { showToast } from '../../../lib/ui/toast';
 import { useDelayedFlag } from '../../../lib/ui/useDelayedFlag';
 import type { WorldGraph } from '../../../lib/world';
@@ -92,13 +92,14 @@ const KEY_TURN = 45;
 const ROOMS_UP_TO_FEET = 10;
 
 /** Whether all is stored, in one word; a problem has its own note */
-function SavedMark({ lang, saved }: { lang: Locale; saved: SaveState }) {
+function SavedMark({ lang, saved, begun }: { lang: Locale; saved: SaveState; begun: boolean }) {
   const t = getTranslations(lang).mapDrawing.page;
   const saving = useDelayedFlag(saved.saving);
+  const mark = saving ? 'saving' : saveMark(saved, begun);
   return (
     <p className="hidden items-center gap-1.5 truncate px-1.5 text-sm text-fg-muted md:flex">
-      {!saving && !saved.unsaved && <Icon name="check" />}
-      {saving ? t.saving : saved.unsaved ? t.unsaved : t.saved}
+      {mark === 'saved' && <Icon name="check" />}
+      {t[mark]}
     </p>
   );
 }
@@ -117,6 +118,9 @@ function Editor({ lang, access, drawing: source, map, onFinished, graph, reloadG
   const [chosen, setOptions] = useState(FIRST_OPTIONS);
   const [picked, setPicked] = useState<Picked | null>(null);
   const [open, setOpen] = useState(true);
+  const [halfDrawn, setHalfDrawn] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const begun = halfDrawn || typing;
   // Without a grid there is nothing to align to
   const options = useMemo(() => ({ ...chosen, snap: chosen.snap && settings.grid !== null }), [chosen, settings.grid]);
   const size = useMemo(() => ({ width: settings.width * CELL, height: settings.height * CELL }), [settings.width, settings.height]);
@@ -146,6 +150,8 @@ function Editor({ lang, access, drawing: source, map, onFinished, graph, reloadG
   const leave = async () => {
     if (leaving.current) return;
     leaving.current = true;
+    // A name being typed is taken over when its field loses the focus
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     const stored = await drawing.flush();
     leaving.current = false;
     if (stored) onClose();
@@ -153,7 +159,7 @@ function Editor({ lang, access, drawing: source, map, onFinished, graph, reloadG
   };
   const askFirst = useRef(leave);
   askFirst.current = leave;
-  const { unsaved } = saved;
+  const unsaved = saved.unsaved || begun;
   useEffect(() => {
     if (!unsaved) return;
     guard.current = () => void askFirst.current();
@@ -236,7 +242,7 @@ function Editor({ lang, access, drawing: source, map, onFinished, graph, reloadG
             <Icon name="arrow-left" />
           </Button>
           <h2 className="truncate px-1.5 font-serif text-base font-bold text-heading">{title}</h2>
-          <SavedMark lang={lang} saved={saved} />
+          <SavedMark lang={lang} saved={saved} begun={begun} />
           {wide && (
             <>
               <Button variant="ghost" size="sm" aria-label={t.page.undo} title={t.page.undo} disabled={!drawing.undo || stopped} onClick={() => drawing.undo?.()}>
@@ -284,6 +290,7 @@ function Editor({ lang, access, drawing: source, map, onFinished, graph, reloadG
           }}
           graph={graph}
           onFull={() => showToast(t.page.rubbedFull, 'info')}
+          onBegun={setHalfDrawn}
           hand={hand}
           look={look}
         />
@@ -297,7 +304,7 @@ function Editor({ lang, access, drawing: source, map, onFinished, graph, reloadG
             </div>
             {open && (
               <div className="realm-draw__fields">
-                <DrawPanel lang={lang} tool={tool} options={options} onOptions={setOptions} settings={settings} drawing={drawing} picked={picked} world={{ access, graph, reloadGraph }} onRemove={remove} onCopy={copy} onChange={(part) => change([part])} onHide={(of, on) => picked && !drawing.hide(picked.id, of, on) && showToast(t.page.full, 'danger')} />
+                <DrawPanel lang={lang} tool={tool} options={options} onOptions={setOptions} settings={settings} drawing={drawing} picked={picked} world={{ access, graph, reloadGraph }} onRemove={remove} onCopy={copy} onChange={(part) => change([part])} onTyping={setTyping} onHide={(of, on) => picked && !drawing.hide(picked.id, of, on) && showToast(t.page.full, 'danger')} />
               </div>
             )}
           </section>

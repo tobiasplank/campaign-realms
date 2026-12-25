@@ -50,6 +50,8 @@ interface DrawCanvasProps {
   onPicked: (picked: Picked | null) => void;
   onDone: (changed: readonly DrawingPart[], removed: readonly string[]) => void;
   onFull: () => void;
+  /** Something is half drawn, or not any more */
+  onBegun: (begun: boolean) => void;
   graph: WorldGraph | null;
   hand: RefObject<Hand | null>;
   /** Brings a point in cells onto the screen */
@@ -105,7 +107,10 @@ export default function DrawCanvas(props: DrawCanvasProps) {
     id: () => crypto.randomUUID(),
     done: (changed, removed) => now.current.onDone(changed, removed),
     picked: (found) => now.current.onPicked(found),
-    drawn: () => redraw.current(),
+    drawn: () => {
+      redraw.current();
+      now.current.onBegun(hand.current?.begun() ?? false);
+    },
     full: () => now.current.onFull(),
   });
   props.hand.current = hand.current;

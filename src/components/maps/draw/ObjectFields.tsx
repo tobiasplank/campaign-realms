@@ -97,11 +97,16 @@ export function LabelTool({ lang, value, onChange, children }: LabelToolProps) {
   );
 }
 
-function TextOf({ lang, part, onChange }: { lang: Locale; part: LabelPart; onChange: (part: DrawingPart) => void }) {
+function TextOf({ lang, part, onChange, onTyping }: Pick<ThingFieldsProps, 'lang' | 'onChange' | 'onTyping'> & { part: LabelPart }) {
   const [text, setText] = useState(part.text);
   useEffect(() => setText(part.text), [part.text]);
   // One step for undo, not one for every letter; without a text it stays as it was
-  const store = () => (text.trim() === '' ? setText(part.text) : text.trim() !== part.text && onChange({ ...part, text }));
+  const typed = text.trim() !== '' && text.trim() !== part.text;
+  const store = () => (typed ? onChange({ ...part, text }) : setText(part.text));
+  useEffect(() => {
+    onTyping(typed);
+    return () => onTyping(false);
+  }, [typed, onTyping]);
   return (
     <div onBlur={store} onKeyDown={(event) => event.key === 'Enter' && store()} role="presentation">
       <TextField label={getTranslations(lang).mapDrawing.panel.text} value={text} maxLength={DRAWING_LIMITS.text} onChange={setText} />
@@ -115,13 +120,15 @@ interface ThingFieldsProps {
   others: readonly DrawingPart[];
   settings: DrawingSettings;
   onChange: (part: DrawingPart) => void;
+  /** A text is typed that `onChange` doesn't know yet */
+  onTyping: (typing: boolean) => void;
   onHide: (on: boolean) => void;
   onCopy: () => void;
   onRemove: () => void;
   children: ReactNode;
 }
 
-export function ThingFields({ lang, part, others, settings, onChange, onHide, onCopy, onRemove, children }: ThingFieldsProps) {
+export function ThingFields({ lang, part, others, settings, onChange, onTyping, onHide, onCopy, onRemove, children }: ThingFieldsProps) {
   const { panel: t, objects: names } = getTranslations(lang).mapDrawing;
   const object = part.kind === 'object' ? objectOf(part.asset) : null;
   /** What counts as 100 percent, in cells; null for an object only a newer version knows */
@@ -151,7 +158,7 @@ export function ThingFields({ lang, part, others, settings, onChange, onHide, on
   }
   return (
     <>
-      {part.kind === 'label' ? <TextOf lang={lang} part={part} onChange={onChange} /> : name}
+      {part.kind === 'label' ? <TextOf lang={lang} part={part} onChange={onChange} onTyping={onTyping} /> : name}
       {whole && <Slider label={t.size} steps={SIZES} value={((part.kind === 'label' ? part.size : part.width) / whole) * 100} text={sizeText(lang)} onChange={(size) => onChange(resize((whole * size) / 100))} />}
       <Slider label={t.turn} steps={TURNS} value={part.turn} text={turnText(lang)} onChange={(turn) => onChange({ ...part, turn: fullTurn(turn) })} />
       {children}
