@@ -27,8 +27,8 @@ export function factsOf(data: Partial<MonsterData>, srdItems: readonly { slug: s
 }
 
 /**
- * Facts for `srd:<slug>` and `creature:<id>` sources: SRD stat blocks are
- * fetched (each once per page), campaign creatures come from `creatures`.
+ * Facts for `srd:<slug>` and `creature:<id>` sources: SRD stat blocks come
+ * from the file the browser keeps, campaign creatures from `creatures`.
  */
 export async function loadOpponentFacts(
   sources: Iterable<string>,
