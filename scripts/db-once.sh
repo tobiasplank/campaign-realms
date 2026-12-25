@@ -200,6 +200,29 @@ expect "An entry without the journal" "$(as dm "public.save_shop_rows(once.id('c
 expect "An entry for a character of nowhere" "$(as dm "public.save_shop_rows(once.id('camp'), once.rows(6, 8), null, null, once.entry('party'))")" "23514 character_not_in_campaign"
 expect "Refused entries store no row" "$(sql -c "select string_agg(revision::text, ' ' order by kind) from public.campaign_content where id in (once.id('shop'), once.id('secret'))")/$(entries)" "5 7/1"
 
+# --- The loot of a fight (distribute_encounter_loot) ---
+sql > /dev/null <<'SQL'
+insert into once.ids (name) values ('fight'), ('running'), ('loot-1'), ('loot-2'), ('loot-3'), ('loot-4');
+insert into public.campaign_encounters (id, campaign_id, status, started_by, ended_at) values (once.id('fight'), once.id('camp'), 'ended', once.id('dm'), now());
+insert into public.campaign_encounters (id, campaign_id, status, started_by) values (once.id('running'), once.id('camp'), 'running', once.id('dm'));
+SQL
+hand() { echo "public.distribute_encounter_loot(once.id('camp'), once.id('${4:-fight}'), once.id('$1'), $2, ${3:-jsonb_build_array(once.entry('character'))})"; }
+of() { sql -c "select count(*) from public.campaign_inventory_entries where distribution_id = once.id('$1')"; }
+both "Same loot on two devices" "$(hand loot-1 null)" "$(hand loot-2 null)" "true" "40001 loot_distributed"
+expect "Same loot, handed out once" "$(of loot-1) $(of loot-2)" "1 0"
+both "The same distribution twice" "$(hand loot-1 null)" "$(hand loot-1 null)" "false" "false"
+expect "The same distribution, one entry" "$(of loot-1)" 1
+expect "More on purpose" "$(as dm2 "$(hand loot-2 "once.id('loot-1')")")" "true"
+expect "A refused entry marks nothing" "$(as dm "$(hand loot-3 "once.id('loot-2')" "jsonb_build_array(once.entry('party'))")")" "23514 character_not_in_campaign"
+expect "Experience Points alone" "$(as dm "$(hand loot-3 "once.id('loot-2')" "'[]'")")" "true"
+expect "Known, but no longer the latest" "$(as dm "$(hand loot-4 "once.id('loot-1')")")" "40001 loot_distributed"
+expect "A player hands out" "$(as player "$(hand loot-4 "once.id('loot-3')")")" "42501"
+expect "The loot of a running fight" "$(as dm "$(hand loot-4 null "'[]'" running)")" "P0002 encounter_not_found"
+expect "DM roles see it" "$(as dm2 "(select count(*) from public.campaign_encounter_loot)")" 1
+expect "Players don't" "$(as player "(select count(*) from public.campaign_encounter_loot)")" 0
+expect "Nobody writes the row" "$(as dm "(select 1 from public.campaign_encounter_loot for update)")" "42501"
+expect "It goes with its fight" "$(sql -c "delete from public.campaign_encounters where id = once.id('fight')" -c "select count(*) from public.campaign_encounter_loot")" 0
+
 # --- The same distribution id in two campaigns ---
 # A member runs a campaign of their own and writes entries there under the ids
 # of requests here. That neither gives them a say here nor stops anyone.
@@ -234,6 +257,7 @@ expect "Own transfer checked from elsewhere" "$(as player "public.check_inventor
 expect "The DM still decides the withdrawal" "$(as dm "public.decide_party_request(once.id('far-withdrawal'), 'applied')")" "done"
 expect "The DM still decides the repair" "$(as dm "public.decide_condition_request(once.id('far-repair'), 'applied')")" "done"
 expect "The DM still checks the transfer" "$(as dm "public.check_inventory_transfer(once.id('far-transfer'), true)")" "true"
+expect "A fight elsewhere" "$(as player "public.distribute_encounter_loot(once.id('camp2'), once.id('running'), once.id('loot-4'), null, '[]')")" "P0002 encounter_not_found"
 expect "Nothing elsewhere waits or changed" "$(sql -c "select count(*) from public.campaign_inventory_entries where campaign_id = once.id('camp2') and status = 'applied' and check_state is null and decided_by is null")" 4
 
 exit "$failed"
