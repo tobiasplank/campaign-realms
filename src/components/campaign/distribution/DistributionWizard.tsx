@@ -50,6 +50,7 @@ import {
   fetchInventory,
   holdingsOf,
   openInventory,
+  lacksChestKeys,
   partyHolder,
   recordInventoryChanges,
   recordPartyTransfer,
@@ -87,6 +88,7 @@ import type { LootPrefill } from '../../../lib/items/lootPrefill';
 import { takeLootPrefill } from '../../../lib/items/lootPrefillRead';
 import { trinketOf } from '../../../lib/encounters/trinkets';
 import { localize } from '../../../lib/srd/content';
+import { useChestGap } from './useChestGap';
 import '../../../styles/campaign.css';
 
 export interface DistributionWizardProps {
@@ -227,6 +229,8 @@ const LEDGER_TABLES = ['campaign_inventory_entries', 'campaign_keys'] as const;
 
 /** Everything the steps need, loaded once; the ledger again while some of it doesn't open */
 interface WizardContext {
+  /** Leader mode: keys of older entries are still on their way, so the storage isn't known */
+  waiting: boolean;
   keys: CampaignKeys;
   book: CurrencyBook;
   roster: Roster;
@@ -277,6 +281,8 @@ function Loader(props: Inner) {
   const parties = usePartyData(campaignId, identity, lang);
   const [context, setContext] = useState<WizardContext | null>(null);
   const [failed, setFailed] = useState(false);
+  const [chestRun, setChestRun] = useState(0);
+  useChestGap(campaignId, leaderPartyId, identity.userId, context?.waiting === true, () => setChestRun((count) => count + 1));
 
   useEffect(() => {
     let active = true;
@@ -333,10 +339,11 @@ function Loader(props: Inner) {
           props.rules.advancement === 'xp' ? loadLedger(campaignId, keys, identity) : Promise.resolve(null),
         ]);
         const opened = await openInventory(campaignId, response, { kind: 'dm', keys });
-        return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries: opened.entries, unread: unreadOf(opened), equipment, ledger, npcs, nobody: props.records.length === 0 && npcList.records.length === 0 };
+        return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries: opened.entries, unread: unreadOf(opened), equipment, ledger, npcs, nobody: props.records.length === 0 && npcList.records.length === 0, waiting: false };
       }
       if (!leaderPartyId) throw new InventoryError(403, 'not-allowed');
       // NPC members the leader knows (revealed or assigned to them) receive like characters
+      const waiting = await lacksChestKeys(campaignId, leaderPartyId, identity.userId);
       const [response, npcList] = await Promise.all([fetchInventory(campaignId, [], [leaderPartyId]), fetchNpcs(campaignId)]);
       const npcs = (
         await Promise.all(
@@ -348,7 +355,7 @@ function Loader(props: Inner) {
       ).filter((npc): npc is { id: string; name: string; role: string } => npc !== null);
       for (const npc of npcs) names.set(npc.id, npc.name);
       const opened = await openInventory(campaignId, response, { kind: 'owner', identity });
-      return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries: opened.entries, unread: unreadOf(opened), equipment: new Map(), ledger: null, npcs, nobody: false };
+      return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries: opened.entries, unread: unreadOf(opened), equipment: new Map(), ledger: null, npcs, nobody: false, waiting };
     })()
       .then((loaded) => active && setContext(loaded))
       .catch((err) => {
@@ -358,7 +365,7 @@ function Loader(props: Inner) {
     return () => {
       active = false;
     };
-  }, [campaignId, identity, isDm, leaderPartyId, props.records, props.sources, props.rules.advancement, dictionary, lang]);
+  }, [campaignId, identity, isDm, leaderPartyId, props.records, props.sources, props.rules.advancement, dictionary, lang, chestRun]);
 
   // Party storages need the members to wrap for; load them once the parties are known
   const [storageResponse, setStorageResponse] = useState<InventoryResponse | null>(null);
@@ -442,6 +449,14 @@ function Loader(props: Inner) {
       >
         {t.emptyPage.text}
       </EmptyArt>
+    );
+  }
+  if (context.waiting) {
+    return (
+      <Alert tone="warning">
+        <p>{dictionary.partyStorage.gap.waiting}</p>
+        <p>{dictionary.partyStorage.gap.waitingLeader}</p>
+      </Alert>
     );
   }
   return <DistributionFlow {...props} context={context} parties={parties} />;
@@ -798,7 +813,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
           <WizardStepHeader title={t.steps.coins} description={t.coinsIntro} />
           {storageHeld && (
             <p className="text-xs text-fg-secondary">
-              {t.storageItems}: {formatPurse(storageHeld.coins, book, c, lang) || dictionary.partyStorage.empty}
+              {uncertain.length > 0 ? t.unread.held : t.storageItems}: {formatPurse(storageHeld.coins, book, c, lang) || (uncertain.length > 0 ? t.unread.none : dictionary.partyStorage.empty)}
             </p>
           )}
           {book.currencies.length > 1 && (
@@ -869,9 +884,9 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
         <WizardStepHeader title={t.steps.items} description={t.itemsIntro} />
         {storageHeld ? (
           <div className="space-y-2">
-            <p className="text-sm font-semibold text-fg">{t.storageItems}</p>
+            <p className="text-sm font-semibold text-fg">{uncertain.length > 0 ? t.unread.held : t.storageItems}</p>
             {storageHeld.items.length === 0 ? (
-              <p className="text-xs text-fg-muted">{t.storageEmpty}</p>
+              <p className="text-xs text-fg-muted">{uncertain.length > 0 ? t.unread.none : t.storageEmpty}</p>
             ) : (
               <ul className="flex flex-wrap gap-2">
                 {storageHeld.items.map((item) => {

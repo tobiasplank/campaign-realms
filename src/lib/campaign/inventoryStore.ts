@@ -32,7 +32,8 @@ import {
 import type { CurrencyBook } from './currency';
 import type { CharacterSheet } from '../rules/srd521/types';
 import { activeStages, defaultStage, type ConditionSettings } from '../items/conditions';
-import { inventoryResponseWire, MAX_FLAGGED_WRAPS, missingWrapsWire, staleEntriesWire } from './inventoryWire';
+import { inventoryResponseWire, MAX_FLAGGED_WRAPS, missingChestWrapsWire,
+  missingWrapsWire, staleEntriesWire } from './inventoryWire';
 import type { OpenProblem, OpenResult, OpenTask } from './inventoryOpen';
 import { openTasks } from './inventoryWorkers';
 import { fetchWire } from '../api/client';
@@ -683,17 +684,29 @@ export async function decideCharacterTrade(campaignId: string, distributionId: s
   await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, done);
 }
 
+/** So many missing keys the server lists at most per party */
+const MISSING_LISTED = 500;
+
 /**
- * Wraps the party entries this reader can open for members who joined
- * later. Returns the number of keys shared.
+ * Whether the storage of a party holds entries this member has no key for
+ * yet. The ledger leaves such entries out, so what it adds up to would be
+ * wrong and nothing else tells. Ask first and read the ledger afterwards:
+ * keys that arrive in between then only make this answer too careful.
  */
-export async function shareWithNewMembers(campaignId: string, partyId: string, reader: InventoryReader, response: InventoryResponse): Promise<number> {
+export async function lacksChestKeys(campaignId: string, partyId: string, userId: string): Promise<boolean> {
   const { missing } = await get(`${url(campaignId)}?missing=${partyId}`, missingWrapsWire);
-  if (missing.length === 0) return 0;
+  // A full list may have left this member out
+  return missing.length >= MISSING_LISTED || missing.some((row) => row.userId === userId);
+}
+
+/** One round for one party; returns the number of keys shared */
+async function shareChest(campaignId: string, partyId: string, reader: InventoryReader, missing: readonly { entryId: string; userId: string }[]): Promise<number> {
+  const response = await fetchInventory(campaignId, [], [partyId]);
   const members = new Map((response.members[partyId] ?? []).map((member) => [member.id, member.publicKeys]));
+  const entries = new Map(response.entries.map((entry) => [entry.id, entry]));
   const rows: { entryId: string; userId: string; wrappedKey: string }[] = [];
   for (const { entryId, userId } of missing) {
-    const entry = response.entries.find((candidate) => candidate.id === entryId);
+    const entry = entries.get(entryId);
     const publicKeys = members.get(userId);
     if (!entry || !publicKeys) continue;
     try {
@@ -707,6 +720,32 @@ export async function shareWithNewMembers(campaignId: string, partyId: string, r
   const body: InventoryWrite = { share: { partyId, rows } };
   const result = await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, looseObject({ shared: int }));
   return result.shared;
+}
+
+/**
+ * Wraps the entries of every party storage this reader can open for members
+ * who joined later. Returns the number of keys shared.
+ */
+export async function shareWithNewMembers(campaignId: string, reader: InventoryReader, userId: string): Promise<number> {
+  let total = 0;
+  // The server lists a part at a time; stops when nothing is left or a round makes no progress
+  for (let round = 0; round < 20; round++) {
+    const { missing } = await get(`${url(campaignId)}?missing=all`, missingChestWrapsWire);
+    // Members can't help themselves to what they have no key for
+    const open = reader.kind === 'dm' ? missing : missing.filter((row) => row.userId !== userId);
+    let shared = 0;
+    for (const partyId of new Set(open.map((row) => row.partyId))) {
+      try {
+        shared += await shareChest(campaignId, partyId, reader, open.filter((row) => row.partyId === partyId));
+      } catch (err) {
+        // The other parties still get theirs
+        console.warn('[inventory] Sharing a party storage failed:', err);
+      }
+    }
+    total += shared;
+    if (shared === 0 || missing.length < MISSING_LISTED) break;
+  }
+  return total;
 }
 
 /**
