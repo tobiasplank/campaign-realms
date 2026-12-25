@@ -100,6 +100,8 @@ export interface HandNeeds {
 
 export interface Hand {
   draft: () => Draft;
+  /** Whether something is begun that isn't stored before it is finished */
+  begun: () => boolean;
   /** False when the tool has no use for the point */
   down: (point: CellPoint) => boolean;
   move: (points: readonly CellPoint[]) => void;
@@ -392,6 +394,8 @@ export function openHand(needs: HandNeeds): Hand {
 
   return {
     draft: () => draft,
+    // Pressing to pick something changes nothing yet
+    begun: () => corners.length > 0 || (pressed && (needs.tool() !== 'select' || draft.parts.length > 0)),
     down,
     move,
     up,

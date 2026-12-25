@@ -107,7 +107,11 @@ export function useDrawing(campaignId: string, { saver, settings: first, listen 
     newest.current = next;
     setState(newest.current);
   }, [read]);
-  useEffect(() => listen({ others: () => show(newest.current.history), state: setSaved }), [listen, show]);
+  useEffect(() => {
+    // What happened between opening and now
+    setSaved(saver.state());
+    return listen({ others: () => show(newest.current.history), state: setSaved });
+  }, [listen, saver, show]);
   useRealtime(campaignId, LIVE_TABLES, () => void saver.refresh(), { throttleMs: 1000 });
   // Whoever switches to another tab or closes the device
   useEffect(() => {

@@ -45,6 +45,31 @@ const readable = (parts: readonly DrawingPart[]) => parts.every((part) => parseP
 const roomShape = (shape: ToolOptions['room']['shape']) => ({ room: { ...FIRST_OPTIONS.room, shape } });
 
 describe('the tools of the drawing editor', () => {
+  it('knows what is begun and would be lost', () => {
+    const path = desk('path');
+    path.hand.hover({ x: 1, y: 1 });
+    expect(path.hand.begun()).toBe(false);
+    path.hand.down({ x: 1, y: 1 });
+    expect(path.hand.begun()).toBe(true);
+    path.hand.move([{ x: 3, y: 1 }]);
+    path.hand.up();
+    expect([path.hand.begun(), path.state.steps]).toEqual([false, 1]);
+    const wall = desk('wall');
+    wall.click([1, 1]);
+    // Between two corners nothing is pressed
+    expect(wall.hand.begun()).toBe(true);
+    wall.hand.cancel();
+    expect(wall.hand.begun()).toBe(false);
+    // Picking is no change, moving is one
+    const { hand, state } = desk('select', {}, path.state.parts);
+    hand.down({ x: 2, y: 1 });
+    expect([state.picked !== null, hand.begun()]).toEqual([true, false]);
+    hand.move([{ x: 4, y: 3 }]);
+    expect(hand.begun()).toBe(true);
+    hand.up();
+    expect(hand.begun()).toBe(false);
+  });
+
   it('draws a room on the lines of the grid', () => {
     const { state, hand, drag } = desk('room');
     hand.down({ x: 2.2, y: 2.9 });

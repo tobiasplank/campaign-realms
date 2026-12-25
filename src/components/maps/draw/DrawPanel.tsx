@@ -39,12 +39,14 @@ interface DrawPanelProps {
   picked: Picked | null;
   onRemove: () => void;
   onChange: (part: DrawingPart) => void;
+  /** A text is typed that `onChange` doesn't know yet */
+  onTyping: (typing: boolean) => void;
   onHide: (of: string, on: boolean) => void;
   onCopy: () => void;
   world: PlaceWorld;
 }
 
-export default function DrawPanel({ lang, tool, options, onOptions, settings, drawing, picked, onRemove, onChange, onHide, onCopy, world }: DrawPanelProps) {
+export default function DrawPanel({ lang, tool, options, onOptions, settings, drawing, picked, onRemove, onChange, onTyping, onHide, onCopy, world }: DrawPanelProps) {
   const t = getTranslations(lang).mapDrawing;
   const { grid } = settings;
   const cell = settings.cell ?? AREAS.house.cell;
@@ -74,7 +76,7 @@ export default function DrawPanel({ lang, tool, options, onOptions, settings, dr
         </>
       );
     }
-    if (part?.kind === 'room') return <RoomFields key={part.id} {...{ lang, part, onChange, onHide, onRemove }} />;
+    if (part?.kind === 'room') return <RoomFields key={part.id} {...{ lang, part, onChange, onTyping, onHide, onRemove }} />;
     if (part?.kind === 'place') {
       return (
         <PlacePicked lang={lang} graph={world.graph} nodeId={part.nodeId} held={placesHeldBack(drawing.parts).has(part.nodeId)} onRemove={onRemove}>
@@ -84,7 +86,7 @@ export default function DrawPanel({ lang, tool, options, onOptions, settings, dr
     }
     if (part && isThing(part)) {
       return (
-        <ThingFields key={part.id} {...{ lang, part, settings, onChange, onCopy, onRemove }} others={drawing.parts} onHide={(on) => onHide(part.id, on)}>
+        <ThingFields key={part.id} {...{ lang, part, settings, onChange, onTyping, onCopy, onRemove }} others={drawing.parts} onHide={(on) => onHide(part.id, on)}>
           {snapObjects}
         </ThingFields>
       );
@@ -250,12 +252,17 @@ function OpeningFields({ hint, secretLabel, secret, onHide, remove, onRemove, ch
   );
 }
 
-function RoomFields({ lang, part, onChange, onHide, onRemove }: Pick<DrawPanelProps, 'lang' | 'onChange' | 'onHide' | 'onRemove'> & { part: RoomPart }) {
+function RoomFields({ lang, part, onChange, onTyping, onHide, onRemove }: Pick<DrawPanelProps, 'lang' | 'onChange' | 'onTyping' | 'onHide' | 'onRemove'> & { part: RoomPart }) {
   const t = getTranslations(lang).mapDrawing;
   const [name, setName] = useState(part.name);
   useEffect(() => setName(part.name), [part.name]);
   // One step for undo, not one for every letter
-  const store = () => name.trim() !== part.name && onChange({ ...part, name });
+  const typed = name.trim() !== part.name;
+  const store = () => typed && onChange({ ...part, name });
+  useEffect(() => {
+    onTyping(typed);
+    return () => onTyping(false);
+  }, [typed, onTyping]);
   return (
     <OpeningFields hint={t.panel.secretRoom} secretLabel={t.panel.secret} secret={part.secret ?? false} onHide={(on) => onHide(part.id, on)} remove={t.panel.remove} onRemove={onRemove}>
       <div onBlur={store} onKeyDown={(event) => event.key === 'Enter' && store()} role="presentation">
