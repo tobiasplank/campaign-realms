@@ -37,6 +37,9 @@ const ART: Record<Surroundings, ArtId> = {
   coast: 'banner-coast',
 };
 
+/** Room of the running direction at the end of the line, which the name of the hiding line keeps clear */
+const DIRECTION = 112;
+
 /** Below this width figures stand closer; long names take two lines everywhere */
 const NARROW = 560;
 const FIGURE = { wide: 118, narrow: 84, height: 146 };
@@ -118,7 +121,7 @@ export default function PursuitTrack({ dictionary, lang, state, portraits, onSel
               {hidingAt !== null && hidingAt >= 0 && (
                 <>
                   <div className="realm-chase-hiding" style={{ width: hidingAt, height: ground }} />
-                  <span className="absolute inline-flex items-center gap-1 whitespace-nowrap text-2xs text-gold" style={hidingAt > 150 ? { top: ground + 30, right: width - hidingAt } : { top: ground + 30, left: 0 }}>
+                  <span className="absolute inline-flex items-center gap-1 whitespace-nowrap text-2xs text-gold" style={hidingAt > 150 ? { top: ground + 30, right: Math.max(width - hidingAt, DIRECTION) } : { top: ground + 30, left: 0 }}>
                     {formatMessage(t.hiding, { distance: feet(track.rules.escapeFeet) })}
                   </span>
                 </>

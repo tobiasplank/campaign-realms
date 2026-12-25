@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch" },
+  "summary": "Keep the name of the hiding line apart from the running direction on phones"
+}
