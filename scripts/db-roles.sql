@@ -2,7 +2,7 @@
 -- phase 2): who may do what, the silver crown and every deadline of a
 -- take-over; and an own character of a DM that becomes an NPC
 -- (04_audit_speed_and_structure.md, FB-18); and text items of players
--- (06_text_items.md); documents with their seals; and passing them on. Works on accounts and campaigns of its own and rolls everything
+-- (06_text_items.md); documents with their seals; and passing them on; and the ids of fights. Works on accounts and campaigns of its own and rolls everything
 -- back. CI runs it after scripts/db-invariants.sql; locally:
 --
 --   podman exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-roles.sql
@@ -1062,6 +1062,48 @@ begin
   perform pg_temp.expect('a guest looks for the notes', pg_temp.try_as('guest', v_row), 'nothing');
   perform pg_temp.expect('the log says nothing', (select count(*) - v_logs from public.campaign_logs where campaign_id = v_camp)::text, '0');
   raise notice 'Notes about text items stay with DM roles.';
+end
+$test$;
+
+-- The id of a fight stays free for its report (20261225030000)
+do $test$
+declare
+  v_owner uuid := pg_temp.uid('player2');
+  v_camp uuid;
+  v_other uuid;
+  v_fight uuid;
+  v_free uuid := gen_random_uuid();
+  v_insert text := $q$insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+    values (%L, %L, %L, %L, 'party', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01')$q$;
+  v_taken text := '23505';
+begin
+  insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
+  select t.owner, t.title, 1, decode(repeat('00', 32), 'hex'), 1, decode(repeat('00', 32), 'hex'), repeat('A', 43) || '=', repeat('A', 1579) || '=' from (values (v_owner, 'Fight ids test'), (pg_temp.uid('guest'), 'Fight ids elsewhere')) as t(owner, title);
+  select id into v_camp from public.campaigns where owner_id = v_owner and title = 'Fight ids test';
+  select id into v_other from public.campaigns where owner_id = pg_temp.uid('guest') and title = 'Fight ids elsewhere';
+  insert into public.campaign_members (campaign_id, user_id, role)
+  values (v_camp, v_owner, 'dm'), (v_camp, pg_temp.uid('player'), 'player'), (v_other, pg_temp.uid('player'), 'player') on conflict do nothing;
+  insert into public.campaign_encounters (campaign_id, status, started_by, tracks_bookings, last_seq) values (v_camp, 'running', v_owner, true, 1) returning id into v_fight;
+
+  perform pg_temp.expect('a comment on the id of a running fight', pg_temp.try_as('player', format(v_insert, v_fight, v_camp, pg_temp.uid('player'), 'journal_comment')), v_taken);
+  update public.campaign_encounters set status = 'ended', ended_at = now() where id = v_fight;
+  perform pg_temp.expect('a comment on the id of an ended fight', pg_temp.try_as('player', format(v_insert, v_fight, v_camp, pg_temp.uid('player'), 'journal_comment')), v_taken);
+  perform pg_temp.expect('the same from another campaign', pg_temp.try_as('player', format(v_insert, v_fight, v_other, pg_temp.uid('player'), 'journal_comment')), v_taken);
+  perform pg_temp.expect('a stranger learns nothing', pg_temp.try_as('stranger', format(v_insert, v_fight, v_camp, pg_temp.uid('stranger'), 'journal_comment')), '23503');
+  perform pg_temp.expect('a comment with an id of its own', pg_temp.try_as('player', format(v_insert, v_free, v_camp, pg_temp.uid('player'), 'journal_comment')), 'ok');
+  begin
+    update public.campaign_content set id = v_fight where id = v_free;
+    raise exception 'A row moved to the id of a fight';
+  exception when unique_violation then null;
+  end;
+  perform pg_temp.expect('the report itself', pg_temp.try_as('player2', format(v_insert, v_fight, v_camp, v_owner, 'encounter_report')), 'ok');
+  perform pg_temp.expect('an id in use answers the same', pg_temp.try_as('player', format(v_insert, v_fight, v_camp, pg_temp.uid('player'), 'journal_comment')), v_taken);
+  begin
+    update public.campaign_content set kind = 'journal_comment' where id = v_fight;
+    raise exception 'A report became something else';
+  exception when unique_violation then null;
+  end;
+  raise notice 'Ids of fights stay free for their reports.';
 end
 $test$;
 
