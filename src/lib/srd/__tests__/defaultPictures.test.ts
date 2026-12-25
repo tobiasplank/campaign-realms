@@ -102,7 +102,10 @@ describe('packs with default pictures', () => {
     for (const id of endings) expect(await pathsIn([], 'end', id)).toContain(artPicturePath(id));
     expect(artPictures('death').map(({ id }) => id)).toEqual(['event-death']);
     expect(await pathsIn([], 'death', 'event-death')).toEqual([artPicturePath('event-death')]);
-    expect((await picturePackAddresses(serverWith([]))).join()).not.toMatch(/dwarf|wizard|undead|victory|defeat|caught/);
+    const places = artPictures('place').map(({ id }) => id);
+    expect(places).toEqual(expect.arrayContaining(['banner-city', 'banner-forest', 'banner-underdark']));
+    for (const id of places) expect(await pathsIn([], 'place', id)).toContain(artPicturePath(id));
+    expect((await picturePackAddresses(serverWith([]))).join()).not.toMatch(/dwarf|wizard|undead|victory|defeat|caught|forest|banner/);
   });
 
   it("hold an admin's picture instead, while the wide one stays for stored fights", async () => {

@@ -49,12 +49,12 @@ async function load(kind: PackKind, others: readonly Promise<void>[]): Promise<v
 
 /**
  * Starts loading a kind, once per page. Wide pictures come after all others
- * and always ask for the squares first themselves; the paintings of endings and
- * of a death wait for every kind asked for before them: the order of the
+ * and always ask for the squares first themselves; the paintings of endings, of
+ * a death and of surroundings wait for every kind asked for before them: the order of the
  * requests must not tell which entry asked ([SEC-1])
  */
 export function askForPictures(kind: PackKind): void {
-  const last = kind === 'end' || kind === 'death';
+  const last = kind === 'end' || kind === 'death' || kind === 'place';
   if (kind === 'wide') askForPictures('monster');
   if (asked.has(kind)) return;
   asked.add(kind);

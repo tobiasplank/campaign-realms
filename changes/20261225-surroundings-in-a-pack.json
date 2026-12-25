@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch", "srd-content": "patch" },
+  "summary": "Load the surroundings behind a pursuit together with all others, so changing them loads nothing"
+}
