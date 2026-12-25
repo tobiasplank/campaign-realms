@@ -28,6 +28,7 @@ import SettingsModal from '../components/settings/SettingsModal.astro';
 import { DEFAULT_CAMPAIGN_MODULES } from '../lib/campaign/modules';
 import type { Campaign, CampaignRole } from '../types/database.types';
 import type { RibbonArea } from '../lib/campaign/modules';
+import type { AreaLinks } from '../lib/campaign/navigation';
 import type { UnitSystem } from '../lib/ui/units';
 import { campaignUnitSystem } from '../lib/campaign/units';
 import { AssistantMenu } from '../components/campaign/assistant/AssistantParts';
@@ -82,8 +83,25 @@ const questsHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/que
 const documentsHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/documents` : undefined;
 const shopsHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/shops` : undefined;
 const planningHref = campaign.public_id && isCampaignDm(userRole) ? `${campaignPath(campaign.public_id)}/planning` : undefined;
-// The dashboard: always the first ribbon entry
+// The dashboard: always the first entry of the menu
 const overviewHref = campaign.public_id ? campaignPath(campaign.public_id) : undefined;
+// What the menu offers: the areas above, without the modules that are off
+const links: AreaLinks = {
+  overview: overviewHref,
+  players: playersHref,
+  logs: logsHref,
+  encounters: modules.encounters ? encountersHref : undefined,
+  quests: modules.quests ? questsHref : undefined,
+  journal: modules.journal ? journalHref : undefined,
+  documents: modules.handouts ? documentsHref : undefined,
+  shops: modules.shops ? shopsHref : undefined,
+  planning: modules.planning ? planningHref : undefined,
+  world: worldHref,
+  maps: modules.battlemaps ? mapsHref : undefined,
+  codex: modules.codex ? codexHref : undefined,
+  content: contentHref,
+  settings: settingsHref,
+};
 const playersAttention = playersHref && campaign.id && isCampaignDm(userRole) ? await countPlayerAttention(createSupabaseServerClient(Astro), campaign.id).catch(() => 0) : 0;
 // Players see at the menu entry how many documents they have not opened yet
 const ownDocuments = modules.handouts && campaign.id && user && !isCampaignDm(userRole) ? await ownDocumentIds(createSupabaseServerClient(Astro), campaign.id, user.id) : undefined;
@@ -199,7 +217,7 @@ if (campaign.id) {
     <!-- Main Workspace Viewport -->
     <div class="flex-1 flex overflow-hidden relative">
       <!-- Left Navigation Ribbon -->
-      <DmRibbon modules={modules} overviewHref={overviewHref} current={current} settingsHref={settingsHref} contentHref={contentHref} playersHref={playersHref} playersAttention={playersAttention} logsHref={logsHref} codexHref={codexHref} encountersHref={encountersHref} journalHref={journalHref} worldHref={worldHref} mapsHref={mapsHref} planningHref={planningHref} questsHref={questsHref} documentsHref={documentsHref} countsDocuments={modules.handouts} shopsHref={shopsHref} />
+      <DmRibbon links={links} isDm={isCampaignDm(userRole)} campaign={campaign.public_id} owner={user?.id} current={current} playersAttention={playersAttention} countsDocuments={modules.handouts} />
 
       <!-- Center Main Workspace / Stage -->
       <main class="realm-workspace-main flex-1 overflow-auto relative flex flex-col bg-surface-sunken">

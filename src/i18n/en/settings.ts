@@ -256,6 +256,8 @@ export const texts = {
       picturesDevice: "As the device says",
       picturesAlways: "Always",
       picturesNever: "Never",
+      menuOrderLabel: "Often used areas first",
+      menuOrderDesc: "The bar on your phone starts with what you often open in a campaign. The counts stay in this browser and are deleted when you sign out or switch this off.",
       syncSuccessNotice: "Appearance updated successfully.",
       syncErrorNotice: "Failed to update appearance.",
       savingNotice: "Applying appearance...",

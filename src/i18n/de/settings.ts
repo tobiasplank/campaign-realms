@@ -258,6 +258,8 @@ export const texts: typeof english = {
       picturesDevice: "Wie das Gerät",
       picturesAlways: "Immer",
       picturesNever: "Nie",
+      menuOrderLabel: "Häufig genutzte Bereiche nach vorne",
+      menuOrderDesc: "Die Leiste am Handy zeigt zuerst, was du in einer Kampagne oft öffnest. Gezählt wird nur in diesem Browser. Beim Abmelden und beim Ausschalten werden die Zahlen gelöscht.",
       syncSuccessNotice: "Erscheinungsbild erfolgreich aktualisiert.",
       syncErrorNotice: "Fehler beim Synchronisieren des Erscheinungsbilds.",
       savingNotice: "Wende Erscheinungsbild an...",

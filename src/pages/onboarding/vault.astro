@@ -23,3 +23,9 @@ const locale = Astro.locals.locale;
 <AuthLayout title={t('identity.createTitle')}>
   <VaultFlow client:only="react" mode="onboarding" userId={user.id} labels={getTranslations(locale).identity} redirect={redirect} />
 </AuthLayout>
+
+<script>
+  import { resumeMenuUse } from '../../lib/campaign/menuUseStore';
+
+  resumeMenuUse();
+</script>

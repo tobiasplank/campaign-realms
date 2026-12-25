@@ -121,16 +121,20 @@ const roleText = campaignRole ? t(roleNameKey(campaignRole)) : null;
 </Dropdown>
 
 <script>
+  import { endMenuUse, followMenuUse } from '../../lib/campaign/menuUseStore';
   import { clearIdentitySession } from '../../lib/crypto/identitySession';
   import { WHATS_NEW_OPEN_EVENT, WHATS_NEW_SEEN_EVENT } from '../../lib/releases/wire';
 
-  // Logout forgets the unlocked identity of this tab before leaving.
+  followMenuUse();
+
+  // Logout forgets the unlocked identity of this tab and the menu's counts before leaving.
   function setupLogoutCleanup() {
     document.querySelectorAll<HTMLFormElement>('[data-logout-form]').forEach((form) => {
       form.addEventListener('submit', (event) => {
         if (form.dataset.cleared) return;
         event.preventDefault();
         form.dataset.cleared = 'true';
+        endMenuUse();
         clearIdentitySession().finally(() => form.submit());
       });
     });
