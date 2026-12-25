@@ -186,7 +186,11 @@ revoke all on function private.remove_character_map_views() from public;
 create trigger remove_character_map_views
   after delete on public.characters
   for each row when (old.campaign_id is not null) execute function private.remove_character_map_views();
-create trigger remove_left_character_map_views
+-- Triggers run in the order of their names. This one comes before
+-- drop_character_parties and log_character_campaign: those write to the log and
+-- hold the campaign's room, and the heads have to be locked before the room,
+-- as in lock_map_views.
+create trigger close_left_character_map_views
   after update of campaign_id on public.characters
   for each row when (old.campaign_id is not null and old.campaign_id is distinct from new.campaign_id) execute function private.remove_character_map_views();
 
