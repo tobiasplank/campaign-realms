@@ -24,7 +24,16 @@ export interface SrdEntryResponse {
   image?: SrdImage;
 }
 
-const srdError: ErrorFactory = (status) => new Error(`SRD request failed (${status})`);
+export class SrdRequestError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super(`SRD request failed (${status})`);
+    this.status = status;
+  }
+}
+
+const srdError: ErrorFactory = (status) => new SrdRequestError(status);
 
 const localizedWire: Parser<LocalizedText> = narrowed(parseLocalizedText);
 const dataWire: Parser<SrdData> = narrowed((value) => (isSrdData(value) ? value : null));

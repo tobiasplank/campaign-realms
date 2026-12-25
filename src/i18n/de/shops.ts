@@ -98,7 +98,19 @@ export const texts: typeof english = {
       result: "Ergebnis für {item}",
       waiting: "Wartet auf dich",
       rolls: "Feilschwürfe: {rolls}",
-      unchecked: "Der Bestand dieser Kundschaft lässt sich hier nicht prüfen (kein lesbarer Charakterbogen). Stell vor dem Buchen sicher, dass sie bezahlen kann.",
+      unchecked: "Der Bestand dieser Kundschaft lässt sich hier nicht prüfen (Charakterbogen oder Regelinhalte sind nicht lesbar). Stell vor dem Buchen sicher, dass sie bezahlen kann.",
+      unread: {
+        holdings: {
+          waiting: "Vom Inventar dieser Kundschaft ist noch nicht alles lesbar. Das holt die App nach, sobald jemand, dem es gehört, die Kampagne öffnet. Wenn du nicht warten willst, stell vor dem Buchen sicher, dass sie bezahlen kann.",
+          lasting: "Im Inventar dieser Kundschaft lassen sich Einträge nicht lesen, und das ändert sich nicht von selbst. Stell vor dem Buchen sicher, dass sie bezahlen kann.",
+        },
+        order: {
+          waiting: "Diese Bestellung ist noch nicht lesbar. Das holt die App nach, sobald jemand, dem sie gehört, die Kampagne öffnet. Du kannst warten oder sie ablehnen, dann muss neu bestellt werden.",
+          lasting: "Diese Bestellung lässt sich nicht lesen, und das ändert sich nicht von selbst. Lehne sie ab, dann kann neu bestellt werden.",
+        },
+        shop: "Die Kasse dieses Ladens ist gerade nicht lesbar, deshalb lässt sich nichts buchen. Du kannst warten oder die Bestellung ablehnen.",
+        rules: "Währungen, Zustände, Gegenstände oder Gruppen dieser Kampagne sind gerade nicht lesbar, deshalb steht der Preis nicht fest. Du kannst warten oder die Bestellung ablehnen.",
+      },
       approve: "Buchen",
       decline: "Ablehnen",
       booked: "Bestellung gebucht.",

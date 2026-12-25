@@ -154,6 +154,42 @@ const DM_WRAP_BROKEN = 'dm-wrap-broken';
 export const isBrokenDmWrap = (err: unknown): boolean =>
   (err instanceof InventoryError && err.message === DM_WRAP_BROKEN) || (err instanceof InventoryCryptoError && err.message === 'decrypt-failed');
 
+/**
+ * Why an entry stays closed: `waiting` until a reader wrapped it for the
+ * current DM key, `unverified` while its author's keys are missing, `damaged`
+ * when its signature or content is wrong, which no key changes.
+ */
+export type UnreadState = 'waiting' | 'unverified' | 'damaged';
+
+export interface UnreadEntry {
+  entry: StoredInventoryEntry;
+  state: UnreadState;
+}
+
+function unreadState(err: Error): UnreadState {
+  if ((err instanceof InventoryCryptoError && err.message === 'signature-invalid') || (err instanceof InventoryError && err.message === 'damaged')) return 'damaged';
+  return err instanceof InventoryError && err.message === 'author-keys-missing' ? 'unverified' : 'waiting';
+}
+
+/** `waiting`: opens by itself once it is wrapped for the current key; `lasting`: nothing will open it by itself */
+export type UnreadOutlook = 'waiting' | 'lasting';
+
+export const outlookOf = (unread: readonly UnreadEntry[]): UnreadOutlook => (unread.every(({ state }) => state === 'waiting') ? 'waiting' : 'lasting');
+
+/**
+ * Holders whose holdings can't be told because entries that may count stay
+ * closed. No browser decides about their goods by itself until they open.
+ */
+export function incompleteHolders(unread: readonly UnreadEntry[]): Map<string, UnreadOutlook> {
+  const holders = new Map<string, UnreadOutlook>();
+  for (const item of unread) {
+    if (item.entry.status !== 'applied' || item.entry.checkState === 'declined') continue;
+    const holder = entryHolder(item.entry);
+    if (holders.get(holder) !== 'lasting') holders.set(holder, outlookOf([item]));
+  }
+  return holders;
+}
+
 /** Entry ids this tab already reported as broken */
 const reportedWraps = new Set<string>();
 
@@ -227,7 +263,8 @@ async function openChanges(campaignId: string, response: InventoryResponse, read
 /**
  * Opens the entries the reader can open. Entries with a broken signature,
  * an unreadable key or content that doesn't match their holder are left
- * out and counted in `unreadable`; `unreadableHolders` names their holders.
+ * out and counted in `unreadable`; `unreadableHolders` names their holders,
+ * `unread` says why each of them stays closed.
  * DM readers report entries whose DM wrap is broken, so the holder's
  * browser wraps them again. Changes are shared between callers: read only.
  */
@@ -235,9 +272,9 @@ export async function openInventory(
   campaignId: string,
   response: InventoryResponse,
   reader: InventoryReader,
-): Promise<{ entries: OpenedEntry[]; unreadable: number; unreadableHolders: string[] }> {
+): Promise<{ entries: OpenedEntry[]; unreadable: number; unreadableHolders: string[]; unread: UnreadEntry[] }> {
   const opened: OpenedEntry[] = [];
-  let unreadable = 0;
+  const unread: UnreadEntry[] = [];
   const holders = new Set<string>();
   const broken: string[] = [];
   const changes = await openChanges(campaignId, response, reader);
@@ -247,13 +284,13 @@ export async function openInventory(
       opened.push({ entry, change });
       return;
     }
-    unreadable += 1;
+    unread.push({ entry, state: unreadState(change) });
     holders.add(entryHolder(entry));
     if (reader.kind === 'dm' && isBrokenDmWrap(change)) broken.push(entry.id);
     console.warn('[inventory] An entry could not be opened:', entry.id, change);
   });
   if (broken.length > 0) reportBrokenDmWraps(campaignId, broken);
-  return { entries: opened, unreadable, unreadableHolders: [...holders] };
+  return { entries: opened, unreadable: unread.length, unreadableHolders: [...holders], unread };
 }
 
 /** The storage side of the transfer an entry belongs to, if the reader can see it */

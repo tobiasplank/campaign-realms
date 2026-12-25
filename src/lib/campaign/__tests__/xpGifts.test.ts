@@ -8,7 +8,7 @@ import type { CharacterBase } from '../startingEquipment';
 import { dueXpGifts, holdsXpGift } from '../xpGifts';
 
 const HERO = '01a25200-0000-7000-8000-00000000000a';
-const base = (gifts: CharacterBase['gifts']): CharacterBase => ({ equipment: { items: [], coins: 0 }, gifts, level: 3 });
+const base = (gifts: CharacterBase['gifts']): CharacterBase => ({ equipment: { items: [], coins: 0 }, gifts, level: 3, incomplete: false });
 const owed = (level: number, xp: number) => ({ key: 'feat.test-tome.gift.gift', level, name: { en: 'Test tome' }, coins: {}, items: [], xp });
 
 describe('holdsXpGift', () => {
