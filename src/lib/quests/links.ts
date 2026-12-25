@@ -83,6 +83,10 @@ export const emptySecret = (questId: string): QuestSecretPayload => ({ v: 1, que
 
 export const isEmptySecret = ({ notes, objectives, paid, ignoredDeadline, links }: QuestSecretPayload): boolean => !notes && objectives.length === 0 && !paid?.length && !ignoredDeadline && !links;
 
+/** The row without objectives the quest itself shows by now */
+export const withoutShown = (secret: QuestSecretPayload, shown: ReadonlySet<string>): QuestSecretPayload =>
+  secret.objectives.some((objective) => shown.has(objective.id)) ? { ...secret, objectives: secret.objectives.filter((objective) => !shown.has(objective.id)) } : secret;
+
 const paragraphs = (text: string): string => `\n\n${text.trim()}\n\n`;
 
 /** Both notes below each other; one that holds the other already stays as it is, so joining twice adds nothing twice */

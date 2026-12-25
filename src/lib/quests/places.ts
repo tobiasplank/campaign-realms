@@ -310,7 +310,7 @@ export async function reconcileBoardPlaces(campaignId: string, keys: CampaignKey
     const closed = rows.some((row) => row.kind === 'quest_secret' && (closedIds.has(row.id) || !loaded.has(row.id)));
     run.failed = [];
     const wrong = misplaced(boards, (id) => fresh.get(id));
-    onHiding?.(wrong.flatMap(({ board, split }) => (split.hidden.worldId && board.stored ? [board.payload.name] : [])));
+    onHiding?.(wrong.flatMap(({ board, split }) => (board.visibility !== 'gm' && split.hidden.worldId && board.stored ? [board.payload.name] : [])));
     for (const { board, split } of wrong) {
       try {
         if (closed && !board.placeRow) throw new Error('row-not-readable');

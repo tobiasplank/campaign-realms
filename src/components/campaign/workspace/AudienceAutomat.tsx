@@ -11,7 +11,7 @@
  * of line. Switched-off modules are skipped; their content is brought in line
  * on the first page after they are switched on again.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { getTranslations } from '../../../i18n';
 import '../../../i18n/parts/base';
 import { pageLocale } from '../../../i18n/load';
@@ -24,7 +24,7 @@ import { reconcileShopAudiences, reconcileShopLinks } from '../../../lib/shops';
 import { reconcileMapAudiences } from '../../../lib/maps/audience';
 import { reconcileBoardPlaces, reconcilePlaces } from '../../../lib/quests/places';
 import { reconcileFragmentAudiences } from '../../../lib/textFragments';
-import type { OnHiding } from '../../../lib/world/links';
+import { hidingWatch } from '../../../lib/world/hidingWatch';
 import { reconcileWorldLinks } from '../../../lib/world/reconcileLinks';
 import { reconcileWhereabouts } from '../../../lib/world/reconcileWhereabouts';
 import type { CampaignModules } from '../../../types/database.types';
@@ -48,9 +48,6 @@ const NAMES_MAX = 3;
 
 type Where = 'linksExposed' | 'linksExposedShops' | 'linksExposedBoards' | 'linksExposedQuests' | 'linksExposedWhereabouts';
 
-/** Hiding takes a moment; when the server makes it wait, a DM role hears that players can still read it */
-const STILL_HIDING_MS = 8000;
-
 function listed(titles: readonly string[]): string {
   const locale = pageLocale();
   const t = getTranslations(locale).ui;
@@ -59,42 +56,24 @@ function listed(titles: readonly string[]): string {
   return new Intl.ListFormat(locale, { type: 'conjunction' }).format(names);
 }
 
-/** Tells a DM role that something hidden is still named in entries players receive; true while it is so */
-function warnOfLinks(where: Where, titles: readonly string[]): boolean {
-  if (titles.length === 0) return false;
+/** Tells a DM role that something hidden is still named in entries players receive */
+function warnOfLinks(where: Where, titles: readonly string[]): void {
   const t = getTranslations(pageLocale()).ui;
   showLastingToast(formatMessage(t[where], { names: listed(titles) }), { label: t.reload, run: () => window.location.reload() }, 'danger', where);
-  return true;
 }
 
 export default function AudienceAutomat({ userId, campaignId, modules }: AudienceAutomatProps) {
   useRealtime(campaignId, MOVING_TABLES, () => documentsChecked(campaignId).forget(), { enabled: modules.handouts, throttleMs: 0 });
   const [maps] = useState(() => mapFollower(campaignId));
   useEffect(() => maps.stop, [maps]);
-  /** The message stands already; a later run without failures lets it come again */
-  const warned = useRef({ linksExposed: false, linksExposedShops: false, linksExposedBoards: false, linksExposedQuests: false, linksExposedWhereabouts: false });
-  const told = (where: Where, titles: readonly string[]) => {
-    warned.current[where] = warned.current[where] ? titles.length > 0 : warnOfLinks(where, titles);
-  };
-  const waiting = useRef(new Set<Where>());
   /** Runs one step that hides links; says so while it is still at it after a few seconds, and what is left at the end */
-  const hide = async (where: Where, step: (onHiding: OnHiding) => Promise<readonly string[]>) => {
-    let timer: number | undefined;
-    const onHiding: OnHiding = (names) => {
-      if (names.length === 0 || timer !== undefined || warned.current[where]) return;
-      timer = window.setTimeout(() => {
-        waiting.current.add(where);
-        showLastingToast(formatMessage(getTranslations(pageLocale()).ui.linksHiding, { names: listed(names) }), null, 'warning', where);
-      }, STILL_HIDING_MS);
-    };
-    try {
-      const failed = await step(onHiding);
-      if (waiting.current.delete(where)) dismissToast(where);
-      told(where, failed);
-    } finally {
-      window.clearTimeout(timer);
-    }
-  };
+  const [hide] = useState(() =>
+    hidingWatch<Where>({
+      hiding: (where, names) => showLastingToast(formatMessage(getTranslations(pageLocale()).ui.linksHiding, { names: listed(names) }), null, 'warning', where),
+      settled: dismissToast,
+      failed: warnOfLinks,
+    }),
+  );
   useDmAutomat(
     userId,
     campaignId,

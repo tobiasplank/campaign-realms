@@ -64,7 +64,7 @@ vi.mock('../../textFragments', () => ({ loadFragments: async () => new Map(), sa
 import type { CampaignKeys } from '../../campaign/keys';
 import type { Identity } from '../../crypto/identity';
 import type { WikiRecipients } from '../../wiki/store';
-import { loadQuests, reconcileQuestLinks, reconcileQuests, saveQuest, type OpenQuest } from '..';
+import { deleteQuest, loadQuests, reconcileQuestLinks, reconcileQuests, saveQuest, type OpenQuest } from '..';
 import { emptyReward, parseQuestSecret, type QuestInvolved, type QuestPayload } from '../quest';
 
 const id = (n: number) => `01900000-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -176,6 +176,18 @@ describe('bringing quests in line', () => {
   });
 });
 
+describe('telling that hiding takes a while', () => {
+  it('names quests players read, not drafts', async () => {
+    const named: string[][] = [];
+    for (const visibility of ['party', 'gm']) {
+      server.rows = server.rows.filter((item) => item.kind === 'world');
+      put(QUEST, 'quest', visibility, questWith(LAIR));
+      await reconcileQuestLinks('c', keys, me, (names) => named.push(names));
+    }
+    expect(named).toEqual([['The mill'], []]);
+  });
+});
+
 describe('two browsers at once', () => {
   /** The other browser runs completely right before the first stores a row of this kind */
   const between = (kind: string, other: () => Promise<unknown>) => {
@@ -262,6 +274,29 @@ describe('two browsers at once', () => {
     await save({ ...mine.payload, title: 'The old mill' }, mine);
     expect([row(id(20)), row(id(21))].map((item) => item.payload.notes)).toEqual([long('a'), long('b')]);
     expect((await reconcile()).stored).toBe(0);
+    // It is told, comes back once there is room, and never outlives the quest
+    expect((await load()).secret?.kept).toHaveLength(1);
+    await save(questWith(null), await load(), 'Pays late');
+    expect((await reconcile()).stored).toBe(1);
+    const joined = await load();
+    expect(joined.secret?.kept).toBeUndefined();
+    expect(joined.secret?.payload.notes).toContain(long('b'));
+    put(id(22), 'quest_secret', 'gm', { v: 1, questId: QUEST, notes: long('c'), objectives: [] });
+    const full = await load();
+    expect(full.secret?.kept).toHaveLength(1);
+    await deleteQuest('c', full);
+    expect(secrets()).toEqual([]);
+  });
+
+  it('never hide an objective again that players see by now', async () => {
+    const objective = { id: id(30), text: 'Find the ledger', state: 'open' as const };
+    put(QUEST, 'quest', 'party', { ...questWith(null), objectives: [objective] });
+    put(id(20), 'quest_secret', 'gm', { v: 1, questId: QUEST, notes: '', objectives: [] });
+    put(id(21), 'quest_secret', 'gm', { v: 1, questId: QUEST, notes: 'Pays late', objectives: [objective] });
+    expect((await load()).secret?.payload.objectives).toEqual([]);
+    await reconcile();
+    expect(row(id(20)).payload).toEqual({ v: 1, questId: QUEST, notes: 'Pays late', objectives: [] });
+    expect(row(id(21)).payload).toEqual({ v: 1, questId: QUEST, notes: '', objectives: [] });
   });
 });
 

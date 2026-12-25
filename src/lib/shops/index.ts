@@ -316,7 +316,7 @@ export async function reconcileShopLinks(campaignId: string, keys: CampaignKeys,
     const closed = rows.some((row) => row.kind === 'shop_secret' && (closedIds.has(row.id) || !loaded.has(row.id)));
     run.failed = [];
     const wrong = misplaced(shops, (id) => fresh.get(id));
-    onHiding?.(wrong.flatMap(({ shop, split }) => (stillNamed(SHOP_LINK_FIELDS, split.hidden, shop.stored) ? [shop.payload.name] : [])));
+    onHiding?.(wrong.flatMap(({ shop, split }) => (shop.visibility !== 'gm' && stillNamed(SHOP_LINK_FIELDS, split.hidden, shop.stored) ? [shop.payload.name] : [])));
     for (const { shop, split } of wrong) {
       try {
         if (closed && !shop.secret) throw new Error('row-not-readable');

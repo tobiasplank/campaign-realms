@@ -181,6 +181,17 @@ describe('bringing shops in line', () => {
     expect(playersReceive()).not.toContain(LAIR);
   });
 
+  it('tells which shop players still receive with a hidden place, drafts not', async () => {
+    const told: string[][] = [];
+    for (const visibility of ['party', 'gm']) {
+      server.rows = server.rows.filter((item) => item.kind === 'world');
+      stored(LAIR);
+      row(SHOP).visibility = visibility;
+      await reconcileShopLinks('c', keys, me, (names) => told.push(names));
+    }
+    expect(told).toEqual([['Forge'], []]);
+  });
+
   it('never puts a second secret row beside one these keys do not open', async () => {
     stored(LAIR);
     row(SECRET).closed = true;

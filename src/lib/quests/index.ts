@@ -14,7 +14,7 @@ import { uuidV7 } from '../crypto/campaignContent';
 import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, requestContentOutline, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import { isBoardPlace } from './boardPlace';
 import { QUEST_CONTENT } from './kinds';
-import { emptySecret, gatherSecrets, isEmptySecret, joinHidden, linksWorld, mergeQuestLinks, namesHidden, questSecretRowId, splitQuestLinks, storedQuest, type LinkedQuest } from './links';
+import { emptySecret, gatherSecrets, isEmptySecret, joinHidden, linksWorld, mergeQuestLinks, namesHidden, questSecretRowId, splitQuestLinks, storedQuest, withoutShown, type LinkedQuest } from './links';
 import { contentVisibility } from '../world';
 import type { OnHiding, VisibilityOf } from '../world/links';
 import { keepAiMark } from '../campaignContent/aiMark';
@@ -67,9 +67,10 @@ export interface OpenQuest {
   /**
    * DM roles: hidden objectives, notes and links. The row that is written to,
    * with what all rows of the quest say; `others`: further rows, stored by
-   * two browsers at once before their id was fixed.
+   * two browsers at once before their id was fixed; `kept`: those that find
+   * no room beside it and show nowhere until there is some.
    */
-  secret: { id: string; payload: QuestSecretPayload; handle: ContentHandle; others?: SecretRow[] } | null;
+  secret: { id: string; payload: QuestSecretPayload; handle: ContentHandle; others?: SecretRow[]; kept?: SecretRow[] } | null;
   /** The veil members outside the audience see (DM roles read it too) */
   veilRow: { id: string; payload: QuestVeilPayload; handle: ContentHandle } | null;
   /** Secret passages of the text the reader can open */
@@ -94,12 +95,13 @@ export interface QuestBook {
   known: ReadonlySet<string>;
 }
 
-/** The secret rows of one quest as one; every browser writes to the same of them */
-function gatherRows(questId: string, rows: readonly (SecretRow & { at: string })[]): NonNullable<OpenQuest['secret']> {
+/** The secret rows of one quest as one; every browser writes to the same of them. An objective players see already is hidden no more, whatever an old row says. */
+function gatherRows(questId: string, stored: readonly (SecretRow & { at: string })[], shown: ReadonlySet<string>): NonNullable<OpenQuest['secret']> {
+  const rows = stored.map((row) => ({ ...row, payload: withoutShown(row.payload, shown) }));
   const [first, ...others] = [...rows].sort((a, b) => (a.id < b.id ? -1 : 1));
   if (others.length === 0) return { id: first.id, payload: first.payload, handle: first.handle };
   const { payload, kept } = gatherSecrets(questId, first, [...rows].sort((a, b) => (a.at < b.at ? 1 : -1)));
-  return { id: first.id, handle: first.handle, payload, others: others.filter((row) => !kept.includes(row)) };
+  return { id: first.id, handle: first.handle, payload, others: others.filter((row) => !kept.includes(row)), ...(kept.length > 0 ? { kept } : {}) };
 }
 
 /** Rows beside the one that is written to still say something */
@@ -135,7 +137,8 @@ export async function loadQuestBook(campaignId: string, keys: CampaignKeys, iden
       }
     }),
   );
-  const secrets = new Map([...secretRows].map(([questId, rows]) => [questId, gatherRows(questId, rows)]));
+  const shown = new Map(quests.map((quest) => [quest.id, new Set(quest.payload.objectives.map((objective) => objective.id))]));
+  const secrets = new Map([...secretRows].map(([questId, rows]) => [questId, gatherRows(questId, rows, shown.get(questId) ?? new Set())]));
   const own = new Set(quests.map((quest) => quest.id));
   const chosen = settings as { payload: QuestSettingsPayload; handle: ContentHandle } | null;
   return {
@@ -331,7 +334,7 @@ async function logQuestStatus(campaignId: string, questId: string, status: NonNu
 export async function deleteQuest(campaignId: string, quest: OpenQuest): Promise<void> {
   await deleteFragments(campaignId, quest.fragments);
   if (quest.veilRow) await deleteCampaignContent(campaignId, quest.veilRow.id);
-  for (const row of quest.secret ? [quest.secret, ...(quest.secret.others ?? [])] : []) await deleteCampaignContent(campaignId, row.id);
+  for (const row of quest.secret ? [quest.secret, ...(quest.secret.others ?? []), ...(quest.secret.kept ?? [])] : []) await deleteCampaignContent(campaignId, row.id);
   await deleteCampaignContent(campaignId, quest.id);
 }
 
@@ -397,7 +400,7 @@ export async function reconcileQuestLinks(campaignId: string, keys: CampaignKeys
     onHiding?.(
       wrong.flatMap((quest) => {
         const { hidden } = splitQuestLinks(quest.payload, quest.stored, (id) => fresh.get(id));
-        return hidden && namesHidden(quest.stored, hidden) ? [quest.payload.title] : [];
+        return quest.visibility !== 'gm' && hidden && namesHidden(quest.stored, hidden) ? [quest.payload.title] : [];
       }),
     );
     const recipients = await fetchWikiRecipients(campaignId, identity);

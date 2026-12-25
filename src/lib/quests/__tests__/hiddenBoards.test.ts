@@ -231,6 +231,9 @@ describe('two browsers at once', () => {
     await reconcileBoardPlaces('c', keys, me, (names) => told.push(names));
     row(TOWN).visibility = 'party';
     await reconcileBoardPlaces('c', keys, me, (names) => told.push(names));
-    expect(told).toEqual([['Old oak'], []]);
+    row(TOWN).visibility = 'gm';
+    row(BOARD).visibility = 'gm';
+    await reconcileBoardPlaces('c', keys, me, (names) => told.push(names));
+    expect(told).toEqual([['Old oak'], [], []]);
   });
 });
