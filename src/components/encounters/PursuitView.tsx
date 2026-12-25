@@ -28,7 +28,9 @@ import PursuitTrack from './PursuitTrack';
 import PursuitTurn from './PursuitTurn';
 import type { TargetNote } from './TargetPicker';
 import '../../styles/fight.css';
-import '../../styles/chase.css';
+import styles from '../../styles/chase.late.css?url';
+
+export { styles };
 
 const PursuitPlaces = later(() => import('./PursuitPlaces'), { spinner: true });
 const PursuitClosing = later(() => import('./PursuitClosing'), { spinner: true });

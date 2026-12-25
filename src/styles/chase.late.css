@@ -1,5 +1,5 @@
 /* The pursuit on its distance track (plan 20261221/05, phase 4): house rule, PursuitView.tsx and its parts.
-   A file of its own: only the running fight loads it, and only for a pursuit. */
+   PursuitView brings it for all of them, so only a page that shows a pursuit loads it. */
 .realm-chase {
   display: grid;
   gap: 0.75rem;
@@ -72,10 +72,19 @@
   pointer-events: none;
 }
 
-/* The landscape stays visible; only where text stands does the surface lie over it, with soft edges. The shade
-   belongs to each figure and moves with it, so the text keeps 4.5:1 wherever a figure stands */
+/* The landscape stays visible: only the foot with the distances lies on the surface, and the texts of the figures
+   carry a tight glow of it around their letters. It moves with them, so they keep 4.5:1 wherever a figure stands */
 .realm-chase-track {
   --realm-chase-shade: color-mix(in srgb, var(--realm-bg-card) 97%, transparent);
+}
+
+.realm-chase-track__art ~ * .realm-chase-figure__text {
+  --glow: var(--realm-bg-card);
+  text-shadow: 0 0 2px var(--glow), 0 0 2px var(--glow), 0 0 2px var(--glow), 0 0 2px var(--glow), 0 0 3px var(--glow), 0 0 3px var(--glow), 0 0 3px var(--glow), 0 0 3px var(--glow), 0 0 4px var(--glow), 0 0 4px var(--glow), 0 0 5px var(--glow), 0 0 6px var(--glow), 0 0 8px var(--glow), 0 0 12px var(--glow);
+}
+
+.realm-chase-track__art ~ * .realm-chase-breath i {
+  box-shadow: 0 0 3px 1px var(--realm-bg-card);
 }
 
 .realm-chase-track__art {
@@ -128,23 +137,24 @@
   margin-top: 0.3rem;
 }
 
-.realm-chase-track__art ~ * .realm-chase-figure__text::before {
-  position: absolute;
-  inset: -0.45rem -0.85rem;
-  z-index: -1;
-  border-radius: 1.2rem;
-  background: var(--realm-chase-shade);
-  filter: blur(8px);
-  content: '';
-}
-
+/* The padding leaves room for the glow, which the cut would end at the letters */
 .realm-chase-figure__name {
-  max-width: 100%;
+  max-width: calc(100% + 1rem);
+  margin: -0.35rem -0.5rem -0.2rem;
+  padding: 0.35rem 0.5rem 0.2rem;
   overflow: hidden;
   color: var(--realm-text-primary);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.realm-chase-track[data-narrow='true'] .realm-chase-figure__name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .realm-chase-figure[data-role='quarry'] .realm-chase-figure__name {

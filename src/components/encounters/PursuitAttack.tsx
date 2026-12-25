@@ -29,7 +29,6 @@ import { actionTexts, iconOf } from './actionTexts';
 import CombatantAvatar from './CombatantAvatar';
 import type { CharacterPicture } from './useCharacterPortraits';
 import '../../styles/fight.css';
-import '../../styles/chase.css';
 
 interface PursuitAttackProps {
   dictionary: TranslationDictionary;
