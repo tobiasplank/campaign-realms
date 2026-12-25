@@ -221,6 +221,7 @@ export const texts: typeof english = {
       skippedUntracked: "Wird ausgelassen: Der Kampf ist von vor dem Update. Lösche ihn einzeln.",
       left: "Ausgelassen: {titles}",
       deletedCount: { one: "1 Kampf gelöscht.", many: "{count} Kämpfe gelöscht." },
+      handover: { open: "Werte übergeben", mark: "Werte noch offen", title: "Werte nach „{title}“ übergeben", hint: "Das macht sonst das eigene Gerät. Du kannst die Werte auch selbst übergeben.", waiting: "Noch nicht alle Werte sind übergeben", waitingHint: "Mindestens ein Charakter hat die Trefferpunkte und Zauberplätze aus diesem Kampf noch nicht übernommen. Bleibt das offen, beginnt er den nächsten Kampf mit den alten Werten." },
       waitingMark: "Jemand hat das Ergebnis noch nicht übernommen",
     },
     pill: {
@@ -699,6 +700,11 @@ export const texts: typeof english = {
       hiddenRollsOn: "Der DM darf in diesem Kampf verdeckt würfeln.",
       hiddenRolls: "Verdeckte Würfe",
       hiddenRollsHint: "DM-Rollen dürfen in diesem Kampf verdeckt würfeln; Spielende sehen, dass das eingeschaltet ist.",
+      partly: {
+        head: "Läuft bereits",
+        title: "Diesen Kampf siehst du nur zum Teil",
+        text: "Er hat begonnen, bevor dein Gerät alles davon lesen konnte. Deshalb sind die Knöpfe für deinen Zug hier gesperrt: Der DM führt deinen Charakter, beendet deinen Zug und übergibt dir danach seine Werte. Beim nächsten Kampf bist du wieder ganz normal dabei.",
+      },
       unreadable: "{count} Ereignisse lassen sich mit deinen Schlüsseln nicht lesen.",
       endTurn: "Zug beenden",
       nowActing: "Jetzt am Zug",

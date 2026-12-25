@@ -7,6 +7,7 @@
  */
 import { useMemo } from 'react';
 import ActionMenu from '../base/ActionMenu';
+import Button from '../base/Button';
 import Icon from '../base/Icon';
 import { reportOutcome, reportSides } from '../../lib/encounters/card';
 import { formatMessage } from '../../lib/ui/format';
@@ -27,7 +28,7 @@ export default function RecentFights({ history, historyHref, ...manager }: Props
   const { dictionary, lang, portraits } = manager;
   const t = dictionary.encounters.history;
   const c = dictionary.encounters.card;
-  const { items, dialogs } = useFightManager(manager);
+  const { items, dialogs, handOver } = useFightManager(manager);
   const date = useMemo(() => new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }), [lang]);
   if (!history || history.fights.length === 0) return null;
 
@@ -68,10 +69,22 @@ export default function RecentFights({ history, historyHref, ...manager }: Props
                       <Icon name="eye" />
                       {c.view}
                     </a>
+                    {manager.isDm && history.unconfirmed.has(fight.id) && (
+                      <Button size="sm" variant="primary" icon="heart" onClick={() => handOver(fight, title)}>
+                        {dictionary.encounters.manage.handover.open}
+                      </Button>
+                    )}
                     <ActionMenu label={formatMessage(dictionary.encounters.pause.menu, { title })} items={items(fight, stored)} />
                   </>
                 }
-              />
+              >
+                {manager.isDm && history.unconfirmed.has(fight.id) && (
+                  <p className="flex items-center gap-2 text-xs text-warning">
+                    <Icon name="warning" className="shrink-0" />
+                    {dictionary.encounters.manage.handover.mark}
+                  </p>
+                )}
+              </FightCard>
             </li>
           );
         })}

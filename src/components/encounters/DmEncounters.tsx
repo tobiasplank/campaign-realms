@@ -48,6 +48,7 @@ import { useEncounterNotes, useSpentNotes } from './useEncounterNotes';
 import { useEncounterStart } from './useEncounterStart';
 import { useEndedFight } from './useEndedFight';
 import { useFightLoot } from './useFightLoot';
+import { useFightManager } from './useFightManager';
 import { useReportWriter } from './useFightReports';
 import { useHiddenRolls } from './useHiddenRolls';
 import { useLootContext } from './useLootContext';
@@ -238,6 +239,9 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   // The end screen comes the moment a fight ends
   useEffect(() => whenIdle(EncounterSummary.preload), []);
   useReportWriter(props.campaignId, keys, identity, finished?.id ?? null, props.history !== 0 && !!running.loaded && readsWhole(running.loaded), t.history.blocked);
+  /** Somebody's values of that fight are still open; the DM can hand them over */
+  const waiting = finished && past.history?.unconfirmed.has(finished.id) ? past.history.fights.find((fight) => fight.id === finished.id) : undefined;
+  const { handOver, dialogs: handOverDialog } = useFightManager({ dictionary, lang: props.lang, campaignId: props.campaignId, keys, identity, sources: props.sources, portraits, isDm: true, onChanged: past.reload });
   const [distributing, setDistributing] = useState(false);
   /** On the way to the distribution; the end screen offers it again when it could not be prepared */
   const openLoot = async (state: EncounterState, result?: EncounterResult): Promise<boolean> => {
@@ -281,6 +285,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
         onClose={() => endMarks.add('closed')}
         onDistribute={() => void distribute(shown.state)}
         distributed={endMarks.distributed}
+        {...(waiting ? { onHandOver: () => handOver(waiting, shown.state.title) } : {})}
         busy={distributing}
         note={shown.note}
         changed={shown.changed}
@@ -451,6 +456,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
       <OwnCharacterLinks props={allProps} sheets={sheets} loaded={running.loaded} paused={paused} onPlay={reportPlay} />
       {known && stale && <LoadFailed dictionary={dictionary} known locked={running.failed && !!running.loaded?.encounter} retry={retryLoad} />}
       {renderView()}
+      {handOverDialog}
     </>
   );
 }

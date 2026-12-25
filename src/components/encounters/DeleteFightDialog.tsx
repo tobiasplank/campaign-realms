@@ -54,6 +54,8 @@ interface DeleteFightDialogProps {
   portraits: ReadonlyMap<string, CharacterPicture>;
   fight: PastFight;
   title: string;
+  /** Only hands the values over; the fight stays */
+  handover?: true;
   onClose: () => void;
   onDeleted: () => void;
 }
@@ -85,7 +87,7 @@ async function loadPeople({ campaignId, keys, identity, sources, fight }: Pick<D
 }
 
 export default function DeleteFightDialog(props: DeleteFightDialogProps) {
-  const { dictionary, lang, campaignId, portraits, fight, title, onClose, onDeleted } = props;
+  const { dictionary, lang, campaignId, portraits, fight, title, handover, onClose, onDeleted } = props;
   const t = dictionary.encounters.manage;
   const [bookings, setBookings] = useState<FightBookings | null>(null);
   const [people, setPeople] = useState<ReadonlyMap<string, Person> | null>(null);
@@ -205,26 +207,26 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
     <Dialog
       open
       key="first"
-      icon="trash"
-      title={formatMessage(t.deleteTitle, { title })}
+      icon={handover ? 'heart' : 'trash'}
+      title={handover ? formatMessage(t.handover.title, { title }) : formatMessage(t.deleteTitle, { title })}
       onClose={onClose}
       closeLabel={dictionary.ui.close}
       footer={
         <>
-          {ready && (missing.length > 0 || !bookings.tracked) && (
+          {!handover && ready && (missing.length > 0 || !bookings.tracked) && (
             <Button variant="ghost" size="sm" className="mr-auto" disabled={busy} onClick={() => setAsking(true)}>
               {t.force}
             </Button>
           )}
           <Button variant="ghost" size="sm" disabled={busy} onClick={onClose}>
-            {dictionary.ui.cancel}
+            {handover ? dictionary.ui.close : dictionary.ui.cancel}
           </Button>
           {readable.length > 1 && (
             <Button variant="secondary" size="sm" icon="check" busy={busy} onClick={() => void take(readable)}>
               {t.takeAll}
             </Button>
           )}
-          {bookings?.tracked !== false && (
+          {!handover && bookings?.tracked !== false && (
             <Button variant="danger" size="sm" icon="trash" busy={busy && missing.length === 0} disabled={!ready || missing.length > 0} onClick={() => void remove(false)}>
               {t.delete}
             </Button>
@@ -248,7 +250,7 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
           listed.length > 0 && (
             <>
               <p className="text-sm text-fg" aria-live="polite">
-                <strong>{missing.length === 0 ? t.allDone : formatMessage(missing.length === 1 ? t.missing.one : t.missing.many, { names: names(missing) })}</strong> {missing.length === 0 ? t.allDoneHint : t.missingHint}
+                <strong>{missing.length === 0 ? t.allDone : formatMessage(missing.length === 1 ? t.missing.one : t.missing.many, { names: names(missing) })}</strong> {missing.length === 0 ? (handover ? '' : t.allDoneHint) : handover ? t.handover.hint : t.missingHint}
               </p>
               <ul className="space-y-3">
                 {listed.map((id) => (
@@ -272,7 +274,7 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
             </>
           )
         )}
-        <p className="text-sm text-fg-secondary">{t.keeps}</p>
+        {!handover && <p className="text-sm text-fg-secondary">{t.keeps}</p>}
       </div>
     </Dialog>
   );

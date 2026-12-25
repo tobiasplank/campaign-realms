@@ -1,0 +1,6 @@
+{
+  "parts": {
+    "encounters": "minor"
+  },
+  "summary": "Tell players who joined during a fight why they see only part of it, and let the DM hand over open values from the fight's card, the history and the end screen"
+}

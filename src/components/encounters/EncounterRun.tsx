@@ -12,6 +12,7 @@
  * themselves in useFightAutomation.ts, reaction prompts in useFightPrompts.ts.
  */
 import { useEffect, useMemo, useState, type ComponentProps } from 'react';
+import Alert from '../base/Alert';
 import Button from '../base/Button';
 import DetailDrawer from '../base/DetailDrawer';
 import Icon from '../base/Icon';
@@ -122,6 +123,8 @@ export default function EncounterRun(props: EncounterRunProps) {
   /** DM roles: the pause dialog is open */
   const [pausing, setPausing] = useState(false);
 
+  /** A player who joined later knows only a part of the fight, so nothing here offers a turn */
+  const partly = !isDm && !fight.whole;
   const decided = isDm && fight.whole ? decidedResult(state) : null;
   const showDecided = decided !== null && decided !== dismissed && !state.pursuit;
   /** Corrections show when DM roles open them (in the lobby too: ties, values, the order list) */
@@ -307,8 +310,15 @@ export default function EncounterRun(props: EncounterRunProps) {
         </p>
       )}
 
+      {partly && (
+        <Alert tone="info">
+          <strong className="block">{t.partly.title}</strong>
+          {t.partly.text}
+        </Alert>
+      )}
+
       {/* Without the course so far a running fight looks like this one too: every button of the lobby is off then */}
-      {lobby && (
+      {lobby && !partly && (
         <EncounterLobby dictionary={dictionary} state={state} you={you} isDm={isDm} mine={mine} portraits={portraits} busy={fight.course ? busy : 'locked'} onRoll={initiative.reopen} onRollMissing={rollMissing} onStart={advance} onReveal={(faction) => void send(`reveal:${faction}`, revealFaction(full, faction))} onUnveil={(pids) => void send(`unveil:${pids[0] ?? ''}`, pids.flatMap(unveil))}
           onWish={sendWish}
           onFight={() => setLobby('fight')}
@@ -341,7 +351,7 @@ export default function EncounterRun(props: EncounterRunProps) {
       {/* Reaction prompts sit right under the track, where a player looks first (G8) */}
       {!lobby && !chasing && reactions}
 
-      {!isDm && !myTurn && !lobby && !chasing && !state.ended && ownInFight.length > 0 && <OwnCards fight={fight} />}
+      {!isDm && !partly && !myTurn && !lobby && !chasing && !state.ended && ownInFight.length > 0 && <OwnCards fight={fight} />}
 
       <div className="space-y-4">
 
@@ -369,7 +379,7 @@ export default function EncounterRun(props: EncounterRunProps) {
 
       {!lobby && !chasing && rerolls}
 
-      {!state.ended && !lobby && !chasing && state.combatants.length > 1 && (isDm || myTurn || ownInFight.length > 0) && attackPanel()}
+      {!state.ended && !lobby && !chasing && state.combatants.length > 1 && !partly && (isDm || myTurn || ownInFight.length > 0) && attackPanel()}
       </div>
 
       {chasing && logCount(state) > 0 && (

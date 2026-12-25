@@ -219,6 +219,7 @@ export const texts = {
       skippedUntracked: "Will be left out: it is from before the update. Delete it on its own.",
       left: "Left out: {titles}",
       deletedCount: { one: "1 fight deleted.", many: "{count} fights deleted." },
+      handover: { open: "Hand over values", mark: "Values still open", title: "Hand over the values after “{title}”", hint: "Usually the player's device does this. You can hand the values over yourself as well.", waiting: "Not all values are handed over yet", waitingHint: "At least one character hasn't taken over the hit points and spell slots of this fight. If that stays open, it starts the next fight with the old values." },
       waitingMark: "Somebody hasn't taken over the result yet",
     },
     pill: {
@@ -697,6 +698,11 @@ export const texts = {
       hiddenRollsOn: "The Dungeon Master may roll in secret in this fight.",
       hiddenRolls: "Hidden rolls",
       hiddenRollsHint: "DM roles may roll in secret in this fight; players see that this is on.",
+      partly: {
+        head: "Already running",
+        title: "You see only part of this fight",
+        text: "It began before your device could read all of it. That is why the buttons for your turn are locked here: the Dungeon Master runs your character, ends your turn and hands you its values afterwards. From the next fight on everything works as usual.",
+      },
       unreadable: "{count} events can't be read with your keys.",
       endTurn: "End turn",
       nowActing: "Now acting",
