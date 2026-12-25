@@ -13,7 +13,7 @@ import { useWorldGraph } from '../world/useWorldGraph';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/identity';
 import '../../i18n/parts/maps';
-import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
+import { useCampaignKeys } from '../campaign/workspace/useCampaignKeys';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import type { Identity } from '../../lib/crypto/identity';
 import { loadMaps, marksOf, type OpenMap } from '../../lib/maps/marksStore';
@@ -64,26 +64,14 @@ export default function MapsApp(props: MapsAppProps) {
 function Maps(props: MapsAppProps & { identity: Identity }) {
   const { campaignId, identity, isDm, lang } = props;
   const t = getTranslations(lang).maps.page;
-  const [keys, setKeys] = useState<CampaignKeys | null>(null);
-  const [failed, setFailed] = useState(false);
+  const { keys, failed: keysFailed } = useCampaignKeys(campaignId, identity);
+  const [loadFailed, setFailed] = useState(false);
+  const failed = loadFailed || keysFailed;
   const [loaded, setLoaded] = useState<{ items: MapItem[]; locked: number } | null>(null);
   const [mapId, setMapId] = useState(mapInAddress);
   /** The upload is open; `placeId`: for the map of a place */
   const [adding, setAdding] = useState<{ placeId: string | null } | null>(null);
   const world = useWorldGraph(campaignId, keys, identity, lang);
-
-  useEffect(() => {
-    let active = true;
-    ensureCampaignKeys(campaignId, identity)
-      .then((opened) => active && setKeys(opened))
-      .catch((err: unknown) => {
-        console.error('[maps] Opening the campaign keys failed:', err instanceof Error ? err.name : 'unknown');
-        if (active) setFailed(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [campaignId, identity]);
 
   const reload = useCallback(async () => {
     if (!keys) return;

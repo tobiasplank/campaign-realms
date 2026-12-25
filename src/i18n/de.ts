@@ -17,6 +17,7 @@ import { texts as characterWizard } from './de/characterWizard';
 import { texts as advancing } from './de/advancing';
 import { texts as items } from './de/items';
 import { texts as content } from './de/content';
+import { texts as keyNotice } from './de/keyNotice';
 import { texts as library } from './de/library';
 import { texts as players } from './de/players';
 import { texts as npcs } from './de/npcs';
@@ -52,6 +53,7 @@ export const de: TranslationDictionary = {
   ...advancing,
   ...items,
   ...content,
+  ...keyNotice,
   ...library,
   ...players,
   ...npcs,

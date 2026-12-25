@@ -15,7 +15,7 @@ import '../../../i18n/parts/campaign';
 import '../../../i18n/parts/world';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { loadIdentityState, type Identity } from '../../../lib/crypto/identity';
-import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
+import { useCampaignKeys } from '../workspace/useCampaignKeys';
 import { onIdentityUnlocked } from '../../../lib/realtime/events';
 
 interface CockpitWhereaboutsProps {
@@ -24,7 +24,7 @@ interface CockpitWhereaboutsProps {
   lang: Locale;
 }
 
-type Access = { kind: 'idle' } | { kind: 'locked' } | { kind: 'failed' } | { kind: 'ready'; identity: Identity; keys: CampaignKeys };
+type Access = { kind: 'idle' } | { kind: 'locked' } | { kind: 'failed' } | { kind: 'ready'; identity: Identity };
 
 export default function CockpitWhereabouts({ userId, campaignId, lang }: CockpitWhereaboutsProps) {
   const dictionary = getTranslations(lang);
@@ -40,13 +40,12 @@ export default function CockpitWhereabouts({ userId, campaignId, lang }: Cockpit
         setAccess({ kind: 'locked' });
         return;
       }
-      const keys = await ensureCampaignKeys(campaignId, state.identity);
-      setAccess({ kind: 'ready', identity: state.identity, keys });
+      setAccess({ kind: 'ready', identity: state.identity });
     } catch (err) {
       console.error('[world] Opening the whereabouts failed:', err);
       setAccess({ kind: 'failed' });
     }
-  }, [userId, campaignId]);
+  }, [userId]);
 
   // Keys load only once the panel is open; an unlock elsewhere on the page opens them then
   useEffect(() => {
@@ -72,14 +71,16 @@ export default function CockpitWhereabouts({ userId, campaignId, lang }: Cockpit
         <div id={panelId} className="rounded-lg border border-line-subtle bg-surface-sunken p-3">
           {access.kind === 'locked' && <p className="text-xs text-fg-muted">{t.locked}</p>}
           {access.kind === 'failed' && <Alert tone="danger">{t.loadFailed}</Alert>}
-          {access.kind === 'ready' && <Panel campaignId={campaignId} lang={lang} dictionary={dictionary} identity={access.identity} keys={access.keys} />}
+          {access.kind === 'ready' && <Panel campaignId={campaignId} lang={lang} dictionary={dictionary} identity={access.identity} />}
         </div>
       )}
     </div>
   );
 }
 
-function Panel({ campaignId, lang, dictionary, identity, keys }: { campaignId: string; lang: Locale; dictionary: TranslationDictionary; identity: Identity; keys: CampaignKeys }) {
+function Panel({ campaignId, lang, dictionary, identity }: { campaignId: string; lang: Locale; dictionary: TranslationDictionary; identity: Identity }) {
+  const { keys, failed } = useCampaignKeys(campaignId, identity);
   const world = useWorldGraph(campaignId, keys, identity, lang);
-  return <WhereaboutsEditor compact campaignId={campaignId} lang={lang} dictionary={dictionary} keys={keys} identity={identity} graph={world.graph} reloadGraph={world.reload} />;
+  if (failed) return <Alert tone="danger">{dictionary.world.whereabouts.loadFailed}</Alert>;
+  return keys && <WhereaboutsEditor compact campaignId={campaignId} lang={lang} dictionary={dictionary} keys={keys} identity={identity} graph={world.graph} reloadGraph={world.reload} />;
 }

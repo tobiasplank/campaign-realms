@@ -113,7 +113,6 @@ export class CampaignKeyError extends Error {
 
 const MAX_KEYS_PER_REQUEST = 50;
 const MAX_ROTATE_ATTEMPTS = 3;
-const cache = new Map<string, CampaignKeys>();
 
 const request = <T>(url: string, init: RequestInit, parser: Parser<T>): Promise<T> =>
   fetchWire(url, init, parser, (status, message) => new CampaignKeyError(status, message ?? String(status)));
@@ -142,6 +141,8 @@ export async function fetchCampaignKeyState(campaignId: string): Promise<Campaig
 
 /** Older versions opened in this tab, by `<user>:<campaign>` */
 const olderCache = new Map<string, Map<string, Uint8Array>>();
+/** The key versions those were loaded beside: a key change makes one more version an older one */
+const versionsSeen = new Map<string, string>();
 
 /**
  * The caller's own copies of earlier key versions, by `<kind>:<version>`:
@@ -369,6 +370,12 @@ export async function ensureCampaignKeys(campaignId: string, identity: Identity)
   return result;
 }
 
+/** Whether two results hold the same keys, so nothing opened with them has to load again */
+export function sameKeys(a: CampaignKeys, b: CampaignKeys): boolean {
+  const mark = ({ campaignId, keys, waiting, broken, state }: CampaignKeys) => JSON.stringify([campaignId, CAMPAIGN_KEY_KINDS.map((kind) => [keys[kind]?.version ?? null, state.versions[kind], waiting.includes(kind), broken.includes(kind)])]);
+  return mark(a) === mark(b);
+}
+
 async function openCampaignKeys(campaignId: string, identity: Identity): Promise<CampaignKeys> {
   let state = await fetchCampaignKeyState(campaignId);
 
@@ -414,7 +421,10 @@ async function openCampaignKeys(campaignId: string, identity: Identity): Promise
   const dmKeypair = await openDmKeypair(state, keys, waiting);
   const { delivered, keyChanges } = await deliverKeys(state, keys, identity);
   const result: CampaignKeys = { campaignId, keys, dmKeypair, state, waiting, broken, delivered, rotated, keyChanges };
-  cache.set(campaignId, result);
+  const reader = `${identity.userId}:${campaignId}`;
+  const versions = `${state.versions.campaign}:${state.versions.dm}`;
+  if (versionsSeen.get(reader) !== versions) olderCache.delete(reader);
+  versionsSeen.set(reader, versions);
   noteKeys(campaignId, result);
   rewrapInventoryOnce(result, identity);
   return result;
@@ -451,11 +461,6 @@ function rewrapInventoryOnce(keys: CampaignKeys, identity: Identity): void {
  */
 export function forgetCampaignKeys(): void {
   olderCache.clear();
-  cache.clear();
+  versionsSeen.clear();
   dropAllShared();
-}
-
-/** Keys opened earlier in this tab, if any */
-export function cachedCampaignKeys(campaignId: string): CampaignKeys | null {
-  return cache.get(campaignId) ?? null;
 }

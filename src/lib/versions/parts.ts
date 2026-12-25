@@ -352,6 +352,7 @@ export const PARTS = {
       'src/components/settings/RecoverySeedRenewal.tsx',
       'src/lib/campaign/keyGrantsServer.ts',
       'src/lib/campaign/keys.ts',
+      'src/lib/campaign/lookAgain.ts',
       'src/lib/campaign/missingKeys.ts',
       'src/lib/campaign/memberKeys.ts',
       'src/lib/crypto/',

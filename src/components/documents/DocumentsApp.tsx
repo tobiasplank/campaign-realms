@@ -339,7 +339,7 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
     return (
       <MentionProvider value={mentions}>
         {lockedNote}
-        <KeyEmpty needs="dm" size="stage" art="empty-quests" title={isDm ? t.empty.title : t.empty.playerTitle} action={create}>
+        <KeyEmpty needs="dm" rows={['document']} size="stage" art="empty-quests" title={isDm ? t.empty.title : t.empty.playerTitle} action={create}>
           {isDm ? t.empty.text : t.empty.playerText}
         </KeyEmpty>
         {dialogs}

@@ -5,7 +5,7 @@
     "realtime": "patch",
     "design-system": "patch",
     "dashboard": "patch",
-    "content": "none",
+    "content": "patch",
     "codex": "patch",
     "journal": "patch",
     "planning": "patch",
@@ -13,8 +13,10 @@
     "documents": "patch",
     "shops": "patch",
     "world": "patch",
-    "maps": "patch"
+    "maps": "patch",
+    "encounters": "patch",
+    "logs": "patch",
+    "players": "patch"
   },
-  "summary": "Never delete a member's copy of a campaign key, say so where content is missing without it, show it as soon as the key arrives, and load a page again when another account signs in in the same browser",
-  "reason": "The editor of effects only loads a moment later"
+  "summary": "Never delete a member's copy of a campaign key, never call a list empty that can't be opened, show content as soon as a key arrives or changes, and reload when another account signs in"
 }
