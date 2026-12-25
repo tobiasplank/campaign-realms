@@ -682,6 +682,7 @@ export const texts: typeof english = {
       rollDeathSave: "Todesrettungswurf würfeln",
     },
     run: {
+      pursuitOver: "Die Verfolgung wurde schon beendet. Es gilt, was zuerst gesendet wurde.",
       untitled: "Encounter",
       round: "Runde {round}",
       notStarted: "Wartet auf den ersten Zug",

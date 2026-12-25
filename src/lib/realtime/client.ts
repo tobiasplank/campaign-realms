@@ -9,7 +9,7 @@ import { ownBuild, parseBuildSignal, parseChangeSignal, type ChangeSignal, type 
 import { clientState, parseServerVersions } from '../versions/client';
 import { ownVersion } from '../versions/current';
 import { announceOutdated, isPageOutdated } from '../versions/outdated';
-import { setCampaignLive, sharedChanged } from '../api/shared';
+import { campaignChanged, setCampaignLive, sharedChanged } from '../api/shared';
 
 export interface RealtimeListener {
   tables: readonly RealtimeTable[];
@@ -95,6 +95,12 @@ function open(key: string, campaignId: string | null): Connection {
 
   connections.set(key, connection);
   return connection;
+}
+
+/** Everything of a campaign loads again, as after a gap in the stream: what the page could not read before opens now */
+export function resyncCampaign(campaignId: string): void {
+  campaignChanged(campaignId);
+  connections.get(campaignId)?.listeners.forEach((listener) => listener.onChange(null));
 }
 
 /**

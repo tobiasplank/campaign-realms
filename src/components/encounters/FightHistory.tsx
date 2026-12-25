@@ -11,8 +11,8 @@ import Alert from '../base/Alert';
 import ActionMenu from '../base/ActionMenu';
 import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
-import Dialog from '../base/Dialog';
 import Icon from '../base/Icon';
+import { later } from '../base/Later';
 import { reportOutcome } from '../../lib/encounters/card';
 import { deleteEncounter, loadBookings, type PastFight } from '../../lib/encounters/client';
 import { showToast } from '../../lib/ui/toast';
@@ -29,6 +29,9 @@ import '../../i18n/parts/encounters';
 
 /** Of the end screen it shows */
 export { styles } from './EncounterSummary';
+
+// Loaded when it is shown (fix plan S8)
+const DeleteFightsDialog = later(() => import('./DeleteFightsDialog'));
 
 const FIGHT_PARAM = 'fight';
 
@@ -229,37 +232,16 @@ export default function FightHistory({ history, failed, listHref, own, ...manage
           })}
         </ul>
       )}
-      <Dialog
-        open={asking}
-        icon="trash"
-        title={formatMessage(deletable.length === 1 ? m.deleteSelectedTitle.one : m.deleteSelectedTitle.many, { count: deletable.length })}
-        onClose={() => setAsking(false)}
-        closeLabel={dictionary.ui.close}
-        footer={
-          <>
-            <Button variant="ghost" size="sm" disabled={busy} onClick={() => setAsking(false)}>
-              {dictionary.ui.cancel}
-            </Button>
-            <Button variant="danger" size="sm" icon="trash" busy={busy} onClick={() => void removeSelected()}>
-              {m.delete}
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-3">
-          <p className="text-sm text-fg-secondary">{m.keeps}</p>
-          {chosen.length > deletable.length && (
-            <p className="text-sm text-warning">
-              {formatMessage(m.left, {
-                titles: chosen
-                  .filter((item) => !deletable.includes(item))
-                  .map((item) => pastTitle(dictionary, history.reports.get(item.id)))
-                  .join(', '),
-              })}
-            </p>
-          )}
-        </div>
-      </Dialog>
+      {asking && (
+        <DeleteFightsDialog
+          dictionary={dictionary}
+          count={deletable.length}
+          left={chosen.filter((item) => !deletable.includes(item)).map((item) => pastTitle(dictionary, history.reports.get(item.id)))}
+          busy={busy}
+          onClose={() => setAsking(false)}
+          onDelete={() => void removeSelected()}
+        />
+      )}
       {dialogs}
     </div>
   );

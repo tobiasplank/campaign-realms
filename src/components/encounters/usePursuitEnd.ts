@@ -5,9 +5,11 @@
  * it came too late and never ends the encounter over the other's decision.
  * An end whose answer got lost still counts once it is read, and what was to
  * follow follows then.
+ * Every fight has this hook, so its text stands with those of the fights: the
+ * texts of the pursuits load only with a pursuit.
  */
 import { useEffect, useState } from 'react';
-import '../../i18n/parts/chase';
+import '../../i18n/parts/encounters';
 import { appendEvents, encounterErrorText } from '../../lib/encounters/client';
 import type { ChaseOffEvent } from '../../lib/encounters/events';
 import { sentEndResult, type AfterPursuit, type SentEnd } from '../../lib/encounters/pursuitSent';
@@ -26,7 +28,7 @@ export function usePursuitEnd({ dictionary, campaignId, userId, keys, loaded, fu
     setSent(null);
     if (result === 'late') {
       // An end that never arrived is no news once somebody else ends the pursuit
-      if (sent.ends.at(-1)?.seq !== null) showToast(dictionary.chase.end.tooLate);
+      if (sent.ends.at(-1)?.seq !== null) showToast(dictionary.encounters.run.pursuitOver);
     } else if (result.after) void end(result.after === 'loot');
     // eslint-disable-next-line react-hooks/exhaustive-deps -- asked when an end was sent and when events were read
   }, [sent, read]);
