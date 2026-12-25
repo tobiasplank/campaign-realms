@@ -2,7 +2,8 @@
 -- phase 2): who may do what, the silver crown and every deadline of a
 -- take-over; and an own character of a DM that becomes an NPC
 -- (04_audit_speed_and_structure.md, FB-18); and text items of players
--- (06_text_items.md); documents with their seals; and passing them on. Works on accounts and campaigns of its own and rolls everything
+-- (06_text_items.md); documents with their seals; and passing them on; and requests decided within
+-- their campaign. Works on accounts and campaigns of its own and rolls everything
 -- back. CI runs it after scripts/db-invariants.sql; locally:
 --
 --   podman exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-roles.sql
@@ -1062,6 +1063,91 @@ begin
   perform pg_temp.expect('a guest looks for the notes', pg_temp.try_as('guest', v_row), 'nothing');
   perform pg_temp.expect('the log says nothing', (select count(*) - v_logs from public.campaign_logs where campaign_id = v_camp)::text, '0');
   raise notice 'Notes about text items stay with DM roles.';
+end
+$test$;
+
+-- Requests are decided within their campaign (20261225035000): entries under
+-- the same distribution id in another campaign change nothing here
+do $test$
+declare
+  v_camp uuid; v_other uuid;
+  v_character uuid := gen_random_uuid(); v_far uuid := gen_random_uuid();
+  v_party uuid := gen_random_uuid(); v_far_party uuid := gen_random_uuid();
+  v_dist uuid; v_entry uuid; v_name text; v_got text;
+  v_offer uuid := gen_random_uuid(); v_from uuid := gen_random_uuid();
+  b32 bytea := decode(repeat('00', 32), 'hex'); b64 bytea := decode(repeat('00', 64), 'hex'); b12 bytea := decode(repeat('00', 12), 'hex');
+begin
+  -- Accounts of its own, the ones above may be gone
+  insert into t_users (name) values ('host'), ('asker'), ('giver');
+  insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, last_sign_in_at)
+  select id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'roles-' || name || '@example.test',
+         jsonb_build_object('username', 'rolestest' || name), now(), now()
+    from t_users where name in ('host', 'asker', 'giver');
+  insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
+  values (pg_temp.uid('host'), 'Requests here', 1, b32, 1, b32, repeat('A', 43) || '=', repeat('A', 1579) || '=') returning id into v_camp;
+  insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
+  values (pg_temp.uid('asker'), 'Requests there', 1, b32, 1, b32, repeat('A', 43) || '=', repeat('A', 1579) || '=') returning id into v_other;
+  insert into public.campaign_members (campaign_id, user_id, role)
+  values (v_camp, pg_temp.uid('host'), 'dm'), (v_camp, pg_temp.uid('asker'), 'player'), (v_camp, pg_temp.uid('giver'), 'player'), (v_other, pg_temp.uid('asker'), 'dm') on conflict do nothing;
+  insert into public.characters (id, owner_id, campaign_id)
+  values (v_character, pg_temp.uid('asker'), v_camp), (v_from, pg_temp.uid('giver'), v_camp), (v_far, pg_temp.uid('asker'), v_other);
+  insert into public.campaign_content (id, campaign_id, author_id, creator_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+  values (v_party, v_camp, pg_temp.uid('host'), pg_temp.uid('host'), 'party', 'party', 1, 1, b12, decode(repeat('00', 1024), 'hex'), b64),
+         (v_far_party, v_other, pg_temp.uid('asker'), pg_temp.uid('asker'), 'party', 'party', 1, 1, b12, decode(repeat('00', 1024), 'hex'), b64);
+  insert into public.campaign_party_members (party_id, character_id, campaign_id, status) values (v_far_party, v_far, v_other, 'active');
+  insert into public.campaign_party_settings (party_id, campaign_id, leader_character_id, leader_source, leader_since)
+  values (v_far_party, v_other, v_far, 'dm', now())
+    on conflict (party_id) do update set leader_character_id = excluded.leader_character_id, leader_source = 'dm', leader_since = now();
+
+  foreach v_name in array array['withdrawal', 'repair', 'transfer', 'offer'] loop
+    v_dist := gen_random_uuid();
+    -- The other campaign's entries come first: a party's and a character's
+    for i in 1..2 loop
+      v_entry := gen_random_uuid();
+      insert into public.campaign_inventory_entries (id, campaign_id, distribution_id, author_id, author_role, status, dm_key_version, reader_key_version, dm_wrapped_key, iv, ciphertext, signature)
+      values (v_entry, v_other, v_dist, pg_temp.uid('asker'), 'dm', 'applied', 1, 1, b64, b12, b64, b64);
+      insert into public.campaign_inventory_parties (entry_id, campaign_id, party_id, character_id, recipient_id, wrapped_key)
+      values (v_entry, v_other, case when i = 1 then v_far_party end, case when i = 2 then v_far end, pg_temp.uid('asker'), b64);
+    end loop;
+
+    v_entry := gen_random_uuid();
+    insert into public.campaign_inventory_entries (id, campaign_id, distribution_id, author_id, author_role, status, dm_key_version, reader_key_version, dm_wrapped_key, iv, ciphertext, signature)
+    values (v_entry, v_camp, v_dist, pg_temp.uid(case when v_name = 'offer' then 'giver' else 'asker' end), 'owner', case when v_name = 'transfer' then 'applied' else 'pending' end, 1, 1, b64, b12, b64, b64);
+    insert into public.campaign_inventory_parties (entry_id, campaign_id, character_id, recipient_id, wrapped_key, must_confirm)
+    values (v_entry, v_camp, v_character, pg_temp.uid('asker'), b64, v_name = 'offer');
+    if v_name in ('withdrawal', 'transfer') then
+      insert into public.campaign_inventory_parties (entry_id, campaign_id, party_id, recipient_id, wrapped_key) values (v_entry, v_camp, v_party, pg_temp.uid('asker'), b64);
+    end if;
+    if v_name = 'transfer' then
+      perform set_config('app.inventory_check', 'on', true);
+      update public.campaign_inventory_entries set check_state = 'waiting' where id = v_entry;
+      perform set_config('app.inventory_check', 'off', true);
+    end if;
+
+    if v_name = 'withdrawal' then
+      perform pg_temp.expect('a withdrawal, the member who asked', pg_temp.try_as('asker', format('select public.decide_party_request(%L, ''applied'')', v_dist)), '42501');
+      perform pg_temp.expect('a withdrawal, the DM', pg_temp.try_as('host', format('select public.decide_party_request(%L, ''applied'')', v_dist)), 'ok');
+    elsif v_name = 'repair' then
+      perform pg_temp.expect('a repair, the member who asked', pg_temp.try_as('asker', format('select public.decide_condition_request(%L, ''applied'')', v_dist)), '42501');
+      perform pg_temp.expect('a repair, the DM', pg_temp.try_as('host', format('select public.decide_condition_request(%L, ''applied'')', v_dist)), 'ok');
+    elsif v_name = 'transfer' then
+      perform pg_temp.expect('a transfer, the member who gave', pg_temp.try_as('asker', format('select public.check_inventory_transfer(%L, true)', v_dist)), '42501');
+      perform pg_temp.expect('a transfer, the DM', pg_temp.try_as('host', format('select public.check_inventory_transfer(%L, true)', v_dist)), 'ok');
+    else
+      perform pg_temp.expect('an offer, the receiver', pg_temp.try_as('asker', format('select public.decide_character_trade(%L, ''applied'')', v_dist)), 'ok');
+    end if;
+
+    select e.status || ' ' || coalesce(e.check_state, '-') into v_got from public.campaign_inventory_entries e where e.id = v_entry;
+    perform pg_temp.expect(v_name || ', the entry', v_got, case v_name when 'transfer' then 'applied confirmed' when 'offer' then 'applied waiting' else 'applied -' end);
+    if exists (select 1 from public.campaign_inventory_entries e where e.distribution_id = v_dist and e.campaign_id = v_other
+                and (e.status <> 'applied' or e.check_state is not null or e.decided_by is not null)) then
+      raise exception '%: entries of another campaign changed', v_name;
+    end if;
+    if exists (select 1 from public.campaign_logs l where l.campaign_id = v_camp and l.character_id = v_far) then
+      raise exception '%: the log names a character of another campaign', v_name;
+    end if;
+  end loop;
+  raise notice 'Requests are decided within their campaign.';
 end
 $test$;
 
