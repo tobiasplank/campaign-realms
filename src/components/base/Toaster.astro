@@ -12,9 +12,13 @@ const reportLabel = Astro.locals.user ? t('reports.reportBug') : undefined;
 const notices = Object.fromEntries(Object.keys(NOTICES).map((key) => [key, t(`auth.confirm.${key}`)]));
 ---
 
-<section class="realm-toaster" data-toaster data-notices={JSON.stringify(notices)} data-report-label={reportLabel} data-undo-label={t('toast.undo')} data-undone-label={t('toast.undone')} data-undo-failed-label={t('toast.undoFailed')} data-new-build-label={t('toast.newBuild')} data-reload-label={t('toast.reload')} data-outdated-label={t('api.clientOutdated')} aria-label={t('toast.region')} aria-live="polite">
+<section class="realm-toaster" data-toaster data-notices={JSON.stringify(notices)} data-report-label={reportLabel} data-undo-label={t('toast.undo')} data-undone-label={t('toast.undone')} data-undo-failed-label={t('toast.undoFailed')} data-new-build-label={t('toast.newBuild')} data-reload-label={t('toast.reload')} data-outdated-label={t('api.clientOutdated')} aria-label={t('toast.region')}>
+  {/* Read out from here, once; the toasts are no live regions, because the toaster moves into open dialogs (toastHost.ts) */}
+  <div class="sr-only" role="status" data-toast-status></div>
+  <div class="sr-only" role="alert" data-toast-alert></div>
+  <div class="realm-toaster__list" data-toast-list></div>
   <template data-toast-template>
-    <div class="realm-alert realm-toast" data-tone="info" role="status">
+    <div class="realm-alert realm-toast" data-tone="info">
       <span class="realm-alert__icon" data-alert-icon="success"><Icon name="check-circle" /></span>
       <span class="realm-alert__icon" data-alert-icon="warning"><Icon name="warning" /></span>
       <span class="realm-alert__icon" data-alert-icon="danger"><Icon name="alert-circle" /></span>
