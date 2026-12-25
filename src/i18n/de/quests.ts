@@ -146,6 +146,7 @@ export const texts: typeof english = {
     daysLeft: "noch {count} Tage",
     overdue: "Überfällig",
     notes: "DM-Notizen",
+    notesKept: "Für diese Quest sind weitere DM-Notizen, verborgene Ziele oder Verknüpfungen gespeichert, die hier keinen Platz mehr haben. Kürze die DM-Notizen, dann erscheinen sie von selbst.",
     unknown: "Unbekannt",
     visibleAll: "Für alle Mitglieder sichtbar.",
     visibleTo: "Sichtbar für {names}.",

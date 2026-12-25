@@ -463,9 +463,15 @@ export default function QuestDetails(props: DetailsProps) {
           </Section>
         )}
 
-        {isDm && quest.secret?.payload.notes && (
+        {isDm && quest.secret && (quest.secret.payload.notes || quest.secret.kept) && (
           <Section title={t.notes}>
-            <p className="whitespace-pre-line rounded-md border border-line-subtle bg-surface-sunken p-3 text-sm text-fg-secondary">{quest.secret.payload.notes}</p>
+            {quest.secret.payload.notes && <p className="whitespace-pre-line rounded-md border border-line-subtle bg-surface-sunken p-3 text-sm text-fg-secondary">{quest.secret.payload.notes}</p>}
+            {quest.secret.kept && (
+              <p className="mt-2 flex items-start gap-2 text-sm text-fg">
+                <Icon name="warning" className="mt-0.5 shrink-0" />
+                <span>{t.notesKept}</span>
+              </p>
+            )}
           </Section>
         )}
       </PaperInk>

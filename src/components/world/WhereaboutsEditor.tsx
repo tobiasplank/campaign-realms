@@ -4,7 +4,8 @@
  * world page's "Whereabouts" tab and the cockpit's inline panel. Saving
  * stores the whereabouts (`saveWhereabouts`) and then the boards, shops and
  * offered quests shown by place again for the characters there
- * (`reconcilePlaces`).
+ * (`reconcilePlaces`). Under a place players must not know of stands that they
+ * don't see it.
  *
  * It loads what it needs itself (whereabouts, parties, characters and their
  * names, memberships) and reloads on change signals while nothing is edited.
@@ -110,14 +111,22 @@ export default function WhereaboutsEditor(props: WhereaboutsEditorProps) {
   const list = new Intl.ListFormat(lang, { type: 'conjunction' });
   const change = (next: (current: WhereaboutsPayload) => WhereaboutsPayload) => setDraft((current) => next(current ?? loaded.stored.whereabouts));
   const picker = (label: string, value: string | null, onChange: (id: string | null) => void) => (
-    <WorldPicker label={label} graph={graph} value={value} onChange={onChange} kind="place" labels={dictionary.world} types={dictionary.codex.types} create={worldCreate} />
+    <div className="space-y-1.5">
+      <WorldPicker label={label} graph={graph} value={value} onChange={onChange} kind="place" labels={dictionary.world} types={dictionary.codex.types} create={worldCreate} />
+      {value && graph?.byId.get(value)?.visibility === 'gm' && (
+        <p className="flex items-center gap-1.5 text-2xs text-fg-muted">
+          <Icon name="eye-off" />
+          {t.hiddenPlace}
+        </p>
+      )}
+    </div>
   );
 
   const save = async () => {
     if (!draft) return;
     setBusy(true);
     try {
-      await saveWhereabouts(campaignId, draft, loaded.stored.handle, keys, identity);
+      await saveWhereabouts(campaignId, draft, loaded.stored, keys, identity);
       await reconcilePlaces(campaignId, keys, identity, lang);
       showToast(t.saved);
       setDraft(null);

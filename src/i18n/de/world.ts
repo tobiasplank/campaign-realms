@@ -16,6 +16,7 @@ export const texts: typeof english = {
       apart: "Mitglied von {party} · getrennt unterwegs",
       noParty: "Charakter ohne Gruppe",
       place: "Ort",
+      hiddenPlace: "Für Spieler verborgen",
       splitOff: "Getrennt reisen",
       rejoin: "Wieder der Gruppe folgen",
       note: "Vor der Gruppengründung hat jeder Charakter einen eigenen Ort. Sobald eine Gruppe besteht, folgen ihre Mitglieder dem Ort der Gruppe; einzelne kann man abspalten. Untergeordnete Orte zählen mit: Wer in der Taverne ist, ist auch in der Stadt.",

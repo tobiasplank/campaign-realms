@@ -1,0 +1,12 @@
+{
+  "parts": {
+    "quests": "major",
+    "content": "none",
+    "assistant": "patch"
+  },
+  "summary": "Keep the origin of a quest and who is involved from players while only Dungeon Masters may know of them",
+  "minClient": true,
+  "reason": "The content store only shares a helper that writes over a damaged row",
+  "rollback": false,
+  "rollbackReason": "Older releases can't read the notes and hidden objectives of a quest once its hidden links stand beside them"
+}

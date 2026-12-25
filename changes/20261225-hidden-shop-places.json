@@ -1,0 +1,13 @@
+{
+  "parts": {
+    "shops": "major",
+    "quests": "major",
+    "encryption": "patch",
+    "world": "none"
+  },
+  "summary": "Keep the place and the merchant of a shop and the place of a notice board from players while only Dungeon Masters may know of them",
+  "minClient": true,
+  "reason": "The world register only shares its rule for hidden links with the shops and notice boards",
+  "rollback": false,
+  "rollbackReason": "Older releases can't read the cash, notes and journal of a shop once its hidden place or merchant stands beside them"
+}

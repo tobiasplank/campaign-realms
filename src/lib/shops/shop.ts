@@ -226,6 +226,8 @@ export interface ShopSecretPayload {
   adjustmentNotes?: Record<string, string>;
   /** Notice boards that hang in the shop (DM only, src/lib/quests/board.ts) */
   boards?: string[];
+  /** Place and merchant only DM roles may know of; the shop itself doesn't name them (links.ts) */
+  links?: { worldId?: string; merchantId?: string };
 }
 
 /** A default stock line: matched to the stock by item and condition */
@@ -490,8 +492,16 @@ function parseBoards(value: unknown): string[] | null {
   return ids.every((id) => id !== null) ? [...new Set(ids)] : null;
 }
 
+function parseHiddenLinks(value: unknown): NonNullable<ShopSecretPayload['links']> | null {
+  if (!isObject(value) || !hasOnly(value, ['worldId', 'merchantId'])) return null;
+  const worldId = value.worldId === undefined ? undefined : uuid(value.worldId);
+  const merchantId = value.merchantId === undefined ? undefined : uuid(value.merchantId);
+  if (worldId === null || merchantId === null) return null;
+  return { ...(worldId ? { worldId } : {}), ...(merchantId ? { merchantId } : {}) };
+}
+
 export function parseShopSecret(value: unknown): ShopSecretPayload | null {
-  if (!isObject(value) || value.v !== SHOP_VERSION || !hasOnly(value, ['v', 'shopId', 'cash', 'notes', 'journal', 'baseStock', 'adjustmentNotes', 'boards'])) return null;
+  if (!isObject(value) || value.v !== SHOP_VERSION || !hasOnly(value, ['v', 'shopId', 'cash', 'notes', 'journal', 'baseStock', 'adjustmentNotes', 'boards', 'links'])) return null;
   const shopId = uuid(value.shopId);
   const cash = value.cash === null ? null : int(value.cash, 0, SHOP_LIMITS.cash);
   const notes = text(value.notes, SHOP_LIMITS.notes);
@@ -508,6 +518,8 @@ export function parseShopSecret(value: unknown): ShopSecretPayload | null {
   if (adjustmentNotes === null) return null;
   const boards = value.boards === undefined ? [] : parseBoards(value.boards);
   if (boards === null) return null;
+  const links = value.links === undefined ? {} : parseHiddenLinks(value.links);
+  if (links === null) return null;
   return {
     v: SHOP_VERSION,
     shopId,
@@ -517,6 +529,7 @@ export function parseShopSecret(value: unknown): ShopSecretPayload | null {
     ...(baseStock && baseStock.length > 0 ? { baseStock } : {}),
     ...(Object.keys(adjustmentNotes).length > 0 ? { adjustmentNotes } : {}),
     ...(boards.length > 0 ? { boards } : {}),
+    ...(Object.keys(links).length > 0 ? { links } : {}),
   };
 }
 

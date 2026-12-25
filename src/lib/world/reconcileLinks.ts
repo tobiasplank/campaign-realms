@@ -14,7 +14,7 @@ import type { CampaignKeys } from '../campaign/keys';
 import type { Identity } from '../crypto/identity';
 import { ContentRequestError, fetchContentOutline, type ContentOutline } from '../campaignContent/client';
 import { contentVisibility, isScattered, openWorldNodes, storeWorldNode, type WorldNode } from './index';
-import { NO_LINKS, sameLinks, splitLinks, type SplitLinks, type VisibilityOf } from './links';
+import { LINK_FIELDS, NO_LINKS, sameLinks, splitLinks, stillNamed, type OnHiding, type SplitLinks, type VisibilityOf } from './links';
 
 export interface MisplacedLinks {
   node: WorldNode;
@@ -80,12 +80,12 @@ export interface LinksRun {
 }
 
 /** DM roles: the whole run */
-export async function reconcileWorldLinks(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<LinksRun> {
+export async function reconcileWorldLinks(campaignId: string, keys: CampaignKeys, identity: Identity, onHiding?: OnHiding): Promise<LinksRun> {
   const run: LinksRun = { stored: 0, failed: [] };
   for (let left = TRIES; left > 0; left--) {
     let next: LinksRun;
     try {
-      next = await runOnce(campaignId, keys, identity);
+      next = await runOnce(campaignId, keys, identity, onHiding);
     } catch (err) {
       // Reading failed too: what is known to have failed is still told
       if (run.failed.length === 0) throw err;
@@ -98,7 +98,7 @@ export async function reconcileWorldLinks(campaignId: string, keys: CampaignKeys
   return run;
 }
 
-async function runOnce(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<LinksRun> {
+async function runOnce(campaignId: string, keys: CampaignKeys, identity: Identity, onHiding?: OnHiding): Promise<LinksRun> {
   const nothing: LinksRun = { stored: 0, failed: [] };
   const outline = await fetchContentOutline(campaignId);
   const shown = outline.some((row) => row.kind === 'world' && row.visibility !== 'gm');
@@ -120,7 +120,9 @@ async function runOnce(campaignId: string, keys: CampaignKeys, identity: Identit
   // The shared outline may be a minute old; before anything is written, ask again
   const fresh = await contentVisibility(campaignId);
   const run: LinksRun = { stored: 0, failed: [] };
-  for (const { node, split } of misplacedLinks(nodes, (id) => fresh.get(id))) {
+  const wrong = misplacedLinks(nodes, (id) => fresh.get(id));
+  onHiding?.(wrong.flatMap(({ node, split }) => (node.visibility !== 'gm' && stillNamed(LINK_FIELDS, split.hidden, node.stored) ? [node.payload.title] : [])));
+  for (const { node, split } of wrong) {
     if (fresh.get(node.id) !== node.visibility) continue;
     try {
       await storeWorldNode(campaignId, node.id, node.visibility === 'gm' ? 'gm' : 'party', node.payload, split, node, keys, identity);

@@ -14,6 +14,7 @@ export const texts = {
       apart: "Member of {party} · travelling separately",
       noParty: "Character without a party",
       place: "Place",
+      hiddenPlace: "Hidden from players",
       splitOff: "Travel separately",
       rejoin: "Follow the party again",
       note: "Before a party is founded every character has its own place. Once there is a party its members follow the party's place; single members can split off. Places inside count: whoever is in the tavern is in the town too.",
