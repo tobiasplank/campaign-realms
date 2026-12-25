@@ -77,11 +77,22 @@ describe('findTiles', () => {
     expect(findTiles(flame, square(2, 2)).tiles).toHaveLength(4);
   });
 
+  it('lets flames burn up to the edge of a tile', () => {
+    // Three tongues of fire at the left edge, each a tenth of the height, and one at the top
+    const flames = sheetOf({
+      paint: (tile, x, y) => (tile === 0 && ((x < 50 && y % 60 >= 20 && y % 60 < 40) || (y < 50 && x > 90 && x < 110)) ? [235, 90, 25] : [60, 80, 120]),
+    });
+    const { tiles } = findTiles(flames, square(2, 2));
+    expect(tiles).toHaveLength(4);
+    expect([...colorsIn(flames, tiles[0])]).toContain('235,90,25');
+  });
+
   it.each<[string, Pixels, Layout, RegExp]>([
     ['a sheet without a frame', sheetOf({ frame: [60, 80, 120] }), square(2, 2), /no red or white frame/],
     ['other tiles than the text asks for', sheetOf(), square(3, 3), /2 columns found, 3 expected/],
     ['tiles of another shape', sheetOf({ tile: [260, 200] }), square(2, 2), /asks for 1\.00 to 1/],
     ['frame color far inside a tile', sheetOf({ paint: (tile, x) => (tile === 2 && x < 20 ? [220, 30, 30] : [60, 80, 120]) }), square(2, 2), /tile 3: frame color remains at the left edge/],
+    ['a line of the frame along a part of a tile', sheetOf({ paint: (tile, x, y) => (tile === 1 && y >= 180 && x > 70 && x < 130 ? [220, 30, 30] : [60, 80, 120]) }), square(2, 2), /tile 2: frame color remains at the bottom edge/],
   ])('refuses %s', (_name, sheet, layout, message) => {
     expect(() => findTiles(sheet, layout)).toThrow(SheetError);
     expect(() => findTiles(sheet, layout)).toThrow(message);
