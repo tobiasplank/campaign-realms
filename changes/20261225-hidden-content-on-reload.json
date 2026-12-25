@@ -1,0 +1,4 @@
+{
+  "parts": { "content": "patch", "inventory": "patch" },
+  "summary": "Keep the chosen visibility of new content when the wizard loads again"
+}

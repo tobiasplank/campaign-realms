@@ -109,6 +109,7 @@ import {
   type StatBlockNames,
   type WizardKind,
 } from '../../../lib/campaignContent/drafts';
+import { startsHidden, withHidden } from '../../../lib/campaignContent/newAddress';
 import { CONTENT_NAME_MAX, contentNameTarget, contentTemplateTarget, storeHandoff, takeContentDetails, takeHandoff, takePageHandoff, type ContentDetails } from '../../../lib/ui/handoff';
 import { parseContentData, problemFields } from '../../../lib/srd/schema';
 
@@ -253,7 +254,7 @@ async function openStored(props: ContentWizardProps, identity: Identity): Promis
       }
     }
     if (props.prefill?.description) initial = { ...initial, description: props.prefill.description };
-    if (props.prefill?.secret) initial = { ...initial, visibility: 'gm' };
+    if (props.prefill?.secret || startsHidden(window.location.search)) initial = { ...initial, visibility: 'gm' };
     return { kind: 'ready', session: { kind, lang: props.lang, keys, library, itemConditions, currencyBook, stored: null, initial } };
   }
 
@@ -426,9 +427,21 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   const unlockRule = storedId ? library.ruleset.manifest.characterOptions[storedId] : undefined;
   const isVariant = isNew ? variantKey !== null : parseContentRef(session.stored?.lineageId)?.source === 'srd';
   const unlockable = isCharacterOptionKind(kind) && !isVariant;
-  const [rule, setRule] = useState<CharacterOptionRule | null>(() => unlockRule ?? (isNew && kind !== 'item' ? { scope: 'all' } : null));
+  const [rule, setRule] = useState<CharacterOptionRule | null>(() => unlockRule ?? (isNew && kind !== 'item' && !startsHidden(window.location.search) ? { scope: 'all' } : null));
   const targets = useUnlockTargets(props.campaignId, keys, identity, lang, dictionary.characters.card.unnamed);
   const unlockForAll = unlockable && rule?.scope === 'all';
+
+  // Loading the page again keeps that only DM roles see the entry, also on older steps of the tab's history
+  const hidden = data.visibility === 'gm' && !(unlockable && rule);
+  useEffect(() => {
+    if (!isNew) return;
+    const remember = () => {
+      if (startsHidden(window.location.search) !== hidden) window.history.replaceState(window.history.state, '', withHidden(window.location.href, hidden));
+    };
+    remember();
+    window.addEventListener('popstate', remember);
+    return () => window.removeEventListener('popstate', remember);
+  }, [isNew, hidden]);
 
   const required = (field: string) => formatMessage(t.required, { field });
   const nameProblem = (draft: ContentDraft) => (draft.name.trim() ? null : required(t.fields.name));
