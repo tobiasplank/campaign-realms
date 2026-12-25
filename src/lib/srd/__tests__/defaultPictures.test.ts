@@ -3,9 +3,13 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it, vi } from 'vitest';
+import backgrounds from '../../../data/srd/5.2.1/backgrounds.json';
+import feats from '../../../data/srd/5.2.1/feats.json';
 import items from '../../../data/srd/5.2.1/items.json';
+import languages from '../../../data/srd/5.2.1/languages.json';
 import monsters from '../../../data/srd/5.2.1/monsters.json';
 import spells from '../../../data/srd/5.2.1/spells.json';
+import subclasses from '../../../data/srd/5.2.1/subclasses.json';
 import list from '../../../data/srd-pictures/pictures.json';
 import type { createSupabaseServerClient, createSupabaseServiceClient } from '../../supabase';
 import { parseCombatantImage } from '../../encounters/eventParts';
@@ -16,16 +20,18 @@ import { parsePack } from '../picturePacks';
 import { packOf, picturePack, picturePackAddresses } from '../picturePacksServer';
 
 const folder = join(import.meta.dirname, '../../../data/srd-pictures');
-const slugs = { item: items, monster: monsters, spell: spells };
+const slugs = { item: items, monster: monsters, spell: spells, feat: feats, subclass: subclasses, background: backgrounds, language: languages };
 
 describe('delivered files', () => {
   it.each(PICTURE_KINDS)('belong to entries of the SRD and are all listed (%s)', (kind) => {
     const known = new Set(slugs[kind].map(({ slug }) => slug));
     const pictures = defaultPicturesOf(kind);
-    expect(pictures.length).toBeGreaterThan(0);
+    // Cards of one step show pictures only when every option has one
+    if (['feat', 'subclass', 'background', 'language'].includes(kind)) expect(pictures).toHaveLength(known.size);
+    else expect(pictures.length).toBeGreaterThan(0);
     expect(pictures.filter(({ slug }) => !known.has(slug))).toEqual([]);
     const wanted = pictures.flatMap(({ slug, large, wide }) => [`${slug}.avif`, ...(large ? [`${slug}.large.avif`] : []), ...(wide ? [`${slug}.wide.avif`] : [])]);
-    expect(readdirSync(join(folder, kind)).sort()).toEqual(wanted.sort());
+    expect(existsSync(join(folder, kind)) ? readdirSync(join(folder, kind)).sort() : []).toEqual(wanted.sort());
   });
 
   it('tell their version by entry, and nothing for entries and kinds without one', () => {

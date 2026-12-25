@@ -31,6 +31,7 @@ import CampaignRulesGate from '../CampaignRulesGate';
 import { AbilityGrid, CombatStats } from '../CharacterSheetView';
 import { sheetDifferences } from '../proposalText';
 import ChoiceSlots from '../wizard/ChoiceSlots';
+import { useOptionPictures } from '../wizard/optionPictures';
 import { isSlotOpen } from '../../../lib/characters/wizardChecklist';
 import { rollDie } from '../wizard/StepContent';
 import { RollStreamProvider, useRollStream } from '../../play/RollStream';
@@ -758,6 +759,8 @@ function Loader({ record, identity, ...rest }: Omit<Parameters<typeof Editor>[0]
 }
 
 function LevelUpWizard({ lang, userId, sources, record, campaign }: LevelUpWizardProps) {
+  // Whatever the new levels offer ([SEC-1])
+  useOptionPictures();
   const dictionary = getTranslations(lang);
   return (
     <IdentityGate userId={userId} labels={dictionary.identity}>

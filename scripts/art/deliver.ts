@@ -20,11 +20,11 @@ import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import sharp from 'sharp';
 import { isObject } from '../../src/lib/validate.ts';
-import { largeOf, PICTURE_KINDS } from '../../src/lib/srd/pictureKinds.ts';
+import { largeOf, packKindOf, PICTURE_KINDS } from '../../src/lib/srd/pictureKinds.ts';
 
 const TARGET = join(import.meta.dirname, '../../src/data/srd-pictures');
 const LIST = join(TARGET, 'pictures.json');
-/** Lists show at most 48 px, slots of worn items 76 px */
+/** Lists show at most 48 px, slots of worn items 76 px, option cards 72 px */
 const SQUARE = 160;
 /** The open spell shows its picture at 96 px: a little larger with less quality is smaller and sharper than a second file */
 const SPELL_SQUARE = 192;
@@ -68,7 +68,7 @@ for (const [name, picture] of Object.entries(cut)) {
     writeFileSync(join(TARGET, `${name}.wide.avif`), wide);
     files.push(wide);
   }
-  const large = largeOf(kind) !== null;
+  const large = largeOf(packKindOf(kind)) !== null;
   if (large) {
     const file = await square.clone().resize(LARGE_SQUARE, LARGE_SQUARE).avif(AVIF).toBuffer();
     writeFileSync(join(TARGET, `${name}.large.avif`), file);

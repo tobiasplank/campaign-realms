@@ -7,13 +7,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import Alert from '../../base/Alert';
 import Icon from '../../base/Icon';
+import { later } from '../../base/Later';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { WizardStep } from '../../base/wizard/types';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/characterWizard';
 import '../../../i18n/parts/content';
 import { formatMessage } from '../../../lib/ui/format';
-import CharacterSheetView, { AbilityGrid, CombatStats } from '../../character/CharacterSheetView';
 import { createRulesLabels } from '../../character/labels';
 import { BuildIssues, embedSteps, stepLabelsOf, useBuildSteps } from '../../character/wizard/buildSteps';
 import type { CharacterDraft } from '../../character/wizard/types';
@@ -25,6 +25,9 @@ import { STORY_FIELDS, type StoryField } from '../../../lib/rules/srd521/parse';
 import type { CharacterBuild } from '../../../lib/rules/srd521/types';
 import type { ContentDraft } from './draft';
 import { loadWizardSources } from '../../../lib/srd/wizardSources';
+
+/** Only commoners with class levels show a sheet */
+const CommonerSheet = later(() => import('./CommonerSheet'));
 
 type SourcesState = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ready'; sources: ContentSource[] } | { kind: 'failed' };
 
@@ -107,7 +110,7 @@ export function useCommonerBuild({
           stepLabels={stepLabelsOf(inner)}
           goTo={goTo}
         />
-        <CharacterSheetView sheet={steps.sheet} content={content} labels={labels} dictionary={dictionary} />
+        <CommonerSheet sheet={steps.sheet} content={content} labels={labels} dictionary={dictionary} />
       </div>
     ),
   };
@@ -129,8 +132,7 @@ export function useCommonerBuild({
             .filter(Boolean)
             .join(' · ')}
         </span>
-        <AbilityGrid sheet={steps.sheet} labels={labels} />
-        <CombatStats sheet={steps.sheet} labels={labels} dictionary={dictionary} />
+        <CommonerSheet brief sheet={steps.sheet} content={content} labels={labels} dictionary={dictionary} />
       </div>
     ) : null;
 

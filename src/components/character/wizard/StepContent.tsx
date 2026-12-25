@@ -34,6 +34,7 @@ import {
 import { isLevelOrderConsistent } from '../../../lib/rules/srd521/levelOrder';
 import type { CharacterBuild, ChoiceSlot, HitPointMethod, Issue, MulticlassLevel, SpellcastingInfo } from '../../../lib/rules/srd521/types';
 import ChoiceSlots from './ChoiceSlots';
+import { optionPictures, useOptionPictures } from './optionPictures';
 import PortraitImage from '../PortraitImage';
 import { PortraitFileInput, PortraitTools } from './StepDetails';
 import { usePortraitUpload } from './usePortraitUpload';
@@ -307,6 +308,7 @@ export function StepClass(props: StepClassProps) {
 export function StepSubclass(props: StepProps) {
   const { data, update, content, resolved, labels, t, dictionary } = props;
   const [detailRef, setDetailRef] = useState<string | null>(null);
+  const pictured = useOptionPictures();
   const detailEntry = detailRef ? content.get('subclass', detailRef) : null;
   const sections = resolved.classes
     .map((cls) => ({ cls, slot: resolved.slots.find((slot) => slot.id === subclassSlotId(cls.prefix)) }))
@@ -326,6 +328,7 @@ export function StepSubclass(props: StepProps) {
           const choices = { ...withoutChoices(data.build, `${subclassFeaturePrefix(cls.prefix)}.`), [slot.id]: [ref] };
           update({ build: { ...data.build, choices } });
         };
+        const picture = optionPictures(pictured, content, 'subclass', slot.options ?? []);
         const title = formatMessage(t.subclassStep.classTitle, { class: labels.text(cls.entry.name), level: cls.level });
         return (
           <section key={slot.id} className="space-y-3" aria-label={multi ? title : t.subclassStep.title} id={slotAnchorId(slot.id)}>
@@ -346,6 +349,7 @@ export function StepSubclass(props: StepProps) {
                       <OptionCard
                         title={labels.text(entry.name)}
                         origin={labels.origin(ref)}
+                        media={picture?.(ref)}
                         checked={picked === ref}
                         onSelect={() => select(ref)}
                         hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
@@ -470,11 +474,13 @@ export function StepBackground(props: StepProps) {
     update({ build: { ...data.build, background: ref, backgroundBonus: {}, choices: withoutChoices(data.build, 'background.') } });
   };
   const slots = resolved.slots.filter((slot) => slot.source === 'background');
+  const backgrounds = content.list('background');
+  const picture = optionPictures(useOptionPictures(), content, 'background', backgrounds.map(({ ref }) => ref));
   return (
     <div className="space-y-6">
       <WizardStepHeader title={t.originStep.title} description={t.originStep.text} />
       <div role="radiogroup" aria-label={t.originStep.title} className="grid gap-3 sm:grid-cols-2">
-        {content.list('background').map((entry) => {
+        {backgrounds.map((entry) => {
           const feat = labels.backgroundFeat(entry.data);
           const skills = entry.data.skills.map(labels.skill).join(', ');
           const tools = entry.data.tools.fixed.map((tool) => labels.entry('item', content.resolve('item', tool))).join(', ');
@@ -483,6 +489,7 @@ export function StepBackground(props: StepProps) {
               <OptionCard
                 title={labels.text(entry.name)}
                 origin={labels.origin(entry.ref)}
+                media={picture?.(entry.ref)}
                 checked={data.build.background === entry.ref}
                 onSelect={() => select(entry.ref)}
                 hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
