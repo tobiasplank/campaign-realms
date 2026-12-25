@@ -353,6 +353,7 @@ export const PARTS = {
       'src/lib/campaign/keyGrantsServer.ts',
       'src/lib/campaign/keys.ts',
       'src/lib/campaign/lookAgain.ts',
+      'src/lib/campaign/keyRotation.ts',
       'src/lib/campaign/lostKeys.ts',
       'src/lib/campaign/missingKeys.ts',
       'src/lib/campaign/memberKeys.ts',

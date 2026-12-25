@@ -8,7 +8,8 @@ import { bool, looseObject } from '../api/wire';
 import type { Identity } from '../crypto/identity';
 import { CAMPAIGN_KEY_KINDS, type CampaignKeyKind } from '../../types/database.types';
 import { campaignKeysUrl } from './invites';
-import { CampaignKeyError, createKey, ensureCampaignKeys, fetchCampaignKeyState, isLost, request, type LoadedKeyState } from './keys';
+import { createKey } from './keyRotation';
+import { CampaignKeyError, ensureCampaignKeys, fetchCampaignKeyState, isLost, request, type LoadedKeyState } from './keys';
 
 /** Asks for new copies of those that don't open; returns the kinds nobody can deliver */
 export async function setAsideBroken(state: LoadedKeyState, broken: readonly CampaignKeyKind[]): Promise<CampaignKeyKind[]> {

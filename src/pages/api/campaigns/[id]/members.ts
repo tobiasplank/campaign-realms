@@ -26,7 +26,7 @@ const failure = (key: string, status: number, locale: Locale) => apiError(locale
 
 function writeError(error: DbError, locale: Locale): Response {
   if (error.details === 'owner_must_pass') return failure('ownerMustPass', 409, locale);
-  if (error.details === 'last_key_holder') return failure('lastKeyHolder', 409, locale);
+  if (error.details === 'last_key_holder') return apiError(locale, 'keyNotice.onlyKey.mine', 409);
   if (error.code === '42501') return failure('forbidden', 403, locale);
   return dbErrorResponse(error, locale, 'members', 'players.members.errors.failed');
 }

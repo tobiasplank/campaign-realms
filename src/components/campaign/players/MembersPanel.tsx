@@ -20,6 +20,7 @@ import { PassCrownDialog, SilverCrownDialog } from '../crowns/CrownDialogs';
 import type { PartyData } from '../workspace/usePartyData';
 import type { Locale } from '../../../i18n';
 import '../../../i18n/parts/crowns';
+import '../../../i18n/parts/keyNotice';
 import '../../../i18n/parts/players';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { CampaignPlayer } from '../../../lib/characters/server';
@@ -134,6 +135,7 @@ function Consequence({ text, warning = null, label, danger = false, ready = true
 
 export default function MembersPanel({ campaignId, campaignTitle, userId, members, records, parties, characterName, focus, onChanged, lang, dictionary }: Props) {
   const t = dictionary.players.members;
+  const only = dictionary.keyNotice.onlyKey;
   const actor = members.find((member) => member.id === userId);
   const isDm = isCampaignDm(actor?.role);
   const givesCrowns = hasCampaignRight(actor?.role, 'assign_deputy');
@@ -219,7 +221,7 @@ export default function MembersPanel({ campaignId, campaignTitle, userId, member
     const nextRole = change?.kind === 'role' ? change.role : null;
     // A change of role takes only the DM key away
     const taken = change ? (onlyTheirs ?? []).filter((kind) => !nextRole || kind === 'dm') : [];
-    const warning = taken.length > 0 ? formatMessage(t.onlyKey[taken.includes('campaign') ? 'campaign' : 'dm'], { name }) : null;
+    const warning = taken.length > 0 ? formatMessage(only[taken.includes('campaign') ? 'campaign' : 'dm'], { name }) : null;
     return (
       <li key={member.id} id={`member-${member.id}`} className={focus === member.id ? 'bg-surface-hover' : undefined}>
         <div className="flex items-center gap-3 px-4 py-3">
@@ -261,7 +263,7 @@ export default function MembersPanel({ campaignId, campaignTitle, userId, member
           <Consequence
             text={nextRole ? formatMessage(t.effects[roleChangeEffect(member.role, nextRole)], { name, role: dictionary.roles[nextRole] }) : formatMessage(t.removeText, { name })}
             warning={warning}
-            label={warning ? t.onlyKey[nextRole ? 'change' : 'remove'] : nextRole ? t.apply[nextRole] : t.removeButton}
+            label={warning ? only[nextRole ? 'change' : 'remove'] : nextRole ? t.apply[nextRole] : t.removeButton}
             danger={!nextRole || warning !== null}
             ready={onlyTheirs !== null}
             busy={busy}
@@ -310,7 +312,7 @@ export default function MembersPanel({ campaignId, campaignTitle, userId, member
             {t.leave}
           </Button>
           {!canLeave && <p className="text-xs text-fg-muted">{t.leaveBlocked}</p>}
-          {leaving && canLeave && onlyMine && onlyMine.length > 0 && <Alert tone="warning">{t.errors.lastKeyHolder}</Alert>}
+          {leaving && canLeave && onlyMine && onlyMine.length > 0 && <Alert tone="warning">{only.mine}</Alert>}
           {leaving && canLeave && !onlyMine?.length && (
             <div className="overflow-hidden rounded-xl border border-line">
               <Consequence
