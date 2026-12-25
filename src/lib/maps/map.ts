@@ -8,7 +8,7 @@
  */
 import { BASE64, hasOnly, isInt, isObject, isOneOf, isText, isUuid, objectWith } from '../validate';
 import { isAudienceKey } from '../wiki/doc';
-import { GRID_SHAPES, type MapGrid } from './grid';
+import { GRID_SHAPES, SIZE_MIN, type MapGrid } from './grid';
 import { LOCK_BYTES } from './tileKeys';
 import { MAP_EDGE_MAX, packPlan, type MapSize } from './tiles';
 
@@ -22,6 +22,8 @@ export const HIDDEN_LIMITS = { links: 2 * MAP_LIMITS.links, places: 2 * MAP_LIMI
 export const GRID_COLORS = ['light', 'dark', 'gold'] as const;
 /** Units a cell can be measured in; displays convert them (`formatMeasure`) */
 export const CELL_UNITS = ['ft', 'mi'] as const;
+/** Real length of one cell */
+export const [CELL_MIN, CELL_MAX] = [0.01, 100_000];
 
 export interface MapFile {
   /** Object path in the map bucket: `<uploader id>/<uuid>.bin` */
@@ -138,7 +140,7 @@ function parsePicture(value: unknown): MapPicture | null {
 export function parseGrid(value: unknown): MapGridSettings | null {
   const raw = objectWith(value, ['shape', 'size', 'originX', 'originY', 'color', 'opacity', 'shown']);
   if (!raw || !isOneOf(GRID_SHAPES, raw.shape) || !isOneOf(GRID_COLORS, raw.color)) return null;
-  if (!between(raw.size, 4, MAP_EDGE_MAX) || !between(raw.originX, -MAP_EDGE_MAX, MAP_EDGE_MAX) || !between(raw.originY, -MAP_EDGE_MAX, MAP_EDGE_MAX)) return null;
+  if (!between(raw.size, SIZE_MIN, MAP_EDGE_MAX) || !between(raw.originX, -MAP_EDGE_MAX, MAP_EDGE_MAX) || !between(raw.originY, -MAP_EDGE_MAX, MAP_EDGE_MAX)) return null;
   if (!isInt(raw.opacity, 0, 100) || typeof raw.shown !== 'boolean') return null;
   return { shape: raw.shape, size: raw.size, originX: raw.originX, originY: raw.originY, color: raw.color, opacity: raw.opacity, shown: raw.shown };
 }

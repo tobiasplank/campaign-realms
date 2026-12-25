@@ -29,6 +29,8 @@ export interface Cell {
 }
 
 const ROOT = Math.sqrt(3);
+/** Map pixels; smaller cells are no grid anybody could see */
+export const SIZE_MIN = 4;
 
 export function cellCenter(grid: MapGrid, { a, b }: Cell): Point {
   const { size, originX, originY } = grid;
@@ -86,10 +88,38 @@ export function fitSquares(frame: { x: number; y: number; width: number; height:
   if (columns < 1 || rows < 1 || frame.width <= 0 || frame.height <= 0) return null;
   // The longer side carries the smaller error of the hand
   const size = (frame.width + frame.height) / (columns + rows);
-  if (size < 4) return null;
+  if (size < SIZE_MIN) return null;
   const middleX = frame.x + frame.width / 2 - (columns * size) / 2;
   const middleY = frame.y + frame.height / 2 - (rows * size) / 2;
   return { shape: 'square', size, originX: middleX + size / 2, originY: middleY + size / 2 };
+}
+
+/**
+ * Hexagons fitted to a printed row: the member drags a line from the center
+ * of one hexagon to the center of another of the same row (upright hexagons)
+ * or column (flat ones) and says how many steps lie between them.
+ */
+export function fitHexes(shape: Exclude<GridShape, 'square'>, from: Point, to: Point, steps: number): MapGrid | null {
+  if (!Number.isInteger(steps) || steps < 1) return null;
+  // Rows never slant, so only the way along them counts
+  const size = Math.abs(shape === 'hex_point' ? to.x - from.x : to.y - from.y) / steps;
+  return size < SIZE_MIN ? null : { shape, size, originX: from.x, originY: from.y };
+}
+
+/**
+ * A small error of the first frame grows with every cell. The member moves a
+ * line of the grid at the far end onto the printed one: `from` is where the
+ * grid shows it, `to` where it is printed. Cell 0, 0 stays where it is, the
+ * number of cells between them too. Null when that would change the size by
+ * half a cell or more over the way, because another line is meant then.
+ */
+export function refined(grid: MapGrid, from: Point, to: Point): MapGrid | null {
+  const way = { x: from.x - grid.originX, y: from.y - grid.originY };
+  const length = Math.hypot(way.x, way.y);
+  if (length < grid.size || Math.hypot(to.x - from.x, to.y - from.y) >= grid.size / 2) return null;
+  // The part of the move along the way; what goes across it says nothing about the size
+  const size = grid.size * (1 + ((to.x - from.x) * way.x + (to.y - from.y) * way.y) / (length * length));
+  return size < SIZE_MIN ? null : { ...grid, size };
 }
 
 /** The same grid with cell 0, 0 near the top left corner, so two equal grids are stored equally */

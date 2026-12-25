@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellAt, cellCenter, cellCorners, cellDistance, fitSquares, GRID_SHAPES, normalized, type MapGrid } from '../grid';
+import { cellAt, cellCenter, cellCorners, cellDistance, fitHexes, fitSquares, GRID_SHAPES, normalized, refined, type MapGrid } from '../grid';
 
 const grids = GRID_SHAPES.flatMap((shape): MapGrid[] => [
   { shape, size: 70, originX: 12.5, originY: -33 },
@@ -49,5 +49,22 @@ describe('map grid', () => {
     const before = cellCenter(grid, cellAt(grid, { x: 500, y: 500 }));
     expect(center.x).toBeCloseTo(before.x, 5);
     expect(center.y).toBeCloseTo(before.y, 5);
+  });
+
+  it('fits hexagons to a printed row or column', () => {
+    expect(fitHexes('hex_point', { x: 100, y: 80 }, { x: 400, y: 86 }, 5)).toEqual({ shape: 'hex_point', size: 60, originX: 100, originY: 80 });
+    expect(fitHexes('hex_flat', { x: 100, y: 380 }, { x: 95, y: 80 }, 6)?.size).toBe(50);
+    expect(fitHexes('hex_point', { x: 100, y: 80 }, { x: 101, y: 400 }, 1)).toBeNull();
+    expect(fitHexes('hex_flat', { x: 0, y: 0 }, { x: 0, y: 100 }, 0)).toBeNull();
+  });
+
+  it('takes away the error that grows towards the far end', () => {
+    // Printed with 70, fitted by hand with 70.4: after 40 cells the line is 16 pixels off
+    const grid: MapGrid = { shape: 'square', size: 70.4, originX: 35, originY: 35 };
+    const better = refined(grid, { x: 35 + 40 * 70.4, y: 35 + 30 * 70.4 }, { x: 35 + 40 * 70, y: 35 + 30 * 70 });
+    expect(better?.size).toBeCloseTo(70, 6);
+    expect(better).toMatchObject({ originX: 35, originY: 35 });
+    expect(refined(grid, { x: 35 + 40 * 70.4, y: 35 }, { x: 35 + 39 * 70.4, y: 35 })).toBeNull();
+    expect(refined(grid, { x: 40, y: 40 }, { x: 41, y: 40 })).toBeNull();
   });
 });
