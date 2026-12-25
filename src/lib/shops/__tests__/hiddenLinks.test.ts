@@ -51,20 +51,28 @@ vi.mock('../../campaignContent/client', () => {
       server.rows = [...server.rows.filter((other) => other.id !== id), row];
       return { id, revision: row.revision };
     },
-    // Rows of one step (shop-rows): stored together once the server has answered
+    // Rows of one step (shop-rows): what stands in them, stored by `storeRows` below
     sealCampaignContent: async (_kinds: unknown, input: { kind: string; visibility: string; payload: Record<string, unknown>; id?: string; previous?: { id: string; revision: number } }) => ({
-      body: { kind: input.kind, visibility: input.visibility, payload: input.payload },
+      body: { kind: input.kind, visibility: input.visibility, payload: input.payload, revision: (input.previous?.revision ?? 0) + 1 },
       handle: { id: input.previous?.id ?? input.id!, revision: (input.previous?.revision ?? 0) + 1 },
     }),
-    sealedStored: ({ body, handle }: { body: Pick<Row, 'kind' | 'visibility' | 'payload'>; handle: { id: string; revision: number } }) => {
-      server.writes.push(body.kind);
-      server.rows = [...server.rows.filter((other) => other.id !== handle.id), { ...body, ...handle }];
-    },
+    sealedStored: () => undefined,
     deleteCampaignContent: async () => undefined,
   };
 });
 vi.mock('../../campaignContent/library', () => ({ saveWithRetry: (work: () => Promise<unknown>) => work(), loadCampaignLibrary: async () => null }));
-vi.mock('../../api/request', () => ({ apiFetch: async () => Response.json({ success: true }) }));
+/** shop-rows: all rows or none, each only on top of the revision it was read at */
+function storeRows(rows: (Omit<Row, 'revision'> & { revision: number })[]): Response {
+  if (rows.some((row) => (server.rows.find((other) => other.id === row.id)?.revision ?? 0) !== row.revision - 1)) return Response.json({ success: false }, { status: 409 });
+  for (const row of rows) {
+    server.writes.push(row.kind);
+    server.rows = [...server.rows.filter((other) => other.id !== row.id), row];
+  }
+  return Response.json({ success: true });
+}
+vi.mock('../../api/request', () => ({
+  apiFetch: async (url: string, init?: RequestInit) => (url.endsWith('/shop-rows') ? storeRows(JSON.parse(String(init?.body)).rows) : Response.json({ success: true })),
+}));
 
 import type { CampaignKeys } from '../../campaign/keys';
 import type { Identity } from '../../crypto/identity';
@@ -154,6 +162,31 @@ describe('a change of stock or cash', () => {
     server.writes = [];
     await updateShop('c', SHOP, (shop, secret) => ({ shop, secret: { ...secret, cash: 400 } }), keys, me);
     expect(server.writes).toEqual(['shop_secret']);
+  });
+});
+
+describe('stock, cash and links in one step', () => {
+  it('sends a place only DM roles read to the secret row', async () => {
+    stored(TOWN);
+    await updateShop('c', SHOP, (shop, secret) => ({ shop: { ...shop, worldId: LAIR, merchant: { ...shop.merchant, worldId: SPY } }, secret }), keys, me);
+    expect(playersReceive()).not.toMatch(new RegExp(`${LAIR}|${SPY}`));
+    expect(await seen()).toEqual([LAIR, SPY]);
+  });
+
+  it('loses no place while another browser is just hiding it', async () => {
+    stored(TOWN);
+    row(TOWN).visibility = 'gm';
+    server.gate = async (kind) => {
+      if (kind !== 'shop') return;
+      server.gate = null;
+      // The other browser has put the place into the secret row, the shop still names it
+      await updateShop('c', SHOP, (shop, secret) => ({ shop, secret: { ...secret, cash: 400 } }), keys, me);
+    };
+    await reconcileShopLinks('c', keys, me);
+    await reconcileShopLinks('c', keys, me);
+    expect(playersReceive()).not.toContain(TOWN);
+    expect(await seen()).toEqual([TOWN, null]);
+    expect(row(SECRET).payload.cash).toBe(400);
   });
 });
 

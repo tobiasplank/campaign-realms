@@ -17,7 +17,7 @@ const { SHOP, SECRET, LINE, CHARACTER, ORDER, world } = vi.hoisted(() => ({
   LINE: '01900000-0000-7000-8000-000000000001',
   CHARACTER: '01900000-0000-7000-8000-0000000000c1',
   ORDER: '01900000-0000-7000-8000-0000000000e1',
-  world: { ref: '', status: 'pending', decisions: [] as string[], entries: [] as unknown[], ledger: [] as unknown[], request: null as object | null, stages: null as object | null, rows: new Map<string, { kind: string; payload: unknown; version: number }>(), library: async (): Promise<{ entries: unknown[] }> => ({ entries: [] }) },
+  world: { keyVersion: 1 as number | null, ref: '', status: 'pending', decisions: [] as string[], entries: [] as unknown[], ledger: [] as unknown[], request: null as object | null, stages: null as object | null, rows: new Map<string, { kind: string; payload: unknown; version: number }>(), library: async (): Promise<{ entries: unknown[] }> => ({ entries: [] }) },
 }));
 
 vi.mock('../../campaignContent/client', async (original) => {
@@ -52,7 +52,7 @@ vi.mock('../../campaign/inventoryStore', async (original) => {
     ...actual,
     fetchPendingInventory: async () => ({ entries: world.status === 'pending' ? [entry()] : [] }),
     fetchInventory: async () => ({ entries: world.ledger }),
-    sealCharacterEntry: async (_campaign: string, _keys: unknown, _identity: unknown, _recipients: unknown, draft: unknown) => draft,
+    sealCharacterEntry: async (_campaign: string, using: { version?: number }, _identity: unknown, _recipients: unknown, draft: object) => ({ ...draft, dmKeyVersion: using.version ?? 1 }),
     openInventory: async (_campaign: string, response: { entries: unknown[] }) => ({ entries: response.entries.map((stored) => ({ entry: stored, change: change() })), unread: [] }),
     openShopRequests: (entries: readonly unknown[]) => entries,
     countingChanges: () => [],
@@ -67,6 +67,13 @@ vi.mock('../../campaign/currencyStore', async () => {
   const { defaultCurrencyBook } = await vi.importActual<typeof import('../../campaign/currency')>('../../campaign/currency');
   return { loadCurrencyBook: async () => ({ book: defaultCurrencyBook() }) };
 });
+vi.mock('../../campaign/keys', async (original) => ({
+  ...(await original<object>()),
+  changedKeys: async (before: { version?: number }) => {
+    if (world.keyVersion === null) throw new TypeError('offline');
+    return (before.version ?? 1) === world.keyVersion ? null : { ...before, version: world.keyVersion };
+  },
+}));
 vi.mock('../../campaign/parties', async (original) => ({ ...(await original<object>()), fetchMemberships: async () => [] }));
 vi.mock('../../items/conditionStore', () => ({ loadConditionSettings: async () => ({ settings: world.stages }) }));
 vi.mock('../../characters/client', () => ({ fetchCampaignRecords: async () => [{ id: CHARACTER }] }));
@@ -87,6 +94,8 @@ function storeRows({ rows, order, entry }: { rows: { id: string; payload: unknow
   beforeStore();
   if (order && world.status !== 'pending') return Response.json({ success: false, code: 'request_decided' }, { status: 404 });
   if (rows.some((row) => world.rows.get(row.id)!.version !== row.version)) return Response.json({ success: false }, { status: 409 });
+  // Like the database: an entry has to be sealed for the current DM key
+  if (entry && (entry as { dmKeyVersion: number }).dmKeyVersion !== (world.keyVersion ?? 2)) return Response.json({ success: false }, { status: 409 });
   if (order) {
     world.status = order.decision;
     world.decisions.push(order.decision);
@@ -113,6 +122,7 @@ beforeEach(async () => {
   // Later than the last address of the prices holds (lib/srd/entries.ts)
   vi.spyOn(Date, 'now').mockReturnValue(version * 120_000);
   world.status = 'pending';
+  world.keyVersion = 1;
   world.decisions = [];
   world.entries = [];
   world.ledger = [];
@@ -339,6 +349,58 @@ describe('repaired items', () => {
     world.ledger = [{ id: ORDER }];
     await run();
     expect([world.entries, journal()[0].returned]).toEqual([[], true]);
+  });
+});
+
+describe('an order at a shop whose place players must not see', () => {
+  const [LAIR, SPY] = ['01900000-0000-7000-8000-0000000000d1', '01900000-0000-7000-8000-0000000000d2'];
+  const hidden = { worldId: LAIR, merchantId: SPY };
+  const both = () => [JSON.stringify(world.rows.get(SHOP)!.payload), (world.rows.get(SECRET)!.payload as ShopSecretPayload).links];
+  beforeEach(() => {
+    world.rows.set(SECRET, { kind: 'shop_secret', version: 1, payload: { ...emptyShopSecret(SHOP), links: hidden } });
+  });
+
+  it.each([
+    ['is booked', () => run(), 1],
+    ['is approved', () => decideShopOrder('campaign', keys, identity, ORDER, true), 1],
+    ['is declined', () => decideShopOrder('campaign', keys, identity, ORDER, false), 2],
+  ])('keeps both out of the shop when it %s', async (_name, decide, left) => {
+    await decide();
+    const [shop, links] = both();
+    expect(shop).not.toMatch(new RegExp(`${LAIR}|${SPY}`));
+    expect([links, stock(), journal().length]).toEqual([hidden, left, 1]);
+  });
+
+  it('keeps them out when the trade is undone', async () => {
+    await run();
+    const change = { id: ORDER, characterId: CHARACTER, reason: '', coins: {}, items: [] };
+    await undoShopTrade('campaign', SHOP, journal()[0], { change, missingItems: [], missingCoins: false } as unknown as Parameters<typeof undoShopTrade>[3], false, keys, identity);
+    const [shop, links] = both();
+    expect(shop).not.toMatch(new RegExp(`${LAIR}|${SPY}`));
+    expect([links, stock()]).toEqual([hidden, 2]);
+  });
+});
+
+describe('a campaign key replaced while the page was open', () => {
+  const undo = () => {
+    const change = { id: ORDER, characterId: CHARACTER, reason: '', coins: {}, items: [] };
+    return undoShopTrade('campaign', SHOP, journal()[0], { change, missingItems: [], missingCoins: false } as unknown as Parameters<typeof undoShopTrade>[3], false, keys, identity);
+  };
+  beforeEach(async () => {
+    await run();
+  });
+
+  it('undoes a trade once, with an entry for the new key', async () => {
+    world.keyVersion = 2;
+    await undo();
+    expect(world.entries).toMatchObject([{ characterId: CHARACTER, dmKeyVersion: 2 }]);
+    expect([stock(), journal()[0].status]).toEqual([2, 'undone']);
+  });
+
+  it('stores nothing and says so when the new key can’t be fetched', async () => {
+    world.keyVersion = null;
+    await expect(undo()).rejects.toMatchObject({ status: 409 });
+    expect([world.entries, stock(), journal()[0].status]).toEqual([[], 1, 'booked']);
   });
 });
 

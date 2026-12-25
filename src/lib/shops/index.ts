@@ -24,7 +24,7 @@ import { apiFetch } from '../api/request';
 import { looseObject } from '../api/wire';
 import { keepAiMark } from '../campaignContent/aiMark';
 import type { Identity } from '../crypto/identity';
-import { ensureCampaignKeys, type CampaignKeys } from '../campaign/keys';
+import { changedKeys, ensureCampaignKeys, type CampaignKeys } from '../campaign/keys';
 import { campaignPath } from '../campaign/invites';
 import { uuidV7 } from '../crypto/campaignContent';
 import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, requestContentOutline, saveCampaignContent, sealCampaignContent, sealedStored, type ContentHandle, type SealedSave } from '../campaignContent/client';
@@ -282,25 +282,44 @@ async function storeRows(campaignId: string, current: OpenShop, next: { shop: Sh
   const split = visible ? splitShopLinks(links, storedLinks, (id) => visible.get(id)) : keptShopLinks(links, storedLinks);
   const nextShop = withShopLinks(next.shop, split.open);
   const nextSecret = withHiddenLinks(next.secret, split.hidden);
-  const sealed: SealedSave[] = [];
-  if (JSON.stringify(nextShop) !== JSON.stringify(storedShop(current))) {
-    sealed.push(await sealCampaignContent(SHOP_CONTENT, { campaignId, kind: 'shop', visibility: current.visibility, payload: nextShop, previous: current.handle }, keys, identity));
+  // The shop goes along when its secret row lets go of a link: another browser that is still hiding it is refused then
+  const clearing = !sameShopLinks(hiddenLinksOf(secret), split.hidden);
+  const shopChanges = clearing || JSON.stringify(nextShop) !== JSON.stringify(storedShop(current));
+  const secretChanges = JSON.stringify(nextSecret) !== JSON.stringify(secret);
+  if (!shopChanges && !secretChanges) return;
+  const { order, entry } = more;
+  const handle = current.secret?.handle;
+  const secretId = handle?.id ?? uuidV7();
+  const store = async (using: CampaignKeys): Promise<void> => {
+    const sealed: SealedSave[] = [];
+    if (shopChanges) sealed.push(await sealCampaignContent(SHOP_CONTENT, { campaignId, kind: 'shop', visibility: current.visibility, payload: nextShop, previous: current.handle }, using, identity));
+    if (secretChanges) sealed.push(await sealCampaignContent(SHOP_CONTENT, { campaignId, kind: 'shop_secret', visibility: 'gm', payload: nextSecret, ...(handle ? { previous: handle } : { id: secretId }) }, using, identity));
+    const recorded = entry && (await sealCharacterEntry(campaignId, using, identity, await fetchInventory(campaignId, [entry.characterId!]), entry));
+    const body: ShopRowsBody = { rows: sealed.map((row) => ({ id: row.handle.id, ...row.body })), ...(order ? { order } : {}), ...(recorded ? { entry: recorded } : {}) };
+    await saveWithRetry(() =>
+      fetchWire(`/api/campaigns/${campaignId}/shop-rows`, { method: 'POST', body: JSON.stringify(body) }, looseObject({}), (status, message, answer) =>
+        isObject(answer) && answer.code === REQUEST_DECIDED ? new RequestDecidedError(message) : new ContentRequestError(status, message ?? ''),
+      ),
+    );
+    for (const row of sealed) sealedStored(row);
+  };
+  try {
+    await store(keys);
+  } catch (err) {
+    // Only a new secret row and an entry are sealed for the DM key; when it was replaced meanwhile, once more for the new one (as saveCampaignContent does)
+    const usesKeys = !!entry || (secretChanges && !handle);
+    const changed = usesKeys && isOutdated(err) ? await newKeys(keys, identity) : null;
+    if (!changed) throw err;
+    await store(changed);
   }
-  if (JSON.stringify(nextSecret) !== JSON.stringify(secret)) {
-    const handle = current.secret?.handle;
-    sealed.push(await sealCampaignContent(SHOP_CONTENT, { campaignId, kind: 'shop_secret', visibility: 'gm', payload: nextSecret, ...(handle ? { previous: handle } : { id: uuidV7() }) }, keys, identity));
-  }
-  if (sealed.length === 0) return;
-  const { order } = more;
-  const entry = more.entry && (await sealCharacterEntry(campaignId, keys, identity, await fetchInventory(campaignId, [more.entry.characterId!]), more.entry));
-  const body: ShopRowsBody = { rows: sealed.map(({ body: row, handle }) => ({ id: handle.id, ...row })), ...(order ? { order } : {}), ...(entry ? { entry } : {}) };
-  await saveWithRetry(() =>
-    fetchWire(`/api/campaigns/${campaignId}/shop-rows`, { method: 'POST', body: JSON.stringify(body) }, looseObject({}), (status, message, answer) =>
-      isObject(answer) && answer.code === REQUEST_DECIDED ? new RequestDecidedError(message) : new ContentRequestError(status, message ?? ''),
-    ),
-  );
-  for (const row of sealed) sealedStored(row);
 }
+
+/** The campaign's keys when they were replaced; not knowing leaves the refusal as it is, which has the caller read the shop again */
+const newKeys = (keys: CampaignKeys, identity: Identity): Promise<CampaignKeys | null> =>
+  changedKeys(keys, identity).catch(() => {
+    console.error('[shops] Looking for replaced campaign keys failed');
+    return null;
+  });
 
 const isOutdated = (err: unknown): boolean => err instanceof ContentRequestError && err.status === 409;
 
