@@ -74,7 +74,7 @@ vi.mock('../../srd/wizardSources', () => ({ loadWizardSources: async () => [] })
 vi.mock('../../encounters/initiative', () => ({ loadCharacterSheets: async () => new Map([[CHARACTER, { sheet: { equipment: { items: [], coins: { [`${STANDARD_CURRENCY}:gp`]: 50 } } } }]]) }));
 vi.mock('../../campaign/inventory', async (original) => ({ ...(await original<object>()), holdingsCover: () => true, applyInventoryChanges: (base: unknown) => base }));
 
-const { decideShopOrder, processShopRequests, undoShopTrade, updateShop } = await import('../index');
+const { decideShopOrder, missingFrom, processShopRequests, undoShopTrade, updateShop } = await import('../index');
 
 const keys = { dmKeypair: {} } as CampaignKeys;
 const identity = {} as Identity;
@@ -339,5 +339,22 @@ describe('repaired items', () => {
     world.ledger = [{ id: ORDER }];
     await run();
     expect([world.entries, journal()[0].returned]).toEqual([[], true]);
+  });
+});
+
+describe('what an undo misses', () => {
+  const dagger = { ref: 'srd:item:dagger', quantity: 1 };
+
+  it('finds what was bought without a stage in the default stage', () => {
+    expect(missingFrom([{ ...dagger, condition: 'good' }], [dagger], 'good')).toEqual([]);
+    expect(missingFrom([{ ...dagger, condition: 'worn' }], [dagger], 'good')).toEqual([{ ...dagger, condition: 'good' }]);
+  });
+
+  it('ignores stages while item conditions are off', () => {
+    expect(missingFrom([dagger], [{ ...dagger, condition: 'good' }], null)).toEqual([]);
+  });
+
+  it('counts one piece once when it was bought and another came back repaired', () => {
+    expect(missingFrom([{ ...dagger, condition: 'good' }], [dagger, { ...dagger, condition: 'good' }], 'good')).toEqual([{ ...dagger, condition: 'good' }]);
   });
 });

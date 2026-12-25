@@ -1,0 +1,4 @@
+{
+  "parts": { "shops": "patch" },
+  "summary": "Warn before undoing a trade only about items the character really no longer has when item conditions are on"
+}

@@ -44,7 +44,7 @@ import {
   type ChangeDraft,
   type OpenedEntry,
 } from '../campaign/inventoryStore';
-import { applyInventoryChanges, holdingsCover, type InventoryChange } from '../campaign/inventory';
+import { applyInventoryChanges, holdingsCover, itemKey, withDefaultCondition, type Holdings, type InventoryChange } from '../campaign/inventory';
 import { activeStages, type ConditionSettings, type ConditionStage } from '../items/conditions';
 import { defaultConditionOf } from '../items/carried';
 import { fetchCampaignRecords } from '../characters/client';
@@ -707,6 +707,17 @@ export interface UndoPreview {
   missingCoins: boolean;
 }
 
+/** What of the lines isn't held any more. A line without a stage is held in the default stage, as the ledger counts it. */
+export function missingFrom(held: Holdings['items'], lines: readonly UndoPreview['missingItems'][number][], defaultCondition: string | null): UndoPreview['missingItems'] {
+  const left = new Map(held.map((line) => [itemKey(line), line.quantity]));
+  return lines.map(withDefaultCondition(defaultCondition)).flatMap((line) => {
+    const key = itemKey(line);
+    const there = Math.min(left.get(key) ?? 0, line.quantity);
+    left.set(key, (left.get(key) ?? 0) - there);
+    return there < line.quantity ? [{ ...line, quantity: line.quantity - there }] : [];
+  });
+}
+
 /** Loads the booked request of a journal event and checks whether the character still has what goes back */
 export async function previewUndo(campaignId: string, keys: CampaignKeys, identity: Identity, characterId: string, event: ShopEvent): Promise<UndoPreview | null> {
   const response = await fetchInventory(campaignId, [characterId]);
@@ -724,11 +735,7 @@ export async function previewUndo(campaignId: string, keys: CampaignKeys, identi
   // The ledger alone (without the starting equipment): bought items came
   // through it. With the campaign's conditions, so lines keep their stage.
   const holdings = applyInventoryChanges({ items: [], coins: 0 }, countingChanges(entries, characterId, book, conditions), book, defaultConditionOf(conditions));
-  const missingItems = [...booked.change.items.filter((item): item is { ref: string; quantity: number; condition?: string } => 'ref' in item && item.quantity > 0), ...returnedLines(event)]
-    .flatMap((item) => {
-      const held = holdings.items.filter((line) => 'ref' in line && line.ref === item.ref && (line.condition ?? '') === (item.condition ?? '')).reduce((sum, line) => sum + line.quantity, 0);
-      return held < item.quantity ? [{ ...item, quantity: item.quantity - held }] : [];
-    });
+  const missingItems = missingFrom(holdings.items, [...booked.change.items.flatMap((item) => ('ref' in item && item.quantity > 0 ? [item] : [])), ...returnedLines(event)], defaultConditionOf(conditions));
   const received = standardValue(Object.fromEntries(Object.entries(booked.change.coins).filter(([, count]) => count > 0)), book) ?? 0;
   const heldValue = standardValue(Object.fromEntries(Object.entries(holdings.coins).filter(([key]) => splitCoinKey(key)?.currencyId === STANDARD_CURRENCY)), book) ?? 0;
   return { change: booked.change, missingItems, missingCoins: event.total < 0 && heldValue < received };
