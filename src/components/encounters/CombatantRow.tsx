@@ -20,6 +20,7 @@ import { formatMessage } from '../../lib/ui/format';
 import CombatantAvatar from './CombatantAvatar';
 import CombatantResources from './CombatantResources';
 import CombatantStatus from './CombatantStatus';
+import ComeBack, { outLabel } from './ComeBack';
 import type { Fight } from './fightActions';
 import HpControl from './HpControl';
 import PcChanges from './PcChanges';
@@ -76,7 +77,7 @@ export default function CombatantRow({ fight, item, correcting, edit: { editing,
             </Tag>
           )}
           {item.gaveUp && <Tag variant="warning">{t.gaveUp}</Tag>}
-          {item.away && <Tag variant="neutral">{t.away}</Tag>}
+          {item.away && <Tag variant="neutral">{outLabel(dictionary, state, item.pid)}</Tag>}
           {compact && active && <span className="text-2xs font-normal text-accent">{t.actingNow}</span>}
           {compact && !active && next?.pid === item.pid && state.turn !== null && <span className="text-2xs font-normal text-fg-muted">{t.upNext}</span>}
         </p>
@@ -119,9 +120,7 @@ export default function CombatantRow({ fight, item, correcting, edit: { editing,
       {!compact && isDm && (
         <div className="flex flex-wrap items-center gap-1.5">
           {item.away && (
-            <Button size="sm" variant="secondary" icon="undo" disabled={busy !== null} onClick={() => void send(`away:${item.pid}`, [{ scope: 'all', event: { t: 'away', pid: item.pid, on: false } }])}>
-              {t.comeBack}
-            </Button>
+            <ComeBack fight={fight} item={item} />
           )}
           {isMonster && (
             <SelectField<HealthState>

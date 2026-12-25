@@ -10,6 +10,9 @@ const byInitiative = (a: Combatant, b: Combatant): number => {
   return b.initiative - a.initiative || b.initMod - a.initMod || a.joined - b.joined;
 };
 
+/** Out of the fight for now: a defeated creature, a character that is dying or dead */
+export const isDown = (item: Pick<Combatant, 'kind' | 'pc' | 'health'>): boolean => (item.kind === 'pc' ? !!item.pc && (item.pc.dying || item.pc.dead) : item.health === 'defeated');
+
 /** Combatants in turn order */
 export function turnOrder(combatants: readonly Combatant[], fixed: readonly string[]): Combatant[] {
   const sorted = [...combatants].sort(byInitiative);
@@ -43,11 +46,13 @@ export function nextTurn(state: EncounterState): { pid: string; round: number } 
   if (ready.length === 0) return null;
   const index = state.turn ? ready.findIndex((item) => item.pid === state.turn) : -1;
   const first = Math.max(1, state.round);
-  const order = index === -1 ? ready.map((item) => ({ pid: item.pid, round: first })) : ready.map((_, step) => ({ pid: ready[(index + 1 + step) % ready.length].pid, round: index + 1 + step < ready.length ? state.round : state.round + 1 }));
-  // Whoever is away, out of the pursuit or already ran with others has no turn; without anyone left the plain order counts
+  // From the current one to the end of the round, then the whole next round: whoever already acted is asked again there
+  const order = [...(index === -1 ? ready.map((item) => ({ pid: item.pid, round: first })) : ready.slice(index + 1).map((item) => ({ pid: item.pid, round: state.round }))), ...(index === -1 ? [] : ready.map((item) => ({ pid: item.pid, round: state.round + 1 })))];
+  // Whoever is away, out of the pursuit or already had its turn has none; without anyone left the plain order counts
   const caught = new Set(heldTooLong(state));
   const acts = ({ pid, round }: { pid: string; round: number }) => {
-    if (ready.find((item) => item.pid === pid)?.away) return false;
+    const item = ready.find((entry) => entry.pid === pid);
+    if (!item || item.away || item.acted === round) return false;
     const runner = state.track?.runners.find((entry) => entry.pid === pid);
     return !runner || (runner.out === null && runner.led !== round && !(round > state.round && caught.has(pid)));
   };

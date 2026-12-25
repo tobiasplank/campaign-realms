@@ -28,7 +28,7 @@ const chase: PublicEvent[] = [
   { t: 'pursuit', id: 'h1', quarry: ['mira', 'tam'], pursuers: ['guard'], runners: [runner('mira', 90), runner('tam', 90), runner('guard', 0)], rules: roundRules(rules) },
   { t: 'turn', pid: 'mira', round: 1 },
 ];
-const placed = (pid: string, fate: 'escaped' | 'caught'): PublicEvent => ({ t: 'place', places: [{ pid, fate }] });
+const placed = (pid: string, fate: 'escaped' | 'caught' | 'stopped'): PublicEvent => ({ t: 'place', places: [{ pid, fate }] });
 /** How the pursuit ended for each quarry after these events */
 const endings = (...events: PublicEvent[]) => {
   const end = state(...events).chaseMarks.at(-1);
@@ -45,12 +45,17 @@ describe('ending a pursuit from a window that lags behind', () => {
   it('names only what was picked, open included', () => {
     const picked = chaseEnding(state(...chase, placed('mira', 'escaped')), new Map<string, EndChoice>([['mira', 'open']]));
     expect(picked).toEqual({ t: 'chaseoff', fates: [{ pid: 'mira', fate: 'open' }] });
-    expect(endings(...chase, placed('mira', 'escaped'), placed('tam', 'caught'), picked)).toEqual({ mira: null, tam: 'caught' });
+    expect(endings(...chase, placed('mira', 'escaped'), placed('tam', 'caught'), picked)).toEqual({ tam: 'caught' });
   });
 
   it('says how it stands for whoever has no stored end', () => {
     const alone = state(...chase, placed('tam', 'caught'), { t: 'place', places: [{ pid: 'guard', fate: 'gone' }] });
     expect(chaseEnding(alone)).toEqual({ t: 'chaseoff', fates: [{ pid: 'mira', fate: 'escaped' }] });
+  });
+
+  it('keeps a stored end unless something else is picked', () => {
+    const turned = [...chase, placed('mira', 'stopped'), placed('tam', 'caught')];
+    expect(endings(...turned, chaseEnding(state(...turned)))).toEqual({ mira: 'stopped', tam: 'caught' });
   });
 
   it('names nobody without a pursuit', () => {

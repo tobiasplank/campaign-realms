@@ -26,6 +26,9 @@ import type { FightHistory as History } from './useFightReports';
 import '../../i18n/parts/base';
 import '../../i18n/parts/encounters';
 
+/** Of the end screen it shows */
+export { styles } from './EncounterSummary';
+
 const FIGHT_PARAM = 'fight';
 
 interface FightHistoryProps extends FightManagerInput {

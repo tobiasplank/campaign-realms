@@ -49,6 +49,7 @@ export const PARTS = {
       'src/lib/encounters/',
       'src/styles/chase.css',
       'src/styles/fight.css',
+      'src/styles/fight.late.css',
       'src/styles/factions.css',
       `${CAMPAIGN}/encounters.astro`,
       `${CAMPAIGN}/encounters/`,
