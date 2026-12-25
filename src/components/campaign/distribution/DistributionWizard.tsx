@@ -218,8 +218,8 @@ function lootData(loot: LootPrefill, context: WizardContext, xpUsed: boolean, la
 
 /** Everything the steps need, loaded once */
 interface WizardContext {
-  /** Leader mode: keys of older entries are still on their way, so the storage isn't known */
-  waiting: boolean;
+  /** Leader mode: the storage isn't fully known; keys are on their way (`waiting`), or entries don't open (`unreadable`) */
+  gap: 'waiting' | 'unreadable' | null;
   keys: CampaignKeys;
   book: CurrencyBook;
   roster: Roster;
@@ -267,7 +267,9 @@ function Loader(props: Inner) {
   const [context, setContext] = useState<WizardContext | null>(null);
   const [failed, setFailed] = useState(false);
   const [run, setRun] = useState(0);
-  useChestGap(campaignId, leaderPartyId, identity.userId, context?.waiting === true, () => setRun((count) => count + 1));
+  /** Leader mode: hands out although some entries don't open */
+  const [anyway, setAnyway] = useState(false);
+  useChestGap(campaignId, leaderPartyId, identity.userId, context?.gap === 'waiting', () => setRun((count) => count + 1));
 
   useEffect(() => {
     let active = true;
@@ -324,7 +326,7 @@ function Loader(props: Inner) {
           props.rules.advancement === 'xp' ? loadLedger(campaignId, keys, identity) : Promise.resolve(null),
         ]);
         const { entries } = await openInventory(campaignId, response, { kind: 'dm', keys });
-        return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries, equipment, ledger, npcs, waiting: false };
+        return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries, equipment, ledger, npcs, gap: null };
       }
       if (!leaderPartyId) throw new InventoryError(403, 'not-allowed');
       // NPC members the leader knows (revealed or assigned to them) receive like characters
@@ -339,8 +341,8 @@ function Loader(props: Inner) {
         )
       ).filter((npc): npc is { id: string; name: string; role: string } => npc !== null);
       for (const npc of npcs) names.set(npc.id, npc.name);
-      const { entries } = await openInventory(campaignId, response, { kind: 'owner', identity });
-      return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries, equipment: new Map(), ledger: null, npcs, waiting };
+      const { entries, unreadable } = await openInventory(campaignId, response, { kind: 'owner', identity });
+      return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries, equipment: new Map(), ledger: null, npcs, gap: waiting ? 'waiting' : unreadable > 0 ? 'unreadable' : null };
     })()
       .then((loaded) => active && setContext(loaded))
       .catch((err) => {
@@ -393,11 +395,23 @@ function Loader(props: Inner) {
       </p>
     );
   }
-  if (context.waiting) {
+  if (context.gap === 'waiting') {
     return (
       <Alert tone="warning">
         <p>{dictionary.partyStorage.gap.waiting}</p>
         <p>{dictionary.partyStorage.gap.waitingLeader}</p>
+      </Alert>
+    );
+  }
+  if (context.gap === 'unreadable' && !anyway) {
+    const { gap, distributeAnyway } = dictionary.partyStorage;
+    return (
+      <Alert tone="warning">
+        <p>{gap.unreadable}</p>
+        <p>{gap.unreadableLeader}</p>
+        <Button size="sm" variant="secondary" className="mt-3" onClick={() => setAnyway(true)}>
+          {distributeAnyway}
+        </Button>
       </Alert>
     );
   }
