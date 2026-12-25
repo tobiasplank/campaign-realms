@@ -1,0 +1,9 @@
+{
+  "parts": {
+    "encryption": "minor",
+    "accounts": "patch",
+    "design-system": "none"
+  },
+  "summary": "Never delete a member's copy of a campaign key, and load a page again when another account signs in in the same browser",
+  "reason": "The bar for outdated pages only says one sentence more"
+}

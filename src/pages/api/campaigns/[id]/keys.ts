@@ -21,7 +21,7 @@
  */
 import type { APIContext, APIRoute } from 'astro';
 import { resolveLocale, type Locale, translate } from '../../../../i18n';
-import { json, readJsonBody, readJsonObject } from '../../../../lib/http';
+import { json, readJsonBody } from '../../../../lib/http';
 import { hasOnly, objectWith } from '../../../../lib/validate';
 import { limitErrorResponse } from '../../../../lib/storage/media';
 import { createSupabaseServerClient } from '../../../../lib/supabase';
@@ -232,26 +232,4 @@ export const POST: APIRoute = async (context) => {
   }
 
   return fail('invalidRequest', 400, locale);
-};
-
-export const DELETE: APIRoute = async (context) => {
-  const request = await keyRequest(context);
-  if (request instanceof Response) return request;
-  const { supabase, userId, locale, campaignId } = request;
-
-  const body = await readJsonObject(context.request, ['keyKind', 'keyVersion'], 1_000);
-  if (!body.ok) return fail('invalidRequest', body.status, locale);
-  const input = body.value;
-  const keyKind = toCampaignKeyKind(input.keyKind);
-  if (!keyKind || !isPositiveInt(input.keyVersion)) return fail('invalidRequest', 400, locale);
-
-  const { error } = await supabase
-    .from('campaign_keys')
-    .delete()
-    .eq('campaign_id', campaignId)
-    .eq('user_id', userId)
-    .eq('key_kind', keyKind)
-    .eq('key_version', input.keyVersion as number);
-  if (error) return writeError(error, locale);
-  return json({ success: true });
 };

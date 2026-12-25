@@ -1,13 +1,14 @@
 /**
  * Request middleware: binds locale and translator, the Supabase clients and
  * the user to `locals`, then guards pages and API routes (bans, maintenance,
- * second factor via mfaGate, admin, vault onboarding, writes of outdated pages) and adds the security
+ * second factor via mfaGate, admin, vault onboarding, pages of another account, writes of outdated pages) and adds the security
  * headers to every answer (audit fix plan WP-06, WP-11, WP-22).
  */
 import type { AstroCookies } from 'astro';
 import { defineMiddleware, sequence } from 'astro:middleware';
 import { createSupabaseServerClient, createSupabaseServiceClient } from './lib/supabase';
 import { readProfileFlags } from './lib/auth/profileFlags';
+import { ACCOUNT_CHANGED_CODE, ACCOUNT_CHANGED_HEADER, ACCOUNT_HEADER, refusesAccount } from './lib/auth/accountGuard';
 import { hasMfaFactor, mfaGate, readSessionAssurance, MFA_CHALLENGE_PATH, MFA_SETUP_PATH } from './lib/auth/mfaGate';
 import { getSystemSettings } from './lib/settings';
 import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, resolveLocale, translator } from './i18n';
@@ -162,6 +163,13 @@ const guard = defineMiddleware(async (context, next) => {
     await supabase.auth.signOut();
     context.locals.user = null;
     return context.redirect('/login?error=userBanned');
+  }
+
+  // A page opened for another account than the one signed in now must do nothing in its name
+  if (refusesAccount(pathname, context.request.headers.get(ACCOUNT_HEADER), user?.id ?? null)) {
+    const refusal = json({ success: false, code: ACCOUNT_CHANGED_CODE, error: context.locals.t('api.accountChanged') }, 403);
+    refusal.headers.set(ACCOUNT_CHANGED_HEADER, '1');
+    return refusal;
   }
 
   // 2. Fetch platform system settings

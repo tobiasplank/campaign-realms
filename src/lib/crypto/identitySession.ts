@@ -17,6 +17,7 @@
 import { decryptJson, encryptJson } from './aes';
 import { parseHybridPrivateKeys } from './vaultWire';
 import { int, num, obj, parseWire, str } from '../api/wire';
+import { announceAccountChange } from './accountChange';
 import { cryptoMemoryStore } from './memoryStore';
 import { notifyIdentityUnlocked } from '../realtime/events';
 import type { AesEncryptedPayload, HybridPrivateKeys, HybridPublicKeys } from './types';
@@ -104,6 +105,8 @@ function readLegacyRecord(): Omit<StoredIdentity, 'unlockedAt' | 'lastActiveAt'>
 // ---------------------------------------------------------------------------
 
 let channel: BroadcastChannel | null = null;
+/** The account this page was opened for */
+let pageAccount: string | null = null;
 let activityInstalled = false;
 let lastTouch = 0;
 
@@ -120,6 +123,11 @@ function ensureChannel(): BroadcastChannel | null {
   channel = new BroadcastChannel(CHANNEL_NAME);
   channel.onmessage = (event: MessageEvent<ChannelMessage>) => {
     const message = event.data;
+    if (message?.type === 'unlocked' && pageAccount !== null && message.userId !== pageAccount) {
+      // All tabs share one sign-in, which is the other account's now
+      announceAccountChange();
+      return;
+    }
     if (message?.type === 'locked' && cryptoMemoryStore.isUnlocked()) {
       // Islands keep the identity in their state; a reload makes them ask again
       cryptoMemoryStore.lock();
@@ -183,8 +191,9 @@ export async function keepsIdentity(userId: string): Promise<boolean> {
 
 /** Puts a stored identity of this user back into the memory store; false when there is none */
 export async function restoreIdentitySession(userId: string): Promise<boolean> {
+  pageAccount = userId;
   ensureChannel();
-  if (cryptoMemoryStore.isUnlocked()) return true;
+  if (cryptoMemoryStore.isUnlocked()) return cryptoMemoryStore.getUserId() === userId;
   try {
     const legacy = readLegacyRecord();
     let record = await readRecord();

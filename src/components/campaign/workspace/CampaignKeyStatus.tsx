@@ -87,7 +87,8 @@ function Runner({ campaignId, campaignPublicId, identity, labels }: { campaignId
   if (!result) return null;
   return (
     <>
-      {result.waiting.length > 0 && <Alert tone="info">{labels.waiting}</Alert>}
+      {result.broken.length > 0 && <Alert tone="warning">{labels.broken}</Alert>}
+      {result.waiting.some((kind) => !result.broken.includes(kind)) && <Alert tone="info">{labels.waiting}</Alert>}
       {result.keyChanges.length > 0 && (
         <Alert tone="warning">
           {formatMessage(labels.keyChanges, { count: result.keyChanges.length })}{' '}
