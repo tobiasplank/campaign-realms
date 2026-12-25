@@ -16,7 +16,7 @@
 import type { Identity } from '../crypto/identity';
 import { campaignKeysUrl } from './invites';
 import { noteKeys } from './missingKeys';
-import { deriveDmKeypair, unwrapCampaignKey, unwrapOlderCampaignKey, type DmKeypair } from '../crypto/campaignKeys';
+import { deriveDmKeypair, unwrapCampaignKey, type DmKeypair } from '../crypto/campaignKeys';
 import type { HybridPublicKeys } from '../crypto/types';
 import { KeyWrapError } from '../crypto/keyWrap';
 import { CHARACTER_SECTIONS, type CharacterSectionName } from '../crypto/characterSections';
@@ -116,7 +116,7 @@ const MAX_ROTATE_ATTEMPTS = 3;
 export const request = <T>(url: string, init: RequestInit, parser: Parser<T>): Promise<T> =>
   fetchWire(url, init, parser, (status, message) => new CampaignKeyError(status, message ?? String(status)));
 
-const keyKindWire = oneOf(['campaign', 'dm'] as const);
+export const keyKindWire = oneOf(['campaign', 'dm'] as const);
 const recipientKindWire = oneOf(['campaign', 'campaign_gm'] as const);
 const perKind = <T>(parser: Parser<T>) => obj({ campaign: parser, dm: parser });
 
@@ -153,15 +153,7 @@ export async function loadOlderCampaignKeys(campaignId: string, identity: Identi
   const cacheKey = `${identity.userId}:${campaignId}`;
   const cached = olderCache.get(cacheKey);
   if (cached) return cached;
-  const { older } = await request(`${campaignKeysUrl(campaignId)}?older=1`, {}, looseObject({ older: arr(obj({ keyKind: keyKindWire, keyVersion: int, wrappedKey: str })) }));
-  const keys = new Map<string, Uint8Array>();
-  for (const copy of older) {
-    try {
-      keys.set(`${copy.keyKind}:${copy.keyVersion}`, await unwrapOlderCampaignKey(copy.wrappedKey, { campaignId, keyKind: copy.keyKind, keyVersion: copy.keyVersion }, identity.userId, identity.privateKeys));
-    } catch (err) {
-      if (!(err instanceof KeyWrapError)) throw err;
-    }
-  }
+  const keys = await (await import('./olderKeys')).openOlderKeys(campaignId, identity);
   olderCache.set(cacheKey, keys);
   return keys;
 }
@@ -237,6 +229,13 @@ export async function ensureCampaignKeys(campaignId: string, identity: Identity)
 export function sameKeys(a: CampaignKeys, b: CampaignKeys): boolean {
   const mark = ({ campaignId, keys, waiting, broken, state }: CampaignKeys) => JSON.stringify([campaignId, CAMPAIGN_KEY_KINDS.map((kind) => [keys[kind]?.version ?? null, state.versions[kind], waiting.includes(kind), broken.includes(kind)])]);
   return mark(a) === mark(b);
+}
+
+/** The campaign's keys when they are no longer `before`, otherwise null; asks the server in any case */
+export async function changedKeys(before: CampaignKeys, identity: Identity): Promise<CampaignKeys | null> {
+  dropShared(`keys:${identity.userId}:${before.campaignId}`);
+  const now = await ensureCampaignKeys(before.campaignId, identity);
+  return sameKeys(before, now) ? null : now;
 }
 
 /** Changing and handing on keys is rare, so its code loads only then. Without it both stay due, and the own keys still open the campaign. */

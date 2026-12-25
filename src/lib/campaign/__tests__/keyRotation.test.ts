@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { campaignKeyCheck, deriveDmKeypair, generateCampaignKey, wrapCampaignKey } from '../../crypto/campaignKeys';
 import { generateHybridKeypair, serializePrivateKeys, serializePublicKeys } from '../../crypto/hybridKem';
 import type { Identity } from '../../crypto/identity';
-import { ensureCampaignKeys, forgetCampaignKeys } from '../keys';
+import { changedKeys, ensureCampaignKeys, forgetCampaignKeys } from '../keys';
 import { restartCampaignKeys } from '../lostKeys';
 
 vi.mock('../inventoryStore', () => ({ rewrapInventoryForDm: async () => 0 }));
@@ -140,4 +140,16 @@ describe('keys the member lacks', () => {
     const keys = await ensureCampaignKeys(CAMPAIGN, identity);
     expect([keys.keys.dm?.version, keys.lost]).toEqual([2, []]);
   });
+});
+
+it('asks the server again for keys that a form still holds, and says when they were replaced', async () => {
+  const quiet = { campaign: false, dm: false };
+  let state = { ...(await keyState()), rotation: quiet };
+  vi.stubGlobal('fetch', async () => Response.json({ success: true, state }));
+  const before = await ensureCampaignKeys(CAMPAIGN, identity);
+  expect(await changedKeys(before, identity)).toBeNull();
+  const key = generateCampaignKey();
+  const ctx = { campaignId: CAMPAIGN, keyKind: 'campaign' as const, keyVersion: 2 };
+  state = { ...state, versions: { campaign: 2, dm: 1 }, checks: { ...state.checks, campaign: await campaignKeyCheck(key, ctx) }, own: { ...state.own, campaign: await wrapCampaignKey(key, ctx, USER, identity.publicKeys) } };
+  expect((await changedKeys(before, identity))?.keys.campaign?.version).toBe(2);
 });

@@ -6,7 +6,7 @@
  * payload parser runs; a row that fails any step is reported as damaged,
  * never shown in part.
  */
-import type { CampaignKeys } from '../campaign/keys';
+import { changedKeys, type CampaignKeys } from '../campaign/keys';
 import { noteRow, noteRows } from '../campaign/missingKeys';
 import type { Identity } from '../crypto/identity';
 import type { HybridPublicKeys } from '../crypto/types';
@@ -299,7 +299,9 @@ export async function buildContentGrants(
  * Seals and stores a new revision. New content gets a fresh id and key; a
  * visibility change, a change of recipients or `rekey` gets a new key
  * version with a complete grant set; anything else keeps the key.
- * Returns the handle of the stored revision.
+ * Returns the handle of the stored revision. A form may have been open while
+ * the campaign's keys were replaced: then the new ones are fetched and it is
+ * sealed for them, so nothing typed is lost.
  */
 export async function saveCampaignContent<M extends ContentKinds>(kinds: M, input: SaveContentInput<KindIn<M>>, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
   if (!parseContentPayload(kinds, input.kind, input.payload).ok) throw new ContentSaveError('invalid-payload');
@@ -312,9 +314,20 @@ export async function saveCampaignContent<M extends ContentKinds>(kinds: M, inpu
 
   const ctx: ContentContext = { campaignId: input.campaignId, contentId: id, kind: input.kind, visibility: input.visibility, keyVersion, revision };
   const envelope = await sealContent(key, ctx, input.payload, identity.signingKeys);
-  const grants = needsNewKey ? await buildContentGrants(key, id, keyVersion, input.visibility, keys, input.recipients) : [];
-  const body = toSaveBody(input, envelope, grants, previous?.holders);
-  await request(contentUrl(input.campaignId, id), { method: 'PUT', body: JSON.stringify(body) });
+  const send = async (current: CampaignKeys) => {
+    const grants = needsNewKey ? await buildContentGrants(key, id, keyVersion, input.visibility, current, input.recipients) : [];
+    await request(contentUrl(input.campaignId, id), { method: 'PUT', body: JSON.stringify(toSaveBody(input, envelope, grants, previous?.holders)) });
+    return grants;
+  };
+  let grants: ContentGrantInput[];
+  try {
+    grants = await send(keys);
+  } catch (err) {
+    if (!needsNewKey || !(err instanceof ContentRequestError) || err.status !== 409) throw err;
+    const changed = await changedKeys(keys, identity);
+    if (!changed) throw err;
+    grants = await send(changed);
+  }
   checkContentRevision(id, revision);
   const holders = needsNewKey ? grants.flatMap((grant) => (grant.recipientKind === 'user' ? [grant.recipientId] : [])) : previous.holders;
   return { id, campaignId: input.campaignId, kind: input.kind, visibility: input.visibility, key, keyVersion, revision, holders };
