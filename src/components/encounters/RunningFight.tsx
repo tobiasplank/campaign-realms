@@ -20,7 +20,7 @@ import FightCard, { FightSides } from './FightCard';
 import type { CharacterPicture } from './useCharacterPortraits';
 
 /** Closes when it can't load, so the next click asks for it again (browsers that keep the failure offer to load the page again) */
-const PauseDialog = later(() => import('./PauseDialog'), { failed: (props) => props.onClose() });
+const PauseDialog = later(() => import('./PauseDialog'));
 
 interface RunningFightProps {
   dictionary: TranslationDictionary;

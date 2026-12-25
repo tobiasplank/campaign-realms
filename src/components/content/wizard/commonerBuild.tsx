@@ -7,10 +7,12 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import Alert from '../../base/Alert';
+import Button from '../../base/Button';
 import Icon from '../../base/Icon';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { WizardStep } from '../../base/wizard/types';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/base';
 import '../../../i18n/parts/characterWizard';
 import '../../../i18n/parts/content';
 import { formatMessage } from '../../../lib/ui/format';
@@ -116,7 +118,12 @@ export function useCommonerBuild({
   };
 
   const status = !build ? null : state.kind === 'failed' ? (
-    <Alert tone="danger">{t.rulesFailed}</Alert>
+    <div className="space-y-3">
+      <Alert tone="danger">{t.rulesFailed}</Alert>
+      <Button variant="secondary" size="sm" icon="rotate-ccw" onClick={() => setState({ kind: 'idle' })}>
+        {dictionary.srdEntry.retry}
+      </Button>
+    </div>
   ) : state.kind !== 'ready' ? (
     <p className="flex items-center gap-2 text-sm text-fg-muted" aria-live="polite">
       <Icon name="loader" className="animate-spin text-accent" />

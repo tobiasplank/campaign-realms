@@ -15,7 +15,10 @@ import { WHATS_NEW_OPEN_EVENT, WHATS_NEW_SEEN_EVENT, releaseDialogWire } from '.
 import { ServerMessageError, shownMessage } from '../../lib/ui/serverMessage';
 import { showToast } from '../../lib/ui/toast';
 
-const WhatsNewDialog = later(() => import('./WhatsNewDialog'));
+const WhatsNewDialog = later(() => import('./WhatsNewDialog'), {
+  // Closing it stores the notes as seen, which nobody has read; the next opening tries again (`opened`)
+  failed: () => undefined,
+});
 
 export type DialogData = Awaited<ReturnType<typeof load>>;
 

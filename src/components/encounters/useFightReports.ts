@@ -9,7 +9,7 @@ import type { CampaignKeys } from '../../lib/campaign/keys';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { loadPastFights, type PastFight } from '../../lib/encounters/client';
 import { showToast } from '../../lib/ui/toast';
-import { loadReports, storeReport, type OpenReport } from '../../lib/encounters/reports';
+import { hasReport, loadReports, storeReport, type OpenReport } from '../../lib/encounters/reports';
 
 /** A fight that ended, was changed or deleted, and confirmations; reports are campaign content */
 const HISTORY_TABLES = ['campaign_encounters', 'campaign_encounter_bookings', 'campaign_content'] as const;
@@ -51,7 +51,9 @@ async function writeReport(campaignId: string, encounterId: string, keys: Campai
 export function useReportWriter(campaignId: string, keys: CampaignKeys | null, identity: Identity, encounterId: string | null, enabled: boolean, blockedText: string): void {
   useEffect(() => {
     if (!keys || !encounterId || !enabled || marked(encounterId) || marked(encounterId, EMPTY_PREFIX)) return;
-    writeReport(campaignId, encounterId, keys, identity, blockedText).catch((err: unknown) => console.error('[encounters] Storing the fight report failed:', err));
+    // Another device or DM role may have written it long ago
+    const write = async () => ((await hasReport(campaignId, encounterId)) ? mark(encounterId) : writeReport(campaignId, encounterId, keys, identity, blockedText));
+    write().catch((err: unknown) => console.error('[encounters] Storing the fight report failed:', err));
   }, [campaignId, keys, identity, encounterId, enabled, blockedText]);
 }
 

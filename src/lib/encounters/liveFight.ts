@@ -16,10 +16,13 @@ const TABLES: readonly RealtimeTable[] = ['campaign_encounters', 'campaign_encou
 /** Several events of one action arrive together */
 const COLLECT_MS = 250;
 
+/** After a failure it asks again by itself, a few times; then the next signal or the member does */
+const RETRY_MS = [5_000, 15_000, 30_000, 60_000] as const;
+
 export interface FightSnapshot {
   /** Null while loading */
   loaded: LoadedEncounter | null;
-  /** The last load failed */
+  /** The last load failed; `loaded` is then what was known before */
   failed: boolean;
 }
 
@@ -47,15 +50,21 @@ function start(campaignId: string, identity: Identity): LiveFight {
     if (early && opened && loadedOnce) load();
   };
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let retry: ReturnType<typeof setTimeout> | null = null;
+  let failures = 0;
   const run = async () => {
+    if (retry !== null) clearTimeout(retry);
+    retry = null;
     running = true;
     do {
       again = false;
       try {
         fight.snapshot = { loaded: await loadRunningEncounter(campaignId, identity), failed: false };
+        failures = 0;
       } catch (err) {
         console.error('[encounters] Loading the running encounter failed:', err);
         fight.snapshot = { ...fight.snapshot, failed: true };
+        failures++;
       }
       for (const listener of [...fight.listeners]) listener();
       if (!loadedOnce) {
@@ -64,6 +73,7 @@ function start(campaignId: string, identity: Identity): LiveFight {
       }
     } while (again && fight.listeners.size > 0);
     running = false;
+    if (failures > 0 && failures <= RETRY_MS.length && fight.listeners.size > 0) retry = setTimeout(load, RETRY_MS[failures - 1]);
   };
   const load = () => {
     if (running) again = true;
@@ -89,6 +99,7 @@ function start(campaignId: string, identity: Identity): LiveFight {
     stop: () => {
       unsubscribe();
       if (timer !== null) clearTimeout(timer);
+      if (retry !== null) clearTimeout(retry);
     },
   };
   return fight;

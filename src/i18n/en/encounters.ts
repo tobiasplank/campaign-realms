@@ -346,6 +346,7 @@ export const texts = {
     saved: "Encounter saved.",
     saveFailed: "The encounter could not be saved. Please try again.",
     loadFailed: "The encounters could not be loaded.",
+    loadStale: "The newest state could not be loaded. You see what was known last.",
     unknownParticipant: "Unknown participant",
     start: "Start",
     startNow: "Start encounter",

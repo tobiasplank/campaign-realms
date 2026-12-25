@@ -69,7 +69,7 @@ export function fightActions(fight: FightState) {
     const events: OutgoingEvent[] = [];
     const health = healthOf(hp.hp, hp.hpMax);
     if (health !== item.health) events.push({ scope: 'all', event: { t: 'health', pid: item.pid, state: health } });
-    if (item.revealed) events.push({ scope: 'all', event: { t: 'reveal', pid: item.pid, ac: item.revealed.ac, hp: hp.hp, hpMax: hp.hpMax } });
+    if (item.revealed && (item.revealed.hp !== hp.hp || item.revealed.hpMax !== hp.hpMax)) events.push({ scope: 'all', event: { t: 'reveal', pid: item.pid, ac: item.revealed.ac, hp: hp.hp, hpMax: hp.hpMax } });
     return events;
   };
   /** DM roles: sets or replaces the outcome of an attack */

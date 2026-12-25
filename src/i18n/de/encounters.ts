@@ -348,6 +348,7 @@ export const texts: typeof english = {
     saved: "Encounter gespeichert.",
     saveFailed: "Das Encounter konnte nicht gespeichert werden. Bitte versuch es noch einmal.",
     loadFailed: "Die Encounters konnten nicht geladen werden.",
+    loadStale: "Der neueste Stand konnte nicht geladen werden. Du siehst, was zuletzt bekannt war.",
     unknownParticipant: "Unbekannter Teilnehmer",
     start: "Starten",
     startNow: "Encounter starten",

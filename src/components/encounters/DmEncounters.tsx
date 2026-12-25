@@ -8,7 +8,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { whenIdle } from '../../lib/ui/whenIdle';
 import { later } from '../base/Later';
-import Alert from '../base/Alert';
 import Icon from '../base/Icon';
 import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
@@ -36,6 +35,7 @@ import { useWorldGraph } from '../world/useWorldGraph';
 import { fightHref, historyHref, listHref, type OpenEncountersProps } from './encounterPages';
 import { addEndMark } from './endMarks';
 import { EncounterList, EncounterRun, EncounterSummary } from './laterViews';
+import LoadFailed from './LoadFailed';
 import NoFight from './NoFight';
 import OwnCharacterLinks, { useOwnPlay } from './OwnCharacterLinks';
 import PausedFights from './PausedFights';
@@ -256,9 +256,17 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
     setDistributing(false);
   };
 
+  const known = prepared !== null && sources !== null && keys !== null && running.loaded !== null;
+  const stale = failed || running.failed;
+  const retryLoad = () => {
+    if (failed) reload();
+    if (running.failed) running.reload();
+  };
+
   // The links stay mounted while a fight is paused, resumed or ends
   const renderView = () => {
-    if (failed || running.failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
+    // What is known stays: a wizard with typed text or a running fight never makes way for a message
+    if (!known && stale) return <LoadFailed dictionary={dictionary} known={false} retry={retryLoad} />;
     if (!prepared || !sources || !keys || !running.loaded) return <Icon name="loader" className="animate-spin text-accent" />;
 
     const live = running.loaded.encounter ? { ...running.loaded, encounter: running.loaded.encounter } : null;
@@ -439,6 +447,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   return (
     <>
       <OwnCharacterLinks props={allProps} sheets={sheets} loaded={running.loaded} paused={paused} onPlay={reportPlay} />
+      {known && stale && <LoadFailed dictionary={dictionary} known retry={retryLoad} />}
       {renderView()}
     </>
   );

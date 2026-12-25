@@ -5,7 +5,6 @@
  * reports.
  */
 import { useEffect, useMemo, useState } from 'react';
-import Alert from '../base/Alert';
 import Icon from '../base/Icon';
 import { whenIdle } from '../../lib/ui/whenIdle';
 import '../../i18n/parts/encounters';
@@ -13,6 +12,7 @@ import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
 import { useRunningFight } from '../../lib/encounters/useRunningFight';
 import { fightHref, historyHref, type OpenEncountersProps } from './encounterPages';
 import { EncounterRun, EncounterSummary } from './laterViews';
+import LoadFailed from './LoadFailed';
 import NoFight from './NoFight';
 import OwnCharacterLinks, { useOwnPlay } from './OwnCharacterLinks';
 import PausedFights from './PausedFights';
@@ -57,7 +57,7 @@ export default function PlayerEncounters(allProps: OpenEncountersProps) {
 
   // The links stay mounted while a fight is paused, resumed or ends
   const renderView = () => {
-    if (running.failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
+    if (running.failed && !running.loaded) return <LoadFailed dictionary={dictionary} known={false} retry={running.reload} />;
     if (!running.loaded || !keys || toFight) return <Icon name="loader" className="animate-spin text-accent" />;
     if (!running.loaded.encounter)
       return (
@@ -118,6 +118,7 @@ export default function PlayerEncounters(allProps: OpenEncountersProps) {
   return (
     <>
       <OwnCharacterLinks props={allProps} sheets={sheets} loaded={running.loaded} paused={paused} onPlay={reportPlay} />
+      {running.failed && running.loaded && <LoadFailed dictionary={dictionary} known retry={running.reload} />}
       {renderView()}
     </>
   );

@@ -80,6 +80,37 @@ describe('the live fight of a page', () => {
     expect(fightSnapshot('c', 'me').loaded).toEqual({ run: 'b' });
   });
 
+  it('asks again by itself after a failure, a few times and further apart', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mocks.load.mockRejectedValue(new Error('offline'));
+    watch();
+    await settle();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(mocks.load).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(mocks.load).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(mocks.load).toHaveBeenCalledTimes(5);
+    quiet.mockRestore();
+  });
+
+  it('stops asking once it worked or nobody watches', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mocks.load.mockRejectedValueOnce(new Error('offline'));
+    const { stop } = watch();
+    await settle();
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(mocks.load).toHaveBeenCalledTimes(2);
+    expect(fightSnapshot('c', 'me').failed).toBe(false);
+    mocks.load.mockRejectedValueOnce(new Error('offline'));
+    reloadFight('c', 'me');
+    await settle();
+    stop();
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(mocks.load).toHaveBeenCalledTimes(3);
+    quiet.mockRestore();
+  });
+
   it('keeps the last fight and says so when a load fails', async () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
     watch();

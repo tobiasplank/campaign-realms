@@ -67,7 +67,7 @@ const InitiativeDialog = later(() => import('./InitiativeDialog'));
 // Only for members with a character in the fight, on its turn
 const TurnSheetParts = later(() => import('./TurnSheetParts'), { spinner: true });
 // Asked for once in a fight; closes when it can't load, so the next click asks for it again
-const PauseDialog = later(() => import('./PauseDialog'), { failed: (props) => props.onClose() });
+const PauseDialog = later(() => import('./PauseDialog'));
 // Shows only after a roll of this member's that a trait lets them roll again
 const RerollOffers = later(() => import('./RerollOffers'));
 const SincePause = later(() => import('./SincePause'));

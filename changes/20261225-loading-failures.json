@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch", "content": "patch", "accounts": "patch", "design-system": "patch" },
+  "summary": "Keep typed drafts and the running fight when a part of a page fails to load, and let dialogs be opened again"
+}
