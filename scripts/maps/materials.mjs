@@ -10,7 +10,8 @@
  * another checksum is refused. Brightness, saturation and hue are part of the
  * picture, because not every browser can change them while drawing. The files
  * are kept for good by browsers and drawings: a changed picture gets a new
- * version (`meadow@2`) and the old one stays.
+ * version (`meadow@2`) and the old one stays. Entries with `drawn` have no
+ * download, this script draws them.
  *
  * public/maps/materials/<id>-<version>-<edge>.webp  seamless tiles
  * public/maps/materials/swatches.webp              all in one column, in the order of the list
@@ -21,7 +22,7 @@ import { mkdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import { layers, step } from './noise.mjs';
+import { clamp, layers, step } from './noise.mjs';
 
 const EDGES = [256, 512, 1024];
 const SWATCH = 96;
@@ -36,18 +37,37 @@ const folder = process.argv[2];
 if (!folder) throw new Error('Usage: node scripts/maps/materials.mjs <folder with the downloads>');
 mkdirSync(OUT, { recursive: true });
 
-const swatches = [];
-for (const { id, source, sha256, brightness, saturation, hue = 0 } of list) {
+/** Rippled water in one color; its depth comes from the painter (paint.ts) */
+function drawnWater(color) {
+  const edge = 1024;
+  const [wide, fine] = [layers(31, 5, 12, 5), layers(47, 20, 36, 3)];
+  const pixels = Buffer.alloc(edge * edge * 3);
+  for (let y = 0; y < edge; y += 1) {
+    for (let x = 0; x < edge; x += 1) {
+      const light = (wide(x / edge, y / edge) - 0.5) * 52 + (fine(x / edge, y / edge) - 0.5) * 22;
+      pixels.set(color.map((value) => Math.round(clamp(value + light, 0, 255))), (y * edge + x) * 3);
+    }
+  }
+  return sharp(pixels, { raw: { width: edge, height: edge, channels: 3 } }).png().toBuffer();
+}
+
+const downloaded = ({ source, sha256, brightness, saturation, hue = 0 }) => {
   const file = readFileSync(join(folder, `${source}.jpg`));
   if (createHash('sha256').update(file).digest('hex') !== sha256) throw new Error(`${source}.jpg is not the checked file`);
-  const toned = await sharp(file).modulate({ brightness, saturation, hue }).png().toBuffer();
+  return sharp(file).modulate({ brightness, saturation, hue }).png().toBuffer();
+};
+
+const swatches = [];
+for (const entry of list) {
+  const { id } = entry;
+  const toned = await (entry.drawn ? drawnWater(entry.color) : downloaded(entry));
   for (const edge of EDGES) {
     const target = join(OUT, `${id.replace('@', '-')}-${edge}.webp`);
     await sharp(toned).resize(edge, edge, { kernel: 'lanczos3' }).webp({ quality: 80, effort: 6 }).toFile(target);
     if (edge === 512 && statSync(target).size > MAX_512) throw new Error(`${target} is too large`);
   }
   const part = Math.round(1024 * SWATCH_PART);
-  swatches.push(await sharp(toned).extract({ left: 0, top: 0, width: part, height: part }).resize(SWATCH, SWATCH).png().toBuffer());
+  swatches.push(await sharp(entry.drawn ? await drawnWater(entry.swatch) : toned).extract({ left: 0, top: 0, width: part, height: part }).resize(SWATCH, SWATCH).png().toBuffer());
 }
 await sharp({ create: { width: SWATCH, height: SWATCH * list.length, channels: 3, background: 'black' } })
   .composite(swatches.map((input, index) => ({ input, left: 0, top: index * SWATCH })))

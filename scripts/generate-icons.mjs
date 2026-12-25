@@ -233,8 +233,8 @@ const artSection = ART_ORIGINS.filter((origin) => origin.ids.some((id) => painte
   )
   .join('\n');
 
-/** Textures of drawn maps (scripts/maps/materials.mjs) */
-const materials = JSON.parse(readFileSync(resolve(root, 'scripts/maps/materials.json'), 'utf8'));
+/** Textures of drawn maps from elsewhere (scripts/maps/materials.mjs) */
+const materials = JSON.parse(readFileSync(resolve(root, 'scripts/maps/materials.json'), 'utf8')).filter((/** @type {{ drawn?: string }} */ entry) => !entry.drawn);
 /** @param {{ id: string; name: string; page: string; authors: string[]; licence: string }} material */
 const materialLine = ({ id, name, page, authors, licence }) => '- ' + code(id) + ': [' + name + '](' + page + ') by ' + authors.join(', ') + ', ' + licence;
 

@@ -13,5 +13,7 @@
   {"id": "paving@1", "source": "cobblestone_floor_08", "name": "Cobblestone Floor 08", "page": "https://polyhaven.com/a/cobblestone_floor_08", "authors": ["Rob Tuytel"], "licence": "CC0-1.0", "sha256": "ec131f7a99a1e7f9df25d4725609c55a6dad1df487630685e9a66ecbf41ec33a", "brightness": 0.72, "saturation": 0.72},
   {"id": "stone@1", "source": "stone_wall", "name": "Stone Wall", "page": "https://polyhaven.com/a/stone_wall", "authors": ["Dario Barresi (Processing)", "Charlotte Baglioni (Photography)"], "licence": "CC0-1.0", "sha256": "390969aead48d9a10ac731a5e0af8761cc4ed89faa02ba775b913930b4398d87", "brightness": 0.86, "saturation": 0.35},
   {"id": "timber@1", "source": "medieval_wood", "name": "Medieval Wood", "page": "https://polyhaven.com/a/medieval_wood", "authors": ["Rob Tuytel"], "licence": "CC0-1.0", "sha256": "66a36635dc3f2db696dbb6939b1d4f86c0b666c898c1b55c6b5d6d9f1896b43e", "brightness": 0.75, "saturation": 0.9},
-  {"id": "cave@1", "source": "rock_face", "name": "Rock Face", "page": "https://polyhaven.com/a/rock_face", "authors": ["Greg Zaal (Photography)", "Dario Barresi (Processing)"], "licence": "CC0-1.0", "sha256": "cce4b50517161264bdef196f5e247e328ca3739083cd6044ad3cc54d88cb82e2", "brightness": 0.7, "saturation": 0.5}
+  {"id": "cave@1", "source": "rock_face", "name": "Rock Face", "page": "https://polyhaven.com/a/rock_face", "authors": ["Greg Zaal (Photography)", "Dario Barresi (Processing)"], "licence": "CC0-1.0", "sha256": "cce4b50517161264bdef196f5e247e328ca3739083cd6044ad3cc54d88cb82e2", "brightness": 0.7, "saturation": 0.5},
+  {"id": "water@1", "drawn": "water", "color": [66, 122, 130], "swatch": [44, 96, 112]},
+  {"id": "marsh@1", "drawn": "water", "color": [92, 100, 62], "swatch": [72, 82, 52]}
 ]

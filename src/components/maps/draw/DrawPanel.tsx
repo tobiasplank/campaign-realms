@@ -19,6 +19,7 @@ import type { DrawingInHand } from './useDrawing';
 const GROUNDS = materialsFor('ground');
 const FLOORS = materialsFor('floor');
 const WALLS = materialsFor('wall');
+const WATERS = materialsFor('water');
 /** Cells */
 const WIDTHS = [0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20];
 
@@ -90,8 +91,15 @@ export default function DrawPanel({ lang, tool, options, onOptions, settings, dr
     if (part?.kind === 'line') {
       return (
         <OpeningFields hint={t.panel.secretPart} secretLabel={t.panel.secret} secret={part.secret ?? false} onHide={(on) => onHide(part.id, on)} remove={t.panel.remove} onRemove={onRemove}>
-          <Swatches lang={lang} label={t.panel.material} choices={part.line === 'wall' ? WALLS : GROUNDS} value={part.material} onChange={(material) => onChange({ ...part, material } satisfies LinePart)} />
+          <Swatches lang={lang} label={t.panel.material} choices={part.line === 'wall' ? WALLS : part.line === 'river' ? WATERS : GROUNDS} value={part.material} onChange={(material) => onChange({ ...part, material } satisfies LinePart)} />
           {part.line !== 'wall' && <Slider label={t.panel.width} steps={WIDTHS} value={part.width} text={long} onChange={(width) => onChange({ ...part, width } satisfies LinePart)} />}
+        </OpeningFields>
+      );
+    }
+    if (part?.kind === 'area') {
+      return (
+        <OpeningFields hint={t.panel.secretPart} secretLabel={t.panel.secret} secret={part.secret ?? false} onHide={(on) => onHide(part.id, on)} remove={t.panel.remove} onRemove={onRemove}>
+          <Swatches lang={lang} label={t.panel.material} choices={WATERS} value={part.material} onChange={(material) => onChange({ ...part, material })} />
         </OpeningFields>
       );
     }
@@ -123,6 +131,25 @@ export default function DrawPanel({ lang, tool, options, onOptions, settings, dr
           </>
         )}
         <Slider label={t.panel.soft} steps={shares(0)} value={soft} text={percent} onChange={(value) => set('ground', { soft: value })} />
+      </>
+    );
+  }
+  if (tool === 'water') {
+    const { way, material, width } = options.water;
+    return (
+      <>
+        <SegmentedControl
+          label={t.panel.kind}
+          options={[
+            { value: 'river', label: t.panel.river },
+            { value: 'lake', label: t.panel.lake },
+          ]}
+          value={way}
+          onChange={(next) => set('water', { way: next })}
+        />
+        {way === 'lake' && <p className="text-sm text-fg-muted">{t.panel.lakeHint}</p>}
+        <Swatches lang={lang} label={t.panel.material} choices={WATERS} value={material} onChange={(id) => set('water', { material: id })} />
+        {way === 'river' && <Slider label={t.panel.width} steps={WIDTHS} value={width} text={long} onChange={(value) => set('water', { width: value })} />}
       </>
     );
   }

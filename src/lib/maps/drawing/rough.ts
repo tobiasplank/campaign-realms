@@ -54,3 +54,23 @@ export function roughBlobs(points: readonly CellPoint[], radius: number): Blob[]
   if (points.length > 1) around(points[points.length - 1]);
   return blobs;
 }
+
+/** Cells between two circles of water, and how much narrower it gets in places */
+const WATER = { step: 0.12, narrower: 0.3 } as const;
+
+/** The way of a river or the shore of a lake: its width swells and shrinks softly, also by the position on the map */
+export function waterBlobs(points: readonly CellPoint[], radius: number): Blob[] {
+  const length = points.slice(1).reduce((sum, { x, y }, index) => sum + Math.hypot(x - points[index].x, y - points[index].y), 0);
+  const step = Math.max(radius * WATER.step, 0.05, length / BLOBS_MAX);
+  const at = (x: number, y: number): Blob => {
+    const wave = (Math.sin(1.7 * x + 0.9 * y) + Math.sin(2.3 * y - 1.1 * x + 2) + Math.sin(0.7 * x - 3.1 * y + 4)) / 3;
+    return { x, y, radius: radius * (1 - WATER.narrower * (0.5 - wave / 2)) };
+  };
+  const blobs = [at(points[0].x, points[0].y)];
+  for (const [index, to] of points.slice(1).entries()) {
+    const from = points[index];
+    const count = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / step));
+    for (let piece = 1; piece <= count; piece += 1) blobs.push(at(from.x + ((to.x - from.x) * piece) / count, from.y + ((to.y - from.y) * piece) / count));
+  }
+  return blobs;
+}

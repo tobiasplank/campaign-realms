@@ -122,6 +122,7 @@ export const texts = {
     tools: {
       select: "Auswählen",
       ground: "Gelände",
+      water: "Wasser",
       path: "Wege",
       room: "Räume",
       wall: "Wände",
@@ -131,6 +132,7 @@ export const texts = {
     titles: {
       select: "Auswählen und ändern",
       ground: "Gelände malen",
+      water: "Wasser zeichnen",
       path: "Weg zeichnen",
       room: "Raum zeichnen",
       wall: "Wände zeichnen",
@@ -159,6 +161,9 @@ export const texts = {
       area: "Fläche",
       path: "Weg",
       road: "Straße",
+      river: "Fluss",
+      lake: "See",
+      lakeHint: "Ziehe das Ufer einmal rundherum. Seen und Flüsse, die sich berühren, fließen zusammen. Der Radierer macht Inseln.",
       material: "Material",
       walls: "Wände",
       floor: "Boden",
@@ -173,7 +178,7 @@ export const texts = {
       secretRoom: "Spieler sehen weder den Raum noch, was darin ist.",
       secretPart: "Spieler sehen es auf der Karte nicht.",
       remove: "Löschen",
-      selectHint: "Klicke auf einen Raum, eine Tür, eine Wand oder einen Weg, um etwas zu ändern. Zum Verschieben ziehst du daran.",
+      selectHint: "Klicke auf einen Raum, eine Tür, eine Wand, einen Weg oder Wasser, um etwas zu ändern. Zum Verschieben ziehst du daran.",
       doorHint: "Klicke auf die Wand eines Raums.",
       polygonHint: "Klicke Ecke für Ecke. Ein Klick auf die erste Ecke schließt den Raum.",
       wallHint: "Klicke Punkt für Punkt. Ein zweiter Klick auf den letzten Punkt beendet die Wand.",
@@ -204,6 +209,8 @@ export const texts = {
       "stone@1": "Stein",
       "timber@1": "Holz",
       "cave@1": "Höhle",
+      "water@1": "Wasser",
+      "marsh@1": "Sumpf",
     },
   },
 };

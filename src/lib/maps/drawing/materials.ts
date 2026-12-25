@@ -6,9 +6,12 @@
  */
 interface Material {
   id: string;
-  use: 'ground' | 'floor' | 'wall';
+  use: 'ground' | 'floor' | 'wall' | 'water';
   /** How many cells its picture covers before it repeats */
   cells: number;
+  /** Water: its color where it is deep, and the ground its shore is made of */
+  deep?: string;
+  shore?: string;
 }
 
 export const MATERIALS = [
@@ -27,6 +30,8 @@ export const MATERIALS = [
   { id: 'stone@1', use: 'wall', cells: 1.25 },
   { id: 'timber@1', use: 'wall', cells: 0.9 },
   { id: 'cave@1', use: 'wall', cells: 2 },
+  { id: 'water@1', use: 'water', cells: 9, deep: 'rgb(18 58 82)', shore: 'sand@1' },
+  { id: 'marsh@1', use: 'water', cells: 9, deep: 'rgb(34 42 28)', shore: 'earth@1' },
 ] as const satisfies readonly Material[];
 
 export type MaterialId = (typeof MATERIALS)[number]['id'];
@@ -34,6 +39,11 @@ export type MaterialId = (typeof MATERIALS)[number]['id'];
 const known = new Map<string, Material>(MATERIALS.map((material) => [material.id, material]));
 /** Null for one a newer version of the app added */
 export const materialOf = (id: string): Material | null => known.get(id) ?? null;
+/** Null for everything that is no water */
+export function waterOf(id: string): { deep: string; shore: string } | null {
+  const { deep, shore } = known.get(id) ?? {};
+  return deep && shore ? { deep, shore } : null;
+}
 export const materialsFor = (use: Material['use']): MaterialId[] => MATERIALS.filter((material) => material.use === use).map(({ id }) => id);
 
 /** Edges the pictures are stored in (scripts/maps/materials.mjs) */

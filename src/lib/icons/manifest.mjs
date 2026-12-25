@@ -79,6 +79,7 @@ export const ICON_MANIFEST = {
   pointer: 'lucide:mouse-pointer-2',
   brush: 'lucide:brush',
   route: 'lucide:route',
+  waves: 'lucide:waves',
   room: 'lucide:panels-top-left',
   wall: 'lucide:brick-wall',
   door: 'lucide:door-open',

@@ -111,6 +111,19 @@ describe('the tools of the drawing editor', () => {
     expect(readable(long.state.parts)).toBe(true);
   });
 
+  it('draws a river as a line and a lake along its shore, both can be picked', () => {
+    const river = desk('water');
+    river.drag([1, 1], [4, 2], [8, 1]);
+    expect(river.state.parts).toMatchObject([{ kind: 'line', line: 'river', material: 'water@1', width: 3 }]);
+    const lake = desk('water', { water: { way: 'lake', material: 'marsh@1', width: 3 } });
+    lake.drag([2, 2], [8, 2], [8, 7], [2, 7]);
+    expect(lake.state.parts).toMatchObject([{ kind: 'area', material: 'marsh@1', soft: 0 }]);
+    expect(readable([...river.state.parts, ...lake.state.parts])).toBe(true);
+    lake.state.tool = 'select';
+    lake.click([5, 5]);
+    expect(lake.state.picked).toEqual({ id: lake.state.parts[0].id });
+  });
+
   it('rubs out ground, but neither rooms nor what is locked', () => {
     const { state, drag } = desk('ground');
     drag([1, 1], [9, 1]);

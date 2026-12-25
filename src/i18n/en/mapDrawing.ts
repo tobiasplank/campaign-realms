@@ -122,6 +122,7 @@ export const texts = {
     tools: {
       select: "Select",
       ground: "Ground",
+      water: "Water",
       path: "Paths",
       room: "Rooms",
       wall: "Walls",
@@ -131,6 +132,7 @@ export const texts = {
     titles: {
       select: "Select and change",
       ground: "Paint the ground",
+      water: "Draw water",
       path: "Draw a path",
       room: "Draw a room",
       wall: "Draw walls",
@@ -159,6 +161,9 @@ export const texts = {
       area: "Area",
       path: "Path",
       road: "Road",
+      river: "River",
+      lake: "Lake",
+      lakeHint: "Draw the shore once around. Lakes and rivers that touch flow into one another. The eraser makes islands.",
       material: "Material",
       walls: "Walls",
       floor: "Floor",
@@ -173,7 +178,7 @@ export const texts = {
       secretRoom: "Players see neither the room nor what is in it.",
       secretPart: "Players do not see it on the map.",
       remove: "Delete",
-      selectHint: "Click a room, a door, a wall or a path to change it. Drag it to move it.",
+      selectHint: "Click a room, a door, a wall, a path or water to change it. Drag it to move it.",
       doorHint: "Click the wall of a room.",
       polygonHint: "Click corner by corner. Click the first corner again to finish.",
       wallHint: "Click point by point. Click the last point again to finish.",
@@ -204,6 +209,8 @@ export const texts = {
       "stone@1": "Stone",
       "timber@1": "Wood",
       "cave@1": "Cave",
+      "water@1": "Water",
+      "marsh@1": "Marsh",
     },
   },
 };

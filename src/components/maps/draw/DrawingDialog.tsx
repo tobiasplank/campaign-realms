@@ -30,7 +30,7 @@ import WaysToMap, { type WayToMap } from './WaysToMap';
 
 export { styles };
 
-const GROUNDS = ['meadow@1', 'forest-floor@1', 'sand@1', 'snow@1', 'earth@1', 'rock@1', 'flagstones@1', 'planks@1'] as const satisfies readonly MaterialId[];
+const GROUNDS = ['meadow@1', 'forest-floor@1', 'sand@1', 'snow@1', 'earth@1', 'rock@1', 'flagstones@1', 'planks@1', 'water@1'] as const satisfies readonly MaterialId[];
 const NEW_GRID = { shape: 'square', color: 'dark', opacity: 40, shown: true } as const;
 const NEW: DrawingSettings = { title: '', x: 0, y: 0, ...AREAS.house, ground: GROUNDS[0], grid: NEW_GRID };
 
@@ -127,7 +127,7 @@ export default function DrawingDialog({ lang, access, graph, reloadGraph, curren
             create={{ ...access, onCreated: reloadGraph }}
           />
         </div>}
-        <Swatches lang={lang} label={t.ground} choices={GROUNDS} value={draft.ground} onChange={(ground) => set({ ground })} columns="grid-cols-4 sm:grid-cols-8" />
+        <Swatches lang={lang} label={t.ground} choices={GROUNDS} value={draft.ground} onChange={(ground) => set({ ground })} columns="grid-cols-4 sm:grid-cols-9" />
         <div>
           <p id={areaLabel} className="mb-2 text-sm font-medium text-fg">
             {t.area}

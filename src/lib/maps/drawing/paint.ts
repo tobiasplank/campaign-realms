@@ -8,10 +8,10 @@
  * Safari. A shadow is thrown from a shape that stands beside the canvas, so
  * only its blurred copy is seen.
  */
-import { materialOf } from './materials';
-import { outlinePoints, wallSpot, type CellPoint, type Outline } from './outline';
+import { materialOf, waterOf } from './materials';
+import { outlinePoints, wallSpot, type Outline } from './outline';
 import { inDrawingOrder, type AreaPart, type Cut, type DrawingPart, type LinePart, type RoomPart, type StrokePart } from './parts';
-import { roughBlobs } from './rough';
+import { roughBlobs, waterBlobs, type Blob } from './rough';
 import { boundsOf, WALL_WIDTH, type Bounds } from './shapes';
 
 export interface DrawnScene {
@@ -90,9 +90,9 @@ function outlinePath(outline: Outline): Path2D {
   return path;
 }
 
-function roughPath(points: readonly CellPoint[], radius: number): Path2D {
+function blobPath(blobs: readonly Blob[]): Path2D {
   const path = new Path2D();
-  for (const blob of roughBlobs(points, radius)) {
+  for (const blob of blobs) {
     path.moveTo(blob.x + blob.radius, blob.y);
     path.arc(blob.x, blob.y, blob.radius, 0, 2 * Math.PI);
   }
@@ -117,15 +117,30 @@ const surface = (context: Context, id: string, region: Region, texture: TextureO
 /** Everything the canvas shows, in cells */
 const shown = ({ canvas }: Context, { x, y, scale }: Region): [number, number, number, number] => [x, y, canvas.width / scale, canvas.height / scale];
 
-/** Runs with every shape blurred by `fade` cells around its edge */
-function blurred(context: Context, region: Region, fade: number, draw: () => void): void {
+/** Browsers cut a wider blur of a large shape off, each tile somewhere else */
+const BLUR_MOST = 48;
+
+/** Runs with every shape blurred by `fade` cells around its edge; paint onto `target` */
+function blurred(context: Context, region: Region, fade: number, draw: (target: Context) => void): void {
+  const smaller = (fade * region.scale) / BLUR_MOST;
+  if (smaller > 1) {
+    // So wide a blur loses nothing when it is painted smaller
+    const { width, height } = context.canvas;
+    const small = layer(4, { width: Math.ceil(width / smaller), height: Math.ceil(height / smaller) });
+    blurred(small, { ...region, scale: region.scale / smaller }, fade * 0.999, draw);
+    context.save();
+    inPixels(context);
+    context.drawImage(small.canvas, 0, 0, small.canvas.width * smaller, small.canvas.height * smaller);
+    context.restore();
+    return;
+  }
   const beside = 4 * (context.canvas.width + context.canvas.height);
   context.save();
   if (fade * region.scale > 0.5) {
     inCells(context, region, beside);
     Object.assign(context, { shadowColor: 'rgb(0 0 0)', shadowOffsetX: beside, shadowBlur: fade * region.scale });
   } else inCells(context, region);
-  draw();
+  draw(context);
   context.restore();
 }
 
@@ -135,14 +150,14 @@ const fadeOf = (width: number, soft: number): number => (width / 2) * (soft / 10
 function rub(context: Context, region: Region, { points, width, soft }: Cut): void {
   const fade = fadeOf(width, soft);
   context.globalCompositeOperation = 'destination-out';
-  blurred(context, region, fade / 2, () => {
-    Object.assign(context, { lineCap: 'round', lineJoin: 'round', lineWidth: width - fade });
-    context.beginPath();
-    context.moveTo(points[0].x, points[0].y);
-    for (const { x, y } of points) context.lineTo(x, y);
+  blurred(context, region, fade / 2, (target) => {
+    Object.assign(target, { lineCap: 'round', lineJoin: 'round', lineWidth: width - fade });
+    target.beginPath();
+    target.moveTo(points[0].x, points[0].y);
+    for (const { x, y } of points) target.lineTo(x, y);
     // A way without length would leave no dot
-    if (points.length === 1) context.lineTo(points[0].x + 0.001, points[0].y);
-    context.stroke();
+    if (points.length === 1) target.lineTo(points[0].x + 0.001, points[0].y);
+    target.stroke();
   });
   context.globalCompositeOperation = 'source-over';
 }
@@ -156,9 +171,9 @@ function paintGround(context: Context, region: Region, part: StrokePart | AreaPa
     path = pathOf(part, () => outlinePath(part.outline));
   } else {
     fade = fadeOf(part.width, part.kind === 'line' ? (LINE_SOFT[part.line] ?? 0) : part.soft);
-    path = pathOf(part, () => roughPath(part.points, (part.width - fade) / 2));
+    path = pathOf(part, () => blobPath(roughBlobs(part.points, (part.width - fade) / 2)));
   }
-  blurred(mask, region, fade / 2, () => mask.fill(path, 'nonzero'));
+  blurred(mask, region, fade / 2, (target) => target.fill(path, 'nonzero'));
   if ('cuts' in part) for (const cut of part.cuts ?? []) rub(mask, region, cut);
   mask.globalCompositeOperation = 'source-in';
   inCells(mask, region);
@@ -168,6 +183,92 @@ function paintGround(context: Context, region: Region, part: StrokePart | AreaPa
   inPixels(context);
   context.drawImage(mask.canvas, 0, 0);
   context.globalAlpha = 1;
+}
+
+/** How far the shore reaches out of the water, and how wide the shallows are, in cells */
+const SHORE = 0.55;
+const SHALLOWS = 2.4;
+
+/** All water of one kind as one shape, so a river flows into a lake without a line between them */
+function paintWater(context: Context, region: Region, id: string, parts: readonly (AreaPart | LinePart)[], texture: TextureOf): void {
+  const kind = waterOf(id);
+  if (!kind) return;
+  const pathOfWater = (part: AreaPart | LinePart) =>
+    pathOf(part, () => {
+      if (part.kind === 'line') return blobPath(waterBlobs(part.points, part.width / 2));
+      const path = outlinePath(part.outline);
+      const edge = outlinePoints(part.outline);
+      path.addPath(blobPath(waterBlobs([...edge, edge[0]], 0.4)));
+      return path;
+    });
+  const mask = layer(0, context.canvas);
+  inCells(mask, region);
+  for (const part of parts) {
+    const own = layer(1, context.canvas);
+    inCells(own, region);
+    own.fill(pathOfWater(part), 'nonzero');
+    if (part.kind === 'area') for (const cut of part.cuts ?? []) rub(own, region, { ...cut, soft: 0 });
+    inPixels(mask);
+    mask.drawImage(own.canvas, 0, 0);
+  }
+  const beside = 4 * (context.canvas.width + context.canvas.height);
+  /** The shape blurred; drawn more than once its edge moves outwards */
+  const spread = (target: Context, blur: number, times: number) => {
+    target.save();
+    inPixels(target);
+    Object.assign(target, { shadowColor: 'rgb(0 0 0)', shadowBlur: Math.max(1, blur * region.scale), shadowOffsetX: beside });
+    for (let time = 0; time < times; time += 1) target.drawImage(mask.canvas, -beside, 0);
+    target.restore();
+  };
+  const fill = (target: Context) => target.fillRect(...shown(target, region));
+
+  const shore = layer(1, context.canvas);
+  spread(shore, SHORE, 4);
+  shore.globalCompositeOperation = 'source-in';
+  inCells(shore, region);
+  if (surface(shore, kind.shore, region, texture)) {
+    fill(shore);
+    inPixels(context);
+    context.drawImage(shore.canvas, 0, 0);
+  }
+
+  const water = layer(1, context.canvas);
+  water.drawImage(mask.canvas, 0, 0);
+  water.globalCompositeOperation = 'source-in';
+  inCells(water, region);
+  if (!surface(water, id, region, texture)) return;
+  fill(water);
+  inPixels(water);
+  water.globalCompositeOperation = 'source-atop';
+
+  // Half as strong at the edge as far inside, and more so with every further layer
+  const depth = layer(2, context.canvas);
+  spread(depth, 0.95, 1);
+  depth.globalCompositeOperation = 'destination-in';
+  const wide = layer(3, context.canvas);
+  blurred(wide, region, SHALLOWS, (target) => {
+    const all = new Path2D();
+    for (const part of parts) all.addPath(pathOfWater(part));
+    target.fill(all, 'nonzero');
+  });
+  for (let time = 0; time < 2; time += 1) depth.drawImage(wide.canvas, 0, 0);
+  depth.globalCompositeOperation = 'source-in';
+  depth.fillStyle = kind.deep;
+  depth.fillRect(0, 0, depth.canvas.width, depth.canvas.height);
+  water.globalAlpha = 0.85;
+  water.drawImage(depth.canvas, 0, 0);
+
+  const foam = layer(2, context.canvas);
+  foam.drawImage(mask.canvas, 0, 0);
+  foam.globalCompositeOperation = 'destination-out';
+  spread(foam, 0.32, 2);
+  foam.globalCompositeOperation = 'source-in';
+  foam.fillStyle = 'rgb(226 240 236)';
+  foam.fillRect(0, 0, foam.canvas.width, foam.canvas.height);
+  water.globalAlpha = 0.55;
+  water.drawImage(foam.canvas, 0, 0);
+  inPixels(context);
+  context.drawImage(water.canvas, 0, 0);
 }
 
 function paintFloor(context: Context, region: Region, room: RoomPart, texture: TextureOf): void {
@@ -285,9 +386,23 @@ export function paintDrawing(context: Context, scene: DrawnScene, region: Region
 
   context.imageSmoothingQuality = 'high';
   inCells(context, region);
-  if (scene.base !== null && surface(context, scene.base, region, texture)) context.fillRect(...area);
-  for (const part of parts) if (part.kind === 'stroke' || part.kind === 'area') paintGround(context, region, part, texture);
-  for (const line of lines) if (line.line === 'road' || line.line === 'path') paintGround(context, region, line, texture);
+  if (scene.base !== null && surface(context, scene.base, region, texture)) {
+    context.fillRect(...area);
+    const open = waterOf(scene.base);
+    if (open) {
+      Object.assign(context, { globalAlpha: 0.7, fillStyle: open.deep });
+      context.fillRect(...area);
+      context.globalAlpha = 1;
+    }
+  }
+  const waters = new Map<string, (AreaPart | LinePart)[]>();
+  for (const part of parts) {
+    if (part.kind !== 'stroke' && part.kind !== 'area' && part.kind !== 'line') continue;
+    if (part.kind !== 'stroke' && waterOf(part.material)) waters.set(part.material, [...(waters.get(part.material) ?? []), part]);
+    else if (part.kind !== 'line') paintGround(context, region, part, texture);
+  }
+  for (const [id, all] of waters) paintWater(context, region, id, all, texture);
+  for (const line of lines) if ((line.line === 'road' || line.line === 'path') && !waterOf(line.material)) paintGround(context, region, line, texture);
   inCells(context, region);
   for (const { cells, strength, turn } of scene.base === null ? [] : groundClouds(scene)) {
     context.globalAlpha = strength;

@@ -9,12 +9,13 @@ import { DRAWING_LIMITS, type AreaPart, type DrawingPart, type LinePart, type Ro
 import { rubOut } from './rub';
 import { boundsOf, gripsOf, moved, nearestWall, openingSpot, oval, pickAt, polygon, rectangle, reshaped, simplified, snapped, WALL_WIDTH, withOpening, type Grip, type Picked } from './shapes';
 
-export const TOOLS = ['select', 'ground', 'path', 'room', 'wall', 'door', 'erase'] as const;
+export const TOOLS = ['select', 'ground', 'water', 'path', 'room', 'wall', 'door', 'erase'] as const;
 export type ToolName = (typeof TOOLS)[number];
 export const ROOM_SHAPES = ['rectangle', 'circle', 'oval', 'polygon', 'free'] as const;
 
 export interface ToolOptions {
   ground: { way: 'brush' | 'free'; material: string; width: number; opacity: number; soft: number };
+  water: { way: 'river' | 'lake'; material: string; width: number };
   path: { line: 'road' | 'path'; material: string; width: number };
   room: { shape: (typeof ROOM_SHAPES)[number]; wall: string; floor: string };
   wall: { material: string };
@@ -26,6 +27,7 @@ export interface ToolOptions {
 
 export const FIRST_OPTIONS: ToolOptions = {
   ground: { way: 'brush', material: 'earth@1', width: 3, opacity: 90, soft: 40 },
+  water: { way: 'river', material: 'water@1', width: 3 },
   path: { line: 'path', material: 'earth@1', width: 1.5 },
   room: { shape: 'rectangle', wall: 'stone@1', floor: 'planks@1' },
   wall: { material: 'stone@1' },
@@ -113,11 +115,11 @@ export function openHand(needs: HandNeeds): Hand {
 
   const ringOf = (point: CellPoint): Draft['ring'] => {
     const [tool, options] = [needs.tool(), needs.options()];
-    const width = tool === 'ground' && options.ground.way === 'brush' ? options.ground.width : tool === 'path' ? options.path.width : tool === 'erase' ? options.erase.width : null;
+    const width = tool === 'ground' && options.ground.way === 'brush' ? options.ground.width : tool === 'path' ? options.path.width : tool === 'water' && options.water.way === 'river' ? options.water.width : tool === 'erase' ? options.erase.width : null;
     return width === null ? null : { ...point, width };
   };
   const byCorners = (): boolean => needs.tool() === 'wall' || (needs.tool() === 'room' && needs.options().room.shape === 'polygon');
-  const byHand = (): boolean => (needs.tool() === 'ground' && needs.options().ground.way === 'free') || (needs.tool() === 'room' && needs.options().room.shape === 'free');
+  const byHand = (): boolean => (needs.tool() === 'ground' && needs.options().ground.way === 'free') || (needs.tool() === 'water' && needs.options().water.way === 'lake') || (needs.tool() === 'room' && needs.options().room.shape === 'free');
 
   const roomWith = (outline: Outline): RoomPart => {
     const { wall, floor } = needs.options().room;
@@ -125,8 +127,9 @@ export function openHand(needs: HandNeeds): Hand {
   };
   /** The stroke or path of the hand so far */
   const strokeOf = (points: CellPoint[]): StrokePart | LinePart => {
-    const { ground, path } = needs.options();
-    if (needs.tool() === 'path') return { ...mark, kind: 'line', line: path.line, material: path.material, width: path.width, points: points.length > 1 ? points : [points[0], { x: points[0].x + 0.01, y: points[0].y }] };
+    const { ground, path, water } = needs.options();
+    const line = needs.tool() === 'path' ? path : needs.tool() === 'water' ? { ...water, line: 'river' as const } : null;
+    if (line) return { ...mark, kind: 'line', line: line.line, material: line.material, width: line.width, points: points.length > 1 ? points : [points[0], { x: points[0].x + 0.01, y: points[0].y }] };
     return { ...mark, kind: 'stroke', material: ground.material, points, width: ground.width, opacity: ground.opacity, soft: ground.soft };
   };
   const shapeOf = (from: CellPoint, to: CellPoint): Outline | null => {
@@ -296,7 +299,7 @@ export function openHand(needs: HandNeeds): Hand {
       stored(parts, without);
     } else if (byHand()) {
       const outline = polygon(simplified(way, FREE_REACH, 300));
-      const { material, soft } = needs.options().ground;
+      const { material, soft } = tool === 'water' ? { ...needs.options().water, soft: 0 } : needs.options().ground;
       stored(outline ? [tool === 'room' ? roomWith(outline) : { ...mark, kind: 'area', material, outline, soft }] : []);
     } else if (tool === 'room') stored(draft.outline ? [roomWith(draft.outline)] : []);
     else if (tool === 'select') stored(draft.parts);

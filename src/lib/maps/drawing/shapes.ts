@@ -3,8 +3,9 @@
  * what a hand, a pen or the keys draw becomes the numbers of a part. Pure;
  * lengths are cells.
  */
+import { waterOf } from './materials';
 import { awayFrom, depthOf, outlinePoints, wallCount, wallSpot, type CellPoint, type Outline } from './outline';
-import { inDrawingOrder, type DrawingPart, type RoomOpening, type RoomPart } from './parts';
+import { inDrawingOrder, type AreaPart, type DrawingPart, type LinePart, type RoomOpening, type RoomPart } from './parts';
 
 /** How thick the walls of rooms are */
 export const WALL_WIDTH = 0.32;
@@ -159,10 +160,14 @@ export function moved<T extends DrawingPart>(part: T, dx: number, dy: number): T
   return { ...part, x: part.x + dx, y: part.y + dy };
 }
 
+/** Water changes this far around: its shore, and the shallows of water that joins it */
+const WATER_REACH = 4;
+const isWater = (part: DrawingPart): part is AreaPart | LinePart => (part.kind === 'area' || part.kind === 'line') && waterOf(part.material) !== null;
+
 /** Around everything a part paints, without its shadow */
 export function boundsOf(part: DrawingPart): Bounds {
   const points = 'outline' in part ? outlinePoints(part.outline) : 'points' in part ? part.points : [part];
-  const rim = part.kind === 'room' ? WALL_WIDTH : part.kind === 'object' ? Math.hypot(part.width, part.height) / 2 : part.kind === 'label' ? part.size * part.text.length : 'width' in part ? part.width : 1;
+  const rim = isWater(part) ? WATER_REACH + ('width' in part ? part.width : 0) : part.kind === 'room' ? WALL_WIDTH : part.kind === 'object' ? Math.hypot(part.width, part.height) / 2 : part.kind === 'label' ? part.size * part.text.length : 'width' in part ? part.width : 1;
   const [xs, ys] = [points.map(({ x }) => x), points.map(({ y }) => y)];
   return { left: Math.min(...xs) - rim, top: Math.min(...ys) - rim, right: Math.max(...xs) + rim, bottom: Math.max(...ys) + rim };
 }
@@ -176,7 +181,7 @@ export interface Picked {
 const distanceTo = (points: readonly CellPoint[], point: CellPoint): number =>
   points.length === 1 ? awayFrom(point, points[0], points[0]) : points.slice(1).reduce((least, next, index) => Math.min(least, awayFrom(point, points[index], next)), Infinity);
 
-/** What lies uppermost under a point. The ground is not picked: strokes lie over each other everywhere. */
+/** What lies uppermost under a point. The ground is not picked, except for lakes: strokes lie over each other everywhere. */
 export function pickAt(parts: readonly DrawingPart[], point: CellPoint, reach: number): Picked | null {
   const upper = inDrawingOrder(parts).reverse();
   for (const part of upper) {
@@ -188,7 +193,7 @@ export function pickAt(parts: readonly DrawingPart[], point: CellPoint, reach: n
   }
   for (const part of upper) {
     if (part.kind === 'line' && distanceTo(part.points, point) <= Math.max(reach, part.width / 2)) return { id: part.id };
-    if (part.kind === 'room' && depthOf(part.outline)(point) !== null) return { id: part.id };
+    if ((part.kind === 'room' || (part.kind === 'area' && isWater(part))) && depthOf(part.outline)(point) !== null) return { id: part.id };
   }
   return null;
 }

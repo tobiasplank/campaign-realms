@@ -32,7 +32,7 @@ import { useDrawing, useSaver } from './useDrawing';
 /** By address, so that the overview starts without them (src/lib/ui/lateStyles.ts) */
 export { styles };
 
-const ICONS: Record<ToolName, IconName> = { select: 'pointer', ground: 'brush', path: 'route', room: 'room', wall: 'wall', door: 'door', erase: 'eraser' };
+const ICONS: Record<ToolName, IconName> = { select: 'pointer', ground: 'brush', water: 'waves', path: 'route', room: 'room', wall: 'wall', door: 'door', erase: 'eraser' };
 /** As in map-drawing.late.css */
 const TABLET = '(max-width: 80rem)';
 const FinishDialog = later(() => import('./FinishDialog'));

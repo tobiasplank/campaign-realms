@@ -2,7 +2,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { MATERIAL_EDGES, MATERIALS, materialPicture } from '../materials';
 import type { LinePart } from '../parts';
-import { roughBlobs } from '../rough';
+import { roughBlobs, waterBlobs } from '../rough';
 import { boundsOf, gripsOf, moved, nearestWall, openingSpot, oval, pickAt, polygon, rectangle, reshaped, simplified, snapped, withOpening } from '../shapes';
 import { idOf, room } from './examples';
 
@@ -98,6 +98,13 @@ describe('drawing tools', () => {
     expect(roughBlobs([point(3, 3)], 0.8).every(({ x, y, radius }) => Math.hypot(x - 3, y - 3) + radius <= 0.801)).toBe(true);
     expect(blobs.every(({ y, radius }) => y - radius >= -3.81 && y + radius <= 2.81)).toBe(true);
     expect(roughBlobs([point(0, 0), point(5000, 0)], 0.1).length).toBeLessThan(7000);
+  });
+
+  it('of water swell softly, without gaps and never past its width', () => {
+    const blobs = waterBlobs([point(0, 0), point(6, 2), point(9, -3)], 1.5);
+    expect(blobs.every(({ radius }) => radius <= 1.5 && radius >= 1)).toBe(true);
+    expect(blobs.slice(1).every((blob, index) => Math.abs(blob.radius - blobs[index].radius) < 0.2 && Math.hypot(blob.x - blobs[index].x, blob.y - blobs[index].y) < 0.2)).toBe(true);
+    expect(waterBlobs([point(0, 0), point(5000, 0)], 0.1).length).toBeLessThan(7000);
   });
 });
 
