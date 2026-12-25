@@ -8,7 +8,7 @@ import type { CharacterPicture } from './useCharacterPortraits';
 import { useMemo } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/encounters';
-import { NOBODY, type FightReader } from '../../lib/encounters/reader';
+import type { FightReader } from '../../lib/encounters/reader';
 import { sayTo, type AddressedText } from '../../lib/ui/address';
 import { formatMessage } from '../../lib/ui/format';
 import { lobbyEntries } from '../../lib/encounters/lobby';
@@ -48,10 +48,10 @@ interface EncounterSummaryProps {
   /** A DM role changed title or result afterwards */
   changed?: boolean;
   /** The reader's one character of the fight */
-  you?: FightReader;
+  you: FightReader;
 }
 
-export default function EncounterSummary({ dictionary, lang, state, endedAt, portraits, onClose, onDistribute, distributed = false, busy = false, past = false, note, changed = false, you = NOBODY }: EncounterSummaryProps) {
+export default function EncounterSummary({ dictionary, lang, state, endedAt, portraits, onClose, onDistribute, distributed = false, busy = false, past = false, note, changed = false, you }: EncounterSummaryProps) {
   const t = dictionary.encounters.run.summary;
   const summary = useMemo(() => summarize(state), [state]);
   const number = useMemo(() => new Intl.NumberFormat(lang), [lang]);
