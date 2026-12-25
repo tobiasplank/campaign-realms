@@ -94,6 +94,7 @@ export const texts = {
         off: "“{name}” is taken off the map.",
       },
       replacedNow: "Something was changed on the finished map just now. Look at the list, then choose “Finish” once more.",
+      replacedLate: "Someone changed places on the map while it was being painted: {names}. Your drawing counts now.",
       placeUnknown: "Unknown place",
       withPlaces: "The names of the places come on top.",
       unnamed: "Room without a name",
@@ -120,6 +121,7 @@ export const texts = {
       conflict: "Someone else finished this map just now. Look at it again.",
       full: "There is no room left for this map in the campaign. Nothing was changed.",
       stopped: "Stopped. Nothing was changed.",
+      unknown: "The connection broke before an answer came. The new map may be in place already. Choose “Finish” once more when you are connected again.",
       failed: "The map could not be finished. Nothing was changed, try again.",
     },
     drafts: {

@@ -1,0 +1,5 @@
+{
+  "parts": { "maps": "none", "dashboard": "none" },
+  "summary": "Say honestly what happened when the line breaks while a drawn map is finished, name places changed meanwhile and delete replaced pictures later",
+  "reason": "The editor is only shown in development"
+}

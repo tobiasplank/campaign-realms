@@ -18,6 +18,7 @@ vi.mock('../../../supabase', () => ({
       const query = {
         select: () => query,
         order: () => query,
+        not: () => query,
         range: () => query,
         eq: (column: string, value: unknown) => {
           rows = rows.filter((row) => !(column in row) || row[column] === value);
@@ -71,6 +72,14 @@ describe('route of drawn maps', () => {
     const answers = [await ask(GET), await ask(GET, { query: `?drawing=${DRAWING}` }), await ask(PUT, { body: { drawingId: DRAWING, pieces: [PIECE] } }), await ask(POST, { body: { action: 'copy', drawingId: DRAWING } })];
     expect(answers.map((answer) => answer.status)).toEqual([status, status, status, status]);
     expect(database.rpc).not.toHaveBeenCalled();
+  });
+
+  it('counts the files of finished maps and those older than a day', async () => {
+    const file = (map: string, hours: number) => ({ content_id: map, created_at: new Date(Date.now() - hours * 3_600_000).toISOString() });
+    database.tables.media_objects = [file(MAP, 30), file(MAP, 25), file(MAP, 1), file(idOf(8), 99)];
+    expect(await ask(GET, { query: '?files=1' })).toEqual({ status: 200, body: { success: true, files: [{ id: DRAWING, mapId: MAP, files: 3, old: 2 }] } });
+    database.role = 'player';
+    expect((await ask(GET, { query: '?files=1' })).status).toBe(403);
   });
 
   it('stores pieces only of a drawing of this campaign', async () => {

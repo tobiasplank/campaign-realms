@@ -3,6 +3,9 @@
  * heads are ordinary content of kind `map_drawing`.
  *
  * GET                          { drawings: [{ id, mapId }] }
+ * GET ?files=1                 { files: [{ id, mapId, files, old }] } how many
+ *                              files each finished map has, and how many of
+ *                              them are older than a day (leftovers.ts)
  * GET ?drawing=<id>&known=3,1  { pieces: [{ slot, revision, iv, ciphertext }] }
  *                              without those whose revision is the known one
  * GET ?drawing=<id>&piece=0     the same for one piece: 0 holds the title
@@ -18,8 +21,9 @@
  * drawing; here it must be the one of the address.
  */
 import type { APIRoute } from 'astro';
-import { allPages } from '../../../../lib/api/paging';
+import { allPages, idChunks } from '../../../../lib/api/paging';
 import { contentError, contentRequest, contentWriteError, type ContentRequest } from '../../../../lib/campaignContent/server';
+import { MAP_BUCKET } from '../../../../lib/assets';
 import { byteaToBase64 } from '../../../../lib/characters/wire';
 import { json, readJsonBody, readJsonObject, SMALL_BODY_BYTES } from '../../../../lib/http';
 import { parseDrawingAction, parseKnown, parseSealedPieces, PIECES_BODY_BYTES } from '../../../../lib/maps/drawing/wire';
@@ -37,6 +41,28 @@ async function notHere({ supabase, locale, campaignId }: ContentRequest, drawing
 const refused = (error: Parameters<typeof contentWriteError>[0], locale: ContentRequest['locale']): Response =>
   error.details === 'campaign_inactive' ? contentError('campaignInactive', 403, locale) : contentWriteError(error, locale);
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+async function drawnFiles({ supabase, locale, campaignId }: ContentRequest): Promise<Response> {
+  const drawings = await allPages('map-drawings', (from, to) => supabase.from('campaign_map_drawings').select('id, map_id').eq('campaign_id', campaignId).not('map_id', 'is', null).order('id').range(from, to));
+  if (!drawings) return contentError('loadFailed', 500, locale);
+  const found = new Map<string, { id: string; mapId: string; files: number; old: number }>(drawings.flatMap((row) => (row.map_id === null ? [] : [[row.map_id, { id: row.id, mapId: row.map_id, files: 0, old: 0 }]])));
+  const yesterday = Date.now() - DAY_MS;
+  for (const chunk of idChunks([...found.keys()])) {
+    const rows = await allPages('map-drawings', (from, to) =>
+      supabase.from('media_objects').select('content_id, created_at').eq('bucket_id', MAP_BUCKET).eq('subject_type', 'campaign').eq('subject_id', campaignId).in('content_id', chunk).order('id').range(from, to),
+    );
+    if (!rows) return contentError('loadFailed', 500, locale);
+    for (const row of rows) {
+      const map = found.get(row.content_id ?? '');
+      if (!map) continue;
+      map.files += 1;
+      if (Date.parse(row.created_at) < yesterday) map.old += 1;
+    }
+  }
+  return json({ success: true, files: [...found.values()] });
+}
+
 export const GET: APIRoute = async (context) => {
   const request = await contentRequest(context);
   if (request instanceof Response) return request;
@@ -48,6 +74,7 @@ export const GET: APIRoute = async (context) => {
   const refusal = await refuseOthers(request);
   if (refusal) return refusal;
 
+  if (context.url.searchParams.get('files') === '1') return drawnFiles(request);
   if (drawingId === null) {
     const rows = await allPages('map-drawings', (from, to) => supabase.from('campaign_map_drawings').select('id, map_id').eq('campaign_id', campaignId).order('id').range(from, to));
     return rows ? json({ success: true, drawings: rows.map((row) => ({ id: row.id, mapId: row.map_id })) }) : contentError('loadFailed', 500, locale);

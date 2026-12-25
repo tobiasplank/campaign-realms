@@ -94,6 +94,7 @@ export const texts = {
         off: "„{name}“ wird von der Karte genommen.",
       },
       replacedNow: "Auf der fertigen Karte wurde gerade noch etwas geändert. Sieh dir die Liste an und wähle dann noch einmal „Fertigstellen“.",
+      replacedLate: "Während die Karte gemalt wurde, hat jemand dort Orte geändert: {names}. Jetzt gilt der Stand deiner Zeichnung.",
       placeUnknown: "Unbekannter Ort",
       withPlaces: "Dazu kommen die Namen der Orte.",
       unnamed: "Raum ohne Namen",
@@ -120,6 +121,7 @@ export const texts = {
       conflict: "Jemand anderes hat diese Karte gerade fertiggestellt. Sieh sie dir noch einmal an.",
       full: "In dieser Kampagne ist kein Platz mehr für diese Karte. Es wurde nichts geändert.",
       stopped: "Abgebrochen. Es wurde nichts geändert.",
+      unknown: "Die Verbindung ist abgebrochen, bevor eine Antwort kam. Vielleicht gilt die neue Karte schon. Wähle noch einmal „Fertigstellen“, sobald du wieder verbunden bist.",
       failed: "Die Karte konnte nicht fertig werden. Es wurde nichts geändert, versuch es noch einmal.",
     },
     drafts: {

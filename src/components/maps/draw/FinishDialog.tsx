@@ -13,7 +13,7 @@ import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapDrawing';
 import { sendDrawingAction } from '../../../lib/maps/drawing/client';
 import type { OpenableDrawing } from '../../../lib/maps/drawing/drawings';
-import { finishDrawing, FinishConflictError, FinishOverwritesError, pictureScene, replacedBy } from '../../../lib/maps/drawing/finish';
+import { finishDrawing, FinishConflictError, FinishOverwritesError, FinishUnknownError, pictureScene, replacedBy } from '../../../lib/maps/drawing/finish';
 import { isObjectId } from '../../../lib/maps/drawing/objects';
 import { paintDrawing } from '../../../lib/maps/drawing/paint';
 import { DRAWING_LIMITS, type DrawingPart } from '../../../lib/maps/drawing/parts';
@@ -108,6 +108,7 @@ export default function FinishDialog({ lang, access, source, drawing, graph, set
 
   const problemText = (err: unknown): string => {
     if (err instanceof FinishConflictError) return t.conflict;
+    if (err instanceof FinishUnknownError) return t.unknown;
     if (!(err instanceof MapUploadError)) return t.failed;
     return err.problem === 'stopped' ? t.stopped : err.message || (err.problem === 'full' ? t.full : t.failed);
   };
@@ -121,13 +122,14 @@ export default function FinishDialog({ lang, access, source, drawing, graph, set
         setProgress(null);
         return setProblem(t.unsaved);
       }
-      const { mapId, finished, outcome, placed, marked, followed } = await finishDrawing({ campaignId: access.campaignId, drawing: source, settings: drawing.currentSettings(), parts: drawing.current(), agreed: replaced }, access.keys, access.identity, { signal: controller.signal, onProgress: ({ stored, files }) => setProgress({ stored, files }) });
+      const { mapId, finished, outcome, placed, marked, followed, replacedLate } = await finishDrawing({ campaignId: access.campaignId, drawing: source, settings: drawing.currentSettings(), parts: drawing.current(), agreed: replaced }, access.keys, access.identity, { signal: controller.signal, onProgress: ({ stored, files }) => setProgress({ stored, files }) });
       if (outcome !== 'same' || JSON.stringify(finished) !== JSON.stringify(drawing.currentSettings().finished)) drawing.follow(followed, { finished });
       if (outcome !== 'same') {
         // The state to go back to is a copy of what is stored; the map is right without it
         if (await drawing.flush()) await sendDrawingAction(access.campaignId, { action: 'copy', drawingId: source.id }).catch((err: unknown) => console.error('[maps] Keeping a copy of a drawing failed:', err instanceof Error ? err.name : 'unknown'));
       }
       await onFinished(mapId);
+      if (replacedLate.length > 0) showToast(formatMessage(t.replacedLate, { names: new Intl.ListFormat(lang).format(replacedLate.map(({ nodeId }) => placeName(nodeId))) }), 'warning');
       if (!marked) showToast(formatMessage(t.placesLost, { title }), 'warning');
       else showToast(outcome === 'new' ? formatMessage(placed ? t.made : t.placeLost, { title }) : t[outcome], placed ? 'success' : 'warning');
     } catch (err) {
