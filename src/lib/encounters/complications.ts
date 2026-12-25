@@ -102,11 +102,11 @@ export function openRound(state: EncounterState, die: number | undefined, entry:
   const next = nextTurn(state);
   if (!next) return [];
   const draws = !!state.track?.surroundings && next.round > state.round && (die !== undefined || entry !== null);
-  return [...(draws ? [{ t: 'complication' as const, round: next.round, ...(die !== undefined ? { die } : {}), ...(entry ? { entry } : {}) }] : []), { t: 'turn', pid: next.pid, round: next.round }];
+  return [...(draws ? [{ t: 'complication' as const, round: next.round, ...(die !== undefined ? { die } : {}), ...(entry ? { entry } : {}) }] : []), { t: 'turn', pid: next.pid, round: next.round, ends: state.turnSeq }];
 }
 
 /**
- * What "End turn" sends. At the end of a round of a pursuit the die for the
+ * What "End turn" sends; a turn event names the turn it ends, so it counts only while that turn runs. At the end of a round of a pursuit the die for the
  * next one is rolled: with something in the way, or a quarry that could slip
  * away, a closing step asks the DM roles first; otherwise it goes on at once.
  */
