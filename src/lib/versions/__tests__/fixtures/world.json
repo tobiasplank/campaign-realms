@@ -13,6 +13,19 @@
     }
   },
   {
+    "name": "picture and organizations of its own",
+    "value": {
+      "v": 1,
+      "title": "Ilsa Fenn",
+      "type": "person",
+      "parentId": "00000000-0000-7000-8000-0000000000b2",
+      "summary": "",
+      "wikiId": null,
+      "image": {"path": "00000000-0000-7000-8000-0000000000a1/00000000-0000-7000-8000-0000000000a2.bin", "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "alt": "A ferrywoman", "width": 800, "height": 600},
+      "memberOf": ["00000000-0000-7000-8000-0000000000b3"]
+    }
+  },
+  {
     "name": "first mark of the assistant",
     "value": {"v": 1, "title": "Reedport", "type": "city", "parentId": null, "summary": "", "wikiId": null, "ai": true},
     "reads": {"ai": "generated"}
