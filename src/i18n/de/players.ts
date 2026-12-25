@@ -480,6 +480,16 @@ export const texts: typeof english = {
       declined: "Übergabe abgelehnt.",
       gone: "Jemand anderes hat über diese Übergabe schon entschieden.",
       failed: "Über die Übergabe konnte nicht entschieden werden.",
+      unread: {
+        transfer: {
+          waiting: "Diese Übergabe ist noch nicht lesbar. Das holt die App nach, sobald jemand, dem sie gehört, die Kampagne öffnet, und prüft sie dann von selbst. Du kannst warten oder sie ablehnen, dann muss sie neu gemacht werden.",
+          lasting: "Diese Übergabe lässt sich nicht lesen, und das ändert sich nicht von selbst. Lehne sie ab, dann kann sie neu gemacht werden.",
+        },
+        holdings: {
+          waiting: "Noch nicht alles im Inventar ist lesbar: {names}. Das holt die App nach, sobald jemand, dem es gehört, die Kampagne öffnet, und prüft die Übergabe dann von selbst. Wenn du nicht warten willst, stell vor dem Bestätigen sicher, dass alles da ist.",
+          lasting: "Im Inventar lassen sich Einträge nicht lesen, und das ändert sich nicht von selbst: {names}. Stell vor dem Bestätigen sicher, dass alles da ist.",
+        },
+      },
       autoDeclined: "{count} Übergabe(n) abgelehnt: Die gebende Seite besitzt nicht, was sie abgibt.",
     },
     unreadable: "{count} Einträge lassen sich mit dem aktuellen Schlüssel des DMs nicht öffnen. Sie gehören zu: {holders}. Sie werden neu verschlüsselt, sobald jemand, dem sie gehören, die Kampagne öffnet.",

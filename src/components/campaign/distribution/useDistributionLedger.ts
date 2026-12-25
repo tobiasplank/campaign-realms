@@ -14,7 +14,7 @@ import { openCharacterCards } from '../../../lib/campaign/characterCards';
 import type { CurrencyBook } from '../../../lib/campaign/currency';
 import { loadCurrencyBook } from '../../../lib/campaign/currencyStore';
 import type { HeldItem, ItemChange } from '../../../lib/campaign/inventory';
-import { fetchAllInventory, openInventory, type OpenedEntry } from '../../../lib/campaign/inventoryStore';
+import { fetchAllInventory, openInventory, type OpenedEntry, type UnreadEntry } from '../../../lib/campaign/inventoryStore';
 import { loadCharacterBases, type StartingEquipment } from '../../../lib/campaign/startingEquipment';
 import { loadCampaignContext, type CampaignContext } from '../../../lib/characters/campaignCheck';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
@@ -37,6 +37,7 @@ export interface DistributionLedger {
   unreadable: number;
   /** Ledger keys of the holders with unreadable entries */
   unreadableHolders: string[];
+  unread: UnreadEntry[];
   book: CurrencyBook;
   conditions: ConditionSettings | null;
   equipment: Map<string, StartingEquipment>;
@@ -88,12 +89,13 @@ export function useDistributionLedger(campaignId: string, identity: Identity, re
       const equipment = new Map([...bases].map(([id, base]) => [id, base.equipment]));
       const items = exchangeItems(sources, context);
       const labels = createRulesLabels(dictionary, lang, items.content);
-      const { entries, unreadable, unreadableHolders } = opened;
+      const { entries, unreadable, unreadableHolders, unread } = opened;
       return {
         keys,
         entries,
         unreadable,
         unreadableHolders,
+        unread,
         book,
         conditions,
         equipment,

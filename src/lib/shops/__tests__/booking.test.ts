@@ -53,7 +53,7 @@ vi.mock('../../campaign/inventoryStore', async (original) => {
     fetchPendingInventory: async () => ({ entries: world.status === 'pending' ? [entry()] : [] }),
     fetchInventory: async () => ({ entries: world.ledger }),
     sealCharacterEntry: async (_campaign: string, _keys: unknown, _identity: unknown, _recipients: unknown, draft: unknown) => draft,
-    openInventory: async (_campaign: string, response: { entries: unknown[] }) => ({ entries: response.entries.map((stored) => ({ entry: stored, change: change() })) }),
+    openInventory: async (_campaign: string, response: { entries: unknown[] }) => ({ entries: response.entries.map((stored) => ({ entry: stored, change: change() })), unread: [] }),
     openShopRequests: (entries: readonly unknown[]) => entries,
     countingChanges: () => [],
     decideShopRequest: async (_campaign: string, _id: string, decision: string) => {
