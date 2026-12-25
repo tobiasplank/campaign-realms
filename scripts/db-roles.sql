@@ -3,8 +3,8 @@
 -- take-over; and an own character of a DM that becomes an NPC
 -- (04_audit_speed_and_structure.md, FB-18); and text items of players
 -- (06_text_items.md); documents with their seals; and passing them on; and the
--- ids of fights; and requests decided within their campaign; and the last copy
--- of a campaign key. Works on accounts and campaigns of its own and rolls
+-- ids of fights; and requests decided within their campaign; and the number of a
+-- party's chest; and the last copy of a campaign key. Works on accounts and campaigns of its own and rolls
 -- everything back. CI runs it after scripts/db-invariants.sql; locally:
 --
 --   podman exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-roles.sql
@@ -1382,15 +1382,15 @@ begin
     -- The other campaign's entries come first: a party's and a character's
     for i in 1..2 loop
       v_entry := gen_random_uuid();
-      insert into public.campaign_inventory_entries (id, campaign_id, distribution_id, author_id, author_role, status, dm_key_version, reader_key_version, dm_wrapped_key, iv, ciphertext, signature)
-      values (v_entry, v_other, v_dist, pg_temp.uid('asker'), 'dm', 'applied', 1, 1, b64, b12, b64, b64);
+      insert into public.campaign_inventory_entries (id, campaign_id, distribution_id, author_id, author_role, status, dm_key_version, reader_key_version, dm_wrapped_key, iv, ciphertext, signature, party_id)
+      values (v_entry, v_other, v_dist, pg_temp.uid('asker'), 'dm', 'applied', 1, 1, b64, b12, b64, b64, case when i = 1 then v_far_party end);
       insert into public.campaign_inventory_parties (entry_id, campaign_id, party_id, character_id, recipient_id, wrapped_key)
       values (v_entry, v_other, case when i = 1 then v_far_party end, case when i = 2 then v_far end, pg_temp.uid('asker'), b64);
     end loop;
 
     v_entry := gen_random_uuid();
-    insert into public.campaign_inventory_entries (id, campaign_id, distribution_id, author_id, author_role, status, dm_key_version, reader_key_version, dm_wrapped_key, iv, ciphertext, signature)
-    values (v_entry, v_camp, v_dist, pg_temp.uid(case when v_name = 'offer' then 'giver' else 'asker' end), 'owner', case when v_name = 'transfer' then 'applied' else 'pending' end, 1, 1, b64, b12, b64, b64);
+    insert into public.campaign_inventory_entries (id, campaign_id, distribution_id, author_id, author_role, status, dm_key_version, reader_key_version, dm_wrapped_key, iv, ciphertext, signature, party_id)
+    values (v_entry, v_camp, v_dist, pg_temp.uid(case when v_name = 'offer' then 'giver' else 'asker' end), 'owner', case when v_name = 'transfer' then 'applied' else 'pending' end, 1, 1, b64, b12, b64, b64, case when v_name in ('withdrawal', 'transfer') then v_party end);
     insert into public.campaign_inventory_parties (entry_id, campaign_id, character_id, recipient_id, wrapped_key, must_confirm)
     values (v_entry, v_camp, v_character, pg_temp.uid('asker'), b64, v_name = 'offer');
     if v_name in ('withdrawal', 'transfer') then
@@ -1717,6 +1717,113 @@ begin
   delete from public.campaigns where id = v_camp;
   perform pg_temp.expect('the campaign is gone, the character stays', (select count(*) from public.campaign_map_fogs where campaign_id = v_camp) || ' ' || (select count(*) from public.characters where id = v_char), '0 1');
   raise notice 'Fog stays with its group.';
+end
+$test$;
+
+-- The number of a party's chest (20261225110000): it changes with everything
+-- that counts in the chest and with nothing else, and an old one is refused
+do $test$
+declare
+  v_camp uuid; v_far uuid; v_char uuid := gen_random_uuid();
+  v_one uuid := gen_random_uuid(); v_two uuid := gen_random_uuid(); v_far_party uuid := gen_random_uuid();
+  v_seal jsonb := jsonb_build_object('dmKeyVersion', 1, 'dmWrappedKey', encode(decode(repeat('00', 32), 'hex'), 'base64'), 'iv', encode(decode(repeat('00', 12), 'hex'), 'base64'),
+    'ciphertext', encode(decode(repeat('00', 32), 'hex'), 'base64'), 'signature', translate(encode(decode(repeat('00', 64), 'hex'), 'base64'), E'\n', ''));
+  v_key text := encode(decode(repeat('00', 32), 'hex'), 'base64');
+  v_side jsonb; v_chest jsonb; v_chest2 jsonb; v_old jsonb; v_dist uuid; v_entry uuid; v_n integer; v_was integer;
+  v_give text := 'select * from public.record_inventory_changes(%L, %L, gen_random_uuid(), %L)';
+  v_move text := 'select public.record_party_transfer(%L, %L, %L, %L, %s)';
+  v_decide text := 'select public.decide_party_request(%L, %L, %s)';
+begin
+  insert into t_users (name) values ('chest-dm'), ('chest-lead'), ('chest-other');
+  insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, last_sign_in_at)
+  select id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'roles-' || name || '@example.test',
+         jsonb_build_object('username', 'rolestest' || replace(name, '-', '')), now(), now()
+    from t_users where name like 'chest-%';
+  insert into public.campaigns (owner_id, title) values (pg_temp.uid('chest-dm'), 'Chest here') returning id into v_camp;
+  insert into public.campaigns (owner_id, title) values (pg_temp.uid('chest-other'), 'Chest there') returning id into v_far;
+  insert into public.campaign_members (campaign_id, user_id, role)
+  values (v_camp, pg_temp.uid('chest-dm'), 'dm'), (v_camp, pg_temp.uid('chest-lead'), 'player'), (v_camp, pg_temp.uid('chest-other'), 'player'), (v_far, pg_temp.uid('chest-other'), 'dm') on conflict do nothing;
+  insert into public.characters (id, owner_id, campaign_id) values (v_char, pg_temp.uid('chest-lead'), v_camp);
+  insert into public.campaign_content (id, campaign_id, author_id, creator_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+  select v.id, v.camp, v.author, v.author, 'party', 'party', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), decode(repeat('00', 64), 'hex')
+    from (values (v_one, v_camp, pg_temp.uid('chest-dm')), (v_two, v_camp, pg_temp.uid('chest-dm')), (v_far_party, v_far, pg_temp.uid('chest-other'))) v (id, camp, author);
+  insert into public.campaign_party_members (party_id, character_id, campaign_id, status) values (v_one, v_char, v_camp, 'active');
+  insert into public.campaign_party_settings (party_id, campaign_id, leader_character_id, leader_source, leader_since) values (v_one, v_camp, v_char, 'dm', now())
+    on conflict (party_id) do update set leader_character_id = excluded.leader_character_id, leader_source = 'dm', leader_since = now();
+  create function pg_temp.chest(p_party uuid) returns integer language sql as $f$ select coalesce((select changes from public.campaign_storage_counts where party_id = p_party), 0) $f$;
+  create function pg_temp.asked() returns uuid language sql as $f$ select distribution_id from public.campaign_inventory_entries where status = 'pending' and party_id is not null order by created_at desc, id desc limit 1 $f$;
+  v_side := v_seal || jsonb_build_object('characterId', v_char, 'ownerWrappedKey', v_key);
+  v_chest := v_seal || jsonb_build_object('partyId', v_one, 'recipients', jsonb_build_array(jsonb_build_object('userId', pg_temp.uid('chest-lead'), 'wrappedKey', v_key)));
+  v_chest2 := v_seal || jsonb_build_object('partyId', v_two, 'recipients', '[]'::jsonb);
+
+  -- DM roles: raised in every chest that is named, also one nobody has a key of
+  perform pg_temp.expect('a distribution without numbers', pg_temp.try_as('chest-dm', format(v_give, v_camp, jsonb_build_array(v_chest, v_chest2, v_side), null)), 'ok');
+  perform pg_temp.expect('it raises both chests', (pg_temp.chest(v_one) > 0 and pg_temp.chest(v_two) > 0)::text, 'true');
+  perform pg_temp.expect('the entry names its chest', (select count(*)::text from public.campaign_inventory_entries where campaign_id = v_camp and party_id in (v_one, v_two)), '2');
+  v_old := jsonb_build_object(v_one, pg_temp.chest(v_one), v_two, pg_temp.chest(v_two));
+  perform pg_temp.expect('with the numbers of now', pg_temp.try_as('chest-dm', format(v_give, v_camp, jsonb_build_array(v_chest2, v_side), jsonb_build_object(v_two, pg_temp.chest(v_two)))), 'ok');
+  perform pg_temp.expect('only one of two changed', pg_temp.try_as('chest-dm', format(v_give, v_camp, jsonb_build_array(v_chest, v_chest2), v_old)), '40001 storage_changed');
+  v_was := pg_temp.chest(v_one);
+  perform pg_temp.expect('something for a character', pg_temp.try_as('chest-dm', format(v_give, v_camp, jsonb_build_array(v_side), null)), 'ok');
+  perform pg_temp.expect('leaves the chest alone', pg_temp.chest(v_one)::text, v_was::text);
+  -- Numbers nobody can use to ask about other chests
+  perform pg_temp.expect('a number for a chest not named', pg_temp.try_as('chest-dm', format(v_give, v_camp, jsonb_build_array(v_chest), jsonb_build_object(v_two, 1))), '22023 seen');
+  perform pg_temp.expect('a number below zero', pg_temp.try_as('chest-dm', format(v_give, v_camp, jsonb_build_array(v_chest), jsonb_build_object(v_one, -1))), '22023 seen');
+  perform pg_temp.expect('a broken number', pg_temp.try_as('chest-dm', format(v_give, v_camp, jsonb_build_array(v_chest), jsonb_build_object(v_one, 1.5))), '22023 seen');
+  perform pg_temp.expect('a list', pg_temp.try_as('chest-dm', format(v_give, v_camp, jsonb_build_array(v_chest), '[1]')), '22023 seen');
+  perform pg_temp.expect('a chest of another campaign', pg_temp.try_as('chest-dm', format(v_give, v_camp, jsonb_build_array(v_chest || jsonb_build_object('partyId', v_far_party)), null)), '23514 party_not_in_campaign');
+  perform pg_temp.expect('a player hands out as a DM', pg_temp.try_as('chest-lead', format(v_give, v_camp, jsonb_build_array(v_chest), null)), '42501');
+
+  -- A withdrawal counts once it is approved
+  v_was := pg_temp.chest(v_one);
+  perform pg_temp.expect('a request', pg_temp.try_as('chest-lead', format(v_move, v_camp, v_one, 'withdrawal', jsonb_build_array(v_chest, v_side), 'null')), 'ok');
+  perform pg_temp.expect('changes nothing yet', pg_temp.chest(v_one)::text, v_was::text);
+  v_dist := pg_temp.asked();
+  perform pg_temp.expect('approved with an old number', pg_temp.try_as('chest-dm', format(v_decide, v_dist, 'applied', v_was - 1)), '40001 storage_changed');
+  perform pg_temp.expect('someone else approves', pg_temp.try_as('chest-other', format(v_decide, v_dist, 'applied', v_was)), '42501');
+  perform pg_temp.expect('approved with the number of now', pg_temp.try_as('chest-dm', format(v_decide, v_dist, 'applied', v_was)), 'ok');
+  perform pg_temp.expect('raises the chest', (pg_temp.chest(v_one) > v_was)::text, 'true');
+  v_was := pg_temp.chest(v_one);
+  perform pg_temp.expect('a second request', pg_temp.try_as('chest-lead', format(v_move, v_camp, v_one, 'withdrawal', jsonb_build_array(v_chest, v_side), 'null')), 'ok');
+  perform pg_temp.expect('declined with an old number', pg_temp.try_as('chest-dm', format(v_decide, pg_temp.asked(), 'declined', 0)), 'ok');
+  perform pg_temp.expect('a third request', pg_temp.try_as('chest-lead', format(v_move, v_camp, v_one, 'withdrawal', jsonb_build_array(v_chest, v_side), 'null')), 'ok');
+  perform pg_temp.expect('withdrawn', pg_temp.try_as('chest-lead', format(v_decide, pg_temp.asked(), 'withdrawn', 'null')), 'ok');
+  perform pg_temp.expect('neither changes the chest', pg_temp.chest(v_one)::text, v_was::text);
+
+  -- A leader hands out at once
+  perform pg_temp.expect('a leader with an old number', pg_temp.try_as('chest-lead', format(v_move, v_camp, v_one, 'leader', jsonb_build_array(v_chest, v_side), v_was - 1)), '40001 storage_changed');
+  perform pg_temp.expect('a leader with the number of now', pg_temp.try_as('chest-lead', format(v_move, v_camp, v_one, 'leader', jsonb_build_array(v_chest, v_side), v_was)), 'ok');
+  perform pg_temp.expect('raises the chest as well', (pg_temp.chest(v_one) > v_was)::text, 'true');
+
+  -- A deposit counts once a DM browser confirmed it
+  foreach v_n in array array[1, 0] loop
+    perform pg_temp.expect('a deposit', pg_temp.try_as('chest-lead', format(v_move, v_camp, v_one, 'deposit', jsonb_build_array(v_chest, v_side), 'null')), 'ok');
+    select distribution_id into v_dist from public.campaign_inventory_entries where campaign_id = v_camp and party_id = v_one and check_state = 'waiting';
+    v_was := pg_temp.chest(v_one);
+    perform pg_temp.expect('checked', pg_temp.try_as('chest-dm', format('select public.check_inventory_transfer(%L, %L)', v_dist, v_n = 1)), 'ok');
+    perform pg_temp.expect('a confirmed one raises, a declined one doesn''t', (pg_temp.chest(v_one) > v_was)::text, (v_n = 1)::text);
+  end loop;
+
+  -- A key for a new member changes nothing that counts, a deleted entry does
+  v_was := pg_temp.chest(v_one);
+  select id into v_entry from public.campaign_inventory_entries where party_id = v_one and status = 'applied' and check_state is null limit 1;
+  update public.campaign_inventory_parties set wrapped_key = decode(repeat('00', 40), 'hex') where entry_id = v_entry;
+  update public.campaign_inventory_entries set dm_wrap_broken = true where id = v_entry;
+  perform pg_temp.expect('a new key', pg_temp.chest(v_one)::text, v_was::text);
+  delete from public.campaign_inventory_entries where id = v_entry;
+  perform pg_temp.expect('a deleted entry', (pg_temp.chest(v_one) > v_was)::text, 'true');
+
+  -- Who sees the number, and that nobody writes it
+  perform pg_temp.expect('DM roles read it', pg_temp.try_as('chest-dm', format('select 1 from public.campaign_storage_counts where party_id = %L', v_two)), 'ok');
+  perform pg_temp.expect('members of the party read it', pg_temp.try_as('chest-lead', format('select 1 from public.campaign_storage_counts where party_id = %L', v_one)), 'ok');
+  perform pg_temp.expect('not that of another party', pg_temp.try_as('chest-lead', format('select 1 from public.campaign_storage_counts where party_id = %L', v_two)), 'nothing');
+  perform pg_temp.expect('nor someone outside the party', pg_temp.try_as('chest-other', format('select 1 from public.campaign_storage_counts where party_id = %L', v_one)), 'nothing');
+  perform pg_temp.expect('a DM writes it', pg_temp.try_as('chest-dm', 'update public.campaign_storage_counts set changes = 0'), '42501');
+  perform pg_temp.expect('a DM holds a chest by hand', pg_temp.try_as('chest-dm', format('select private.lock_storages(%L, null, array[%L]::uuid[])', v_camp, v_one)), '42501');
+
+  delete from public.campaign_content where id = v_one;
+  perform pg_temp.expect('it goes with its party', (select count(*)::text from public.campaign_storage_counts where party_id = v_one), '0');
+  raise notice 'A chest gives out only on top of its latest change.';
 end
 $test$;
 

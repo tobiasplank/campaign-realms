@@ -23,6 +23,11 @@ declare
     'message_retention_days', 'message_retention_mode', 'message_retention_sessions', 'module_settings', 'modules',
     'thumbnail_crops', 'thumbnail_url', 'title', 'updated_at'
   ];
+  -- Functions that write inventory entries of characters only, never of a party
+  character_entry_writers constant text[] := array[
+    'decide_item_request', 'insert_trade_pair', 'record_character_trade', 'record_own_condition_change', 'record_own_inventory_exchange',
+    'record_own_inventory_gift', 'record_own_inventory_text', 'record_own_inventory_use', 'request_item', 'request_shop_trade'
+  ];
   problems text[] := '{}';
   item record;
 begin
@@ -163,6 +168,19 @@ begin
       and exists (select 1 from information_schema.columns c where c.table_schema = 'public' and c.table_name = p.tablename and c.column_name = 'campaign_id')
   loop
     problems := problems || format('[DB-1] policy %s on %s lacks the membership check', item.policyname, item.tablename);
+  end loop;
+
+  -- Chests of parties (documentation/rules/inventory.md): whoever writes an
+  -- entry of a party holds its chest first. The other writers of entries take
+  -- characters only; a new one is entered here once that is checked.
+  for item in
+    select n.nspname, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname in ('public', 'private') and p.proname <> 'insert_inventory_entry'
+      and p.prosrc ~ 'insert_inventory_entry\(|into public\.campaign_inventory_entries'
+      and p.prosrc !~ 'private\.lock_storages\('
+      and p.proname <> all (character_entry_writers)
+  loop
+    problems := problems || format('writes inventory entries without holding the chest: %s.%s', item.nspname, item.proname);
   end loop;
 
   if cardinality(problems) > 0 then

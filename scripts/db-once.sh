@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Decided once, booked once (documentation/rules/shops.md): what two devices
+# Decided once, booked once (documentation/rules/shops.md, inventory.md): what two devices
 # decide at the same moment counts once, and the second hears that it is too
 # late. scripts/db-roles.sql runs in one connection and can't show that, so
 # this one opens two: the first decides and keeps its transaction open until
@@ -79,10 +79,10 @@ declare v_entry uuid := gen_random_uuid();
 begin
   insert into once.ids (name) values (p_name) on conflict do nothing;
   insert into public.campaign_inventory_entries
-    (id, campaign_id, distribution_id, author_id, author_role, status, dm_key_version, reader_key_version, dm_wrapped_key, iv, ciphertext, signature, shop_id)
+    (id, campaign_id, distribution_id, author_id, author_role, status, dm_key_version, reader_key_version, dm_wrapped_key, iv, ciphertext, signature, shop_id, party_id)
   values (v_entry, once.id('camp'), once.id(p_name), once.id('player'), 'owner', case when p_check then 'applied' else 'pending' end, 1, 1,
           decode(repeat('00', 64), 'hex'), decode(repeat('00', 12), 'hex'), decode(repeat('00', 64), 'hex'), decode(repeat('00', 64), 'hex'),
-          case when p_shop then once.id('shop') end);
+          case when p_shop then once.id('shop') end, case when p_party then once.id('party') end);
   insert into public.campaign_inventory_parties (entry_id, campaign_id, character_id, recipient_id, wrapped_key)
   values (v_entry, once.id('camp'), once.id('character'), once.id('player'), decode(repeat('00', 64), 'hex'));
   if p_party then
@@ -272,9 +272,10 @@ begin
   insert into public.characters (id, owner_id, campaign_id) values (once.id(p_name || '-character'), once.id('player'), once.id('camp'));
   foreach v_party in array array[true, false] loop
     insert into public.campaign_inventory_entries
-      (campaign_id, distribution_id, author_id, author_role, status, dm_key_version, reader_key_version, dm_wrapped_key, iv, ciphertext, signature)
+      (campaign_id, distribution_id, author_id, author_role, status, dm_key_version, reader_key_version, dm_wrapped_key, iv, ciphertext, signature, party_id)
     values (once.id('camp'), once.id(p_name), once.id('player'), 'owner', 'pending', 1, 1,
-            decode(repeat('00', 64), 'hex'), decode(repeat('00', 12), 'hex'), decode(repeat('00', 64), 'hex'), decode(repeat('00', 64), 'hex'))
+            decode(repeat('00', 64), 'hex'), decode(repeat('00', 12), 'hex'), decode(repeat('00', 64), 'hex'), decode(repeat('00', 64), 'hex'),
+            case when v_party then once.id('party') end)
     returning id into v_entry;
     insert into public.campaign_inventory_parties (entry_id, campaign_id, character_id, party_id, recipient_id, wrapped_key)
     values (v_entry, once.id('camp'), case when not v_party then once.id(p_name || '-character') end, case when v_party then once.id('party') end,
@@ -401,5 +402,118 @@ for how in leave remove; do
     sql -c "delete from public.characters where id in (once.id('$how-$what-1-character'), once.id('$how-$what-2-character'))" > /dev/null
   done
 done
+
+# --- The chest of a party gives out only what it still holds ---
+# Whoever takes something out names the number of the chest they checked. The
+# browsers do the checking, so here only the number decides who is too late.
+# Whatever crosses, neither of the two breaks off (40P01).
+sql > /dev/null <<'SQL'
+-- A member may own only so many
+update public.plan_limits set max_owned_characters = 1000;
+insert into once.ids (name) values ('chest-1'), ('chest-2'), ('hand-1'), ('hand-2');
+insert into public.campaign_content (id, campaign_id, author_id, creator_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+select once.id(name), once.id('camp'), once.id('dm'), once.id('dm'), 'party', 'party', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), decode(repeat('00', 64), 'hex')
+  from (values ('chest-1'), ('chest-2')) v (name);
+create function once.chest(p_party text) returns jsonb language sql stable as $$
+  select (once.entry('character') - 'characterId' - 'ownerWrappedKey') || jsonb_build_object('partyId', once.id(p_party), 'recipients', '[]'::jsonb)
+$$;
+create function once.seen(p_party text) returns integer language sql stable security definer as $$
+  select coalesce((select changes from public.campaign_storage_counts where party_id = once.id(p_party)), 0)
+$$;
+-- A DM role hands out from chests; the numbers are those from before this pair
+create function once.give(p_entries jsonb, p_seen jsonb) returns text language sql as $$
+  select count(*)::text from public.record_inventory_changes(once.id('camp'), p_entries, gen_random_uuid(), p_seen)
+$$;
+-- Saving or deleting a party holds its row, and only then charges the storage
+create function once.save_party(p_party text) returns text language plpgsql security definer as $$
+begin
+  perform 1 from public.campaign_content where id = once.id(p_party) for update;
+  perform once.hold();
+  update public.storage_usage set updated_at = now() where subject_type = 'campaign' and subject_id = once.id('camp');
+  return '';
+end $$;
+-- Leaving holds the character first and charges its log entry afterwards
+create function once.leave_slowly(p_name text) returns text language plpgsql security definer as $$
+begin
+  perform 1 from public.characters where id = once.id(p_name || '-character') for no key update;
+  perform once.hold();
+  return once.leave(p_name);
+end $$;
+create function once.delete_party(p_party text) returns text language plpgsql security definer as $$
+begin delete from public.campaign_content where id = once.id(p_party); return ''; end $$;
+SQL
+seen() { sql -c "select once.seen('$1')"; }
+approve_seen() { echo "public.decide_party_request(once.id('$1'), 'applied', $2)"; }
+give() { # <seen as json> <entries...>
+  local numbers="$1"; shift
+  local list; list="$(IFS=,; echo "$*")"
+  echo "once.give(jsonb_build_array($list), $numbers)"
+}
+at() { echo "jsonb_build_object(once.id('$1')::text, $2)"; }
+
+sql -c "select once.withdrawal('last-1'), once.withdrawal('last-2')" > /dev/null
+n="$(seen party)"
+both "Two approvals of the last piece" "$(approve_seen last-1 "$n")" "$(approve_seen last-2 "$n")" "done" "40001 storage_changed"
+expect "Two approvals, one counts" "$(sides last-1), $(sides last-2)" "applied applied, pending pending"
+expect "Checked again, then approved" "$(as dm2 "$(approve_seen last-2 "$(seen party)")")" "done"
+expect "An approval of the release before" "$(sql -c "select once.withdrawal('last-3')" > /dev/null; as dm "public.decide_party_request(once.id('last-3'), 'applied')")" "done"
+
+sql -c "select once.withdrawal('deposit-a'), once.withdrawal('deposit-b'), once.ask('deposit-1', true, false, true), once.ask('deposit-2', true, false, true), once.ask('deposit-3', true, false, true)" > /dev/null
+n="$(seen party)"
+both "An approval, then a confirmed deposit" "$(approve_seen deposit-a "$n")" "public.check_inventory_transfer(once.id('deposit-1'), true)" "done" "true"
+n="$(seen party)"
+both "A confirmed deposit, then an approval" "public.check_inventory_transfer(once.id('deposit-2'), true)" "$(approve_seen deposit-b "$n")" "true" "40001 storage_changed"
+n="$(seen party)"
+both "A declined deposit, then an approval" "public.check_inventory_transfer(once.id('deposit-3'), false)" "$(approve_seen deposit-b "$n")" "true" "done"
+
+sql -c "select once.withdrawal('dealt-a'), once.withdrawal('dealt-b')" > /dev/null
+n="$(seen party)"
+both "A distribution, then an approval" "$(give "$(at party "$n")" "once.chest('party')" "once.entry('character')")" "$(approve_seen dealt-a "$n")" "2" "40001 storage_changed"
+n="$(seen party)"
+both "An approval, then a distribution" "$(approve_seen dealt-b "$n")" "$(give "$(at party "$n")" "once.chest('party')" "once.entry('character')")" "done" "40001 storage_changed"
+
+one="once.chest('chest-1')"; two="once.chest('chest-2')";
+both "Two chests in opposite order, without numbers" "$(give null "$one" "$two")" "$(give null "$two" "$one")" "2" "2"
+numbers="$(at chest-1 "$(seen chest-1)") || $(at chest-2 "$(seen chest-2)")"
+both "Two chests in opposite order" "$(give "$numbers" "$one" "$two")" "$(give "$numbers" "$two" "$one")" "2" "40001 storage_changed"
+n="$(at chest-1 "$(seen chest-1)")"; m="$(at chest-2 "$(seen chest-2)")"
+both "Two distributions from different chests" "$(give "$n" "$one")" "$(give "$m" "$two")" "1" "1"
+
+# A trade and a deposit of the same character change different holders
+sql -c "select once.ask('swap-1', false, false), once.ask('swap-2', false, false), once.ask('swap-3', true, false, true), once.ask('swap-4', true, false, true)" \
+  -c "update public.campaign_inventory_parties p set must_confirm = true, recipient_id = once.id('dm') from public.campaign_inventory_entries e where e.id = p.entry_id and e.distribution_id in (once.id('swap-1'), once.id('swap-2'))" \
+  -c "update public.characters set owner_id = once.id('dm') where id = once.id('character')" > /dev/null
+both "An accepted offer, then a confirmed deposit" "public.decide_character_trade(once.id('swap-1'), 'applied')" "public.check_inventory_transfer(once.id('swap-3'), true)" "done" "true"
+both_swapped="$(mktemp)"
+as dm2 "public.check_inventory_transfer(once.id('swap-4'), true)" first > "$both_swapped" &
+second="$(as dm "public.decide_character_trade(once.id('swap-2'), 'applied')" second)"
+wait
+expect "A confirmed deposit, then an accepted offer" "$(cat "$both_swapped") / $second" "true / done"
+rm -f "$both_swapped"
+sql -c "update public.characters set owner_id = once.id('player') where id = once.id('character')" > /dev/null
+
+both "A party is saved, then something comes into its chest" "once.save_party('chest-1')" "$(give null "$one")" "done" "1"
+both "Something comes into a chest, then its party is saved" "$(give null "$one")" "once.save_party('chest-1')" "1" "done"
+
+for how in leave remove; do
+  sql -c "select once.withdrawal('dealt-$how-1'), once.withdrawal('dealt-$how-2')" > /dev/null
+  n="$(at party "$(seen party)")"
+  both "A distribution, then its receiver goes ($how)" "$(give "$n" "once.chest('party')" "once.entry('dealt-$how-1-character')")" "once.$how('dealt-$how-1')" "2" "done"
+  n="$(at party "$(seen party)")"
+  both "A receiver goes ($how), then the distribution" "once.$how('dealt-$how-2')" "$(give "$n" "once.chest('party')" "once.entry('dealt-$how-2-character')")" "done" "23514 character_not_in_campaign"
+done
+
+# An undo of a shop gives items back in the same step as the rows
+sql -c "select once.withdrawal('undo'), once.finish('undo')" > /dev/null
+rested
+rows() { sql -c "select once.rows((select revision + 1 from public.campaign_content where id = once.id('shop')), (select revision + 1 from public.campaign_content where id = once.id('secret')))"; }
+both "A customer goes, then an undo gives their items back" "once.leave_slowly('undo')" "public.save_shop_rows(once.id('camp'), '$(rows)', null, null, once.entry('undo-character'))" "done" "23514 character_not_in_campaign"
+
+# Last, because the party is gone afterwards
+sql -c "select once.withdrawal('gone-1'), once.withdrawal('gone-2')" > /dev/null
+both "An approval, then its party is deleted" "$(approve_seen gone-1 "$(seen party)")" "once.delete_party('party')" "done" "done"
+expect "Approved before its party was deleted" "$(sides gone-1)" "applied applied"
+expect "An approval after its party was deleted" "$(as dm "$(approve_seen gone-2 null)")" "P0002 request_not_found"
+both "A chest is deleted, then something should come into it" "once.delete_party('chest-2')" "$(give null "$two")" "done" "23514 party_not_in_campaign"
 
 exit "$failed"
