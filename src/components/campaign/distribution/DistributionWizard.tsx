@@ -75,6 +75,7 @@ import { characterContentSources } from '../../../lib/campaignContent/characterC
 import { createRulesContent, type ContentSource } from '../../../lib/rules/srd521/content';
 import { xpForLevel } from '../../../lib/rules/srd521/advancement';
 import { fetchNpcs, openNpcSection } from '../../../lib/npcs/client';
+import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { formatMessage } from '../../../lib/ui/format';
 import { queueToast } from '../../../lib/ui/toast';
 import { createRulesLabels } from '../../character/labels';
@@ -217,7 +218,14 @@ function lootData(loot: LootPrefill, context: WizardContext, xpUsed: boolean, la
   };
 }
 
-/** Everything the steps need, loaded once */
+type Unread = 'waiting' | 'damaged';
+
+const unreadOf = (opened: { unreadableHolders: readonly string[]; damagedHolders: readonly string[] }): Map<string, Unread> =>
+  new Map(opened.unreadableHolders.map((holder) => [holder, opened.damagedHolders.includes(holder) ? 'damaged' : 'waiting']));
+
+const LEDGER_TABLES = ['campaign_inventory_entries', 'campaign_keys'] as const;
+
+/** Everything the steps need, loaded once; the ledger again while some of it doesn't open */
 interface WizardContext {
   keys: CampaignKeys;
   book: CurrencyBook;
@@ -235,6 +243,8 @@ interface WizardContext {
   conditions: ConditionSettings | null;
   response: InventoryResponse;
   entries: OpenedEntry[];
+  /** Holders some entries of which don't open: `waiting` for a member who wraps them for the current key, or `damaged` for good */
+  unread: ReadonlyMap<string, Unread>;
   /** DM roles: starting equipment of each character */
   equipment: Map<string, StartingEquipment>;
   /** DM roles in XP campaigns */
@@ -322,8 +332,8 @@ function Loader(props: Inner) {
           loadStartingEquipment(campaignId, props.records, keys, identity, props.sources),
           props.rules.advancement === 'xp' ? loadLedger(campaignId, keys, identity) : Promise.resolve(null),
         ]);
-        const { entries } = await openInventory(campaignId, response, { kind: 'dm', keys });
-        return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries, equipment, ledger, npcs, nobody: props.records.length === 0 && npcList.records.length === 0 };
+        const opened = await openInventory(campaignId, response, { kind: 'dm', keys });
+        return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries: opened.entries, unread: unreadOf(opened), equipment, ledger, npcs, nobody: props.records.length === 0 && npcList.records.length === 0 };
       }
       if (!leaderPartyId) throw new InventoryError(403, 'not-allowed');
       // NPC members the leader knows (revealed or assigned to them) receive like characters
@@ -337,8 +347,8 @@ function Loader(props: Inner) {
         )
       ).filter((npc): npc is { id: string; name: string; role: string } => npc !== null);
       for (const npc of npcs) names.set(npc.id, npc.name);
-      const { entries } = await openInventory(campaignId, response, { kind: 'owner', identity });
-      return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries, equipment: new Map(), ledger: null, npcs, nobody: false };
+      const opened = await openInventory(campaignId, response, { kind: 'owner', identity });
+      return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries: opened.entries, unread: unreadOf(opened), equipment: new Map(), ledger: null, npcs, nobody: false };
     })()
       .then((loaded) => active && setContext(loaded))
       .catch((err) => {
@@ -360,7 +370,7 @@ function Loader(props: Inner) {
     fetchInventory(campaignId, [], ids)
       .then(async (response) => {
         if (!active) return;
-        const { entries } = await openInventory(campaignId, response, { kind: 'dm', keys: context.keys });
+        const opened = await openInventory(campaignId, response, { kind: 'dm', keys: context.keys });
         if (active) {
           setStorageResponse(response);
           setContext((current) =>
@@ -368,7 +378,8 @@ function Loader(props: Inner) {
               ? {
                   ...current,
                   response: { ...current.response, members: { ...current.response.members, ...response.members } },
-                  entries: [...current.entries.filter((opened) => !opened.entry.partyId), ...entries],
+                  entries: [...current.entries.filter(({ entry }) => !entry.partyId), ...opened.entries],
+                  unread: new Map([...[...current.unread].filter(([holder]) => !holder.startsWith('party:')), ...unreadOf(opened)]),
                 }
               : current,
           );
@@ -380,6 +391,26 @@ function Loader(props: Inner) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the context is set once; reloading storages on every change would loop
   }, [isDm, parties.ready, parties.parties, campaignId, context?.keys]);
+
+  // While entries don't open, the ledger is read again as soon as somebody wrapped them; what was typed stays
+  const [run, setRun] = useState(0);
+  useRealtime(campaignId, LEDGER_TABLES, () => setRun((count) => count + 1), { enabled: !!context && context.unread.size > 0, throttleMs: 1500 });
+  useEffect(() => {
+    if (run === 0 || !context) return;
+    let active = true;
+    (async () => {
+      const keys = await ensureCampaignKeys(campaignId, identity);
+      const response = await (isDm
+        ? fetchInventory(campaignId, [...props.records.map((record) => record.id), ...context.npcs.map((npc) => npc.id)], parties.parties.map((party) => party.id))
+        : fetchInventory(campaignId, [], leaderPartyId ? [leaderPartyId] : []));
+      const opened = await openInventory(campaignId, response, isDm ? { kind: 'dm', keys } : { kind: 'owner', identity });
+      if (active) setContext((current) => current && { ...current, entries: opened.entries, unread: unreadOf(opened) });
+    })().catch((err) => console.error('[distribution] Reading the ledger again failed:', err));
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a signal reads again; the context it changes would loop
+  }, [run]);
 
   if (!isDm && !leaderPartyId) return <Alert tone="warning">{t.notAllowed}</Alert>;
   if (failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
@@ -446,6 +477,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   });
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'danger' | 'warning'; message: string } | null>(null);
+  /** Holders the member goes on with although not all of their entries open */
+  const [accepted, setAccepted] = useState<readonly string[]>([]);
   const [search, setSearch] = useState('');
   const [freeText, setFreeText] = useState('');
   const update = (patch: Partial<DistributionData>) => {
@@ -489,6 +522,12 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   const recipients: Recipient[] = [...characterRecipients, ...npcs.map((id) => ({ key: id, name: nameOf(id) })), ...storages.map((id) => ({ key: partyHolder(id), name: storageName(id) }))];
   const currency = currencyOf(book, data.currencyId) ?? book.currencies[0];
   const xpUsed = isDm && rules.advancement === 'xp';
+
+  // Holders whose holdings aren't complete here: their numbers would be wrong, and taking from them waits
+  const givers = leaderPartyId ? [{ key: partyHolder(leaderPartyId), name: storageName(leaderPartyId) }] : direction === 'take' ? recipients : [];
+  const unread = [...recipients, ...givers.filter((giver) => !recipients.some((recipient) => recipient.key === giver.key))].filter((holder) => context.unread.has(holder.key));
+  const uncertain = givers.filter((giver) => context.unread.has(giver.key));
+  const locked = uncertain.some((giver) => !accepted.includes(giver.key));
 
   /** What a holder holds now; null when the reader can't know (leader mode, characters) */
   const before = (key: string): Holdings | null => {
@@ -555,8 +594,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       short,
       storageShort,
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `before` reads context, which is stable for the wizard's life
-  }, [data, book, direction, characters.join(), npcs.join(), storages.join()]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `before` reads context, of which only the entries change
+  }, [data, book, direction, context.entries, characters.join(), npcs.join(), storages.join()]);
 
   const remainderText = (remainder: Record<string, number>) =>
     Object.entries(remainder)
@@ -577,7 +616,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   const stepRecipients: WizardStep<DistributionData> = {
     key: 'recipients',
     label: t.steps.recipients,
-    validate: () => (recipients.length === 0 ? t.chooseRecipients : null),
+    validate: () => (recipients.length === 0 ? t.chooseRecipients : locked ? t.unread.locked : null),
     render: () => (
       <div className="space-y-6">
         <WizardStepHeader title={t.steps.recipients} description={t.recipientsIntro} />
@@ -1035,7 +1074,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
         {leaderPartyId && storageHeld && (
           <ReviewCard
             name={storageName(leaderPartyId)}
-            before={storageHeld}
+            before={context.unread.has(partyHolder(leaderPartyId)) ? null : storageHeld}
+            unread={context.unread.has(partyHolder(leaderPartyId))}
             change={{ coins: negate(Object.values(plan.coins).reduce<Purse>((sum, purse) => {
               for (const [key, count] of Object.entries(purse)) sum[key] = (sum[key] ?? 0) + count;
               return sum;
@@ -1049,7 +1089,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
         )}
         <ul className="grid gap-4 xl:grid-cols-2">
           {recipients.map((recipient) => {
-            const held = before(recipient.key);
+            const partly = context.unread.has(recipient.key);
+            const held = partly ? null : before(recipient.key);
             const xp = plan.xp[recipient.key] ?? 0;
             const standing = xp !== 0 && !recipient.key.startsWith('party:') ? xpStanding(recipient.key) : null;
             return (
@@ -1057,6 +1098,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
                 <ReviewCard
                   name={recipient.name}
                   before={held}
+                  unread={partly}
                   change={{ coins: plan.coins[recipient.key] ?? {}, items: plan.items[recipient.key] ?? [] }}
                   xp={xp !== 0 ? { amount: xp, before: standing } : null}
                   short={plan.short.includes(recipient.name)}
@@ -1158,7 +1200,36 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       cancelHref={props.backHref}
       isDirty={data !== INITIAL}
       notice={notice}
+      contentTop={unread.length > 0 && <UnreadNotice t={t} lang={lang} holders={unread} states={context.unread} locked={uncertain.length > 0} accepted={!locked} onAccept={(on) => setAccepted(on ? uncertain.map((giver) => giver.key) : [])} />}
     />
+  );
+}
+
+interface UnreadNoticeProps {
+  t: TranslationDictionary['distribution'];
+  lang: string;
+  holders: readonly Recipient[];
+  states: ReadonlyMap<string, Unread>;
+  /** Something is taken from one of them */
+  locked: boolean;
+  accepted: boolean;
+  onAccept: (on: boolean) => void;
+}
+
+/** Says whose entries don't open yet or never will, and lets the member go on where that would stop them */
+function UnreadNotice({ t, lang, holders, states, locked, accepted, onAccept }: UnreadNoticeProps) {
+  const list = new Intl.ListFormat(lang, { type: 'conjunction' });
+  return (
+    <Alert tone="warning">
+      <div className="space-y-2">
+        {(['waiting', 'damaged'] as const).map((state) => {
+          const names = holders.filter((holder) => states.get(holder.key) === state).map((holder) => holder.name);
+          return names.length > 0 && <p key={state}>{formatMessage(t.unread[state], { names: list.format(names) })}</p>;
+        })}
+        <p>{locked ? t.unread.locked : t.unread.giving}</p>
+        {locked && <Checkbox checked={accepted} onChange={onAccept} label={t.unread.anyway} description={t.unread.anywayHint} />}
+      </div>
+    </Alert>
   );
 }
 
@@ -1168,6 +1239,8 @@ interface ReviewCardProps {
   change: { coins: Purse; items: ItemChange[] };
   xp: { amount: number; before: number | null } | null;
   short?: boolean;
+  /** Not all entries open, so what the holder has isn't known */
+  unread?: boolean;
   context: WizardContext;
   t: TranslationDictionary['distribution'];
   c: TranslationDictionary['currencies'];
@@ -1175,7 +1248,7 @@ interface ReviewCardProps {
 }
 
 /** One holder: before, change and after */
-function ReviewCard({ name, before, change, xp, short, context, t, c, lang }: ReviewCardProps) {
+function ReviewCard({ name, before, change, xp, short, unread, context, t, c, lang }: ReviewCardProps) {
   const { book, labelOf } = context;
   const draft = { v: 2, id: '00000000-0000-7000-8000-000000000000', characterId: '00000000-0000-7000-8000-000000000000', coins: change.coins, items: change.items, reason: '' } as InventoryChange;
   const after = before ? applyHoldings(before, draft, book, context.defaultCondition) : null;
@@ -1188,6 +1261,7 @@ function ReviewCard({ name, before, change, xp, short, context, t, c, lang }: Re
     <div className={`space-y-2 rounded-xl border bg-surface p-4 ${short ? 'border-warning-line' : 'border-line'}`}>
       <h3 className="font-serif text-base font-bold text-heading">{name}</h3>
       {short && <p className="text-xs text-warning">{t.notEnoughFor}</p>}
+      {unread && <p className="text-xs text-warning">{t.unread.card}</p>}
       {empty ? (
         <p className="text-xs text-fg-muted">{t.noChange}</p>
       ) : (

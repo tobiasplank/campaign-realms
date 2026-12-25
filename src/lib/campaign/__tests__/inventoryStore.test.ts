@@ -79,6 +79,8 @@ describe('openInventory as DM reader', () => {
     expect(result.entries.map((entry) => entry.entry.id)).toEqual([ids[0]]);
     expect(result.unreadable).toBe(2);
     expect(result.unreadableHolders).toEqual([CHARACTER]);
+    // A new wrap will open them
+    expect(result.damagedHolders).toEqual([]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [target, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(target).toBe(`/api/campaigns/${CAMPAIGN}/inventory`);
@@ -96,6 +98,7 @@ describe('openInventory as DM reader', () => {
     const response: InventoryResponse = { entries: [await stored('01a25000-0000-7000-8000-000000000009', 'bad-signature')], authors: { [AUTHOR]: author }, owners: {}, members: {} };
     const result = await openInventory(CAMPAIGN, response, { kind: 'dm', keys });
     expect(result.unreadable).toBe(1);
+    expect(result.damagedHolders).toEqual([CHARACTER]);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -115,6 +118,16 @@ describe('openInventory as DM reader', () => {
     expect((await openInventory(CAMPAIGN, { ...response, authors: { [AUTHOR]: serializeSigningPublicKeys(generateSigningKeypair()) } }, { kind: 'dm', keys })).unreadable).toBe(1);
     dropAllShared();
     expect((await openInventory(CAMPAIGN, response, { kind: 'dm', keys })).entries[0].change).not.toBe(first.change);
+  });
+
+  it('tells entries still wrapped for an earlier DM key from damaged ones', async () => {
+    const { stored, keys, author } = await setup();
+    const entry = await stored('01a25000-0000-7000-8000-00000000000c', 'good');
+    const response: InventoryResponse = { entries: [{ ...entry, dmKeyVersion: entry.dmKeyVersion - 1 }], authors: { [AUTHOR]: author }, owners: {}, members: {} };
+    const before = await openInventory(CAMPAIGN, response, { kind: 'dm', keys });
+    expect([before.entries.length, before.unreadableHolders, before.damagedHolders]).toEqual([0, [CHARACTER], []]);
+    const after = await openInventory(CAMPAIGN, { ...response, entries: [entry] }, { kind: 'dm', keys });
+    expect([after.entries.length, after.unreadableHolders]).toEqual([1, []]);
   });
 
   it('tries an entry again after it did not open', async () => {

@@ -161,6 +161,9 @@ const DM_WRAP_BROKEN = 'dm-wrap-broken';
 export const isBrokenDmWrap = (err: unknown): boolean =>
   (err instanceof InventoryError && err.message === DM_WRAP_BROKEN) || (err instanceof InventoryCryptoError && err.message === 'decrypt-failed');
 
+/** No wrap for this reader's key yet: another member's browser delivers it */
+const lacksWrap = (err: unknown): boolean => err instanceof InventoryError && (err.message === 'dm-key-version' || err.message === 'no-key');
+
 /** Entry ids this tab already reported as broken */
 const reportedWraps = new Set<string>();
 
@@ -234,7 +237,9 @@ async function openChanges(campaignId: string, response: InventoryResponse, read
 /**
  * Opens the entries the reader can open. Entries with a broken signature,
  * an unreadable key or content that doesn't match their holder are left
- * out and counted in `unreadable`; `unreadableHolders` names their holders.
+ * out and counted in `unreadable`; `unreadableHolders` names their holders,
+ * `damagedHolders` those of entries no new wrap will ever open. The others
+ * open once a reader wrapped them for the current DM key.
  * DM readers report entries whose DM wrap is broken, so the holder's
  * browser wraps them again. Changes are shared between callers: read only.
  */
@@ -242,10 +247,11 @@ export async function openInventory(
   campaignId: string,
   response: InventoryResponse,
   reader: InventoryReader,
-): Promise<{ entries: OpenedEntry[]; unreadable: number; unreadableHolders: string[] }> {
+): Promise<{ entries: OpenedEntry[]; unreadable: number; unreadableHolders: string[]; damagedHolders: string[] }> {
   const opened: OpenedEntry[] = [];
   let unreadable = 0;
   const holders = new Set<string>();
+  const damaged = new Set<string>();
   const broken: string[] = [];
   const changes = await openChanges(campaignId, response, reader);
   response.entries.forEach((entry, index) => {
@@ -257,10 +263,11 @@ export async function openInventory(
     unreadable += 1;
     holders.add(entryHolder(entry));
     if (reader.kind === 'dm' && isBrokenDmWrap(change)) broken.push(entry.id);
+    else if (!lacksWrap(change)) damaged.add(entryHolder(entry));
     console.warn('[inventory] An entry could not be opened:', entry.id, change);
   });
   if (broken.length > 0) reportBrokenDmWraps(campaignId, broken);
-  return { entries: opened, unreadable, unreadableHolders: [...holders] };
+  return { entries: opened, unreadable, unreadableHolders: [...holders], damagedHolders: [...damaged] };
 }
 
 /** The storage side of the transfer an entry belongs to, if the reader can see it */
