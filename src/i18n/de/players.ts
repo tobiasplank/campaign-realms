@@ -284,6 +284,8 @@ export const texts: typeof english = {
     none: "Auswahl leeren",
     party: "{party}",
     noCharacters: "In dieser Kampagne gibt es noch keine aktiven Charaktere.",
+    storageNoMembers: "Noch keine aktiven Mitglieder",
+    storageNoMembersError: "Diese Gruppe hat noch keine aktiven Mitglieder. An ihrer Truhe lässt sich erst etwas ändern, wenn jemand beigetreten ist.",
     noStorages: "Es gibt noch keine aktiven Gruppen.",
     direction: "Richtung",
     give: "Geben",

@@ -54,6 +54,9 @@ const ENTRY_BYTES_MAX = 65_536;
 const TOO_LARGE = 'entry-too-large';
 
 /** Too many text items with long descriptions in one change */
+const NOBODY = 'party-without-members';
+/** A chest nobody could open: its party has no active member with keys yet */
+export const isPartyWithoutMembers = (err: unknown): boolean => err instanceof InventoryError && err.message === NOBODY;
 export const isTooLarge = (err: unknown): boolean => err instanceof InventoryError && err.message === TOO_LARGE;
 
 export class InventoryError extends Error {
@@ -394,6 +397,8 @@ async function sealDraft(campaignId: string, keys: CampaignKeys, identity: Ident
       if (!member.publicKeys) continue;
       wrapped.push({ userId: member.id, wrappedKey: await wrapInventoryKeyFor(key, ctx, { member: member.id }, dm.version, member.publicKeys) });
     }
+    // Entries of a chest are read through their recipients: without one it would be lost, for DMs too
+    if (wrapped.length === 0) throw new InventoryError(409, NOBODY);
     return { ...base, partyId: change.partyId, recipients: wrapped };
   }
   const characterId = change.characterId ?? '';

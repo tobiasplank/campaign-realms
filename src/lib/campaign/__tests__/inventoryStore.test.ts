@@ -10,7 +10,7 @@ import { generateHybridKeypair, serializePublicKeys } from '../../crypto/hybridK
 import { sealInventoryChange, wrapInventoryKeyFor } from '../../crypto/inventory';
 import { generateSigningKeypair, serializeSigningPrivateKeys, serializeSigningPublicKeys } from '../../crypto/signing';
 import { dropAllShared } from '../../api/shared';
-import { isBrokenDmWrap, InventoryError, isTooLarge, openInventory, recordInventoryChanges } from '../inventoryStore';
+import { isBrokenDmWrap, InventoryError, isPartyWithoutMembers, isTooLarge, openInventory, recordInventoryChanges } from '../inventoryStore';
 import type { InventoryResponse, StoredInventoryEntry } from '../inventoryWire';
 
 const CAMPAIGN = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
@@ -121,6 +121,22 @@ describe('openInventory as DM reader', () => {
     expect(isBrokenDmWrap(new InventoryError(422, 'dm-wrap-broken'))).toBe(true);
     expect(isBrokenDmWrap(new InventoryError(409, 'dm-key-version'))).toBe(false);
     expect(isBrokenDmWrap(new Error('decrypt-failed'))).toBe(false);
+  });
+});
+
+describe('a chest nobody could open', () => {
+  it('takes nothing while its party has no member with keys', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ success: true, ids: [ids[0]] }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { keys } = await setup();
+    const identity = { userId: AUTHOR, signingKeys: serializeSigningPrivateKeys(generateSigningKeypair()) } as never;
+    const write = (members: { id: string; publicKeys: ReturnType<typeof serializePublicKeys> | null }[]) =>
+      recordInventoryChanges(CAMPAIGN, keys, identity, { owners: {}, members: { [ids[1]]: members } }, [{ id: ids[0], partyId: ids[1], coins: {}, items: [{ name: 'Rope', quantity: 1 }], reason: '' }], null);
+    expect(isPartyWithoutMembers(await write([]).catch((err: unknown) => err))).toBe(true);
+    expect(isPartyWithoutMembers(await write([{ id: AUTHOR, publicKeys: null }]).catch((err: unknown) => err))).toBe(true);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await write([{ id: AUTHOR, publicKeys: serializePublicKeys(generateHybridKeypair()) }]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 

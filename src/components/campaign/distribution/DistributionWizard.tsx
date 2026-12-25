@@ -52,6 +52,7 @@ import {
   recordInventoryChanges,
   recordPartyTransfer,
   InventoryError,
+  isPartyWithoutMembers,
   isTooLarge,
   type ChangeDraft,
   type OpenedEntry,
@@ -454,8 +455,9 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   const direction = leaderPartyId ? 'give' : data.direction;
   const sign = direction === 'give' ? 1 : -1;
 
+  const hasMembers = (partyId: string) => membersOf(partyId, parties.memberships).size > 0;
   const characters = data.characters.filter((id) => !inactive.has(id) && pickable.some((entry) => entry.id === id));
-  const storages = leaderPartyId ? [] : data.storages.filter((id) => !inactive.has(id));
+  const storages = leaderPartyId ? [] : data.storages.filter((id) => !inactive.has(id) && hasMembers(id));
   const npcs = leaderPartyId ? [] : data.npcs.filter((id) => context.npcs.some((npc) => npc.id === id));
   const characterRecipients: Recipient[] = characters.map((id) => ({ key: id, name: nameOf(id) }));
   const recipients: Recipient[] = [...characterRecipients, ...npcs.map((id) => ({ key: id, name: nameOf(id) })), ...storages.map((id) => ({ key: partyHolder(id), name: storageName(id) }))];
@@ -605,9 +607,11 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
                 {storageParties.map((party) => (
                   <Checkbox
                     key={party.id}
-                    checked={data.storages.includes(party.id)}
+                    checked={storages.includes(party.id)}
                     onChange={(on) => update({ storages: on ? [...data.storages, party.id] : data.storages.filter((id) => id !== party.id) })}
                     label={storageName(party.id)}
+                    disabled={!hasMembers(party.id)}
+                    description={hasMembers(party.id) ? undefined : t.storageNoMembers}
                   />
                 ))}
               </div>
@@ -1104,7 +1108,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       window.location.assign(props.backHref);
     } catch (err) {
       console.error('[distribution] Saving failed:', err);
-      setNotice({ tone: 'danger', message: err instanceof InventoryError && err.message === 'owner-keys-missing' ? t.ownerKeysMissing : isTooLarge(err) ? dictionary.trades.tooLarge : t.failed });
+      setNotice({ tone: 'danger', message: err instanceof InventoryError && err.message === 'owner-keys-missing' ? t.ownerKeysMissing : isPartyWithoutMembers(err) ? t.storageNoMembersError : isTooLarge(err) ? dictionary.trades.tooLarge : t.failed });
       setSubmitting(false);
     }
   };

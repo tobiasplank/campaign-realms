@@ -282,6 +282,8 @@ export const texts = {
     none: "Clear selection",
     party: "{party}",
     noCharacters: "There are no active characters in this campaign yet.",
+    storageNoMembers: "No active members yet",
+    storageNoMembersError: "This party has no active members yet. Its chest can only be changed once someone has joined.",
     noStorages: "There are no active parties yet.",
     direction: "Direction",
     give: "Give",

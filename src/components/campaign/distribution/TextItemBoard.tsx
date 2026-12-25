@@ -28,7 +28,7 @@ import '../../../i18n/parts/characters';
 import '../../../i18n/parts/players';
 import { campaignPath, textBoardPath } from '../../../lib/campaign/invites';
 import { holderKey, INVENTORY_LIMITS, textMark } from '../../../lib/campaign/inventory';
-import { decideCharacterTrade, InventoryError, type ChangeDraft } from '../../../lib/campaign/inventoryStore';
+import { decideCharacterTrade, InventoryError, isPartyWithoutMembers, type ChangeDraft } from '../../../lib/campaign/inventoryStore';
 import { alsoHeld, replaceDraft, undoDraft, type HeldText, type Holder } from '../../../lib/campaign/textReplace';
 import type { Identity } from '../../../lib/crypto/identity';
 import { uuidV7 } from '../../../lib/crypto/campaignContent';
@@ -112,7 +112,7 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
 
   const failedToast = (what: string) => (err: unknown) => {
     console.error(`[text items] ${what} failed:`, err);
-    showToast(t.actionFailed, 'danger');
+    showToast(isPartyWithoutMembers(err) ? dictionary.distribution.storageNoMembersError : t.actionFailed, 'danger');
   };
   /** Runs one change at a time; resolves with whether it was stored */
   const run = async (key: string, what: string, work: () => Promise<void>): Promise<boolean> => {
