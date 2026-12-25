@@ -30,6 +30,7 @@ import { texts as complications } from './de/complications';
 import { texts as codex } from './de/codex';
 import { texts as world } from './de/world';
 import { texts as maps } from './de/maps';
+import { texts as mapDrawing } from './de/mapDrawing';
 import { texts as quests } from './de/quests';
 import { texts as documents } from './de/documents';
 import { texts as shops } from './de/shops';
@@ -69,6 +70,7 @@ export const de: TranslationDictionary = {
   ...codex,
   ...world,
   ...maps,
+  ...mapDrawing,
   ...quests,
   ...documents,
   ...shops,

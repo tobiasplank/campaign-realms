@@ -265,10 +265,27 @@ const groups = menuGroups(links);
       toggleBtn.setAttribute('aria-label', label);
       toggleBtn.setAttribute('aria-expanded', String(!collapsed));
     };
-    toggleBtn.addEventListener('click', () => {
-      ribbon.dataset.collapsed = String(ribbon.dataset.collapsed !== 'true');
+    const setCollapsed = (value: boolean) => {
+      ribbon.dataset.collapsed = String(value);
       syncLabel();
-      store(COLLAPSED_KEY, ribbon.dataset.collapsed);
+    };
+    // A part of the page needs the room for a while (map editor on tablets); afterwards
+    // it is as before, unless the member has changed it meanwhile
+    let before: boolean | null = null;
+    window.addEventListener('realm:ribbon-small', (event) => {
+      const small = event instanceof CustomEvent && event.detail?.small === true;
+      if (small && before === null) {
+        before = ribbon.dataset.collapsed === 'true';
+        setCollapsed(true);
+      } else if (!small && before !== null) {
+        setCollapsed(before);
+        before = null;
+      }
+    });
+    toggleBtn.addEventListener('click', () => {
+      before = null;
+      setCollapsed(ribbon.dataset.collapsed !== 'true');
+      store(COLLAPSED_KEY, String(ribbon.dataset.collapsed));
     });
     syncLabel();
   }

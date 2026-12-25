@@ -1,0 +1,5 @@
+{
+  "parts": { "maps": "none", "dashboard": "none" },
+  "summary": "Say honestly what happened when the line breaks while a drawn map is finished, name places changed meanwhile, delete replaced pictures later and never call a drawing saved while something is open",
+  "reason": "The editor is closed until a setting on the server opens it"
+}

@@ -224,6 +224,7 @@ export const texts = {
       signInRequired: "Please sign in to use campaign content.",
       notFound: "This content does not exist or you can't open it.",
       forbidden: "Only DMs can change campaign content.",
+      drawingClosed: "Drawing maps is not enabled for this campaign.",
       invalidRequest: "The request is not valid.",
       invalidEnvelope: "The encrypted content is not valid.",
       bodyTooLarge: "The content is too large.",

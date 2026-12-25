@@ -54,12 +54,14 @@ interface OpenMapPageProps extends MapsAppProps {
   onOpen: (id: string | null) => void;
   /** Uploads the map of a place */
   onAdd: (placeId: string) => void;
+  /** The drawing the map was made from, for DM roles */
+  drawing: { open: () => void; remove: () => Promise<void> } | null;
 }
 
 const LIVE_TABLES = ['campaign_content'] as const;
 type Dialog = 'edit' | 'audience' | 'place';
 
-export default function OpenMapPage({ access, item, items, graph, reloadGraph, reload, onOpen, onAdd, isDm, lang, records, codex, quests, shops }: OpenMapPageProps) {
+export default function OpenMapPage({ access, item, items, graph, reloadGraph, reload, onOpen, onAdd, drawing, isDm, lang, records, codex, quests, shops }: OpenMapPageProps) {
   const { maps: t } = getTranslations(lang);
   const root = useRef<HTMLDivElement>(null);
   /** World node whose window is open: marks change their id when they are shown */
@@ -227,6 +229,7 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
                 label={t.open.menu}
                 busy={saving}
                 items={[
+                  ...(drawing ? [{ id: 'draw', label: t.open.draw, icon: 'brush' as const, onSelect: drawing.open }] : []),
                   { id: 'place', label: t.open.placeAdd, icon: 'map-pin', onSelect: () => setDialog('place') },
                   { id: 'audience', label: t.open.seenBy, icon: 'eye', onSelect: () => setDialog('audience') },
                   { id: 'edit', label: t.open.edit, icon: 'pencil', onSelect: () => setDialog('edit') },
@@ -269,6 +272,7 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
           items={items}
           graph={graph}
           reloadGraph={reloadGraph}
+          onDeleteDrawing={drawing?.remove}
           onClose={() => setDialog(null)}
           onSaved={async () => {
             await reload();

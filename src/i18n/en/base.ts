@@ -35,8 +35,8 @@ export const texts = {
     },
   },
   units: {
-    metric: { foot: "{value} m", pound: "{value} kg", pint: "{value} l", gallon: "{value} l" },
-    imperial: { foot: "{value} ft.", pound: "{value} lb.", pint: "{value} pt.", gallon: "{value} gal." },
+    metric: { foot: "{value} m", mile: "{value} km", pound: "{value} kg", pint: "{value} l", gallon: "{value} l" },
+    imperial: { foot: "{value} ft.", mile: "{value} mi.", pound: "{value} lb.", pint: "{value} pt.", gallon: "{value} gal." },
   },
   wizard: {
     save: "Save",

@@ -30,6 +30,7 @@ export const texts = {
       menu: "Actions for this map",
       placeAdd: "Put a place on the map",
       edit: "Title, folder and place",
+      draw: "Change the drawing",
       seenBy: "Who sees this map",
       party: "Everyone sees it",
       selected: "Some see it",
@@ -103,6 +104,9 @@ export const texts = {
       saved: "Map saved.",
       remove: "Delete map",
       removeConfirm: "Really delete?",
+      removeDrawing: "When deleting, delete the drawing too",
+      removeDrawingHint: "Otherwise it stays in the list of maps as a draft for DM roles.",
+      drawingLeft: "The map is deleted, but the drawing could not be. You find it among the drafts.",
       removed: "“{title}” is deleted.",
       problems: {
         type: "This file is not a picture in PNG, JPEG or WebP.",

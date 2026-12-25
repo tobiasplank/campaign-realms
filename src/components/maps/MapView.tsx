@@ -8,7 +8,6 @@
  */
 import { useCallback, useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import Alert from '../base/Alert';
-import Button from '../base/Button';
 import Icon from '../base/Icon';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/maps';
@@ -17,6 +16,7 @@ import type { MapPicture } from '../../lib/maps/map';
 import { inkScale } from '../../lib/maps/view/names';
 import { formatMessage } from '../../lib/ui/format';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
+import MapZoom from './MapZoom';
 import { useMapView } from './useMapView';
 import { useWide } from './useWide';
 
@@ -198,18 +198,7 @@ export default function MapView({ lang, title, picture, north, places, openPlace
       </div>
       {!wide && open && placeWindow && <div className="realm-map__below">{placeWindow}</div>}
       <img src="/maps/compass.webp" width="88" height="88" className="realm-map__compass" style={north === 0 ? undefined : { rotate: `${north}deg` }} alt={north === 0 ? t.compass : formatMessage(t.compassTurned, { degrees: Math.round(north) })} />
-      <div className="realm-map__zoom realm-map-panel" role="group" aria-label={t.zoom}>
-        <Button variant="ghost" size="sm" aria-label={t.zoomOut} title={t.zoomOut} onClick={controls.zoomOut}>
-          <Icon name="minus" />
-        </Button>
-        <span className="min-w-12 text-center text-sm font-semibold tabular-nums">{formatMessage(t.percent, { percent })}</span>
-        <Button variant="ghost" size="sm" aria-label={t.zoomIn} title={t.zoomIn} onClick={controls.zoomIn}>
-          <Icon name="plus" />
-        </Button>
-        <Button variant="ghost" size="sm" aria-label={t.fit} title={t.fit} onClick={controls.fit}>
-          <Icon name="maximize" />
-        </Button>
-      </div>
+      <MapZoom lang={lang} controls={controls} percent={percent} />
     </div>
   );
 }

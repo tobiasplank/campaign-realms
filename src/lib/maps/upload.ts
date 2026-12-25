@@ -72,6 +72,9 @@ async function sendFile({ campaignId, mapId }: UploadTarget, bytes: Uint8Array, 
   return path;
 }
 
+/** A picture, or what paints one straight into locked tiles (drawing/finish.ts) */
+export type MapSource = Blob | ((key: Uint8Array) => Promise<Cutter | null>);
+
 export interface MapUploadParts {
   cutter: (picture: Blob, key: Uint8Array) => Promise<Cutter | null>;
   send: (target: UploadTarget, bytes: Uint8Array, signal: AbortSignal | undefined) => Promise<string>;
@@ -79,7 +82,7 @@ export interface MapUploadParts {
   wait: (ms: number) => Promise<void>;
 }
 
-const PARTS: MapUploadParts = {
+export const UPLOAD_PARTS: MapUploadParts = {
   cutter: openCutterBeside,
   send: sendFile,
   remove: deleteMapFiles,
@@ -108,10 +111,10 @@ export interface MapUploadOptions {
 }
 
 /** Cuts, locks and stores a picture; the result goes into the map's payload */
-export async function uploadMapPicture(target: UploadTarget, picture: Blob, { signal, onProgress }: MapUploadOptions = {}, parts: MapUploadParts = PARTS): Promise<MapPicture> {
-  await checkMapFile(picture);
+export async function uploadMapPicture(target: UploadTarget, picture: MapSource, { signal, onProgress }: MapUploadOptions = {}, parts: MapUploadParts = UPLOAD_PARTS): Promise<MapPicture> {
+  if (picture instanceof Blob) await checkMapFile(picture);
   const key = generateRawAesKey();
-  const cutter = await parts.cutter(picture, key);
+  const cutter = await (picture instanceof Blob ? parts.cutter(picture, key) : picture(key));
   if (!cutter) throw new MapUploadError('unreadable');
   const { size } = cutter;
   const count = packPlan(size).length;

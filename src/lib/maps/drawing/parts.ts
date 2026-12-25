@@ -14,7 +14,7 @@ import { wallCount, type CellPoint, type Corner, type Outline } from './outline'
 /** Longest side of a map in cells */
 export const CELLS_MAX = 2000;
 
-export const DRAWING_LIMITS = { parts: 10_000, points: 1000, cuts: 100, cutPoints: 1000, openings: 60, name: 80, text: 200, order: 1_000_000 } as const;
+export const DRAWING_LIMITS = { parts: 10_000, points: 1000, cuts: 100, cutPoints: 1000, openings: 60, name: 80, text: 200, order: 1_000_000, shownIn: 20 } as const;
 
 interface PartBase {
   /** Random, without a time (`crypto.randomUUID`) */
@@ -100,7 +100,13 @@ export interface RoomPart extends PartBase {
   openings: RoomOpening[];
 }
 
-export interface ObjectPart extends PartBase {
+/** What stands in a hidden room or reaches into one is missing on the players' map until a DM shows it all the same (visible.ts) */
+interface Holdable extends PartBase {
+  /** Ids of the hidden rooms it is shown in. One hidden later is not among them, so the question comes anew. */
+  shownIn?: string[];
+}
+
+export interface ObjectPart extends Holdable {
   kind: 'object';
   asset: string;
   /** Its middle */
@@ -113,7 +119,7 @@ export interface ObjectPart extends PartBase {
   mirrored?: true;
 }
 
-export interface LabelPart extends PartBase {
+export interface LabelPart extends Holdable {
   kind: 'label';
   text: string;
   x: number;
@@ -123,7 +129,7 @@ export interface LabelPart extends PartBase {
 }
 
 /** A place of the world register. Whether players see it follows from the register, so it is never `secret` itself. */
-export interface PlacePart extends PartBase {
+export interface PlacePart extends Holdable {
   kind: 'place';
   nodeId: string;
   x: number;
@@ -280,30 +286,40 @@ function parseRoom(value: unknown): RoomPart | null {
   return openings && { ...base, kind: 'room', name: raw.name.trim(), outline, wall: raw.wall, floor: raw.floor, decay: raw.decay, openings };
 }
 
+/** Missing means none, as with cuts */
+function parseShownIn(value: unknown): { shownIn?: string[] } | null {
+  if (value === undefined) return {};
+  if (!Array.isArray(value) || value.length < 1 || value.length > DRAWING_LIMITS.shownIn || !value.every(isUuid) || new Set(value).size !== value.length) return null;
+  return { shownIn: value.map((id) => id.toLowerCase()) };
+}
+
 function parseObject(value: unknown): ObjectPart | null {
-  const raw = objectWith(value, [...BASE, 'asset', 'x', 'y', 'width', 'height', 'turn', 'mirrored']);
+  const raw = objectWith(value, [...BASE, 'asset', 'x', 'y', 'width', 'height', 'turn', 'mirrored', 'shownIn']);
   const base = raw && parseBase(raw);
-  if (!base || !isAsset(raw.asset) || !isFlag(raw.mirrored)) return null;
+  const shownIn = parseShownIn(raw?.shownIn);
+  if (!base || !shownIn || !isAsset(raw.asset) || !isFlag(raw.mirrored)) return null;
   const [x, y, width, height, turn] = [place(raw.x), place(raw.y), length(raw.width), length(raw.height), angle(raw.turn)];
   if (x === null || y === null || width === null || height === null || turn === null) return null;
-  return { ...base, kind: 'object', asset: raw.asset, x, y, width, height, turn, ...(raw.mirrored ? { mirrored: true as const } : {}) };
+  return { ...base, kind: 'object', asset: raw.asset, x, y, width, height, turn, ...(raw.mirrored ? { mirrored: true as const } : {}), ...shownIn };
 }
 
 function parseLabel(value: unknown): LabelPart | null {
-  const raw = objectWith(value, [...BASE, 'text', 'x', 'y', 'size', 'turn']);
+  const raw = objectWith(value, [...BASE, 'text', 'x', 'y', 'size', 'turn', 'shownIn']);
   const base = raw && parseBase(raw);
-  if (!base || !isText(raw.text, DRAWING_LIMITS.text)) return null;
+  const shownIn = parseShownIn(raw?.shownIn);
+  if (!base || !shownIn || !isText(raw.text, DRAWING_LIMITS.text)) return null;
   const [x, y, size, turn] = [place(raw.x), place(raw.y), length(raw.size), angle(raw.turn)];
-  return x === null || y === null || size === null || turn === null ? null : { ...base, kind: 'label', text: raw.text.trim(), x, y, size, turn };
+  return x === null || y === null || size === null || turn === null ? null : { ...base, kind: 'label', text: raw.text.trim(), x, y, size, turn, ...shownIn };
 }
 
 function parsePlace(value: unknown): PlacePart | null {
-  const raw = objectWith(value, [...BASE, 'nodeId', 'x', 'y']);
+  const raw = objectWith(value, [...BASE, 'nodeId', 'x', 'y', 'shownIn']);
   const base = raw && parseBase(raw);
-  if (!base || base.secret || !isUuid(raw.nodeId)) return null;
+  const shownIn = parseShownIn(raw?.shownIn);
+  if (!base || !shownIn || base.secret || !isUuid(raw.nodeId)) return null;
   const { secret: _never, ...rest } = base;
   const [x, y] = [place(raw.x), place(raw.y)];
-  return x === null || y === null ? null : { ...rest, kind: 'place', nodeId: raw.nodeId.toLowerCase(), x, y };
+  return x === null || y === null ? null : { ...rest, kind: 'place', nodeId: raw.nodeId.toLowerCase(), x, y, ...shownIn };
 }
 
 const PARSERS = { stroke: parseStroke, area: parseArea, line: parseLine, room: parseRoom, object: parseObject, label: parseLabel, place: parsePlace } as const satisfies Record<DrawingPart['kind'], (value: unknown) => DrawingPart | null>;

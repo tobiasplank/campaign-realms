@@ -17,6 +17,7 @@ import type { APIRoute } from 'astro';
 import { json, readJsonBody } from '../../../../../lib/http';
 import { UUID } from '../../../../../lib/characters/server';
 import { contentError, contentRequest, contentWriteError, loadCampaignContent } from '../../../../../lib/campaignContent/server';
+import { refuseClosedDrawing } from '../../../../../lib/maps/drawing/open';
 import { startRemoval } from '../../../../../lib/storage/removals';
 import { MAX_CONTENT_BODY_BYTES, parseSaveContentBody, toSaveArgs } from '../../../../../lib/campaignContent/wire';
 
@@ -47,6 +48,9 @@ export const PUT: APIRoute = async (context) => {
   if (input.envelope.revision === 1 && (input.envelope.keyVersion !== 1 || input.grants.length === 0)) {
     return contentError('invalidRequest', 400, locale);
   }
+
+  const refusal = input.kind === 'map_drawing' ? await refuseClosedDrawing(request) : null;
+  if (refusal) return refusal;
 
   const args = toSaveArgs(campaignId, contentId, input);
   const { data, error } = input.holders ? await supabase.rpc('save_campaign_document', { ...args, p_holders: input.holders, ...(input.textId ? { p_text_id: input.textId } : {}) }) : await supabase.rpc('save_campaign_content', args);
