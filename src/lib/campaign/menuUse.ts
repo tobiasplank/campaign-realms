@@ -9,7 +9,7 @@
  * paint with a script that can't import anything and knows the keys of menuUseStore.ts.
  */
 import { AREA_EMBLEMS, type RibbonArea } from './modules';
-import { MENU_USE_KEY } from './menuUseStore';
+import { MENU_USE_KEY, menuUseForgotten } from './menuUseStore';
 import { hasOnly, isObject } from '../validate';
 
 const CAMPAIGNS_MAX = 30;
@@ -62,13 +62,13 @@ export function parseMenuUse(raw: string | null, owner: string): MenuUse {
 /** Clearly more often: single openings never make two areas swap back and forth */
 const clearlyMore = (count: number, than: number) => count >= than * 1.5 + 3;
 
-/** Moves areas forward past those used clearly less; the overview stays first */
+/** Moves every area before the first one used clearly less, so none used clearly more stands behind; the overview stays first */
 export function reorder(order: readonly RibbonArea[], counts: CampaignMenuUse['counts']): RibbonArea[] {
-  const result = order.filter((area) => area !== 'overview');
-  for (let index = 1; index < result.length; index += 1) {
-    for (let at = index; at > 0 && clearlyMore(counts[result[at]] ?? 0, counts[result[at - 1]] ?? 0); at -= 1) {
-      [result[at - 1], result[at]] = [result[at], result[at - 1]];
-    }
+  const result: RibbonArea[] = [];
+  for (const area of order) {
+    if (area === 'overview') continue;
+    const at = result.findIndex((other) => clearlyMore(counts[area] ?? 0, counts[other] ?? 0));
+    result.splice(at < 0 ? result.length : at, 0, area);
   }
   return order.includes('overview') ? ['overview', ...result] : result;
 }
@@ -98,6 +98,7 @@ export function watchMenu(menu: HTMLElement, quick: HTMLElement): void {
     if (!isRibbonArea(area) || link?.hasAttribute('aria-current') || document.documentElement.dataset.menuOrder === 'fixed') return;
     const shown = [...quick.querySelectorAll<HTMLElement>('[data-ribbon-area]')].map((item) => item.dataset.ribbonArea).filter(isRibbonArea);
     try {
+      if (menuUseForgotten()) return;
       const use = countOpening(parseMenuUse(localStorage.getItem(MENU_USE_KEY), menuOwner), menuKey, area, shown);
       localStorage.setItem(MENU_USE_KEY, JSON.stringify(use));
     } catch {

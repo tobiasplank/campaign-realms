@@ -24,6 +24,11 @@ describe('order of the bar', () => {
     expect([...result].sort()).toEqual([...ORDER].sort());
   });
 
+  it('leaves nobody used clearly more often behind, also past areas used alike', () => {
+    expect(reorder(['quests', 'shops', 'logs'], { logs: 5, shops: 3, quests: 1 })).toEqual(['logs', 'quests', 'shops']);
+    expect(reorder(ORDER, { encounters: 1, maps: 3, quests: 5, logs: 20 })).toEqual(['overview', 'logs', 'quests', 'encounters', 'maps']);
+  });
+
   it('does not swap back once two areas are used alike', () => {
     const swapped = reorder(ORDER, { encounters: 0, maps: 3 });
     expect(reorder(swapped, { encounters: 4, maps: 3 })).toEqual(swapped);

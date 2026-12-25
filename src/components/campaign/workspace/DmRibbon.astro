@@ -139,21 +139,36 @@ const groups = menuGroups(links);
     }
     const quick = document.getElementById('dm-ribbon-quick');
     const { menuKey, menuOwner } = quick.dataset;
-    if (menuKey && menuOwner && document.documentElement.dataset.menuOrder !== 'fixed') {
+    if (document.documentElement.dataset.menuOrder === 'fixed') {
+      try {
+        // Switched off, perhaps on another device: nothing counted here stays
+        localStorage.removeItem(useKey);
+        sessionStorage.removeItem(visitKey);
+      } catch {
+        // Storage unavailable: nothing was stored either
+      }
+    } else if (menuKey && menuOwner) {
       try {
         // A visit starts in a new tab or from the dashboard; its order stays until the next one
         const visit = JSON.parse(sessionStorage.getItem(visitKey) ?? 'null');
         const arrived = performance.getEntriesByType('navigation')[0]?.type === 'navigate' && document.referrer === `${location.origin}/dashboard`;
         let order = visit?.owner === menuOwner && visit.key === menuKey && !arrived ? visit.order : null;
-        if (!Array.isArray(order)) {
-          const use = JSON.parse(localStorage.getItem(useKey) ?? 'null');
+        const stored = localStorage.getItem(useKey);
+        // An empty value: signed out in another tab, nothing is kept
+        if (!Array.isArray(order) && stored !== '') {
+          const use = JSON.parse(stored ?? 'null');
           const next = use?.owner === menuOwner ? use.campaigns?.[menuKey]?.next : null;
           order = Array.isArray(next) ? next : [];
           sessionStorage.setItem(visitKey, JSON.stringify({ owner: menuOwner, key: menuKey, order }));
         }
+        order ??= [];
         const items = [...quick.children];
-        const place = (item) => (order.includes(item.dataset.ribbonArea) ? order.indexOf(item.dataset.ribbonArea) : order.length);
-        if (order.length > 0) quick.append(...items.sort((a, b) => place(a) - place(b)));
+        const sorted = order.map((area) => items.find((item) => item.dataset.ribbonArea === area)).filter(Boolean);
+        // An area opened up since then follows the one it stands behind from the start
+        items.forEach((item, index) => {
+          if (!sorted.includes(item)) sorted.splice(index > 0 ? sorted.indexOf(items[index - 1]) + 1 : 0, 0, item);
+        });
+        if (order.length > 0) quick.append(...sorted);
       } catch {
         // Storage unavailable: the order the bar starts with
       }
