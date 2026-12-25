@@ -54,6 +54,9 @@ const DETAILS: Record<string, [key: string, status: number]> = {
   // Past fights (phase 3)
   encounter_not_ended: ['encounterNotEnded', 409],
   encounter_confirmed: ['encounterConfirmed', 409],
+  // Passing documents on (plan 07, phase 3)
+  handover_conflict: ['documentMoved', 409],
+  document_shared: ['documentShared', 403],
 };
 
 export function contentWriteError(error: { code?: string | null; message?: string | null; details?: string | null }, locale: Locale): Response {

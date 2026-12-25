@@ -137,6 +137,10 @@
 .realm-mention-wrap:focus-within .realm-mention-card { opacity: 1; transform: none; }
 .realm-mention-editor .ProseMirror { min-height: 8rem; outline: none; padding: 0.75rem 1rem; white-space: pre-wrap; }
 .realm-mention-editor--compact .ProseMirror { min-height: 3.5rem; }
+/* The field before its editor is there (MentionField.tsx), with the same measures */
+.realm-mention-editor--plain { display: block; width: 100%; min-height: 8rem; field-sizing: content; resize: none; outline: none; background: none; padding: 0.75rem 1rem; }
+.realm-mention-editor--plain.realm-mention-editor--compact { min-height: 3.5rem; }
+.realm-mention-editor--plain::placeholder { color: var(--realm-text-faint); opacity: 1; }
 .realm-mention-editor .ProseMirror p { margin: 0; }
 .realm-mention-editor .ProseMirror p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);

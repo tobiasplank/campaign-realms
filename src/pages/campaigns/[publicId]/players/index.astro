@@ -9,6 +9,7 @@
 import CampaignAreaLayout from '../../../../layouts/CampaignAreaLayout.astro';
 import ModuleHeader from '../../../../components/campaign/workspace/ModuleHeader.astro';
 import PlayerManagement from '../../../../components/campaign/players/PlayerManagement';
+import { DEFAULT_CAMPAIGN_MODULES } from '../../../../lib/campaign/modules';
 import { memberPage } from '../../../../lib/campaignContent/pages';
 import { canBringCharacters, isCampaignDm } from '../../../../lib/rbac';
 import { loadCampaignPlayers } from '../../../../lib/characters/server';
@@ -37,6 +38,7 @@ const [{ members, records }, rulesFiles] = await Promise.all([loadCampaignPlayer
       isDm={isDm}
       rulesFiles={rulesFiles}
       rules={page.workspace.character_rules}
+      modules={page.workspace.modules || DEFAULT_CAMPAIGN_MODULES}
       canBring={canBringCharacters(page.role)}
       members={members}
       records={records}

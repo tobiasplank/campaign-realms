@@ -16,6 +16,7 @@ import { fetchCampaignRecords } from '../../lib/characters/client';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
 import type { Identity } from '../../lib/crypto/identity';
+import { passDocument, type Passing } from '../../lib/documents/pass';
 import { breakSeal, canReceive, deleteDocument, fetchDocumentRecipients, giveDocument, isWhole, loadDocuments, saveDocument, saveFolder, type OpenDocument } from '../../lib/documents';
 import { documentsChecked } from '../../lib/documents/checked';
 import { copyDraft, draftOf, type DocumentDraft } from '../../lib/documents/draft';
@@ -26,7 +27,7 @@ import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import type { WikiRecipients } from '../../lib/wiki/store';
 
-const LIVE_TABLES = ['campaign_content', 'campaign_document_seals', 'campaign_party_members'] as const;
+const LIVE_TABLES = ['campaign_content', 'campaign_document_seals', 'campaign_document_steps', 'campaign_party_members'] as const;
 
 /** Characters come and go, and a member who leaves changes the campaign's keys and every wrapped card */
 const PEOPLE_TABLES = ['characters', 'character_key_grants', 'campaign_members', 'campaign_keys'] as const;
@@ -60,6 +61,8 @@ export function useDocuments({ lang, campaignId, identity, dictionary, isDm, rec
   const [parties, setParties] = useState<NamedOption[]>([]);
   const [characters, setCharacters] = useState<NamedOption[]>([]);
   const [documents, setDocuments] = useState<OpenDocument[] | null>(null);
+  /** Papers that are there but can't be opened with the key the reader was given */
+  const [locked, setLocked] = useState(0);
   const [recipients, setRecipients] = useState<WikiRecipients | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -90,14 +93,15 @@ export function useDocuments({ lang, campaignId, identity, dictionary, isDm, rec
     };
   }, [campaignId, identity, lang, records]);
 
+  const ownCharacterIds = useMemo(() => records.filter((record) => record.owner.id === identity.userId).map((record) => record.id), [records, identity.userId]);
   const reload = useCallback(async (): Promise<OpenDocument[]> => {
     if (!keys) return [];
-    const [loaded, people] = await Promise.all([loadDocuments(campaignId, keys, identity), isDm ? fetchDocumentRecipients(campaignId, identity).catch(() => null) : null]);
+    const [loaded, people] = await Promise.all([loadDocuments(campaignId, keys, identity, setLocked), fetchDocumentRecipients(campaignId, identity, ownCharacterIds).catch(() => null)]);
     setDocuments(loaded);
     if (people) setRecipients(people);
     setFailed(false);
     return loaded;
-  }, [keys, campaignId, identity, isDm]);
+  }, [keys, campaignId, identity, ownCharacterIds]);
   const refresh = useCallback(() => {
     reload().catch((err) => {
       console.error('[documents] Loading the documents failed:', err);
@@ -109,7 +113,6 @@ export function useDocuments({ lang, campaignId, identity, dictionary, isDm, rec
   useRealtime(campaignId, PEOPLE_TABLES, () => void fetchCampaignRecords(campaignId).then(setRecords, (err: unknown) => console.error('[documents] Loading the characters failed:', err)), { throttleMs: 1500 });
 
   const names = useMemo(() => ({ parties: new Map(parties.map((party) => [party.id, party.name])), characters: new Map(characters.map((character) => [character.id, character.name])) }), [parties, characters]);
-  const ownCharacterIds = useMemo(() => records.filter((record) => record.owner.id === identity.userId).map((record) => record.id), [records, identity.userId]);
   /** The characters of a user, else the member's own name */
   const personName = useCallback(
     (userId: string) => {
@@ -188,6 +191,10 @@ export function useDocuments({ lang, campaignId, identity, dictionary, isDm, rec
       t.giveDialog.failed,
     );
 
+  /** A step of a member; the people behind a chest are asked for again right before it */
+  const pass = (document: OpenDocument, passing: Passing, done: string): Promise<boolean> =>
+    run(async (campaignKeys) => passDocument(campaignId, document, passing, await fetchDocumentRecipients(campaignId, identity, ownCharacterIds), campaignKeys, identity), done, t.pass.failed);
+
   return {
     keys,
     parties,
@@ -199,8 +206,20 @@ export function useDocuments({ lang, campaignId, identity, dictionary, isDm, rec
     personName,
     failed,
     busy,
+    locked,
     save,
     give,
+    pass,
+    /** DM roles: undoes the last step of a member (`holder`: `c:` or `p:`) */
+    giveBack: (document: OpenDocument, holder: string, name: string) =>
+      run(
+        async (campaignKeys) => {
+          documentsChecked(campaignId).forget();
+          await giveDocument(campaignId, document, holder, await fetchDocumentRecipients(campaignId, identity), campaignKeys, identity);
+        },
+        formatMessage(t.giveDialog.given, { name }),
+        t.giveDialog.failed,
+      ),
     takeBack: (document: OpenDocument) => run(
         async (campaignKeys) => {
           if (!recipients) return;

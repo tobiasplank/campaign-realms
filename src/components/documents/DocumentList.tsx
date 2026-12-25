@@ -12,6 +12,7 @@ import Icon, { type IconName } from '../base/Icon';
 import SearchField from '../base/SearchField';
 import SelectField from '../base/SelectField';
 import { KIND_ICONS } from './DocumentPaper';
+import type { PaperEnding } from './useHandover';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../styles/play.css';
 import '../../i18n/parts/documents';
@@ -41,7 +42,9 @@ interface DocumentListProps {
   personName: (userId: string) => string;
   mainOf: (document: OpenDocument) => MainAction | undefined;
   menuOf: (document: OpenDocument) => ActionMenuItem[];
-  deletionOf: (document: OpenDocument) => { question: string; run: () => Promise<void> } | undefined;
+  endingOf: (document: OpenDocument) => PaperEnding | undefined;
+  /** What a member did with it last; null when a Dungeon Master handed it out */
+  stepText: (document: OpenDocument) => string | null;
   create: ReactNode;
   busy: boolean;
   onOpen: (id: string) => void;
@@ -152,7 +155,7 @@ const KindIcon = ({ kind }: { kind: DocumentKind }) => (
   </span>
 );
 
-function Row({ document, dictionary, holdersOf, personName, mainOf, menuOf, deletionOf, busy, onOpen, byPlayer }: DocumentListProps & { document: OpenDocument; byPlayer: boolean }) {
+function Row({ document, dictionary, holdersOf, personName, mainOf, menuOf, endingOf, stepText, busy, onOpen, byPlayer }: DocumentListProps & { document: OpenDocument; byPlayer: boolean }) {
   const t = dictionary.documents;
   const [asking, setAsking] = useState(false);
   const { payload, inside, seal, record } = document;
@@ -160,19 +163,21 @@ function Row({ document, dictionary, holdersOf, personName, mainOf, menuOf, dele
   const name = text?.title ?? (payload.cover || t.kinds[payload.kind]);
   const isTemplate = Boolean(document.secret?.payload.template);
   const holders = isTemplate ? [] : holdersOf(document);
-  const about = [t.kinds[payload.kind], text && text.pages.length > 1 && formatMessage(t.pages, { count: text.pages.length }), !isTemplate && (holders.join(', ') || t.state.nobody)].filter(Boolean).join(' · ');
+  const burnt = document.place?.payload.step === 'burnt';
+  const last = stepText(document);
+  const about = [t.kinds[payload.kind], text && text.pages.length > 1 && formatMessage(t.pages, { count: text.pages.length }), !isTemplate && (holders.join(', ') || (burnt ? t.state.burnt : t.state.nobody))].filter(Boolean).join(' · ');
   const state = [
     inside.state !== 'open' && t.unreadable,
     byPlayer && record.creatorId && formatMessage(t.state.player, { name: personName(record.creatorId) }),
-    !isTemplate && record.visibility === 'gm' && t.state.dmOnly,
+    !isTemplate && !burnt && record.visibility === 'gm' && t.state.dmOnly,
     seal && payload.seal && (isWhole(seal) ? t.seal.whole : seal.brokenBy ? formatMessage(t.seal.brokenBy, { name: personName(seal.brokenBy) }) : t.seal.broken),
     inside.state === 'open' && inside.fragments.length > 0 && t.state.passages,
   ]
     .filter(Boolean)
     .join(' · ');
   const main = mainOf(document);
-  const deletion = deletionOf(document);
-  const items: ActionMenuItem[] = [...menuOf(document), ...(deletion ? [{ id: 'delete', label: t.actions.delete, icon: 'trash' as const, tone: 'danger' as const, separated: true, onSelect: () => setAsking(true) }] : [])];
+  const ending = endingOf(document);
+  const items: ActionMenuItem[] = [...menuOf(document), ...(ending ? [{ id: ending.id, label: ending.label, icon: ending.icon, tone: 'danger' as const, separated: true, onSelect: () => setAsking(true) }] : [])];
   return (
     <li data-document={document.id} className="realm-surface rounded-lg border border-line-subtle p-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -181,6 +186,7 @@ function Row({ document, dictionary, holdersOf, personName, mainOf, menuOf, dele
           <span className="min-w-0">
             <span className="block font-medium wrap-anywhere text-heading group-hover:text-accent">{name}</span>
             <span className="block text-xs text-fg-secondary">{about}</span>
+            {last && <span className="block text-2xs text-fg-muted">{last}</span>}
             {state && <span className="block text-2xs text-fg-muted">{state}</span>}
           </span>
         </button>
@@ -193,9 +199,9 @@ function Row({ document, dictionary, holdersOf, personName, mainOf, menuOf, dele
           {items.length > 0 && <ActionMenu label={formatMessage(t.actions.more, { name })} items={items} disabled={busy} />}
         </span>
       </div>
-      {asking && deletion && (
+      {asking && ending && (
         <div className="mt-3">
-          <ConfirmBar confirm={{ key: document.id, text: deletion.question, label: t.actions.delete, run: deletion.run }} cancel={t.giveDialog.cancel} onClose={() => setAsking(false)} />
+          <ConfirmBar confirm={{ key: document.id, text: ending.question, label: ending.label, run: ending.run }} cancel={t.giveDialog.cancel} onClose={() => setAsking(false)} />
         </div>
       )}
     </li>

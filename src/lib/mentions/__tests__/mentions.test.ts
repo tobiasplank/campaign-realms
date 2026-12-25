@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mentionDocToText, mentionQuery, mentionedRefs, mentionsOf, parseMentionRef, replaceMentions, splitMentions, textToMentionDoc } from '..';
+import { mentionDocPosition, mentionDocToText, mentionQuery, mentionedRefs, mentionsOf, parseMentionRef, replaceMentions, splitMentions, textToMentionDoc } from '..';
 
 const W = 'world:01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
 const S = 'srd:monster:goblin-boss';
@@ -36,5 +36,17 @@ describe('mention references', () => {
   it('lists the sources that mention a reference', () => {
     const sources = [{ id: 1, text: `@[${W}]` }, { id: 2, text: 'nothing' }];
     expect(mentionsOf(W, sources, (source) => [source.text]).map((source) => source.id)).toEqual([1]);
+  });
+});
+
+describe('the cursor on its way from the plain field into the editor', () => {
+  it('keeps its place across lines', () => {
+    const text = 'We\n\nreached it';
+    expect(mentionDocPosition(text, 0)).toBe(1);
+    expect(mentionDocPosition(text, 2)).toBe(3);
+    // The empty line, then the start of the last one
+    expect(mentionDocPosition(text, 3)).toBe(5);
+    expect(mentionDocPosition(text, 4)).toBe(7);
+    expect(mentionDocPosition(text, text.length)).toBe(17);
   });
 });
