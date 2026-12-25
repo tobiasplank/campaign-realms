@@ -59,7 +59,7 @@ export default function DocumentReader(props: ReaderProps) {
 }
 
 /** What comes first on an envelope, the main action, plain text, the menu, and the question before a paper is gone */
-function Actions({ name, dictionary, busy, main, menu, ending, hint, first, children }: Pick<ReaderProps, 'dictionary' | 'busy' | 'main' | 'menu' | 'ending' | 'hint'> & { name: string; first?: ReactNode; children?: ReactNode }) {
+function Actions({ name, dictionary, busy, main, share, menu, ending, hint, first, children }: Pick<ReaderProps, 'dictionary' | 'busy' | 'main' | 'share' | 'menu' | 'ending' | 'hint'> & { name: string; first?: ReactNode; children?: ReactNode }) {
   const t = dictionary.documents;
   const [asking, setAsking] = useState(false);
   const items: ActionMenuItem[] = [...menu, ...(ending ? [{ id: ending.id, label: ending.label, icon: ending.icon, tone: 'danger' as const, separated: menu.length > 0, onSelect: () => setAsking(true) }] : [])];
@@ -77,6 +77,11 @@ function Actions({ name, dictionary, busy, main, menu, ending, hint, first, chil
         {main && (
           <PaperButton look={first || main.quiet ? 'second' : 'main'} icon={main.icon} disabled={busy} onClick={main.onSelect}>
             {main.label}
+          </PaperButton>
+        )}
+        {share && (
+          <PaperButton icon="users" disabled={busy} onClick={share.onSelect}>
+            {share.label}
           </PaperButton>
         )}
         {children}
@@ -108,7 +113,7 @@ function Sealed({ document, dictionary, busy, onBreak, ...actions }: ReaderProps
   );
 }
 
-function Writing({ document, dictionary, isDm, ownCharacterIds, names, personName, busy, main, menu, ending, hint, origin }: ReaderProps & { document: OpenDocument }) {
+function Writing({ document, dictionary, isDm, ownCharacterIds, names, personName, busy, main, share, menu, ending, hint, origin }: ReaderProps & { document: OpenDocument }) {
   const t = dictionary.documents;
   const [page, setPage] = useState(0);
   const [plain, setPlain] = useState(false);
@@ -140,7 +145,7 @@ function Writing({ document, dictionary, isDm, ownCharacterIds, names, personNam
             {notes}
           </p>
         )}
-        <Actions name={text.title} dictionary={dictionary} busy={busy} main={main} menu={menu} ending={ending} hint={hint}>
+        <Actions name={text.title} dictionary={dictionary} busy={busy} main={main} share={share} menu={menu} ending={ending} hint={hint}>
           {plainAllowed && (
             <PaperButton icon="type" aria-pressed={plain} onClick={() => setPlain(!plain)}>
               {plain ? t.plain.hide : t.plain.show}

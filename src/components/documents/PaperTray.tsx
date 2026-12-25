@@ -84,7 +84,7 @@ function Papers({ campaignId, campaignPublicId, identity, isDm, modules, lang, d
   const { resolve } = mentions;
   const nameOf = useCallback((ref: string) => resolve(ref)?.name ?? '', [resolve]);
   const [selected, setSelected] = useState<string | null>(null);
-  const handover = useHandover({ state, dictionary, lang, isDm, userId: identity.userId, onGone: () => setSelected(null) });
+  const handover = useHandover({ state, dictionary, lang, isDm, userId: identity.userId, graph, onGone: () => setSelected(null) });
   // The closed paper takes the focus along: it goes back to its small one
   const lastOpen = useRef<string | null>(null);
   useEffect(() => {

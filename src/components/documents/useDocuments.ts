@@ -52,6 +52,8 @@ export interface Giving {
   targets: string[];
   copies: boolean;
   sealed: boolean;
+  /** `w:` and the person of the world in whose name it comes */
+  from: `w:${string}` | null;
 }
 
 export function useDocuments({ lang, campaignId, identity, dictionary, isDm, records: firstRecords, members }: Input) {
@@ -151,7 +153,7 @@ export function useDocuments({ lang, campaignId, identity, dictionary, isDm, rec
     return ok ? id : null;
   };
 
-  const give = (document: OpenDocument, { targets, copies, sealed }: Giving, given: string): Promise<boolean> =>
+  const give = (document: OpenDocument, { targets, copies, sealed, from }: Giving, given: string): Promise<boolean> =>
     run(
       async (campaignKeys) => {
         const draft = draftOf(document);
@@ -179,7 +181,7 @@ export function useDocuments({ lang, campaignId, identity, dictionary, isDm, rec
         for (const [index, id] of ids.entries()) {
           const stored = fresh.find((entry) => entry.id === id);
           if (!stored) throw new Error('document-not-open');
-          await giveDocument(campaignId, stored, targets[index], people, campaignKeys, identity);
+          await giveDocument(campaignId, stored, targets[index], people, campaignKeys, identity, from);
         }
         if (opening) {
           const given = (await loadDocuments(campaignId, campaignKeys, identity)).find((entry) => entry.id === document.id);

@@ -252,9 +252,10 @@ async function dropPlaces(campaignId: string, ids: readonly string[]): Promise<v
 /**
  * DM roles: gives a document (`shareDocument`) and notes who carries it. The
  * place always changes first: a DM page that looks after the chests follows
- * it, so an old one could bring the document back.
+ * it, so an old one could bring the document back. `from`: the person of the
+ * world in whose name it comes, one the receivers can read about.
  */
-export async function giveDocument(campaignId: string, document: OpenDocument, audience: string, recipients: WikiRecipients, keys: CampaignKeys, identity: Identity): Promise<number> {
+export async function giveDocument(campaignId: string, document: OpenDocument, audience: string, recipients: WikiRecipients, keys: CampaignKeys, identity: Identity, from: `w:${string}` | null = null): Promise<number> {
   if (document.inside.state !== 'open') throw new Error('document-not-open');
   if (audience !== 'gm' && !canReceive(audience, recipients)) throw new Error('nobody-to-receive');
   const holder = audience === 'gm' || audience.includes(' ') ? null : audience;
@@ -265,7 +266,7 @@ export async function giveDocument(campaignId: string, document: OpenDocument, a
   const same = document.place?.payload.holder === holder ? document.place : null;
   const plan = audiencePlan(audience, recipients, same?.record ?? null);
   // The same holder with other people behind it: the row of the last step stays
-  if (plan.stale) await savePlace(campaignId, same?.payload ?? { v: 1, documentId: document.id, holder, step: stepOf(null, holder), from: null }, plan.recipients, same?.handle ?? null, keys, identity);
+  if (plan.stale) await savePlace(campaignId, same?.payload ?? { v: 1, documentId: document.id, holder, step: stepOf(null, holder), from }, plan.recipients, same?.handle ?? null, keys, identity);
   const stored = await shareDocument(campaignId, document, audience, recipients, keys, identity);
   // The document has arrived: what is left goes with the next look (`reconcileDocuments`)
   await dropPlaces(campaignId, same ? document.olderPlaces : placeIds(document)).catch((err: unknown) => console.error('[documents] Clearing old places failed:', err));
