@@ -15,11 +15,11 @@ export interface PlaceWorld {
   reloadGraph: () => Promise<void>;
 }
 
-/** Who sees it is decided in the world, so it is only said here */
-function SeenBy({ lang, graph, nodeId }: { lang: Locale; graph: WorldGraph | null; nodeId: string }) {
+/** Who sees it is decided in the world, so it is only said here. `held`: a hidden room keeps it off the map */
+function SeenBy({ lang, graph, nodeId, held = false }: { lang: Locale; graph: WorldGraph | null; nodeId: string; held?: boolean }) {
   const t = getTranslations(lang).mapDrawing.panel;
   const node = graph?.byId.get(nodeId);
-  return node && <p className="text-sm text-fg-muted">{node.visibility === 'party' ? t.placeShown : t.placeHidden}</p>;
+  return node && <p className="text-sm text-fg-muted">{held ? t.placeHeld : node.visibility === 'party' ? t.placeShown : t.placeHidden}</p>;
 }
 
 interface PlaceToolProps extends PlaceWorld {
@@ -42,12 +42,12 @@ export function PlaceTool({ lang, access, graph, reloadGraph, value, onChange, c
   );
 }
 
-export function PlacePicked({ lang, graph, nodeId, onRemove, children }: { lang: Locale; graph: WorldGraph | null; nodeId: string; onRemove: () => void; children: ReactNode }) {
+export function PlacePicked({ lang, graph, nodeId, held, onRemove, children }: { lang: Locale; graph: WorldGraph | null; nodeId: string; held: boolean; onRemove: () => void; children: ReactNode }) {
   const t = getTranslations(lang).mapDrawing.panel;
   return (
     <>
       <p className="font-semibold text-fg">{graph?.byId.get(nodeId)?.payload.title}</p>
-      <SeenBy lang={lang} graph={graph} nodeId={nodeId} />
+      <SeenBy lang={lang} graph={graph} nodeId={nodeId} held={held} />
       {children}
       <div>
         <Button variant="secondary" size="sm" tone="danger-hover" icon="trash" onClick={onRemove}>

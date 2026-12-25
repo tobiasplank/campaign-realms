@@ -15,7 +15,7 @@ import { FIRST_OPTIONS, TOOLS, type Hand, type ToolName } from '../../../lib/map
 import type { OpenableDrawing } from '../../../lib/maps/drawing/drawings';
 import type { CellPoint } from '../../../lib/maps/drawing/outline';
 import { DRAWING_LIMITS, type DrawingPart } from '../../../lib/maps/drawing/parts';
-import { followMap, spotsOf } from '../../../lib/maps/drawing/places';
+import { followMap, seenAfter } from '../../../lib/maps/drawing/places';
 import { boundsOf, fullTurn, isThing, moved, type Picked } from '../../../lib/maps/drawing/shapes';
 import type { SaveState } from '../../../lib/maps/drawing/saving';
 import { showToast } from '../../../lib/ui/toast';
@@ -136,8 +136,9 @@ function Editor({ lang, access, drawing: source, map, onFinished, graph, reloadG
   useEffect(() => {
     const { finished } = currentSettings();
     if (!onMap || !finished || stopped) return;
-    const places = spotsOf(onMap, finished.pixels);
-    const followed = followMap(current(), finished.places ?? [], onMap, finished.pixels);
+    const seen = finished.places ?? [];
+    const followed = followMap(current(), seen, onMap, finished.pixels);
+    const places = seenAfter(current(), seen, onMap, finished.pixels);
     if (followed.changed.length > 0 || followed.removed.length > 0) follow(followed, { finished: { ...finished, places } });
   }, [onMap, stopped, follow, current, currentSettings]);
 
@@ -181,7 +182,7 @@ function Editor({ lang, access, drawing: source, map, onFinished, graph, reloadG
   const copy = () => {
     const part = pickedThing();
     if (!part) return;
-    const { locked: _locked, ...open } = part;
+    const { locked: _locked, shownIn: _shownIn, ...open } = part;
     const beside = { ...moved(open, COPY_BESIDE, COPY_BESIDE), id: crypto.randomUUID(), order: Math.min(DRAWING_LIMITS.order, part.order + 1) };
     change([beside]);
     setPicked({ id: beside.id });
@@ -329,6 +330,7 @@ function Editor({ lang, access, drawing: source, map, onFinished, graph, reloadG
             drawing={drawing}
             graph={graph}
             settings={settings}
+            marks={onMap}
             title={title}
             onClose={() => setDialog(null)}
             onShow={(part) => {

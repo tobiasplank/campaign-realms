@@ -14,6 +14,7 @@ import { isThing, type Picked } from '../../../lib/maps/drawing/shapes';
 import { AREAS, formatLength } from '../../../lib/maps/drawing/measures';
 import { LabelTool, ObjectPicker, ThingFields } from './ObjectFields';
 import { PlacePicked, PlaceTool, type PlaceWorld } from './PlaceFields';
+import { placesHeldBack } from '../../../lib/maps/drawing/visible';
 import Slider from './Slider';
 import Swatches from './Swatches';
 import type { DrawingInHand } from './useDrawing';
@@ -76,7 +77,7 @@ export default function DrawPanel({ lang, tool, options, onOptions, settings, dr
     if (part?.kind === 'room') return <RoomFields key={part.id} {...{ lang, part, onChange, onHide, onRemove }} />;
     if (part?.kind === 'place') {
       return (
-        <PlacePicked lang={lang} graph={world.graph} nodeId={part.nodeId} onRemove={onRemove}>
+        <PlacePicked lang={lang} graph={world.graph} nodeId={part.nodeId} held={placesHeldBack(drawing.parts).has(part.nodeId)} onRemove={onRemove}>
           {snapObjects}
         </PlacePicked>
       );

@@ -6,20 +6,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
+import Checkbox from '../../base/Checkbox';
 import Dialog from '../../base/Dialog';
 import ProgressBar from '../../base/ProgressBar';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapDrawing';
 import { sendDrawingAction } from '../../../lib/maps/drawing/client';
 import type { OpenableDrawing } from '../../../lib/maps/drawing/drawings';
-import { finishDrawing, FinishConflictError, pictureScene } from '../../../lib/maps/drawing/finish';
+import { finishDrawing, FinishConflictError, FinishOverwritesError, pictureScene, replacedBy } from '../../../lib/maps/drawing/finish';
 import { isObjectId } from '../../../lib/maps/drawing/objects';
 import { paintDrawing } from '../../../lib/maps/drawing/paint';
-import type { DrawingPart } from '../../../lib/maps/drawing/parts';
-import { placesOf } from '../../../lib/maps/drawing/places';
+import { DRAWING_LIMITS, type DrawingPart } from '../../../lib/maps/drawing/parts';
+import { placesOf, type Overwritten } from '../../../lib/maps/drawing/places';
 import type { DrawingSettings } from '../../../lib/maps/drawing/settings';
 import { openTextures } from '../../../lib/maps/drawing/textures';
-import { doorsIntoSecret, hiddenWithSecret, placesInSecret, reachingIntoSecret } from '../../../lib/maps/drawing/visible';
+import { doorsIntoSecret, heldBack, hiddenWithSecret, placesHeldBack, reachingIntoSecret, type HeldPart } from '../../../lib/maps/drawing/visible';
+import type { MapMarks } from '../../../lib/maps/marks';
 import { MapUploadError } from '../../../lib/maps/upload';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
@@ -34,6 +36,8 @@ interface FinishDialogProps {
   drawing: DrawingInHand;
   graph: WorldGraph | null;
   settings: DrawingSettings;
+  /** What stands on the finished map now; null before there is one, or when its hidden part can't be read */
+  marks: MapMarks | null;
   title: string;
   onClose: () => void;
   /** Closes the dialog and shows a part it names */
@@ -62,28 +66,45 @@ function Preview({ settings, parts, label }: { settings: DrawingSettings; parts:
   return <canvas ref={canvas} role="img" aria-label={label} width={Math.round(scene.width * scale)} height={Math.round(scene.height * scale)} className="mx-auto max-h-80 max-w-full rounded-lg border border-line" />;
 }
 
-export default function FinishDialog({ lang, access, source, drawing, graph, settings, title, onClose, onShow, onFinished }: FinishDialogProps) {
-  const { finish: t, objects } = getTranslations(lang).mapDrawing;
+export default function FinishDialog({ lang, access, source, drawing, graph, settings, marks, title, onClose, onShow, onFinished }: FinishDialogProps) {
+  const { finish: t, page, objects } = getTranslations(lang).mapDrawing;
   const stop = useRef<AbortController | null>(null);
   const [progress, setProgress] = useState<{ stored: number; files: number } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  /** Changes on the map this browser had not heard of yet */
+  const [late, setLate] = useState<readonly Overwritten[]>([]);
+  useEffect(() => setLate([]), [marks]);
   const busy = progress !== null;
   // Leaving the page stops it
   useEffect(() => () => stop.current?.abort(), []);
 
   const { parts } = drawing;
-  const seenPlaces = placesOf(parts).filter(({ nodeId }) => graph?.byId.get(nodeId)?.visibility === 'party').length;
+  const isSeen = (nodeId: string) => graph?.byId.get(nodeId)?.visibility === 'party';
+  const held = useMemo(() => heldBack(parts), [parts]);
+  const missing = useMemo(() => placesHeldBack(parts), [parts]);
+  const seenPlaces = placesOf(parts).filter(({ nodeId }) => isSeen(nodeId) && !missing.has(nodeId)).length;
+  const replaced = useMemo(() => {
+    const now = marks ? replacedBy(settings, parts, marks) : [];
+    return [...now, ...late.filter(({ nodeId }) => !now.some((other) => other.nodeId === nodeId))];
+  }, [marks, settings, parts, late]);
   const notes = useMemo(
     () =>
       [
         { text: t.reaching, parts: reachingIntoSecret(parts) },
         { text: t.doors, parts: [...new Set(doorsIntoSecret(parts).map(({ room }) => room))] },
         { text: t.hidden, parts: hiddenWithSecret(parts) },
-        { text: t.places, parts: placesInSecret(parts).filter(({ nodeId }) => graph?.byId.get(nodeId)?.visibility === 'party') },
       ].filter((note) => note.parts.length > 0),
-    [parts, graph, t],
+    [parts, t],
   );
-  const nameOf = (part: DrawingPart) => (part.kind === 'room' ? part.name || t.unnamed : part.kind === 'place' ? (graph?.byId.get(part.nodeId)?.payload.title ?? '') : part.kind === 'object' && isObjectId(part.asset) ? objects[part.asset] : t.parts[part.kind]);
+  const placeName = (nodeId: string) => graph?.byId.get(nodeId)?.payload.title ?? t.placeUnknown;
+  const nameOf = (part: DrawingPart) => (part.kind === 'room' ? part.name || t.unnamed : part.kind === 'place' ? placeName(part.nodeId) : part.kind === 'label' ? part.text : part.kind === 'object' && isObjectId(part.asset) ? objects[part.asset] : t.parts[part.kind]);
+
+  const show = ({ part, rooms }: HeldPart, on: boolean) => {
+    const { shownIn, ...rest } = part;
+    const others = (shownIn ?? []).filter((id) => !rooms.includes(id));
+    const next = on ? [...rooms, ...others].slice(0, DRAWING_LIMITS.shownIn) : others;
+    if (!drawing.change([next.length > 0 ? { ...rest, shownIn: next } : rest])) showToast(page.full, 'danger');
+  };
 
   const problemText = (err: unknown): string => {
     if (err instanceof FinishConflictError) return t.conflict;
@@ -100,7 +121,7 @@ export default function FinishDialog({ lang, access, source, drawing, graph, set
         setProgress(null);
         return setProblem(t.unsaved);
       }
-      const { mapId, finished, outcome, placed, marked, followed } = await finishDrawing({ campaignId: access.campaignId, drawing: source, settings: drawing.currentSettings(), parts: drawing.current() }, access.keys, access.identity, { signal: controller.signal, onProgress: ({ stored, files }) => setProgress({ stored, files }) });
+      const { mapId, finished, outcome, placed, marked, followed } = await finishDrawing({ campaignId: access.campaignId, drawing: source, settings: drawing.currentSettings(), parts: drawing.current(), agreed: replaced }, access.keys, access.identity, { signal: controller.signal, onProgress: ({ stored, files }) => setProgress({ stored, files }) });
       if (outcome !== 'same' || JSON.stringify(finished) !== JSON.stringify(drawing.currentSettings().finished)) drawing.follow(followed, { finished });
       if (outcome !== 'same') {
         // The state to go back to is a copy of what is stored; the map is right without it
@@ -110,6 +131,11 @@ export default function FinishDialog({ lang, access, source, drawing, graph, set
       if (!marked) showToast(formatMessage(t.placesLost, { title }), 'warning');
       else showToast(outcome === 'new' ? formatMessage(placed ? t.made : t.placeLost, { title }) : t[outcome], placed ? 'success' : 'warning');
     } catch (err) {
+      if (err instanceof FinishOverwritesError) {
+        setLate(err.places);
+        setProgress(null);
+        return setProblem(t.replacedNow);
+      }
       console.error('[maps] Finishing a map failed:', err instanceof Error ? err.name : 'unknown');
       setProblem(problemText(err));
       setProgress(null);
@@ -148,6 +174,33 @@ export default function FinishDialog({ lang, access, source, drawing, graph, set
           <Preview settings={settings} parts={parts} label={t.preview} />
           {seenPlaces > 0 && <p className="text-sm text-fg-muted">{t.withPlaces}</p>}
         </div>
+        {!busy && held.length > 0 && (
+          <Alert tone="info">
+            <p className="font-semibold">{t.held}</p>
+            <p className="mt-1">{t.heldText}</p>
+            <ul className="mt-2 space-y-2">
+              {held.map((entry) => (
+                <li key={entry.part.id} className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <Checkbox checked={entry.shown} onChange={(on) => show(entry, on)} label={formatMessage(entry.part.kind === 'place' && !isSeen(entry.part.nodeId) ? t.heldDm : t.heldShow, { name: nameOf(entry.part) })} />
+                  <button type="button" className="realm-details-link" aria-label={formatMessage(t.show, { name: nameOf(entry.part) })} onClick={() => onShow(entry.part)}>
+                    {t.look}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Alert>
+        )}
+        {!busy && replaced.length > 0 && (
+          <Alert tone="warning">
+            <p className="font-semibold">{t.replaced}</p>
+            <p className="mt-1">{t.replacedText}</p>
+            <ul className="mt-2 list-disc space-y-1 pl-5">
+              {replaced.map(({ nodeId, how }) => (
+                <li key={nodeId}>{formatMessage(t.replacing[how], { name: placeName(nodeId) })}</li>
+              ))}
+            </ul>
+          </Alert>
+        )}
         {!busy && notes.length > 0 && (
           <Alert tone="warning">
             <p className="font-semibold">{t.secrets}</p>

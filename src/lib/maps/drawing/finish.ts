@@ -22,10 +22,10 @@ import { DrawingRequestError, sendDrawingAction } from './client';
 import { gridLines } from './measures';
 import type { DrawnScene } from './paint';
 import type { DrawingPart } from './parts';
-import { followMap, marksWith, placesOf, spotsOf, withFollowed, type Followed } from './places';
+import { followMap, marksWith, overwritten, placesOf, spotsOf, withFollowed, type Followed, type Overwritten } from './places';
 import { openPictureCutter } from './picture';
 import type { DrawingSettings } from './settings';
-import { pictureParts } from './visible';
+import { pictureParts, placesHeldBack } from './visible';
 
 /** Pixels of a cell in the finished picture; a small map is no sharper than its materials */
 const PIXELS_MOST = 128;
@@ -70,6 +70,8 @@ export interface FinishInput {
   drawing: { id: string; mapId: string | null };
   settings: DrawingSettings;
   parts: readonly DrawingPart[];
+  /** Changes on the finished map the DM knows are replaced */
+  agreed: readonly Overwritten[];
 }
 
 export interface FinishResult {
@@ -96,7 +98,27 @@ export class FinishConflictError extends Error {
   }
 }
 
-export async function finishDrawing({ campaignId, drawing, settings, parts }: FinishInput, keys: CampaignKeys, identity: Identity, options: MapUploadOptions = {}): Promise<FinishResult> {
+/** Changes on the finished map would be replaced that the DM was not told of; nothing was stored */
+export class FinishOverwritesError extends Error {
+  readonly places: readonly Overwritten[];
+
+  constructor(places: readonly Overwritten[]) {
+    super('places changed on the map');
+    this.name = 'FinishOverwritesError';
+    this.places = places;
+  }
+}
+
+/** What "Done" would replace on the map as it is now */
+export function replacedBy(settings: DrawingSettings, parts: readonly DrawingPart[], marks: MapMarks): Overwritten[] {
+  const { finished } = settings;
+  if (!finished) return [];
+  const seen = finished.places ?? [];
+  const held = placesHeldBack(withFollowed(parts, followMap(parts, seen, marks, finished.pixels)));
+  return overwritten(parts, seen, marks, finished.pixels, held);
+}
+
+export async function finishDrawing({ campaignId, drawing, settings, parts, agreed }: FinishInput, keys: CampaignKeys, identity: Identity, options: MapUploadOptions = {}): Promise<FinishResult> {
   const pixels = pixelsFor(settings);
   const scene = pictureScene(settings, parts);
   const finished = { pixels, digest: await digestOf(scene, settings, pixels) };
@@ -116,10 +138,16 @@ export async function finishDrawing({ campaignId, drawing, settings, parts }: Fi
   };
 
   const seen = settings.finished?.places ?? [];
+  /** The drawing with what changed on the map, and its places that players must not get */
+  const drawnWith = (marks: MapMarks) => {
+    const followed = followMap(parts, seen, marks, pixels);
+    const all = withFollowed(parts, followed);
+    return { followed, all, held: placesHeldBack(all) };
+  };
   /** Brings the places of the drawing onto the map. `marks`: those of the map, for its picture as it is now */
   const place = async (open: OpenMap, marks: MapMarks): Promise<Pick<FinishResult, 'finished' | 'followed' | 'marked'> & { changed: boolean }> => {
-    const followed = followMap(parts, seen, marks, pixels);
-    const next = marksWith(marks, withFollowed(parts, followed), pixels, open.map.payload.picture, () => crypto.randomUUID());
+    const { followed, all, held } = drawnWith(marks);
+    const next = marksWith(marks, all, pixels, open.map.payload.picture, held, () => crypto.randomUUID());
     const changed = !sameMarks(next, marksOf(open));
     try {
       if (changed) await saveMarks(campaignId, open, next, knownFrom(await requestContentOutline(campaignId)), keys, identity);
@@ -147,11 +175,26 @@ export async function finishDrawing({ campaignId, drawing, settings, parts }: Fi
     return { mapId: handle.id, outcome: 'new', placed, ...marks };
   }
   const mapId = before.id;
-  // Hidden places can't be read: the map keeps all of its places as they are
   const locked = before.secret === 'locked';
-  const kept: Awaited<ReturnType<typeof place>> = { finished: { ...finished, places: seen }, followed: { changed: [], removed: [] }, marked: !locked, changed: false };
+  /** Hidden places can't be read: the map keeps its places as they are, but for those players must not get */
+  const keep = async (open: OpenMap, marks: MapMarks): ReturnType<typeof place> => {
+    const held = placesHeldBack(parts);
+    const next = { ...marks, places: marks.places.filter(({ nodeId }) => !held.has(nodeId)) };
+    const changed = !sameMarks(next, marksOf(open));
+    try {
+      if (changed) await saveMarks(campaignId, open, next, knownFrom(await requestContentOutline(campaignId)), keys, identity);
+    } catch (err) {
+      console.error('[maps] Taking hidden places off a drawn map failed:', err instanceof Error ? err.name : 'unknown');
+    }
+    return { finished: { ...finished, places: seen }, followed: { changed: [], removed: [] }, marked: false, changed };
+  };
+  if (!locked) {
+    const known = new Set(agreed.map(({ nodeId, how }) => `${how} ${nodeId}`));
+    const replaced = replacedBy(settings, parts, marksOf(before));
+    if (replaced.some(({ nodeId, how }) => !known.has(`${how} ${nodeId}`))) throw new FinishOverwritesError(replaced);
+  }
   if (settings.finished?.digest === finished.digest) {
-    const { changed, ...marks } = locked ? kept : await place(before, marksOf(before));
+    const { changed, ...marks } = await (locked ? keep : place)(before, marksOf(before));
     return { mapId, outcome: changed ? 'changed' : 'same', placed: true, ...marks };
   }
 
@@ -167,8 +210,12 @@ export async function finishDrawing({ campaignId, drawing, settings, parts }: Fi
     const { payload, handle, rekeyRequired } = open.map;
     const factor = settings.finished ? pixels / settings.finished.pixels : 1;
     const marks = marksIn(marksOf(open), factor, picture);
-    const { places, links } = marksIn({ placeId: null, places: payload.places ?? [], links: payload.links }, factor, picture);
-    const next: MapPayload = { ...payload, picture, grid, cell, links, ...(payload.places ? { places } : {}) };
+    // A place in a room that is hidden now goes together with the room, not a step later
+    const held = locked ? placesHeldBack(parts) : drawnWith(marks).held;
+    const { places, links } = marksIn({ placeId: null, places: (payload.places ?? []).filter(({ nodeId }) => !held.has(nodeId)), links: payload.links }, factor, picture);
+    const next: MapPayload = { ...payload, picture, grid, cell, links, };
+    if (places.length > 0) next.places = places;
+    else delete next.places;
     // A new key for chosen players needs their list, as in saveMarks
     const rekey = rekeyRequired && handle.visibility !== 'selected';
     const saved = await saveWithRetry(() => saveCampaignContent(MAP_CONTENT, { campaignId, kind: 'map', visibility: handle.visibility, payload: next, previous: handle, rekey }, keys, identity));
@@ -187,7 +234,7 @@ export async function finishDrawing({ campaignId, drawing, settings, parts }: Fi
     }
   }
   // Hidden marks stand in the DM part; they follow only when spots have moved
-  const { changed: _changed, ...marks } = stored.open.secret === 'locked' ? kept : await place(stored.open, stored.marks);
+  const { changed: _changed, ...marks } = await (stored.open.secret === 'locked' ? keep : place)(stored.open, stored.marks);
   await tidyUp(stored.handle, stored.old);
   return { mapId, outcome: 'changed', placed: true, ...marks };
 
