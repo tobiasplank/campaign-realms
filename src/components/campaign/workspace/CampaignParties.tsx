@@ -17,7 +17,7 @@ import TextField from '../../base/TextField';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/campaign';
 import type { Identity } from '../../../lib/crypto/identity';
-import { cachedCampaignKeys, ensureCampaignKeys } from '../../../lib/campaign/keys';
+import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import {
   acceptPartyRequest,
   deleteParty,
@@ -79,7 +79,7 @@ export function PartyFilter({
  * ruleset manifest forgets the party first; without a manifest there are none.
  */
 export async function dissolveParty(campaignId: string, identity: Identity, party: Pick<OpenParty, 'id' | 'picture'>): Promise<void> {
-  const keys = cachedCampaignKeys(campaignId) ?? (await ensureCampaignKeys(campaignId, identity));
+  const keys = await ensureCampaignKeys(campaignId, identity);
   const records = await fetchCampaignContent(campaignId, ['ruleset']);
   const record = records[0];
   if (record) {
@@ -139,7 +139,7 @@ export function PartyForm({
       return;
     }
     try {
-      const keys = cachedCampaignKeys(campaignId) ?? (await ensureCampaignKeys(campaignId, identity));
+      const keys = await ensureCampaignKeys(campaignId, identity);
       await saveParty(campaignId, { previous: party, locale, name, description, cast, picture: stored.picture }, keys, identity);
       // The picture before is no longer used by anything
       if (party?.picture && party.picture.path !== stored.picture?.path) void deleteWikiImage(party.picture.path);

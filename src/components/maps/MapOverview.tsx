@@ -39,7 +39,7 @@ export default function MapOverview({ lang, items, graph, isDm, covered, onOpen,
   );
   if (items.length === 0) {
     return (
-      <KeyEmpty size="stage" art="empty-world" title={isDm ? t.empty.title : t.empty.playerTitle} action={isDm && add}>
+      <KeyEmpty rows={['map']} size="stage" art="empty-world" title={isDm ? t.empty.title : t.empty.playerTitle} action={isDm && add}>
         {isDm ? t.empty.text : t.empty.playerText}
       </KeyEmpty>
     );

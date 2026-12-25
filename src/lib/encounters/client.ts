@@ -197,7 +197,13 @@ function loadClosed(campaignId: string, encounterId: string, closedAt: string, i
   if (known) return known;
   const loading = loadRunningEncounter(campaignId, identity, encounterId);
   closedFights.set(key, loading);
-  loading.catch(() => closedFights.delete(key));
+  loading.then(
+    () => {
+      // Events without a key open once it is there
+      if (openedFight(identity.userId, encounterId)?.locked.length) closedFights.delete(key);
+    },
+    () => closedFights.delete(key),
+  );
   return loading;
 }
 

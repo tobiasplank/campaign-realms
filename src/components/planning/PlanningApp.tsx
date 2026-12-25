@@ -308,6 +308,7 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
       <>
         {load.unreadable > 0 && <p className="text-2xs text-warning">{formatMessage(t.unreadable, { count: load.unreadable })}</p>}
         <KeyEmpty needs="dm"
+          rows={['plan_folder', 'plan_entry']}
           size="stage"
           art="empty-planning"
           title={t.emptyPage.title}

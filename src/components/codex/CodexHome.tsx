@@ -203,6 +203,7 @@ export default function CodexHome({ t, dictionary, graph, isDm, view, navigate, 
   if (graph.items.length === 0) {
     return (
       <KeyEmpty
+        rows={['wiki']}
         size="stage"
         art="empty-wiki"
         title={isDm ? t.emptyPage.title : t.emptyPage.playerTitle}

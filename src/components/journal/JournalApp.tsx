@@ -546,6 +546,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
               entries.length === 0 ? (
                 !editing && (
                   <KeyEmpty needs="campaign"
+                    rows={['journal']}
                     size="stage"
                     art="empty-journal"
                     title={t.party.emptyPage.title}
