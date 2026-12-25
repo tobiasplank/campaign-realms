@@ -3,9 +3,11 @@
  * documentation/20261221_plan_next_stage/05_pursuits_and_factions.md, phase
  * 5, house rule): only the first end counts, so a second window learns that
  * it came too late and never ends the encounter over the other's decision.
+ * Every fight has this hook, so its text stands with those of the fights: the
+ * texts of the pursuits load only with a pursuit.
  */
 import { useEffect, useState } from 'react';
-import '../../i18n/parts/chase';
+import '../../i18n/parts/encounters';
 import { appendEvents, encounterErrorText } from '../../lib/encounters/client';
 import type { ChaseOffEvent } from '../../lib/encounters/events';
 import { showToast } from '../../lib/ui/toast';
@@ -22,7 +24,7 @@ export function usePursuitEnd({ dictionary, campaignId, keys, loaded, full, setB
   useEffect(() => {
     if (!sent || read < sent.seq) return;
     setSent(null);
-    if (!full.chaseMarks.some((mark) => mark.kind === 'end' && mark.seq === sent.seq)) showToast(dictionary.chase.end.tooLate);
+    if (!full.chaseMarks.some((mark) => mark.kind === 'end' && mark.seq === sent.seq)) showToast(dictionary.encounters.run.pursuitOver);
     else if (sent.after) void end(sent.after === 'loot');
     // eslint-disable-next-line react-hooks/exhaustive-deps -- asked once, when the sent event was read
   }, [sent, read]);
