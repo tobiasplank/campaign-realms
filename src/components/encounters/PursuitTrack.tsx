@@ -37,9 +37,9 @@ const ART: Record<Surroundings, ArtId> = {
   coast: 'banner-coast',
 };
 
-/** Below this width figures stand closer and names take two lines */
+/** Below this width figures stand closer; long names take two lines everywhere */
 const NARROW = 560;
-const FIGURE = { wide: { width: 118, height: 128 }, narrow: { width: 84, height: 146 } };
+const FIGURE = { wide: 118, narrow: 84, height: 146 };
 /** From the top of a figure to the middle of its picture's foot */
 const FACE = 52;
 const MORE_DOTS = 8;
@@ -81,7 +81,7 @@ export default function PursuitTrack({ dictionary, lang, state, portraits, onSel
   const track = state.track;
   if (!track) return null;
   const feet = (value: number) => formatMeasure(value, 'foot', lang);
-  const size = width < NARROW ? FIGURE.narrow : FIGURE.wide;
+  const size = { width: width < NARROW ? FIGURE.narrow : FIGURE.wide, height: FIGURE.height };
   const layout = figures.length > 0 && width > 0 ? layoutTrack(figures.map((figure) => figure.runner.position), width, size.width) : null;
   const ground = (layout?.lanes ?? 1) * size.height;
   const hiding = hidingLine(state, figures);
@@ -104,7 +104,7 @@ export default function PursuitTrack({ dictionary, lang, state, portraits, onSel
 
   return (
     <div className="space-y-2">
-      <section className="rounded-xl border border-line-subtle bg-surface realm-chase-track" data-narrow={width < NARROW ? 'true' : undefined} aria-label={t.track}>
+      <section className="rounded-xl border border-line-subtle bg-surface realm-chase-track" aria-label={t.track}>
         {track.surroundings && (
           <span className="realm-chase-track__art" data-surroundings={track.surroundings} aria-hidden="true">
             <Artwork id={ART[track.surroundings]} sizes="(min-width: 64rem) 70vw, 100vw" />

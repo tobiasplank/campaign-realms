@@ -11,7 +11,7 @@
  * useFight.ts, what members do in fightActions.ts, what DM browsers do by
  * themselves in useFightAutomation.ts, reaction prompts in useFightPrompts.ts.
  */
-import { useMemo, useState, type ComponentProps } from 'react';
+import { useEffect, useMemo, useState, type ComponentProps } from 'react';
 import Button from '../base/Button';
 import DetailDrawer from '../base/DetailDrawer';
 import Icon from '../base/Icon';
@@ -28,6 +28,7 @@ import { decidedResult } from '../../lib/encounters/state';
 import { attacksPerAction } from '../../lib/play/attacks';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
+import { whenIdle } from '../../lib/ui/whenIdle';
 import RollLogButton from '../play/RollLogButton';
 import ActionResult from './ActionResult';
 import CombatantRow from './CombatantRow';
@@ -78,6 +79,8 @@ export default function EncounterRun(props: EncounterRunProps) {
   const base = useFightState(props);
   const actions = fightActions(base);
   const fight: Fight = { ...base, ...actions, endPursuit: usePursuitEnd(base, actions.end) };
+  // A pursuit can begin at any moment, for everyone at once: its view and styles are there by then
+  useEffect(() => whenIdle(PursuitView.preload), []);
   const { t, full, state, next, busy, mine, current, send, lobby, chasing, tracking, ownInFight, nameOf, myTurn, unveil, advance, rollMissing, rollOwnMissing, sendWish, setLobby, sheetMod, pcSpells, mods, setMods, resolve, end, pause, rollDamage } = fight;
   const initiative = useInitiativeCall(fight);
   const { preset, prompts, offersOf, choose, dismiss } = useFightPrompts(fight);

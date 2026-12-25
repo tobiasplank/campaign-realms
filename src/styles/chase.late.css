@@ -139,22 +139,16 @@
 
 /* The padding leaves room for the glow, which the cut would end at the letters */
 .realm-chase-figure__name {
+  display: -webkit-box;
   max-width: calc(100% + 1rem);
   margin: -0.35rem -0.5rem -0.2rem;
   padding: 0.35rem 0.5rem 0.2rem;
   overflow: hidden;
   color: var(--realm-text-primary);
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.realm-chase-track[data-narrow='true'] .realm-chase-figure__name {
-  display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow-wrap: anywhere;
-  white-space: normal;
 }
 
 .realm-chase-figure[data-role='quarry'] .realm-chase-figure__name {
