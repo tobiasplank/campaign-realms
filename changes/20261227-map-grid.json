@@ -1,0 +1,7 @@
+{
+  "parts": {
+    "maps": "major"
+  },
+  "summary": "Lay a grid over a map, fit it to a printed one and measure distances",
+  "minClient": true
+}

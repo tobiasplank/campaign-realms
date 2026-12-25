@@ -1,6 +1,6 @@
 /** The grid while a DM changes it, before it is stored (plan 09, phase 3) */
 import { useState } from 'react';
-import { fitHexes, fitSquares, normalized, type GridShape, type MapGrid, type Point } from '../../lib/maps/grid';
+import { fitHexes, fitSquares, laidLike, normalized, type GridShape, type MapGrid, type Point } from '../../lib/maps/grid';
 import type { MapGridSettings, MapPayload } from '../../lib/maps/map';
 import type { MapSize } from '../../lib/maps/tiles';
 
@@ -29,7 +29,7 @@ export function useGridSettings(size: MapSize) {
   const [fit, setFit] = useState<GridFit | null>(null);
   const stored = draft?.grid ?? null;
   const fresh = fit && stored ? fitted(stored.shape, fit) : null;
-  const grid: MapGridSettings | null = stored && fit ? { ...stored, ...fresh, opacity: Math.max(stored.opacity, FIT_OPACITY) } : stored;
+  const grid: MapGridSettings | null = stored && fit ? { ...(fresh ? laidLike(stored, fresh) : stored), opacity: Math.max(stored.opacity, FIT_OPACITY) } : stored;
   const setGrid = (next: MapGridSettings | null) => setDraft((before) => before && { ...before, grid: next });
   return {
     open: draft !== null,
@@ -58,7 +58,7 @@ export function useGridSettings(size: MapSize) {
     setFit,
     dropFit: () => setFit(null),
     keepFit: () => {
-      if (stored && fresh) setGrid({ ...stored, ...normalized(fresh) });
+      if (stored && fresh) setGrid(laidLike(stored, normalized(fresh)));
       setFit(null);
     },
   };

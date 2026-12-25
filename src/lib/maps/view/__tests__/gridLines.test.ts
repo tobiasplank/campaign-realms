@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cellAt, type MapGrid } from '../../grid';
-import { cellsIn, hexStrength, squareStep } from '../gridLines';
+import { cellsIn, dashes, hexStrength, squareStep } from '../gridLines';
 
 describe('lines of the grid', () => {
   it('shows every fifth or tenth line of squares when cells get small', () => {
@@ -11,6 +11,16 @@ describe('lines of the grid', () => {
     expect(hexStrength(70, 1)).toBe(1);
     expect(hexStrength(90, 0.1)).toBeCloseTo(0.5);
     expect(hexStrength(70, 0.05)).toBe(0);
+  });
+
+  it('fills a side evenly with dashes', () => {
+    for (const side of [3, 12, 70, 333.3]) {
+      const { pattern, offset } = dashes(side, 8);
+      const count = side / (pattern[0] + pattern[1]);
+      expect(count).toBeCloseTo(Math.max(1, Math.round(side / 8)));
+      // Half a dash before the corner, half behind it
+      expect(offset).toBeCloseTo(pattern[0] / 2);
+    }
   });
 
   it.each(['hex_point', 'hex_flat'] as const)('leaves out no hexagon that is seen (%s)', (shape) => {
