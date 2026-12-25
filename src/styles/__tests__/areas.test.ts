@@ -9,7 +9,7 @@ import { join, posix, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SRC = join(import.meta.dirname, '../..');
-const AREAS = ['play', 'sheet', 'fight', 'chase', 'campaign', 'writing', 'releases', 'releases.late', 'factions', 'maps', 'maps.late', 'banners', 'auth', 'legal', 'admin'] as const;
+const AREAS = ['play', 'sheet', 'fight', 'fight.late', 'chase', 'campaign', 'writing', 'releases', 'releases.late', 'factions', 'maps', 'maps.late', 'banners', 'auth', 'legal', 'admin'] as const;
 
 /** Shown only by components that bring the styles, so that a page doesn't carry them for a part that loads later */
 const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number]; by: readonly string[]; /** Parts that stand only inside those of `by` */ inside?: readonly string[] }>> = {
@@ -98,6 +98,11 @@ describe('styles by area', () => {
     // Parts of `inside` bring nothing: whoever shows them, up to the page, has to
     const without = inside.flatMap((part) => unstyled(part, area));
     expect(without).toEqual([]);
+  });
+
+  it('gives the history of fights the styles of the end screen it shows', () => {
+    // A part inside another one: `later` asks only the outer one for its styles
+    expect(readFileSync(join(SRC, 'components/encounters/FightHistory.tsx'), 'utf8')).toContain("export { styles } from './EncounterSummary'");
   });
 
   it('keeps the classes of an area in one file', () => {

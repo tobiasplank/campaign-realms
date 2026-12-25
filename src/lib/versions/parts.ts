@@ -49,6 +49,7 @@ export const PARTS = {
       'src/lib/encounters/',
       'src/styles/chase.css',
       'src/styles/fight.css',
+      'src/styles/fight.late.css',
       'src/styles/factions.css',
       `${CAMPAIGN}/encounters.astro`,
       `${CAMPAIGN}/encounters/`,
@@ -333,6 +334,7 @@ export const PARTS = {
     paths: [
       'src/components/admin/AdminSrdContent.tsx',
       'src/data/srd/',
+      'src/data/srd-pictures/',
       'src/data/trinkets.json',
       'src/lib/srd/',
       'src/pages/api/admin/srd.ts',

@@ -25,7 +25,9 @@ import { applyAction } from './foldAttacks';
 import { applyDm } from './foldDm';
 import { settleHolds } from './foldGrabs';
 import { applies } from './foldPermissions';
-import type { Authority, Combatant, EncounterState } from './stateTypes';
+import { chaseEnds } from './pursuitState';
+import type { Authority, EncounterState } from './stateTypes';
+import { isDown } from './turns';
 
 export * from './stateTypes';
 export * from './turns';
@@ -87,10 +89,12 @@ export function decidedResult(state: EncounterState): EncounterResult | null {
   const players = state.combatants.filter((item) => item.kind === 'pc' && item.side === 'players');
   const allies = state.combatants.filter((item) => item.camp === 'friend' && item.side !== 'players');
   if (players.length > 0 && players.filter((item) => item.gaveUp).length * 2 > players.length) return 'defeat';
-  const down = (item: Combatant) => (item.kind === 'pc' ? !!item.pc && (item.pc.dying || item.pc.dead) : item.health === 'defeated');
-  if (players.length > 0 && players.every(down) && allies.every(down)) return 'defeat';
+  if (players.length > 0 && players.every(isDown) && allies.every(isDown)) return 'defeat';
   // Opponents who made peace no longer stand against the players
   const opposed = foes.length > 0 || state.combatants.some((item) => item.side === 'enemies');
-  if (opposed && foes.every((item) => item.health === 'defeated')) return 'victory';
-  return null;
+  // Pursuers that turned back or ran out of breath may come back: they stay out, but nobody beat them
+  if (foes.some((item) => item.health !== 'defeated')) return null;
+  const ends = chaseEnds(state);
+  if (state.combatants.some((item) => item.camp === 'foe' && item.away && item.health !== 'defeated' && ends.get(item.pid)?.side === 'pursuer')) return null;
+  return opposed ? 'victory' : null;
 }

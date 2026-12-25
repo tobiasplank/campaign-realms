@@ -7,7 +7,8 @@
  * GET /api/srd/<kind>/<slug>
  *
  * Admin changes (`srd_overrides`, phase I1) are merged in; `modified` marks
- * an entry that differs from the SRD and `image` carries its picture.
+ * an entry that differs from the SRD and `image` carries its picture,
+ * the admin's or the default one.
  */
 import type { APIRoute } from 'astro';
 import { resolveLocale, translate } from '../../../../i18n';
@@ -15,6 +16,7 @@ import { json } from '../../../../lib/http';
 import { createSupabaseServerClient } from '../../../../lib/supabase';
 import { isSlug, parseSrdEntry, SRD_RULESET, SRD_TABLE_BY_KIND, toContentKind } from '../../../../lib/srd/content';
 import { loadSrdOverrides, pickLanguages, pickText } from '../../../../lib/srd/load';
+import { defaultImage } from '../../../../lib/srd/defaultPictures';
 import { applySrdOverride, overrideKey } from '../../../../lib/srd/overrides';
 
 export const GET: APIRoute = async (context) => {
@@ -42,6 +44,8 @@ export const GET: APIRoute = async (context) => {
   if (!parsed) return fail('notFound', 404);
   const entry = { slug: parsed.slug, ...applySrdOverride(parsed, overrides.get(overrideKey(kind, parsed.slug))) };
 
+  const image = entry.image ?? defaultImage(kind, entry.slug);
+
   const languages = locale === 'en' ? ['en'] : [locale, 'en'];
   const response = json({
     success: true,
@@ -52,7 +56,7 @@ export const GET: APIRoute = async (context) => {
       description: pickText(entry.description, languages),
       data: pickLanguages(entry.data, languages, true),
       ...(entry.modified ? { modified: true } : {}),
-      ...(entry.image ? { image: entry.image } : {}),
+      ...(image ? { image } : {}),
     },
   });
   // Admins may change entries: browsers check again after a few minutes

@@ -1,4 +1,5 @@
 // @ts-check
+import { cpSync } from 'node:fs';
 import { defineConfig } from 'astro/config';
 import node from '@astrojs/node';
 import react from '@astrojs/react';
@@ -13,6 +14,19 @@ const buildId = (process.env.GITHUB_SHA ?? '').slice(0, 12).toLowerCase() || Dat
 // Version of the application, computed from the change entries (src/lib/versions/current.ts reads it)
 const { app, minClient, parts, releases } = buildNumbers(import.meta.dirname);
 
+/**
+ * The server reads the default pictures of SRD entries from disk
+ * (src/lib/srd/defaultPictures.ts). They go beside it, not into the public
+ * files: an address per picture would tell what someone owns ([SEC-1]).
+ * @type {import('astro').AstroIntegration}
+ */
+const srdPictures = {
+  name: 'srd-pictures',
+  hooks: {
+    'astro:build:done': () => cpSync(new URL('src/data/srd-pictures/', import.meta.url), new URL('dist/server/data/srd-pictures/', import.meta.url), { recursive: true }),
+  },
+};
+
 // https://astro.build/config
 export default defineConfig({
   output: 'server',
@@ -23,7 +37,7 @@ export default defineConfig({
   security: {
     allowedDomains: [{ hostname: 'campaign-realms.eu', protocol: 'https' }],
   },
-  integrations: [react()],
+  integrations: [react(), srdPictures],
   adapter: node({
     mode: 'standalone',
   }),

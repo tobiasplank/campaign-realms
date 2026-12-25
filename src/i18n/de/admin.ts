@@ -268,6 +268,8 @@ export const texts: typeof english = {
       creditHint: "Künstler*in und Lizenz, wird neben dem Bild gezeigt.",
       alt: "Bild von {name}",
       none: "Noch kein Bild.",
+      painted: "Das ist das gemalte Bild der App. Ein eigenes Bild ersetzt es.",
+      paintedBelow: "Entfernst du dein Bild und speicherst, erscheint wieder das gemalte Bild der App.",
     },
     texts: {
       title: "Name und Beschreibung",

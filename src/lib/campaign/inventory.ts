@@ -180,6 +180,14 @@ export type InventoryChange = ChangeBody & ({ characterId: string; partyId?: und
  */
 export type CountedChange = InventoryChange & { strict?: true };
 
+/**
+ * Under which id a change counts once. The ids of undone exchanges and of
+ * answers follow from ids members know, so a member could take them first.
+ * Only DM roles write these kinds (`changeAllowed`); they count apart from
+ * everything else.
+ */
+export const countingId = ({ id, kind }: Pick<InventoryChange, 'id' | 'kind'>): string => (kind === 'replace' || kind === 'answer' ? `${kind}:${id}` : id);
+
 /** Ledger key of a holder: the character id, or `party:<id>` */
 export const holderKey = (change: Pick<InventoryChange, 'characterId' | 'partyId'>): string =>
   change.partyId ? `party:${change.partyId}` : (change.characterId ?? '');
@@ -690,10 +698,11 @@ function takeByName(lines: Map<string, HeldItem>, taken: ItemChange & { name: st
 /**
  * The inventory after the changes, in order: the starting equipment of the
  * sheet (its coins as the largest SRD coins) plus every change of the
- * character. Changes with the same id count once. Coins and quantities
+ * character. Changes with the same `countingId` count once. Coins and quantities
  * never drop below zero; a line at zero goes. A `strict` change that takes
  * more than the holder holds at that point, or brings more different text
- * items than allowed, is skipped as a whole; `skipped` collects their ids.
+ * items than allowed, is skipped as a whole; `skipped` collects their
+ * counting ids.
  *
  * `defaultCondition`: with item conditions on, the stage of lines without
  * one (starting equipment, entries from before phase L); lines then carry
@@ -717,8 +726,9 @@ export function applyInventoryChanges(
   let coins: Purse = copperToCoins(base.coins, book);
   const seen = new Set<string>();
   for (const change of changes) {
-    if (seen.has(change.id)) continue;
-    seen.add(change.id);
+    const id = countingId(change);
+    if (seen.has(id)) continue;
+    seen.add(id);
     const legacy = change.legacyCopper ?? 0;
     if (legacy > 0) coins = addPurses(coins, copperToCoins(legacy, book));
     if (legacy < 0) {
@@ -726,12 +736,12 @@ export function applyInventoryChanges(
       coins = taken ? addPurses(coins, taken) : Object.fromEntries(Object.entries(coins).filter(([key]) => !key.startsWith(`${STANDARD_CURRENCY}:`)));
     }
     if (change.strict && (!covered(coins, lines, change, defaultCondition) || tooManyTexts(lines, change, defaultCondition))) {
-      skipped?.add(change.id);
+      skipped?.add(id);
       // Taking an exchange back has a fixed id; it may be tried again once the item is there
-      if (change.kind === 'replace') seen.delete(change.id);
+      if (change.kind === 'replace') seen.delete(id);
       continue;
     }
-    skipped?.delete(change.id);
+    skipped?.delete(id);
     coins = addClamped(coins, change.coins);
     for (const raw of change.items) {
       const item = withCondition(raw);

@@ -13,6 +13,7 @@ import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { ContentEntry } from '../../../lib/rules/srd521/types';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { entryImage } from '../../../lib/srd/entryImage';
+import { useSrdPictures } from '../../../lib/srd/useSrdPicture';
 import SrdAvatar from '../../base/SrdAvatar';
 import { AiStageTag } from '../../campaign/assistant/AiTag';
 import type { RulesLabels } from '../labels';
@@ -34,11 +35,13 @@ interface SpellDetailBodyProps {
 
 export default function SpellDetailBody({ spell, entry, sheet, stats, content, labels, dictionary, locale }: SpellDetailBodyProps) {
   const image = entryImage(spell);
+  // Whichever spell is open ([SEC-1])
+  useSrdPictures('spell-large');
   return (
     <div className="space-y-5">
       <AiStageTag labels={dictionary.assistant} marked={spell.ai} />
       <div className="flex items-center gap-4">
-        <SrdAvatar kind="spell" image={image} size="lg" shape="square" fallback={SCHOOL_ICONS[spell.data.school]} />
+        <SrdAvatar kind="spell" image={image} size="lg" large shape="square" fallback={SCHOOL_ICONS[spell.data.school]} />
         <div className="min-w-0">
           <p className="text-sm font-semibold text-fg">{dictionary.rules.spellSchools[spell.data.school]}</p>
           {image?.credit && <p className="break-words text-2xs text-fg-muted">{image.credit}</p>}

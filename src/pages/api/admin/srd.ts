@@ -4,7 +4,9 @@
  *
  * GET     ?kind=&slug=  the original entry (all languages) and its override
  * GET     without query: the SRD index of every kind (names with admin changes),
- *         the language names and every override (changed parts, image)
+ *         the language names, every override (changed parts, image) and the
+ *         versions of the painted pictures
+ * GET     ?kind=&slug=&painted=<version>  the painted picture (AVIF)
  * PUT     { kind, slug, revision, name, description, data, image } stores
  *         the override; `revision` 0 creates it, otherwise it must match the
  *         stored one (409 when someone else saved in between); null clears a part
@@ -25,11 +27,13 @@ import { isSlug, parseSrdEntry, SRD_RULESET, SRD_TABLE_BY_KIND, toContentKind, t
 import { validateContentData } from '../../../lib/srd/schema';
 import { parseOverrideText, parseSrdImage, parseSrdOverride, imageFormat, srdImagePath, type SrdImage } from '../../../lib/srd/overrides';
 import { SRD_IMAGE_BUCKET } from '../../../lib/assets';
+import { defaultPicturesOf, defaultPictureVersion, readDefaultPicture } from '../../../lib/srd/defaultPictures';
+import { isPictureKind, largeOf, PICTURE_KINDS } from '../../../lib/srd/pictureKinds';
 import { loadSrdIndex, loadSrdLanguageNames } from '../../../lib/srd/load';
 import type { Database, Json } from '../../../types/database.types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { type Locale, translate } from '../../../i18n';
-import { errorCode } from '../../../lib/api/errors';
+import { errorCode, logApiError } from '../../../lib/api/errors';
 import { allPages } from '../../../lib/api/paging';
 
 const MAX_BODY_BYTES = 300_000;
@@ -67,7 +71,19 @@ export const GET: APIRoute = async (context) => {
       return [{ kind: override.kind, slug: override.slug, name: override.name !== null, description: override.description !== null, data: override.data !== null, image: override.image, updatedAt: override.updatedAt }];
     });
     const [entries, languages] = await Promise.all([loadSrdIndex(admin, locale), loadSrdLanguageNames(admin, locale)]);
-    return json({ success: true, entries, languages, overrides });
+    const painted = PICTURE_KINDS.flatMap((kind) => defaultPicturesOf(kind).map(({ slug, version }) => ({ kind, slug, version })));
+    return json({ success: true, entries, languages, overrides, painted });
+  }
+
+  const wanted = context.url.searchParams.get('painted');
+  if (wanted !== null) {
+    if (!isPictureKind(entry.kind) || defaultPictureVersion(entry.kind, entry.slug) !== wanted) return fail('notFound', 404, locale);
+    try {
+      return new Response(await readDefaultPicture(entry.kind, entry.slug, largeOf(entry.kind) ? 'large' : 'small'), { headers: { 'Content-Type': 'image/avif', 'Cache-Control': 'private, max-age=31536000, immutable' } });
+    } catch (err) {
+      logApiError('admin-srd', 'Reading a painted picture failed', err);
+      return fail('loadFailed', 500, locale);
+    }
   }
 
   const [{ data: row, error }, { data: stored, error: storedError }] = await Promise.all([

@@ -266,6 +266,8 @@ export const texts = {
       creditHint: "Artist and license, shown beside the picture.",
       alt: "Picture of {name}",
       none: "No picture yet.",
+      painted: "This is the app's painted picture. A picture of your own replaces it.",
+      paintedBelow: "Remove your picture and save, and the app's painted picture shows again.",
     },
     texts: {
       title: "Name and description",

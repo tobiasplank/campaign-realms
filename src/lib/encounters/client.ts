@@ -339,22 +339,24 @@ const joiningCharacters = (events: readonly OutgoingEvent[]): string[] => [
   ...new Set(events.flatMap(({ event }) => (event.t === 'join' ? event.combatants.flatMap((item) => (item.characterId ? [item.characterId] : [])) : []))),
 ];
 
-/** Appends events in the given order, after checking all of them */
-export async function appendEvents(campaignId: string, encounterId: string, keys: CampaignKeys, events: readonly OutgoingEvent[], present = 0): Promise<void> {
+/** Appends events in the given order, after checking all of them; resolves to the number of the last one */
+export async function appendEvents(campaignId: string, encounterId: string, keys: CampaignKeys, events: readonly OutgoingEvent[], present = 0): Promise<number> {
   checkEvents(events, present);
   // The server can't read who joins, and everyone who does must take over the result later (phase 3)
   const characterIds = joiningCharacters(events);
   if (characterIds.length > 0) await request(campaignId, { method: 'POST', body: JSON.stringify({ action: 'register', encounterId, characterIds }) }, done);
-  await sendEvents(campaignId, encounterId, keys, events);
+  return sendEvents(campaignId, encounterId, keys, events);
 }
 
-async function sendEvents(campaignId: string, encounterId: string, keys: CampaignKeys, events: readonly OutgoingEvent[]): Promise<void> {
+async function sendEvents(campaignId: string, encounterId: string, keys: CampaignKeys, events: readonly OutgoingEvent[]): Promise<number> {
+  let last = 0;
   for (const { scope, event } of events) {
     const key = scope === 'all' ? keys.keys.campaign : keys.keys.dm;
     if (!key) throw new EncounterError(409, 'key missing');
     const { ciphertext, iv } = await encryptCampaignMessage(key.key, { v: EVENT_VERSION, event });
-    await request(campaignId, { method: 'POST', body: JSON.stringify({ action: 'append', encounterId, scope, keyVersion: key.version, iv, ciphertext }) }, done);
+    last = (await request(campaignId, { method: 'POST', body: JSON.stringify({ action: 'append', encounterId, scope, keyVersion: key.version, iv, ciphertext }) }, looseObject({ seq: int }))).seq;
   }
+  return last;
 }
 
 async function startEncounter(campaignId: string, characterIds: readonly string[]): Promise<string> {

@@ -2,8 +2,8 @@
  * A fight as a card (plan 20261221_plan_next_stage/02_interface_polish.md,
  * phase 3): prepared, running, paused and ended fights share this one
  * layout. The strongest opponent stands on the right and fades out under
- * the text; without a picture or while no opponent is known, a silhouette
- * stands there.
+ * the text; without a picture, while no opponent is known or where the member
+ * turned pictures off, a silhouette stands there.
  */
 import type { ReactNode } from 'react';
 import Icon, { type IconName } from '../base/Icon';
@@ -11,7 +11,8 @@ import { usePortraitUrl } from '../character/usePortraitUrl';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/encounters';
 import { artFor, artSrcSet, artUrl, monsterArt } from '../../lib/art';
-import { useSrdPicture } from '../../lib/srd/useSrdPicture';
+import { isDefaultPicture } from '../../lib/srd/pictureKinds';
+import { useSrdPicture, useSrdPictures } from '../../lib/srd/useSrdPicture';
 import type { FightOutcome } from '../../lib/encounters/card';
 import type { CombatantImage } from '../../lib/encounters/events';
 import type { Combatant } from '../../lib/encounters/state';
@@ -46,13 +47,16 @@ function focusOf(image: CombatantImage): number {
 
 function OpponentPicture({ image }: { image: CombatantImage }) {
   const portraitUrl = usePortraitUrl('portrait' in image ? image.portrait : null);
-  const srdUrl = useSrdPicture('monster', 'srd' in image ? image.srd : null);
+  const srd = 'srd' in image ? image.srd : null;
+  // Default pictures are painted wide for the card, the creature on the right; lists show a square of them
+  const wide = srd !== null && isDefaultPicture(srd);
+  const srdUrl = useSrdPicture('wide', srd);
   const art = 'art' in image ? monsterArt(image.art.replace(/^monster-/, '')) : null;
   if (art && artFor(art)) {
     return <img src={artUrl(art)} srcSet={artSrcSet(art, 'webp')} sizes="(min-width: 40rem) 30rem, 80vw" alt="" loading="lazy" decoding="async" style={{ '--fight-focus': `${FOCUS.art}%` } as React.CSSProperties} />;
   }
-  const src = 'srd' in image ? srdUrl : portraitUrl;
-  return src ? <img src={src} alt="" loading="lazy" decoding="async" style={{ '--fight-focus': `${focusOf(image)}%` } as React.CSSProperties} /> : null;
+  const src = srd !== null ? srdUrl : portraitUrl;
+  return src ? <img src={src} alt="" loading="lazy" decoding="async" data-side={wide ? 'right' : undefined} style={{ '--fight-focus': `${focusOf(image)}%` } as React.CSSProperties} /> : null;
 }
 
 /** The party's faces and how many stand against it */
@@ -98,10 +102,13 @@ interface FightCardProps {
 }
 
 export default function FightCard({ id, dictionary, status, title, marks, place, meta, image, sides, actions, children, wide = false }: FightCardProps) {
+  // Every card asks, whoever stands on it ([SEC-1])
+  const pictures = useSrdPictures('wide');
+  const silhouette = image === null || (image !== undefined && 'srd' in image && !pictures);
   return (
     <article id={id} className="realm-fight-card realm-surface" data-wide={wide || undefined} data-status={status ?? undefined}>
       <div className="realm-fight-card__picture" aria-hidden="true">
-        {image === null ? (
+        {silhouette ? (
           <span className="realm-fight-card__unknown">
             <Icon name="emblem-silhouette" className="h-full w-full" />
           </span>
