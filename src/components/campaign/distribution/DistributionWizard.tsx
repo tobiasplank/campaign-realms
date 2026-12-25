@@ -1220,16 +1220,18 @@ interface UnreadNoticeProps {
 function UnreadNotice({ t, lang, holders, states, locked, accepted, onAccept }: UnreadNoticeProps) {
   const list = new Intl.ListFormat(lang, { type: 'conjunction' });
   return (
-    <Alert tone="warning">
-      <div className="space-y-2">
-        {(['waiting', 'damaged'] as const).map((state) => {
-          const names = holders.filter((holder) => states.get(holder.key) === state).map((holder) => holder.name);
-          return names.length > 0 && <p key={state}>{formatMessage(t.unread[state], { names: list.format(names) })}</p>;
-        })}
-        <p>{locked ? t.unread.locked : t.unread.giving}</p>
-        {locked && <Checkbox checked={accepted} onChange={onAccept} label={t.unread.anyway} description={t.unread.anywayHint} />}
-      </div>
-    </Alert>
+    <div className="mb-6">
+      <Alert tone="warning">
+        <div className="space-y-2">
+          {(['waiting', 'damaged'] as const).map((state) => {
+            const names = holders.filter((holder) => states.get(holder.key) === state).map((holder) => holder.name);
+            return names.length > 0 && <p key={state}>{formatMessage(t.unread[state], { names: list.format(names) })}</p>;
+          })}
+          <p>{locked ? t.unread.locked : t.unread.giving}</p>
+          {locked && <Checkbox checked={accepted} onChange={onAccept} label={t.unread.anyway} description={t.unread.anywayHint} />}
+        </div>
+      </Alert>
+    </div>
   );
 }
 
