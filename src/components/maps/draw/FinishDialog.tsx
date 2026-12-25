@@ -169,6 +169,17 @@ export default function FinishDialog({ lang, access, source, drawing, graph, set
       }
     >
       <div className="space-y-5">
+        {!busy && replaced.length > 0 && (
+          <Alert tone="warning">
+            <p className="font-semibold">{t.replaced}</p>
+            <p className="mt-1">{t.replacedText}</p>
+            <ul className="mt-2 list-disc space-y-1 pl-5">
+              {replaced.map(({ nodeId, how }) => (
+                <li key={nodeId}>{formatMessage(t.replacing[how], { name: placeName(nodeId) })}</li>
+              ))}
+            </ul>
+          </Alert>
+        )}
         <div className="space-y-2">
           <p className="text-sm font-medium text-fg">{t.preview}</p>
           <Preview settings={settings} parts={parts} label={t.preview} />
@@ -186,17 +197,6 @@ export default function FinishDialog({ lang, access, source, drawing, graph, set
                     {t.look}
                   </button>
                 </li>
-              ))}
-            </ul>
-          </Alert>
-        )}
-        {!busy && replaced.length > 0 && (
-          <Alert tone="warning">
-            <p className="font-semibold">{t.replaced}</p>
-            <p className="mt-1">{t.replacedText}</p>
-            <ul className="mt-2 list-disc space-y-1 pl-5">
-              {replaced.map(({ nodeId, how }) => (
-                <li key={nodeId}>{formatMessage(t.replacing[how], { name: placeName(nodeId) })}</li>
               ))}
             </ul>
           </Alert>
