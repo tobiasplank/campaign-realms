@@ -87,8 +87,10 @@ export interface CampaignKeys {
   state: LoadedKeyState;
   /** Kinds the caller may hold but has no usable copy of yet */
   waiting: CampaignKeyKind[];
-  /** Those of `waiting` whose copy is there but does not open */
+  /** Those of `waiting` whose copy is there but does not open, and nobody else is known to have one */
   broken: CampaignKeyKind[];
+  /** Those of `waiting` whose copy does not open and is not replaced, while another member holds the key */
+  held: CampaignKeyKind[];
   /** Those of `waiting` that no member holds any more, so nobody can hand them on */
   lost: CampaignKeyKind[];
   /** Copies delivered to other members in this run */
@@ -294,9 +296,9 @@ async function openCampaignKeys(campaignId: string, identity: Identity): Promise
   const handover = state.recipients.length > 0 ? await loadRotation() : null;
   const { delivered, keyChanges } = handover ? await handover.deliverKeys(state, keys, identity) : { delivered: 0, keyChanges: [] };
   // Rare, so it loads only then
-  const broken = unopened.length > 0 ? await (await import('./lostKeys')).setAsideBroken(state, unopened) : unopened;
+  const { broken, held } = unopened.length > 0 ? await (await import('./lostKeys')).setAsideBroken(state, unopened) : { broken: [], held: [] };
   const lost = waiting.filter((keyKind) => isLost(state, keyKind));
-  const result: CampaignKeys = { campaignId, keys, dmKeypair, state, waiting, broken, lost, delivered, rotated, keyChanges };
+  const result: CampaignKeys = { campaignId, keys, dmKeypair, state, waiting, broken, held, lost, delivered, rotated, keyChanges };
   const reader = `${identity.userId}:${campaignId}`;
   const versions = `${state.versions.campaign}:${state.versions.dm}`;
   if (versionsSeen.get(reader) !== versions) olderCache.delete(reader);

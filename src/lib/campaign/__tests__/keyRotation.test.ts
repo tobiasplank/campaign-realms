@@ -127,6 +127,14 @@ describe('keys the member lacks', () => {
     expect([keys.waiting, keys.broken, keys.lost]).toEqual([['campaign', 'dm'], ['dm'], []]);
   });
 
+  it('are told as held by others when the server sets no further copy aside', async () => {
+    const other = generateHybridKeypair();
+    const wrong = { ...identity, publicKeys: serializePublicKeys(other), privateKeys: serializePrivateKeys(other) } as unknown as Identity;
+    serve({ state: { ...(await keyState()), rotation: { campaign: false, dm: false } }, heldByOthers: ['dm'] }, () => ({ setAside: false }));
+    const keys = await ensureCampaignKeys(CAMPAIGN, wrong);
+    expect([keys.waiting, keys.broken, keys.held, keys.lost]).toEqual([['campaign', 'dm'], ['campaign'], ['dm'], []]);
+  });
+
   it('start over on request, only for the kind nobody holds, and re-wrap nothing', async () => {
     const state = await keyState();
     const answer = { state: { ...state, rotation: { campaign: false, dm: false }, own: { ...state.own, dm: null } } as unknown as typeof state, heldByOthers: [] as string[] };

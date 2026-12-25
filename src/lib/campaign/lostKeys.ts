@@ -11,24 +11,25 @@ import { campaignKeysUrl } from './invites';
 import { createKey } from './keyRotation';
 import { CampaignKeyError, ensureCampaignKeys, fetchCampaignKeyState, isLost, openOwnKeys, request, type LoadedKeyState } from './keys';
 
-/** Asks for new copies of those that don't open; returns the kinds nobody can deliver */
-export async function setAsideBroken(state: LoadedKeyState, broken: readonly CampaignKeyKind[]): Promise<CampaignKeyKind[]> {
-  const left: CampaignKeyKind[] = [];
-  for (const keyKind of broken) {
+/** Asks for new copies of those that don't open; returns the kinds nobody can deliver (`broken`) and those another member holds although no new copy will come (`held`) */
+export async function setAsideBroken(state: LoadedKeyState, unopened: readonly CampaignKeyKind[]): Promise<Record<'broken' | 'held', CampaignKeyKind[]>> {
+  const broken: CampaignKeyKind[] = [];
+  const held: CampaignKeyKind[] = [];
+  for (const keyKind of unopened) {
     if (!state.heldByOthers?.includes(keyKind)) {
-      left.push(keyKind);
+      broken.push(keyKind);
       continue;
     }
     try {
       const { setAside } = await request(campaignKeysUrl(state.campaignId), { method: 'POST', body: JSON.stringify({ action: 'set-aside', keyKind }) }, looseObject({ setAside: bool }));
-      if (!setAside) left.push(keyKind);
+      if (!setAside) held.push(keyKind);
     } catch (err) {
       if (!(err instanceof CampaignKeyError)) throw err;
       console.error('[campaign-keys] Setting a copy aside failed:', err.status);
-      left.push(keyKind);
+      held.push(keyKind);
     }
   }
-  return left;
+  return { broken, held };
 }
 
 /**

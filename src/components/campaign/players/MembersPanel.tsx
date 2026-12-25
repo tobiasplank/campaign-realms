@@ -20,7 +20,7 @@ import { PassCrownDialog, SilverCrownDialog } from '../crowns/CrownDialogs';
 import type { PartyData } from '../workspace/usePartyData';
 import type { Locale } from '../../../i18n';
 import '../../../i18n/parts/crowns';
-import '../../../i18n/parts/keyNotice';
+import '../../../i18n/parts/onlyKey';
 import '../../../i18n/parts/players';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { CampaignPlayer } from '../../../lib/characters/server';
@@ -136,7 +136,7 @@ function Consequence({ text, warning = null, label, danger = false, ready = true
 
 export default function MembersPanel({ campaignId, campaignTitle, userId, members, records, parties, characterName, focus, onChanged, lang, dictionary }: Props) {
   const t = dictionary.players.members;
-  const only = dictionary.keyNotice.onlyKey;
+  const only = dictionary.onlyKey;
   const actor = members.find((member) => member.id === userId);
   const isDm = isCampaignDm(actor?.role);
   const givesCrowns = hasCampaignRight(actor?.role, 'assign_deputy');

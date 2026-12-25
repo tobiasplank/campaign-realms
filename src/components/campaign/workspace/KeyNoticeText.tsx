@@ -76,7 +76,7 @@ export default function KeyNoticeText({ lang, userId, campaignId, isDm, missing 
     <div className="px-4 pt-4 sm:px-6">
       <Alert tone={missing === 'waiting' ? 'info' : 'warning'}>
         {getTranslations(lang).keyNotice[missing]}
-        {missing !== 'waiting' && isDm && <RestartKeys lang={lang} userId={userId} campaignId={campaignId} broken={missing === 'broken'} />}
+        {(missing === 'lost' || missing === 'broken') && isDm && <RestartKeys lang={lang} userId={userId} campaignId={campaignId} broken={missing === 'broken'} />}
       </Alert>
     </div>
   );
