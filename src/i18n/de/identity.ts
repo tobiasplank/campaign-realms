@@ -113,6 +113,7 @@ export const texts: typeof english = {
       delivered: "Kampagnenschlüssel an {count} Mitglied(er) übergeben.",
       keyChanges: "Die Schlüssel von {count} Mitglied(ern) haben sich geändert, seit dieser Browser sie zuletzt gesehen hat. Sie erhalten von dir keine Kampagnenschlüssel, bis du die Fingerabdrücke vergleichst.",
       compareFingerprints: "Fingerabdrücke vergleichen",
+      storageFull: "Der Textspeicher dieser Kampagne ist voll, deshalb lassen sich gerade keine Kampagnenschlüssel übergeben. Einzelnen Mitgliedern können Inhalte fehlen. Lösche Inhalte, die ihr nicht mehr braucht, dann geht es von selbst weiter.",
       rotated: "Die Kampagnenschlüssel wurden ersetzt. Mitglieder erhalten die neuen Schlüssel automatisch.",
       failed: "Die Kampagnenschlüssel konnten nicht geprüft werden. Lade die Seite neu, um es erneut zu versuchen.",
     },

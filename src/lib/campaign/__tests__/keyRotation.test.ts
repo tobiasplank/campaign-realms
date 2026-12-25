@@ -55,6 +55,43 @@ describe('a due key rotation', () => {
   });
 });
 
+describe('a full storage', () => {
+  const full = () => Response.json({ success: false, code: 'quota_exceeded', quota: 'campaign_text', error: 'full' }, { status: 413 });
+  const { x25519PublicKey, mlkemPublicKey } = serializePublicKeys(pair);
+  const waiting = (count: number) => Array.from({ length: count }, (_, index) => ({ userId: `0193a1b2-0000-7000-8000-${String(index).padStart(12, '0')}`, keyKind: 'campaign', keyVersion: 1, publicKeys: { x25519PublicKey, mlkemPublicKey } }));
+
+  /** The state with members waiting for the key; the server answers the writes in this order */
+  async function open(count: number, answers: (() => Response | Promise<Response>)[], due = false) {
+    const state = { ...(await keyState()), rotation: { campaign: due, dm: false }, recipients: waiting(count) };
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.stubGlobal('fetch', async (_input: unknown, init?: RequestInit) => (init?.method === 'POST' ? answers.shift()!() : Response.json({ success: true, state })));
+    return ensureCampaignKeys(CAMPAIGN, identity);
+  }
+
+  it('keeps the campaign open and says so when a key can’t be handed on', async () => {
+    const keys = await open(1, [full]);
+    expect([keys.keys.campaign?.version, keys.dmKeypair !== null, keys.waiting, keys.delivered, keys.storageFull]).toEqual([1, true, [], 0, true]);
+  });
+
+  it('counts what was handed on before', async () => {
+    const keys = await open(60, [() => Response.json({ success: true }), full]);
+    expect([keys.delivered, keys.storageFull]).toEqual([50, true]);
+  });
+
+  it('says so too when a due key can’t be replaced', async () => {
+    const keys = await open(0, [full], true);
+    expect([keys.keys.campaign?.version, keys.rotated, keys.storageFull]).toEqual([1, [], true]);
+  });
+
+  it('keeps the campaign open after any other failed delivery, without that word', async () => {
+    for (const answer of [() => Response.json({ success: false }, { status: 500 }), () => Response.json({ success: false }, { status: 413 }), () => Promise.reject(new TypeError('offline'))]) {
+      const keys = await open(1, [answer]);
+      expect([keys.keys.campaign?.version, keys.delivered, keys.storageFull]).toEqual([1, 0, false]);
+      forgetCampaignKeys();
+    }
+  });
+});
+
 describe('a copy that does not open', () => {
   it('stays on the server, also when the keys of the page are the wrong ones, and is told', async () => {
     // The only Dungeon Master: a lost copy would lose the campaign

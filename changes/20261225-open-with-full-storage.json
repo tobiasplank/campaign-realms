@@ -1,0 +1,4 @@
+{
+  "parts": { "encryption": "patch" },
+  "summary": "Keep a campaign open when its storage has no room for the keys of other members, and tell the DM"
+}

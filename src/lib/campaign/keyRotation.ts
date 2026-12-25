@@ -11,7 +11,7 @@ import { KeyWrapError, unwrapKeyForDm, unwrapKeyWithCampaignKey, wrapKeyForDm, w
 import { looseObject } from '../api/wire';
 import type { CampaignKeyKind } from '../../types/database.types';
 import { campaignKeysUrl } from './invites';
-import { request, type CampaignContentGrant, type CampaignGrant, type CampaignKeys, type CampaignKeyState } from './keys';
+import { CampaignKeyError, request, type CampaignContentGrant, type CampaignGrant, type CampaignKeys, type CampaignKeyState } from './keys';
 
 const MAX_KEYS_PER_REQUEST = 50;
 
@@ -131,8 +131,12 @@ export async function rotateKey(
   return true;
 }
 
-/** Hands every key the caller holds to the members still waiting for it */
-export async function deliverKeys(state: CampaignKeyState, keys: CampaignKeys['keys'], identity: Identity): Promise<{ delivered: number; keyChanges: string[] }> {
+/**
+ * Hands every key the caller holds to the members still waiting for it. A
+ * delivery the server refuses never keeps the caller out: their own keys are
+ * open, the others go on waiting and the next run tries again.
+ */
+export async function deliverKeys(state: CampaignKeyState, keys: CampaignKeys['keys'], identity: Identity): Promise<Pick<CampaignKeys, 'delivered' | 'keyChanges' | 'storageFull'>> {
   const deliveries = [];
   // Never hand keys to public keys that changed since this browser pinned them.
   const { trusted, changed } = keyTrust(identity.userId).screen(state.recipients);
@@ -147,11 +151,16 @@ export async function deliverKeys(state: CampaignKeyState, keys: CampaignKeys['k
       wrappedKey: await wrapCampaignKey(held.key, ctx, recipient.userId, recipient.publicKeys),
     });
   }
-  for (let index = 0; index < deliveries.length; index += MAX_KEYS_PER_REQUEST) {
-    await request(campaignKeysUrl(state.campaignId), {
-      method: 'POST',
-      body: JSON.stringify({ action: 'distribute', keys: deliveries.slice(index, index + MAX_KEYS_PER_REQUEST) }),
-    }, looseObject({}));
+  let delivered = 0;
+  try {
+    while (delivered < deliveries.length) {
+      const next = deliveries.slice(delivered, delivered + MAX_KEYS_PER_REQUEST);
+      await request(campaignKeysUrl(state.campaignId), { method: 'POST', body: JSON.stringify({ action: 'distribute', keys: next }) }, looseObject({}));
+      delivered += next.length;
+    }
+  } catch (err) {
+    console.error('[campaign-keys] Handing on keys failed:', err instanceof CampaignKeyError ? err.status : err);
+    return { delivered, keyChanges: changed, storageFull: err instanceof CampaignKeyError && err.storageFull };
   }
-  return { delivered: deliveries.length, keyChanges: changed };
+  return { delivered, keyChanges: changed, storageFull: false };
 }

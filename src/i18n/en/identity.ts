@@ -111,6 +111,7 @@ export const texts = {
       delivered: "Campaign key handed to {count} member(s).",
       keyChanges: "The keys of {count} member(s) changed since this browser last saw them. They get no campaign keys from you until you compare fingerprints.",
       compareFingerprints: "Compare fingerprints",
+      storageFull: "This campaign's text storage is full, so no campaign keys can be handed over right now. Some members may miss content. Delete content you no longer need, then it goes on by itself.",
       rotated: "The campaign keys were replaced. Members receive the new keys automatically.",
       failed: "The campaign keys could not be checked. Reload the page to try again.",
     },
