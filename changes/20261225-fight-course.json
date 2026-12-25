@@ -1,0 +1,6 @@
+{
+  "parts": {
+    "encounters": "patch"
+  },
+  "summary": "Start and move a fight on only from devices that can read its turns"
+}
