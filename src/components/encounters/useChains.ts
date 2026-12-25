@@ -17,7 +17,8 @@ export function useChains(pursuers: readonly Combatant[] | null): boolean | null
     if (!ask) return;
     let active = true;
     void import('../../lib/companions/creatures')
-      .then(({ loadStatBlock }) => anyHumanoid(ask.split(' '), async (slug) => (await loadStatBlock(slug))?.data.creatureType ?? null))
+      // The list names the kinds; players need no stat blocks for a picture
+      .then(({ findMonster }) => anyHumanoid(ask.split(' '), async (slug) => (await findMonster(slug))?.creatureType ?? null))
       .catch((err: unknown) => {
         console.error('[encounters] Looking up the pursuers failed:', err);
         return false;

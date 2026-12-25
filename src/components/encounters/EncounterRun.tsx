@@ -34,7 +34,6 @@ import ActionResult from './ActionResult';
 import CombatantRow from './CombatantRow';
 import ConcentrationBack from './ConcentrationBack';
 import { AttackPanel } from './EncounterAttacks';
-import EncounterLobby from './EncounterLobby';
 import type * as Pursuit from './EncounterPursuit';
 import EncounterStage from './EncounterStage';
 import { fightActions, type Fight } from './fightActions';
@@ -60,6 +59,8 @@ import '../../styles/fight.css';
 // Pursuits are rare: their views load when they are shown (fix plan S8). The panel serves fights that began on the older lead track
 const PursuitPanel = later<ComponentProps<typeof Pursuit.PursuitPanel>>(() => import('./EncounterPursuit').then((part) => ({ default: part.PursuitPanel })), { spinner: true });
 const PursuitView = later(() => import('./PursuitView'), { spinner: true });
+// Only before the first turn
+const EncounterLobby = later(() => import('./EncounterLobby'), { spinner: true });
 const PursuitSetup = later(() => import('./PursuitSetup'));
 const SlipDialog = later(() => import('./SlipDialog'));
 const GrabSaves = later(() => import('./GrabSaves'));

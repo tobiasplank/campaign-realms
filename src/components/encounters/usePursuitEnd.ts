@@ -24,8 +24,10 @@ export function usePursuitEnd({ dictionary, campaignId, userId, keys, loaded, fu
     const result = sentEndResult(sent.ends, sent.from, loaded.events, full, userId);
     if (result === 'waiting') return;
     setSent(null);
-    if (result === 'late') showToast(dictionary.chase.end.tooLate);
-    else if (result.after) void end(result.after === 'loot');
+    if (result === 'late') {
+      // An end that never arrived is no news once somebody else ends the pursuit
+      if (sent.ends.at(-1)?.seq !== null) showToast(dictionary.chase.end.tooLate);
+    } else if (result.after) void end(result.after === 'loot');
     // eslint-disable-next-line react-hooks/exhaustive-deps -- asked when an end was sent and when events were read
   }, [sent, read]);
 

@@ -23,7 +23,8 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/vocabulary';
-import { loadMonsterIndex, loadStatBlock, type CreatureStatBlock, type MonsterIndexEntry } from '../../../lib/companions/creatures';
+import { StatBlockFailed, useStatBlock } from '../../content/useStatBlock';
+import { loadMonsterIndex, type MonsterIndexEntry } from '../../../lib/companions/creatures';
 import { activeConditions } from '../../../lib/play/conditions';
 import {
   abilityModifier,
@@ -368,7 +369,6 @@ function CompanionCard({
   const p = dictionary.characters.play;
   const abilityShort = dictionary.rules.abilityShort;
   const abilityNames = dictionary.rules.abilities;
-  const [block, setBlock] = useState<CreatureStatBlock | null | undefined>(undefined);
   const [statOpen, setStatOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [newName, setNewName] = useState(companion.name);
@@ -379,17 +379,7 @@ function CompanionCard({
   const closeRename = useCallback(() => setRenaming(false), []);
   const slug = creatureSlug(companion.creature);
 
-  useEffect(() => {
-    let active = true;
-    if (!slug) {
-      setBlock(null);
-      return;
-    }
-    void loadStatBlock(slug).then((loaded) => active && setBlock(loaded));
-    return () => {
-      active = false;
-    };
-  }, [slug]);
+  const { block, failed, retry } = useStatBlock(slug);
 
   const state = play ? companionPlay(play.state, companion.id) : null;
   const maxHp = block ? creatureMaxHp(block.data) : 0;
@@ -480,7 +470,8 @@ function CompanionCard({
           {t.loadingStatBlock}
         </p>
       )}
-      {block === null && <Alert tone="warning">{t.statBlockMissing}</Alert>}
+      {failed && <StatBlockFailed dictionary={dictionary} retry={retry} />}
+      {block === null && !failed && <Alert tone="warning">{t.statBlockMissing}</Alert>}
 
       {block && (
         <>

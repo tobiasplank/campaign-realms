@@ -15,6 +15,7 @@ import { isObject } from '../validate';
 import { logApiError } from '../api/errors';
 import { allPages } from '../api/paging';
 import type { SrdIndexEntry, SrdLibraryKind } from '../campaignContent/resolve';
+import type { SrdEntryResponse } from './client';
 import { applySrdOverride, mergeLocalizedText, overrideChangesEntry, overriddenFacts, overrideKey, parseSrdOverride, type SrdImage, type SrdOverride } from './overrides';
 
 type ServerClient = ReturnType<typeof createSupabaseServerClient>;
@@ -198,6 +199,37 @@ export async function loadSrdIndex(supabase: ServerClient, locale: string, kinds
 }
 
 /** An SRD entry by slug and name, for choices (languages of stat blocks, phase F7) */
+/** An entry with admin changes as the browser gets it: texts and data in the reader's language and English */
+export function srdEntryAnswer(kind: ContentKind, parsed: SrdEntry, override: SrdOverride | undefined, locale: string): SrdEntryResponse {
+  const languages = locale === 'en' ? ['en'] : [locale, 'en'];
+  const entry = applySrdOverride(parsed, override);
+  return {
+    kind,
+    slug: parsed.slug,
+    name: entry.name,
+    description: pickText(entry.description, languages),
+    data: pickLanguages(entry.data, languages, true) as SrdEntryResponse['data'],
+    ...(entry.modified ? { modified: true as const } : {}),
+    ...(entry.image ? { image: entry.image } : {}),
+  };
+}
+
+/** Every SRD monster with its stat block; null when a table could not be read, so nobody takes a monster for missing */
+export async function loadSrdMonsters(supabase: ServerClient, locale: string): Promise<SrdEntryResponse[] | null> {
+  let complete = true;
+  const [rows, overrides] = await Promise.all([
+    allPages('srd', (from, to) => supabase.from('monsters').select('id, ruleset, slug, name, description, data').eq('ruleset', SRD_RULESET).order('slug').range(from, to)),
+    loadSrdOverrides(supabase, ['monster'], () => {
+      complete = false;
+    }),
+  ]);
+  if (!rows || !complete) return null;
+  return parseRows(rows, (row) => {
+    const parsed = parseSrdEntry(row);
+    return parsed && srdEntryAnswer('monster', parsed, overrides.get(overrideKey('monster', parsed.slug)), locale);
+  });
+}
+
 export interface SrdName {
   slug: string;
   name: LocalizedText;

@@ -14,7 +14,7 @@ import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
-import { loadStatBlock } from '../../lib/companions/creatures';
+import { findMonster, nameStatBlocks, preloadStatBlocks } from '../../lib/companions/creatures';
 import type { CombatantImage } from '../../lib/encounters/events';
 import { loadNpcPortraits, srdCombatantImage } from '../../lib/encounters/images';
 import { withTitle } from '../../lib/encounters/note';
@@ -98,6 +98,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   const [busy, setBusy] = useState(false);
   const [run, setRun] = useState(0);
   const parties = usePartyData(props.campaignId, identity, props.lang);
+  useState(() => nameStatBlocks(props.statBlocksFile));
   const portraits = useCharacterPortraits(props.records, keys);
   /** The picture of a monster or NPC again, after a DM role hid it (G1) */
   const pictureFor = useCallback(
@@ -106,7 +107,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
         const portrait = (await loadNpcPortraits(props.campaignId, keys, identity)).get(item.npcId);
         return portrait ? { portrait } : null;
       }
-      if (item.source?.startsWith('srd:')) return srdCombatantImage((await loadStatBlock(item.source.slice(4)))?.image);
+      if (item.source?.startsWith('srd:')) return srdCombatantImage((await findMonster(item.source.slice(4)))?.image);
       return null;
     },
     [keys, props.campaignId, identity],
@@ -230,6 +231,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   // The end screen of the encounter that ended last (G7)
   const { finished, endMarks, past, shown } = useEndedFight(allProps, true, keys, running.loaded, notes);
   useSpentNotes(props.campaignId, notes, running.loaded, past.history, props.history !== 0);
+  useEffect(() => whenIdle(preloadStatBlocks), []);
   // The end screen comes the moment a fight ends
   useEffect(() => whenIdle(EncounterSummary.preload), []);
   useReportWriter(props.campaignId, keys, identity, finished?.id ?? null, props.history !== 0, t.history.blocked);

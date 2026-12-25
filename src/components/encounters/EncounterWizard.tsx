@@ -46,6 +46,7 @@ import type { PursuitRules } from '../../lib/encounters/pursuitRules';
 import { later } from '../base/Later';
 import SegmentedControl from '../base/SegmentedControl';
 import Toggle from '../base/Toggle';
+import { StatBlockFailed } from '../content/useStatBlock';
 import type { SourceOption } from '../../lib/encounters/sources';
 import { formatMessage } from '../../lib/ui/format';
 import ParticipantBoard from './ParticipantBoard';
@@ -135,17 +136,26 @@ export default function EncounterWizard(props: EncounterWizardProps) {
 
   // Stat block facts of the opponents (XP, type, gear), loaded as they are added
   const [facts, setFacts] = useState<Map<string, OpponentFacts> | null>(null);
+  const [factsFailed, setFactsFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const factKeys = [...new Set(opponentGroups(data.participants).flatMap((item) => factsKey(item) ?? []))].sort().join(',');
   const srdItems = useMemo(() => (props.loot?.items ?? []).flatMap((item) => (item.slug ? [{ slug: item.slug, name: item.englishName }] : [])), [props.loot]);
   useEffect(() => {
     if (!props.loot) return;
     let active = true;
+    setFactsFailed(false);
     const creatures = new Map<string, Partial<MonsterData>>(options.creature.flatMap((option) => (option.statBlock ? [[option.ref, option.statBlock.data] as const] : [])));
-    void loadOpponentFacts(factKeys ? factKeys.split(',') : [], creatures, srdItems).then((found) => active && setFacts(found));
+    void loadOpponentFacts(factKeys ? factKeys.split(',') : [], creatures, srdItems).then(
+      (found) => active && setFacts(found),
+      () => active && setFactsFailed(true),
+    );
     return () => {
       active = false;
     };
-  }, [factKeys, options.creature, srdItems, props.loot]);
+  }, [factKeys, options.creature, srdItems, props.loot, attempt]);
+
+  // Without the values an encounter would look harmless
+  const factsMissing = factsFailed && <StatBlockFailed dictionary={props.dictionary} retry={() => setAttempt((count) => count + 1)} />;
 
   const counts = campCounts(data.participants, (id) => props.partyMembers(id).length);
   const locationId = data.location ? parseWorldRef(data.location) : null;
@@ -237,6 +247,7 @@ export default function EncounterWizard(props: EncounterWizardProps) {
           details={props.details}
           factions={current.pursuit ? null : { draft: current, onChange: set, sources: { campaignId: props.campaignId, keys: props.keys, identity: props.identity, graph: props.world.graph, parties: props.parties } }}
         />
+        {factsMissing}
       </div>
     ),
   };
@@ -277,6 +288,7 @@ export default function EncounterWizard(props: EncounterWizardProps) {
       const tags = splitTags(current.tagsText);
       return (
         <div className="space-y-6">
+          {factsMissing}
           {mode === 'prepared' && (
             <section className="realm-tile space-y-3 p-4" aria-labelledby="review-basics">
               <div className="flex items-center justify-between gap-3">

@@ -63,4 +63,28 @@ describe('rules files', () => {
     tables.items = { data: [item('Rope')], error: null };
     expect((await rulesFile(supabase, 'items', 'en')).body).toContain('Rope');
   });
+
+  it('names the stat blocks by their content, admin changes included', async () => {
+    const { rulesFile, monstersAddress } = await load();
+    tables.monsters = { data: [{ id: 'm', ruleset: 'srd-5.2.1', slug: 'wolf', name: { en: 'Wolf', de: 'Wolf', fr: 'Loup' }, description: { en: '' }, data: { armorClass: 12, typeLine: { en: 'Beast', de: 'Tier', fr: 'Bête' } } }], error: null };
+    const before = await monstersAddress(supabase, 'de');
+    expect(JSON.parse((await rulesFile(supabase, 'monsters', 'de')).body)).toMatchObject({ monsters: [{ kind: 'monster', slug: 'wolf', data: { armorClass: 12, typeLine: { en: 'Beast', de: 'Tier' } } }] });
+    expect((await rulesFile(supabase, 'monsters', 'de')).body).not.toContain('Bête');
+    tables.srd_overrides = { data: [{ kind: 'monster', slug: 'wolf', name: null, description: null, data: { armorClass: 15 }, image: null, revision: 2, updated_at: '2026-12-23T10:00:00Z' }], error: null };
+    const after = await monstersAddress(supabase, 'de');
+    expect(after).toMatch(/^\/api\/srd\/rules\/monsters\?lang=de&v=/);
+    expect(after).not.toBe(before);
+    expect(JSON.parse((await rulesFile(supabase, 'monsters', 'de')).body)).toMatchObject({ monsters: [{ slug: 'wolf', modified: true, data: { armorClass: 15 } }] });
+  });
+
+  it('sends no stat blocks at all when a table could not be read', async () => {
+    const { rulesFile, monstersAddress } = await load();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    tables.monsters = { data: null, error: { code: '57014' } };
+    await expect(rulesFile(supabase, 'monsters', 'en')).rejects.toThrow();
+    expect(await monstersAddress(supabase, 'en')).toBeNull();
+    tables.monsters = { data: [], error: null };
+    tables.srd_overrides = { data: null, error: { code: '57014' } };
+    await expect(rulesFile(supabase, 'monsters', 'en')).rejects.toThrow();
+  });
 });

@@ -6,10 +6,11 @@
  * checked.
  */
 import { useCallback, useMemo } from 'react';
+import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
 import type { CampaignKeys } from '../../lib/campaign/keys';
-import { loadStatBlock } from '../../lib/companions/creatures';
+import { findMonster, StatBlocksError } from '../../lib/companions/creatures';
 import { appendEvents, EventCheckError, launchEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { concealOpponents } from '../../lib/encounters/conceal';
 import { difficultyOf, partyBudget, type Difficulty } from '../../lib/encounters/difficulty';
@@ -73,7 +74,7 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
   /** The creature type of an SRD monster or campaign creature */
   const creatureType = useCallback(
     async (source: 'srd' | 'creature', ref: string): Promise<string | null> =>
-      source === 'srd' ? ((await loadStatBlock(ref))?.data.creatureType ?? null) : (sources?.creatures.find((option) => option.ref === ref)?.statBlock?.data.creatureType ?? null),
+      source === 'srd' ? ((await findMonster(ref))?.creatureType ?? null) : (sources?.creatures.find((option) => option.ref === ref)?.statBlock?.data.creatureType ?? null),
     [sources],
   );
 
@@ -82,7 +83,7 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
     async (participants: readonly PreparedParticipant[]): Promise<Map<string, CombatantImage>> => {
       if (!keys) return new Map();
       return loadCombatantImages(participants, {
-        srdImage: (slug) => loadStatBlock(slug).then((block) => block?.image ?? null),
+        srdImage: (slug) => findMonster(slug).then((monster) => monster?.image ?? null),
         npcPortraits: () => loadNpcPortraits(props.campaignId, keys, identity),
         creatureType,
       }).catch((err: unknown) => {
@@ -186,7 +187,7 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
       window.location.assign(fightHref(props.campaignBase));
     } catch (err) {
       console.error('[encounters] Starting failed:', err);
-      showToast(err instanceof EventCheckError ? eventProblemText(err) : t.startFailed, 'danger');
+      showToast(err instanceof EventCheckError ? eventProblemText(err) : err instanceof StatBlocksError ? dictionary.srdEntry.errors.statBlocksFailed : t.startFailed, 'danger');
       running.reload();
     } finally {
       setBusy(false);
@@ -222,7 +223,7 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
       if (props.view === 'list' && fromLink) window.location.assign(fightHref(props.campaignBase));
     } catch (err) {
       console.error('[encounters] Adding failed:', err);
-      showToast(err instanceof EventCheckError ? eventProblemText(err) : t.run.sendFailed, 'danger');
+      showToast(err instanceof EventCheckError ? eventProblemText(err) : err instanceof StatBlocksError ? dictionary.srdEntry.errors.statBlocksFailed : t.run.sendFailed, 'danger');
     }
   };
 

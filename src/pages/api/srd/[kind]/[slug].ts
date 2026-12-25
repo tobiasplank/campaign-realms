@@ -1,6 +1,7 @@
 /**
- * One SRD entry with its full data (phase 10.3), for detail views such as
- * the stat block of a monster in the DM content area. Texts keep the
+ * One SRD entry with its full data (phase 10.3), for detail views and the
+ * assistant. Stat blocks of fights and companions come from the rules file
+ * `monsters` instead (src/lib/companions/creatures.ts). Texts keep the
  * user's language and English. SRD content is public CC-BY-4.0 material,
  * but the tables are only readable for signed-in users (RLS).
  *
@@ -14,8 +15,8 @@ import { resolveLocale, translate } from '../../../../i18n';
 import { json } from '../../../../lib/http';
 import { createSupabaseServerClient } from '../../../../lib/supabase';
 import { isSlug, parseSrdEntry, SRD_RULESET, SRD_TABLE_BY_KIND, toContentKind } from '../../../../lib/srd/content';
-import { loadSrdOverrides, pickLanguages, pickText } from '../../../../lib/srd/load';
-import { applySrdOverride, overrideKey } from '../../../../lib/srd/overrides';
+import { loadSrdOverrides, srdEntryAnswer } from '../../../../lib/srd/load';
+import { overrideKey } from '../../../../lib/srd/overrides';
 
 export const GET: APIRoute = async (context) => {
   const locale = context.locals.locale || resolveLocale(context);
@@ -40,21 +41,7 @@ export const GET: APIRoute = async (context) => {
   }
   const parsed = row ? parseSrdEntry(row) : null;
   if (!parsed) return fail('notFound', 404);
-  const entry = { slug: parsed.slug, ...applySrdOverride(parsed, overrides.get(overrideKey(kind, parsed.slug))) };
-
-  const languages = locale === 'en' ? ['en'] : [locale, 'en'];
-  const response = json({
-    success: true,
-    entry: {
-      kind,
-      slug: entry.slug,
-      name: entry.name,
-      description: pickText(entry.description, languages),
-      data: pickLanguages(entry.data, languages, true),
-      ...(entry.modified ? { modified: true } : {}),
-      ...(entry.image ? { image: entry.image } : {}),
-    },
-  });
+  const response = json({ success: true, entry: srdEntryAnswer(kind, parsed, overrides.get(overrideKey(kind, parsed.slug)), locale) });
   // Admins may change entries: browsers check again after a few minutes
   response.headers.set('Cache-Control', 'private, max-age=300');
   return response;

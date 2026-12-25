@@ -4,7 +4,7 @@
  * version of the content, so browsers keep it for good; a page from before a
  * change gets today's content, which is not kept.
  *
- * GET /api/srd/rules/<items|options|names>?lang=<language>&v=<version>
+ * GET /api/srd/rules/<items|options|names|monsters>?lang=<language>&v=<version>
  */
 import type { APIRoute } from 'astro';
 import { isLocale, resolveLocale, translate } from '../../../../i18n';

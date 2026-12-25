@@ -7,11 +7,12 @@
  */
 import { createHash } from 'node:crypto';
 import type { createSupabaseServerClient } from '../supabase';
+import { logApiError } from '../api/errors';
 import { allPages } from '../api/paging';
 import type { Locale } from '../../i18n';
 import { readSpellFacts, type SpellFacts } from '../rules/srd521/spellFacts';
 import { SRD_RULESET } from './content';
-import { loadSrdIndex, loadWizardContent } from './load';
+import { loadSrdIndex, loadSrdMonsters, loadWizardContent } from './load';
 import type { SrdImage } from './overrides';
 import { RULES_PARTS, type RulesPart } from './rulesFiles';
 
@@ -57,6 +58,12 @@ const builders: Record<RulesPart, (supabase: ServerClient, locale: Locale, onMis
   items: itemsFile,
   options: optionsFile,
   names: async (supabase, locale, onMissing) => ({ entries: await loadSrdIndex(supabase, locale, undefined, onMissing) }),
+  // Never sent in part: a fight would start without the values of what is missing
+  monsters: async (supabase, locale) => {
+    const monsters = await loadSrdMonsters(supabase, locale);
+    if (!monsters) throw new Error('monsters');
+    return { monsters };
+  },
 };
 
 interface Built {
@@ -107,6 +114,16 @@ const address = (part: RulesPart, locale: Locale, version: string) => `/api/srd/
 export async function rulesFileAddresses(supabase: ServerClient, locale: Locale, parts: readonly RulesPart[]): Promise<string[]> {
   const changes = await changesState(supabase);
   return Promise.all(parts.map(async (part) => address(part, locale, (await fileFor(supabase, part, locale, changes)).version)));
+}
+
+/** Address of the stat blocks for a page that may need them later; null when they can't be built right now, then the browser asks again */
+export async function monstersAddress(supabase: ServerClient, locale: Locale): Promise<string | null> {
+  try {
+    return (await rulesFileAddresses(supabase, locale, ['monsters']))[0];
+  } catch (err) {
+    logApiError('srd', 'Building the stat blocks failed', err);
+    return null;
+  }
 }
 
 /** Addresses for a page, which also asks for the files before its scripts run (lib/api/early.ts) */
