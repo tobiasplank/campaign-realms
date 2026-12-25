@@ -47,12 +47,15 @@ interface PursuitSetupProps {
   /** Pursuit values of player characters from their sheets, by character id */
   pcChase: ReadonlyMap<string, ChaseValues>;
   portraits: ReadonlyMap<string, CharacterPicture>;
+  /** Sends right now */
   busy: boolean;
+  /** Nothing can be sent */
+  locked: boolean;
   onStart: (event: PursuitEvent) => void;
   onClose: () => void;
 }
 
-export default function PursuitSetup({ dictionary, lang, campaignId, keys, state, rules, planned, pcChase, portraits, busy, onStart, onClose }: PursuitSetupProps) {
+export default function PursuitSetup({ dictionary, lang, campaignId, keys, state, rules, planned, pcChase, portraits, busy, locked, onStart, onClose }: PursuitSetupProps) {
   const t = dictionary.fightStart.setup;
   const [id] = useState(newPid);
   const [roles, setRoles] = useState<ReadonlyMap<string, PursuitRole>>(() => defaultRoles(state, planned?.quarry));
@@ -119,7 +122,7 @@ export default function PursuitSetup({ dictionary, lang, campaignId, keys, state
           <Button variant="ghost" onClick={onClose}>
             {dictionary.ui.cancel}
           </Button>
-          <Button variant="primary" icon="footprints" busy={busy} disabled={event === null || levels === null} onClick={() => event && onStart(event)}>
+          <Button variant="primary" icon="footprints" busy={busy} disabled={locked || event === null || levels === null} onClick={() => event && onStart(event)}>
             {t.start}
           </Button>
         </>

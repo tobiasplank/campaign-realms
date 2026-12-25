@@ -57,7 +57,7 @@ export default function PlayerEncounters(allProps: OpenEncountersProps) {
 
   // The links stay mounted while a fight is paused, resumed or ends
   const renderView = () => {
-    if (running.failed && !running.loaded) return <LoadFailed dictionary={dictionary} known={false} retry={running.reload} />;
+    if (running.failed && !running.loaded) return <LoadFailed dictionary={dictionary} known={false} denied={running.denied} retry={running.reload} />;
     if (!running.loaded || !keys || toFight) return <Icon name="loader" className="animate-spin text-accent" />;
     if (!running.loaded.encounter)
       return (
@@ -110,6 +110,7 @@ export default function PlayerEncounters(allProps: OpenEncountersProps) {
         portraits={portraits}
         loaded={{ ...running.loaded, encounter: running.loaded.encounter }}
         title={notes?.get(running.loaded.encounter.id)?.note.title}
+        stale={running.failed}
         onChanged={running.reload}
       />
       </>
@@ -118,7 +119,7 @@ export default function PlayerEncounters(allProps: OpenEncountersProps) {
   return (
     <>
       <OwnCharacterLinks props={allProps} sheets={sheets} loaded={running.loaded} paused={paused} onPlay={reportPlay} />
-      {running.failed && running.loaded && <LoadFailed dictionary={dictionary} known retry={running.reload} />}
+      {running.failed && running.loaded && <LoadFailed dictionary={dictionary} known locked={!!running.loaded.encounter} retry={running.reload} />}
       {renderView()}
     </>
   );

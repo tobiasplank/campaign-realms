@@ -56,7 +56,7 @@ export function useEncounterLink({ link, state, update, limits, enabled: writabl
   const enabled = writable && watching;
   const [fights, setFights] = useState<{ loaded: LoadedEncounter; paused: PausedFight[]; unbooked: UnbookedFight[] } | null>(null);
   const loaded = fights?.loaded ?? null;
-  const { loaded: current, reload } = useRunningFight(campaignId, identity);
+  const { loaded: current, failed, reload } = useRunningFight(campaignId, identity);
   const reporting = useRef(false);
   const latest = useRef(state);
   latest.current = state;
@@ -119,7 +119,8 @@ export function useEncounterLink({ link, state, update, limits, enabled: writabl
 
   // Report the hit points when they differ from the encounter's last report
   useEffect(() => {
-    if (!enabled || !loaded?.encounter || !derived || !campaignId || !identity) return;
+    // On an old state nothing is reported; the next load brings a new one and asks again
+    if (!enabled || failed || !loaded?.encounter || !derived || !campaignId || !identity) return;
     const encounter = loaded.encounter;
     if (derived.ended) return;
     const own = derived.combatants.filter((item) => item.characterId === characterId);
@@ -144,7 +145,7 @@ export function useEncounterLink({ link, state, update, limits, enabled: writabl
         });
     }, REPORT_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [state, loaded, derived, limits, characterId, enabled, campaignId, identity, reload]);
+  }, [state, loaded, failed, derived, limits, characterId, enabled, campaignId, identity, reload]);
 
   return fighting;
 }

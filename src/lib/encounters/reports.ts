@@ -38,10 +38,10 @@ export async function loadReports(campaignId: string, keys: CampaignKeys, identi
 /** `blocked`: something else lies where the report belongs, so it can't be stored */
 export type ReportOutcome = 'stored' | 'exists' | 'no-events' | 'blocked';
 
-/** Writes the report of an ended fight from its stored events; DM roles only (the database checks) */
 /** Whether the report is there already, so nobody loads the fight's events for nothing */
 export const hasReport = async (campaignId: string, encounterId: string): Promise<boolean> => (await fetchContentOutline(campaignId, 'encounter_report')).some((row) => row.id === encounterId);
 
+/** Writes the report of an ended fight from its stored events; DM roles only (the database checks) */
 export async function storeReport(campaignId: string, encounterId: string, keys: CampaignKeys, identity: Identity): Promise<ReportOutcome> {
   const loaded = await loadEndedEncounter(campaignId, encounterId, identity);
   if (loaded.events.length === 0) return 'no-events';

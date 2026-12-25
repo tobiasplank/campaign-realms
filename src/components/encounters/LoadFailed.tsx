@@ -9,11 +9,21 @@ import type { TranslationDictionary } from '../../i18n/en';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 
-export default function LoadFailed({ dictionary, known, retry }: { dictionary: TranslationDictionary; known: boolean; retry: () => void }) {
+interface LoadFailedProps {
+  dictionary: TranslationDictionary;
+  known: boolean;
+  /** A running fight is shown whose newest state is missing: nobody acts on it */
+  locked?: boolean;
+  /** The member may not read the fight any more */
+  denied?: boolean;
+  retry: () => void;
+}
+
+export default function LoadFailed({ dictionary, known, locked = false, denied = false, retry }: LoadFailedProps) {
   const t = dictionary.encounters;
   return (
     <div className={known ? 'mb-6 space-y-3' : 'space-y-3'}>
-      <Alert tone={known ? 'warning' : 'danger'}>{known ? t.loadStale : t.loadFailed}</Alert>
+      <Alert tone={known ? 'warning' : 'danger'}>{denied ? t.loadDenied : locked ? t.fightStale : known ? t.loadStale : t.loadFailed}</Alert>
       <Button variant="secondary" size="sm" icon="rotate-ccw" onClick={retry}>
         {dictionary.srdEntry.retry}
       </Button>

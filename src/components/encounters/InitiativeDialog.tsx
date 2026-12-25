@@ -36,7 +36,10 @@ interface InitiativeDialogProps {
   /** Modifiers the player set by hand, by pid */
   mods: Readonly<Record<string, number>>;
   onMod: (pid: string, value: number) => void;
+  /** Sends right now */
   busy: boolean;
+  /** Nothing can be sent */
+  locked: boolean;
   onRoll: () => void;
   onClose: () => void;
 }
@@ -44,7 +47,7 @@ interface InitiativeDialogProps {
 /** `+3`, `−1` or `+0`, so a roll always names its modifier */
 const signed = (value: number) => formatModifier(value) || '+0';
 
-export default function InitiativeDialog({ dictionary, lang, call, state, you, portraits, sheetMod, mods, onMod, busy, onRoll, onClose }: InitiativeDialogProps) {
+export default function InitiativeDialog({ dictionary, lang, call, state, you, portraits, sheetMod, mods, onMod, busy, locked, onRoll, onClose }: InitiativeDialogProps) {
   const t = dictionary.fightStart.initiative;
   const run = dictionary.encounters.run;
   // In the order asked: the rolls sort the combatants anew
@@ -84,7 +87,7 @@ export default function InitiativeDialog({ dictionary, lang, call, state, you, p
             {dictionary.ui.close}
           </Button>
         ) : (
-          <Button variant="primary" icon="dices" busy={busy} onClick={onRoll}>
+          <Button variant="primary" icon="dices" busy={busy} disabled={locked} onClick={onRoll}>
             {waiting.length === 1 ? formatMessage(t.roll, { mod: signed(modOf(waiting[0]!)) }) : waiting.length === 2 ? t.rollBoth : t.rollMany}
           </Button>
         )

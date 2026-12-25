@@ -19,7 +19,7 @@ import { combatantOf, MOD_KEY, type FightState } from './useFight';
 import type { usePursuitEnd } from './usePursuitEnd';
 
 export function fightActions(fight: FightState) {
-  const { dictionary, t, campaignId, isDm, keys, loaded, full, state, mods, mine, missing, ownInFight, sheetMod, send, setBusy, onChanged, onLoot, countXp, pcSaves, pictureFor } = fight;
+  const { dictionary, t, campaignId, isDm, keys, loaded, full, state, mods, mine, missing, ownInFight, sheetMod, mayAct, send, setBusy, onChanged, onLoot, countXp, pcSaves, pictureFor } = fight;
 
   /** DM roles reveal a hidden opponent whenever they like (G7, phase 8) */
   const unveil = (pid: string): OutgoingEvent[] => {
@@ -137,6 +137,7 @@ export function fightActions(fight: FightState) {
     void send(`move:${item.pid}`, [{ scope: 'all', event: { t: 'order', pids: ranked } }]);
   };
   const end = async (withLoot = false, result?: EncounterResult) => {
+    if (!mayAct()) return;
     setBusy(withLoot ? 'loot' : 'end');
     try {
       // The end screen shows the XP; without it the screen says they follow with the distribution

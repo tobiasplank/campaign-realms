@@ -154,7 +154,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
     return fighter ? { ...fighter, label: takeHandoff(fightLabelTarget(fightParam(fighter)), PARTICIPANT_LABEL_MAX) ?? '' } : null;
   });
   useEffect(() => {
-    if (!fight || !sources || !keys || !running.loaded) return;
+    if (!fight || !sources || !keys || !running.loaded || running.failed) return;
     setFight(null);
     window.history.replaceState(null, '', window.location.pathname);
     const option = [...sources.srd, ...sources.creatures, ...sources.npcs].find((item) => item.source === fight.source && item.ref === fight.ref);
@@ -167,7 +167,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
       setEditing({ quick: true, extra: { key: participantKey(), source: fight.source, ref: fight.ref, count: 1, side: 'enemies', ...(fight.label ? { label: fight.label } : {}) } });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a fight link opens once, when its sources are ready
-  }, [fight, sources, keys, running.loaded]);
+  }, [fight, sources, keys, running.loaded, running.failed]);
 
   useEffect(() => {
     let active = true;
@@ -266,7 +266,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   // The links stay mounted while a fight is paused, resumed or ends
   const renderView = () => {
     // What is known stays: a wizard with typed text or a running fight never makes way for a message
-    if (!known && stale) return <LoadFailed dictionary={dictionary} known={false} retry={retryLoad} />;
+    if (!known && stale) return <LoadFailed dictionary={dictionary} known={false} denied={running.denied} retry={retryLoad} />;
     if (!prepared || !sources || !keys || !running.loaded) return <Icon name="loader" className="animate-spin text-accent" />;
 
     const live = running.loaded.encounter ? { ...running.loaded, encounter: running.loaded.encounter } : null;
@@ -345,6 +345,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
           pictureFor={pictureFor}
           loaded={live}
           title={notes?.get(live.encounter.id)?.note.title}
+          stale={running.failed}
           onChanged={running.reload}
           onLoot={async (state, result) => {
             const opened = await openLoot(withTitle(state, notes?.get(live.encounter.id)?.note), result);
@@ -352,7 +353,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
             return opened;
           }}
           countXp={countXp}
-          addPanel={<ParticipantPicker t={t} ui={dictionary.ui} editionLabel={dictionary.srdEntry.edition51} options={options} taken={taken} onAdd={(option) => void addToRunning(option)} />}
+          addPanel={<ParticipantPicker t={t} ui={dictionary.ui} editionLabel={dictionary.srdEntry.edition51} options={options} taken={taken} locked={running.failed} onAdd={(option) => void addToRunning(option)} />}
         />
         </>
       );
@@ -447,7 +448,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   return (
     <>
       <OwnCharacterLinks props={allProps} sheets={sheets} loaded={running.loaded} paused={paused} onPlay={reportPlay} />
-      {known && stale && <LoadFailed dictionary={dictionary} known retry={retryLoad} />}
+      {known && stale && <LoadFailed dictionary={dictionary} known locked={running.failed && !!running.loaded?.encounter} retry={retryLoad} />}
       {renderView()}
     </>
   );
