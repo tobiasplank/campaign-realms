@@ -1,26 +1,30 @@
 /**
  * Details of one entry of the campaign library: the stat block of monsters
  * and creatures, otherwise the description and the named features, traits
- * or benefits of the entry. SRD entries are loaded on demand from
- * /api/srd/<kind>/<slug>; campaign entries are already decrypted. SRD
+ * or benefits of the entry. SRD entries come from the rules files
+ * (lib/srd/entries.ts), because a mention in an encrypted text opens them
+ * and no address may name it; campaign entries are already decrypted. SRD
  * entries carry the CC-BY notice, adapted ones say so (phase I1).
  */
 import { useEffect, useState } from 'react';
 import Alert from '../base/Alert';
+import Button from '../base/Button';
 import RulesText from '../base/RulesText';
 import Icon from '../base/Icon';
 import StatBlock from './StatBlock';
 import SrdNotice from './SrdNotice';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
 import '../../i18n/parts/content';
 import '../../i18n/parts/library';
 import '../../i18n/parts/vocabulary';
 import { localize, parseContentRef, parseLocalizedText, type LocalizedText } from '../../lib/srd/content';
 import { parseContentData, type CommonerGmData, type CommonerProfileData } from '../../lib/srd/schema';
-import { fetchSrdEntry } from '../../lib/srd/client';
+import { srdEntry } from '../../lib/srd/entries';
 import { isObject } from '../../lib/validate';
 import type { ResolvedEntry } from '../../lib/campaignContent/resolve';
 import { formatMessage } from '../../lib/ui/format';
+import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 import type { EntryPayload, EntrySource } from '../../lib/campaignContent/payload';
 import type { CampaignLibrary } from '../../lib/campaignContent/library';
 import { parseCharacterBuild } from '../../lib/rules/srd521/parse';
@@ -65,34 +69,62 @@ function namedTexts(data: Record<string, unknown>): { name: LocalizedText; descr
   return [];
 }
 
-async function fetchSrdDetail(srdKey: string): Promise<DetailContent> {
+async function fetchSrdDetail(srdKey: string): Promise<DetailContent | null> {
   const ref = parseContentRef(srdKey);
   if (ref?.source !== 'srd') throw new Error('Not an SRD key');
-  const entry = await fetchSrdEntry(ref.kind, ref.slug);
-  return { name: entry.name, description: entry.description, data: entry.data, modified: entry.modified === true };
+  const entry = await srdEntry(ref.kind, ref.slug);
+  return entry && { name: entry.name, description: entry.description, data: entry.data, modified: entry.modified === true };
 }
 
 export default function EntryDetail({ entry, payload, gmPayload, locale, dictionary, library }: EntryDetailProps) {
   const t = dictionary.contentManager;
   const [content, setContent] = useState<DetailContent | null>(payload ? { name: payload.name, description: payload.description, data: payload.data } : null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<'load' | 'missing' | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (payload || entry.source !== 'srd' || !entry.srdKey) return;
     let active = true;
+    setFailed(null);
     fetchSrdDetail(entry.srdKey)
-      .then((loaded) => active && setContent(loaded))
+      .then((loaded) => {
+        if (!active) return;
+        if (loaded) setContent(loaded);
+        else setFailed('missing');
+      })
       .catch((err) => {
         console.error('[content] Loading SRD details failed:', err);
-        if (active) setFailed(true);
+        if (active) setFailed('load');
       });
     return () => {
       active = false;
     };
-  }, [entry.srdKey, entry.source, payload]);
+  }, [entry.srdKey, entry.source, payload, attempt]);
+  const waiting = useDelayedFlag(!content && !failed);
 
-  if (failed) return <Alert tone="danger">{t.detailsFailed}</Alert>;
-  if (!content) return <Icon name="loader" className="animate-spin text-accent" />;
+  if (failed === 'missing') return <Alert tone="warning">{dictionary.srdEntry.errors.notFound}</Alert>;
+  if (failed) {
+    return (
+      <div className="space-y-3">
+        <Alert tone="danger">{t.detailsFailed}</Alert>
+        <Button type="button" size="sm" variant="secondary" icon="rotate-ccw" onClick={() => setAttempt((count) => count + 1)}>
+          {dictionary.srdEntry.retry}
+        </Button>
+      </div>
+    );
+  }
+  if (!content) {
+    return (
+      <p role="status" className="flex min-h-6 items-center gap-2 text-sm text-fg-muted">
+        {waiting && (
+          <>
+            <Icon name="loader" className="animate-spin text-accent" />
+            {dictionary.srdEntry.rulesLoading}
+          </>
+        )}
+      </p>
+    );
+  }
 
   const text = (value: LocalizedText) => localize(value, locale, ['en']);
   // The stat block needs complete data; SRD rows and parsed payloads both pass this check

@@ -51,7 +51,7 @@ import type { CharacterSheet } from '../rules/srd521/types';
 import { loadWizardSources } from '../srd/wizardSources';
 import { loadConditionSettings } from '../items/conditionStore';
 import { parseContentData } from '../srd/schema';
-import { fetchSrdEntry } from '../srd/client';
+import { srdEntries } from '../srd/entries';
 import { addJournalEvent, emptyShopSecret, splitAdjustmentNotes, type BaseStockLine, type DeclineReason, type RepairRecord, type ShopEvent, type ShopPayload, type ShopSecretPayload } from './shop';
 import { bookCash, bookStock, checkTrade, restockShop, plunderShop, itemInfoOf, orderItems, repairTargets, smithOutcome, type Customer, type ItemInfo, type PricedOrder, type ShopOrder } from './order';
 import { compareLabels } from '../ui/collate';
@@ -283,22 +283,28 @@ export function openRequestsOf(entries: readonly OpenedEntry[], characterId: str
 // Automatic booking (DM browsers)
 // ---------------------------------------------------------------------------
 
-/** Item prices and categories for the booking: SRD from the API, campaign items from the library */
+/**
+ * Item prices and categories for the booking: SRD items from the rules file
+ * the browser keeps (no address names what a shop sells, [SEC-1]), campaign
+ * items from the library. Throws when either can't be loaded: an order whose
+ * prices are unknown here waits for the next run instead of being declined.
+ * Null means the item doesn't exist.
+ */
 export async function itemInfoResolver(campaignId: string, keys: CampaignKeys, identity: Identity, refs: readonly string[]): Promise<(ref: string) => ItemInfo | null> {
   const infos = new Map<string, ItemInfo | null>();
   const srd = [...new Set(refs.filter((ref) => ref.startsWith('srd:item:')))];
   const campaign = refs.some((ref) => ref.startsWith('campaign:'));
-  await Promise.all(
-    srd.map(async (ref) => {
-      const slug = ref.slice('srd:item:'.length);
-      const entry = await fetchSrdEntry('item', slug).catch(() => null);
+  if (srd.length > 0) {
+    const items = await srdEntries('item');
+    for (const ref of srd) {
+      const entry = items.get(ref.slice('srd:item:'.length));
       const data = entry ? parseContentData('item', entry.data) : null;
       infos.set(ref, data ? itemInfoOf(data, ref) : null);
-    }),
-  );
+    }
+  }
   if (campaign) {
-    const library = await loadCampaignLibrary(campaignId, keys, identity).catch(() => null);
-    for (const entry of library?.entries ?? []) {
+    const library = await loadCampaignLibrary(campaignId, keys, identity);
+    for (const entry of library.entries) {
       const data = entry.kind === 'item' ? parseContentData('item', entry.payload.data) : null;
       if (data) infos.set(`campaign:${entry.id}`, itemInfoOf(data, `campaign:${entry.id}`));
     }
