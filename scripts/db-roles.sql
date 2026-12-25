@@ -1066,7 +1066,7 @@ begin
 end
 $test$;
 
--- Copies of campaign keys (20261225030000): the last one stays, whoever goes
+-- Copies of campaign keys (20261225060000): the last one stays, whoever goes
 do $keys$
 declare
   v_camp uuid;
