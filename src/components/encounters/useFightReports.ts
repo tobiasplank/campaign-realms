@@ -42,6 +42,8 @@ const blocked = new Set<string>();
 async function writeReport(campaignId: string, encounterId: string, keys: CampaignKeys, identity: Identity, blockedText: string): Promise<void> {
   if (blocked.has(encounterId)) return;
   const outcome = await storeReport(campaignId, encounterId, keys, identity);
+  // Another device writes it, or this one once the key is there
+  if (outcome === 'incomplete') return;
   if (outcome !== 'blocked') return mark(encounterId, outcome === 'no-events' ? EMPTY_PREFIX : MARK_PREFIX);
   if (!blocked.has(encounterId)) showToast(blockedText, 'danger');
   blocked.add(encounterId);

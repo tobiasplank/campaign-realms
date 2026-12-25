@@ -17,6 +17,7 @@ import { findMonster, nameStatBlocks, preloadStatBlocks, StatBlocksError } from 
 import type { CombatantImage, EncounterResult } from '../../lib/encounters/events';
 import { loadNpcPortraits, srdCombatantImage } from '../../lib/encounters/images';
 import { withTitle } from '../../lib/encounters/note';
+import { readsWhole } from '../../lib/encounters/client';
 import { stateOf } from '../../lib/encounters/openedFights';
 import { ownImages, PARTICIPANT_LABEL_MAX, participantKey, type EncounterPayload, type PreparedParticipant } from '../../lib/encounters/prepared';
 import { DEFAULT_PURSUIT } from '../../lib/encounters/pursuit';
@@ -236,7 +237,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   useEffect(() => whenIdle(preloadStatBlocks), []);
   // The end screen comes the moment a fight ends
   useEffect(() => whenIdle(EncounterSummary.preload), []);
-  useReportWriter(props.campaignId, keys, identity, finished?.id ?? null, props.history !== 0, t.history.blocked);
+  useReportWriter(props.campaignId, keys, identity, finished?.id ?? null, props.history !== 0 && !!running.loaded && readsWhole(running.loaded), t.history.blocked);
   const [distributing, setDistributing] = useState(false);
   /** On the way to the distribution; the end screen offers it again when it could not be prepared */
   const openLoot = async (state: EncounterState, result?: EncounterResult): Promise<boolean> => {

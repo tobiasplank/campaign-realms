@@ -12,12 +12,14 @@
  * the running one, in the order they were paused, and never reported to.
  * Ended fights the character hasn't taken over yet (phase 3) are booked too;
  * once the play state is stored, the browser confirms them, and only then
- * their marker goes.
+ * their marker goes. A fight this browser lacks a key of is neither booked nor
+ * reported nor confirmed: DM roles keep seeing its damage as open.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
-import { appendEvents, confirmBooking, loadPausedEncounters, loadUnbookedEncounters, openFights, type LoadedEncounter, type PausedFight, type UnbookedFight } from '../../lib/encounters/client';
+import { appendEvents, confirmBooking, loadPausedEncounters, loadUnbookedEncounters, openFights, readsWhole, type LoadedEncounter, type PausedFight, type UnbookedFight } from '../../lib/encounters/client';
+import { fightsToBook } from '../../lib/encounters/fightsToBook';
 import { bookEncounterChanges, bookedThrough, pcHitPoints, sameHitPoints } from '../../lib/encounters/pcSync';
 import { withoutClosedFights } from '../../lib/encounters/markers';
 import { stateOf } from '../../lib/encounters/openedFights';
@@ -85,12 +87,9 @@ export function useEncounterLink({ link, state, update, limits, enabled: writabl
   useEffect(() => {
     if (!enabled || !fights) return;
     const open = openFights(fights.loaded);
-    // In the order they stopped: what happened first counts first
-    const stopped = [...fights.paused.map((item) => ({ id: item.id, loaded: item.loaded, at: item.pausedAt })), ...fights.unbooked.map((item) => ({ id: item.id, loaded: item.loaded, at: item.endedAt }))];
-    const due = [...stopped.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)), ...(fights.loaded.encounter ? [{ id: fights.loaded.encounter.id, loaded: fights.loaded }] : [])];
     let next = latest.current;
     let booked = 0;
-    for (const fight of due) {
+    for (const fight of fightsToBook(fights)) {
       const result = bookEncounterChanges(next, limits, fight.id, fight.loaded.events, fight.loaded.authority, characterId, open);
       next = result.state;
       booked += result.booked;
@@ -105,6 +104,7 @@ export function useEncounterLink({ link, state, update, limits, enabled: writabl
   useEffect(() => {
     if (!enabled || !settled || !fights || !campaignId) return;
     for (const { loaded: fight, ...item } of fights.unbooked) {
+      if (!readsWhole(fight)) continue;
       if (confirmed.current.has(item.id) || bookEncounterChanges(state, limits, item.id, fight.events, fight.authority, characterId).booked > 0) continue;
       confirmed.current.add(item.id);
       confirmBooking(campaignId, item)
@@ -122,7 +122,8 @@ export function useEncounterLink({ link, state, update, limits, enabled: writabl
     // On an old state nothing is reported; the next load brings a new one and asks again
     if (!enabled || failed || !loaded?.encounter || !derived || !campaignId || !identity) return;
     const encounter = loaded.encounter;
-    if (derived.ended) return;
+    // A report from a part of the fight would take damage as booked that nobody booked
+    if (derived.ended || !readsWhole(loaded)) return;
     const own = derived.combatants.filter((item) => item.characterId === characterId);
     const snapshot = pcHitPoints(state, limits);
     const stale = own.filter((item) => !sameHitPoints(item.pc, snapshot) || item.awaiting || item.pendingHp > 0 || item.setPending !== null);
