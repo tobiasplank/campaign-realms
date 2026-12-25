@@ -483,6 +483,7 @@ export const texts = {
           waiting: "This transfer can't be read yet. The app catches up as soon as someone it belongs to opens the campaign, and then checks it by itself. You can wait or decline it; it then has to be made again.",
           lasting: "This transfer can't be read, and that won't change by itself. Decline it, so it can be made again.",
         },
+        rules: "Some of this campaign's rules content can't be read right now, for example currencies, conditions or its own items, so it isn't certain what the giver holds. If you don't want to wait, make sure everything is there before you confirm.",
         holdings: {
           waiting: "Not everything in the inventory can be read yet: {names}. The app catches up as soon as someone it belongs to opens the campaign, and then checks the transfer by itself. If you don't want to wait, make sure everything is there before you confirm.",
           lasting: "Some entries in the inventory can't be read, and that won't change by itself: {names}. Make sure everything is there before you confirm.",

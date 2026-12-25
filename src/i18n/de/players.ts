@@ -485,6 +485,7 @@ export const texts: typeof english = {
           waiting: "Diese Übergabe ist noch nicht lesbar. Das holt die App nach, sobald jemand, dem sie gehört, die Kampagne öffnet, und prüft sie dann von selbst. Du kannst warten oder sie ablehnen, dann muss sie neu gemacht werden.",
           lasting: "Diese Übergabe lässt sich nicht lesen, und das ändert sich nicht von selbst. Lehne sie ab, dann kann sie neu gemacht werden.",
         },
+        rules: "Regelinhalte dieser Kampagne sind gerade nicht lesbar, zum Beispiel Währungen, Zustände oder eigene Gegenstände. Deshalb steht nicht fest, was die gebende Seite besitzt. Wenn du nicht warten willst, stell vor dem Bestätigen sicher, dass alles da ist.",
         holdings: {
           waiting: "Noch nicht alles im Inventar ist lesbar: {names}. Das holt die App nach, sobald jemand, dem es gehört, die Kampagne öffnet, und prüft die Übergabe dann von selbst. Wenn du nicht warten willst, stell vor dem Bestätigen sicher, dass alles da ist.",
           lasting: "Im Inventar lassen sich Einträge nicht lesen, und das ändert sich nicht von selbst: {names}. Stell vor dem Bestätigen sicher, dass alles da ist.",

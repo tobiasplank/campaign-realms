@@ -34,7 +34,7 @@ vi.mock('../../campaignContent/client', async (original) => {
     openCampaignContent: async (_kinds: unknown, record: { id: string; kind: string; payload: unknown; version: number }) => ({ ok: true, value: { kind: record.kind, payload: record.payload }, handle: { id: record.id, version: record.version } }),
   };
 });
-vi.mock('../../campaignContent/library', async (original) => ({ ...(await original<object>()), loadCampaignLibrary: () => world.library() }));
+vi.mock('../../campaignContent/library', async (original) => ({ ...(await original<object>()), loadCampaignLibrary: async () => ({ unreadable: [], ruleset: { manifest: { overrides: {} } }, ...(await world.library()) }) }));
 vi.mock('../../campaign/inventoryStore', async (original) => {
   const entry = () => ({ id: ORDER, shopId: SHOP, distributionId: ORDER, characterId: CHARACTER, status: world.status, createdAt: '' });
   const change = () => ({
@@ -71,12 +71,12 @@ vi.mock('../../campaign/parties', async (original) => ({ ...(await original<obje
 vi.mock('../../items/conditionStore', () => ({ loadConditionSettings: async () => ({ settings: world.stages }) }));
 vi.mock('../../characters/client', () => ({ fetchCampaignRecords: async () => [{ id: CHARACTER }] }));
 vi.mock('../../srd/wizardSources', () => ({ loadWizardSources: async () => [] }));
-vi.mock('../../encounters/initiative', () => ({ loadCharacterSheets: async () => new Map([[CHARACTER, { sheet: { equipment: { items: [], coins: { [`${STANDARD_CURRENCY}:gp`]: 50 } } } }]]) }));
+vi.mock('../../campaign/startingEquipment', () => ({ loadCharacterBases: async () => new Map([[CHARACTER, { equipment: { items: [], coins: { [`${STANDARD_CURRENCY}:gp`]: 50 } }, gifts: [], incomplete: false }]]) }));
 vi.mock('../../campaign/inventory', async (original) => ({ ...(await original<object>()), holdingsCover: () => true, applyInventoryChanges: (base: unknown) => base }));
 
 const { decideShopOrder, missingFrom, processShopRequests, undoShopTrade, updateShop } = await import('../index');
 
-const keys = { dmKeypair: {} } as CampaignKeys;
+const keys = { dmKeypair: {}, keys: { campaign: {}, dm: {} } } as unknown as CampaignKeys;
 const identity = {} as Identity;
 const run = () => processShopRequests('campaign', keys, identity);
 const stock = () => (world.rows.get(SHOP)!.payload as ShopPayload).stock[0].quantity;
@@ -145,7 +145,7 @@ afterEach(() => {
 describe('booking when prices are missing', () => {
   it('leaves an order waiting when the SRD prices do not load, and books it once afterwards', async () => {
     online = false;
-    await expect(run()).rejects.toThrow();
+    expect(await run()).toEqual({ booked: 0, declined: 0 });
     expect(world.decisions).toEqual([]);
     expect(stock()).toBe(2);
     online = true;
@@ -158,7 +158,7 @@ describe('booking when prices are missing', () => {
 
   it('leaves an order waiting when the prices arrive without any item', async () => {
     items = false;
-    await expect(run()).rejects.toThrow();
+    expect(await run()).toEqual({ booked: 0, declined: 0 });
     expect([world.status, world.decisions]).toEqual(['pending', []]);
   });
 
@@ -185,7 +185,7 @@ describe('booking when prices are missing', () => {
     world.ref = 'campaign:01900000-0000-7000-8000-0000000000b1@1';
     world.rows.set(SHOP, { kind: 'shop', version: 1, payload: { ...emptyShop('Smithy'), stock: [{ id: LINE, ref: world.ref, quantity: 2 }] } });
     world.library = async () => Promise.reject(new Error('offline'));
-    await expect(run()).rejects.toThrow('offline');
+    expect(await run()).toEqual({ booked: 0, declined: 0 });
     expect(world.decisions).toEqual([]);
   });
 });

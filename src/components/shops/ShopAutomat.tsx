@@ -18,7 +18,8 @@ interface ShopAutomatProps {
   campaignId: string;
 }
 
-const LIVE_TABLES = ['campaign_inventory_entries'] as const;
+/** Keys too: what waited for one can be decided once it arrives */
+const LIVE_TABLES = ['campaign_inventory_entries', 'campaign_keys'] as const;
 
 export default function ShopAutomat({ lang, userId, campaignId }: ShopAutomatProps) {
   const t = getTranslations(lang).shops.automat;

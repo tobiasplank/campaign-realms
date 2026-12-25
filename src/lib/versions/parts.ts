@@ -299,6 +299,7 @@ export const PARTS = {
       'src/lib/campaign/currency.ts',
       'src/lib/campaign/currencyKinds.ts',
       'src/lib/campaign/currencyStore.ts',
+      'src/lib/campaign/decisionRules.ts',
       'src/lib/campaign/distribution.ts',
       'src/lib/campaign/freeTextRule.ts',
       'src/lib/campaign/inventory.ts',

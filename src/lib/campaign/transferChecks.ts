@@ -12,7 +12,8 @@
  * accepted the transfer for them. So do transfers that can't be opened yet
  * and those of givers whose ledger can't be read in full: after a change of
  * the DM key nothing is decided on half a ledger; the check runs again once
- * the entries are wrapped for the new key.
+ * the entries are wrapped for the new key. The same holds while the
+ * campaign's currencies, conditions or rules content can't be read.
  *
  * Gifts of homebrew grants (phase M6) wait the same way: they are confirmed
  * only when the character's approved build owes exactly that gift for that
@@ -21,14 +22,13 @@
 import type { Identity } from '../crypto/identity';
 import { fetchCampaignRecords } from '../characters/client';
 import { loadWizardSources } from '../srd/wizardSources';
-import { loadConditionSettings } from '../items/conditionStore';
 import { activeStages, defaultStage, type ConditionSettings } from '../items/conditions';
 import { fetchMemberKeys } from './memberKeys';
 import { isCampaignDm } from '../rbac';
 import { holdingsCover, sameLine, type Holdings } from './inventory';
 import type { OwedGift } from '../rules/srd521/gifts';
-import { defaultCurrencyBook, type CurrencyBook } from './currency';
-import { loadCurrencyBook } from './currencyStore';
+import type { CurrencyBook } from './currency';
+import { decidesAlone, loadDecisionRules } from './decisionRules';
 import { checkTransfer, entryHolder, entryValid, fetchInventory, fetchWaitingTransfers, holdingsOf, incompleteHolders, openInventory, outlookOf, type OpenedEntry, type UnreadEntry, type UnreadOutlook } from './inventoryStore';
 import { loadCharacterBases, type CharacterBase } from './startingEquipment';
 import type { CampaignKeys } from './keys';
@@ -107,11 +107,11 @@ export interface VerdictContext {
   conditions: ConditionSettings | null;
   /** A giver's holdings without the waiting transfers; null when they can't be derived here */
   holdings: (characterId: string) => Holdings | null;
-  /** Whether every entry of a character that may count could be opened */
+  /** Whether every entry of a character that may count, and the rules content of its sheet, could be opened */
   complete: (characterId: string) => boolean;
   /** Whether a user has a DM role in the campaign */
   isDm: (userId: string) => boolean;
-  /** Gifts a character's approved build owes; null when they can't be derived here */
+  /** Gifts a character's approved build owes; null when they can't be derived in full here */
   gifts: (characterId: string) => readonly OwedGift[] | null;
 }
 
@@ -170,7 +170,7 @@ export interface CheckResult {
  */
 export async function processTransferChecks(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<CheckResult> {
   const result: CheckResult = { confirmed: 0, declined: 0, unchecked: 0 };
-  if (!keys.dmKeypair) return result;
+  if (!decidesAlone(keys)) return result;
   const waitingResponse = await fetchWaitingTransfers(campaignId);
   if (waitingResponse.entries.length === 0) return result;
   const waiting = await openInventory(campaignId, waitingResponse, { kind: 'dm', keys });
@@ -185,13 +185,12 @@ export async function processTransferChecks(campaignId: string, keys: CampaignKe
   const transfers = waitingTransfers(waiting.entries).filter((transfer) => !broken.has(transfer.distributionId) && !unopened.has(transfer.distributionId));
   if (transfers.length === 0) return result;
 
-  const [book, conditions, members, records, sources] = await Promise.all([
-    loadCurrencyBook(campaignId, keys, identity)
-      .then((loaded) => loaded.book)
-      .catch(() => defaultCurrencyBook()),
-    loadConditionSettings(campaignId, keys, identity)
-      .then((loaded) => loaded.settings)
-      .catch(() => null),
+  const { book, conditions, context: rules, unreadable, contentMissing } = await loadDecisionRules(campaignId, keys, identity);
+  if (unreadable || contentMissing || !rules) {
+    result.unchecked += transfers.length;
+    return result;
+  }
+  const [members, records, sources] = await Promise.all([
     fetchMemberKeys(campaignId),
     fetchCampaignRecords(campaignId),
     // Without the SRD sources no sheet can be derived; the givers then wait for a DM role
@@ -204,7 +203,7 @@ export async function processTransferChecks(campaignId: string, keys: CampaignKe
   const giverIds = [...new Set(transfers.flatMap(checkedHolders))];
   const givers = records.filter((record) => giverIds.includes(record.id));
   const [bases, ledger] = await Promise.all([
-    (sources ? loadCharacterBases(campaignId, givers, keys, identity, sources) : Promise.resolve(new Map<string, CharacterBase>())).catch((err: unknown) => {
+    (sources ? loadCharacterBases(campaignId, givers, keys, identity, sources, rules) : Promise.resolve(new Map<string, CharacterBase>())).catch((err: unknown) => {
       console.error('[inventory] Deriving the starting equipment failed:', err);
       return new Map<string, CharacterBase>();
     }),
@@ -226,8 +225,11 @@ export async function processTransferChecks(campaignId: string, keys: CampaignKe
         const base = bases.get(characterId);
         return base ? holdingsOf(entries(), characterId, book, base.equipment, conditions) : null;
       },
-      complete: (characterId) => !incomplete.has(characterId),
-      gifts: (characterId) => bases.get(characterId)?.gifts ?? null,
+      complete: (characterId) => !incomplete.has(characterId) && !bases.get(characterId)?.incomplete,
+      gifts: (characterId) => {
+        const base = bases.get(characterId);
+        return base && !base.incomplete ? base.gifts : null;
+      },
     };
     const verdict = judgeTransfer(transfer, context);
     if (verdict === 'unchecked') {

@@ -96,7 +96,7 @@ export const texts = {
       result: "Result for {item}",
       waiting: "Waiting for you",
       rolls: "Haggling rolls: {rolls}",
-      unchecked: "The customer's holdings can't be checked here (no readable sheet). Make sure they can pay before you book.",
+      unchecked: "The customer's holdings can't be checked here (the sheet or rules content can't be read). Make sure they can pay before you book.",
       unread: {
         holdings: {
           waiting: "Not everything in this customer's inventory can be read yet. The app catches up as soon as someone it belongs to opens the campaign. If you don't want to wait, make sure they can pay before you book.",
@@ -107,6 +107,7 @@ export const texts = {
           lasting: "This order can't be read, and that won't change by itself. Decline it, so it can be placed again.",
         },
         shop: "This shop's cash can't be read right now, so nothing can be booked. You can wait or decline the order.",
+        rules: "Some of this campaign's currencies, conditions, items or parties can't be read right now, so the price isn't certain. You can wait or decline the order.",
       },
       approve: "Book",
       decline: "Decline",
