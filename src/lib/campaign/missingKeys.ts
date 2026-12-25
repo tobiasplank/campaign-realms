@@ -9,8 +9,13 @@
 
 import { CAMPAIGN_KEY_KINDS, type CampaignKeyKind } from '../../types/database.types';
 
-/** `broken`: the own copy is there but does not open; `waiting`: another member has to hand it on */
-export type MissingKeys = 'broken' | 'waiting' | null;
+/**
+ * `broken`: the own copy is there but does not open and nobody else has one;
+ * `lost`: nobody has the key any more; `waiting`: another member has to hand it on
+ */
+export type MissingKeys = 'broken' | 'lost' | 'waiting' | null;
+/** The most serious first */
+const STATES = ['broken', 'lost', 'waiting'] as const;
 
 const found = new Map<string, Record<CampaignKeyKind, MissingKeys>>();
 const listeners = new Set<() => void>();
@@ -27,8 +32,8 @@ export function setPageCampaign(campaignId: string): void {
   tell();
 }
 
-export function noteKeys(campaignId: string, { waiting, broken }: { waiting: readonly CampaignKeyKind[]; broken: readonly CampaignKeyKind[] }): void {
-  const stateOf = (kind: CampaignKeyKind): MissingKeys => (broken.includes(kind) ? 'broken' : waiting.includes(kind) ? 'waiting' : null);
+export function noteKeys(campaignId: string, kinds: Record<(typeof STATES)[number], readonly CampaignKeyKind[]>): void {
+  const stateOf = (kind: CampaignKeyKind): MissingKeys => STATES.find((state) => kinds[state].includes(kind)) ?? null;
   const next = { campaign: stateOf('campaign'), dm: stateOf('dm') };
   const before = found.get(campaignId);
   if (CAMPAIGN_KEY_KINDS.every((kind) => (before?.[kind] ?? null) === next[kind])) return;
@@ -41,7 +46,7 @@ export function missingKeys(kind?: CampaignKeyKind): MissingKeys {
   const states = pageCampaign === null ? undefined : found.get(pageCampaign);
   if (!states) return null;
   if (kind) return states[kind];
-  return states.campaign === 'broken' || states.dm === 'broken' ? 'broken' : (states.campaign ?? states.dm);
+  return STATES.find((state) => states.campaign === state || states.dm === state) ?? null;
 }
 
 /** Calls `arrived` when a key the page's campaign lacked is there */

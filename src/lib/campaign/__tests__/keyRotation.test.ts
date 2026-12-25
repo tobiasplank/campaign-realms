@@ -4,6 +4,7 @@ import { campaignKeyCheck, deriveDmKeypair, generateCampaignKey, wrapCampaignKey
 import { generateHybridKeypair, serializePrivateKeys, serializePublicKeys } from '../../crypto/hybridKem';
 import type { Identity } from '../../crypto/identity';
 import { ensureCampaignKeys, forgetCampaignKeys } from '../keys';
+import { restartCampaignKeys } from '../lostKeys';
 
 vi.mock('../inventoryStore', () => ({ rewrapInventoryForDm: async () => 0 }));
 
@@ -77,5 +78,66 @@ describe('a copy that does not open', () => {
     }
     expect(new Set(methods)).toEqual(new Set(['GET']));
     expect((await ensureCampaignKeys(CAMPAIGN, identity)).keys.dm?.version).toBe(1);
+  });
+});
+
+describe('keys the member lacks', () => {
+  /** Answers GET with the state, notes what is posted and lets the state follow */
+  function serve(answer: { state: Awaited<ReturnType<typeof keyState>>; heldByOthers?: string[] }, onPost: (body: Record<string, unknown>) => object = () => ({})) {
+    const posts: Record<string, unknown>[] = [];
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.stubGlobal('fetch', async (_input: unknown, init?: RequestInit) => {
+      if (init?.method !== 'POST') return Response.json({ success: true, ...answer });
+      const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+      posts.push(body);
+      return Response.json({ success: true, ...onPost(body) });
+    });
+    return posts;
+  }
+  const without = async (rotation = { campaign: false, dm: false }) => ({ ...(await keyState()), rotation, own: { campaign: null, dm: null } }) as unknown as Awaited<ReturnType<typeof keyState>>;
+
+  it('are lost only when the server says that nobody else holds them', async () => {
+    const state = await without();
+    for (const [heldByOthers, lost] of [
+      [['campaign', 'dm'], []],
+      [['campaign'], ['dm']],
+      [[], ['campaign', 'dm']],
+      [undefined, []],
+    ] as const) {
+      serve({ state, ...(heldByOthers ? { heldByOthers: [...heldByOthers] } : {}) });
+      const keys = await ensureCampaignKeys(CAMPAIGN, identity);
+      expect([keys.waiting, keys.lost]).toEqual([['campaign', 'dm'], lost]);
+      forgetCampaignKeys();
+    }
+  });
+
+  it('are never replaced by themselves, also when nothing has to be re-wrapped', async () => {
+    const posts = serve({ state: await without({ campaign: true, dm: true }), heldByOthers: [] });
+    expect((await ensureCampaignKeys(CAMPAIGN, identity)).rotated).toEqual([]);
+    expect(posts).toEqual([]);
+  });
+
+  it('are asked for again when the own copy does not open and somebody can deliver one', async () => {
+    const other = generateHybridKeypair();
+    const wrong = { ...identity, publicKeys: serializePublicKeys(other), privateKeys: serializePrivateKeys(other) } as unknown as Identity;
+    const state = { ...(await keyState()), rotation: { campaign: false, dm: false } };
+    const posts = serve({ state, heldByOthers: ['campaign'] }, () => ({ setAside: true }));
+    const keys = await ensureCampaignKeys(CAMPAIGN, wrong);
+    expect(posts).toEqual([{ action: 'set-aside', keyKind: 'campaign' }]);
+    expect([keys.waiting, keys.broken, keys.lost]).toEqual([['campaign', 'dm'], ['dm'], []]);
+  });
+
+  it('start over on request, only for the kind nobody holds, and re-wrap nothing', async () => {
+    const state = await keyState();
+    const answer = { state: { ...state, rotation: { campaign: false, dm: false }, own: { ...state.own, dm: null } } as unknown as typeof state, heldByOthers: [] as string[] };
+    const posts = serve(answer, (body) => {
+      const { keyCheck, wrappedKey, dmPublicKeys } = body as { keyCheck: string; wrappedKey: string; dmPublicKeys: typeof state.dmPublicKeys };
+      Object.assign(answer.state, { versions: { campaign: 1, dm: 2 }, checks: { ...state.checks, dm: keyCheck }, dmPublicKeys, own: { ...state.own, dm: wrappedKey } });
+      return { keyVersion: 2 };
+    });
+    await restartCampaignKeys(CAMPAIGN, identity);
+    expect(posts.map((body) => [body.action, body.keyKind, body.fromVersion, 'rewrapped' in body, 'rewrappedContent' in body])).toEqual([['restart', 'dm', 1, false, false]]);
+    const keys = await ensureCampaignKeys(CAMPAIGN, identity);
+    expect([keys.keys.dm?.version, keys.lost]).toEqual([2, []]);
   });
 });

@@ -981,6 +981,7 @@ export type Database = {
       }
       campaign_keys: {
         Row: {
+          broken_at: string | null
           campaign_id: string
           created_at: string
           distributed_by: string | null
@@ -992,6 +993,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          broken_at?: string | null
           campaign_id: string
           created_at?: string
           distributed_by?: string | null
@@ -1002,6 +1004,7 @@ export type Database = {
           wrapped_key: string
         }
         Update: {
+          broken_at?: string | null
           campaign_id?: string
           created_at?: string
           distributed_by?: string | null
@@ -3330,6 +3333,14 @@ export type Database = {
           user_id: string
         }[]
       }
+      campaign_keys_held_by_others: {
+        Args: { p_campaign_id: string }
+        Returns: string[]
+      }
+      campaign_keys_only_with: {
+        Args: { p_campaign_id: string; p_user_id: string }
+        Returns: string[]
+      }
       campaign_storage_breakdown: {
         Args: { p_campaign_id: string }
         Returns: {
@@ -3736,6 +3747,18 @@ export type Database = {
         Args: { p_character_id: string; p_grants: Json; p_sections: Json }
         Returns: number
       }
+      restart_campaign_key: {
+        Args: {
+          p_campaign_id: string
+          p_dm_public_key_mlkem?: string
+          p_dm_public_key_x25519?: string
+          p_from_version: number
+          p_key_check: string
+          p_key_kind: string
+          p_wrapped_key: string
+        }
+        Returns: number
+      }
       resume_encounter: { Args: { p_encounter_id: string }; Returns: undefined }
       revise_character_trade: {
         Args: { p_distribution_id: string; p_entries: Json; p_trade_id: string }
@@ -3794,6 +3817,10 @@ export type Database = {
       seal_campaign_document: {
         Args: { p_campaign_id: string; p_text_id: string }
         Returns: string
+      }
+      set_aside_campaign_key: {
+        Args: { p_campaign_id: string; p_key_kind: string }
+        Returns: boolean
       }
       set_campaign_assistant: {
         Args: { p_campaign_id: string; p_enabled: boolean }

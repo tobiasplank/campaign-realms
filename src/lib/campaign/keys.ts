@@ -6,8 +6,9 @@
  *   1. A DM role creates missing keys (version 0: new or older campaign).
  *   2. The caller unwraps their own copies and checks them against the
  *      campaign's key check. A copy that fails stays where it is (`broken`):
- *      it may be the last one, and the reason may lie with this page. The
- *      next rotation brings everybody a new one.
+ *      it may be the last one, and the reason may lie with this page. Where
+ *      another member holds the key it is set aside, and they deliver a new
+ *      one beside it. A key nobody holds any more is `lost`.
  *   3. The caller delivers every key they hold to members still waiting.
  * Keys stay in memory for the tab; nothing is stored unencrypted. Islands
  * share one run (api/shared.ts) until a key or member signal arrives.
@@ -80,17 +81,25 @@ export interface CampaignKeyState {
   recipients: CampaignKeyRecipient[];
 }
 
+/** The key state with what the server says beside it */
+export interface LoadedKeyState extends CampaignKeyState {
+  /** Keys another member holds; null: the server does not say */
+  heldByOthers: readonly CampaignKeyKind[] | null;
+}
+
 export interface CampaignKeys {
   campaignId: string;
   keys: Partial<Record<CampaignKeyKind, { key: Uint8Array; version: number }>>;
   /** Derived from the DM key (DM roles only) */
   dmKeypair: DmKeypair | null;
   /** The campaign's current versions and DM public key, as the server reported them */
-  state: CampaignKeyState;
+  state: LoadedKeyState;
   /** Kinds the caller may hold but has no usable copy of yet */
   waiting: CampaignKeyKind[];
   /** Those of `waiting` whose copy is there but does not open */
   broken: CampaignKeyKind[];
+  /** Those of `waiting` that no member holds any more, so nobody can hand them on */
+  lost: CampaignKeyKind[];
   /** Copies delivered to other members in this run */
   delivered: number;
   /** Keys rotated in this run */
@@ -115,7 +124,7 @@ const MAX_KEYS_PER_REQUEST = 50;
 const MAX_ROTATE_ATTEMPTS = 3;
 const cache = new Map<string, CampaignKeys>();
 
-const request = <T>(url: string, init: RequestInit, parser: Parser<T>): Promise<T> =>
+export const request = <T>(url: string, init: RequestInit, parser: Parser<T>): Promise<T> =>
   fetchWire(url, init, parser, (status, message) => new CampaignKeyError(status, message ?? String(status)));
 
 const done = looseObject({});
@@ -136,8 +145,9 @@ const keyStateWire: Parser<CampaignKeyState> = obj({
   recipients: arr(obj({ userId: str, keyKind: keyKindWire, keyVersion: int, publicKeys: obj({ x25519PublicKey: str, mlkemPublicKey: str }) })),
 });
 
-export async function fetchCampaignKeyState(campaignId: string): Promise<CampaignKeyState> {
-  return (await request(campaignKeysUrl(campaignId), {}, looseObject({ state: keyStateWire }))).state;
+export async function fetchCampaignKeyState(campaignId: string): Promise<LoadedKeyState> {
+  const { state, heldByOthers } = await request(campaignKeysUrl(campaignId), {}, looseObject({ state: keyStateWire }, { heldByOthers: arr(keyKindWire) }));
+  return { ...state, heldByOthers: heldByOthers ?? null };
 }
 
 /** Older versions opened in this tab, by `<user>:<campaign>` */
@@ -179,38 +189,40 @@ interface RewrappedGrants {
 /**
  * Creates version `from + 1` of a key and keeps the caller's own copy. For a
  * rotation, `rewrap` re-wraps every campaign grant of that kind for the new
- * key; the server moves them in the same transaction.
+ * key; the server moves them in the same transaction. A `restart` re-wraps
+ * nothing: nobody can open the old key any more.
  */
-async function createKey(
+export async function createKey(
   state: CampaignKeyState,
   keyKind: CampaignKeyKind,
   identity: Identity,
-  rewrap?: (newKey: Uint8Array, newDmKeypair: DmKeypair | null) => Promise<RewrappedGrants>,
+  rewrap?: 'restart' | ((newKey: Uint8Array, newDmKeypair: DmKeypair | null) => Promise<RewrappedGrants>),
 ): Promise<void> {
   const fromVersion = state.versions[keyKind];
   const ctx = { campaignId: state.campaignId, keyKind, keyVersion: fromVersion + 1 };
   const key = generateCampaignKey();
   const dmKeypair = keyKind === 'dm' ? await deriveDmKeypair(key, state.campaignId, ctx.keyVersion) : null;
-  const { rewrapped, rewrappedContent } = rewrap ? await rewrap(key, dmKeypair) : { rewrapped: [], rewrappedContent: [] };
+  const restarts = rewrap === 'restart';
+  const grants = typeof rewrap === 'function' ? await rewrap(key, dmKeypair) : { rewrapped: [], rewrappedContent: [] };
   await request(campaignKeysUrl(state.campaignId), {
     method: 'POST',
     body: JSON.stringify({
-      action: 'rotate',
+      action: restarts ? 'restart' : 'rotate',
       keyKind,
       fromVersion,
       keyCheck: await campaignKeyCheck(key, ctx),
       wrappedKey: await wrapCampaignKey(key, ctx, identity.userId, identity.publicKeys),
       ...(dmKeypair ? { dmPublicKeys: dmKeypair.publicKeys } : {}),
-      rewrapped,
-      rewrappedContent,
+      ...(restarts ? {} : grants),
     }),
   }, done);
 }
 
 /**
  * Rotates a key after a member left or lost a DM role. The caller needs the
- * current key to re-wrap the character grants; without it (and with grants
- * to move) another DM has to rotate. Returns whether the key was rotated.
+ * current key: without it another DM has to rotate, or, when nobody holds it
+ * any more, someone starts over on purpose (`restartCampaignKeys`, lostKeys.ts). Returns
+ * whether the key was rotated.
  */
 async function rotateKey(
   state: CampaignKeyState,
@@ -223,7 +235,7 @@ async function rotateKey(
   const grants = state.grants.filter((grant) => grant.recipientKind === recipientKind);
   const contentGrants = state.contentGrants.filter((grant) => grant.recipientKind === recipientKind);
   const current = keys[keyKind];
-  if (grants.length + contentGrants.length > 0 && (!current || (keyKind === 'dm' && !dmKeypair))) return false;
+  if (!current || (keyKind === 'dm' && !dmKeypair)) return false;
 
   // Open every section and content key before anything is sent; a damaged grant stops the rotation.
   const sectionKeys: { grant: CampaignGrant; ctx: KeyWrapContext; key: Uint8Array }[] = [];
@@ -240,7 +252,7 @@ async function rotateKey(
       const key =
         keyKind === 'dm'
           ? await unwrapKeyForDm(grant.wrappedKey, ctx, (dmKeypair as DmKeypair).privateKeys)
-          : await unwrapKeyWithCampaignKey(grant.wrappedKey, ctx, (current as { key: Uint8Array }).key);
+          : await unwrapKeyWithCampaignKey(grant.wrappedKey, ctx, current.key);
       sectionKeys.push({ grant, ctx, key });
     }
     for (const grant of contentGrants) {
@@ -248,7 +260,7 @@ async function rotateKey(
       const key = await unwrapContentKey(
         grant.wrappedKey,
         ctx,
-        keyKind === 'dm' ? { privateKeys: (dmKeypair as DmKeypair).privateKeys } : { campaignKey: (current as { key: Uint8Array }).key },
+        keyKind === 'dm' ? { privateKeys: (dmKeypair as DmKeypair).privateKeys } : { campaignKey: current.key },
       );
       contentKeys.push({ grant, ctx, key });
     }
@@ -352,6 +364,10 @@ async function deliverKeys(state: CampaignKeyState, keys: CampaignKeys['keys'], 
   return { delivered: deliveries.length, keyChanges: changed };
 }
 
+/** Whether a key exists that neither the caller nor anybody else has a copy of */
+export const isLost = (state: LoadedKeyState, keyKind: CampaignKeyKind): boolean =>
+  state.versions[keyKind] > 0 && !state.own[keyKind] && state.heldByOthers !== null && !state.heldByOthers.includes(keyKind);
+
 /** What changes who holds which key; content and inventory writes don't */
 const KEY_TABLES = ['campaign_keys', 'campaign_members', 'campaigns', 'characters', 'character_key_grants'] as const;
 const KEY_WRITES = ['', 'keys', 'members', 'crowns', 'characters', 'npcs'] as const;
@@ -410,10 +426,13 @@ async function openCampaignKeys(campaignId: string, identity: Identity): Promise
     state = await fetchCampaignKeyState(campaignId);
   }
 
-  const { keys, waiting, broken } = await openOwnKeys(state, identity);
+  const { keys, waiting, broken: unopened } = await openOwnKeys(state, identity);
   const dmKeypair = await openDmKeypair(state, keys, waiting);
   const { delivered, keyChanges } = await deliverKeys(state, keys, identity);
-  const result: CampaignKeys = { campaignId, keys, dmKeypair, state, waiting, broken, delivered, rotated, keyChanges };
+  // Rare, so it loads only then
+  const broken = unopened.length > 0 ? await (await import('./lostKeys')).setAsideBroken(state, unopened) : unopened;
+  const lost = waiting.filter((keyKind) => isLost(state, keyKind));
+  const result: CampaignKeys = { campaignId, keys, dmKeypair, state, waiting, broken, lost, delivered, rotated, keyChanges };
   cache.set(campaignId, result);
   noteKeys(campaignId, result);
   rewrapInventoryOnce(result, identity);

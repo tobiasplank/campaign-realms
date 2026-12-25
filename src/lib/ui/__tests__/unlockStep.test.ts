@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { safeRedirectPath } from '../../http';
-import { claimUnlockRedirect, forgetUnlockRedirect, unlockHref } from '../unlockStep';
+import { claimUnlockRedirect, forgetUnlockRedirect, isEntryStep, unlockHref } from '../unlockStep';
 
 function memoryStore() {
   const values = new Map<string, string>();
@@ -10,6 +10,12 @@ function memoryStore() {
     removeItem: (key: string) => void values.delete(key),
   };
 }
+
+describe('isEntryStep', () => {
+  it('knows the steps that must not lead back into themselves', () => {
+    expect(['/login/unlock', '/onboarding/vault', '/login', '/campaigns/y73hj5bsbn', '/loginish'].map(isEntryStep)).toEqual([true, true, true, false, false]);
+  });
+});
 
 describe('unlockHref', () => {
   it('leads back to the exact place: path, query and hash', () => {

@@ -28,7 +28,7 @@ export async function apiFetch(url: string, init: RequestInit = {}): Promise<Res
   const headers = new Headers(init.headers);
   headers.set(CLIENT_HEADER, ownVersion());
   const account = cryptoMemoryStore.getUserId();
-  if (account) headers.set(ACCOUNT_HEADER, account);
+  if (account && !headers.has(ACCOUNT_HEADER)) headers.set(ACCOUNT_HEADER, account);
   let ok = false;
   try {
     // eslint-disable-next-line no-restricted-syntax -- the one place that calls fetch

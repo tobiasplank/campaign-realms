@@ -13,9 +13,9 @@ import { missingKeys, onKeysArrived, onMissingKeys, setPageCampaign } from '../.
 
 const KeyNoticeText = later(() => import('./KeyNoticeText'));
 
-export default function KeyNotice({ lang, userId, campaignId }: { lang: Locale; userId: string; campaignId: string }) {
+export default function KeyNotice({ lang, userId, campaignId, isDm }: { lang: Locale; userId: string; campaignId: string; isDm: boolean }) {
   useEffect(() => setPageCampaign(campaignId), [campaignId]);
   useEffect(() => onKeysArrived(resyncCampaign), []);
   const missing = useSyncExternalStore(onMissingKeys, () => missingKeys(), () => null);
-  return missing && <KeyNoticeText lang={lang} userId={userId} campaignId={campaignId} missing={missing} />;
+  return missing && <KeyNoticeText lang={lang} userId={userId} campaignId={campaignId} isDm={isDm} missing={missing} />;
 }

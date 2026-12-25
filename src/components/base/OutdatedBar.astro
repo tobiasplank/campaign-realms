@@ -34,7 +34,7 @@ const messages = messagesAttribute({ copied: t('outdated.copied'), copyFailed: t
 <script>
   import { pageMessages } from '../../lib/ui/pageMessages';
   import { queueToast, showToast } from '../../lib/ui/toast';
-  import { unlockHref } from '../../lib/ui/unlockStep';
+  import { isEntryStep, unlockHref } from '../../lib/ui/unlockStep';
   import { watchUnsavedText } from '../../lib/ui/unsavedText';
   import { ACCOUNT_CHANGED_EVENT, hasAccountChanged, newAccountUnlocked } from '../../lib/crypto/accountChange';
   import { isPageOutdated, OUTDATED_EVENT } from '../../lib/versions/outdated';
@@ -76,7 +76,7 @@ const messages = messagesAttribute({ copied: t('outdated.copied'), copyFailed: t
       if (unsaved.collect() !== '') return show();
       queueToast(messages.accountReloaded, 'info', 12_000);
       // A page that went on to the unlock step by itself would take the message with it
-      if (newAccountUnlocked()) window.location.reload();
+      if (newAccountUnlocked() || isEntryStep(window.location.pathname)) window.location.reload();
       else window.location.replace(unlockHref(window.location));
     };
     if (hasAccountChanged()) change();

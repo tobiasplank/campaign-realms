@@ -7,6 +7,7 @@
  * and the tab session (identitySession.ts). The server stores ciphertext and
  * public keys only.
  */
+import { ACCOUNT_HEADER } from '../auth/accountGuard';
 import { apiFetch } from '../api/request';
 import { cryptoMemoryStore } from './memoryStore';
 import { restoreIdentitySession, saveIdentitySession } from './identitySession';
@@ -63,10 +64,11 @@ function currentIdentity(userId: string): Identity | null {
   };
 }
 
-async function postVault(body: unknown): Promise<void> {
+/** The unlock and set-up steps hold no keys yet, so the vault requests name the account of the page themselves */
+async function postVault(userId: string, body: unknown): Promise<void> {
   const response = await apiFetch(VAULT_URL, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', [ACCOUNT_HEADER]: userId },
     body: JSON.stringify(body),
   });
   if (!response.ok) throw new IdentityError('request-failed');
@@ -81,7 +83,7 @@ export async function loadIdentityState(userId: string): Promise<IdentityState> 
     if (restored) return { state: 'unlocked', identity: restored };
   }
 
-  const response = await apiFetch(VAULT_URL, { headers: { Accept: 'application/json' } });
+  const response = await apiFetch(VAULT_URL, { headers: { Accept: 'application/json', [ACCOUNT_HEADER]: userId } });
   if (!response.ok) throw new IdentityError('request-failed');
   const body = parseVaultResponse(await response.json().catch(() => null));
   if (!body) throw new IdentityError('request-failed');
@@ -107,7 +109,7 @@ function rethrowUnable(err: unknown): never {
 export async function createIdentity(userId: string, password: string): Promise<{ identity: Identity; mnemonic: string }> {
   const bundle = await createNewIdentityVault(password).catch(rethrowUnable);
   const publicKeys = { ...bundle.publicKeys, keyVersion: 1 };
-  await postVault({
+  await postVault(userId, {
     publicKeys,
     vaults: [
       { vaultType: PASSWORD_VAULT, ...bundle.passwordVault },
@@ -159,14 +161,14 @@ export async function unlockIdentity(
     privateKeys = upgrade.privateKeys;
     publicKeys = { ...publicKeys, ...upgrade.signingPublicKeys };
     const passwordVault = await reencryptPasswordVault(password, privateKeys).catch(rethrowUnable);
-    await postVault({ publicKeys, vaults: [{ vaultType: PASSWORD_VAULT, ...passwordVault }] });
+    await postVault(userId, { publicKeys, vaults: [{ vaultType: PASSWORD_VAULT, ...passwordVault }] });
     cryptoMemoryStore.setIdentity(userId, privateKeys, publicKeys);
   } else if (legacy) {
     // Written with the weak key of a device without Argon2id: stored again
     // with the right one. Where that still fails, the vault stays as it is.
     try {
       const passwordVault = await reencryptPasswordVault(password, privateKeys);
-      await postVault({ publicKeys, vaults: [{ vaultType: PASSWORD_VAULT, ...passwordVault }] });
+      await postVault(userId, { publicKeys, vaults: [{ vaultType: PASSWORD_VAULT, ...passwordVault }] });
     } catch (err) {
       console.warn('[identity] Renewing the vault failed:', err instanceof Error ? err.name : 'unknown');
     }
@@ -222,7 +224,7 @@ export async function recoverIdentityWithSeed(
     vaults.push({ vaultType: RECOVERY_VAULT, ...(await reencryptRecoveryVault(words, privateKeys)) });
   }
   vaults.push({ vaultType: PASSWORD_VAULT, ...(await reencryptPasswordVault(newPassword, privateKeys).catch(rethrowUnable)) });
-  await postVault({ publicKeys, vaults });
+  await postVault(userId, { publicKeys, vaults });
   cryptoMemoryStore.setIdentity(userId, privateKeys, publicKeys);
 
   await saveIdentitySession(userId, privateKeys, publicKeys);
@@ -241,7 +243,7 @@ export async function renewRecoverySeed(identity: Identity): Promise<string> {
   const { generateRecoveryMnemonic } = await import('./recoverySeed');
   const mnemonic = generateRecoveryMnemonic(128);
   const recoveryVault = await reencryptRecoveryVault(mnemonic, identity.privateKeys);
-  await postVault({ vaults: [{ vaultType: RECOVERY_VAULT, ...recoveryVault }] });
+  await postVault(identity.userId, { vaults: [{ vaultType: RECOVERY_VAULT, ...recoveryVault }] });
   return mnemonic;
 }
 

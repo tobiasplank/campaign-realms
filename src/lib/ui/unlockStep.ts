@@ -32,6 +32,9 @@ function tabStore(): TabStore | null {
 /** Address of the step with the way back to `from` (path, query and hash) */
 export const unlockHref = (from: Pick<Location, 'pathname' | 'search' | 'hash'>): string => `${UNLOCK_PATH}?redirect=${encodeURIComponent(`${from.pathname}${from.search}${from.hash}`)}`;
 
+/** Whether this address is a step of signing in or setting up; it is loaded again as it is, never through itself */
+export const isEntryStep = (pathname: string): boolean => /^\/(?:login|onboarding|register)(?:\/|$)/.test(pathname);
+
 /** Whether a page with locked keys may go to the step by itself; asks at most once */
 export function claimUnlockRedirect(used: boolean, store: TabStore | null): boolean {
   // Without storage nobody could tell a second visit from the first (endless loop)

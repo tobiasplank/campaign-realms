@@ -7,7 +7,8 @@
  * picks what the member list shows and sends the member's choice.
  */
 import { fetchWire } from '../api/client';
-import { int, looseObject, nullable, obj, oneOf, str, type Parser } from '../api/wire';
+import { arr, int, looseObject, nullable, obj, oneOf, str, type Parser } from '../api/wire';
+import { CAMPAIGN_KEY_KINDS, type CampaignKeyKind } from '../../types/database.types';
 import { ServerMessageError } from '../ui/serverMessage';
 import type { AssignableRole } from './memberRoles';
 import type { TransferPreviousRole } from './roles';
@@ -94,6 +95,10 @@ export const passCrown = (campaignId: string, newOwnerId: string, previousRole: 
   send(`/api/campaigns/${campaignId}/owner`, 'POST', { newOwnerId, previousRole, becomeDeputy }, done);
 
 export const changeMemberRole = (campaignId: string, userId: string, role: AssignableRole) => send(`/api/campaigns/${campaignId}/members`, 'PATCH', { userId, role }, done);
+
+/** The current keys of the campaign that only this member holds (DM roles) */
+export const fetchOnlyKeys = async (campaignId: string, userId: string): Promise<CampaignKeyKind[]> =>
+  (await send(`/api/campaigns/${campaignId}/members?keysOf=${userId}`, 'GET', undefined, looseObject({ onlyWith: arr(oneOf(CAMPAIGN_KEY_KINDS)) }))).onlyWith;
 
 /** Removes a member; with the own id: leaves the campaign */
 export const removeMember = (campaignId: string, userId: string) => send(`/api/campaigns/${campaignId}/members`, 'DELETE', { userId }, done);
