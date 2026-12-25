@@ -59,7 +59,7 @@ begin
         join pg_class r on r.oid = t.tgrelid join pg_namespace n on n.oid = r.relnamespace
         join pg_proc f on f.oid = t.tgfoid
         where n.nspname = 'public' and r.relname = c.table_name and not t.tgisinternal
-          and f.proname in ('enforce_storage_quota', 'charge_module_bytes', 'enforce_media_quota')
+          and f.proname in ('enforce_storage_quota', 'charge_module_bytes', 'enforce_media_quota', 'charge_map_rows')
       )
   loop
     problems := problems || format('[DB-2] ciphertext table without quota trigger: %s', item.table_name);

@@ -228,6 +228,7 @@ export const texts = {
       invalidEnvelope: "The encrypted content is not valid.",
       bodyTooLarge: "The content is too large.",
       revisionConflict: "The content was changed at the same time. Reload it and try again.",
+      busy: "Someone else is changing this right now. Please try again.",
       keyVersionConflict: "The campaign keys were replaced in the meantime. Reload the page and try again.",
       grantsMissing: "The content key is missing for the campaign.",
       campaignInactive: "The campaign is archived or suspended.",
