@@ -358,6 +358,8 @@ export interface AttackRecord {
   ranged?: true;
   /** One more target of the attack before it, in the same action (S3) */
   more?: true;
+  /** The run past the attacker it answers */
+  run?: number;
   /** A DM role changed a decided result (S3): what it was before the first correction */
   original?: { outcome: AttackOutcome; applied: number };
   /** Its author took the action back (S1) */

@@ -188,6 +188,10 @@
     }
   },
   {
+    "name": "Opportunity Attack on a run that passed",
+    "value": {"v": 1, "event": {"t": "attack", "pid": "b1", "target": "a1", "name": "Spear", "mode": "normal", "dice": [14], "mod": 3, "damage": null, "later": "1d6+1", "cost": "reaction", "run": 27}}
+  },
+  {
     "name": "attack without damage",
     "value": {"v": 1, "event": {"t": "attack", "pid": "b1", "target": "a1", "name": "Longsword", "mode": "normal", "dice": [14], "mod": 5, "damage": null}}
   },

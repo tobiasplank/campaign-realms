@@ -11,7 +11,7 @@ import { cryptoRng, rollD20, rollFormula, type Rng } from '../play/dice';
 import type { Ability } from '../srd/schema';
 import type { Skill } from '../srd/vocabulary';
 import { DC_MAX, type Complication, type Hurdle, type PastEntry, type Way } from './complicationEvents';
-import { damageTotal, naturalOf, parseDamage, SURROUNDINGS, type AttackMode, type PublicEvent, type RunEntry, type Surroundings } from './events';
+import { naturalOf, parseDamage, SURROUNDINGS, type AttackMode, type PublicEvent, type Surroundings } from './events';
 import { exhaustionPenalty } from './pursuit';
 import { DEFAULT_PURSUIT_RULES, type RoundRules } from './pursuitRules';
 import { relationBetween } from './factionState';
@@ -201,9 +201,6 @@ export function pastRolls(open: readonly OpenHurdle[], plans: readonly PastPlan[
     return { hurdle, way: index, mode: plan.mode, dice: rolled, mod, ...(damage && formula ? { harm: { formula: damage, dice: rollFormula(formula, rng).dice.map((die) => die.value), mod: formula.modifier } } : {}) };
   });
 }
-
-/** Damage a run brought: characters take it with the run, creatures from the DM role's browser that sends it */
-export const harmOf = (run: Pick<RunEntry, 'past'>): number => (run.past ?? []).reduce((sum, { harm }) => sum + (harm ? damageTotal({ damage: harm }) : 0), 0);
 
 /** Creatures at the side of the way: on the track, but in no pursuit */
 export function bystanders(state: EncounterState): TrackRunner[] {

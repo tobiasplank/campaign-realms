@@ -48,24 +48,26 @@ export function useFightAutomation({ dictionary, isDm, busy, state, loaded, pcAr
 
   // DM roles bring the players' health description in line after damage or
   // healing that took effect at once (effects of DM roles and players, G3;
-  // damage a player rolled after the hit, G4; an action its player took back, S1)
+  // damage a player rolled after the hit, G4; an action its player took back,
+  // S1; damage a creature took on its run, plan 20261221/05, phase 4)
   const synced = useRef<Set<string> | null>(null);
   useEffect(() => {
     if (!isDm || busy !== null) return;
-    const key = (record: AttackRecord) => `${record.seq}:${record.target}${record.withdrawn ? ':back' : ''}`;
-    const effects = state.attacks.filter((record) => record.withdrawn || ((record.kind === 'effect' || record.rolledLater) && (record.outcome === 'hit' || record.outcome === 'half') && record.applied > 0));
-    if (synced.current === null) {
-      synced.current = new Set(effects.map(key));
-      return;
-    }
-    const record = effects.find((item) => !synced.current!.has(key(item)));
-    if (!record) return;
-    synced.current.add(key(record));
-    const target = combatantOf(state, record.target);
-    const events = target?.hp ? followHp(target, target.hp) : [];
-    if (events.length > 0) void send(`health:${record.target}`, events);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when attacks change; the synced set stops repeats
-  }, [isDm, busy, state.attacks]);
+    const effects = [
+      ...state.attacks.filter((record) => record.withdrawn || ((record.kind === 'effect' || record.rolledLater) && (record.outcome === 'hit' || record.outcome === 'half') && record.applied > 0)).map((record) => ({ key: `${record.seq}:${record.target}${record.withdrawn ? ':back' : ''}`, pid: record.target })),
+      ...state.chaseMarks.flatMap((mark) => (mark.kind === 'run' && mark.run.past.some((entry) => entry.harm) ? [{ key: `${mark.seq}:${mark.run.pid}`, pid: mark.run.pid }] : [])),
+    ];
+    const known = synced.current;
+    synced.current = new Set(effects.map(({ key }) => key));
+    if (known === null) return;
+    const changed = new Set(effects.filter(({ key }) => !known.has(key)).map(({ pid }) => pid));
+    const events = [...changed].flatMap((pid) => {
+      const target = combatantOf(state, pid);
+      return target?.hp ? followHp(target, target.hp) : [];
+    });
+    if (events.length > 0) void send('health', events);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when attacks or runs change; the synced set stops repeats
+  }, [isDm, busy, state.attacks, state.chaseMarks]);
 
   // DM roles roll Recharge abilities due at the start of a creature's turn right away
   const recharging = useRef(new Set<string>());

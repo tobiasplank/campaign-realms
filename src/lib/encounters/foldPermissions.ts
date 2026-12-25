@@ -9,7 +9,7 @@ import { find, ownedBy, type Fold } from './fold';
 import { damageOwed, owedSave, recordOf, rerollOpen, resolvable, withdrawable } from './foldAttacks';
 import { grabOwed, mayBreak, mayGrab } from './foldGrabs';
 import { mayClose } from './foldEscape';
-import { isFreeWay, mayComplicate } from './foldComplications';
+import { isFreeWay, mayComplicate, mayStrike } from './foldComplications';
 import { mayGiveUp, mayPlace, mayRun, mayStartPursuit } from './foldTrack';
 import { undoablePcEffect } from './stateTypes';
 import { lastPause, nextTurn } from './turns';
@@ -22,7 +22,7 @@ export function applies(fold: Fold, event: PublicEvent, authorId: string | null,
     case 'resolve':
       return resolvable(fold, event.attack, event.target, event.override === true);
     case 'attack':
-      return !!find(fold, event.pid) && !!find(fold, event.target);
+      return !!find(fold, event.pid) && !!find(fold, event.target) && (event.run === undefined || mayStrike(fold, { ...event, run: event.run }));
     case 'saveact':
     case 'effect':
       return !!find(fold, event.pid);

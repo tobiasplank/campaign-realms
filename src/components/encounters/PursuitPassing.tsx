@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import '../../i18n/parts/chase';
 import '../../i18n/parts/encounters';
-import { actionEvents } from '../../lib/encounters/actions';
+import { rollAttack } from '../../lib/encounters/actions';
 import type { Passing } from '../../lib/encounters/complications';
 import { actionKind, ATTACK_NAME_MAX, type AttackOption } from '../../lib/encounters/events';
 import type { AttackRecord } from '../../lib/encounters/state';
@@ -32,7 +32,8 @@ function PassingCard({ fight, passing, onClose }: { fight: Fight; passing: Passi
   const chosen = options.find((option) => option.name === name) ?? options[0];
   const attack = (option: AttackOption) => {
     const named = { ...option, name: clip(formatMessage(dictionary.encounters.attack.opportunityName, { weapon: option.name }), ATTACK_NAME_MAX) };
-    void send('passing', actionEvents(passing.by, named, [passing.runner], 'normal', undefined, undefined, 'reaction', true));
+    // It names the run, so that it counts once when two DM roles answer
+    void send('passing', [{ scope: 'all', event: { ...rollAttack(passing.by, passing.runner, named, 'normal', { cost: 'reaction' }, undefined, true), run: passing.seq } }]);
   };
   const id = `passing-${passing.seq}-${passing.by}`;
   return (

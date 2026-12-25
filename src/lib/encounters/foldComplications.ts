@@ -8,7 +8,7 @@
 import { damageTotal, naturalOf, type RunEntry } from './events';
 import type { ComplicationEvents } from './complicationEvents';
 import { hurdlesOf, lostFeet, TABLE_ENTRIES } from './complications';
-import { damaged, find, owe, spend, type Fold } from './fold';
+import { changeCreatureHp, damaged, find, owe, spend, type Fold } from './fold';
 import type { PastRecord } from './stateTypes';
 import { nextTurn } from './turns';
 
@@ -91,7 +91,14 @@ export function pastFits(fold: Fold, run: RunEntry): boolean {
   });
 }
 
-/** What the rolls come to; `feet`: the way of the turn with its push. Characters take the damage at once, creatures from a DM role's browser */
+/** An Opportunity Attack from the side of the way: one for a run, with a Reaction that is left. Two windows of DM roles may both send it */
+export function mayStrike(fold: Fold, { pid, target, run }: { pid: string; target: string; run: number }): boolean {
+  const { track, attacks } = fold.state;
+  const ran = track?.runs.some((record) => record.seq === run && record.pid === target);
+  return !!ran && !find(fold, pid)?.spent.includes('reaction') && !attacks.some((attack) => attack.run === run && attack.pid === pid && attack.target === target && !attack.withdrawn);
+}
+
+/** What the rolls come to; `feet`: the way of the turn with its push. The damage counts with the run, so it comes exactly once; hit points of creatures change only where DM roles read */
 export function applyPast(fold: Fold, run: RunEntry, feet: number, seq: number): { records: PastRecord[]; lost: number } {
   const item = find(fold, run.pid);
   const open = hurdlesOf(fold.state, run.pid);
@@ -104,8 +111,9 @@ export function applyPast(fold: Fold, run: RunEntry, feet: number, seq: number):
     const success = total >= way.dc;
     if (!success) loss += hurdle.loss;
     const harm = entry.harm ? damageTotal({ damage: entry.harm }) : 0;
-    if (harm > 0 && item?.kind === 'pc') {
-      owe(fold, item, seq, { change: 'damage', amount: harm, critical: false });
+    if (harm > 0 && item) {
+      if (item.kind === 'pc') owe(fold, item, seq, { change: 'damage', amount: harm, critical: false });
+      else changeCreatureHp(fold, item, 'damage', harm, seq);
       damaged(fold, item, harm, seq);
     }
     return [{ hurdle: entry.hurdle, way, total, success, ...(harm > 0 ? { harm } : {}) }];

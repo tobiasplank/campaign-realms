@@ -7,7 +7,7 @@
  * changes the fold it is given.
  */
 import type { ToggleCondition } from '../play/conditions';
-import { concentrationDc, type ActionCost, type ExtraCost } from './events';
+import { applyHpChange, concentrationDc, type ActionCost, type ExtraCost, type HpChange } from './events';
 import { emptyState, type Authority, type Combatant, type EncounterPause, type EncounterState, type PcEffect, type Roles, type TrackedResource } from './stateTypes';
 import { turnOrder } from './turns';
 
@@ -133,6 +133,13 @@ type NewEffect<T = PcEffect> = T extends PcEffect ? Omit<T, 'seq' | 'pid' | 'bor
 export function owe(fold: Fold, item: Combatant, seq: number, effect: NewEffect) {
   item.pendingHp++;
   fold.state.pcEffects.push({ seq, pid: item.pid, ...effect, born: seq, rev: seq });
+}
+
+/** Hit points of a creature: only DM roles' browsers know them, for everyone else they stay null */
+export function changeCreatureHp(fold: Fold, item: Combatant, change: HpChange, amount: number, seq: number, critical = false) {
+  item.hp = applyHpChange(item.hp, change, amount);
+  // The maximum stays the NPC sheet's; only changes within it are booked
+  if (item.kind === 'npc' && item.hp && change !== 'max') fold.state.npcEffects.push({ seq, pid: item.pid, change, amount, critical });
 }
 
 export function spentChanged(fold: Fold, item: Combatant, resource: TrackedResource, seq: number) {

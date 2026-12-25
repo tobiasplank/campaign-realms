@@ -14,8 +14,8 @@ import type { ActionCost } from '../../lib/encounters/events';
 import { chaseAttacks, chaseTurn, reachOn, runEvent, saveAfter, sprintsOf, strikesTaken, wayOf } from '../../lib/encounters/chaseTurn';
 import { chaseLogLines } from '../../lib/encounters/chaseLog';
 import type { Hurdle, Way } from '../../lib/encounters/complicationEvents';
-import { harmOf, helperOf, helpTargets, hurdlesOf, ideaWayOf, type OpenHurdle } from '../../lib/encounters/complications';
-import { applyHpChange, type SprintCost } from '../../lib/encounters/events';
+import { helperOf, helpTargets, hurdlesOf, ideaWayOf, type OpenHurdle } from '../../lib/encounters/complications';
+import type { SprintCost } from '../../lib/encounters/events';
 import { grabEvent, tearEvent } from '../../lib/encounters/grabbing';
 import { roleOn } from '../../lib/encounters/trackView';
 import { exhaustionPenalty, skillBonus, type ChaseValues } from '../../lib/encounters/pursuit';
@@ -60,7 +60,7 @@ interface PursuitTurnProps {
 }
 
 export default function PursuitTurn({ fight, current, acts, bar, barNote, extra, finish }: PursuitTurnProps) {
-  const { dictionary, lang, state, isDm, busy, send, pcChase, pcAttacks, pcSheets, pcFeatures, ownPlay, ownInFight, portraits, nameOf, say, mine, rollDamage, saveMod, followHp } = fight;
+  const { dictionary, lang, state, isDm, busy, send, pcChase, pcAttacks, pcSheets, pcFeatures, ownPlay, ownInFight, portraits, nameOf, say, mine, rollDamage, saveMod } = fight;
   const t = dictionary.chase.turn;
   const { tear: tearTexts, attack: attackTexts, grab: grabTexts } = dictionary.chase;
   const [move, setMove] = useState<Move | null>(null);
@@ -216,14 +216,7 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
     const past = open.map((hurdle, index) => ({ hurdle: hurdle.hurdle, way: wayFor(hurdle), mode: helper && index === 0 ? ('advantage' as const) : ('normal' as const) }));
     const event = runEvent(state, runs, { sprint, push: pushes && push, aim: target?.pid ?? null, past }, bodyOf, undefined, bonusOf);
     if (event.runs.length === 0) return;
-    // Hit points of creatures are the DM roles' secret: their damage goes with the run, not in it
-    const harmed = event.runs.flatMap((entry) => {
-      const item = state.combatants.find((other) => other.pid === entry.pid);
-      const amount = harmOf(entry);
-      const next = isDm && amount > 0 && item && item.kind !== 'pc' ? applyHpChange(item.hp, 'damage', amount) : null;
-      return item && next ? [{ scope: 'gm' as const, event: { t: 'hp' as const, pid: item.pid, change: 'damage' as const, amount } }, ...followHp(item, next)] : [];
-    });
-    const stored = await send('run', [{ scope: 'all', event }, ...harmed]);
+    const stored = await send('run', [{ scope: 'all', event }]);
     if (stored && quick?.use && play && (sprint === 'bonus' || sprint === 'both')) play.update(setSpentUses(play.state, play.limits, quick.use, spentUses(play.state, quick.use) + (quick.spend ?? 1)));
   };
 

@@ -10,7 +10,7 @@ import { sayTo } from '../../ui/address';
 import { chaseLogLines } from '../chaseLog';
 import { runEvent } from '../chaseTurn';
 import type { Complication, PastEntry } from '../complicationEvents';
-import { bystanders, drawEntry, endTurn, entryText, harmOf, helperOf, helpTargets, hurdlesOf, ideaWayOf, lostFeet, openRound, passedBy, passingStrikes, tableOf } from '../complications';
+import { bystanders, drawEntry, endTurn, entryText, helperOf, helpTargets, hurdlesOf, ideaWayOf, lostFeet, openRound, passedBy, passingStrikes, tableOf } from '../complications';
 import { parsePublicEvent, SURROUNDINGS, type EncounterEvent, type PublicEvent, type PursuitEvent, type RunEntry } from '../events';
 import { fightLog } from '../fightLog';
 import { DEFAULT_PURSUIT_RULES as rules, parseRoundRules, roundRules, type RoundRules } from '../pursuitRules';
@@ -202,10 +202,25 @@ describe('getting past', () => {
     expect(event.runs[0].past).toEqual([{ hurdle: 'scene', way: 1, mode: 'normal', dice: [2], mod: 5, harm: { formula: '1d4', dice: [2], mod: 0 } }]);
     expect(parsePublicEvent(event)).toEqual(event);
     expect(position([...events, ev(event, PLAYER)])).toBe(45);
-    // What a DM role's browser books on creatures
-    expect(harmOf(event.runs[0])).toBe(2);
-    expect(harmOf({ past: [past(19)] })).toBe(0);
-    expect(harmOf({})).toBe(0);
+  });
+
+  it('books the damage of a creature with its run: once, and without hit points for players', () => {
+    const stats: EncounterEvent = { seq: ++seq, authorId: DM, scope: 'gm', createdAt: '2026-12-24T10:00:00Z', event: { t: 'stats', entries: [{ pid: 'tam', ac: 12, hpMax: 20, initMod: 0 }] } };
+    const events = [...lastTurn(), stats, ev({ t: 'complication', round: 2, die: 3, entry: hedge }), ev({ t: 'turn', pid: 'tam', round: 2 })].map((event) => ({ ...event, seq: ++seq }));
+    const tamRuns = () => ev({ t: 'run', round: 2, runs: [{ pid: 'tam', feet: 30, past: [past(2, { harm: { formula: '1d4', dice: [3], mod: 0 } })] }] });
+    const hpOf = (state: EncounterState) => state.combatants.find((item) => item.pid === 'tam')?.hp;
+    const once = derive([...events, tamRuns()]);
+    expect(hpOf(once)).toMatchObject({ hp: 17, hpMax: 20 });
+    expect(once.npcEffects).toMatchObject([{ pid: 'tam', change: 'damage', amount: 3 }]);
+    // Two windows of DM roles: the second run doesn't count, so neither does its damage
+    const twice = derive([...events, tamRuns(), tamRuns()]);
+    expect(hpOf(twice)).toMatchObject({ hp: 17 });
+    expect(twice.npcEffects).toHaveLength(1);
+    // Players receive no `gm` events
+    const seen = derive([...events, tamRuns()].filter((event) => event.scope === 'all'));
+    expect(hpOf(seen)).toBeNull();
+    expect(seen.npcEffects).toEqual([]);
+    expect(seen.track?.runs.at(-1)?.past).toMatchObject([{ harm: 3 }]);
   });
 
   it('takes an own idea once a DM role has said how', () => {
@@ -271,6 +286,23 @@ describe('creatures at the side of the way', () => {
     const fled = [...friendly, ev({ t: 'turn', pid: 'a', round: 2 }), ev({ t: 'run', round: 2, runs: [{ pid: 'a', feet: 30 }] })];
     expect(position(fled, 'a')).toBe(60);
     expect(passedBy(derive(fled))).toEqual([]);
+  });
+
+  it('attacks once for a run, whoever answers first', () => {
+    const passed = [...round2(), run({ past: [past(10)] })];
+    const [passing] = passedBy(derive(passed));
+    const strike = (change: Partial<{ run: number; target: string }> = {}) => ev({ t: 'attack', pid: 'ped', target: 'mira', name: 'Club', mode: 'normal', dice: [12], mod: 2, damage: null, cost: 'reaction', later: '1d4', run: passing.seq, ...change });
+    const strikes = (events: EncounterEvent[]) => derive([...passed, ...events]).attacks.length;
+    expect(strikes([strike()])).toBe(1);
+    expect(strikes([strike(), strike()])).toBe(1);
+    // Also when its own turn brought the Reaction back in between
+    expect(strikes([strike(), ev({ t: 'turn', pid: 'ped', round: 3 }), strike()])).toBe(1);
+    expect(strikes([strike({ run: passing.seq - 1 })])).toBe(0);
+    expect(strikes([strike({ target: 'tam' })])).toBe(0);
+    const { event } = strike();
+    expect(parsePublicEvent(event)).toEqual(event);
+    expect(parsePublicEvent({ ...event, run: 0 })).toBeNull();
+    expect(parsePublicEvent({ ...event, run: 'x' })).toBeNull();
   });
 
   it('stands on the track without a part until it takes one up', () => {

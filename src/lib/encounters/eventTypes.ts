@@ -296,6 +296,8 @@ export interface AttackEvent {
   ranged?: true;
   /** One more target of the attack event before it: the log shows both as one action (S3) */
   more?: true;
+  /** An Opportunity Attack from the side of a pursuit's way: the run that passed (plan 20261221/05, phase 4) */
+  run?: number;
 }
 
 /** A rolled formula: its dice in order and the modifier */
