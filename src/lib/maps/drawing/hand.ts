@@ -19,7 +19,7 @@ export interface ToolOptions {
   ground: { way: 'brush' | 'free'; material: string; width: number; opacity: number; soft: number };
   water: { way: 'river' | 'lake'; material: string; width: number };
   path: { line: 'road' | 'path'; material: string; width: number };
-  room: { shape: (typeof ROOM_SHAPES)[number]; wall: string; floor: string };
+  room: { shape: (typeof ROOM_SHAPES)[number]; wall: string; floor: string; /** Percent */ decay: number };
   wall: { material: string };
   door: { kind: RoomOpening['kind'] };
   object: { asset: string; /** Percent of its real size */ size: number; turn: number; /** Trees and rocks lie another way each time */ vary: boolean };
@@ -37,7 +37,7 @@ export const FIRST_OPTIONS: ToolOptions = {
   ground: { way: 'brush', material: 'earth@1', width: 3, opacity: 90, soft: 40 },
   water: { way: 'river', material: 'water@1', width: 3 },
   path: { line: 'path', material: 'earth@1', width: 1.5 },
-  room: { shape: 'rectangle', wall: 'stone@1', floor: 'planks@1' },
+  room: { shape: 'rectangle', wall: 'stone@1', floor: 'planks@1', decay: 0 },
   wall: { material: 'stone@1' },
   door: { kind: 'door' },
   object: { asset: 'table@1', size: 100, turn: 0, vary: true },
@@ -157,8 +157,8 @@ export function openHand(needs: HandNeeds): Hand {
   const byHand = (): boolean => (needs.tool() === 'ground' && needs.options().ground.way === 'free') || (needs.tool() === 'water' && needs.options().water.way === 'lake') || (needs.tool() === 'room' && needs.options().room.shape === 'free');
 
   const roomWith = (outline: Outline): RoomPart => {
-    const { wall, floor } = needs.options().room;
-    return { ...mark, kind: 'room', name: '', outline, wall, floor, decay: 0, openings: [] };
+    const { wall, floor, decay } = needs.options().room;
+    return { ...mark, kind: 'room', name: '', outline, wall, floor, decay, openings: [] };
   };
   /** The stroke or path of the hand so far */
   const strokeOf = (points: CellPoint[]): StrokePart | LinePart => {

@@ -14,6 +14,7 @@ import { objectOf } from './objects';
 import { outlinePoints, wallSpot, type Outline } from './outline';
 import { inDrawingOrder, type AreaPart, type Cut, type DrawingPart, type LabelPart, type LinePart, type ObjectPart, type RoomPart, type StrokePart } from './parts';
 import { roughBlobs, waterBlobs, type Blob } from './rough';
+import { ruinOf, type Ruin } from './ruin';
 import { boundsOf, WALL_WIDTH, type Bounds } from './shapes';
 
 export interface DrawnScene {
@@ -100,6 +101,28 @@ function blobPath(blobs: readonly Blob[]): Path2D {
     path.arc(blob.x, blob.y, blob.radius, 0, 2 * Math.PI);
   }
   return path;
+}
+
+interface RuinPaths {
+  bites: Path2D;
+  stones: Path2D;
+  bare: Path2D;
+}
+const ruins = new WeakMap<RoomPart, RuinPaths>();
+/** Null for a room that is whole */
+function ruinPaths(room: RoomPart): RuinPaths | null {
+  if (room.decay === 0) return null;
+  const known = ruins.get(room);
+  if (known) return known;
+  const { bites, stones, bare }: Ruin = ruinOf(room);
+  const all = { bites: blobPath(bites), stones: new Path2D(), bare: blobPath(bare) };
+  for (const stone of stones) {
+    all.stones.moveTo(stone[0].x, stone[0].y);
+    for (const { x, y } of stone.slice(1)) all.stones.lineTo(x, y);
+    all.stones.closePath();
+  }
+  ruins.set(room, all);
+  return all;
 }
 
 /** Fills with a material that lies on the map itself, in cells */
@@ -278,6 +301,21 @@ function paintFloor(context: Context, region: Region, room: RoomPart, texture: T
   const path = pathOf(room, () => outlinePath(room.outline));
   inCells(context, region);
   if (surface(context, room.floor, region, texture)) context.fill(path, 'nonzero');
+  const ruin = ruinPaths(room);
+  if (ruin) {
+    const mask = layer(0, context.canvas);
+    blurred(mask, region, 0.22, (target) => target.fill(ruin.bare, 'nonzero'));
+    mask.globalCompositeOperation = 'source-in';
+    inCells(mask, region);
+    if (surface(mask, 'earth@1', region, texture)) {
+      mask.fillRect(...shown(mask, region));
+      context.save();
+      context.clip(path, 'nonzero');
+      inPixels(context);
+      context.drawImage(mask.canvas, 0, 0);
+      context.restore();
+    }
+  }
   context.globalAlpha = FLOOR_CLOUDS.strength;
   if (material(context, 'clouds', FLOOR_CLOUDS.cells, region, texture)) context.fill(path, 'nonzero');
   context.globalAlpha = 1;
@@ -303,7 +341,27 @@ function paintWalls(context: Context, region: Region, id: string, rooms: readonl
   inCells(mask, region);
   Object.assign(mask, { strokeStyle: 'rgb(40 38 34)', lineJoin: 'miter', miterLimit: 3 });
   mask.lineWidth = WALL_WIDTH;
-  for (const room of rooms) if (room.wall === id) mask.stroke(pathOf(room, () => outlinePath(room.outline)));
+  for (const room of rooms) {
+    if (room.wall !== id) continue;
+    const path = pathOf(room, () => outlinePath(room.outline));
+    const ruin = ruinPaths(room);
+    if (!ruin) {
+      mask.stroke(path);
+      continue;
+    }
+    // On its own: a whole wall of the room next door stays whole
+    const own = layer(1, context.canvas);
+    inCells(own, region);
+    Object.assign(own, { strokeStyle: mask.strokeStyle, fillStyle: mask.strokeStyle, lineJoin: 'miter', miterLimit: 3, lineWidth: WALL_WIDTH });
+    own.stroke(path);
+    own.globalCompositeOperation = 'destination-out';
+    own.fill(ruin.bites, 'nonzero');
+    own.globalCompositeOperation = 'source-over';
+    own.fill(ruin.stones, 'nonzero');
+    inPixels(mask);
+    mask.drawImage(own.canvas, 0, 0);
+    inCells(mask, region);
+  }
   for (const line of lines) {
     if (line.material !== id) continue;
     mask.lineWidth = line.width;

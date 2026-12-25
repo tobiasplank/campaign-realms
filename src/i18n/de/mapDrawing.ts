@@ -182,6 +182,7 @@ export const texts = {
       width: "Breite",
       opacity: "Deckkraft",
       soft: "Weicher Rand",
+      decay: "Verfall",
       secret: "Für Spieler verborgen",
       secretDoor: "Spieler sehen hier nur eine Wand.",
       secretRoom: "Spieler sehen weder den Raum noch, was darin ist.",

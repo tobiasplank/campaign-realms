@@ -24,6 +24,9 @@ const WALLS = materialsFor('wall');
 const WATERS = materialsFor('water');
 /** Cells */
 const WIDTHS = [0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20];
+/** Percent */
+const SHARES = Array.from({ length: 11 }, (_, index) => index * 10);
+const percentIn = (lang: Locale, value: number) => new Intl.NumberFormat(lang, { style: 'percent' }).format(value / 100);
 
 interface DrawPanelProps {
   lang: Locale;
@@ -44,9 +47,8 @@ export default function DrawPanel({ lang, tool, options, onOptions, settings, dr
   const t = getTranslations(lang).mapDrawing;
   const { grid } = settings;
   const cell = settings.cell ?? AREAS.house.cell;
-  const percent = (value: number) => new Intl.NumberFormat(lang, { style: 'percent' }).format(value / 100);
+  const percent = (value: number) => percentIn(lang, value);
   const long = (cells: number) => formatLength(cells, cell, lang);
-  const shares = (from: number) => Array.from({ length: 11 - from }, (_, index) => (index + from) * 10);
   const set = <K extends keyof ToolOptions>(name: K, change: Partial<ToolOptions[K]>) => onOptions({ ...options, [name]: Object.assign({}, options[name], change) });
   const snapObjects = grid && <Toggle label={t.panel.snap} checked={options.snapObjects} onChange={(on) => onOptions({ ...options, snapObjects: on })} />;
   const snap = grid && <Toggle label={t.panel.snap} checked={options.snap} onChange={(on) => onOptions({ ...options, snap: on })} />;
@@ -125,10 +127,10 @@ export default function DrawPanel({ lang, tool, options, onOptions, settings, dr
         {way === 'brush' && (
           <>
             <Slider label={t.panel.brushSize} steps={WIDTHS} value={width} text={long} onChange={(value) => set('ground', { width: value })} />
-            <Slider label={t.panel.opacity} steps={shares(1)} value={opacity} text={percent} onChange={(value) => set('ground', { opacity: value })} />
+            <Slider label={t.panel.opacity} steps={SHARES.slice(1)} value={opacity} text={percent} onChange={(value) => set('ground', { opacity: value })} />
           </>
         )}
-        <Slider label={t.panel.soft} steps={shares(0)} value={soft} text={percent} onChange={(value) => set('ground', { soft: value })} />
+        <Slider label={t.panel.soft} steps={SHARES} value={soft} text={percent} onChange={(value) => set('ground', { soft: value })} />
       </>
     );
   }
@@ -170,13 +172,14 @@ export default function DrawPanel({ lang, tool, options, onOptions, settings, dr
     );
   }
   if (tool === 'room') {
-    const { shape, wall, floor } = options.room;
+    const { shape, wall, floor, decay } = options.room;
     return (
       <>
         <SegmentedControl label={t.panel.shape} options={ROOM_SHAPES.map((value) => ({ value, label: t.shapes[value] }))} value={shape} onChange={(next) => set('room', { shape: next })} />
         {shape === 'polygon' && <p className="text-sm text-fg-muted">{t.panel.polygonHint}</p>}
         <Swatches lang={lang} label={t.panel.walls} choices={WALLS} value={wall} onChange={(id) => set('room', { wall: id })} />
         <Swatches lang={lang} label={t.panel.floor} choices={FLOORS} value={floor} onChange={(id) => set('room', { floor: id })} />
+        <Slider label={t.panel.decay} steps={SHARES} value={decay} text={percent} onChange={(value) => set('room', { decay: value })} />
         {shape !== 'free' && snap}
       </>
     );
@@ -215,7 +218,7 @@ export default function DrawPanel({ lang, tool, options, onOptions, settings, dr
     <>
       <p className="text-sm text-fg-muted">{t.panel.eraseHint}</p>
       <Slider label={t.panel.eraserSize} steps={WIDTHS} value={options.erase.width} text={long} onChange={(width) => set('erase', { width })} />
-      <Slider label={t.panel.soft} steps={shares(0)} value={options.erase.soft} text={percent} onChange={(soft) => set('erase', { soft })} />
+      <Slider label={t.panel.soft} steps={SHARES} value={options.erase.soft} text={percent} onChange={(soft) => set('erase', { soft })} />
     </>
   );
 }
@@ -259,6 +262,7 @@ function RoomFields({ lang, part, onChange, onHide, onRemove }: Pick<DrawPanelPr
       </div>
       <Swatches lang={lang} label={t.panel.walls} choices={WALLS} value={part.wall} onChange={(wall) => onChange({ ...part, wall })} />
       <Swatches lang={lang} label={t.panel.floor} choices={FLOORS} value={part.floor} onChange={(floor) => onChange({ ...part, floor })} />
+      <Slider label={t.panel.decay} steps={SHARES} value={part.decay} text={(value) => percentIn(lang, value)} onChange={(decay) => onChange({ ...part, decay })} />
     </OpeningFields>
   );
 }

@@ -182,6 +182,7 @@ export const texts = {
       width: "Width",
       opacity: "Opacity",
       soft: "Soft edge",
+      decay: "Decay",
       secret: "Hidden from players",
       secretDoor: "Players see plain wall here.",
       secretRoom: "Players see neither the room nor what is in it.",
