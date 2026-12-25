@@ -59,7 +59,7 @@ import { gearChoices, gearProblemText, StartingEquipmentFields, ToolProficiencyF
 import type { GiftChoices } from './GrantEditor';
 import GrantEditor from './LateGrantEditor';
 import { blankDraft, draftData, isStashedDraftData, textOf, withData, type ContentDraft } from './draft';
-import { clearEditTarget, getEditTarget, setEditTarget, stashDraft, takeStashedDraft, type StashedDraft } from './handoff';
+import { clearEditTarget, dropStashedDraft, getEditTarget, readStashedDraft, setEditTarget, stashDraft, type StashedDraft } from './handoff';
 import { statBlockChoices } from './statBlockRefs';
 import type { SrdName } from '../../../lib/srd/load';
 import { getTranslations, type Locale } from '../../../i18n';
@@ -70,7 +70,9 @@ import '../../../i18n/parts/identity';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/library';
 import type { TranslationDictionary } from '../../../i18n/en';
+import { codeFile, CodeFileError } from '../../../lib/ui/codeFile';
 import { formatMessage } from '../../../lib/ui/format';
+import { reloadPage } from '../../../lib/ui/unsavedText';
 import { whenIdle } from '../../../lib/ui/whenIdle';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
 import { activeCoins, coinKey, defaultCurrencyBook, type CurrencyBook } from '../../../lib/campaign/currency';
@@ -195,7 +197,7 @@ function withTemplate(draft: ContentDraft, kind: WizardKind, template: SrdTempla
 const hasVariant = (library: CampaignLibrary, kind: ContentKind, slug: string | null): boolean =>
   slug !== null && Object.hasOwn(library.ruleset.manifest.overrides, srdKey(kind, slug));
 
-type LoadState = { kind: 'loading' } | { kind: 'failed' } | { kind: 'missing' } | { kind: 'not-found' } | { kind: 'ready'; session: Session };
+type LoadState = { kind: 'loading' } | { kind: 'failed'; reload: boolean } | { kind: 'missing' } | { kind: 'not-found' } | { kind: 'ready'; session: Session };
 
 /**
  * Opens the campaign and, when editing, the content named by the content
@@ -204,17 +206,20 @@ type LoadState = { kind: 'loading' } | { kind: 'failed' } | { kind: 'missing' } 
  */
 async function openSession(props: ContentWizardProps, identity: Identity): Promise<LoadState> {
   const params = new URLSearchParams(window.location.search);
-  const stash = params.get('resume') === '1' ? takeStashedDraft(props.campaignId, (value): value is ContentDraft => isStashedDraftData(value, props.lang)) : null;
+  const stash = params.get('resume') === '1' ? readStashedDraft(props.campaignId, (value): value is ContentDraft => isStashedDraftData(value, props.lang)) : null;
   if (stash?.contentId) setEditTarget({ campaignId: props.campaignId, contentId: stash.contentId });
   const state = await openStored(props, identity);
-  if (state.kind === 'ready' && state.session.kind === 'commoner') state.session.useBuild = (await import('./commonerBuild')).useCommonerBuild;
+  if (state.kind === 'ready' && state.session.kind === 'commoner') state.session.useBuild = (await codeFile(() => import('./commonerBuild'))).useCommonerBuild;
+  // Only what opens uses up the draft and its marks: after a failure both are there for the next try
+  if (state.kind !== 'ready') return state;
+  if (stash) dropStashedDraft();
   if (params.has('resume') || params.has('created')) {
     const clean = new URL(window.location.href);
     clean.searchParams.delete('resume');
     clean.searchParams.delete('created');
     window.history.replaceState(null, '', clean.pathname + clean.search);
   }
-  if (!stash || state.kind !== 'ready') return state;
+  if (!stash) return state;
   const { session } = state;
   const names = statBlockChoices(props.srd, props.srdLanguages, session.library, session.lang).names;
   const created = session.library.entries.find((entry) => entry.id === params.get('created') && entry.kind === 'item');
@@ -1070,6 +1075,7 @@ function Loader({ props, identity }: { props: ContentWizardProps; identity: Iden
   const dictionary = getTranslations(props.lang);
   const t = dictionary.contentWizard;
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -1077,13 +1083,18 @@ function Loader({ props, identity }: { props: ContentWizardProps; identity: Iden
       .then((next) => active && setState(next))
       .catch((err) => {
         console.error('[content] Opening the wizard failed:', err);
-        if (active) setState({ kind: 'failed' });
+        if (active) setState({ kind: 'failed', reload: err instanceof CodeFileError });
       });
     return () => {
       active = false;
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the page props never change; the identity is fixed once unlocked
-  }, [identity]);
+  }, [identity, attempt]);
+
+  const retry = () => {
+    setState({ kind: 'loading' });
+    setAttempt((count) => count + 1);
+  };
 
   if (state.kind === 'loading') {
     return (
@@ -1094,10 +1105,15 @@ function Loader({ props, identity }: { props: ContentWizardProps; identity: Iden
     );
   }
   if (state.kind !== 'ready') {
-    const message = state.kind === 'missing' ? t.editMissing : state.kind === 'not-found' ? t.notFound : t.loadFailed;
+    const message = state.kind === 'missing' ? t.editMissing : state.kind === 'not-found' ? t.notFound : state.reload ? dictionary.ui.partFailed : t.loadFailed;
     return (
       <div className="space-y-3">
         <Alert tone={state.kind === 'failed' ? 'danger' : 'info'}>{message}</Alert>
+        {state.kind === 'failed' && (
+          <Button variant="secondary" size="sm" icon="rotate-ccw" onClick={state.reload ? reloadPage : retry}>
+            {state.reload ? dictionary.ui.reload : dictionary.srdEntry.retry}
+          </Button>
+        )}
         <a href={props.cancelHref} className="inline-flex items-center gap-2 text-sm text-fg-muted hover:text-accent">
           <Icon name="arrow-left" />
           {dictionary.contentManager.heading}

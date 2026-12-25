@@ -38,7 +38,10 @@ interface Options<P> {
   placeholder?: ComponentType<P>;
   /** Classes of its place while it loads */
   className?: string;
-  /** The part could not be loaded: lets its owner take back what asked for it, so asking again tries again */
+  /**
+   * The part could not be loaded: lets its owner take back what asked for it, so asking again tries again.
+   * A dialog (nothing stands in its place) is closed through its `onClose` without this
+   */
   failed?: (props: P) => void;
 }
 
@@ -61,6 +64,11 @@ export function reportFailure(err: unknown, silent: boolean): void {
   if (silent) return;
   const t = getTranslations(pageLocale()).ui;
   showLastingToast(t.partFailed, { label: t.reload, run: reloadPage }, 'danger');
+}
+
+/** The button that opened a dialog works again once the dialog counts as closed */
+function closeAgain(props: object): void {
+  if ('onClose' in props && typeof props.onClose === 'function') props.onClose();
 }
 
 export function later<P extends object>(load: () => Promise<{ default: ComponentType<P>; styles?: string }>, { start = 'now', event, ahead = false, spinner = false, placeholder: Placeholder, className = '', failed }: Options<P> = {}): LaterPart<P> {
@@ -90,7 +98,8 @@ export function later<P extends object>(load: () => Promise<{ default: Component
             // Nothing is on its way any more, so nothing spins behind the message
             setAsked(false);
             reportFailure(err, start === 'idle' && heard.current === null);
-            failed?.(current.current);
+            if (failed) failed(current.current);
+            else if (start === 'now' && !spinner && !Placeholder) closeAgain(current.current);
           },
         );
       };

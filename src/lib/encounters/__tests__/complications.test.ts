@@ -129,7 +129,7 @@ describe('the start of a round', () => {
   it('goes on at once when the die says the way is free, also for a player', () => {
     const events = lastTurn();
     const sent = endTurn(derive(events), () => 9);
-    expect(sent).toEqual([{ t: 'complication', round: 2, die: 9 }, { t: 'turn', pid: 'a', round: 2 }]);
+    expect(sent).toEqual([{ t: 'complication', round: 2, die: 9 }, { t: 'turn', pid: 'a', round: 2, ends: derive(events).turnSeq }]);
     const state = derive([...events, ...sent.map((event) => ev(event, PLAYER))]);
     expect(state).toMatchObject({ round: 2, turn: 'a', track: { complication: { round: 2, die: 9, entry: null }, closing: null } });
   });
@@ -161,7 +161,8 @@ describe('the start of a round', () => {
   });
 
   it('stays as it was without a table', () => {
-    expect(endTurn(derive(lastTurn({ surroundings: undefined })), () => 3)).toEqual([{ t: 'turn', pid: 'a', round: 2 }]);
+    const state = derive(lastTurn({ surroundings: undefined }));
+    expect(endTurn(state, () => 3)).toEqual([{ t: 'turn', pid: 'a', round: 2, ends: state.turnSeq }]);
   });
 });
 

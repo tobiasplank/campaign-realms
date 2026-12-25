@@ -19,6 +19,7 @@ import { loadCombatantImages, loadCreatureTypes, loadNpcPortraits } from '../../
 import type { DerivedSheet } from '../../lib/encounters/initiative';
 import { buildLaunch, rewardPlan } from '../../lib/encounters/launch';
 import { loadNpcCombatStats } from '../../lib/encounters/npcCombat';
+import { isFightStale } from '../../lib/encounters/liveFight';
 import { stateOf } from '../../lib/encounters/openedFights';
 import { loadOpponentFacts, NO_GEAR } from '../../lib/encounters/opponents';
 import { launchFactions, withoutSides } from '../../lib/encounters/factionLaunch';
@@ -195,6 +196,10 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
   const addToRunning = async (option: SourceOption, label?: string, fromLink = false) => {
     const encounter = running.loaded?.encounter;
     if (!keys || !encounter || !running.loaded) return;
+    if (isFightStale(props.campaignId, props.userId)) {
+      showToast(t.staleLocked, 'warning');
+      return;
+    }
     const state = stateOf(running.loaded);
     const present = new Set(state.combatants.flatMap((item) => (item.characterId ? [item.characterId] : [])));
     const participant: PreparedParticipant = { key: participantKey(), source: option.source, ref: option.ref, count: 1, side: option.source === 'pc' || option.source === 'party' ? 'players' : 'enemies', ...(label ? { label } : {}) };

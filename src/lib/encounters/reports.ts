@@ -8,7 +8,7 @@
  */
 import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
-import { ContentRequestError, fetchCampaignContent, openCampaignContent, requestContentOutline, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { ContentRequestError, fetchCampaignContent, fetchContentOutline, openCampaignContent, requestContentOutline, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import { ENCOUNTER_CONTENT } from './kinds';
 import { loadEndedEncounter } from './client';
 import { playerView } from './conceal';
@@ -37,6 +37,9 @@ export async function loadReports(campaignId: string, keys: CampaignKeys, identi
 
 /** `blocked`: something else lies where the report belongs, so it can't be stored */
 export type ReportOutcome = 'stored' | 'exists' | 'no-events' | 'blocked';
+
+/** Whether the report is there already, so nobody loads the fight's events for nothing */
+export const hasReport = async (campaignId: string, encounterId: string): Promise<boolean> => (await fetchContentOutline(campaignId, 'encounter_report')).some((row) => row.id === encounterId);
 
 /** Writes the report of an ended fight from its stored events; DM roles only (the database checks) */
 export async function storeReport(campaignId: string, encounterId: string, keys: CampaignKeys, identity: Identity): Promise<ReportOutcome> {

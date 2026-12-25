@@ -17,7 +17,7 @@ import { showToast } from '../../lib/ui/toast';
 import type { fightActions } from './fightActions';
 import type { FightState } from './useFight';
 
-export function usePursuitEnd({ dictionary, campaignId, userId, keys, loaded, full, setBusy, onChanged, t }: FightState, end: ReturnType<typeof fightActions>['end']) {
+export function usePursuitEnd({ dictionary, campaignId, userId, keys, loaded, full, mayAct, setBusy, onChanged, t }: FightState, end: ReturnType<typeof fightActions>['end']) {
   const [sent, setSent] = useState<{ from: number; ends: readonly SentEnd[] } | null>(null);
   const read = loaded.events.at(-1)?.seq ?? 0;
 
@@ -35,6 +35,7 @@ export function usePursuitEnd({ dictionary, campaignId, userId, keys, loaded, fu
 
   /** Resolves to whether the end was stored */
   return async (event: ChaseOffEvent, after: AfterPursuit | null = null): Promise<boolean> => {
+    if (!mayAct()) return false;
     const remember = (seq: number | null) => setSent((earlier) => ({ from: earlier?.from ?? read, ends: [...(earlier?.ends ?? []), { event, after, seq }] }));
     setBusy('chaseoff');
     try {

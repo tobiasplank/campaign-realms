@@ -22,12 +22,15 @@ interface FactionsDialogProps {
   dictionary: TranslationDictionary;
   /** The whole state, hidden factions included */
   state: EncounterState;
+  /** Sends right now */
   busy: boolean;
+  /** Nothing can be sent */
+  locked: boolean;
   onSend: (events: OutgoingEvent[]) => Promise<boolean>;
   onClose: () => void;
 }
 
-export default function FactionsDialog({ dictionary, state, busy, onSend, onClose }: FactionsDialogProps) {
+export default function FactionsDialog({ dictionary, state, busy, locked, onSend, onClose }: FactionsDialogProps) {
   const t = dictionary.encounters.factions;
   const [relations, setRelations] = useState<RelationEntry[]>(state.relations);
   const ours = ownFaction(state);
@@ -60,7 +63,7 @@ export default function FactionsDialog({ dictionary, state, busy, onSend, onClos
           <Button variant="ghost" onClick={onClose}>
             {t.cancel}
           </Button>
-          <Button variant="primary" icon="check" busy={busy} disabled={busy || changed.length === 0} onClick={() => void apply()}>
+          <Button variant="primary" icon="check" busy={busy} disabled={locked || changed.length === 0} onClick={() => void apply()}>
             {t.apply}
           </Button>
         </>
@@ -90,7 +93,7 @@ export default function FactionsDialog({ dictionary, state, busy, onSend, onClos
               <span className="block break-words text-sm font-semibold text-fg">{faction.name}</span>
               <span className="block text-2xs text-fg-muted">{t.dialogHidden}</span>
             </span>
-            <Button size="sm" variant="secondary" icon="eye" disabled={busy} onClick={() => void onSend(revealFaction(state, faction.id))}>
+            <Button size="sm" variant="secondary" icon="eye" disabled={locked} onClick={() => void onSend(revealFaction(state, faction.id))}>
               {t.reveal}
             </Button>
           </div>

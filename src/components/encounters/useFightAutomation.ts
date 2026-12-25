@@ -12,6 +12,7 @@ import '../../i18n/parts/encounters';
 import { attackOutcome, rollD6, saveOutcome } from '../../lib/encounters/events';
 import { compareQueue } from '../../lib/encounters/escape';
 import { betterAbility, grabMods, grabSave } from '../../lib/encounters/grabbing';
+import { healthChanges, missedChanges } from '../../lib/encounters/healthFollow';
 import type { AttackRecord } from '../../lib/encounters/state';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
@@ -49,18 +50,16 @@ export function useFightAutomation({ dictionary, isDm, busy, state, loaded, pcAr
   // DM roles bring the players' health description in line after damage or
   // healing that took effect at once (effects of DM roles and players, G3;
   // damage a player rolled after the hit, G4; an action its player took back,
-  // S1; damage a creature took on its run, plan 20261221/05, phase 4)
+  // S1; damage a creature took on its run, plan 20261221/05, phase 4). What was
+  // left open when the last window of a DM role closed is sent on opening
   const synced = useRef<Set<string> | null>(null);
   useEffect(() => {
     if (!isDm || busy !== null) return;
-    const effects = [
-      ...state.attacks.filter((record) => record.withdrawn || ((record.kind === 'effect' || record.rolledLater) && (record.outcome === 'hit' || record.outcome === 'half') && record.applied > 0)).map((record) => ({ key: `${record.seq}:${record.target}${record.withdrawn ? ':back' : ''}`, pid: record.target })),
-      ...state.chaseMarks.flatMap((mark) => (mark.kind === 'run' && mark.run.past.some((entry) => entry.harm) ? [{ key: `${mark.seq}:${mark.run.pid}`, pid: mark.run.pid }] : [])),
-    ];
+    const effects = healthChanges(state);
     const known = synced.current;
     synced.current = new Set(effects.map(({ key }) => key));
-    if (known === null) return;
-    const changed = new Set(effects.filter(({ key }) => !known.has(key)).map(({ pid }) => pid));
+    const due = known ? effects.filter(({ key }) => !known.has(key)) : missedChanges(effects, loaded.events, state.accepted);
+    const changed = new Set(due.map(({ pid }) => pid));
     const events = [...changed].flatMap((pid) => {
       const target = combatantOf(state, pid);
       return target?.hp ? followHp(target, target.hp) : [];

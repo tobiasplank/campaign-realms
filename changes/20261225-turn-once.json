@@ -1,0 +1,7 @@
+{
+  "parts": { "encounters": "major" },
+  "summary": "End a turn once, also when two Dungeon Masters press at the same moment, so an encounter never jumps back to an earlier turn",
+  "minClient": true,
+  "rollback": false,
+  "rollbackReason": "Older releases can't read whose turn it is in encounters played since"
+}

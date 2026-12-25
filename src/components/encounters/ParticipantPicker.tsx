@@ -22,10 +22,12 @@ interface ParticipantPickerProps {
   options: Record<ParticipantSource, SourceOption[]>;
   /** `source:ref` of single participants already added */
   taken: ReadonlySet<string>;
+  /** Nobody can be added right now */
+  locked?: boolean;
   onAdd: (option: SourceOption) => void;
 }
 
-export default function ParticipantPicker({ t, ui, editionLabel, options, taken, onAdd }: ParticipantPickerProps) {
+export default function ParticipantPicker({ t, ui, editionLabel, options, taken, locked = false, onAdd }: ParticipantPickerProps) {
   const [source, setSource] = useState<ParticipantSource>('srd');
   const [query, setQuery] = useState('');
   const matches = useMemo(() => {
@@ -56,7 +58,7 @@ export default function ParticipantPicker({ t, ui, editionLabel, options, taken,
                 {option.detail && <span className="ml-2 text-2xs text-fg-muted">{formatMessage(t.challengeValue, { cr: option.detail })}</span>}
                 {option.edition === '5.1' && <span className="ml-2 text-2xs text-fg-muted">{editionLabel}</span>}
               </span>
-              <Button size="sm" variant="ghost" icon="plus" onClick={() => onAdd(option)}>
+              <Button size="sm" variant="ghost" icon="plus" disabled={locked} onClick={() => onAdd(option)}>
                 {t.add}
               </Button>
             </li>

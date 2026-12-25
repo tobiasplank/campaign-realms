@@ -7,23 +7,33 @@
  */
 import type { Identity } from '../crypto/identity';
 import { waitsEarly } from '../api/early';
-import { subscribeRealtime } from '../realtime/client';
+import { REVOKED_EVENT, subscribeRealtime } from '../realtime/client';
 import type { RealtimeTable } from '../realtime/signal';
-import { loadRunningEncounter, type LoadedEncounter } from './client';
+import { EncounterError, loadRunningEncounter, type LoadedEncounter } from './client';
 import { runningFightPath } from '../campaign/paths';
+import { isObject } from '../validate';
 
 const TABLES: readonly RealtimeTable[] = ['campaign_encounters', 'campaign_encounter_events', 'campaign_encounter_bookings', 'campaign_keys', 'campaign_members'];
 /** Several events of one action arrive together */
 const COLLECT_MS = 250;
 
+/** After a failure it asks again by itself, soon at first, then once a minute */
+const RETRY_MS = [5_000, 15_000, 30_000, 60_000] as const;
+
+/** Signed out, or no member any more: asking again would not help */
+const DENIED: readonly number[] = [401, 403, 404];
+
 export interface FightSnapshot {
   /** Null while loading */
   loaded: LoadedEncounter | null;
-  /** The last load failed */
+  /** The last load failed; `loaded` is then what was known before, to read but not to act on */
   failed: boolean;
+  /** The member may not read the fight any more; nothing of it is kept */
+  denied: boolean;
 }
 
-export const NO_FIGHT: FightSnapshot = { loaded: null, failed: false };
+export const NO_FIGHT: FightSnapshot = { loaded: null, failed: false, denied: false };
+const NO_ACCESS: FightSnapshot = { loaded: null, failed: true, denied: true };
 
 interface LiveFight {
   snapshot: FightSnapshot;
@@ -47,23 +57,54 @@ function start(campaignId: string, identity: Identity): LiveFight {
     if (early && opened && loadedOnce) load();
   };
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let retry: ReturnType<typeof setTimeout> | null = null;
+  let failures = 0;
+  /** Counts the answers "no member any more" from the stream, so a load that was under way does not bring the fight back */
+  let revoked = 0;
+  const tell = () => {
+    for (const listener of [...fight.listeners]) listener();
+  };
+  const onRevoked = (event: Event) => {
+    if (!(event instanceof CustomEvent) || !isObject(event.detail) || event.detail.campaign !== campaignId) return;
+    revoked++;
+    deny();
+    tell();
+  };
+  const deny = () => {
+    if (retry !== null) clearTimeout(retry);
+    retry = null;
+    failures = 0;
+    fight.snapshot = NO_ACCESS;
+  };
   const run = async () => {
+    if (retry !== null) clearTimeout(retry);
+    retry = null;
     running = true;
     do {
       again = false;
+      const before = revoked;
       try {
-        fight.snapshot = { loaded: await loadRunningEncounter(campaignId, identity), failed: false };
+        const loaded = await loadRunningEncounter(campaignId, identity);
+        if (revoked === before) {
+          fight.snapshot = { loaded, failed: false, denied: false };
+          failures = 0;
+        }
       } catch (err) {
         console.error('[encounters] Loading the running encounter failed:', err);
-        fight.snapshot = { ...fight.snapshot, failed: true };
+        if (err instanceof EncounterError && DENIED.includes(err.status)) deny();
+        else if (revoked === before) {
+          fight.snapshot = { ...fight.snapshot, failed: true };
+          failures++;
+        }
       }
-      for (const listener of [...fight.listeners]) listener();
+      tell();
       if (!loadedOnce) {
         loadedOnce = true;
         catchUp();
       }
     } while (again && fight.listeners.size > 0);
     running = false;
+    if (failures > 0 && fight.listeners.size > 0) retry = setTimeout(load, RETRY_MS[Math.min(failures, RETRY_MS.length) - 1]);
   };
   const load = () => {
     if (running) again = true;
@@ -82,13 +123,16 @@ function start(campaignId: string, identity: Identity): LiveFight {
       catchUp();
     },
   });
+  window.addEventListener(REVOKED_EVENT, onRevoked);
   const fight: LiveFight = {
     snapshot: NO_FIGHT,
     listeners: new Set(),
     load,
     stop: () => {
       unsubscribe();
+      window.removeEventListener(REVOKED_EVENT, onRevoked);
       if (timer !== null) clearTimeout(timer);
+      if (retry !== null) clearTimeout(retry);
     },
   };
   return fight;
@@ -117,3 +161,6 @@ export const fightSnapshot = (campaignId: string, userId: string): FightSnapshot
 
 /** Asks at once, after an own change */
 export const reloadFight = (campaignId: string, userId: string): void => live.get(keyOf(campaignId, userId))?.load();
+
+/** The newest state could not be loaded: what a member does now would rest on an old one */
+export const isFightStale = (campaignId: string, userId: string): boolean => fightSnapshot(campaignId, userId).failed;

@@ -69,7 +69,7 @@ const FightLog = later(() => import('./FightLog'), { spinner: true });
 // Only for members with a character in the fight, on its turn
 const TurnSheetParts = later(() => import('./TurnSheetParts'), { spinner: true });
 // Asked for once in a fight; closes when it can't load, so the next click asks for it again
-const PauseDialog = later(() => import('./PauseDialog'), { failed: (props) => props.onClose() });
+const PauseDialog = later(() => import('./PauseDialog'));
 const ConcentrationBack = later(() => import('./ConcentrationBack'), { start: 'idle' });
 // Shows only after a roll of this member's that a trait lets them roll again
 const RerollOffers = later(() => import('./RerollOffers'));
@@ -152,9 +152,9 @@ export default function EncounterRun(props: EncounterRunProps) {
   /** Windows over the fight, on the track of a pursuit as well */
   const dialogs = (
     <>
-      {isDm && relating && <FactionsDialog dictionary={dictionary} state={full} busy={busy !== null} onSend={(events) => send('factions', events)} onClose={() => setRelating(false)} />}
+      {isDm && relating && <FactionsDialog dictionary={dictionary} state={full} busy={busy === 'factions'} locked={busy !== null} onSend={(events) => send('factions', events)} onClose={() => setRelating(false)} />}
       {isDm && pausing && <PauseDialog open state={state} dictionary={dictionary} busy={busy === 'pause'} onClose={() => setPausing(false)} onPause={() => void pause(() => setPausing(false))} />}
-      {initiative.call && <InitiativeDialog dictionary={dictionary} call={initiative.call} state={state} you={you} portraits={portraits} lang={lang} sheetMod={sheetMod} mods={mods} onMod={(pid, value) => setMods((all) => ({ ...all, [pid]: value }))} busy={busy !== null} onRoll={rollOwnMissing} onClose={initiative.close} />}
+      {initiative.call && <InitiativeDialog dictionary={dictionary} call={initiative.call} state={state} you={you} portraits={portraits} lang={lang} sheetMod={sheetMod} mods={mods} onMod={(pid, value) => setMods((all) => ({ ...all, [pid]: value }))} busy={busy === 'ready'} locked={busy !== null} onRoll={rollOwnMissing} onClose={initiative.close} />}
     </>
   );
   const afterPause = (
@@ -275,6 +275,7 @@ export default function EncounterRun(props: EncounterRunProps) {
           pcChase={pcChase}
           portraits={portraits}
           busy={busy === 'pursuit'}
+          locked={busy !== null}
           onStart={(event) =>
             void send('pursuit', [{ scope: 'all', event }, ...(lobby ? [{ scope: 'all', event: { t: 'lobbymode', mode: 'pursuit' } } as const] : [])]).then((stored) => stored && setPursuing(false))
           }

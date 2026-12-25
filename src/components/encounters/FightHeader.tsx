@@ -91,11 +91,11 @@ export default function FightHeader({ fight, upNextText, turnBar, decided, corre
             {dictionary.encounters.pause.action}
           </Button>
           {onLoot && (
-            <ConfirmButton variant="secondary" icon="package" confirmLabel={t.confirmEndLoot} busy={busy === 'loot'} onConfirm={() => end(true, decided ?? undefined)}>
+            <ConfirmButton variant="secondary" icon="package" confirmLabel={t.confirmEndLoot} busy={busy === 'loot'} disabled={busy !== null} onConfirm={() => end(true, decided ?? undefined)}>
               {t.endLoot}
             </ConfirmButton>
           )}
-          <ConfirmButton variant="danger" icon="flag" confirmLabel={t.confirmEnd} busy={busy === 'end'} onConfirm={() => end(false, decided ?? undefined)}>
+          <ConfirmButton variant="danger" icon="flag" confirmLabel={t.confirmEnd} busy={busy === 'end'} disabled={busy !== null} onConfirm={() => end(false, decided ?? undefined)}>
             {t.end}
           </ConfirmButton>
         </div>
