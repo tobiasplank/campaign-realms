@@ -3,7 +3,7 @@
  * and party storage transfer of the campaign, opened with the DM key.
  * Transfers whose sides don't match are marked; they don't count.
  * Transfers the automat could not check wait here for a DM role's word
- * (audit WP-05c, TransferAutomat).
+ * (audit WP-05c, TransferAutomat), with a hint when entries can't be read.
  */
 import { useState } from 'react';
 import Alert from '../../base/Alert';
@@ -14,13 +14,13 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/players';
 import type { Locale } from '../../../i18n';
-import { checkTransfer, decideConditionRequest, entryHolder, entryValid, openConditionRequests, type OpenedEntry } from '../../../lib/campaign/inventoryStore';
+import { checkTransfer, decideConditionRequest, entryHolder, entryValid, incompleteHolders, openConditionRequests, type OpenedEntry } from '../../../lib/campaign/inventoryStore';
 import { showToast } from '../../../lib/ui/toast';
 import type { CampaignPlayer } from '../../../lib/characters/server';
 import { formatMessage } from '../../../lib/ui/format';
 import type { PartyData } from '../workspace/usePartyData';
 import { itemsText, signedPurse } from './shared';
-import { waitingTransfers } from '../../../lib/campaign/transferChecks';
+import { checkedHolders, unreadTransfers, waitingTransfers, type WaitingTransfer } from '../../../lib/campaign/transferChecks';
 import { holderNames, type DistributionLedger } from './useDistributionLedger';
 
 interface DistributionHistoryProps {
@@ -62,8 +62,16 @@ export default function DistributionHistory({ campaignId, ledger: loaded, reload
   const date = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' });
   const ic = dictionary.itemConditions;
   const requests = openConditionRequests(loaded.entries, loaded.book);
-  const waiting = waitingTransfers(loaded.entries);
+  const closed = unreadTransfers(loaded.entries, loaded.unread);
+  const waiting = waitingTransfers(loaded.entries).filter((transfer) => !closed.some((item) => item.distributionId === transfer.distributionId));
+  const incomplete = incompleteHolders(loaded.unread);
   const ch = t.checks;
+  const listed = new Intl.ListFormat(lang, { type: 'conjunction' });
+  const holdingsHint = (transfer: WaitingTransfer): string | null => {
+    const holders = checkedHolders(transfer).filter((holder) => incomplete.has(holder));
+    if (holders.length === 0) return checkedHolders(transfer).some((holder) => loaded.uncertain === null || loaded.uncertain.has(holder)) ? ch.unread.rules : null;
+    return formatMessage(ch.unread.holdings[holders.some((holder) => incomplete.get(holder) === 'lasting') ? 'lasting' : 'waiting'], { names: listed.format(holders.map(nameOf)) });
+  };
   const check = async (distributionId: string, confirmed: boolean) => {
     setDeciding(`${confirmed ? 'confirm' : 'decline'}:${distributionId}`);
     try {
@@ -127,7 +135,7 @@ export default function DistributionHistory({ campaignId, ledger: loaded, reload
           </ul>
         </section>
       )}
-      {waiting.length > 0 && (
+      {waiting.length + closed.length > 0 && (
         <section className="space-y-2 rounded-xl border border-warning-line bg-warning-surface p-4" aria-labelledby="transfer-checks">
           <h3 id="transfer-checks" className="font-serif text-base font-bold text-heading">
             {ch.heading}
@@ -137,6 +145,7 @@ export default function DistributionHistory({ campaignId, ledger: loaded, reload
             {waiting.map((transfer) => {
               const id = transfer.distributionId;
               const first = transfer.entries[0];
+              const hint = holdingsHint(transfer);
               return (
                 <li key={id} className="space-y-2 rounded-md bg-surface p-3 text-xs">
                   <div className="flex flex-wrap items-center gap-2">
@@ -155,6 +164,7 @@ export default function DistributionHistory({ campaignId, ledger: loaded, reload
                       </li>
                     ))}
                   </ul>
+                  {hint && <p className="text-warning">{hint}</p>}
                   <span className="flex gap-2">
                     <Button size="sm" variant="primary" icon="check" busy={deciding === `confirm:${id}`} disabled={deciding !== null} onClick={() => void check(id, true)}>
                       {ch.confirm}
@@ -166,6 +176,19 @@ export default function DistributionHistory({ campaignId, ledger: loaded, reload
                 </li>
               );
             })}
+            {closed.map(({ distributionId: id, ...transfer }) => (
+              <li key={id} className="space-y-2 rounded-md bg-surface p-3 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold text-fg">{listed.format(transfer.holders.map(nameOf))}</span>
+                  <span className="text-fg-muted">{formatMessage(t.by, { name: memberName(transfer.authorId) })}</span>
+                  <span className="text-fg-faint">{date.format(new Date(transfer.createdAt))}</span>
+                </div>
+                <p className="text-warning">{ch.unread.transfer[transfer.outlook]}</p>
+                <Button size="sm" variant="ghost" icon="close" busy={deciding === `decline:${id}`} disabled={deciding !== null} onClick={() => void check(id, false)}>
+                  {ch.decline}
+                </Button>
+              </li>
+            ))}
           </ul>
         </section>
       )}

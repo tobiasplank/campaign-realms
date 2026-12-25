@@ -1,8 +1,8 @@
 /**
  * Orders of one shop waiting for a DM role (audit WP-05, F-A9b-2): the
  * automat leaves haggled orders alone because the roll comes from the
- * customer's browser, and orders whose holdings it can't check (no derivable
- * sheet). The DM checks them and books (after the same checks as the
+ * customer's browser, and orders it can't check (no derivable sheet, or
+ * entries that can't be read, after a change of the DM key). The DM checks them and books (after the same checks as the
  * automat) or declines. At a smith whose outcome a DM role decides (Q3),
  * the DM chooses the stage each repair reaches.
  */
@@ -32,6 +32,9 @@ interface ShopDecisionsProps {
   characterName: (id: string) => string;
   onChanged: () => Promise<void>;
 }
+
+/** What can't be priced can only wait or be declined */
+const CLOSED: readonly DecisionRequest['unchecked'][] = ['order', 'shop', 'rules'];
 
 const LIVE_TABLES = ['campaign_inventory_entries'] as const;
 
@@ -68,6 +71,9 @@ export default function ShopDecisions(props: ShopDecisionsProps) {
   const choices = (line: RepairRecord) => [...repairTargets(shop.payload, context.infoOf(line.ref), context.stages, line.from).map((stage) => stage.id), line.from ?? fallback?.id ?? ''];
   const chosen = (request: DecisionRequest) => (request.priced?.repaired ?? []).map((line, index) => results[request.distributionId]?.[index] ?? line.target);
 
+  const hintOf = ({ unchecked, outlook }: DecisionRequest) =>
+    unchecked === 'holdings' || unchecked === 'order' ? t.decisions.unread[unchecked][outlook] : unchecked === 'shop' || unchecked === 'rules' ? t.decisions.unread[unchecked] : t.decisions.unchecked;
+
   const decide = async (request: DecisionRequest, approve: boolean) => {
     setBusy(request.distributionId);
     try {
@@ -99,7 +105,7 @@ export default function ShopDecisions(props: ShopDecisionsProps) {
               </span>
             </div>
             {Object.keys(request.haggle).length > 0 && <p className="text-xs text-fg-secondary">{formatMessage(t.decisions.rolls, { rolls: Object.values(request.haggle).join(', ') })}</p>}
-            {request.unchecked && <p className="text-xs text-warning">{t.decisions.unchecked}</p>}
+            {request.unchecked && <p className="text-xs text-warning">{hintOf(request)}</p>}
             {request.priced && (
               <>
                 {request.priced.bought.length > 0 && <p className="text-xs text-fg-secondary">{formatMessage(t.journalBought, { items: request.priced.bought.map(lineText).join(', ') })}</p>}
@@ -134,9 +140,11 @@ export default function ShopDecisions(props: ShopDecisionsProps) {
               </>
             )}
             <div className="flex flex-wrap gap-2 pt-1">
-              <Button variant="primary" size="sm" icon="check" busy={busy === request.distributionId} disabled={busy !== null} onClick={() => void decide(request, true)}>
-                {t.decisions.approve}
-              </Button>
+              {!CLOSED.includes(request.unchecked) && (
+                <Button variant="primary" size="sm" icon="check" busy={busy === request.distributionId} disabled={busy !== null} onClick={() => void decide(request, true)}>
+                  {t.decisions.approve}
+                </Button>
+              )}
               <Button variant="ghost" size="sm" icon="close" disabled={busy !== null} onClick={() => void decide(request, false)}>
                 {t.decisions.decline}
               </Button>
