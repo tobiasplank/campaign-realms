@@ -10,12 +10,14 @@ import { sayTo } from '../../ui/address';
 import { chaseLogLines } from '../chaseLog';
 import { runEvent } from '../chaseTurn';
 import type { Complication, PastEntry } from '../complicationEvents';
-import { bystanders, drawEntry, endTurn, entryText, harmOf, helperOf, helpTargets, hurdlesOf, ideaWayOf, lostFeet, openRound, passedBy, tableOf } from '../complications';
+import { bystanders, drawEntry, endTurn, entryText, harmOf, helperOf, helpTargets, hurdlesOf, ideaWayOf, lostFeet, openRound, passedBy, passingStrikes, tableOf } from '../complications';
 import { parsePublicEvent, SURROUNDINGS, type EncounterEvent, type PublicEvent, type PursuitEvent, type RunEntry } from '../events';
 import { fightLog } from '../fightLog';
 import { DEFAULT_PURSUIT_RULES as rules, parseRoundRules, roundRules, type RoundRules } from '../pursuitRules';
+import { sidesAfter } from '../pursuitSetup';
 import { trackEnds } from '../pursuitState';
 import { deriveState, type EncounterState } from '../state';
+import { trackFigures } from '../trackView';
 
 const DM = 'dm-user';
 const PLAYER = 'player-user';
@@ -252,6 +254,30 @@ describe('creatures at the side of the way', () => {
     const passed = derive([...events, run({ past: [past(10)] })]);
     expect(passedBy(passed)).toMatchObject([{ by: 'ped', runner: 'mira' }]);
     expect(trackEnds(passed).map((entry) => entry.pid)).not.toContain('ped');
+  });
+
+  it('keeps asking until the turn after is over, but not once it attacked or for its own side', () => {
+    const passed = [...round2(), run({ past: [past(10)] })];
+    const next = [...passed, ev({ t: 'turn', pid: 'a', round: 3 })];
+    expect(passedBy(derive(next))).toHaveLength(1);
+    expect(passedBy(derive([...next, ev({ t: 'turn', pid: 'b', round: 3 })]))).toEqual([]);
+    const strike = ev({ t: 'attack', pid: 'ped', target: 'mira', name: 'Club', mode: 'normal', dice: [12], mod: 2, damage: null, cost: 'reaction', later: '1d4' });
+    const struck = [...passed, strike];
+    expect(passingStrikes(derive(struck))).toMatchObject([{ pid: 'ped', target: 'mira' }]);
+    expect(passedBy(derive(struck))).toEqual([]);
+    // Its own turn brings the Reaction back, not the question
+    expect(passedBy(derive([...struck, ev({ t: 'turn', pid: 'ped', round: 3 })]))).toEqual([]);
+    const friendly = lastTurn({ quarry: ['a'], pursuers: ['mira', 'tam'], runners: [runner('a', 30), runner('b', 0), runner('mira', 0), runner('tam', 0), runner('ped', 50)] });
+    const fled = [...friendly, ev({ t: 'turn', pid: 'a', round: 2 }), ev({ t: 'run', round: 2, runs: [{ pid: 'a', feet: 30 }] })];
+    expect(position(fled, 'a')).toBe(60);
+    expect(passedBy(derive(fled))).toEqual([]);
+  });
+
+  it('stands on the track without a part until it takes one up', () => {
+    const state = derive(round2());
+    expect(trackFigures(state).filter((figure) => figure.role === null)).toMatchObject([{ members: [{ pid: 'ped' }], behind: null, front: false }]);
+    expect(sidesAfter(state, new Map(), new Map([['ped', { role: null }]]))).toEqual({ quarry: ['mira', 'tam'], pursuers: ['a', 'b'] });
+    expect(sidesAfter(state, new Map(), new Map([['ped', { role: 'pursuer' }]]))).toEqual({ quarry: ['mira', 'tam'], pursuers: ['a', 'b', 'ped'] });
   });
 });
 

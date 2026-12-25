@@ -14,9 +14,10 @@ import { DC_MAX, type Complication, type Hurdle, type PastEntry, type Way } from
 import { damageTotal, naturalOf, parseDamage, SURROUNDINGS, type AttackMode, type PublicEvent, type RunEntry, type Surroundings } from './events';
 import { exhaustionPenalty } from './pursuit';
 import { DEFAULT_PURSUIT_RULES, type RoundRules } from './pursuitRules';
+import { relationBetween } from './factionState';
 import { canMove, escapeCandidates } from './pursuitState';
 import { distanceBetween, BESIDE_FEET } from './pursuitTrack';
-import type { EncounterState, TrackRunner } from './stateTypes';
+import type { AttackRecord, EncounterState, TrackRunner } from './stateTypes';
 import { nextTurn } from './turns';
 
 /** A default table is rolled with a d12; its entries stand on 1 to 6, from 7 the way is free */
@@ -210,12 +211,42 @@ export function bystanders(state: EncounterState): TrackRunner[] {
   return (track?.runners ?? []).filter((runner) => runner.out === null && !track?.pursuits.some((pursuit) => pursuit.quarry.includes(runner.pid) || pursuit.pursuers.includes(runner.pid)));
 }
 
-/** Whom the runs of this turn passed, while it still has its Reaction: DM roles are asked whether it makes an Opportunity Attack */
-export function passedBy(state: EncounterState): { by: string; runner: string; seq: number }[] {
-  const runs = (state.track?.runs ?? []).filter((run) => run.seq > state.turnSeq && run.feet > 0);
+/** A run that passed a creature at the side of the way */
+export interface Passing {
+  by: string;
+  runner: string;
+  /** The run */
+  seq: number;
+}
+
+/** Where the turn before the running one began: what happened since is still talked about */
+const lastTurnSeq = (state: EncounterState): number => state.turns.at(-2)?.seq ?? 0;
+
+/**
+ * Runs past creatures at the side of the way that may still make an
+ * Opportunity Attack: with their Reaction left, not for their own side, and
+ * until the turn after the runner's is over, so that a quick "End turn"
+ * doesn't take the question away.
+ */
+export function passedBy(state: EncounterState): Passing[] {
+  const since = lastTurnSeq(state);
+  const runs = (state.track?.runs ?? []).filter((run) => run.seq > since && run.feet > 0);
   return bystanders(state).flatMap(({ pid, position }) => {
     const item = state.combatants.find((entry) => entry.pid === pid);
     if (!item || !canMove(item) || item.spent.includes('reaction')) return [];
-    return runs.filter((run) => run.from <= position && run.from + run.feet > position).map((run) => ({ by: pid, runner: run.pid, seq: run.seq }));
+    return runs.flatMap((run): Passing[] => {
+      const other = state.combatants.find((entry) => entry.pid === run.pid);
+      const passes = run.from <= position && run.from + run.feet > position;
+      // Its Reaction comes back with its own turn, the question doesn't
+      const struck = state.attacks.some((attack) => attack.pid === pid && attack.target === run.pid && attack.seq > run.seq && !attack.withdrawn);
+      return passes && !struck && other && relationBetween(state, item, other) !== 'allied' ? [{ by: pid, runner: run.pid, seq: run.seq }] : [];
+    });
   });
+}
+
+/** Opportunity Attacks from the side of the way, for their result; a hit stays until its damage is rolled */
+export function passingStrikes(state: EncounterState): AttackRecord[] {
+  const beside = new Set(bystanders(state).map(({ pid }) => pid));
+  const ownTurn = ({ pid, seq }: AttackRecord) => state.turns.findLast((turn) => turn.seq < seq)?.pid === pid;
+  return state.attacks.filter((attack) => beside.has(attack.pid) && !ownTurn(attack) && !attack.withdrawn && (attack.seq > lastTurnSeq(state) || (!!attack.later && attack.outcome === 'hit')));
 }

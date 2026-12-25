@@ -27,6 +27,8 @@ import '../../styles/fight.css';
 const STEP = 5;
 const ROOM = 60;
 const FURTHEST = 1000;
+/** How far ahead of the first quarry someone at the side of the way stands at first */
+const AHEAD = 30;
 
 type Change = Omit<PlaceEntry, 'pid'>;
 
@@ -34,8 +36,8 @@ export default function PursuitPlaces({ fight, onClose }: { fight: Fight; onClos
   const { dictionary, lang, state, portraits, busy, send, pcChase, pursuitRules, campaignId, keys, nameOf } = fight;
   const t = dictionary.chase.places;
   const [changes, setChanges] = useState<ReadonlyMap<string, Change>>(new Map());
-  /** Who comes onto the track, with its part */
-  const [joining, setJoining] = useState<ReadonlyMap<string, { role: TrackRole; at: number }>>(new Map());
+  /** Who comes onto the track, with its part (null: stands at the side of the way), and who takes one up from there */
+  const [joining, setJoining] = useState<ReadonlyMap<string, { role: TrackRole | null; at: number }>>(new Map());
   const [saving, setSaving] = useState(false);
   const { track } = state;
   const [base] = useState(() => Math.min(0, ...(track?.runners ?? []).map((runner) => runner.position)) - ROOM);
@@ -43,8 +45,8 @@ export default function PursuitPlaces({ fight, onClose }: { fight: Fight; onClos
 
   const feet = (value: number) => formatMeasure(value, 'foot', lang);
   const change = (pid: string, next: Change) => setChanges((all) => new Map(all).set(pid, { ...all.get(pid), ...next }));
-  const roleNow = (pid: string): TrackRole | null => changes.get(pid)?.role ?? roleOn(state, pid);
-  const placeNow = (pid: string) => changes.get(pid)?.at ?? track.runners.find((runner) => runner.pid === pid)?.position ?? 0;
+  const roleNow = (pid: string): TrackRole | null => joining.get(pid)?.role ?? changes.get(pid)?.role ?? roleOn(state, pid);
+  const placeNow = (pid: string) => changes.get(pid)?.at ?? track.runners.find((runner) => runner.pid === pid)?.position ?? joining.get(pid)?.at ?? 0;
   const fateNow = (pid: string) => {
     const chosen = changes.get(pid)?.fate;
     return chosen === 'running' ? null : (chosen ?? track.runners.find((runner) => runner.pid === pid)?.fate ?? null);
@@ -53,7 +55,7 @@ export default function PursuitPlaces({ fight, onClose }: { fight: Fight; onClos
   const others = (pid: string) => {
     const role = roleNow(pid);
     return active
-      .filter((other) => other !== pid && roleNow(other) !== role)
+      .filter((other) => other !== pid && roleNow(other) !== role && (role === null ? roleNow(other) === 'quarry' : roleNow(other) !== null))
       .map((other) => ({ pid: other, feet: Math.abs(placeNow(other) - placeNow(pid)) }))
       .sort((a, b) => a.feet - b.feet);
   };
@@ -62,6 +64,7 @@ export default function PursuitPlaces({ fight, onClose }: { fight: Fight; onClos
     if (fate) return t.changed[fate];
     const role = roleNow(pid);
     const closest = others(pid)[0];
+    if (role === null) return closest ? formatMessage(placeNow(pid) >= placeNow(closest.pid) ? t.waysideAhead : t.waysideBehind, { distance: feet(closest.feet), name: nameOf(closest.pid) }) : t.wayside;
     if (!closest) return role === 'quarry' ? t.flees : t.pursues;
     return formatMessage(role === 'quarry' ? t.fleesFrom : t.pursuesTo, { distance: feet(closest.feet), name: nameOf(closest.pid) });
   };
@@ -81,11 +84,21 @@ export default function PursuitPlaces({ fight, onClose }: { fight: Fight; onClos
             { id: 'caught', label: t.caught, icon: 'lock' as const, onSelect: () => change(item.pid, { fate: 'caught' }) },
           ]
         : []),
-      ...(fate === null ? [{ id: 'role', label: role === 'quarry' ? t.toPursuer : t.toQuarry, icon: 'footprints' as const, onSelect: () => change(item.pid, { role: role === 'quarry' ? 'pursuer' : 'quarry' }) }] : []),
+      // From the side of the way it joins like someone new, where it stands
+      ...(fate === null && roleOn(state, item.pid) === null
+        ? (['quarry', 'pursuer'] as const).map((part) => ({ id: part, label: part === 'quarry' ? t.toQuarry : t.toPursuer, icon: 'footprints' as const, selected: role === part, onSelect: () => join(item.pid, part) }))
+        : []),
+      ...(fate === null && roleOn(state, item.pid) !== null ? [{ id: 'role', label: role === 'quarry' ? t.toPursuer : t.toQuarry, icon: 'footprints' as const, onSelect: () => change(item.pid, { role: role === 'quarry' ? 'pursuer' : 'quarry' }) }] : []),
       ...(fate !== 'gone' ? [{ id: 'gone', label: t.remove, icon: 'close' as const, tone: 'danger' as const, separated: true, onSelect: () => change(item.pid, { fate: 'gone' }) }] : []),
     ];
   };
-  const join = (pid: string, role: TrackRole) => {
+  const join = (pid: string, role: TrackRole | null) => {
+    if (role === null) {
+      // Where the quarry comes past next
+      const quarries = active.filter((other) => roleNow(other) === 'quarry').map(placeNow);
+      setJoining((all) => new Map(all).set(pid, { role, at: Math.max(0, ...quarries) + AHEAD }));
+      return;
+    }
     // Beside the last of its side, or at the end of the track
     const side = active.filter((other) => roleNow(other) === role).map(placeNow);
     setJoining((all) => new Map(all).set(pid, { role, at: side.length > 0 ? Math.min(...side) : Math.min(0, ...active.map(placeNow)) }));
@@ -102,7 +115,7 @@ export default function PursuitPlaces({ fight, onClose }: { fight: Fight; onClos
       const events: OutgoingEvent[] = [];
       if (changes.size > 0) events.push({ scope: 'all', event: { t: 'place', places: [...changes].map(([pid, entry]) => ({ pid, ...entry })) } });
       if (joining.size > 0 && pursuit) {
-        const items = off.filter((item) => joining.has(item.pid));
+        const items = state.combatants.filter((item) => joining.has(item.pid));
         const levels = await loadSheetExhaustion(campaignId, keys, items.flatMap((item) => item.characterId ?? [])).catch((err: unknown) => {
           console.error('[encounters] Reading the Exhaustion failed:', err instanceof Error ? err.name : 'unknown');
           return new Map<string, number>();
@@ -171,7 +184,7 @@ export default function PursuitPlaces({ fight, onClose }: { fight: Fight; onClos
               const entry = joining.get(item.pid);
               return row(
                 item,
-                entry ? (entry.role === 'quarry' ? t.toQuarry : t.toPursuer) : null,
+                entry ? (entry.role === null ? standing(item.pid) : entry.role === 'quarry' ? t.toQuarry : t.toPursuer) : null,
                 <>
                   {entry && stepper(item, entry.at, (at) => setJoining((all) => new Map(all).set(item.pid, { ...entry, at })))}
                   <ActionMenu
@@ -179,6 +192,7 @@ export default function PursuitPlaces({ fight, onClose }: { fight: Fight; onClos
                     items={[
                       { id: 'quarry', label: t.toQuarry, icon: 'footprints', selected: entry?.role === 'quarry', onSelect: () => join(item.pid, 'quarry') },
                       { id: 'pursuer', label: t.toPursuer, icon: 'footprints', selected: entry?.role === 'pursuer', onSelect: () => join(item.pid, 'pursuer') },
+                      { id: 'wayside', label: t.toWayside, icon: 'map-pin', selected: entry?.role === null, onSelect: () => join(item.pid, null) },
                     ]}
                   />
                 </>,

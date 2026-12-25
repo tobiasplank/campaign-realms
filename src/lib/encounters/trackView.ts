@@ -16,7 +16,8 @@ export const roleOn = (state: Pick<EncounterState, 'track'>, pid: string): Track
 export interface TrackFigure {
   members: Combatant[];
   runner: TrackRunner;
-  role: TrackRole;
+  /** Null: it stands at the side of the way and takes no part */
+  role: TrackRole | null;
   /** Pursuers: feet behind the closest quarry, negative when they are ahead of it; null for quarries and when nobody flees any more */
   behind: number | null;
   /** Someone holds it */
@@ -38,9 +39,8 @@ export function trackFigures(state: EncounterState): TrackFigure[] {
   const standings = track.pursuits.flatMap((pursuit) => pursuitStanding(state, pursuit) ?? []);
   const fronts = new Set(standings.flatMap((standing) => standing.front?.pid ?? []));
   const figures = new Map<string, TrackFigure>();
-  for (const standing of standings) {
-    const quarries = standing.quarry.map(({ runner }) => runner);
-    const add = (runner: TrackRunner, role: TrackRole) => {
+  const place = (quarries: readonly TrackRunner[]) =>
+    (runner: TrackRunner, role: TrackRole | null) => {
       const item = state.combatants.find((entry) => entry.pid === runner.pid);
       if (!item || item.away) return;
       const held = state.holds.some((hold) => hold.target === item.pid);
@@ -53,12 +53,16 @@ export function trackFigures(state: EncounterState): TrackFigure[] {
         known.front ||= fronts.has(item.pid);
         return;
       }
-      const closest = role === 'quarry' ? null : quarries.reduce<number | null>((best, { position }) => (best === null || Math.abs(position - runner.position) < Math.abs(best) ? position - runner.position : best), null);
+      const closest = role !== 'pursuer' ? null : quarries.reduce<number | null>((best, { position }) => (best === null || Math.abs(position - runner.position) < Math.abs(best) ? position - runner.position : best), null);
       figures.set(key, { members: [item], runner, role, behind: closest, held, front: fronts.has(item.pid) });
     };
+  for (const standing of standings) {
+    const quarries = standing.quarry.map(({ runner }) => runner);
+    const add = place(quarries);
     for (const runner of quarries) add(runner, 'quarry');
     for (const runner of standing.pursuers) add(runner, 'pursuer');
   }
+  for (const runner of track.runners) if (runner.out === null && roleOn(state, runner.pid) === null) place([])(runner, null);
   return [...figures.values()].sort((a, b) => b.runner.position - a.runner.position);
 }
 

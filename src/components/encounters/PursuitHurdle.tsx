@@ -35,7 +35,7 @@ export const wayDetail = (way: Way, bonus: number, { chase, rules }: Texts): str
 export function wayLabel(way: Way, own: boolean, { chase }: Pick<TranslationDictionary, 'chase'>): string {
   const t = chase.hurdle;
   const named = namedOf(way);
-  return own ? t.idea : 'save' in way ? t.ways.save : named ? t.ways[named] : t.ways.other;
+  return own ? t.idea : 'save' in way ? (way.save === 'dex' ? t.ways.dex : t.ways.save) : named ? t.ways[named] : t.ways.other;
 }
 
 interface PursuitHurdleProps {
@@ -95,13 +95,13 @@ export default function PursuitHurdle({ dictionary, lang, open, way, onWay, bonu
         })}
         {mayAsk && <ActionCard icon="pencil" label={t.idea} detail={t.ideaDetail} pressed={writing} disabled={busy} onClick={() => setWriting(true)} />}
       </div>
-      {waiting && (
+      {you && waiting && (
         <p role="status" className="flex items-start gap-2 text-sm text-fg-secondary">
           <Icon name="hourglass" className="mt-0.5 shrink-0 text-gold" />
           {t.ideaWaits}
         </p>
       )}
-      {idea?.answer === 'no' && !writing && (
+      {you && idea?.answer === 'no' && !writing && (
         <p role="status" className="flex items-start gap-2 text-sm text-warning">
           <Icon name="info" className="mt-0.5 shrink-0" />
           {t.ideaNo}

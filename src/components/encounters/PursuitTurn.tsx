@@ -17,6 +17,7 @@ import type { Hurdle, Way } from '../../lib/encounters/complicationEvents';
 import { harmOf, helperOf, helpTargets, hurdlesOf, ideaWayOf, type OpenHurdle } from '../../lib/encounters/complications';
 import { applyHpChange, type SprintCost } from '../../lib/encounters/events';
 import { grabEvent, tearEvent } from '../../lib/encounters/grabbing';
+import { roleOn } from '../../lib/encounters/trackView';
 import { exhaustionPenalty, skillBonus, type ChaseValues } from '../../lib/encounters/pursuit';
 import { BESIDE_FEET } from '../../lib/encounters/pursuitTrack';
 import type { Combatant } from '../../lib/encounters/state';
@@ -80,7 +81,9 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
   const working = busy !== null;
   /** "You" for the player on turn, the name for DM roles */
   const you = acts && !isDm;
-  const turn = chaseTurn(state, current.pid);
+  // Whoever stands at the side of the way acts as in a fight
+  const takesPart = roleOn(state, current.pid) !== null;
+  const turn = takesPart ? chaseTurn(state, current.pid) : null;
   const runner = state.track?.runners.find((entry) => entry.pid === current.pid);
 
   /** Another choice than giving up closes that question */
@@ -118,7 +121,7 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
       <div className="min-w-0 flex-1">
         <h3 className="font-serif text-lg font-semibold text-heading">{say(t.of, { name: current.pid })}</h3>
         <p className="flex flex-wrap items-center gap-x-3 text-sm text-fg-secondary">
-          {!turn && <span>{say(runner ? t.out : t.outside, { name: current.pid })}</span>}
+          {!turn && <span>{say(!runner ? t.outside : takesPart ? t.out : t.wayside, { name: current.pid })}</span>}
           {turn && turn.heldBy.length > 0 && <span className="text-warning">{say(you ? t.heldBy : t.heldOther, { names: turn.heldBy.map((hold) => hold.by) })}</span>}
           {turn && turn.heldBy.length === 0 && <span>{formatMessage(t.speed, { distance: feet(turn.feet) })}</span>}
           {turn && (
@@ -138,7 +141,7 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
   const recent = state.attacks.filter((record) => record.pid === current.pid && record.seq > state.turnSeq);
   const logTexts = { t: dictionary.chase.log, abilities: dictionary.rules.abilities, skills: dictionary.rules.skills, lang, say };
   const lines = [
-    ...state.chaseMarks.filter((mark) => mark.kind === 'run' && mark.run.pid === current.pid).map((chase) => ({ seq: chase.seq, lines: chaseLogLines({ chase }, logTexts) })),
+    ...state.chaseMarks.filter((mark) => (mark.kind === 'run' && mark.run.pid === current.pid) || (mark.kind === 'obstruct' && mark.pid === current.pid)).map((chase) => ({ seq: chase.seq, lines: chaseLogLines({ chase }, logTexts) })),
     ...state.breaks.filter((record) => record.pid === current.pid).map((tear) => ({ seq: tear.seq, lines: chaseLogLines({ tear }, logTexts) })),
     ...state.grabs.filter((record) => record.pid === current.pid).map((grab) => ({ seq: grab.seq, lines: chaseLogLines({ grab }, logTexts) })),
   ]
@@ -182,7 +185,7 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
   const canRun = !held && !turn.ran && turn.feet > 0;
   const quarry = turn.role === 'quarry';
   /** Only where something can stand in the way at all */
-  const helpable = turn.role !== null && (!!turn.track.surroundings || !quarry) ? helpTargets(state, current.pid) : [];
+  const helpable = !!turn.track.surroundings || !quarry ? helpTargets(state, current.pid) : [];
   const throws = quarry && turn.track.pursuits.some((pursuit) => pursuit.quarry.includes(current.pid) && pursuit.pursuers.length > 0);
   const possible: Record<Move, boolean> = { walk: canRun, action: canRun && !turn.acted, bonus: canRun && quickReady, both: canRun && quickReady && !turn.acted, tear: held && !turn.acted, throw: throws && !turn.acted, help: helpable.length > 0 && !turn.acted };
   const fallback: Move | null = possible.tear ? 'tear' : possible.action ? 'action' : possible.walk ? 'walk' : null;
