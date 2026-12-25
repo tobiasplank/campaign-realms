@@ -30,9 +30,8 @@ export async function loadLootItems(
 ): Promise<LootItems> {
   const [campaign, conditions] = await Promise.all([
     loadCampaignContext(campaignId, keys, identity),
-    loadConditionSettings(campaignId, keys, identity)
-      .then((open) => open.settings)
-      .catch(() => null),
+    // Without its answer the house rule would look switched off
+    loadConditionSettings(campaignId, keys, identity).then((open) => open.settings),
   ]);
   const content = createRulesContent(
     characterContentSources(sources, campaign.library.ruleset.manifest, campaign.library.entries, campaign.revisions, { characterId: null, partyIds: [] }),
@@ -57,5 +56,5 @@ export async function loadLootItems(
     })
     .sort((a, b) => a.label.localeCompare(b.label, lang));
   const stages = activeStages(conditions);
-  return { items, stages, defaultStage: defaultConditionOf(conditions), wearAuto: stages.length > 0 && conditions?.wear === 'automatic' };
+  return { items, stages, defaultStage: defaultConditionOf(conditions), wearAuto: stages.length > 0 && conditions.wear === 'automatic' };
 }

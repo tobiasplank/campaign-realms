@@ -52,9 +52,9 @@ import type { SourceOption } from '../../lib/encounters/sources';
 import { formatMessage } from '../../lib/ui/format';
 import ParticipantBoard from './ParticipantBoard';
 import SlidesEditor from './SlidesEditor';
-import LootStep, { LootModeChooser } from './LootStep';
+import LootStep, { LootItemsFailed, LootModeChooser } from './LootStep';
 import { factsKey, opponentGroups, opponentsXp } from '../../lib/encounters/reward';
-import type { LootContext } from './useLootContext';
+import type { AskedLootContext } from './useLootContext';
 import { srdItemSlugs } from '../../lib/encounters/gear';
 import { loadOpponentFacts } from '../../lib/encounters/opponents';
 import type { OpponentFacts } from '../../lib/encounters/reward';
@@ -98,7 +98,7 @@ export interface EncounterWizardProps {
   /** Details of a participant source (stat block, card) */
   details: (option: Pick<SourceOption, 'source' | 'ref' | 'name'>) => ReactNode;
   /** Items and condition stages for the loot step (null while loading) */
-  loot: LootContext | null;
+  loot: AskedLootContext;
   /** The campaign's loot mode for new encounters */
   defaultLootMode: LootMode;
   xpUsed: boolean;
@@ -141,9 +141,9 @@ export default function EncounterWizard(props: EncounterWizardProps) {
   const [factsFailed, setFactsFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const factKeys = [...new Set(opponentGroups(data.participants).flatMap((item) => factsKey(item) ?? []))].sort().join(',');
-  const srdItems = useMemo(() => srdItemSlugs(props.loot?.items ?? []), [props.loot]);
+  const srdItems = useMemo(() => (props.loot.context ? srdItemSlugs(props.loot.context.items) : null), [props.loot.context]);
   useEffect(() => {
-    if (!props.loot) return;
+    if (!srdItems) return;
     let active = true;
     setFactsFailed(false);
     const creatures = new Map<string, Partial<MonsterData>>(options.creature.flatMap((option) => (option.statBlock ? [[option.ref, option.statBlock.data] as const] : [])));
@@ -154,10 +154,14 @@ export default function EncounterWizard(props: EncounterWizardProps) {
     return () => {
       active = false;
     };
-  }, [factKeys, options.creature, srdItems, props.loot, attempt]);
+  }, [factKeys, options.creature, srdItems, attempt]);
 
   // Without the values an encounter would look harmless
-  const factsMissing = factsFailed && <StatBlockFailed dictionary={props.dictionary} retry={() => setAttempt((count) => count + 1)} />;
+  const factsMissing = props.loot.failed ? (
+    <LootItemsFailed dictionary={props.dictionary} reason={props.loot.failed} retry={props.loot.retry} />
+  ) : (
+    factsFailed && <StatBlockFailed dictionary={props.dictionary} retry={() => setAttempt((count) => count + 1)} />
+  );
 
   const counts = campCounts(data.participants, (id) => props.partyMembers(id).length);
   const locationId = data.location ? parseWorldRef(data.location) : null;
@@ -260,7 +264,8 @@ export default function EncounterWizard(props: EncounterWizardProps) {
     render: ({ data: current, update: set }) => (
       <LootStep
         dictionary={dictionary}
-        context={props.loot}
+        context={props.loot.context}
+        missing={factsMissing}
         facts={facts}
         participants={current.participants}
         loot={current.loot}
@@ -357,11 +362,11 @@ export default function EncounterWizard(props: EncounterWizardProps) {
                 </button>
               </div>
               <p className="text-sm text-fg-secondary">{t.loot.modes[current.lootMode]}</p>
-              {props.loot && (current.loot.items?.length || current.loot.coins) ? (
+              {props.loot.context && (current.loot.items?.length || current.loot.coins) ? (
                 <p className="text-xs text-fg-muted">
                   {[
                     ...Object.entries(current.loot.coins ?? {}).map(([coin, amount]) => `${amount} ${dictionary.currencies.coins[coin as 'gp'].abbr}`),
-                    ...(current.loot.items ?? []).map((line) => (line.quantity > 1 ? `${line.quantity} × ${props.loot!.lineLabel(line)}` : props.loot!.lineLabel(line))),
+                    ...(current.loot.items ?? []).map((line) => (line.quantity > 1 ? `${line.quantity} × ${props.loot.context!.lineLabel(line)}` : props.loot.context!.lineLabel(line))),
                   ].join(', ')}
                 </p>
               ) : null}

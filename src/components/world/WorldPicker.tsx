@@ -1,7 +1,8 @@
 /**
  * World register (phase W0): choosing a place, organization or person, and
- * the small card of a chosen node for campaigns without the wiki page. DM roles may create a minimal node right here ("New place
- * here"), also without the codex module.
+ * the small card of a chosen node for campaigns without the wiki page. DM
+ * roles may create a minimal node right here ("New place here"), also
+ * without the codex module.
  */
 import { useMemo, useState, type ReactElement } from 'react';
 import Alert from '../base/Alert';

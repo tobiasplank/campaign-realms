@@ -4,7 +4,7 @@
  * plus campaign items) with name, price, rarity and use, and the stages of
  * the item condition house rule (empty while it is off).
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/encounters';
 import '../../i18n/parts/items';
@@ -14,6 +14,7 @@ import type { ContentSource } from '../../lib/rules/srd521/content';
 import { stageName, type ConditionStage } from '../../lib/items/conditions';
 import type { PoolItem } from '../../lib/encounters/lootGenerator';
 import type { LootLine } from '../../lib/encounters/prepared';
+import { codeFile, CodeFileError } from '../../lib/ui/codeFile';
 import { whenIdle } from '../../lib/ui/whenIdle';
 
 export interface LootItemOption extends PoolItem {
@@ -43,43 +44,77 @@ export interface LootContext {
   stageLabel: (id: string) => string;
 }
 
+export interface AskedLootContext {
+  /** Null while it loads and after a failure */
+  context: LootContext | null;
+  /** Why there is none: the data can be asked for again, a missing file of the page needs the page loaded again */
+  failed: 'items' | 'code' | null;
+  retry: () => void;
+  /** For work that must not go on without the items: waits for them, asks again after a failure, and rejects when they can't be had */
+  load: () => Promise<LootContext>;
+}
+
+function contextOf(loaded: LootItems, dictionary: TranslationDictionary): LootContext {
+  const byRef = new Map(loaded.items.map((item) => [item.ref, item]));
+  const stageLabel = (id: string) => {
+    const stage = loaded.stages.find((entry) => entry.id === id);
+    return stage ? stageName(stage, dictionary.itemConditions.stages) : id;
+  };
+  const lineLabel = (line: LootLine) => {
+    const name = byRef.get(line.ref)?.label ?? dictionary.encounters.loot.unknownItem;
+    return line.condition && loaded.stages.length > 0 ? `${name} (${stageLabel(line.condition)})` : name;
+  };
+  return { ...loaded, byRef, lineLabel, stageLabel };
+}
+
+/** `wanted`: something on the page shows the items; otherwise they load once `load` asks */
 export function useLootContext(
   campaignId: string,
   keys: CampaignKeys | null,
+  wanted: boolean,
   identity: Identity,
   sources: readonly ContentSource[],
   dictionary: TranslationDictionary,
   lang: string,
-): LootContext | null {
-  const [loaded, setLoaded] = useState<LootItems | null>(null);
+): AskedLootContext {
+  const [answer, setAnswer] = useState<Pick<AskedLootContext, 'context' | 'failed'>>({ context: null, failed: null });
+  const [attempt, setAttempt] = useState(0);
 
   // The code that names every item of the campaign: there before a fight ends, never in the way of the page
   useEffect(() => whenIdle(() => void import('./lootItems').catch(() => undefined)), []);
 
+  // One request for everybody who asks, and a new one after a failure
+  const load = useMemo(() => {
+    let request: Promise<LootContext> | null = null;
+    return () =>
+      (request ??= (async () => {
+        if (!keys) throw new Error('No campaign keys');
+        const { loadLootItems } = await codeFile(() => import('./lootItems'));
+        return contextOf(await loadLootItems(campaignId, keys, identity, sources, dictionary, lang), dictionary);
+      })().catch((err: unknown) => {
+        request = null;
+        throw err;
+      }));
+  }, [campaignId, keys, identity, sources, dictionary, lang]);
+
   useEffect(() => {
-    if (!keys) return;
+    if (!keys || !wanted) return;
     let active = true;
-    void (async () => {
-      const { loadLootItems } = await import('./lootItems');
-      const items = await loadLootItems(campaignId, keys, identity, sources, dictionary, lang);
-      if (active) setLoaded(items);
-    })().catch((err) => console.error('[encounters] Loading the items failed:', err));
+    load().then(
+      (context) => active && setAnswer({ context, failed: null }),
+      (err: unknown) => {
+        console.error('[encounters] Loading the items failed:', err);
+        if (active) setAnswer({ context: null, failed: err instanceof CodeFileError ? 'code' : 'items' });
+      },
+    );
     return () => {
       active = false;
     };
-  }, [campaignId, keys, identity, sources, dictionary, lang]);
+  }, [keys, wanted, load, attempt]);
 
-  return useMemo(() => {
-    if (!loaded) return null;
-    const byRef = new Map(loaded.items.map((item) => [item.ref, item]));
-    const stageLabel = (id: string) => {
-      const stage = loaded.stages.find((entry) => entry.id === id);
-      return stage ? stageName(stage, dictionary.itemConditions.stages) : id;
-    };
-    const lineLabel = (line: LootLine) => {
-      const name = byRef.get(line.ref)?.label ?? dictionary.encounters.loot.unknownItem;
-      return line.condition && loaded.stages.length > 0 ? `${name} (${stageLabel(line.condition)})` : name;
-    };
-    return { ...loaded, byRef, lineLabel, stageLabel };
-  }, [loaded, dictionary]);
+  const retry = useCallback(() => {
+    setAnswer({ context: null, failed: null });
+    setAttempt((count) => count + 1);
+  }, []);
+  return { ...answer, retry, load };
 }

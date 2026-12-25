@@ -416,6 +416,9 @@ export const texts: typeof english = {
       openCharacter: "Charakterbogen öffnen",
     },
     loot: {
+      itemsFailed: "Die Gegenstände konnten nicht geladen werden.",
+      itemsFailedReload: "Die Gegenstände konnten nicht geladen werden. Dafür muss die Seite neu geladen werden, und was du hier noch nicht gespeichert hast, geht dabei verloren.",
+      prepareFailed: "Die Beute konnte nicht vorbereitet werden. Bitte versuch es noch einmal.",
       mode: "Wie Beute entsteht",
       modes: { auto: "Automatisch", semi: "Vorgeschlagen", manual: "Manuell" },
       modeHints: {

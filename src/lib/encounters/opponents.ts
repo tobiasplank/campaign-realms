@@ -11,6 +11,9 @@ import { statBlockXp } from './difficulty';
 import { gearItems } from './gear';
 import type { OpponentFacts } from './reward';
 
+/** For XP and creature types alone, which need no items: the facts then name no printed gear */
+export const NO_GEAR: ReadonlySet<string> = new Set();
+
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** Facts of a stat block; `srdItems` are the slugs of the SRD items the campaign has */
