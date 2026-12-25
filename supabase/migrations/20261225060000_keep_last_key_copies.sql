@@ -5,8 +5,9 @@
 -- new one had a copy of the DM key: the triggers on campaign_members deleted the
 -- last copy, and with it everything sealed for the DM roles.
 --   1. A DM can't leave or step down as long as they alone hold a current key.
---   2. Whoever else is removed or demoted (or deletes their account): their copy
---      is deleted only while another member holds the key.
+--   2. Whoever else is removed or demoted: their copy is deleted only while
+--      another member holds the same version of the key. The last copy of a
+--      version goes with the campaign or the account, never by itself.
 --   3. Nobody replaces a key they don't hold while another member holds it.
 --   4. A copy that does not open is marked, not deleted; a new one is delivered
 --      beside it.
@@ -27,9 +28,14 @@ create unique index campaign_keys_usable_copy_key
   on public.campaign_keys (campaign_id, user_id, key_kind, key_version) where broken_at is null;
 alter table public.campaign_keys drop constraint campaign_keys_campaign_user_kind_version_key;
 
--- 2. Who holds a current key -------------------------------------------------------
--- Whether a member other than p_except, whose role may hold it, has a usable copy
-create function private.campaign_key_held(p_campaign_id uuid, p_key_kind text, p_except uuid)
+-- Copies are marked by set_aside_campaign_key only, never by who hands them on
+create policy "Copies are handed on unmarked" on public.campaign_keys
+  as restrictive for insert to authenticated
+  with check (broken_at is null);
+
+-- 2. Who holds a key ---------------------------------------------------------------
+-- Whether a member other than p_except, whose role may hold it, has a usable copy of this version
+create function private.campaign_key_version_held(p_campaign_id uuid, p_key_kind text, p_key_version integer, p_except uuid)
 returns boolean
 language sql
 stable
@@ -38,14 +44,30 @@ set search_path = ''
 as $$
   select exists (
     select 1
-      from public.campaigns c
-      join public.campaign_keys k
-        on k.campaign_id = c.id and k.key_kind = p_key_kind and k.broken_at is null
-       and k.key_version = case p_key_kind when 'dm' then c.dm_key_version else c.campaign_key_version end
-      join public.campaign_members m on m.campaign_id = c.id and m.user_id = k.user_id
-     where c.id = p_campaign_id
+      from public.campaign_keys k
+      join public.campaign_members m on m.campaign_id = k.campaign_id and m.user_id = k.user_id
+     where k.campaign_id = p_campaign_id
+       and k.key_kind = p_key_kind
+       and k.key_version = p_key_version
+       and k.broken_at is null
        and k.user_id is distinct from p_except
        and (p_key_kind = 'campaign' or m.role = 'dm')
+  );
+$$;
+revoke all on function private.campaign_key_version_held(uuid, text, integer, uuid) from public, anon, authenticated;
+
+-- The same for the current version
+create function private.campaign_key_held(p_campaign_id uuid, p_key_kind text, p_except uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.campaigns c
+     where c.id = p_campaign_id
+       and private.campaign_key_version_held(c.id, p_key_kind, case p_key_kind when 'dm' then c.dm_key_version else c.campaign_key_version end, p_except)
   );
 $$;
 revoke all on function private.campaign_key_held(uuid, text, uuid) from public, anon, authenticated;
@@ -129,7 +151,9 @@ create trigger keep_last_key_holder
 
 -- 4. Taking copies back leaves the last one -------------------------------------------
 -- The copy of a former member stays unread (they knew the key anyway) and opens the
--- campaign again if they come back. p_kinds: which keys they may no longer hold.
+-- campaign again if they come back. That holds for every version: after a new start
+-- (7.) an earlier one may be all that is left of the old key, and it doesn't matter
+-- how often its holder comes and goes. p_kinds: which keys they may no longer hold.
 create function private.take_back_campaign_keys(p_campaign_id uuid, p_user_id uuid, p_kinds text[])
 returns void
 language sql
@@ -137,16 +161,10 @@ security definer
 set search_path = ''
 as $$
   delete from public.campaign_keys k
-   using public.campaigns c
-   where c.id = p_campaign_id
-     and k.campaign_id = c.id
+   where k.campaign_id = p_campaign_id
      and k.user_id = p_user_id
      and k.key_kind = any (p_kinds)
-     and (
-       k.broken_at is not null
-       or k.key_version <> case k.key_kind when 'dm' then c.dm_key_version else c.campaign_key_version end
-       or private.campaign_key_held(p_campaign_id, k.key_kind, p_user_id)
-     );
+     and private.campaign_key_version_held(p_campaign_id, k.key_kind, k.key_version, p_user_id);
 $$;
 revoke all on function private.take_back_campaign_keys(uuid, uuid, text[]) from public, anon, authenticated;
 
@@ -211,8 +229,7 @@ begin
 end;
 $$;
 
--- Once a member holds the key again, the copy that stayed behind has done its work. Copies
--- of earlier versions stay: after a new start (7.) they are all that opens the old content.
+-- Once a member holds the same version again, the copy that stayed behind is no longer the last
 create function private.clear_left_campaign_keys()
 returns trigger
 language plpgsql
@@ -220,7 +237,7 @@ security definer
 set search_path = ''
 as $$
 begin
-  if new.broken_at is null and private.campaign_key_held(new.campaign_id, new.key_kind, null) then
+  if new.broken_at is null and private.campaign_key_version_held(new.campaign_id, new.key_kind, new.key_version, null) then
     delete from public.campaign_keys k
      where k.campaign_id = new.campaign_id
        and k.key_kind = new.key_kind
@@ -230,13 +247,14 @@ begin
           where m.campaign_id = k.campaign_id and m.user_id = k.user_id and (k.key_kind = 'campaign' or m.role = 'dm')
        );
   end if;
-  -- What was set aside for an earlier version is of no use any more
+  -- What was set aside for an earlier version is of no use any more, as long as somebody can open that version
   delete from public.campaign_keys k
    where k.campaign_id = new.campaign_id
      and k.user_id = new.user_id
      and k.key_kind = new.key_kind
      and k.key_version < new.key_version
-     and k.broken_at is not null;
+     and k.broken_at is not null
+     and private.campaign_key_version_held(k.campaign_id, k.key_kind, k.key_version, null);
   return null;
 end;
 $$;

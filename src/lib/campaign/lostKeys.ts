@@ -2,14 +2,14 @@
  * What rarely happens to campaign keys, apart from `keys.ts` so that no page
  * loads it for nothing: a copy that does not open is set aside while another
  * member holds the key, and a campaign whose key nobody holds any more
- * starts over with a new one.
+ * starts over with a new one, also when the only copy left does not open.
  */
 import { bool, looseObject } from '../api/wire';
 import type { Identity } from '../crypto/identity';
 import { CAMPAIGN_KEY_KINDS, type CampaignKeyKind } from '../../types/database.types';
 import { campaignKeysUrl } from './invites';
 import { createKey } from './keyRotation';
-import { CampaignKeyError, ensureCampaignKeys, fetchCampaignKeyState, isLost, request, type LoadedKeyState } from './keys';
+import { CampaignKeyError, ensureCampaignKeys, fetchCampaignKeyState, isLost, openOwnKeys, request, type LoadedKeyState } from './keys';
 
 /** Asks for new copies of those that don't open; returns the kinds nobody can deliver */
 export async function setAsideBroken(state: LoadedKeyState, broken: readonly CampaignKeyKind[]): Promise<CampaignKeyKind[]> {
@@ -32,13 +32,20 @@ export async function setAsideBroken(state: LoadedKeyState, broken: readonly Cam
 }
 
 /**
- * A new start for the keys nobody holds any more (DM roles, only on their
- * own wish): new content can be sealed again, what the old keys sealed stays
- * closed. Views load again by themselves once the keys are opened.
+ * A new start for the keys nobody holds any more, or of which the caller has
+ * the only copy and can't open it (DM roles, only on their own wish): new
+ * content can be sealed again, what the old keys sealed stays closed. Views
+ * load again by themselves once the keys are opened.
  */
 export async function restartCampaignKeys(campaignId: string, identity: Identity): Promise<void> {
   const state = await fetchCampaignKeyState(campaignId);
   if (!state.isDm) return;
-  for (const keyKind of CAMPAIGN_KEY_KINDS) if (isLost(state, keyKind)) await createKey(state, keyKind, identity, 'restart');
+  // Without an answer about the others, a new start could shut them out
+  if (state.heldByOthers === null) throw new CampaignKeyError(503, 'Who else holds the keys is unknown');
+  const { broken } = await openOwnKeys(state, identity);
+  for (const keyKind of CAMPAIGN_KEY_KINDS) {
+    const damaged = broken.includes(keyKind) && !state.heldByOthers.includes(keyKind);
+    if (damaged || isLost(state, keyKind)) await createKey(state, keyKind, identity, 'restart');
+  }
   await ensureCampaignKeys(campaignId, identity);
 }

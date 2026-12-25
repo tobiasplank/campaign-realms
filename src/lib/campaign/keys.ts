@@ -158,7 +158,7 @@ export async function loadOlderCampaignKeys(campaignId: string, identity: Identi
   return keys;
 }
 
-async function openOwnKeys(state: CampaignKeyState, identity: Identity): Promise<Pick<CampaignKeys, 'keys' | 'waiting' | 'broken'>> {
+export async function openOwnKeys(state: CampaignKeyState, identity: Identity): Promise<Pick<CampaignKeys, 'keys' | 'waiting' | 'broken'>> {
   const keys: CampaignKeys['keys'] = {};
   const waiting: CampaignKeyKind[] = [];
   const broken: CampaignKeyKind[] = [];

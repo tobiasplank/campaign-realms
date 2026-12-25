@@ -140,6 +140,23 @@ describe('keys the member lacks', () => {
     const keys = await ensureCampaignKeys(CAMPAIGN, identity);
     expect([keys.keys.dm?.version, keys.lost]).toEqual([2, []]);
   });
+
+  it('start over on request when the only copy does not open, never while others hold the key or the server does not say', async () => {
+    const other = generateHybridKeypair();
+    const wrong = { ...identity, publicKeys: serializePublicKeys(other), privateKeys: serializePrivateKeys(other) } as unknown as Identity;
+    const state = { ...(await keyState()), rotation: { campaign: false, dm: false } };
+    for (const [heldByOthers, restarted] of [
+      [['campaign'], ['dm']],
+      [['campaign', 'dm'], []],
+      [undefined, []],
+    ] as const) {
+      const posts = serve({ state, ...(heldByOthers ? { heldByOthers: [...heldByOthers] } : {}) }, (body) => (body.action === 'restart' ? { keyVersion: 2 } : { setAside: true }));
+      const done = restartCampaignKeys(CAMPAIGN, wrong);
+      await (heldByOthers ? done : expect(done).rejects.toThrow());
+      expect(posts.filter((body) => body.action === 'restart').map((body) => body.keyKind)).toEqual(restarted);
+      forgetCampaignKeys();
+    }
+  });
 });
 
 it('asks the server again for keys that a form still holds, and says when they were replaced', async () => {

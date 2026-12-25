@@ -1095,10 +1095,10 @@ begin
   perform pg_temp.expect('others see who alone holds', (select pg_temp.try_as('dm', format('select 1 where public.campaign_keys_only_with(%L, %L) = ''{campaign,dm}''', v_camp, pg_temp.uid('stranger')))), 'ok');
   perform pg_temp.expect('a player learns nothing', pg_temp.try_as('player', format('select 1 where public.campaign_keys_only_with(%L, %L) is not null', v_camp, pg_temp.uid('stranger'))), 'nothing');
   perform pg_temp.expect('demote', pg_temp.try_as('dm', format('update public.campaign_members set role = ''player'' where campaign_id = %L and user_id = %L', v_camp, pg_temp.uid('stranger'))), 'ok');
-  perform pg_temp.expect('demoted keeps the last', pg_temp.copies(v_camp, 'stranger'), 'campaign2,dm2');
+  perform pg_temp.expect('demoted keeps the last', pg_temp.copies(v_camp, 'stranger'), 'campaign2,dm1,dm2');
   perform pg_temp.expect('the demoted one reads no DM key', pg_temp.try_as('stranger', format('select 1 from public.campaign_keys where key_kind = ''dm'' and campaign_id = %L', v_camp)), 'nothing');
   perform pg_temp.expect('remove', pg_temp.try_as('dm', format('delete from public.campaign_members where campaign_id = %L and user_id = %L', v_camp, pg_temp.uid('stranger'))), 'ok');
-  perform pg_temp.expect('removed keeps the last', pg_temp.copies(v_camp, 'stranger'), 'campaign2,dm2');
+  perform pg_temp.expect('removed keeps the last', pg_temp.copies(v_camp, 'stranger'), 'campaign2,dm1,dm2');
   perform pg_temp.expect('the removed one reads', pg_temp.try_as('stranger', format('select 1 from public.campaign_keys where campaign_id = %L', v_camp)), 'nothing');
 end;
 $keys$;
@@ -1108,7 +1108,7 @@ declare v_camp uuid; v_sql text;
 begin
   -- With a second holder everything goes on as before
   v_camp := pg_temp.fresh();
-  perform pg_temp.copy(v_camp, 'dm', 'dm', 2), pg_temp.copy(v_camp, 'dm', 'campaign', 2);
+  perform pg_temp.copy(v_camp, 'dm', 'dm', 1), pg_temp.copy(v_camp, 'dm', 'dm', 2), pg_temp.copy(v_camp, 'dm', 'campaign', 2);
   perform pg_temp.expect('pass and step down, two holders', pg_temp.try_as('stranger', format('select public.transfer_campaign_ownership(%L, %L, ''player'')', v_camp, pg_temp.uid('dm'))), 'ok');
   perform pg_temp.expect('DM copies gone', pg_temp.copies(v_camp, 'stranger'), 'campaign2');
   perform pg_temp.expect('leave as player', pg_temp.try_as('stranger', format('select public.leave_campaign(%L)', v_camp)), 'ok');
@@ -1131,6 +1131,14 @@ begin
   update public.profiles set public_key_x25519 = 'x', public_key_mlkem = 'y' where id = pg_temp.uid('dm');
   perform pg_temp.expect('waits again', pg_temp.try_as('stranger', format('select 1 from public.campaign_key_recipients(%L) r where r.key_kind = ''dm'' and r.user_id = %L', v_camp, pg_temp.uid('dm'))), 'ok');
   perform pg_temp.expect('gets another', pg_temp.try_as('stranger', format('insert into public.campaign_keys (campaign_id, user_id, key_kind, key_version, wrapped_key) values (%L, %L, ''dm'', 2, decode(repeat(''00'', 1181), ''hex''))', v_camp, pg_temp.uid('dm'))), 'ok');
+  -- Handing on: only for others or oneself, never marked, and nothing is changed afterwards
+  v_sql := 'insert into public.campaign_keys (campaign_id, user_id, key_kind, key_version, wrapped_key, broken_at) values (%L, %L, %L, 2, decode(repeat(''00'', 1181), ''hex''), now())';
+  perform pg_temp.expect('a marked copy', pg_temp.try_as('stranger', format(v_sql, v_camp, pg_temp.uid('dm'), 'dm')), '42501');
+  perform pg_temp.expect('a marked copy for oneself', pg_temp.try_as('stranger', format(v_sql, v_camp, pg_temp.uid('stranger'), 'campaign')), '42501');
+  perform pg_temp.copy(v_camp, 'player', 'campaign', 2);
+  perform pg_temp.expect('a marked copy by a player', pg_temp.try_as('player', format(v_sql, v_camp, pg_temp.uid('dm'), 'campaign')), '42501');
+  perform pg_temp.expect('marking by an update', pg_temp.try_as('player', format('update public.campaign_keys set broken_at = now() where campaign_id = %L', v_camp)), 'nothing');
+  perform pg_temp.expect('marks as before', (select count(*)::text from public.campaign_keys where campaign_id = v_camp and broken_at is not null), '1');
   perform pg_temp.expect('no third usable one', left(pg_temp.try_as('stranger', format('insert into public.campaign_keys (campaign_id, user_id, key_kind, key_version, wrapped_key) values (%L, %L, ''dm'', 2, decode(repeat(''00'', 1181), ''hex''))', v_camp, pg_temp.uid('dm'))), 5), '23505');
 
   -- A new key over one somebody else holds
@@ -1150,7 +1158,7 @@ begin
   perform pg_temp.expect('back as a DM: hands it on', pg_temp.try_as('stranger', format('insert into public.campaign_keys (campaign_id, user_id, key_kind, key_version, wrapped_key) values (%L, %L, ''dm'', 2, decode(repeat(''00'', 1181), ''hex''))', v_camp, pg_temp.uid('dm'))), 'ok');
   perform pg_temp.expect('the change of keys is due', (select dm_key_rotation_required::text from public.campaigns where id = v_camp), 'true');
   update public.campaign_members set role = 'player' where campaign_id = v_camp and user_id = pg_temp.uid('stranger');
-  perform pg_temp.expect('nothing stays now', pg_temp.copies(v_camp, 'stranger'), 'campaign2');
+  perform pg_temp.expect('only the last of an earlier version stays now', pg_temp.copies(v_camp, 'stranger'), 'campaign2,dm1');
   -- The left copy goes when somebody else receives the key
   delete from public.campaign_keys where campaign_id = v_camp;
   perform pg_temp.copy(v_camp, 'stranger', 'dm', 1), pg_temp.copy(v_camp, 'stranger', 'dm', 2);
@@ -1180,7 +1188,21 @@ begin
   perform pg_temp.expect('a page learns it', pg_temp.try_as('dm', format('select 1 where public.campaign_keys_held_by_others(%L) = ''{}''', v_camp)), 'ok');
   perform pg_temp.expect('new start', pg_temp.try_as('dm', v_sql), 'ok');
   perform pg_temp.expect('new key', pg_temp.copies(v_camp, 'dm'), 'dm3');
-  perform pg_temp.expect('the old copies stay', pg_temp.copies(v_camp, 'stranger'), 'campaign2,dm2');
+  perform pg_temp.expect('the old copies stay', pg_temp.copies(v_camp, 'stranger'), 'campaign2,dm1,dm2');
+  -- However often their holder comes back and goes again
+  for i in 1..2 loop
+    insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, pg_temp.uid('stranger'), 'dm');
+    perform pg_temp.copy(v_camp, 'stranger', 'dm', 3);
+    update public.campaign_members set role = 'player' where campaign_id = v_camp and user_id = pg_temp.uid('stranger');
+    perform pg_temp.expect('only the copy others have goes', pg_temp.copies(v_camp, 'stranger'), 'campaign2,dm1,dm2');
+    perform pg_temp.try_as('dm', format('delete from public.campaign_members where campaign_id = %L and user_id = %L', v_camp, pg_temp.uid('stranger')));
+    perform pg_temp.expect('removed again', pg_temp.copies(v_camp, 'stranger'), 'campaign2,dm1,dm2');
+  end loop;
+
+  -- The only copy is there but does not open: its holder starts over, the copy stays
+  v_camp := pg_temp.fresh();
+  perform pg_temp.expect('new start over the own copy', pg_temp.try_as('stranger', format('select public.restart_campaign_key(%L, ''dm'', 2, decode(repeat(''11'', 32), ''hex''), decode(repeat(''00'', 1181), ''hex''), rpad(''x'', 43, ''x'') || ''='', rpad(''z'', 1579, ''z'') || ''='')', v_camp)), 'ok');
+  perform pg_temp.expect('with the old one beside it', pg_temp.copies(v_camp, 'stranger'), 'campaign2,dm1,dm2,dm3');
 
   -- Deleting works always
   v_camp := pg_temp.fresh();

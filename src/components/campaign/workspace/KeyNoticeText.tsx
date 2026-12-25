@@ -1,4 +1,4 @@
-/** The words of `KeyNotice`, and for DM roles the way on when nobody holds the key any more */
+/** The words of `KeyNotice`, and for DM roles the way on when nobody can open the key any more */
 import { useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
@@ -17,8 +17,8 @@ interface KeyNoticeTextProps {
   missing: NonNullable<MissingKeys>;
 }
 
-/** The way on when nobody holds the key any more: says first what stays closed */
-function RestartKeys({ lang, userId, campaignId }: Pick<KeyNoticeTextProps, 'lang' | 'userId' | 'campaignId'>) {
+/** The way on when nobody can open the key any more: says first what stays closed */
+function RestartKeys({ lang, userId, campaignId, broken }: Pick<KeyNoticeTextProps, 'lang' | 'userId' | 'campaignId'> & { broken: boolean }) {
   const t = getTranslations(lang).keyNotice.restart;
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -64,7 +64,7 @@ function RestartKeys({ lang, userId, campaignId }: Pick<KeyNoticeTextProps, 'lan
           {error && <Alert tone="danger">{error}</Alert>}
           <p>{t.text}</p>
           <p className="font-semibold text-fg">{t.closed}</p>
-          <p>{t.final}</p>
+          <p>{broken ? t.finalBroken : t.final}</p>
         </div>
       </Dialog>
     </span>
@@ -76,7 +76,7 @@ export default function KeyNoticeText({ lang, userId, campaignId, isDm, missing 
     <div className="px-4 pt-4 sm:px-6">
       <Alert tone={missing === 'waiting' ? 'info' : 'warning'}>
         {getTranslations(lang).keyNotice[missing]}
-        {missing === 'lost' && isDm && <RestartKeys lang={lang} userId={userId} campaignId={campaignId} />}
+        {missing !== 'waiting' && isDm && <RestartKeys lang={lang} userId={userId} campaignId={campaignId} broken={missing === 'broken'} />}
       </Alert>
     </div>
   );
