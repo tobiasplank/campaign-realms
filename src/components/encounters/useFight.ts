@@ -42,7 +42,7 @@ export interface EncounterRunProps {
   loaded: LoadedEncounter & { encounter: NonNullable<LoadedEncounter['encounter']> };
   onChanged: () => void;
   /** DM roles: after ending, opens the distribution with the loot of the defeated opponents (phase L4) */
-  onLoot?: (state: EncounterState, result?: EncounterResult) => Promise<void>;
+  onLoot?: (state: EncounterState, result?: EncounterResult) => Promise<boolean>;
   /** DM roles: Experience Points of the defeated opponents, sent with the end for the end screen (G7) */
   countXp?: (state: EncounterState) => Promise<number | null>;
   /** Initiative modifiers from the character sheets, by character id */

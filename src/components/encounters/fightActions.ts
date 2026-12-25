@@ -148,10 +148,8 @@ export function fightActions(fight: FightState) {
       await appendEvents(campaignId, loaded.encounter.id, keys, [{ scope: 'all', event: { t: 'end', ...(result ? { result } : {}), ...(xp !== null ? { xp } : {}) } }]);
       await endEncounter(campaignId, loaded.encounter.id);
       showToast(t.ended);
-      if (withLoot && onLoot) {
-        await onLoot(state, result);
-        return;
-      }
+      // Without the distribution the end screen shows, which offers it again
+      if (withLoot && onLoot && (await onLoot(state, result))) return;
       onChanged();
     } catch (err) {
       // Another window was faster: the encounter is over, as wanted here

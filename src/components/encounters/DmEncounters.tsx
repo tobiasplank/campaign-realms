@@ -14,8 +14,8 @@ import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
-import { findMonster, nameStatBlocks, preloadStatBlocks } from '../../lib/companions/creatures';
-import type { CombatantImage } from '../../lib/encounters/events';
+import { findMonster, nameStatBlocks, preloadStatBlocks, StatBlocksError } from '../../lib/companions/creatures';
+import type { CombatantImage, EncounterResult } from '../../lib/encounters/events';
 import { loadNpcPortraits, srdCombatantImage } from '../../lib/encounters/images';
 import { withTitle } from '../../lib/encounters/note';
 import { stateOf } from '../../lib/encounters/openedFights';
@@ -236,15 +236,21 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   useEffect(() => whenIdle(EncounterSummary.preload), []);
   useReportWriter(props.campaignId, keys, identity, finished?.id ?? null, props.history !== 0, t.history.blocked);
   const [distributing, setDistributing] = useState(false);
-  const distribute = (state: EncounterState) => {
-    if (finished) endMarks.add('distributed');
+  /** On the way to the distribution; the end screen offers it again when it could not be prepared */
+  const openLoot = async (state: EncounterState, result?: EncounterResult): Promise<boolean> => {
+    try {
+      await prepareLoot(state, result);
+      return true;
+    } catch (err) {
+      console.error('[encounters] Opening the distribution failed:', err);
+      showToast(err instanceof StatBlocksError ? dictionary.srdEntry.errors.statBlocksFailed : t.run.sendFailed, 'danger');
+      return false;
+    }
+  };
+  const distribute = async (state: EncounterState) => {
     setDistributing(true);
-    prepareLoot(state, state.result ?? undefined)
-      .catch((err: unknown) => {
-        console.error('[encounters] Opening the distribution failed:', err);
-        showToast(t.run.sendFailed, 'danger');
-      })
-      .finally(() => setDistributing(false));
+    if (await openLoot(state, state.result ?? undefined)) endMarks.add('distributed');
+    setDistributing(false);
   };
 
   // The links stay mounted while a fight is paused, resumed or ends
@@ -261,7 +267,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
         endedAt={shown.endedAt}
         portraits={portraits}
         onClose={() => endMarks.add('closed')}
-        onDistribute={() => distribute(shown.state)}
+        onDistribute={() => void distribute(shown.state)}
         distributed={endMarks.distributed}
         busy={distributing}
         note={shown.note}
@@ -328,9 +334,10 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
           loaded={live}
           title={notes?.get(live.encounter.id)?.note.title}
           onChanged={running.reload}
-          onLoot={(state, result) => {
-            addEndMark(live.encounter.id, 'distributed');
-            return prepareLoot(withTitle(state, notes?.get(live.encounter.id)?.note), result);
+          onLoot={async (state, result) => {
+            const opened = await openLoot(withTitle(state, notes?.get(live.encounter.id)?.note), result);
+            if (opened) addEndMark(live.encounter.id, 'distributed');
+            return opened;
           }}
           countXp={countXp}
           addPanel={<ParticipantPicker t={t} ui={dictionary.ui} editionLabel={dictionary.srdEntry.edition51} options={options} taken={taken} onAdd={(option) => void addToRunning(option)} />}

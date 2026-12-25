@@ -51,6 +51,7 @@ import { AmountField, HitPointPill, RollModeSwitch, TempHitPointPill } from '../
 import { useRoller } from '../../play/useRoller';
 import { searchId, useSearchFilter } from './searchContext';
 import SearchAlias from './SearchAlias';
+import { useCreatureNames } from './useCreatureNames';
 import EmptyArt from '../../base/EmptyArt';
 import '../../../styles/play.css';
 import '../../../styles/sheet.css';
@@ -380,6 +381,8 @@ function CompanionCard({
   const slug = creatureSlug(companion.creature);
 
   const { block, failed, retry } = useStatBlock(slug);
+  // The list of monsters names the creature while its stat block is missing
+  const creatureName = useCreatureNames(!block, lang);
 
   const state = play ? companionPlay(play.state, companion.id) : null;
   const maxHp = block ? creatureMaxHp(block.data) : 0;
@@ -426,7 +429,7 @@ function CompanionCard({
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="font-serif text-lg font-bold text-heading">{companion.name}</h3>
-          <p className="text-xs text-fg-muted">{block ? [text(block.name), text(block.data.typeLine)].join(' · ') : companion.creature}</p>
+          <p className="text-xs text-fg-muted">{block ? [text(block.name), text(block.data.typeLine)].join(' · ') : creatureName(companion.creature)}</p>
           {summon && <p className="text-2xs text-fg-faint">{formatMessage(t.summonedBy, { spell: summon.spellName })}</p>}
           <SearchAlias id={searchId.companion(companion.id)} />
         </div>

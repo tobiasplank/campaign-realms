@@ -1,4 +1,4 @@
 {
-  "parts": { "encounters": "patch" },
-  "summary": "Say that the encounter is over instead of showing an error when two windows end it at the same time"
+  "parts": { "encounters": "patch", "character-sheet": "patch", "srd-content": "patch" },
+  "summary": "End an encounter without an error when another window was faster, and offer its loot again when it could not be prepared"
 }

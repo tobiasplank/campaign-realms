@@ -198,7 +198,6 @@ export async function loadSrdIndex(supabase: ServerClient, locale: string, kinds
   return results.flat();
 }
 
-/** An SRD entry by slug and name, for choices (languages of stat blocks, phase F7) */
 /** An entry with admin changes as the browser gets it: texts and data in the reader's language and English */
 export function srdEntryAnswer(kind: ContentKind, parsed: SrdEntry, override: SrdOverride | undefined, locale: string): SrdEntryResponse {
   const languages = locale === 'en' ? ['en'] : [locale, 'en'];
@@ -230,6 +229,7 @@ export async function loadSrdMonsters(supabase: ServerClient, locale: string): P
   });
 }
 
+/** An SRD entry by slug and name, for choices (languages of stat blocks, phase F7) */
 export interface SrdName {
   slug: string;
   name: LocalizedText;
