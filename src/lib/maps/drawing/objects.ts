@@ -3,6 +3,7 @@
  * 7). The pictures and their origin: scripts/maps/objects.json, same order.
  * As with the materials a changed one is added and the old one stays.
  */
+import { LETTERS } from './letters';
 import { CLOUDS, MATERIAL_EDGES, materialOf, materialPicture } from './materials';
 
 interface MapObject {
@@ -74,8 +75,9 @@ const EDGES = [128, 512] as const;
 const FINE_EDGES = [128, 512, 1024] as const;
 export const objectPicture = (id: string, edge: number): string => `/maps/objects/${id.replace('@', '-')}-${edge}.webp`;
 
-/** Where the pictures of a material, an object or the clouds lie, by their edge; null for what this version doesn't know */
+/** Where the pictures of a material, an object, the clouds or the letters lie, by their edge; null for what this version doesn't know */
 export function picturesOf(name: string): { edges: readonly number[]; address: (edge: number) => string } | null {
+  if (name === LETTERS.name) return { edges: [LETTERS.edge], address: () => LETTERS.address };
   if (name === CLOUDS.name) return { edges: [CLOUDS.edge], address: () => CLOUDS.address };
   const object = known.get(name);
   if (object) return { edges: object.fine ? FINE_EDGES : EDGES, address: (edge) => objectPicture(name, edge) };

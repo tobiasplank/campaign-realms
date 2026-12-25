@@ -1,17 +1,18 @@
-/** Choosing an object to place, and changing one that stands (plan 20261224_plan_map_drawing.md, step 6). */
-import { useId, useState, type ReactNode } from 'react';
+/** Choosing an object or writing a text to place, and changing one that stands (plan 20261224_plan_map_drawing.md, step 6). */
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import Button from '../../base/Button';
 import SearchField from '../../base/SearchField';
 import SegmentedControl from '../../base/SegmentedControl';
+import TextField from '../../base/TextField';
 import Toggle from '../../base/Toggle';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapDrawing';
 import type { ToolOptions } from '../../../lib/maps/drawing/hand';
-import { cellMetres } from '../../../lib/maps/drawing/measures';
+import { AREAS, cellMetres, nameSize } from '../../../lib/maps/drawing/measures';
 import { isObjectId, naturalSize, objectOf, OBJECTS } from '../../../lib/maps/drawing/objects';
-import { DRAWING_LIMITS, type DrawingPart, type ObjectPart } from '../../../lib/maps/drawing/parts';
+import { DRAWING_LIMITS, type DrawingPart, type LabelPart } from '../../../lib/maps/drawing/parts';
 import type { DrawingSettings } from '../../../lib/maps/drawing/settings';
-import { fullTurn, sized } from '../../../lib/maps/drawing/shapes';
+import { fullTurn, sized, type Thing } from '../../../lib/maps/drawing/shapes';
 import Slider from './Slider';
 
 /** Percent of the real size */
@@ -77,11 +78,42 @@ export function ObjectPicker({ lang, value, onChange, children }: ObjectPickerPr
   );
 }
 
-interface ObjectFieldsProps {
+interface LabelToolProps {
   lang: Locale;
-  part: ObjectPart;
+  value: ToolOptions['label'];
+  onChange: (change: Partial<ToolOptions['label']>) => void;
+  children: ReactNode;
+}
+
+export function LabelTool({ lang, value, onChange, children }: LabelToolProps) {
+  const t = getTranslations(lang).mapDrawing.panel;
+  return (
+    <>
+      <TextField label={t.text} hint={t.textHint} value={value.text} maxLength={DRAWING_LIMITS.text} onChange={(text) => onChange({ text })} />
+      <Slider label={t.size} steps={SIZES} value={value.size} text={sizeText(lang)} onChange={(size) => onChange({ size })} />
+      <Slider label={t.turn} steps={TURNS} value={value.turn} text={turnText(lang)} onChange={(turn) => onChange({ turn })} />
+      {children}
+    </>
+  );
+}
+
+function TextOf({ lang, part, onChange }: { lang: Locale; part: LabelPart; onChange: (part: DrawingPart) => void }) {
+  const [text, setText] = useState(part.text);
+  useEffect(() => setText(part.text), [part.text]);
+  // One step for undo, not one for every letter; without a text it stays as it was
+  const store = () => (text.trim() === '' ? setText(part.text) : text.trim() !== part.text && onChange({ ...part, text }));
+  return (
+    <div onBlur={store} onKeyDown={(event) => event.key === 'Enter' && store()} role="presentation">
+      <TextField label={getTranslations(lang).mapDrawing.panel.text} value={text} maxLength={DRAWING_LIMITS.text} onChange={setText} />
+    </div>
+  );
+}
+
+interface ThingFieldsProps {
+  lang: Locale;
+  part: Thing;
   others: readonly DrawingPart[];
-  cell: NonNullable<DrawingSettings['cell']>;
+  settings: DrawingSettings;
   onChange: (part: DrawingPart) => void;
   onHide: (on: boolean) => void;
   onCopy: () => void;
@@ -89,11 +121,13 @@ interface ObjectFieldsProps {
   children: ReactNode;
 }
 
-export function ObjectFields({ lang, part, others, cell, onChange, onHide, onCopy, onRemove, children }: ObjectFieldsProps) {
+export function ThingFields({ lang, part, others, settings, onChange, onHide, onCopy, onRemove, children }: ThingFieldsProps) {
   const { panel: t, objects: names } = getTranslations(lang).mapDrawing;
-  const object = objectOf(part.asset);
-  const natural = object && naturalSize(object, cellMetres(cell)).width;
-  const orders = others.flatMap((other) => (other.kind === 'object' && other.id !== part.id ? [other.order] : []));
+  const object = part.kind === 'object' ? objectOf(part.asset) : null;
+  /** What counts as 100 percent, in cells; null for an object only a newer version knows */
+  const whole = part.kind === 'label' ? nameSize(settings) : object && naturalSize(object, cellMetres(settings.cell ?? AREAS.house.cell)).width;
+  const resize = (cells: number) => (part.kind === 'label' ? { ...part, size: cells } : (sized(part, cells) ?? part));
+  const orders = others.flatMap((other) => (other.kind === part.kind && other.id !== part.id ? [other.order] : []));
   const [lowest, highest] = [Math.min(...orders, part.order + 1) - 1, Math.max(...orders, part.order - 1) + 1];
   const place = (order: number) => onChange({ ...part, order: Math.max(-DRAWING_LIMITS.order, Math.min(DRAWING_LIMITS.order, order)) });
   const { locked: _locked, ...open } = part;
@@ -103,11 +137,12 @@ export function ObjectFields({ lang, part, others, cell, onChange, onHide, onCop
     </Button>
   );
   const secret = <Toggle label={t.secret} description={t.secretPart} checked={part.secret ?? false} onChange={onHide} />;
-  const name = isObjectId(part.asset) && <p className="font-semibold text-fg">{names[part.asset]}</p>;
+  const name = part.kind === 'object' && isObjectId(part.asset) && <p className="font-semibold text-fg">{names[part.asset]}</p>;
   if (part.locked) {
     return (
       <>
         {name}
+        {part.kind === 'label' && <p className="font-semibold text-fg">{part.text}</p>}
         <p className="text-sm text-fg-muted">{t.lockedHint}</p>
         {secret}
         <div>{lock}</div>
@@ -116,8 +151,8 @@ export function ObjectFields({ lang, part, others, cell, onChange, onHide, onCop
   }
   return (
     <>
-      {name}
-      {natural && <Slider label={t.size} steps={SIZES} value={(part.width / natural) * 100} text={sizeText(lang)} onChange={(size) => onChange(sized(part, (natural * size) / 100) ?? part)} />}
+      {part.kind === 'label' ? <TextOf lang={lang} part={part} onChange={onChange} /> : name}
+      {whole && <Slider label={t.size} steps={SIZES} value={((part.kind === 'label' ? part.size : part.width) / whole) * 100} text={sizeText(lang)} onChange={(size) => onChange(resize((whole * size) / 100))} />}
       <Slider label={t.turn} steps={TURNS} value={part.turn} text={turnText(lang)} onChange={(turn) => onChange({ ...part, turn: fullTurn(turn) })} />
       {children}
       {secret}

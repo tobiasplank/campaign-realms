@@ -128,6 +128,7 @@ export const texts = {
       wall: "Wände",
       door: "Türen",
       object: "Objekte",
+      label: "Text",
       erase: "Radierer",
     },
     titles: {
@@ -139,6 +140,7 @@ export const texts = {
       wall: "Wände zeichnen",
       door: "Türen und Fenster setzen",
       object: "Objekte setzen",
+      label: "Auf die Karte schreiben",
       erase: "Gelände wegradieren",
     },
     shapes: {
@@ -180,6 +182,8 @@ export const texts = {
       secretRoom: "Spieler sehen weder den Raum noch, was darin ist.",
       secretPart: "Spieler sehen es auf der Karte nicht.",
       remove: "Löschen",
+      text: "Text",
+      textHint: "Klicke danach auf die Karte. Spieler lesen ihn auch, außer du verbirgst ihn.",
       search: "Objekte suchen",
       searchClear: "Suche leeren",
       searchNone: "Nichts gefunden.",
@@ -196,7 +200,7 @@ export const texts = {
       lock: "Sperren",
       unlock: "Entsperren",
       lockedHint: "Es ist gesperrt, damit es niemand aus Versehen verschiebt.",
-      selectHint: "Klicke auf einen Raum, eine Tür, eine Wand, einen Weg, Wasser oder ein Objekt, um etwas zu ändern. Zum Verschieben ziehst du daran.",
+      selectHint: "Klicke auf einen Raum, eine Tür, eine Wand, einen Weg, Wasser, ein Objekt oder einen Text, um etwas zu ändern. Zum Verschieben ziehst du daran.",
       doorHint: "Klicke auf die Wand eines Raums.",
       polygonHint: "Klicke Ecke für Ecke. Ein Klick auf die erste Ecke schließt den Raum.",
       wallHint: "Klicke Punkt für Punkt. Ein zweiter Klick auf den letzten Punkt beendet die Wand.",
@@ -204,7 +208,7 @@ export const texts = {
     },
     canvas: {
       label: "Zeichnung: {title}",
-      keys: "Die Pfeiltasten bewegen ein Kreuz über die Karte, mit Umschalt in kleinen Schritten. Enter beginnt und beendet das Zeichnen oder setzt eine Ecke, Umschalt und Enter schließt eine Wand oder ein Vieleck ab, die Rücktaste nimmt die letzte Ecke zurück, Escape bricht ab. R dreht ein Objekt. Plus und Minus zoomen, 0 zeigt die ganze Karte.",
+      keys: "Die Pfeiltasten bewegen ein Kreuz über die Karte, mit Umschalt in kleinen Schritten. Enter beginnt und beendet das Zeichnen oder setzt eine Ecke, Umschalt und Enter schließt eine Wand oder ein Vieleck ab, die Rücktaste nimmt die letzte Ecke zurück, Escape bricht ab. R dreht ein Objekt oder einen Text. Plus und Minus zoomen, 0 zeigt die ganze Karte.",
       size: "{across} × {down} Felder · {width} × {height}",
       length: "{cells} Felder · {measure}",
       cursor: "Spalte {x}, Zeile {y}",

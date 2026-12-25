@@ -128,6 +128,7 @@ export const texts = {
       wall: "Walls",
       door: "Doors",
       object: "Objects",
+      label: "Text",
       erase: "Eraser",
     },
     titles: {
@@ -139,6 +140,7 @@ export const texts = {
       wall: "Draw walls",
       door: "Place doors and windows",
       object: "Place objects",
+      label: "Write on the map",
       erase: "Rub out the ground",
     },
     shapes: {
@@ -180,6 +182,8 @@ export const texts = {
       secretRoom: "Players see neither the room nor what is in it.",
       secretPart: "Players do not see it on the map.",
       remove: "Delete",
+      text: "Text",
+      textHint: "Then click on the map. Players read it too, unless you hide it.",
       search: "Search objects",
       searchClear: "Clear the search",
       searchNone: "Nothing found.",
@@ -196,7 +200,7 @@ export const texts = {
       lock: "Lock",
       unlock: "Unlock",
       lockedHint: "It is locked, so nobody moves it by accident.",
-      selectHint: "Click a room, a door, a wall, a path, water or an object to change it. Drag it to move it.",
+      selectHint: "Click a room, a door, a wall, a path, water, an object or a text to change it. Drag it to move it.",
       doorHint: "Click the wall of a room.",
       polygonHint: "Click corner by corner. Click the first corner again to finish.",
       wallHint: "Click point by point. Click the last point again to finish.",
@@ -204,7 +208,7 @@ export const texts = {
     },
     canvas: {
       label: "Drawing: {title}",
-      keys: "The arrow keys move a cross over the map, with Shift in small steps. Enter begins and ends drawing or sets a corner, Shift and Enter finishes a wall or polygon, Backspace takes back the last corner, Escape cancels. R turns an object. Plus and minus zoom, 0 shows the whole map.",
+      keys: "The arrow keys move a cross over the map, with Shift in small steps. Enter begins and ends drawing or sets a corner, Shift and Enter finishes a wall or polygon, Backspace takes back the last corner, Escape cancels. R turns an object or text. Plus and minus zoom, 0 shows the whole map.",
       size: "{across} × {down} squares · {width} × {height}",
       length: "{cells} squares · {measure}",
       cursor: "Column {x}, row {y}",

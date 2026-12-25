@@ -7,10 +7,15 @@
  */
 import { cutterOf, type Cutter } from '../cut';
 import { tileArea } from '../tiles';
+import { LETTERS, loadLetters } from './letters';
 import { edgeFor, picturesOf } from './objects';
 import { paintDrawing, REACH, type DrawnScene, type Texture } from './paint';
 
 async function loadTexture(address: string, edge: number): Promise<Texture> {
+  if (address === LETTERS.address) {
+    await loadLetters();
+    return { image: new OffscreenCanvas(1, 1), edge };
+  }
   // eslint-disable-next-line no-restricted-syntax -- a picture of our own files, not the API; a worker has no Image
   const answer = await fetch(address);
   if (!answer.ok) throw new Error('material missing');

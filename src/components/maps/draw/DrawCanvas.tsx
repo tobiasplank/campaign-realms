@@ -11,10 +11,10 @@ import { NO_DRAFT, openHand, type Draft, type Hand, type ToolName, type ToolOpti
 import { outlinePoints, type CellPoint } from '../../../lib/maps/drawing/outline';
 import { paintOverlay } from '../../../lib/maps/drawing/overlay';
 import type { DrawingPart } from '../../../lib/maps/drawing/parts';
-import { AREAS, cellMetres, formatLength, snappedTo } from '../../../lib/maps/drawing/measures';
+import { AREAS, cellMetres, formatLength, nameSize, snappedTo } from '../../../lib/maps/drawing/measures';
 import type { DrawingSettings } from '../../../lib/maps/drawing/settings';
 import { boundsOf, type Bounds, type Picked } from '../../../lib/maps/drawing/shapes';
-import { paintObject } from '../../../lib/maps/drawing/paint';
+import { paintLabel, paintObject } from '../../../lib/maps/drawing/paint';
 import { openTextures } from '../../../lib/maps/drawing/textures';
 import { openDrawnTiles } from '../../../lib/maps/drawing/tiles';
 import type { MapSize } from '../../../lib/maps/tiles';
@@ -88,6 +88,7 @@ export default function DrawCanvas(props: DrawCanvasProps) {
     reach: () => REACH_PX[window.matchMedia('(pointer: coarse)').matches ? 'coarse' : 'fine'] / (scale.current * CELL),
     pixel: () => 1 / (scale.current * CELL),
     metres: () => cellMetres(now.current.settings.cell ?? AREAS.house.cell),
+    nameSize: () => nameSize(now.current.settings),
     random: Math.random,
     onGrid: (point) => snappedTo(now.current.settings.grid?.shape ?? 'square', point),
     id: () => crypto.randomUUID(),
@@ -167,7 +168,8 @@ export default function DrawCanvas(props: DrawCanvasProps) {
         if (draft.ghost) {
           context.save();
           context.globalAlpha = 0.75;
-          paintObject(context, part, draft.ghost, textures.get);
+          if (draft.ghost.kind === 'object') paintObject(context, part, draft.ghost, textures.get);
+          else paintLabel(context, part, draft.ghost, textures.get);
           context.restore();
         }
         paintOverlay(context, { width, height, grid: now.current.settings.grid?.shape ?? null, parts: now.current.current(), picked: now.current.picked, draft, cursor: cursor.current }, { ...part, ratio });
@@ -203,7 +205,7 @@ export default function DrawCanvas(props: DrawCanvasProps) {
     if (event.key === 'Backspace') return drawing.back();
     const ways: Partial<Record<string, [number, number]>> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     const way = ways[event.key];
-    const byCorner = active === 'wall' || active === 'door' || active === 'object' || (active === 'room' && now.current.options.room.shape === 'polygon');
+    const byCorner = active === 'wall' || active === 'door' || active === 'object' || active === 'label' || (active === 'room' && now.current.options.room.shape === 'polygon');
     if (way) {
       const middle = camera.controls.pointAt();
       const from = cursor.current ?? (middle ? { x: Math.round(middle.x / CELL), y: Math.round(middle.y / CELL) } : { x: 0, y: 0 });
@@ -269,8 +271,8 @@ export default function DrawCanvas(props: DrawCanvasProps) {
 
   // What the panel, undo and others changed
   useEffect(() => redraw.current(), [parts, picked, ground, shape]);
-  const { object } = options;
-  useEffect(() => void hand.current?.again(), [object]);
+  const { object, label: writing } = options;
+  useEffect(() => void hand.current?.again(), [object, writing]);
   // A half drawn thing belongs to the tool it was begun with
   const roomShape = options.room.shape;
   useEffect(() => {

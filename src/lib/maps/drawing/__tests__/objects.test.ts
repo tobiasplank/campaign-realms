@@ -83,6 +83,7 @@ function desk(tool: ToolName, change: Partial<ToolOptions> = {}, parts: DrawingP
     reach: () => 0.1,
     pixel: () => PIXEL,
     metres: () => 1.5,
+    nameSize: () => 0.5,
     random: () => 0.25,
     onGrid: ({ x, y }) => ({ x: Math.round(x), y: Math.round(y) }),
     id: () => idOf(next++),
@@ -137,5 +138,28 @@ describe('the tool for objects', () => {
     locked.hand.up();
     expect(locked.state.parts).toMatchObject([{ x: 5, y: 5 }]);
     expect(locked.state.picked).toEqual({ id: table.id });
+  });
+});
+
+describe('text on the map', () => {
+  it('stands where it is clicked, in the size of place names, and never empty', () => {
+    const { state, hand } = desk('label', { label: { text: '  Schankraum ', size: 200, turn: 90 } });
+    hand.down({ x: 3, y: 4 });
+    hand.up();
+    expect(state.parts).toMatchObject([{ kind: 'label', text: 'Schankraum', x: 3, y: 4, size: 1, turn: 90 }]);
+    expect(parsePart(JSON.parse(JSON.stringify(state.parts[0])))).not.toBeNull();
+    const empty = desk('label', { label: { text: '  ', size: 100, turn: 0 } });
+    empty.hand.down({ x: 3, y: 4 });
+    empty.hand.up();
+    expect(empty.state.parts).toEqual([]);
+  });
+
+  it('is picked, pulled and turned like an object', () => {
+    const label: DrawingPart = { kind: 'label', id: idOf(2), order: 0, text: 'Schankraum', x: 5, y: 5, size: 1, turn: 0 };
+    expect(pickAt([label], { x: 7, y: 5.3 }, 0.1)).toEqual({ id: label.id });
+    expect(pickAt([label], { x: 7, y: 6.5 }, 0.1)).toBeNull();
+    const [corner, , , , turns] = gripsOf(label, PIXEL);
+    expect(reshaped(label, corner, { x: 5 + 2 * (corner.x - 5), y: 5 + 2 * (corner.y - 5) })).toMatchObject({ size: 2 });
+    expect(reshaped(label, turns, { x: 9, y: 5 })).toMatchObject({ turn: 90 });
   });
 });

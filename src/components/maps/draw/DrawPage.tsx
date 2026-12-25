@@ -15,7 +15,7 @@ import { FIRST_OPTIONS, TOOLS, type Hand, type ToolName } from '../../../lib/map
 import type { OpenableDrawing } from '../../../lib/maps/drawing/drawings';
 import type { CellPoint } from '../../../lib/maps/drawing/outline';
 import { DRAWING_LIMITS, type DrawingPart } from '../../../lib/maps/drawing/parts';
-import { boundsOf, fullTurn, moved, type Picked } from '../../../lib/maps/drawing/shapes';
+import { boundsOf, fullTurn, isThing, moved, type Picked } from '../../../lib/maps/drawing/shapes';
 import type { SaveState } from '../../../lib/maps/drawing/saving';
 import { showToast } from '../../../lib/ui/toast';
 import { useDelayedFlag } from '../../../lib/ui/useDelayedFlag';
@@ -32,7 +32,7 @@ import { useDrawing, useSaver } from './useDrawing';
 /** By address, so that the overview starts without them (src/lib/ui/lateStyles.ts) */
 export { styles };
 
-const ICONS: Record<ToolName, IconName> = { select: 'pointer', ground: 'brush', water: 'waves', path: 'route', room: 'room', wall: 'wall', door: 'door', object: 'armchair', erase: 'eraser' };
+const ICONS: Record<ToolName, IconName> = { select: 'pointer', ground: 'brush', water: 'waves', path: 'route', room: 'room', wall: 'wall', door: 'door', object: 'armchair', label: 'type', erase: 'eraser' };
 /** As in map-drawing.late.css */
 const TABLET = '(max-width: 80rem)';
 const FinishDialog = later(() => import('./FinishDialog'));
@@ -82,7 +82,7 @@ export default function DrawPage(props: DrawPageProps) {
   );
 }
 
-/** Cells between an object and its copy */
+/** Cells between a thing and its copy */
 const COPY_BESIDE = 0.5;
 /** Degrees the key R turns by */
 const KEY_TURN = 45;
@@ -162,12 +162,12 @@ function Editor({ lang, access, drawing: source, map, onFinished, graph, reloadG
     else change([], [part.id]);
     setPicked(null);
   };
-  const pickedObject = () => {
+  const pickedThing = () => {
     const part = picked && drawing.current().find(({ id }) => id === picked.id);
-    return part?.kind === 'object' ? part : null;
+    return part && isThing(part) ? part : null;
   };
   const copy = () => {
-    const part = pickedObject();
+    const part = pickedThing();
     if (!part) return;
     const { locked: _locked, ...open } = part;
     const beside = { ...moved(open, COPY_BESIDE, COPY_BESIDE), id: crypto.randomUUID(), order: Math.min(DRAWING_LIMITS.order, part.order + 1) };
@@ -175,8 +175,8 @@ function Editor({ lang, access, drawing: source, map, onFinished, graph, reloadG
     setPicked({ id: beside.id });
   };
   const turn = (by: number) => {
-    const part = pickedObject();
-    if (tool === 'object') setOptions((before) => ({ ...before, object: { ...before.object, turn: fullTurn(before.object.turn + by) } }));
+    const part = pickedThing();
+    if (tool === 'object' || tool === 'label') setOptions((before) => ({ ...before, [tool]: { ...before[tool], turn: fullTurn(before[tool].turn + by) } }));
     else if (part && !part.locked) change([{ ...part, turn: fullTurn(part.turn + by) }]);
   };
   const choose = (next: ToolName) => {
@@ -197,7 +197,7 @@ function Editor({ lang, access, drawing: source, map, onFinished, graph, reloadG
       hand.current?.cancel();
       if (key === 'y' || event.shiftKey) drawing.redo?.();
       else drawing.undo?.();
-    } else if ((event.ctrlKey || event.metaKey) && !typing && key === 'd' && pickedObject()) {
+    } else if ((event.ctrlKey || event.metaKey) && !typing && key === 'd' && pickedThing()) {
       event.preventDefault();
       copy();
     } else if (key === 'r' && !typing && !event.ctrlKey && !event.metaKey && !event.altKey) {

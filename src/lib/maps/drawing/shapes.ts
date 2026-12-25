@@ -3,9 +3,10 @@
  * what a hand, a pen or the keys draw becomes the numbers of a part. Pure;
  * lengths are cells.
  */
+import { textWidth } from './letters';
 import { waterOf } from './materials';
 import { awayFrom, depthOf, outlinePoints, wallCount, wallSpot, type CellPoint, type Outline } from './outline';
-import { inDrawingOrder, type AreaPart, type DrawingPart, type LinePart, type ObjectPart, type RoomOpening, type RoomPart } from './parts';
+import { inDrawingOrder, type AreaPart, type DrawingPart, type LabelPart, type LinePart, type ObjectPart, type RoomOpening, type RoomPart } from './parts';
 
 /** How thick the walls of rooms are */
 export const WALL_WIDTH = 0.32;
@@ -164,27 +165,34 @@ export function moved<T extends DrawingPart>(part: T, dx: number, dy: number): T
 const WATER_REACH = 4;
 const isWater = (part: DrawingPart): part is AreaPart | LinePart => (part.kind === 'area' || part.kind === 'line') && waterOf(part.material) !== null;
 
-/** Around everything a part paints, without its shadow */
+/** Around everything a part paints, without its shadow. For a text as wide as it could be, because its letters may not be there yet. */
 export function boundsOf(part: DrawingPart): Bounds {
   const points = 'outline' in part ? outlinePoints(part.outline) : 'points' in part ? part.points : [part];
-  const rim = isWater(part) ? WATER_REACH + ('width' in part ? part.width : 0) : part.kind === 'room' ? WALL_WIDTH : part.kind === 'object' ? Math.hypot(part.width, part.height) / 2 : part.kind === 'label' ? part.size * part.text.length : 'width' in part ? part.width : 1;
+  const rim = isWater(part) ? WATER_REACH + ('width' in part ? part.width : 0) : part.kind === 'room' ? WALL_WIDTH : part.kind === 'object' ? Math.hypot(part.width, part.height) / 2 : part.kind === 'label' ? (part.size * (part.text.length + 2)) / 2 : 'width' in part ? part.width : 1;
   const [xs, ys] = [points.map(({ x }) => x), points.map(({ y }) => y)];
   return { left: Math.min(...xs) - rim, top: Math.min(...ys) - rim, right: Math.max(...xs) + rim, bottom: Math.max(...ys) + rim };
 }
 
-/** The corners of an object as it lies, clockwise from its upper left one; `rim` moves them outwards */
-export function cornersOf(part: ObjectPart, rim = 0): CellPoint[] {
-  return ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([across, down]) => fromMiddle(part, across * (part.width / 2 + rim), down * (part.height / 2 + rim)));
+/** What stands on the map with a middle and a turn */
+export type Thing = ObjectPart | LabelPart;
+export const isThing = (part: DrawingPart): part is Thing => part.kind === 'object' || part.kind === 'label';
+const sizeOf = (part: Thing): { width: number; height: number } => (part.kind === 'object' ? part : { width: (textWidth(part.text) + 0.2) * part.size, height: 1.2 * part.size });
+
+/** The corners of a thing as it lies, clockwise from its upper left one; `rim` moves them outwards */
+export function cornersOf(part: Thing, rim = 0): CellPoint[] {
+  const { width, height } = sizeOf(part);
+  return ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([across, down]) => fromMiddle(part, across * (width / 2 + rim), down * (height / 2 + rim)));
 }
-/** A point seen from the middle of an object, which turns with it */
-function fromMiddle({ x, y, turn }: ObjectPart, across: number, down: number): CellPoint {
+/** A point seen from the middle of a thing, which turns with it */
+function fromMiddle({ x, y, turn }: Thing, across: number, down: number): CellPoint {
   const angle = (turn * Math.PI) / 180;
   return { x: x + across * Math.cos(angle) - down * Math.sin(angle), y: y + across * Math.sin(angle) + down * Math.cos(angle) };
 }
-function liesUnder(part: ObjectPart, point: CellPoint, reach: number): boolean {
+function liesUnder(part: Thing, point: CellPoint, reach: number): boolean {
+  const { width, height } = sizeOf(part);
   const angle = (-part.turn * Math.PI) / 180;
   const [dx, dy] = [point.x - part.x, point.y - part.y];
-  return Math.abs(dx * Math.cos(angle) - dy * Math.sin(angle)) <= Math.max(reach, part.width / 2) && Math.abs(dx * Math.sin(angle) + dy * Math.cos(angle)) <= Math.max(reach, part.height / 2);
+  return Math.abs(dx * Math.cos(angle) - dy * Math.sin(angle)) <= Math.max(reach, width / 2) && Math.abs(dx * Math.sin(angle) + dy * Math.cos(angle)) <= Math.max(reach, height / 2);
 }
 
 export interface Picked {
@@ -199,7 +207,7 @@ const distanceTo = (points: readonly CellPoint[], point: CellPoint): number =>
 /** What lies uppermost under a point. The ground is not picked, except for lakes: strokes lie over each other everywhere. */
 export function pickAt(parts: readonly DrawingPart[], point: CellPoint, reach: number): Picked | null {
   const upper = inDrawingOrder(parts).reverse();
-  for (const part of upper) if (part.kind === 'object' && liesUnder(part, point, reach)) return { id: part.id };
+  for (const part of upper) if (isThing(part) && liesUnder(part, point, reach)) return { id: part.id };
   for (const part of upper) {
     if (part.kind !== 'room') continue;
     for (const opening of part.openings) {
@@ -231,9 +239,9 @@ const boxOf = (outline: Outline): Bounds => {
 
 /** `pixel`: how many cells one pixel of the page is */
 export function gripsOf(part: DrawingPart, pixel: number): Grip[] {
-  if (part.kind === 'object' && !part.locked) {
+  if (isThing(part) && !part.locked) {
     const ways = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const;
-    return [...cornersOf(part, OBJECT_GRIPS.corner * pixel).map((spot, index) => ({ ...spot, across: ways[index][0], down: ways[index][1] })), { ...fromMiddle(part, 0, -part.height / 2 - OBJECT_GRIPS.turn * pixel), turns: true }];
+    return [...cornersOf(part, OBJECT_GRIPS.corner * pixel).map((spot, index) => ({ ...spot, across: ways[index][0], down: ways[index][1] })), { ...fromMiddle(part, 0, -sizeOf(part).height / 2 - OBJECT_GRIPS.turn * pixel), turns: true }];
   }
   if (part.locked || (part.kind !== 'room' && part.kind !== 'area' && part.kind !== 'line')) return [];
   const points = part.kind === 'line' ? part.points : part.outline.shape === 'corners' ? part.outline.corners : [];
@@ -259,15 +267,15 @@ export const fullTurn = (turn: number): number => ((turn % 360) + 360) % 360;
 /** So near to an eighth of a circle a hand means it */
 const NEAR_EIGHTH = 4;
 
-/** An object pulled larger at a corner, or turned; it stays where its middle is */
-function pulled(part: ObjectPart, grip: Grip, to: CellPoint, step: number | null): ObjectPart | null {
+/** A thing pulled larger at a corner, or turned; it stays where its middle is */
+function pulled(part: Thing, grip: Grip, to: CellPoint, step: number | null): Thing | null {
   if ('turns' in grip) {
     const turn = (Math.atan2(to.y - part.y, to.x - part.x) * 180) / Math.PI + 90;
     const eighth = Math.round(turn / 45) * 45;
     return { ...part, turn: fullTurn(step !== null ? Math.round(turn / step) * step : Math.abs(turn - eighth) <= NEAR_EIGHTH ? eighth : Math.round(turn)) };
   }
   const scale = Math.hypot(to.x - part.x, to.y - part.y) / Math.max(1e-6, Math.hypot(grip.x - part.x, grip.y - part.y));
-  return sized(part, part.width * scale);
+  return part.kind === 'object' ? sized(part, part.width * scale) : part.size * scale < OBJECT_SIDE.least || part.size * scale > OBJECT_SIDE.most ? null : { ...part, size: part.size * scale };
 }
 /** Smallest and longest side of an object, in cells */
 const OBJECT_SIDE = { least: 0.1, most: 60 } as const;
@@ -279,7 +287,7 @@ export function sized(part: ObjectPart, width: number): ObjectPart | null {
 
 /** The part with one grip pulled to a point; null when nothing sensible would be left. `step`: degrees an object is turned by, null for freely */
 export function reshaped(part: DrawingPart, grip: Grip, to: CellPoint, step: number | null = null): DrawingPart | null {
-  if (part.kind === 'object') return pulled(part, grip, to, step);
+  if (isThing(part)) return pulled(part, grip, to, step);
   if ('turns' in grip) return null;
   if (part.kind === 'line') {
     if (!('corner' in grip)) return null;

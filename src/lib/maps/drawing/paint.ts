@@ -8,10 +8,11 @@
  * Safari. A shadow is thrown from a shape that stands beside the canvas, so
  * only its blurred copy is seen.
  */
+import { LETTER_FONT, LETTER_PX, LETTERS } from './letters';
 import { materialOf, waterOf } from './materials';
 import { objectOf } from './objects';
 import { outlinePoints, wallSpot, type Outline } from './outline';
-import { inDrawingOrder, type AreaPart, type Cut, type DrawingPart, type LinePart, type ObjectPart, type RoomPart, type StrokePart } from './parts';
+import { inDrawingOrder, type AreaPart, type Cut, type DrawingPart, type LabelPart, type LinePart, type ObjectPart, type RoomPart, type StrokePart } from './parts';
 import { roughBlobs, waterBlobs, type Blob } from './rough';
 import { boundsOf, WALL_WIDTH, type Bounds } from './shapes';
 
@@ -35,7 +36,7 @@ export interface Texture {
   /** Its edge in pixels */
   edge: number;
 }
-/** Material, object or `clouds`, for a picture that is `pixels` wide; null while it isn't there */
+/** Material, object, `clouds` or `letters`, for a picture that is `pixels` wide; null while it isn't there */
 export type TextureOf = (name: string, pixels: number) => Texture | null;
 
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -59,6 +60,7 @@ function groundClouds({ width, height }: DrawnScene): Clouds[] {
     { cells: Math.max(GROUND_CLOUDS.cells, side / 3.4) * 0.63, strength: 0.45, turn: 37 },
   ];
 }
+const INK = { letters: 'rgb(247 240 220)', rim: 'rgb(18 16 12 / 0.85)' } as const;
 const DOOR_WIDTH = 0.15;
 /** Percent of the width that fades out at the sides of a line */
 const LINE_SOFT: Partial<Record<LinePart['line'], number>> = { road: 12, path: 45 };
@@ -391,6 +393,21 @@ export function paintObject(context: Context, region: Region, part: ObjectPart, 
   context.restore();
 }
 
+/** Pale letters with a dark rim, as the names of places (maps.late.css) */
+export function paintLabel(context: Context, region: Region, { text, x, y, size, turn }: LabelPart, texture: TextureOf): void {
+  if (!texture(LETTERS.name, 1)) return;
+  context.save();
+  inCells(context, region);
+  context.translate(x, y);
+  context.rotate((turn * Math.PI) / 180);
+  context.scale(size / LETTER_PX, size / LETTER_PX);
+  Object.assign(context, { font: LETTER_FONT, textAlign: 'center', textBaseline: 'middle', lineJoin: 'round', lineWidth: 0.14 * LETTER_PX, strokeStyle: INK.rim, fillStyle: INK.letters, shadowColor: INK.rim, shadowBlur: 0.16 * size * region.scale });
+  context.strokeText(text, 0, 0);
+  context.shadowColor = 'transparent';
+  context.fillText(text, 0, 0);
+  context.restore();
+}
+
 const touches = (bounds: Bounds, x: number, y: number, width: number, height: number): boolean =>
   bounds.right + REACH > x && bounds.left - REACH < x + width && bounds.bottom + REACH > y && bounds.top - REACH < y + height;
 
@@ -435,5 +452,6 @@ export function paintDrawing(context: Context, scene: DrawnScene, region: Region
   for (const id of new Set([...rooms.map(({ wall }) => wall), ...walls.map((line) => line.material)])) paintWalls(context, region, id, rooms, walls, texture);
   paintOpenings(context, region, rooms, texture);
   for (const part of parts) if (part.kind === 'object') paintObject(context, region, part, texture);
+  for (const part of parts) if (part.kind === 'label') paintLabel(context, region, part, texture);
   inPixels(context);
 }

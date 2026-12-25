@@ -9,7 +9,7 @@ import type { Draft } from './hand';
 import { gridLines } from './measures';
 import { outlinePoints, wallSpot, type CellPoint, type Outline } from './outline';
 import type { DrawingPart, RoomOpening } from './parts';
-import { cornersOf, gripsOf, type Picked } from './shapes';
+import { cornersOf, gripsOf, isThing, type Picked } from './shapes';
 
 export interface OverlayView {
   /** Upper left corner in cells, pixels of the canvas for one cell and for one of the page */
@@ -56,7 +56,7 @@ export function paintOverlay(context: CanvasRenderingContext2D, { width, height,
   };
   /** The edge of a part, or its way */
   const frame = (part: DrawingPart) => {
-    if (part.kind === 'object') along(cornersOf(part), true);
+    if (isThing(part)) along(cornersOf(part), true);
     else if ('outline' in part) along(outlinePoints(part.outline), true);
     else along('points' in part ? part.points : [], false);
   };
@@ -131,7 +131,7 @@ export function paintOverlay(context: CanvasRenderingContext2D, { width, height,
       line(GOLD, 2.5, chosen.locked ? DASH : []);
     }
     for (const grip of opening ? [] : gripsOf(chosen, ratio / scale)) {
-      if ('turns' in grip && chosen.kind === 'object') {
+      if ('turns' in grip && isThing(chosen)) {
         const [left, right] = cornersOf(chosen);
         along([{ x: (left.x + right.x) / 2, y: (left.y + right.y) / 2 }, grip], false);
         line(GOLD, 1.75);

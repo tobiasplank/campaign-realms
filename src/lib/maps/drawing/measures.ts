@@ -6,6 +6,7 @@
  */
 import { formatMeasure, unitSystemFor } from '../../ui/units';
 import { cellAt, cellCenter, cellCorners, type GridShape, type MapGrid } from '../grid';
+import { inkScale } from '../view/names';
 import type { CellPoint } from './outline';
 import type { DrawingSettings } from './settings';
 
@@ -46,6 +47,9 @@ export const sameCell = (one: CellLength, other: CellLength): boolean => one.val
 
 /** How long a cell is in the world */
 export const cellMetres = ({ value, unit }: CellLength): number => value * (unit === 'mi' ? 1600 : 0.3);
+
+/** Height of the letters of a place's name, in cells (view/names.ts, `.realm-map-name`): what is written on the map starts as large */
+export const nameSize = (size: { width: number; height: number }): number => 22 * inkScale(size);
 
 const FEET_PER_MILE = 5280;
 const KILOMETRES_PER_MILE = 1.6;

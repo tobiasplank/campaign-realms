@@ -18,6 +18,7 @@ function desk(tool: ToolName, change: Partial<ToolOptions> = {}, first: DrawingP
     reach: () => 0.15,
     pixel: () => 0.015,
     metres: () => 1.5,
+    nameSize: () => 0.5,
     random: () => 0.25,
     id: () => idOf(next++),
     done: (changed, removed) => {

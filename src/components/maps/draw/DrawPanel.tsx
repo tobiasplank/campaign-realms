@@ -10,9 +10,9 @@ import { ROOM_SHAPES, type ToolName, type ToolOptions } from '../../../lib/maps/
 import { materialsFor } from '../../../lib/maps/drawing/materials';
 import { DRAWING_LIMITS, OPENING_KINDS, type DrawingPart, type LinePart, type RoomOpening, type RoomPart } from '../../../lib/maps/drawing/parts';
 import type { DrawingSettings } from '../../../lib/maps/drawing/settings';
-import type { Picked } from '../../../lib/maps/drawing/shapes';
+import { isThing, type Picked } from '../../../lib/maps/drawing/shapes';
 import { AREAS, formatLength } from '../../../lib/maps/drawing/measures';
-import { ObjectFields, ObjectPicker } from './ObjectFields';
+import { LabelTool, ObjectPicker, ThingFields } from './ObjectFields';
 import Slider from './Slider';
 import Swatches from './Swatches';
 import type { DrawingInHand } from './useDrawing';
@@ -70,11 +70,11 @@ export default function DrawPanel({ lang, tool, options, onOptions, settings, dr
       );
     }
     if (part?.kind === 'room') return <RoomFields key={part.id} {...{ lang, part, onChange, onHide, onRemove }} />;
-    if (part?.kind === 'object') {
+    if (part && isThing(part)) {
       return (
-        <ObjectFields {...{ lang, part, cell, onChange, onCopy, onRemove }} others={drawing.parts} onHide={(on) => onHide(part.id, on)}>
+        <ThingFields key={part.id} {...{ lang, part, settings, onChange, onCopy, onRemove }} others={drawing.parts} onHide={(on) => onHide(part.id, on)}>
           {snapObjects}
-        </ObjectFields>
+        </ThingFields>
       );
     }
     if (part?.kind === 'line') {
@@ -177,6 +177,13 @@ export default function DrawPanel({ lang, tool, options, onOptions, settings, dr
       <ObjectPicker lang={lang} value={options.object} onChange={(change) => set('object', change)}>
         {snapObjects}
       </ObjectPicker>
+    );
+  }
+  if (tool === 'label') {
+    return (
+      <LabelTool lang={lang} value={options.label} onChange={(change) => set('label', change)}>
+        {snapObjects}
+      </LabelTool>
     );
   }
   if (tool === 'wall') {
