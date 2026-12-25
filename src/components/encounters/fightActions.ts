@@ -88,8 +88,9 @@ export function fightActions(fight: FightState) {
       ...extra,
     ]);
   };
-  /** Rolls a target's saving throw against a save action */
+  /** What a combatant adds to a saving throw */
   const saveMod = (item: Combatant, ability: Ability) => (item.characterId ? (pcSaves.get(item.characterId)?.[ability] ?? 0) : (item.saves[ability] ?? (ability === 'con' ? item.conSave : null) ?? 0));
+  /** Rolls a target's saving throw against a save action */
   const saveEvent = (record: AttackRecord): OutgoingEvent => {
     const item = combatantOf(state, record.target)!;
     const mod = saveMod(item, record.save!.ability);
@@ -201,7 +202,7 @@ export function fightActions(fight: FightState) {
     await send(`look:${item.pid}`, [{ scope: 'all', event: { t: 'look', pid: item.pid, image } }]);
   };
 
-  return { unveil, advance, rollMissing, rollOwn, rollOwnMissing, sendWish, setLobby, setValue, changeHp, changePcHp, changeGroupHp, followHp, resolve, saveEvent, owedSaves, owedMonsterSaves, concentrationSave, move, end, pause, rollDamage, togglePicture };
+  return { unveil, advance, rollMissing, rollOwn, rollOwnMissing, sendWish, setLobby, setValue, changeHp, changePcHp, changeGroupHp, followHp, resolve, saveEvent, owedSaves, owedMonsterSaves, saveMod, concentrationSave, move, end, pause, rollDamage, togglePicture };
 }
 
 /** The running fight with everything members do in it, as the parts of its page take it */

@@ -10,7 +10,7 @@ import { sayTo } from '../../ui/address';
 import { chaseLogLines } from '../chaseLog';
 import { runEvent } from '../chaseTurn';
 import type { Complication, PastEntry } from '../complicationEvents';
-import { bystanders, drawEntry, endTurn, entryText, helperOf, helpTargets, hurdlesOf, lostFeet, openRound, passedBy, tableOf } from '../complications';
+import { bystanders, drawEntry, endTurn, entryText, harmOf, helperOf, helpTargets, hurdlesOf, ideaWayOf, lostFeet, openRound, passedBy, tableOf } from '../complications';
 import { parsePublicEvent, SURROUNDINGS, type EncounterEvent, type PublicEvent, type PursuitEvent, type RunEntry } from '../events';
 import { fightLog } from '../fightLog';
 import { DEFAULT_PURSUIT_RULES as rules, parseRoundRules, roundRules, type RoundRules } from '../pursuitRules';
@@ -200,6 +200,10 @@ describe('getting past', () => {
     expect(event.runs[0].past).toEqual([{ hurdle: 'scene', way: 1, mode: 'normal', dice: [2], mod: 5, harm: { formula: '1d4', dice: [2], mod: 0 } }]);
     expect(parsePublicEvent(event)).toEqual(event);
     expect(position([...events, ev(event, PLAYER)])).toBe(45);
+    // What a DM role's browser books on creatures
+    expect(harmOf(event.runs[0])).toBe(2);
+    expect(harmOf({ past: [past(19)] })).toBe(0);
+    expect(harmOf({})).toBe(0);
   });
 
   it('takes an own idea once a DM role has said how', () => {
@@ -208,6 +212,9 @@ describe('getting past', () => {
     expect(derive([...round2(), ev({ t: 'idea', round: 2, pid: 'tam', text: 'Not mine' }, PLAYER)]).track?.complication?.ideas).toEqual([]);
     expect(derive([...asked, ev({ t: 'ideaanswer', round: 2, pid: 'mira', free: true }, PLAYER)]).track?.complication?.ideas[0].answer).toBeNull();
     expect(position([...asked, ev({ t: 'ideaanswer', round: 2, pid: 'mira', way: { skill: 'athletics', dc: 8 } }), run({ past: [past(6, { way: 2 })] })])).toBe(60);
+    const [open] = hurdlesOf(derive([...asked, ev({ t: 'ideaanswer', round: 2, pid: 'mira', way: { save: 'dex', dc: 8 } })]), 'mira');
+    expect(open.ways[ideaWayOf(open) ?? 0]).toEqual({ save: 'dex', dc: 8 });
+    expect(hurdlesOf(derive(asked), 'mira').map(ideaWayOf)).toEqual([null]);
     expect(position([...asked, ev({ t: 'ideaanswer', round: 2, pid: 'mira', free: true }), run({})])).toBe(60);
     const refused = [...asked, ev({ t: 'ideaanswer', round: 2, pid: 'mira' })];
     expect(position([...refused, run({})])).toBe(30);

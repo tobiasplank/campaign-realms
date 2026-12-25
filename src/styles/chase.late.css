@@ -244,9 +244,20 @@
 }
 
 /* Phones: the action and "End turn" side by side in the bar at the bottom; the panel's own button stays away */
-.realm-chase-bar__inner {
+.realm-chase-bar__buttons {
   display: flex;
   gap: 0.5rem;
+}
+
+.realm-chase-bar__note {
+  padding: 0.25rem 0.35rem 0.6rem;
+}
+
+.realm-chase-bar__note:empty {
+  display: none;
+}
+
+.realm-chase-bar__inner {
   padding: 0.5rem;
   border: 1px solid var(--realm-border-default);
   border-radius: 0.9rem;

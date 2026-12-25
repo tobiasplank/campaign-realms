@@ -11,7 +11,7 @@ import { cryptoRng, rollD20, rollFormula, type Rng } from '../play/dice';
 import type { Ability } from '../srd/schema';
 import type { Skill } from '../srd/vocabulary';
 import { DC_MAX, type Complication, type Hurdle, type PastEntry, type Way } from './complicationEvents';
-import { naturalOf, parseDamage, SURROUNDINGS, type AttackMode, type PublicEvent, type Surroundings } from './events';
+import { damageTotal, naturalOf, parseDamage, SURROUNDINGS, type AttackMode, type PublicEvent, type RunEntry, type Surroundings } from './events';
 import { exhaustionPenalty } from './pursuit';
 import { DEFAULT_PURSUIT_RULES, type RoundRules } from './pursuitRules';
 import { canMove, escapeCandidates } from './pursuitState';
@@ -129,6 +129,9 @@ export interface OpenHurdle {
   damage?: string;
 }
 
+/** Where the way stands that a DM role gave an own idea: after those of the entry; null without one */
+export const ideaWayOf = ({ entry, ways }: Pick<OpenHurdle, 'entry' | 'ways'>): number | null => (entry && ways.length > entry.ways.length ? entry.ways.length : null);
+
 const lastRun = (state: EncounterState, pid: string): number => state.track?.runs.findLast((run) => run.pid === pid)?.seq ?? 0;
 
 /** What still stands in someone's way in this round */
@@ -197,6 +200,9 @@ export function pastRolls(open: readonly OpenHurdle[], plans: readonly PastPlan[
     return { hurdle, way: index, mode: plan.mode, dice: rolled, mod, ...(damage && formula ? { harm: { formula: damage, dice: rollFormula(formula, rng).dice.map((die) => die.value), mod: formula.modifier } } : {}) };
   });
 }
+
+/** Damage a run brought: characters take it with the run, creatures from the DM role's browser that sends it */
+export const harmOf = (run: Pick<RunEntry, 'past'>): number => (run.past ?? []).reduce((sum, { harm }) => sum + (harm ? damageTotal({ damage: harm }) : 0), 0);
 
 /** Creatures at the side of the way: on the track, but in no pursuit */
 export function bystanders(state: EncounterState): TrackRunner[] {

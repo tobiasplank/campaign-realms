@@ -191,13 +191,21 @@ export interface PastRecord {
   harm?: number;
 }
 
+/** An own way past, one per combatant and round */
+export interface TrackIdea {
+  seq: number;
+  pid: string;
+  text: string;
+  /** Null while a DM role hasn't said */
+  answer: Way | 'free' | 'no' | null;
+}
+
 /** What stands in the way of a round; without an entry the way is free */
 export interface ComplicationState {
   round: number;
   die: number | null;
   entry: Complication | null;
-  /** Own ways past, one per combatant; `answer`: null while a DM role hasn't said */
-  ideas: { seq: number; pid: string; text: string; answer: Way | 'free' | 'no' | null }[];
+  ideas: TrackIdea[];
 }
 
 export interface TrackPursuit {
