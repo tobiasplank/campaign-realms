@@ -50,7 +50,8 @@ export function applyComplication(fold: Fold, event: ComplicationEvents, seq: nu
       track.used = event.entry?.id && !used.includes(event.entry.id) ? [...used, event.entry.id] : used;
       track.complication = { round: event.round, die: event.die ?? null, entry: event.entry ?? null, ideas: [] };
       if (before) state.chaseMarks = state.chaseMarks.filter((mark) => !(mark.kind === 'complication' && mark.round === event.round));
-      state.chaseMarks.push({ seq, kind: 'complication', round: event.round, die: event.die ?? null, entry: event.entry ?? null });
+      // A free way is no news
+      if (event.entry) state.chaseMarks.push({ seq, kind: 'complication', round: event.round, entry: event.entry });
       break;
     }
     case 'idea': {

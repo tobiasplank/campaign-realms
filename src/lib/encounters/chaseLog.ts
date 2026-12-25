@@ -68,7 +68,7 @@ function markLines(texts: ChaseLogTexts, mark: ChaseMark): string[] {
     case 'back':
       return [say(t.back, { name: mark.pid })];
     case 'complication':
-      return [mark.entry ? formatMessage(t.complication.shown, { round: mark.round, text: texts.entryText?.(mark.entry) ?? mark.entry.text ?? '' }) : formatMessage(t.complication.free, { round: mark.round })];
+      return [formatMessage(t.complication, { text: texts.entryText?.(mark.entry) ?? mark.entry.text ?? '' })];
     case 'obstruct':
       return [say(t.obstruct, { name: mark.pid })];
     case 'fate':

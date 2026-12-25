@@ -12,6 +12,7 @@ import { runEvent } from '../chaseTurn';
 import type { Complication, PastEntry } from '../complicationEvents';
 import { bystanders, drawEntry, endTurn, entryText, helperOf, helpTargets, hurdlesOf, lostFeet, openRound, passedBy, tableOf } from '../complications';
 import { parsePublicEvent, SURROUNDINGS, type EncounterEvent, type PublicEvent, type PursuitEvent, type RunEntry } from '../events';
+import { fightLog } from '../fightLog';
 import { DEFAULT_PURSUIT_RULES as rules, parseRoundRules, roundRules, type RoundRules } from '../pursuitRules';
 import { trackEnds } from '../pursuitState';
 import { deriveState, type EncounterState } from '../state';
@@ -251,9 +252,17 @@ describe('the log', () => {
   it('says what stood in the way and how the run got past', () => {
     const state = derive([...round2(hedge), run({ past: [past(2, { harm: { formula: '1d4', dice: [3], mod: 0 } })] })]);
     const lines = state.chaseMarks.flatMap((chase) => chaseLogLines({ chase }, { t: en.chase.log, abilities: en.rules.abilities, skills: en.rules.skills, lang: 'en', say: sayTo(null, (pid) => pid, 'en'), entryText: (entry) => entryText(entry, en.complications.entries) }));
-    expect(lines).toContain('In the way in round 2: A hedge of thorns closes off the path.');
+    expect(lines).toContain('In the way: A hedge of thorns closes off the path.');
     expect(lines).toContain('Athletics 4 against DC 12, held up.');
     expect(lines).toContain('3 damage.');
     expect(lines).toContain('15 ft. lost.');
+  });
+
+  it('stands at the beginning of its round, and says nothing about a free way', () => {
+    const state = derive(round2(hedge));
+    const mark = state.chaseMarks.find((entry) => entry.kind === 'complication');
+    const group = fightLog(state, 'all', { mine: () => true }, 50).find((turn) => turn.actions.some((action) => action.chase === mark));
+    expect(group).toMatchObject({ round: 2, pid: 'a' });
+    expect(derive([...lastTurn(), ev({ t: 'complication', round: 2, die: 9 }), ev({ t: 'turn', pid: 'a', round: 2 })]).chaseMarks.some((entry) => entry.kind === 'complication')).toBe(false);
   });
 });

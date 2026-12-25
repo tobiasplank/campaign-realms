@@ -70,7 +70,7 @@ export default function ComplicationForm({ dictionary, lang, entry, words, dc, o
         {ways.map((way, index) => (
           <div key={index} className="flex flex-wrap items-end gap-2">
             <WayFields dictionary={dictionary} way={way} onChange={(next) => setWays(ways.map((other, at) => (at === index ? next : other)))} />
-            <Button size="sm" variant="ghost" icon="close" aria-label={t.form.removeWay} onClick={() => setWays(ways.filter((_, at) => at !== index))} />
+            <Button size="sm" variant="ghost" icon="close" className="mb-1" aria-label={t.form.removeWay} onClick={() => setWays(ways.filter((_, at) => at !== index))} />
           </div>
         ))}
         {ways.length === 0 && <p className="text-xs text-fg-muted">{t.form.noWays}</p>}
@@ -84,7 +84,7 @@ export default function ComplicationForm({ dictionary, lang, entry, words, dc, o
         <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
           <div className="space-y-1.5">
             <p className="text-sm font-medium text-fg">{t.fails}</p>
-            <NumberStepper value={loss} min={0} max={LOSS_MAX} step={LOSS_STEP} onChange={setLoss} label={t.fails} decreaseLabel={t.form.less} increaseLabel={t.form.more} format={(value) => formatMeasure(value, 'foot', lang)} />
+            <NumberStepper className="min-h-[2.875rem]" value={loss} min={0} max={LOSS_MAX} step={LOSS_STEP} onChange={setLoss} label={t.fails} decreaseLabel={t.form.less} increaseLabel={t.form.more} format={(value) => formatMeasure(value, 'foot', lang)} />
           </div>
           <SelectField
             className="min-w-40 flex-1"

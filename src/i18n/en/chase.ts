@@ -330,7 +330,7 @@ export const texts = {
       slip: { normal: { other: "Stealth {total}.", name: "You roll Stealth: {total}." }, advantage: { other: "Stealth {total} with Advantage.", name: "You roll Stealth with Advantage: {total}." }, disadvantage: { other: "Stealth {total} with Disadvantage.", name: "You roll Stealth with Disadvantage: {total}." } },
       seen: { other: "Was spotted.", name: "You were spotted." },
       back: { other: "Joins the fight again.", name: "You join the fight again." },
-      complication: { shown: "In the way in round {round}: {text}", free: "The way in round {round} is free." },
+      complication: "In the way: {text}",
       past: { success: "{check} {total} against DC {dc}, got past.", failed: "{check} {total} against DC {dc}, held up.", lost: "{distance} lost.", harm: "{amount} damage." },
       saveOf: "{ability} saving throw",
       obstruct: { other: "Throws something in the way of the pursuers.", name: "You throw something in the way of the pursuers." },

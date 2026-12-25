@@ -332,7 +332,7 @@ export const texts: typeof english = {
       slip: { normal: { other: "Heimlichkeit {total}.", name: "Du würfelst Heimlichkeit: {total}." }, advantage: { other: "Heimlichkeit {total} mit Vorteil.", name: "Du würfelst Heimlichkeit mit Vorteil: {total}." }, disadvantage: { other: "Heimlichkeit {total} mit Nachteil.", name: "Du würfelst Heimlichkeit mit Nachteil: {total}." } },
       seen: { other: "Wurde gesehen.", name: "Du wurdest gesehen." },
       back: { other: "Kämpft wieder mit.", name: "Du kämpfst wieder mit." },
-      complication: { shown: "Im Weg in Runde {round}: {text}", free: "Der Weg in Runde {round} ist frei." },
+      complication: "Im Weg: {text}",
       past: { success: "{check} {total} gegen SG {dc}, vorbei.", failed: "{check} {total} gegen SG {dc}, hängen geblieben.", lost: "{distance} verloren.", harm: "{amount} Schaden." },
       saveOf: "Rettungswurf auf {ability}",
       obstruct: { other: "Wirft den Verfolgern etwas in den Weg.", name: "Du wirfst den Verfolgern etwas in den Weg." },

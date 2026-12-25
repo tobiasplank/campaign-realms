@@ -264,7 +264,7 @@ export type ChaseMark = { seq: number } & (
   | { kind: 'end'; rounds: number; runners: ChaseEnd[]; fights?: string[] }
   /** Came back into the fight later: its end no longer says how it came out of the fight */
   | { kind: 'back'; pid: string }
-  | { kind: 'complication'; round: number; die: number | null; entry: Complication | null }
+  | { kind: 'complication'; round: number; entry: Complication }
   | { kind: 'obstruct'; pid: string }
 );
 
