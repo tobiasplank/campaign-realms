@@ -5,6 +5,7 @@
  * again, zooming paints finer ones while the old ones stand in, and a change
  * paints only the tiles it touches.
  */
+import { edgeFor, picturesOf } from './objects';
 import { paintDrawing, REACH, type DrawnScene, type TextureOf } from './paint';
 import type { Bounds } from './shapes';
 
@@ -60,7 +61,8 @@ export function openDrawnTiles(first: DrawnScene, texture: TextureOf, kept: numb
     let waiting = false;
     paintDrawing(context, scene, { x: (x * EDGE - rim) / scale, y: (y * EDGE - rim) / scale, scale }, (name, pixels) => {
       const found = texture(name, pixels);
-      waiting ||= found === null || found.edge * 1.25 < Math.min(pixels, 1024);
+      const source = picturesOf(name);
+      waiting ||= source !== null && (found === null || found.edge < edgeFor(source.edges, pixels));
       return found;
     });
     target.reset();

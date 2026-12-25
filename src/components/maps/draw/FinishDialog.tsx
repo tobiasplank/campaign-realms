@@ -13,6 +13,7 @@ import '../../../i18n/parts/mapDrawing';
 import { sendDrawingAction } from '../../../lib/maps/drawing/client';
 import type { OpenableDrawing } from '../../../lib/maps/drawing/drawings';
 import { finishDrawing, FinishConflictError, pictureScene } from '../../../lib/maps/drawing/finish';
+import { isObjectId } from '../../../lib/maps/drawing/objects';
 import { paintDrawing } from '../../../lib/maps/drawing/paint';
 import type { DrawingPart } from '../../../lib/maps/drawing/parts';
 import type { DrawingSettings } from '../../../lib/maps/drawing/settings';
@@ -59,7 +60,7 @@ function Preview({ settings, parts, label }: { settings: DrawingSettings; parts:
 }
 
 export default function FinishDialog({ lang, access, source, drawing, settings, title, onClose, onShow, onFinished }: FinishDialogProps) {
-  const t = getTranslations(lang).mapDrawing.finish;
+  const { finish: t, objects } = getTranslations(lang).mapDrawing;
   const stop = useRef<AbortController | null>(null);
   const [progress, setProgress] = useState<{ stored: number; files: number } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -77,7 +78,7 @@ export default function FinishDialog({ lang, access, source, drawing, settings, 
       ].filter((note) => note.parts.length > 0),
     [parts, t],
   );
-  const nameOf = (part: DrawingPart) => (part.kind === 'room' ? part.name || t.unnamed : part.kind === 'place' ? '' : t.parts[part.kind]);
+  const nameOf = (part: DrawingPart) => (part.kind === 'room' ? part.name || t.unnamed : part.kind === 'place' ? '' : part.kind === 'object' && isObjectId(part.asset) ? objects[part.asset] : t.parts[part.kind]);
 
   const problemText = (err: unknown): string => {
     if (err instanceof FinishConflictError) return t.conflict;

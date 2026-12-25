@@ -14,8 +14,8 @@ import '../../../i18n/parts/mapDrawing';
 import { FIRST_OPTIONS, TOOLS, type Hand, type ToolName } from '../../../lib/maps/drawing/hand';
 import type { OpenableDrawing } from '../../../lib/maps/drawing/drawings';
 import type { CellPoint } from '../../../lib/maps/drawing/outline';
-import type { DrawingPart } from '../../../lib/maps/drawing/parts';
-import { boundsOf, type Picked } from '../../../lib/maps/drawing/shapes';
+import { DRAWING_LIMITS, type DrawingPart } from '../../../lib/maps/drawing/parts';
+import { boundsOf, fullTurn, moved, type Picked } from '../../../lib/maps/drawing/shapes';
 import type { SaveState } from '../../../lib/maps/drawing/saving';
 import { showToast } from '../../../lib/ui/toast';
 import { useDelayedFlag } from '../../../lib/ui/useDelayedFlag';
@@ -32,7 +32,7 @@ import { useDrawing, useSaver } from './useDrawing';
 /** By address, so that the overview starts without them (src/lib/ui/lateStyles.ts) */
 export { styles };
 
-const ICONS: Record<ToolName, IconName> = { select: 'pointer', ground: 'brush', water: 'waves', path: 'route', room: 'room', wall: 'wall', door: 'door', erase: 'eraser' };
+const ICONS: Record<ToolName, IconName> = { select: 'pointer', ground: 'brush', water: 'waves', path: 'route', room: 'room', wall: 'wall', door: 'door', object: 'armchair', erase: 'eraser' };
 /** As in map-drawing.late.css */
 const TABLET = '(max-width: 80rem)';
 const FinishDialog = later(() => import('./FinishDialog'));
@@ -81,6 +81,11 @@ export default function DrawPage(props: DrawPageProps) {
     </div>
   );
 }
+
+/** Cells between an object and its copy */
+const COPY_BESIDE = 0.5;
+/** Degrees the key R turns by */
+const KEY_TURN = 45;
 
 /** From here on a cell is larger than a room, so the ground comes first */
 const ROOMS_UP_TO_FEET = 10;
@@ -152,10 +157,27 @@ function Editor({ lang, access, drawing: source, map, onFinished, graph, reloadG
   };
   const remove = () => {
     const part = picked && drawing.current().find(({ id }) => id === picked.id);
-    if (!part) return;
+    if (!part || part.locked) return;
     if (picked.opening && part.kind === 'room') change([{ ...part, openings: part.openings.filter(({ id }) => id !== picked.opening) }]);
     else change([], [part.id]);
     setPicked(null);
+  };
+  const pickedObject = () => {
+    const part = picked && drawing.current().find(({ id }) => id === picked.id);
+    return part?.kind === 'object' ? part : null;
+  };
+  const copy = () => {
+    const part = pickedObject();
+    if (!part) return;
+    const { locked: _locked, ...open } = part;
+    const beside = { ...moved(open, COPY_BESIDE, COPY_BESIDE), id: crypto.randomUUID(), order: Math.min(DRAWING_LIMITS.order, part.order + 1) };
+    change([beside]);
+    setPicked({ id: beside.id });
+  };
+  const turn = (by: number) => {
+    const part = pickedObject();
+    if (tool === 'object') setOptions((before) => ({ ...before, object: { ...before.object, turn: fullTurn(before.object.turn + by) } }));
+    else if (part && !part.locked) change([{ ...part, turn: fullTurn(part.turn + by) }]);
   };
   const choose = (next: ToolName) => {
     setTool(next);
@@ -175,6 +197,11 @@ function Editor({ lang, access, drawing: source, map, onFinished, graph, reloadG
       hand.current?.cancel();
       if (key === 'y' || event.shiftKey) drawing.redo?.();
       else drawing.undo?.();
+    } else if ((event.ctrlKey || event.metaKey) && !typing && key === 'd' && pickedObject()) {
+      event.preventDefault();
+      copy();
+    } else if (key === 'r' && !typing && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      turn(event.shiftKey ? -KEY_TURN : KEY_TURN);
     } else if (event.key === 'Escape') {
       if (!hand.current?.cancel()) setPicked(null);
     } else if ((event.key === 'Delete' || event.key === 'Backspace') && !typing && picked) {
@@ -252,7 +279,7 @@ function Editor({ lang, access, drawing: source, map, onFinished, graph, reloadG
             </div>
             {open && (
               <div className="realm-draw__fields">
-                <DrawPanel lang={lang} tool={tool} options={options} onOptions={setOptions} settings={settings} drawing={drawing} picked={picked} onRemove={remove} onChange={(part) => change([part])} onHide={(of, on) => picked && !drawing.hide(picked.id, of, on) && showToast(t.page.full, 'danger')} />
+                <DrawPanel lang={lang} tool={tool} options={options} onOptions={setOptions} settings={settings} drawing={drawing} picked={picked} onRemove={remove} onCopy={copy} onChange={(part) => change([part])} onHide={(of, on) => picked && !drawing.hide(picked.id, of, on) && showToast(t.page.full, 'danger')} />
               </div>
             )}
           </section>

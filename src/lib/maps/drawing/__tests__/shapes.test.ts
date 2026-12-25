@@ -54,7 +54,7 @@ describe('drawing tools', () => {
   it('pull rooms into another shape and keep their doors on the wall', () => {
     const door = (id: number, wall: number, at: number) => ({ id: idOf(id), kind: 'door' as const, wall, at, width: 1 });
     const hall = room(1, { openings: [door(11, 0, 0.5), door(12, 1, 0.5)] });
-    const grips = gripsOf(hall);
+    const grips = gripsOf(hall, 0.02);
     expect(grips).toHaveLength(8);
     const [right] = grips.filter((grip) => 'across' in grip && grip.across === 1 && grip.down === 0);
     // The other way of a side grip counts nothing
@@ -62,18 +62,18 @@ describe('drawing tools', () => {
     const small = reshaped(hall, right, point(11, 5));
     expect(small?.kind === 'room' && small.openings.map(({ id }) => id)).toEqual([idOf(12)]);
     expect(reshaped(hall, right, point(8, 5))).toBeNull();
-    expect(gripsOf({ ...hall, locked: true })).toEqual([]);
+    expect(gripsOf({ ...hall, locked: true }, 0.02)).toEqual([]);
   });
 
   it('keep circles round at their corners, and polygons from turning inside out', () => {
     const tower = room(1, { outline: { shape: 'oval', x: 5, y: 5, width: 4, height: 4, turn: 0 } });
-    const pull = (across: number, down: number) => gripsOf(tower).filter((grip) => 'across' in grip && grip.across === across && grip.down === down)[0];
+    const pull = (across: number, down: number) => gripsOf(tower, 0.02).filter((grip) => 'across' in grip && grip.across === across && grip.down === down)[0];
     expect(reshaped(tower, pull(-1, -1), point(1, 2))).toMatchObject({ outline: { x: 4, y: 4, width: 6, height: 6 } });
     expect(reshaped(tower, pull(1, 0), point(9, 0))).toMatchObject({ outline: { x: 6, y: 5, width: 6, height: 4 } });
     const wedge = room(2, { outline: { shape: 'corners', corners: [point(0, 0), point(4, 0), point(4, 4)] } });
-    expect(gripsOf(wedge)).toHaveLength(3);
-    expect(reshaped(wedge, gripsOf(wedge)[1], point(6, 0))).toMatchObject({ outline: { corners: [point(0, 0), point(6, 0), point(4, 4)] } });
-    expect(reshaped(wedge, gripsOf(wedge)[1], point(0, 4))).toBeNull();
+    expect(gripsOf(wedge, 0.02)).toHaveLength(3);
+    expect(reshaped(wedge, gripsOf(wedge, 0.02)[1], point(6, 0))).toMatchObject({ outline: { corners: [point(0, 0), point(6, 0), point(4, 4)] } });
+    expect(reshaped(wedge, gripsOf(wedge, 0.02)[1], point(0, 4))).toBeNull();
   });
 
   it('pick what lies uppermost, doors first', () => {

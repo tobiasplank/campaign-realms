@@ -1,12 +1,10 @@
 /**
- * Loads the pictures of the materials while a drawing is open (plan
+ * Loads the pictures of materials and objects while a drawing is open (plan
  * 20261224_plan_map_drawing.md, section 7): the size the screen needs, and
  * until it is there the best one that is.
  */
-import { edgeFor, MATERIAL_EDGES, materialPicture } from './materials';
+import { edgeFor, picturesOf } from './objects';
 import type { Texture, TextureOf } from './paint';
-
-const CLOUDS = { name: 'clouds', edge: 512, address: '/maps/materials/clouds.webp' } as const;
 
 export function openTextures(onArrived: () => void, onProblem: () => void): { get: TextureOf; close: () => void } {
   /** Null while it is on its way or when it could not be loaded */
@@ -31,14 +29,12 @@ export function openTextures(onArrived: () => void, onProblem: () => void): { ge
   };
   return {
     get: (name, pixels) => {
-      if (name === CLOUDS.name) {
-        load(CLOUDS.address, CLOUDS.edge);
-        return pictures.get(CLOUDS.address) ?? null;
-      }
-      const wanted = edgeFor(pixels);
-      load(materialPicture(name, wanted), wanted);
-      const all = MATERIAL_EDGES.map((edge) => pictures.get(materialPicture(name, edge)) ?? null);
-      const from = MATERIAL_EDGES.indexOf(wanted);
+      const source = picturesOf(name);
+      if (!source) return null;
+      const wanted = edgeFor(source.edges, pixels);
+      load(source.address(wanted), wanted);
+      const all = source.edges.map((edge) => pictures.get(source.address(edge)) ?? null);
+      const from = source.edges.indexOf(wanted);
       return all.slice(from).find((picture) => picture !== null) ?? all.slice(0, from).reverse().find((picture) => picture !== null) ?? null;
     },
     close: () => {

@@ -7,7 +7,8 @@
  * `doorsIntoSecret` and `hiddenWithSecret`.
  */
 import { awayFrom, depthOf, outlinePoints, wallSpot, type CellPoint, type Outline } from './outline';
-import { inDrawingOrder, type DrawingPart, type PlacePart, type RoomOpening, type RoomPart } from './parts';
+import { inDrawingOrder, type DrawingPart, type ObjectPart, type PlacePart, type RoomOpening, type RoomPart } from './parts';
+import { cornersOf } from './shapes';
 
 /** Everything that is painted; places are marks of the map and go through `saveMarks` */
 export type PicturePart = Exclude<DrawingPart, PlacePart>;
@@ -170,18 +171,14 @@ export function pictureParts(parts: readonly DrawingPart[]): PicturePart[] {
   return inDrawingOrder(shown);
 }
 
-function cornersOf(part: Extract<PicturePart, { kind: 'object' }>): CellPoint[] {
-  const turn = (part.turn * Math.PI) / 180;
-  const corner = (across: number, down: number): CellPoint => {
-    const [x, y] = [(across * part.width) / 2, (down * part.height) / 2];
-    return { x: part.x + x * Math.cos(turn) - y * Math.sin(turn), y: part.y + x * Math.sin(turn) + y * Math.cos(turn) };
-  };
-  return [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1), corner(-1, -1)];
-}
+const closedCorners = (part: ObjectPart): CellPoint[] => {
+  const corners = cornersOf(part);
+  return [...corners, corners[0]];
+};
 
 /** What of a part players could notice inside a secret room: its edge, its way and what was rubbed out of it */
 function waysOf(part: PicturePart): CellPoint[][] {
-  if (part.kind === 'object') return [cornersOf(part)];
+  if (part.kind === 'object') return [closedCorners(part)];
   const cuts = 'cuts' in part ? (part.cuts ?? []).map((cut) => cut.points) : [];
   return ['outline' in part ? closed(part.outline) : 'points' in part ? part.points : [part], ...cuts];
 }
@@ -216,7 +213,7 @@ export function hiddenWithSecret(parts: readonly DrawingPart[]): PicturePart[] {
   const within = (point: CellPoint) => (secret.depth(point) ?? 0) > 0;
   return parts.flatMap((part): PicturePart[] => {
     if (part.kind === 'place' || part.secret || !liesIn(part, secret, open)) return [];
-    const edge = part.kind === 'object' ? cornersOf(part) : 'outline' in part ? [...along(closed(part.outline))] : 'points' in part ? [...along(part.points), ...sides(part.points, part.width / 2)] : [part];
+    const edge = part.kind === 'object' ? closedCorners(part) : 'outline' in part ? [...along(closed(part.outline))] : 'points' in part ? [...along(part.points), ...sides(part.points, part.width / 2)] : [part];
     return edge.every(within) ? [] : [part];
   });
 }

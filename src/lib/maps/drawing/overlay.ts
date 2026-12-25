@@ -9,7 +9,7 @@ import type { Draft } from './hand';
 import { gridLines } from './measures';
 import { outlinePoints, wallSpot, type CellPoint, type Outline } from './outline';
 import type { DrawingPart, RoomOpening } from './parts';
-import { gripsOf, type Picked } from './shapes';
+import { cornersOf, gripsOf, type Picked } from './shapes';
 
 export interface OverlayView {
   /** Upper left corner in cells, pixels of the canvas for one cell and for one of the page */
@@ -53,6 +53,12 @@ export function paintOverlay(context: CanvasRenderingContext2D, { width, height,
     context.beginPath();
     for (const point of points) context.lineTo(...at(point));
     if (closed) context.closePath();
+  };
+  /** The edge of a part, or its way */
+  const frame = (part: DrawingPart) => {
+    if (part.kind === 'object') along(cornersOf(part), true);
+    else if ('outline' in part) along(outlinePoints(part.outline), true);
+    else along('points' in part ? part.points : [], false);
   };
   const dot = (point: CellPoint, size: number) => {
     context.beginPath();
@@ -110,25 +116,26 @@ export function paintOverlay(context: CanvasRenderingContext2D, { width, height,
 
   const shown = parts.map((part) => draft.parts.find(({ id }) => id === part.id) ?? part);
   for (const part of shown) {
-    if (part.kind !== 'room') continue;
     if (part.secret) {
-      along(outlinePoints(part.outline), true);
+      frame(part);
       line(PALE, 1.5, DASH);
     }
-    for (const opening of part.openings) if (opening.secret) inWall(part.outline, opening, PALE, [3, 3]);
+    if (part.kind === 'room') for (const opening of part.openings) if (opening.secret) inWall(part.outline, opening, PALE, [3, 3]);
   }
   const chosen = picked && shown.find(({ id }) => id === picked.id);
   if (chosen) {
     const opening = chosen.kind === 'room' ? chosen.openings.find(({ id }) => id === picked.opening) : undefined;
     if (chosen.kind === 'room' && opening) inWall(chosen.outline, opening, GOLD);
-    else if ('outline' in chosen) {
-      along(outlinePoints(chosen.outline), true);
-      line(GOLD, 2.5);
-    } else if ('points' in chosen) {
-      along(chosen.points, false);
-      line(GOLD, 2.5);
+    else {
+      frame(chosen);
+      line(GOLD, 2.5, chosen.locked ? DASH : []);
     }
-    for (const grip of opening ? [] : gripsOf(chosen)) {
+    for (const grip of opening ? [] : gripsOf(chosen, ratio / scale)) {
+      if ('turns' in grip && chosen.kind === 'object') {
+        const [left, right] = cornersOf(chosen);
+        along([{ x: (left.x + right.x) / 2, y: (left.y + right.y) / 2 }, grip], false);
+        line(GOLD, 1.75);
+      }
       dot(grip, 5);
       line(PALE, 1.5);
       context.fillStyle = GOLD;

@@ -7,10 +7,8 @@
  */
 import { cutterOf, type Cutter } from '../cut';
 import { tileArea } from '../tiles';
-import { edgeFor, materialPicture } from './materials';
+import { edgeFor, picturesOf } from './objects';
 import { paintDrawing, REACH, type DrawnScene, type Texture } from './paint';
-
-const CLOUDS = { address: '/maps/materials/clouds.webp', edge: 512 } as const;
 
 async function loadTexture(address: string, edge: number): Promise<Texture> {
   // eslint-disable-next-line no-restricted-syntax -- a picture of our own files, not the API; a worker has no Image
@@ -38,7 +36,10 @@ export function openPictureCutter(scene: DrawnScene, pixels: number, mapKey: Uin
         const missing = new Map<string, number>();
         context.reset();
         paintDrawing(context, scene, { x: area.x / pixels - rim / scale, y: area.y / pixels - rim / scale, scale }, (name, width) => {
-          const [address, edge] = name === 'clouds' ? [CLOUDS.address, CLOUDS.edge] : [materialPicture(name, edgeFor(width)), edgeFor(width)];
+          const source = picturesOf(name);
+          if (!source) return null;
+          const edge = edgeFor(source.edges, width);
+          const address = source.address(edge);
           const texture = textures.get(address);
           if (!texture) missing.set(address, edge);
           return texture ?? null;

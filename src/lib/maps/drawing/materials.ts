@@ -48,6 +48,6 @@ export const materialsFor = (use: Material['use']): MaterialId[] => MATERIALS.fi
 
 /** Edges the pictures are stored in (scripts/maps/materials.mjs) */
 export const MATERIAL_EDGES = [256, 512, 1024] as const;
-export const materialPicture = (id: string, edge: (typeof MATERIAL_EDGES)[number]): string => `/maps/materials/${id.replace('@', '-')}-${edge}.webp`;
-/** The picture sharp enough for a repetition that is `pixels` wide on the screen */
-export const edgeFor = (pixels: number): (typeof MATERIAL_EDGES)[number] => MATERIAL_EDGES.find((edge) => edge * 1.25 >= pixels) ?? 1024;
+export const materialPicture = (id: string, edge: number): string => `/maps/materials/${id.replace('@', '-')}-${edge}.webp`;
+/** Light and shade over all of them */
+export const CLOUDS = { name: 'clouds', edge: 512, address: '/maps/materials/clouds.webp' } as const;

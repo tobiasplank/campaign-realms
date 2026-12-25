@@ -143,6 +143,25 @@ body:has(.realm-draw) .realm-fight-pill:not([data-stress]) > div {
   background: url('/maps/materials/swatches.webp') 0 0 / 100% auto;
 }
 
+.realm-draw-objects {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.625rem 0.5rem;
+  max-height: 19rem;
+  /* Room for the frame around the chosen one */
+  margin: -0.25rem;
+  padding: 0.25rem;
+  overflow-y: auto;
+}
+
+.realm-draw-swatch__picture--object {
+  border-width: 0.3125rem;
+  border-color: var(--realm-bg-sunken);
+  background-image: url('/maps/objects/list.webp');
+  background-color: var(--realm-bg-sunken);
+  background-clip: padding-box;
+}
+
 .realm-draw-swatch:hover .realm-draw-swatch__picture {
   border-color: var(--realm-border-accent-strong);
 }

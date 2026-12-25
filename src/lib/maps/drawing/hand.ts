@@ -4,12 +4,13 @@
  * points come in as cells, a draft shows what is being drawn, and only what is
  * finished goes out as parts. So the keyboard draws exactly what a hand does.
  */
+import { isFlat, naturalSize, objectOf } from './objects';
 import type { CellPoint, Outline } from './outline';
-import { DRAWING_LIMITS, type AreaPart, type DrawingPart, type LinePart, type RoomOpening, type RoomPart, type StrokePart } from './parts';
+import { DRAWING_LIMITS, type AreaPart, type DrawingPart, type LinePart, type ObjectPart, type RoomOpening, type RoomPart, type StrokePart } from './parts';
 import { rubOut } from './rub';
-import { boundsOf, gripsOf, moved, nearestWall, openingSpot, oval, pickAt, polygon, rectangle, reshaped, simplified, snapped, WALL_WIDTH, withOpening, type Grip, type Picked } from './shapes';
+import { boundsOf, cornersOf, fullTurn, gripsOf, moved, nearestWall, openingSpot, oval, pickAt, polygon, rectangle, reshaped, simplified, snapped, WALL_WIDTH, withOpening, type Grip, type Picked } from './shapes';
 
-export const TOOLS = ['select', 'ground', 'water', 'path', 'room', 'wall', 'door', 'erase'] as const;
+export const TOOLS = ['select', 'ground', 'water', 'path', 'room', 'wall', 'door', 'object', 'erase'] as const;
 export type ToolName = (typeof TOOLS)[number];
 export const ROOM_SHAPES = ['rectangle', 'circle', 'oval', 'polygon', 'free'] as const;
 
@@ -20,9 +21,12 @@ export interface ToolOptions {
   room: { shape: (typeof ROOM_SHAPES)[number]; wall: string; floor: string };
   wall: { material: string };
   door: { kind: RoomOpening['kind'] };
+  object: { asset: string; /** Percent of its real size */ size: number; turn: number; /** Trees and rocks lie another way each time */ vary: boolean };
   erase: { width: number; soft: number };
   /** Corners, doors and moved things lie on the lines of the grid */
   snap: boolean;
+  /** The same for objects, which mostly stand anywhere */
+  snapObjects: boolean;
 }
 
 export const FIRST_OPTIONS: ToolOptions = {
@@ -32,8 +36,10 @@ export const FIRST_OPTIONS: ToolOptions = {
   room: { shape: 'rectangle', wall: 'stone@1', floor: 'planks@1' },
   wall: { material: 'stone@1' },
   door: { kind: 'door' },
+  object: { asset: 'table@1', size: 100, turn: 0, vary: true },
   erase: { width: 2, soft: 20 },
   snap: true,
+  snapObjects: false,
 };
 
 export const OPENING_WIDTH: Record<RoomOpening['kind'], number> = { door: 1, gate: 2, window: 1, passage: 1 };
@@ -49,10 +55,12 @@ export interface Draft {
   way: readonly CellPoint[];
   ring: (CellPoint & { width: number }) | null;
   opening: { outline: Outline; opening: RoomOpening } | null;
+  /** An object that would stand here */
+  ghost: ObjectPart | null;
   /** Cells, for the label beside it */
   measure: { width: number; height: number } | { length: number } | null;
 }
-export const NO_DRAFT: Draft = { parts: [], without: [], outline: null, way: [], ring: null, opening: null, measure: null };
+export const NO_DRAFT: Draft = { parts: [], without: [], outline: null, way: [], ring: null, opening: null, ghost: null, measure: null };
 
 export interface HandNeeds {
   tool: () => ToolName;
@@ -62,6 +70,12 @@ export interface HandNeeds {
   chosen: () => Picked | null;
   /** How near counts as "on it", in cells */
   reach: () => number;
+  /** How many cells one pixel of the page is */
+  pixel: () => number;
+  /** Metres a cell is long */
+  metres: () => number;
+  /** From 0 to 1 */
+  random: () => number;
   /** The nearest corner of the grid */
   onGrid: (point: CellPoint) => CellPoint;
   id: () => string;
@@ -81,6 +95,8 @@ export interface Hand {
   move: (points: readonly CellPoint[]) => void;
   up: () => void;
   hover: (point: CellPoint | null) => void;
+  /** The options changed under a resting pointer */
+  again: () => void;
   /** Drops what is being drawn; true when there was something */
   cancel: () => boolean;
   /** Ends a wall or polygon at its last corner; true when there was one */
@@ -91,6 +107,8 @@ export interface Hand {
 
 /** Less than the lumps of a stroke, so simplifying it isn't seen */
 const HAND_REACH = 0.015;
+/** Degrees an object is turned by when it lies on the grid */
+const TURN_STEP = 15;
 const FREE_REACH = 0.06;
 const ERASER_POINTS = 200;
 
@@ -104,12 +122,16 @@ export function openHand(needs: HandNeeds): Hand {
   /** Where the held part is pulled; null moves it as a whole */
   let grip: Grip | null = null;
   let pressed = false;
+  /** How the next tree or rock is turned */
+  let chance = needs.random();
+  let over: CellPoint | null = null;
 
   const show = (next: Partial<Draft>) => {
     draft = { ...NO_DRAFT, ...next };
     needs.drawn();
   };
-  const placed = (point: CellPoint): CellPoint => (needs.options().snap ? needs.onGrid(point) : snapped(point, 0.01));
+  const onGrid = (): boolean => (needs.tool() === 'object' || holds?.kind === 'object' ? needs.options().snapObjects : needs.options().snap);
+  const placed = (point: CellPoint): CellPoint => (onGrid() ? needs.onGrid(point) : snapped(point, 0.01));
   const base = () => ({ id: needs.id(), order: Math.min(DRAWING_LIMITS.order, needs.parts().reduce((top, part) => Math.max(top, part.order + 1), 0)) });
   let mark = { id: '', order: 0 };
 
@@ -169,6 +191,20 @@ export function openHand(needs: HandNeeds): Hand {
     return { room: hit.room, opening: { id: mark.id || needs.id(), kind: door.kind, wall: hit.wall, at, width: OPENING_WIDTH[door.kind] } };
   };
 
+  const objectAt = (point: CellPoint): ObjectPart | null => {
+    const { asset, size, turn, vary } = needs.options().object;
+    const object = objectOf(asset);
+    if (!object) return null;
+    const { width, height } = naturalSize(object, needs.metres());
+    const { x, y } = placed(point);
+    return { ...mark, kind: 'object', asset, x, y, width: (width * size) / 100, height: (height * size) / 100, turn: fullTurn(turn + (vary && object.natural ? Math.round(chance * 360) : 0)) };
+  };
+  /** Rugs go under the furniture that is there already */
+  const orderOf = (object: ObjectPart): number => {
+    const standing = isFlat(object.asset) ? needs.parts().filter((part) => part.kind === 'object' && !isFlat(part.asset)) : [];
+    return standing.length === 0 ? object.order : Math.max(-DRAWING_LIMITS.order, Math.min(...standing.map(({ order }) => order)) - 1);
+  };
+
   const reset = () => {
     [way, corners, holds, grip, pressed] = [[], [], null, null, false];
     mark = { id: '', order: 0 };
@@ -225,7 +261,7 @@ export function openHand(needs: HandNeeds): Hand {
       const chosen = needs.chosen();
       const part = chosen && !chosen.opening ? needs.parts().find(({ id }) => id === chosen.id) : undefined;
       // A door in the middle of a wall is picked; the corners still pull that wall
-      const near = part && gripsOf(part).find((spot) => Math.hypot(spot.x - point.x, spot.y - point.y) <= 1.3 * needs.reach() && !(picked?.opening && 'across' in spot && (spot.across === 0 || spot.down === 0)));
+      const near = part && gripsOf(part, needs.pixel()).find((spot) => Math.hypot(spot.x - point.x, spot.y - point.y) <= 1.3 * needs.reach() && !(part.kind === 'object' && Math.hypot(part.x - point.x, part.y - point.y) < Math.hypot(spot.x - point.x, spot.y - point.y)) && !(picked?.opening && 'across' in spot && (spot.across === 0 || spot.down === 0)));
       if (part && near) {
         [holds, grip, pressed, way] = [part, near, true, [point]];
         return true;
@@ -256,13 +292,18 @@ export function openHand(needs: HandNeeds): Hand {
       if (!holds) return;
       if (grip) {
         // The hand rarely starts in the middle of the grip
-        const part = reshaped(holds, grip, placed({ x: grip.x + to.x - from.x, y: grip.y + to.y - from.y }));
+        const pull = { x: grip.x + to.x - from.x, y: grip.y + to.y - from.y };
+        // The size and turn of an object have steps of their own
+        const part = reshaped(holds, grip, holds.kind === 'object' ? pull : placed(pull), onGrid() ? TURN_STEP : null);
         if (!part) return;
+        if (part.kind === 'object') return show({ parts: [part], outline: { shape: 'corners', corners: cornersOf(part) }, measure: 'turns' in grip ? null : { width: part.width, height: part.height } });
         const outline = 'outline' in part ? part.outline : null;
         show({ parts: [part], outline, measure: measured(outline) });
         return;
       }
-      const by = placed({ x: to.x - from.x, y: to.y - from.y });
+      // An object lies on the grid with its middle, everything else keeps its distance to it
+      const spot = holds.kind === 'object' ? placed({ x: holds.x + to.x - from.x, y: holds.y + to.y - from.y }) : null;
+      const by = spot && holds.kind === 'object' ? { x: spot.x - holds.x, y: spot.y - holds.y } : placed({ x: to.x - from.x, y: to.y - from.y });
       show(by.x === 0 && by.y === 0 ? {} : { parts: [moved(holds, by.x, by.y)] });
       return;
     }
@@ -272,6 +313,7 @@ export function openHand(needs: HandNeeds): Hand {
       show({ outline, measure: measured(outline) });
       return;
     }
+    if (tool === 'object') return show({ ghost: objectAt(to) });
     const width = ringOf(to)?.width ?? 1;
     for (const point of points) {
       const last = way[way.length - 1];
@@ -303,10 +345,16 @@ export function openHand(needs: HandNeeds): Hand {
       stored(outline ? [tool === 'room' ? roomWith(outline) : { ...mark, kind: 'area', material, outline, soft }] : []);
     } else if (tool === 'room') stored(draft.outline ? [roomWith(draft.outline)] : []);
     else if (tool === 'select') stored(draft.parts);
+    else if (tool === 'object') {
+      const { ghost } = draft;
+      chance = needs.random();
+      stored(ghost ? [{ ...ghost, order: orderOf(ghost) }] : []);
+    }
     else stored([strokeOf(simplified(way, HAND_REACH, DRAWING_LIMITS.points))]);
   };
 
   const hover = (point: CellPoint | null): void => {
+    over = point;
     if (pressed) return;
     if (corners.length > 0) return showCorners(point && placed(point));
     if (!point) return show({});
@@ -314,7 +362,7 @@ export function openHand(needs: HandNeeds): Hand {
       const spot = openingAt(point);
       return show({ opening: spot && { outline: spot.room.outline, opening: spot.opening } });
     }
-    show({ ring: ringOf(point) });
+    show(needs.tool() === 'object' ? { ghost: objectAt(point) } : { ring: ringOf(point) });
   };
 
   return {
@@ -323,6 +371,7 @@ export function openHand(needs: HandNeeds): Hand {
     move,
     up,
     hover,
+    again: () => over && hover(over),
     cancel,
     finish,
     back: () => {

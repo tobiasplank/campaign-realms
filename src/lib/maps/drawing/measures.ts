@@ -44,6 +44,9 @@ export const SIDE = { least: 4, most: 250 } as const;
 
 export const sameCell = (one: CellLength, other: CellLength): boolean => one.value === other.value && one.unit === other.unit;
 
+/** How long a cell is in the world */
+export const cellMetres = ({ value, unit }: CellLength): number => value * (unit === 'mi' ? 1600 : 0.3);
+
 const FEET_PER_MILE = 5280;
 const KILOMETRES_PER_MILE = 1.6;
 

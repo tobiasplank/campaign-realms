@@ -9,8 +9,9 @@
  * only its blurred copy is seen.
  */
 import { materialOf, waterOf } from './materials';
+import { objectOf } from './objects';
 import { outlinePoints, wallSpot, type Outline } from './outline';
-import { inDrawingOrder, type AreaPart, type Cut, type DrawingPart, type LinePart, type RoomPart, type StrokePart } from './parts';
+import { inDrawingOrder, type AreaPart, type Cut, type DrawingPart, type LinePart, type ObjectPart, type RoomPart, type StrokePart } from './parts';
 import { roughBlobs, waterBlobs, type Blob } from './rough';
 import { boundsOf, WALL_WIDTH, type Bounds } from './shapes';
 
@@ -34,7 +35,7 @@ export interface Texture {
   /** Its edge in pixels */
   edge: number;
 }
-/** Material or `clouds`, for a repetition that is `pixels` wide; null while it isn't there */
+/** Material, object or `clouds`, for a picture that is `pixels` wide; null while it isn't there */
 export type TextureOf = (name: string, pixels: number) => Texture | null;
 
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -369,6 +370,27 @@ function paintOpenings(context: Context, region: Region, rooms: readonly RoomPar
   });
 }
 
+/** From here on it throws the shadow of a tree, in metres */
+const TALL = 3;
+
+/** A thing with the shadow of its height; light comes from the upper left, however it is turned */
+export function paintObject(context: Context, region: Region, part: ObjectPart, texture: TextureOf): void {
+  const object = objectOf(part.asset);
+  const found = object && texture(part.asset, Math.max(part.width, part.height) * region.scale);
+  if (!object || !found) return;
+  /** In cells */
+  const high = (object.high * part.width) / object.width;
+  const shadow = Math.min(object.high >= TALL ? 0.5 : 0.17, high * 0.12 + 0.035) * region.scale;
+  context.save();
+  inCells(context, region);
+  context.translate(part.x, part.y);
+  context.rotate((part.turn * Math.PI) / 180);
+  if (part.mirrored) context.scale(-1, 1);
+  Object.assign(context, { shadowColor: 'rgb(5 7 9 / 0.6)', shadowBlur: 1.5 * shadow, shadowOffsetX: 0.6 * shadow, shadowOffsetY: 0.75 * shadow });
+  context.drawImage(found.image, -part.width / 2, -part.height / 2, part.width, part.height);
+  context.restore();
+}
+
 const touches = (bounds: Bounds, x: number, y: number, width: number, height: number): boolean =>
   bounds.right + REACH > x && bounds.left - REACH < x + width && bounds.bottom + REACH > y && bounds.top - REACH < y + height;
 
@@ -412,5 +434,6 @@ export function paintDrawing(context: Context, scene: DrawnScene, region: Region
   for (const room of rooms) paintFloor(context, region, room, texture);
   for (const id of new Set([...rooms.map(({ wall }) => wall), ...walls.map((line) => line.material)])) paintWalls(context, region, id, rooms, walls, texture);
   paintOpenings(context, region, rooms, texture);
+  for (const part of parts) if (part.kind === 'object') paintObject(context, region, part, texture);
   inPixels(context);
 }

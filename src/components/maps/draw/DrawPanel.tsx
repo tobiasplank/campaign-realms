@@ -2,7 +2,6 @@
 import { useEffect, useState } from 'react';
 import Button from '../../base/Button';
 import SegmentedControl from '../../base/SegmentedControl';
-import StepSlider from '../../base/StepSlider';
 import TextField from '../../base/TextField';
 import Toggle from '../../base/Toggle';
 import { getTranslations, type Locale } from '../../../i18n';
@@ -13,6 +12,8 @@ import { DRAWING_LIMITS, OPENING_KINDS, type DrawingPart, type LinePart, type Ro
 import type { DrawingSettings } from '../../../lib/maps/drawing/settings';
 import type { Picked } from '../../../lib/maps/drawing/shapes';
 import { AREAS, formatLength } from '../../../lib/maps/drawing/measures';
+import { ObjectFields, ObjectPicker } from './ObjectFields';
+import Slider from './Slider';
 import Swatches from './Swatches';
 import type { DrawingInHand } from './useDrawing';
 
@@ -22,27 +23,6 @@ const WALLS = materialsFor('wall');
 const WATERS = materialsFor('water');
 /** Cells */
 const WIDTHS = [0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20];
-
-interface SliderProps {
-  label: string;
-  steps: readonly number[];
-  value: number;
-  text: (value: number) => string;
-  onChange: (value: number) => void;
-}
-
-function Slider({ label, steps, value, text, onChange }: SliderProps) {
-  const at = steps.reduce((best, step, index) => (Math.abs(step - value) < Math.abs(steps[best] - value) ? index : best), 0);
-  return (
-    <div>
-      <p className="mb-1.5 flex justify-between text-sm">
-        <span className="font-semibold text-fg-secondary">{label}</span>
-        <span className="text-fg-muted tabular-nums">{text(value)}</span>
-      </p>
-      <StepSlider label={label} max={steps.length - 1} value={at} valueText={text(value)} onChange={(index) => onChange(steps[index])} />
-    </div>
-  );
-}
 
 interface DrawPanelProps {
   lang: Locale;
@@ -55,9 +35,10 @@ interface DrawPanelProps {
   onRemove: () => void;
   onChange: (part: DrawingPart) => void;
   onHide: (of: string, on: boolean) => void;
+  onCopy: () => void;
 }
 
-export default function DrawPanel({ lang, tool, options, onOptions, settings, drawing, picked, onRemove, onChange, onHide }: DrawPanelProps) {
+export default function DrawPanel({ lang, tool, options, onOptions, settings, drawing, picked, onRemove, onChange, onHide, onCopy }: DrawPanelProps) {
   const t = getTranslations(lang).mapDrawing;
   const { grid } = settings;
   const cell = settings.cell ?? AREAS.house.cell;
@@ -65,6 +46,7 @@ export default function DrawPanel({ lang, tool, options, onOptions, settings, dr
   const long = (cells: number) => formatLength(cells, cell, lang);
   const shares = (from: number) => Array.from({ length: 11 - from }, (_, index) => (index + from) * 10);
   const set = <K extends keyof ToolOptions>(name: K, change: Partial<ToolOptions[K]>) => onOptions({ ...options, [name]: Object.assign({}, options[name], change) });
+  const snapObjects = grid && <Toggle label={t.panel.snap} checked={options.snapObjects} onChange={(on) => onOptions({ ...options, snapObjects: on })} />;
   const snap = grid && <Toggle label={t.panel.snap} checked={options.snap} onChange={(on) => onOptions({ ...options, snap: on })} />;
   const kinds = OPENING_KINDS.map((kind) => ({ value: kind, label: t.openings[kind] })).sort((a, b) => ORDER.indexOf(a.value) - ORDER.indexOf(b.value));
 
@@ -88,6 +70,13 @@ export default function DrawPanel({ lang, tool, options, onOptions, settings, dr
       );
     }
     if (part?.kind === 'room') return <RoomFields key={part.id} {...{ lang, part, onChange, onHide, onRemove }} />;
+    if (part?.kind === 'object') {
+      return (
+        <ObjectFields {...{ lang, part, cell, onChange, onCopy, onRemove }} others={drawing.parts} onHide={(on) => onHide(part.id, on)}>
+          {snapObjects}
+        </ObjectFields>
+      );
+    }
     if (part?.kind === 'line') {
       return (
         <OpeningFields hint={t.panel.secretPart} secretLabel={t.panel.secret} secret={part.secret ?? false} onHide={(on) => onHide(part.id, on)} remove={t.panel.remove} onRemove={onRemove}>
@@ -181,6 +170,13 @@ export default function DrawPanel({ lang, tool, options, onOptions, settings, dr
         <Swatches lang={lang} label={t.panel.floor} choices={FLOORS} value={floor} onChange={(id) => set('room', { floor: id })} />
         {shape !== 'free' && snap}
       </>
+    );
+  }
+  if (tool === 'object') {
+    return (
+      <ObjectPicker lang={lang} value={options.object} onChange={(change) => set('object', change)}>
+        {snapObjects}
+      </ObjectPicker>
     );
   }
   if (tool === 'wall') {
