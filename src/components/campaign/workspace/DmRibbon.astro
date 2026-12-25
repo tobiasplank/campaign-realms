@@ -7,6 +7,7 @@
  */
 import { AREA_EMBLEMS } from '../../../lib/campaign/modules';
 import { barAreas, menuGroups } from '../../../lib/campaign/navigation';
+import { MENU_USE_KEY, MENU_VISIT_KEY } from '../../../lib/campaign/menuUseStore';
 import Icon from '../../base/Icon.astro';
 import RibbonItem from './RibbonItem.astro';
 import type { RibbonArea } from '../../../lib/campaign/modules';
@@ -19,6 +20,9 @@ interface Props {
   links: AreaLinks;
   /** The reader is a DM: the bar starts in another order */
   isDm: boolean;
+  /** Campaign and account the browser counts opened areas for (src/lib/campaign/menuUse.ts) */
+  campaign?: string;
+  owner?: string;
   /** The area the page shows */
   current?: RibbonArea;
   /** Open items of the player management */
@@ -27,7 +31,7 @@ interface Props {
   countsDocuments?: boolean;
 }
 
-const { links, isDm, current, playersAttention = 0, countsDocuments = false } = Astro.props;
+const { links, isDm, campaign, owner, current, playersAttention = 0, countsDocuments = false } = Astro.props;
 
 const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`);
 const names: Record<RibbonArea, string> = {
@@ -81,7 +85,7 @@ const groups = menuGroups(links);
       <Icon name="menu" size="1.25rem" class="realm-ribbon__menu-open" />
       <Icon name="close" size="1.25rem" class="realm-ribbon__menu-close" />
     </button>
-    <div id="dm-ribbon-quick" class="realm-ribbon__quick">
+    <div id="dm-ribbon-quick" class="realm-ribbon__quick" data-menu-key={campaign && `${campaign}:${isDm ? 'dm' : 'player'}`} data-menu-owner={owner}>
       {barAreas(links, isDm).map((area) => <RibbonItem {...item(area)} />)}
     </div>
   </div>
@@ -118,7 +122,7 @@ const groups = menuGroups(links);
 </nav>
 
 {/* What this browser remembers, applied before the first paint; the script below keeps it */}
-<script is:inline>
+<script is:inline define:vars={{ useKey: MENU_USE_KEY, visitKey: MENU_VISIT_KEY }}>
   {
     const ribbon = document.getElementById('dm-workspace-ribbon');
     try {
@@ -133,14 +137,36 @@ const groups = menuGroups(links);
     } catch {
       // Storage unavailable: everything starts open
     }
-    // The bar shows the area the page belongs to
     const quick = document.getElementById('dm-ribbon-quick');
+    const { menuKey, menuOwner } = quick.dataset;
+    if (menuKey && menuOwner && document.documentElement.dataset.menuOrder !== 'fixed') {
+      try {
+        // A visit starts in a new tab or from the dashboard; its order stays until the next one
+        const visit = JSON.parse(sessionStorage.getItem(visitKey) ?? 'null');
+        const arrived = performance.getEntriesByType('navigation')[0]?.type === 'navigate' && document.referrer === `${location.origin}/dashboard`;
+        let order = visit?.owner === menuOwner && visit.key === menuKey && !arrived ? visit.order : null;
+        if (!Array.isArray(order)) {
+          const use = JSON.parse(localStorage.getItem(useKey) ?? 'null');
+          const next = use?.owner === menuOwner ? use.campaigns?.[menuKey]?.next : null;
+          order = Array.isArray(next) ? next : [];
+          sessionStorage.setItem(visitKey, JSON.stringify({ owner: menuOwner, key: menuKey, order }));
+        }
+        const items = [...quick.children];
+        const place = (item) => (order.includes(item.dataset.ribbonArea) ? order.indexOf(item.dataset.ribbonArea) : order.length);
+        if (order.length > 0) quick.append(...items.sort((a, b) => place(a) - place(b)));
+      } catch {
+        // Storage unavailable: the order the bar starts with
+      }
+    }
+    // The bar shows the area the page belongs to
     const here = quick.querySelector('[aria-current="page"]');
     if (here) quick.scrollLeft = here.offsetLeft - (quick.clientWidth - here.offsetWidth) / 2;
   }
 </script>
 
 <script>
+  import { whenIdle } from '../../../lib/ui/whenIdle';
+
   // Width and labels follow data-collapsed, a closed group carries data-closed;
   // both are remembered in this browser. On phones the menu button opens the
   // groups as tiles above the bar (data-menu-open, never stored).
@@ -151,7 +177,7 @@ const groups = menuGroups(links);
   const menuBtn = document.getElementById('dm-ribbon-menu');
   const quick = document.getElementById('dm-ribbon-quick');
 
-  const remember = (key: string, value: string) => {
+  const store = (key: string, value: string) => {
     try {
       localStorage.setItem(key, value);
     } catch {
@@ -187,6 +213,14 @@ const groups = menuGroups(links);
     window.addEventListener('pageshow', (event) => event.persisted && setMenuOpen(false));
   }
 
+  // Counts which areas are opened from the menu, for the order of the next visit;
+  // loaded once the page has nothing else to do
+  if (ribbon && quick) {
+    whenIdle(() => {
+      import('../../../lib/campaign/menuUse').then(({ watchMenu }) => watchMenu(ribbon, quick)).catch((err: unknown) => console.error('[menu] Loading the counter failed:', err));
+    });
+  }
+
   ribbon?.querySelectorAll<HTMLElement>('.realm-ribbon__head').forEach((head) => {
     head.addEventListener('click', () => {
       const group = head.closest<HTMLElement>('[data-ribbon-group]');
@@ -196,7 +230,7 @@ const groups = menuGroups(links);
       else delete group.dataset.closed;
       head.setAttribute('aria-expanded', String(!closing));
       const closed = [...ribbon.querySelectorAll<HTMLElement>('[data-ribbon-group][data-closed]')].map((entry) => entry.dataset.ribbonGroup);
-      remember(CLOSED_KEY, JSON.stringify(closed));
+      store(CLOSED_KEY, JSON.stringify(closed));
     });
   });
 
@@ -211,7 +245,7 @@ const groups = menuGroups(links);
     toggleBtn.addEventListener('click', () => {
       ribbon.dataset.collapsed = String(ribbon.dataset.collapsed !== 'true');
       syncLabel();
-      remember(COLLAPSED_KEY, ribbon.dataset.collapsed);
+      store(COLLAPSED_KEY, ribbon.dataset.collapsed);
     });
     syncLabel();
   }

@@ -120,6 +120,8 @@ export const PARTS = {
       'src/layouts/CampaignWorkspaceLayout.astro',
       'src/lib/campaign/campaign.ts',
       'src/lib/campaign/dashboard.ts',
+      'src/lib/campaign/menuUse.ts',
+      'src/lib/campaign/menuUseStore.ts',
       'src/lib/campaign/modules.ts',
       'src/lib/campaign/navigation.ts',
       'src/lib/campaign/readiness.ts',

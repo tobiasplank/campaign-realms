@@ -27,6 +27,10 @@ export type HeadingFontSetting = (typeof HEADING_FONTS)[number];
 export const BODY_FONTS = ['system', 'inter'] as const;
 export type BodyFontSetting = (typeof BODY_FONTS)[number];
 
+/** Bar of the campaign menu on phones: often used areas first (counted in the browser, src/lib/campaign/menuUse.ts) or always the same order */
+export const MENU_ORDERS = ['used', 'fixed'] as const;
+export type MenuOrder = (typeof MENU_ORDERS)[number];
+
 /** Pictures of items, spells and monsters (src/lib/ui/pictures.ts); `device` follows the device's data saver */
 export const PICTURE_CHOICES = ['device', 'always', 'never'] as const;
 export type PictureChoice = (typeof PICTURE_CHOICES)[number];
@@ -176,6 +180,7 @@ export interface AppearanceSettings {
   density: DensitySetting;
   reducedMotion: boolean;
   pictures: PictureChoice;
+  menuOrder: MenuOrder;
   /** Frame set per theme (`serializeFrames`); the empty string keeps every theme's default */
   frames: string;
   /** Drawing of the small frames per theme (`serializeSmallFrames`); the empty string follows the frame set */
@@ -199,6 +204,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
   density: 'comfortable',
   reducedMotion: false,
   pictures: 'device',
+  menuOrder: 'used',
   frames: '',
   smallFrames: '',
   largeFrames: '',
@@ -214,6 +220,7 @@ export const APPEARANCE_FIELDS: Record<AppearanceKey, { storageKey: string; attr
   density: { storageKey: 'realm-density', attribute: 'data-density' },
   reducedMotion: { storageKey: 'realm-reduced-motion', attribute: 'data-reduced-motion' },
   pictures: { storageKey: 'realm-pictures', attribute: 'data-pictures' },
+  menuOrder: { storageKey: 'realm-menu-order', attribute: 'data-menu-order' },
   frames: { storageKey: 'realm-frames', attribute: 'data-frames' },
   smallFrames: { storageKey: 'realm-small-frames', attribute: 'data-small-frames' },
   largeFrames: { storageKey: 'realm-large-frames', attribute: 'data-large-frames' },
@@ -240,6 +247,7 @@ const ALLOWED_VALUES: Record<Exclude<AppearanceKey, 'reducedMotion' | 'frames' |
   bodyFont: BODY_FONTS,
   density: DENSITIES,
   pictures: PICTURE_CHOICES,
+  menuOrder: MENU_ORDERS,
 };
 
 function parseValue<K extends AppearanceKey>(key: K, raw: unknown): AppearanceSettings[K] | undefined {

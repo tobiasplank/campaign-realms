@@ -216,7 +216,7 @@ if (campaign.id) {
     <!-- Main Workspace Viewport -->
     <div class="flex-1 flex overflow-hidden relative">
       <!-- Left Navigation Ribbon -->
-      <DmRibbon links={links} isDm={isCampaignDm(userRole)} current={current} playersAttention={playersAttention} countsDocuments={ownDocuments !== undefined} />
+      <DmRibbon links={links} isDm={isCampaignDm(userRole)} campaign={campaign.public_id} owner={user?.id} current={current} playersAttention={playersAttention} countsDocuments={ownDocuments !== undefined} />
 
       <!-- Center Main Workspace / Stage -->
       <main class="realm-workspace-main flex-1 overflow-auto relative flex flex-col bg-surface-sunken">

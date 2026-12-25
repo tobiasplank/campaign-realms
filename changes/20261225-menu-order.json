@@ -1,0 +1,4 @@
+{
+  "parts": { "dashboard": "minor", "accounts": "patch" },
+  "summary": "Show often opened campaign areas first in the phone's menu bar, with a switch in the settings"
+}
