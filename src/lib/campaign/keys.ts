@@ -268,6 +268,7 @@ async function openCampaignKeys(campaignId: string, identity: Identity): Promise
   const rotated: CampaignKeyKind[] = [];
   let refused = false;
   for (let attempt = 0; attempt < MAX_ROTATE_ATTEMPTS && state.isDm; attempt += 1) {
+    refused = false;
     const due = CAMPAIGN_KEY_KINDS.filter((keyKind) => state.rotation[keyKind] && state.versions[keyKind] > 0 && !rotated.includes(keyKind));
     if (due.length === 0) break;
     const current = await openOwnKeys(state, identity);
@@ -280,19 +281,26 @@ async function openCampaignKeys(campaignId: string, identity: Identity): Promise
         if (!(await rotation.rotateKey(state, keyKind, identity, current.keys, currentDm))) continue;
         rotated.push(keyKind);
       } catch (err) {
-        if (!(err instanceof CampaignKeyError)) throw err;
-        if (err.status !== 409) {
+        const status = err instanceof CampaignKeyError ? err.status : null;
+        if (status !== 409) {
           // The rotation stays due; the current keys still open the campaign.
-          console.error('[campaign-keys] Rotation failed:', err.status);
+          console.error('[campaign-keys] Rotation failed:', status ?? err);
           refused = true;
-          continue;
+          if (status !== null) continue;
         }
-        // Another DM rotated, or a character joined in between: fetch and retry.
+        // Another DM rotated, a character joined in between, or no answer came: fetch and retry.
       }
       progressed = true;
     }
     if (!progressed) break;
-    state = await fetchCampaignKeyState(campaignId);
+    try {
+      state = await fetchCampaignKeyState(campaignId);
+    } catch (err) {
+      // Without a connection the state read before still opens the campaign
+      if (err instanceof CampaignKeyError) throw err;
+      refused = true;
+      break;
+    }
   }
 
   const { keys, waiting, broken: unopened } = await openOwnKeys(state, identity);

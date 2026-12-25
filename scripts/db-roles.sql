@@ -1066,7 +1066,7 @@ begin
 end
 $test$;
 
--- Keys of a campaign whose storage is full, and their own limit
+-- Keys of a campaign whose storage is full, and how many copies each member keeps
 do $test$
 declare
   v_owner uuid := pg_temp.uid('dm');
@@ -1076,6 +1076,7 @@ declare
   v_rotate text;
   v_give text;
   v_used bigint;
+  v_n integer;
 begin
   -- An account owns only so many
   delete from public.campaigns where owner_id = v_owner and title = 'Text notes test';
@@ -1109,21 +1110,23 @@ begin
   perform pg_temp.expect('who joins gets it', pg_temp.try_as('player', format(v_give, v_player2, 2, 1181)), 'ok');
   perform pg_temp.expect('keys cost no storage', (select (text_bytes <= v_used)::text from public.storage_usage where subject_type = 'campaign' and subject_id = v_camp), 'true');
 
-  -- The limit of their own: without room for everyone nothing changes. Two of three copies would fit.
-  insert into public.campaign_keys (campaign_id, user_id, key_kind, key_version, wrapped_key)
-    select v_camp, v_owner, 'campaign', 1000 + n, decode(repeat('00', 1181), 'hex')
-      from generate_series(1, private.max_campaign_key_copies() - 2 - (select count(*)::integer from public.campaign_keys where campaign_id = v_camp)) n;
   delete from public.campaign_members where campaign_id = v_camp and user_id = v_player2;
-  insert into public.campaign_keys (campaign_id, user_id, key_kind, key_version, wrapped_key) values (v_camp, v_owner, 'campaign', 5000, decode(repeat('00', 1181), 'hex')), (v_camp, v_owner, 'campaign', 5001, decode(repeat('00', 1181), 'hex'));
-  perform pg_temp.expect('a key only for some', pg_temp.try_as('dm', format(v_rotate, 2)), '54000 key_copies');
-  perform pg_temp.expect('stays as it was', (select campaign_key_version || ' ' || campaign_key_rotation_required from public.campaigns where id = v_camp), '2 true');
-  perform pg_temp.expect('with every copy', (select count(*)::text from public.campaign_keys where campaign_id = v_camp and key_version = 2), '2');
   perform pg_temp.expect('who left reads no key', pg_temp.try_as('player2', format('select 1 from public.campaign_keys where campaign_id = %L', v_camp)), 'nothing');
   perform pg_temp.expect('nor content', pg_temp.try_as('player2', format('select 1 from public.campaign_content where campaign_id = %L', v_camp)), 'nothing');
   perform pg_temp.expect('nor the campaign', pg_temp.try_as('player2', format('select 1 from public.campaigns where id = %L', v_camp)), 'nothing');
-  delete from public.campaign_keys where campaign_id = v_camp and key_version = 5001;
-  perform pg_temp.expect('with room for everyone', pg_temp.try_as('dm', format(v_rotate, 2)), 'ok');
-  perform pg_temp.expect('also for the last copy', pg_temp.try_as('dm', format(v_give, v_player, 3, 1181)), 'ok');
+
+  -- However often the key changes, the next one finds room; each keeps the newest, and one of them the older ones
+  for v_n in 3..210 loop
+    perform pg_temp.expect('key ' || v_n, pg_temp.try_as('dm', format(v_rotate, v_n - 1)), 'ok');
+    perform pg_temp.expect('key ' || v_n || ' for the player', pg_temp.try_as('dm', format(v_give, v_player, v_n, 1181)), 'ok');
+  end loop;
+  perform pg_temp.expect('the newest of the DM', (select count(*) || ' from ' || min(key_version) || ' to ' || max(key_version) from public.campaign_keys where campaign_id = v_camp and user_id = v_owner and key_kind = 'campaign'), '200 from 11 to 210');
+  perform pg_temp.expect('the last copies stay', (select count(*) || ' from ' || min(key_version) from public.campaign_keys where campaign_id = v_camp and user_id = v_player), '210 from 1');
+  perform pg_temp.expect('the DM key counts apart', (select string_agg(key_version::text, ',') from public.campaign_keys where campaign_id = v_camp and user_id = v_owner and key_kind = 'dm'), '1');
+  -- The current version stays, also behind newer rows
+  insert into public.campaign_keys (campaign_id, user_id, key_kind, key_version, wrapped_key)
+    select v_camp, v_owner, 'campaign', 1000 + n, decode(repeat('00', 1181), 'hex') from generate_series(1, 201) n;
+  perform pg_temp.expect('never the current one', (select count(*)::text from public.campaign_keys where campaign_id = v_camp and user_id = v_owner and key_kind = 'campaign' and key_version = 210), '1');
   raise notice 'Keys of a full campaign hold.';
 end
 $test$;

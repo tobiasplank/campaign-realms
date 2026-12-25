@@ -93,6 +93,29 @@ describe('keys the server refuses to take', () => {
     }
   });
 
+  it('keeps the campaign open when the connection breaks while the key changes', async () => {
+    const offline = () => Promise.reject(new TypeError('offline'));
+    const keys = await open(0, [offline, offline, offline], true);
+    expect([keys.keys.campaign?.version, keys.waiting, keys.rotated, keys.handoverFailed]).toEqual([1, [], [], true]);
+  });
+
+  it('also when the state can’t be read again afterwards', async () => {
+    const state = { ...(await keyState()), rotation: { campaign: true, dm: false } };
+    let reads = 0;
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.stubGlobal('fetch', async (_input: unknown, init?: RequestInit) => {
+      if (init?.method !== 'POST' && reads++ === 0) return Response.json({ success: true, state });
+      throw new TypeError('offline');
+    });
+    const keys = await ensureCampaignKeys(CAMPAIGN, identity);
+    expect([keys.keys.campaign?.version, keys.handoverFailed]).toEqual([1, true]);
+  });
+
+  it('says nothing when the second try gets through', async () => {
+    const keys = await open(0, [() => Promise.reject(new TypeError('offline')), () => Response.json({ success: true })], true);
+    expect([keys.rotated, keys.handoverFailed]).toEqual([['campaign'], false]);
+  });
+
   it('leaves it to the next run when somebody changed the key meanwhile', async () => {
     const keys = await open(1, [() => Response.json({ success: false }, { status: 409 })]);
     expect([keys.keys.campaign?.version, keys.handoverFailed]).toEqual([1, false]);
