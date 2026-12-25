@@ -16,6 +16,8 @@
  *      (`flagDmWraps`). See InventoryWrite.
  * GET  ?checks=1 (DM roles): transfers waiting for a DM browser's check.
  *      POST `checkTransfer` confirms or declines one (audit WP-05c).
+ * GET  ?missing=<party> or ?missing=all  entries of one party's storage, or
+ *      of all the caller sees, which a member has no key for yet.
  * GET  ?dmStale=1  entries the caller reads that are still wrapped for an
  *      older DM key (after a rotation) or whose DM wrap a DM role flagged.
  *
@@ -109,6 +111,18 @@ export const GET: APIRoute = async (context) => {
   }
 
   const missing = context.url.searchParams.get('missing');
+  if (missing === 'all') {
+    if (!UUID.test(campaignId)) return errorResponse('notFound', 404, locale);
+    const rows = await allPages('inventory', (from, to) =>
+      supabase.from('campaign_party_members').select('party_id').eq('campaign_id', campaignId).eq('status', 'active').order('party_id').order('character_id').range(from, to),
+    );
+    if (!rows) return errorResponse('serverError', 500, locale);
+    // The function answers only for parties whose storage the caller reads
+    const lists = await Promise.all([...new Set(rows.map((row) => row.party_id))].map(async (partyId) => ({ partyId, ...(await supabase.rpc('party_inventory_missing', { p_party_id: partyId })) })));
+    const failure = lists.find((list) => list.error)?.error;
+    if (failure) return rpcError(failure, locale, 'Listing missing keys');
+    return json({ success: true, missing: lists.flatMap(({ partyId, data }) => (data ?? []).map((row) => ({ partyId, entryId: row.entry_id, userId: row.user_id }))) });
+  }
   if (missing !== null) {
     if (!UUID.test(campaignId) || !UUID.test(missing)) return errorResponse('notFound', 404, locale);
     const { data, error } = await supabase.rpc('party_inventory_missing', { p_party_id: missing });

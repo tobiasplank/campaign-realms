@@ -50,6 +50,7 @@ import {
   fetchInventory,
   holdingsOf,
   openInventory,
+  lacksChestKeys,
   partyHolder,
   recordInventoryChanges,
   recordPartyTransfer,
@@ -86,6 +87,7 @@ import type { LootPrefill } from '../../../lib/items/lootPrefill';
 import { takeLootPrefill } from '../../../lib/items/lootPrefillRead';
 import { trinketOf } from '../../../lib/encounters/trinkets';
 import { localize } from '../../../lib/srd/content';
+import { useChestGap } from './useChestGap';
 import '../../../styles/campaign.css';
 
 export interface DistributionWizardProps {
@@ -219,6 +221,8 @@ function lootData(loot: LootPrefill, context: WizardContext, xpUsed: boolean, la
 
 /** Everything the steps need, loaded once */
 interface WizardContext {
+  /** Leader mode: keys of older entries are still on their way, so the storage isn't known */
+  waiting: boolean;
   keys: CampaignKeys;
   book: CurrencyBook;
   roster: Roster;
@@ -267,6 +271,8 @@ function Loader(props: Inner) {
   const parties = usePartyData(campaignId, identity, lang);
   const [context, setContext] = useState<WizardContext | null>(null);
   const [failed, setFailed] = useState(false);
+  const [run, setRun] = useState(0);
+  useChestGap(campaignId, leaderPartyId, identity.userId, context?.waiting === true, () => setRun((count) => count + 1));
 
   useEffect(() => {
     let active = true;
@@ -323,10 +329,11 @@ function Loader(props: Inner) {
           props.rules.advancement === 'xp' ? loadLedger(campaignId, keys, identity) : Promise.resolve(null),
         ]);
         const { entries } = await openInventory(campaignId, response, { kind: 'dm', keys });
-        return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries, equipment, ledger, npcs, nobody: props.records.length === 0 && npcList.records.length === 0 };
+        return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries, equipment, ledger, npcs, nobody: props.records.length === 0 && npcList.records.length === 0, waiting: false };
       }
       if (!leaderPartyId) throw new InventoryError(403, 'not-allowed');
       // NPC members the leader knows (revealed or assigned to them) receive like characters
+      const waiting = await lacksChestKeys(campaignId, leaderPartyId, identity.userId);
       const [response, npcList] = await Promise.all([fetchInventory(campaignId, [], [leaderPartyId]), fetchNpcs(campaignId)]);
       const npcs = (
         await Promise.all(
@@ -338,7 +345,7 @@ function Loader(props: Inner) {
       ).filter((npc): npc is { id: string; name: string; role: string } => npc !== null);
       for (const npc of npcs) names.set(npc.id, npc.name);
       const { entries } = await openInventory(campaignId, response, { kind: 'owner', identity });
-      return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries, equipment: new Map(), ledger: null, npcs, nobody: false };
+      return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries, equipment: new Map(), ledger: null, npcs, nobody: false, waiting };
     })()
       .then((loaded) => active && setContext(loaded))
       .catch((err) => {
@@ -348,7 +355,7 @@ function Loader(props: Inner) {
     return () => {
       active = false;
     };
-  }, [campaignId, identity, isDm, leaderPartyId, props.records, props.sources, props.rules.advancement, dictionary, lang]);
+  }, [campaignId, identity, isDm, leaderPartyId, props.records, props.sources, props.rules.advancement, dictionary, lang, run]);
 
   // Party storages need the members to wrap for; load them once the parties are known
   const [storageResponse, setStorageResponse] = useState<InventoryResponse | null>(null);
@@ -411,6 +418,14 @@ function Loader(props: Inner) {
       >
         {t.emptyPage.text}
       </EmptyArt>
+    );
+  }
+  if (context.waiting) {
+    return (
+      <Alert tone="warning">
+        <p>{dictionary.partyStorage.gap.waiting}</p>
+        <p>{dictionary.partyStorage.gap.waitingLeader}</p>
+      </Alert>
     );
   }
   return <DistributionFlow {...props} context={context} parties={parties} />;
