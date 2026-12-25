@@ -1622,10 +1622,14 @@
   gap: 0.5rem;
 }
 
-/* In an open dialog (toastHost.ts): above it, where it covers none of its buttons (toastPlace.ts) */
+/* Where it covers no button (toastHost.ts, toastPlace.ts); in an open dialog above it */
+.realm-toaster[data-placed] {
+  inset: auto auto var(--realm-toaster-bottom) var(--realm-toaster-left);
+  width: var(--realm-toaster-width);
+}
+
 .realm-toaster[popover] {
   inset: var(--realm-toaster-top, 1rem) auto auto var(--realm-toaster-left, 1rem);
-  width: var(--realm-toaster-width, 26rem);
   max-width: none;
   margin: 0;
   border: 0;
@@ -1635,7 +1639,7 @@
   overflow: visible;
 }
 
-.realm-toaster[popover] .realm-toast {
+.realm-toaster[data-placed] .realm-toast {
   width: 100%;
 }
 

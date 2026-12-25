@@ -15,6 +15,12 @@ describe('toastPlace', () => {
     expect(place).toEqual({ left: 966, top: 654, width: 298 });
   });
 
+  it('goes up from the corner on a page', () => {
+    const page = box(0, 0, 390, 844);
+    expect(toastPlace(page, null, [box(200, 780, 170, 44)], () => 52)).toEqual({ left: 16, top: 720, width: 358 });
+    expect(toastPlace(page, null, [], () => 52).top).toBe(776);
+  });
+
   it('covers a field rather than a button', () => {
     const low = box(0, 0, 360, 140);
     expect(toastPlace(low, low, [box(16, 20, 200, 30), box(16, 90, 100, 30, 10)], () => 60).top).toBeLessThan(30);
