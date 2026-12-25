@@ -36,23 +36,20 @@ import { AttackPanel } from './EncounterAttacks';
 import EncounterLobby from './EncounterLobby';
 import type * as Pursuit from './EncounterPursuit';
 import EncounterStage from './EncounterStage';
-import { fightActions } from './fightActions';
+import { fightActions, type Fight } from './fightActions';
 import FightCombatants from './FightCombatants';
-import FightDecided from './FightDecided';
 import FightHeader from './FightHeader';
 import FightLog, { logCount } from './FightLog';
 import InitiativeTrack from './InitiativeTrack';
 import OwedSaves from './OwedSaves';
 import { OwnCards, TurnStats } from './OwnFighters';
-import PauseDialog from './PauseDialog';
 import ReactionPrompt from './ReactionPrompt';
-import RerollOffers from './RerollOffers';
-import SincePause from './SincePause';
 import { TurnNoteReminder } from './TurnNote';
 import TurnSheetParts from './TurnSheetParts';
 import { useUpNext } from './UpNext';
 import { useInitiativeCall } from './useInitiativeCall';
 import { combatantOf, useFightState, type EncounterRunProps } from './useFight';
+import { usePursuitEnd } from './usePursuitEnd';
 import { useFightAutomation } from './useFightAutomation';
 import { useFightPrompts } from './useFightPrompts';
 import '../../styles/play.css';
@@ -66,6 +63,12 @@ const PursuitSetup = later(() => import('./PursuitSetup'));
 const SlipDialog = later(() => import('./SlipDialog'));
 const GrabSaves = later(() => import('./GrabSaves'));
 const InitiativeDialog = later(() => import('./InitiativeDialog'));
+// Asked for once in a fight
+const PauseDialog = later(() => import('./PauseDialog'));
+// Shows only after a roll of this member's that a trait lets them roll again
+const RerollOffers = later(() => import('./RerollOffers'));
+const SincePause = later(() => import('./SincePause'));
+const FightDecided = later(() => import('./FightDecided'));
 // So are fights with factions
 const FactionLegend = later(() => import('./FactionLegend'));
 const FactionsDialog = later(() => import('./FactionsDialog'));
@@ -73,7 +76,8 @@ const FactionsDialog = later(() => import('./FactionsDialog'));
 export default function EncounterRun(props: EncounterRunProps) {
   const { dictionary, lang, userId, isDm, pcAttacks, pcSpeed, pcSheets, hiddenRolls, pcFeatures, pcChase, ownPlay, blockedPlay, portraits, loaded, addPanel, onLoot } = props;
   const base = useFightState(props);
-  const fight = { ...base, ...fightActions(base) };
+  const actions = fightActions(base);
+  const fight: Fight = { ...base, ...actions, endPursuit: usePursuitEnd(base, actions.end) };
   const { t, full, state, next, busy, mine, current, send, lobby, chasing, tracking, ownInFight, nameOf, myTurn, unveil, advance, rollMissing, rollOwnMissing, sendWish, setLobby, sheetMod, pcSpells, mods, setMods, resolve, end, pause, rollDamage } = fight;
   const initiative = useInitiativeCall(fight);
   const { preset, prompts, offersOf, choose, dismiss } = useFightPrompts(fight);
@@ -130,13 +134,13 @@ export default function EncounterRun(props: EncounterRunProps) {
   const dialogs = (
     <>
       {isDm && relating && <FactionsDialog dictionary={dictionary} state={full} busy={busy !== null} onSend={(events) => send('factions', events)} onClose={() => setRelating(false)} />}
-      {isDm && <PauseDialog open={pausing} state={state} dictionary={dictionary} busy={busy === 'pause'} onClose={() => setPausing(false)} onPause={() => void pause(() => setPausing(false))} />}
+      {isDm && pausing && <PauseDialog open state={state} dictionary={dictionary} busy={busy === 'pause'} onClose={() => setPausing(false)} onPause={() => void pause(() => setPausing(false))} />}
       {initiative.call && <InitiativeDialog dictionary={dictionary} call={initiative.call} state={state} portraits={portraits} lang={lang} sheetMod={sheetMod} mods={mods} onMod={(pid, value) => setMods((all) => ({ ...all, [pid]: value }))} busy={busy !== null} onRoll={rollOwnMissing} onClose={initiative.close} />}
     </>
   );
   const afterPause = (
     <>
-      {isDm && (
+      {isDm && state.pauses.length > 0 && (
         <SincePause
           encounterId={loaded.encounter.id}
           state={state}

@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "encounters",
+  "title": {
+    "en": "End pursuits and see the outcome at a glance",
+    "de": "Verfolgungen beenden und Ergebnisse auf einen Blick"
+  },
+  "points": [
+    {
+      "en": "With “End pursuit”, DMs choose for everyone who flees whether they escaped, were caught or fight on.",
+      "de": "Unter „Verfolgung beenden“ wählen DMs für alle, die fliehen, ob sie entkommen sind, gefangen wurden oder weiterkämpfen."
+    },
+    {
+      "en": "If someone fights on, the fight continues, and DMs decide whether everyone keeps their initiative or rolls again.",
+      "de": "Kämpft jemand weiter, geht es im Kampf weiter, und DMs entscheiden, ob alle ihre Initiative behalten oder neu würfeln."
+    },
+    {
+      "en": "Whoever has left the fight stands under “Not in the fight”. DMs can bring them back with “Back into the fight”.",
+      "de": "Wer nicht mehr dabei ist, steht unter „Nicht im Kampf“. DMs können ihn mit „Zurück in den Kampf“ wieder dazuholen."
+    },
+    {
+      "en": "After an encounter, the “Encounters” page shows the outcome with a picture, after a pursuit also who escaped, was caught or turned back.",
+      "de": "Die Seite „Encounters“ zeigt danach das Ergebnis mit einem Bild, nach Verfolgungen auch, wer entkam, gefangen wurde oder umkehrte."
+    }
+  ],
+  "details": {
+    "en": "The choice opens with the button “End pursuit” in the running pursuit. If nobody fights on, the encounter ends with it. Without a choice, the outcome stays open. Pursuers who turned back or are out of breath don't fight on by themselves, but can be brought back. When they return, their old initiative counts or a new roll. Pursuits are a house rule.",
+    "de": "Die Auswahl öffnet sich über den Knopf „Verfolgung beenden“ in der laufenden Verfolgung. Kämpft niemand weiter, endet der Encounter damit. Ohne Auswahl bleibt der Ausgang offen. Verfolger, die umgekehrt oder außer Atem sind, kämpfen nicht von selbst weiter, lassen sich aber zurückholen. Beim Zurückholen gilt die alte Initiative oder ein neuer Wurf. Verfolgungen sind eine Hausregel."
+  },
+  "image": {
+    "en": "/releases/20261225-end-pursuit/escaped-en.webp",
+    "de": "/releases/20261225-end-pursuit/escaped-de.webp"
+  },
+  "alt": {
+    "en": "The end of an encounter: figures flee through a forest, below it says that three participants have escaped",
+    "de": "Das Ende eines Encounters: Gestalten fliehen durch einen Wald, darunter steht, dass drei Beteiligte entkommen sind"
+  }
+}

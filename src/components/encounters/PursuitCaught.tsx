@@ -13,8 +13,10 @@ import { formatMessage } from '../../lib/ui/format';
 import Artwork from '../base/Artwork';
 import Icon from '../base/Icon';
 import { useChains } from './useChains';
-import '../../styles/fight.css';
-import '../../styles/chase.css';
+import styles from '../../styles/fight.late.css?url';
+
+/** By address, so that the pages of a fight start without them */
+export { styles };
 
 interface PursuitCaughtProps {
   dictionary: TranslationDictionary;
@@ -38,7 +40,7 @@ export default function PursuitCaught({ dictionary, lang, state, caught, alone }
   return (
     <section className="realm-chase-caught overflow-hidden rounded-xl border border-line-gold bg-surface md:flex md:items-center" role="status">
       {chains && (
-        <div className="realm-encounter-summary__picture md:w-1/2 md:max-w-md">
+        <div className="realm-encounter-summary__picture md:w-1/2 md:max-w-md" data-art="event-caught">
           <Artwork id="event-caught" sizes="(min-width: 48rem) 28rem, 100vw" eager />
         </div>
       )}
