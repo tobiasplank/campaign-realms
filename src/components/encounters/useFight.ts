@@ -11,7 +11,7 @@ import type { Locale } from '../../i18n';
 import '../../i18n/parts/campaign';
 import '../../i18n/parts/encounters';
 import type { CampaignKeys } from '../../lib/campaign/keys';
-import { appendEvents, encounterErrorText, readsWhole, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
+import { appendEvents, encounterErrorText, movesCourse, readsCourse, readsWhole, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { playerView } from '../../lib/encounters/conceal';
 import type { AttackOption, CombatantImage, EncounterResult } from '../../lib/encounters/events';
 import type { BodyOf } from '../../lib/encounters/escape';
@@ -24,6 +24,7 @@ import { nextTurn, type Combatant, type EncounterState } from '../../lib/encount
 import type { Ability } from '../../lib/srd/schema';
 import { bookedThrough } from '../../lib/encounters/pcSync';
 import { pursuitExhaustion } from '../../lib/encounters/pursuitRound';
+import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import type { OwnPlay, PlayBlock } from './CharacterLink';
 import type { CharacterPicture } from './useCharacterPortraits';
@@ -120,8 +121,16 @@ export function useFightState(props: EncounterRunProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- stored modifiers are read when combatants join; later edits stay
   }, [state.combatants.length]);
 
+  /** False while public events of the fight are locked here: nothing that moves it on may come from this browser */
+  const course = readsCourse(loaded);
+
   /** Appends events; resolves to whether they were stored */
   const send = async (label: string, events: OutgoingEvent[]): Promise<boolean> => {
+    // The buttons are off as well; this covers the rest, such as the order of the list
+    if (!course && movesCourse(events)) {
+      showToast(formatMessage(t.unreadable, { count: loaded.unreadable }), 'warning');
+      return false;
+    }
     setBusy(label);
     try {
       await appendEvents(campaignId, loaded.encounter.id, keys, events);
@@ -170,7 +179,7 @@ export function useFightState(props: EncounterRunProps) {
   /** False while a key of the fight is missing here: nothing happens by itself then */
   const whole = readsWhole(loaded);
 
-  return { ...props, whole, pcSpells, tracking, exhaustionNow, bodyOf, t, full, state, next, busy, setBusy, mods, setMods, mine, current, missing, sheetMod, send, lobby, chasing, ownInFight, nameOf, myTurn };
+  return { ...props, whole, course, pcSpells, tracking, exhaustionNow, bodyOf, t, full, state, next, busy, setBusy, mods, setMods, mine, current, missing, sheetMod, send, lobby, chasing, ownInFight, nameOf, myTurn };
 }
 
 /** The running fight and how to send to it */

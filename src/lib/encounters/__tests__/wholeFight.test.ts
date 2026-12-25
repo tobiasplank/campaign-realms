@@ -27,9 +27,12 @@ vi.mock('../../campaignContent/client', async (original) => ({
   },
 }));
 
-import { finishEncounter, loadPausedEncounter, loadRunningEncounter, readsWhole, type LoadedEncounter, type PausedFight, type UnbookedFight } from '../client';
+import { finishEncounter, loadPausedEncounter, loadRunningEncounter, movesCourse, readsCourse, readsWhole, type LoadedEncounter, type PausedFight, type UnbookedFight } from '../client';
 import { fightsToBook } from '../fightsToBook';
 import { storeReport } from '../reports';
+import { turnEnd } from '../escape';
+import type { EncounterEvent, PublicEvent } from '../events';
+import { deriveState } from '../state';
 
 const CAMPAIGN = '01a2425b-785b-7000-8000-0000000000c1';
 const FIGHT = '01a2425b-785b-7000-8000-0000000000a1';
@@ -91,6 +94,14 @@ describe('whether a browser reads the whole fight', () => {
     expect(readsWhole(await loadRunningEncounter(CAMPAIGN, identity))).toBe(true);
   });
 
+  it('knows the course of the fight without the DM key, not without a campaign key', async () => {
+    server.dmIds = [ME];
+    expect(readsCourse(await loadRunningEncounter(CAMPAIGN, identity))).toBe(false);
+    held.older = new Map([['campaign:1', oldKey]]);
+    const loaded = await loadRunningEncounter(CAMPAIGN, identity);
+    expect([readsCourse(loaded), readsWhole(loaded)]).toEqual([true, false]);
+  });
+
   it('opens a paused fight again when a key arrives', async () => {
     server.dmIds = [ME];
     held.older = new Map([['campaign:1', oldKey]]);
@@ -105,7 +116,7 @@ describe('whether a browser reads the whole fight', () => {
 });
 
 describe('what waits for the key', () => {
-  const fight = (locked: number, id?: string): LoadedEncounter => ({ encounter: id ? { id, startedAt: at, startedBy: null } : null, ended: null, paused: [], unbooked: [], events: [], authority: { dmIds: new Set(), owners: new Map() }, unreadable: locked, locked });
+  const fight = (locked: number, id?: string): LoadedEncounter => ({ encounter: id ? { id, startedAt: at, startedBy: null } : null, ended: null, paused: [], unbooked: [], events: [], authority: { dmIds: new Set(), owners: new Map() }, unreadable: locked, locked, lockedPublic: locked });
   const paused = (id: string, day: number, locked = 0): PausedFight => ({ id, startedAt: at, pausedAt: `2026-12-0${day}T20:00:00Z`, loaded: fight(locked) });
   const unbooked = (id: string, day: number, locked = 0): UnbookedFight => ({ id, characterId: 'x', startedAt: at, endedAt: `2026-12-0${day}T20:00:00Z`, lastSeq: 3, loaded: fight(locked) });
   const ids = (input: Parameters<typeof fightsToBook>[0]) => fightsToBook(input).map((item) => item.id);
@@ -139,5 +150,29 @@ describe('ending a fight', () => {
   it('works without the campaign key', async () => {
     await finishEncounter(CAMPAIGN, FIGHT, keysWith(false), {});
     expect(server.posts).toEqual(['end']);
+  });
+});
+
+describe('moving a fight on without its course', () => {
+  it('would set everyone back to round 1, so it is not sent', () => {
+    const DM = 'dm';
+    const authority = { dmIds: new Set([DM]), owners: new Map<string, string>() };
+    const made: PublicEvent[] = [
+      { t: 'join', combatants: [{ pid: 'a', name: 'Ada', side: 'players', kind: 'pc' }, { pid: 'b', name: 'Bandit', side: 'enemies', kind: 'monster' }] },
+      { t: 'inits', rolls: [{ pid: 'a', value: 5, mod: 0, dice: [5] }, { pid: 'b', value: 15, mod: 0, dice: [15] }] },
+      { t: 'turn', pid: 'b', round: 3 },
+    ];
+    const events = made.map((event, index): EncounterEvent => ({ seq: index + 1, authorId: DM, scope: 'all', createdAt: at, event }));
+    expect(deriveState(events, authority)).toMatchObject({ round: 3, turn: 'b' });
+    // Only the names are readable: the fight looks as if it had not begun
+    const rolls: PublicEvent = { t: 'inits', rolls: [{ pid: 'a', value: 19, mod: 0, dice: [19] }, { pid: 'b', value: 2, mod: 0, dice: [2] }] };
+    const known = [events[0]!, { ...events[0]!, seq: 4, event: rolls }];
+    const begin = turnEnd(deriveState(known, authority))!;
+    expect(begin).toMatchObject({ t: 'turn', pid: 'a', round: 1 });
+    expect(deriveState([...events, known[1]!, { ...events[0]!, seq: 5, event: begin }], authority)).toMatchObject({ round: 1, turn: 'a' });
+    expect(movesCourse([{ scope: 'all', event: rolls }])).toBe(true);
+    expect(movesCourse([{ scope: 'all', event: begin }])).toBe(true);
+    expect(movesCourse([{ scope: 'all', event: { t: 'end' } }])).toBe(false);
+    expect(movesCourse([{ scope: 'all', event: { t: 'pchp', pid: 'a', change: 'damage', amount: 3 } }])).toBe(false);
   });
 });

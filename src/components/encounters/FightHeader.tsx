@@ -36,7 +36,7 @@ interface FightHeaderProps {
 }
 
 export default function FightHeader({ fight, upNextText, turnBar, decided, corrections, onCorrections, pursuing, onPursuing, onAdd, onPause, onFactions }: FightHeaderProps) {
-  const { dictionary, t, title, isDm, busy, state, next, loaded, current, mine, send, lobby, chasing, ownInFight, hiddenRolls, onHiddenRolls, onLoot, advance, end } = fight;
+  const { dictionary, t, title, isDm, course, busy, state, next, loaded, current, mine, send, lobby, chasing, ownInFight, hiddenRolls, onHiddenRolls, onLoot, advance, end } = fight;
   const fightsHere = !isDm && state.combatants.some(mine);
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -67,12 +67,12 @@ export default function FightHeader({ fight, upNextText, turnBar, decided, corre
       {isDm ? (
         <div className="flex flex-wrap gap-2">
           {!chasing && !lobby && (
-            <Button variant="primary" icon="chevron-right" busy={busy === 'turn'} disabled={!next || busy !== null} onClick={advance} className={turnBar ? 'realm-turn-bar-twin' : undefined}>
+            <Button variant="primary" icon="chevron-right" busy={busy === 'turn'} disabled={!course || !next || busy !== null} onClick={advance} className={turnBar ? 'realm-turn-bar-twin' : undefined}>
               {state.turn ? t.endTurn : t.startFight}
             </Button>
           )}
           {!lobby && !chasing && !state.track && (
-            <Button variant="secondary" icon="footprints" aria-pressed={pursuing} onClick={onPursuing}>
+            <Button variant="secondary" icon="footprints" aria-pressed={pursuing} disabled={!course} onClick={onPursuing}>
               {dictionary.encounters.pursuit.startButton}
             </Button>
           )}
@@ -102,7 +102,7 @@ export default function FightHeader({ fight, upNextText, turnBar, decided, corre
       ) : (
         <div className="flex flex-wrap items-center gap-2">
           {current && mine(current) && next && !chasing && (
-            <Button variant="primary" icon="chevron-right" busy={busy === 'turn'} disabled={busy !== null} onClick={advance} className={turnBar ? 'realm-turn-bar-twin' : undefined}>
+            <Button variant="primary" icon="chevron-right" busy={busy === 'turn'} disabled={!course || busy !== null} onClick={advance} className={turnBar ? 'realm-turn-bar-twin' : undefined}>
               {t.endMyTurn}
             </Button>
           )}

@@ -282,8 +282,9 @@ export default function EncounterRun(props: EncounterRunProps) {
         </p>
       )}
 
+      {/* Without the course so far a running fight looks like this one too: every button of the lobby is off then */}
       {lobby && (
-        <EncounterLobby dictionary={dictionary} state={state} isDm={isDm} mine={mine} portraits={portraits} busy={busy} onRoll={initiative.reopen} onRollMissing={rollMissing} onStart={advance} onReveal={(faction) => void send(`reveal:${faction}`, revealFaction(full, faction))} onUnveil={(pids) => void send(`unveil:${pids[0] ?? ''}`, pids.flatMap(unveil))}
+        <EncounterLobby dictionary={dictionary} state={state} isDm={isDm} mine={mine} portraits={portraits} busy={fight.course ? busy : 'locked'} onRoll={initiative.reopen} onRollMissing={rollMissing} onStart={advance} onReveal={(faction) => void send(`reveal:${faction}`, revealFaction(full, faction))} onUnveil={(pids) => void send(`unveil:${pids[0] ?? ''}`, pids.flatMap(unveil))}
           onWish={sendWish}
           onFight={() => setLobby('fight')}
           onReopen={() => setLobby('open')}
@@ -376,7 +377,7 @@ export default function EncounterRun(props: EncounterRunProps) {
 
       {turnBar && (
         <div className="realm-turn-bar">
-          <Button variant="primary" size="lg" icon="chevron-right" fullWidth busy={busy === 'turn'} disabled={busy !== null} onClick={advance}>
+          <Button variant="primary" size="lg" icon="chevron-right" fullWidth busy={busy === 'turn'} disabled={!fight.course || busy !== null} onClick={advance}>
             {isDm ? t.endTurn : t.endMyTurn}
           </Button>
         </div>
