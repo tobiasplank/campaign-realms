@@ -611,6 +611,41 @@ export type Database = {
           },
         ]
       }
+      campaign_encounter_loot: {
+        Row: {
+          campaign_id: string
+          distributed_at: string
+          distribution_id: string
+          encounter_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          distributed_at?: string
+          distribution_id: string
+          encounter_id: string
+        }
+        Update: {
+          campaign_id?: string
+          distributed_at?: string
+          distribution_id?: string
+          encounter_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_encounter_loot_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_encounter_loot_encounter_id_fkey"
+            columns: ["encounter_id"]
+            referencedRelation: "campaign_encounters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaign_encounter_pauses: {
         Row: {
           campaign_id: string
@@ -3677,6 +3712,16 @@ export type Database = {
         Returns: undefined
       }
       delete_npc: { Args: { p_character_id: string }; Returns: undefined }
+      distribute_encounter_loot: {
+        Args: {
+          p_campaign_id: string
+          p_distribution_id: string
+          p_encounter_id: string
+          p_entries: Json
+          p_known: string
+        }
+        Returns: boolean
+      }
       drop_own_passages: {
         Args: { p_campaign_id: string; p_passage_ids: string[] }
         Returns: number
