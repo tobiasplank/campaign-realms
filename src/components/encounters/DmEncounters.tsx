@@ -232,7 +232,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   useSpentNotes(props.campaignId, notes, running.loaded, past.history, props.history !== 0);
   // The end screen comes the moment a fight ends
   useEffect(() => whenIdle(EncounterSummary.preload), []);
-  useReportWriter(props.campaignId, keys, identity, finished?.id ?? null, props.history !== 0);
+  useReportWriter(props.campaignId, keys, identity, finished?.id ?? null, props.history !== 0, t.history.blocked);
   const [distributing, setDistributing] = useState(false);
   const distribute = (state: EncounterState) => {
     if (finished) endMarks.add('distributed');

@@ -11,7 +11,7 @@ import { createSupabaseServerClient } from '../supabase';
 import { limitErrorResponse } from '../storage/media';
 import { loadPeople, UUID } from '../characters/server';
 import { toCampaignContentKind, toCampaignContentVisibility, type CampaignContentKind } from '../../types/database.types';
-import { rowToEnvelope, rowToGrant, type ContentGrant, type ContentRecord, type ContentRevisionRecord } from './wire';
+import { CONTENT_TAKEN, rowToEnvelope, rowToGrant, type ContentGrant, type ContentRecord, type ContentRevisionRecord } from './wire';
 
 type ServerClient = ReturnType<typeof createSupabaseServerClient>;
 
@@ -64,7 +64,9 @@ export function contentWriteError(error: { code?: string | null; message?: strin
   if (limit) return limit;
   const known = error.details ? DETAILS[error.details] : undefined;
   if (known) return contentError(known[0], known[1], locale);
-  if (error.code === '40001' || error.code === '23505') return contentError('revisionConflict', 409, locale);
+  // The code tells a taken id from the other conflicts (fight reports, src/lib/encounters/reports.ts)
+  if (error.code === '23505') return json({ success: false, error: translate(locale, 'campaignContent.errors.revisionConflict'), code: CONTENT_TAKEN }, 409);
+  if (error.code === '40001') return contentError('revisionConflict', 409, locale);
   if (error.code === '42501') return contentError('forbidden', 403, locale);
   if (['23514', '23503', '22023', '22P02'].includes(error.code ?? '')) return contentError('invalidRequest', 400, locale);
   logApiError('campaign-content', 'Write failed', error);

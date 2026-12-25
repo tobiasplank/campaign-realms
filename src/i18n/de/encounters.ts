@@ -136,6 +136,7 @@ export const texts: typeof english = {
       unknownTitle: "Kampf ohne Bericht",
       noReport: "Von diesem Kampf gibt es keinen Bericht: Er endete, bevor es Berichte gab, und seine Ereignisse sind gelöscht, oder die Kampagne behält keine Berichte.",
       loadFailed: "Der Kampfverlauf konnte nicht geladen werden.",
+      blocked: "Der Bericht zu einem beendeten Kampf konnte nicht gespeichert werden: Seinen Platz belegt schon ein anderer Inhalt der Kampagne. Bitte melde den Fehler.",
       recent: "Vergangene Kämpfe",
       showAll: "Alle anzeigen",
     },

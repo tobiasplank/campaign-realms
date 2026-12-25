@@ -134,6 +134,7 @@ export const texts = {
       unknownTitle: "Fight without a report",
       noReport: "No report was kept of this fight: it ended before reports existed and its events are gone, or the campaign keeps no reports.",
       loadFailed: "The fight history could not be loaded.",
+      blocked: "The report of a finished fight could not be saved: other content of the campaign already takes its place. Please report the bug.",
       recent: "Past fights",
       showAll: "Show all",
     },

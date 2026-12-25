@@ -1,5 +1,6 @@
 /** The history page of the encounters module (S1b; split from EncountersApp.tsx, fix plan documentation/20261223_audit_2a_fixplan.md, S9) */
 import { useEffect, useState } from 'react';
+import '../../i18n/parts/encounters';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
 import { listHref, type OpenEncountersProps } from './encounterPages';
 import { FightHistory } from './laterViews';
@@ -19,6 +20,6 @@ export default function HistoryEncounters({ identity, dictionary, ...props }: Op
       });
   }, [props.campaignId, identity]);
   const portraits = useCharacterPortraits(props.records, keys);
-  const { history, failed, reload } = useFightHistory(props.campaignId, keys, identity, props.isDm && props.history !== 0);
+  const { history, failed, reload } = useFightHistory(props.campaignId, keys, identity, props.isDm && props.history !== 0, dictionary.encounters.history.blocked);
   return <FightHistory dictionary={dictionary} lang={props.lang} campaignId={props.campaignId} keys={keys} identity={identity} sources={props.sources} isDm={props.isDm} onChanged={reload} history={history} failed={failed || keysFailed} portraits={portraits} listHref={listHref(props.campaignBase)} />;
 }

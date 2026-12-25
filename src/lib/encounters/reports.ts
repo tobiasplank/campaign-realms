@@ -8,7 +8,7 @@
  */
 import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
-import { ContentRequestError, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { ContentRequestError, fetchCampaignContent, openCampaignContent, requestContentOutline, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import { ENCOUNTER_CONTENT } from './kinds';
 import { loadEndedEncounter } from './client';
 import { playerView } from './conceal';
@@ -35,7 +35,8 @@ export async function loadReports(campaignId: string, keys: CampaignKeys, identi
   return reports;
 }
 
-export type ReportOutcome = 'stored' | 'exists' | 'no-events';
+/** `blocked`: something else lies where the report belongs, so it can't be stored */
+export type ReportOutcome = 'stored' | 'exists' | 'no-events' | 'blocked';
 
 /** Writes the report of an ended fight from its stored events; DM roles only (the database checks) */
 export async function storeReport(campaignId: string, encounterId: string, keys: CampaignKeys, identity: Identity): Promise<ReportOutcome> {
@@ -49,8 +50,10 @@ export async function storeReport(campaignId: string, encounterId: string, keys:
     await saveCampaignContent(ENCOUNTER_CONTENT, { campaignId, kind: 'encounter_report', visibility: 'party', payload: report, id: encounterId }, keys, identity);
     return 'stored';
   } catch (err) {
-    if (err instanceof ContentRequestError && err.status === 409) return 'exists';
-    throw err;
+    if (!(err instanceof ContentRequestError) || !err.taken) throw err;
+    // Usually another DM browser was faster; asked anew, since a member may have used the id for something else
+    const reports = await requestContentOutline(campaignId, 'encounter_report');
+    return reports.some((row) => row.id === encounterId) ? 'exists' : 'blocked';
   }
 }
 

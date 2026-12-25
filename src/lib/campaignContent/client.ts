@@ -24,17 +24,21 @@ import { KeyWrapError } from '../crypto/keyWrap';
 import { localStorageRevisionStore, type RevisionStore } from '../crypto/revisionGuard';
 import type { CampaignContentKind, CampaignContentVisibility } from '../../types/database.types';
 import { parseContentPayload, type ContentIn, type ContentKinds, type KindIn } from './registry';
-import { contentOutlineWire, contentRecordWire, contentRevisionWire, type ContentGrant, type ContentGrantInput, type ContentRecord, type ContentRevisionRecord, toSaveBody } from './wire';
+import { CONTENT_TAKEN, contentOutlineWire, contentRecordWire, contentRevisionWire, type ContentGrant, type ContentGrantInput, type ContentRecord, type ContentRevisionRecord, toSaveBody } from './wire';
 import { fetchWire, type ErrorFactory } from '../api/client';
 import { arr, looseObject, raw, type Parser } from '../api/wire';
+import { isObject } from '../validate';
 import { peekShared, share, shared } from '../api/shared';
 
 export class ContentRequestError extends Error {
   readonly status: number;
+  /** A new row's id is in use already */
+  readonly taken: boolean;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, taken = false) {
     super(message);
     this.status = status;
+    this.taken = taken;
   }
 }
 
@@ -42,7 +46,7 @@ const contentUrl = (campaignId: string, contentId?: string) =>
   `/api/campaigns/${campaignId}/content${contentId ? `/${contentId}` : ''}`;
 
 // Without a server text the views show their own fallback (empty message)
-const contentError: ErrorFactory = (status, message) => new ContentRequestError(status, message ?? '');
+const contentError: ErrorFactory = (status, message, body) => new ContentRequestError(status, message ?? '', isObject(body) && body.code === CONTENT_TAKEN);
 
 function request(url: string, init?: RequestInit): Promise<unknown>;
 function request<T>(url: string, init: RequestInit | undefined, parser: Parser<T>): Promise<T>;
