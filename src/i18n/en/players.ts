@@ -361,6 +361,7 @@ export const texts = {
       damaged: "Some entries here can never be opened: {names}. That won't change by itself.",
       giving: "You can still give something. The review then leaves out what was there before and after.",
       locked: "Taking something has to wait until everything can be read, or until you choose \"Go on anyway\".",
+      lockedLeader: "Handing out has to wait until everything can be read, or until you choose \"Go on anyway\".",
       anyway: "Go on anyway",
       held: "In the chest, as far as it can be read",
       none: "Nothing that can be read",

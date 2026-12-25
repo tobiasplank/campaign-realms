@@ -543,6 +543,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   const unread = [...recipients, ...givers.filter((giver) => !recipients.some((recipient) => recipient.key === giver.key))].filter((holder) => context.unread.has(holder.key));
   const uncertain = givers.filter((giver) => context.unread.has(giver.key));
   const locked = uncertain.some((giver) => !accepted.includes(giver.key));
+  // A leader only hands out, DM roles also take
+  const lockedText = leaderPartyId ? t.unread.lockedLeader : t.unread.locked;
 
   /** What a holder holds now; null when the reader can't know (leader mode, characters) */
   const before = (key: string): Holdings | null => {
@@ -631,7 +633,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   const stepRecipients: WizardStep<DistributionData> = {
     key: 'recipients',
     label: t.steps.recipients,
-    validate: () => (recipients.length === 0 ? t.chooseRecipients : locked ? t.unread.locked : null),
+    validate: () => (recipients.length === 0 ? t.chooseRecipients : locked ? lockedText : null),
     render: () => (
       <div className="space-y-6">
         <WizardStepHeader title={t.steps.recipients} description={t.recipientsIntro} />
@@ -1215,7 +1217,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       cancelHref={props.backHref}
       isDirty={data !== INITIAL}
       notice={notice}
-      contentTop={unread.length > 0 && <UnreadNotice t={t} lang={lang} holders={unread} states={context.unread} locked={uncertain.length > 0} accepted={!locked} onAccept={(on) => setAccepted(on ? uncertain.map((giver) => giver.key) : [])} />}
+      contentTop={unread.length > 0 && <UnreadNotice t={t} lang={lang} holders={unread} states={context.unread} lockedText={uncertain.length > 0 ? lockedText : null} accepted={!locked} onAccept={(on) => setAccepted(on ? uncertain.map((giver) => giver.key) : [])} />}
     />
   );
 }
@@ -1225,14 +1227,14 @@ interface UnreadNoticeProps {
   lang: string;
   holders: readonly Recipient[];
   states: ReadonlyMap<string, Unread>;
-  /** Something is taken from one of them */
-  locked: boolean;
+  /** What stops the member while something comes from one of them; null when nothing does */
+  lockedText: string | null;
   accepted: boolean;
   onAccept: (on: boolean) => void;
 }
 
 /** Says whose entries don't open yet or never will, and lets the member go on where that would stop them */
-function UnreadNotice({ t, lang, holders, states, locked, accepted, onAccept }: UnreadNoticeProps) {
+function UnreadNotice({ t, lang, holders, states, lockedText, accepted, onAccept }: UnreadNoticeProps) {
   const list = new Intl.ListFormat(lang, { type: 'conjunction' });
   return (
     <div className="mb-6">
@@ -1242,8 +1244,8 @@ function UnreadNotice({ t, lang, holders, states, locked, accepted, onAccept }: 
             const names = holders.filter((holder) => states.get(holder.key) === state).map((holder) => holder.name);
             return names.length > 0 && <p key={state}>{formatMessage(t.unread[state], { names: list.format(names) })}</p>;
           })}
-          <p>{locked ? t.unread.locked : t.unread.giving}</p>
-          {locked && <Checkbox checked={accepted} onChange={onAccept} label={t.unread.anyway} description={t.unread.anywayHint} />}
+          <p>{lockedText ?? t.unread.giving}</p>
+          {lockedText && <Checkbox checked={accepted} onChange={onAccept} label={t.unread.anyway} description={t.unread.anywayHint} />}
         </div>
       </Alert>
     </div>

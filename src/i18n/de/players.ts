@@ -363,6 +363,7 @@ export const texts: typeof english = {
       damaged: "Hier lassen sich Einträge dauerhaft nicht öffnen: {names}. Das ändert sich nicht von selbst.",
       giving: "Etwas geben kannst du trotzdem. Der Bestand vorher und nachher fehlt dann in der Übersicht.",
       locked: "Etwas abnehmen geht erst, wenn alles lesbar ist, oder wenn du „Trotzdem weitermachen“ wählst.",
+      lockedLeader: "Verteilen geht erst, wenn alles lesbar ist, oder wenn du „Trotzdem weitermachen“ wählst.",
       anyway: "Trotzdem weitermachen",
       held: "In der Truhe, soweit lesbar",
       none: "Nichts Lesbares",
