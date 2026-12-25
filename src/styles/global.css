@@ -2236,6 +2236,11 @@
 
 .realm-checkbox--disabled {
   cursor: not-allowed;
+}
+
+/* The description often says why it can't be chosen, so it stays readable */
+.realm-checkbox--disabled .realm-checkbox__box,
+.realm-checkbox--disabled .realm-checkbox__label {
   opacity: 0.55;
 }
 

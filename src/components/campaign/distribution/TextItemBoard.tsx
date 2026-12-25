@@ -28,7 +28,7 @@ import '../../../i18n/parts/characters';
 import '../../../i18n/parts/players';
 import { campaignPath, textBoardPath } from '../../../lib/campaign/invites';
 import { holderKey, INVENTORY_LIMITS, textMark } from '../../../lib/campaign/inventory';
-import { decideCharacterTrade, InventoryError, type ChangeDraft } from '../../../lib/campaign/inventoryStore';
+import { decideCharacterTrade, InventoryError, lockedChest, type ChangeDraft } from '../../../lib/campaign/inventoryStore';
 import { alsoHeld, replaceDraft, undoDraft, type HeldText, type Holder } from '../../../lib/campaign/textReplace';
 import type { Identity } from '../../../lib/crypto/identity';
 import { uuidV7 } from '../../../lib/crypto/campaignContent';
@@ -77,6 +77,12 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
   const [choosing, setChoosing] = useState<Choosing | null>(null);
   const [removing, setRemoving] = useState<HeldText[] | null>(null);
   const [working, setWorking] = useState<string | null>(null);
+  /** Why the last change failed, shown in the window it was started from: a toast would stay behind it */
+  const [failure, setFailure] = useState<string | null>(null);
+  const windowOpen = useRef(false);
+  useEffect(() => {
+    windowOpen.current = Boolean(openKey || choosing || removing);
+  }, [openKey, choosing, removing]);
   const busy = useDelayedFlag(working !== null);
   // One entry id per holder and choice: a second click, or a retry after a lost answer, counts once
   const ids = useRef(new Map<string, string>());
@@ -111,19 +117,23 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
 
   if (!board) return <Alert tone="warning">{t.failed}</Alert>;
 
-  const failedToast = (what: string) => (err: unknown) => {
+  const failureText = (what: string, err: unknown) => {
     console.error(`[text items] ${what} failed:`, err);
-    showToast(t.actionFailed, 'danger');
+    const locked = lockedChest(err);
+    return locked ? dictionary.distribution[locked] : t.actionFailed;
   };
   /** Runs one change at a time; resolves with whether it was stored */
   const run = async (key: string, what: string, work: () => Promise<void>): Promise<boolean> => {
     if (working) return false;
     setWorking(key);
+    setFailure(null);
     try {
       await work();
       return true;
     } catch (err) {
-      failedToast(what)(err);
+      const text = failureText(what, err);
+      if (windowOpen.current) setFailure(text);
+      else showToast(text, 'danger');
       return false;
     } finally {
       setWorking(null);
@@ -146,7 +156,7 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
       tellMissed(missed, t.undoMissed, '');
       if (missed.length === 0) showToast(t.undone);
     } catch (err) {
-      failedToast('Taking an exchange back')(err);
+      showToast(failureText('Taking an exchange back', err), 'danger');
     }
     reload();
   };
@@ -202,7 +212,12 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
     // Where it can be exchanged now comes first
     const [first, ...rest] = [...row.holdings].sort((a, b) => Number(a.offered === true) - Number(b.offered === true));
     setOpenKey(null);
+    setFailure(null);
     setChoosing({ mode, targets: [first, ...rest, ...alsoHeld(board.held, first).filter((other) => !rest.some((entry) => sameHeld(entry, other)))], chosen });
+  };
+  const open = (row: TextRow) => {
+    setFailure(null);
+    setOpenKey(row.key);
   };
   /** One holder: at once, with undo. Several: the dialog asks where */
   const reveal = (row: TextRow, ref: string) => {
@@ -224,7 +239,7 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
   };
 
   const menu = (row: TextRow): ActionMenuItem[] => [
-    { id: 'details', label: dictionary.ui.details, icon: 'info', onSelect: () => setOpenKey(row.key) },
+    { id: 'details', label: dictionary.ui.details, icon: 'info', onSelect: () => open(row) },
     { id: 'prepare', label: row.prepared ? t.prepareChange : t.prepare, icon: 'eye-off', onSelect: () => choose(row, 'prepare', row.prepared) },
     ...(row.prepared ? [{ id: 'unprepare', label: t.prepareRemove, icon: 'close' as const, onSelect: () => void note(row.key, (notes) => withPrepared(notes, row.line, null, board.history), t.prepareRemoved) }] : []),
     filter === 'left' ? { id: 'reopen', label: t.reopen, icon: 'undo', onSelect: () => void setLeft(row, false) } : { id: 'leave', label: t.leave, icon: 'check', onSelect: () => void setLeft(row, true) },
@@ -244,7 +259,17 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
           },
         ]
       : []),
-    { id: 'remove', label: t.remove, icon: 'trash', tone: 'danger', separated: true, onSelect: () => setRemoving(row.holdings) },
+    {
+      id: 'remove',
+      label: t.remove,
+      icon: 'trash',
+      tone: 'danger',
+      separated: true,
+      onSelect: () => {
+        setFailure(null);
+        setRemoving(row.holdings);
+      },
+    },
   ];
 
   const rows = filter === 'left' ? board.left : board.open;
@@ -295,7 +320,7 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
                 </span>
                 <div className="min-w-0 grow space-y-0.5">
                   <p className="flex flex-wrap items-center gap-x-2">
-                    <button type="button" className="break-words text-left text-sm font-semibold text-fg hover:text-accent" aria-haspopup="dialog" onClick={() => setOpenKey(row.key)}>
+                    <button type="button" className="break-words text-left text-sm font-semibold text-fg hover:text-accent" aria-haspopup="dialog" onClick={() => open(row)}>
                       {row.item.name}
                     </button>
                     {row.prepared && (
@@ -337,6 +362,11 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
         footer={
           shown && (
             <div className="flex flex-wrap justify-end gap-2">
+              {failure && (
+                <Alert tone="danger" className="basis-full">
+                  {failure}
+                </Alert>
+              )}
               {shown.holdings.every((entry) => entry.offered) && (
                 <Alert tone="warning" className="basis-full">
                   {offeredText(shown.holdings)}
@@ -399,6 +429,7 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
           chosen={choosing.chosen}
           ledger={ledger}
           board={board}
+          failure={failure}
           holderName={holderName}
           onCreate={(template) => create(choosing, template)}
           onSubmit={async (targets, ref) => {
@@ -415,6 +446,7 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
       {removing && (
         <RemoveDialog
           held={removing}
+          failure={failure}
           holderName={holderName}
           onRemove={async (targets, reason, changeIds) => {
             const done = await run('remove', 'Removing a text item', async () => {
@@ -470,7 +502,7 @@ function ExchangeRow({ exchange, holder, name, date, busy, disabled, onShow, onU
 }
 
 /** Takes a text item away without anything in return, with a reason for the log */
-function RemoveDialog({ held, holderName, onRemove, onClose, dictionary }: { held: HeldText[]; holderName: (holder: string) => string; onRemove: (targets: HeldText[], reason: string, changeIds: string[]) => Promise<boolean>; onClose: () => void; dictionary: TranslationDictionary }) {
+function RemoveDialog({ held, failure, holderName, onRemove, onClose, dictionary }: { held: HeldText[]; failure: string | null; holderName: (holder: string) => string; onRemove: (targets: HeldText[], reason: string, changeIds: string[]) => Promise<boolean>; onClose: () => void; dictionary: TranslationDictionary }) {
   const t = dictionary.textBoard;
   const [on, setOn] = useState(() => held.map((entry) => !entry.offered && entry === held.find((other) => !other.offered)));
   const [reason, setReason] = useState('');
@@ -490,6 +522,11 @@ function RemoveDialog({ held, holderName, onRemove, onClose, dictionary }: { hel
       closeLabel={dictionary.ui.close}
       footer={
         <>
+          {failure && (
+            <Alert tone="danger" className="basis-full">
+              {failure}
+            </Alert>
+          )}
           <Button variant="ghost" onClick={onClose}>
             {t.cancel}
           </Button>

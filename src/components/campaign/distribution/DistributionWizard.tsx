@@ -14,6 +14,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { withRules } from '../../base/withRules';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
+import EmptyArt from '../../base/EmptyArt';
 import Icon from '../../base/Icon';
 import NumberField from '../../base/NumberField';
 import NumberStepper from '../../base/NumberStepper';
@@ -39,6 +40,7 @@ import '../../../i18n/parts/npcs';
 import '../../../i18n/parts/players';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
+import { OPEN_INVITES_EVENT } from '../../../lib/ui/campaignEvents';
 import { uuidV7 } from '../../../lib/crypto/campaignContent';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
 import { ADVANCEMENT_LIMITS, addLedgerEntry, standingOf } from '../../../lib/campaign/advancements';
@@ -53,6 +55,7 @@ import {
   recordPartyTransfer,
   InventoryError,
   isTooLarge,
+  lockedChest,
   type ChangeDraft,
   type OpenedEntry,
 } from '../../../lib/campaign/inventoryStore';
@@ -238,6 +241,8 @@ interface WizardContext {
   ledger: OpenLedger | null;
   /** DM roles: the campaign's NPCs with their card names */
   npcs: { id: string; name: string; role: string }[];
+  /** Neither a character nor an NPC to give anything to */
+  nobody: boolean;
 }
 
 const MATCHES_SHOWN = 8;
@@ -318,7 +323,7 @@ function Loader(props: Inner) {
           props.rules.advancement === 'xp' ? loadLedger(campaignId, keys, identity) : Promise.resolve(null),
         ]);
         const { entries } = await openInventory(campaignId, response, { kind: 'dm', keys });
-        return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries, equipment, ledger, npcs };
+        return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries, equipment, ledger, npcs, nobody: props.records.length === 0 && npcList.records.length === 0 };
       }
       if (!leaderPartyId) throw new InventoryError(403, 'not-allowed');
       // NPC members the leader knows (revealed or assigned to them) receive like characters
@@ -333,7 +338,7 @@ function Loader(props: Inner) {
       ).filter((npc): npc is { id: string; name: string; role: string } => npc !== null);
       for (const npc of npcs) names.set(npc.id, npc.name);
       const { entries } = await openInventory(campaignId, response, { kind: 'owner', identity });
-      return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries, equipment: new Map(), ledger: null, npcs };
+      return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries, equipment: new Map(), ledger: null, npcs, nobody: false };
     })()
       .then((loaded) => active && setContext(loaded))
       .catch((err) => {
@@ -384,6 +389,28 @@ function Loader(props: Inner) {
         <Icon name="loader" className="animate-spin text-accent" />
         {t.loading}
       </p>
+    );
+  }
+  if (context.nobody) {
+    return (
+      <EmptyArt
+        size="stage"
+        art="empty-characters"
+        title={t.emptyPage.title}
+        action={
+          <>
+            <Button variant="primary" icon="user-plus" onClick={() => window.dispatchEvent(new CustomEvent(OPEN_INVITES_EVENT))}>
+              {t.emptyPage.invite}
+            </Button>
+            <a className="realm-btn realm-btn--secondary realm-btn--md" href={`${props.backHref}?tab=npcs&new=1`}>
+              <Icon name="plus" />
+              {t.emptyPage.createNpc}
+            </a>
+          </>
+        }
+      >
+        {t.emptyPage.text}
+      </EmptyArt>
     );
   }
   return <DistributionFlow {...props} context={context} parties={parties} />;
@@ -454,8 +481,9 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   const direction = leaderPartyId ? 'give' : data.direction;
   const sign = direction === 'give' ? 1 : -1;
 
+  const hasMembers = (partyId: string) => membersOf(partyId, parties.memberships).size > 0;
   const characters = data.characters.filter((id) => !inactive.has(id) && pickable.some((entry) => entry.id === id));
-  const storages = leaderPartyId ? [] : data.storages.filter((id) => !inactive.has(id));
+  const storages = leaderPartyId ? [] : data.storages.filter((id) => !inactive.has(id) && hasMembers(id));
   const npcs = leaderPartyId ? [] : data.npcs.filter((id) => context.npcs.some((npc) => npc.id === id));
   const characterRecipients: Recipient[] = characters.map((id) => ({ key: id, name: nameOf(id) }));
   const recipients: Recipient[] = [...characterRecipients, ...npcs.map((id) => ({ key: id, name: nameOf(id) })), ...storages.map((id) => ({ key: partyHolder(id), name: storageName(id) }))];
@@ -605,9 +633,11 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
                 {storageParties.map((party) => (
                   <Checkbox
                     key={party.id}
-                    checked={data.storages.includes(party.id)}
+                    checked={storages.includes(party.id)}
                     onChange={(on) => update({ storages: on ? [...data.storages, party.id] : data.storages.filter((id) => id !== party.id) })}
                     label={storageName(party.id)}
+                    disabled={!hasMembers(party.id)}
+                    description={hasMembers(party.id) ? undefined : t.storageNoMembers}
                   />
                 ))}
               </div>
@@ -1059,11 +1089,13 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     setNotice(null);
     const reason = data.reason.trim();
     try {
+      // Not those of the page load: the campaign may have new keys since then
+      const keys = await ensureCampaignKeys(campaignId, identity);
       if (leaderPartyId) {
         const parts = characters
           .map((id) => ({ characterId: id, coins: plan.coins[id] ?? {}, items: plan.items[id] ?? [] }))
           .filter((part) => Object.keys(part.coins).length > 0 || part.items.length > 0);
-        await recordPartyTransfer(campaignId, context.keys, identity, context.response, leaderPartyId, 'leader', parts, reason);
+        await recordPartyTransfer(campaignId, keys, identity, context.response, leaderPartyId, 'leader', parts, reason);
       } else {
         const drafts: ChangeDraft[] = [];
         for (const recipient of recipients) {
@@ -1073,12 +1105,12 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
           const holder = recipient.key.startsWith('party:') ? { partyId: recipient.key.slice('party:'.length) } : { characterId: recipient.key };
           drafts.push({ id: uuidV7(), ...holder, coins, items, reason } as ChangeDraft);
         }
-        if (drafts.length > 0) await recordInventoryChanges(campaignId, context.keys, identity, context.response, drafts, uuidV7());
+        if (drafts.length > 0) await recordInventoryChanges(campaignId, keys, identity, context.response, drafts, uuidV7());
         const byAmount = new Map<number, string[]>();
         for (const [id, amount] of Object.entries(plan.xp)) if (amount !== 0) byAmount.set(amount, [...(byAmount.get(amount) ?? []), id]);
         if (byAmount.size > 0) {
-          const ledger = await loadLedger(campaignId, context.keys, identity);
-          await updateLedger(campaignId, context.keys, identity, ledger, (current) =>
+          const ledger = await loadLedger(campaignId, keys, identity);
+          await updateLedger(campaignId, keys, identity, ledger, (current) =>
             [...byAmount].reduce(
               (next, [amount, ids]) => addLedgerEntry(next, { id: uuidV7(), at: new Date().toISOString(), by: identity.userId, kind: 'xp', characters: ids, amount, reason }, startXp),
               current,
@@ -1094,7 +1126,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
         try {
           // Only loot needs the writers of quests and shops
           const { bookLoot } = await import('../../../lib/items/lootBooking');
-          await bookLoot(campaignId, loot.booking, context.keys, identity);
+          await bookLoot(campaignId, loot.booking, keys, identity);
         } catch (err) {
           console.error('[distribution] Booking the source failed:', err);
           queueToast(loot.booking.kind === 'quest' ? t.bookingQuestFailed : t.bookingShopFailed, 'warning');
@@ -1104,7 +1136,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       window.location.assign(props.backHref);
     } catch (err) {
       console.error('[distribution] Saving failed:', err);
-      setNotice({ tone: 'danger', message: err instanceof InventoryError && err.message === 'owner-keys-missing' ? t.ownerKeysMissing : isTooLarge(err) ? dictionary.trades.tooLarge : t.failed });
+      const locked = lockedChest(err);
+      setNotice({ tone: 'danger', message: err instanceof InventoryError && err.message === 'owner-keys-missing' ? t.ownerKeysMissing : locked ? t[locked] : isTooLarge(err) ? dictionary.trades.tooLarge : t.failed });
       setSubmitting(false);
     }
   };

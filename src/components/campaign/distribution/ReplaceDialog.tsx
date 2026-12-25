@@ -32,6 +32,8 @@ interface ReplaceDialogProps {
   chosen: string | null;
   ledger: DistributionLedger;
   board: TextBoard;
+  /** Why the last try failed; a toast would stay behind the dialog */
+  failure: string | null;
   holderName: (holder: string) => string;
   /** Starts a new item with this name; `template`: the chosen rules item */
   onCreate: (template: string | null) => void;
@@ -41,7 +43,7 @@ interface ReplaceDialogProps {
   lang: Locale;
 }
 
-export default function ReplaceDialog({ mode, targets, chosen, ledger, board, holderName, onCreate, onSubmit, onClose, dictionary, lang }: ReplaceDialogProps) {
+export default function ReplaceDialog({ mode, targets, chosen, ledger, board, failure, holderName, onCreate, onSubmit, onClose, dictionary, lang }: ReplaceDialogProps) {
   const t = dictionary.textBoard;
   const [first, ...others] = targets;
   const { item } = first;
@@ -74,6 +76,11 @@ export default function ReplaceDialog({ mode, targets, chosen, ledger, board, ho
       closeLabel={dictionary.ui.close}
       footer={
         <>
+          {failure && (
+            <Alert tone="danger" className="basis-full">
+              {failure}
+            </Alert>
+          )}
           {mode === 'replace' && first.offered && (
             <Alert tone="warning" className="basis-full">
               {formatMessage(t.offered, { names: holderName(first.holder) })}

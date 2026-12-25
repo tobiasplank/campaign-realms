@@ -53,6 +53,14 @@ import type {
 const ENTRY_BYTES_MAX = 65_536;
 const TOO_LARGE = 'entry-too-large';
 
+const NOBODY = 'party-without-members';
+const NO_KEYS = 'party-without-keys';
+
+/** A chest nobody could open: key of the text (`distribution`) that says why, or null for any other failure */
+export function lockedChest(err: unknown): 'storageNoMembersError' | 'storageNoKeysError' | null {
+  if (!(err instanceof InventoryError)) return null;
+  return err.message === NOBODY ? 'storageNoMembersError' : err.message === NO_KEYS ? 'storageNoKeysError' : null;
+}
 /** Too many text items with long descriptions in one change */
 export const isTooLarge = (err: unknown): boolean => err instanceof InventoryError && err.message === TOO_LARGE;
 
@@ -85,6 +93,8 @@ const get = <T>(target: string, parser: Parser<T>): Promise<T> => request(target
 
 /** Entries of characters and party storages the caller may read */
 export function fetchInventory(campaignId: string, characterIds: readonly string[], partyIds: readonly string[] = []): Promise<InventoryResponse> {
+  // Nobody asked for: the route has no answer to that, and there is nothing to fetch
+  if (characterIds.length === 0 && partyIds.length === 0) return Promise.resolve({ entries: [], authors: {}, owners: {}, members: {} });
   const params = new URLSearchParams();
   if (characterIds.length) params.set('characters', characterIds.join(','));
   if (partyIds.length) params.set('parties', partyIds.join(','));
@@ -430,10 +440,13 @@ async function sealDraft(campaignId: string, keys: CampaignKeys, identity: Ident
   const base = { dmKeyVersion: dm.version, dmWrappedKey, ...sealed };
   if (change.partyId) {
     const wrapped: { userId: string; wrappedKey: string }[] = [];
-    for (const member of recipients.members[change.partyId] ?? []) {
+    const members = recipients.members[change.partyId] ?? [];
+    for (const member of members) {
       if (!member.publicKeys) continue;
       wrapped.push({ userId: member.id, wrappedKey: await wrapInventoryKeyFor(key, ctx, { member: member.id }, dm.version, member.publicKeys) });
     }
+    // Entries of a chest are read through their recipients: without one it would be lost, for DMs too
+    if (wrapped.length === 0) throw new InventoryError(409, members.length === 0 ? NOBODY : NO_KEYS);
     return { ...base, partyId: change.partyId, recipients: wrapped };
   }
   const characterId = change.characterId ?? '';
