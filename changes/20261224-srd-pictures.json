@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch", "srd-content": "minor", "encounters": "patch", "accounts": "patch", "design-system": "minor" },
+  "summary": "Show painted pictures of SRD items, spells and monsters, wide ones on the cards of fights, and let members turn pictures off"
+}

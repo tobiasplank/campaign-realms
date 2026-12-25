@@ -8,6 +8,9 @@ import { entryImage } from '../entryImage';
 import { readRulesSources } from '../rulesFiles';
 import { rulesFile } from '../rulesFilesServer';
 
+// Only what admins gave; the default pictures have their own test
+vi.mock('../../../data/srd-pictures/pictures.json', () => ({ default: {} }));
+
 afterEach(() => vi.unstubAllGlobals());
 
 const rows = items.map(({ slug, name, description, data }) => ({ id: slug, ruleset: 'srd-5.2.1', slug, name, description, data, category: null }));

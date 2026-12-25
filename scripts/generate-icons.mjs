@@ -233,6 +233,32 @@ const artSection = ART_ORIGINS.filter((origin) => origin.ids.some((id) => painte
   )
   .join('\n');
 
+/** Default pictures of SRD entries by model and day (scripts/art/deliver.ts) */
+const srdPictures = JSON.parse(readFileSync(resolve(root, 'src/data/srd-pictures/pictures.json'), 'utf8'));
+/** @type {Map<string, Record<string, number>>} */
+const batches = new Map();
+for (const [name, { model, painted }] of Object.entries(srdPictures)) {
+  const key = `${painted} ${model}`;
+  const kind = name.slice(0, name.indexOf('/'));
+  const counts = batches.get(key) ?? {};
+  counts[kind] = (counts[kind] ?? 0) + 1;
+  batches.set(key, counts);
+}
+const srdPictureTerms = ART_ORIGINS[0].terms;
+const srdPictureSection = [...batches].sort(([a], [b]) => a.localeCompare(b)).map(([key, counts]) => {
+  const [painted, model] = key.split(' ');
+  if (model !== 'google/gemini-nano-banana-3') throw new Error(`src/data/srd-pictures: the terms of ${model} are not recorded`);
+  return [
+    `### Pictures of SRD entries, ${painted}: ` + Object.entries(counts).map(([kind, count]) => `${count} of kind ${code(kind)}`).join(', '),
+    '',
+    '- Our own AI-generated artwork, no third-party copyright; no attribution required',
+    `- Tool: Google Gemini image model "Nano Banana 3", through OpenRouter (${model}); painted as sheets and cut with scripts/art/split.ts. Sheet and tile of every picture: src/data/srd-pictures/pictures.json`,
+    '- Generated: ' + painted,
+    '- Terms: ' + srdPictureTerms,
+    '',
+  ].join('\n');
+}).join('\n');
+
 const licenses = [
   '# Third-Party Licenses',
   '',
@@ -253,7 +279,7 @@ const licenses = [
   '## Rules Content',
   '',
   rulesSection,
-  ...(artSection ? ['## Artwork', '', 'The default pictures in public/art are AI-generated for CampaignRealms; the prompts follow our brief (no official D&D content, no imitation of named artists).', '', artSection] : []),
+  ...(artSection ? ['## Artwork', '', 'The default pictures in public/art are AI-generated for CampaignRealms; the prompts follow our brief (no official D&D content, no imitation of named artists).', '', artSection, srdPictureSection] : []),
 ].join('\n');
 writeFileSync(resolve(root, 'THIRD_PARTY_LICENSES.md'), licenses);
 

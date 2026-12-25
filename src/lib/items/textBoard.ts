@@ -4,7 +4,7 @@
  * what became of items of the same name, and what was left as it is. All of
  * it is read from the inventory ledger and the notes of the DM roles.
  */
-import { applyInventoryChanges, holderKey, itemKey, textMark, withDefaultCondition, type HeldItem, type ItemChange } from '../campaign/inventory';
+import { applyInventoryChanges, countingId, holderKey, itemKey, textMark, withDefaultCondition, type HeldItem, type ItemChange } from '../campaign/inventory';
 import type { CurrencyBook } from '../campaign/currency';
 import { countingChanges, entryHolder, entryValid, type ChangeDraft, type OpenedEntry } from '../campaign/inventoryStore';
 import { exchangeOf, isTextItem, nameKey, undoIdOf, type HeldText, type TextItem } from '../campaign/textReplace';
@@ -139,11 +139,11 @@ export function textBoard(input: TextBoardInput): TextBoard {
       if (isTextItem(item)) held.push({ holder, item, ...(offers.has(keyOf(item)) ? { offered: true as const, trades: tradesWith(input, holder, keyOf(item)) } : {}) });
       else carried.add(item.ref);
     }
-    const counting = new Set(countingChanges(entries, holder, book, conditions).map((change) => change.id));
+    const counting = new Set(countingChanges(entries, holder, book, conditions).map(countingId));
     for (const { entry, change } of entries) {
-      const exchange = entryHolder(entry) === holder && counting.has(change.id) && !skipped.has(change.id) ? exchangeOf(change) : null;
+      const exchange = entryHolder(entry) === holder && counting.has(countingId(change)) && !skipped.has(countingId(change)) ? exchangeOf(change) : null;
       if (!exchange || !('name' in exchange.from) || !('ref' in exchange.to)) continue;
-      const back = undoIdOf(change.id);
+      const back = countingId({ ...change, id: undoIdOf(change.id) });
       if (counting.has(back) && !skipped.has(back)) continue;
       const { from, to } = exchange;
       const details = written.get(writtenKey(from));

@@ -9,8 +9,10 @@ interface SrdAvatarProps extends Omit<ComponentProps<typeof EntityAvatar>, 'src'
   kind: PictureKind;
   /** From `entryImage` */
   image: SrdImage | null | undefined;
+  /** The larger picture, for `size="lg"`; the view around asks for the packs (useSrdPicture.ts) */
+  large?: boolean;
 }
 
-export default function SrdAvatar({ kind, image, ...frame }: SrdAvatarProps) {
-  return <EntityAvatar src={useSrdPicture(kind, image?.path)} crop={image?.crops?.avatar} {...frame} />;
+export default function SrdAvatar({ kind, image, large, ...frame }: SrdAvatarProps) {
+  return <EntityAvatar src={useSrdPicture(kind, image?.path, large)} crop={image?.crops?.avatar} {...frame} />;
 }
