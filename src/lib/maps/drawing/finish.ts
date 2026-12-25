@@ -42,7 +42,7 @@ export function pixelsFor({ width, height, finished }: DrawingSettings): number 
 }
 
 /** What players will see, without anything secret */
-export const pictureScene = ({ width, height, ground }: DrawingSettings, parts: readonly DrawingPart[]) => ({ width, height, base: ground, parts: pictureParts(parts) }) satisfies DrawnScene;
+export const pictureScene = ({ width, height, ground }: Pick<DrawingSettings, 'width' | 'height' | 'ground'>, parts: readonly DrawingPart[]) => ({ width, height, base: ground, parts: pictureParts(parts) }) satisfies DrawnScene;
 
 const gridOf = ({ grid }: DrawingSettings, pixels: number): MapPayload['grid'] => {
   if (!grid) return null;

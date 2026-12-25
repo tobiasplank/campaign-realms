@@ -100,7 +100,11 @@ export function useDrawing(campaignId: string, { saver, settings: first, listen 
   const newest = useRef(state);
 
   const show = useCallback((history: History) => {
-    newest.current = read(history);
+    const next = read(history);
+    const { parts } = newest.current;
+    // The same list as long as no part changed, so nothing is painted again when only the settings do
+    if (parts.length === next.parts.length && parts.every((part, index) => part === next.parts[index])) next.parts = parts;
+    newest.current = next;
     setState(newest.current);
   }, [read]);
   useEffect(() => listen({ others: () => show(newest.current.history), state: setSaved }), [listen, show]);

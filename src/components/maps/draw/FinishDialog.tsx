@@ -46,11 +46,14 @@ interface FinishDialogProps {
 }
 
 const PREVIEW = { width: 1200, height: 640 } as const;
+/** Materials arrive one by one, and a large drawing takes a second to paint: they wait for each other this long */
+const GATHER_MS = 150;
 
 /** The players' picture, small, from the same painter as the finished one */
-function Preview({ settings, parts, label }: { settings: DrawingSettings; parts: readonly DrawingPart[]; label: string }) {
+function Preview({ settings: { width, height, ground }, parts, label }: { settings: DrawingSettings; parts: readonly DrawingPart[]; label: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const scene = useMemo(() => pictureScene(settings, parts), [settings, parts]);
+  // Only what is seen: "Done" itself changes the settings and must not paint it again
+  const scene = useMemo(() => pictureScene({ width, height, ground }, parts), [width, height, ground, parts]);
   const scale = Math.min(PREVIEW.width / scene.width, PREVIEW.height / scene.height);
   useEffect(() => {
     const context = canvas.current?.getContext('2d');
@@ -59,9 +62,17 @@ function Preview({ settings, parts, label }: { settings: DrawingSettings; parts:
       context.reset();
       paintDrawing(context, scene, { x: 0, y: 0, scale }, textures.get);
     };
-    const textures = openTextures(paint, () => undefined);
+    let gathering: ReturnType<typeof setTimeout> | undefined;
+    const arrived = () => {
+      clearTimeout(gathering);
+      gathering = setTimeout(paint, GATHER_MS);
+    };
+    const textures = openTextures(arrived, () => undefined);
     paint();
-    return textures.close;
+    return () => {
+      clearTimeout(gathering);
+      textures.close();
+    };
   }, [scene, scale]);
   return <canvas ref={canvas} role="img" aria-label={label} width={Math.round(scene.width * scale)} height={Math.round(scene.height * scale)} className="mx-auto max-h-80 max-w-full rounded-lg border border-line" />;
 }
