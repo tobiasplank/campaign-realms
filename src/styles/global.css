@@ -1777,10 +1777,9 @@
 }
 
 .realm-option-card[data-media] {
-  display: grid;
-  grid-template-columns: 4.5rem minmax(0, 1fr);
+  /* The picture stands beside the name, a single line beside its middle; where the card itself is too narrow for both, above it */
+  flex-flow: row wrap;
   column-gap: 0.875rem;
-  /* The picture stands beside the name, a single line beside its middle */
   align-content: start;
 }
 
@@ -1792,7 +1791,10 @@
 }
 
 .realm-option-card__body {
+  flex: 1 1 9rem;
   align-self: center;
+  hyphens: auto;
+  overflow-wrap: break-word;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -1820,7 +1822,6 @@
 }
 
 @media (max-width: 26rem) {
-  .realm-option-card[data-media] { grid-template-columns: 3.5rem minmax(0, 1fr); }
   .realm-option-card__media .realm-art { width: 3.5rem; }
 }
 
@@ -1870,12 +1871,19 @@
   color: var(--realm-text-muted);
 }
 
+/* In a very narrow card the badge breaks instead of leaving it */
+.realm-option-card__badge {
+  min-width: 0;
+}
+
 .realm-option-card__origin {
+  hyphens: manual;
   color: var(--realm-text-gold);
   border-color: var(--realm-border-gold);
 }
 
 .realm-option-card__active {
+  hyphens: manual;
   display: none;
   color: var(--realm-text-brand);
   border-color: var(--realm-border-accent-strong);
