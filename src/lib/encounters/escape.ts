@@ -26,11 +26,11 @@ const tired = (runner: Pick<TrackRunner, 'before' | 'gained'>): number => exhaus
 /** The next turn would open a new round, but first someone could slip away */
 export const closingDue = (state: EncounterState): boolean => !!state.track && !state.track.closing && state.turn !== null && (nextTurn(state)?.round ?? 0) > state.round && escapeCandidates(state).length > 0;
 
-/** What "End turn" sends */
+/** What "End turn" sends; the event names the turn it ends, so it counts only while that turn runs */
 export function turnEnd(state: EncounterState): PublicEvent | null {
   if (closingDue(state)) return { t: 'roundend', round: state.round };
   const next = nextTurn(state);
-  return next && { t: 'turn', pid: next.pid, round: next.round };
+  return next && { t: 'turn', pid: next.pid, round: next.round, ends: state.turnSeq };
 }
 
 /** What the conditions of a quarry say about its attempt; creatures that run together roll once, so one poisoned member hinders all, and only a group without a visible one is unseen */

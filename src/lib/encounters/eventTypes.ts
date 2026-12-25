@@ -102,7 +102,8 @@ export type PublicEvent =
   /** Several initiatives at once (DM roles: monsters at the start, "roll the missing") */
   | { t: 'inits'; rolls: InitEntry[] }
   | { t: 'order'; pids: string[] }
-  | { t: 'turn'; pid: string; round: number }
+  /** `ends`: the event that began the turn it ends (0 before the first one); absent in fights from before 2026-12-25 */
+  | { t: 'turn'; pid: string; round: number; ends?: number }
   | { t: 'health'; pid: string; state: HealthState }
   | ({ t: 'reveal'; pid: string } & Revealed)
   | { t: 'hide'; pid: string }

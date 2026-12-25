@@ -61,6 +61,9 @@ export function applies(fold: Fold, event: PublicEvent, authorId: string | null,
       return mayBreak(fold, event);
     case 'giveup':
       return mayGiveUp(fold, event);
+    // Somebody else ended that turn first: it neither jumps back nor begins the next one twice
+    case 'turn':
+      return event.ends === undefined || event.ends === state.turnSeq;
     default:
       return true;
   }

@@ -105,6 +105,7 @@
   },
   {"name": "order", "value": {"v": 1, "event": {"t": "order", "pids": ["b1", "a1"]}}},
   {"name": "turn", "value": {"v": 1, "event": {"t": "turn", "pid": "b1", "round": 1}}},
+  {"name": "turn, naming the turn it ends", "value": {"v": 1, "event": {"t": "turn", "pid": "b2", "round": 1, "ends": 14}}},
   {"name": "health", "value": {"v": 1, "event": {"t": "health", "pid": "a1", "state": "bloodied"}}},
   {"name": "reveal", "value": {"v": 1, "event": {"t": "reveal", "pid": "a1", "ac": 15, "hp": 4, "hpMax": 10}}},
   {"name": "hide", "value": {"v": 1, "event": {"t": "hide", "pid": "a1"}}},

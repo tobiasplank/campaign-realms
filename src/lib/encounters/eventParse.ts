@@ -208,7 +208,9 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
       return new Set(value.pids).size === value.pids.length ? { t: 'order', pids: value.pids as string[] } : null;
     }
     case 'turn':
-      return only(value, ['t', 'pid', 'round']) && isPid(value.pid) && isInt(value.round, 1, 10_000) ? { t: 'turn', pid: value.pid, round: value.round } : null;
+      return only(value, ['t', 'pid', 'round', 'ends']) && isPid(value.pid) && isInt(value.round, 1, 10_000) && (value.ends === undefined || isInt(value.ends, 0, Number.MAX_SAFE_INTEGER))
+        ? { t: 'turn', pid: value.pid, round: value.round, ...(value.ends !== undefined ? { ends: value.ends } : {}) }
+        : null;
     case 'health':
       return only(value, ['t', 'pid', 'state']) && isPid(value.pid) && (HEALTH_STATES as readonly unknown[]).includes(value.state)
         ? { t: 'health', pid: value.pid, state: value.state as HealthState }
