@@ -24,6 +24,7 @@ import { loadCurrencyBook } from '../../../lib/campaign/currencyStore';
 import type { CurrencyBook, Purse } from '../../../lib/campaign/currency';
 import { holdingsCover, negateLine, withKnownDetails, type Holdings, type ItemChange } from '../../../lib/campaign/inventory';
 import {
+  approvePartyRequest,
   decidePartyRequest,
   isAlreadyDecided,
   entryValid,
@@ -33,6 +34,7 @@ import {
   openInventory,
   partyHolder,
   recordPartyTransfer,
+  sendOnTop,
   type InventoryReader,
   type OpenedEntry,
 } from '../../../lib/campaign/inventoryStore';
@@ -79,6 +81,8 @@ interface Loaded {
   stage: string | null;
   /** Not everything opens here: keys are on their way (`waiting`), or entries don't open (`unreadable`) */
   gap: 'waiting' | 'unreadable' | null;
+  /** The number of the storage as it was read; an approval names it. None while keys are missing */
+  changes: number | undefined;
 }
 
 /** Whether the storage still holds everything a request takes: two may ask for the same piece */
@@ -112,13 +116,15 @@ export default function PartyStorage(props: PartyStorageProps) {
         .catch(() => null),
     ]);
     const { entries, unreadable } = await openInventory(campaignId, response, reader);
+    const changes = response.storageChanges?.[partyId];
     return {
       entries,
       holdings: holdingsOf(entries, partyHolder(partyId), book, undefined, conditions),
       book,
       texts,
       stage: defaultStage(activeStages(conditions))?.id ?? null,
-      gap: lacks ? 'waiting' : unreadable > 0 ? 'unreadable' : null,
+      gap: lacks || changes === undefined ? 'waiting' : unreadable > 0 ? 'unreadable' : null,
+      changes,
     };
   };
 
@@ -163,16 +169,29 @@ export default function PartyStorage(props: PartyStorageProps) {
   // Read again right before: another request may have been approved meanwhile
   const approve = async (distributionId: string, seen: Loaded['gap']) => {
     setBusy(`ok:${distributionId}`);
-    try {
+    /** The storage's number while it still covers the request; `known` is the gap the member goes on with */
+    const check = async (known: Loaded['gap']): Promise<number | null> => {
       const now = await load();
       setLoaded(now);
       const request = now.entries.find(({ entry }) => entry.distributionId === distributionId && entry.partyId && entry.status === 'pending');
       // Someone else decided it, or its author took it back
-      if (!request) return showToast(t.alreadyDecided, 'warning');
-      // Something stopped opening since the member looked
-      if (now.gap && now.gap !== seen) return showToast(t.gap[now.gap], 'warning');
-      if (!covers(now, request)) return showToast(t.notEnough, 'warning');
-      await decidePartyRequest(campaignId, distributionId, 'applied');
+      const refusal = !request
+        ? t.alreadyDecided
+        : // Something stopped opening since the member looked
+          now.gap && now.gap !== known
+          ? t.gap[now.gap]
+          : !covers(now, request)
+            ? t.notEnough
+            : null;
+      if (refusal === null && now.changes !== undefined) return now.changes;
+      showToast(refusal ?? t.gap.waiting, 'warning');
+      return null;
+    };
+    try {
+      const changes = await check(seen);
+      if (changes === null) return;
+      // The storage changed in the same moment: look once more, and never go on by itself while entries don't open
+      if (!(await sendOnTop(changes, (number) => approvePartyRequest(campaignId, distributionId, number), () => check(null)))) return;
       showToast(t.approved);
       setLoaded(await load());
     } catch (err) {

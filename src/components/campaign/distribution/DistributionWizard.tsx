@@ -45,7 +45,7 @@ import { uuidV7 } from '../../../lib/crypto/campaignContent';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
 import { ADVANCEMENT_LIMITS, addLedgerEntry, standingOf } from '../../../lib/campaign/advancements';
 import { loadLedger, notifyAdvancement, updateLedger, type OpenLedger } from '../../../lib/campaign/advancementStore';
-import { INVENTORY_LIMITS, applyInventoryChanges, itemKey, mayCreateFreeText, textDetails, type HeldItem, type Holdings, type InventoryChange, type ItemChange, type TextDetails } from '../../../lib/campaign/inventory';
+import { INVENTORY_LIMITS, applyInventoryChanges, itemKey, mayCreateFreeText, negateLine, textDetails, type HeldItem, type Holdings, type InventoryChange, type ItemChange, type TextDetails, type TransferLine } from '../../../lib/campaign/inventory';
 import {
   fetchInventory,
   holdingsOf,
@@ -54,6 +54,8 @@ import {
   partyHolder,
   recordInventoryChanges,
   recordPartyTransfer,
+  sendOnTop,
+  storageCovers,
   InventoryError,
   isTooLarge,
   lockedChest,
@@ -345,7 +347,7 @@ function Loader(props: Inner) {
       ).filter((npc): npc is { id: string; name: string; role: string } => npc !== null);
       for (const npc of npcs) names.set(npc.id, npc.name);
       const { entries } = await openInventory(campaignId, response, { kind: 'owner', identity });
-      return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries, equipment: new Map(), ledger: null, npcs, nobody: false, waiting };
+      return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries, equipment: new Map(), ledger: null, npcs, nobody: false, waiting: waiting || response.storageChanges?.[leaderPartyId] === undefined };
     })()
       .then((loaded) => active && setContext(loaded))
       .catch((err) => {
@@ -374,7 +376,7 @@ function Loader(props: Inner) {
             current
               ? {
                   ...current,
-                  response: { ...current.response, members: { ...current.response.members, ...response.members } },
+                  response: { ...current.response, members: { ...current.response.members, ...response.members }, storageChanges: response.storageChanges },
                   entries: [...current.entries.filter((opened) => !opened.entry.partyId), ...entries],
                 }
               : current,
@@ -387,6 +389,17 @@ function Loader(props: Inner) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the context is set once; reloading storages on every change would loop
   }, [isDm, parties.ready, parties.parties, campaignId, context?.keys]);
+
+  // Storages read again while saving: the steps go on with them
+  const onStorages: OnStorages = (partyIds, response, entries) =>
+    setContext(
+      (current) =>
+        current && {
+          ...current,
+          response: { ...current.response, members: { ...current.response.members, ...response.members }, storageChanges: { ...current.response.storageChanges, ...response.storageChanges } },
+          entries: [...current.entries.filter(({ entry }) => !entry.partyId || !partyIds.includes(entry.partyId)), ...entries],
+        },
+    );
 
   if (!isDm && !leaderPartyId) return <Alert tone="warning">{t.notAllowed}</Alert>;
   if (failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
@@ -428,7 +441,7 @@ function Loader(props: Inner) {
       </Alert>
     );
   }
-  return <DistributionFlow {...props} context={context} parties={parties} />;
+  return <DistributionFlow {...props} context={context} parties={parties} onStorages={onStorages} />;
 }
 
 interface Plan {
@@ -446,7 +459,9 @@ interface Plan {
   storageShort: string[];
 }
 
-function DistributionFlow(props: Inner & { context: WizardContext; parties: ReturnType<typeof usePartyData> }) {
+type OnStorages = (partyIds: readonly string[], response: InventoryResponse, entries: OpenedEntry[]) => void;
+
+function DistributionFlow(props: Inner & { context: WizardContext; parties: ReturnType<typeof usePartyData>; onStorages: OnStorages }) {
   const { campaignId, identity, dictionary, lang, isDm, leaderPartyId, context, parties, rules } = props;
   const t = dictionary.distribution;
   const c = dictionary.currencies;
@@ -570,8 +585,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       short,
       storageShort,
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `before` reads context, which is stable for the wizard's life
-  }, [data, book, direction, characters.join(), npcs.join(), storages.join()]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `before` reads context, of which only the entries change
+  }, [data, book, direction, context.entries, characters.join(), npcs.join(), storages.join()]);
 
   const remainderText = (remainder: Record<string, number>) =>
     Object.entries(remainder)
@@ -1099,6 +1114,26 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   // Saving
   // ---------------------------------------------------------------------------
 
+  /**
+   * After a storage changed while saving: reads it again and answers whom to
+   * write for, or null when it doesn't hold what is taken any more or not
+   * all of it opens here
+   */
+  const readStorages = async (keys: CampaignKeys, taken: ReadonlyMap<string, readonly TransferLine[]>): Promise<InventoryResponse | null> => {
+    const partyIds = [...taken.keys()];
+    const response = await fetchInventory(campaignId, [], partyIds);
+    const { entries, unreadable } = await openInventory(campaignId, response, isDm ? { kind: 'dm', keys } : { kind: 'owner', identity });
+    props.onStorages(partyIds, response, entries);
+    const gap = partyIds.some((id) => response.storageChanges?.[id] === undefined) ? 'waiting' : unreadable > 0 ? 'unreadable' : null;
+    if (gap || ![...taken].every(([id, lines]) => storageCovers(entries, id, lines, book, context.conditions))) {
+      setNotice({ tone: 'warning', message: gap ? dictionary.partyStorage.gap[gap] : dictionary.partyStorage.notEnough });
+      setSubmitting(false);
+      return null;
+    }
+    const { owners, members, storageChanges } = context.response;
+    return { ...response, owners: { ...owners, ...response.owners }, members: { ...members, ...response.members }, storageChanges: { ...storageChanges, ...response.storageChanges } };
+  };
+
   const submit = async () => {
     setSubmitting(true);
     setNotice(null);
@@ -1110,7 +1145,12 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
         const parts = characters
           .map((id) => ({ characterId: id, coins: plan.coins[id] ?? {}, items: plan.items[id] ?? [] }))
           .filter((part) => Object.keys(part.coins).length > 0 || part.items.length > 0);
-        await recordPartyTransfer(campaignId, keys, identity, context.response, leaderPartyId, 'leader', parts, reason);
+        const sent = await sendOnTop(
+          context.response,
+          (response) => recordPartyTransfer(campaignId, keys, identity, response, leaderPartyId, 'leader', parts, reason),
+          () => readStorages(keys, new Map([[leaderPartyId, parts]])),
+        );
+        if (!sent) return;
       } else {
         const drafts: ChangeDraft[] = [];
         for (const recipient of recipients) {
@@ -1120,7 +1160,15 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
           const holder = recipient.key.startsWith('party:') ? { partyId: recipient.key.slice('party:'.length) } : { characterId: recipient.key };
           drafts.push({ id: uuidV7(), ...holder, coins, items, reason } as ChangeDraft);
         }
-        if (drafts.length > 0) await recordInventoryChanges(campaignId, keys, identity, context.response, drafts, uuidV7());
+        if (drafts.length > 0) {
+          const taken = new Map(direction === 'take' ? drafts.flatMap((draft) => (draft.partyId ? [[draft.partyId, [negateLine(draft)]] as const] : [])) : []);
+          const sent = await sendOnTop(
+            context.response,
+            (response) => recordInventoryChanges(campaignId, keys, identity, response, drafts, uuidV7()),
+            () => readStorages(keys, taken),
+          );
+          if (!sent) return;
+        }
         const byAmount = new Map<number, string[]>();
         for (const [id, amount] of Object.entries(plan.xp)) if (amount !== 0) byAmount.set(amount, [...(byAmount.get(amount) ?? []), id]);
         if (byAmount.size > 0) {

@@ -262,6 +262,7 @@ export const texts = {
       revisionConflict: "This character was changed in another tab. Reload the page to continue with the latest version.",
       forbidden: "You aren't allowed to change this character.",
       undoPassedOn: "This can't be undone any more, because the character passed something on or received something since.",
+      storageChanged: "The party storage changed at the same moment. Please try again.",
       undoTooLate: "This can only be undone in the first 15 minutes.",
       itemRequestsFull: "This character already has 10 open requests. Withdraw one or wait for the answer.",
       itemRequestsOff: "Requests are switched off in this campaign.",

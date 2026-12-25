@@ -53,6 +53,12 @@ export interface InventoryResponse {
   owners: Record<string, InventoryOwner>;
   /** Owners of the active member characters of each requested party */
   members: Record<string, InventoryOwner[]>;
+  /**
+   * A number per requested party storage that changes with everything that
+   * counts in it (plan 06, section 5c), read before the entries. Missing
+   * while the caller has no key for one of its entries.
+   */
+  storageChanges?: Record<string, number>;
   /** Who may write down text items (campaign rule `freeTextItems`) */
   textItems?: FreeTextItemRule;
   /** Whether the caller may ask for items (campaign rule `itemRequests`) */
@@ -84,8 +90,8 @@ export type RequestDecision = 'applied' | 'declined' | 'withdrawn';
 export type ConditionChangeMode = 'wear' | 'repair' | 'request';
 
 export type InventoryWrite =
-  /** DM roles: changes that count at once */
-  | { distributionId: string | null; entries: InventoryEntryWrite[] }
+  /** DM roles: changes that count at once; `seen` holds the numbers (`storageChanges`) of the storages they take from */
+  | { distributionId: string | null; entries: InventoryEntryWrite[]; seen?: Record<string, number> }
   /** The owner exchanges coins of their own character */
   | { exchange: CharacterEntryWrite }
   /** The owner uses up consumables of their own character */
@@ -99,10 +105,10 @@ export type InventoryWrite =
   | { decideItem: { distributionId: string; decision: 'applied' | 'declined'; answer: CharacterEntryWrite } | { distributionId: string; decision: 'withdrawn' } }
   /** The owner takes back an own entry of the last minutes (undo from the toast) */
   | { undo: string }
-  /** Between a party storage and member characters */
-  | { transfer: { partyId: string; kind: TransferKind; entries: InventoryEntryWrite[] } }
-  /** A DM role or the leader decides a withdrawal; the member who asked may withdraw it */
-  | { decide: { distributionId: string; decision: RequestDecision } }
+  /** Between a party storage and member characters; a leader names the storage's number */
+  | { transfer: { partyId: string; kind: TransferKind; entries: InventoryEntryWrite[]; seen?: number } }
+  /** A DM role or the leader decides a withdrawal; the member who asked may withdraw it. An approval names the storage's number */
+  | { decide: { distributionId: string; decision: RequestDecision; seen?: number } }
   /** A member offers from a character they play to another character; the receiving side confirms */
   | { trade: { fromId: string; toId: string; entries: CharacterEntryWrite[] } }
   /** The receiving side accepts or declines an offer; the member who offered may withdraw it */
@@ -123,6 +129,9 @@ export type InventoryWrite =
   | { rewrapDm: { dmKeyVersion: number; rows: { entryId: string; wrappedKey: string }[] } }
   /** DM roles: entries whose DM wrap doesn't open, so their readers wrap them again (F-A5-3) */
   | { flagDmWraps: { entryIds: string[] } };
+
+/** `code` of the answer 409 when a storage is no longer at the number a request names */
+export const STORAGE_CHANGED = 'storage_changed';
 
 /** Entries a DM browser reports as broken per request */
 export const MAX_FLAGGED_WRAPS = 200;
@@ -173,7 +182,7 @@ export const inventoryResponseWire: Parser<InventoryResponse> = looseObject({
   authors: record(signingKeysWire),
   owners: record(ownerWire),
   members: record(arr(ownerWire)),
-}, { textItems: oneOf(FREE_TEXT_ITEM_RULES), itemRequests: bool });
+}, { textItems: oneOf(FREE_TEXT_ITEM_RULES), itemRequests: bool, storageChanges: record(int) });
 
 export const staleEntriesWire = looseObject({
   stale: arr(obj({ entryId: str, characterId: nullable(str), partyId: nullable(str), wrappedKey: str, readerKeyVersion: int })),

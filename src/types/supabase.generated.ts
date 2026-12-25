@@ -791,6 +791,7 @@ export type Database = {
           id: string
           is_request: boolean
           iv: string
+          party_id: string | null
           reader_key_version: number
           shop_id: string | null
           signature: string
@@ -815,6 +816,7 @@ export type Database = {
           id?: string
           is_request?: boolean
           iv: string
+          party_id?: string | null
           reader_key_version: number
           shop_id?: string | null
           signature: string
@@ -838,6 +840,7 @@ export type Database = {
           id?: string
           is_request?: boolean
           iv?: string
+          party_id?: string | null
           reader_key_version?: number
           shop_id?: string | null
           signature?: string
@@ -848,6 +851,12 @@ export type Database = {
             foreignKeyName: "campaign_inventory_entries_campaign_id_fkey"
             columns: ["campaign_id"]
             referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_inventory_entries_party_id_fkey"
+            columns: ["party_id"]
+            referencedRelation: "campaign_content"
             referencedColumns: ["id"]
           },
           {
@@ -1807,6 +1816,38 @@ export type Database = {
             columns: ["plan_folder_id"]
             referencedRelation: "campaign_content"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaign_storage_counts: {
+        Row: {
+          campaign_id: string
+          changes: number
+          party_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          changes?: number
+          party_id: string
+        }
+        Update: {
+          campaign_id?: string
+          changes?: number
+          party_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_storage_counts_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_storage_counts_party_id_campaign_id_fkey"
+            columns: ["party_id", "campaign_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id", "campaign_id"]
           },
         ]
       }
@@ -3700,7 +3741,7 @@ export type Database = {
         Returns: string
       }
       decide_party_request: {
-        Args: { p_decision: string; p_distribution_id: string }
+        Args: { p_decision: string; p_distribution_id: string; p_seen?: number }
         Returns: undefined
       }
       decide_shop_trade: {
@@ -3911,6 +3952,13 @@ export type Database = {
           user_id: string
         }[]
       }
+      party_storage_counts: {
+        Args: { p_campaign_id: string; p_party_ids: string[] }
+        Returns: {
+          changes: number
+          party_id: string
+        }[]
+      }
       pass_campaign_document: {
         Args: {
           p_campaign_id: string
@@ -3949,6 +3997,7 @@ export type Database = {
           p_campaign_id: string
           p_distribution_id?: string
           p_entries: Json
+          p_seen?: Json
         }
         Returns: string[]
       }
@@ -3978,6 +4027,7 @@ export type Database = {
           p_entries: Json
           p_kind: string
           p_party_id: string
+          p_seen?: number
         }
         Returns: string
       }

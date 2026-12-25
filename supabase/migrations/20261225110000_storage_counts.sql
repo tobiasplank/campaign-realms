@@ -107,6 +107,31 @@ end;
 $$;
 revoke all on function private.require_storage_counts(uuid, jsonb) from public, anon, authenticated;
 
+-- The numbers for the answer of the inventory, read before the entries. Null
+-- while the caller has no key for some entry of the chest: what such a member
+-- adds up is not what the chest holds, so there is nothing to decide on.
+create function public.party_storage_counts(p_campaign_id uuid, p_party_ids uuid[])
+returns table(party_id uuid, changes integer)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select c.id,
+         case when private.is_campaign_dm(p_campaign_id) or not exists (
+           select 1 from public.campaign_inventory_entries e
+            where e.party_id = c.id
+              and exists (select 1 from public.campaign_inventory_parties p where p.entry_id = e.id)
+              and not exists (select 1 from public.campaign_inventory_parties p where p.entry_id = e.id and p.recipient_id = (select auth.uid()))
+         ) then coalesce(s.changes, 0) end
+    from public.campaign_content c
+    left join public.campaign_storage_counts s on s.party_id = c.id
+   where c.campaign_id = p_campaign_id and c.kind = 'party' and c.id = any (p_party_ids)
+     and (private.is_campaign_dm(p_campaign_id) or (private.is_campaign_member(p_campaign_id) and private.is_party_member(c.id, (select auth.uid()))));
+$$;
+revoke all on function public.party_storage_counts(uuid, uuid[]) from public, anon;
+grant execute on function public.party_storage_counts(uuid, uuid[]) to authenticated;
+
 -- The one place that raises the numbers. lock_storages has made the rows and
 -- holds them; where a party is being deleted there is none left.
 create function private.raise_storage_counts()

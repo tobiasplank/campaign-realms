@@ -18,6 +18,7 @@ import {
   changeAllowed,
   conditionMoveAllowed,
   holderKey,
+  holdingsCover,
   parseInventoryChange,
   negateLine,
   sameLine,
@@ -32,11 +33,11 @@ import {
 import type { CurrencyBook } from './currency';
 import type { CharacterSheet } from '../rules/srd521/types';
 import { activeStages, defaultStage, type ConditionSettings } from '../items/conditions';
-import { inventoryResponseWire, MAX_FLAGGED_WRAPS, missingChestWrapsWire,
-  missingWrapsWire, staleEntriesWire } from './inventoryWire';
+import { inventoryResponseWire, MAX_FLAGGED_WRAPS, missingChestWrapsWire, missingWrapsWire, staleEntriesWire, STORAGE_CHANGED } from './inventoryWire';
 import type { OpenProblem, OpenResult, OpenTask } from './inventoryOpen';
 import { openTasks } from './inventoryWorkers';
 import { fetchWire } from '../api/client';
+import { isObject } from '../validate';
 import { onForgetShared } from '../api/shared';
 import { arr, bool, int, looseObject, nullable, str, type Parser } from '../api/wire';
 import type {
@@ -66,12 +67,36 @@ export function lockedChest(err: unknown): 'storageNoMembersError' | 'storageNoK
 export const isTooLarge = (err: unknown): boolean => err instanceof InventoryError && err.message === TOO_LARGE;
 
 export class InventoryError extends Error {
-  readonly status: number;
-
-  constructor(status: number, message: string) {
+  constructor(
+    readonly status: number,
+    message: string,
+    /** The answer's `code`, where the route names one */
+    readonly code: string | null = null,
+  ) {
     super(message);
-    this.status = status;
   }
+}
+
+/** A party storage is no longer at the number the request named (plan 06, section 5c) */
+export const isStorageChanged = (err: unknown): boolean => err instanceof InventoryError && err.code === STORAGE_CHANGED;
+
+/**
+ * Sends something that takes from a party storage on top of the state it was
+ * checked against. When the storage changed meanwhile, `again` reads and
+ * checks anew and it is sent once more; a second refusal is thrown. False
+ * when `again` finds that it can't go out any more (null).
+ */
+export async function sendOnTop<S>(state: S, send: (state: S) => Promise<unknown>, again: () => Promise<S | null>): Promise<boolean> {
+  try {
+    await send(state);
+    return true;
+  } catch (err) {
+    if (!isStorageChanged(err)) throw err;
+  }
+  const next = await again();
+  if (next === null) return false;
+  await send(next);
+  return true;
 }
 
 /** The server's answer to a decision that came too late: another device, or the member who asked, was first */
@@ -80,7 +105,7 @@ export const isAlreadyDecided = (err: unknown): boolean => err instanceof Invent
 const url = (campaignId: string) => `/api/campaigns/${campaignId}/inventory`;
 
 const request = <T>(target: string, init: RequestInit, parser: Parser<T>): Promise<T> =>
-  fetchWire(target, init, parser, (status, message) => new InventoryError(status, message ?? String(status)));
+  fetchWire(target, init, parser, (status, message, body) => new InventoryError(status, message ?? String(status), isObject(body) && body.code === STORAGE_CHANGED ? STORAGE_CHANGED : null));
 
 const done = looseObject({});
 
@@ -415,7 +440,7 @@ export function holdingsOf(
 }
 
 export type ChangeDraft = Omit<InventoryChange, 'v'>;
-type Recipients = Pick<InventoryResponse, 'owners' | 'members'>;
+type Recipients = Pick<InventoryResponse, 'owners' | 'members' | 'storageChanges'>;
 
 /** Public DM key to wrap for: the keypair (DM roles) or the key state (members) */
 function dmWrapTarget(keys: CampaignKeys): { version: number; publicKeys: HybridPublicKeys } {
@@ -464,10 +489,30 @@ export async function sealCharacterEntry(campaignId: string, keys: CampaignKeys,
   return entry;
 }
 
+/** The party storages the drafts take something from, with the numbers they were read at */
+function seenStorages(drafts: readonly ChangeDraft[], numbers: InventoryResponse['storageChanges']): Record<string, number> {
+  const seen: Record<string, number> = {};
+  for (const { partyId, coins, items } of drafts) {
+    if (!partyId || !(Object.values(coins).some((count) => count < 0) || items.some((item) => item.quantity < 0))) continue;
+    const number = numbers?.[partyId];
+    if (number !== undefined) seen[partyId] = number;
+  }
+  return seen;
+}
+
+/** Whether a party storage holds everything the drafts take from it */
+export function storageCovers(entries: readonly OpenedEntry[], partyId: string, taken: readonly TransferLine[], book: CurrencyBook, conditions: ConditionSettings | null): boolean {
+  const holdings = holdingsOf(entries, partyHolder(partyId), book, undefined, conditions);
+  const change: InventoryChange = { v: INVENTORY_VERSION, id: '', partyId, ...negateLine(sumLines(taken)), reason: '' };
+  return holdingsCover(holdings, change, defaultStage(activeStages(conditions))?.id ?? null);
+}
+
 /**
  * DM roles: records one change per holder (a distribution when there are
  * several). Every entry gets its own key, wrapped for the DM keypair and
- * the character's owner or the party's members.
+ * the character's owner or the party's members. What takes from a party
+ * storage goes out only while the storage stands as `recipients` was read
+ * (`isStorageChanged`, `sendOnTop`).
  */
 export async function recordInventoryChanges(
   campaignId: string,
@@ -479,7 +524,8 @@ export async function recordInventoryChanges(
 ): Promise<string[]> {
   if (!keys.dmKeypair) throw new InventoryError(409, 'dm-key-missing');
   const entries = await Promise.all(drafts.map((draft) => sealDraft(campaignId, keys, identity, recipients, draft)));
-  const body: InventoryWrite = { distributionId, entries };
+  const seen = seenStorages(drafts, recipients.storageChanges);
+  const body: InventoryWrite = { distributionId, entries, ...(Object.keys(seen).length > 0 ? { seen } : {}) };
   const result = await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, looseObject({ ids: arr(str) }));
   return result.ids;
 }
@@ -631,7 +677,9 @@ export interface TransferPart {
 /**
  * A transfer between a party storage and member characters: a member's
  * deposit or withdrawal request, or the leader handing out. The storage
- * side moves the opposite and lists the characters' lines. Returns the
+ * side moves the opposite and lists the characters' lines. A leader hands
+ * out only on top of the storage as `recipients` was read, and never without
+ * its number: then keys are missing and the storage isn't known. Returns the
  * distribution id.
  */
 export async function recordPartyTransfer(
@@ -644,6 +692,8 @@ export async function recordPartyTransfer(
   parts: readonly TransferPart[],
   reason: string,
 ): Promise<string> {
+  const seen = kind === 'leader' ? recipients.storageChanges?.[partyId] : undefined;
+  if (kind === 'leader' && seen === undefined) throw new InventoryError(409, 'storage-incomplete');
   const total = sumLines(parts);
   const storage: ChangeDraft = {
     id: uuidV7(),
@@ -656,13 +706,19 @@ export async function recordPartyTransfer(
   };
   const characters: ChangeDraft[] = parts.map((part) => ({ id: uuidV7(), characterId: part.characterId, coins: part.coins, items: part.items, reason, kind }));
   const entries = await Promise.all([storage, ...characters].map((draft) => sealDraft(campaignId, keys, identity, recipients, draft)));
-  const body: InventoryWrite = { transfer: { partyId, kind, entries } };
+  const body: InventoryWrite = { transfer: { partyId, kind, entries, ...(seen !== undefined ? { seen } : {}) } };
   const result = await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, looseObject({ distributionId: str }));
   return result.distributionId;
 }
 
-/** A DM role or the leader decides a withdrawal; the member who asked may withdraw it */
-export async function decidePartyRequest(campaignId: string, distributionId: string, decision: RequestDecision): Promise<void> {
+/** A DM role or the leader approves a withdrawal, on top of the storage at the number `seen` */
+export async function approvePartyRequest(campaignId: string, distributionId: string, seen: number): Promise<void> {
+  const body: InventoryWrite = { decide: { distributionId, decision: 'applied', seen } };
+  await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, done);
+}
+
+/** A DM role or the leader declines a withdrawal; the member who asked may withdraw it */
+export async function decidePartyRequest(campaignId: string, distributionId: string, decision: Exclude<RequestDecision, 'applied'>): Promise<void> {
   const body: InventoryWrite = { decide: { distributionId, decision } };
   await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, done);
 }

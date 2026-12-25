@@ -24,10 +24,12 @@
  * Contents are end-to-end encrypted; the server checks sizes and roles only.
  */
 import type { APIRoute } from 'astro';
+import { translate } from '../../../../i18n';
 import { json, readJsonBody } from '../../../../lib/http';
 import { characterRequest, errorResponse, UUID } from '../../../../lib/characters/server';
 import {
   MAX_FLAGGED_WRAPS,
+  STORAGE_CHANGED,
   type CharacterEntryWrite,
   type InventoryEntryWrite,
   type InventoryOwner,
@@ -71,6 +73,13 @@ const toJson = (entry: InventoryEntryWrite): Json => {
     ? { ...sealed, characterId: entry.characterId, ownerWrappedKey: entry.ownerWrappedKey }
     : { ...sealed, partyId: entry.partyId, recipients: entry.recipients.map((recipient) => ({ userId: recipient.userId, wrappedKey: recipient.wrappedKey })) };
 };
+
+/** A storage's number as the browser read it (`storageChanges`) */
+const isSeen = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < 1_000_000_000;
+
+/** Numbers by storage, each of one the entries name */
+const isSeenMap = (value: unknown, entries: readonly InventoryEntryWrite[]): value is Record<string, number> =>
+  isObject(value) && Object.entries(value).every(([partyId, seen]) => isSeen(seen) && entries.some((entry) => 'partyId' in entry && entry.partyId === partyId));
 
 const ids = (value: string | null) => [...new Set((value ?? '').split(',').filter(Boolean))];
 
@@ -190,6 +199,14 @@ export const GET: APIRoute = async (context) => {
 
   const found = characters.map((character) => character.id);
   if (!all && found.length + partyIds.length === 0) return errorResponse('notFound', 404, locale);
+  // Before the entries: a change in between then refuses once too often, never once too rarely
+  const storageChanges: Record<string, number> = {};
+  const countParts = await Promise.all(idChunks(partyIds).map((chunk) => supabase.rpc('party_storage_counts', { p_campaign_id: campaignId, p_party_ids: chunk })));
+  for (const { data, error } of countParts) {
+    if (error) return failed(error);
+    // Null while the caller lacks a key of the storage, whatever the generated type says
+    for (const row of data) if (typeof row.changes === 'number') storageChanges[row.party_id] = row.changes;
+  }
   const only = pending ? 'pending' : checks ? 'checks' : undefined;
   const entries = await loadLedger(supabase, campaignId, userId, all ? { all: true, only } : { characterIds: found, partyIds });
   if (!entries) return errorResponse('serverError', 500, locale);
@@ -230,7 +247,7 @@ export const GET: APIRoute = async (context) => {
   // Who became a guest keeps the character, but no longer writes text items or asks for items
   const plays = campaign !== null && canBringCharacters(campaignRoleOf(campaign.owner_id, userId, campaign.members[0]?.role));
   const rules = plays ? parseCharacterRules(campaign.character_rules) : null;
-  const body: InventoryResponse = { entries, authors, owners, members, textItems: rules?.freeTextItems ?? 'dm', itemRequests: rules?.itemRequests ?? false };
+  const body: InventoryResponse = { entries, authors, owners, members, storageChanges, textItems: rules?.freeTextItems ?? 'dm', itemRequests: rules?.itemRequests ?? false };
   return json({ success: true, ...body });
 };
 
@@ -246,6 +263,7 @@ function rpcError(error: { code?: string; message: string; details?: string }, l
   if (limit) return limit;
   const refused = REFUSED[error.details ?? ''];
   if (refused) return errorResponse(...refused, locale);
+  if (error.details === STORAGE_CHANGED) return json({ success: false, error: translate(locale, 'characters.errors.storageChanged'), code: STORAGE_CHANGED }, 409);
   if (error.code === '42501') return errorResponse('forbidden', 403, locale);
   if (error.code === '40001' || error.code === '23505') return errorResponse('revisionConflict', 409, locale);
   if (error.code === '23503') return errorResponse('notFound', 404, locale);
@@ -377,7 +395,9 @@ export const POST: APIRoute = async (context) => {
       !Array.isArray(transfer.entries) ||
       transfer.entries.length < 2 ||
       transfer.entries.length > MAX_RECIPIENTS + 1 ||
-      !transfer.entries.every(isEntryWrite)
+      !transfer.entries.every(isEntryWrite) ||
+      !hasOnly(transfer, ['partyId', 'kind', 'entries', 'seen']) ||
+      (transfer.seen !== undefined && (transfer.kind !== 'leader' || !isSeen(transfer.seen)))
     ) {
       return errorResponse('invalidRequest', 400, locale);
     }
@@ -386,6 +406,7 @@ export const POST: APIRoute = async (context) => {
       p_party_id: transfer.partyId,
       p_kind: transfer.kind as string,
       p_entries: (transfer.entries as InventoryEntryWrite[]).map(toJson),
+      ...(isSeen(transfer.seen) ? { p_seen: transfer.seen } : {}),
     });
     if (error) return rpcError(error, locale, 'Recording a transfer');
     return json({ success: true, distributionId: data });
@@ -393,10 +414,10 @@ export const POST: APIRoute = async (context) => {
 
   if ('decide' in input) {
     const decide = input.decide;
-    if (Object.keys(input).length !== 1 || !isObject(decide) || !isUuid(decide.distributionId) || !['applied', 'declined', 'withdrawn'].includes(decide.decision as string)) {
+    if (Object.keys(input).length !== 1 || !isObject(decide) || !isUuid(decide.distributionId) || !['applied', 'declined', 'withdrawn'].includes(decide.decision as string) || !hasOnly(decide, ['distributionId', 'decision', 'seen']) || (decide.seen !== undefined && (decide.decision !== 'applied' || !isSeen(decide.seen)))) {
       return errorResponse('invalidRequest', 400, locale);
     }
-    const { error } = await supabase.rpc('decide_party_request', { p_distribution_id: decide.distributionId, p_decision: decide.decision as string });
+    const { error } = await supabase.rpc('decide_party_request', { p_distribution_id: decide.distributionId, p_decision: decide.decision as string, ...(isSeen(decide.seen) ? { p_seen: decide.seen } : {}) });
     if (error) return rpcError(error, locale, 'Deciding a request');
     return json({ success: true });
   }
@@ -541,7 +562,9 @@ export const POST: APIRoute = async (context) => {
     !Array.isArray(input.entries) ||
     input.entries.length === 0 ||
     input.entries.length > MAX_HOLDERS ||
-    !input.entries.every(isEntryWrite)
+    !input.entries.every(isEntryWrite) ||
+    !hasOnly(input, ['distributionId', 'entries', 'seen']) ||
+    (input.seen !== undefined && !isSeenMap(input.seen, input.entries))
   ) {
     return errorResponse('invalidRequest', 400, locale);
   }
@@ -549,6 +572,7 @@ export const POST: APIRoute = async (context) => {
     p_campaign_id: campaignId,
     p_entries: (input.entries as InventoryEntryWrite[]).map(toJson),
     ...(distributionId ? { p_distribution_id: distributionId } : {}),
+    ...(isObject(input.seen) ? { p_seen: input.seen as Record<string, number> } : {}),
   });
   if (error) return rpcError(error, locale, 'Recording');
   return json({ success: true, ids: data ?? [] });

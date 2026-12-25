@@ -1821,6 +1821,14 @@ begin
   perform pg_temp.expect('a DM writes it', pg_temp.try_as('chest-dm', 'update public.campaign_storage_counts set changes = 0'), '42501');
   perform pg_temp.expect('a DM holds a chest by hand', pg_temp.try_as('chest-dm', format('select private.lock_storages(%L, null, array[%L]::uuid[])', v_camp, v_one)), '42501');
 
+  -- The number of the answer: none while a member lacks a key, DM roles always get it
+  perform pg_temp.expect('a member with every key gets the number', pg_temp.try_as('chest-lead', format('select 1 from public.party_storage_counts(%L, array[%L]::uuid[]) where changes = %s', v_camp, v_one, pg_temp.chest(v_one))), 'ok');
+  select id into v_entry from public.campaign_inventory_entries where party_id = v_one limit 1;
+  update public.campaign_inventory_parties set recipient_id = pg_temp.uid('chest-other') where entry_id = v_entry;
+  perform pg_temp.expect('one without a key gets none', pg_temp.try_as('chest-lead', format('select 1 from public.party_storage_counts(%L, array[%L]::uuid[]) where changes is null', v_camp, v_one)), 'ok');
+  perform pg_temp.expect('a DM gets it', pg_temp.try_as('chest-dm', format('select 1 from public.party_storage_counts(%L, array[%L]::uuid[]) where changes = %s', v_camp, v_one, pg_temp.chest(v_one))), 'ok');
+  perform pg_temp.expect('someone outside the party gets no answer', pg_temp.try_as('chest-other', format('select 1 from public.party_storage_counts(%L, array[%L]::uuid[])', v_camp, v_one)), 'nothing');
+
   delete from public.campaign_content where id = v_one;
   perform pg_temp.expect('it goes with its party', (select count(*)::text from public.campaign_storage_counts where party_id = v_one), '0');
   raise notice 'A chest gives out only on top of its latest change.';

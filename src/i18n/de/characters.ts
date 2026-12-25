@@ -264,6 +264,7 @@ export const texts: typeof english = {
       revisionConflict: "Dieser Charakter wurde in einem anderen Tab geändert. Lade die Seite neu, um mit der neuesten Fassung weiterzumachen.",
       forbidden: "Du darfst diesen Charakter nicht ändern.",
       undoPassedOn: "Das lässt sich nicht mehr rückgängig machen, weil der Charakter seitdem etwas weitergegeben oder bekommen hat.",
+      storageChanged: "Die Gruppentruhe wurde im selben Moment geändert. Bitte versuche es noch einmal.",
       undoTooLate: "Das lässt sich nur in den ersten 15 Minuten rückgängig machen.",
       itemRequestsFull: "Dieser Charakter hat schon 10 offene Anfragen. Zieh eine zurück oder warte auf die Antwort.",
       itemRequestsOff: "Anfragen sind in dieser Kampagne ausgeschaltet.",
