@@ -137,6 +137,9 @@ const groups = menuGroups(links);
     const quick = document.getElementById('dm-ribbon-quick');
     const here = quick.querySelector('[aria-current="page"]');
     if (here) quick.scrollLeft = here.offsetLeft - (quick.clientWidth - here.offsetWidth) / 2;
+    // So does the sidebar where a low window cuts it off
+    const entry = ribbon.querySelector('.realm-ribbon__groups [aria-current="page"]');
+    if (entry && entry.offsetTop + entry.offsetHeight > ribbon.clientHeight) ribbon.scrollTop = entry.offsetTop - (ribbon.clientHeight - entry.offsetHeight) / 2;
   }
 </script>
 
@@ -181,6 +184,10 @@ const groups = menuGroups(links);
       // The darkened page behind the tiles belongs to the <nav> itself
       if (!isOpen() || !(event.target instanceof Node) || (event.target !== ribbon && ribbon.contains(event.target))) return;
       setMenuOpen(false);
+    });
+    // The keyboard went on to the page, which the tiles would cover
+    ribbon.addEventListener('focusout', ({ relatedTarget }) => {
+      if (isOpen() && relatedTarget instanceof Node && !ribbon.contains(relatedTarget)) setMenuOpen(false);
     });
     window.matchMedia('(max-width: 39.99rem)').addEventListener('change', () => setMenuOpen(false));
     // Back from another page with the menu as it was left
