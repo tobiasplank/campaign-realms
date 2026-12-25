@@ -1,0 +1,7 @@
+{
+  "parts": {
+    "shops": "patch",
+    "quests": "patch"
+  },
+  "summary": "Keep the lists of shops and quests inside the screen on phones, however long the names are"
+}
