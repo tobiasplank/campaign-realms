@@ -47,7 +47,7 @@ import { wikiCode } from '../../lib/wiki/graph';
 import { deleteWorldNode, descendantIds, importWorldNodes, planWikiImport, saveWorldNode, saveWorldSecret, searchWorld, worldIcon, worldTree, type WorldGraph, type WorldKind, type WorldNode, type WorldTreeNode, type WikiSource } from '../../lib/world';
 import { WORLD_LIMITS, WORLD_PERSON_TYPES, WORLD_TYPES, type WorldType } from '../../lib/world/node';
 import { NO_PERSON_LINKS, personLinksToSave, type PersonLinkValue } from '../../lib/world/secret';
-import EmptyArt from '../base/EmptyArt';
+import KeyEmpty from '../campaign/workspace/KeyEmpty';
 
 // Loaded when they are shown (fix plan S8)
 const CalendarPanel = later(() => import('../calendar/CalendarPanel'), { spinner: true });
@@ -273,7 +273,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
       )}
       <section {...tabPanelProps('world', 'register', tab === 'register')} className="space-y-4">
       {emptyWorld && (
-        <EmptyArt
+        <KeyEmpty
           size="stage"
           art="empty-world"
           title={props.isDm ? t.emptyPage.title : t.emptyPage.playerTitle}
@@ -293,7 +293,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
           }
         >
           {props.isDm ? t.emptyPage.text : t.emptyPage.playerText}
-        </EmptyArt>
+        </KeyEmpty>
       )}
       {!emptyWorld && (
       <>

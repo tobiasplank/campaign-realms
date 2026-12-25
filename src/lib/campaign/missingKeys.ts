@@ -1,15 +1,17 @@
 /**
  * Whether the member lacks a key of the campaign whose page is open. Without
  * it views decrypt nothing, and an empty list would look like "nothing there
- * yet", so the page and every empty state say what is missing instead
- * (`KeyNotice`, `EmptyArt`). `ensureCampaignKeys` reports what it found; other
+ * yet", so the page and the empty lists that need the key say what is
+ * missing instead (`KeyNotice`, `KeyEmpty`). `ensureCampaignKeys` reports what it found; other
  * campaigns a page looks into (characters elsewhere) don't count.
  */
+
+import { CAMPAIGN_KEY_KINDS, type CampaignKeyKind } from '../../types/database.types';
 
 /** `broken`: the own copy is there but does not open; `waiting`: another member has to hand it on */
 export type MissingKeys = 'broken' | 'waiting' | null;
 
-const found = new Map<string, MissingKeys>();
+const found = new Map<string, Record<CampaignKeyKind, MissingKeys>>();
 const listeners = new Set<() => void>();
 let pageCampaign: string | null = null;
 
@@ -24,14 +26,22 @@ export function setPageCampaign(campaignId: string): void {
   tell();
 }
 
-export function noteKeys(campaignId: string, { waiting, broken }: { waiting: readonly string[]; broken: readonly string[] }): void {
-  const state: MissingKeys = broken.length > 0 ? 'broken' : waiting.length > 0 ? 'waiting' : null;
-  if ((found.get(campaignId) ?? null) === state) return;
-  found.set(campaignId, state);
+export function noteKeys(campaignId: string, { waiting, broken }: { waiting: readonly CampaignKeyKind[]; broken: readonly CampaignKeyKind[] }): void {
+  const stateOf = (kind: CampaignKeyKind): MissingKeys => (broken.includes(kind) ? 'broken' : waiting.includes(kind) ? 'waiting' : null);
+  const next = { campaign: stateOf('campaign'), dm: stateOf('dm') };
+  const before = found.get(campaignId);
+  if (CAMPAIGN_KEY_KINDS.every((kind) => (before?.[kind] ?? null) === next[kind])) return;
+  found.set(campaignId, next);
   tell();
 }
 
-export const missingKeys = (): MissingKeys => (pageCampaign === null ? null : (found.get(pageCampaign) ?? null));
+/** What is wrong with one key, or with any of them */
+export function missingKeys(kind?: CampaignKeyKind): MissingKeys {
+  const states = pageCampaign === null ? undefined : found.get(pageCampaign);
+  if (!states) return null;
+  if (kind) return states[kind];
+  return states.campaign === 'broken' || states.dm === 'broken' ? 'broken' : (states.campaign ?? states.dm);
+}
 
 export function onMissingKeys(listener: () => void): () => void {
   listeners.add(listener);

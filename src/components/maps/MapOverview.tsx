@@ -1,7 +1,7 @@
 /** Overview of the maps (plan 09, building plan 4): folders, search and a preview picture of each map */
 import { useMemo, useState } from 'react';
 import Button from '../base/Button';
-import EmptyArt from '../base/EmptyArt';
+import KeyEmpty from '../campaign/workspace/KeyEmpty';
 import Icon from '../base/Icon';
 import SearchField from '../base/SearchField';
 import { getTranslations, type Locale } from '../../i18n';
@@ -39,9 +39,9 @@ export default function MapOverview({ lang, items, graph, isDm, covered, onOpen,
   );
   if (items.length === 0) {
     return (
-      <EmptyArt size="stage" art="empty-world" title={isDm ? t.empty.title : t.empty.playerTitle} action={isDm && add}>
+      <KeyEmpty size="stage" art="empty-world" title={isDm ? t.empty.title : t.empty.playerTitle} action={isDm && add}>
         {isDm ? t.empty.text : t.empty.playerText}
-      </EmptyArt>
+      </KeyEmpty>
     );
   }
   return (

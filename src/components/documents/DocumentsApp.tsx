@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import type { ActionMenuItem } from '../base/ActionMenu';
 import Button from '../base/Button';
-import EmptyArt from '../base/EmptyArt';
+import KeyEmpty from '../campaign/workspace/KeyEmpty';
 import { later } from '../base/Later';
 import SearchField from '../base/SearchField';
 import IdentityGate from '../identity/IdentityGate';
@@ -339,9 +339,9 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
     return (
       <MentionProvider value={mentions}>
         {lockedNote}
-        <EmptyArt size="stage" art="empty-quests" title={isDm ? t.empty.title : t.empty.playerTitle} action={create}>
+        <KeyEmpty needs="dm" size="stage" art="empty-quests" title={isDm ? t.empty.title : t.empty.playerTitle} action={create}>
           {isDm ? t.empty.text : t.empty.playerText}
-        </EmptyArt>
+        </KeyEmpty>
         {dialogs}
       </MentionProvider>
     );

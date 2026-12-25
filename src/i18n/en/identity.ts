@@ -106,7 +106,7 @@ export const texts = {
         receive: "You don't have the campaign key yet. Unlock or set up your keys so another member can hand it to you.",
       },
       missing: "Your key is missing",
-      waiting: "You are waiting for the campaign key, so content is missing here. It is handed over automatically as soon as a member who holds it opens the campaign.",
+      waiting: "You are waiting for the campaign key, so content is missing in this campaign. It is handed over automatically as soon as a member who holds it opens the campaign.",
       broken: "Your key for this campaign can't be opened here, so content is missing. Nothing was deleted. Reload the page. If that doesn't help, tell us with \"Report bug\".",
       delivered: "Campaign key handed to {count} member(s).",
       keyChanges: "The keys of {count} member(s) changed since this browser last saw them. They get no campaign keys from you until you compare fingerprints.",

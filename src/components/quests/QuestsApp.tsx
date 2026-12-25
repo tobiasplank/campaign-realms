@@ -9,7 +9,7 @@
  */
 import { withRules } from '../base/withRules';
 import { later } from '../base/Later';
-import EmptyArt from '../base/EmptyArt';
+import KeyEmpty from '../campaign/workspace/KeyEmpty';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
@@ -840,7 +840,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     return (
       <>
         {toolbar}
-        <EmptyArt
+        <KeyEmpty
           size="stage"
           art="empty-quests"
           title={isDm ? t.emptyPage.title : t.emptyPage.playerTitle}
@@ -860,7 +860,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
           }
         >
           {isDm ? t.emptyPage.text : t.emptyPage.playerText}
-        </EmptyArt>
+        </KeyEmpty>
         {boardDialogView}
       </>
     );

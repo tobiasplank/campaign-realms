@@ -56,7 +56,7 @@ import { showToast } from '../../lib/ui/toast';
 import { itemInfoOf, plunderShop, recordedStages, type ItemInfo } from '../../lib/shops/order';
 import type { RepairRecord, ShopCategory, ShopEvent } from '../../lib/shops/shop';
 import { deleteShop, fetchShopRecipients, loadShops, previewUndo, restockFromBase, saveShop, undoShopTrade, updateShop, type OpenShop, type ShopRecipients, type UndoPreview } from '../../lib/shops';
-import EmptyArt from '../base/EmptyArt';
+import KeyEmpty from '../campaign/workspace/KeyEmpty';
 
 // Loaded when they are shown (fix plan S8)
 const ShopEditor = later(() => import('./ShopEditor'), { spinner: true });
@@ -358,7 +358,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
 
   if (shops.length === 0) {
     return (
-      <EmptyArt
+      <KeyEmpty
         size="stage"
         art="empty-shops"
         title={isDm ? t.emptyPage.title : t.emptyPage.playerTitle}
@@ -371,7 +371,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
         }
       >
         {isDm ? t.emptyPage.text : t.emptyPage.playerText}
-      </EmptyArt>
+      </KeyEmpty>
     );
   }
 

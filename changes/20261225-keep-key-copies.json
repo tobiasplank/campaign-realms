@@ -3,7 +3,17 @@
     "encryption": "minor",
     "accounts": "patch",
     "design-system": "patch",
-    "dashboard": "patch"
+    "dashboard": "patch",
+    "content": "none",
+    "codex": "patch",
+    "journal": "patch",
+    "planning": "patch",
+    "quests": "patch",
+    "documents": "patch",
+    "shops": "patch",
+    "world": "patch",
+    "maps": "patch"
   },
-  "summary": "Never delete a member's copy of a campaign key, say so where content is missing without it, and load a page again when another account signs in in the same browser"
+  "summary": "Never delete a member's copy of a campaign key, say so where content is missing without it, and load a page again when another account signs in in the same browser",
+  "reason": "The editor of effects only loads a moment later"
 }

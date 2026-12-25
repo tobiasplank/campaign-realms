@@ -60,7 +60,7 @@ import { deletePlanItem, loadPlanning, savePlanEntry, savePlanFolder, type OpenP
 import { shownMessage } from '../../lib/ui/serverMessage';
 import { scrollBehavior } from '../../lib/ui/motion';
 import { fetchSessionFolders, postSessionAction, type LinkedSession } from '../../lib/campaign/sessionsClient';
-import EmptyArt from '../base/EmptyArt';
+import KeyEmpty from '../campaign/workspace/KeyEmpty';
 import '../../styles/writing.css';
 
 // Loaded when they are shown (fix plan S8)
@@ -307,7 +307,7 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
     return (
       <>
         {load.unreadable > 0 && <p className="text-2xs text-warning">{formatMessage(t.unreadable, { count: load.unreadable })}</p>}
-        <EmptyArt
+        <KeyEmpty needs="dm"
           size="stage"
           art="empty-planning"
           title={t.emptyPage.title}
@@ -318,7 +318,7 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
           }
         >
           {t.emptyPage.text}
-        </EmptyArt>
+        </KeyEmpty>
       </>
     );
   }

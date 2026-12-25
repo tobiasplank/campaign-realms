@@ -5,6 +5,7 @@
  * sessions and their reports. Who writes party entries is a campaign setting.
  */
 import EmptyArt from '../base/EmptyArt';
+import KeyEmpty from '../campaign/workspace/KeyEmpty';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
@@ -544,7 +545,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
             {filteredEntries.length === 0 ? (
               entries.length === 0 ? (
                 !editing && (
-                  <EmptyArt
+                  <KeyEmpty needs="campaign"
                     size="stage"
                     art="empty-journal"
                     title={t.party.emptyPage.title}
@@ -555,7 +556,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
                     }
                   >
                     {t.party.emptyPage.text}
-                  </EmptyArt>
+                  </KeyEmpty>
                 )
               ) : <p className="text-sm text-fg-muted">{t.party.noMatches}</p>
             ) : (
