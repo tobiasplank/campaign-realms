@@ -1,8 +1,8 @@
 /**
  * The empty stage of a list that is read with keys of the campaign. While the
  * member lacks one of them (`needs`), nobody knows whether the list is empty,
- * so it says that the key is missing instead of "nothing there yet", and
- * offers nothing to add. Lists read without these keys (invites, sessions,
+ * so it says that the key is missing instead of "nothing there yet" and
+ * offers nothing to add; `KeyNotice` above the page says why. Lists read without these keys (invites, sessions,
  * the private journal) use `EmptyArt` itself.
  */
 import { useSyncExternalStore, type ComponentProps } from 'react';
@@ -22,7 +22,7 @@ export default function KeyEmpty({ needs, ...stage }: KeyEmptyProps) {
   const t = getTranslations(pageLocale()).campaignKeys.status;
   return (
     <EmptyArt {...stage} title={t.missing} action={undefined}>
-      {t[missing]}
+      {null}
     </EmptyArt>
   );
 }

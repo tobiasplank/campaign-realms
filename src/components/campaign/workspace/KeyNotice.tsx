@@ -1,18 +1,21 @@
 /**
  * Above every campaign page: says that content is missing because the member
- * lacks a key (src/lib/campaign/missingKeys.ts). It looks nothing up itself,
- * the views of the page do; it goes away once the key is there. The words
- * load only when they are needed, which is rare.
+ * lacks a key (src/lib/campaign/missingKeys.ts). The views of the page find
+ * that out; from then on the words, which load only then, look again whenever
+ * a key is handed on. Once it is there, the notice goes and every view loads
+ * again in place, so nothing typed is lost.
  */
 import { useEffect, useSyncExternalStore } from 'react';
 import { later } from '../../base/Later';
 import type { Locale } from '../../../i18n';
-import { missingKeys, onMissingKeys, setPageCampaign } from '../../../lib/campaign/missingKeys';
+import { resyncCampaign } from '../../../lib/realtime/client';
+import { missingKeys, onKeysArrived, onMissingKeys, setPageCampaign } from '../../../lib/campaign/missingKeys';
 
 const KeyNoticeText = later(() => import('./KeyNoticeText'));
 
-export default function KeyNotice({ lang, campaignId }: { lang: Locale; campaignId: string }) {
+export default function KeyNotice({ lang, userId, campaignId }: { lang: Locale; userId: string; campaignId: string }) {
   useEffect(() => setPageCampaign(campaignId), [campaignId]);
+  useEffect(() => onKeysArrived(resyncCampaign), []);
   const missing = useSyncExternalStore(onMissingKeys, () => missingKeys(), () => null);
-  return missing && <KeyNoticeText lang={lang} missing={missing} />;
+  return missing && <KeyNoticeText lang={lang} userId={userId} campaignId={campaignId} missing={missing} />;
 }

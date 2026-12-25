@@ -2,7 +2,8 @@
  * Whether the member lacks a key of the campaign whose page is open. Without
  * it views decrypt nothing, and an empty list would look like "nothing there
  * yet", so the page and the empty lists that need the key say what is
- * missing instead (`KeyNotice`, `KeyEmpty`). `ensureCampaignKeys` reports what it found; other
+ * missing instead (`KeyNotice`, `KeyEmpty`), and the views load again when it
+ * arrives (`onKeysArrived`). `ensureCampaignKeys` reports what it found; other
  * campaigns a page looks into (characters elsewhere) don't count.
  */
 
@@ -41,6 +42,18 @@ export function missingKeys(kind?: CampaignKeyKind): MissingKeys {
   if (!states) return null;
   if (kind) return states[kind];
   return states.campaign === 'broken' || states.dm === 'broken' ? 'broken' : (states.campaign ?? states.dm);
+}
+
+/** Calls `arrived` when a key the page's campaign lacked is there */
+export function onKeysArrived(arrived: (campaignId: string) => void): () => void {
+  const lacking = () => CAMPAIGN_KEY_KINDS.filter((kind) => missingKeys(kind) !== null);
+  let [campaign, before] = [pageCampaign, lacking()];
+  return onMissingKeys(() => {
+    const now = lacking();
+    const came = campaign === pageCampaign && before.some((kind) => !now.includes(kind));
+    [campaign, before] = [pageCampaign, now];
+    if (came && campaign !== null) arrived(campaign);
+  });
 }
 
 export function onMissingKeys(listener: () => void): () => void {
