@@ -1,5 +1,5 @@
 {
-  "parts": { "maps": "none" },
-  "summary": "Draw rooms, walls, doors, paths and ground on a map, saved by itself, in development",
-  "reason": "Only development shows the editor; players see no finished map of a drawing yet"
+  "parts": { "maps": "none", "dashboard": "none", "design-system": "none" },
+  "summary": "Draw maps with terrain, water, rooms, furniture, text and places, saved by itself and painted for players, in development",
+  "reason": "Only development shows the editor; the other parts only got icons, measures and a menu that folds in while drawing"
 }

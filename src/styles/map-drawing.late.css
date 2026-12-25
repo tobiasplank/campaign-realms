@@ -101,6 +101,13 @@
     width: 17.5rem;
   }
 }
+/* Beside the bar with "Done" there is no room for it any more */
+@media (max-width: 70rem) {
+  .realm-draw__panel {
+    top: 5rem;
+    max-height: calc(100% - 10rem - var(--realm-bottom-inset));
+  }
+}
 
 /* Every tool in sight: closer together on a tablet, side by side where even that is too high */
 @media (max-height: 55rem) {
