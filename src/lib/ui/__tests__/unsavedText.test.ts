@@ -29,6 +29,20 @@ describe('unsaved text', () => {
     expect(unsaved.collect()).toBe('Title:\nTower\n\nText:\nWe reached it.');
   });
 
+  it('stays unsaved when an editor takes the place of the field, and only then', () => {
+    const unsaved = new UnsavedText();
+    const plain = field('Text', 'We reached');
+    unsaved.typed(plain, plain.source);
+    const editor = field('Text', 'We reached');
+    plain.state.value = null;
+    unsaved.replaced(plain, editor, editor.source);
+    editor.state.value = 'We reached the tower.';
+    expect(unsaved.collect()).toBe('We reached the tower.');
+    const untouched = field('Other', 'Stored text');
+    unsaved.replaced(field('Other', null), untouched, untouched.source);
+    expect(unsaved.collect()).toBe('We reached the tower.');
+  });
+
   it('takes a closed field for saved, but keeps it once the page is outdated', () => {
     const unsaved = new UnsavedText();
     const saved = field('Text', 'Saved');
