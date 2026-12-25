@@ -329,7 +329,8 @@ crossing() { # <what> <first statement> <second statement> <second answer>
   expect "$1" "$(cat "$out") / $second" "done / $4"
   rm -f "$out"
 }
-# More entries than one member may write in a minute
+# More entries than one member may write in a minute; the limit comes back however this ends
+trap 'sql -c "alter table public.campaign_inventory_entries enable trigger limit_inventory_entries" > /dev/null' EXIT
 sql -c "alter table public.campaign_inventory_entries disable trigger limit_inventory_entries" > /dev/null
 for how in leave remove; do
   for what in order withdrawal offer trade repair change confirm cancel; do
@@ -349,6 +350,5 @@ for how in leave remove; do
     sql -c "delete from public.characters where id in (once.id('$how-$what-1-character'), once.id('$how-$what-2-character'))" > /dev/null
   done
 done
-sql -c "alter table public.campaign_inventory_entries enable trigger limit_inventory_entries" > /dev/null
 
 exit "$failed"
