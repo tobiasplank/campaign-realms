@@ -126,6 +126,10 @@ if (!user) {
     import { apiFetch } from '../../lib/api/request';
   import { pageMessages } from '../../lib/ui/pageMessages';
   import { readAnswer } from '../../lib/api/client';
+  import { forgetMenuUse } from '../../lib/campaign/menuUseStore';
+
+  // Signing out here forgets the menu's counts like the profile menu does
+  document.querySelector('form[action="/api/auth/logout"]')?.addEventListener('submit', forgetMenuUse);
 
   const texts = pageMessages('mfa-texts');
 
