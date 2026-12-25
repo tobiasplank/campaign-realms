@@ -49,8 +49,7 @@ export const PUT: APIRoute = async (context) => {
     return contentError('invalidRequest', 400, locale);
   }
 
-  // Only new ones: stored drawings still get their new keys after the editor was closed again
-  const refusal = input.kind === 'map_drawing' && input.envelope.revision === 1 ? await refuseClosedDrawing(request) : null;
+  const refusal = input.kind === 'map_drawing' ? await refuseClosedDrawing(request) : null;
   if (refusal) return refusal;
 
   const args = toSaveArgs(campaignId, contentId, input);

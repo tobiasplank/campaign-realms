@@ -226,6 +226,7 @@ export const texts: typeof english = {
       signInRequired: "Bitte melde dich an, um Kampagneninhalte zu nutzen.",
       notFound: "Diesen Inhalt gibt es nicht oder du kannst ihn nicht öffnen.",
       forbidden: "Nur DMs können Kampagneninhalte ändern.",
+      drawingClosed: "Das Zeichnen von Karten ist für diese Kampagne nicht freigeschaltet.",
       invalidRequest: "Die Anfrage ist ungültig.",
       invalidEnvelope: "Der verschlüsselte Inhalt ist ungültig.",
       bodyTooLarge: "Der Inhalt ist zu groß.",

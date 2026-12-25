@@ -34,19 +34,19 @@ describe('campaigns that may draw maps', () => {
     expect(listsCampaign('', '')).toBe(false);
   });
 
-  it('are the only ones that start a drawing', async () => {
+  it('are the only ones that store a drawing', async () => {
     for (const setting of ['', '0123456789']) {
       vi.stubEnv('MAP_DRAWING_CAMPAIGNS', setting);
       expect(await save('map_drawing')).toBe(403);
+      expect(await save('map_drawing', 2)).toBe(403);
     }
     expect(rpc).not.toHaveBeenCalled();
     vi.stubEnv('MAP_DRAWING_CAMPAIGNS', PUBLIC);
     expect(await save('map_drawing')).toBe(200);
   });
 
-  it('are asked neither for other content nor for the new key of a stored drawing', async () => {
+  it('are not asked for other content', async () => {
     vi.stubEnv('MAP_DRAWING_CAMPAIGNS', '');
     expect(await save('note')).toBe(200);
-    expect(await save('map_drawing', 2)).toBe(200);
   });
 });

@@ -25,5 +25,5 @@ export async function refuseClosedDrawing({ supabase, locale, campaignId }: Cont
   const { data, error } = await supabase.from('campaigns').select('public_id').eq('id', campaignId).maybeSingle();
   if (error) return contentError('loadFailed', 500, locale);
   if (!data) return contentError('notFound', 404, locale);
-  return mapDrawingOpen(data.public_id) ? null : contentError('forbidden', 403, locale);
+  return mapDrawingOpen(data.public_id) ? null : contentError('drawingClosed', 403, locale);
 }

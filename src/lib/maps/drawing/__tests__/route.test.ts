@@ -90,6 +90,7 @@ describe('route of drawn maps', () => {
       vi.stubEnv('MAP_DRAWING_CAMPAIGNS', setting);
       const answers = [await ask(GET), await ask(GET, { query: '?files=1' }), await ask(GET, { query: `?drawing=${DRAWING}` }), await ask(PUT, { body: { drawingId: DRAWING, pieces: [PIECE] } }), await ask(POST, { body: { action: 'copy', drawingId: DRAWING } })];
       expect(answers.map((answer) => answer.status)).toEqual([403, 403, 403, 403, 403]);
+      expect(answers[0].body).toMatchObject({ error: expect.stringContaining('not enabled for this campaign') });
     }
     expect(database.rpc).not.toHaveBeenCalled();
   });
