@@ -13,9 +13,9 @@ import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapDrawing';
 import { FIRST_OPTIONS, TOOLS, type Hand, type ToolName } from '../../../lib/maps/drawing/hand';
 import type { OpenableDrawing } from '../../../lib/maps/drawing/drawings';
-import { AREAS } from '../../../lib/maps/drawing/measures';
+import type { CellPoint } from '../../../lib/maps/drawing/outline';
 import type { DrawingPart } from '../../../lib/maps/drawing/parts';
-import type { Picked } from '../../../lib/maps/drawing/shapes';
+import { boundsOf, type Picked } from '../../../lib/maps/drawing/shapes';
 import type { SaveState } from '../../../lib/maps/drawing/saving';
 import { showToast } from '../../../lib/ui/toast';
 import { useDelayedFlag } from '../../../lib/ui/useDelayedFlag';
@@ -23,6 +23,7 @@ import type { WorldGraph } from '../../../lib/world';
 import styles from '../../../styles/map-drawing.late.css?url';
 import { later } from '../../base/Later';
 import type { MapAccess } from '../OpenMapPage';
+import type { MapItem } from '../MapsApp';
 import { useWide } from '../useWide';
 import DrawCanvas, { CELL } from './DrawCanvas';
 import DrawPanel from './DrawPanel';
@@ -34,6 +35,7 @@ export { styles };
 const ICONS: Record<ToolName, IconName> = { select: 'pointer', ground: 'brush', path: 'route', room: 'room', wall: 'wall', door: 'door', erase: 'eraser' };
 /** As in map-drawing.late.css */
 const TABLET = '(max-width: 80rem)';
+const FinishDialog = later(() => import('./FinishDialog'));
 const DrawingDialog = later(() => import('./DrawingDialog'));
 
 interface DrawPageProps {
@@ -44,7 +46,10 @@ interface DrawPageProps {
   reloadGraph: () => Promise<void>;
   /** Set while something is not stored: asks before leaving, for the browser's way back */
   guard: RefObject<(() => void) | null>;
+  /** The finished map it made */
+  map: MapItem | null;
   onClose: () => void;
+  onFinished: (mapId: string) => Promise<void>;
 }
 
 export default function DrawPage(props: DrawPageProps) {
@@ -77,8 +82,6 @@ export default function DrawPage(props: DrawPageProps) {
   );
 }
 
-/** A drawing that was never stored completely has no settings */
-const NO_SETTINGS = { title: '', x: 0, y: 0, ...AREAS.house, ground: 'meadow@1', grid: null } as const;
 /** From here on a cell is larger than a room, so the ground comes first */
 const ROOMS_UP_TO_FEET = 10;
 
@@ -94,17 +97,17 @@ function SavedMark({ lang, saved }: { lang: Locale; saved: SaveState }) {
   );
 }
 
-function Editor({ lang, access, graph, reloadGraph, guard, onClose, open: opened }: DrawPageProps & { open: Parameters<typeof useDrawing>[1] }) {
+function Editor({ lang, access, drawing: source, map, onFinished, graph, reloadGraph, guard, onClose, open: opened }: DrawPageProps & { open: Parameters<typeof useDrawing>[1] }) {
   const t = getTranslations(lang).mapDrawing;
   const wide = useWide();
   const root = useRef<HTMLDivElement>(null);
   const hand = useRef<Hand | null>(null);
+  const look = useRef<((point: CellPoint) => void) | null>(null);
   const drawing = useDrawing(access.campaignId, opened);
-  const { saved } = drawing;
-  const settings = drawing.settings ?? NO_SETTINGS;
-  const title = settings.title || t.page.untitled;
+  const { saved, settings } = drawing;
+  const title = map?.title ?? settings.title;
   const [tool, setTool] = useState<ToolName>(() => (settings.cell && (settings.cell.unit === 'mi' || settings.cell.value > ROOMS_UP_TO_FEET) ? 'ground' : 'room'));
-  const [dialog, setDialog] = useState<'settings' | 'leave' | null>(null);
+  const [dialog, setDialog] = useState<'settings' | 'finish' | 'leave' | null>(null);
   const [chosen, setOptions] = useState(FIRST_OPTIONS);
   const [picked, setPicked] = useState<Picked | null>(null);
   const [open, setOpen] = useState(true);
@@ -205,6 +208,9 @@ function Editor({ lang, access, graph, reloadGraph, guard, onClose, open: opened
               <Button variant="ghost" size="sm" aria-label={t.page.settings} title={t.page.settings} disabled={stopped} onClick={() => setDialog('settings')}>
                 <Icon name="settings" />
               </Button>
+              <Button variant="primary" size="sm" className="ml-1" disabled={stopped} onClick={() => setDialog('finish')}>
+                {t.finish.button}
+              </Button>
             </>
           )}
         </div>
@@ -234,6 +240,7 @@ function Editor({ lang, access, graph, reloadGraph, guard, onClose, open: opened
           onDone={change}
           onFull={() => showToast(t.page.rubbedFull, 'info')}
           hand={hand}
+          look={look}
         />
         {wide && (
           <section className="realm-draw__panel realm-map-panel" aria-label={t.titles[tool]}>
@@ -262,11 +269,31 @@ function Editor({ lang, access, graph, reloadGraph, guard, onClose, open: opened
             graph={graph}
             reloadGraph={reloadGraph}
             current={settings}
+            finished={map !== null}
             onClose={() => setDialog(null)}
             onDone={(next) => {
               drawing.setUp(next);
               setDialog(null);
             }}
+          />
+        )}
+        {dialog === 'finish' && (
+          <FinishDialog
+            lang={lang}
+            access={access}
+            source={source}
+            drawing={drawing}
+            settings={settings}
+            title={title}
+            onClose={() => setDialog(null)}
+            onShow={(part) => {
+              const { left, right, top, bottom } = boundsOf(part);
+              choose('select');
+              setPicked({ id: part.id });
+              setDialog(null);
+              look.current?.({ x: (left + right) / 2, y: (top + bottom) / 2 });
+            }}
+            onFinished={onFinished}
           />
         )}
         {dialog === 'leave' && (

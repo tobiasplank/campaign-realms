@@ -1,0 +1,214 @@
+/** "Done": what reaches the players' map, and what happens when something goes wrong on the way; server and painter are replaced here */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CampaignKeys } from '../../../campaign/keys';
+import type { Identity } from '../../../crypto/identity';
+import type { MapPayload } from '../../map';
+import type { MapMarks } from '../../marks';
+import type { OpenMap } from '../../marksStore';
+import type { MapSource, MapUploadParts } from '../../upload';
+import type { DrawnScene } from '../paint';
+import type { DrawingSettings } from '../settings';
+import type { DrawingAction } from '../wire';
+import { barrel, idOf, room } from './examples';
+
+const world = vi.hoisted(() => ({
+  map: null as { payload: MapPayload; revision: number } | null,
+  locked: false,
+  painted: [] as { scene: DrawnScene; pixels: number }[],
+  created: [] as Record<string, unknown>[],
+  deleted: [] as string[],
+  actions: [] as DrawingAction[],
+  marks: [] as MapMarks[],
+  /** Another DM saves the map this many times in between */
+  between: 0,
+  refuseSave: null as Error | null,
+  refuseAction: null as { action: string; error: Error } | null,
+  uploadFails: false,
+}));
+
+const paint = async (source: MapSource) => {
+  if (source instanceof Blob) throw new Error('a drawing is painted, not cut');
+  await source(new Uint8Array(32));
+};
+vi.mock('../../cutBeside', () => ({
+  cutterBeside: (_: unknown, { scene, pixels }: { scene: DrawnScene; pixels: number }) => {
+    world.painted.push({ scene, pixels });
+    return Promise.resolve(null);
+  },
+  openCutterBeside: vi.fn(),
+}));
+vi.mock('../../upload', async (original) => ({
+  ...(await original<object>()),
+  uploadMapPicture: async (target: { campaignId: string }, source: MapSource, _: unknown, parts: MapUploadParts) => {
+    await paint(source);
+    if (world.uploadFails) {
+      await parts.remove(target.campaignId, ['half']);
+      throw new Error('stopped');
+    }
+    const { pixels, scene } = world.painted[world.painted.length - 1];
+    return { width: scene.width * pixels, height: scene.height * pixels, key: 'new key', files: [{ path: 'new', lengths: [1] }] };
+  },
+}));
+vi.mock('../../store', async (original) => ({
+  ...(await original<object>()),
+  createMap: async ({ picture, ...rest }: { picture: MapSource }) => {
+    await paint(picture);
+    world.created.push(rest);
+    return { handle: { id: 'made' }, placed: true };
+  },
+  deleteMap: (_: string, { id }: { id: string }) => Promise.resolve(void world.deleted.push(id)),
+}));
+vi.mock('../../marksStore', async (original) => ({
+  ...(await original<object>()),
+  loadMaps: () => {
+    const handle = { id: 'm', visibility: 'party', revision: world.map?.revision };
+    const maps = world.map && !world.locked ? [{ id: 'm', map: { payload: world.map.payload, handle, rekeyRequired: false, savedAt: '' }, secret: null, secretIds: [] }] : [];
+    return Promise.resolve({ maps, locked: world.locked ? [{ id: 'm' }] : [], secretRows: [] });
+  },
+  saveMarks: (_: string, __: OpenMap, marks: MapMarks) => Promise.resolve(void world.marks.push(marks)),
+}));
+vi.mock('../client', async (original) => ({
+  ...(await original<object>()),
+  sendDrawingAction: (_: string, action: DrawingAction) => {
+    world.actions.push(action);
+    return world.refuseAction?.action === action.action ? Promise.reject(world.refuseAction.error) : Promise.resolve();
+  },
+}));
+vi.mock('../../../campaignContent/client', async (original) => {
+  const actual = await original<typeof import('../../../campaignContent/client')>();
+  return {
+    ...actual,
+    requestContentOutline: () => Promise.resolve([]),
+    saveCampaignContent: (_: unknown, { payload, previous }: { payload: MapPayload; previous: { revision: number } }) => {
+      if (!world.map) return Promise.reject(new actual.ContentRequestError(404, ''));
+      if (world.refuseSave) return Promise.reject(world.refuseSave);
+      if (world.between > 0) {
+        world.between -= 1;
+        world.map = { payload: { ...world.map.payload, title: 'Renamed' }, revision: world.map.revision + 1 };
+      }
+      if (world.map.revision !== previous.revision) return Promise.reject(new actual.ContentRequestError(409, ''));
+      world.map = { payload, revision: previous.revision + 1 };
+      return Promise.resolve({ id: 'm', visibility: 'party', revision: previous.revision + 1 });
+    },
+  };
+});
+
+const { ContentRequestError } = await import('../../../campaignContent/client');
+const { DrawingRequestError } = await import('../client');
+const { finishDrawing, FinishConflictError, marksIn, pixelsFor } = await import('../finish');
+
+const settings: DrawingSettings = { title: 'Lantern house', x: 0, y: 0, width: 32, height: 20, ground: 'meadow@1', cell: { value: 5, unit: 'ft' }, grid: { shape: 'square', color: 'dark', opacity: 40, shown: true } };
+const parts = [room(1), barrel(2)];
+const old: MapPayload = { v: 1, title: 'Lantern house', folder: 'Harbour', placeId: null, picture: { width: 4096, height: 2560, key: 'old key', files: [{ path: 'old', lengths: [1] }] }, grid: null, cell: null, north: 30, links: [], places: [{ id: 'p', x: 100, y: 200, nodeId: 'mill' }] };
+const finish = (change: { parts?: typeof parts; settings?: Partial<DrawingSettings>; mapId?: string | null } = {}) =>
+  finishDrawing({ campaignId: 'c', drawing: { id: idOf(9), mapId: change.mapId === undefined ? 'm' : change.mapId }, settings: { ...settings, ...change.settings }, parts: change.parts ?? parts }, {} as CampaignKeys, {} as Identity);
+
+beforeEach(() => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  Object.assign(world, { map: { payload: old, revision: 4 }, locked: false, painted: [], created: [], deleted: [], actions: [], marks: [], between: 0, refuseSave: null, refuseAction: null, uploadFails: false });
+});
+
+describe('the first "Done"', () => {
+  it('makes a map and names it in the drawing', async () => {
+    expect(await finish({ mapId: null, settings: { placeId: idOf(7) } })).toMatchObject({ mapId: 'made', outcome: 'new', placed: true, finished: { pixels: 128 } });
+    expect(world.created).toEqual([{ campaignId: 'c', title: 'Lantern house', folder: '', placeId: idOf(7), cell: settings.cell, grid: { ...settings.grid, size: 128, originX: 64, originY: 64 } }]);
+    expect(world.actions).toEqual([{ action: 'link', drawingId: idOf(9), mapId: 'made' }]);
+  });
+
+  it('takes the map back when it can not be named', async () => {
+    world.refuseAction = { action: 'link', error: new DrawingRequestError(409, '') };
+    await expect(finish({ mapId: null })).rejects.toBeInstanceOf(FinishConflictError);
+    expect(world.deleted).toEqual(['made']);
+  });
+
+  it('makes a new one when the map was deleted, but none beside a map that can not be opened', async () => {
+    world.map = null;
+    expect((await finish()).outcome).toBe('new');
+    world.locked = true;
+    await expect(finish()).rejects.toThrow('map locked');
+    expect(world.created).toHaveLength(1);
+  });
+});
+
+describe('a later "Done"', () => {
+  it('replaces only the picture and lets the old one go', async () => {
+    expect(await finish()).toMatchObject({ mapId: 'm', outcome: 'changed' });
+    expect(world.map?.payload).toMatchObject({ title: 'Lantern house', folder: 'Harbour', north: 30, places: old.places, picture: { key: 'new key' } });
+    expect(world.actions).toEqual([{ action: 'tidy', drawingId: idOf(9), mapId: 'm', revision: 5, keep: ['new'], replaced: ['old'] }]);
+    expect(world.marks).toEqual([]);
+  });
+
+  it('sends nothing when players would see no difference', async () => {
+    const { finished } = await finish();
+    world.painted = [];
+    const secret = [room(3, { secret: true, outline: { shape: 'corners', corners: [{ x: 20, y: 5 }, { x: 24, y: 5 }, { x: 24, y: 8 }, { x: 20, y: 8 }] } }), barrel(4, { x: 22, y: 6 })];
+    expect((await finish({ settings: { finished }, parts: [room(1, { name: 'Wine cellar' }), barrel(2), ...secret] })).outcome).toBe('same');
+    expect(world.painted).toEqual([]);
+    expect((await finish({ settings: { finished }, parts: [room(1), barrel(2, { x: 5 })] })).outcome).toBe('changed');
+    expect((await finish({ settings: { finished, grid: null } })).outcome).toBe('changed');
+  });
+
+  it('never gives anything secret to the painter', async () => {
+    const door = { kind: 'door', wall: 0, width: 1 } as const;
+    await finish({ parts: [room(1, { openings: [{ ...door, id: idOf(11), at: 0.2 }, { ...door, id: idOf(12), at: 0.8, secret: true }] }), barrel(2, { secret: true }), room(3, { secret: true, outline: { shape: 'corners', corners: [{ x: 20, y: 5 }, { x: 24, y: 5 }, { x: 24, y: 8 }, { x: 20, y: 8 }] } }), barrel(4, { x: 22, y: 6 })] });
+    const text = JSON.stringify(world.painted);
+    expect(text).toContain(idOf(11));
+    for (const hidden of [12, 2, 3, 4]) expect(text).not.toContain(idOf(hidden));
+  });
+
+  it('keeps what another DM changed in between', async () => {
+    world.between = 2;
+    expect((await finish()).outcome).toBe('changed');
+    expect(world.map?.payload).toMatchObject({ title: 'Renamed', picture: { key: 'new key' } });
+  });
+
+  it('gives up after too many conflicts and takes its files back', async () => {
+    world.between = 9;
+    await expect(finish()).rejects.toBeInstanceOf(FinishConflictError);
+    expect(world.map?.payload.picture.key).toBe('old key');
+    expect(world.actions).toEqual([{ action: 'tidy', drawingId: idOf(9), mapId: 'm', revision: 7, keep: ['old'], replaced: ['new'] }]);
+  });
+
+  it('leaves the new files when nobody knows whether the map was stored', async () => {
+    world.refuseSave = new Error('broken line');
+    await expect(finish()).rejects.toThrow('broken line');
+    expect(world.actions).toEqual([]);
+  });
+
+  it('takes half an upload back without touching the map', async () => {
+    world.uploadFails = true;
+    await expect(finish()).rejects.toThrow('stopped');
+    expect(world.actions).toEqual([{ action: 'tidy', drawingId: idOf(9), mapId: 'm', revision: 4, keep: ['old'], replaced: ['half'] }]);
+    expect(world.map?.revision).toBe(4);
+  });
+
+  it('is done although the old files can not go, as in an archived campaign', async () => {
+    world.refuseAction = { action: 'tidy', error: new DrawingRequestError(403, '') };
+    expect((await finish()).outcome).toBe('changed');
+    expect(world.actions).toHaveLength(1);
+  });
+
+  it('refuses for good when the map may not be changed', async () => {
+    world.refuseSave = new ContentRequestError(403, '');
+    await expect(finish()).rejects.toMatchObject({ status: 403 });
+    expect(world.actions).toMatchObject([{ keep: ['old'], replaced: ['new'] }]);
+  });
+
+  it('moves places when the picture gets other pixels', async () => {
+    await finish({ settings: { width: 128, height: 80, finished: { pixels: 128, digest: `${'A'.repeat(43)}=` } } });
+    expect(world.painted[0].pixels).toBe(64);
+    expect(world.map?.payload.places).toEqual([{ id: 'p', x: 50, y: 100, nodeId: 'mill' }]);
+  });
+});
+
+describe('the size of the picture', () => {
+  it('is as sharp as the largest map allows and stays while it fits', () => {
+    const of = (width: number, height: number, pixels?: number) => pixelsFor({ ...settings, width, height, ...(pixels ? { finished: { pixels, digest: '' } } : {}) });
+    expect([of(32, 20), of(64, 64), of(200, 125), of(250, 4)]).toEqual([128, 128, 40, 32]);
+    expect([of(32, 20, 40), of(200, 125, 128)]).toEqual([40, 40]);
+  });
+
+  it('keeps marks beyond a new edge at the edge', () => {
+    expect(marksIn({ placeId: null, places: [{ id: 'p', x: 90, y: 10, nodeId: 'mill' }], links: [] }, 2, { width: 100, height: 100 }).places).toEqual([{ id: 'p', x: 100, y: 20, nodeId: 'mill' }]);
+  });
+});

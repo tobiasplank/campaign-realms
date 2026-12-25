@@ -166,6 +166,10 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
         },
       }
     : null;
+  const finished = async (mapId: string) => {
+    await Promise.all([reload(), reloadDrawings()]);
+    show(mapId);
+  };
   const add = (placeId: string | null) => setAdding({ placeId, way: DrawingDialog ? 'draw' : 'upload' });
   return (
     <div className="space-y-5">
@@ -183,7 +187,7 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
         onAdd={() => add(null)}
         drafts={DraftList && drawings && drawings.drafts.length > 0 && <DraftList lang={lang} campaignId={campaignId} drafts={drawings.drafts} onOpen={(id) => show(id, 'draw')} onDeleted={() => void reloadDrawings()} />}
       />
-      {DrawPage && drawing && <DrawPage key={drawing.id} lang={lang} access={access} drawing={drawing} graph={world.graph} reloadGraph={world.reload} guard={guard} onClose={() => show(drawing.mapId)} />}
+      {DrawPage && drawing && <DrawPage key={drawing.id} lang={lang} access={access} drawing={drawing} graph={world.graph} reloadGraph={world.reload} guard={guard} map={items.find(({ id }) => id === drawing.mapId) ?? null} onClose={() => show(drawing.mapId)} onFinished={finished} />}
       {item && <OpenMapPage key={item.id} {...props} access={access} item={item} items={items} graph={world.graph} reloadGraph={world.reload} reload={reload} onOpen={show} onAdd={add} drawing={itsDrawing} />}
       {DrawingDialog && adding?.way === 'draw' && (
         <DrawingDialog

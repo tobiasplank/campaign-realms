@@ -41,6 +41,8 @@ interface DrawingDialogProps {
   reloadGraph: () => Promise<void>;
   /** The settings of an open drawing; missing for a new one */
   current?: DrawingSettings;
+  /** The finished map keeps its own title and place */
+  finished?: boolean;
   /** Place a new map shows, chosen in its window */
   placeId?: string | null;
   /** A new map: changes to uploading */
@@ -53,7 +55,7 @@ interface DrawingDialogProps {
 const areaOf = ({ width, height, cell }: DrawingSettings): AreaName | 'own' =>
   AREA_NAMES.find((name) => AREAS[name].width === width && AREAS[name].height === height && cell !== null && sameCell(AREAS[name].cell, cell)) ?? 'own';
 
-export default function DrawingDialog({ lang, access, graph, reloadGraph, current, placeId = null, onWay, onClose, onDone }: DrawingDialogProps) {
+export default function DrawingDialog({ lang, access, graph, reloadGraph, current, finished = false, placeId = null, onWay, onClose, onDone }: DrawingDialogProps) {
   const dictionary = getTranslations(lang);
   const t = dictionary.mapDrawing.setUp;
   const areaLabel = useId();
@@ -90,7 +92,7 @@ export default function DrawingDialog({ lang, access, graph, reloadGraph, curren
     <Dialog
       open
       size="lg"
-      title={current ? t.editTitle : t.title}
+      title={current ? (finished ? t.groundTitle : t.editTitle) : t.title}
       closeLabel={t.cancel}
       onClose={() => !busy && onClose()}
       footer={
@@ -112,19 +114,19 @@ export default function DrawingDialog({ lang, access, graph, reloadGraph, curren
     >
       <div className="space-y-5">
         {onWay && <WaysToMap lang={lang} value="draw" onChange={onWay} />}
-        <div className="grid gap-4 sm:grid-cols-2">
+        {!finished && <div className="grid gap-4 sm:grid-cols-2">
           <TextField label={t.name} value={draft.title} onChange={(title) => set({ title })} maxLength={MAP_LIMITS.title} error={tried && !draft.title.trim() ? t.nameRequired : null} required />
           <WorldPicker
             label={t.place}
             graph={graph}
             value={draft.placeId ?? null}
-            onChange={(id) => setDraft(({ placeId: _before, ...rest }) => (id === null ? rest : { ...rest, placeId: id }))}
+            onChange={(id) => set({ placeId: id ?? undefined })}
             kind="place"
             labels={dictionary.world}
             types={dictionary.codex.types}
             create={{ ...access, onCreated: reloadGraph }}
           />
-        </div>
+        </div>}
         <Swatches lang={lang} label={t.ground} choices={GROUNDS} value={draft.ground} onChange={(ground) => set({ ground })} columns="grid-cols-4 sm:grid-cols-8" />
         <div>
           <p id={areaLabel} className="mb-2 text-sm font-medium text-fg">

@@ -46,6 +46,8 @@ interface DrawCanvasProps {
   onDone: (changed: readonly DrawingPart[], removed: readonly string[]) => void;
   onFull: () => void;
   hand: RefObject<Hand | null>;
+  /** Brings a point in cells onto the screen */
+  look: RefObject<((point: CellPoint) => void) | null>;
 }
 
 const inCells = ({ x, y }: CellPoint): CellPoint => ({ x: x / CELL, y: y / CELL });
@@ -253,6 +255,7 @@ export default function DrawCanvas(props: DrawCanvasProps) {
           key,
         };
   const camera = useCamera(size, root, open, mapTool);
+  props.look.current = ({ x, y }) => camera.controls.show({ x: x * CELL, y: y * CELL });
 
   // What the panel, undo and others changed
   useEffect(() => redraw.current(), [parts, picked, ground, shape]);

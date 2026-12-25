@@ -16,16 +16,17 @@ const LIVE_TABLES = ['campaign_map_drawings'] as const;
 
 export interface DrawingInHand {
   parts: readonly DrawingPart[];
-  /** Null only when the drawing was never stored completely */
-  settings: StampedSettings | null;
+  settings: StampedSettings;
   saved: SaveState;
   /** The newest parts, also before React has rendered them */
   current: () => readonly DrawingPart[];
+  currentSettings: () => StampedSettings;
   /** Stores one step; false when the drawing can't take it */
   change: (changed: readonly DrawingPart[], removed?: readonly string[]) => boolean;
   /** Hides a part or an opening from players, or shows it again */
   hide: (partId: string, of: string, on: boolean) => boolean;
-  setUp: (settings: DrawingSettings) => void;
+  /** Changes some or all settings */
+  setUp: (change: Partial<DrawingSettings>) => void;
   undo: (() => void) | null;
   redo: (() => void) | null;
   /** Stores everything now; false when something is left */
@@ -35,12 +36,14 @@ export interface DrawingInHand {
 interface State {
   drawing: Drawing;
   parts: readonly DrawingPart[];
-  settings: StampedSettings | null;
+  settings: StampedSettings;
   history: History;
 }
 
 interface OpenSaver {
   saver: DrawingSaver;
+  /** What the drawing had when it was opened */
+  settings: StampedSettings;
   /** Set by the editor that shows it */
   listen: (listener: { others: () => void; state: (state: SaveState) => void }) => () => void;
 }
@@ -59,8 +62,12 @@ export function useSaver(campaignId: string, { id, key }: { id: string; key: str
       .then((opened) => {
         saver = opened;
         if (!active) return opened.close();
+        const { settings } = opened.current();
+        // Never stored completely
+        if (!settings) return setOpen('failed');
         setOpen({
           saver: opened,
+          settings,
           listen: (listener) => {
             listeners.add(listener);
             return () => void listeners.delete(listener);
@@ -79,12 +86,12 @@ export function useSaver(campaignId: string, { id, key }: { id: string; key: str
   return open;
 }
 
-export function useDrawing(campaignId: string, { saver, listen }: OpenSaver): DrawingInHand {
+export function useDrawing(campaignId: string, { saver, settings: first, listen }: OpenSaver): DrawingInHand {
   const [writer] = useState(newWriter);
   const read = useCallback((history: History): State => {
     const { drawing, settings } = saver.current();
-    return { drawing, parts: partsOf(drawing), settings, history };
-  }, [saver]);
+    return { drawing, parts: partsOf(drawing), settings: settings ?? first, history };
+  }, [saver, first]);
   const [state, setState] = useState<State>(() => read(NO_HISTORY));
   const [saved, setSaved] = useState(saver.state);
   const newest = useRef(state);
@@ -128,8 +135,9 @@ export function useDrawing(campaignId: string, { saver, listen }: OpenSaver): Dr
 
   const change = useCallback<DrawingInHand['change']>((changed, removed = []) => step((drawing) => [...changed.map((part) => setPart(drawing, part, writer)), ...removed.map((id) => removePart(drawing, id, writer))]), [step, writer]);
   const hide = useCallback<DrawingInHand['hide']>((partId, of, on) => step((drawing) => [setSecret(drawing, partId, of, on, writer)]), [step, writer]);
-  const setUp = useCallback((settings: DrawingSettings) => {
-    saver.change([], setSettings(newest.current.settings, settings, writer));
+  const setUp = useCallback((change: Partial<DrawingSettings>) => {
+    const { step: _step, writer: _writer, ...before } = newest.current.settings;
+    saver.change([], setSettings(newest.current.settings, { ...before, ...change }, writer));
     show(newest.current.history);
   }, [saver, show, writer]);
   const turn = useCallback(
@@ -146,6 +154,7 @@ export function useDrawing(campaignId: string, { saver, listen }: OpenSaver): Dr
       settings,
       saved,
       current: () => newest.current.parts,
+      currentSettings: () => newest.current.settings,
       change,
       hide,
       setUp,

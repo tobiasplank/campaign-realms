@@ -24,6 +24,8 @@ export interface DrawingSettings {
   cell: MapPayload['cell'];
   /** Place of the world register it shows; a finished map keeps that itself (marksStore.ts) */
   placeId?: string;
+  /** What the finished map was painted from: its pixels for one cell, and a digest of what is seen on it */
+  finished?: { pixels: number; digest: string };
   /** Lines at whole cells */
   grid: Pick<MapGridSettings, 'shape' | 'color' | 'opacity' | 'shown'> | null;
 }
@@ -33,11 +35,17 @@ export interface StampedSettings extends DrawingSettings {
   writer: string;
 }
 
-const FIELDS = ['title', 'x', 'y', 'width', 'height', 'ground', 'cell', 'grid', 'placeId', 'step', 'writer'] as const;
+const FIELDS = ['title', 'x', 'y', 'width', 'height', 'ground', 'cell', 'grid', 'placeId', 'finished', 'step', 'writer'] as const;
 
 function parseCell(value: unknown): DrawingSettings['cell'] {
   const raw = objectWith(value, ['value', 'unit']);
   return raw && typeof raw.value === 'number' && Number.isFinite(raw.value) && raw.value > 0 && raw.value <= 10_000 && isOneOf(CELL_UNITS, raw.unit) ? { value: raw.value, unit: raw.unit } : null;
+}
+
+const DIGEST = /^[A-Za-z0-9+/]{43}=$/;
+function parseFinished(value: unknown): DrawingSettings['finished'] | null {
+  const raw = objectWith(value, ['pixels', 'digest']);
+  return raw && isInt(raw.pixels, 1, 1024) && typeof raw.digest === 'string' && DIGEST.test(raw.digest) ? { pixels: raw.pixels, digest: raw.digest } : null;
 }
 
 function parseGrid(value: unknown): DrawingSettings['grid'] {
@@ -52,9 +60,11 @@ export function parseSettings(value: unknown): StampedSettings | null {
   if (!isInt(raw.x, -CELLS_MAX, CELLS_MAX) || !isInt(raw.y, -CELLS_MAX, CELLS_MAX) || !isInt(raw.width, 1, CELLS_MAX) || !isInt(raw.height, 1, CELLS_MAX)) return null;
   if (!isInt(raw.step, 1, STEP_MAX) || !isWriter(raw.writer)) return null;
   if (raw.placeId !== undefined && !isUuid(raw.placeId)) return null;
+  const finished = raw.finished === undefined ? undefined : parseFinished(raw.finished);
+  if (finished === null) return null;
   const [cell, grid] = [parseCell(raw.cell), parseGrid(raw.grid)];
   if ((cell === null && raw.cell !== null) || (grid === null && raw.grid !== null)) return null;
-  return { title: raw.title.trim(), x: raw.x, y: raw.y, width: raw.width, height: raw.height, ground: raw.ground, cell, grid, ...(raw.placeId ? { placeId: raw.placeId.toLowerCase() } : {}), step: raw.step, writer: raw.writer };
+  return { title: raw.title.trim(), x: raw.x, y: raw.y, width: raw.width, height: raw.height, ground: raw.ground, cell, grid, ...(raw.placeId ? { placeId: raw.placeId.toLowerCase() } : {}), ...(finished ? { finished } : {}), step: raw.step, writer: raw.writer };
 }
 
 /** Changed settings with the next counter, checked like received ones */

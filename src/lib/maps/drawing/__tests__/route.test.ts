@@ -99,4 +99,16 @@ describe('route of drawn maps', () => {
     expect((await ask(POST, { body: link })).status).toBe(200);
     expect(database.rpc).toHaveBeenLastCalledWith('link_map_drawing', { p_drawing_id: DRAWING, p_map_id: MAP });
   });
+
+  it('deletes replaced files only of the map this drawing made', async () => {
+    const [keep, replaced] = [[`${idOf(8)}/${idOf(1)}.bin`], [`${idOf(8)}/${idOf(2)}.bin`]];
+    const tidy = { action: 'tidy', drawingId: DRAWING, mapId: MAP, revision: 4, keep, replaced };
+    expect((await ask(POST, { body: { ...tidy, mapId: idOf(7) } })).status).toBe(404);
+    database.role = 'player';
+    expect((await ask(POST, { body: tidy })).status).toBe(403);
+    expect(database.rpc).not.toHaveBeenCalled();
+    database.role = 'dm';
+    expect((await ask(POST, { body: tidy })).status).toBe(200);
+    expect(database.rpc).toHaveBeenCalledExactlyOnceWith('tidy_map_files', { p_map_id: MAP, p_revision: 4, p_keep: keep, p_replaced: replaced });
+  });
 });

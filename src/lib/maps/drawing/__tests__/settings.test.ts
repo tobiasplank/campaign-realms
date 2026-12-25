@@ -12,9 +12,11 @@ describe('settings of a drawing', () => {
     expect(parseSettings({ ...first, cell: null, grid: null })).toEqual({ ...first, cell: null, grid: null });
     const placeId = '00000000-0000-4000-8000-00000000000a';
     expect(parseSettings({ ...first, placeId: placeId.toUpperCase() })).toEqual({ ...first, placeId });
+    const finished = { pixels: 128, digest: `${'A'.repeat(43)}=` };
+    expect(parseSettings({ ...first, finished })).toEqual({ ...first, finished });
   });
 
-  it.each([{ title: '' }, { title: 'x'.repeat(121) }, { x: 0.5 }, { width: 0 }, { width: 2001 }, { ground: 'meadow' }, { cell: { value: 0, unit: 'ft' } }, { cell: { value: 5, unit: 'm' } }, { cell: undefined }, { grid: { shape: 'square' } }, { step: 0 }, { writer: 'me' }, { folder: '' }, { placeId: 'x' }, { placeId: null }])('refuse %j', (change) => {
+  it.each([{ title: '' }, { title: 'x'.repeat(121) }, { x: 0.5 }, { width: 0 }, { width: 2001 }, { ground: 'meadow' }, { cell: { value: 0, unit: 'ft' } }, { cell: { value: 5, unit: 'm' } }, { cell: undefined }, { grid: { shape: 'square' } }, { step: 0 }, { writer: 'me' }, { folder: '' }, { placeId: 'x' }, { placeId: null }, { finished: null }, { finished: { pixels: 0, digest: `${'A'.repeat(43)}=` } }, { finished: { pixels: 128, digest: 'A' } }, { finished: { pixels: 128 } }])('refuse %j', (change) => {
     expect(parseSettings({ ...setSettings(null, CELLAR, A), ...change })).toBeNull();
   });
 

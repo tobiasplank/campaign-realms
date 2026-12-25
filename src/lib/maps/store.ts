@@ -13,7 +13,7 @@ import { deleteMapFiles } from './client';
 import { MAP_CONTENT } from './kinds';
 import type { MapPayload } from './map';
 import { deleteSecrets, knownFrom, saveMarks, type OpenMap } from './marksStore';
-import { MapUploadError, uploadMapPicture, type MapUploadOptions } from './upload';
+import { MapUploadError, uploadMapPicture, type MapSource, type MapUploadOptions } from './upload';
 
 /** The nightly check deletes files without a map after a day (private.reconcile_media); half of it is left for saving */
 const UPLOAD_ENDS_AFTER_MS = 12 * 60 * 60 * 1000;
@@ -24,14 +24,17 @@ export interface NewMap {
   folder: string;
   /** Place of the world register the map shows */
   placeId: string | null;
-  picture: Blob;
+  picture: MapSource;
+  /** A drawing knows them */
+  grid?: MapPayload['grid'];
+  cell?: MapPayload['cell'];
 }
 
 /** True when nothing was stored for certain; without an answer the map may exist and needs its files */
-const surelyNotStored = (err: unknown): boolean => err instanceof ContentSaveError || (err instanceof ContentRequestError && err.status >= 400 && err.status < 500);
+export const surelyNotStored = (err: unknown): boolean => err instanceof ContentSaveError || (err instanceof ContentRequestError && err.status >= 400 && err.status < 500);
 
 /** `placed` is false when the map was stored without its place, which can be chosen again */
-export async function createMap({ campaignId, title, folder, placeId, picture }: NewMap, keys: CampaignKeys, identity: Identity, options?: MapUploadOptions): Promise<{ map: MapPayload; handle: ContentHandle; placed: boolean }> {
+export async function createMap({ campaignId, title, folder, placeId, picture, grid = null, cell = null }: NewMap, keys: CampaignKeys, identity: Identity, options?: MapUploadOptions): Promise<{ map: MapPayload; handle: ContentHandle; placed: boolean }> {
   const started = Date.now();
   const id = uuidV7();
   const stored = await uploadMapPicture({ campaignId, mapId: id }, picture, options);
@@ -41,7 +44,7 @@ export async function createMap({ campaignId, title, folder, placeId, picture }:
     await takeBack();
     throw new MapUploadError('failed');
   }
-  const map: MapPayload = { v: 1, title, folder, placeId: null, picture: stored, grid: null, cell: null, north: 0, links: [] };
+  const map: MapPayload = { v: 1, title, folder, placeId: null, picture: stored, grid, cell, north: 0, links: [] };
   let handle: ContentHandle;
   try {
     handle = await saveCampaignContent(MAP_CONTENT, { campaignId, kind: 'map', visibility: 'gm', payload: map, id }, keys, identity);

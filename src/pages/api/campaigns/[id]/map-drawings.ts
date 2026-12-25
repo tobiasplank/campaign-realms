@@ -10,6 +10,9 @@
  *                              made from an older revision
  * POST { action: 'link', drawingId, mapId }  names the finished map
  * POST { action: 'copy', drawingId }         keeps the state of a "Done"
+ * POST { action: 'tidy', drawingId, mapId, revision, keep, replaced }
+ *                              deletes the files of a replaced picture; 409
+ *                              when the map stands at another revision
  *
  * The database checks the role again and takes the campaign from the stored
  * drawing; here it must be the one of the address.
@@ -24,10 +27,10 @@ import { refuseOthers } from '../../../../lib/maps/server';
 import { isUuid } from '../../../../lib/validate';
 
 /** The answer when this is no drawing of the campaign, or null */
-async function notHere({ supabase, locale, campaignId }: ContentRequest, drawingId: string): Promise<Response | null> {
-  const { data, error } = await supabase.from('campaign_map_drawings').select('id').eq('campaign_id', campaignId).eq('id', drawingId).maybeSingle();
+async function notHere({ supabase, locale, campaignId }: ContentRequest, drawingId: string, mapId: string | null = null): Promise<Response | null> {
+  const { data, error } = await supabase.from('campaign_map_drawings').select('id, map_id').eq('campaign_id', campaignId).eq('id', drawingId).maybeSingle();
   if (error) return contentError('loadFailed', 500, locale);
-  return data ? null : contentError('notFound', 404, locale);
+  return data && (mapId === null || data.map_id === mapId) ? null : contentError('notFound', 404, locale);
 }
 
 /** An archived or suspended campaign is no conflict: trying again changes nothing, so an open drawing stops (saving.ts) */
@@ -84,12 +87,17 @@ export const POST: APIRoute = async (context) => {
   const request = await contentRequest(context);
   if (request instanceof Response) return request;
   const { supabase, locale } = request;
-  const body = await readJsonBody(context.request, SMALL_BODY_BYTES);
+  const body = await readJsonBody(context.request, 2 * SMALL_BODY_BYTES);
   const action = body.ok ? parseDrawingAction(body.value) : null;
   if (!action) return contentError('invalidRequest', 400, locale);
-  const missing = (await refuseOthers(request)) ?? (await notHere(request, action.drawingId));
+  const missing = (await refuseOthers(request)) ?? (await notHere(request, action.drawingId, action.action === 'tidy' ? action.mapId : null));
   if (missing) return missing;
   // Two drawings that name the same map answer 23505, which is a conflict like any other
-  const { error } = action.action === 'link' ? await supabase.rpc('link_map_drawing', { p_drawing_id: action.drawingId, p_map_id: action.mapId }) : await supabase.rpc('keep_map_copy', { p_drawing_id: action.drawingId });
+  const { error } =
+    action.action === 'link'
+      ? await supabase.rpc('link_map_drawing', { p_drawing_id: action.drawingId, p_map_id: action.mapId })
+      : action.action === 'copy'
+        ? await supabase.rpc('keep_map_copy', { p_drawing_id: action.drawingId })
+        : await supabase.rpc('tidy_map_files', { p_map_id: action.mapId, p_revision: action.revision, p_keep: action.keep, p_replaced: action.replaced });
   return error ? refused(error, locale) : json({ success: true });
 };
