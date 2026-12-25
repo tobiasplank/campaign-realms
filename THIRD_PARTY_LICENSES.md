@@ -183,14 +183,14 @@ The default pictures in public/art are AI-generated for CampaignRealms; the prom
 - Generated: 2026-12-24
 - Terms: Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.
 
-### Pictures of SRD entries, 2026-12-24: 3 of kind `background`, 17 of kind `feat`, 495 of kind `item`, 15 of kind `language`, 67 of kind `monster`, 8 of kind `spell`, 11 of kind `subclass`
+### Pictures of SRD entries, 2026-12-24: 3 of kind `background`, 17 of kind `feat`, 486 of kind `item`, 15 of kind `language`, 66 of kind `monster`, 8 of kind `spell`, 11 of kind `subclass`
 
 - Our own AI-generated artwork, no third-party copyright; no attribution required
 - Tool: Google Gemini image model "Nano Banana 3", through OpenRouter (google/gemini-nano-banana-3); painted as sheets and cut with scripts/art/split.ts. Sheet and tile of every picture: src/data/srd-pictures/pictures.json
 - Generated: 2026-12-24
 - Terms: Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.
 
-### Pictures of SRD entries, 2026-12-25: 1 of kind `background`, 4 of kind `language`, 331 of kind `spell`, 1 of kind `subclass`
+### Pictures of SRD entries, 2026-12-25: 1 of kind `background`, 9 of kind `item`, 4 of kind `language`, 296 of kind `monster`, 331 of kind `spell`, 1 of kind `subclass`
 
 - Our own AI-generated artwork, no third-party copyright; no attribution required
 - Tool: Google Gemini image model "Nano Banana 3", through OpenRouter (google/gemini-nano-banana-3); painted as sheets and cut with scripts/art/split.ts. Sheet and tile of every picture: src/data/srd-pictures/pictures.json

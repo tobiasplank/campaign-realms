@@ -1,0 +1,4 @@
+{
+  "parts": { "srd-content": "patch", "encounters": "patch" },
+  "summary": "Show a painted picture for every SRD monster and nine more items, with smaller files so that fights and lists load faster"
+}

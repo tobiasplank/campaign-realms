@@ -15,14 +15,14 @@ import { SRD_IMAGE_BUCKET } from '../assets';
 import { SRD_RULESET } from './content';
 import { defaultPicturesOf, readDefaultPicture } from './defaultPictures';
 import { parseSrdImage, type SrdImage } from './overrides';
-import { defaultPicturePath, isPictureKind, largeOf, packKindOf, PACK_KINDS, PICTURE_KINDS, type PackKind } from './pictureKinds';
+import { defaultPicturePath, isPictureKind, packKindOf, PACK_KINDS, PICTURE_KINDS, type PackKind } from './pictureKinds';
 import { PACK_COUNT, packAddress, parsePack, writePack, type PackedPicture } from './picturePacks';
 
 type ServerClient = ReturnType<typeof createSupabaseServerClient>;
 type ServiceClient = NonNullable<ReturnType<typeof createSupabaseServiceClient>>;
 
 /** Edge of the part a view shows, in pixels, as the default pictures have it */
-const EDGE: Record<PackKind, number> = { item: 160, spell: 192, monster: 160, option: 160, 'monster-large': 288, wide: 384 };
+const EDGE: Record<PackKind, number> = { item: 160, spell: 192, monster: 192, option: 160, wide: 320 };
 /** Largest shorter edge of a picture of which views show only a part */
 const EDGE_MAX = 640;
 const QUALITY = 75;
@@ -78,18 +78,12 @@ async function packSources(supabase: ServerClient): Promise<PackSources> {
     const parsed = parseSrdImage(image);
     if (!parsed || !isPictureKind(kind)) continue;
     given.add(`${kind}/${slug}`);
-    const small = packKindOf(kind);
-    for (const pack of [small, largeOf(small), kind === 'monster' ? 'wide' : null] as const) if (pack) add(pack, slug, adminSource(pack, parsed));
+    for (const pack of [packKindOf(kind), kind === 'monster' ? 'wide' : null] as const) if (pack) add(pack, slug, adminSource(pack, parsed));
   }
   for (const kind of PICTURE_KINDS) {
-    const small = packKindOf(kind);
-    const largeKind = largeOf(small);
-    for (const { slug, version, large, wide } of defaultPicturesOf(kind)) {
+    for (const { slug, version, wide } of defaultPicturesOf(kind)) {
       const path = defaultPicturePath(kind, slug);
-      if (!given.has(`${kind}/${slug}`)) {
-        add(small, slug, { path, version: [path, version], read: () => readDefaultPicture(kind, slug, 'small') });
-        if (large && largeKind) add(largeKind, slug, { path, version: [path, version], read: () => readDefaultPicture(kind, slug, 'large') });
-      }
+      if (!given.has(`${kind}/${slug}`)) add(packKindOf(kind), slug, { path, version: [path, version], read: () => readDefaultPicture(kind, slug, 'square') });
       // Also beside an admin's picture: stored fights may still name the default one
       if (wide) add('wide', slug, { path, version: [path, version], read: () => readDefaultPicture(kind, slug, 'wide') });
     }

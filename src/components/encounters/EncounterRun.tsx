@@ -75,8 +75,8 @@ const FactionLegend = later(() => import('./FactionLegend'));
 const FactionsDialog = later(() => import('./FactionsDialog'));
 
 export default function EncounterRun(props: EncounterRunProps) {
-  // The lobby and the turn show large pictures; asked for whoever fights ([SEC-1])
-  useSrdPictures('monster-large');
+  // Asked for whoever fights ([SEC-1])
+  useSrdPictures('monster');
   const { dictionary, lang, userId, isDm, pcAttacks, pcSpeed, pcSheets, hiddenRolls, pcFeatures, pcChase, ownPlay, blockedPlay, portraits, loaded, addPanel, onLoot } = props;
   const base = useFightState(props);
   const actions = fightActions(base);

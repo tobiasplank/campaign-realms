@@ -15,22 +15,20 @@ import type { ContentKind } from './content';
 import type { SrdImage } from './overrides';
 import { defaultPicturePath, isPictureKind, type PictureKind } from './pictureKinds';
 
-/** Edge of the square files for lists; the larger ones only say more of the same picture */
+/** Edge of the square files; those of some kinds are larger and only say more of the same picture */
 const EDGE = 160;
-/** `small` for lists, `large` for monsters, `wide` for them on the cards of fights */
-export type PictureFile = 'small' | 'large' | 'wide';
+/** `square` for lists and details, `wide` for monsters on the cards of fights */
+export type PictureFile = 'square' | 'wide';
 
 export interface DefaultPicture {
   slug: string;
   /** Changes with the files */
   version: string;
-  /** There is also a larger square */
-  large?: boolean;
   /** There is also the whole picture, for the cards of fights */
   wide?: boolean;
 }
 
-const pictures = new Map<string, DefaultPicture>(Object.entries<Omit<DefaultPicture, 'slug'>>(list).map(([name, { version, large, wide }]) => [name, { slug: name.slice(name.indexOf('/') + 1), version, large, wide }]));
+const pictures = new Map<string, DefaultPicture>(Object.entries<Omit<DefaultPicture, 'slug'>>(list).map(([name, { version, wide }]) => [name, { slug: name.slice(name.indexOf('/') + 1), version, wide }]));
 
 /** Every default picture of a kind, by slug in a fixed order */
 export const defaultPicturesOf = (kind: PictureKind): DefaultPicture[] => [...pictures].flatMap(([name, picture]) => (name.startsWith(`${kind}/`) ? [picture] : []));
@@ -56,4 +54,4 @@ function pictureFolder(): string {
 
 /** A file of a default picture (AVIF) */
 export const readDefaultPicture = async (kind: PictureKind, slug: string, file: PictureFile): Promise<Uint8Array<ArrayBuffer>> =>
-  new Uint8Array(await readFile(join(pictureFolder(), kind, `${slug}${file === 'small' ? '' : `.${file}`}.avif`)));
+  new Uint8Array(await readFile(join(pictureFolder(), kind, `${slug}${file === 'square' ? '' : `.${file}`}.avif`)));

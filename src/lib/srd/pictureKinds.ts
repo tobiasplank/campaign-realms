@@ -5,16 +5,13 @@ export const isPictureKind = (value: unknown): value is PictureKind => PICTURE_K
 
 /**
  * What packs hold: the pictures of a kind for lists; the few of all choices of
- * the character wizard together (`option`); those of monsters larger, for the views that show them at 96 px; and as landscapes for the cards of
- * fights (`wide`). All spells larger would be 2.9 MB, so spells have one size
- * between both
+ * the character wizard together (`option`); and monsters as landscapes for the
+ * cards of fights (`wide`)
  */
-export const PACK_KINDS = ['item', 'spell', 'monster', 'option', 'monster-large', 'wide'] as const;
+export const PACK_KINDS = ['item', 'spell', 'monster', 'option', 'wide'] as const;
 export type PackKind = (typeof PACK_KINDS)[number];
 /** The packs that hold the pictures of a kind for lists */
 export const packKindOf = (kind: PictureKind): PackKind => (kind === 'item' || kind === 'spell' || kind === 'monster' ? kind : 'option');
-/** The packs with the larger pictures of a kind; null without any */
-export const largeOf = (kind: PackKind): PackKind | null => (kind === 'monster' ? 'monster-large' : null);
 export const isPackKind = (value: unknown): value is PackKind => PACK_KINDS.some((kind) => kind === value);
 
 /**
