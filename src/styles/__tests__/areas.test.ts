@@ -14,6 +14,7 @@ const AREAS = ['play', 'sheet', 'fight', 'fight.late', 'chase', 'campaign', 'wri
 /** Shown only by components that bring the styles, so that a page doesn't carry them for a part that loads later */
 const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number]; by: readonly string[]; /** Parts that stand only inside those of `by` */ inside?: readonly string[] }>> = {
   'components/releases/FullPicture.tsx': { area: 'releases', by: ['components/releases/NoteView.tsx', 'components/releases/WhatsNewDialog.tsx'] },
+  'components/encounters/EndPicture.tsx': { area: 'fight.late', by: ['components/encounters/EncounterSummary.tsx', 'components/encounters/PursuitCaught.tsx'] },
   'components/maps/MapView.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
   'components/maps/PlaceWindow.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
   // The character sheet shows documents that load later

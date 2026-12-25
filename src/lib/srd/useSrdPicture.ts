@@ -47,23 +47,22 @@ async function load(kind: PackKind, others: readonly Promise<void>[]): Promise<v
   for (const listener of listeners) listener();
 }
 
-/** Wide pictures and the squares every page has before them */
-const AFTER: Partial<Record<PackKind, PackKind>> = { wide: 'monster' };
-
 /**
  * Starts loading a kind, once per page. Wide pictures come after all others
- * and always ask for the squares first themselves: the order
+ * and always ask for the squares first themselves; the paintings of how a
+ * fight ended (`end`) come after those: the order
  * of the requests must not tell which entry asked ([SEC-1])
  */
 export function askForPictures(kind: PackKind): void {
-  const first = AFTER[kind];
-  if (first) askForPictures(first);
+  const late = kind === 'wide' || kind === 'end';
+  if (kind === 'wide') askForPictures('monster');
   if (asked.has(kind)) return;
   asked.add(kind);
-  const others = first ? [...loading.values()] : [];
+  const others = late ? [...loading.values()] : [];
   // Not cancelled when the view goes: other views of the page wait for the same packs
   const work = new Promise<void>((resolve) => whenIdle(() => resolve(load(kind, others))));
-  loading.set(kind, work);
+  // Nothing waits for the endings
+  if (kind !== 'end') loading.set(kind, work);
 }
 
 /** Asks for the pictures of a kind; null for what never shows one (player characters). Returns whether pictures are on */

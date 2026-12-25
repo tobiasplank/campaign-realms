@@ -15,7 +15,7 @@ import { captorsOf, caughtOf, endedCaught, escapedOf, summarize, summaryPainting
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
 import Icon from '../base/Icon';
-import Artwork from '../base/Artwork';
+import EndPicture from './EndPicture';
 import { later } from '../base/Later';
 import CombatantAvatar from './CombatantAvatar';
 import { useChains } from './useChains';
@@ -86,9 +86,7 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
   return (
     <section aria-labelledby="encounter-summary-title" className="realm-encounter-summary rounded-xl border border-line-gold realm-surface" data-result={summary.result ?? 'none'}>
       <Button variant="secondary" size="sm" icon="close" className="realm-encounter-summary__close" aria-label={t.close} title={t.close} onClick={onClose} />
-      <div className="realm-encounter-summary__picture" data-art={painting ?? undefined}>
-        {painting && <Artwork id={painting} sizes="(min-width: 80rem) 72rem, 100vw" eager />}
-      </div>
+      <EndPicture id={painting} />
       <header className="realm-encounter-summary__head">
         <span className="realm-encounter-summary__seal" aria-hidden="true">
           <Icon name={icon} />

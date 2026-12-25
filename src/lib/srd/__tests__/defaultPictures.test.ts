@@ -93,11 +93,14 @@ describe('packs with default pictures', () => {
   });
 
   it('hold the painted portraits, classes and creature types', async () => {
-    const all = artPictures().map(({ id }) => id);
+    const all = artPictures('art').map(({ id }) => id);
     expect(all).toEqual(expect.arrayContaining(['species-dwarf-2', 'class-wizard', 'monster-undead']));
     expect(all.some((id) => /^(event|banner|empty)-/.test(id))).toBe(false);
     for (const id of all) expect(await pathsIn([], 'art', id)).toContain(artPicturePath(id));
-    expect((await picturePackAddresses(serverWith([]))).join()).not.toMatch(/dwarf|wizard|undead/);
+    const endings = artPictures('end').map(({ id }) => id);
+    expect([...endings].sort()).toEqual(['event-caught', 'event-defeat', 'event-ended', 'event-escape', 'event-victory']);
+    for (const id of endings) expect(await pathsIn([], 'end', id)).toContain(artPicturePath(id));
+    expect((await picturePackAddresses(serverWith([]))).join()).not.toMatch(/dwarf|wizard|undead|victory|defeat|caught/);
   });
 
   it("hold an admin's picture instead, while the wide one stays for stored fights", async () => {

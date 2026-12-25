@@ -13,6 +13,7 @@ import type { ArtId } from '../../lib/art';
 import type { Surroundings } from '../../lib/encounters/events';
 import type { EncounterState, TrackRunner } from '../../lib/encounters/state';
 import { figureNumbers, hidingLine, layoutTrack, trackFigures, type TrackFigure } from '../../lib/encounters/trackView';
+import { useSrdPictures } from '../../lib/srd/useSrdPicture';
 import { formatMessage } from '../../lib/ui/format';
 import { formatMeasure } from '../../lib/ui/units';
 import Artwork from '../base/Artwork';
@@ -63,6 +64,8 @@ interface PursuitTrackProps {
 
 export default function PursuitTrack({ dictionary, lang, state, portraits, onSelect }: PursuitTrackProps) {
   const t = dictionary.chase;
+  // The member's setting and data saver count for the surroundings too
+  const pictures = useSrdPictures(null);
   const place = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
@@ -102,7 +105,7 @@ export default function PursuitTrack({ dictionary, lang, state, portraits, onSel
   return (
     <div className="space-y-2">
       <section className="rounded-xl border border-line-subtle bg-surface realm-chase-track" aria-label={t.track}>
-        {track.surroundings && (
+        {track.surroundings && pictures && (
           <span className="realm-chase-track__art" aria-hidden="true">
             <Artwork id={ART[track.surroundings]} sizes="(min-width: 64rem) 70vw, 100vw" />
           </span>

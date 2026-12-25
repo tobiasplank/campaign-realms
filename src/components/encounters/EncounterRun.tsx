@@ -77,6 +77,8 @@ const FactionsDialog = later(() => import('./FactionsDialog'));
 export default function EncounterRun(props: EncounterRunProps) {
   // Asked for whoever fights ([SEC-1])
   useSrdPictures('monster');
+  // How it ends shows at once then, and the moment of loading says nothing about it
+  useSrdPictures('end');
   const { dictionary, lang, userId, isDm, pcAttacks, pcSpeed, pcSheets, hiddenRolls, pcFeatures, pcChase, ownPlay, blockedPlay, portraits, loaded, addPanel, onLoot } = props;
   const base = useFightState(props);
   const actions = fightActions(base);

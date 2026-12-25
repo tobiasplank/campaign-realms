@@ -1,7 +1,7 @@
 /**
  * Server side of the picture packs (picturePacks.ts): makes small WebP
  * versions of the pictures in `srd-images`, takes the default pictures
- * (defaultPictures.ts) and painted portraits (artPictures.ts) as they are, and keeps finished packs in memory. Which pack holds a picture depends only on the entry's slug, the
+ * (defaultPictures.ts) and paintings (artPictures.ts) as they are, and keeps finished packs in memory. Which pack holds a picture depends only on the entry's slug, the
  * version only on the paths in it (a new picture has a new path) and those of the default
  * pictures, so naming
  * the addresses reads no file.
@@ -89,9 +89,11 @@ async function packSources(supabase: ServerClient): Promise<PackSources> {
       if (wide) add('wide', slug, { path, version: [path, version], read: () => readDefaultPicture(kind, slug, 'wide') });
     }
   }
-  for (const { id, version } of artPictures()) {
-    const path = artPicturePath(id);
-    add('art', id, { path, version: [path, version], read: () => readArtPicture(id) });
+  for (const kind of ['art', 'end'] as const) {
+    for (const { id, version } of artPictures(kind)) {
+      const path = artPicturePath(id);
+      add(kind, id, { path, version: [path, version], read: () => readArtPicture(kind, id) });
+    }
   }
   return packs;
 }
