@@ -90,6 +90,8 @@ const get = <T>(target: string, parser: Parser<T>): Promise<T> => request(target
 
 /** Entries of characters and party storages the caller may read */
 export function fetchInventory(campaignId: string, characterIds: readonly string[], partyIds: readonly string[] = []): Promise<InventoryResponse> {
+  // Nobody asked for: the route has no answer to that, and there is nothing to fetch
+  if (characterIds.length === 0 && partyIds.length === 0) return Promise.resolve({ entries: [], authors: {}, owners: {}, members: {} });
   const params = new URLSearchParams();
   if (characterIds.length) params.set('characters', characterIds.join(','));
   if (partyIds.length) params.set('parties', partyIds.join(','));

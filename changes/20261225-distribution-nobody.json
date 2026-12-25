@@ -1,0 +1,4 @@
+{
+  "parts": { "inventory": "patch", "players": "patch" },
+  "summary": "Say who is missing when a campaign has nobody to distribute to, and distribute with the campaign's current keys"
+}

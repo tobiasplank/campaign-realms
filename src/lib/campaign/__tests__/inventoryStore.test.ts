@@ -10,7 +10,7 @@ import { generateHybridKeypair, serializePublicKeys } from '../../crypto/hybridK
 import { sealInventoryChange, wrapInventoryKeyFor } from '../../crypto/inventory';
 import { generateSigningKeypair, serializeSigningPrivateKeys, serializeSigningPublicKeys } from '../../crypto/signing';
 import { dropAllShared } from '../../api/shared';
-import { isBrokenDmWrap, InventoryError, isTooLarge, lockedChest, openInventory, recordInventoryChanges } from '../inventoryStore';
+import { fetchInventory, isBrokenDmWrap, InventoryError, isTooLarge, lockedChest, openInventory, recordInventoryChanges } from '../inventoryStore';
 import type { InventoryResponse, StoredInventoryEntry } from '../inventoryWire';
 
 const CAMPAIGN = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
@@ -52,6 +52,15 @@ async function setup() {
   const keys = { campaignId: CAMPAIGN, keys: { dm: { key: dmKey, version: 2 } }, dmKeypair } as never;
   return { stored, keys, author: serializeSigningPublicKeys(signer) };
 }
+
+describe('fetchInventory', () => {
+  it('asks the server for nobody when nobody is named', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(fetchInventory(CAMPAIGN, [], [])).resolves.toEqual({ entries: [], authors: {}, owners: {}, members: {} });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
 
 describe('openInventory as DM reader', () => {
   it('reports entries whose DM wrap is wrong, and names their holders', async () => {
