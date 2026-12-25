@@ -1,5 +1,5 @@
 import type { APIContext } from 'astro';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET, POST, PUT } from '../../../../pages/api/campaigns/[id]/map-drawings';
 import { idOf } from './examples';
 
@@ -50,10 +50,13 @@ async function ask(route: typeof GET, { query = '', body, campaign = CAMPAIGN }:
 }
 
 describe('route of drawn maps', () => {
+  afterEach(() => vi.unstubAllEnvs());
   beforeEach(() => {
+    vi.stubEnv('MAP_DRAWING_CAMPAIGNS', 'abcdefghjk');
     database.role = 'dm';
     database.rpc.mockReset().mockResolvedValue({ error: null });
     database.tables = {
+      campaigns: [{ id: CAMPAIGN, public_id: 'abcdefghjk' }, { id: idOf(9), public_id: 'abcdefghjk' }],
       campaign_map_drawings: [{ id: DRAWING, campaign_id: CAMPAIGN, map_id: MAP }],
       campaign_map_pieces: [0, 1].map((slot) => ({ drawing_id: DRAWING, campaign_id: CAMPAIGN, slot, revision: slot + 3, iv: bytes(12), ciphertext: bytes(1024) })),
     };
@@ -80,6 +83,15 @@ describe('route of drawn maps', () => {
     expect(await ask(GET, { query: '?files=1' })).toEqual({ status: 200, body: { success: true, files: [{ id: DRAWING, mapId: MAP, files: 3, old: 2 }] } });
     database.role = 'player';
     expect((await ask(GET, { query: '?files=1' })).status).toBe(403);
+  });
+
+  it('answers nobody in a campaign that may not draw', async () => {
+    for (const setting of ['', '0123456789']) {
+      vi.stubEnv('MAP_DRAWING_CAMPAIGNS', setting);
+      const answers = [await ask(GET), await ask(GET, { query: '?files=1' }), await ask(GET, { query: `?drawing=${DRAWING}` }), await ask(PUT, { body: { drawingId: DRAWING, pieces: [PIECE] } }), await ask(POST, { body: { action: 'copy', drawingId: DRAWING } })];
+      expect(answers.map((answer) => answer.status)).toEqual([403, 403, 403, 403, 403]);
+    }
+    expect(database.rpc).not.toHaveBeenCalled();
   });
 
   it('stores pieces only of a drawing of this campaign', async () => {
