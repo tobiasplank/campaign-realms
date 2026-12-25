@@ -59,9 +59,34 @@ describe('rules files', () => {
     const { rulesFile } = await load();
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     tables.items = { data: null, error: { code: '57014' } };
-    expect(JSON.parse((await rulesFile(supabase, 'items', 'en')).body)).toMatchObject({ sources: [] });
+    expect((await rulesFile(supabase, 'items', 'en')).complete).toBe(false);
     tables.items = { data: [item('Rope')], error: null };
-    expect((await rulesFile(supabase, 'items', 'en')).body).toContain('Rope');
+    const file = await rulesFile(supabase, 'items', 'en');
+    expect(file.body).toContain('Rope');
+    expect(file.complete).toBe(true);
+  });
+
+  it.each(['items', 'options', 'names', 'monsters'])('answers %s with an error nobody keeps while a table or the admin changes can not be read', async (part) => {
+    vi.doMock('../../supabase', () => ({ createSupabaseServerClient: () => ({ ...supabase, auth: { getUser: async () => ({ data: { user: { id: 'u' } } }) } }) }));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { GET } = await import('../../../pages/api/srd/rules/[part]');
+    const { rulesFile } = await load();
+    const ask = async () => {
+      // The very address the broken file would have had
+      const version = await rulesFile(supabase, part as 'items', 'en').then((file) => file.version, () => 'x'.repeat(16));
+      const url = new URL(`https://app.test/api/srd/rules/${part}?lang=en&v=${version}`);
+      return GET({ params: { part }, url, locals: { locale: 'en' } } as unknown as Parameters<typeof GET>[0]) as Promise<Response>;
+    };
+    for (const table of [{ items: 'items', options: 'feats', names: 'monsters', monsters: 'monsters' }[part]!, 'srd_overrides']) {
+      const before = tables[table];
+      tables[table] = { data: null, error: { code: '57014' } };
+      const refused = await ask();
+      expect([refused.status, refused.headers.get('Cache-Control')]).toEqual([500, 'no-store']);
+      tables[table] = before ?? { data: [], error: null };
+    }
+    const answer = await ask();
+    expect([answer.status, answer.headers.get('Cache-Control')]).toEqual([200, 'private, max-age=31536000, immutable']);
+    vi.doUnmock('../../supabase');
   });
 
   it('names the stat blocks by their content, admin changes included', async () => {

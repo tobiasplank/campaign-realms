@@ -95,6 +95,8 @@ function storeRows({ rows, order }: { rows: { id: string; payload: unknown; vers
 /** What another device does right before this one's request arrives */
 let beforeStore: () => void = () => undefined;
 let online = true;
+/** Whether the file of the items has any */
+let items = true;
 let version = 0;
 const longsword = { cost: { quantity: 15, unit: 'gp' }, category: 'weapon' };
 
@@ -102,6 +104,7 @@ beforeEach(async () => {
   const { srd } = await import('../../rules/srd521/__tests__/fixtures');
   const data = srd.get('item', 'longsword')?.data ?? longsword;
   online = true;
+  items = true;
   version++;
   // Later than the last address of the prices holds (lib/srd/entries.ts)
   vi.spyOn(Date, 'now').mockReturnValue(version * 120_000);
@@ -122,6 +125,7 @@ beforeEach(async () => {
     if (!online) throw new TypeError('offline');
     if (url.endsWith('/shop-rows')) return storeRows(JSON.parse(String(init?.body)));
     if (url.startsWith('/api/srd/rules?')) return Response.json({ success: true, files: [`/api/srd/rules/items?lang=en&v=${version}`] });
+    if (!items) return Response.json({ success: true, sources: [] });
     return Response.json({ success: true, sources: [{ kind: 'item', slug: 'longsword', name: { en: 'Longsword' }, data }] });
   });
 });
@@ -142,6 +146,12 @@ describe('booking when prices are missing', () => {
     expect(world.decisions).toEqual(['applied']);
     expect(stock()).toBe(1);
     expect(journal()).toHaveLength(1);
+  });
+
+  it('leaves an order waiting when the prices arrive without any item', async () => {
+    items = false;
+    await expect(run()).rejects.toThrow();
+    expect([world.status, world.decisions]).toEqual(['pending', []]);
   });
 
   it('books once when two browsers run at the same time after the failure', async () => {

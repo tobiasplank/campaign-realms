@@ -67,3 +67,11 @@ it('throws when the file does not load, and asks again afterwards', async () => 
   online = true;
   expect(await srdEntry('item', 'rope')).not.toBeNull();
 });
+
+it('takes a file without any entry of the kind for not loaded', async () => {
+  const kept = FILES.items;
+  FILES.items = { sources: [] };
+  await expect(srdEntry('item', 'rope')).rejects.toThrow();
+  await expect(srdEntry('species', 'elf')).rejects.toThrow();
+  FILES.items = kept;
+});

@@ -79,6 +79,9 @@ export const CONTENT_NAME_MAX = 200;
 /** Target of the suggested name of a new content entry of `kind` */
 export const contentNameTarget = (campaignId: string, kind: string) => `content-name:${campaignId}:${kind}`;
 
+/** Target of the SRD entry (slug) a new content entry of `kind` starts from, when it was chosen for encrypted content */
+export const contentTemplateTarget = (campaignId: string, kind: string) => `content-template:${campaignId}:${kind}`;
+
 const contentDetailsTarget = (campaignId: string, kind: string) => `content-details:${campaignId}:${kind}`;
 /** Longest suggested description, and room for its envelope with escaped characters */
 export const CONTENT_DESCRIPTION_MAX = 2000;

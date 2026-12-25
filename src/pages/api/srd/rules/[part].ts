@@ -2,7 +2,8 @@
  * A part of the SRD rules data (fix plan
  * documentation/20261223_audit_2a_fixplan.md, S7). Its address carries the
  * version of the content, so browsers keep it for good; a page from before a
- * change gets today's content, which is not kept.
+ * change gets today's content, which is not kept. While a table can't be read
+ * the answer is an error, never a part of the content.
  *
  * GET /api/srd/rules/<items|options|names|monsters>?lang=<language>&v=<version>
  */
@@ -31,11 +32,15 @@ export const GET: APIRoute = async (context) => {
 
   try {
     const file = await rulesFile(supabase, part, lang);
+    // In part it would be kept for good, and who asks for an entry would take it for missing
+    if (!file.complete) throw new Error('incomplete');
     return new Response(file.body, {
       headers: { 'Content-Type': 'application/json', 'Cache-Control': file.version === version ? 'private, max-age=31536000, immutable' : 'private, no-cache' },
     });
   } catch (err) {
     logApiError('srd', 'Building the rules files failed', err);
-    return json({ success: false, error: translate(locale, 'srdEntry.errors.rulesFailed') }, 500);
+    const response = json({ success: false, error: translate(locale, 'srdEntry.errors.rulesFailed') }, 500);
+    response.headers.set('Cache-Control', 'no-store');
+    return response;
   }
 };

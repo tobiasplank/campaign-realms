@@ -22,6 +22,8 @@ export interface RulesFile {
   /** The answer as JSON */
   body: string;
   version: string;
+  /** False when a table could not be read: such a file is never sent */
+  complete: boolean;
 }
 
 /** Longest use of a built file, in case someone changes the SRD tables by hand */
@@ -86,10 +88,10 @@ async function build(supabase: ServerClient, part: RulesPart, locale: Locale, fo
   const content = await builders[part](supabase, locale, () => {
     complete = false;
   });
-  // Shown this once, as before, but never kept
+  // Built again on the next use
   if (!complete) forget();
   const body = JSON.stringify({ success: true, ...content });
-  return { body, version: createHash('sha256').update(body).digest('base64url').slice(0, 16) };
+  return { body, version: createHash('sha256').update(body).digest('base64url').slice(0, 16), complete };
 }
 
 function fileFor(supabase: ServerClient, part: RulesPart, locale: Locale, changes: string | null): Promise<RulesFile> {
@@ -110,7 +112,7 @@ export const rulesFile = async (supabase: ServerClient, part: RulesPart, locale:
 
 const address = (part: RulesPart, locale: Locale, version: string) => `/api/srd/rules/${part}?lang=${locale}&v=${version}`;
 
-/** Addresses of `parts` as they are now */
+/** Addresses of `parts` as they are now. A page stands also while a table can't be read: its islands then say that the file did not load */
 export async function rulesFileAddresses(supabase: ServerClient, locale: Locale, parts: readonly RulesPart[]): Promise<string[]> {
   const changes = await changesState(supabase);
   return Promise.all(parts.map(async (part) => address(part, locale, (await fileFor(supabase, part, locale, changes)).version)));

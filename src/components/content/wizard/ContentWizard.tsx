@@ -109,7 +109,7 @@ import {
   type StatBlockNames,
   type WizardKind,
 } from '../../../lib/campaignContent/drafts';
-import { CONTENT_NAME_MAX, contentNameTarget, storeHandoff, takeContentDetails, takeHandoff, type ContentDetails } from '../../../lib/ui/handoff';
+import { CONTENT_NAME_MAX, contentNameTarget, contentTemplateTarget, storeHandoff, takeContentDetails, takeHandoff, type ContentDetails } from '../../../lib/ui/handoff';
 import { parseContentData, problemFields } from '../../../lib/srd/schema';
 
 export type WizardMode = { type: 'new'; template: string | null; variant: boolean } | { type: 'edit' };
@@ -1087,7 +1087,8 @@ function ContentWizard(props: ContentWizardProps) {
     const kind = props.mode.type === 'new' ? props.kind : null;
     const prefillName = kind ? takeHandoff(contentNameTarget(props.campaignId, kind), CONTENT_NAME_MAX) : null;
     const prefill = kind ? takeContentDetails(props.campaignId, kind) : {};
-    return { ...props, ...(prefillName ? { prefillName } : {}), ...(Object.keys(prefill).length > 0 ? { prefill } : {}) };
+    const template = kind ? takeHandoff(contentTemplateTarget(props.campaignId, kind), CONTENT_NAME_MAX) : null;
+    return { ...props, ...(template && props.mode.type === 'new' ? { mode: { ...props.mode, template } } : {}), ...(prefillName ? { prefillName } : {}), ...(Object.keys(prefill).length > 0 ? { prefill } : {}) };
   });
   return (
     <IdentityGate userId={props.userId} labels={dictionary.identity}>

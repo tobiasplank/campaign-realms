@@ -47,8 +47,8 @@ it('puts only ids and fixed words into addresses of the API', () => {
   expect(found.filter(({ path, value }) => !PUBLIC_PICKS[path]?.includes(value) && !ALLOWED.some((pattern) => pattern.test(value)))).toEqual([]);
 });
 
-it('asks the server for a single SRD entry only where members pick from a public list', () => {
+it('asks the server for a single SRD entry only where an admin edits the public rules', () => {
   const callers = sources.filter(({ path, text }) => path !== 'src/lib/srd/client.ts' && /\bfetchSrdEntry\b/.test(text.replace(/\/\*[\s\S]*?\*\//g, '')));
   // Everything else goes through srdEntry (lib/srd/entries.ts)
-  expect(callers.map(({ path }) => path).sort()).toEqual(['src/components/content/wizard/SrdMechanicsFields.tsx', 'src/components/content/wizard/TemplatePicker.tsx']);
+  expect(callers.map(({ path }) => path).sort()).toEqual(['src/components/content/wizard/SrdMechanicsFields.tsx']);
 });

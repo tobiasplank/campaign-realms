@@ -4,7 +4,7 @@
  * part comes from the rules files the browser keeps (rulesFiles.ts) and the
  * entry is found here. The file loads when it is first needed; its address
  * holds for a minute, so a page open for days sees admin changes.
- * `fetchSrdEntry` (client.ts) stays for picks from public lists only.
+ * `fetchSrdEntry` (client.ts) stays for the admin area only.
  */
 import { fetchWire } from '../api/client';
 import { arr, looseObject, str } from '../api/wire';
@@ -30,8 +30,18 @@ function addressOf(part: RulesPart): Promise<string[]> {
   return entry.files;
 }
 
-/** Every SRD entry of a kind by slug; throws when the file can't be loaded, asking again tries again */
+/**
+ * Every SRD entry of a kind by slug; throws when the file can't be loaded,
+ * asking again tries again. A file without any entry of the kind counts as
+ * not loaded: the SRD has some of each, so nobody takes one for missing.
+ */
 export async function srdEntries(kind: ContentKind): Promise<ReadonlyMap<string, SrdEntryResponse>> {
+  const entries = await readEntries(kind);
+  if (entries.size === 0) throw new Error(`No SRD entries of kind ${kind}`);
+  return entries;
+}
+
+async function readEntries(kind: ContentKind): Promise<Map<string, SrdEntryResponse>> {
   const part = partOf(kind);
   const files = await addressOf(part);
   if (part === 'monsters') return new Map((await Promise.all(files.map(readMonsters))).flat().map((entry) => [entry.slug, entry]));
