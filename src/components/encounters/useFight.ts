@@ -11,7 +11,7 @@ import type { Locale } from '../../i18n';
 import '../../i18n/parts/campaign';
 import '../../i18n/parts/encounters';
 import type { CampaignKeys } from '../../lib/campaign/keys';
-import { appendEvents, encounterErrorText, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
+import { appendEvents, encounterErrorText, readsWhole, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { playerView } from '../../lib/encounters/conceal';
 import type { AttackOption, CombatantImage, EncounterResult } from '../../lib/encounters/events';
 import type { BodyOf } from '../../lib/encounters/escape';
@@ -167,7 +167,10 @@ export function useFightState(props: EncounterRunProps) {
   /** What someone brings to a pursuit: the sheet of a character, the stat block of a creature */
   const bodyOf: BodyOf = (item) => (item.characterId ? props.pcChase.get(item.characterId) : item.chase);
 
-  return { ...props, pcSpells, tracking, exhaustionNow, bodyOf, t, full, state, next, busy, setBusy, mods, setMods, mine, current, missing, sheetMod, send, lobby, chasing, ownInFight, nameOf, myTurn };
+  /** False while a key of the fight is missing here: nothing happens by itself then */
+  const whole = readsWhole(loaded);
+
+  return { ...props, whole, pcSpells, tracking, exhaustionNow, bodyOf, t, full, state, next, busy, setBusy, mods, setMods, mine, current, missing, sheetMod, send, lobby, chasing, ownInFight, nameOf, myTurn };
 }
 
 /** The running fight and how to send to it */

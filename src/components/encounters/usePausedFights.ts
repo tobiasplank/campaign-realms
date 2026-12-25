@@ -1,11 +1,13 @@
 /**
  * The campaign's paused fights with their events, the latest first (plan
  * 20261221_plan_next_stage/02_interface_polish.md, phase 4). `loaded` is
- * null for a fight that could not be opened, so its card still shows.
+ * null for a fight that could not be opened, so its card still shows. One this
+ * browser lacks a key of is asked for again with every load of the running
+ * fight, which a new key sets off (`loadPausedEncounter` keeps the others).
  */
 import { useEffect, useState } from 'react';
 import type { Identity } from '../../lib/crypto/identity';
-import { loadPausedEncounter, type LoadedEncounter, type PausedEncounter } from '../../lib/encounters/client';
+import { loadPausedEncounter, readsWhole, type LoadedEncounter, type PausedEncounter } from '../../lib/encounters/client';
 
 export interface OpenPausedFight extends PausedEncounter {
   loaded: LoadedEncounter | null;
@@ -16,6 +18,7 @@ export function usePausedFights(campaignId: string, identity: Identity, loaded: 
   const [fights, setFights] = useState<OpenPausedFight[] | null>(null);
   const paused = loaded?.paused ?? null;
   const key = paused?.map((item) => `${item.id}@${item.pausedAt}`).join(' ') ?? null;
+  const waiting = fights?.some((item) => item.loaded && !readsWhole(item.loaded)) ? loaded : null;
   useEffect(() => {
     if (!paused) return;
     let active = true;
@@ -32,7 +35,7 @@ export function usePausedFights(campaignId: string, identity: Identity, loaded: 
     return () => {
       active = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- a paused fight never changes: reloaded only when the list does
-  }, [campaignId, identity, key]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a paused fight never changes: reloaded only when the list does or a key was missing
+  }, [campaignId, identity, key, waiting]);
   return fights;
 }

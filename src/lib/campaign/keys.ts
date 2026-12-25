@@ -136,7 +136,7 @@ export async function fetchCampaignKeyState(campaignId: string): Promise<Campaig
   return (await request(campaignKeysUrl(campaignId), {}, looseObject({ state: keyStateWire }))).state;
 }
 
-/** Older versions opened in this tab, by `<user>:<campaign>` */
+/** Older versions opened in this tab, by reader, campaign, role and current versions: after a key change the version before is an older one too */
 const olderCache = new Map<string, Map<string, Uint8Array>>();
 
 /**
@@ -146,7 +146,8 @@ const olderCache = new Map<string, Map<string, Uint8Array>>();
  * out. For reading only; never seal anything with them.
  */
 export async function loadOlderCampaignKeys(campaignId: string, identity: Identity): Promise<ReadonlyMap<string, Uint8Array>> {
-  const cacheKey = `${identity.userId}:${campaignId}`;
+  const now = cache.get(campaignId)?.state;
+  const cacheKey = `${identity.userId}:${campaignId}:${now?.isDm ?? ''}:${now?.versions.campaign ?? ''}:${now?.versions.dm ?? ''}`;
   const cached = olderCache.get(cacheKey);
   if (cached) return cached;
   const { older } = await request(`${campaignKeysUrl(campaignId)}?older=1`, {}, looseObject({ older: arr(obj({ keyKind: keyKindWire, keyVersion: int, wrappedKey: str })) }));

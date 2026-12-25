@@ -99,7 +99,7 @@ export default function EncounterRun(props: EncounterRunProps) {
   /** DM roles: the pause dialog is open */
   const [pausing, setPausing] = useState(false);
 
-  const decided = isDm ? decidedResult(state) : null;
+  const decided = isDm && fight.whole ? decidedResult(state) : null;
   const showDecided = decided !== null && decided !== dismissed && !state.pursuit;
   /** Corrections show when DM roles open them (in the lobby too: ties, values, the order list) */
   const correcting = isDm && corrections;

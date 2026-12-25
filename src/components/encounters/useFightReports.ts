@@ -39,7 +39,7 @@ export function useReportWriter(campaignId: string, keys: CampaignKeys | null, i
   useEffect(() => {
     if (!keys || !encounterId || !enabled || marked(encounterId)) return;
     storeReport(campaignId, encounterId, keys, identity)
-      .then(() => mark(encounterId))
+      .then((outcome) => outcome !== 'incomplete' && mark(encounterId))
       .catch((err: unknown) => console.error('[encounters] Storing the fight report failed:', err));
   }, [campaignId, keys, identity, encounterId, enabled]);
 }
@@ -76,7 +76,7 @@ export function useFightHistory(campaignId: string, keys: CampaignKeys | null, i
       // One after the other: every report loads the fight's events first
       for (const fight of missing) {
         const outcome = await storeReport(campaignId, fight.id, keys, identity);
-        mark(fight.id, outcome === 'no-events' ? EMPTY_PREFIX : MARK_PREFIX);
+        if (outcome !== 'incomplete') mark(fight.id, outcome === 'no-events' ? EMPTY_PREFIX : MARK_PREFIX);
         if (!active) return;
       }
       const filled = await loadReports(campaignId, keys, identity);

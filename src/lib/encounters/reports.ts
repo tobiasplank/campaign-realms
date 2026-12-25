@@ -10,7 +10,7 @@ import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
 import { ContentRequestError, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import { ENCOUNTER_CONTENT } from './kinds';
-import { loadEndedEncounter } from './client';
+import { loadEndedEncounter, readsWhole } from './client';
 import { playerView } from './conceal';
 import { reportWithNote } from './note';
 import { loadEncounterNotes } from './notes';
@@ -35,11 +35,13 @@ export async function loadReports(campaignId: string, keys: CampaignKeys, identi
   return reports;
 }
 
-export type ReportOutcome = 'stored' | 'exists' | 'no-events';
+/** `incomplete`: this browser lacks a key of the fight; one that has it writes the report */
+export type ReportOutcome = 'stored' | 'exists' | 'no-events' | 'incomplete';
 
 /** Writes the report of an ended fight from its stored events; DM roles only (the database checks) */
 export async function storeReport(campaignId: string, encounterId: string, keys: CampaignKeys, identity: Identity): Promise<ReportOutcome> {
   const loaded = await loadEndedEncounter(campaignId, encounterId, identity);
+  if (!readsWhole(loaded)) return 'incomplete';
   if (loaded.events.length === 0) return 'no-events';
   // What players saw: opponents still hidden stay out, DM-only values never enter a report
   // The title and note the open fight had go into it (FB-5)

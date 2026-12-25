@@ -11,7 +11,7 @@ import type { Identity } from '../crypto/identity';
 import { freeTurn } from '../crypto/turns';
 import { ensureCampaignKeys, loadOlderCampaignKeys, type CampaignKeys } from '../campaign/keys';
 import { onForgetShared } from '../api/shared';
-import { COMBATANTS_MAX, EVENT_VERSION, eventProblem, parseEventBody, type DmEvent, type EncounterEvent, type EventScope, type PublicEvent } from './events';
+import { COMBATANTS_MAX, EVENT_VERSION, eventProblem, parseEventBody, type DmEvent, type EncounterEvent, type EncounterResult, type EventScope, type PublicEvent } from './events';
 import { lastShownFight, openedFight, rememberFight, rememberShownFight, type OpenedFight } from './openedFights';
 import type { Authority } from './state';
 import { fetchWire } from '../api/client';
@@ -95,7 +95,17 @@ export interface LoadedEncounter {
   authority: Authority;
   /** Events the reader holds no key for or that don't parse */
   unreadable: number;
+  /** Those of them that only lack their key; see `readsWhole` */
+  locked: number;
 }
+
+/**
+ * Whether this browser holds every key of the fight. Without one it knows only
+ * a part of what happened, so it does nothing on its own for that fight: no
+ * booking, report, confirmation, roll or fight report. Damaged events don't
+ * count, nobody can read them. Opens by itself once the key is there.
+ */
+export const readsWhole = ({ locked }: Pick<LoadedEncounter, 'locked'>): boolean => locked === 0;
 
 export class EncounterError extends Error {
   constructor(
@@ -184,15 +194,17 @@ export function loadEndedEncounter(campaignId: string, encounterId: string, iden
   return loadRunningEncounter(campaignId, identity, encounterId);
 }
 
-/** Paused and ended fights never change, so each is loaded once per page; gone with the keys */
+/** Paused and ended fights never change, so each is loaded once per page and set of keys; gone with the keys */
 const closedFights = new Map<string, Promise<LoadedEncounter>>();
 onForgetShared(() => closedFights.clear());
 
 /** A paused fight with its events: the owner's browser catches up on it, its card shows round and characters */
 export const loadPausedEncounter = (campaignId: string, paused: PausedEncounter, identity: Identity): Promise<LoadedEncounter> => loadClosed(campaignId, paused.id, paused.pausedAt, identity);
 
-function loadClosed(campaignId: string, encounterId: string, closedAt: string, identity: Identity): Promise<LoadedEncounter> {
-  const key = `${identity.userId}:${encounterId}@${closedAt}`;
+async function loadClosed(campaignId: string, encounterId: string, closedAt: string, identity: Identity): Promise<LoadedEncounter> {
+  // A key that arrives later opens more of the same fight
+  const { keys } = await ensureCampaignKeys(campaignId, identity);
+  const key = `${identity.userId}:${encounterId}@${closedAt}:${keys.campaign?.version ?? 0}:${keys.dm?.version ?? 0}`;
   const known = closedFights.get(key);
   if (known) return known;
   const loading = loadRunningEncounter(campaignId, identity, encounterId);
@@ -294,7 +306,7 @@ export async function loadRunningEncounter(campaignId: string, identity: Identit
   const shown = encounterId ?? body.encounter?.id ?? body.ended?.id ?? null;
   const { authority, authorityText } = authorityOf(body, known);
   const around = { encounter: body.encounter, ended: body.encounter ? null : body.ended, paused: body.paused, unbooked: body.unbooked, authority };
-  if (!shown) return { ...around, events: [], unreadable: 0 };
+  if (!shown) return { ...around, events: [], unreadable: 0, locked: 0 };
 
   const base = known ?? { events: [], lastSeq: 0, locked: [], damaged: 0 };
   const arrived = body.events.filter((item) => item.seq > base.lastSeq);
@@ -306,7 +318,7 @@ export async function loadRunningEncounter(campaignId: string, identity: Identit
   if (!encounterId) rememberShownFight(reader, campaignId, shown);
   // Opening a whole fight and drawing it are two steps for the page
   await freeTurn();
-  return { ...around, events, unreadable: damaged + opened.locked.length };
+  return { ...around, events, unreadable: damaged + opened.locked.length, locked: opened.locked.length };
 }
 
 export type OutgoingEvent = { scope: 'all'; event: PublicEvent } | { scope: 'gm'; event: DmEvent };
@@ -370,6 +382,12 @@ export async function launchEncounter(campaignId: string, keys: CampaignKeys, ev
 
 export async function endEncounter(campaignId: string, encounterId: string): Promise<void> {
   await request(campaignId, { method: 'POST', body: JSON.stringify({ action: 'end', encounterId }) }, done);
+}
+
+/** Ends a fight for good, with what the end screen shows. A DM role without the campaign key ends it without these values. */
+export async function finishEncounter(campaignId: string, encounterId: string, keys: CampaignKeys, end: { result?: EncounterResult; xp?: number }): Promise<void> {
+  if (keys.keys.campaign) await appendEvents(campaignId, encounterId, keys, [{ scope: 'all', event: { t: 'end', ...end } }]);
+  await endEncounter(campaignId, encounterId);
 }
 
 export async function pauseEncounter(campaignId: string, encounterId: string): Promise<void> {

@@ -7,7 +7,7 @@
  */
 import '../../i18n/parts/encounters';
 import { damageRoll } from '../../lib/encounters/actions';
-import { appendEvents, encounterErrorText, endEncounter, pauseEncounter, type OutgoingEvent } from '../../lib/encounters/client';
+import { encounterErrorText, finishEncounter, pauseEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { unveilEvent } from '../../lib/encounters/conceal';
 import { applyHpChange, healthOf, manualInitiative, outcomeAmount, rollInitiative, type AttackOutcome, type EncounterResult, type HpChange } from '../../lib/encounters/events';
 import { turnEnd } from '../../lib/encounters/escape';
@@ -18,7 +18,7 @@ import { showToast } from '../../lib/ui/toast';
 import { combatantOf, MOD_KEY, type FightState } from './useFight';
 
 export function fightActions(fight: FightState) {
-  const { dictionary, t, campaignId, isDm, keys, loaded, full, state, mods, mine, missing, ownInFight, sheetMod, send, setBusy, onChanged, onLoot, countXp, pcSaves, pictureFor } = fight;
+  const { dictionary, t, campaignId, isDm, whole, keys, loaded, full, state, mods, mine, missing, ownInFight, sheetMod, send, setBusy, onChanged, onLoot, countXp, pcSaves, pictureFor } = fight;
 
   /** DM roles reveal a hidden opponent whenever they like (G7, phase 8) */
   const unveil = (pid: string): OutgoingEvent[] => {
@@ -62,9 +62,9 @@ export function fightActions(fight: FightState) {
     if (!next) return;
     void send(`hp:${item.pid}`, [{ scope: 'gm', event: { t: 'hp', pid: item.pid, change, amount } }, ...followHp(item, next)]);
   };
-  /** Follow-up events when a monster's hit points change: the description and revealed values */
+  /** Follow-up events when a monster's hit points change: the description and revealed values; none from values this browser only knows in part */
   const followHp = (item: Combatant, hp: { hp: number; hpMax: number } | null): OutgoingEvent[] => {
-    if (!hp || item.kind === 'pc') return [];
+    if (!hp || item.kind === 'pc' || !whole) return [];
     const events: OutgoingEvent[] = [];
     const health = healthOf(hp.hp, hp.hpMax);
     if (health !== item.health) events.push({ scope: 'all', event: { t: 'health', pid: item.pid, state: health } });
@@ -138,14 +138,13 @@ export function fightActions(fight: FightState) {
     setBusy(withLoot ? 'loot' : 'end');
     try {
       // The end screen shows the XP; without it the screen says they follow with the distribution
-      const xp = countXp
+      const xp = countXp && whole
         ? await countXp(state).catch((err: unknown) => {
             console.error('[encounters] Counting the XP failed:', err);
             return null;
           })
         : null;
-      await appendEvents(campaignId, loaded.encounter.id, keys, [{ scope: 'all', event: { t: 'end', ...(result ? { result } : {}), ...(xp !== null ? { xp } : {}) } }]);
-      await endEncounter(campaignId, loaded.encounter.id);
+      await finishEncounter(campaignId, loaded.encounter.id, keys, { ...(result ? { result } : {}), ...(xp !== null ? { xp } : {}) });
       showToast(t.ended);
       if (withLoot && onLoot) {
         await onLoot(state, result);

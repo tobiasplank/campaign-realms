@@ -18,6 +18,7 @@ import { loadStatBlock } from '../../lib/companions/creatures';
 import type { CombatantImage } from '../../lib/encounters/events';
 import { loadNpcPortraits, srdCombatantImage } from '../../lib/encounters/images';
 import { withTitle } from '../../lib/encounters/note';
+import { readsWhole } from '../../lib/encounters/client';
 import { stateOf } from '../../lib/encounters/openedFights';
 import { ownImages, PARTICIPANT_LABEL_MAX, participantKey, type EncounterPayload, type PreparedParticipant } from '../../lib/encounters/prepared';
 import { DEFAULT_PURSUIT } from '../../lib/encounters/pursuit';
@@ -232,7 +233,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   useSpentNotes(props.campaignId, notes, running.loaded, past.history, props.history !== 0);
   // The end screen comes the moment a fight ends
   useEffect(() => whenIdle(EncounterSummary.preload), []);
-  useReportWriter(props.campaignId, keys, identity, finished?.id ?? null, props.history !== 0);
+  useReportWriter(props.campaignId, keys, identity, finished?.id ?? null, props.history !== 0 && !!running.loaded && readsWhole(running.loaded));
   const [distributing, setDistributing] = useState(false);
   const distribute = (state: EncounterState) => {
     if (finished) endMarks.add('distributed');
