@@ -19,6 +19,7 @@ import {
   SURROUNDINGS,
   type BreakEvent,
   type ChaseOffEvent,
+  type InitiativeDie,
   type GrabEvent,
   type PlaceEntry,
   type PlaceEvent,
@@ -147,15 +148,25 @@ export function parsePlace(value: Unknown): PlaceEvent | null {
   return places ? { t: 'place', places } : null;
 }
 
+function parseInitiativeDie(value: unknown): { pid: string; die: number; mod: number } | null {
+  if (!Array.isArray(value) || value.length !== 3) return null;
+  const [pid, die, mod]: unknown[] = value;
+  return isPid(pid) && isInt(die, 1, 20) && isInt(mod, -10, 40) ? { pid, die, mod } : null;
+}
+
 export function parseChaseOff(value: Unknown): ChaseOffEvent | null {
-  if (!only(value, ['t', 'fates'])) return null;
-  if (value.fates === undefined) return { t: 'chaseoff' };
+  const { fight } = value;
+  if (!only(value, ['t', 'fates', 'fight', 'rolls']) || (fight !== undefined && fight !== true) || (value.rolls !== undefined && !fight)) return null;
+  const rolls = value.rolls === undefined ? [] : eachOnce(value.rolls, parseInitiativeDie);
+  if (!rolls) return null;
+  const goesOn: Pick<ChaseOffEvent, 'fight' | 'rolls'> = { ...(fight ? { fight } : {}), ...(rolls.length > 0 ? { rolls: rolls.map(({ pid, die, mod }): InitiativeDie => [pid, die, mod]) } : {}) };
+  if (value.fates === undefined) return { t: 'chaseoff', ...goesOn };
   const fates = eachOnce(value.fates, (item) => {
     if (!isObject(item) || !only(item, ['pid', 'fate']) || !isPid(item.pid)) return null;
     const fate = END_FATES.find((entry) => entry === item.fate);
     return fate ? { pid: item.pid, fate } : null;
   });
-  return fates ? { t: 'chaseoff', fates } : null;
+  return fates ? { t: 'chaseoff', fates, ...goesOn } : null;
 }
 
 export function parsePlanned(value: Unknown): ({ t: 'planned' } & PlannedPursuit) | null {

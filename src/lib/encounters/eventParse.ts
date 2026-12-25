@@ -338,8 +338,14 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
       return only(value, ['t', 'pid', 'on', 'run']) && isPid(value.pid) && typeof value.on === 'boolean' && (value.run === undefined || (value.run === true && value.on))
         ? { t: 'giveup', pid: value.pid, on: value.on, ...(value.run ? { run: true as const } : {}) }
         : null;
+    case 'away': {
+      if (!only(value, ['t', 'pid', 'on', 'init']) || !isPid(value.pid) || typeof value.on !== 'boolean') return null;
+      if (value.init === undefined) return { t: 'away', pid: value.pid, on: value.on };
+      // Only whoever comes back rolls
+      const entry = isObject(value.init) && value.init.pid === undefined && !value.on ? parseInitEntry({ ...value.init, pid: value.pid }) : null;
+      return entry ? { t: 'away', pid: value.pid, on: false, init: { value: entry.value, dice: entry.dice, mod: entry.mod } } : null;
+    }
     case 'flee':
-    case 'away':
       return only(value, ['t', 'pid', 'on']) && isPid(value.pid) && typeof value.on === 'boolean' ? { t: value.t, pid: value.pid, on: value.on } : null;
     case 'lobbymode': {
       const mode = LOBBY_MODES.find((item) => item === value.mode);

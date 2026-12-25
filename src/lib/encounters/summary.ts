@@ -6,6 +6,7 @@
  */
 import { shareAmount } from '../campaign/distribution';
 import type { EncounterResult } from './events';
+import { chaseEnds } from './pursuitState';
 import type { ChaseEnd, Combatant, EncounterState } from './state';
 
 export type CharacterOutcome = 'standing' | 'dying' | 'dead' | 'gaveUp' | NonNullable<ChaseEnd['fate']>;
@@ -32,11 +33,6 @@ export interface EncounterSummary {
   partyEscaped: boolean;
   /** How the pursuits of the fight ended for everyone on the track; empty without one */
   chase: { combatant: Combatant; end: ChaseEnd }[];
-}
-
-/** How the pursuits on the distance track ended for everyone: the last one counts */
-export function chaseEnds(state: Pick<EncounterState, 'chaseMarks'>): Map<string, ChaseEnd> {
-  return new Map(state.chaseMarks.flatMap((mark) => (mark.kind === 'end' ? mark.runners.map((runner) => [runner.pid, runner] as const) : [])));
 }
 
 /** How a character came out of the fight; on their feet, how a pursuit ended for them says more */

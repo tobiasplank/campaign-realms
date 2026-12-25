@@ -7,7 +7,7 @@ import { clip } from '../validate';
 import { ATTACK_NAME_MAX, COMBATANT_NAME_MAX, TITLE_MAX } from './events';
 import { REPORT_FIGHTERS_MAX, REPORT_LINES_MAX, type EncounterReport, type ReportFighter, type ReportLine } from './report';
 import { campOf } from './sides';
-import { chaseEnds } from './summary';
+import { chaseEnds } from './pursuitState';
 import { emptyState, type AttackRecord, type Combatant, type EncounterState } from './state';
 
 /** The report of an ended fight from the players' view of its state (`playerView`) */
@@ -89,6 +89,7 @@ export function reportState(report: EncounterReport): EncounterState {
       concentrating: false,
       concBack: null,
       away: false,
+      acted: 0,
       gaveUp: fighter.gaveUp ?? false,
       concChecks: [],
       joined: index,

@@ -381,112 +381,6 @@
   color: var(--realm-status-danger-text);
 }
 
-/* End screen of an encounter (G7): a seal for the result beside the heading */
-.realm-encounter-summary {
-  position: relative;
-  overflow: hidden;
-}
-
-.realm-encounter-summary__close {
-  position: absolute;
-  z-index: 2;
-  top: 0.9rem;
-  right: 0.9rem;
-}
-
-/* The painting takes the card's whole width and fades out at the bottom,
-   where the result stands (plan 20261221_plan_next_stage/02, phase 3) */
-.realm-encounter-summary__picture {
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(#000 48%, transparent 97%);
-  mask-image: linear-gradient(#000 48%, transparent 97%);
-}
-
-.realm-encounter-summary__picture > .realm-art {
-  width: 100%;
-  height: 100%;
-}
-
-.realm-encounter-summary__picture img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 60%;
-  /* The paintings have uneven painted edges of their own */
-  transform: scale(1.16);
-}
-
-.realm-encounter-summary__picture[data-art="event-defeat"] img {
-  object-position: 50% 45%;
-}
-
-.realm-encounter-summary__picture[data-art="event-escape"] img {
-  object-position: 50% 70%;
-}
-
-.realm-encounter-summary__picture[data-art="event-ended"] img {
-  object-position: 50% 68%;
-}
-
-.realm-encounter-summary__head {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  justify-items: center;
-  gap: 0.15rem;
-  margin-top: -2.4rem;
-  padding: 0 1.25rem 1rem;
-  text-align: center;
-}
-
-/* Keeps the text readable on the painting's lower edge */
-.realm-encounter-summary__head::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0.5rem 0 0;
-  background: linear-gradient(transparent, var(--realm-bg-card) 3.4rem, var(--realm-bg-card) calc(100% - 2.5rem), transparent);
-}
-
-.realm-encounter-summary__title {
-  font-family: var(--font-serif);
-  font-size: clamp(1.9rem, 6vw, 2.9rem);
-  font-weight: 700;
-  line-height: 1.15;
-  color: var(--realm-text-heading);
-}
-
-@media (min-width: 48rem) {
-  .realm-encounter-summary__picture {
-    aspect-ratio: 21 / 9;
-  }
-
-  .realm-encounter-summary__head {
-    margin-top: -4.5rem;
-  }
-}
-
-.realm-encounter-summary__seal {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 3rem;
-  height: 3rem;
-  flex-shrink: 0;
-  font-size: 1.5rem;
-  border-radius: 9999px;
-  border: 2px solid var(--realm-border-gold);
-  background: var(--realm-bg-sunken);
-  color: var(--realm-text-gold);
-}
-
-.realm-encounter-summary[data-result='defeat'] .realm-encounter-summary__seal {
-  border-color: var(--realm-status-warning-border);
-  color: var(--realm-status-warning-text);
-}
-
 /* The side's name over its column: a line in the side's colour, no card */
 .realm-lobby-side {
   border-bottom: 2px solid var(--realm-side-neutral);
@@ -553,6 +447,19 @@
 @media (min-width: 40rem) {
   .realm-start-row__distance {
     width: 9.5rem;
+  }
+}
+
+/* Three choices of equal width in one line on phones */
+@media (max-width: 39.99rem) {
+  .realm-start-row__choice {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .realm-start-row__choice > * {
+    padding-inline: 0.25rem;
   }
 }
 
@@ -1003,12 +910,4 @@
   display: grid;
   gap: 1rem;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-}
-
-/* A caught character's painting stands beside the words from tablets on and fades towards them; otherwise it is the end screen's */
-@media (min-width: 48rem) {
-  .realm-chase-caught .realm-encounter-summary__picture {
-    -webkit-mask-image: linear-gradient(90deg, #000 65%, transparent);
-    mask-image: linear-gradient(90deg, #000 65%, transparent);
-  }
 }

@@ -187,7 +187,7 @@ export type PublicEvent =
   /** Whoever holds lets go */
   | { t: 'letgo'; by: string; target: string }
   /** Away from the fight without being defeated (escaped from a pursuit), or back again */
-  | { t: 'away'; pid: string; on: boolean }
+  | { t: 'away'; pid: string; on: boolean; init?: Omit<InitEntry, 'pid'> }
   | FactionEvent
   /** `result`: how the fight ended, when the DM chose it (phase E4) */
   /** `xp`: Experience Points of the defeated opponents, computed by the ending DM's browser for the end screen (plan G7) */

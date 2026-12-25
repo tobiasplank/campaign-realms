@@ -60,7 +60,7 @@ const costOf = (item: AttackOption): ActionCost => item.cost ?? 'action';
 export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks, pcAttackCount, pcSpells, pcSheets, lang, pcFeatures, pcSpeed, pcChase, exhaustionNow, distance, ownPlay, blockedPlay, portraits, busy, onSend, preset, sheetParts, reactionMode = false }: ActionPanelProps) {
   const t = dictionary.encounters.attack;
   const economy = t.economy;
-  const actors = state.combatants.filter(canAttackWith);
+  const actors = state.combatants.filter((item) => !item.away && canAttackWith(item));
   const preferred = actors.find((item) => item.pid === state.turn) ?? actors[0];
   // Whether or not one of the spells has a picture ([SEC-1])
   useSrdPictures('spell');
