@@ -1,5 +1,5 @@
 {
   "parts": { "maps": "none" },
-  "summary": "Draw rooms, walls, doors, paths and ground on a map in development",
-  "reason": "Only development shows the editor; drawings are not saved yet"
+  "summary": "Draw rooms, walls, doors, paths and ground on a map, saved by itself, in development",
+  "reason": "Only development shows the editor; players see no finished map of a drawing yet"
 }

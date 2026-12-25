@@ -1,40 +1,111 @@
 /**
- * The drawing in the editor with its undo (plan 20261224_plan_map_drawing.md,
- * step 6). For now it stays in memory; saving (saving.ts) takes its place here.
+ * An open drawing in the editor with its undo (plan
+ * 20261224_plan_map_drawing.md, step 6). It is stored by itself (saving.ts);
+ * what others changed comes in through the change signal of the campaign.
  */
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { pieceStore } from '../../../lib/maps/drawing/client';
 import { noted, NO_HISTORY, turned, type History } from '../../../lib/maps/drawing/history';
 import { mergeEntries, newWriter, partsOf, removePart, setPart, setSecret, tooManyParts, type Drawing, type DrawingEntry } from '../../../lib/maps/drawing/merge';
 import type { DrawingPart } from '../../../lib/maps/drawing/parts';
+import { openDrawing, type DrawingSaver, type SaveState } from '../../../lib/maps/drawing/saving';
+import { setSettings, type DrawingSettings, type StampedSettings } from '../../../lib/maps/drawing/settings';
+import { useRealtime } from '../../../lib/realtime/useRealtime';
+
+const LIVE_TABLES = ['campaign_map_drawings'] as const;
 
 export interface DrawingInHand {
   parts: readonly DrawingPart[];
+  /** Null only when the drawing was never stored completely */
+  settings: StampedSettings | null;
+  saved: SaveState;
   /** The newest parts, also before React has rendered them */
   current: () => readonly DrawingPart[];
   /** Stores one step; false when the drawing can't take it */
   change: (changed: readonly DrawingPart[], removed?: readonly string[]) => boolean;
   /** Hides a part or an opening from players, or shows it again */
   hide: (partId: string, of: string, on: boolean) => boolean;
+  setUp: (settings: DrawingSettings) => void;
   undo: (() => void) | null;
   redo: (() => void) | null;
+  /** Stores everything now; false when something is left */
+  flush: () => Promise<boolean>;
 }
 
 interface State {
   drawing: Drawing;
   parts: readonly DrawingPart[];
+  settings: StampedSettings | null;
   history: History;
 }
 
-export function useDrawing(): DrawingInHand {
+interface OpenSaver {
+  saver: DrawingSaver;
+  /** Set by the editor that shows it */
+  listen: (listener: { others: () => void; state: (state: SaveState) => void }) => () => void;
+}
+
+/** Opens a drawing; `failed` when it can't be loaded or read */
+export function useSaver(campaignId: string, { id, key }: { id: string; key: string }): OpenSaver | 'failed' | null {
+  const [open, setOpen] = useState<OpenSaver | 'failed' | null>(null);
+  useEffect(() => {
+    let active = true;
+    let saver: DrawingSaver | null = null;
+    const listeners = new Set<Parameters<OpenSaver['listen']>[0]>();
+    openDrawing(pieceStore(campaignId, id, key), {
+      onOthers: () => listeners.forEach((listener) => listener.others()),
+      onState: (state) => listeners.forEach((listener) => listener.state(state)),
+    })
+      .then((opened) => {
+        saver = opened;
+        if (!active) return opened.close();
+        setOpen({
+          saver: opened,
+          listen: (listener) => {
+            listeners.add(listener);
+            return () => void listeners.delete(listener);
+          },
+        });
+      })
+      .catch((err: unknown) => {
+        console.error('[maps] Opening a drawing failed:', err instanceof Error ? err.name : 'unknown');
+        if (active) setOpen('failed');
+      });
+    return () => {
+      active = false;
+      saver?.close();
+    };
+  }, [campaignId, id, key]);
+  return open;
+}
+
+export function useDrawing(campaignId: string, { saver, listen }: OpenSaver): DrawingInHand {
   const [writer] = useState(newWriter);
-  const [state, setState] = useState<State>(() => ({ drawing: new Map(), parts: [], history: NO_HISTORY }));
+  const read = useCallback((history: History): State => {
+    const { drawing, settings } = saver.current();
+    return { drawing, parts: partsOf(drawing), settings, history };
+  }, [saver]);
+  const [state, setState] = useState<State>(() => read(NO_HISTORY));
+  const [saved, setSaved] = useState(saver.state);
   const newest = useRef(state);
 
-  const take = useCallback((entries: readonly DrawingEntry[], history: History) => {
-    const { drawing } = mergeEntries(newest.current.drawing, entries);
-    newest.current = { drawing, parts: partsOf(drawing), history };
+  const show = useCallback((history: History) => {
+    newest.current = read(history);
     setState(newest.current);
-  }, []);
+  }, [read]);
+  useEffect(() => listen({ others: () => show(newest.current.history), state: setSaved }), [listen, show]);
+  useRealtime(campaignId, LIVE_TABLES, () => void saver.refresh(), { throttleMs: 1000 });
+  // Whoever switches to another tab or closes the device
+  useEffect(() => {
+    const hidden = () => document.visibilityState === 'hidden' && void saver.flush();
+    document.addEventListener('visibilitychange', hidden);
+    return () => document.removeEventListener('visibilitychange', hidden);
+  }, [saver]);
+
+  const take = useCallback((entries: readonly DrawingEntry[], history: History) => {
+    saver.change(entries);
+    show(history);
+  }, [saver, show]);
   const step = useCallback(
     (make: (drawing: Drawing) => (DrawingEntry | null)[]): boolean => {
       const { drawing, history } = newest.current;
@@ -46,15 +117,21 @@ export function useDrawing(): DrawingInHand {
         if (err instanceof RangeError) return false;
         throw err;
       }
+      // A full drawing still takes changes and deletes, no new parts
+      if (saver.state().room === 'full' && entries.some(({ id }) => !drawing.has(id))) return false;
       if (tooManyParts(drawing, mergeEntries(drawing, entries).drawing)) return false;
       if (entries.length > 0) take(entries, noted(history, drawing, entries));
       return true;
     },
-    [take],
+    [saver, take],
   );
 
   const change = useCallback<DrawingInHand['change']>((changed, removed = []) => step((drawing) => [...changed.map((part) => setPart(drawing, part, writer)), ...removed.map((id) => removePart(drawing, id, writer))]), [step, writer]);
   const hide = useCallback<DrawingInHand['hide']>((partId, of, on) => step((drawing) => [setSecret(drawing, partId, of, on, writer)]), [step, writer]);
+  const setUp = useCallback((settings: DrawingSettings) => {
+    saver.change([], setSettings(newest.current.settings, settings, writer));
+    show(newest.current.history);
+  }, [saver, show, writer]);
   const turn = useCallback(
     (way: 'undo' | 'redo') => {
       const next = turned(newest.current.history, way, newest.current.drawing, writer);
@@ -62,16 +139,20 @@ export function useDrawing(): DrawingInHand {
     },
     [take, writer],
   );
-  const { parts, history } = state;
+  const { parts, settings, history } = state;
   return useMemo(
     () => ({
       parts,
+      settings,
+      saved,
       current: () => newest.current.parts,
       change,
       hide,
+      setUp,
       undo: history.done.length > 0 ? () => turn('undo') : null,
       redo: history.undone.length > 0 ? () => turn('redo') : null,
+      flush: saver.flush,
     }),
-    [parts, history, change, hide, turn],
+    [parts, settings, saved, history, change, hide, setUp, turn, saver],
   );
 }

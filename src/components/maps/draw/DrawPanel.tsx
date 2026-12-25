@@ -10,8 +10,9 @@ import '../../../i18n/parts/mapDrawing';
 import { ROOM_SHAPES, type ToolName, type ToolOptions } from '../../../lib/maps/drawing/hand';
 import { materialsFor } from '../../../lib/maps/drawing/materials';
 import { DRAWING_LIMITS, OPENING_KINDS, type DrawingPart, type LinePart, type RoomOpening, type RoomPart } from '../../../lib/maps/drawing/parts';
+import type { DrawingSettings } from '../../../lib/maps/drawing/settings';
 import type { Picked } from '../../../lib/maps/drawing/shapes';
-import { formatMeasure } from '../../../lib/ui/units';
+import { AREAS, formatLength } from '../../../lib/maps/drawing/measures';
 import Swatches from './Swatches';
 import type { DrawingInHand } from './useDrawing';
 
@@ -47,6 +48,7 @@ interface DrawPanelProps {
   tool: ToolName;
   options: ToolOptions;
   onOptions: (options: ToolOptions) => void;
+  settings: DrawingSettings;
   drawing: DrawingInHand;
   picked: Picked | null;
   onRemove: () => void;
@@ -54,13 +56,15 @@ interface DrawPanelProps {
   onHide: (of: string, on: boolean) => void;
 }
 
-export default function DrawPanel({ lang, tool, options, onOptions, drawing, picked, onRemove, onChange, onHide }: DrawPanelProps) {
+export default function DrawPanel({ lang, tool, options, onOptions, settings, drawing, picked, onRemove, onChange, onHide }: DrawPanelProps) {
   const t = getTranslations(lang).mapDrawing;
+  const { grid } = settings;
+  const cell = settings.cell ?? AREAS.house.cell;
   const percent = (value: number) => new Intl.NumberFormat(lang, { style: 'percent' }).format(value / 100);
-  const long = (cells: number) => formatMeasure(cells * 5, 'foot', lang, 1);
+  const long = (cells: number) => formatLength(cells, cell, lang);
   const shares = (from: number) => Array.from({ length: 11 - from }, (_, index) => (index + from) * 10);
   const set = <K extends keyof ToolOptions>(name: K, change: Partial<ToolOptions[K]>) => onOptions({ ...options, [name]: Object.assign({}, options[name], change) });
-  const snap = <Toggle label={t.panel.snap} checked={options.snap} onChange={(on) => onOptions({ ...options, snap: on })} />;
+  const snap = grid && <Toggle label={t.panel.snap} checked={options.snap} onChange={(on) => onOptions({ ...options, snap: on })} />;
   const kinds = OPENING_KINDS.map((kind) => ({ value: kind, label: t.openings[kind] })).sort((a, b) => ORDER.indexOf(a.value) - ORDER.indexOf(b.value));
 
   const part = picked && drawing.parts.find(({ id }) => id === picked.id);

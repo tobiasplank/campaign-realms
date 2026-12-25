@@ -23,11 +23,15 @@ import { formatMessage } from '../../lib/ui/format';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 import { whenIdle } from '../../lib/ui/whenIdle';
 import { isUuid } from '../../lib/validate';
+import { useDrawings } from './draw/useDrawings';
 import MapOverview from './MapOverview';
 
 const OpenMapPage = later(() => import('./OpenMapPage'), { spinner: true });
-// Not for members yet: nothing is stored (plan 20261224_plan_map_drawing.md, step 6)
+// Not for members yet: the finished map is missing (plan 20261224_plan_map_drawing.md, step 6)
 const DrawPage = import.meta.env.DEV ? later(() => import('./draw/DrawPage'), { spinner: true }) : null;
+const DrawingDialog = import.meta.env.DEV ? later(() => import('./draw/DrawingDialog')) : null;
+const DraftList = import.meta.env.DEV ? later(() => import('./draw/DraftList')) : null;
+const WaysToMap = import.meta.env.DEV ? later(() => import('./draw/WaysToMap')) : null;
 const AddMapDialog = later(() => import('./AddMapDialog'));
 
 export interface MapsAppProps {
@@ -50,8 +54,8 @@ export interface MapItem extends ListedMap {
 
 const LIVE_TABLES = ['campaign_content'] as const;
 
-function mapInAddress(): string | null {
-  const id = new URLSearchParams(window.location.search).get('map');
+function inAddress(name: 'map' | 'draw'): string | null {
+  const id = new URLSearchParams(window.location.search).get(name);
   return isUuid(id) ? id.toLowerCase() : null;
 }
 
@@ -69,10 +73,12 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
   const [keys, setKeys] = useState<CampaignKeys | null>(null);
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState<{ items: MapItem[]; locked: number } | null>(null);
-  const [mapId, setMapId] = useState(mapInAddress);
-  /** The upload is open; `placeId`: for the map of a place */
-  const [adding, setAdding] = useState<{ placeId: string | null } | null>(null);
-  const [drawing, setDrawing] = useState(false);
+  const [mapId, setMapId] = useState(() => inAddress('map'));
+  /** The drawing that is open in the editor */
+  const [drawingId, setDrawingId] = useState(() => (DrawPage && isDm ? inAddress('draw') : null));
+  const guard = useRef<(() => void) | null>(null);
+  /** The dialog for a new map is open; `placeId`: for the map of a place */
+  const [adding, setAdding] = useState<{ placeId: string | null; way: 'draw' | 'upload' } | null>(null);
   const world = useWorldGraph(campaignId, keys, identity, lang);
 
   useEffect(() => {
@@ -87,6 +93,10 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
       active = false;
     };
   }, [campaignId, identity]);
+
+  const drawn = useRef(drawingId);
+  drawn.current = drawingId;
+  const { drawings, reload: reloadDrawings } = useDrawings(campaignId, keys, identity, { enabled: DrawPage !== null && isDm, covered: drawingId !== null });
 
   const reload = useCallback(async () => {
     if (!keys) return;
@@ -103,13 +113,22 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
   useRealtime(campaignId, LIVE_TABLES, () => void reload(), { enabled: keys !== null, throttleMs: 1000 });
 
   useEffect(() => {
-    const back = () => setMapId(mapInAddress());
+    const back = () => {
+      // What is not stored yet asks first, so the address goes back to the drawing
+      if (guard.current && drawn.current) {
+        window.history.pushState(null, '', `${window.location.pathname}?draw=${drawn.current}`);
+        return guard.current();
+      }
+      setMapId(inAddress('map'));
+      setDrawingId(DrawPage && isDm ? inAddress('draw') : null);
+    };
     window.addEventListener('popstate', back);
     return () => window.removeEventListener('popstate', back);
-  }, []);
-  const show = useCallback((id: string | null) => {
-    window.history.pushState(null, '', `${window.location.pathname}${id ? `?map=${id}` : ''}`);
-    setMapId(id);
+  }, [isDm]);
+  const show = useCallback((id: string | null, as: 'map' | 'draw' = 'map') => {
+    window.history.pushState(null, '', `${window.location.pathname}${id ? `?${as}=${id}` : ''}`);
+    setMapId(as === 'map' ? id : null);
+    setDrawingId(as === 'draw' ? id : null);
   }, []);
   // Back in the overview the focus stands on the map that was open
   const left = useRef(mapId);
@@ -136,16 +155,57 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
   }
   const { items, locked } = loaded;
   const access = { campaignId, keys, identity };
+  const drawing = drawings?.all.find(({ id }) => id === drawingId) ?? null;
+  const source = item && drawings?.all.find((one) => one.mapId === item.id);
+  const itsDrawing = source
+    ? {
+        open: () => show(source.id, 'draw'),
+        remove: async () => {
+          const { deleteDrawing } = await import('../../lib/maps/drawing/drawings');
+          await deleteDrawing(campaignId, source.id);
+        },
+      }
+    : null;
+  const add = (placeId: string | null) => setAdding({ placeId, way: DrawingDialog ? 'draw' : 'upload' });
   return (
     <div className="space-y-5">
       {failed && <Alert tone="danger">{t.loadFailed}</Alert>}
       {mapId && !item && <Alert tone="info">{t.gone}</Alert>}
       {locked > 0 && <Alert tone="warning">{locked === 1 ? t.lockedOne : formatMessage(t.lockedMany, { count: locked })}</Alert>}
-      <MapOverview lang={lang} items={items} graph={world.graph} isDm={isDm} covered={item !== null || drawing} onOpen={show} onAdd={() => setAdding({ placeId: null })} onDraw={DrawPage && isDm ? () => setDrawing(true) : undefined} />
-      {DrawPage && drawing && <DrawPage lang={lang} onClose={() => setDrawing(false)} />}
-      {item && <OpenMapPage key={item.id} {...props} access={access} item={item} items={items} graph={world.graph} reloadGraph={world.reload} reload={reload} onOpen={show} onAdd={(placeId) => setAdding({ placeId })} />}
-      {adding && (
+      {drawingId && drawings && !drawing && <Alert tone="info">{t.gone}</Alert>}
+      <MapOverview
+        lang={lang}
+        items={items}
+        graph={world.graph}
+        isDm={isDm}
+        covered={item !== null || drawing !== null}
+        onOpen={show}
+        onAdd={() => add(null)}
+        drafts={DraftList && drawings && drawings.drafts.length > 0 && <DraftList lang={lang} campaignId={campaignId} drafts={drawings.drafts} onOpen={(id) => show(id, 'draw')} onDeleted={() => void reloadDrawings()} />}
+      />
+      {DrawPage && drawing && <DrawPage key={drawing.id} lang={lang} access={access} drawing={drawing} graph={world.graph} reloadGraph={world.reload} guard={guard} onClose={() => show(drawing.mapId)} />}
+      {item && <OpenMapPage key={item.id} {...props} access={access} item={item} items={items} graph={world.graph} reloadGraph={world.reload} reload={reload} onOpen={show} onAdd={add} drawing={itsDrawing} />}
+      {DrawingDialog && adding?.way === 'draw' && (
+        <DrawingDialog
+          lang={lang}
+          access={access}
+          graph={world.graph}
+          reloadGraph={world.reload}
+          placeId={adding.placeId}
+          onWay={(way) => setAdding({ ...adding, way })}
+          onClose={() => setAdding(null)}
+          onDone={async (settings) => {
+            const { createDrawing } = await import('../../lib/maps/drawing/drawings');
+            const { id } = await createDrawing(campaignId, settings, keys, identity);
+            await reloadDrawings();
+            setAdding(null);
+            show(id, 'draw');
+          }}
+        />
+      )}
+      {adding?.way === 'upload' && (
         <AddMapDialog
+          ways={WaysToMap && <WaysToMap lang={lang} value="upload" onChange={(way) => setAdding({ ...adding, way })} />}
           lang={lang}
           access={access}
           items={items}

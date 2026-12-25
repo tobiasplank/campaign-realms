@@ -1,5 +1,5 @@
 /** Overview of the maps (plan 09, building plan 4): folders, search and a preview picture of each map */
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import Button from '../base/Button';
 import EmptyArt from '../base/EmptyArt';
 import Icon from '../base/Icon';
@@ -23,14 +23,14 @@ interface MapOverviewProps {
   covered: boolean;
   onOpen: (id: string) => void;
   onAdd: () => void;
-  /** Opens the editor; missing while it is not for members */
-  onDraw?: () => void;
+  /** Drawings without a finished map */
+  drafts?: ReactNode;
 }
 
 /** Below this many maps a search finds nothing the eye doesn't */
 const SEARCH_FROM = 6;
 
-export default function MapOverview({ lang, items, graph, isDm, covered, onOpen, onAdd, onDraw }: MapOverviewProps) {
+export default function MapOverview({ lang, items, graph, isDm, covered, onOpen, onAdd, drafts }: MapOverviewProps) {
   const { page: t, open } = getTranslations(lang).maps;
   const [query, setQuery] = useState('');
   const folders = useMemo(() => mapFolders(items, query, graph, lang), [items, query, graph, lang]);
@@ -39,20 +39,9 @@ export default function MapOverview({ lang, items, graph, isDm, covered, onOpen,
       {t.add}
     </Button>
   );
-  const draw = onDraw && (
-    <Button variant="secondary" icon="pencil" onClick={onDraw}>
-      {t.draw}
-    </Button>
-  );
-  if (items.length === 0) {
+  if (items.length === 0 && !drafts) {
     return (
-      <EmptyArt size="stage" art="empty-world" title={isDm ? t.empty.title : t.empty.playerTitle} action={
-          isDm && (
-            <>
-              {add} {draw}
-            </>
-          )
-        }>
+      <EmptyArt size="stage" art="empty-world" title={isDm ? t.empty.title : t.empty.playerTitle} action={isDm && add}>
         {isDm ? t.empty.text : t.empty.playerText}
       </EmptyArt>
     );
@@ -61,10 +50,10 @@ export default function MapOverview({ lang, items, graph, isDm, covered, onOpen,
     <div className="space-y-6" hidden={covered}>
       <div className="flex flex-wrap items-center gap-3">
         {isDm && add}
-        {draw}
         {items.length >= SEARCH_FROM && <SearchField className="min-w-0 flex-1 basis-60" label={t.search} value={query} onChange={setQuery} placeholder={t.search} clearLabel={t.clearSearch} hideLabel />}
       </div>
-      {folders.length === 0 && <p className="text-sm text-fg-muted">{t.nothingFound}</p>}
+      {drafts}
+      {items.length > 0 && folders.length === 0 && <p className="text-sm text-fg-muted">{t.nothingFound}</p>}
       {folders.map((folder) => (
         <section key={folder.name} className="space-y-3">
           {(folder.name || folders.length > 1) && <h2 className="font-serif text-lg font-bold text-heading">{folder.name || t.noFolder}</h2>}

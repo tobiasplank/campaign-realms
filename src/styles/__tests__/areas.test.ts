@@ -18,7 +18,7 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   'components/maps/PlaceWindow.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
   'components/maps/MapZoom.tsx': { area: 'maps.late', by: [], inside: ['components/maps/MapView.tsx', 'components/maps/draw/DrawCanvas.tsx'] },
   'components/maps/draw/DrawCanvas.tsx': { area: ['maps.late', 'map-drawing.late'], by: ['components/maps/draw/DrawPage.tsx'] },
-  'components/maps/draw/Swatches.tsx': { area: 'map-drawing.late', by: [], inside: ['components/maps/draw/DrawPanel.tsx'] },
+  'components/maps/draw/Swatches.tsx': { area: 'map-drawing.late', by: ['components/maps/draw/DrawingDialog.tsx'], inside: ['components/maps/draw/DrawPanel.tsx'] },
   // The character sheet shows documents that load later
   'components/codex/Veil.tsx': {
     area: 'writing',

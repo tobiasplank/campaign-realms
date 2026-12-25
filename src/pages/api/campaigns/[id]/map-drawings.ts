@@ -5,6 +5,7 @@
  * GET                          { drawings: [{ id, mapId }] }
  * GET ?drawing=<id>&known=3,1  { pieces: [{ slot, revision, iv, ciphertext }] }
  *                              without those whose revision is the known one
+ * GET ?drawing=<id>&piece=0     the same for one piece: 0 holds the title
  * PUT  { drawingId, pieces }   stores all of them or none; 409 when one was
  *                              made from an older revision
  * POST { action: 'link', drawingId, mapId }  names the finished map
@@ -39,7 +40,8 @@ export const GET: APIRoute = async (context) => {
   const { supabase, locale, campaignId } = request;
   const drawingId = context.url.searchParams.get('drawing');
   const known = parseKnown(context.url.searchParams.get('known'));
-  if ((drawingId !== null && !isUuid(drawingId)) || !known) return contentError('invalidRequest', 400, locale);
+  const only = context.url.searchParams.get('piece');
+  if ((drawingId !== null && !isUuid(drawingId)) || !known || (only !== null && only !== '0')) return contentError('invalidRequest', 400, locale);
   const refusal = await refuseOthers(request);
   if (refusal) return refusal;
 
@@ -51,7 +53,8 @@ export const GET: APIRoute = async (context) => {
   const missing = await notHere(request, drawingId);
   if (missing) return missing;
   const pieces = () => supabase.from('campaign_map_pieces');
-  const list = await pieces().select('slot, revision').eq('campaign_id', campaignId).eq('drawing_id', drawingId);
+  const all = pieces().select('slot, revision').eq('campaign_id', campaignId).eq('drawing_id', drawingId);
+  const list = await (only === null ? all : all.eq('slot', 0));
   if (list.error) return contentError('loadFailed', 500, locale);
   const slots = list.data.filter((row) => known[row.slot] !== row.revision).map((row) => row.slot);
   if (slots.length === 0) return json({ success: true, pieces: [] });

@@ -64,21 +64,27 @@ export const fetchDrawings = async (campaignId: string): Promise<{ id: string; m
 /** Names the finished map, or keeps the stored state as one to go back to */
 export const sendDrawingAction = async (campaignId: string, action: DrawingAction): Promise<void> => void (await send(campaignId, 'POST', action));
 
+async function fetchPieces(campaignId: string, drawingId: string, key: string, which: Record<string, string>): Promise<LoadedPiece[]> {
+  const query = new URLSearchParams({ drawing: drawingId, ...which });
+  const { pieces } = await fetchWire(`${urlOf(campaignId)}?${query}`, undefined, parsePieces, toError, { requireSuccess: true });
+  return Promise.all(
+    pieces.map(async (piece) => {
+      const content = await openPiece(key, { campaignId, drawingId, slot: piece.slot, revision: piece.revision }, piece);
+      const payload = content && (await unpackPiece(content));
+      if (!payload) throw new DrawingDamagedError();
+      return { slot: piece.slot, revision: piece.revision, size: content.length, entries: payload.entries, settings: payload.settings ?? null };
+    }),
+  );
+}
+
+/** Title and size of a drawing without its parts; null while nothing is stored */
+export const fetchDrawingSettings = async (campaignId: string, drawingId: string, key: string): Promise<StampedSettings | null> => (await fetchPieces(campaignId, drawingId, key, { piece: '0' }))[0]?.settings ?? null;
+
 /** `key` from the drawing's head */
 export function pieceStore(campaignId: string, drawingId: string, key: string): PieceStore {
   const at = (slot: number, revision: number) => ({ campaignId, drawingId, slot, revision });
-  const open = async (piece: SealedPiece): Promise<LoadedPiece> => {
-    const content = await openPiece(key, at(piece.slot, piece.revision), piece);
-    const payload = content && (await unpackPiece(content));
-    if (!payload) throw new DrawingDamagedError();
-    return { slot: piece.slot, revision: piece.revision, size: content.length, entries: payload.entries, settings: payload.settings ?? null };
-  };
   return {
-    load: async (known) => {
-      const query = new URLSearchParams({ drawing: drawingId, known: knownText(known) });
-      const { pieces } = await fetchWire(`${urlOf(campaignId)}?${query}`, undefined, parsePieces, toError, { requireSuccess: true });
-      return Promise.all(pieces.map(open));
-    },
+    load: (known) => fetchPieces(campaignId, drawingId, key, { known: knownText(known) }),
     save: async (pieces) => {
       const sealed = await Promise.all(pieces.map(async ({ slot, revision, content }): Promise<SealedPiece> => ({ slot, revision, ...(await sealPiece(key, at(slot, revision), content)) })));
       await send(campaignId, 'PUT', { drawingId, pieces: sealed });

@@ -61,6 +61,8 @@ describe('route of drawn maps', () => {
   it('lists drawings and gives the pieces the browser does not have', async () => {
     expect(await ask(GET)).toEqual({ status: 200, body: { success: true, drawings: [{ id: DRAWING, mapId: MAP }] } });
     expect(await ask(GET, { query: `?drawing=${DRAWING}&known=3,2` })).toEqual({ status: 200, body: { success: true, pieces: [{ ...PIECE, slot: 1, revision: 4 }] } });
+    expect((await ask(GET, { query: `?drawing=${DRAWING}&piece=0` })).body).toEqual({ success: true, pieces: [{ ...PIECE, revision: 3 }] });
+    expect((await ask(GET, { query: `?drawing=${DRAWING}&piece=1` })).status).toBe(400);
     expect((await ask(GET, { query: `?drawing=${DRAWING}&known=3,4` })).body).toEqual({ success: true, pieces: [] });
   });
 

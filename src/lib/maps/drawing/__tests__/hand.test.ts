@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FIRST_OPTIONS, NO_DRAFT, openHand, type ToolName, type ToolOptions } from '../hand';
 import { parsePart, type DrawingPart } from '../parts';
+import { snappedTo } from '../measures';
 import type { Picked } from '../shapes';
 import { idOf, room } from './examples';
 
@@ -12,6 +13,7 @@ function desk(tool: ToolName, change: Partial<ToolOptions> = {}, first: DrawingP
     tool: () => state.tool,
     options: () => state.options,
     parts: () => state.parts,
+    onGrid: (point) => snappedTo('square', point),
     chosen: () => state.picked,
     reach: () => 0.15,
     id: () => idOf(next++),

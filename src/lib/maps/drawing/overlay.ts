@@ -4,7 +4,9 @@
  * picked or being drawn, the size of the brush. Lines keep their width at
  * every zoom and have a dark rim, so they are seen on every ground.
  */
+import { cellAt, cellCorners, type GridShape } from '../grid';
 import type { Draft } from './hand';
+import { gridLines } from './measures';
 import { outlinePoints, wallSpot, type CellPoint, type Outline } from './outline';
 import type { DrawingPart, RoomOpening } from './parts';
 import { gripsOf, type Picked } from './shapes';
@@ -20,6 +22,7 @@ export interface OverlayView {
 export interface OverlayScene {
   width: number;
   height: number;
+  grid: GridShape | null;
   parts: readonly DrawingPart[];
   picked: Picked | null;
   draft: Draft;
@@ -35,7 +38,7 @@ const GRID = 'rgb(255 250 235 / 0.2)';
 const GRID_LEAST = 9;
 const DASH = [7, 5];
 
-export function paintOverlay(context: CanvasRenderingContext2D, { width, height, parts, picked, draft, cursor }: OverlayScene, { x, y, scale, ratio }: OverlayView): void {
+export function paintOverlay(context: CanvasRenderingContext2D, { width, height, grid: shape, parts, picked, draft, cursor }: OverlayScene, { x, y, scale, ratio }: OverlayView): void {
   const at = (point: CellPoint): [number, number] => [(point.x - x) * scale, (point.y - y) * scale];
   const line = (color: string, thick: number, dash: readonly number[] = []) => {
     context.lineWidth = (thick + 2.5) * ratio;
@@ -72,19 +75,38 @@ export function paintOverlay(context: CanvasRenderingContext2D, { width, height,
   const [right, bottom] = [Math.min(width, x + context.canvas.width / scale), Math.min(height, y + context.canvas.height / scale)];
   const [left, top] = [Math.max(0, x), Math.max(0, y)];
   context.beginPath();
-  for (let column = Math.ceil(left / step) * step; column <= right; column += step) {
+  if (shape === 'square') for (let column = Math.ceil(left / step) * step; column <= right; column += step) {
     const place = Math.round((column - x) * scale) + 0.5;
     context.moveTo(place, (top - y) * scale);
     context.lineTo(place, (bottom - y) * scale);
   }
-  for (let row = Math.ceil(top / step) * step; row <= bottom; row += step) {
+  if (shape === 'square') for (let row = Math.ceil(top / step) * step; row <= bottom; row += step) {
     const place = Math.round((row - y) * scale) + 0.5;
     context.moveTo((left - x) * scale, place);
     context.lineTo((right - x) * scale, place);
   }
+  if (shape !== null && shape !== 'square' && step === 1) {
+    const grid = gridLines(shape);
+    const [first, last] = [cellAt(grid, { x: left, y: bottom }), cellAt(grid, { x: right, y: top })];
+    const [start, end] = [cellAt(grid, { x: left, y: top }), cellAt(grid, { x: right, y: bottom })];
+    context.save();
+    context.rect((left - x) * scale, (top - y) * scale, (right - left) * scale, (bottom - top) * scale);
+    context.clip();
+    context.beginPath();
+    // Three sides of every cell: its neighbours draw the others
+    for (let a = Math.min(first.a, start.a) - 1; a <= Math.max(last.a, end.a) + 1; a += 1) {
+      for (let b = Math.min(last.b, start.b) - 1; b <= Math.max(first.b, end.b) + 1; b += 1) {
+        for (const [index, corner] of cellCorners(grid, { a, b }).slice(0, 4).entries()) {
+          if (index === 0) context.moveTo(...at(corner));
+          else context.lineTo(...at(corner));
+        }
+      }
+    }
+  }
   context.lineWidth = Math.max(1, Math.round(ratio * 0.75));
   context.strokeStyle = GRID;
   context.stroke();
+  if (shape !== null && shape !== 'square' && step === 1) context.restore();
 
   const shown = parts.map((part) => draft.parts.find(({ id }) => id === part.id) ?? part);
   for (const part of shown) {

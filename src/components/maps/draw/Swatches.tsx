@@ -10,9 +10,11 @@ interface SwatchesProps {
   choices: readonly MaterialId[];
   value: string;
   onChange: (id: MaterialId) => void;
+  /** Classes of the columns */
+  columns?: string;
 }
 
-export default function Swatches({ lang, label, choices, value, onChange }: SwatchesProps) {
+export default function Swatches({ lang, label, choices, value, onChange, columns = 'grid-cols-3' }: SwatchesProps) {
   const names = getTranslations(lang).mapDrawing.materials;
   const id = useId();
   return (
@@ -20,7 +22,7 @@ export default function Swatches({ lang, label, choices, value, onChange }: Swat
       <p id={id} className="mb-2 text-sm font-semibold text-fg-secondary">
         {label}
       </p>
-      <div className="grid grid-cols-3 gap-2" role="group" aria-labelledby={id}>
+      <div className={`grid gap-2 ${columns}`} role="group" aria-labelledby={id}>
         {choices.map((choice) => (
           <button key={choice} type="button" className="realm-draw-swatch" aria-pressed={choice === value} onClick={() => onChange(choice)}>
             {/* All of them stand below each other in one picture */}

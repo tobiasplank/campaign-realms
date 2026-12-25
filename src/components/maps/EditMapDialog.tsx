@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
+import Checkbox from '../base/Checkbox';
 import ConfirmButton from '../base/ConfirmButton';
 import Dialog from '../base/Dialog';
 import { getTranslations, type Locale } from '../../i18n';
@@ -23,15 +24,18 @@ interface EditMapDialogProps {
   items: readonly MapItem[];
   graph: WorldGraph | null;
   reloadGraph: () => Promise<void>;
+  /** Deletes the drawing the map was made from; missing when it has none */
+  onDeleteDrawing?: () => Promise<void>;
   onClose: () => void;
   onSaved: () => Promise<void>;
   onDeleted: () => Promise<void>;
 }
 
-export default function EditMapDialog({ lang, access, item, items, graph, reloadGraph, onClose, onSaved, onDeleted }: EditMapDialogProps) {
+export default function EditMapDialog({ lang, access, item, items, graph, reloadGraph, onDeleteDrawing, onClose, onSaved, onDeleted }: EditMapDialogProps) {
   const { form: t, open } = getTranslations(lang).maps;
   const { campaignId, keys, identity } = access;
   const [details, setDetails] = useState<MapDetails>({ title: item.title, folder: item.folder, placeId: item.marks.placeId });
+  const [drawingToo, setDrawingToo] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -56,6 +60,12 @@ export default function EditMapDialog({ lang, access, item, items, graph, reload
   const remove = () =>
     run('Deleting a map', async () => {
       await deleteMap(campaignId, item.open);
+      if (drawingToo) {
+        await onDeleteDrawing?.().catch((err: unknown) => {
+          console.error('[maps] Deleting the drawing of a map failed:', err instanceof Error ? err.name : 'unknown');
+          showToast(t.drawingLeft, 'warning');
+        });
+      }
       await onDeleted();
       showToast(formatMessage(t.removed, { title: item.title }), 'success');
     });
@@ -84,6 +94,7 @@ export default function EditMapDialog({ lang, access, item, items, graph, reload
     >
       <div className="space-y-5">
         <MapFields lang={lang} access={access} value={details} onChange={setDetails} titleError={noTitle ? t.titleRequired : null} items={items} graph={graph} reloadGraph={reloadGraph} disabled={busy} />
+        {onDeleteDrawing && <Checkbox label={t.removeDrawing} description={t.removeDrawingHint} checked={drawingToo} onChange={setDrawingToo} disabled={busy} />}
         {problem && <Alert tone="danger">{problem}</Alert>}
       </div>
     </Dialog>

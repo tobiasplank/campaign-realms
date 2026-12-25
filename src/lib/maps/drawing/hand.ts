@@ -60,6 +60,8 @@ export interface HandNeeds {
   chosen: () => Picked | null;
   /** How near counts as "on it", in cells */
   reach: () => number;
+  /** The nearest corner of the grid */
+  onGrid: (point: CellPoint) => CellPoint;
   id: () => string;
   /** Stores a finished step */
   done: (changed: readonly DrawingPart[], removed: readonly string[]) => void;
@@ -105,7 +107,7 @@ export function openHand(needs: HandNeeds): Hand {
     draft = { ...NO_DRAFT, ...next };
     needs.drawn();
   };
-  const placed = (point: CellPoint): CellPoint => (needs.options().snap ? snapped(point, 1) : snapped(point, 0.01));
+  const placed = (point: CellPoint): CellPoint => (needs.options().snap ? needs.onGrid(point) : snapped(point, 0.01));
   const base = () => ({ id: needs.id(), order: Math.min(DRAWING_LIMITS.order, needs.parts().reduce((top, part) => Math.max(top, part.order + 1), 0)) });
   let mark = { id: '', order: 0 };
 

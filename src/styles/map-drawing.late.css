@@ -169,3 +169,28 @@ body:has(.realm-draw) .realm-fight-pill:not([data-stress]) > div {
   padding: 0.5rem 0.875rem;
   font-size: 0.9375rem;
 }
+
+.realm-draw-area {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--realm-border-control);
+  border-radius: 0.5rem;
+  color: var(--realm-text-primary);
+  font-size: 0.9375rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.realm-draw-area:hover {
+  background: var(--realm-bg-card-hover);
+}
+
+.realm-draw-area[aria-checked='true'] {
+  border-color: var(--realm-border-accent-strong);
+  background: var(--realm-border-accent-glow);
+  color: var(--realm-text-brand);
+}
+
+:is(.realm-draw-area, .realm-dialog .realm-draw-swatch):focus-visible {
+  outline: 3px solid var(--realm-focus-ring);
+  outline-offset: 1px;
+}

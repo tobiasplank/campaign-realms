@@ -11,12 +11,13 @@ import { NO_DRAFT, openHand, type Draft, type Hand, type ToolName, type ToolOpti
 import { outlinePoints, type CellPoint } from '../../../lib/maps/drawing/outline';
 import { paintOverlay } from '../../../lib/maps/drawing/overlay';
 import type { DrawingPart } from '../../../lib/maps/drawing/parts';
+import { AREAS, formatLength, snappedTo } from '../../../lib/maps/drawing/measures';
+import type { DrawingSettings } from '../../../lib/maps/drawing/settings';
 import { boundsOf, type Bounds, type Picked } from '../../../lib/maps/drawing/shapes';
 import { openTextures } from '../../../lib/maps/drawing/textures';
 import { openDrawnTiles } from '../../../lib/maps/drawing/tiles';
 import type { MapSize } from '../../../lib/maps/tiles';
 import { formatMessage } from '../../../lib/ui/format';
-import { formatMeasure, inUnits } from '../../../lib/ui/units';
 import MapZoom from '../MapZoom';
 import { useCamera, type Frame, type MapSurface, type MapTool } from '../useCamera';
 
@@ -34,7 +35,7 @@ interface DrawCanvasProps {
   title: string;
   /** In cells times `CELL`; stays the same object while the map keeps its size */
   size: MapSize;
-  ground: string;
+  settings: DrawingSettings;
   parts: readonly DrawingPart[];
   current: () => readonly DrawingPart[];
   /** Null: only looking */
@@ -50,7 +51,7 @@ interface DrawCanvasProps {
 const inCells = ({ x, y }: CellPoint): CellPoint => ({ x: x / CELL, y: y / CELL });
 
 export default function DrawCanvas(props: DrawCanvasProps) {
-  const { lang, title, size, ground, parts, tool, options, picked } = props;
+  const { lang, title, size, settings, parts, tool, options, picked } = props;
   const t = getTranslations(lang).mapDrawing.canvas;
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -65,12 +66,14 @@ export default function DrawCanvas(props: DrawCanvasProps) {
   /** The pointer is down and draws */
   const held = useRef(false);
 
+  const { ground } = settings;
+  const shape = settings.grid?.shape ?? null;
   const measureText = (measure: Draft['measure']): string => {
     if (!measure) return '';
+    const cell = now.current.settings.cell ?? AREAS.house.cell;
     const number = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
-    const long = (cells: number) => formatMeasure(cells * 5, 'foot', lang, 1);
-    if ('length' in measure) return formatMessage(t.length, { cells: number.format(measure.length), measure: long(measure.length) });
-    return formatMessage(t.size, { across: number.format(measure.width), down: number.format(measure.height), width: number.format(inUnits(measure.width * 5, 'foot', lang)), height: long(measure.height) });
+    if ('length' in measure) return formatMessage(t.length, { cells: number.format(measure.length), measure: formatLength(measure.length, cell, lang) });
+    return formatMessage(t.size, { across: number.format(measure.width), down: number.format(measure.height), width: formatLength(measure.width, cell, lang), height: formatLength(measure.height, cell, lang) });
   };
 
   const hand = useRef<Hand | null>(null);
@@ -80,6 +83,7 @@ export default function DrawCanvas(props: DrawCanvasProps) {
     parts: () => now.current.current(),
     chosen: () => now.current.picked,
     reach: () => REACH_PX[window.matchMedia('(pointer: coarse)').matches ? 'coarse' : 'fine'] / (scale.current * CELL),
+    onGrid: (point) => snappedTo(now.current.settings.grid?.shape ?? 'square', point),
     id: () => crypto.randomUUID(),
     done: (changed, removed) => now.current.onDone(changed, removed),
     picked: (found) => now.current.onPicked(found),
@@ -107,6 +111,7 @@ export default function DrawCanvas(props: DrawCanvasProps) {
     setProblem(false);
     const [width, height] = [size.width / CELL, size.height / CELL];
     let shown = new Map<string, DrawingPart>();
+    let below = now.current.settings.ground;
     const textures = openTextures(
       () => {
         tiles.refresh();
@@ -114,7 +119,7 @@ export default function DrawCanvas(props: DrawCanvasProps) {
       },
       () => setProblem(true),
     );
-    const sceneOf = (list: readonly DrawingPart[]) => ({ width, height, base: ground, parts: list });
+    const sceneOf = (list: readonly DrawingPart[]) => ({ width, height, base: now.current.settings.ground, parts: list });
     const tiles = openDrawnTiles(sceneOf([]), textures.get, window.matchMedia('(pointer: coarse)').matches ? TILES_KEPT.coarse : TILES_KEPT.fine);
     /** Hands over what changed since the last picture: stored parts and what is being drawn */
     const sync = () => {
@@ -136,7 +141,9 @@ export default function DrawCanvas(props: DrawCanvasProps) {
       }
       for (const [id, part] of shown) if (!next.has(id)) changed.push(boundsOf(part));
       shown = next;
-      if (changed.length > 0) tiles.show(sceneOf([...next.values()]), changed);
+      const { ground } = now.current.settings;
+      if (changed.length > 0 || ground !== below) tiles.show(sceneOf([...next.values()]), ground === below ? changed : 'all');
+      below = ground;
       request();
     };
     redraw.current = sync;
@@ -151,7 +158,7 @@ export default function DrawCanvas(props: DrawCanvasProps) {
         const part = { ...inCells(view), scale: view.scale * CELL * ratio };
         if (!tiles.draw(context, part)) request();
         const draft = hand.current?.draft() ?? NO_DRAFT;
-        paintOverlay(context, { width, height, parts: now.current.current(), picked: now.current.picked, draft, cursor: cursor.current }, { ...part, ratio });
+        paintOverlay(context, { width, height, grid: now.current.settings.grid?.shape ?? null, parts: now.current.current(), picked: now.current.picked, draft, cursor: cursor.current }, { ...part, ratio });
         clearWay(held.current ? draft : null, view);
         const text = measureText(draft.measure);
         if (!label.current) return;
@@ -248,13 +255,13 @@ export default function DrawCanvas(props: DrawCanvasProps) {
   const camera = useCamera(size, root, open, mapTool);
 
   // What the panel, undo and others changed
-  useEffect(() => redraw.current(), [parts, picked]);
+  useEffect(() => redraw.current(), [parts, picked, ground, shape]);
   // A half drawn thing belongs to the tool it was begun with
-  const shape = options.room.shape;
+  const roomShape = options.room.shape;
   useEffect(() => {
     pressed.current = false;
     hand.current?.cancel();
-  }, [tool, shape]);
+  }, [tool, roomShape]);
 
   return (
     <>

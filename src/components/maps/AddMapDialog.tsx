@@ -3,7 +3,7 @@
  * measured before anything starts, then cut, locked and sent with progress
  * and a way to stop. A new map is for DM roles only until one shows it.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Dialog from '../base/Dialog';
@@ -32,6 +32,8 @@ interface AddMapDialogProps {
   reloadGraph: () => Promise<void>;
   /** Place the new map shows, chosen in its window */
   placeId: string | null;
+  /** The other ways to a new map; missing while they are not for members */
+  ways?: ReactNode;
   onClose: () => void;
   onAdded: (id: string) => Promise<void>;
 }
@@ -41,7 +43,7 @@ interface Chosen {
   size: MapSize;
 }
 
-export default function AddMapDialog({ lang, access, items, graph, reloadGraph, placeId, onClose, onAdded }: AddMapDialogProps) {
+export default function AddMapDialog({ lang, access, items, graph, reloadGraph, placeId, ways, onClose, onAdded }: AddMapDialogProps) {
   const t = getTranslations(lang).maps.form;
   const input = useRef<HTMLInputElement>(null);
   const upload = useRef<AbortController | null>(null);
@@ -131,6 +133,7 @@ export default function AddMapDialog({ lang, access, items, graph, reloadGraph, 
       }
     >
       <div className="space-y-5">
+        {!busy && ways}
         <div className="space-y-2">
           <span className="block text-sm font-medium text-fg">{t.picture}</span>
           <p className="text-2xs text-fg-muted">{formatMessage(t.formats, { megabytes: Math.round(MAP_SOURCE_LIMITS.bytes / 1024 / 1024), edge: MAP_EDGE_MAX.toLocaleString(lang) })}</p>

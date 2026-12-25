@@ -4,20 +4,29 @@
  * set to at the right. Loaded only when someone opens it. Phones show the
  * drawing only.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import Alert from '../../base/Alert';
 import Button from '../../base/Button';
+import Dialog from '../../base/Dialog';
 import Icon, { type IconName } from '../../base/Icon';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapDrawing';
 import { FIRST_OPTIONS, TOOLS, type Hand, type ToolName } from '../../../lib/maps/drawing/hand';
+import type { OpenableDrawing } from '../../../lib/maps/drawing/drawings';
+import { AREAS } from '../../../lib/maps/drawing/measures';
 import type { DrawingPart } from '../../../lib/maps/drawing/parts';
 import type { Picked } from '../../../lib/maps/drawing/shapes';
+import type { SaveState } from '../../../lib/maps/drawing/saving';
 import { showToast } from '../../../lib/ui/toast';
+import { useDelayedFlag } from '../../../lib/ui/useDelayedFlag';
+import type { WorldGraph } from '../../../lib/world';
 import styles from '../../../styles/map-drawing.late.css?url';
+import { later } from '../../base/Later';
+import type { MapAccess } from '../OpenMapPage';
 import { useWide } from '../useWide';
 import DrawCanvas, { CELL } from './DrawCanvas';
 import DrawPanel from './DrawPanel';
-import { useDrawing } from './useDrawing';
+import { useDrawing, useSaver } from './useDrawing';
 
 /** By address, so that the overview starts without them (src/lib/ui/lateStyles.ts) */
 export { styles };
@@ -25,20 +34,84 @@ export { styles };
 const ICONS: Record<ToolName, IconName> = { select: 'pointer', ground: 'brush', path: 'route', room: 'room', wall: 'wall', door: 'door', erase: 'eraser' };
 /** As in map-drawing.late.css */
 const TABLET = '(max-width: 80rem)';
-/** Cells of a new map */
-const NEW = { width: 40, height: 30, ground: 'meadow@1' } as const;
+const DrawingDialog = later(() => import('./DrawingDialog'));
 
-export default function DrawPage({ lang, onClose }: { lang: Locale; onClose: () => void }) {
+interface DrawPageProps {
+  lang: Locale;
+  access: MapAccess;
+  drawing: OpenableDrawing;
+  graph: WorldGraph | null;
+  reloadGraph: () => Promise<void>;
+  /** Set while something is not stored: asks before leaving, for the browser's way back */
+  guard: RefObject<(() => void) | null>;
+  onClose: () => void;
+}
+
+export default function DrawPage(props: DrawPageProps) {
+  const { lang, access, drawing, onClose } = props;
+  const t = getTranslations(lang).mapDrawing.page;
+  const open = useSaver(access.campaignId, drawing);
+  const waiting = useDelayedFlag(open === null);
+  if (open !== null && open !== 'failed') return <Editor {...props} open={open} />;
+  return (
+    <div className="realm-map-page">
+      <div className="realm-map realm-draw">
+        <div className="realm-map__head realm-map-panel">
+          <Button variant="ghost" size="sm" aria-label={t.back} title={t.back} onClick={onClose}>
+            <Icon name="arrow-left" />
+          </Button>
+          {waiting && (
+            <p className="flex items-center gap-2 px-1.5 text-sm text-fg-secondary" role="status">
+              <Icon name="loader" className="animate-spin text-accent" />
+              {t.loading}
+            </p>
+          )}
+        </div>
+        {open === 'failed' && (
+          <div className="realm-map__notes">
+            <Alert tone="danger">{t.loadFailed}</Alert>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** A drawing that was never stored completely has no settings */
+const NO_SETTINGS = { title: '', x: 0, y: 0, ...AREAS.house, ground: 'meadow@1', grid: null } as const;
+/** From here on a cell is larger than a room, so the ground comes first */
+const ROOMS_UP_TO_FEET = 10;
+
+/** Whether all is stored, in one word; a problem has its own note */
+function SavedMark({ lang, saved }: { lang: Locale; saved: SaveState }) {
+  const t = getTranslations(lang).mapDrawing.page;
+  const saving = useDelayedFlag(saved.saving);
+  return (
+    <p className="hidden items-center gap-1.5 truncate px-1.5 text-sm text-fg-muted md:flex">
+      {!saving && !saved.unsaved && <Icon name="check" />}
+      {saving ? t.saving : saved.unsaved ? t.unsaved : t.saved}
+    </p>
+  );
+}
+
+function Editor({ lang, access, graph, reloadGraph, guard, onClose, open: opened }: DrawPageProps & { open: Parameters<typeof useDrawing>[1] }) {
   const t = getTranslations(lang).mapDrawing;
   const wide = useWide();
   const root = useRef<HTMLDivElement>(null);
   const hand = useRef<Hand | null>(null);
-  const drawing = useDrawing();
-  const [tool, setTool] = useState<ToolName>('room');
-  const [options, setOptions] = useState(FIRST_OPTIONS);
+  const drawing = useDrawing(access.campaignId, opened);
+  const { saved } = drawing;
+  const settings = drawing.settings ?? NO_SETTINGS;
+  const title = settings.title || t.page.untitled;
+  const [tool, setTool] = useState<ToolName>(() => (settings.cell && (settings.cell.unit === 'mi' || settings.cell.value > ROOMS_UP_TO_FEET) ? 'ground' : 'room'));
+  const [dialog, setDialog] = useState<'settings' | 'leave' | null>(null);
+  const [chosen, setOptions] = useState(FIRST_OPTIONS);
   const [picked, setPicked] = useState<Picked | null>(null);
   const [open, setOpen] = useState(true);
-  const size = useMemo(() => ({ width: NEW.width * CELL, height: NEW.height * CELL }), []);
+  // Without a grid there is nothing to align to
+  const options = useMemo(() => ({ ...chosen, snap: chosen.snap && settings.grid !== null }), [chosen, settings.grid]);
+  const size = useMemo(() => ({ width: settings.width * CELL, height: settings.height * CELL }), [settings.width, settings.height]);
+  const stopped = saved.problem === 'stopped';
   // On a tablet the names of the areas would take half of the map
   useEffect(() => {
     if (!window.matchMedia(TABLET).matches) return;
@@ -47,6 +120,29 @@ export default function DrawPage({ lang, onClose }: { lang: Locale; onClose: () 
     return () => void ribbon(false);
   }, []);
   useEffect(() => root.current?.querySelector<HTMLElement>('[data-draw-back]')?.focus({ preventScroll: true }), []);
+
+  const leaving = useRef(false);
+  const leave = async () => {
+    if (leaving.current) return;
+    leaving.current = true;
+    const stored = await drawing.flush();
+    leaving.current = false;
+    if (stored) onClose();
+    else setDialog('leave');
+  };
+  const askFirst = useRef(leave);
+  askFirst.current = leave;
+  const { unsaved } = saved;
+  useEffect(() => {
+    if (!unsaved) return;
+    guard.current = () => void askFirst.current();
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => {
+      guard.current = null;
+      window.removeEventListener('beforeunload', warn);
+    };
+  }, [unsaved, guard]);
 
   const change = (changed: readonly DrawingPart[], removed: readonly string[] = []) => {
     if (!drawing.change(changed, removed)) showToast(t.page.full, 'danger');
@@ -68,7 +164,7 @@ export default function DrawPage({ lang, onClose }: { lang: Locale; onClose: () 
   onKey.current = (event) => {
     // The page has the focus once a button that held it is disabled, as "Redo" after the last step
     const here = event.target === document.body || (event.target instanceof Node && root.current?.contains(event.target));
-    if (event.defaultPrevented || !here) return;
+    if (event.defaultPrevented || !here || dialog || stopped) return;
     const typing = event.target instanceof HTMLInputElement;
     const key = event.key.toLowerCase();
     if ((event.ctrlKey || event.metaKey) && !typing && (key === 'z' || key === 'y')) {
@@ -93,18 +189,21 @@ export default function DrawPage({ lang, onClose }: { lang: Locale; onClose: () 
     <div ref={root} className="realm-map-page">
       <div className="realm-map realm-draw">
         <div className="realm-map__head realm-map-panel">
-          <Button variant="ghost" size="sm" data-draw-back="" aria-label={t.page.back} title={t.page.back} onClick={onClose}>
+          <Button variant="ghost" size="sm" data-draw-back="" aria-label={t.page.back} title={t.page.back} onClick={() => void leave()}>
             <Icon name="arrow-left" />
           </Button>
-          <h2 className="truncate px-1.5 font-serif text-base font-bold text-heading">{t.page.untitled}</h2>
-          <p className="hidden truncate pr-1.5 text-sm text-fg-muted md:block">{t.page.onlyHere}</p>
+          <h2 className="truncate px-1.5 font-serif text-base font-bold text-heading">{title}</h2>
+          <SavedMark lang={lang} saved={saved} />
           {wide && (
             <>
-              <Button variant="ghost" size="sm" aria-label={t.page.undo} title={t.page.undo} disabled={!drawing.undo} onClick={() => drawing.undo?.()}>
+              <Button variant="ghost" size="sm" aria-label={t.page.undo} title={t.page.undo} disabled={!drawing.undo || stopped} onClick={() => drawing.undo?.()}>
                 <Icon name="undo" />
               </Button>
-              <Button variant="ghost" size="sm" aria-label={t.page.redo} title={t.page.redo} disabled={!drawing.redo} onClick={() => drawing.redo?.()}>
+              <Button variant="ghost" size="sm" aria-label={t.page.redo} title={t.page.redo} disabled={!drawing.redo || stopped} onClick={() => drawing.redo?.()}>
                 <Icon name="redo" />
+              </Button>
+              <Button variant="ghost" size="sm" aria-label={t.page.settings} title={t.page.settings} disabled={stopped} onClick={() => setDialog('settings')}>
+                <Icon name="settings" />
               </Button>
             </>
           )}
@@ -123,12 +222,12 @@ export default function DrawPage({ lang, onClose }: { lang: Locale; onClose: () 
         )}
         <DrawCanvas
           lang={lang}
-          title={t.page.untitled}
+          title={title}
           size={size}
-          ground={NEW.ground}
+          settings={settings}
           parts={drawing.parts}
           current={drawing.current}
-          tool={wide ? tool : null}
+          tool={wide && !stopped ? tool : null}
           options={options}
           picked={picked}
           onPicked={setPicked}
@@ -146,10 +245,49 @@ export default function DrawPage({ lang, onClose }: { lang: Locale; onClose: () 
             </div>
             {open && (
               <div className="realm-draw__fields">
-                <DrawPanel lang={lang} tool={tool} options={options} onOptions={setOptions} drawing={drawing} picked={picked} onRemove={remove} onChange={(part) => change([part])} onHide={(of, on) => picked && !drawing.hide(picked.id, of, on) && showToast(t.page.full, 'danger')} />
+                <DrawPanel lang={lang} tool={tool} options={options} onOptions={setOptions} settings={settings} drawing={drawing} picked={picked} onRemove={remove} onChange={(part) => change([part])} onHide={(of, on) => picked && !drawing.hide(picked.id, of, on) && showToast(t.page.full, 'danger')} />
               </div>
             )}
           </section>
+        )}
+        {(saved.problem || saved.room === 'tight') && (
+          <div className="realm-map__notes">
+            <Alert tone={saved.problem && saved.problem !== 'waiting' ? 'danger' : 'warning'}>{t.saving[saved.problem ?? 'tight']}</Alert>
+          </div>
+        )}
+        {dialog === 'settings' && (
+          <DrawingDialog
+            lang={lang}
+            access={access}
+            graph={graph}
+            reloadGraph={reloadGraph}
+            current={settings}
+            onClose={() => setDialog(null)}
+            onDone={(next) => {
+              drawing.setUp(next);
+              setDialog(null);
+            }}
+          />
+        )}
+        {dialog === 'leave' && (
+          <Dialog
+            open
+            title={t.saving.leaveTitle}
+            closeLabel={t.saving.stay}
+            onClose={() => setDialog(null)}
+            footer={
+              <>
+                <Button variant="danger" className="mr-auto" onClick={onClose}>
+                  {t.saving.leave}
+                </Button>
+                <Button variant="primary" onClick={() => setDialog(null)}>
+                  {t.saving.stay}
+                </Button>
+              </>
+            }
+          >
+            <p className="text-sm text-fg">{t.saving.leaveText}</p>
+          </Dialog>
         )}
       </div>
     </div>

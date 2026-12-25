@@ -5,7 +5,7 @@
  * would show in what members can read of the campaign. They are changed
  * seldom and in one dialog, so they win or lose as a whole.
  */
-import { isInt, isOneOf, isText, objectWith } from '../../validate';
+import { isInt, isOneOf, isText, isUuid, objectWith } from '../../validate';
 import { GRID_SHAPES } from '../grid';
 import { CELL_UNITS, GRID_COLORS, MAP_LIMITS, type MapPayload, type MapGridSettings } from '../map';
 import { isWriter, STEP_MAX } from './merge';
@@ -22,6 +22,8 @@ export interface DrawingSettings {
   /** Material of the ground where nothing is painted */
   ground: string;
   cell: MapPayload['cell'];
+  /** Place of the world register it shows; a finished map keeps that itself (marksStore.ts) */
+  placeId?: string;
   /** Lines at whole cells */
   grid: Pick<MapGridSettings, 'shape' | 'color' | 'opacity' | 'shown'> | null;
 }
@@ -31,7 +33,7 @@ export interface StampedSettings extends DrawingSettings {
   writer: string;
 }
 
-const FIELDS = ['title', 'x', 'y', 'width', 'height', 'ground', 'cell', 'grid', 'step', 'writer'] as const;
+const FIELDS = ['title', 'x', 'y', 'width', 'height', 'ground', 'cell', 'grid', 'placeId', 'step', 'writer'] as const;
 
 function parseCell(value: unknown): DrawingSettings['cell'] {
   const raw = objectWith(value, ['value', 'unit']);
@@ -49,9 +51,10 @@ export function parseSettings(value: unknown): StampedSettings | null {
   if (!raw || !isText(raw.title, MAP_LIMITS.title) || !isAsset(raw.ground)) return null;
   if (!isInt(raw.x, -CELLS_MAX, CELLS_MAX) || !isInt(raw.y, -CELLS_MAX, CELLS_MAX) || !isInt(raw.width, 1, CELLS_MAX) || !isInt(raw.height, 1, CELLS_MAX)) return null;
   if (!isInt(raw.step, 1, STEP_MAX) || !isWriter(raw.writer)) return null;
+  if (raw.placeId !== undefined && !isUuid(raw.placeId)) return null;
   const [cell, grid] = [parseCell(raw.cell), parseGrid(raw.grid)];
   if ((cell === null && raw.cell !== null) || (grid === null && raw.grid !== null)) return null;
-  return { title: raw.title.trim(), x: raw.x, y: raw.y, width: raw.width, height: raw.height, ground: raw.ground, cell, grid, step: raw.step, writer: raw.writer };
+  return { title: raw.title.trim(), x: raw.x, y: raw.y, width: raw.width, height: raw.height, ground: raw.ground, cell, grid, ...(raw.placeId ? { placeId: raw.placeId.toLowerCase() } : {}), step: raw.step, writer: raw.writer };
 }
 
 /** Changed settings with the next counter, checked like received ones */
