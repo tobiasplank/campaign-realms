@@ -94,7 +94,7 @@ describe('stored view', () => {
 
   it('has a head with keys of its own', () => {
     const [one, two] = ['A', 'B'].map((letter) => `${letter.repeat(43)}=`);
-    expect(parseViewHead({ v: 1, mapId: id(7), keys: [one, two] })).toEqual({ v: 1, mapId: id(7), keys: [one, two] });
-    for (const wrong of [{ keys: [] }, { keys: [one, one] }, { keys: ['short'] }, { mapId: 'x' }, { v: 2 }, { group: 'p:1' }]) expect(parseViewHead({ v: 1, mapId: id(7), keys: [one], ...wrong })).toBeNull();
+    expect(parseViewHead({ v: 1, keys: [one, two] })).toEqual({ v: 1, keys: [one, two] });
+    for (const wrong of [{ keys: [] }, { keys: [one, one] }, { keys: ['short'] }, { mapId: id(7) }, { v: 2 }, { group: 'p:1' }]) expect(parseViewHead({ v: 1, keys: [one], ...wrong })).toBeNull();
   });
 });

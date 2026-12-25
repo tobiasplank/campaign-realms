@@ -6,7 +6,7 @@
  * of hidden places. Positions count from the common shift. Pure.
  */
 import { base64ToBytes, bytesToBase64 } from '../../crypto/encoding';
-import { BASE64, isInt, isText, isUuid, objectWith } from '../../validate';
+import { BASE64, isInt, isText, objectWith } from '../../validate';
 import { normalized } from '../grid';
 import { isMapPath, MAP_LIMITS, parseCell, parseGrid, parsePlaces, type MapGridSettings, type MapPayload, type MapPlace } from '../map';
 import { LOCK_BYTES } from '../tileKeys';
@@ -139,10 +139,9 @@ export function parseMapView(value: unknown): MapViewPayload | null {
   return { v: 1, title: raw.title === null ? null : raw.title.trim(), mask, files, grid, cell, north: raw.north, places };
 }
 
+/** Players read this too, so it doesn't name the map: that would tell them there is more (campaign_map_fogs says it to DM roles) */
 export interface ViewHead {
   v: 1;
-  /** The map it belongs to; players can't read that one while it has fog */
-  mapId: string;
   /** Base64 keys of its pictures, oldest first; a new one starts when somebody leaves the group. The last one seals the state */
   keys: string[];
 }
@@ -150,8 +149,8 @@ export interface ViewHead {
 const KEY = /^[A-Za-z0-9+/]{43}=$/;
 
 export function parseViewHead(value: unknown): ViewHead | null {
-  const raw = objectWith(value, ['v', 'mapId', 'keys']);
-  if (!raw || raw.v !== 1 || !isUuid(raw.mapId) || !Array.isArray(raw.keys) || raw.keys.length < 1 || raw.keys.length > KEYS_MAX) return null;
+  const raw = objectWith(value, ['v', 'keys']);
+  if (!raw || raw.v !== 1 || !Array.isArray(raw.keys) || raw.keys.length < 1 || raw.keys.length > KEYS_MAX) return null;
   const keys = raw.keys.filter((key): key is string => typeof key === 'string' && KEY.test(key));
-  return keys.length === raw.keys.length && new Set(keys).size === keys.length ? { v: 1, mapId: raw.mapId.toLowerCase(), keys } : null;
+  return keys.length === raw.keys.length && new Set(keys).size === keys.length ? { v: 1, keys } : null;
 }
