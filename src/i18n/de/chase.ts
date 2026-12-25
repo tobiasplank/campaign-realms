@@ -262,7 +262,7 @@ export const texts: typeof english = {
       title: "Protokoll",
       round: "Runde {round}",
       start: "Die Verfolgung beginnt.",
-      startWho: { other: "Es verfolgen: {pursuers}. Es fliehen: {quarry}. Abstand {distance}.", pursuers: "Du verfolgst {quarry}. Abstand {distance}.", pursuersAlso: "Du verfolgst {quarry}, ebenso {pursuers}. Abstand {distance}.", quarry: "Du fliehst vor {pursuers}. Abstand {distance}.", quarryAlso: "Du fliehst vor {pursuers}, ebenso {quarry}. Abstand {distance}." },
+      startWho: { other: "Es verfolgen: {pursuers}. Es fliehen: {quarry}. Abstand {distance}.", pursuers: "Du verfolgst {quarry}. Abstand {distance}.", pursuersAlso: "Du verfolgst {quarry}. Ebenfalls auf der Jagd: {pursuers}. Abstand {distance}.", quarry: "Du fliehst vor {pursuers}. Abstand {distance}.", quarryAlso: "Du fliehst vor {pursuers}. Ebenfalls auf der Flucht: {quarry}. Abstand {distance}." },
       walks: { other: "Läuft {distance}.", name: "Du läufst {distance}." },
       sprints: { other: "Sprintet {distance}.", name: "Du sprintest {distance}." },
       push: { success: "Antritt {total} gegen SG {dc}, geschafft.", failed: "Antritt {total} gegen SG {dc}, nichts gewonnen." },

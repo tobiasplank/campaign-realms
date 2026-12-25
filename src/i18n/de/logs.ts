@@ -336,9 +336,9 @@ export const texts: typeof english = {
         actor: "Du hast den NPC {character} wieder vor den Mitgliedern verborgen.",
       },
       "npc.assigned": {
-        other: "{actor} hat den NPC {character} an {member} zugewiesen.",
-        actor: "Du hast den NPC {character} an {member} zugewiesen.",
-        member: "{actor} hat den NPC {character} an dich zugewiesen.",
+        other: "{actor} hat {member} den NPC {character} zugewiesen.",
+        actor: "Du hast {member} den NPC {character} zugewiesen.",
+        member: "{actor} hat dir den NPC {character} zugewiesen.",
       },
       "npc.unassigned": {
         other: "{actor} hat {member} den NPC {character} wieder abgenommen.",

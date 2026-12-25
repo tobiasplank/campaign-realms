@@ -188,9 +188,9 @@ export const texts: typeof english = {
     pursuit: {
       other: "Verfolgung: {pursuers} hinter {quarry} her.",
       pursuers: "Verfolgung: Du bist hinter {quarry} her.",
-      pursuersAlso: "Verfolgung: Du bist hinter {quarry} her, ebenso {pursuers}.",
+      pursuersAlso: "Verfolgung: Du bist hinter {quarry} her. Ebenfalls auf der Jagd: {pursuers}.",
       quarry: "Verfolgung: Du fliehst vor {pursuers}.",
-      quarryAlso: "Verfolgung: Du fliehst vor {pursuers}, ebenso {quarry}.",
+      quarryAlso: "Verfolgung: Du fliehst vor {pursuers}. Ebenfalls auf der Flucht: {quarry}.",
     },
     runs: {
       other: "{name} läuft {distance}.",

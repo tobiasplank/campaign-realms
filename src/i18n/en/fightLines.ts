@@ -121,9 +121,9 @@ export const texts = {
       other: "{actor} uses {action}: {targets} make a {ability} saving throw.",
       actor: "You use {action}: {targets} make a {ability} saving throw.",
       targets: "{actor} uses {action}: you make a {ability} saving throw.",
-      targetsAlso: "{actor} uses {action}: you make a {ability} saving throw, and so do {targets}.",
+      targetsAlso: "{actor} uses {action}: you make a {ability} saving throw. Also rolling: {targets}.",
       actorTargets: "You use {action} and make a {ability} saving throw yourself.",
-      actorTargetsAlso: "You use {action} and make a {ability} saving throw yourself, and so do {targets}.",
+      actorTargetsAlso: "You use {action} and make a {ability} saving throw yourself. Also rolling: {targets}.",
     },
     save: {
       other: "{name} rolls {total} on the saving throw.",
@@ -186,9 +186,9 @@ export const texts = {
     pursuit: {
       other: "Pursuit: {pursuers} after {quarry}.",
       pursuers: "Pursuit: you are after {quarry}.",
-      pursuersAlso: "Pursuit: you are after {quarry}, and so are {pursuers}.",
+      pursuersAlso: "Pursuit: you are after {quarry}. Also pursuing: {pursuers}.",
       quarry: "Pursuit: you flee from {pursuers}.",
-      quarryAlso: "Pursuit: you flee from {pursuers}, and so do {quarry}.",
+      quarryAlso: "Pursuit: you flee from {pursuers}. Also fleeing: {quarry}.",
     },
     runs: {
       other: "{name} runs {distance}.",
@@ -231,7 +231,7 @@ export const texts = {
     slips: {
       other: "{names}: rolled Stealth to escape.",
       names: "You roll Stealth to escape.",
-      namesAlso: "You roll Stealth to escape, and so do {names}.",
+      namesAlso: "You roll Stealth to escape. Also rolling: {names}.",
     },
     slipped: {
       other: "Escaped: {names}.",

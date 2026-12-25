@@ -53,8 +53,8 @@ export interface ActionPanelProps {
   /** Card portraits of player characters (G1) */
   portraits: ReadonlyMap<string, CharacterPicture>;
   busy: boolean;
-  /** Sends the events; resolves to whether they were stored */
   say: Say;
+  /** Sends the events; resolves to whether they were stored */
   onSend: (events: OutgoingEvent[]) => Promise<boolean>;
   /** A reaction prompt's choice (G5): who reacts, with which spell, against whom; read once when the panel mounts */
   preset?: ReactionPreset;
