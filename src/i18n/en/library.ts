@@ -227,6 +227,7 @@ export const texts = {
       drawingClosed: "Drawing maps is not enabled for this campaign.",
       mapVisible: "This map can still be seen as a whole. Show it to DMs only first, then you can cover it with fog.",
       mapFog: "This map has fog. Lift the fog first, then you can show the whole map.",
+      mapGroupGone: "This group or character is no longer in the campaign. Nothing was uncovered.",
       invalidRequest: "The request is not valid.",
       invalidEnvelope: "The encrypted content is not valid.",
       bodyTooLarge: "The content is too large.",

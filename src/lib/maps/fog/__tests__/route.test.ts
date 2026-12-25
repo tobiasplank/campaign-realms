@@ -104,6 +104,7 @@ describe('route of the fog', () => {
       [{ code: '40001', details: 'revision_conflict' }, 409],
       [{ code: '40P01', details: 'Process 1 waits' }, 409],
       [{ code: '23514', details: 'map_visible' }, 400],
+      [{ code: '23514', details: 'map_group_gone' }, 400],
       [{ code: 'PT429', message: 'rate_limited', details: 'map_fog' }, 429],
     ] as const;
     for (const [error, status] of cases) {
@@ -136,12 +137,17 @@ describe('route of the views', () => {
 });
 
 describe('taking back files of a view', () => {
-  it('deletes own pictures that are not in force, although the head is stored', async () => {
+  it('leaves pictures of a view to the database, which knows what is in force', async () => {
     const upload = (value: number, content: string, owner = ME) => ({ object_path: file(value, owner), content_id: content, subject_id: CAMPAIGN });
-    // In force, refused with a conflict, of a view without fog, of a saved map, of another DM
-    database.tables.media_objects = [upload(11, VIEW), upload(12, VIEW), upload(13, OTHER_VIEW), upload(14, MAP), upload(15, VIEW, id(8))];
-    const paths = [file(11), file(12), file(13), file(14), file(15, id(8))];
+    // Of two views, of a saved map, of another DM, of a map that was never saved
+    database.tables.media_objects = [upload(11, VIEW), upload(12, VIEW), upload(13, OTHER_VIEW), upload(14, MAP), upload(15, VIEW, id(8)), upload(16, id(77))];
+    const paths = [file(11), file(12), file(13), file(14), file(15, id(8)), file(16)];
     expect((await ask(DELETE_FILES, { body: { paths } })).status).toBe(200);
-    expect(database.deleted).toHaveBeenCalledExactlyOnceWith({}, 'campaign-maps', [file(12), file(13)]);
+    expect(database.rpc).toHaveBeenCalledExactlyOnceWith('take_back_view_files', { p_campaign_id: CAMPAIGN, p_paths: [file(11), file(12), file(13)] });
+    expect(database.removal).toHaveBeenCalledOnce();
+    expect(database.deleted).toHaveBeenCalledExactlyOnceWith({}, 'campaign-maps', [file(16)]);
+    database.rpc.mockResolvedValueOnce({ error: { code: '40P01' } });
+    expect((await ask(DELETE_FILES, { body: { paths } })).status).toBe(409);
+    expect(database.deleted).toHaveBeenCalledOnce();
   });
 });

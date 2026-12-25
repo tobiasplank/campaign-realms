@@ -158,20 +158,27 @@ create trigger remove_map_views
   after delete on public.campaign_content
   for each row when (old.kind in ('map', 'party')) execute function private.remove_map_views();
 
--- A character that is deleted. One that only leaves the campaign keeps its
--- view, as someone who leaves a party does: the browser of a DM follows.
+-- The same for characters that are deleted or leave the campaign. Someone who
+-- leaves with several takes all their views at once, so the heads are locked in
+-- the one order here too.
 create function private.remove_character_map_views()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  v_views uuid[];
 begin
-  perform 1 from public.campaign_content c
-   where c.id in (select f.view_id from public.campaign_map_fogs f where f.campaign_id = old.campaign_id and f.group_key = 'c:' || old.id::text)
-   order by c.id for update;
-  delete from public.campaign_content c
-   where c.id in (select f.view_id from public.campaign_map_fogs f where f.campaign_id = old.campaign_id and f.group_key = 'c:' || old.id::text);
+  v_views := array(
+    select f.view_id from public.campaign_map_fogs f
+     where f.campaign_id = old.campaign_id and f.group_key like 'c:%'
+       and not exists (select 1 from public.characters h where h.campaign_id = old.campaign_id and 'c:' || h.id::text = f.group_key)
+  );
+  if cardinality(v_views) > 0 then
+    perform 1 from public.campaign_content c where c.id = any (v_views) order by c.id for update;
+    delete from public.campaign_content c where c.id = any (v_views);
+  end if;
   return null;
 end;
 $$;
@@ -179,6 +186,9 @@ revoke all on function private.remove_character_map_views() from public;
 create trigger remove_character_map_views
   after delete on public.characters
   for each row when (old.campaign_id is not null) execute function private.remove_character_map_views();
+create trigger remove_left_character_map_views
+  after update of campaign_id on public.characters
+  for each row when (old.campaign_id is not null and old.campaign_id is distinct from new.campaign_id) execute function private.remove_character_map_views();
 
 drop trigger remove_map_files on public.campaign_content;
 create trigger remove_map_files
@@ -347,13 +357,13 @@ begin
   if p_groups is null or jsonb_typeof(p_groups) <> 'array' or jsonb_array_length(p_groups) not between 1 and 12 then
     raise exception 'One to twelve groups' using errcode = '22023';
   end if;
-  -- A party or character being deleted right now takes its view along, or is gone here
+  -- A party being deleted or a character being deleted or leaving right now takes its view along, or is gone here
   perform 1 from public.campaign_content c
    where c.kind = 'party' and c.campaign_id = v_campaign and 'p:' || c.id::text in (select e.value ->> 'group' from jsonb_array_elements(p_groups) e)
    order by c.id for key share;
   perform 1 from public.characters h
    where h.campaign_id = v_campaign and 'c:' || h.id::text in (select e.value ->> 'group' from jsonb_array_elements(p_groups) e)
-   order by h.id for key share;
+   order by h.id for share;
   -- As text: what is no id fails below, not here
   perform 1 from public.campaign_content c
    where c.kind = 'map_view' and c.campaign_id = v_campaign and c.id::text in (select e.value ->> 'view' from jsonb_array_elements(p_groups) e)
@@ -384,7 +394,7 @@ begin
       end if;
       if not exists (select 1 from public.campaign_content c where c.kind = 'party' and c.campaign_id = v_campaign and 'p:' || c.id::text = v_group ->> 'group')
          and not exists (select 1 from public.characters h where h.campaign_id = v_campaign and 'c:' || h.id::text = v_group ->> 'group') then
-        raise exception 'Not a group of this campaign' using errcode = '22023';
+        raise exception 'Not a group of this campaign' using errcode = '23514', detail = 'map_group_gone';
       end if;
       if (select count(*) from public.campaign_map_fogs f where f.map_id = p_map_id) >= 12 then
         raise exception 'quota_exceeded' using errcode = 'PT413', detail = 'map_groups';
@@ -451,6 +461,44 @@ end;
 $$;
 revoke all on function public.save_map_fog(uuid, jsonb) from public, anon;
 grant execute on function public.save_map_fog(uuid, jsonb) to authenticated;
+
+-- Takes back pictures of views the caller uploaded for a save that failed, and
+-- never one in force: a save whose answer got lost may still run. It holds the
+-- heads (key share), so this waits for it and then sees what it named. A save
+-- that comes after this finds its pictures gone and is refused.
+create function public.take_back_view_files(p_campaign_id uuid, p_paths text[])
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if p_campaign_id is null or not private.has_campaign_role(p_campaign_id, array['owner', 'co_owner', 'dm']) then
+    raise exception 'Not a campaign of yours' using errcode = '42501';
+  end if;
+  if p_paths is null or cardinality(p_paths) not between 1 and 200 then
+    raise exception 'One to 200 files' using errcode = '22023';
+  end if;
+  perform 1 from public.campaigns c where c.id = p_campaign_id for key share;
+  perform 1 from public.campaign_content c
+   where c.kind = 'map_view' and c.campaign_id = p_campaign_id
+     and c.id in (select m.content_id from public.media_objects m where m.bucket_id = 'campaign-maps' and m.object_path = any (p_paths))
+   order by c.id for update;
+  -- A statement of its own: it sees what was saved while this waited
+  with gone as (
+    delete from public.media_objects m
+     using public.campaign_content c
+     where m.bucket_id = 'campaign-maps' and m.object_path = any (p_paths) and m.uploaded_by = (select auth.uid())
+       and m.subject_type = 'campaign' and m.subject_id = p_campaign_id
+       and c.id = m.content_id and c.campaign_id = p_campaign_id and c.kind = 'map_view'
+       and not exists (select 1 from public.campaign_map_fogs f where f.view_id = c.id and m.object_path = any (f.files))
+    returning m.bucket_id, m.object_path
+  )
+  insert into public.media_removals (bucket_id, object_path) select g.bucket_id, g.object_path from gone g on conflict do nothing;
+end;
+$$;
+revoke all on function public.take_back_view_files(uuid, text[]) from public, anon;
+grant execute on function public.take_back_view_files(uuid, text[]) to authenticated;
 
 -- Lifts the fog for all groups and stores the map with the visibility it gets
 -- instead, in one step: nobody stands before an empty page, and no view stays

@@ -4094,6 +4094,10 @@ export type Database = {
         Args: { p_campaign_id: string; p_character_ids?: string[] }
         Returns: string
       }
+      take_back_view_files: {
+        Args: { p_campaign_id: string; p_paths: string[] }
+        Returns: undefined
+      }
       tidy_map_files: {
         Args: {
           p_keep: string[]

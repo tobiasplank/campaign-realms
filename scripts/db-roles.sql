@@ -1431,7 +1431,7 @@ begin
   perform pg_temp.expect('a second view', pg_temp.try_as('fogdm', format(v_head, v_new, v_camp, pg_temp.uid('fogdm'), 'gm')), 'ok');
   perform pg_temp.expect('for the same group', pg_temp.try_as('fogdm', format(v_save, v_map, jsonb_build_array(pg_temp.fog(v_new, 1) -> 0 || jsonb_build_object('group', 'p:' || pg_temp.party_of(v_a))))), '40001 revision_conflict');
   foreach v_what in array array['p:' || gen_random_uuid(), 'c:' || gen_random_uuid(), 'c:' || pg_temp.party_of(v_a), 'p:' || v_note, 'p:' || pg_temp.party_of(v_far_view), 'x', ''] loop
-    perform pg_temp.expect('for ' || v_what, pg_temp.try_as('dm', format(v_save, v_map, jsonb_build_array(pg_temp.fog(v_new, 1) -> 0 || jsonb_build_object('group', v_what)))), '22023');
+    perform pg_temp.expect('for ' || v_what, pg_temp.try_as('dm', format(v_save, v_map, jsonb_build_array(pg_temp.fog(v_new, 1) -> 0 || jsonb_build_object('group', v_what)))), '23514 map_group_gone');
   end loop;
   perform pg_temp.expect('a view changes its group', pg_temp.try_as('dm', format(v_save, v_map, jsonb_build_array(pg_temp.fog(v_a, 2) -> 0 || jsonb_build_object('group', 'p:' || pg_temp.party_of(v_b))))), '22023');
   delete from public.campaign_content where id = v_new;
@@ -1537,6 +1537,40 @@ begin
   delete from public.characters where id = v_char;
   perform pg_temp.expect('goes with it', (select count(*)::text from public.campaign_content where id = v_solo), '0');
 
+  -- And with one that leaves the campaign, whoever takes it out and however many leave at once
+  for v_n in 1..2 loop
+    v_solo := gen_random_uuid();
+    insert into public.characters (owner_id, campaign_id, status) values (pg_temp.uid('player2'), v_camp, 'complete') returning id into v_char;
+    perform pg_temp.try_as('dm', format(v_head, v_solo, v_camp, v_owner, 'gm'));
+    perform pg_temp.expect('fog for character ' || v_n, pg_temp.try_as('dm', format(v_save, v_map, jsonb_build_array(pg_temp.fog(v_solo, 1) -> 0 || jsonb_build_object('group', 'c:' || v_char)))), 'ok');
+    if v_n = 1 then
+      update public.characters set campaign_id = null where id = v_char;
+      perform pg_temp.expect('left with its view', (select count(*)::text from public.campaign_map_fogs where group_key = 'c:' || v_char), '0');
+    end if;
+  end loop;
+  v_n := (select count(*) from public.campaign_map_fogs where campaign_id = v_camp and group_key like 'p:%');
+  update public.characters set campaign_id = null where campaign_id = v_camp;
+  perform pg_temp.expect('all have left', (select string_agg(distinct left(group_key, 2), '') || (count(*) - v_n) from public.campaign_map_fogs where campaign_id = v_camp), 'p:0');
+  v_solo := gen_random_uuid();
+  perform pg_temp.try_as('dm', format(v_head, v_solo, v_camp, v_owner, 'gm'));
+  perform pg_temp.expect('fog for one who left', pg_temp.try_as('dm', format(v_save, v_map, jsonb_build_array(pg_temp.fog(v_solo, 1) -> 0 || jsonb_build_object('group', 'c:' || v_char)))), '23514 map_group_gone');
+  delete from public.campaign_content where id = v_solo;
+
+  -- Taking back pictures of a refused save: own ones that no view in force names
+  perform pg_temp.picture(v_camp, v_b, 'late');
+  perform pg_temp.picture(v_camp, v_b, 'named');
+  perform pg_temp.picture(v_camp, v_map, 'drawn');
+  update public.campaign_map_fogs set files = files || '{named}' where view_id = v_b;
+  v_what := format('select public.take_back_view_files(%L, %L)', v_camp, '{late,named,drawn,nothing}');
+  foreach v_who in array array['player2', 'guest', 'stranger'] loop
+    perform pg_temp.expect(v_who || ' takes back', pg_temp.try_as(v_who, v_what), '42501');
+  end loop;
+  perform pg_temp.expect('another DM takes back', pg_temp.try_as('fogdm', v_what), 'ok');
+  perform pg_temp.expect('other people''s pictures stay', (select count(*)::text from public.media_objects where object_path in ('late', 'named', 'drawn')), '3');
+  perform pg_temp.expect('takes back', pg_temp.try_as('dm', v_what), 'ok');
+  perform pg_temp.expect('only what is not in force', (select string_agg(object_path, ' ' order by object_path) from public.media_objects where object_path in ('late', 'named', 'drawn')), 'drawn named');
+  perform pg_temp.expect('and it is queued', (select string_agg(object_path, ' ') from public.media_removals where object_path in ('late', 'named', 'drawn')), 'late');
+
   -- Deleting
   perform pg_temp.expect('a DM deletes the map', pg_temp.try_as('dm', format('delete from public.campaign_content where id = %L', v_map)), 'ok');
   perform pg_temp.expect('views, pictures and room are gone', (select count(*) from public.campaign_map_fogs where campaign_id = v_camp) || ' ' || (select count(*) from public.campaign_map_views where campaign_id = v_camp) || ' '
@@ -1544,7 +1578,15 @@ begin
   perform pg_temp.expect('fog elsewhere', pg_temp.try_as('stranger', format(v_save, v_far_map, pg_temp.fog(v_far_view, 1))), 'ok');
   delete from public.campaigns where id = v_far;
   perform pg_temp.expect('a deleted campaign', (select count(*)::text from public.campaign_map_fogs where campaign_id = v_far), '0');
+  -- A campaign that goes with fog for a character: it leaves and is closed in the same step
+  v_map := gen_random_uuid();
+  v_solo := gen_random_uuid();
+  insert into public.characters (owner_id, campaign_id, status) values (pg_temp.uid('player2'), v_camp, 'complete') returning id into v_char;
+  insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+    select v, v_camp, v_owner, k, 'gm', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01' from (values (v_map, 'map'), (v_solo, 'map_view')) x (v, k);
+  perform pg_temp.expect('fog before the end', pg_temp.try_as('dm', format(v_save, v_map, jsonb_build_array(pg_temp.fog(v_solo, 1) -> 0 || jsonb_build_object('group', 'c:' || v_char)))), 'ok');
   delete from public.campaigns where id = v_camp;
+  perform pg_temp.expect('the campaign is gone, the character stays', (select count(*) from public.campaign_map_fogs where campaign_id = v_camp) || ' ' || (select count(*) from public.characters where id = v_char), '0 1');
   raise notice 'Fog stays with its group.';
 end
 $test$;

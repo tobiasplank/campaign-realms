@@ -60,6 +60,7 @@ const DETAILS: Record<string, [key: string, status: number]> = {
   // Fog on maps (plan 20261225_plan_map_fog.md); no conflicts, trying again changes nothing
   map_visible: ['mapVisible', 400],
   map_fog: ['mapFog', 400],
+  map_group_gone: ['mapGroupGone', 400],
 };
 
 export function contentWriteError(error: { code?: string | null; message?: string | null; details?: string | null }, locale: Locale): Response {

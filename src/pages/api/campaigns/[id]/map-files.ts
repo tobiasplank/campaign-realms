@@ -7,23 +7,24 @@
  *         broken off and gives their room back. Paths that are no map file of
  *         the campaign, come from somebody else or belong to a saved map are
  *         ignored: those go with their map. The head of a view is saved
- *         before its first pictures, so there the files in force are kept
- *         (campaign_map_fogs.files) and only the others go. Only the browser
- *         that uploads saves the map or the view, and it asks for this only
- *         when it does not (any more) or was refused for certain, so nothing
- *         is saved between looking and deleting.
+ *         before its first pictures, so there the database keeps the files in
+ *         force and deletes the others in one step (take_back_view_files),
+ *         also while a save is still running. Only the browser that uploads
+ *         saves the map, and it asks for this only when it does not (any
+ *         more), so nothing is saved between looking and deleting.
  *
  * Uploads go through /api/assets/upload, where each file names its map.
  */
 import type { APIRoute } from 'astro';
 import { idChunks } from '../../../../lib/api/paging';
 import { MAP_BUCKET } from '../../../../lib/assets';
-import { contentError, contentRequest } from '../../../../lib/campaignContent/server';
+import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
 import { json, readJsonObject } from '../../../../lib/http';
 import { MAP_FILES_PER_REQUEST } from '../../../../lib/maps/client';
 import { isMapPath } from '../../../../lib/maps/map';
 import { refuseOthers } from '../../../../lib/maps/server';
 import { deleteMedia, mediaUnavailableResponse } from '../../../../lib/storage/media';
+import { startRemoval } from '../../../../lib/storage/removals';
 import { createSupabaseServiceClient } from '../../../../lib/supabase';
 
 export const GET: APIRoute = async (context) => {
@@ -66,22 +67,20 @@ export const DELETE: APIRoute = async (context) => {
     if (error) return contentError('loadFailed', 500, locale);
     found.push(...data.map((row) => ({ path: row.object_path, mapId: row.content_id })));
   }
-  const saved = new Set<string>();
-  const views: string[] = [];
+  const kinds = new Map<string, string>();
   for (const chunk of idChunks([...new Set(found.flatMap(({ mapId }) => mapId ?? []))])) {
     const { data, error } = await supabase.from('campaign_content').select('id, kind').eq('campaign_id', campaignId).in('id', chunk);
     if (error) return contentError('loadFailed', 500, locale);
-    for (const row of data) {
-      if (row.kind === 'map_view') views.push(row.id);
-      else saved.add(row.id);
-    }
+    for (const row of data) kinds.set(row.id, row.kind);
   }
-  const inForce = new Set<string>();
-  for (const chunk of idChunks(views)) {
-    const { data, error } = await supabase.from('campaign_map_fogs').select('files').eq('campaign_id', campaignId).in('view_id', chunk);
-    if (error) return contentError('loadFailed', 500, locale);
-    for (const path of data.flatMap((row) => row.files)) inForce.add(path);
+  const kindOf = (mapId: string | null) => (mapId === null ? undefined : kinds.get(mapId));
+  // Asked and deleted in one step: a save whose answer got lost may still run
+  const ofViews = found.filter(({ mapId }) => kindOf(mapId) === 'map_view').map(({ path }) => path);
+  if (ofViews.length > 0) {
+    const { error } = await supabase.rpc('take_back_view_files', { p_campaign_id: campaignId, p_paths: ofViews });
+    if (error) return contentWriteError(error, locale);
+    startRemoval();
   }
-  const own = found.filter(({ path, mapId }) => !inForce.has(path) && (mapId === null || !saved.has(mapId))).map(({ path }) => path);
+  const own = found.filter(({ mapId }) => kindOf(mapId) === undefined).map(({ path }) => path);
   return (await deleteMedia(service, MAP_BUCKET, own)) ? json({ success: true }) : contentError('filesStayed', 500, locale);
 };
