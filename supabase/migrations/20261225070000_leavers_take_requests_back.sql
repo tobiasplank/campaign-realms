@@ -7,6 +7,7 @@
 -- As in 20261225040000_decide_once.sql, now with the characters first: the log
 -- entry of a decision names the character, and deleting one holds it before
 -- its entries. Taken the other way round the two would block each other.
+-- `for share`, because `for key share` lets a character leave meanwhile.
 create or replace function private.hold_inventory_entries(p_distribution_id uuid)
 returns void
 language plpgsql
@@ -20,7 +21,7 @@ begin
         join public.campaign_inventory_entries e on e.id = p.entry_id
        where e.distribution_id = p_distribution_id and p.character_id is not null)
     order by c.id
-      for key share;
+      for share;
   perform 1 from public.campaign_inventory_entries e
     where e.distribution_id = p_distribution_id
     order by e.id

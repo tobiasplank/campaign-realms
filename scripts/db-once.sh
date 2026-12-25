@@ -279,6 +279,33 @@ for how in leave remove; do
   expect "With an open trade, $how, nothing open" "$(sides "$how-3") $(sql -c "select count(*) from public.campaign_trades where distribution_id = once.id('$how-3') and status = 'open'")" "withdrawn withdrawn 0"
 done
 
+# --- A character leaves in the middle of a decision ---
+# The decision holds the character and the entries, but hasn't booked them yet.
+# A finished character does more when it leaves than a draft (its log entry).
+sql > /dev/null <<'SQL'
+create function once.decide_slowly(p_name text) returns text language plpgsql security definer as $$
+begin
+  perform private.hold_inventory_entries(once.id(p_name));
+  perform once.hold();
+  perform public.decide_party_request(once.id(p_name), 'applied');
+  return '';
+end $$;
+create function once.finish(p_name text) returns void language sql as $$ update public.characters set status = 'complete' where id = once.id(p_name || '-character') $$;
+SQL
+for how in leave remove; do
+  for state in draft complete; do
+    name="$how-amid-$state"
+    sql -c "select once.withdrawal('$name')" > /dev/null
+    if [ "$state" = complete ]; then sql -c "select once.finish('$name')" > /dev/null; fi
+    out="$(mktemp)"
+    as dm "once.decide_slowly('$name')" > "$out" &
+    second="$(as player "once.$how('$name')" second)"
+    wait
+    expect "Amid a decision, $how ($state)" "$(cat "$out") / $second, $(sides "$name")" "done / done, applied applied"
+    rm -f "$out"
+  done
+done
+
 # --- A character leaves or is deleted while something is asked for it ---
 # Whichever comes first: nothing stays open for a character that is gone, and
 # neither of the two breaks off.
