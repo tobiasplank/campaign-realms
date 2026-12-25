@@ -643,7 +643,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
         setStillApproved(held);
         // The players badge counts the same server list; take these out there too
         const settled = attention.unapproved.filter((item) => held.has(item.characterId)).length;
-        window.dispatchEvent(new CustomEvent('realm:ribbon-badge', { detail: { id: 'ribbon-players', settled } }));
+        window.dispatchEvent(new CustomEvent('realm:ribbon-badge', { detail: { area: 'players', settled } }));
       })
       .catch((err) => {
         console.warn('[dashboard] Checking approvals failed:', err);
