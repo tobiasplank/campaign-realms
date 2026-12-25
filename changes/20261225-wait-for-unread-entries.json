@@ -1,0 +1,5 @@
+{
+  "parts": { "inventory": "major", "shops": "major", "players": "patch" },
+  "summary": "Wait with shop orders, transfers and repaired items until every entry they depend on can be read, and tell the DM what can't be read yet",
+  "minClient": true
+}
