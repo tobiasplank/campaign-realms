@@ -41,8 +41,23 @@ type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 /** Cells a shadow reaches past what throws it */
 export const REACH = 1.2;
-/** Light and shade over large areas: cells until they repeat, and how strong they are */
-const CLOUDS = { ground: { cells: 23, strength: 0.75 }, floor: { cells: 17, strength: 0.4 } } as const;
+/** Light and shade over large areas: cells until they repeat, how strong they are, and degrees they are turned by */
+interface Clouds {
+  cells: number;
+  strength: number;
+  turn?: number;
+}
+const FLOOR_CLOUDS: Clouds = { cells: 17, strength: 0.4 };
+const GROUND_CLOUDS: Clouds = { cells: 23, strength: 0.75 };
+/** On a large map one layer would show its repetition: there two lie across each other and grow with the map */
+function groundClouds({ width, height }: DrawnScene): Clouds[] {
+  const side = Math.max(width, height);
+  if (side <= 2 * GROUND_CLOUDS.cells) return [GROUND_CLOUDS];
+  return [
+    { cells: Math.max(GROUND_CLOUDS.cells, side / 3.4), strength: 0.55 },
+    { cells: Math.max(GROUND_CLOUDS.cells, side / 3.4) * 0.63, strength: 0.45, turn: 37 },
+  ];
+}
 const DOOR_WIDTH = 0.15;
 /** Percent of the width that fades out at the sides of a line */
 const LINE_SOFT: Partial<Record<LinePart['line'], number>> = { road: 12, path: 45 };
@@ -85,12 +100,12 @@ function roughPath(points: readonly CellPoint[], radius: number): Path2D {
 }
 
 /** Fills with a material that lies on the map itself, in cells */
-function material(context: Context, name: string, cells: number, region: Region, texture: TextureOf): boolean {
+function material(context: Context, name: string, cells: number, region: Region, texture: TextureOf, turn = 0): boolean {
   const found = texture(name, cells * region.scale);
   const pattern = found && context.createPattern(found.image, 'repeat');
   if (!found || !pattern) return false;
   const size = cells / found.edge;
-  pattern.setTransform(new DOMMatrix([size, 0, 0, size, 0, 0]));
+  pattern.setTransform(new DOMMatrix([size, 0, 0, size, 0, 0]).rotate(turn));
   context.fillStyle = pattern;
   return true;
 }
@@ -159,8 +174,8 @@ function paintFloor(context: Context, region: Region, room: RoomPart, texture: T
   const path = pathOf(room, () => outlinePath(room.outline));
   inCells(context, region);
   if (surface(context, room.floor, region, texture)) context.fill(path, 'nonzero');
-  context.globalAlpha = CLOUDS.floor.strength;
-  if (material(context, 'clouds', CLOUDS.floor.cells, region, texture)) context.fill(path, 'nonzero');
+  context.globalAlpha = FLOOR_CLOUDS.strength;
+  if (material(context, 'clouds', FLOOR_CLOUDS.cells, region, texture)) context.fill(path, 'nonzero');
   context.globalAlpha = 1;
 }
 
@@ -274,8 +289,10 @@ export function paintDrawing(context: Context, scene: DrawnScene, region: Region
   for (const part of parts) if (part.kind === 'stroke' || part.kind === 'area') paintGround(context, region, part, texture);
   for (const line of lines) if (line.line === 'road' || line.line === 'path') paintGround(context, region, line, texture);
   inCells(context, region);
-  context.globalAlpha = CLOUDS.ground.strength;
-  if (scene.base !== null && material(context, 'clouds', CLOUDS.ground.cells, region, texture)) context.fillRect(...area);
+  for (const { cells, strength, turn } of scene.base === null ? [] : groundClouds(scene)) {
+    context.globalAlpha = strength;
+    if (material(context, 'clouds', cells, region, texture, turn)) context.fillRect(...area);
+  }
   context.globalAlpha = 1;
   for (const room of rooms) paintFloor(context, region, room, texture);
   for (const id of new Set([...rooms.map(({ wall }) => wall), ...walls.map((line) => line.material)])) paintWalls(context, region, id, rooms, walls, texture);
