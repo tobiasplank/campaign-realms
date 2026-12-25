@@ -1,0 +1,257 @@
+/**
+ * The canvas of the editor (plan 20261224_plan_map_drawing.md, step 6): the
+ * painted drawing, the overlay of the tools, and what pointer, pen and keys do
+ * to it. The keys draw too: the arrows move a cross, Enter presses and lets go.
+ */
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import Alert from '../../base/Alert';
+import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/mapDrawing';
+import { NO_DRAFT, openHand, type Draft, type Hand, type ToolName, type ToolOptions } from '../../../lib/maps/drawing/hand';
+import { outlinePoints, type CellPoint } from '../../../lib/maps/drawing/outline';
+import { paintOverlay } from '../../../lib/maps/drawing/overlay';
+import type { DrawingPart } from '../../../lib/maps/drawing/parts';
+import { boundsOf, type Bounds, type Picked } from '../../../lib/maps/drawing/shapes';
+import { openTextures } from '../../../lib/maps/drawing/textures';
+import { openDrawnTiles } from '../../../lib/maps/drawing/tiles';
+import type { MapSize } from '../../../lib/maps/tiles';
+import { formatMessage } from '../../../lib/ui/format';
+import { formatMeasure, inUnits } from '../../../lib/ui/units';
+import MapZoom from '../MapZoom';
+import { useCamera, type Frame, type MapSurface, type MapTool } from '../useCamera';
+
+/** What the camera counts in one cell; at its closest a cell is four times as wide on the screen */
+export const CELL = 64;
+/** Painted tiles kept, 1 MB each */
+const TILES_KEPT = { fine: 160, coarse: 70 } as const;
+/** A finger hits less exactly than a mouse */
+const REACH_PX = { fine: 9, coarse: 18 } as const;
+
+interface DrawCanvasProps {
+  lang: Locale;
+  title: string;
+  /** In cells times `CELL`; stays the same object while the map keeps its size */
+  size: MapSize;
+  ground: string;
+  parts: readonly DrawingPart[];
+  current: () => readonly DrawingPart[];
+  /** Null: only looking */
+  tool: ToolName | null;
+  options: ToolOptions;
+  picked: Picked | null;
+  onPicked: (picked: Picked | null) => void;
+  onDone: (changed: readonly DrawingPart[], removed: readonly string[]) => void;
+  onFull: () => void;
+  hand: RefObject<Hand | null>;
+}
+
+const inCells = ({ x, y }: CellPoint): CellPoint => ({ x: x / CELL, y: y / CELL });
+
+export default function DrawCanvas(props: DrawCanvasProps) {
+  const { lang, title, size, ground, parts, tool, options, picked } = props;
+  const t = getTranslations(lang).mapDrawing.canvas;
+  const root = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const label = useRef<HTMLParagraphElement>(null);
+  const [problem, setProblem] = useState(false);
+  const [spoken, setSpoken] = useState('');
+  const now = useRef(props);
+  now.current = props;
+  const scale = useRef(1);
+  const cursor = useRef<CellPoint | null>(null);
+  const redraw = useRef(() => {});
+
+  const measureText = (measure: Draft['measure']): string => {
+    if (!measure) return '';
+    const number = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
+    const long = (cells: number) => formatMeasure(cells * 5, 'foot', lang, 1);
+    if ('length' in measure) return formatMessage(t.length, { cells: number.format(measure.length), measure: long(measure.length) });
+    return formatMessage(t.size, { across: number.format(measure.width), down: number.format(measure.height), width: number.format(inUnits(measure.width * 5, 'foot', lang)), height: long(measure.height) });
+  };
+
+  const hand = useRef<Hand | null>(null);
+  hand.current ??= openHand({
+    tool: () => now.current.tool ?? 'select',
+    options: () => now.current.options,
+    parts: () => now.current.current(),
+    reach: () => REACH_PX[window.matchMedia('(pointer: coarse)').matches ? 'coarse' : 'fine'] / (scale.current * CELL),
+    id: () => crypto.randomUUID(),
+    done: (changed, removed) => now.current.onDone(changed, removed),
+    picked: (found) => now.current.onPicked(found),
+    drawn: () => redraw.current(),
+    full: () => now.current.onFull(),
+  });
+  props.hand.current = hand.current;
+
+  const open = (request: () => void): MapSurface | null => {
+    const context = canvas.current?.getContext('2d');
+    if (!context) return null;
+    setProblem(false);
+    const [width, height] = [size.width / CELL, size.height / CELL];
+    let shown = new Map<string, DrawingPart>();
+    const textures = openTextures(
+      () => {
+        tiles.refresh();
+        request();
+      },
+      () => setProblem(true),
+    );
+    const sceneOf = (list: readonly DrawingPart[]) => ({ width, height, base: ground, parts: list });
+    const tiles = openDrawnTiles(sceneOf([]), textures.get, window.matchMedia('(pointer: coarse)').matches ? TILES_KEPT.coarse : TILES_KEPT.fine);
+    /** Hands over what changed since the last picture: stored parts and what is being drawn */
+    const sync = () => {
+      const { parts: drafted, without } = hand.current?.draft() ?? NO_DRAFT;
+      const next = new Map(now.current.current().map((part) => [part.id, part]));
+      for (const id of without) next.delete(id);
+      for (const part of drafted) next.set(part.id, part);
+      const changed: Bounds[] = [];
+      for (const [id, part] of next) {
+        const before = shown.get(id);
+        if (before === part) continue;
+        // A growing stroke only paints its end
+        if (before && part.kind === 'stroke' && before.kind === 'stroke' && before.points.length > 2 && part.points.length >= before.points.length && before.points.at(-1) === part.points[before.points.length - 1] && before.cuts === part.cuts) {
+          changed.push(boundsOf({ ...part, points: part.points.slice(before.points.length - 2) }));
+          continue;
+        }
+        if (before) changed.push(boundsOf(before));
+        changed.push(boundsOf(part));
+      }
+      for (const [id, part] of shown) if (!next.has(id)) changed.push(boundsOf(part));
+      shown = next;
+      if (changed.length > 0) tiles.show(sceneOf([...next.values()]), changed);
+      request();
+    };
+    redraw.current = sync;
+    sync();
+    return {
+      draw: ({ view, ratio }: Frame) => {
+        scale.current = view.scale;
+        const surface = context.canvas;
+        const [across, down] = [Math.round(view.width * ratio), Math.round(view.height * ratio)];
+        if (surface.width !== across || surface.height !== down) Object.assign(surface, { width: across, height: down });
+        context.clearRect(0, 0, across, down);
+        const part = { ...inCells(view), scale: view.scale * CELL * ratio };
+        if (!tiles.draw(context, part)) request();
+        const draft = hand.current?.draft() ?? NO_DRAFT;
+        paintOverlay(context, { width, height, parts: now.current.current(), picked: now.current.picked, draft, cursor: cursor.current }, { ...part, ratio });
+        const text = measureText(draft.measure);
+        if (!label.current) return;
+        label.current.hidden = text === '';
+        if (text === '') return;
+        if (label.current.textContent !== text) label.current.textContent = text;
+        // Below what is being drawn
+        const points = draft.outline ? outlinePoints(draft.outline) : draft.way.slice(-1);
+        const [xs, ys] = [points.map((point) => point.x), points.map((point) => point.y)];
+        const [x, y] = [(Math.min(...xs) + Math.max(...xs)) / 2, Math.max(...ys)];
+        label.current.style.transform = `translate(${(x * CELL - view.x) * view.scale}px, ${(y * CELL - view.y) * view.scale + 14}px) translateX(-50%)`;
+      },
+      close: () => {
+        redraw.current = () => {};
+        textures.close();
+      },
+    };
+  };
+
+  /** The keys: arrows and Enter draw, everything else stays with the camera */
+  const pressed = useRef(false);
+  const key = (event: KeyboardEvent): boolean => {
+    const [active, drawing] = [now.current.tool, hand.current];
+    if (active === null || !drawing) return false;
+    if (event.key === 'Backspace') return drawing.back();
+    const ways: Partial<Record<string, [number, number]>> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    const way = ways[event.key];
+    const byCorner = active === 'wall' || active === 'door' || (active === 'room' && now.current.options.room.shape === 'polygon');
+    if (way) {
+      const middle = camera.controls.pointAt();
+      const from = cursor.current ?? (middle ? { x: Math.round(middle.x / CELL), y: Math.round(middle.y / CELL) } : { x: 0, y: 0 });
+      const step = event.shiftKey ? 0.25 : 1;
+      const next = { x: Math.min(size.width / CELL, Math.max(0, from.x + way[0] * step)), y: Math.min(size.height / CELL, Math.max(0, from.y + way[1] * step)) };
+      cursor.current = next;
+      if (pressed.current) drawing.move([next]);
+      else drawing.hover(next);
+      camera.controls.show({ x: next.x * CELL, y: next.y * CELL });
+      setSpoken(measureText(drawing.draft().measure) || formatMessage(t.cursor, { x: new Intl.NumberFormat(lang).format(next.x), y: new Intl.NumberFormat(lang).format(next.y) }));
+      redraw.current();
+      return true;
+    }
+    if (event.key === 'Enter') {
+      if (event.shiftKey) return drawing.finish();
+      if (!cursor.current) return drawing.finish();
+      if (pressed.current) {
+        pressed.current = false;
+        drawing.up();
+        setSpoken(t.set);
+      } else {
+        const used = drawing.down(cursor.current);
+        if (byCorner) drawing.up();
+        else pressed.current = used;
+      }
+      redraw.current();
+      return true;
+    }
+    return false;
+  };
+
+  const byPointer = () => {
+    pressed.current = false;
+    cursor.current = null;
+  };
+  const mapTool = useRef<MapTool | null>(null);
+  mapTool.current =
+    tool === null
+      ? null
+      : {
+          down: (point) => {
+            byPointer();
+            return hand.current?.down(inCells(point)) ?? false;
+          },
+          move: (points) => hand.current?.move(points.map(inCells)),
+          up: () => hand.current?.up(),
+          cancel: () => void hand.current?.cancel(),
+          hover: (point) => {
+            if (point) byPointer();
+            if (cursor.current === null) hand.current?.hover(point && inCells(point));
+          },
+          key,
+        };
+  const camera = useCamera(size, root, open, mapTool);
+
+  // What the panel, undo and others changed
+  useEffect(() => redraw.current(), [parts, picked]);
+  // A half drawn thing belongs to the tool it was begun with
+  const shape = options.room.shape;
+  useEffect(() => {
+    pressed.current = false;
+    hand.current?.cancel();
+  }, [tool, shape]);
+
+  return (
+    <>
+      <div
+        ref={root}
+        className="realm-map__screen realm-draw__screen"
+        data-tool={tool ?? undefined}
+        role="application"
+        aria-label={formatMessage(t.label, { title })}
+        aria-describedby="realm-draw-keys"
+        // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex -- the map itself is drawn on with the keys (role application)
+        tabIndex={0}
+      >
+        <canvas ref={canvas} className="realm-map__canvas" aria-hidden="true" />
+        <p ref={label} className="realm-draw__measure" hidden />
+      </div>
+      <p id="realm-draw-keys" className="sr-only">
+        {t.keys}
+      </p>
+      <p className="sr-only" role="status">
+        {spoken}
+      </p>
+      {problem && (
+        <div className="realm-map__notes">
+          <Alert tone="warning">{t.materialMissing}</Alert>
+        </div>
+      )}
+      <MapZoom lang={lang} controls={camera.controls} percent={camera.percent} />
+    </>
+  );
+}

@@ -26,6 +26,8 @@ import { isUuid } from '../../lib/validate';
 import MapOverview from './MapOverview';
 
 const OpenMapPage = later(() => import('./OpenMapPage'), { spinner: true });
+// Not for members yet: nothing is stored (plan 20261224_plan_map_drawing.md, step 6)
+const DrawPage = import.meta.env.DEV ? later(() => import('./draw/DrawPage'), { spinner: true }) : null;
 const AddMapDialog = later(() => import('./AddMapDialog'));
 
 export interface MapsAppProps {
@@ -70,6 +72,7 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
   const [mapId, setMapId] = useState(mapInAddress);
   /** The upload is open; `placeId`: for the map of a place */
   const [adding, setAdding] = useState<{ placeId: string | null } | null>(null);
+  const [drawing, setDrawing] = useState(false);
   const world = useWorldGraph(campaignId, keys, identity, lang);
 
   useEffect(() => {
@@ -138,7 +141,8 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
       {failed && <Alert tone="danger">{t.loadFailed}</Alert>}
       {mapId && !item && <Alert tone="info">{t.gone}</Alert>}
       {locked > 0 && <Alert tone="warning">{locked === 1 ? t.lockedOne : formatMessage(t.lockedMany, { count: locked })}</Alert>}
-      <MapOverview lang={lang} items={items} graph={world.graph} isDm={isDm} covered={item !== null} onOpen={show} onAdd={() => setAdding({ placeId: null })} />
+      <MapOverview lang={lang} items={items} graph={world.graph} isDm={isDm} covered={item !== null || drawing} onOpen={show} onAdd={() => setAdding({ placeId: null })} onDraw={DrawPage && isDm ? () => setDrawing(true) : undefined} />
+      {DrawPage && drawing && <DrawPage lang={lang} onClose={() => setDrawing(false)} />}
       {item && <OpenMapPage key={item.id} {...props} access={access} item={item} items={items} graph={world.graph} reloadGraph={world.reload} reload={reload} onOpen={show} onAdd={(placeId) => setAdding({ placeId })} />}
       {adding && (
         <AddMapDialog

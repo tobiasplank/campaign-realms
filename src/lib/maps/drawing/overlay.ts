@@ -1,0 +1,141 @@
+/**
+ * What lies over a drawing in the editor and never in the finished map (plan
+ * 20261224_plan_map_drawing.md, step 6): the grid, the frame around what is
+ * picked or being drawn, the size of the brush. Lines keep their width at
+ * every zoom and have a dark rim, so they are seen on every ground.
+ */
+import type { Draft } from './hand';
+import { outlinePoints, wallSpot, type CellPoint, type Outline } from './outline';
+import type { DrawingPart, RoomOpening } from './parts';
+import type { Picked } from './shapes';
+
+export interface OverlayView {
+  /** Upper left corner in cells, pixels of the canvas for one cell and for one of the page */
+  x: number;
+  y: number;
+  scale: number;
+  ratio: number;
+}
+
+export interface OverlayScene {
+  width: number;
+  height: number;
+  parts: readonly DrawingPart[];
+  picked: Picked | null;
+  draft: Draft;
+  /** Where the keyboard draws */
+  cursor: CellPoint | null;
+}
+
+const GOLD = 'rgb(242 207 115)';
+const DARK = 'rgb(20 16 10 / 0.85)';
+const PALE = 'rgb(247 240 220)';
+const GRID = 'rgb(255 250 235 / 0.2)';
+/** Below this many pixels of the page only every fifth line is drawn */
+const GRID_LEAST = 9;
+const DASH = [7, 5];
+
+export function paintOverlay(context: CanvasRenderingContext2D, { width, height, parts, picked, draft, cursor }: OverlayScene, { x, y, scale, ratio }: OverlayView): void {
+  const at = (point: CellPoint): [number, number] => [(point.x - x) * scale, (point.y - y) * scale];
+  const line = (color: string, thick: number, dash: readonly number[] = []) => {
+    context.lineWidth = (thick + 2.5) * ratio;
+    context.strokeStyle = DARK;
+    context.setLineDash(dash.map((length) => length * ratio));
+    context.stroke();
+    context.lineWidth = thick * ratio;
+    context.strokeStyle = color;
+    context.stroke();
+  };
+  const along = (points: readonly CellPoint[], closed: boolean) => {
+    context.beginPath();
+    for (const point of points) context.lineTo(...at(point));
+    if (closed) context.closePath();
+  };
+  const dot = (point: CellPoint, size: number) => {
+    context.beginPath();
+    context.arc(...at(point), size * ratio, 0, 2 * Math.PI);
+  };
+  const inWall = (outline: Outline, { wall, at: along_, width: wide }: RoomOpening, color: string, dash?: readonly number[]) => {
+    const spot = wallSpot(outline, wall, along_);
+    context.save();
+    context.translate(...at(spot));
+    context.rotate((spot.turn * Math.PI) / 180);
+    context.beginPath();
+    context.rect((-wide / 2) * scale, -0.22 * scale, wide * scale, 0.44 * scale);
+    context.restore();
+    line(color, 2, dash);
+  };
+
+  context.save();
+  context.lineJoin = 'round';
+  const step = scale / ratio < GRID_LEAST ? 5 : 1;
+  const [right, bottom] = [Math.min(width, x + context.canvas.width / scale), Math.min(height, y + context.canvas.height / scale)];
+  const [left, top] = [Math.max(0, x), Math.max(0, y)];
+  context.beginPath();
+  for (let column = Math.ceil(left / step) * step; column <= right; column += step) {
+    const place = Math.round((column - x) * scale) + 0.5;
+    context.moveTo(place, (top - y) * scale);
+    context.lineTo(place, (bottom - y) * scale);
+  }
+  for (let row = Math.ceil(top / step) * step; row <= bottom; row += step) {
+    const place = Math.round((row - y) * scale) + 0.5;
+    context.moveTo((left - x) * scale, place);
+    context.lineTo((right - x) * scale, place);
+  }
+  context.lineWidth = Math.max(1, Math.round(ratio * 0.75));
+  context.strokeStyle = GRID;
+  context.stroke();
+
+  const shown = parts.map((part) => draft.parts.find(({ id }) => id === part.id) ?? part);
+  for (const part of shown) {
+    if (part.kind !== 'room') continue;
+    if (part.secret) {
+      along(outlinePoints(part.outline), true);
+      line(PALE, 1.5, DASH);
+    }
+    for (const opening of part.openings) if (opening.secret) inWall(part.outline, opening, PALE, [3, 3]);
+  }
+  const chosen = picked && shown.find(({ id }) => id === picked.id);
+  if (chosen) {
+    const opening = chosen.kind === 'room' ? chosen.openings.find(({ id }) => id === picked.opening) : undefined;
+    if (chosen.kind === 'room' && opening) inWall(chosen.outline, opening, GOLD);
+    else if ('outline' in chosen) {
+      along(outlinePoints(chosen.outline), true);
+      line(GOLD, 2.5);
+    } else if ('points' in chosen) {
+      along(chosen.points, false);
+      line(GOLD, 2.5);
+    }
+  }
+  if (draft.outline) {
+    along(outlinePoints(draft.outline), true);
+    line(GOLD, 2.5);
+  }
+  if (draft.way.length > 0) {
+    along(draft.way, false);
+    line(GOLD, 2.5);
+    if (draft.way.length < 40) {
+      for (const point of draft.way) {
+        dot(point, 4);
+        line(GOLD, 2);
+        context.fillStyle = DARK;
+        context.fill();
+      }
+    }
+  }
+  if (draft.opening) inWall(draft.opening.outline, draft.opening.opening, GOLD);
+  if (draft.ring) {
+    dot(draft.ring, (draft.ring.width / 2) * (scale / ratio));
+    line(GOLD, 1.75);
+  }
+  if (cursor) {
+    const [cx, cy] = at(cursor);
+    context.beginPath();
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      context.moveTo(cx + dx * 5 * ratio, cy + dy * 5 * ratio);
+      context.lineTo(cx + dx * 15 * ratio, cy + dy * 15 * ratio);
+    }
+    line(GOLD, 2);
+  }
+  context.restore();
+}

@@ -233,6 +233,11 @@ const artSection = ART_ORIGINS.filter((origin) => origin.ids.some((id) => painte
   )
   .join('\n');
 
+/** Textures of drawn maps (scripts/maps/materials.mjs) */
+const materials = JSON.parse(readFileSync(resolve(root, 'scripts/maps/materials.json'), 'utf8'));
+/** @param {{ id: string; name: string; page: string; authors: string[]; licence: string }} material */
+const materialLine = ({ id, name, page, authors, licence }) => '- ' + code(id) + ': [' + name + '](' + page + ') by ' + authors.join(', ') + ', ' + licence;
+
 const licenses = [
   '# Third-Party Licenses',
   '',
@@ -253,6 +258,12 @@ const licenses = [
   '## Rules Content',
   '',
   rulesSection,
+  '## Map materials',
+  '',
+  'The textures of drawn maps in public/maps/materials come from Poly Haven under CC0 1.0, which asks for no attribution. We changed their size, brightness and saturation.',
+  '',
+  ...materials.map(materialLine),
+  '',
   ...(artSection ? ['## Artwork', '', 'The default pictures in public/art are AI-generated for CampaignRealms; the prompts follow our brief (no official D&D content, no imitation of named artists).', '', artSection] : []),
 ].join('\n');
 writeFileSync(resolve(root, 'THIRD_PARTY_LICENSES.md'), licenses);

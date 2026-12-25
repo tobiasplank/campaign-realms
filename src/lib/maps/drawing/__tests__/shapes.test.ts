@@ -1,0 +1,88 @@
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { MATERIAL_EDGES, MATERIALS, materialPicture } from '../materials';
+import type { LinePart } from '../parts';
+import { roughBlobs } from '../rough';
+import { boundsOf, moved, nearestWall, openingSpot, oval, pickAt, polygon, rectangle, simplified, snapped, withOpening } from '../shapes';
+import { idOf, room } from './examples';
+
+const point = (x: number, y: number) => ({ x, y });
+
+describe('drawing tools', () => {
+  it('make a rectangle from any two corners, and nothing from a slip', () => {
+    const shape = { shape: 'corners', corners: [point(1, 2), point(5, 2), point(5, 4), point(1, 4)] };
+    expect([rectangle(point(1, 2), point(5, 4)), rectangle(point(5, 4), point(1, 2)), rectangle(point(5, 2), point(1, 4))]).toEqual([shape, shape, shape]);
+    expect(rectangle(point(1, 2), point(5, 2.2))).toBeNull();
+    expect(snapped(point(1.4, 2.6), 1)).toEqual(point(1, 3));
+  });
+
+  it('make circles as large as the longer side, and ovals', () => {
+    expect(oval(point(10, 10), point(4, 13), true)).toEqual({ shape: 'oval', x: 7, y: 13, width: 6, height: 6, turn: 0 });
+    expect(oval(point(10, 10), point(4, 13), false)).toEqual({ shape: 'oval', x: 7, y: 11.5, width: 6, height: 3, turn: 0 });
+    expect(oval(point(1, 1), point(1, 1), true)).toBeNull();
+  });
+
+  it('set polygons clockwise, whichever way they were drawn', () => {
+    const corners = [point(0, 0), point(4, 0), point(4, 4)];
+    expect(polygon(corners)).toEqual({ shape: 'corners', corners });
+    expect(polygon([...corners].reverse())).toEqual({ shape: 'corners', corners });
+    expect(polygon([...corners, point(4, 4)])).toEqual({ shape: 'corners', corners });
+    expect(polygon([point(0, 0), point(2, 0), point(4, 0)])).toBeNull();
+  });
+
+  it('keep the corners of a way and leave out what lies between them', () => {
+    const way = [...Array.from({ length: 50 }, (_, index) => point(index / 10, 0)), ...Array.from({ length: 50 }, (_, index) => point(5, index / 10))];
+    expect(simplified(way, 0.01, 1000)).toEqual([point(0, 0), point(5, 0), point(5, 4.9)]);
+    const wild = Array.from({ length: 500 }, (_, index) => point(index, (index * 7919) % 13));
+    expect(simplified(wild, 0.01, 60).length).toBeLessThanOrEqual(60);
+  });
+
+  it('put doors whole into the wall someone points at', () => {
+    const hit = nearestWall([room(1)], point(12.2, 5.1), 0.5);
+    expect(hit).toMatchObject({ wall: 0, room: { id: idOf(1) } });
+    expect(hit && openingSpot(hit, 1, 0.5)).toBe(0.5);
+    const corner = nearestWall([room(1)], point(10.05, 4.9), 0.5);
+    expect(corner && openingSpot(corner, 1, 0.5)).toBeCloseTo(0.66 / 4);
+    expect(corner && openingSpot(corner, 4, null)).toBeNull();
+    expect(nearestWall([room(1)], point(12, 6.5), 0.5)).toBeNull();
+    const door = (id: number, at: number) => ({ id: idOf(id), kind: 'door' as const, wall: 0, at, width: 1 });
+    const both = withOpening(withOpening(room(1), door(11, 0.2)), door(12, 0.7));
+    expect(both.openings).toHaveLength(2);
+    expect(withOpening(both, door(13, 0.25)).openings.map(({ id }) => id)).toEqual([idOf(12), idOf(13)]);
+  });
+
+  it('pick what lies uppermost, doors first', () => {
+    const path: LinePart = { id: idOf(3), kind: 'line', order: 9, line: 'path', material: 'earth@1', points: [point(0, 6), point(20, 6)], width: 1 };
+    const parts = [room(1, { openings: [{ id: idOf(11), kind: 'door', wall: 0, at: 0.5, width: 1 }] }), path];
+    expect(pickAt(parts, point(12, 5.2), 0.1)).toEqual({ id: idOf(1), opening: idOf(11) });
+    expect(pickAt(parts, point(12, 6), 0.1)).toEqual({ id: idOf(1) });
+    expect(pickAt(parts, point(2, 6.3), 0.1)).toEqual({ id: idOf(3) });
+    expect(pickAt(parts, point(2, 9), 0.1)).toBeNull();
+  });
+
+  it('move a part with everything that belongs to it', () => {
+    expect(moved(room(1), 1, -1).outline).toMatchObject({ corners: [point(11, 4), point(15, 4), point(15, 7), point(11, 7)] });
+    const { left, right } = boundsOf(room(1));
+    expect([left < 10, right > 14]).toEqual([true, true]);
+  });
+
+  it('keep the lumps of a stroke inside its width, the same every time', () => {
+    const way = [point(0, 0), point(6, 2), point(9, -3)];
+    const blobs = roughBlobs(way, 0.8);
+    expect(roughBlobs(way, 0.8)).toEqual(blobs);
+    expect(roughBlobs([point(3, 3)], 0.8).every(({ x, y, radius }) => Math.hypot(x - 3, y - 3) + radius <= 0.801)).toBe(true);
+    expect(blobs.every(({ y, radius }) => y - radius >= -3.81 && y + radius <= 2.81)).toBe(true);
+    expect(roughBlobs([point(0, 0), point(5000, 0)], 0.1).length).toBeLessThan(7000);
+  });
+});
+
+describe('materials', () => {
+  it('stand in the same order as their origins and small pictures, and have their files', () => {
+    const origins = JSON.parse(readFileSync('scripts/maps/materials.json', 'utf8')) as unknown;
+    expect(JSON.stringify(origins).match(/"[a-z-]+@\d+"/g)?.map((id) => id.slice(1, -1))).toEqual(MATERIALS.map(({ id }) => id));
+    for (const { id } of MATERIALS) {
+      for (const edge of MATERIAL_EDGES) expect(existsSync(`public${materialPicture(id, edge)}`), id).toBe(true);
+      expect(statSync(`public${materialPicture(id, 512)}`).size).toBeLessThanOrEqual(112_640);
+    }
+  });
+});

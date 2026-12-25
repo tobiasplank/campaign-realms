@@ -12,6 +12,7 @@ export const texts = {
       clearSearch: "Clear search",
       nothingFound: "No map fits this search.",
       add: "Add map",
+      draw: "Draw a map",
       noFolder: "Without a folder",
       openMap: "Open the map “{title}”",
       lockedOne: "One map can't be opened. It may be damaged, or your keys don't fit any more.",

@@ -1,0 +1,311 @@
+/**
+ * What the drawing tools do with a pointer, a pen or the keys (plan
+ * 20261224_plan_map_drawing.md, step 6). It knows neither screen nor storage:
+ * points come in as cells, a draft shows what is being drawn, and only what is
+ * finished goes out as parts. So the keyboard draws exactly what a hand does.
+ */
+import type { CellPoint, Outline } from './outline';
+import { DRAWING_LIMITS, type AreaPart, type DrawingPart, type LinePart, type RoomOpening, type RoomPart, type StrokePart } from './parts';
+import { rubOut } from './rub';
+import { boundsOf, moved, nearestWall, openingSpot, oval, pickAt, polygon, rectangle, simplified, snapped, WALL_WIDTH, withOpening, type Picked } from './shapes';
+
+export const TOOLS = ['select', 'ground', 'path', 'room', 'wall', 'door', 'erase'] as const;
+export type ToolName = (typeof TOOLS)[number];
+export const ROOM_SHAPES = ['rectangle', 'circle', 'oval', 'polygon', 'free'] as const;
+
+export interface ToolOptions {
+  ground: { way: 'brush' | 'free'; material: string; width: number; opacity: number; soft: number };
+  path: { line: 'road' | 'path'; material: string; width: number };
+  room: { shape: (typeof ROOM_SHAPES)[number]; wall: string; floor: string };
+  wall: { material: string };
+  door: { kind: RoomOpening['kind'] };
+  erase: { width: number; soft: number };
+  /** Corners, doors and moved things lie on the lines of the grid */
+  snap: boolean;
+}
+
+export const FIRST_OPTIONS: ToolOptions = {
+  ground: { way: 'brush', material: 'earth@1', width: 3, opacity: 90, soft: 40 },
+  path: { line: 'path', material: 'earth@1', width: 1.5 },
+  room: { shape: 'rectangle', wall: 'stone@1', floor: 'planks@1' },
+  wall: { material: 'stone@1' },
+  door: { kind: 'door' },
+  erase: { width: 2, soft: 20 },
+  snap: true,
+};
+
+export const OPENING_WIDTH: Record<RoomOpening['kind'], number> = { door: 1, gate: 2, window: 1, passage: 1 };
+
+/** What is being drawn and not stored yet */
+export interface Draft {
+  /** Painted as if they were there already, instead of the stored ones with the same id */
+  parts: readonly DrawingPart[];
+  /** Stored parts that would be gone */
+  without: readonly string[];
+  outline: Outline | null;
+  /** Set corners and the way to the next one */
+  way: readonly CellPoint[];
+  ring: (CellPoint & { width: number }) | null;
+  opening: { outline: Outline; opening: RoomOpening } | null;
+  /** Cells, for the label beside it */
+  measure: { width: number; height: number } | { length: number } | null;
+}
+export const NO_DRAFT: Draft = { parts: [], without: [], outline: null, way: [], ring: null, opening: null, measure: null };
+
+export interface HandNeeds {
+  tool: () => ToolName;
+  options: () => ToolOptions;
+  parts: () => readonly DrawingPart[];
+  /** How near counts as "on it", in cells */
+  reach: () => number;
+  id: () => string;
+  /** Stores a finished step */
+  done: (changed: readonly DrawingPart[], removed: readonly string[]) => void;
+  picked: (picked: Picked | null) => void;
+  /** The draft is another one */
+  drawn: () => void;
+  /** A part can't be rubbed out any more */
+  full: () => void;
+}
+
+export interface Hand {
+  draft: () => Draft;
+  /** False when the tool has no use for the point */
+  down: (point: CellPoint) => boolean;
+  move: (points: readonly CellPoint[]) => void;
+  up: () => void;
+  hover: (point: CellPoint | null) => void;
+  /** Drops what is being drawn; true when there was something */
+  cancel: () => boolean;
+  /** Ends a wall or polygon at its last corner; true when there was one */
+  finish: () => boolean;
+  /** Takes back the last corner; true when there was one */
+  back: () => boolean;
+}
+
+/** Less than the lumps of a stroke, so simplifying it isn't seen */
+const HAND_REACH = 0.015;
+const FREE_REACH = 0.06;
+const ERASER_POINTS = 200;
+
+export function openHand(needs: HandNeeds): Hand {
+  let draft: Draft = NO_DRAFT;
+  /** The way of the hand while it is pressed */
+  let way: CellPoint[] = [];
+  /** Corners set one by one */
+  let corners: CellPoint[] = [];
+  let holds: DrawingPart | null = null;
+  let pressed = false;
+
+  const show = (next: Partial<Draft>) => {
+    draft = { ...NO_DRAFT, ...next };
+    needs.drawn();
+  };
+  const placed = (point: CellPoint): CellPoint => (needs.options().snap ? snapped(point, 1) : snapped(point, 0.01));
+  const base = () => ({ id: needs.id(), order: Math.min(DRAWING_LIMITS.order, needs.parts().reduce((top, part) => Math.max(top, part.order + 1), 0)) });
+  let mark = { id: '', order: 0 };
+
+  const ringOf = (point: CellPoint): Draft['ring'] => {
+    const [tool, options] = [needs.tool(), needs.options()];
+    const width = tool === 'ground' && options.ground.way === 'brush' ? options.ground.width : tool === 'path' ? options.path.width : tool === 'erase' ? options.erase.width : null;
+    return width === null ? null : { ...point, width };
+  };
+  const byCorners = (): boolean => needs.tool() === 'wall' || (needs.tool() === 'room' && needs.options().room.shape === 'polygon');
+  const byHand = (): boolean => (needs.tool() === 'ground' && needs.options().ground.way === 'free') || (needs.tool() === 'room' && needs.options().room.shape === 'free');
+
+  const roomWith = (outline: Outline): RoomPart => {
+    const { wall, floor } = needs.options().room;
+    return { ...mark, kind: 'room', name: '', outline, wall, floor, decay: 0, openings: [] };
+  };
+  /** The stroke or path of the hand so far */
+  const strokeOf = (points: CellPoint[]): StrokePart | LinePart => {
+    const { ground, path } = needs.options();
+    if (needs.tool() === 'path') return { ...mark, kind: 'line', line: path.line, material: path.material, width: path.width, points: points.length > 1 ? points : [points[0], { x: points[0].x + 0.01, y: points[0].y }] };
+    return { ...mark, kind: 'stroke', material: ground.material, points, width: ground.width, opacity: ground.opacity, soft: ground.soft };
+  };
+  const shapeOf = (from: CellPoint, to: CellPoint): Outline | null => {
+    const { shape } = needs.options().room;
+    return shape === 'rectangle' ? rectangle(from, to) : oval(from, to, shape === 'circle');
+  };
+  const measured = (outline: Outline | null): Draft['measure'] => {
+    if (!outline) return null;
+    if (outline.shape === 'oval') return { width: outline.width, height: outline.height };
+    const [xs, ys] = [outline.corners.map(({ x }) => x), outline.corners.map(({ y }) => y)];
+    return { width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
+  };
+  const rubbed = () => {
+    const { width, soft } = needs.options().erase;
+    const cut = { points: simplified(way, HAND_REACH, ERASER_POINTS), width, soft };
+    const [xs, ys] = [way.map(({ x }) => x), way.map(({ y }) => y)];
+    const [left, right, top, bottom] = [Math.min(...xs) - width, Math.max(...xs) + width, Math.min(...ys) - width, Math.max(...ys) + width];
+    const [parts, without]: [DrawingPart[], string[]] = [[], []];
+    let full = false;
+    for (const part of needs.parts()) {
+      if ((part.kind !== 'stroke' && part.kind !== 'area') || part.locked) continue;
+      const bounds = boundsOf(part);
+      if (bounds.left > right || bounds.right < left || bounds.top > bottom || bounds.bottom < top) continue;
+      const rest = rubOut<StrokePart | AreaPart>(part, cut);
+      if (rest === 'full') full = true;
+      else if (rest === null) without.push(part.id);
+      else if (rest !== part) parts.push(rest);
+    }
+    return { parts, without, full };
+  };
+  const openingAt = (point: CellPoint): { room: RoomPart; opening: RoomOpening } | null => {
+    const { door, snap } = needs.options();
+    const rooms = needs.parts().filter((part): part is RoomPart => part.kind === 'room' && !part.locked);
+    const hit = nearestWall(rooms, point, Math.max(needs.reach(), WALL_WIDTH));
+    const at = hit && openingSpot(hit, OPENING_WIDTH[door.kind], snap ? 0.5 : null);
+    if (!hit || at === null || hit.room.openings.length >= DRAWING_LIMITS.openings) return null;
+    return { room: hit.room, opening: { id: mark.id || needs.id(), kind: door.kind, wall: hit.wall, at, width: OPENING_WIDTH[door.kind] } };
+  };
+
+  const reset = () => {
+    [way, corners, holds, pressed] = [[], [], null, false];
+    mark = { id: '', order: 0 };
+  };
+  const stored = (changed: readonly DrawingPart[], removed: readonly string[] = []) => {
+    reset();
+    draft = NO_DRAFT;
+    if (changed.length > 0 || removed.length > 0) needs.done(changed, removed);
+    needs.drawn();
+  };
+
+  const showCorners = (next: CellPoint | null) => {
+    const last = corners.at(-1);
+    const measure = next && last ? { length: Math.hypot(next.x - last.x, next.y - last.y) } : null;
+    show({ way: next ? [...corners, next] : corners, measure });
+  };
+  const finish = (): boolean => {
+    if (corners.length === 0) return false;
+    const { wall } = needs.options();
+    if (needs.tool() === 'wall') {
+      if (corners.length < 2) cancel();
+      else stored([{ ...mark, kind: 'line', line: 'wall', material: wall.material, points: corners, width: WALL_WIDTH }]);
+      return true;
+    }
+    const outline = polygon(corners);
+    if (outline) stored([roomWith(outline)]);
+    else cancel();
+    return true;
+  };
+  const setCorner = (point: CellPoint) => {
+    const next = placed(point);
+    const same = (other: CellPoint | undefined) => other !== undefined && Math.hypot(other.x - point.x, other.y - point.y) <= Math.max(needs.reach(), needs.options().snap ? 0.3 : 0);
+    if (corners.length > 0 && (same(corners.at(-1)) || (corners.length > 2 && same(corners[0])))) {
+      // Back at the start a wall closes, a polygon does so by itself
+      if (needs.tool() === 'wall' && !same(corners.at(-1))) corners.push(corners[0]);
+      finish();
+      return;
+    }
+    if (corners.length === 0) mark = base();
+    if (corners.length < DRAWING_LIMITS.points) corners.push(next);
+    showCorners(null);
+  };
+  function cancel(): boolean {
+    const had = pressed || corners.length > 0;
+    reset();
+    show({});
+    return had;
+  }
+
+  const down = (point: CellPoint): boolean => {
+    const tool = needs.tool();
+    if (tool === 'select') {
+      const picked = pickAt(needs.parts(), point, needs.reach());
+      needs.picked(picked);
+      if (!picked) return false;
+      const part = needs.parts().find(({ id }) => id === picked.id) ?? null;
+      holds = picked.opening || part?.locked ? null : part;
+    } else if (byCorners()) {
+      setCorner(point);
+      return true;
+    } else if (tool === 'door') {
+      const spot = openingAt(point);
+      if (spot) stored([withOpening(spot.room, spot.opening)]);
+      return true;
+    } else mark = base();
+    pressed = true;
+    way = [tool === 'room' && !byHand() ? placed(point) : point];
+    if (tool !== 'select') move([]);
+    return true;
+  };
+
+  const move = (points: readonly CellPoint[]): void => {
+    if (!pressed) return hover(points.at(-1) ?? null);
+    const tool = needs.tool();
+    const [from, to] = [way[0], points.at(-1) ?? way[way.length - 1]];
+    if (tool === 'select') {
+      if (!holds) return;
+      const by = placed({ x: to.x - from.x, y: to.y - from.y });
+      show(by.x === 0 && by.y === 0 ? {} : { parts: [moved(holds, by.x, by.y)] });
+      return;
+    }
+    if (tool === 'room' && !byHand()) {
+      if (points.length === 0) return;
+      const outline = shapeOf(from, placed(to));
+      show({ outline, measure: measured(outline) });
+      return;
+    }
+    const width = ringOf(to)?.width ?? 1;
+    for (const point of points) {
+      const last = way[way.length - 1];
+      if (Math.hypot(point.x - last.x, point.y - last.y) >= Math.max(0.02, width * 0.04)) way.push(point);
+    }
+    if (byHand()) show({ way: [...way, way[0]] });
+    else if (tool === 'erase') show({ ...rubbed(), ring: ringOf(to) });
+    else {
+      // A long way without a pause becomes several strokes, as many points as one may have
+      if (way.length >= DRAWING_LIMITS.points) {
+        const part = strokeOf(simplified(way, HAND_REACH, DRAWING_LIMITS.points));
+        needs.done([part], []);
+        [way, mark] = [[way[way.length - 1]], base()];
+      }
+      show({ parts: [strokeOf([...way])], ring: ringOf(to) });
+    }
+  };
+
+  const up = (): void => {
+    if (!pressed) return;
+    const tool = needs.tool();
+    if (tool === 'erase') {
+      const { parts, without, full } = rubbed();
+      if (full) needs.full();
+      stored(parts, without);
+    } else if (byHand()) {
+      const outline = polygon(simplified(way, FREE_REACH, 300));
+      const { material, soft } = needs.options().ground;
+      stored(outline ? [tool === 'room' ? roomWith(outline) : { ...mark, kind: 'area', material, outline, soft }] : []);
+    } else if (tool === 'room') stored(draft.outline ? [roomWith(draft.outline)] : []);
+    else if (tool === 'select') stored(draft.parts);
+    else stored([strokeOf(simplified(way, HAND_REACH, DRAWING_LIMITS.points))]);
+  };
+
+  const hover = (point: CellPoint | null): void => {
+    if (pressed) return;
+    if (corners.length > 0) return showCorners(point && placed(point));
+    if (!point) return show({});
+    if (needs.tool() === 'door') {
+      const spot = openingAt(point);
+      return show({ opening: spot && { outline: spot.room.outline, opening: spot.opening } });
+    }
+    show({ ring: ringOf(point) });
+  };
+
+  return {
+    draft: () => draft,
+    down,
+    move,
+    up,
+    hover,
+    cancel,
+    finish,
+    back: () => {
+      if (corners.length === 0) return false;
+      corners.pop();
+      if (corners.length === 0) cancel();
+      else showCorners(null);
+      return true;
+    },
+  };
+}

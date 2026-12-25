@@ -14,6 +14,7 @@ export const texts: typeof english = {
       clearSearch: "Suche leeren",
       nothingFound: "Keine Karte passt zu dieser Suche.",
       add: "Karte anlegen",
+      draw: "Karte zeichnen",
       noFolder: "Ohne Ordner",
       openMap: "Karte „{title}“ öffnen",
       lockedOne: "Eine Karte lässt sich nicht öffnen. Sie ist vielleicht beschädigt, oder deine Schlüssel passen nicht mehr.",
