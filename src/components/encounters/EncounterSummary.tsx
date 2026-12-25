@@ -19,7 +19,10 @@ import Artwork from '../base/Artwork';
 import { later } from '../base/Later';
 import CombatantAvatar from './CombatantAvatar';
 import { useChains } from './useChains';
-import '../../styles/fight.css';
+import styles from '../../styles/fight.late.css?url';
+
+/** By address, so that the pages of a fight start without them */
+export { styles };
 
 // Fights with a pursuit are rarer
 const ChaseGroups = later(() => import('./ChaseGroups'));
@@ -54,7 +57,7 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
   /** Without a result the pursuit is what the fight ended with */
   const escaped = summary.result === null ? escapedOf(summary) : [];
   const caught = summary.result === null && endedCaught(summary) ? caughtOf(summary) : [];
-  const away = escaped.length > 0 ? said(escaped, t.escapedOne, t.escapedTwo, t.escapedMany) : caught.length > 0 ? said(caught, t.caughtOne, t.caughtTwo, t.caughtMany) : null;
+  const away = escaped.length > 0 ? said(escaped, t.escapedOne, t.escapedTwo, escaped.every((item) => item.kind === 'pc') ? t.escapedCharacters : t.escapedMany) : caught.length > 0 ? said(caught, t.caughtOne, t.caughtTwo, t.caughtMany) : null;
   const heading = away ?? (summary.result === 'victory' ? t.victory : summary.result === 'defeat' ? t.defeat : summary.partyEscaped ? t.escaped : summary.chase.length > 0 ? t.pursuit : t.draw);
   const icon = summary.result === 'victory' ? 'crown' : summary.result === 'defeat' ? 'skull' : caught.length > 0 ? 'lock' : summary.partyEscaped || away || summary.chase.length > 0 ? 'footprints' : 'handshake';
   const chains = useChains(endedCaught(summary) ? captorsOf(summary) : null);

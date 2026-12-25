@@ -7,7 +7,7 @@
  * with the lines turned around whose id follows from the first one, so it
  * counts once as well.
  */
-import { itemKey, textDetails, textMark, type HeldItem, type InventoryChange, type ItemChange } from './inventory';
+import { countingId, itemKey, textDetails, textMark, type HeldItem, type InventoryChange, type ItemChange } from './inventory';
 import type { ChangeDraft } from './inventoryStore';
 
 export type TextItem = Extract<HeldItem, { name: string }>;
@@ -74,12 +74,12 @@ export interface ReplacedNotice {
   ref: string;
 }
 
-/** Recent exchanges in force, for the notice on the holder's sheet; `skipped`: changes that did not count */
+/** Recent exchanges in force, for the notice on the holder's sheet; `skipped`: counting ids of changes that did not count */
 export function replacedNotices(changes: readonly InventoryChange[], skipped: ReadonlySet<string>, at: ReadonlyMap<string, string>, now: number): ReplacedNotice[] {
-  const inForce = new Set(changes.map((change) => change.id).filter((id) => !skipped.has(id)));
+  const inForce = new Set(changes.map(countingId).filter((id) => !skipped.has(id)));
   return changes.flatMap((change) => {
     // An answer has a notice of its own (itemRequests.ts)
-    const exchange = change.kind === 'replace' && inForce.has(change.id) && !inForce.has(undoIdOf(change.id)) ? exchangeOf(change) : null;
+    const exchange = change.kind === 'replace' && inForce.has(countingId(change)) && !inForce.has(countingId({ ...change, id: undoIdOf(change.id) })) ? exchangeOf(change) : null;
     if (!exchange || !('name' in exchange.from) || !('ref' in exchange.to) || now - Date.parse(at.get(change.id) ?? '') > REPLACED_NOTICE_MS) return [];
     return [{ id: change.id, name: exchange.from.name, ref: exchange.to.ref }];
   });
