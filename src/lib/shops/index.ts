@@ -14,13 +14,15 @@
  * - Undo writes a counter entry of a DM role (the exact coins and items of
  *   the request, inverted) and restores stock and cash.
  */
+import { fetchWire } from '../api/client';
 import { apiFetch } from '../api/request';
+import { looseObject } from '../api/wire';
 import { keepAiMark } from '../campaignContent/aiMark';
 import type { Identity } from '../crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../campaign/keys';
 import { campaignPath } from '../campaign/invites';
 import { uuidV7 } from '../crypto/campaignContent';
-import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, saveCampaignContent, sealCampaignContent, sealedStored, type ContentHandle, type SealedSave } from '../campaignContent/client';
 import { SHOP_CONTENT } from './kinds';
 import { loadCampaignLibrary, saveWithRetry } from '../campaignContent/library';
 import type { ContentRecord } from '../campaignContent/wire';
@@ -34,12 +36,16 @@ import {
   decideShopRequest,
   fetchInventory,
   fetchPendingInventory,
+  InventoryError,
+  isAlreadyDecided,
   openInventory,
   openShopRequests,
   recordInventoryChanges,
   recordShopRequest,
+  type ChangeDraft,
   type OpenedEntry,
 } from '../campaign/inventoryStore';
+import type { InventoryResponse } from '../campaign/inventoryWire';
 import { applyInventoryChanges, holdingsCover, type InventoryChange } from '../campaign/inventory';
 import { activeStages, type ConditionSettings, type ConditionStage } from '../items/conditions';
 import { defaultConditionOf } from '../items/carried';
@@ -55,6 +61,8 @@ import { srdEntries } from '../srd/entries';
 import { addJournalEvent, emptyShopSecret, splitAdjustmentNotes, type BaseStockLine, type DeclineReason, type RepairRecord, type ShopEvent, type ShopPayload, type ShopSecretPayload } from './shop';
 import { bookCash, bookStock, checkTrade, restockShop, plunderShop, itemInfoOf, orderItems, repairTargets, smithOutcome, type Customer, type ItemInfo, type PricedOrder, type ShopOrder } from './order';
 import { compareLabels } from '../ui/collate';
+import { isObject } from '../validate';
+import { REQUEST_DECIDED, type ShopOrderDecision, type ShopRowsBody } from './rowsWire';
 
 export type ShopVisibility = Extract<CampaignContentVisibility, 'party' | 'gm' | 'selected'>;
 
@@ -167,9 +175,41 @@ export async function deleteShop(campaignId: string, shop: OpenShop): Promise<vo
   await deleteCampaignContent(campaignId, shop.id);
 }
 
+/** The order was decided meanwhile, on another device or by the customer */
+class RequestDecidedError extends Error {}
+
+/**
+ * Stores what changed of a shop and its secret row in one step, with the
+ * decision of the order it books: all of it or nothing. Throws
+ * `RequestDecidedError` when someone else decided the order, and 409 when a
+ * row is no longer the one loaded.
+ */
+async function storeShop(campaignId: string, current: OpenShop, next: { shop: ShopPayload; secret: ShopSecretPayload }, keys: CampaignKeys, identity: Identity, order?: ShopOrderDecision): Promise<void> {
+  const secret = current.secret?.payload ?? emptyShopSecret(current.id);
+  const sealed: SealedSave[] = [];
+  if (JSON.stringify(next.shop) !== JSON.stringify(current.payload)) {
+    sealed.push(await sealCampaignContent(SHOP_CONTENT, { campaignId, kind: 'shop', visibility: current.visibility, payload: next.shop, previous: current.handle }, keys, identity));
+  }
+  if (JSON.stringify(next.secret) !== JSON.stringify(secret)) {
+    const handle = current.secret?.handle;
+    sealed.push(await sealCampaignContent(SHOP_CONTENT, { campaignId, kind: 'shop_secret', visibility: 'gm', payload: next.secret, ...(handle ? { previous: handle } : { id: uuidV7() }) }, keys, identity));
+  }
+  if (sealed.length === 0) return;
+  const body: ShopRowsBody = { rows: sealed.map(({ body: row, handle }) => ({ id: handle.id, ...row })), ...(order ? { order } : {}) };
+  await saveWithRetry(() =>
+    fetchWire(`/api/campaigns/${campaignId}/shop-rows`, { method: 'POST', body: JSON.stringify(body) }, looseObject({}), (status, message, answer) =>
+      isObject(answer) && answer.code === REQUEST_DECIDED ? new RequestDecidedError(message) : new ContentRequestError(status, message ?? ''),
+    ),
+  );
+  for (const row of sealed) sealedStored(row);
+}
+
+const isOutdated = (err: unknown): boolean => err instanceof ContentRequestError && err.status === 409;
+
 /**
  * Applies a change to the newest shop and secret rows and stores what
- * changed; reloads and tries again when another DM browser saved in between.
+ * changed; reloads and tries again when another DM browser saved in between
+ * (then nothing of the first try was stored).
  */
 export async function updateShop(
   campaignId: string,
@@ -182,20 +222,10 @@ export async function updateShop(
     const current = (await loadShops(campaignId, keys, identity)).find((shop) => shop.id === shopId);
     if (!current) return;
     const secret = current.secret?.payload ?? emptyShopSecret(shopId);
-    const next = change(current.payload, secret);
     try {
-      if (JSON.stringify(next.shop) !== JSON.stringify(current.payload)) {
-        await saveWithRetry(() => saveCampaignContent(SHOP_CONTENT, { campaignId, kind: 'shop', visibility: current.visibility, payload: next.shop, previous: current.handle }, keys, identity));
-      }
-      if (JSON.stringify(next.secret) !== JSON.stringify(secret)) {
-        const handle = current.secret?.handle;
-        await saveWithRetry(() =>
-          saveCampaignContent(SHOP_CONTENT, { campaignId, kind: 'shop_secret', visibility: 'gm', payload: next.secret, ...(handle ? { previous: handle } : { id: uuidV7() }) }, keys, identity),
-        );
-      }
-      return;
+      return await storeShop(campaignId, current, change(current.payload, secret), keys, identity);
     } catch (err) {
-      if (attempt >= 2 || !(err instanceof ContentRequestError) || err.status !== 409) throw err;
+      if (attempt >= 2 || !isOutdated(err)) throw err;
     }
   }
 }
@@ -388,12 +418,18 @@ async function customerHolds(campaignId: string, keys: CampaignKeys, context: Bo
   return holdingsCover(holdings, request.change, context.defaultCondition);
 }
 
+/** Whether the server says that the request was decided already */
+const isDecided = (err: unknown): boolean => err instanceof RequestDecidedError || isAlreadyDecided(err);
+
+type Booked = 'booked' | 'declined' | 'waiting' | null;
+
 /**
- * Prices, checks and decides one request, then books stock, cash and the
- * journal. `decision` 'auto' and 'approve' book what passes every check;
- * 'decline' is a DM role saying no. 'auto' leaves a request whose holdings
- * can't be checked waiting for a DM role ('waiting'); 'approve' books it on
- * the DM's word. Null when another browser decided it first.
+ * Prices, checks and decides one request and books stock, cash and the
+ * journal in the same step. `decision` 'auto' and 'approve' book what passes
+ * every check; 'decline' is a DM role saying no. 'auto' leaves a request whose
+ * holdings can't be checked waiting for a DM role ('waiting'); 'approve' books
+ * it on the DM's word. Null when it was decided already: then nothing was
+ * stored here. When the shop changed meanwhile the request is priced again.
  */
 async function bookRequest(
   campaignId: string,
@@ -405,7 +441,27 @@ async function bookRequest(
   random: () => number,
   /** Stage each repair reaches, by line, when a DM role decides it */
   results: readonly string[] = [],
-): Promise<'booked' | 'declined' | 'waiting' | null> {
+): Promise<Booked> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await bookNow(campaignId, keys, identity, context, request, decision, random, results);
+    } catch (err) {
+      if (isDecided(err)) return null;
+      if (attempt >= 2 || !isOutdated(err)) throw err;
+    }
+  }
+}
+
+async function bookNow(
+  campaignId: string,
+  keys: CampaignKeys,
+  identity: Identity,
+  context: BookingContext,
+  request: OpenedEntry,
+  decision: 'auto' | 'approve' | 'decline',
+  random: () => number,
+  results: readonly string[],
+): Promise<Booked> {
   const trade = request.change.shop!;
   const distributionId = request.entry.distributionId!;
   const characterId = request.entry.characterId!;
@@ -437,14 +493,12 @@ async function bookRequest(
     if (holds === null && decision === 'auto') return 'waiting';
     if (holds === false) problems.push('not-held');
   }
-  const declined = !priced || problems.length > 0;
-  try {
-    await decideShopRequest(campaignId, distributionId, declined ? 'declined' : 'applied');
-  } catch {
-    // Another DM browser decided it, or the player withdrew it
-    return null;
+  // The shop is gone: there is nothing to book
+  if (!shop || !priced) {
+    await decideShopRequest(campaignId, distributionId, 'declined');
+    return 'declined';
   }
-  if (!shop || !priced) return 'declined';
+  const declined = problems.length > 0;
   const event: ShopEvent = {
     id: distributionId,
     at: new Date().toISOString(),
@@ -458,39 +512,43 @@ async function bookRequest(
     // Declined repairs stay in the journal as asked, nothing comes back
     ...(declined && priced.repaired.length > 0 ? { repaired: priced.repaired } : {}),
   };
-  await updateShop(
-    campaignId,
-    shop.id,
-    (current, secret) =>
-      declined
-        ? { shop: current, secret: addJournalEvent(secret, event) }
-        : { shop: bookStock(current, priced.bought), secret: addJournalEvent({ ...secret, cash: bookCash(secret.cash, priced.total) }, event) },
-    keys,
-    identity,
-  );
+  const secret = shop.secret?.payload ?? emptyShopSecret(shop.id);
+  const next = declined
+    ? { shop: shop.payload, secret: addJournalEvent(secret, event) }
+    : { shop: bookStock(shop.payload, priced.bought), secret: addJournalEvent({ ...secret, cash: bookCash(secret.cash, priced.total) }, event) };
+  await storeShop(campaignId, shop, next, keys, identity, { distributionId, decision: declined ? 'declined' : 'applied' });
   if (event.returnId) await returnRepairs(campaignId, shop.id, event, keys, identity).catch((err: unknown) => console.error('[shops] Giving repaired items back failed:', err));
   return declined ? 'declined' : 'booked';
 }
 
 /**
+ * Records a DM entry under an id of its own (`distributionId`), which the
+ * server takes once: when an earlier attempt or another device wrote it
+ * already, nothing is written again.
+ */
+async function recordOnce(campaignId: string, keys: CampaignKeys, identity: Identity, response: InventoryResponse, draft: ChangeDraft, distributionId: string): Promise<void> {
+  try {
+    await recordInventoryChanges(campaignId, keys, identity, response, [draft], distributionId);
+  } catch (err) {
+    if (!(err instanceof InventoryError) || err.status !== 409) throw err;
+    const { entries } = await fetchInventory(campaignId, [draft.characterId!]);
+    if (!entries.some((entry) => entry.distributionId === distributionId)) throw err;
+  }
+}
+
+/**
  * Gives the repaired items of a booked trade back as a DM entry whose id is
  * the event's `returnId`, then marks the event returned. When the entry is
- * already in the ledger (an earlier attempt failed after writing it), only
- * the mark is set, so nothing comes back twice.
+ * already in the ledger (an earlier attempt failed after writing it, or
+ * another device wrote it), only the mark is set, so nothing comes back twice.
  */
 async function returnRepairs(campaignId: string, shopId: string, event: ShopEvent, keys: CampaignKeys, identity: Identity): Promise<void> {
   if (!event.returnId || event.returned || !event.repaired?.every((line) => line.to)) return;
   const response = await fetchInventory(campaignId, [event.characterId]);
   const { entries } = await openInventory(campaignId, response, { kind: 'dm', keys });
   if (!entries.some((opened) => opened.change.id === event.returnId)) {
-    await recordInventoryChanges(
-      campaignId,
-      keys,
-      identity,
-      response,
-      [{ id: event.returnId, characterId: event.characterId, coins: {}, items: event.repaired.map((line) => ({ ref: line.ref, quantity: line.quantity, condition: line.to! })), reason: '' }],
-      null,
-    );
+    const items = event.repaired.map((line) => ({ ref: line.ref, quantity: line.quantity, condition: line.to! }));
+    await recordOnce(campaignId, keys, identity, response, { id: event.returnId, characterId: event.characterId, coins: {}, items, reason: '' }, event.returnId);
   }
   await updateShop(
     campaignId,
@@ -529,8 +587,8 @@ async function openRequests(campaignId: string, keys: CampaignKeys, identity: Id
  * Checks and books every open shop request the DM can open, except haggled
  * ones and those whose holdings can't be checked (they wait for
  * `decideShopOrder`). Runs in every open DM
- * browser; when two run at once, the server lets only one decide a request
- * and the other skips it.
+ * browser; when two run at once, the server takes only one decision with its
+ * booking and the other skips the request.
  */
 export async function processShopRequests(campaignId: string, keys: CampaignKeys, identity: Identity, random: () => number = Math.random): Promise<BookingResult> {
   const result: BookingResult = { booked: 0, declined: 0 };
@@ -541,8 +599,12 @@ export async function processShopRequests(campaignId: string, keys: CampaignKeys
   // Entries that can't be opened or don't parse as shop requests are declined, so they don't wait forever
   const broken = open.response.entries.filter((entry) => entry.shopId && entry.distributionId && !open.requests.some((request) => request.entry.id === entry.id));
   for (const entry of broken) {
-    await decideShopRequest(campaignId, entry.distributionId!, 'declined').catch(() => undefined);
-    result.declined++;
+    try {
+      await decideShopRequest(campaignId, entry.distributionId!, 'declined');
+      result.declined++;
+    } catch (err) {
+      if (!isDecided(err)) console.error('[shops] Declining an unreadable order failed:', err);
+    }
   }
   const shops = await loadShops(campaignId, keys, identity);
   const shopOf = (request: OpenedEntry) => shops.find((shop) => shop.id === request.change.shop?.id)?.payload ?? null;
@@ -550,8 +612,13 @@ export async function processShopRequests(campaignId: string, keys: CampaignKeys
   if (automatic.length === 0) return result;
   const context = await bookingContext(campaignId, keys, identity, automatic);
   for (const request of automatic) {
-    const outcome = await bookRequest(campaignId, keys, identity, context, request, 'auto', random);
-    if (outcome === 'booked' || outcome === 'declined') result[outcome]++;
+    try {
+      const outcome = await bookRequest(campaignId, keys, identity, context, request, 'auto', random);
+      if (outcome === 'booked' || outcome === 'declined') result[outcome]++;
+    } catch (err) {
+      // It still waits; the next run tries again
+      console.error('[shops] Booking an order failed:', err);
+    }
   }
   return result;
 }
@@ -667,6 +734,16 @@ export async function previewUndo(campaignId: string, keys: CampaignKeys, identi
 const returnedLines = (event: ShopEvent): { ref: string; quantity: number; condition: string }[] =>
   event.returned ? (event.repaired ?? []).flatMap((line) => (line.to ? [{ ref: line.ref, quantity: line.quantity, condition: line.to }] : [])) : [];
 
+/** Id of the entry that undoes a trade: the same on every device, so a trade is undone once */
+async function undoIdOf(orderId: string): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`shop-undo:${orderId}`))).slice(0, 16);
+  // Version 8 (RFC 9562): a value of our own making
+  digest[6] = (digest[6] & 0x0f) | 0x80;
+  digest[8] = (digest[8] & 0x3f) | 0x80;
+  const hex = [...digest].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 /**
  * Undoes a booked trade: a DM entry with the request's coins and items
  * inverted (`moneyOnly`: coins only, the goods stay), repaired items taken
@@ -676,29 +753,16 @@ const returnedLines = (event: ShopEvent): { ref: string; quantity: number; condi
 export async function undoShopTrade(campaignId: string, shopId: string, event: ShopEvent, preview: UndoPreview, moneyOnly: boolean, keys: CampaignKeys, identity: Identity): Promise<void> {
   const response = await fetchInventory(campaignId, [event.characterId]);
   const inverse = (coins: Purse): Purse => Object.fromEntries(Object.entries(coins).map(([key, count]) => [key, -count]));
-  await recordInventoryChanges(
-    campaignId,
-    keys,
-    identity,
-    response,
-    [
-      {
-        id: uuidV7(),
-        characterId: event.characterId,
-        coins: inverse(preview.change.coins),
-        items: moneyOnly ? [] : [...preview.change.items.map((item) => ({ ...item, quantity: -item.quantity })), ...returnedLines(event).map((line) => ({ ...line, quantity: -line.quantity }))],
-        reason: '',
-      },
-    ],
-    null,
-  );
+  const items = moneyOnly ? [] : [...preview.change.items.map((item) => ({ ...item, quantity: -item.quantity })), ...returnedLines(event).map((line) => ({ ...line, quantity: -line.quantity }))];
+  await recordOnce(campaignId, keys, identity, response, { id: uuidV7(), characterId: event.characterId, coins: inverse(preview.change.coins), items, reason: '' }, await undoIdOf(event.id));
   await updateShop(
     campaignId,
     shopId,
-    (shop, secret) => ({
-      shop: moneyOnly ? shop : bookStock(shop, event.bought, -1),
-      secret: addJournalEvent({ ...secret, cash: bookCash(secret.cash, event.total, -1) }, { ...event, status: 'undone' }),
-    }),
+    (shop, secret) =>
+      // Another device was first
+      secret.journal.some((entry) => entry.id === event.id && entry.status === 'undone')
+        ? { shop, secret }
+        : { shop: moneyOnly ? shop : bookStock(shop, event.bought, -1), secret: addJournalEvent({ ...secret, cash: bookCash(secret.cash, event.total, -1) }, { ...event, status: 'undone' }) },
     keys,
     identity,
   );

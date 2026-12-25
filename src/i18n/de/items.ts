@@ -181,6 +181,7 @@ export const texts: typeof english = {
     accepted: "Reparatur angenommen.",
     declined: "Reparatur abgelehnt.",
     decideFailed: "Die Anfrage konnte nicht entschieden werden.",
+    alreadyDecided: "Über diese Anfrage wurde schon entschieden.",
     repairRules: "Reparatur",
     repairTools: "Reparatur mit Werkzeug",
     repairToolsHint: "Schmiede-, Leder-, Holzschnitz-, Weber- oder Tüftlerwerkzeug je nach Material; bis zur Standardstufe.",

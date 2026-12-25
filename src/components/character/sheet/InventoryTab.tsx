@@ -37,6 +37,7 @@ import type { ToggleCondition } from '../../../lib/play/conditions';
 import { localDice } from '../../../lib/play/dice';
 import { averageOfDice } from '../../../lib/rules/srd521/monsters';
 import { applyInventoryChanges, copperToCoins, itemKey, type HeldItem, type TransferLine } from '../../../lib/campaign/inventory';
+import { isAlreadyDecided } from '../../../lib/campaign/inventoryStore';
 import { useItemCareContext } from '../useItemCare';
 import RepairDrawer from './RepairDrawer';
 import { itemFacts } from './itemFacts';
@@ -760,7 +761,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
                     ledger
                       .withdrawRepair(request.distributionId)
                       .then(() => showToast(c.repairWithdrawn))
-                      .catch(() => showToast(tr.failed, 'danger'))
+                      .catch((err: unknown) => (isAlreadyDecided(err) ? showToast(c.alreadyDecided, 'info') : showToast(tr.failed, 'danger')))
                       .finally(() => setDeciding(null));
                   }}
                 >

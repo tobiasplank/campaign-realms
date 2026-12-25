@@ -24,7 +24,7 @@ import { KeyWrapError } from '../crypto/keyWrap';
 import { localStorageRevisionStore, type RevisionStore } from '../crypto/revisionGuard';
 import type { CampaignContentKind, CampaignContentVisibility } from '../../types/database.types';
 import { parseContentPayload, type ContentIn, type ContentKinds, type KindIn } from './registry';
-import { CONTENT_TAKEN, contentOutlineWire, contentRecordWire, contentRevisionWire, type ContentGrant, type ContentGrantInput, type ContentRecord, type ContentRevisionRecord, toSaveBody } from './wire';
+import { CONTENT_TAKEN, contentOutlineWire, contentRecordWire, contentRevisionWire, type ContentGrant, type ContentGrantInput, type ContentRecord, type ContentRevisionRecord, type SaveContentBody, toSaveBody } from './wire';
 import { fetchWire, type ErrorFactory } from '../api/client';
 import { arr, looseObject, raw, type Parser } from '../api/wire';
 import { isObject } from '../validate';
@@ -284,13 +284,18 @@ export async function buildContentGrants(
   return grants;
 }
 
+/** A sealed revision, ready to be sent: what the server stores, and the handle once it did */
+export interface SealedSave {
+  body: SaveContentBody;
+  handle: ContentHandle;
+}
+
 /**
- * Seals and stores a new revision. New content gets a fresh id and key; a
- * visibility change, a change of recipients or `rekey` gets a new key
+ * Seals a new revision without storing it. New content gets a fresh id and
+ * key; a visibility change, a change of recipients or `rekey` gets a new key
  * version with a complete grant set; anything else keeps the key.
- * Returns the handle of the stored revision.
  */
-export async function saveCampaignContent<M extends ContentKinds>(kinds: M, input: SaveContentInput<KindIn<M>>, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
+export async function sealCampaignContent<M extends ContentKinds>(kinds: M, input: SaveContentInput<KindIn<M>>, keys: CampaignKeys, identity: Identity): Promise<SealedSave> {
   if (!parseContentPayload(kinds, input.kind, input.payload).ok) throw new ContentSaveError('invalid-payload');
   const previous = input.previous;
   const needsNewKey = !previous || input.rekey || previous.visibility !== input.visibility || (input.visibility === 'selected' && input.recipients !== undefined);
@@ -302,11 +307,24 @@ export async function saveCampaignContent<M extends ContentKinds>(kinds: M, inpu
   const ctx: ContentContext = { campaignId: input.campaignId, contentId: id, kind: input.kind, visibility: input.visibility, keyVersion, revision };
   const envelope = await sealContent(key, ctx, input.payload, identity.signingKeys);
   const grants = needsNewKey ? await buildContentGrants(key, id, keyVersion, input.visibility, keys, input.recipients) : [];
-  const body = toSaveBody(input, envelope, grants, previous?.holders);
-  await request(contentUrl(input.campaignId, id), { method: 'PUT', body: JSON.stringify(body) });
-  checkContentRevision(id, revision);
   const holders = needsNewKey ? grants.flatMap((grant) => (grant.recipientKind === 'user' ? [grant.recipientId] : [])) : previous.holders;
-  return { id, campaignId: input.campaignId, kind: input.kind, visibility: input.visibility, key, keyVersion, revision, holders };
+  return {
+    body: toSaveBody(input, envelope, grants, previous?.holders),
+    handle: { id, campaignId: input.campaignId, kind: input.kind, visibility: input.visibility, key, keyVersion, revision, holders },
+  };
+}
+
+/** The server stored a sealed revision; returns its handle */
+export function sealedStored({ handle }: SealedSave): ContentHandle {
+  checkContentRevision(handle.id, handle.revision);
+  return handle;
+}
+
+/** Seals and stores a new revision. Returns the handle of the stored revision. */
+export async function saveCampaignContent<M extends ContentKinds>(kinds: M, input: SaveContentInput<KindIn<M>>, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
+  const sealed = await sealCampaignContent(kinds, input, keys, identity);
+  await request(contentUrl(input.campaignId, sealed.handle.id), { method: 'PUT', body: JSON.stringify(sealed.body) });
+  return sealedStored(sealed);
 }
 
 // ---------------------------------------------------------------------------

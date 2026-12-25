@@ -65,6 +65,9 @@ export class InventoryError extends Error {
   }
 }
 
+/** The server's answer to a decision that came too late: another device, or the member who asked, was first */
+export const isAlreadyDecided = (err: unknown): boolean => err instanceof InventoryError && err.status === 404;
+
 const url = (campaignId: string) => `/api/campaigns/${campaignId}/inventory`;
 
 const request = <T>(target: string, init: RequestInit, parser: Parser<T>): Promise<T> =>

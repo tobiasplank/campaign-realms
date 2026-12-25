@@ -1,7 +1,8 @@
 /**
  * The automatic booking when prices can't be loaded and when two DM browsers
- * run at once. The server is a small stand-in: it lets one browser decide an
- * order and refuses saves of outdated rows, as the database does.
+ * run at once. The server is a small stand-in for public.save_shop_rows and
+ * decide_shop_trade as scripts/db-once.sh checks them against the database:
+ * one decision per order, stored together with the rows or not at all.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Identity } from '../../crypto/identity';
@@ -20,15 +21,16 @@ const { SHOP, SECRET, LINE, CHARACTER, ORDER, world } = vi.hoisted(() => ({
 
 vi.mock('../../campaignContent/client', async (original) => {
   const actual = await original<typeof import('../../campaignContent/client')>();
+  const seal = async (_kinds: unknown, input: { kind: string; payload: unknown; previous: { id: string; version: number } }) => ({
+    body: { kind: input.kind, payload: input.payload, version: input.previous.version },
+    handle: { id: input.previous.id, revision: input.previous.version + 1 },
+  });
   return {
     ...actual,
+    sealCampaignContent: seal,
+    sealedStored: () => undefined,
     fetchCampaignContent: async () => [...world.rows].map(([id, row]) => ({ id, ...row, visibility: 'party', updatedAt: '' })),
     openCampaignContent: async (_kinds: unknown, record: { id: string; kind: string; payload: unknown; version: number }) => ({ ok: true, value: { kind: record.kind, payload: record.payload }, handle: { id: record.id, version: record.version } }),
-    saveCampaignContent: async (_kinds: unknown, input: { payload: unknown; previous: { id: string; version: number } }) => {
-      const row = world.rows.get(input.previous.id)!;
-      if (row.version !== input.previous.version) throw new actual.ContentRequestError(409, 'conflict');
-      world.rows.set(input.previous.id, { ...row, payload: input.payload, version: row.version + 1 });
-    },
   };
 });
 vi.mock('../../campaignContent/library', async (original) => ({ ...(await original<object>()), loadCampaignLibrary: () => world.library() }));
@@ -43,15 +45,16 @@ vi.mock('../../campaign/inventoryStore', async (original) => {
     reason: '',
     shop: { id: SHOP, order: { buy: [{ stockId: LINE, quantity: 1 }], sell: [], haggle: {} } },
   });
+  const actual = await original<typeof import('../../campaign/inventoryStore')>();
   return {
-    ...(await original<object>()),
+    ...actual,
     fetchPendingInventory: async () => ({ entries: world.status === 'pending' ? [entry()] : [] }),
     fetchInventory: async () => ({ entries: [] }),
     openInventory: async (_campaign: string, response: { entries: unknown[] }) => ({ entries: response.entries.map((stored) => ({ entry: stored, change: change() })) }),
     openShopRequests: (entries: readonly unknown[]) => entries,
     countingChanges: () => [],
     decideShopRequest: async (_campaign: string, _id: string, decision: string) => {
-      if (world.status !== 'pending') throw new Error('decided');
+      if (world.status !== 'pending') throw new actual.InventoryError(404, 'decided');
       world.status = decision;
       world.decisions.push(decision);
     },
@@ -68,7 +71,7 @@ vi.mock('../../srd/wizardSources', () => ({ loadWizardSources: async () => [] })
 vi.mock('../../encounters/initiative', () => ({ loadCharacterSheets: async () => new Map([[CHARACTER, { sheet: { equipment: { items: [], coins: { [`${STANDARD_CURRENCY}:gp`]: 50 } } } }]]) }));
 vi.mock('../../campaign/inventory', async (original) => ({ ...(await original<object>()), holdingsCover: () => true, applyInventoryChanges: (base: unknown) => base }));
 
-const { processShopRequests } = await import('../index');
+const { decideShopOrder, processShopRequests, updateShop } = await import('../index');
 
 const keys = { dmKeypair: {} } as CampaignKeys;
 const identity = {} as Identity;
@@ -76,6 +79,21 @@ const run = () => processShopRequests('campaign', keys, identity);
 const stock = () => (world.rows.get(SHOP)!.payload as ShopPayload).stock[0].quantity;
 const journal = () => (world.rows.get(SECRET)!.payload as ShopSecretPayload).journal;
 
+/** public.save_shop_rows: the decision first, then the rows; one refusal stores nothing */
+function storeRows({ rows, order }: { rows: { id: string; payload: unknown; version: number }[]; order?: { decision: string } }): Response {
+  beforeStore();
+  if (order && world.status !== 'pending') return Response.json({ success: false, code: 'request_decided' }, { status: 404 });
+  if (rows.some((row) => world.rows.get(row.id)!.version !== row.version)) return Response.json({ success: false }, { status: 409 });
+  if (order) {
+    world.status = order.decision;
+    world.decisions.push(order.decision);
+  }
+  for (const row of rows) world.rows.set(row.id, { ...world.rows.get(row.id)!, payload: row.payload, version: row.version + 1 });
+  return Response.json({ success: true });
+}
+
+/** What another device does right before this one's request arrives */
+let beforeStore: () => void = () => undefined;
 let online = true;
 let version = 0;
 const longsword = { cost: { quantity: 15, unit: 'gp' }, category: 'weapon' };
@@ -99,8 +117,10 @@ beforeEach(async () => {
   };
   sell('srd:item:longsword');
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
-  vi.stubGlobal('fetch', async (url: string) => {
+  beforeStore = () => undefined;
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (!online) throw new TypeError('offline');
+    if (url.endsWith('/shop-rows')) return storeRows(JSON.parse(String(init?.body)));
     if (url.startsWith('/api/srd/rules?')) return Response.json({ success: true, files: [`/api/srd/rules/items?lang=en&v=${version}`] });
     return Response.json({ success: true, sources: [{ kind: 'item', slug: 'longsword', name: { en: 'Longsword' }, data }] });
   });
@@ -149,5 +169,74 @@ describe('booking when prices are missing', () => {
     world.library = async () => Promise.reject(new Error('offline'));
     await expect(run()).rejects.toThrow('offline');
     expect(world.decisions).toEqual([]);
+  });
+});
+
+describe('one booking per order', () => {
+  const cash = () => (world.rows.get(SECRET)!.payload as ShopSecretPayload).cash;
+  const change = (id: string, payload: object) => {
+    const row = world.rows.get(id)!;
+    world.rows.set(id, { ...row, payload: { ...(row.payload as object), ...payload }, version: row.version + 1 });
+  };
+
+  it('stores nothing when another device decides first', async () => {
+    beforeStore = () => {
+      world.status = 'declined';
+    };
+    expect(await run()).toEqual({ booked: 0, declined: 0 });
+    expect([stock(), journal(), cash()]).toEqual([2, [], emptyShopSecret(SHOP).cash]);
+  });
+
+  it('books once, with the newest rows, when only the secret row changed meanwhile', async () => {
+    let first = true;
+    beforeStore = () => {
+      if (first) change(SECRET, { notes: 'New from another device' });
+      first = false;
+    };
+    expect(await run()).toEqual({ booked: 1, declined: 0 });
+    expect(world.decisions).toEqual(['applied']);
+    expect(stock()).toBe(1);
+    expect(journal()).toHaveLength(1);
+    expect((world.rows.get(SECRET)!.payload as ShopSecretPayload).notes).toBe('New from another device');
+  });
+
+  it('prices the order again when the last piece was sold meanwhile', async () => {
+    let first = true;
+    beforeStore = () => {
+      if (first) change(SHOP, { stock: [{ id: LINE, ref: world.ref, quantity: 0 }] });
+      first = false;
+    };
+    expect(await run()).toEqual({ booked: 0, declined: 1 });
+    expect(world.decisions).toEqual(['declined']);
+    expect(stock()).toBe(0);
+  });
+
+  it('tells the second DM that the order is decided', async () => {
+    beforeStore = () => {
+      world.status = 'applied';
+    };
+    expect(await decideShopOrder('campaign', keys, identity, ORDER, true)).toBeNull();
+    expect(journal()).toEqual([]);
+  });
+
+  it('leaves the order waiting when the connection breaks while booking, and says so to the DM', async () => {
+    beforeStore = () => {
+      throw new TypeError('offline');
+    };
+    expect(await run()).toEqual({ booked: 0, declined: 0 });
+    await expect(decideShopOrder('campaign', keys, identity, ORDER, true)).rejects.toThrow('offline');
+    expect([world.status, stock()]).toEqual(['pending', 2]);
+    beforeStore = () => undefined;
+    expect(await run()).toEqual({ booked: 1, declined: 0 });
+  });
+
+  it('applies a change of the shop once when the secret row was outdated', async () => {
+    let first = true;
+    beforeStore = () => {
+      if (first) change(SECRET, { notes: 'Meanwhile' });
+      first = false;
+    };
+    await updateShop('campaign', SHOP, (shop, secret) => ({ shop: { ...shop, stock: shop.stock.map((line) => ({ ...line, quantity: line.quantity! + 1 })) }, secret: { ...secret, cash: 5 } }), keys, identity);
+    expect([stock(), cash()]).toEqual([3, 5]);
   });
 });

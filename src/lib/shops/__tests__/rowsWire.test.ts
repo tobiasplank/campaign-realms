@@ -1,0 +1,45 @@
+/** What the server takes as the rows of a shop */
+import { describe, expect, it } from 'vitest';
+import { bytesToBase64 } from '../../crypto/encoding';
+import { HYBRID_SIGNATURE_BYTES } from '../../crypto/signing';
+import { parseShopRowsBody, toShopRowsArgs } from '../rowsWire';
+
+const id = (n: number) => `01900000-0000-7000-8000-00000000000${n}`;
+const row = (kind: string, n: number) => ({
+  id: id(n),
+  kind,
+  visibility: kind === 'shop' ? 'party' : 'gm',
+  envelope: ENVELOPE,
+  grants: [],
+});
+const ENVELOPE = { v: 1, keyVersion: 1, revision: 2, iv: bytesToBase64(new Uint8Array(12)), ct: bytesToBase64(new Uint8Array(1024)), sig: bytesToBase64(new Uint8Array(HYBRID_SIGNATURE_BYTES)) };
+const order = { distributionId: id(9), decision: 'applied' };
+
+describe('parseShopRowsBody', () => {
+  it('takes a shop, its secret row or both, with or without an order', () => {
+    expect(parseShopRowsBody({ rows: [row('shop', 1), row('shop_secret', 2)], order })?.order).toEqual(order);
+    expect(parseShopRowsBody({ rows: [row('shop_secret', 2)] })?.rows).toHaveLength(1);
+  });
+
+  it('refuses other kinds, the same kind twice, unknown keys and unknown decisions', () => {
+    for (const body of [
+      { rows: [] },
+      { rows: [row('quest', 1)] },
+      { rows: [row('shop', 1), row('shop', 2)] },
+      { rows: [{ ...row('shop', 1), holders: [] }] },
+      { rows: [{ ...row('shop', 1), id: 'x' }] },
+      { rows: [row('shop', 1)], more: 1 },
+      { rows: [row('shop', 1)], order: { ...order, decision: 'withdrawn' } },
+      { rows: [row('shop', 1)], order: { ...order, extra: true } },
+      { rows: [row('shop', 1)], order: null },
+    ]) {
+      expect(parseShopRowsBody(body)).toBeNull();
+    }
+  });
+
+  it('names the rows as the database reads them', () => {
+    const args = toShopRowsArgs(id(8), parseShopRowsBody({ rows: [row('shop', 1)], order })!);
+    expect(args).toMatchObject({ p_campaign_id: id(8), p_distribution_id: id(9), p_decision: 'applied' });
+    expect(Object.keys(args.p_rows[0]).sort()).toEqual(['ciphertext', 'grants', 'id', 'iv', 'keyVersion', 'kind', 'revision', 'signature', 'visibility']);
+  });
+});

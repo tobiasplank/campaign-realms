@@ -3791,6 +3791,15 @@ export type Database = {
         }
         Returns: number
       }
+      save_shop_rows: {
+        Args: {
+          p_campaign_id: string
+          p_decision?: string
+          p_distribution_id?: string
+          p_rows: Json
+        }
+        Returns: undefined
+      }
       seal_campaign_document: {
         Args: { p_campaign_id: string; p_text_id: string }
         Returns: string
