@@ -125,7 +125,7 @@ function ensureChannel(): BroadcastChannel | null {
     const message = event.data;
     if (message?.type === 'unlocked' && pageAccount !== null && message.userId !== pageAccount) {
       // All tabs share one sign-in, which is the other account's now
-      announceAccountChange();
+      announceAccountChange(true);
       return;
     }
     if (message?.type === 'locked' && cryptoMemoryStore.isUnlocked()) {

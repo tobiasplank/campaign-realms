@@ -34,8 +34,9 @@ const messages = messagesAttribute({ copied: t('outdated.copied'), copyFailed: t
 <script>
   import { pageMessages } from '../../lib/ui/pageMessages';
   import { queueToast, showToast } from '../../lib/ui/toast';
+  import { unlockHref } from '../../lib/ui/unlockStep';
   import { watchUnsavedText } from '../../lib/ui/unsavedText';
-  import { ACCOUNT_CHANGED_EVENT, hasAccountChanged } from '../../lib/crypto/accountChange';
+  import { ACCOUNT_CHANGED_EVENT, hasAccountChanged, newAccountUnlocked } from '../../lib/crypto/accountChange';
   import { isPageOutdated, OUTDATED_EVENT } from '../../lib/versions/outdated';
 
   const root = document.getElementById('realm-outdated');
@@ -74,7 +75,9 @@ const messages = messagesAttribute({ copied: t('outdated.copied'), copyFailed: t
     const change = () => {
       if (unsaved.collect() !== '') return show();
       queueToast(messages.accountReloaded, 'info', 12_000);
-      window.location.reload();
+      // A page that went on to the unlock step by itself would take the message with it
+      if (newAccountUnlocked()) window.location.reload();
+      else window.location.replace(unlockHref(window.location));
     };
     if (hasAccountChanged()) change();
     else window.addEventListener(ACCOUNT_CHANGED_EVENT, change, { once: true });

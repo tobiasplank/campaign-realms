@@ -10,12 +10,17 @@ import { cryptoMemoryStore } from './memoryStore';
 export const ACCOUNT_CHANGED_EVENT = 'realm:account-changed';
 
 let changed = false;
+let unlocked = false;
 
 export const hasAccountChanged = (): boolean => changed;
 
-export function announceAccountChange(): void {
+/** Whether the new account unlocked its keys already, so this page needs no unlock step on the way */
+export const newAccountUnlocked = (): boolean => unlocked;
+
+export function announceAccountChange(itsKeysOpen = false): void {
   if (changed || typeof window === 'undefined') return;
   changed = true;
+  unlocked = itsKeysOpen;
   cryptoMemoryStore.lock();
   window.dispatchEvent(new CustomEvent(ACCOUNT_CHANGED_EVENT));
 }
