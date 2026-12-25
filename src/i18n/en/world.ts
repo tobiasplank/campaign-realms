@@ -37,6 +37,7 @@ export const texts = {
     },
     none: "No place chosen",
     unknown: "Unknown place",
+    hidden: "Hidden from players",
     clear: "Remove",
     search: "Search places, organizations and persons",
     clearSearch: "Clear search",

@@ -40,7 +40,7 @@ import { stageName } from '../../lib/items/conditions';
 import { passagesOf } from '../../lib/textFragments';
 import { formatMessage } from '../../lib/ui/format';
 import { audienceLabel } from '../../lib/wiki/audience';
-import { parseWorldRef } from '../../lib/world';
+import { namesNode, parseWorldRef } from '../../lib/world';
 import type { OpenQuest, QuestAcceptance, QuestRecipients } from '../../lib/quests';
 import {
   MAIN_CATEGORY,
@@ -309,10 +309,10 @@ export default function QuestDetails(props: DetailsProps) {
         )}
 
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-5">
-          {(payload.origin.worldId || payload.origin.text) && (
+          {(namesNode(props.graph, payload.origin.worldId, isDm) || payload.origin.text) && (
             <Section title={t.origin}>
               <p className="text-sm">
-                {payload.origin.worldId ? <WorldLink graph={props.graph} id={payload.origin.worldId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} /> : null}
+                {payload.origin.worldId ? <WorldLink graph={props.graph} id={payload.origin.worldId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} isDm={isDm} shared={quest.visibility !== 'gm'} /> : null}
                 {payload.origin.text && <span className="block text-fg-secondary">{payload.origin.text}</span>}
               </p>
             </Section>

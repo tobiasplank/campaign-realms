@@ -39,6 +39,7 @@ export const texts: typeof english = {
     },
     none: "Kein Ort gewählt",
     unknown: "Unbekannter Ort",
+    hidden: "Für Spieler verborgen",
     clear: "Entfernen",
     search: "Orte, Organisationen und Personen suchen",
     clearSearch: "Suche leeren",
