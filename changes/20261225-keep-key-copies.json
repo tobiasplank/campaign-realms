@@ -1,0 +1,22 @@
+{
+  "parts": {
+    "encryption": "minor",
+    "accounts": "patch",
+    "realtime": "patch",
+    "design-system": "patch",
+    "dashboard": "patch",
+    "content": "patch",
+    "codex": "patch",
+    "journal": "patch",
+    "planning": "patch",
+    "quests": "patch",
+    "documents": "patch",
+    "shops": "patch",
+    "world": "patch",
+    "maps": "patch",
+    "encounters": "patch",
+    "logs": "patch",
+    "players": "patch"
+  },
+  "summary": "Never delete a member's copy of a campaign key, never call a list empty that can't be opened, show content as soon as a key arrives or changes, and reload when another account signs in"
+}
