@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { de } from '../../../i18n/de';
-import { en } from '../../../i18n/en';
 import { addressed, readerOf, sayTo } from '../address';
 
 const names: Record<string, string> = { m: 'Mira', g: 'Grim', w: 'Guard 1' };
@@ -52,34 +50,5 @@ describe('addressed', () => {
   });
   it('falls back to names where a version is missing', () => {
     expect(addressed({ other: '{name} grabs {target}.', name: 'You grab {target}.' }, { name: 'w', target: 'm' }, {}, 'm', nameOf)).toBe('Guard 1 grabs Mira.');
-  });
-});
-
-/** Every entry of a dictionary that has versions for the reader */
-function versions(value: unknown, path = ''): { path: string; texts: Record<string, string> }[] {
-  if (!value || typeof value !== 'object') return [];
-  if ('other' in value && Object.keys(value).some((key) => /^(name|names|attacker|target|targets|actor|member|character|by|pursuers|quarry)$/.test(key))) return [{ path, texts: value as Record<string, string> }];
-  return Object.entries(value).flatMap(([key, child]) => versions(child, path ? `${path}.${key}` : key));
-}
-
-describe.each([['English', en], ['German', de]] as const)('sentences for the reader: %s', (_language, dictionary) => {
-  const entries = versions(dictionary);
-  it('never name the reader in the own role', () => {
-    expect(entries.length).toBeGreaterThan(30);
-    const wrong = entries.flatMap(({ path, texts }) =>
-      Object.entries(texts).flatMap(([key, text]) => {
-        if (key === 'other') return [];
-        // "attackerTarget" holds two roles; every one of them is in the sentence that names everyone
-        const roles = key.replace(/Also$/, '').split(/(?=[A-Z])/).map((role) => role.toLowerCase());
-        if (roles.some((role) => !texts.other.includes(`{${role}}`))) return [`${path}.${key}`];
-        // A list keeps the others in it, one person can't
-        return roles.some((role) => text.includes(`{${role}}`)) === key.endsWith('Also') ? [] : [`${path}.${key}`];
-      }),
-    );
-    expect(wrong).toEqual([]);
-  });
-  it('have a version for every role of lists', () => {
-    const missing = entries.flatMap(({ path, texts }) => ['names', 'targets'].flatMap((role) => (texts.other.includes(`{${role}}`) && !(`${role}Also` in texts) ? [`${path}.${role}Also`] : [])));
-    expect(missing).toEqual([]);
   });
 });

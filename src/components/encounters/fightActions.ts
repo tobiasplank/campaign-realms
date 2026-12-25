@@ -7,7 +7,7 @@
  */
 import '../../i18n/parts/encounters';
 import { damageRoll } from '../../lib/encounters/actions';
-import { appendEvents, encounterErrorText, endEncounter, pauseEncounter, type OutgoingEvent } from '../../lib/encounters/client';
+import { appendEvents, encounterErrorText, endEncounter, hasEnded, pauseEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { unveilEvent } from '../../lib/encounters/conceal';
 import { applyHpChange, healthOf, manualInitiative, outcomeAmount, rollInitiative, type AttackOutcome, type EncounterResult, type HpChange } from '../../lib/encounters/events';
 import { turnEnd } from '../../lib/encounters/escape';
@@ -16,6 +16,7 @@ import { rollD20 } from '../../lib/play/dice';
 import type { Ability } from '../../lib/srd/schema';
 import { showToast } from '../../lib/ui/toast';
 import { combatantOf, MOD_KEY, type FightState } from './useFight';
+import type { usePursuitEnd } from './usePursuitEnd';
 
 export function fightActions(fight: FightState) {
   const { dictionary, t, campaignId, isDm, keys, loaded, full, state, mods, mine, missing, ownInFight, sheetMod, send, setBusy, onChanged, onLoot, countXp, pcSaves, pictureFor } = fight;
@@ -153,6 +154,12 @@ export function fightActions(fight: FightState) {
       }
       onChanged();
     } catch (err) {
+      // Another window was faster: the encounter is over, as wanted here
+      if (await hasEnded(campaignId, loaded.encounter.id)) {
+        showToast(t.ended);
+        onChanged();
+        return;
+      }
       console.error('[encounters] Ending failed:', err);
       showToast(t.sendFailed, 'danger');
     } finally {
@@ -200,4 +207,4 @@ export function fightActions(fight: FightState) {
 }
 
 /** The running fight with everything members do in it, as the parts of its page take it */
-export type Fight = FightState & ReturnType<typeof fightActions>;
+export type Fight = FightState & ReturnType<typeof fightActions> & { endPursuit: ReturnType<typeof usePursuitEnd> };

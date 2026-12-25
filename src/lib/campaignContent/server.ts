@@ -11,7 +11,7 @@ import { createSupabaseServerClient } from '../supabase';
 import { limitErrorResponse } from '../storage/media';
 import { loadPeople, UUID } from '../characters/server';
 import { toCampaignContentKind, toCampaignContentVisibility, type CampaignContentKind } from '../../types/database.types';
-import { rowToEnvelope, rowToGrant, type ContentGrant, type ContentRecord, type ContentRevisionRecord } from './wire';
+import { CONTENT_TAKEN, rowToEnvelope, rowToGrant, type ContentGrant, type ContentRecord, type ContentRevisionRecord } from './wire';
 
 type ServerClient = ReturnType<typeof createSupabaseServerClient>;
 
@@ -54,6 +54,9 @@ const DETAILS: Record<string, [key: string, status: number]> = {
   // Past fights (phase 3)
   encounter_not_ended: ['encounterNotEnded', 409],
   encounter_confirmed: ['encounterConfirmed', 409],
+  // Passing documents on (plan 07, phase 3)
+  handover_conflict: ['documentMoved', 409],
+  document_shared: ['documentShared', 403],
 };
 
 export function contentWriteError(error: { code?: string | null; message?: string | null; details?: string | null }, locale: Locale): Response {
@@ -61,7 +64,9 @@ export function contentWriteError(error: { code?: string | null; message?: strin
   if (limit) return limit;
   const known = error.details ? DETAILS[error.details] : undefined;
   if (known) return contentError(known[0], known[1], locale);
-  if (error.code === '40001' || error.code === '23505') return contentError('revisionConflict', 409, locale);
+  // The code tells a taken id from the other conflicts (fight reports, src/lib/encounters/reports.ts)
+  if (error.code === '23505') return json({ success: false, error: translate(locale, 'campaignContent.errors.revisionConflict'), code: CONTENT_TAKEN }, 409);
+  if (error.code === '40001') return contentError('revisionConflict', 409, locale);
   if (error.code === '42501') return contentError('forbidden', 403, locale);
   if (['23514', '23503', '22023', '22P02'].includes(error.code ?? '')) return contentError('invalidRequest', 400, locale);
   logApiError('campaign-content', 'Write failed', error);
@@ -89,11 +94,12 @@ async function loadGrants(supabase: ServerClient, campaignId: string, ids: reado
   return parts.some((part) => part === null) ? null : parts.flatMap((part) => part ?? []);
 }
 
-/** Kind, visibility and pending key change of every row the caller may read (RLS) */
-export async function loadContentOutline(supabase: ServerClient, campaignId: string): Promise<Pick<ContentRecord, 'id' | 'kind' | 'visibility' | 'rekeyRequired'>[] | null> {
-  const rows = await allPages('campaign-content', (from, to) =>
-    supabase.from('campaign_content').select('id, kind, visibility, rekey_required').eq('campaign_id', campaignId).order('id').range(from, to),
-  );
+/** Kind, visibility and pending key change of every row the caller may read (RLS). With `kinds` the database checks the rights of those rows only. */
+export async function loadContentOutline(supabase: ServerClient, campaignId: string, kinds: readonly CampaignContentKind[] = []): Promise<Pick<ContentRecord, 'id' | 'kind' | 'visibility' | 'rekeyRequired'>[] | null> {
+  const rows = await allPages('campaign-content', (from, to) => {
+    const query = supabase.from('campaign_content').select('id, kind, visibility, rekey_required').eq('campaign_id', campaignId);
+    return (kinds.length > 0 ? query.in('kind', [...kinds]) : query).order('id').range(from, to);
+  });
   return (
     rows?.flatMap((row) => {
       const kind = toCampaignContentKind(row.kind);

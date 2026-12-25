@@ -26,6 +26,7 @@ import { texts as chase } from './en/chase';
 import { texts as fightLines } from './en/fightLines';
 import { texts as codex } from './en/codex';
 import { texts as world } from './en/world';
+import { texts as maps } from './en/maps';
 import { texts as quests } from './en/quests';
 import { texts as documents } from './en/documents';
 import { texts as shops } from './en/shops';
@@ -61,6 +62,7 @@ export const en = {
   ...fightLines,
   ...codex,
   ...world,
+  ...maps,
   ...quests,
   ...documents,
   ...shops,

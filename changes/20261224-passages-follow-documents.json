@@ -1,0 +1,6 @@
+{
+  "parts": { "documents": "major", "encryption": "none", "codex": "none" },
+  "summary": "Send secret passages of a document only to chosen readers who hold it, and clean up after giving a document broke off",
+  "minClient": true,
+  "reason": "Quests, journal and codex use the same helpers; their passages go to the same readers as before"
+}

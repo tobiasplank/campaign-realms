@@ -12,8 +12,8 @@ import type { Identity } from '../../../lib/crypto/identity';
 import type { CampaignKeys } from '../../../lib/campaign/keys';
 import { loadCampaignContext } from '../../../lib/characters/campaignCheck';
 import { characterContentSources } from '../../../lib/campaignContent/characterContent';
-import { createRulesContent, type ContentSource } from '../../../lib/rules/srd521/content';
-import { createRulesLabels } from '../../character/labels';
+import { createRulesContent, type ContentSource, type RulesContent } from '../../../lib/rules/srd521/content';
+import { createRulesLabels, type RulesLabels } from '../../character/labels';
 import type { CurrencyBook, Purse } from '../../../lib/campaign/currency';
 import { evenPercents, type SplitMode } from '../../../lib/campaign/distribution';
 import type { HeldItem, ItemChange } from '../../../lib/campaign/inventory';
@@ -151,15 +151,24 @@ export function SharePreview({ lines, remainder, t }: { lines: { key: string; na
   );
 }
 
-/** Names of rules and campaign items, for texts of held items */
-export async function loadItemLabels(
+export interface ItemTexts {
+  content: RulesContent;
+  labels: RulesLabels;
+  /** Name of a held item, with its condition in brackets */
+  labelOf: (item: HeldItem | ItemChange) => string;
+  /** Name of the condition of a held item; null without one */
+  conditionOf: (item: HeldItem) => string | null;
+}
+
+/** Rules, names and conditions of items, for lists of held items */
+export async function loadItemTexts(
   campaignId: string,
   keys: CampaignKeys,
   identity: Identity,
   sources: ContentSource[],
   dictionary: TranslationDictionary,
   lang: Locale,
-): Promise<(item: HeldItem | ItemChange) => string> {
+): Promise<ItemTexts> {
   const [context, conditions] = await Promise.all([
     loadCampaignContext(campaignId, keys, identity),
     loadConditionSettings(campaignId, keys, identity)
@@ -169,8 +178,19 @@ export async function loadItemLabels(
   const content = createRulesContent(
     characterContentSources(sources, context.library.ruleset.manifest, context.library.entries, context.revisions, { characterId: null, partyIds: [] }),
   );
-  const labels = createRulesLabels(dictionary, lang, content);
-  return withConditionLabels((item) => ('ref' in item ? labels.entry('item', item.ref) : item.name), activeStages(conditions), dictionary);
+  return itemTexts(content, createRulesLabels(dictionary, lang, content), activeStages(conditions), dictionary);
+}
+
+export function itemTexts(content: RulesContent, labels: RulesLabels, stages: readonly ConditionStage[], dictionary: TranslationDictionary): ItemTexts {
+  return {
+    content,
+    labels,
+    labelOf: withConditionLabels((item) => ('ref' in item ? labels.entry('item', item.ref) : item.name), stages, dictionary),
+    conditionOf: (item) => {
+      const stage = 'ref' in item && item.condition ? stages.find((entry) => entry.id === item.condition) : undefined;
+      return stage ? stageName(stage, dictionary.itemConditions.stages) : null;
+    },
+  };
 }
 
 /** Item names with their condition in brackets while conditions are on (phase L) */

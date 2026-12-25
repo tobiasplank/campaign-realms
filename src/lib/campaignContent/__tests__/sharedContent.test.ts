@@ -4,7 +4,7 @@ import type { Identity } from '../../crypto/identity';
 import { CIPHERTEXT_TIERS } from '../../crypto/padding';
 import { HYBRID_SIGNATURE_BYTES } from '../../crypto/signing';
 import { dropAllShared, setCampaignLive } from '../../api/shared';
-import { fetchCampaignContent } from '../client';
+import { fetchCampaignContent, fetchContentOutline } from '../client';
 import { loadCampaignLibrary } from '../library';
 
 const CAMPAIGN = '00000000-0000-7000-8000-000000000001';
@@ -24,6 +24,7 @@ describe('campaign content on one page', () => {
     vi.stubGlobal('fetch', async (url: string) => {
       const kinds = new URL(url, 'http://localhost').searchParams.get('kind')?.split(',');
       asked.push(kinds?.join(',') ?? 'everything');
+      if (url.includes('outline=1')) return Response.json({ success: true, outline: ROWS.filter((entry) => !kinds || kinds.includes(entry.kind)).map(({ id, kind, visibility, rekeyRequired }) => ({ id, kind, visibility, rekeyRequired })) });
       return Response.json({ success: true, content: ROWS.filter((entry) => !kinds || kinds.includes(entry.kind)) });
     });
   });
@@ -44,6 +45,14 @@ describe('campaign content on one page', () => {
   it('gives every caller its own list', async () => {
     (await fetchCampaignContent(CAMPAIGN, ['wiki'])).pop();
     expect(await fetchCampaignContent(CAMPAIGN, ['wiki'])).toHaveLength(2);
+  });
+
+  it('asks only for the kind somebody counts, apart from the whole outline', async () => {
+    const [quests] = await Promise.all([fetchContentOutline(CAMPAIGN, 'quest'), fetchContentOutline(CAMPAIGN, 'quest')]);
+    expect(quests.map((entry) => entry.id)).toEqual(['b']);
+    expect(asked).toEqual(['quest']);
+    expect(await fetchContentOutline(CAMPAIGN)).toHaveLength(ROWS.length);
+    expect(asked).toEqual(['quest', 'everything']);
   });
 
   it('never loads articles, quests or other modules for the library', async () => {

@@ -11,7 +11,7 @@
  * useFight.ts, what members do in fightActions.ts, what DM browsers do by
  * themselves in useFightAutomation.ts, reaction prompts in useFightPrompts.ts.
  */
-import { useMemo, useState, type ComponentProps } from 'react';
+import { useEffect, useMemo, useState, type ComponentProps } from 'react';
 import Button from '../base/Button';
 import DetailDrawer from '../base/DetailDrawer';
 import Icon from '../base/Icon';
@@ -28,31 +28,28 @@ import { decidedResult } from '../../lib/encounters/state';
 import { attacksPerAction } from '../../lib/play/attacks';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
+import { whenIdle } from '../../lib/ui/whenIdle';
 import RollLogButton from '../play/RollLogButton';
 import ActionResult from './ActionResult';
 import CombatantRow from './CombatantRow';
 import ConcentrationBack from './ConcentrationBack';
 import { AttackPanel } from './EncounterAttacks';
-import EncounterLobby from './EncounterLobby';
 import type * as Pursuit from './EncounterPursuit';
 import EncounterStage from './EncounterStage';
-import { fightActions } from './fightActions';
+import { fightActions, type Fight } from './fightActions';
 import FightCombatants from './FightCombatants';
-import FightDecided from './FightDecided';
 import FightHeader from './FightHeader';
 import FightLog, { logCount } from './FightLog';
 import InitiativeTrack from './InitiativeTrack';
 import OwedSaves from './OwedSaves';
 import { OwnCards, TurnStats } from './OwnFighters';
-import PauseDialog from './PauseDialog';
 import ReactionPrompt from './ReactionPrompt';
-import RerollOffers from './RerollOffers';
-import SincePause from './SincePause';
 import { TurnNoteReminder } from './TurnNote';
 import TurnSheetParts from './TurnSheetParts';
 import { useUpNext } from './UpNext';
 import { useInitiativeCall } from './useInitiativeCall';
 import { combatantOf, useFightState, type EncounterRunProps } from './useFight';
+import { usePursuitEnd } from './usePursuitEnd';
 import { useFightAutomation } from './useFightAutomation';
 import { useFightPrompts } from './useFightPrompts';
 import '../../styles/play.css';
@@ -62,10 +59,18 @@ import '../../styles/fight.css';
 // Pursuits are rare: their views load when they are shown (fix plan S8). The panel serves fights that began on the older lead track
 const PursuitPanel = later<ComponentProps<typeof Pursuit.PursuitPanel>>(() => import('./EncounterPursuit').then((part) => ({ default: part.PursuitPanel })), { spinner: true });
 const PursuitView = later(() => import('./PursuitView'), { spinner: true });
+// Only before the first turn
+const EncounterLobby = later(() => import('./EncounterLobby'), { spinner: true });
 const PursuitSetup = later(() => import('./PursuitSetup'));
 const SlipDialog = later(() => import('./SlipDialog'));
 const GrabSaves = later(() => import('./GrabSaves'));
 const InitiativeDialog = later(() => import('./InitiativeDialog'));
+// Asked for once in a fight; closes when it can't load, so the next click asks for it again
+const PauseDialog = later(() => import('./PauseDialog'), { failed: (props) => props.onClose() });
+// Shows only after a roll of this member's that a trait lets them roll again
+const RerollOffers = later(() => import('./RerollOffers'));
+const SincePause = later(() => import('./SincePause'));
+const FightDecided = later(() => import('./FightDecided'));
 // So are fights with factions
 const FactionLegend = later(() => import('./FactionLegend'));
 const FactionsDialog = later(() => import('./FactionsDialog'));
@@ -73,7 +78,10 @@ const FactionsDialog = later(() => import('./FactionsDialog'));
 export default function EncounterRun(props: EncounterRunProps) {
   const { dictionary, lang, userId, isDm, pcAttacks, pcSpeed, pcSheets, hiddenRolls, pcFeatures, pcChase, ownPlay, blockedPlay, portraits, loaded, addPanel, onLoot } = props;
   const base = useFightState(props);
-  const fight = { ...base, ...fightActions(base) };
+  const actions = fightActions(base);
+  const fight: Fight = { ...base, ...actions, endPursuit: usePursuitEnd(base, actions.end) };
+  // A pursuit can begin at any moment, for everyone at once: its view and styles are there by then
+  useEffect(() => whenIdle(PursuitView.preload), []);
   const { t, full, state, next, busy, mine, current, send, lobby, chasing, tracking, ownInFight, you, say, myTurn, unveil, advance, rollMissing, rollOwnMissing, sendWish, setLobby, sheetMod, pcSpells, mods, setMods, resolve, end, pause, rollDamage } = fight;
   const initiative = useInitiativeCall(fight);
   const { preset, prompts, offersOf, choose, dismiss } = useFightPrompts(fight);
@@ -130,13 +138,13 @@ export default function EncounterRun(props: EncounterRunProps) {
   const dialogs = (
     <>
       {isDm && relating && <FactionsDialog dictionary={dictionary} state={full} busy={busy !== null} onSend={(events) => send('factions', events)} onClose={() => setRelating(false)} />}
-      {isDm && <PauseDialog open={pausing} state={state} dictionary={dictionary} busy={busy === 'pause'} onClose={() => setPausing(false)} onPause={() => void pause(() => setPausing(false))} />}
+      {isDm && pausing && <PauseDialog open state={state} dictionary={dictionary} busy={busy === 'pause'} onClose={() => setPausing(false)} onPause={() => void pause(() => setPausing(false))} />}
       {initiative.call && <InitiativeDialog dictionary={dictionary} call={initiative.call} state={state} you={you} portraits={portraits} lang={lang} sheetMod={sheetMod} mods={mods} onMod={(pid, value) => setMods((all) => ({ ...all, [pid]: value }))} busy={busy !== null} onRoll={rollOwnMissing} onClose={initiative.close} />}
     </>
   );
   const afterPause = (
     <>
-      {isDm && (
+      {isDm && state.pauses.length > 0 && (
         <SincePause
           encounterId={loaded.encounter.id}
           state={state}

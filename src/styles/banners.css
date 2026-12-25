@@ -1,0 +1,46 @@
+/* Default banners in the campaign wizard (StepBasicInfo), apart from campaign.css: no other page shows them */
+.realm-banner-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 0.6rem;
+}
+
+.realm-banner-preset {
+  position: relative;
+  border-radius: 0.6rem;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  aspect-ratio: 12 / 5;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.realm-banner-preset .realm-art {
+  position: absolute;
+  inset: 0;
+}
+
+.realm-banner-preset span {
+  position: absolute;
+  left: 0.55rem;
+  bottom: 0.35rem;
+  font-family: var(--font-serif);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #f8f4e8;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.9);
+}
+
+.realm-banner-preset:hover {
+  border-color: var(--color-gold);
+}
+
+.realm-banner-preset[aria-pressed="true"] {
+  border-color: var(--color-gold);
+  box-shadow: 0 0 0 2px var(--color-gold);
+}
+
+.realm-banner-preset:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}

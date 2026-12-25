@@ -73,7 +73,7 @@ export default function PacksPanel(props: PacksPanelProps) {
     return pack ? [{ container, pack }] : [];
   });
   return (
-    <section aria-labelledby="packs-heading" className="realm-packs space-y-3">
+    <section aria-labelledby="packs-heading" className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h3 id="packs-heading" className="font-serif text-lg font-bold text-heading">

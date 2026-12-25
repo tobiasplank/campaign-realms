@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch" },
+  "summary": "End the encounter after a pursuit although the answer to ending the pursuit got lost on the way"
+}

@@ -21,8 +21,8 @@ interface Props {
   /** The page shows this area */
   current?: boolean;
   /**
-   * Untranslated badge label with "{count}": lets the dashboard lower the
-   * count after checking items in the browser (event "realm:ribbon-badge")
+   * Untranslated badge label with "{count}": lets the page change the count
+   * after looking in the browser (event "realm:ribbon-badge")
    */
   badgeTemplate?: string;
 }
@@ -52,19 +52,29 @@ const classes = ['realm-ribbon__item', { 'realm-ribbon__item--gold': tone === 'g
   /**
    * The dashboard checks some items in the browser that the server can only
    * count roughly (e.g. approvals that survived a key rotation) and reports
-   * how many of them are not open after all.
+   * how many of them are not open after all (`settled`). What only the
+   * browser can count (unread documents) comes as `open`.
    */
   window.addEventListener('realm:ribbon-badge', (event) => {
-    const { id, settled } = (event as CustomEvent<{ id: string; settled: number }>).detail ?? {};
+    const { id, settled = 0, open } = (event as CustomEvent<{ id: string; settled?: number; open?: number }>).detail ?? {};
     const item = id ? document.getElementById(id) : null;
     if (!item?.dataset.badgeTemplate) return;
-    const count = Math.max(0, Number(item.dataset.badgeCount ?? 0) - settled);
+    const count = open ?? Math.max(0, Number(item.dataset.badgeCount ?? 0) - settled);
     const label = item.dataset.ribbonLabel ?? '';
     const title = count > 0 ? `${label} (${item.dataset.badgeTemplate.replace('{count}', String(count))})` : label;
     item.title = title;
     item.setAttribute('aria-label', title);
-    const badge = item.querySelector<HTMLElement>('.realm-ribbon__badge');
-    if (count === 0) badge?.remove();
-    else if (badge) badge.textContent = count > 99 ? '99+' : String(count);
+    let badge = item.querySelector<HTMLElement>('.realm-ribbon__badge');
+    if (count === 0) {
+      badge?.remove();
+      return;
+    }
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.className = 'realm-ribbon__badge';
+      badge.setAttribute('aria-hidden', 'true');
+      item.append(badge);
+    }
+    badge.textContent = count > 99 ? '99+' : String(count);
   });
 </script>

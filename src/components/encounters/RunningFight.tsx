@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
+import { later } from '../base/Later';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/encounters';
 import { cardSides } from '../../lib/encounters/card';
@@ -16,8 +17,10 @@ import { nextTurn, type Authority, type EncounterState } from '../../lib/encount
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import FightCard, { FightSides } from './FightCard';
-import PauseDialog from './PauseDialog';
 import type { CharacterPicture } from './useCharacterPortraits';
+
+/** Closes when it can't load, so the next click asks for it again (browsers that keep the failure offer to load the page again) */
+const PauseDialog = later(() => import('./PauseDialog'), { failed: (props) => props.onClose() });
 
 interface RunningFightProps {
   dictionary: TranslationDictionary;
@@ -80,7 +83,7 @@ export default function RunningFight({ dictionary, campaignId, userId, encounter
           </>
         }
       />
-      <PauseDialog open={asking} state={state} dictionary={dictionary} busy={busy} onClose={() => setAsking(false)} onPause={() => void pause()} />
+      {asking && <PauseDialog open state={state} dictionary={dictionary} busy={busy} onClose={() => setAsking(false)} onPause={() => void pause()} />}
     </>
   );
 }

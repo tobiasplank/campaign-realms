@@ -22,7 +22,6 @@ import NumberStepper from '../base/NumberStepper';
 import CombatantAvatar from './CombatantAvatar';
 import type { Fight } from './fightActions';
 import '../../styles/fight.css';
-import '../../styles/chase.css';
 
 /** Feet a press moves someone, and the room behind the last one */
 const STEP = 5;

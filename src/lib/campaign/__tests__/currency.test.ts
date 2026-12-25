@@ -7,10 +7,13 @@ import {
   exchangeCoins,
   isEvenExchange,
   largestCoins,
+  mainCoin,
   parseCurrencyBook,
   purseValue,
   splitPurse,
   takeFromPurse,
+  totalText,
+  viewPurse,
   type Currency,
   type CurrencyBook,
 } from '../currency';
@@ -106,5 +109,33 @@ describe('purseDelta', () => {
     expect(purseDelta({ 'srd:gp': 10, 'srd:sp': 4 }, { 'srd:gp': 25, 'srd:sp': 0, 'srd:cp': 7 })).toEqual({ 'srd:gp': 15, 'srd:sp': -4, 'srd:cp': 7 });
     expect(purseDelta({ 'srd:gp': 10 }, { 'srd:gp': 10 })).toEqual({});
     expect(purseDelta({ 'srd:gp': 3 }, { 'srd:gp': -5 })).toEqual({ 'srd:gp': -3 });
+  });
+});
+
+describe('a purse seen one currency at a time', () => {
+  const both: CurrencyBook = { ...book, currencies: [srd, crowns] };
+
+  it('shows the first held currency and names the others that are held', () => {
+    const coins = { 'srd:gp': 3, 'crowns:leaf': 2 };
+    expect(viewPurse(coins, both, null)).toMatchObject({ current: srd, shown: { 'srd:gp': 3 }, others: [crowns] });
+    expect(viewPurse(coins, both, 'crowns')).toMatchObject({ current: crowns, shown: { 'crowns:leaf': 2 }, others: [srd] });
+    expect(viewPurse({ 'crowns:leaf': 2 }, both, null)).toMatchObject({ current: crowns, others: [] });
+    expect(viewPurse({ 'crowns:leaf': 2 }, both, 'srd').shown).toEqual({});
+  });
+
+  it('never hides coins the book does not know', () => {
+    expect(viewPurse({ 'crowns:leaf': 2 }, book, null)).toMatchObject({ current: srd, shown: { 'crowns:leaf': 2 }, others: [] });
+  });
+
+  it('writes totals in a coin that is still in use, and tiny ones not as nothing', () => {
+    const top = [...crowns.coins].sort((a, b) => b.value - a.value)[0];
+    const archived = { ...crowns, coins: crowns.coins.map((coin) => (coin === top ? { ...coin, archived: true as const } : coin)) };
+    expect(mainCoin(srd)?.id).toBe('gp');
+    expect(mainCoin(crowns)).toBe(top);
+    expect(mainCoin(archived)?.id).not.toBe(top.id);
+    expect(mainCoin({ ...crowns, coins: crowns.coins.map((coin) => ({ ...coin, archived: true as const })) })?.id).toBe(top.id);
+    expect(totalText(0.001, 'en')).toBe('0.001');
+    expect(totalText(68.77, 'de')).toBe('68,77');
+    expect(totalText(5, 'en')).toBe('5');
   });
 });

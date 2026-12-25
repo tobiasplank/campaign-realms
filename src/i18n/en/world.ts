@@ -82,6 +82,7 @@ export const texts = {
       edit: "Edit",
       save: "Save",
       saved: "Entry saved.",
+      stillOnMaps: "“{name}” is hidden now, but players still see it on a map. The app keeps trying to take it off; the notice about the map names a way out.",
       saveFailed: "The entry could not be saved.",
       delete: "Delete",
       deleteConfirm: "Delete for good?",

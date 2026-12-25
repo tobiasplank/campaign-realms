@@ -1,0 +1,41 @@
+/* Admin console: only on the pages that use these classes (src/styles/__tests__/areas.test.ts,
+   plan 20261223_audit_2a_fixplan.md, S6). Loaded after global.css. */
+
+/* Admin console: its sections as a column beside the content, a row on narrow screens */
+.realm-admin {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+}
+
+.realm-admin__nav {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--realm-border-subtle);
+}
+
+@media (min-width: 64rem) {
+  .realm-admin {
+    grid-template-columns: 15rem minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .realm-admin__nav {
+    position: sticky;
+    top: calc(var(--realm-top-inset, 0px) + 5.5rem);
+    flex-direction: column;
+    gap: 0.25rem;
+    max-height: calc(100dvh - var(--realm-top-inset, 0px) - 7rem);
+    overflow: hidden auto;
+    padding: 0 1rem 0 0;
+    border-right: 1px solid var(--realm-border-subtle);
+    border-bottom: 0;
+  }
+
+  .realm-admin__nav .realm-tab {
+    flex: none;
+    text-align: left;
+  }
+}

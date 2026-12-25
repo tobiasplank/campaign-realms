@@ -35,7 +35,6 @@ import type { Fight } from './fightActions';
 import PursuitAttack from './PursuitAttack';
 import { Breath } from './PursuitTrack';
 import '../../styles/fight.css';
-import '../../styles/chase.css';
 
 type Move = 'walk' | SprintCost | 'tear';
 

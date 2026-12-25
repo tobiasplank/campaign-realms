@@ -11,7 +11,7 @@ import { usePortraitUrl } from '../character/usePortraitUrl';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/encounters';
 import { artFor, artSrcSet, artUrl, monsterArt } from '../../lib/art';
-import { srdImageUrl } from '../../lib/assets';
+import { useSrdPicture } from '../../lib/srd/useSrdPicture';
 import type { FightOutcome } from '../../lib/encounters/card';
 import type { CombatantImage } from '../../lib/encounters/events';
 import type { Combatant } from '../../lib/encounters/state';
@@ -46,11 +46,12 @@ function focusOf(image: CombatantImage): number {
 
 function OpponentPicture({ image }: { image: CombatantImage }) {
   const portraitUrl = usePortraitUrl('portrait' in image ? image.portrait : null);
+  const srdUrl = useSrdPicture('monster', 'srd' in image ? image.srd : null);
   const art = 'art' in image ? monsterArt(image.art.replace(/^monster-/, '')) : null;
   if (art && artFor(art)) {
     return <img src={artUrl(art)} srcSet={artSrcSet(art, 'webp')} sizes="(min-width: 40rem) 30rem, 80vw" alt="" loading="lazy" decoding="async" style={{ '--fight-focus': `${FOCUS.art}%` } as React.CSSProperties} />;
   }
-  const src = 'srd' in image ? srdImageUrl(image.srd) : portraitUrl;
+  const src = 'srd' in image ? srdUrl : portraitUrl;
   return src ? <img src={src} alt="" loading="lazy" decoding="async" style={{ '--fight-focus': `${focusOf(image)}%` } as React.CSSProperties} /> : null;
 }
 

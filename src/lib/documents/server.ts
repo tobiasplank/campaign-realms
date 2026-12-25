@@ -1,5 +1,5 @@
 /**
- * What the head of the paper pages asks the database (plan
+ * What the menu entry of the documents asks the database (plan
  * 20261221_plan_next_stage/07, phase 2). Ids only, read with the member's own
  * rights.
  */

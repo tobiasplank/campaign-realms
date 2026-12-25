@@ -2,15 +2,18 @@
  * Stored picture files of the campaign's maps (plan
  * 20261221_plan_next_stage/09_maps_core.md, phase 2). DM roles only.
  *
- * GET     { used, limit, files: [{ path, bytes, storedAt }] }
- * DELETE  { paths } deletes files of this campaign's maps and gives their
- *         room back; paths that are no map file of the campaign are ignored.
+ * GET     { used, limit }
+ * DELETE  { paths } takes back files of the caller's own upload that was
+ *         broken off and gives their room back. Paths that are no map file of
+ *         the campaign, come from somebody else or belong to a saved map are
+ *         ignored: those go with their map. Only the browser that uploads
+ *         saves the map, and it asks for this only when it does not (any
+ *         more), so no map is saved between looking and deleting.
  *
- * Uploads go through /api/assets/upload. The server never knows which map a
- * file belongs to: the paths stand in the encrypted payload.
+ * Uploads go through /api/assets/upload, where each file names its map.
  */
 import type { APIRoute } from 'astro';
-import { allPages, idChunks } from '../../../../lib/api/paging';
+import { idChunks } from '../../../../lib/api/paging';
 import { MAP_BUCKET } from '../../../../lib/assets';
 import { contentError, contentRequest, type ContentRequest } from '../../../../lib/campaignContent/server';
 import { toCampaignRole } from '../../../../lib/campaign/roles';
@@ -35,33 +38,18 @@ export const GET: APIRoute = async (context) => {
   const refusal = await refused(request);
   if (refusal) return refusal;
   const { supabase, locale, campaignId } = request;
-  const [files, usage, limits] = await Promise.all([
-    allPages('map-files', (from, to) =>
-      supabase
-        .from('media_objects')
-        .select('object_path, byte_size, created_at')
-        .eq('bucket_id', MAP_BUCKET)
-        .eq('subject_type', 'campaign')
-        .eq('subject_id', campaignId)
-        .order('id')
-        .range(from, to),
-    ),
+  const [usage, limits] = await Promise.all([
     supabase.from('campaign_map_usage').select('bytes').eq('campaign_id', campaignId).maybeSingle(),
     supabase.from('plan_limits').select('campaign_map_bytes').eq('plan', 'free').maybeSingle(),
   ]);
-  if (!files || usage.error || !limits.data) return contentError('loadFailed', 500, locale);
-  return json({
-    success: true,
-    used: usage.data?.bytes ?? 0,
-    limit: limits.data.campaign_map_bytes,
-    files: files.map((file) => ({ path: file.object_path, bytes: file.byte_size, storedAt: file.created_at })),
-  });
+  if (usage.error || !limits.data) return contentError('loadFailed', 500, locale);
+  return json({ success: true, used: usage.data?.bytes ?? 0, limit: limits.data.campaign_map_bytes });
 };
 
 export const DELETE: APIRoute = async (context) => {
   const request = await contentRequest(context);
   if (request instanceof Response) return request;
-  const { supabase, locale, campaignId } = request;
+  const { supabase, locale, campaignId, userId } = request;
   const body = await readJsonObject(context.request, ['paths'], 16 * 1024);
   if (!body.ok) return contentError('invalidRequest', body.status, locale);
   const { paths } = body.value;
@@ -72,17 +60,24 @@ export const DELETE: APIRoute = async (context) => {
   if (!service) return mediaUnavailableResponse(locale);
 
   // Only what the bookkeeping names as a map file of this campaign
-  const own: string[] = [];
-  for (const chunk of idChunks(paths)) {
+  const found: { path: string; mapId: string | null }[] = [];
+  for (const chunk of idChunks(paths.filter((path) => path.startsWith(`${userId}/`)))) {
     const { data, error } = await supabase
       .from('media_objects')
-      .select('object_path')
+      .select('object_path, content_id')
       .eq('bucket_id', MAP_BUCKET)
       .eq('subject_type', 'campaign')
       .eq('subject_id', campaignId)
       .in('object_path', chunk);
     if (error) return contentError('loadFailed', 500, locale);
-    own.push(...data.map((row) => row.object_path));
+    found.push(...data.map((row) => ({ path: row.object_path, mapId: row.content_id })));
   }
+  const saved = new Set<string>();
+  for (const chunk of idChunks([...new Set(found.flatMap(({ mapId }) => mapId ?? []))])) {
+    const { data, error } = await supabase.from('campaign_content').select('id').eq('campaign_id', campaignId).in('id', chunk);
+    if (error) return contentError('loadFailed', 500, locale);
+    for (const row of data) saved.add(row.id);
+  }
+  const own = found.filter(({ mapId }) => mapId === null || !saved.has(mapId)).map(({ path }) => path);
   return (await deleteMedia(service, MAP_BUCKET, own)) ? json({ success: true }) : contentError('filesStayed', 500, locale);
 };

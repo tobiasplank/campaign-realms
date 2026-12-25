@@ -3,12 +3,15 @@
  * 2026-12-15): list places, organizations and persons, and create missing
  * ones (DM roles) without duplicates, so a migrated document links every
  * place it mentions once. Saving goes through `saveWorldNode`, the same
- * function the world page uses.
+ * function the world page uses, but never touches the rows that hide links
+ * from players (`world_secret`): what would need one is refused before
+ * anything is written and stays an action in the app.
  */
 import type { Tool } from '../protocol';
 import { AI_PROPERTY, aiArg, CAMPAIGN_PROPERTY, campaignArg, choice, flag, only, optionalId, text } from '../input';
 import type { AiStage } from '../../../src/lib/campaignContent/aiMark';
-import { loadWorldNodes, matchesKind, saveWorldNode, type WorldKind, type WorldNode } from '../../../src/lib/world';
+import { HiddenLinksError, loadWorldNodes, matchesKind, saveWorldNode, type WorldKind, type WorldNode, type WorldNodeInput } from '../../../src/lib/world';
+import { fitsWithoutRow, splitLinks, type NodeLinks, type VisibilityOf } from '../../../src/lib/world/links';
 import { WORLD_LIMITS, WORLD_TYPES, type WorldType } from '../../../src/lib/world/node';
 import type { PlainObject } from '../../../src/lib/validate';
 import type { OpenCampaign } from '../session';
@@ -46,7 +49,7 @@ export const WORLD_ARG_KEYS = ['title', 'type', 'parentId', 'summary', 'visibili
 export const WORLD_PROPERTIES = {
   title: { type: 'string', maxLength: WORLD_LIMITS.title },
   type: { type: 'string', enum: [...WORLD_TYPES] },
-  parentId: { type: 'string', description: 'Id of the node it lies in or belongs to (from world_list or world_create).' },
+  parentId: { type: 'string', description: 'Id of the node it lies in or belongs to (from world_list or world_create). A party node needs a parent every member reads.' },
   summary: { type: 'string', maxLength: WORLD_LIMITS.summary, description: 'Short description, plain text.' },
   visibility: { type: 'string', enum: ['gm', 'party'], description: 'gm: DM roles only (unknown to the players); party: every member. Default gm.' },
   allowDuplicate: { type: 'boolean' },
@@ -77,6 +80,25 @@ export function parseWorldArgs(input: PlainObject): WorldArgs {
   };
 }
 
+/** What the model tells the member when players would have to be kept from a link */
+export const HIDDEN_LINK_TEXT =
+  'Nothing was written: every member reads this world entry, but the place above it or its codex article is for DM roles only. Hiding such a link from the players is done in the app, on the world page. Otherwise use visibility gm for the entry, or a parent and article every member reads.';
+
+/** Refuses links of an entry the assistant could not store; `previous` is the stored node */
+export function refuseHiddenLinks(visibility: 'gm' | 'party', links: NodeLinks, previous: WorldNode | null, visibilityOf: VisibilityOf): void {
+  if (!fitsWithoutRow(splitLinks(visibility, links, previous?.stored ?? null, visibilityOf), previous)) throw new Error(HIDDEN_LINK_TEXT);
+}
+
+/** Every write of the assistant to the world register */
+export async function saveNode(open: OpenCampaign, input: Omit<WorldNodeInput, 'campaignId'>, previous: WorldNode | null, visibilityOf?: VisibilityOf): Promise<string> {
+  try {
+    return await saveWorldNode({ campaignId: open.summary.id, ...input }, previous, open.keys, open.identity, { rowLocked: true, ...(visibilityOf ? { visibilityOf } : {}) });
+  } catch (err) {
+    if (err instanceof HiddenLinksError) throw new Error(HIDDEN_LINK_TEXT, { cause: err });
+    throw err;
+  }
+}
+
 /**
  * Creates a node unless one of the same name and kind exists (DM roles have
  * been checked). A new node is added to `nodes`, so later calls see it.
@@ -87,7 +109,7 @@ export async function createWorldEntry(open: OpenCampaign, nodes: WorldNode[], a
   if (existing) return { node: existing, created: false };
   const { title, type, parentId, summary, visibility } = args;
   const ai = args.ai ?? stage;
-  const id = await saveWorldNode({ campaignId: open.summary.id, title, type, parentId, summary, visibility, ai }, null, open.keys, open.identity);
+  const id = await saveNode(open, { title, type, parentId, summary, visibility, ai }, null);
   const node: WorldNode = { id, visibility, updatedAt: new Date().toISOString(), payload: { v: 1, title, type, parentId, summary, wikiId: null, ai } };
   nodes.push(node);
   return { node, created: true };

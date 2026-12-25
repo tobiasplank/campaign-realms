@@ -1,0 +1,14 @@
+{
+  "parts": {
+    "srd-content": "minor",
+    "inventory": "patch",
+    "character-sheet": "patch",
+    "encounters": "patch",
+    "design-system": "patch",
+    "rules-engine": "patch",
+    "quests": "patch",
+    "streams": "patch",
+    "character-wizard": "patch"
+  },
+  "summary": "Load the pictures of SRD items, spells and monsters in packs, so the server can't tell from them what someone owns, prepares or fights"
+}

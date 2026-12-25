@@ -12,7 +12,7 @@ import EntityAvatar, { type EntityAvatarSize } from '../base/EntityAvatar';
 import { later } from '../base/Later';
 import SheetLink from '../character/SheetLink';
 import { usePortraitUrl } from '../character/usePortraitUrl';
-import { srdImageUrl } from '../../lib/assets';
+import { useSrdPicture } from '../../lib/srd/useSrdPicture';
 import { campOf } from '../../lib/encounters/sides';
 import type { Combatant } from '../../lib/encounters/state';
 import { artThumbUrl, monsterArt } from '../../lib/art';
@@ -41,7 +41,8 @@ export default function CombatantAvatar({ combatant, portraits, size = 'sm', cla
   const picture = combatant.characterId ? (portraits.get(combatant.characterId) ?? null) : null;
   const portrait = picture ? ('portrait' in picture ? picture.portrait : null) : image && 'portrait' in image ? image.portrait : null;
   const portraitUrl = usePortraitUrl(portrait);
-  let src = portrait ? portraitUrl : image && 'srd' in image ? srdImageUrl(image.srd) : null;
+  const srdUrl = useSrdPicture(combatant.kind === 'pc' ? null : 'monster', image && 'srd' in image ? image.srd : null);
+  let src = portrait ? portraitUrl : srdUrl;
   if (picture && 'art' in picture) src = artThumbUrl(picture.art);
   // A creature type's fog picture (plan 20261220, phase 8); unknown ids show the fallback
   const typeArt = !picture && image && 'art' in image ? monsterArt(image.art.replace(/^monster-/, '')) : null;

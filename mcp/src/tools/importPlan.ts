@@ -13,8 +13,9 @@
 import type { Tool, ToolResult } from '../protocol';
 import { CAMPAIGN_PROPERTY, campaignArg, InputError, only } from '../input';
 import { isObject, isUuid, type PlainObject } from '../../../src/lib/validate';
-import { loadWorldNodes } from '../../../src/lib/world';
-import { createWorldEntry, parseWorldArgs, WORLD_ARG_KEYS, WORLD_PROPERTIES } from './world';
+import { contentVisibility, loadWorldNodes, type WorldNode } from '../../../src/lib/world';
+import type { VisibilityOf } from '../../../src/lib/world/links';
+import { createWorldEntry, findDuplicate, parseWorldArgs, refuseHiddenLinks, WORLD_ARG_KEYS, WORLD_PROPERTIES } from './world';
 import { JOURNAL_ARG_KEYS, JOURNAL_PROPERTIES, parseJournalArgs, writeJournalEntry } from './journal';
 import { parsePlanArgs, PLAN_ARG_KEYS, PLAN_PROPERTIES, writePlanEntry } from './planning';
 import { createQuestDraft, parseQuestArgs, QUEST_ARG_KEYS, QUEST_PROPERTIES } from './quests';
@@ -83,6 +84,46 @@ export function worldOrder(items: readonly { key: string; parent: string | null 
     return true;
   };
   return items.every((_item, at) => visit(at)) ? order : null;
+}
+
+/**
+ * Items whose links players would have to be kept from: the assistant can't
+ * hide them, so the whole plan is refused before its first write. Follows
+ * the plan as it will be written, reused nodes included.
+ */
+export function hiddenLinkProblems(world: readonly { key: string; raw: PlainObject }[], order: readonly number[], codex: readonly PlainObject[], stored: readonly WorldNode[], visibilityOf: VisibilityOf): string[] {
+  const nodes = [...stored];
+  const ids = new Map<string, string>();
+  const planned = new Map<string, 'gm' | 'party'>();
+  const readers: VisibilityOf = (id) => planned.get(id) ?? visibilityOf(id);
+  const problems: string[] = [];
+  const check = (where: string, work: () => void) => {
+    try {
+      work();
+    } catch (err) {
+      problems.push(`${where}: ${explain(err)}`);
+    }
+  };
+  for (const at of order) {
+    const args = parseWorldArgs(resolveKeys(world[at].raw, ids).item);
+    const known = args.allowDuplicate ? null : findDuplicate(nodes, args.title, args.type);
+    const id = known?.id ?? crypto.randomUUID();
+    ids.set(world[at].key, id);
+    if (known) continue;
+    planned.set(id, args.visibility);
+    const { title, type, parentId, summary, visibility } = args;
+    nodes.push({ id, visibility, updatedAt: '', payload: { v: 1, title, type, parentId, summary, wikiId: null } });
+    check(`world[${at}]`, () => refuseHiddenLinks(visibility, { parentId, wikiId: null }, null, readers));
+  }
+  codex.forEach((raw, at) => {
+    const args = parseCodexArgs(resolveKeys(raw, ids).item);
+    const node = nodes.find((entry) => entry.id === args.worldId);
+    if (!node) return;
+    const article = crypto.randomUUID();
+    planned.set(article, args.visibility);
+    check(`codex[${at}]`, () => refuseHiddenLinks(node.visibility === 'gm' ? 'gm' : 'party', { parentId: node.payload.parentId, wikiId: article }, node, readers));
+  });
+  return problems;
 }
 
 function listOf(input: PlainObject, section: Section): PlainObject[] {
@@ -189,6 +230,9 @@ export function importTools({ session, budget }: ToolContext): Tool[] {
           for (const { section, items } of sections) if (items.length) requireModule(open, modules[section]);
 
           const nodes = await loadWorldNodes(open.summary.id, open.keys, open.identity);
+          const readers = await contentVisibility(open.summary.id);
+          const hidden = hiddenLinkProblems(world, order, sections.find(({ section }) => section === 'codex')?.items ?? [], nodes, (id) => readers.get(id));
+          if (hidden.length) return fail(`Fix these items:\n${hidden.map((problem) => `- ${problem}`).join('\n')}`);
           const ids = new Map<string, string>();
           for (const at of order) {
             const item = world[at];

@@ -29,6 +29,7 @@ import { JournalError, addQuickNote, loadQuickNotes, type QuickNotesState, type 
 import { showToast } from '../../../lib/ui/toast';
 import Icon from '../../base/Icon';
 import '../../../styles/campaign.css';
+import '../../../styles/writing.css';
 
 const LEGACY_KEY = 'realm_dm_quick_notes';
 /** Bullets shown in the block */

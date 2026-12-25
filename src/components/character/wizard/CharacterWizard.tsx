@@ -58,6 +58,7 @@ import {
   setCharacterStatus,
   type SectionHandle,
   type SectionValues,
+  setCharacterReserve,
 } from '../../../lib/characters/client';
 import { withCurrentRefs, type ContentSource, type RulesContent } from '../../../lib/rules/srd521/content';
 import { collectReferences, relinkFormerRefs } from '../../../lib/rules/srd521/references';
@@ -70,7 +71,6 @@ import { RollStreamProvider } from '../../play/RollStream';
 import { usePartyData } from '../../campaign/workspace/usePartyData';
 import { joinParty, partiesOf } from '../../../lib/campaign/parties';
 import { forgetDraftCampaign, readDraftCampaign, rememberDraftCampaign } from '../../../lib/characters/draftCampaign';
-import { setCharacterReserve } from '../../../lib/characters/handover';
 import { queueToast } from '../../../lib/ui/toast';
 import CampaignSharing from '../CampaignSharing';
 import { resolveBuild, type ResolvedBuild } from '../../../lib/rules/srd521/choices';

@@ -43,11 +43,12 @@ if (!record) return new Response(null, { status: 404 });
 // Characters of DM roles need no approval
 const ownerIsDm = isCampaignDm(toCampaignRole(members?.find((member) => member.user_id === record.owner.id)?.role));
 
+const shown = toCampaign(campaign);
 const locale = Astro.locals.locale || resolveLocale(Astro);
 const rulesFiles = await pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS);
 ---
 
-<CampaignAreaLayout campaign={toCampaign(campaign)} userRole={ownRole} locale={locale} title={`${t('characters.review.heading')}`} width="wide">
+<CampaignAreaLayout campaign={shown} userRole={ownRole} locale={locale} title={`${t('characters.review.heading')}`} width="wide">
   <CharacterReview
     client:only="react"
     lang={locale}
@@ -55,6 +56,7 @@ const rulesFiles = await pageRulesFiles({ supabase: page.supabase, locals: Astro
     rulesFiles={rulesFiles}
     record={record}
     campaignPublicId={campaignPublicId}
+    modules={shown.modules}
     isDm={isCampaignDm(ownRole)}
     otherDmExists={otherDmExists}
     ownerIsDm={ownerIsDm}

@@ -18,7 +18,9 @@ import '../../i18n/parts/base';
 import { pageLocale } from '../../i18n/load';
 import { latePart } from '../../lib/ui/latePart';
 import { showLastingToast } from '../../lib/ui/toast';
+import { reloadPage } from '../../lib/ui/unsavedText';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
+import { whenIdle } from '../../lib/ui/whenIdle';
 
 interface Options<P> {
   /**
@@ -43,19 +45,6 @@ interface Options<P> {
 /** A part with a way to fetch its file before it is rendered, for pages that surely need it, and to ask whether it is there */
 export type LaterPart<P> = ComponentType<P> & { preload: () => void; ready: () => boolean };
 
-/** Longest wait for a quiet moment */
-const IDLE_MS = 4000;
-
-/** Runs once the page has nothing else to do; returns how to cancel it */
-export function whenIdle(run: () => void): () => void {
-  if (typeof window.requestIdleCallback !== 'function') {
-    const timer = window.setTimeout(run, IDLE_MS / 2);
-    return () => window.clearTimeout(timer);
-  }
-  const handle = window.requestIdleCallback(run, { timeout: IDLE_MS });
-  return () => window.cancelIdleCallback(handle);
-}
-
 function whenSeen(place: Element, run: () => void): () => void {
   const observer = new IntersectionObserver((entries) => {
     if (!entries.some((entry) => entry.isIntersecting)) return;
@@ -71,7 +60,7 @@ export function reportFailure(err: unknown, silent: boolean): void {
   console.error('[later] Loading a part of the page failed:', err instanceof Error ? err.name : 'unknown');
   if (silent) return;
   const t = getTranslations(pageLocale()).ui;
-  showLastingToast(t.partFailed, { label: t.reload, run: () => window.location.reload() }, 'danger');
+  showLastingToast(t.partFailed, { label: t.reload, run: reloadPage }, 'danger');
 }
 
 export function later<P extends object>(load: () => Promise<{ default: ComponentType<P>; styles?: string }>, { start = 'now', event, ahead = false, spinner = false, placeholder: Placeholder, className = '', failed }: Options<P> = {}): LaterPart<P> {

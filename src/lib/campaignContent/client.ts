@@ -24,17 +24,21 @@ import { KeyWrapError } from '../crypto/keyWrap';
 import { localStorageRevisionStore, type RevisionStore } from '../crypto/revisionGuard';
 import type { CampaignContentKind, CampaignContentVisibility } from '../../types/database.types';
 import { parseContentPayload, type ContentIn, type ContentKinds, type KindIn } from './registry';
-import { contentOutlineWire, contentRecordWire, contentRevisionWire, type ContentGrant, type ContentGrantInput, type ContentRecord, type ContentRevisionRecord, type SaveContentBody } from './wire';
+import { CONTENT_TAKEN, contentOutlineWire, contentRecordWire, contentRevisionWire, type ContentGrant, type ContentGrantInput, type ContentRecord, type ContentRevisionRecord, toSaveBody } from './wire';
 import { fetchWire, type ErrorFactory } from '../api/client';
 import { arr, looseObject, raw, type Parser } from '../api/wire';
+import { isObject } from '../validate';
 import { peekShared, share, shared } from '../api/shared';
 
 export class ContentRequestError extends Error {
   readonly status: number;
+  /** A new row's id is in use already */
+  readonly taken: boolean;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, taken = false) {
     super(message);
     this.status = status;
+    this.taken = taken;
   }
 }
 
@@ -42,7 +46,7 @@ const contentUrl = (campaignId: string, contentId?: string) =>
   `/api/campaigns/${campaignId}/content${contentId ? `/${contentId}` : ''}`;
 
 // Without a server text the views show their own fallback (empty message)
-const contentError: ErrorFactory = (status, message) => new ContentRequestError(status, message ?? '');
+const contentError: ErrorFactory = (status, message, body) => new ContentRequestError(status, message ?? '', isObject(body) && body.code === CONTENT_TAKEN);
 
 function request(url: string, init?: RequestInit): Promise<unknown>;
 function request<T>(url: string, init: RequestInit | undefined, parser: Parser<T>): Promise<T>;
@@ -51,7 +55,7 @@ function request(url: string, init: RequestInit = {}, parser: Parser<unknown> = 
 }
 
 /** What changes content or who may read it */
-const CONTENT_TABLES = ['campaign_content', 'campaign_members', 'campaign_party_members', 'campaign_keys', 'campaigns', 'characters', 'campaign_npcs', 'campaign_encounters', 'campaign_document_seals'] as const;
+const CONTENT_TABLES = ['campaign_content', 'campaign_members', 'campaign_party_members', 'campaign_keys', 'campaigns', 'characters', 'campaign_npcs', 'campaign_encounters', 'campaign_document_seals', 'campaign_document_steps'] as const;
 
 async function requestContent(campaignId: string, kinds: readonly CampaignContentKind[]): Promise<ContentRecord[]> {
   return (await request(`${contentUrl(campaignId)}?kind=${kinds.join(',')}`, undefined, looseObject({ content: arr(contentRecordWire) }))).content;
@@ -85,13 +89,17 @@ export async function fetchCampaignContent(campaignId: string, kinds: readonly C
 export type ContentOutline = Pick<ContentRecord, 'id' | 'kind' | 'visibility' | 'rekeyRequired'>;
 
 /** Every row of the campaign the caller reads, without texts and keys, as it is on the server now */
-export async function requestContentOutline(campaignId: string): Promise<readonly ContentOutline[]> {
-  return (await request(`${contentUrl(campaignId)}?outline=1`, undefined, looseObject({ outline: arr(contentOutlineWire) }))).outline;
+export async function requestContentOutline(campaignId: string, kind?: CampaignContentKind): Promise<readonly ContentOutline[]> {
+  return (await request(`${contentUrl(campaignId)}?outline=1${kind ? `&kind=${kind}` : ''}`, undefined, looseObject({ outline: arr(contentOutlineWire) }))).outline;
 }
 
-/** The outline, shared by everything on the page that looks for work */
-export const fetchContentOutline = (campaignId: string): Promise<readonly ContentOutline[]> =>
-  shared(`outline:${campaignId}`, { campaignId, tables: CONTENT_TABLES }, () => requestContentOutline(campaignId));
+/**
+ * The outline, shared by everything on the page that looks for work. Who needs
+ * one kind only names it: a large campaign has thousands of rows, and the
+ * database checks the rights of each.
+ */
+export const fetchContentOutline = (campaignId: string, kind?: CampaignContentKind): Promise<readonly ContentOutline[]> =>
+  shared(kind ? `outline:${campaignId}:${kind}` : `outline:${campaignId}`, { campaignId, tables: CONTENT_TABLES }, () => requestContentOutline(campaignId, kind));
 
 export async function deleteCampaignContent(campaignId: string, contentId: string): Promise<void> {
   await request(contentUrl(campaignId, contentId), { method: 'DELETE' });
@@ -110,6 +118,8 @@ export interface ContentHandle {
   key: Uint8Array;
   keyVersion: number;
   revision: number;
+  /** Members with a key of this version, as far as the caller sees them */
+  holders?: readonly string[];
 }
 
 export type OpenContentResult<M extends ContentKinds> =
@@ -189,6 +199,7 @@ export async function openCampaignContent<M extends ContentKinds>(kinds: M, reco
       key,
       keyVersion: record.envelope.keyVersion,
       revision: record.envelope.revision,
+      holders: record.grants.flatMap((grant) => (grant.recipientKind === 'user' ? [grant.recipientId] : [])),
     },
   };
 }
@@ -217,6 +228,8 @@ export interface SaveContentInput<K extends CampaignContentKind> {
   recipients?: ContentRecipient[];
   /** Forces a new content key, e.g. after a member left (rekey_required) */
   rekey?: boolean;
+  /** The outside of a document names its inside to the server */
+  textId?: string;
 }
 
 export class ContentSaveError extends Error {
@@ -289,10 +302,11 @@ export async function saveCampaignContent<M extends ContentKinds>(kinds: M, inpu
   const ctx: ContentContext = { campaignId: input.campaignId, contentId: id, kind: input.kind, visibility: input.visibility, keyVersion, revision };
   const envelope = await sealContent(key, ctx, input.payload, identity.signingKeys);
   const grants = needsNewKey ? await buildContentGrants(key, id, keyVersion, input.visibility, keys, input.recipients) : [];
-  const body: SaveContentBody = { kind: input.kind, visibility: input.visibility, envelope, grants };
+  const body = toSaveBody(input, envelope, grants, previous?.holders);
   await request(contentUrl(input.campaignId, id), { method: 'PUT', body: JSON.stringify(body) });
   checkContentRevision(id, revision);
-  return { id, campaignId: input.campaignId, kind: input.kind, visibility: input.visibility, key, keyVersion, revision };
+  const holders = needsNewKey ? grants.flatMap((grant) => (grant.recipientKind === 'user' ? [grant.recipientId] : [])) : previous.holders;
+  return { id, campaignId: input.campaignId, kind: input.kind, visibility: input.visibility, key, keyVersion, revision, holders };
 }
 
 // ---------------------------------------------------------------------------

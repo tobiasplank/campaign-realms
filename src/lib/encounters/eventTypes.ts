@@ -5,7 +5,7 @@
  * eventRules.ts, the parsers in eventParts.ts and eventParse.ts.
  */
 import type { ChaseValues, PursuitMove, PursuitQuarry } from './pursuit';
-import type { BreakEvent, ChaseOffEvent, GrabEvent, PlaceEvent, PlannedPursuit, PursuitEvent, RoundEndEvent, RunEvent, SightEvent, SlipEvent, SlippedEvent } from './pursuitEvents';
+import type { BreakEvent, ChaseOffEvent, GrabEvent, PlaceEvent, PlannedPursuit, PursuitEvent, RoundEndEvent, RunEvent, SightEvent, SlipEvent, SlippedEvent, Surroundings } from './pursuitEvents';
 import type { EncounterSide, LootLine, LootMode, Slide } from './prepared';
 import type { Faction, FactionRelation, RelationEntry } from './factions';
 import type { Difficulty } from './difficulty';
@@ -187,7 +187,7 @@ export type PublicEvent =
   /** Whoever holds lets go */
   | { t: 'letgo'; by: string; target: string }
   /** Away from the fight without being defeated (escaped from a pursuit), or back again */
-  | { t: 'away'; pid: string; on: boolean }
+  | { t: 'away'; pid: string; on: boolean; init?: Omit<InitEntry, 'pid'> }
   | FactionEvent
   /** `result`: how the fight ended, when the DM chose it (phase E4) */
   /** `xp`: Experience Points of the defeated opponents, computed by the ending DM's browser for the end screen (plan G7) */
@@ -496,6 +496,8 @@ export type DmEvent =
   | { t: 'notes'; text: string }
   /** A prepared pursuit: what the set-up in the lobby opens with (plan 20261221/05, phase 4) */
   | ({ t: 'planned' } & PlannedPursuit)
+  /** The kind of place the fight happens at, for a pursuit that begins in it; players learn it only from the pursuit, since the place may be hidden from them */
+  | { t: 'ground'; surroundings: Surroundings }
   /** Planned loot and XP of the encounter (phase E2), read when it ends */
   | ({ t: 'reward' } & RewardPlan)
   /** 'temp' sets temporary hit points (they don't stack), 'max' sets the maximum (NPCs without values) */

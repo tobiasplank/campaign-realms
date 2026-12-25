@@ -44,7 +44,7 @@ import { loadPartyJournal } from '../../lib/journal/store';
 import { mentionsOf } from '../../lib/mentions';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { wikiCode } from '../../lib/wiki/graph';
-import { deleteWorldNode, descendantIds, planWikiImport, saveWorldNode, saveWorldSecret, searchWorld, worldIcon, worldTree, type WorldGraph, type WorldKind, type WorldNode, type WorldTreeNode, type WikiSource } from '../../lib/world';
+import { deleteWorldNode, descendantIds, importWorldNodes, planWikiImport, saveWorldNode, saveWorldSecret, searchWorld, worldIcon, worldTree, type WorldGraph, type WorldKind, type WorldNode, type WorldTreeNode, type WikiSource } from '../../lib/world';
 import { WORLD_LIMITS, WORLD_PERSON_TYPES, WORLD_TYPES, type WorldType } from '../../lib/world/node';
 import { NO_PERSON_LINKS, personLinksToSave, type PersonLinkValue } from '../../lib/world/secret';
 import EmptyArt from '../base/EmptyArt';
@@ -204,10 +204,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
     setImporting(true);
     let done = 0;
     try {
-      for (const input of importPlan) {
-        await saveWorldNode(input, null, keys, identity);
-        done++;
-      }
+      await importWorldNodes(props.campaignId, importPlan, keys, identity, () => done++);
       showToast(formatMessage(t.imported, { count: done }), 'success');
     } catch (err) {
       console.error('[world] Taking the codex over failed:', err);
@@ -337,7 +334,10 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
               dictionary={dictionary}
               onCancel={() => setEditing(null)}
               onSave={async (input, previous, personLinks) => {
-                const id = await saveWorldNode({ campaignId: props.campaignId, ...input }, previous, keys, identity);
+                // The DM automat may have moved hidden links since the form opened: the same entry, only stored anew
+                const now = previous ? graph.byId.get(previous.id) : undefined;
+                const base = now && previous && now.visibility === previous.visibility && JSON.stringify(now.payload) === JSON.stringify(previous.payload) ? now : previous;
+                const id = await saveWorldNode({ campaignId: props.campaignId, ...input }, base, keys, identity);
                 if (links && personLinks) {
                   try {
                     await saveWorldSecret(props.campaignId, id, personLinks, links.secrets.get(id) ?? null, keys, identity);
@@ -347,10 +347,21 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
                     showToast(dictionary.world.combat.saveFailed, 'danger');
                   }
                 }
+                // Players must not find a hidden place on a map: only then it counts as hidden
+                const offMaps =
+                  previous?.visibility !== 'party' ||
+                  input.visibility === 'party' ||
+                  (await import('../../lib/maps/marksStore')
+                    .then(({ takeOffMaps }) => takeOffMaps(props.campaignId, id, keys, identity))
+                    .catch((err: unknown) => {
+                      console.error('[world] Taking a hidden place off the maps failed:', err instanceof Error ? err.name : 'unknown');
+                      return false;
+                    }));
                 await world.reload();
                 setEditing(null);
                 setSelected(id);
-                showToast(t.saved, 'success');
+                if (offMaps) showToast(t.saved, 'success');
+                else showToast(formatMessage(t.stillOnMaps, { name: input.title }), 'warning');
               }}
             />
           ) : node && graph ? (
@@ -382,7 +393,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
               onAddInside={() => setEditing({ mode: 'new', parentId: node.id })}
               onDelete={async () => {
                 try {
-                  await deleteWorldNode(props.campaignId, node.id);
+                  await deleteWorldNode(props.campaignId, node);
                   const secret = links?.secrets.get(node.id);
                   if (secret && keys) await saveWorldSecret(props.campaignId, node.id, NO_PERSON_LINKS, secret, keys, identity).catch(() => undefined);
                   setSelected(node.payload.parentId);

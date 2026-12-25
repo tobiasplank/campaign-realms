@@ -380,6 +380,19 @@ function bareItem(item: ItemChange): ItemChange {
 }
 
 /**
+ * Lines of a transfer for display: they name text items only by their mark
+ * (`bareItem`), so descriptions and pictures come from `known`, the items of
+ * the holder and its entries. A mark nobody knows stays, without a text.
+ */
+export function withKnownDetails(items: readonly ItemChange[], known: readonly ItemChange[]): ItemChange[] {
+  return items.map((item) => {
+    if ('ref' in item || !item.mark || item.text || item.image) return item;
+    const source = known.find((other) => 'name' in other && (other.text || other.image) && itemKey(other) === itemKey(item));
+    return source ? { ...piecesOf(source, item.quantity), name: item.name } : item;
+  });
+}
+
+/**
  * A change as stored: version 2, without read-only fields. Details of text
  * items stand only on pieces that come and in offers, never twice in the
  * list of the other side.

@@ -57,7 +57,7 @@ export default function PursuitSetup({ dictionary, lang, campaignId, keys, state
   const [id] = useState(newPid);
   const [roles, setRoles] = useState<ReadonlyMap<string, PursuitRole>>(() => defaultRoles(state, planned?.quarry));
   const [distances, setDistances] = useState<ReadonlyMap<string, number>>(() => new Map(planned?.distance === undefined ? [] : state.combatants.map((item) => [item.pid, planned.distance ?? rules.medium])));
-  const [surroundings, setSurroundings] = useState<Surroundings | null>(planned ? (planned.surroundings ?? null) : 'town');
+  const [surroundings, setSurroundings] = useState<Surroundings | null>(planned ? (planned.surroundings ?? null) : (state.ground ?? 'town'));
   /** Exhaustion on the sheets, null until read */
   const [levels, setLevels] = useState<ReadonlyMap<string, number> | null>(null);
   const characterIds = state.combatants.flatMap((item) => item.characterId ?? []).join(' ');

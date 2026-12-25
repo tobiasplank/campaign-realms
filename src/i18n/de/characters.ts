@@ -76,6 +76,7 @@ export const texts: typeof english = {
         created: "„{item}“ aufgeschrieben.",
         saved: "„{item}“ geändert.",
         failed: "Der Textgegenstand konnte nicht gespeichert werden.",
+        descriptionMissing: "Die Beschreibung ist gerade nicht verfügbar.",
         noDescription: "Keine Beschreibung.",
         noEffect: "Textgegenstände haben keine Werte und keine Wirkung. Läden kaufen sie nicht.",
         offered: "Liegt gerade in einem offenen Angebot. Zieh es zurück, um den Gegenstand zu ändern.",
@@ -542,7 +543,6 @@ export const texts: typeof english = {
       featureSource: "{source} · Stufe {level}",
       featSource: "Talent",
       coins: "Geld",
-      noCoins: "Keine Münzen dieser Währung.",
       copySpell: {
         open: "Zauber abschreiben",
         openFor: "Zauber abschreiben ({class})",

@@ -57,6 +57,7 @@ import { formatMessage } from '../../lib/ui/format';
 import { dayBreaks } from '../../lib/ui/dayDividers';
 import OrnamentRule from '../base/OrnamentRule';
 import { showToast } from '../../lib/ui/toast';
+import '../../styles/writing.css';
 import {
   JOURNAL_LIMITS,
   authorChoices,

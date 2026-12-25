@@ -25,11 +25,6 @@ import { REQUIRED_SHARES, type CharacterRecord, type CharacterShare } from './wi
 
 const revisionStore = localStorageRevisionStore();
 
-/** Parks an own character in reserve for a campaign (`null`: out of reserve; the character limit applies again) */
-export async function setCharacterReserve(characterId: string, campaignId: string | null): Promise<void> {
-  await request(`/api/characters/${characterId}/reserve`, { method: 'POST', body: JSON.stringify({ campaignId }) });
-}
-
 /**
  * Hands an own character of a campaign to another member. `record` must
  * carry every stored section; `campaign` are the keys of the character's

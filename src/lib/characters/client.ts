@@ -226,6 +226,11 @@ export async function storeSection<S extends CharacterSectionName>(
   return { handle: { ...handle, revision }, stored: { envelope, wrappedKey: wrappedKey ?? ownerWrappedKey }, logId };
 }
 
+/** Parks an own character in reserve for a campaign (`null`: out of reserve; the character limit applies again) */
+export async function setCharacterReserve(characterId: string, campaignId: string | null): Promise<void> {
+  await request(`/api/characters/${characterId}/reserve`, { method: 'POST', body: JSON.stringify({ campaignId }) });
+}
+
 export async function setCharacterStatus(characterId: string, status: CharacterStatus): Promise<void> {
   await request(`/api/characters/${characterId}`, { method: 'PATCH', body: JSON.stringify({ status }) });
 }

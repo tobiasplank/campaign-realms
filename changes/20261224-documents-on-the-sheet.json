@@ -1,0 +1,5 @@
+{
+  "parts": { "documents": "minor", "character-sheet": "minor", "quests": "patch", "dashboard": "none", "streams": "none", "journal": "none", "design-system": "none", "content": "none" },
+  "summary": "Give documents a menu entry and page of their own beside the quests, and show the papers a character carries on its sheet",
+  "reason": "The menu has one entry more, which belongs to the documents; the journal only names its styles itself; the content route can be asked for one kind"
+}

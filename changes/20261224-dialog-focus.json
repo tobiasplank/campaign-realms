@@ -1,0 +1,7 @@
+{
+  "parts": {
+    "design-system": "patch",
+    "players": "patch"
+  },
+  "summary": "Give the keyboard focus back to the menu button when a dialog opened from a menu closes"
+}

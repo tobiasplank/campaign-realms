@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch" },
+  "summary": "Say that the encounter is over instead of showing an error when two windows end it at the same time"
+}

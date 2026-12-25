@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseToastQueue } from '../toast';
+import { parseToastQueue, saysTheSame } from '../toast';
 
 describe('parseToastQueue', () => {
   it('keeps well-formed entries', () => {
@@ -18,5 +18,20 @@ describe('parseToastQueue', () => {
       null,
     ]);
     expect(parseToastQueue(raw).map((entry) => entry.message)).toEqual(['ok']);
+  });
+});
+
+describe('saysTheSame', () => {
+  const said = { message: 'Players still see it.', tone: 'danger' };
+
+  it('lets a repeated message take the place of the one still standing', () => {
+    expect(saysTheSame(said, { ...said })).toBe(true);
+    expect(saysTheSame({ ...said, topic: 'map:1:seen' }, { ...said, topic: 'map:1:seen' })).toBe(true);
+  });
+
+  it('keeps equal words about different things apart', () => {
+    expect(saysTheSame({ ...said, topic: 'map:1:seen' }, { ...said, topic: 'map:2:seen' })).toBe(false);
+    expect(saysTheSame({ ...said, topic: 'map:1:seen' }, said)).toBe(false);
+    expect(saysTheSame(said, { ...said, tone: 'warning' })).toBe(false);
   });
 });

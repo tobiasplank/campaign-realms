@@ -30,6 +30,7 @@ import type { Database, Json } from '../../../types/database.types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { type Locale, translate } from '../../../i18n';
 import { errorCode } from '../../../lib/api/errors';
+import { allPages } from '../../../lib/api/paging';
 
 const MAX_BODY_BYTES = 300_000;
 const COLUMNS = 'kind, slug, name, description, data, image, revision, updated_at';
@@ -56,12 +57,11 @@ export const GET: APIRoute = async (context) => {
   const entry = target(context.url);
 
   if (!entry) {
-    const { data, error } = await admin.from('srd_overrides').select(COLUMNS).eq('ruleset', SRD_RULESET).order('updated_at', { ascending: false });
-    if (error) {
-      console.error('[admin-srd] Listing the overrides failed:', error.code);
-      return fail('loadFailed', 500, locale);
-    }
-    const overrides = (data ?? []).flatMap((row) => {
+    const rows = await allPages('admin-srd', (from, to) =>
+      admin.from('srd_overrides').select(COLUMNS).eq('ruleset', SRD_RULESET).order('updated_at', { ascending: false }).order('kind').order('slug').range(from, to),
+    );
+    if (!rows) return fail('loadFailed', 500, locale);
+    const overrides = rows.flatMap((row) => {
       const override = parseSrdOverride(row);
       if (!override) return [];
       return [{ kind: override.kind, slug: override.slug, name: override.name !== null, description: override.description !== null, data: override.data !== null, image: override.image, updatedAt: override.updatedAt }];

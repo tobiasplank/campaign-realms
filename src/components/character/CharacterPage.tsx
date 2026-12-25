@@ -71,6 +71,8 @@ import type { CharacterSheetSection } from '../../lib/rules/srd521/parse';
 import type { CharacterPlayState } from '../../lib/play/state';
 import InspirationPortrait from '../play/InspirationPortrait';
 import RollLogButton from '../play/RollLogButton';
+import { SheetPapersProvider } from '../documents/SheetPapers';
+import type { CampaignModules } from '../../types/database.types';
 import { PlaySession, PlayableSheet, type PlaySessionValue } from '../play/PlayableSheet';
 import type { PlayStateWriter } from '../play/usePlayState';
 import '../../styles/sheet.css';
@@ -81,7 +83,7 @@ interface CharacterPageProps {
   sources: ContentSource[];
   record: CharacterRecord;
   /** The character's campaign, when it plays in one, with how it advances characters */
-  campaign: ({ id: string; publicId: string; title: string; rules: CampaignCharacterRules; ownerIsDm?: boolean } & Pick<CampaignCharacterRules, 'advancement' | 'playerAdvancement'>) | null;
+  campaign: ({ id: string; publicId: string; title: string; rules: CampaignCharacterRules; ownerIsDm?: boolean; modules: CampaignModules } & Pick<CampaignCharacterRules, 'advancement' | 'playerAdvancement'>) | null;
   approvals: ApprovalRecord[];
 }
 
@@ -550,6 +552,7 @@ function CharacterPage({ lang, userId, sources, record, campaign, approvals: ini
       {(identity) => (
         <CampaignRulesGate sources={sources} campaignId={record.campaignId} characterId={record.id} identity={identity} dictionary={dictionary}>
           {(content) => (
+        <SheetPapersProvider campaign={campaign} characterId={record.id} identity={identity} isDm={campaign?.ownerIsDm ?? false}>
         <View
           record={record}
           identity={identity}
@@ -559,6 +562,7 @@ function CharacterPage({ lang, userId, sources, record, campaign, approvals: ini
           campaign={campaign}
           approvals={approvals}
         />
+        </SheetPapersProvider>
           )}
         </CampaignRulesGate>
       )}

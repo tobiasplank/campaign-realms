@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { en } from '../../../i18n/en';
 import { describeEncounter } from '../describe';
-import { en } from '../../../i18n/en';
 import { entryReady, lobbyEntries, stillRolling, stillRollingText, wishCounts } from '../lobby';
 import type { Combatant } from '../state';
 import { deriveState } from '../state';

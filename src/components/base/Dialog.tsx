@@ -8,7 +8,7 @@
  * notes; plan 20261220_plan_session_and_sheet_polish.md, phase 1). Ordinary
  * form dialogs stay plain; the plain set "schlicht" shows the plain panel.
  */
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import Icon, { type IconName } from './Icon';
 
 interface DialogProps {
@@ -40,6 +40,12 @@ export default function Dialog({ open, title, description, onClose, closeLabel, 
     if (open && !dialog.open) dialog.showModal();
     if (!open && dialog.open) dialog.close();
   }, [open]);
+
+  // A dialog taken out of the page while it is open gives the focus back only when it closes before that
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    return () => dialog?.close();
+  }, []);
 
   return (
     // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-noninteractive-element-interactions -- a click on the backdrop closes; the native dialog closes with Escape

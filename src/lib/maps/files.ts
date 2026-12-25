@@ -1,18 +1,10 @@
 /**
- * The stored files of maps (plan 09, phase 2): where a tile stands in them,
- * how much room a picture will take and which files no map needs any more.
+ * The stored files of maps (plan 09, phase 2): where a tile stands in them
+ * and how much room a picture will take.
  */
 import { LOCK_BYTES, openTile, tileKey } from './tileKeys';
-import type { MapPayload, MapPicture } from './map';
+import type { MapPicture } from './map';
 import { PACK_SIDE, packPlan, type MapSize, type TileAt } from './tiles';
-
-/** A stored map file as the campaign's file list names it */
-export interface StoredMapFile {
-  path: string;
-  bytes: number;
-  /** ISO time of the upload */
-  storedAt: string;
-}
 
 /**
  * Bytes per pixel of a densely painted picture with all its zoom levels
@@ -40,18 +32,4 @@ export function placeOfTile(picture: Pick<MapPicture, 'width' | 'height' | 'file
 export async function tileFrom(file: Uint8Array, place: { start: number; end: number }, mapKey: Uint8Array, tile: TileAt): Promise<Uint8Array | null> {
   if (place.end > file.length) return null;
   return openTile(await tileKey(mapKey, tile), tile, file.subarray(place.start, place.end));
-}
-
-/** An upload never takes this long; younger files may belong to one that still runs, in any browser */
-const LEFTOVER_AFTER_MS = 24 * 60 * 60 * 1000;
-
-/**
- * Files of uploads that were broken off. `maps` holds every map of the
- * campaign; one that couldn't be opened is null, and then nothing counts as
- * left over, because the files may be its own.
- */
-export function leftoverFiles(stored: readonly StoredMapFile[], maps: readonly (MapPayload | null)[], now: number): string[] {
-  if (maps.some((map) => map === null)) return [];
-  const used = new Set(maps.flatMap((map) => map?.picture.files.map((file) => file.path) ?? []));
-  return stored.filter((file) => !used.has(file.path) && now - Date.parse(file.storedAt) > LEFTOVER_AFTER_MS).map((file) => file.path);
 }

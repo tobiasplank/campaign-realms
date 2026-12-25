@@ -12,7 +12,8 @@ import type { PlainObject } from '../../../src/lib/validate';
 import { cleanWikiPayload, newWikiPayload, WIKI_LIMITS, WIKI_TYPES, type WikiType } from '../../../src/lib/wiki/entry';
 import { parseWikiDoc, WIKI_DOC_LIMITS, type WikiDoc } from '../../../src/lib/wiki/doc';
 import { fetchWikiRecipients, loadWiki, saveWikiEntry, type OpenWikiItem } from '../../../src/lib/wiki/store';
-import { loadWorldNodes, saveWorldNode, type WorldNode } from '../../../src/lib/world';
+import { contentVisibility, loadWorldNodes, type WorldNode } from '../../../src/lib/world';
+import { refuseHiddenLinks, saveNode } from './world';
 import { uuidV7 } from '../../../src/lib/crypto/campaignContent';
 import { appendMarkdown, docToMarkdown, markdownToDoc } from '../../../src/lib/textImport/markdown';
 import { explain, requireDm, requireModule, type ToolContext } from './context';
@@ -40,7 +41,7 @@ export const CODEX_PROPERTIES = {
   summary: { type: 'string', maxLength: WIKI_LIMITS.summary, description: 'Short text under the title and in lists.' },
   text: { type: 'string', maxLength: WIKI_DOC_LIMITS.text, description: 'Article text in Markdown.' },
   visibility: { type: 'string', enum: ['gm', 'party'], description: 'Default gm.' },
-  worldId: { type: 'string', description: 'World register node this article describes.' },
+  worldId: { type: 'string', description: 'World register node this article describes. A party node needs a party article.' },
   ...AI_PROPERTY,
 } as const;
 
@@ -77,14 +78,18 @@ export async function writeCodexArticle(open: OpenCampaign, nodes: WorldNode[], 
   const node = args.worldId ? nodes.find((entry) => entry.id === args.worldId) : undefined;
   if (args.worldId && !node) throw new Error('worldId is not in the world register. Use world_list.');
   if (node?.payload.wikiId) throw new Error(`The world node is already linked to codex article ${node.payload.wikiId}; extend that one with codex_append.`);
-  const wiki = await loadWiki(open.summary.id, open.keys, open.identity);
   const id = uuidV7();
+  const known = node ? await contentVisibility(open.summary.id) : new Map();
+  known.set(id, args.visibility);
+  // Before the article is written, so none is left without its node
+  if (node) refuseHiddenLinks(node.visibility === 'party' ? 'party' : 'gm', { parentId: node.payload.parentId, wikiId: id }, node, (target) => known.get(target));
+  const wiki = await loadWiki(open.summary.id, open.keys, open.identity);
   const payload = cleanWikiPayload({ ...newWikiPayload(id, args.title), type: args.type, ...(args.summary ? { summary: args.summary } : {}), doc: args.doc, ai: args.ai ?? stage }, id);
   const recipients = await fetchWikiRecipients(open.summary.id, open.identity);
   await saveWikiEntry({ campaignId: open.summary.id, payload, visibility: args.visibility, previous: null, id, reserved: wiki.fragmentIds }, recipients, open.keys, open.identity);
   if (node) {
     const visibility = node.visibility === 'party' ? 'party' : 'gm';
-    await saveWorldNode({ campaignId: open.summary.id, title: node.payload.title, type: node.payload.type, parentId: node.payload.parentId, summary: node.payload.summary, wikiId: id, visibility }, node, open.keys, open.identity);
+    await saveNode(open, { title: node.payload.title, type: node.payload.type, parentId: node.payload.parentId, summary: node.payload.summary, wikiId: id, visibility }, node, (target) => known.get(target));
     node.payload = { ...node.payload, wikiId: id };
   }
   return id;

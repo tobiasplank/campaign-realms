@@ -13,7 +13,10 @@ import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/documents';
 import '../../i18n/parts/quests';
 import type { DocumentImage, DocumentKind, DocumentPayload, DocumentTextPayload } from '../../lib/documents/document';
+import type { OpenDocument } from '../../lib/documents';
+import { plainPage } from '../../lib/documents/view';
 import type { QuestPaper } from '../../lib/quests/quest';
+import { passagesOf } from '../../lib/textFragments';
 import { formatMessage } from '../../lib/ui/format';
 
 type Dictionary = TranslationDictionary;
@@ -53,8 +56,10 @@ export function SmallDocument({ id, outside, inside, excerpt, isNew, dictionary,
   const labels: PaperLabels = { wanted: b.wanted, wantedSub: b.wantedSub, endings: dictionary.quests.statuses, sealedText: t.kinds[kind] };
   const paper = asQuestPaper(kind);
   if (!inside) {
-    const name = formatMessage(t.sealedName, { kind: outside.cover || t.kinds[kind] });
-    return <QuestPaperView id={id} content={{ paper: 'letter', state: 'sealed', kicker: '', title: name, body: outside.cover, badge, wax: seal }} labels={labels} lying label={isNew ? `${name}, ${t.isNew}` : name} onOpen={onOpen} />;
+    // Never its title: that stands inside
+    const written = outside.cover || t.kinds[kind];
+    const name = formatMessage(t.sealedName, { kind: written });
+    return <QuestPaperView id={id} content={{ paper: 'letter', state: 'sealed', kicker: '', title: name, body: '', written, badge, wax: seal }} labels={labels} lying label={isNew ? `${name}, ${t.isNew}` : name} onOpen={onOpen} />;
   }
   const label = isNew ? `${inside.title}, ${t.isNew}` : inside.title;
   if (paper) return <QuestPaperView id={id} content={{ paper, state: 'open', kicker: '', title: inside.title, body: excerpt, sign: inside.sign, image: pictureOf(inside.image), badge, wax: seal ?? null }} labels={labels} lying label={label} onOpen={onOpen} />;
@@ -72,6 +77,30 @@ export function SmallDocument({ id, outside, inside, excerpt, isNew, dictionary,
         )}
       </div>
     </button>
+  );
+}
+
+const EXCERPT = 90;
+const excerptOf = (text: string) => (text.length > EXCERPT ? `${text.slice(0, EXCERPT).trimEnd()} …` : text);
+
+interface LyingProps extends Pick<SmallProps, 'isNew' | 'dictionary' | 'onOpen'> {
+  document: OpenDocument;
+  nameOf: (ref: string) => string;
+}
+
+/** A document of the campaign as a small paper: on the cloth and on the character sheet */
+export function LyingDocument({ document, nameOf, ...rest }: LyingProps) {
+  const inside = document.inside.state === 'open' ? document.inside : null;
+  return (
+    <div className="contents" data-document={document.id}>
+      <SmallDocument
+        id={document.id}
+        outside={document.payload}
+        inside={inside?.row.payload ?? null}
+        excerpt={inside ? excerptOf(plainPage(inside.row.payload.pages[0], passagesOf(inside.fragments), nameOf)) : ''}
+        {...rest}
+      />
+    </div>
   );
 }
 

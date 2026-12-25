@@ -9,8 +9,9 @@ import { formatMessage } from '../../lib/ui/format';
 import type { WikiGallerySlot } from '../../lib/wiki/entry';
 import type { WikiImage } from '../../lib/wiki/images';
 import { useWikiImage } from './useWikiImage';
-import { Veil } from './WikiDocView';
+import Veil from './Veil';
 import type { CodexLabels, SecretView } from './shared';
+import '../../styles/writing.css';
 
 export function WikiImageView({ image, t, className, fit = 'contain' }: { image: WikiImage; t: CodexLabels['gallery']; className: string; /** 'cover' fills the box (previews) */ fit?: 'contain' | 'cover' }) {
   const url = useWikiImage(image);

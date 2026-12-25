@@ -84,6 +84,7 @@ export const texts: typeof english = {
       edit: "Bearbeiten",
       save: "Speichern",
       saved: "Eintrag gespeichert.",
+      stillOnMaps: "„{name}“ ist jetzt verborgen, aber Spieler sehen es noch auf einer Karte. Die App versucht weiter, es herunterzunehmen; der Hinweis zur Karte nennt einen Ausweg.",
       saveFailed: "Der Eintrag konnte nicht gespeichert werden.",
       delete: "Löschen",
       deleteConfirm: "Endgültig löschen?",

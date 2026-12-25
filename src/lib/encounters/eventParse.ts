@@ -8,6 +8,7 @@ import { isLead, isStrainFrom, LEAD_MAX, PURSUIT_QUARRIES, type PursuitQuarry } 
 import { parseBreak, parseChaseOff, parseGrab, parseMove, parsePlace, parsePlanned, parsePursuit, parseRoundEnd, parseRun, parseSight, parseSlip, parseSlipped } from './pursuitParse';
 import { ENCOUNTER_DESCRIPTION_MAX, parseSlides, XP_MAX } from './prepared';
 import { DIFFICULTIES, type Difficulty } from './difficulty';
+import { SURROUNDINGS } from './pursuitEvents';
 import type { ToggleCondition } from '../play/conditions';
 import { isFactionId, isRelation, parseFactions, parseRelations } from './factions';
 import { isObject } from '../validate';
@@ -338,8 +339,14 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
       return only(value, ['t', 'pid', 'on', 'run']) && isPid(value.pid) && typeof value.on === 'boolean' && (value.run === undefined || (value.run === true && value.on))
         ? { t: 'giveup', pid: value.pid, on: value.on, ...(value.run ? { run: true as const } : {}) }
         : null;
+    case 'away': {
+      if (!only(value, ['t', 'pid', 'on', 'init']) || !isPid(value.pid) || typeof value.on !== 'boolean') return null;
+      if (value.init === undefined) return { t: 'away', pid: value.pid, on: value.on };
+      // Only whoever comes back rolls
+      const entry = isObject(value.init) && value.init.pid === undefined && !value.on ? parseInitEntry({ ...value.init, pid: value.pid }) : null;
+      return entry ? { t: 'away', pid: value.pid, on: false, init: { value: entry.value, dice: entry.dice, mod: entry.mod } } : null;
+    }
     case 'flee':
-    case 'away':
       return only(value, ['t', 'pid', 'on']) && isPid(value.pid) && typeof value.on === 'boolean' ? { t: value.t, pid: value.pid, on: value.on } : null;
     case 'lobbymode': {
       const mode = LOBBY_MODES.find((item) => item === value.mode);
@@ -363,6 +370,10 @@ export function parseDmEvent(value: unknown): DmEvent | null {
     return entries.every((item) => item !== null) ? { t: 'stats', entries: entries as StatsEntry[] } : null;
   }
   if (value.t === 'planned') return parsePlanned(value);
+  if (value.t === 'ground') {
+    const surroundings = SURROUNDINGS.find((item) => item === value.surroundings);
+    return only(value, ['t', 'surroundings']) && surroundings ? { t: 'ground', surroundings } : null;
+  }
   if (value.t === 'notes') return only(value, ['t', 'text']) && isText(value.text, 4000) ? { t: 'notes', text: value.text } : null;
   if (value.t === 'reward') {
     const plan = parseRewardPlan(value);

@@ -9,16 +9,22 @@
  * encrypted data, never copies. A reader who can't open a node sees
  * "unknown place" instead. The graph is built in the browser from the
  * nodes the reader can open; links to hidden nodes are left out.
+ *
+ * What an entry for every member links to but only DM roles read stands in a
+ * row of its own (links.ts). `loadWorldNodes` puts both together for DM
+ * roles, `saveWorldNode` takes them apart; no other code reads or writes
+ * entries.
  */
 import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
 import type { CampaignContentVisibility } from '../../types/database.types';
 import { uuidV7 } from '../crypto/campaignContent';
-import { deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, requestContentOutline, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import { WORLD_CONTENT } from './kinds';
 import { saveWithRetry } from '../campaignContent/library';
 import { keepAiMark, type AiMarked } from '../campaignContent/aiMark';
 import type { ContentRecord } from '../campaignContent/wire';
+import { fitsWithoutRow, isPersonSecret, LINK_FIELDS, linksRowId, NO_LINKS, sameLinks, splitLinks, type NodeLinks, type SplitLinks, type VisibilityOf, type WorldLinksPayload } from './links';
 import type { WorldSecretPayload } from './secret';
 import { WORLD_GROUP_TYPES, WORLD_LIMITS, WORLD_PERSON_TYPES, WORLD_PLACE_TYPES, WORLD_TYPES, type WorldNodePayload, type WorldType } from './node';
 import { UUID } from '../validate';
@@ -54,8 +60,13 @@ export const typesOf = (kind: WorldKind): WorldType[] => WORLD_TYPES.filter((typ
 export interface WorldNode {
   id: string;
   visibility: CampaignContentVisibility;
+  /** With the hidden links, for readers who have them (DM roles) */
   payload: WorldNodePayload;
   updatedAt: string;
+  /** The links as the entry itself names them */
+  stored?: NodeLinks;
+  /** The row with the hidden links */
+  links?: OpenWorldLinks;
   handle?: ContentHandle;
   record?: ContentRecord;
 }
@@ -161,23 +172,101 @@ export function searchWorld(graph: WorldGraph, query: string, kind: WorldKind = 
 // Loading and saving
 // ---------------------------------------------------------------------------
 
-export async function loadWorldNodes(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<WorldNode[]> {
-  const records = await fetchCampaignContent(campaignId, ['world']);
+/** A stored row of hidden links */
+interface LinksRow extends NodeLinks {
+  handle: ContentHandle;
+  rekey: boolean;
+}
+
+/**
+ * The hidden links of an entry and the row they stand in. Two rows exist only
+ * when two DM roles created them at the same moment with different versions
+ * of the DM key: then every browser writes to the one with the lowest id,
+ * `others` count until that one holds their links, and are emptied then.
+ */
+export interface OpenWorldLinks extends LinksRow {
+  others: LinksRow[];
+}
+
+const linksOf = (value: Partial<NodeLinks>): NodeLinks => ({ parentId: value.parentId ?? null, wikiId: value.wikiId ?? null });
+
+/** Links stand in more rows than the one that is written to */
+export const isScattered = (links: OpenWorldLinks | null | undefined): boolean => links?.others.some((row) => !sameLinks(row, NO_LINKS)) ?? false;
+
+/** One row of an entry, or several put together: of each link the newest counts. `rows` newest first */
+function gathered(rows: readonly LinksRow[]): OpenWorldLinks {
+  const [first, ...others] = [...rows].sort((a, b) => (a.handle.id < b.handle.id ? -1 : 1));
+  const newest = (field: keyof NodeLinks) => rows.find((row) => row[field] !== null)?.[field] ?? null;
+  return { ...first, parentId: newest('parentId'), wikiId: newest('wikiId'), others };
+}
+
+/** Hidden links by entry; `records` newest first. `whole`: no row was closed to these keys */
+async function openWorldLinks(records: readonly ContentRecord[], keys: CampaignKeys, identity: Identity): Promise<{ byNode: Map<string, OpenWorldLinks>; whole: boolean }> {
+  const rows = new Map<string, LinksRow[]>();
+  let whole = true;
+  for (const record of records) {
+    const opened = await openCampaignContent(WORLD_CONTENT, record, keys, identity).catch(() => null);
+    if (!opened || (!opened.ok && opened.reason === 'no-key')) whole = false;
+    if (!opened?.ok || opened.value.kind !== 'world_secret' || isPersonSecret(opened.value.payload)) continue;
+    const { payload } = opened.value;
+    const row: LinksRow = { ...linksOf(payload), handle: opened.handle, rekey: record.rekeyRequired };
+    const known = rows.get(payload.worldId);
+    if (known) known.push(row);
+    else rows.set(payload.worldId, [row]);
+  }
+  return { byNode: new Map([...rows].map(([worldId, list]) => [worldId, gathered(list)])), whole };
+}
+
+export interface OpenWorldNodes {
+  nodes: WorldNode[];
+  /** Every entry was opened */
+  complete: boolean;
+  /** No row of hidden links was closed to these keys */
+  whole: boolean;
+}
+
+/** Every entry the reader can open */
+export async function openWorldNodes(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<OpenWorldNodes> {
+  const isDm = Boolean(keys.keys.dm);
+  const records = await fetchCampaignContent(campaignId, isDm ? ['world', 'world_secret'] : ['world']);
+  const { byNode, whole } = await openWorldLinks(records.filter((record) => record.kind === 'world_secret'), keys, identity);
   const nodes: WorldNode[] = [];
   await Promise.all(
     records.map(async (record) => {
+      if (record.kind !== 'world') return;
       const opened = await openCampaignContent(WORLD_CONTENT, record, keys, identity).catch(() => null);
-      if (opened?.ok && opened.value.kind === 'world') nodes.push({ id: record.id, visibility: record.visibility, payload: opened.value.payload, updatedAt: record.updatedAt, handle: opened.handle, record });
+      if (!opened?.ok || opened.value.kind !== 'world') return;
+      const { payload } = opened.value;
+      const links = byNode.get(record.id);
+      nodes.push({
+        id: record.id,
+        visibility: record.visibility,
+        payload: links ? { ...payload, parentId: payload.parentId ?? links.parentId, wikiId: payload.wikiId ?? links.wikiId } : payload,
+        updatedAt: record.updatedAt,
+        stored: linksOf(payload),
+        ...(links ? { links } : {}),
+        handle: opened.handle,
+        record,
+      });
     }),
   );
-  return nodes;
+  const complete = nodes.length === records.filter((record) => record.kind === 'world').length;
+  if (isDm || !nodes.some((node) => node.payload.wikiId)) return { nodes, complete, whole };
+  // An article for some players only: the others are not told that there is one
+  const readable = new Set((await fetchContentOutline(campaignId).catch(() => [])).map((row) => row.id));
+  return { nodes: nodes.map((node) => (node.payload.wikiId && !readable.has(node.payload.wikiId) ? { ...node, payload: { ...node.payload, wikiId: null } } : node)), complete, whole };
 }
+
+export const loadWorldNodes = async (campaignId: string, keys: CampaignKeys, identity: Identity): Promise<WorldNode[]> => (await openWorldNodes(campaignId, keys, identity)).nodes;
 
 export async function loadWorldGraph(campaignId: string, keys: CampaignKeys, identity: Identity, lang: string): Promise<WorldGraph> {
   return buildWorldGraph(await loadWorldNodes(campaignId, keys, identity), lang);
 }
 
 export class WorldNodeError extends Error {}
+
+/** The save would change the row of hidden links, which its writer may not (`rowLocked`); nothing was written */
+export class HiddenLinksError extends WorldNodeError {}
 
 export interface WorldNodeInput {
   campaignId: string;
@@ -194,30 +283,155 @@ export interface WorldNodeInput {
   ai?: AiMarked['ai'];
 }
 
-/** Creates a node, or stores a new version of `previous` (DM roles). Returns its id. */
-export async function saveWorldNode(input: WorldNodeInput, previous: WorldNode | null, keys: CampaignKeys, identity: Identity): Promise<string> {
+/** Who reads what in the campaign, as it is on the server now */
+export async function contentVisibility(campaignId: string): Promise<Map<string, CampaignContentVisibility>> {
+  return new Map((await requestContentOutline(campaignId)).map((row) => [row.id, row.visibility]));
+}
+
+/**
+ * The row that holds this id but can't be read by anybody (damaged, or its
+ * author is gone), as something to write over; null when it can be read or
+ * only these keys don't open it.
+ */
+async function unreadableRow(campaignId: string, id: string, keys: CampaignKeys, identity: Identity): Promise<ContentHandle | null> {
+  const record = (await fetchCampaignContent(campaignId, ['world_secret'])).find((row) => row.id === id);
+  const opened = record && (await openCampaignContent(WORLD_CONTENT, record, keys, identity));
+  if (!record || !opened || opened.ok || opened.reason === 'no-key') return null;
+  const { keyVersion, revision } = record.envelope;
+  // Stored with a new key, so the old one is not missed
+  return { id, campaignId, kind: 'world_secret', visibility: record.visibility, key: new Uint8Array(), keyVersion, revision };
+}
+
+/**
+ * Writes a row of hidden links. Its id is the same for every DM role
+ * (`linksRowId`), so of two who create it at once one is refused, and it is
+ * never deleted while the entry exists, only emptied, so every change of it is
+ * checked against the version it was made from.
+ */
+async function writeRow(campaignId: string, worldId: string, links: NodeLinks, row: LinksRow | null, keys: CampaignKeys, identity: Identity): Promise<LinksRow> {
+  const dm = keys.keys.dm;
+  if (!dm) throw new WorldNodeError('keys-missing');
+  const payload: WorldLinksPayload = { v: 1, worldId: worldId.toLowerCase(), ...(links.parentId ? { parentId: links.parentId } : {}), ...(links.wikiId ? { wikiId: links.wikiId } : {}) };
+  const save = (at: { previous: ContentHandle; rekey: boolean } | { id: string }) =>
+    saveWithRetry(() => saveCampaignContent(WORLD_CONTENT, { campaignId, kind: 'world_secret', visibility: 'gm', payload, ...at }, keys, identity));
+  if (row) return { ...linksOf(links), handle: await save({ previous: row.handle, rekey: row.rekey }), rekey: false };
+  const id = await linksRowId(campaignId, worldId, dm.key);
+  const handle = await save({ id }).catch(async (err: unknown) => {
+    const lost = err instanceof ContentRequestError && err.status === 409 ? await unreadableRow(campaignId, id, keys, identity) : null;
+    if (!lost) throw err;
+    return save({ previous: lost, rekey: true });
+  });
+  return { ...linksOf(links), handle, rekey: false };
+}
+
+/** Writes the hidden links into the one row that counts */
+const writeLinks = async (campaignId: string, worldId: string, links: NodeLinks, before: OpenWorldLinks | null, keys: CampaignKeys, identity: Identity): Promise<OpenWorldLinks> => ({
+  ...(await writeRow(campaignId, worldId, links, before, keys, identity)),
+  others: before?.others ?? [],
+});
+
+/** Empties the other rows of an entry once the one that counts holds their links */
+async function emptyOthers(campaignId: string, worldId: string, links: OpenWorldLinks, keys: CampaignKeys, identity: Identity): Promise<void> {
+  for (const row of links.others) if (!sameLinks(row, NO_LINKS)) await writeRow(campaignId, worldId, NO_LINKS, row, keys, identity);
+}
+
+/** The server said no, so nothing was stored; after a lost answer nobody knows */
+const refused = (err: unknown): boolean => err instanceof ContentRequestError && err.status >= 400 && err.status < 500;
+
+/** The entry alone, as it is to be stored */
+const storeEntry = (campaignId: string, id: string, visibility: 'party' | 'gm', payload: WorldNodePayload, previous: WorldNode | null, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> =>
+  saveWithRetry(() =>
+    saveCampaignContent(WORLD_CONTENT, { campaignId, kind: 'world', visibility, payload, ...(previous?.handle ? { previous: previous.handle, rekey: previous.record?.rekeyRequired === true } : { id }) }, keys, identity),
+  );
+
+/**
+ * Stores an entry and its hidden links in an order in which no interruption
+ * loses a link: a link is written to its new place before it leaves the old
+ * one, and the entry wins while it stands in both. Whoever takes a link out
+ * of an entry writes the row first, even when it holds the link already:
+ * another DM who prepared the same and is refused then finds the row changed
+ * and can't take it back.
+ */
+export async function storeWorldNode(
+  campaignId: string,
+  id: string,
+  visibility: 'party' | 'gm',
+  payload: WorldNodePayload,
+  { open, hidden }: SplitLinks,
+  previous: WorldNode | null,
+  keys: CampaignKeys,
+  identity: Identity,
+): Promise<void> {
+  const before = previous?.links ?? null;
+  // A link on its way back into the entry stays in the row until the entry holds it
+  const during = { ...hidden };
+  for (const field of LINK_FIELDS) if (open[field] && before) during[field] = before[field];
+  const leaving = LINK_FIELDS.some((field) => hidden[field] && previous?.stored?.[field]);
+  const row = leaving || isScattered(before) || !sameLinks(during, before ?? NO_LINKS) ? await writeLinks(campaignId, id, during, before, keys, identity) : null;
+  try {
+    if (row) await emptyOthers(campaignId, id, row, keys, identity);
+    await storeEntry(campaignId, id, visibility, { ...payload, ...open }, previous, keys, identity);
+  } catch (err) {
+    // Somebody else changed the entry: what it says now must not meet the links meant for ours
+    if (row && refused(err)) await writeLinks(campaignId, id, before ?? NO_LINKS, row, keys, identity).catch((undoErr: unknown) => console.error('[world] Taking hidden links back failed:', undoErr));
+    throw err;
+  }
+  if (sameLinks(during, hidden)) return;
+  // Left over it changes nothing; the DM automat clears it (reconcileLinks.ts)
+  await writeLinks(campaignId, id, hidden, row ?? before, keys, identity).catch((err: unknown) => console.error('[world] Clearing hidden links failed:', err));
+}
+
+export interface SaveWorldOptions {
+  /** Who reads what, when the caller knows; otherwise the server is asked */
+  visibilityOf?: VisibilityOf;
+  /** For writers who may not change rows of hidden links (the assistant): such a save fails with `HiddenLinksError` before anything is written */
+  rowLocked?: boolean;
+}
+
+/**
+ * Creates a node, or stores a new version of `previous` (DM roles). Returns
+ * its id. Links to what players can't read go into a row for DM roles.
+ */
+export async function saveWorldNode(input: WorldNodeInput, previous: WorldNode | null, keys: CampaignKeys, identity: Identity, options: SaveWorldOptions = {}): Promise<string> {
   const title = input.title.trim();
   const summary = (input.summary ?? '').trim();
   if (!title || title.length > WORLD_LIMITS.title || summary.length > WORLD_LIMITS.summary) throw new WorldNodeError('invalid');
   const id = previous?.id ?? input.id ?? uuidV7();
-  const parentId = input.parentId && input.parentId !== id ? input.parentId : null;
-  const payload = keepAiMark<WorldNodePayload>({ v: 1, title, type: input.type, parentId, summary, wikiId: input.wikiId ?? null, ...(input.ai !== undefined ? { ai: input.ai } : {}) }, previous?.payload);
-  await saveWithRetry(() =>
-    saveCampaignContent(
-      WORLD_CONTENT,
-      { campaignId: input.campaignId, kind: 'world', visibility: input.visibility, payload, ...(previous?.handle ? { previous: previous.handle, rekey: previous.record?.rekeyRequired === true } : { id }) },
-      keys,
-      identity,
-    ),
-  );
+  const links: NodeLinks = { parentId: input.parentId && input.parentId !== id ? input.parentId : null, wikiId: input.wikiId ?? null };
+  const payload = keepAiMark<WorldNodePayload>({ v: 1, title, type: input.type, summary, ...links, ...(input.ai !== undefined ? { ai: input.ai } : {}) }, previous?.payload);
+  let readers = options.visibilityOf;
+  if (!readers && input.visibility === 'party' && !sameLinks(links, NO_LINKS)) {
+    const known = await contentVisibility(input.campaignId);
+    readers = (target) => known.get(target);
+  }
+  const split = splitLinks(input.visibility, links, previous?.stored ?? null, readers ?? (() => undefined));
+  if (options.rowLocked) {
+    if (!fitsWithoutRow(split, previous)) throw new HiddenLinksError('hidden-links');
+    await storeEntry(input.campaignId, id, input.visibility, { ...payload, ...split.open }, previous, keys, identity);
+    return id;
+  }
+  await storeWorldNode(input.campaignId, id, input.visibility, payload, split, previous, keys, identity);
   return id;
+}
+
+/** Stores new nodes in the order given (codex import); `onStored` hears of each */
+export async function importWorldNodes(campaignId: string, inputs: readonly WorldNodeInput[], keys: CampaignKeys, identity: Identity, onStored: () => void): Promise<void> {
+  const known = await contentVisibility(campaignId);
+  // Nodes of this run that come later count as well
+  for (const input of inputs) if (input.id) known.set(input.id, input.visibility);
+  for (const input of inputs) {
+    await saveWorldNode(input, null, keys, identity, { visibilityOf: (id) => known.get(id) });
+    onStored();
+  }
 }
 
 /** Shorthand for pickers: a minimal node with name, type, parent and visibility */
 export const createWorldNode = (input: WorldNodeInput, keys: CampaignKeys, identity: Identity): Promise<string> => saveWorldNode(input, null, keys, identity);
 
-export async function deleteWorldNode(campaignId: string, id: string): Promise<void> {
-  await deleteCampaignContent(campaignId, id);
+/** Deletes a node and its hidden links; a row left behind belongs to nothing and is never shown */
+export async function deleteWorldNode(campaignId: string, node: Pick<WorldNode, 'id' | 'links'>): Promise<void> {
+  await deleteCampaignContent(campaignId, node.id);
+  for (const { handle } of node.links ? [node.links, ...node.links.others] : []) await deleteCampaignContent(campaignId, handle.id).catch((err: unknown) => console.error('[world] Deleting hidden links failed:', err));
 }
 
 /** What the codex import needs of a wiki entry */
@@ -275,8 +489,10 @@ export async function loadWorldSecrets(campaignId: string, keys: CampaignKeys, i
   // Newest first from the server: the first row per node wins
   for (const record of records) {
     const opened = await openCampaignContent(WORLD_CONTENT, record, keys, identity).catch(() => null);
-    if (!opened?.ok || opened.value.kind !== 'world_secret' || result.has(opened.value.payload.worldId)) continue;
-    result.set(opened.value.payload.worldId, { id: record.id, payload: opened.value.payload, handle: opened.handle });
+    if (!opened?.ok || opened.value.kind !== 'world_secret') continue;
+    const { payload } = opened.value;
+    if (!isPersonSecret(payload) || result.has(payload.worldId)) continue;
+    result.set(payload.worldId, { id: record.id, payload, handle: opened.handle });
   }
   return result;
 }

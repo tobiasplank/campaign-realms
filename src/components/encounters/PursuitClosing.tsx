@@ -23,7 +23,6 @@ import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import CombatantAvatar from './CombatantAvatar';
 import type { Fight } from './fightActions';
-import '../../styles/chase.css';
 
 const MODES: readonly AttackMode[] = ['normal', 'advantage', 'disadvantage'];
 /** Distances named, the closest first */

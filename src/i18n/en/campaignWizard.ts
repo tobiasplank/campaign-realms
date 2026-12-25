@@ -135,8 +135,8 @@ export const texts = {
         },
       },
       battlemaps: {
-        name: "Grid & battlemaps",
-        desc: "Interactive grid maps with fog of war, dynamic lighting, and token placement.",
+        name: "Maps",
+        desc: "Own maps to move and zoom, with the places of your world on them. You decide who sees which map.",
       },
       audio: {
         name: "Audio & ambience",
@@ -280,6 +280,7 @@ export const texts = {
       description: "Space used by this campaign's encrypted texts and images. Player characters count toward their players, not the campaign.",
       text: "Texts",
       media: "Images",
+      maps: "Maps",
       value: "{used} of {limit}",
       modulesTitle: "Texts by area",
       modules: {

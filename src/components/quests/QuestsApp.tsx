@@ -65,6 +65,7 @@ import { loadShops, type OpenShop } from '../../lib/shops';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
+import '../../styles/writing.css';
 import {
   MAIN_CATEGORY,
   OPEN_QUEST_STATUSES,

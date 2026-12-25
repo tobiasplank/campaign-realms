@@ -59,7 +59,7 @@ export function useUpNext(state: EncounterState, own: (item: Combatant) => boole
     if (!readSignal()) return;
     playTone();
     navigator.vibrate?.(VIBRATE_MS);
-  }, [key, item, t]);
+  }, [key, item, t, say]);
   return item ? live : '';
 }
 

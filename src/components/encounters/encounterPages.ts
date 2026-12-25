@@ -32,6 +32,8 @@ export interface EncountersAppProps {
   ownRecords: CharacterRecord[];
   /** SRD rules content for deriving the character sheets */
   sources: ContentSource[];
+  /** Address of the SRD stat blocks, for DM roles (src/lib/companions/creatures.ts) */
+  statBlocksFile: string | null;
   /** The campaign advances by XP: the wizard shows XP and overrides */
   xpUsed: boolean;
   /** Loot mode of encounters saved before P8.3 without their own (the campaign's former option) */

@@ -1,0 +1,9 @@
+{
+  "parts": {
+    "maps": "minor",
+    "world": "patch",
+    "dashboard": "patch"
+  },
+  "summary": "Upload maps, put the places of your world on them and choose who sees them",
+  "note": "20261224-maps"
+}

@@ -6,7 +6,7 @@
  * the documents module is on.
  */
 import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
-import PaperTabs from '../../../components/documents/PaperTabs.astro';
+import ModuleHeader from '../../../components/campaign/workspace/ModuleHeader.astro';
 import DocumentsApp from '../../../components/documents/DocumentsApp';
 import { memberPage } from '../../../lib/campaignContent/pages';
 import { campaignPath } from '../../../lib/campaign/invites';
@@ -28,9 +28,9 @@ const base = campaignPath(publicId);
 const { records, members } = await loadCampaignPlayers(page.supabase, campaign.id);
 ---
 
-<CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('documents.pageTitle')} current="quests" width="wide">
+<CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('documents.pageTitle')} current="documents" width="wide">
   <div class="space-y-6">
-    <PaperTabs current="documents" modules={modules} publicId={publicId} countFor={isDm ? undefined : { campaignId: campaign.id, userId: page.userId }} />
+    <ModuleHeader area="documents" title={t('documents.title')} intro={t('documents.intro')} />
     <DocumentsApp
       client:only="react"
       lang={locale}

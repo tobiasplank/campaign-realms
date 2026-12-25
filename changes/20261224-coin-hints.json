@@ -1,0 +1,4 @@
+{
+  "parts": { "inventory": "patch" },
+  "summary": "Name other currencies that are held too, show coins the campaign's currencies don't know, and write totals in a coin still in use"
+}

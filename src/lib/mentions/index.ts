@@ -104,6 +104,12 @@ export function textToMentionDoc(text: string): MentionEditorDoc {
   };
 }
 
+/** Where a place in the plain text (without mentions) lies in the editor document: a line break takes two steps there, one paragraph's end and the next one's start */
+export function mentionDocPosition(text: string, offset: number): number {
+  const before = text.slice(0, offset);
+  return 1 + before.length + (before.split('\n').length - 1);
+}
+
 /** The editor document back as plain text with tokens; unknown nodes contribute their text */
 export function mentionDocToText(doc: { content?: readonly { content?: readonly { type: string; text?: string; attrs?: Record<string, unknown> }[] }[] }): string {
   return (doc.content ?? [])

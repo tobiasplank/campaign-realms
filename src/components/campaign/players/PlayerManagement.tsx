@@ -24,6 +24,7 @@ import type { Identity } from '../../../lib/crypto/identity';
 import { formatMessage } from '../../../lib/ui/format';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import type { ContentSource } from '../../../lib/rules/srd521/content';
+import type { CampaignModules } from '../../../types/database.types';
 import type { Problem } from '../../../lib/rules/srd521/problems';
 import { checkCharacter, contentForCharacter, loadCampaignContext } from '../../../lib/characters/campaignCheck';
 import { approvalState, approvalTarget, openGrantedSection } from '../../../lib/characters/sharing';
@@ -64,6 +65,7 @@ interface PlayerManagementProps {
   isDm: boolean;
   /** Content and rules for the sheet check (DM roles only) */
   sources: ContentSource[];
+  modules: CampaignModules;
   rules: CampaignCharacterRules;
   /** Members other than guests may create or bring a character */
   canBring: boolean;
@@ -235,6 +237,7 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
       memberNames={memberNames}
       dictionary={dictionary}
       sources={props.sources}
+      modules={props.modules}
       cast={cast}
       onChanged={() => void reload()}
     />

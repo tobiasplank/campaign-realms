@@ -46,6 +46,8 @@ function markLines(texts: ChaseLogTexts, mark: ChaseMark): string[] {
       return [say(t.slip[mark.mode], { name: mark.pid }, { total: mark.total })];
     case 'seen':
       return [say(t.seen, { name: mark.pid })];
+    case 'back':
+      return [say(t.back, { name: mark.pid })];
     case 'fate':
       return [say(t.fates[mark.fate], { name: mark.pid })];
     case 'end': {
@@ -57,6 +59,7 @@ function markLines(texts: ChaseLogTexts, mark: ChaseMark): string[] {
           const pids = having(fate);
           return pids.length > 0 ? [say(t.endFates[fate ?? 'open'], { names: pids })] : [];
         }),
+        ...(mark.fights ? [say(t.endFights, { names: mark.fights })] : []),
       ];
     }
   }

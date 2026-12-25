@@ -75,9 +75,22 @@ function labelOf(field: HTMLElement): string {
   return text.replace(/\s*\*\s*$/, '').trim();
 }
 
+/** What the page watches (OutdatedBar.astro, on every page) */
+let watched: UnsavedText | null = null;
+
+/**
+ * Loads the page again. With typed text on it the browser asks first, and
+ * whoever stays can copy it.
+ */
+export function reloadPage(): void {
+  if (watched && watched.collect() !== '') window.addEventListener('beforeunload', (event) => event.preventDefault(), { once: true });
+  window.location.reload();
+}
+
 /** Watches the page's text fields; `onType` runs after every change */
 export function watchUnsavedText(onType: () => void): UnsavedText {
   const unsaved = new UnsavedText();
+  watched = unsaved;
   document.addEventListener(
     'input',
     (event) => {

@@ -12,9 +12,8 @@ import { slotLevels, statsFor, type CastingStats, type SpellbookEntry } from '..
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { ContentEntry } from '../../../lib/rules/srd521/types';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
-import { srdImageUrl } from '../../../lib/assets';
 import { entryImage } from '../../../lib/srd/entryImage';
-import EntityAvatar from '../../base/EntityAvatar';
+import SrdAvatar from '../../base/SrdAvatar';
 import { AiStageTag } from '../../campaign/assistant/AiTag';
 import type { RulesLabels } from '../labels';
 import { SCHOOL_ICONS } from '../schoolIcons';
@@ -39,7 +38,7 @@ export default function SpellDetailBody({ spell, entry, sheet, stats, content, l
     <div className="space-y-5">
       <AiStageTag labels={dictionary.assistant} marked={spell.ai} />
       <div className="flex items-center gap-4">
-        <EntityAvatar src={image && srdImageUrl(image.path)} crop={image?.crops?.avatar} size="lg" shape="square" fallback={SCHOOL_ICONS[spell.data.school]} />
+        <SrdAvatar kind="spell" image={image} size="lg" shape="square" fallback={SCHOOL_ICONS[spell.data.school]} />
         <div className="min-w-0">
           <p className="text-sm font-semibold text-fg">{dictionary.rules.spellSchools[spell.data.school]}</p>
           {image?.credit && <p className="break-words text-2xs text-fg-muted">{image.credit}</p>}

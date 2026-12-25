@@ -8,10 +8,11 @@
 import { createHash } from 'node:crypto';
 import type { createSupabaseServerClient } from '../supabase';
 import { logApiError } from '../api/errors';
+import { allPages } from '../api/paging';
 import type { Locale } from '../../i18n';
 import { readSpellFacts, type SpellFacts } from '../rules/srd521/spellFacts';
 import { SRD_RULESET } from './content';
-import { loadSrdIndex, loadWizardContent } from './load';
+import { loadSrdIndex, loadSrdMonsters, loadWizardContent } from './load';
 import type { SrdImage } from './overrides';
 import { RULES_PARTS, type RulesPart } from './rulesFiles';
 
@@ -57,6 +58,12 @@ const builders: Record<RulesPart, (supabase: ServerClient, locale: Locale, onMis
   items: itemsFile,
   options: optionsFile,
   names: async (supabase, locale, onMissing) => ({ entries: await loadSrdIndex(supabase, locale, undefined, onMissing) }),
+  // Never sent in part: a fight would start without the values of what is missing
+  monsters: async (supabase, locale) => {
+    const monsters = await loadSrdMonsters(supabase, locale);
+    if (!monsters) throw new Error('monsters');
+    return { monsters };
+  },
 };
 
 interface Built {
@@ -70,10 +77,8 @@ const built = new Map<string, Built>();
 
 /** Which admin changes are in force; null when that can't be read */
 async function changesState(supabase: ServerClient): Promise<string | null> {
-  const { data, error } = await supabase.from('srd_overrides').select('kind, slug, revision, updated_at').eq('ruleset', SRD_RULESET).order('kind').order('slug');
-  if (!error) return JSON.stringify(data);
-  logApiError('srd', 'Loading the state of the overrides failed', error);
-  return null;
+  const rows = await allPages('srd', (from, to) => supabase.from('srd_overrides').select('kind, slug, revision, updated_at').eq('ruleset', SRD_RULESET).order('kind').order('slug').range(from, to));
+  return rows && JSON.stringify(rows);
 }
 
 async function build(supabase: ServerClient, part: RulesPart, locale: Locale, forget: () => void): Promise<RulesFile> {
@@ -109,6 +114,16 @@ const address = (part: RulesPart, locale: Locale, version: string) => `/api/srd/
 export async function rulesFileAddresses(supabase: ServerClient, locale: Locale, parts: readonly RulesPart[]): Promise<string[]> {
   const changes = await changesState(supabase);
   return Promise.all(parts.map(async (part) => address(part, locale, (await fileFor(supabase, part, locale, changes)).version)));
+}
+
+/** Address of the stat blocks for a page that may need them later; null when they can't be built right now, then the browser asks again */
+export async function monstersAddress(supabase: ServerClient, locale: Locale): Promise<string | null> {
+  try {
+    return (await rulesFileAddresses(supabase, locale, ['monsters']))[0];
+  } catch (err) {
+    logApiError('srd', 'Building the stat blocks failed', err);
+    return null;
+  }
 }
 
 /** Addresses for a page, which also asks for the files before its scripts run (lib/api/early.ts) */
