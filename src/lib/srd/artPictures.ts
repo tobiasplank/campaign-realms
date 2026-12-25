@@ -23,8 +23,8 @@ const TELLING: Record<ArtPack, RegExp> = {
   death: /^event-death$/,
   place: /^banner-/,
 };
-/** Widest file used: all of them load, though a fight shows one ending and most sheets no death; surroundings stand faintly behind the figures */
-const WIDTH_MAX: Record<ArtPack, number> = { art: Infinity, end: 960, death: 960, place: 640 };
+/** Widest file used: all of them load, though a fight shows one ending and most sheets no death; surroundings fill the width of the track */
+const WIDTH_MAX: Record<ArtPack, number> = { art: Infinity, end: 960, death: 960, place: 1200 };
 
 const widthOf = (kind: ArtPack, id: ArtId): number | undefined => artFor(id)?.widths.filter((width) => width <= WIDTH_MAX[kind]).at(-1);
 
