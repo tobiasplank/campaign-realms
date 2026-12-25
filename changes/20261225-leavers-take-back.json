@@ -1,0 +1,4 @@
+{
+  "parts": { "inventory": "patch", "shops": "patch" },
+  "summary": "Take back every open withdrawal, offer, trade, order and repair of a character that leaves the campaign or is deleted, for both sides"
+}

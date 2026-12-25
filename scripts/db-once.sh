@@ -236,4 +236,47 @@ expect "The DM still decides the repair" "$(as dm "public.decide_condition_reque
 expect "The DM still checks the transfer" "$(as dm "public.check_inventory_transfer(once.id('far-transfer'), true)")" "true"
 expect "Nothing elsewhere waits or changed" "$(sql -c "select count(*) from public.campaign_inventory_entries where campaign_id = once.id('camp2') and status = 'applied' and check_state is null and decided_by is null")" 4
 
+# --- A character leaves or is deleted while someone decides ---
+# What it asked for ends for both sides, whichever of the two comes first: a
+# chest never gives something to a character that is gone.
+sql > /dev/null <<'SQL'
+-- A withdrawal as pages send it: the chest's entry and the character's, for a character of its own
+create function once.withdrawal(p_name text) returns void language plpgsql as $$
+declare v_entry uuid; v_party boolean;
+begin
+  insert into once.ids (name) values (p_name), (p_name || '-character');
+  insert into public.characters (id, owner_id, campaign_id) values (once.id(p_name || '-character'), once.id('player'), once.id('camp'));
+  foreach v_party in array array[true, false] loop
+    insert into public.campaign_inventory_entries
+      (campaign_id, distribution_id, author_id, author_role, status, dm_key_version, reader_key_version, dm_wrapped_key, iv, ciphertext, signature)
+    values (once.id('camp'), once.id(p_name), once.id('player'), 'owner', 'pending', 1, 1,
+            decode(repeat('00', 64), 'hex'), decode(repeat('00', 12), 'hex'), decode(repeat('00', 64), 'hex'), decode(repeat('00', 64), 'hex'))
+    returning id into v_entry;
+    insert into public.campaign_inventory_parties (entry_id, campaign_id, character_id, party_id, recipient_id, wrapped_key)
+    values (v_entry, once.id('camp'), case when not v_party then once.id(p_name || '-character') end, case when v_party then once.id('party') end,
+            once.id('player'), decode(repeat('00', 64), 'hex'));
+  end loop;
+end $$;
+create function once.leave(p_name text) returns text language plpgsql security definer as $$
+begin update public.characters set campaign_id = null where id = once.id(p_name || '-character'); return ''; end $$;
+create function once.remove(p_name text) returns text language plpgsql security definer as $$
+begin delete from public.characters where id = once.id(p_name || '-character'); return ''; end $$;
+-- An open trade of that character with another one
+create function once.trade(p_name text) returns void language sql as $$
+  insert into public.campaign_trades (campaign_id, from_character_id, to_character_id, created_by, distribution_id, changed_by_side)
+  values (once.id('camp'), once.id(p_name || '-character'), once.id('character'), once.id('player'), once.id(p_name), 'from')
+$$;
+SQL
+sides() { sql -c "select string_agg(status, ' ' order by status) from public.campaign_inventory_entries where distribution_id = once.id('$1')"; }
+approve() { echo "public.decide_party_request(once.id('$1'), 'applied')"; }
+for how in leave remove; do
+  sql -c "select once.withdrawal('$how-1'), once.withdrawal('$how-2'), once.withdrawal('$how-3')" -c "select once.trade('$how-3')" > /dev/null
+  both "Approved, then $how" "$(approve "$how-1")" "once.$how('$how-1')" "done" "done"
+  expect "Approved, then $how, both sides" "$(sides "$how-1")" "applied applied"
+  both "First $how, then approved" "once.$how('$how-2')" "$(approve "$how-2")" "done" "P0002 request_not_found"
+  expect "First $how, then approved, both sides" "$(sides "$how-2")" "withdrawn withdrawn"
+  expect "With an open trade, $how" "$(as player "once.$how('$how-3')")" "done"
+  expect "With an open trade, $how, nothing open" "$(sides "$how-3") $(sql -c "select count(*) from public.campaign_trades where distribution_id = once.id('$how-3') and status = 'open'")" "withdrawn withdrawn 0"
+done
+
 exit "$failed"
