@@ -1612,11 +1612,40 @@
   right: 1rem;
   bottom: calc(1rem + var(--realm-bottom-inset));
   left: 1rem;
+  pointer-events: none;
+}
+
+.realm-toaster__list {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 0.5rem;
-  pointer-events: none;
+}
+
+/* In an open dialog (toastHost.ts): above it, where it covers none of its buttons (toastPlace.ts) */
+.realm-toaster[popover] {
+  inset: var(--realm-toaster-top, 1rem) auto auto var(--realm-toaster-left, 1rem);
+  width: var(--realm-toaster-width, 26rem);
+  max-width: none;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  overflow: visible;
+}
+
+.realm-toaster[popover] .realm-toast {
+  width: 100%;
+}
+
+/* Gone at once: its height would push the others to another place */
+.realm-toaster[popover] .realm-toast[data-leaving] {
+  display: none;
+}
+
+.realm-toast[data-moved] {
+  animation: none;
 }
 
 .realm-toast {
