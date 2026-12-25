@@ -117,12 +117,17 @@ function parsePicture(value: unknown): MapPicture | null {
   return { width: raw.width, height: raw.height, key: raw.key, files };
 }
 
-function parseGrid(value: unknown): MapGridSettings | null {
+export function parseGrid(value: unknown): MapGridSettings | null {
   const raw = objectWith(value, ['shape', 'size', 'originX', 'originY', 'color', 'opacity', 'shown']);
   if (!raw || !isOneOf(GRID_SHAPES, raw.shape) || !isOneOf(GRID_COLORS, raw.color)) return null;
   if (!between(raw.size, 4, MAP_EDGE_MAX) || !between(raw.originX, -MAP_EDGE_MAX, MAP_EDGE_MAX) || !between(raw.originY, -MAP_EDGE_MAX, MAP_EDGE_MAX)) return null;
   if (!isInt(raw.opacity, 0, 100) || typeof raw.shown !== 'boolean') return null;
   return { shape: raw.shape, size: raw.size, originX: raw.originX, originY: raw.originY, color: raw.color, opacity: raw.opacity, shown: raw.shown };
+}
+
+export function parseCell(value: unknown): MapPayload['cell'] {
+  const raw = objectWith(value, ['value', 'unit']);
+  return raw && between(raw.value, 0.01, 100_000) && isOneOf(CELL_UNITS, raw.unit) ? { value: raw.value, unit: raw.unit } : null;
 }
 
 function parseLink(value: unknown, picture: MapSize): MapLink | null {
@@ -152,7 +157,7 @@ function parseList<T>(value: unknown, max: number, parse: (entry: unknown) => T 
 }
 
 const parseLinks = (value: unknown, size: MapSize, max: number = MAP_LIMITS.links) => parseList(value, max, (entry) => parseLink(entry, size), (link) => [link.id]);
-const parsePlaces = (value: unknown, size: MapSize, max: number = MAP_LIMITS.places) => parseList(value, max, (entry) => parsePlace(entry, size), (place) => [place.id, place.nodeId]);
+export const parsePlaces = (value: unknown, size: MapSize, max: number = MAP_LIMITS.places) => parseList(value, max, (entry) => parsePlace(entry, size), (place) => [place.id, place.nodeId]);
 
 const KEYS = ['v', 'title', 'folder', 'placeId', 'picture', 'grid', 'cell', 'north', 'links', 'places', 'audience'];
 
@@ -164,12 +169,8 @@ export function parseMap(value: unknown): MapPayload | null {
   if (!picture || !between(value.north, 0, 359.99)) return null;
   const grid = value.grid === null ? null : parseGrid(value.grid);
   if (value.grid !== null && !grid) return null;
-  let cell: MapPayload['cell'] = null;
-  if (value.cell !== null) {
-    const raw = objectWith(value.cell, ['value', 'unit']);
-    if (!raw || !between(raw.value, 0.01, 100_000) || !isOneOf(CELL_UNITS, raw.unit)) return null;
-    cell = { value: raw.value, unit: raw.unit };
-  }
+  const cell = value.cell === null ? null : parseCell(value.cell);
+  if (value.cell !== null && !cell) return null;
   const links = parseLinks(value.links, picture);
   const places = value.places === undefined ? [] : parsePlaces(value.places, picture);
   if (!links || !places || (value.audience !== undefined && !isAudienceKey(value.audience))) return null;
