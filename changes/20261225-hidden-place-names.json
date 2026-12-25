@@ -1,0 +1,4 @@
+{
+  "parts": { "world": "patch", "journal": "patch", "planning": "patch", "quests": "patch", "shops": "patch" },
+  "summary": "Leave a place out for players who can't open it instead of naming it unknown, and tell Dungeon Masters that they don't see it"
+}
