@@ -23,7 +23,7 @@ import type { WikiRecipients } from '../../wiki/store';
 import { parsePassBody, parsePassageIds, toPassArgs, type PassBody } from '../handover';
 import type { OpenDocument } from '../index';
 import { passDocument, receiversOf } from '../pass';
-import { memberStep, parseDocumentPlace, stepOf, type DocumentPlacePayload } from '../place';
+import { belongsTo, memberStep, npcHolder, npcSender, parseDocumentPlace, readableBy, usersBehind, stepOf, type DocumentPlacePayload } from '../place';
 
 const id = (n: number) => `01a2a900-0000-7000-8000-0000000000${String(n).padStart(2, '0')}`;
 const [CAMPAIGN, DOC, TEXT, MIRA, TAM, NURI, PARTY, U1, U2, PLACE] = Array.from({ length: 10 }, (_, index) => id(index + 1));
@@ -31,8 +31,8 @@ const place = (change: object = {}) => ({ v: 1, documentId: DOC, holder: `c:${MI
 
 describe('places of documents', () => {
   it('reads what fits together and nothing else', () => {
-    for (const good of [place(), place({ holder: `p:${PARTY}`, step: 'stored', from: `c:${MIRA}` }), place({ step: 'taken', from: `p:${PARTY}` }), place({ holder: null, step: 'burnt' })]) expect(parseDocumentPlace(good)).toEqual(good);
-    for (const bad of [{ v: 2 }, { extra: 1 }, { documentId: 'x' }, { holder: MIRA }, { holder: `x:${MIRA}` }, { holder: null }, { holder: `p:${PARTY}` }, { step: 'burnt' }, { step: 'lost' }, { from: 'Mira' }]) {
+    for (const good of [place(), place({ holder: `p:${PARTY}`, step: 'stored', from: `c:${MIRA}` }), place({ step: 'taken', from: `p:${PARTY}` }), place({ holder: null, step: 'burnt' }), place({ holder: `w:${NURI}` }), place({ from: `w:${NURI}` })]) expect(parseDocumentPlace(good)).toEqual(good);
+    for (const bad of [{ v: 2 }, { extra: 1 }, { documentId: 'x' }, { holder: MIRA }, { holder: `x:${MIRA}` }, { holder: null }, { holder: `p:${PARTY}` }, { holder: `w:${NURI}`, step: 'stored' }, { holder: 'w:Sildar' }, { step: 'burnt' }, { step: 'lost' }, { from: 'Mira' }]) {
       expect(parseDocumentPlace(place(bad)), JSON.stringify(bad)).toBeNull();
     }
   });
@@ -53,6 +53,33 @@ describe('places of documents', () => {
     expect(memberStep(row({}), { ...step, at: '2026-12-24T20:11:00Z' }, people)).toBeNull();
     expect(memberStep(row({}), { ...step, placeId: null }, people)).toBeNull();
     expect(memberStep(null, step, people)).toBeNull();
+    // A member can't speak for a person of the world, not even with the id of their own character
+    expect(memberStep(row({ from: `w:${MIRA}` }), step, people)?.from).toBeNull();
+    expect(belongsTo(`w:${MIRA}`, new Set([U1]), people)).toBe(false);
+  });
+
+  it('lies with a person of the world only while no player has its key', () => {
+    const document = (holder: string, grants: string[], change: object = {}) =>
+      ({ record: { visibility: 'selected', grants: grants.map((recipientKind) => ({ recipientKind })) }, place: { id: PLACE, payload: place({ holder, ...change }) as DocumentPlacePayload, record: { creatorId: null } } });
+    expect(npcHolder(document(`w:${NURI}`, ['campaign_gm']))).toBe(NURI);
+    expect(npcHolder(document(`w:${NURI}`, ['campaign_gm', 'user']))).toBeNull();
+    expect(npcHolder(document(`c:${MIRA}`, ['campaign_gm']))).toBeNull();
+    expect(npcHolder({ ...document('', []), place: null })).toBeNull();
+    // Only a Dungeon Master's row names a sender from the world
+    const { place: claimed } = document(`c:${MIRA}`, [], { from: `w:${NURI}` });
+    expect(npcSender(claimed)).toBeNull();
+    expect(npcSender({ ...claimed, record: { creatorId: U1 } })).toBe(NURI);
+    expect(npcSender({ ...document(`c:${MIRA}`, [], { from: `c:${TAM}` }).place, record: { creatorId: U1 } })).toBeNull();
+  });
+
+  it('offers only senders all receivers can read about', () => {
+    const entry = (name: string, visibility: string, users: string[] = []) => ({ id: name, visibility, record: { grants: users.map((recipientId) => ({ recipientKind: 'user', recipientId })) } });
+    const entries = [entry('open', 'party'), entry('hidden', 'gm'), entry('one', 'selected', [U1]), entry('both', 'selected', [U1, U2])];
+    expect(readableBy(entries, [U1]).map(({ id: name }) => name)).toEqual(['open', 'one', 'both']);
+    expect(readableBy(entries, [U1, U2]).map(({ id: name }) => name)).toEqual(['open', 'both']);
+    expect(readableBy(entries, []).map(({ id: name }) => name)).toEqual(['open']);
+    const people = { characters: [{ characterId: MIRA, ownerId: U1 }, { characterId: TAM, ownerId: U2 }], memberships: [{ partyId: PARTY, characterId: TAM, status: 'active' as const }] };
+    expect([usersBehind(`c:${MIRA}`, people), usersBehind(`p:${PARTY}`, people), usersBehind(`c:${NURI}`, people)]).toEqual([[U1], [U2], []]);
   });
 });
 
@@ -114,6 +141,11 @@ describe('passing a document on', () => {
     expect(server.dropped).toEqual([]);
     await passDocument(CAMPAIGN, held(), { from: `c:${MIRA}`, to: null }, people, keys, identity);
     expect(sent()).toMatchObject({ receivers: [], grants: { document: [], text: [] } });
+    // A person of the world: the server sees the same as for a burnt paper
+    await passDocument(CAMPAIGN, held(), { from: `c:${MIRA}`, to: `w:${NURI}` }, people, keys, identity);
+    expect(sent()).toMatchObject({ receivers: [], grants: { document: [], text: [] } });
+    expect(sent().grants.place.map((grant) => grant.recipientKind)).toEqual(['campaign_gm']);
+    expect(parsePassBody({ action: 'pass', ...sent() })).toEqual(sent());
   });
 
   it('tries once more when only the key is new, and stops when someone was faster', async () => {

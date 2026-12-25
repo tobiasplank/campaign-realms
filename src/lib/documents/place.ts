@@ -16,18 +16,20 @@ export interface DocumentPlacePayload {
   v: 1;
   /** campaign_content id of the outside */
   documentId: string;
-  /** `c:<character>`, `p:<party>` for its chest, null once it is burnt */
+  /** `c:<character>`, `p:<party>` for its chest, `w:<world entry>` for a person the DM roles play, null once it is burnt */
   holder: string | null;
   step: PlaceStep;
-  /** Where it was before; null when a Dungeon Master handed it out */
+  /** Where it was before; when a Dungeon Master handed it out, null or the person (`w:`) in whose name */
   from: string | null;
 }
 
-const HOLDER = /^[cp]:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const HOLDER = /^[cpw]:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const isHolder = (value: unknown): value is string => typeof value === 'string' && HOLDER.test(value);
 export const inChest = (holder: string | null | undefined): boolean => holder?.startsWith('p:') ?? false;
+/** A person of the world register: nobody but the DM roles has the key then */
+export const isNpc = (holder: string | null | undefined): holder is `w:${string}` => holder?.startsWith('w:') ?? false;
 
 /** Step and holder must belong together: only what lies in a chest was stored, only what is gone was burnt */
 const fits = (step: PlaceStep, holder: string | null): boolean => (step === 'burnt' ? holder === null : holder !== null && inChest(holder) === (step === 'stored'));
@@ -55,6 +57,8 @@ export function partyPlayers(partyId: string, people: People): Set<string> {
 
 /** Whether a named holder can belong to these people: a character of theirs, or the chest of a party one of them is in */
 export function belongsTo(holder: string, users: ReadonlySet<string>, people: People): boolean {
+  // Nobody but the DM roles stands behind a person of the world
+  if (isNpc(holder)) return false;
   const id = holder.slice(2);
   if (!inChest(holder)) return users.has(ownerOf(id, people) ?? '');
   return [...partyPlayers(id, people)].some((user) => users.has(user));
@@ -102,3 +106,32 @@ export function memberStep(place: { id: string; payload: DocumentPlacePayload; r
   const by = new Set(step.by ? [step.by] : []);
   return { step: place.payload.step, by: step.by, at: step.at, from: from && belongsTo(from, by, people) ? from : null, to: holder };
 }
+
+type PlacedDocument = {
+  record: { visibility: string; grants: readonly { recipientKind: string }[] };
+  place: { id: string; payload: DocumentPlacePayload; record: { creatorId: string | null } } | null;
+};
+
+/** World entry of the person a paper went to; null while a player still has its key */
+export function npcHolder({ record, place }: PlacedDocument): string | null {
+  const holder = place?.payload.holder;
+  if (!isNpc(holder) || (record.visibility === 'selected' && record.grants.some((grant) => grant.recipientKind === 'user'))) return null;
+  return holder.slice(2);
+}
+
+/** World entry of the person in whose name a Dungeon Master gave it. Only rows of DM roles may say so. */
+export function npcSender(place: PlacedDocument['place']): string | null {
+  const from = place?.payload.from;
+  return place && place.record.creatorId !== null && isNpc(from) ? from.slice(2) : null;
+}
+
+type Entry = { id: string; visibility: string; record?: { grants: readonly { recipientKind: string; recipientId: string | null }[] } };
+
+/** Entries all of these users can read: nobody learns from a paper that somebody hidden exists */
+export const readableBy = <T extends Entry>(entries: readonly T[], users: readonly string[]): T[] =>
+  entries.filter(
+    (entry) => entry.visibility === 'party' || (entry.visibility === 'selected' && users.length > 0 && users.every((user) => entry.record?.grants.some((grant) => grant.recipientKind === 'user' && grant.recipientId === user))),
+  );
+
+/** Users behind an audience key: the owner of a character, the players of a party */
+export const usersBehind = (audience: string, people: People): string[] => (inChest(audience) ? [...partyPlayers(audience.slice(2), people)] : [ownerOf(audience.slice(2), people)].filter((user) => user !== undefined));

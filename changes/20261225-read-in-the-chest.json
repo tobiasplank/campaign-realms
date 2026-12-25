@@ -1,0 +1,6 @@
+{
+  "parts": {
+    "documents": "minor"
+  },
+  "summary": "Show that everyone in a party can read a document in its chest, share one with the party in one step and say who a document came from"
+}

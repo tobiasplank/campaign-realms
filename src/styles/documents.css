@@ -258,6 +258,11 @@
   background-color: var(--realm-bg-sunken);
   font-size: 0.72rem;
 }
+/* In a chest: what can be done with a paper stands below it */
+.realm-docs-tray--shared { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 100%), 1fr)); }
+.realm-docs-tray--shared .realm-qp { width: 100%; max-width: 13rem; }
+.realm-docs-shared { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; gap: 0.6rem; min-width: 0; text-align: center; }
+.realm-docs-shared__acts { display: grid; justify-items: center; gap: 0.25rem; }
 @media (max-width: 39.99rem) {
   .realm-docs-tray { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4em 1.2em; padding: 1.2em 1em; font-size: 0.68rem; }
   .realm-docs-tray .realm-qp { width: 100%; }

@@ -31,8 +31,9 @@ import { uuidV7 } from '../../lib/crypto/campaignContent';
 import type { Identity } from '../../lib/crypto/identity';
 import { canReceive, type OpenDocument } from '../../lib/documents';
 import { copyDraft, draftOf, emptyDraft, type DocumentDraft } from '../../lib/documents/draft';
-import { belongsTo, inChest, memberStep, type MemberStep } from '../../lib/documents/place';
+import { belongsTo, inChest, isNpc, memberStep, npcHolder, readableBy, usersBehind, type MemberStep } from '../../lib/documents/place';
 import { holdersOf, matchesSearch, searchText } from '../../lib/documents/view';
+import { matchesKind } from '../../lib/world';
 import { dayLabel } from '../../lib/ui/dayDividers';
 import { compareLabels } from '../../lib/ui/collate';
 import { formatMessage } from '../../lib/ui/format';
@@ -105,7 +106,7 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
     window.history.replaceState(null, '', url);
   }, []);
 
-  const handover = useHandover({ state, dictionary, lang, isDm, userId, onGone: () => select(null) });
+  const handover = useHandover({ state, dictionary, lang, isDm, userId, graph, onGone: () => select(null) });
   const current = documents?.find((document) => document.id === selected) ?? null;
   const loaded = documents !== null;
   useEffect(() => {
@@ -128,7 +129,10 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
   if (state.failed && !documents) return <Alert tone="danger">{t.loadFailed}</Alert>;
   if (!documents || !keys) return <p className="text-sm text-fg-muted">{t.loading}</p>;
 
+  const npcName = (id: string) => graph?.byId.get(id)?.payload.title ?? dictionary.codex.audience.unknown;
   const nameOfHolders = (document: OpenDocument): string[] => {
+    const npc = npcHolder(document);
+    if (npc) return [formatMessage(t.npcHolder, { name: npcName(npc) })];
     if (!recipients) return [];
     const { parties, characters } = holdersOf(document, recipients);
     const unknown = dictionary.codex.audience.unknown;
@@ -183,7 +187,7 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
             ? from
               ? formatMessage(words.taken, { who, name: partyName(from) })
               : formatMessage(words.takenSomewhere, { who })
-            : formatMessage(words.given, { who, to: to ? characterName(to) : '' });
+            : formatMessage(words.given, { who, to: isNpc(to) ? npcName(to.slice(2)) : to ? characterName(to) : '' });
     return formatMessage(words.at, { step: text, day: dayLabel(at, lang), time: new Intl.DateTimeFormat(lang, { timeStyle: 'short' }).format(new Date(at)) });
   };
 
@@ -288,9 +292,11 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
           onBreak={() => void state.openSeal(current)}
           onClose={() => select(null)}
           main={mainOf(current)}
+          share={handover.actionsOf(current).share}
           menu={menuOf(current)}
           ending={endingOf(current)}
           hint={handover.actionsOf(current).hint}
+          origin={handover.actionsOf(current).origin}
         />
       )}
       {isDm && givingDocument && recipients && (
@@ -301,6 +307,9 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
           characters={state.characters.filter((character) => recipients.characters.some((entry) => entry.characterId === character.id && !props.dmIds.includes(entry.ownerId)))}
           reachable={(audience) => canReceive(audience, recipients)}
           holders={listed(nameOfHolders(givingDocument))}
+          sendersFor={(targets) =>
+            readableBy((graph?.nodes ?? []).filter((node) => matchesKind(node.payload.type, 'person')), targets.flatMap((target) => usersBehind(target, recipients))).map((node) => ({ id: node.id, name: node.payload.title }))
+          }
           busy={busy}
           onGive={async (choice, label) => {
             if (await state.give(givingDocument, choice, label)) setGiving(null);
@@ -366,6 +375,7 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
           menuOf={menuOf}
           endingOf={endingOf}
           stepText={stepText}
+          isNew={isNew}
           create={create}
           busy={busy}
           onOpen={select}

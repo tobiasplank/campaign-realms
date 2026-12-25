@@ -15,19 +15,20 @@ import { toRecipients } from '../wiki/audience';
 import type { WikiRecipients } from '../wiki/store';
 import type { PassBody } from './handover';
 import { loadDocuments, type OpenDocument } from './index';
-import { inChest, ownerOf, partyPlayers, stepOf, type DocumentPlacePayload } from './place';
+import { inChest, isNpc, ownerOf, partyPlayers, stepOf, type DocumentPlacePayload } from './place';
 import { requestDropPassages, requestPass } from './seals';
 
 export interface Passing {
   /** Where it is now: the caller's character or the chest they take it from */
   from: string | null;
-  /** `c:<character>`, `p:<party>` for its chest, null burns it */
+  /** `c:<character>`, `p:<party>` for its chest, `w:<world entry>` for a person the DM roles play, null burns it */
   to: string | null;
 }
 
 /** Who has the document after a step; null while one of them has no key the caller may use */
 export function receiversOf(to: string | null, recipients: WikiRecipients): ContentRecipient[] | null {
-  if (to === null) return [];
+  // The DM roles read every document anyway: a person of theirs needs no key, and the server can't tell the two apart
+  if (to === null || isNpc(to)) return [];
   const id = to.slice(2);
   const users = inChest(to) ? [...partyPlayers(id, recipients)] : [ownerOf(id, recipients) ?? ''];
   const known = toRecipients(users, recipients.publicKeys);

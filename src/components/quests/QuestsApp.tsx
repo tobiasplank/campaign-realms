@@ -942,7 +942,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
   return (
     <MentionProvider value={mentions}>
     {toolbar}
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
       <section className="space-y-3" aria-label={t.listLabel}>
         <div className="flex flex-wrap items-center gap-2">
           <SearchField value={query} onChange={setQuery} placeholder={t.search} label={t.search} clearLabel={t.clearSearch} hideLabel className="min-w-0 flex-1" />
