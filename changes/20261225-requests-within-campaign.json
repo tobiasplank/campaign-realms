@@ -1,0 +1,4 @@
+{
+  "parts": { "inventory": "patch" },
+  "summary": "Keep the lookups of inventory requests within their campaign"
+}
