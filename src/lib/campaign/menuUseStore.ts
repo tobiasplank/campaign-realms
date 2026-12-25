@@ -49,7 +49,7 @@ export function resumeMenuUse(): void {
   }
 }
 
-/** Follows deletions in other tabs, and those a page missed while it rested in the browser's history */
+/** Follows deletions in other tabs, and those a page missed while it loaded or rested in the browser's history */
 export function followMenuUse(): void {
   const forget = () => {
     forgotten = true;
@@ -59,6 +59,11 @@ export function followMenuUse(): void {
       // Storage unavailable: nothing was stored either
     }
   };
+  try {
+    if (localStorage.getItem(MENU_USE_KEY) === '') sessionStorage.removeItem(MENU_VISIT_KEY);
+  } catch {
+    // Storage unavailable: nothing was stored either
+  }
   window.addEventListener('storage', ({ key, newValue }) => {
     if ((key === MENU_USE_KEY || key === null) && !newValue) forget();
   });

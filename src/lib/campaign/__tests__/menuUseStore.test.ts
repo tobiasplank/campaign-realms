@@ -56,6 +56,14 @@ describe('counts deleted elsewhere', () => {
     expect(localStorage.getItem(tab.MENU_USE_KEY)).toBe('{}');
   });
 
+  it('drops the visit of a page that loaded while another tab signed out', () => {
+    tab.followMenuUse();
+    expect(sessionStorage.getItem(tab.MENU_VISIT_KEY)).toBe('visit');
+    localStorage.setItem(tab.MENU_USE_KEY, '');
+    tab.followMenuUse();
+    expect(sessionStorage.getItem(tab.MENU_VISIT_KEY)).toBeNull();
+  });
+
   it('tells other tabs even when nothing was counted yet', () => {
     const set = vi.spyOn(localStorage, 'setItem');
     tab.forgetMenuUse();

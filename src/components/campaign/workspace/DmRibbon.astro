@@ -150,11 +150,12 @@ const groups = menuGroups(links);
     } else if (menuKey && menuOwner) {
       try {
         // A visit starts in a new tab or from the dashboard; its order stays until the next one
+        const stored = localStorage.getItem(useKey);
+        // An empty value: signed out in another tab, nothing is kept
+        if (stored === '') sessionStorage.removeItem(visitKey);
         const visit = JSON.parse(sessionStorage.getItem(visitKey) ?? 'null');
         const arrived = performance.getEntriesByType('navigation')[0]?.type === 'navigate' && document.referrer === `${location.origin}/dashboard`;
         let order = visit?.owner === menuOwner && visit.key === menuKey && !arrived ? visit.order : null;
-        const stored = localStorage.getItem(useKey);
-        // An empty value: signed out in another tab, nothing is kept
         if (!Array.isArray(order) && stored !== '') {
           const use = JSON.parse(stored ?? 'null');
           const next = use?.owner === menuOwner ? use.campaigns?.[menuKey]?.next : null;
