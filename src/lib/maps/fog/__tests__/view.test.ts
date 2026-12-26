@@ -60,6 +60,7 @@ describe('stored view', () => {
   const { mask, ...rest } = view({ width: 1700, height: 1600 }, { x: 63, y: 63 }, hall, places, grid);
   const payload: MapViewPayload = {
     v: 1,
+    sheet: id(70),
     title: 'Old mill',
     look: 'clouds',
     mask,

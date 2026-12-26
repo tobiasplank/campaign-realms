@@ -64,7 +64,7 @@ describe('sealed fogs and views', () => {
   });
 
   it('open a view also after its head got a newer key', async () => {
-    const view: MapViewPayload = { v: 1, title: 'Cellar', look: 'clouds', mask: { left: 1, top: 2, columns: 3, rows: 1, open: new Uint8Array([1, 0, 1]) }, files: fog.files, grid: null, cell: null, north: 0, places: [] };
+    const view: MapViewPayload = { v: 1, sheet: '00000000-0000-4000-8000-000000000070', title: 'Cellar', look: 'clouds', mask: { left: 1, top: 2, columns: 3, rows: 1, open: new Uint8Array([1, 0, 1]) }, files: fog.files, grid: null, cell: null, north: 0, places: [] };
     const sealed = await sealView([key(1), key(2)], CAMPAIGN, VIEW, view);
     expect(await openView([key(1), key(2), key(3)], CAMPAIGN, VIEW, sealed)).toEqual(view);
     expect(await openView([key(1)], CAMPAIGN, VIEW, sealed)).toBeNull();

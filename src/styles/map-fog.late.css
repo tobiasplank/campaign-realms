@@ -1,0 +1,92 @@
+/*
+ * The fog tools on a map (plan 20261225_plan_map_fog.md, step 4). `later`
+ * loads it by address with `FogPage.tsx` (src/lib/ui/lateStyles.ts).
+ */
+@import './maps.late.css';
+
+.realm-map[data-tool] .realm-map__screen {
+  cursor: crosshair;
+}
+
+/* A place under the brush is no button */
+.realm-map[data-tool] .realm-map-place {
+  pointer-events: none;
+}
+
+.realm-fog__panel {
+  top: 1rem;
+  right: 1rem;
+  display: grid;
+  align-items: stretch;
+  gap: 0.75rem;
+  width: 18rem;
+  max-height: calc(100% - 10rem - var(--realm-bottom-inset));
+  padding: 0.75rem 1rem;
+  overflow-y: auto;
+  /* A drag that starts beside a button marks no words */
+  user-select: none;
+}
+
+.realm-fog__tools {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+
+.realm-fog-tool {
+  display: grid;
+  gap: 0.125rem;
+  justify-items: center;
+  padding: 0.4375rem 0.125rem;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  color: var(--realm-text-secondary);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.realm-fog-tool > svg {
+  font-size: 1.25rem;
+}
+
+.realm-fog-tool:hover {
+  background: var(--realm-bg-card-hover);
+  color: var(--realm-text-primary);
+}
+
+.realm-fog-tool[aria-pressed='true'] {
+  border-color: var(--realm-border-accent-strong);
+  background: var(--realm-border-accent-glow);
+  color: var(--realm-text-brand);
+}
+
+.realm-fog-tool:focus-visible {
+  outline: 3px solid var(--realm-focus-ring);
+  outline-offset: 1px;
+}
+
+.realm-fog__notes {
+  z-index: 3;
+}
+
+.realm-fog__notes > * {
+  pointer-events: auto;
+}
+
+/* On phones the tools stand at the bottom, where the thumb is, and the map keeps the upper half */
+@media (max-width: 47.99rem) {
+  .realm-fog__panel {
+    top: auto;
+    right: 0.75rem;
+    bottom: calc(0.75rem + var(--realm-bottom-inset));
+    left: 0.75rem;
+    gap: 0.5rem;
+    width: auto;
+    max-height: 55%;
+    padding: 0.625rem 0.75rem;
+  }
+
+  .realm-map-page:has(.realm-fog__panel) :is(.realm-map__zoom, .realm-map__compass) {
+    display: none;
+  }
+}

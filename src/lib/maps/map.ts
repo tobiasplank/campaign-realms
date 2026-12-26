@@ -93,6 +93,8 @@ export type FogLook = (typeof FOG_LOOKS)[number];
 export interface MapFog {
   /** Base64 key of the fogs; not the picture's, which changes with a new picture */
   key: string;
+  /** The same in all views of this map, so that somebody in two groups sees them as one; tells nothing else */
+  sheet: string;
   /** Tiles the views are moved by, so that their numbers don't tell where on the map something lies */
   shift: { x: number; y: number };
   /** Title for players; without one they read the map's */
@@ -179,11 +181,11 @@ export const parsePlaces = (value: unknown, size: MapSize, max: number = MAP_LIM
 export const SHIFT_MAX = 64;
 
 function parseFog(value: unknown): MapFog | null {
-  const raw = objectWith(value, ['key', 'shift', 'title', 'look']);
+  const raw = objectWith(value, ['key', 'sheet', 'shift', 'title', 'look']);
   const shift = raw && objectWith(raw.shift, ['x', 'y']);
-  if (!raw || !shift || !isInt(shift.x, 0, SHIFT_MAX - 1) || !isInt(shift.y, 0, SHIFT_MAX - 1) || !isOneOf(FOG_LOOKS, raw.look)) return null;
+  if (!raw || !shift || !isInt(shift.x, 0, SHIFT_MAX - 1) || !isInt(shift.y, 0, SHIFT_MAX - 1) || !isOneOf(FOG_LOOKS, raw.look) || !isUuid(raw.sheet)) return null;
   if (typeof raw.key !== 'string' || raw.key.length !== 44 || !BASE64.test(raw.key) || (raw.title !== undefined && !isText(raw.title, MAP_LIMITS.title))) return null;
-  return { key: raw.key, shift: { x: shift.x, y: shift.y }, ...(raw.title === undefined ? {} : { title: raw.title.trim() }), look: raw.look };
+  return { key: raw.key, sheet: raw.sheet.toLowerCase(), shift: { x: shift.x, y: shift.y }, ...(raw.title === undefined ? {} : { title: raw.title.trim() }), look: raw.look };
 }
 
 const KEYS = ['v', 'title', 'folder', 'placeId', 'picture', 'grid', 'cell', 'north', 'links', 'places', 'audience', 'fog'];

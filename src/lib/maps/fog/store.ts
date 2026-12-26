@@ -60,13 +60,13 @@ export const pictureOf = ({ picture }: Pick<MapPayload, 'picture'>): string => p
 /** Covers a map for everyone. Players who saw it before may have kept the picture. */
 export async function switchFogOn({ campaignId, keys, identity }: FogAccess, { map }: OpenMap, { title, look }: { title: string; look: FogLook }): Promise<void> {
   const { audience: _audience, ...payload } = map.payload;
-  const fog: MapFog = { key: bytesToBase64(generateRawAesKey()), shift: newShift(secureRandom), ...(title ? { title } : {}), look };
+  const fog: MapFog = { key: bytesToBase64(generateRawAesKey()), sheet: crypto.randomUUID(), shift: newShift(secureRandom), ...(title ? { title } : {}), look };
   await saveWithRetry(() => saveCampaignContent(MAP_CONTENT, { campaignId, kind: 'map', visibility: 'gm', payload: { ...payload, fog }, previous: map.handle, rekey: map.handle.visibility !== 'gm' || map.rekeyRequired }, keys, identity));
 }
 
 export async function changeFog({ campaignId, keys, identity }: FogAccess, { map }: FoggedMap, { title, look }: { title: string; look: FogLook }): Promise<void> {
-  const { key, shift } = map.payload.fog;
-  await saveWithRetry(() => saveCampaignContent(MAP_CONTENT, { campaignId, kind: 'map', visibility: 'gm', payload: { ...map.payload, fog: { key, shift, ...(title ? { title } : {}), look } }, previous: map.handle, rekey: map.rekeyRequired }, keys, identity));
+  const { key, sheet, shift } = map.payload.fog;
+  await saveWithRetry(() => saveCampaignContent(MAP_CONTENT, { campaignId, kind: 'map', visibility: 'gm', payload: { ...map.payload, fog: { key, sheet, shift, ...(title ? { title } : {}), look } }, previous: map.handle, rekey: map.rekeyRequired }, keys, identity));
 }
 
 /** Ends the fog and shows the whole map to its new audience, in one step */
@@ -124,7 +124,7 @@ const groupFog = (map: MapPayload, { view, group, revision, fog, head }: Pick<Gr
 export function viewOf({ title, grid, cell, north, places = [], fog }: MapPayload & { fog: MapFog }, stored: FogMask, files: ViewFile[]): MapViewPayload | null {
   const mask = viewMask(stored, fog.shift);
   // Only places every player knows stand in the map's own part
-  return mask && { v: 1, title: fog.title ?? title, look: fog.look, mask, files, grid: grid?.shown ? viewGrid(grid, fog.shift) : null, cell, north, places: viewPlaces(places, stored, fog.shift) };
+  return mask && { v: 1, sheet: fog.sheet, title: fog.title ?? title, look: fog.look, mask, files, grid: grid?.shown ? viewGrid(grid, fog.shift) : null, cell, north, places: viewPlaces(places, stored, fog.shift) };
 }
 
 const loadFile = async (path: string): Promise<Uint8Array> => {

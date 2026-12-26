@@ -126,7 +126,7 @@ async function foggedMap(more: Partial<MapPayload> = {}, revision = 1) {
     server.files.set(path(100 + index), new Uint8Array(Buffer.concat(locked)));
     return { path: path(100 + index), lengths: locked.map(({ length }) => length) };
   });
-  const payload = { v: 1, title: 'Smugglers’ cellar', folder: '', placeId: null, picture: { ...size, key: key(1), files }, grid: null, cell: null, north: 0, links: [], places, fog: { key: key(5), shift, look: 'clouds' }, ...more };
+  const payload = { v: 1, title: 'Smugglers’ cellar', folder: '', placeId: null, picture: { ...size, key: key(1), files }, grid: null, cell: null, north: 0, links: [], places, fog: { key: key(5), sheet: id(75), shift, look: 'clouds' }, ...more };
   const open = { id: id(70), map: { payload, handle: { id: id(70), visibility: 'gm', revision }, rekeyRequired: false } } as unknown as Parameters<typeof liftFog>[1];
   if (!isFogged(open)) throw new Error('no fog');
   return open;
@@ -179,7 +179,7 @@ describe('fog in the browser of a DM', () => {
   });
 
   it('shows the title made for players instead of the map’s', async () => {
-    const map = await foggedMap({ fog: { key: key(5), shift, title: 'A cellar', look: 'parchment' } });
+    const map = await foggedMap({ fog: { key: key(5), sheet: id(75), shift, title: 'A cellar', look: 'parchment' } });
     const fog = await storeAll(map, 'p:x', withShape(coveredMask(size), { kind: 'all' }, true));
     const text = JSON.stringify((await asPlayer(fog.view))?.payload);
     expect(text).toContain('A cellar');
@@ -350,6 +350,6 @@ describe('the fog of a map', () => {
   it('keeps its key and shift when title or look change', async () => {
     const map = await foggedMap();
     await changeFog(access, map, { title: 'A cellar', look: 'parchment' });
-    expect(server.saved).toMatchObject([{ visibility: 'gm', payload: { fog: { key: key(5), shift, title: 'A cellar', look: 'parchment' } } }]);
+    expect(server.saved).toMatchObject([{ visibility: 'gm', payload: { fog: { key: key(5), sheet: id(75), shift, title: 'A cellar', look: 'parchment' } } }]);
   });
 });

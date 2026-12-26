@@ -1,0 +1,403 @@
+/**
+ * The fog tools of a DM over the whole page (plan 20261225_plan_map_fog.md,
+ * step 4): choosing a party, uncovering and covering, and the map as its
+ * players see it. Loaded only when somebody opens it; works on phones, too.
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import ActionMenu from '../../base/ActionMenu';
+import Alert from '../../base/Alert';
+import Button from '../../base/Button';
+import Icon, { type IconName } from '../../base/Icon';
+import SegmentedControl from '../../base/SegmentedControl';
+import SelectField from '../../base/SelectField';
+import Toggle from '../../base/Toggle';
+import { usePartyData } from '../../campaign/workspace/usePartyData';
+import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/mapFog';
+import { characterNames } from '../../../lib/campaign/characterCards';
+import { partiesOf } from '../../../lib/campaign/parties';
+import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
+import { formatLength } from '../../../lib/maps/drawing/measures';
+import { FogRequestError } from '../../../lib/maps/fog/client';
+import { beginShape, brushScale, drawnOn, FOG_TOOLS, isShape, shapeAt, type FogTool } from '../../../lib/maps/fog/hand';
+import { shownCells, withShape, type FogShape } from '../../../lib/maps/fog/mask';
+import { FogFullError } from '../../../lib/maps/fog/seal';
+import type { FoggedMap } from '../../../lib/maps/fog/store';
+import { openViews, seenMaps, type SeenMap } from '../../../lib/maps/fog/views';
+import type { Point } from '../../../lib/maps/grid';
+import type { FogStroke } from '../../../lib/maps/view/fogPaint';
+import { MapUploadError } from '../../../lib/maps/upload';
+import { compareLabels } from '../../../lib/ui/collate';
+import { formatMessage } from '../../../lib/ui/format';
+import { useDelayedFlag } from '../../../lib/ui/useDelayedFlag';
+import type { WorldGraph } from '../../../lib/world';
+import styles from '../../../styles/map-fog.late.css?url';
+import { later } from '../../base/Later';
+import Slider from '../draw/Slider';
+import MapView, { type ShownPlace } from '../MapView';
+import type { MapItem } from '../MapsApp';
+import type { MapAccess } from '../OpenMapPage';
+import type { MapTool } from '../useCamera';
+import { useFog, type FogInHand } from './useFog';
+
+/** By address (src/lib/ui/lateStyles.ts) */
+export { styles };
+
+const FogDialog = later(() => import('./FogDialog'));
+const LiftDialog = later(() => import('./LiftDialog'));
+
+const ICONS: Record<FogTool, IconName> = { brush: 'brush', box: 'square', round: 'circle', area: 'lasso' };
+/** Choice for all of them at once */
+const ALL = 'all';
+
+interface FogPageProps {
+  lang: Locale;
+  access: MapAccess;
+  item: MapItem;
+  open: FoggedMap;
+  records: readonly CampaignCharacterRecord[];
+  graph: WorldGraph | null;
+  places: readonly ShownPlace[];
+  reload: () => Promise<void>;
+  onClose: () => void;
+}
+
+interface Group {
+  /** `p:<party>` or `c:<character>` */
+  key: string;
+  name: string;
+}
+
+/** Parties of player characters, and characters without one */
+function useGroups({ access, records, lang }: Pick<FogPageProps, 'access' | 'records' | 'lang'>) {
+  const { parties, memberships, ready, nameOf } = usePartyData(access.campaignId, access.identity, lang);
+  const [names, setNames] = useState<ReadonlyMap<string, string> | null>(null);
+  useEffect(() => {
+    let active = true;
+    characterNames(access.campaignId, records, access.identity)
+      .then((found) => active && setNames(found))
+      .catch(() => active && setNames(new Map()));
+    return () => {
+      active = false;
+    };
+  }, [access.campaignId, access.identity, records]);
+  return useMemo(() => {
+    if (!ready || !names) return null;
+    const sorted = (groups: Group[]) => groups.sort((a, b) => compareLabels(a.name, b.name, lang));
+    const all = { parties: sorted(parties.map((party) => ({ key: `p:${party.id}`, name: nameOf(party.name) }))), characters: sorted([...names].map(([id, name]) => ({ key: `c:${id}`, name }))) };
+    const played = new Set(parties.filter(({ cast }) => cast === 'pc').map(({ id }) => `p:${id}`));
+    return { ...all, choice: [...all.parties.filter(({ key }) => played.has(key)), ...all.characters.filter(({ key }) => partiesOf(key.slice(2), memberships, true).every((party) => !played.has(`p:${party}`)))] };
+  }, [ready, names, parties, memberships, nameOf, lang]);
+}
+
+export default function FogPage(props: FogPageProps) {
+  const { lang, access, open, onClose } = props;
+  const t = getTranslations(lang).mapFog.page;
+  const groups = useGroups(props);
+  const hand = useFog(access, open);
+  const waiting = useDelayedFlag(hand === null || !groups);
+  if (hand && hand !== 'failed' && groups) return <Fog {...props} hand={hand} groups={groups} />;
+  return (
+    <div className="realm-map-page">
+      <div className="realm-map">
+        <div className="realm-map__head realm-map-panel">
+          <Button variant="ghost" size="sm" aria-label={t.back} title={t.back} onClick={onClose}>
+            <Icon name="arrow-left" />
+          </Button>
+          {waiting && hand !== 'failed' && (
+            <p className="flex items-center gap-2 px-1.5 text-sm text-fg-secondary" role="status">
+              <Icon name="loader" className="animate-spin text-accent" />
+              {t.loading}
+            </p>
+          )}
+        </div>
+        {hand === 'failed' && (
+          <div className="realm-map__notes">
+            <Alert tone="danger">{t.loadFailed}</Alert>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function problemText(problem: unknown, t: ReturnType<typeof getTranslations>['mapFog']['page']): string {
+  if (problem instanceof FogFullError) return t.full;
+  if (problem instanceof MapUploadError && problem.problem === 'full') return t.noRoom;
+  if (problem instanceof FogRequestError && problem.status === 400) return t.gone;
+  return t.failed;
+}
+
+function Fog({ lang, access, item, open, graph, places, reload, onClose, hand, groups }: FogPageProps & { hand: FogInHand; groups: NonNullable<ReturnType<typeof useGroups>> }) {
+  const t = getTranslations(lang).mapFog;
+  const { keeper, locked, version } = hand;
+  const { payload } = open.map;
+  const { picture } = payload;
+  const { look } = payload.fog;
+  const root = useRef<HTMLDivElement>(null);
+  /** Groups that have a fog already stay in the choice, also when a character joined a party */
+  const choice = useMemo(() => {
+    const known = [...groups.parties, ...groups.characters];
+    const more = keeper.fogs().flatMap(({ group }) => (groups.choice.some(({ key }) => key === group) ? [] : known.filter(({ key }) => key === group)));
+    return [...groups.choice, ...more].filter(({ key }) => !locked.includes(key));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the keeper stays the same object, `version` tells of changes
+  }, [groups, keeper, locked, version]);
+  const [picked, setPicked] = useState<string | null>(null);
+  const target = picked !== null && (picked === ALL || choice.some(({ key }) => key === picked)) ? picked : choice.length === 1 ? choice[0].key : ALL;
+  const chosen = useMemo(() => (target === ALL ? choice.map(({ key }) => key) : [target]), [target, choice]);
+  const [uncover, setUncover] = useState(true);
+  const [tool, setTool] = useState<FogTool>('brush');
+  const { grid, cell } = payload;
+  const gridSize = grid && cell ? grid.size : null;
+  const scale = useMemo(() => brushScale({ width: picture.width, height: picture.height }, gridSize), [picture.width, picture.height, gridSize]);
+  const [width, setWidth] = useState(scale.first);
+  const radius = (width * scale.pixels) / 2;
+  const [tools, setTools] = useState(true);
+  const [asPlayers, setAsPlayers] = useState(false);
+  const [dialog, setDialog] = useState<'settings' | 'lift' | null>(null);
+  const state = keeper.state();
+  const saving = useDelayedFlag(state === 'saving');
+
+  const fog = useMemo(() => {
+    const masks = chosen.map((group) => keeper.wanted(group));
+    const [first, ...others] = masks.map(shownCells);
+    const { columns, rows } = masks[0] ?? { columns: 1, rows: 1 };
+    return { cells: { columns, rows, open: first ? first.map((value, index) => (value && others.every((mask) => mask[index]) ? 1 : 0)) : new Uint8Array(1) }, look };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the keeper stays the same object, `version` tells of changes
+  }, [keeper, version, chosen, look]);
+
+  const stroke = useRef<FogStroke | null>(null);
+  const redraw = useRef(() => {});
+  const middle = useRef<() => Point | null>(() => null);
+  const mapTool = useRef<MapTool | null>(null);
+  const [done, setDone] = useState(0);
+  const change = (shape: FogShape, way = uncover) => {
+    keeper.stroke(chosen, (mask) => withShape(mask, shape, way));
+    setDone((count) => count + 1);
+  };
+  // The finished stroke stays until the fog under it has changed; the view's own effect ran before this one
+  useEffect(() => {
+    if (stroke.current) stroke.current = { ...stroke.current, shape: null };
+    redraw.current();
+  }, [done]);
+  const brush = (at: Point | null) => (tool === 'brush' && at ? { at, radius } : null);
+  const show = (shape: FogShape | null, at: Point | null) => {
+    stroke.current = shape || at ? { shape, uncover, brush: brush(at) } : null;
+    redraw.current();
+  };
+  mapTool.current = {
+    down: (point) => {
+      if (choice.length === 0) return false;
+      show(beginShape(tool, point, radius), point);
+      return true;
+    },
+    move: (points) => {
+      if (stroke.current?.shape) show(drawnOn(stroke.current.shape, points), points[points.length - 1] ?? null);
+    },
+    up: () => {
+      const shape = stroke.current?.shape;
+      if (shape && isShape(shape)) change(shape);
+      else show(null, null);
+    },
+    cancel: () => show(null, null),
+    hover: (point) => {
+      if (!stroke.current?.shape) show(null, point);
+    },
+    key: (event) => {
+      if (event.key !== 'Enter' || choice.length === 0) return false;
+      const at = middle.current();
+      if (at) change(shapeAt(tool, at, radius));
+      return true;
+    },
+  };
+
+  const undo = useRef(() => {});
+  undo.current = () => {
+    if (!keeper.canUndo()) return;
+    keeper.undo();
+  };
+  useEffect(() => {
+    const listen = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.key.toLowerCase() !== 'z' || event.target instanceof HTMLInputElement) return;
+      event.preventDefault();
+      undo.current();
+    };
+    document.addEventListener('keydown', listen);
+    return () => document.removeEventListener('keydown', listen);
+  }, []);
+  useEffect(() => root.current?.querySelector<HTMLElement>('[data-fog-back]')?.focus({ preventScroll: true }), []);
+  const unsaved = state !== 'idle';
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [unsaved]);
+
+  // The stored view, opened as its players open it
+  const [seen, setSeen] = useState<SeenMap | 'nothing' | null>(null);
+  const viewed = asPlayers && target !== ALL ? target : null;
+  const settled = state === 'saving' ? null : version;
+  useEffect(() => {
+    if (viewed === null) return setSeen(null);
+    // A running save tells when it is done
+    if (settled === null) return;
+    let active = true;
+    const stored = keeper.fogs().find(({ group }) => group === viewed);
+    void (stored ? openViews(access.campaignId, [{ id: stored.view, keys: stored.head.payload.keys }]) : Promise.resolve({ views: [] }))
+      .then(({ views }) => active && setSeen(seenMaps(views)[0] ?? 'nothing'))
+      .catch((err: unknown) => {
+        console.error('[maps] Opening what players see failed:', err instanceof Error ? err.name : 'unknown');
+      });
+    return () => {
+      active = false;
+    };
+  }, [viewed, settled, keeper, access.campaignId]);
+  const seenPlaces = useMemo(() => {
+    if (seen === null || seen === 'nothing') return [];
+    return seen.places.flatMap(({ id, x, y, nodeId }): ShownPlace[] => {
+      const node = graph?.byId.get(nodeId);
+      return node ? [{ id, x, y, name: node.payload.title }] : [];
+    });
+  }, [seen, graph]);
+  const nameOf = (key: string) => [...groups.parties, ...groups.characters].find((group) => group.key === key)?.name ?? '';
+  const looking = viewed !== null;
+  const percent = new Intl.NumberFormat(lang, { style: 'percent' });
+  const sizeText = (value: number) => (scale.by === 'cells' && cell ? formatLength(value, cell, lang) : formatMessage(t.tools.percent, { percent: percent.format(value) }));
+
+  return (
+    <div ref={root} className="realm-map-page">
+      {(() => {
+        const bars = (
+          <>
+            <div className="realm-map__head realm-map-panel">
+              <Button variant="ghost" size="sm" data-fog-back="" aria-label={t.page.back} title={t.page.back} onClick={onClose}>
+                <Icon name="arrow-left" />
+              </Button>
+              <h2 className="truncate px-1.5 font-serif text-base font-bold text-heading">{looking && seen !== null && seen !== 'nothing' ? seen.title : item.title}</h2>
+              <p className="flex items-center gap-1.5 px-1.5 text-sm whitespace-nowrap text-fg-muted" role="status">
+                {state === 'idle' && <Icon name="check" />}
+                {state === 'failed' ? t.page.notSaved : saving ? t.page.saving : <span className="hidden sm:inline">{t.page.saved}</span>}
+              </p>
+              <Button variant="ghost" size="sm" aria-label={t.page.undo} title={t.page.undo} disabled={!keeper.canUndo()} onClick={() => undo.current()}>
+                <Icon name="undo" />
+              </Button>
+              <ActionMenu
+                label={t.page.menu}
+                items={[
+                  { id: 'settings', label: t.page.settings, icon: 'pencil', onSelect: () => setDialog('settings') },
+                  { id: 'lift', label: t.page.lift, icon: 'eye', disabled: state === 'saving', onSelect: () => setDialog('lift') },
+                ]}
+              />
+            </div>
+            <section className="realm-fog__panel realm-map-panel" aria-label={t.page.panel} data-map-panel="">
+              <div className="flex items-end gap-2">
+                {choice.length > 0 && (
+                  <SelectField
+                    className="min-w-0 flex-1"
+                    label={t.tools.for}
+                    value={target}
+                    onChange={setPicked}
+                    options={[...(choice.length > 1 ? [{ value: ALL, label: choice.every(({ key }) => key.startsWith('p:')) ? t.tools.everyone : t.tools.everybody }] : []), ...choice.map(({ key, name }) => ({ value: key, label: name }))]}
+                  />
+                )}
+                <Button variant="ghost" size="sm" aria-expanded={tools} aria-label={tools ? t.page.closePanel : t.page.openPanel} title={tools ? t.page.closePanel : t.page.openPanel} onClick={() => setTools(!tools)}>
+                  <Icon name={tools ? 'chevron-up' : 'chevron-down'} />
+                </Button>
+              </div>
+              {choice.length === 0 && <Alert tone="info">{t.page.nobody}</Alert>}
+              {tools && choice.length > 0 && (
+                <>
+                  {!looking && (
+                    <>
+                      <SegmentedControl
+                        label={t.tools.what}
+                        value={uncover ? 'uncover' : 'cover'}
+                        onChange={(next) => setUncover(next === 'uncover')}
+                        options={[
+                          { value: 'uncover', label: t.tools.uncover },
+                          { value: 'cover', label: t.tools.cover },
+                        ]}
+                      />
+                      <div className="realm-fog__tools" role="group" aria-label={t.tools.how}>
+                        {FOG_TOOLS.map((name) => (
+                          <button key={name} type="button" className="realm-fog-tool" aria-pressed={tool === name} onClick={() => setTool(name)}>
+                            <Icon name={ICONS[name]} />
+                            {t.tools[name]}
+                          </button>
+                        ))}
+                      </div>
+                      {tool === 'brush' && <Slider label={t.tools.size} steps={scale.steps} value={width} text={sizeText} onChange={setWidth} />}
+                      <Button variant="secondary" size="sm" className="w-full" onClick={() => change({ kind: 'all' })}>
+                        {uncover ? t.tools.uncoverAll : t.tools.coverAll}
+                      </Button>
+                      {!uncover && <p className="text-xs text-fg-secondary">{t.tools.coverHint}</p>}
+                      {target === ALL && <p className="text-xs text-fg-secondary">{t.tools.several}</p>}
+                    </>
+                  )}
+                  {target === ALL ? <p className="text-xs text-fg-secondary">{t.tools.everyoneChoose}</p> : <Toggle label={t.tools.asPlayers} checked={asPlayers} onChange={setAsPlayers} />}
+                </>
+              )}
+            </section>
+          </>
+        );
+        if (looking && seen !== null && seen !== 'nothing') {
+          return (
+            <MapView key="seen" lang={lang} title={seen.title} scene={seen.scene} north={seen.north} places={seenPlaces} openPlace={null} onPlace={() => undefined}>
+              {bars}
+            </MapView>
+          );
+        }
+        return (
+          <MapView key="fog" lang={lang} title={item.title} scene={item.scene} fog={{ fog, tool: mapTool, stroke, redraw, middle }} north={payload.north} places={places} openPlace={null} onPlace={() => undefined} keysText={t.page.keys}>
+            {bars}
+          </MapView>
+        );
+      })()}
+      {(state === 'failed' || locked.length > 0 || (looking && seen === 'nothing')) && (
+        <div className="realm-map__notes realm-fog__notes">
+          {looking && seen === 'nothing' && <Alert tone="info">{formatMessage(t.tools.nothingYet, { name: nameOf(target) })}</Alert>}
+          {locked.length > 0 && <Alert tone="warning">{formatMessage(t.page.locked, { name: new Intl.ListFormat(lang, { type: 'conjunction' }).format(locked.map(nameOf)) })}</Alert>}
+          {state === 'failed' && (
+            <Alert tone="danger">
+              <p>{problemText(keeper.problem(), t.page)}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button variant="secondary" size="sm" onClick={keeper.retry}>
+                  {t.page.retry}
+                </Button>
+                <Button variant="ghost" size="sm" onClick={keeper.discard}>
+                  {t.page.discard}
+                </Button>
+              </div>
+            </Alert>
+          )}
+        </div>
+      )}
+      {dialog === 'settings' && (
+        <FogDialog
+          lang={lang}
+          access={access}
+          open={open}
+          onClose={() => setDialog(null)}
+          onSaved={async () => {
+            await reload();
+            setDialog(null);
+          }}
+        />
+      )}
+      {dialog === 'lift' && (
+        <LiftDialog
+          lang={lang}
+          access={access}
+          open={open}
+          options={{ parties: groups.parties.map(({ key, name }) => ({ id: key.slice(2), name })), characters: groups.characters.map(({ key, name }) => ({ id: key.slice(2), name })) }}
+          onClose={() => setDialog(null)}
+          onLifted={async () => {
+            await reload();
+            onClose();
+          }}
+        />
+      )}
+    </div>
+  );
+}

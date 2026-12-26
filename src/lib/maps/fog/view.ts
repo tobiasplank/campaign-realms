@@ -6,7 +6,7 @@
  * of hidden places. Positions count from the common shift. Pure.
  */
 import { base64ToBytes, bytesToBase64 } from '../../crypto/encoding';
-import { BASE64, isInt, isOneOf, isText, objectWith } from '../../validate';
+import { BASE64, isInt, isOneOf, isText, isUuid, objectWith } from '../../validate';
 import { normalized } from '../grid';
 import { FOG_LOOKS, isMapPath, MAP_LIMITS, parseCell, parseGrid, parsePlaces, SHIFT_MAX, type FogLook, type MapGridSettings, type MapPayload, type MapPlace } from '../map';
 import { LOCK_BYTES } from '../tileKeys';
@@ -43,6 +43,8 @@ export interface ViewMask {
 
 export interface MapViewPayload {
   v: 1;
+  /** Which views belong to one map (`MapFog.sheet`) */
+  sheet: string;
   /** The title of its own for players, otherwise the map's */
   title: string;
   look: FogLook;
@@ -133,13 +135,13 @@ export function parseViewFiles(value: unknown): ViewFile[] | null {
 }
 
 export function parseMapView(value: unknown): MapViewPayload | null {
-  const raw = objectWith(value, ['v', 'title', 'look', 'mask', 'files', 'grid', 'cell', 'north', 'places']);
-  if (!raw || raw.v !== 1 || !isText(raw.title, MAP_LIMITS.title) || !isOneOf(FOG_LOOKS, raw.look)) return null;
+  const raw = objectWith(value, ['v', 'sheet', 'title', 'look', 'mask', 'files', 'grid', 'cell', 'north', 'places']);
+  if (!raw || raw.v !== 1 || !isUuid(raw.sheet) || !isText(raw.title, MAP_LIMITS.title) || !isOneOf(FOG_LOOKS, raw.look)) return null;
   const [mask, files, places] = [parseMask(raw.mask), parseViewFiles(raw.files), parsePlaces(raw.places, { width: EDGE, height: EDGE })];
   const [grid, cell] = [raw.grid === null ? null : parseGrid(raw.grid), raw.cell === null ? null : parseCell(raw.cell)];
   if (!mask || !files || !places || (raw.grid !== null && !grid) || (raw.cell !== null && !cell)) return null;
   if (typeof raw.north !== 'number' || !(raw.north >= 0 && raw.north < 360)) return null;
-  return { v: 1, title: raw.title.trim(), look: raw.look, mask, files, grid, cell, north: raw.north, places };
+  return { v: 1, sheet: raw.sheet.toLowerCase(), title: raw.title.trim(), look: raw.look, mask, files, grid, cell, north: raw.north, places };
 }
 
 /** Players read this too, so it doesn't name the map: that would tell them there is more (campaign_map_fogs says it to DM roles) */

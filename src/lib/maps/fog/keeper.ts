@@ -54,6 +54,7 @@ export interface FogKeeper<F extends KeptFog> {
   goOn: () => void;
   /** Another browser changed something */
   reload: () => Promise<void>;
+  /** The page is left: strokes that wait are still stored, the rest of their steps comes when the fog is opened again */
   close: () => void;
 }
 
@@ -121,7 +122,7 @@ export function openKeeper<F extends KeptFog>(first: readonly F[], parts: Keeper
           break;
         }
       }
-      if (closed) return;
+      if (closed && waiting.length === 0) return;
       if (waiting.length === 0 && ![...mine].some((group) => stored.get(group)?.behind)) {
         mine.clear();
         problem = null;
