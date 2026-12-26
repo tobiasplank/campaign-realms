@@ -10,7 +10,7 @@ vi.mock('../../campaignContent/client', async (original) => ({
   },
   requestContentOutline: async () => server.reports.map((id) => ({ id, kind: 'encounter_report', visibility: 'party', rekeyRequired: false })),
 }));
-vi.mock('../client', () => ({ loadEndedEncounter: async () => ({ events: [{}] }) }));
+vi.mock('../client', () => ({ readsWhole: () => true, loadEndedEncounter: async () => ({ events: [{}] }) }));
 vi.mock('../notes', () => ({ loadEncounterNotes: async () => new Map() }));
 vi.mock('../openedFights', () => ({ stateOf: () => ({}) }));
 vi.mock('../conceal', () => ({ playerView: (state: unknown) => state }));

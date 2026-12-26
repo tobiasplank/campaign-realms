@@ -5,7 +5,8 @@
  * health description in line, rolls Recharge abilities, the concentration
  * saves of creatures and their saves against Grapple and Shove, and compares
  * attempts to escape a pursuit. Several DM browsers may do it at once; an
- * outcome counts only once.
+ * outcome counts only once. A browser that lacks a key of the fight does none
+ * of it.
  */
 import { useEffect, useRef, useState } from 'react';
 import '../../i18n/parts/encounters';
@@ -20,7 +21,8 @@ import { resourceName } from './CombatantResources';
 import type { Fight } from './fightActions';
 import { combatantOf } from './useFight';
 
-export function useFightAutomation({ dictionary, isDm, busy, state, loaded, pcArmor, pcChase, bodyOf, send, resolve, followHp, concentrationSave, exhaustionNow }: Fight): void {
+export function useFightAutomation({ dictionary, isDm: dmRole, whole, busy, state, loaded, pcArmor, pcChase, bodyOf, send, resolve, followHp, concentrationSave, exhaustionNow }: Fight): void {
+  const isDm = dmRole && whole;
   // DM roles resolve attacks against a known armor class right away
   const resolving = useRef(new Set<string>());
   useEffect(() => {

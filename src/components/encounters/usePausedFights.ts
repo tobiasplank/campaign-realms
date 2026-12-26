@@ -1,11 +1,13 @@
 /**
  * The campaign's paused fights with their events, the latest first (plan
  * 20261221_plan_next_stage/02_interface_polish.md, phase 4). `loaded` is
- * null for a fight that could not be opened, so its card still shows.
+ * null for a fight that could not be opened, so its card still shows. One this
+ * browser lacks a key of is asked for again with every load of the running
+ * fight, which a new key sets off (`loadPausedEncounter` keeps the others).
  */
 import { useEffect, useState } from 'react';
 import type { Identity } from '../../lib/crypto/identity';
-import { loadPausedEncounter, type LoadedEncounter, type PausedEncounter } from '../../lib/encounters/client';
+import { loadPausedEncounter, readsWhole, type LoadedEncounter, type PausedEncounter } from '../../lib/encounters/client';
 
 export interface OpenPausedFight extends PausedEncounter {
   loaded: LoadedEncounter | null;
@@ -16,8 +18,8 @@ export function usePausedFights(campaignId: string, identity: Identity, loaded: 
   const [fights, setFights] = useState<OpenPausedFight[] | null>(null);
   const paused = loaded?.paused ?? null;
   const key = paused?.map((item) => `${item.id}@${item.pausedAt}`).join(' ') ?? null;
-  // One that did not open for lack of a key is tried again with every load
-  const again = fights?.some((fight) => !fight.loaded || fight.loaded.unreadable > 0) ? loaded : null;
+  // One that did not open, or not whole for lack of a key, is tried again with every load
+  const again = fights?.some((fight) => !fight.loaded || !readsWhole(fight.loaded)) ? loaded : null;
   useEffect(() => {
     if (!paused) return;
     let active = true;

@@ -21,7 +21,7 @@ import type { CampaignKeys } from '../../lib/campaign/keys';
 import { fetchCampaignRecords } from '../../lib/characters/client';
 import { openGrantedSection } from '../../lib/characters/sharing';
 import type { Identity } from '../../lib/crypto/identity';
-import { deleteEncounter, encounterErrorText, handOverResult, loadBookings, loadEndedEncounter, type BookingState, type FightBookings, type PastFight } from '../../lib/encounters/client';
+import { deleteEncounter, encounterErrorText, handOverResult, loadBookings, loadEndedEncounter, readsWhole, type BookingState, type FightBookings, type PastFight } from '../../lib/encounters/client';
 import { loadCharacterSheets } from '../../lib/encounters/initiative';
 import { changedFields, fightResult, resultRequest, type FightResult, type ResultField, type ResultValues } from '../../lib/encounters/result';
 import { stateOf } from '../../lib/encounters/openedFights';
@@ -73,7 +73,8 @@ async function loadPeople({ campaignId, keys, identity, sources, fight }: Pick<D
     ]);
     const name = card?.ok ? card.value.name : (fighter?.name ?? '');
     const derived = sheets.get(record.id);
-    if (!fighter || !derived || !play?.ok) {
+    // Values from a part of the fight would be wrong ones
+    if (!fighter || !derived || !play?.ok || !readsWhole(ended)) {
       people.set(record.id, { name, values: null });
       continue;
     }
