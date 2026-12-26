@@ -132,7 +132,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   const { countXp, prepareLoot } = useFightLoot(allProps, keys, loot.load);
   const participants = useParticipants(allProps, sources, parties, sheets);
   const { options, nameOf, characterNames, partyMembers, details, characterIdsOf, levelsOf } = participants;
-  const { start, addToRunning, imagesFor, creatures } = useEncounterStart(allProps, { keys, prepared, sources, parties, running, graph, sheets, loadSheets, participants, setBusy, onStarted: () => setStarting(null) });
+  const { start, addToRunning, adding, imagesFor, creatures } = useEncounterStart(allProps, { keys, prepared, sources, parties, running, graph, sheets, loadSheets, participants, setBusy, onStarted: () => setStarting(null) });
 
   // `?start=<id>` (from the planning module) opens the start form of a prepared encounter once
   const [linked, setLinked] = useState(() => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('start')));
@@ -359,7 +359,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
             return opened;
           }}
           countXp={countXp}
-          addPanel={<ParticipantPicker t={t} ui={dictionary.ui} editionLabel={dictionary.srdEntry.edition51} options={options} taken={taken} locked={running.failed} onAdd={(option) => void addToRunning(option)} />}
+          addPanel={<ParticipantPicker t={t} ui={dictionary.ui} editionLabel={dictionary.srdEntry.edition51} options={options} taken={taken} locked={running.failed || adding} onAdd={(option) => void addToRunning(option)} />}
         />
         </>
       );
