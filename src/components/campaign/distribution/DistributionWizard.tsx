@@ -473,7 +473,6 @@ function Loader(props: Inner) {
   if (context.waiting) {
     return (
       <Alert tone="warning">
-        <p>{dictionary.partyStorage.gap.waiting}</p>
         <p>{dictionary.partyStorage.gap.waitingLeader}</p>
       </Alert>
     );
@@ -564,7 +563,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   const unread = [...recipients, ...givers.filter((giver) => !recipients.some((recipient) => recipient.key === giver.key))].filter((holder) => context.unread.has(holder.key));
   const uncertain = givers.filter((giver) => context.unread.has(giver.key));
   const locked = needsConsent(context.unread, uncertain.map((giver) => giver.key), accepted);
-  // A leader only hands out, DM roles also take
+  // Only DM roles go on without what doesn't open; a leader waits, or leaves it to them
   const lockedText = leaderPartyId ? t.unread.lockedLeader : t.unread.locked;
   const accept = (on: boolean) => {
     setNotice(null);
@@ -1184,7 +1183,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       // The notice about unread entries says it itself, unless the member already agreed to go on without them
       const asks = gap === 'unreadable' && needsConsent(unreadOf(opened), partyIds.map(partyHolder), accepted);
       if (asks) focusTarget('[data-unread-notice]');
-      else setNotice({ tone: 'warning', message: gap === 'waiting' ? dictionary.partyStorage.gap.waiting : gap === 'unreadable' ? t.unread.changed : dictionary.partyStorage.notEnough });
+      else setNotice({ tone: 'warning', message: gap === 'waiting' ? dictionary.partyStorage.gap[isDm ? 'waiting' : 'waitingLeader'] : gap === 'unreadable' ? t.unread.changed : dictionary.partyStorage.notEnough });
       setSubmitting(false);
       return null;
     }
@@ -1279,7 +1278,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       isDirty={data !== INITIAL}
       notice={notice}
       contentTopSays={uncertain.length > 0 ? lockedText : null}
-      contentTop={unread.length > 0 && <UnreadNotice t={t} lang={lang} holders={unread} states={context.unread} lockedText={uncertain.length > 0 ? lockedText : null} accepted={!locked} onAccept={accept} />}
+      contentTop={unread.length > 0 && <UnreadNotice t={t} lang={lang} holders={unread} states={context.unread} lockedText={uncertain.length > 0 ? lockedText : null} accepted={!locked} onAccept={isDm ? accept : null} />}
     />
   );
 }
@@ -1292,7 +1291,8 @@ interface UnreadNoticeProps {
   /** What stops the member while something comes from one of them; null when nothing does */
   lockedText: string | null;
   accepted: boolean;
-  onAccept: (on: boolean) => void;
+  /** Null where the member can't go on without them */
+  onAccept: ((on: boolean) => void) | null;
 }
 
 /** Says whose entries don't open yet or never will, and lets the member go on where that would stop them */
@@ -1307,7 +1307,7 @@ function UnreadNotice({ t, lang, holders, states, lockedText, accepted, onAccept
             return names.length > 0 && <p key={state}>{formatMessage(t.unread[state], { names: list.format(names) })}</p>;
           })}
           <p>{lockedText ?? t.unread.giving}</p>
-          {lockedText && <Checkbox checked={accepted} onChange={onAccept} label={t.unread.anyway} description={t.unread.anywayHint} />}
+          {lockedText && onAccept && <Checkbox checked={accepted} onChange={onAccept} label={t.unread.anyway} description={t.unread.anywayHint} />}
         </div>
       </Alert>
     </div>

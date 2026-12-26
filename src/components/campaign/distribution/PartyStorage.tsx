@@ -148,6 +148,9 @@ export default function PartyStorage(props: PartyStorageProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts are fixed for the page; reload only for another party, role or signal
   }, [campaignId, identity, partyId, isDm, run]);
 
+  /** Who decides about the chest reads what that means for them; only DM roles go on while entries don't open */
+  const gapText = (gap: 'waiting' | 'unreadable') => (isLeader && !isDm ? t.gap[`${gap}Leader`] : t.gap[gap]);
+
   const act = async (key: string, work: () => Promise<unknown>, done: string) => {
     setBusy(key);
     try {
@@ -179,12 +182,12 @@ export default function PartyStorage(props: PartyStorageProps) {
         ? t.alreadyDecided
         : // Something stopped opening since the member looked
           now.gap && now.gap !== known
-          ? t.gap[now.gap]
+          ? gapText(now.gap)
           : !covers(now, request)
             ? t.notEnough
             : null;
       if (refusal === null && now.changes !== undefined) return now.changes;
-      showToast(refusal ?? t.gap.waiting, 'warning');
+      showToast(refusal ?? gapText('waiting'), 'warning');
       return null;
     };
     try {
@@ -250,7 +253,7 @@ export default function PartyStorage(props: PartyStorageProps) {
               {t.withdraw}
             </Button>
           )}
-          {(isDm || isLeader) && !empty && gap !== 'waiting' && (
+          {decides && !empty && (gap === null || (isDm && gap === 'unreadable')) && (
             <a className="realm-btn realm-btn--secondary realm-btn--sm" href={handOutHref}>
               <Icon name="users" />
               {t.handOut}
@@ -261,8 +264,7 @@ export default function PartyStorage(props: PartyStorageProps) {
 
       {gap && (
         <Alert tone="warning">
-          <p>{t.gap[gap]}</p>
-          {gap === 'waiting' && isLeader && <p>{t.gap.waitingLeader}</p>}
+          <p>{gapText(gap)}</p>
         </Alert>
       )}
       {empty && !gap && <p className="text-2xs text-fg-muted">{props.modules.handouts ? t.noItems : t.empty}</p>}
@@ -325,7 +327,7 @@ export default function PartyStorage(props: PartyStorageProps) {
                   <div className="flex flex-wrap justify-end gap-2">
                     {decides && (
                       <>
-                        {gap === 'unreadable' ? (
+                        {gap === 'unreadable' && isDm ? (
                           <ConfirmButton variant="primary" icon="check" confirmLabel={t.approveAnyway} busy={busy === `ok:${distributionId}`} disabled={busy !== null || !covers(loaded, opened)} onConfirm={() => approve(distributionId, gap)}>
                             {t.approve}
                           </ConfirmButton>

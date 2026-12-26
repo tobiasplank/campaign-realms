@@ -1827,6 +1827,16 @@ begin
   select id into v_entry from public.campaign_inventory_entries where party_id = v_one limit 1;
   update public.campaign_inventory_parties set recipient_id = pg_temp.uid('chest-other') where entry_id = v_entry;
   perform pg_temp.expect('one without a key gets none', pg_temp.try_as('chest-lead', format('select 1 from public.party_storage_counts(%L, array[%L]::uuid[]) where changes is null', v_camp, v_one)), 'ok');
+  -- Nor does the leader get around it with a number read elsewhere, or none at all
+  perform pg_temp.expect('a leader without a key hands out', pg_temp.try_as('chest-lead', format(v_move, v_camp, v_one, 'leader', jsonb_build_array(v_chest, v_side), pg_temp.chest(v_one))), '40001 storage_changed');
+  perform pg_temp.expect('without a number', pg_temp.try_as('chest-lead', format(v_move, v_camp, v_one, 'leader', jsonb_build_array(v_chest, v_side), 'null')), '40001 storage_changed');
+  perform pg_temp.expect('but asks for something', pg_temp.try_as('chest-lead', format(v_move, v_camp, v_one, 'withdrawal', jsonb_build_array(v_chest, v_side), 'null')), 'ok');
+  v_dist := pg_temp.asked();
+  perform pg_temp.expect('a leader without a key approves', pg_temp.try_as('chest-lead', format(v_decide, v_dist, 'applied', pg_temp.chest(v_one))), '40001 storage_changed');
+  perform pg_temp.expect('approves without a number', pg_temp.try_as('chest-lead', format(v_decide, v_dist, 'applied', 'null')), '40001 storage_changed');
+  perform pg_temp.expect('a leader without a key declines', pg_temp.try_as('chest-lead', format(v_decide, v_dist, 'declined', 'null')), 'ok');
+  perform pg_temp.expect('a request for the DM', pg_temp.try_as('chest-lead', format(v_move, v_camp, v_one, 'withdrawal', jsonb_build_array(v_chest, v_side), 'null')), 'ok');
+  perform pg_temp.expect('a DM approves all the same', pg_temp.try_as('chest-dm', format(v_decide, pg_temp.asked(), 'applied', pg_temp.chest(v_one))), 'ok');
   perform pg_temp.expect('a DM gets it', pg_temp.try_as('chest-dm', format('select 1 from public.party_storage_counts(%L, array[%L]::uuid[]) where changes = %s', v_camp, v_one, pg_temp.chest(v_one))), 'ok');
   perform pg_temp.expect('someone outside the party gets no answer', pg_temp.try_as('chest-other', format('select 1 from public.party_storage_counts(%L, array[%L]::uuid[])', v_camp, v_one)), 'nothing');
 

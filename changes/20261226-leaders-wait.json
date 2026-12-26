@@ -1,0 +1,8 @@
+{
+  "parts": {
+    "inventory": "patch",
+    "players": "patch",
+    "accounts": "patch"
+  },
+  "summary": "Let only Dungeon Masters go on while entries of a party's chest can't be read, say in one sentence what a leader waits for, and save the appearance before a new language loads the page again"
+}

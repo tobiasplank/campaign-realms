@@ -101,6 +101,8 @@ export function setupAppearanceSettings(early: readonly EarlyChange[] = []) {
         body: JSON.stringify({ language }),
       });
       if (!response.ok) throw new Error(`status ${response.status}`);
+      // Loading again would drop changes that still wait to be sent
+      await sendWaiting();
       // Every text on the page comes from the server in the request's language
       window.location.reload();
     } catch (err) {
@@ -110,21 +112,36 @@ export function setupAppearanceSettings(early: readonly EarlyChange[] = []) {
   }
 
   let syncTimer: number | undefined;
+  /** The last request; the next one waits for it, so the account keeps the newest state */
+  let sending = Promise.resolve();
+
+  async function sync() {
+    try {
+      const response = await apiFetch('/api/user/appearance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(state),
+      });
+      if (!response.ok) throw new Error(`status ${response.status}`);
+    } catch (err) {
+      console.error('[Appearance Settings] Sync error:', err);
+      showToast(messages.syncFailed ?? '', 'danger');
+    }
+  }
+
+  /** Sends at once what still waits, and answers when everything has been sent */
+  function sendWaiting(): Promise<void> {
+    if (syncTimer !== undefined) {
+      window.clearTimeout(syncTimer);
+      syncTimer = undefined;
+      sending = sending.then(sync);
+    }
+    return sending;
+  }
+
   function queueSync() {
     window.clearTimeout(syncTimer);
-    syncTimer = window.setTimeout(async () => {
-      try {
-        const response = await apiFetch('/api/user/appearance', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(state),
-        });
-        if (!response.ok) throw new Error(`status ${response.status}`);
-      } catch (err) {
-        console.error('[Appearance Settings] Sync error:', err);
-        showToast(messages.syncFailed ?? '', 'danger');
-      }
-    }, SYNC_DELAY_MS);
+    syncTimer = window.setTimeout(() => void sendWaiting(), SYNC_DELAY_MS);
   }
 
   function apply<K extends AppearanceKey>(key: K, value: AppearanceSettings[K]) {
@@ -187,7 +204,10 @@ export function setupAppearanceSettings(early: readonly EarlyChange[] = []) {
     motionToggle.addEventListener('change', () => apply('reducedMotion', motionToggle.checked));
   }
 
+  // Of several languages only the last counts: each one loads the page again
+  const language = early.findLast((change) => 'group' in change && change.group === 'language');
   for (const change of early) {
+    if ('group' in change && change.group === 'language' && change !== language) continue;
     if ('toggle' in change) {
       const input = document.getElementById(change.toggle);
       if (!(input instanceof HTMLInputElement)) continue;
