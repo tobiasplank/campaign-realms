@@ -5,10 +5,10 @@ export const texts: typeof en = {
   documents: {
     trade: {
       errors: {
-        onTable: "Dieses Papier liegt schon bei einem anderen Tausch auf dem Tisch. Nimm es dort erst wieder weg.",
-        moved: "Eines der Papiere hast du nicht mehr, oder ihr habt es gerade zu mehreren. Lade die Seite neu und wähle noch einmal.",
-        changed: "Ein Papier dieses Tauschs liegt nicht mehr so auf dem Tisch wie zugesagt. Lade die Seite neu und prüfe den Tausch noch einmal.",
-        sideGone: "Einen der beiden Charaktere gibt es nicht mehr. Lehne die Übergabe ab, dann behält die andere Seite ihre Sachen.",
+        onTable: "Dieses Papier liegt schon bei einem anderen Tausch.",
+        moved: "Eines der Papiere gehört dir nicht mehr allein. Lade die Seite neu und wähle noch einmal.",
+        changed: "Die Papiere dieses Tauschs haben sich geändert. Lade die Seite neu und prüfe ihn noch einmal.",
+        sideGone: "Einen der beiden Charaktere gibt es nicht mehr. Lehne die Übergabe ab.",
       },
       heading: "Dokumente",
       one: "Ein Papier",
@@ -24,7 +24,7 @@ export const texts: typeof en = {
       hint: "{name} sieht nur „ein Papier“ und was außen steht. Lesen kann {name} es erst nach dem Tausch, du dann nicht mehr.",
       limit: "Mehr als {count} Papiere passen auf keine Seite des Tischs.",
       loadFailed: "Deine Dokumente konnten nicht geladen werden. Papiere, die schon auf dem Tisch liegen, bleiben dort.",
-      npcHint: "Dokumente kannst du nur mit anderen Spielercharakteren tauschen. Einem NPC gibst du ein Papier direkt: Öffne es und wähle „An einen Charakter geben“.",
+      npcHint: "Dokumente kannst du nur mit Spielercharakteren tauschen. Einem NPC gibst du sie direkt über „An einen Charakter geben“.",
       confirmHint: "Bestätige nur, was du siehst: Sobald beide Seiten bestätigt haben, wechseln Münzen, Gegenstände und Papiere den Besitz. Was in einem Papier steht, liest du erst danach.",
     },
     pageTitle: "Dokumente",
