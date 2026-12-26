@@ -4,5 +4,5 @@
     "players": "patch",
     "accounts": "patch"
   },
-  "summary": "Let only Dungeon Masters go on while entries of a party's chest can't be read, count what is in a chest even when all who had its keys are gone, say in one sentence what a leader waits for and stop them right there, and save the appearance before a new language loads the page again"
+  "summary": "Tell party leaders what they wait for while a chest can't be read in full, let only Dungeon Masters go on, lose no entry whose readers are gone, and save the appearance before the language changes"
 }
