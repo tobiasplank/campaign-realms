@@ -8,7 +8,7 @@ import Icon from '../../base/Icon';
 import { later } from '../../base/Later';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/documents';
-import type { PaperLook } from '../../../lib/campaign/tradePapers';
+import type { PaperLook } from '../../../lib/campaign/paperLook';
 import { formatMessage } from '../../../lib/ui/format';
 
 const OutsidePaper = later(() => import('../../documents/OutsidePaper'));

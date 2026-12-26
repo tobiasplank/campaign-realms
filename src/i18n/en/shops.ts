@@ -129,6 +129,8 @@ export const texts = {
       "not-held": "The character doesn't have what the request pays or sells.",
       "dm-declined": "The DM declined the order.",
       "not-repairing": "The smith can't do one of the repairs.",
+      "paper-gone": "This paper is no longer here.",
+      "paper-changed": "The paper has changed in the meantime. Take another look at the shop before you order it again.",
     },
     cash: "Cash",
     cashUnlimited: "Unlimited cash",

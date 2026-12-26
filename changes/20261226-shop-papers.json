@@ -1,0 +1,7 @@
+{
+  "parts": { "shops": "major", "documents": "minor", "inventory": "minor", "assistant": "patch" },
+  "summary": "Sell documents in shops: customers see the paper from outside and its price, and can read it once the order is booked",
+  "minClient": true,
+  "rollback": false,
+  "rollbackReason": "Older releases can't read a shop that has papers on its shelf, and decline orders of papers by themselves"
+}

@@ -16,8 +16,12 @@
  *   fixed, rolled or decided by a DM role, as `smith.mode` says.
  * - The secret row (always 'gm') holds the merchant's cash, DM notes and the
  *   shop journal: every booked, declined and undone trade.
+ * - Papers for sale (plan 20261221_plan_next_stage/07): the shop shows how a
+ *   paper looks from outside and its price, only the secret row says which
+ *   document it is.
  */
 import { readAiMark, type AiMarked } from '../campaignContent/aiMark';
+import { parseLook, type PaperLook } from '../campaign/paperLook';
 import { isAudienceKey } from '../wiki/doc';
 import { isObject, UUID } from '../validate';
 import { parseShowRule, type ShowRule } from '../quests/board';
@@ -124,6 +128,14 @@ export interface StockLine {
   category?: ShopCategory;
 }
 
+/** A document for sale, as customers see it; which one it is stands in `ShopSecretPayload.papers` */
+export interface ShopPaper {
+  id: string;
+  look: PaperLook;
+  /** Copper, before the factor and the customer's adjustments */
+  price: number;
+}
+
 export interface ShopPayload {
   v: 1;
   name: string;
@@ -157,12 +169,14 @@ export interface ShopPayload {
    * visibility and audience stay as they are.
    */
   show?: ShowRule;
+  /** Papers on the shelf */
+  papers?: ShopPaper[];
 }
 
 export const TRADE_STATUSES = ['booked', 'declined', 'undone'] as const;
 export type TradeStatus = (typeof TRADE_STATUSES)[number];
 
-export const DECLINE_REASONS = ['closed', 'unknown-line', 'out-of-stock', 'not-for-sale', 'not-buying', 'not-repairing', 'haggle', 'price', 'cash', 'invalid', 'not-held', 'dm-declined'] as const;
+export const DECLINE_REASONS = ['closed', 'unknown-line', 'out-of-stock', 'not-for-sale', 'not-buying', 'not-repairing', 'haggle', 'price', 'cash', 'invalid', 'not-held', 'dm-declined', 'paper-gone', 'paper-changed'] as const;
 export type DeclineReason = (typeof DECLINE_REASONS)[number];
 
 export interface TradeLine {
@@ -191,6 +205,26 @@ export interface RepairRecord {
   roll?: { d20: number; total: number; dc: number };
 }
 
+/** A paper that was sold or should have been */
+export interface PaperLine {
+  /** Its id on the shelf */
+  id: string;
+  /** Null when the shop didn't know any more which one it was */
+  documentId: string | null;
+  /** Copper after every factor */
+  price: number;
+  /** Its own price, at which an undo puts it back */
+  base: number;
+}
+
+/** Papers somebody took along when the shop was plundered */
+export interface PlunderRecord {
+  id: string;
+  at: string;
+  /** `to`: who has it now, `c:<character>`, `p:<party>` for its chest or `w:<world entry>` for a person the DM roles play */
+  papers: { id: string; documentId: string; to: string }[];
+}
+
 /** One trade in the shop journal */
 export interface ShopEvent {
   /** Distribution id of the ledger request */
@@ -208,6 +242,8 @@ export interface ShopEvent {
   /** Id of the DM entry that gives repaired items back, and whether it was written */
   returnId?: string;
   returned?: boolean;
+  /** Papers in the trade */
+  papers?: PaperLine[];
 }
 
 export interface ShopSecretPayload {
@@ -228,6 +264,10 @@ export interface ShopSecretPayload {
   boards?: string[];
   /** Place and merchant only DM roles may know of; the shop itself doesn't name them (links.ts) */
   links?: { worldId?: string; merchantId?: string };
+  /** Which document each paper on the shelf is, by its id there */
+  papers?: Record<string, string>;
+  /** Papers that left without a trade, newest first */
+  plundered?: PlunderRecord[];
 }
 
 /** A default stock line: matched to the stock by item and condition */
@@ -320,7 +360,7 @@ function parseStock(value: unknown): StockLine[] | null {
   return result;
 }
 
-const SHOP_KEYS = ['v', 'name', 'description', 'worldId', 'merchant', 'open', 'factor', 'buyback', 'adjustments', 'haggle', 'stock', 'type', 'services', 'smith', 'audience', 'ai', 'show'];
+const SHOP_KEYS = ['v', 'name', 'description', 'worldId', 'merchant', 'open', 'factor', 'buyback', 'adjustments', 'haggle', 'stock', 'type', 'services', 'smith', 'audience', 'ai', 'show', 'papers'];
 
 const isShopType = (value: unknown): value is ShopType => SHOP_TYPES.some((type) => type === value);
 const isServiceCategory = (value: unknown): value is ServiceCategory => SERVICE_CATEGORIES.some((category) => category === value);
@@ -341,6 +381,20 @@ function parseServices(value: unknown): ShopServices | null {
   const buys = parseCategoryList(value.buys);
   const repairs = parseCategoryList(value.repairs);
   return buys && repairs && repairs.every((category) => REPAIRABLE_CATEGORIES.includes(category)) ? { buys, repairs } : null;
+}
+
+function parsePapers(value: unknown): ShopPaper[] | null {
+  if (!Array.isArray(value) || value.length > SHOP_LIMITS.papers) return null;
+  const papers: ShopPaper[] = [];
+  for (const item of value) {
+    if (!isObject(item) || !hasOnly(item, ['id', 'look', 'price'])) return null;
+    const id = uuid(item.id);
+    const look = parseLook(item.look);
+    const price = int(item.price, 0, SHOP_LIMITS.price);
+    if (!id || papers.some((paper) => paper.id === id) || !look || price === null) return null;
+    papers.push({ id, look, price });
+  }
+  return papers;
 }
 
 export function parseShop(value: unknown): ShopPayload | null {
@@ -367,6 +421,8 @@ export function parseShop(value: unknown): ShopPayload | null {
   const mark = readAiMark(value.ai);
   if (services === null || smith === null || !mark) return null;
   if (value.show !== undefined && parseShowRule(value.show) === null) return null;
+  const papers = parsePapers(value.papers ?? []);
+  if (!papers) return null;
   return {
     v: SHOP_VERSION,
     name,
@@ -385,6 +441,7 @@ export function parseShop(value: unknown): ShopPayload | null {
     ...(value.audience !== undefined ? { audience: value.audience as string } : {}),
     ...mark,
     ...(value.show !== undefined ? { show: value.show as ShowRule } : {}),
+    ...(papers.length > 0 ? { papers } : {}),
   };
 }
 
@@ -437,8 +494,57 @@ function parseSmith(value: unknown): SmithSettings | null {
   return best && mode && percent !== null && bonus !== null ? { best, mode, percent, bonus } : null;
 }
 
+function parsePaperLines(value: unknown): PaperLine[] | null {
+  if (!Array.isArray(value) || value.length > SHOP_LIMITS.papers) return null;
+  const lines: PaperLine[] = [];
+  for (const item of value) {
+    if (!isObject(item) || !hasOnly(item, ['id', 'documentId', 'price', 'base'])) return null;
+    const id = uuid(item.id);
+    const documentId = nullableUuid(item.documentId);
+    const price = int(item.price, 0, SHOP_LIMITS.cash);
+    const base = int(item.base, 0, SHOP_LIMITS.price);
+    if (!id || documentId === undefined || price === null || base === null) return null;
+    lines.push({ id, documentId, price, base });
+  }
+  return lines;
+}
+
+const TAKER = /^[cpw]:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+function parsePlundered(value: unknown): PlunderRecord[] | null {
+  if (!Array.isArray(value) || value.length > SHOP_LIMITS.plundered) return null;
+  const records: PlunderRecord[] = [];
+  for (const item of value) {
+    if (!isObject(item) || !hasOnly(item, ['id', 'at', 'papers']) || !Array.isArray(item.papers) || item.papers.length < 1 || item.papers.length > SHOP_LIMITS.papers) return null;
+    const id = uuid(item.id);
+    if (!id || typeof item.at !== 'string' || !ISO.test(item.at)) return null;
+    const papers: PlunderRecord['papers'] = [];
+    for (const paper of item.papers) {
+      if (!isObject(paper) || !hasOnly(paper, ['id', 'documentId', 'to'])) return null;
+      const paperId = uuid(paper.id);
+      const documentId = uuid(paper.documentId);
+      if (!paperId || !documentId || typeof paper.to !== 'string' || !TAKER.test(paper.to)) return null;
+      papers.push({ id: paperId, documentId, to: paper.to });
+    }
+    records.push({ id, at: item.at, papers });
+  }
+  return records;
+}
+
+function parseDocumentIds(value: unknown): Record<string, string> | null {
+  if (!isObject(value) || Object.keys(value).length > SHOP_LIMITS.secretPapers) return null;
+  const papers: Record<string, string> = {};
+  for (const [key, document] of Object.entries(value)) {
+    const id = uuid(key);
+    const documentId = uuid(document);
+    if (!id || !documentId || papers[id]) return null;
+    papers[id] = documentId;
+  }
+  return papers;
+}
+
 function parseEvent(value: unknown): ShopEvent | null {
-  if (!isObject(value) || !hasOnly(value, ['id', 'at', 'characterId', 'status', 'bought', 'sold', 'total', 'reason', 'repaired', 'returnId', 'returned'])) return null;
+  if (!isObject(value) || !hasOnly(value, ['id', 'at', 'characterId', 'status', 'bought', 'sold', 'total', 'reason', 'repaired', 'returnId', 'returned', 'papers'])) return null;
   const id = uuid(value.id);
   const characterId = uuid(value.characterId);
   const bought = parseTradeLines(value.bought);
@@ -449,7 +555,8 @@ function parseEvent(value: unknown): ShopEvent | null {
   if (value.reason !== undefined && !(DECLINE_REASONS as readonly unknown[]).includes(value.reason)) return null;
   const repaired = value.repaired === undefined ? undefined : parseRepairRecords(value.repaired);
   const returnId = value.returnId === undefined ? undefined : uuid(value.returnId);
-  if (repaired === null || returnId === null || (value.returned !== undefined && typeof value.returned !== 'boolean')) return null;
+  const papers = parsePaperLines(value.papers ?? []);
+  if (!papers || repaired === null || returnId === null || (value.returned !== undefined && typeof value.returned !== 'boolean')) return null;
   return {
     id,
     at: value.at,
@@ -462,6 +569,7 @@ function parseEvent(value: unknown): ShopEvent | null {
     ...(repaired && repaired.length > 0 ? { repaired } : {}),
     ...(returnId ? { returnId } : {}),
     ...(typeof value.returned === 'boolean' ? { returned: value.returned } : {}),
+    ...(papers.length > 0 ? { papers } : {}),
   };
 }
 
@@ -501,7 +609,7 @@ function parseHiddenLinks(value: unknown): NonNullable<ShopSecretPayload['links'
 }
 
 export function parseShopSecret(value: unknown): ShopSecretPayload | null {
-  if (!isObject(value) || value.v !== SHOP_VERSION || !hasOnly(value, ['v', 'shopId', 'cash', 'notes', 'journal', 'baseStock', 'adjustmentNotes', 'boards', 'links'])) return null;
+  if (!isObject(value) || value.v !== SHOP_VERSION || !hasOnly(value, ['v', 'shopId', 'cash', 'notes', 'journal', 'baseStock', 'adjustmentNotes', 'boards', 'links', 'papers', 'plundered'])) return null;
   const shopId = uuid(value.shopId);
   const cash = value.cash === null ? null : int(value.cash, 0, SHOP_LIMITS.cash);
   const notes = text(value.notes, SHOP_LIMITS.notes);
@@ -520,6 +628,9 @@ export function parseShopSecret(value: unknown): ShopSecretPayload | null {
   if (boards === null) return null;
   const links = value.links === undefined ? {} : parseHiddenLinks(value.links);
   if (links === null) return null;
+  const papers = parseDocumentIds(value.papers ?? {});
+  const plundered = parsePlundered(value.plundered ?? []);
+  if (!papers || !plundered) return null;
   return {
     v: SHOP_VERSION,
     shopId,
@@ -530,6 +641,8 @@ export function parseShopSecret(value: unknown): ShopSecretPayload | null {
     ...(Object.keys(adjustmentNotes).length > 0 ? { adjustmentNotes } : {}),
     ...(boards.length > 0 ? { boards } : {}),
     ...(Object.keys(links).length > 0 ? { links } : {}),
+    ...(Object.keys(papers).length > 0 ? { papers } : {}),
+    ...(plundered.length > 0 ? { plundered } : {}),
   };
 }
 
@@ -569,3 +682,38 @@ export function addJournalEvent(secret: ShopSecretPayload, event: ShopEvent): Sh
   const journal = [event, ...secret.journal.filter((entry) => entry.id !== event.id)].slice(0, SHOP_LIMITS.journal);
   return { ...secret, journal };
 }
+
+/** A paper of the shop with the document it stands for, as DM roles know it */
+export interface ShelfPaper extends ShopPaper {
+  documentId: string;
+}
+
+/** Papers both rows know: one only the shop names has no document behind it, one only the secret row names is not for sale */
+export const shelfPapers = (shop: Pick<ShopPayload, 'papers'>, secret: Pick<ShopSecretPayload, 'papers'>): ShelfPaper[] =>
+  (shop.papers ?? []).flatMap((paper) => {
+    const documentId = secret.papers?.[paper.id];
+    return documentId ? [{ ...paper, documentId }] : [];
+  });
+
+/** The shop without some of its papers */
+export function withoutPapers<T extends Pick<ShopPayload, 'papers'>>(shop: T, ids: readonly string[]): T {
+  const { papers = [], ...rest } = shop;
+  const left = papers.filter((paper) => !ids.includes(paper.id));
+  return { ...(rest as T), ...(left.length > 0 ? { papers: left } : {}) };
+}
+
+/** The secret row without the documents of some papers */
+export function withoutDocuments(secret: ShopSecretPayload, ids: readonly string[]): ShopSecretPayload {
+  const { papers = {}, ...rest } = secret;
+  const left = Object.entries(papers).filter(([id]) => !ids.includes(id));
+  return { ...rest, ...(left.length > 0 ? { papers: Object.fromEntries(left) } : {}) };
+}
+
+/** Puts a paper on the shelf; null when it is full */
+export function shelve(shop: ShopPayload, secret: ShopSecretPayload, { documentId, ...paper }: ShelfPaper): { shop: ShopPayload; secret: ShopSecretPayload } | null {
+  if ((shop.papers?.length ?? 0) >= SHOP_LIMITS.papers || Object.keys(secret.papers ?? {}).length >= SHOP_LIMITS.secretPapers) return null;
+  return { shop: { ...shop, papers: [...(shop.papers ?? []), paper] }, secret: { ...secret, papers: { ...secret.papers, [paper.id]: documentId } } };
+}
+
+/** Notes who took papers along; the oldest notes fall out at the limit */
+export const addPlundered = (secret: ShopSecretPayload, record: PlunderRecord): ShopSecretPayload => ({ ...secret, plundered: [record, ...(secret.plundered ?? [])].slice(0, SHOP_LIMITS.plundered) });

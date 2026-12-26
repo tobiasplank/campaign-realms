@@ -325,6 +325,7 @@ export const PARTS = {
       'src/lib/campaign/startingEquipment.ts',
       'src/lib/campaign/tradeWire.ts',
       'src/lib/campaign/tradePaperWire.ts',
+      'src/lib/campaign/paperLook.ts',
       'src/lib/campaign/tradePapers.ts',
       'src/lib/campaign/trades.ts',
       'src/lib/campaign/transferChecks.ts',

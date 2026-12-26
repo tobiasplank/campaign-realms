@@ -131,6 +131,8 @@ export const texts: typeof english = {
       "not-held": "Dem Charakter fehlt, was die Anfrage bezahlt oder verkauft.",
       "dm-declined": "Der DM hat die Bestellung abgelehnt.",
       "not-repairing": "Der Schmied kann eine der Reparaturen nicht ausführen.",
+      "paper-gone": "Dieses Papier gibt es hier nicht mehr.",
+      "paper-changed": "Das Papier hat sich inzwischen geändert. Sieh es dir im Laden noch einmal an, bevor du neu bestellst.",
     },
     cash: "Kasse",
     cashUnlimited: "Unbegrenzte Kasse",
