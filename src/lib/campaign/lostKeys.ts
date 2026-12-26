@@ -15,8 +15,10 @@ import { CampaignKeyError, ensureCampaignKeys, fetchCampaignKeyState, isLost, op
 export async function setAsideBroken(state: LoadedKeyState, unopened: readonly CampaignKeyKind[]): Promise<Record<'broken' | 'held', CampaignKeyKind[]>> {
   const broken: CampaignKeyKind[] = [];
   const held: CampaignKeyKind[] = [];
+  // Without an answer about the others neither is known: the keys are waited for, and a new start is not offered
+  if (state.heldByOthers === null) return { broken, held };
   for (const keyKind of unopened) {
-    if (!state.heldByOthers?.includes(keyKind)) {
+    if (!state.heldByOthers.includes(keyKind)) {
       broken.push(keyKind);
       continue;
     }
