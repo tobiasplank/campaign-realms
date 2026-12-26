@@ -185,7 +185,10 @@ export function useFightState(props: EncounterRunProps) {
   /** What someone brings to a pursuit: the sheet of a character, the stat block of a creature */
   const bodyOf: BodyOf = (item) => (item.characterId ? props.pcChase.get(item.characterId) : item.chase);
 
-  return { ...props, pcSpells, tracking, exhaustionNow, bodyOf, t, full, state, next, busy, setBusy, mods, setMods, mine, current, missing, sheetMod, mayAct, send, lobby, chasing, ownInFight, nameOf, you, say, myTurn };
+  /** This browser can read and seal what only DM roles see */
+  const hasDmKey = keys.keys.dm !== null;
+
+  return { ...props, hasDmKey, pcSpells, tracking, exhaustionNow, bodyOf, t, full, state, next, busy, setBusy, mods, setMods, mine, current, missing, sheetMod, mayAct, send, lobby, chasing, ownInFight, nameOf, you, say, myTurn };
 }
 
 /** The running fight and how to send to it */

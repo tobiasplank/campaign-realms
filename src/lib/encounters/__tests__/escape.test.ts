@@ -97,7 +97,7 @@ describe('end of a round', () => {
     expect(escapeCandidates(state)).toEqual(['mira']);
     expect(endTurn(state)).toEqual([{ t: 'roundend', round: 2 }]);
     const closing = derive([...lastTurn(), roundend(PLAYER)]);
-    expect(closing.track?.closing).toEqual({ round: 2, tries: [] });
+    expect(closing.track?.closing).toEqual({ seq, round: 2, tries: [] });
     expect(endTurn(closing)).toEqual([{ t: 'turn', pid: 'a', round: 3, ends: closing.turnSeq }]);
     // Round 1, too close, or held
     const early = derive([...lastTurn().slice(0, -1), ev({ t: 'turn', pid: 'mira', round: 1 })]);

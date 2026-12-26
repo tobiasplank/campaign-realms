@@ -49,7 +49,7 @@ export function applyClosing(fold: Fold, event: ClosingEvent, seq: number): void
   const { track } = state;
   if (!track) return;
   if (event.t === 'roundend') {
-    track.closing = { round: event.round, tries: [], ...(event.die !== undefined ? { die: event.die } : {}), ...(event.hidden ? { hidden: true } : {}) };
+    track.closing = { seq, round: event.round, tries: [], ...(event.die !== undefined ? { die: event.die } : {}), ...(event.hidden ? { hidden: true } : {}) };
     return;
   }
   const { closing } = track;

@@ -214,7 +214,7 @@ export default function PursuitView({ fight, panel, asked, log, prompts, adding,
           {decided ? (
             <PursuitDecided fight={fight} decided={decided} onFight={() => setEnding(true)} />
           ) : closing ? (
-            <PursuitClosing key={state.round} fight={fight} />
+            <PursuitClosing key={closing.seq} fight={fight} />
           ) : (
             current && (
               <div className="grid grid-cols-[minmax(0,1fr)] gap-3">

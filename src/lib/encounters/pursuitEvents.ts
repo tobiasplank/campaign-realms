@@ -167,7 +167,8 @@ export interface TableDieEvent {
   t: 'tabledie';
   /** The round that ends */
   round: number;
-  die: number;
+  /** Always three digits (`005`): the campaign's storage use is visible to members, so the length must not tell the number */
+  die: string;
 }
 
 /** Why DM roles suggest Advantage or Disadvantage on an escape attempt */

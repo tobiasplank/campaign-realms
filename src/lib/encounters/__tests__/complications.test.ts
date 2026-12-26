@@ -10,7 +10,7 @@ import { sayTo } from '../../ui/address';
 import { chaseLogLines } from '../chaseLog';
 import { runEvent } from '../chaseTurn';
 import type { Complication, PastEntry } from '../complicationEvents';
-import { bystanders, drawEntry, endTurn, entryText, helperOf, helpTargets, hurdlesOf, ideaWayOf, lostFeet, openRound, passedBy, passingStrikes, tableOf } from '../complications';
+import { bystanders, drawEntry, endTurn, entryText, helperOf, helpTargets, hurdlesOf, ideaWayOf, lostFeet, openRound, passedBy, passingStrikes, secretQueue, secretRoll, TABLE_DIE, tableOf } from '../complications';
 import { parseDmEvent, parsePublicEvent, SURROUNDINGS, type EncounterEvent, type PublicEvent, type PursuitEvent, type RunEntry } from '../events';
 import { fightLog } from '../fightLog';
 import { DEFAULT_PURSUIT_RULES as rules, parseRoundRules, roundRules, type RoundRules } from '../pursuitRules';
@@ -138,7 +138,7 @@ describe('the start of a round', () => {
     const events = lastTurn();
     expect(endTurn(derive(events), () => 3)).toEqual([{ t: 'roundend', round: 1, die: 3 }]);
     const waiting = [...events, ev({ t: 'roundend', round: 1, die: 3 }, PLAYER)];
-    expect(derive(waiting).track?.closing).toEqual({ round: 1, tries: [], die: 3 });
+    expect(derive(waiting).track?.closing).toEqual({ seq, round: 1, tries: [], die: 3 });
     // Neither the turn nor the entry comes from a player
     const forged = derive([...waiting, ev({ t: 'complication', round: 2, die: 9 }, PLAYER), ev({ t: 'turn', pid: 'a', round: 2 }, PLAYER)]);
     expect(forged).toMatchObject({ round: 1, track: { complication: null } });
@@ -152,8 +152,8 @@ describe('the start of a round', () => {
     const sent = endTurn(derive(events), () => { throw new Error('rolled'); }, true);
     expect(sent).toEqual([{ t: 'roundend', round: 1, hidden: true }]);
     const waiting = [...events, ev(sent[0], PLAYER)];
-    expect(derive(waiting).track?.closing).toEqual({ round: 1, tries: [], hidden: true });
-    const gm = (die: number, authorId = DM, round = 1): EncounterEvent => ({ ...ev({ t: 'end' }, authorId), scope: 'gm', event: { t: 'tabledie', round, die } });
+    expect(derive(waiting).track?.closing).toEqual({ seq, round: 1, tries: [], hidden: true });
+    const gm = (die: number, authorId = DM, round = 1): EncounterEvent => ({ ...ev({ t: 'end' }, authorId), scope: 'gm', event: secretRoll(round, () => die) });
     // Only a DM role's die for this round counts, and only the first one
     expect(derive([...waiting, gm(5, PLAYER), gm(6, DM, 2), gm(3), gm(4)]).track?.closing?.die).toBe(3);
     // A die sent in the open stays as it is
@@ -169,8 +169,41 @@ describe('the start of a round', () => {
     expect(endTurn(state, () => 3, true)).toEqual([{ t: 'turn', pid: 'a', round: 2, ends: state.turnSeq }]);
     expect(derive([...lastTurn({ surroundings: undefined }), ev({ t: 'roundend', round: 1, hidden: true })]).track?.closing).toBeNull();
     for (const wrong of [{ hidden: false }, { hidden: true, die: 3 }, { hidden: 1 }]) expect(parsePublicEvent({ t: 'roundend', round: 1, ...wrong })).toBeNull();
-    expect(parsePublicEvent({ t: 'tabledie', round: 1, die: 3 })).toBeNull();
-    for (const wrong of [{ die: 0 }, { die: 101 }, { round: 0 }, { pid: 'a' }]) expect(parseDmEvent({ t: 'tabledie', round: 1, die: 3, ...wrong })).toBeNull();
+    expect(parsePublicEvent(secretRoll(1, () => 3))).toBeNull();
+    for (const wrong of [{ die: 3 }, { die: '3' }, { die: '000' }, { die: '101' }, { die: '0003' }, { round: 0 }, { pid: 'a' }]) expect(parseDmEvent({ t: 'tabledie', round: 1, die: '003', ...wrong })).toBeNull();
+  });
+
+  it('seals every secret die at the same length', () => {
+    const dice = Array.from({ length: TABLE_DIE }, (_, index) => secretRoll(4, () => index + 1));
+    expect(dice.map((event) => parseDmEvent(event))).toEqual(dice);
+    expect(new Set(dice.map((event) => JSON.stringify(event).length)).size).toBe(1);
+  });
+
+  it('rolls in secret once for a closing step, and repeats a failed roll after pauses that end', () => {
+    const queue = secretQueue();
+    const first = { seq: 7, round: 2, tries: [], hidden: true as const };
+    expect(queue.take({ seq: 6, round: 2, tries: [], die: 4 })).toBe(false);
+    expect(queue.take({ ...first, die: 4 })).toBe(false);
+    expect(queue.take(first)).toBe(true);
+    const waits: (number | null)[] = [];
+    for (;;) {
+      // Nothing goes out while a roll is on its way or its pause runs
+      expect(queue.take(first)).toBe(false);
+      const wait = queue.settle(first.seq, false);
+      waits.push(wait);
+      expect(queue.take(first)).toBe(false);
+      if (wait === null) break;
+      queue.release(first.seq);
+      expect(queue.take(first)).toBe(true);
+    }
+    expect(waits).toEqual([3000, 6000, 12000, null]);
+    // A second pursuit ends the same round: it gets a die and pauses of its own
+    const second = { ...first, seq: 12 };
+    expect(queue.take(second)).toBe(true);
+    queue.release(first.seq);
+    expect(queue.settle(first.seq, false)).toBeNull();
+    expect(queue.take(second)).toBe(false);
+    expect(queue.settle(second.seq, false)).toBe(3000);
   });
 
   it('takes nothing from players but a free way, and nothing for a round that runs', () => {

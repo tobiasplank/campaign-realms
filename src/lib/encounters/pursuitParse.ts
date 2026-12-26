@@ -7,7 +7,7 @@
 import { isObject } from '../validate';
 import { isD20s, isExtraCost, isInt, isPid, only, parseTargets, type Unknown } from './eventParts';
 import { COMBATANTS_MAX, ROLL_MODES, type AttackMode, type MoveEvent } from './eventTypes';
-import { isTableDie, parsePast } from './complicationEvents';
+import { isTableDie, parsePast, TABLE_DIE_TEXT } from './complicationEvents';
 import { isDistance, PURSUIT_MOVES, PURSUIT_QUARRIES, type PursuitMove } from './pursuit';
 import {
   END_FATES,
@@ -189,7 +189,7 @@ export function parseRoundEnd(value: Unknown): RoundEndEvent | null {
   return isTableDie(value.die) ? { t: 'roundend', round: value.round, die: value.die } : null;
 }
 
-export const parseTableDie = (value: Unknown): TableDieEvent | null => (only(value, ['t', 'round', 'die']) && isRound(value.round) && isTableDie(value.die) ? { t: 'tabledie', round: value.round, die: value.die } : null);
+export const parseTableDie = (value: Unknown): TableDieEvent | null => (only(value, ['t', 'round', 'die']) && isRound(value.round) && typeof value.die === 'string' && TABLE_DIE_TEXT.test(value.die) && isTableDie(Number(value.die)) ? { t: 'tabledie', round: value.round, die: value.die } : null);
 
 function parseSightEntry(value: unknown): SightEntry | null {
   if (!isObject(value) || !only(value, ['pid', 'mode', 'reason']) || !isPid(value.pid)) return null;

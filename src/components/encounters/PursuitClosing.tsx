@@ -9,7 +9,7 @@
 import { useState } from 'react';
 import '../../i18n/parts/base';
 import '../../i18n/parts/chase';
-import { drawnFor } from '../../lib/encounters/complications';
+import { drawnFor, secretRoll } from '../../lib/encounters/complications';
 import { comparisons, slipDeviates, slipMod, slipResult, slipRolls, slipSettles, suggestSight, watchersOf } from '../../lib/encounters/escape';
 import { SIGHT_REASONS, type AttackMode, type SightEntry, type SightReason } from '../../lib/encounters/events';
 import { escapeCandidates } from '../../lib/encounters/pursuitState';
@@ -39,7 +39,7 @@ interface Choice {
 }
 
 export default function PursuitClosing({ fight }: { fight: Fight }) {
-  const { dictionary, lang, state, isDm, busy, bodyOf, portraits, nameOf, say, send, advance } = fight;
+  const { dictionary, lang, state, isDm, busy, bodyOf, portraits, nameOf, say, send, advance, hasDmKey } = fight;
   const t = dictionary.chase.closing;
   const [chosen, setChosen] = useState<ReadonlyMap<string, Choice>>(new Map());
   const comparing = isDm && comparisons(state, bodyOf).length > 0;
@@ -47,6 +47,7 @@ export default function PursuitClosing({ fight }: { fight: Fight }) {
   /** Who escapes is settled, what gets in the way comes next */
   const [settled, setSettled] = useState(false);
   const closing = state.track?.closing;
+  const rollByHand = useDelayedFlag(isDm && hasDmKey && closing?.hidden === true && closing.die === undefined, BY_HAND_MS);
   if (!closing) return null;
   const { round, tries, die } = closing;
   /** Something could get in the way of the next round: the last question of the closing step */
@@ -74,11 +75,18 @@ export default function PursuitClosing({ fight }: { fight: Fight }) {
           {dictionary.chase.scene.step}
         </h3>
         <p className="text-sm text-fg-secondary" role="status">
-          {dictionary.chase.scene.rolling}
+          {!hasDmKey ? dictionary.chase.scene.rollsElsewhere : rollByHand ? dictionary.chase.scene.rollStuck : dictionary.chase.scene.rolling}
         </p>
-        <Button variant="ghost" disabled={busy !== null} onClick={advance}>
-          {dictionary.chase.scene.none}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {rollByHand && (
+            <Button variant="primary" icon="dices" disabled={busy !== null} onClick={() => void send('tabledie', [{ scope: 'gm', event: secretRoll(round) }])}>
+              {dictionary.chase.scene.rollSecret}
+            </Button>
+          )}
+          <Button variant="ghost" disabled={busy !== null} onClick={advance}>
+            {dictionary.chase.scene.none}
+          </Button>
+        </div>
       </section>
     );
   if (draws && (settled || noSight)) return <PursuitComplication fight={fight} die={die} />;

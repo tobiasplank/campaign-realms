@@ -17,7 +17,9 @@ import { DEFAULT_PURSUIT_RULES, type RoundRules } from './pursuitRules';
 import { relationBetween } from './factionState';
 import { canMove, escapeCandidates } from './pursuitState';
 import { distanceBetween, BESIDE_FEET } from './pursuitTrack';
-import type { AttackRecord, EncounterState, TrackRunner } from './stateTypes';
+import { SEND_RETRIES } from './escape';
+import type { TableDieEvent } from './pursuitEvents';
+import type { AttackRecord, ClosingState, EncounterState, TrackRunner } from './stateTypes';
 import { nextTurn } from './turns';
 
 /** A default table is rolled with a d12; its entries stand on 1 to 6, from 7 the way is free */
@@ -96,6 +98,38 @@ export function drawnFor(state: EncounterState, die: number | undefined): Compli
 }
 
 export const rollTable = (rng: Rng = cryptoRng): number => rng(TABLE_DIE);
+
+/** A DM role's roll in secret for the round that ends */
+export const secretRoll = (round: number, rng?: Rng): TableDieEvent => ({ t: 'tabledie', round, die: String(rollTable(rng)).padStart(3, '0') });
+
+/** Rolls once for each closing step with a hidden die; a roll that could not be sent goes out again after a pause, and not without end */
+export function secretQueue() {
+  let current: number | null = null;
+  let waiting = false;
+  let failures = 0;
+  return {
+    /** Whether to roll now */
+    take(closing: ClosingState | null | undefined): closing is ClosingState {
+      if (!closing?.hidden || closing.die !== undefined) return false;
+      if (closing.seq !== current) {
+        current = closing.seq;
+        failures = 0;
+        waiting = false;
+      }
+      if (waiting) return false;
+      waiting = true;
+      return true;
+    },
+    /** After sending: the pause before `release`; null when there is nothing to repeat */
+    settle(seq: number, stored: boolean): number | null {
+      if (stored || seq !== current) return null;
+      return SEND_RETRIES[failures++] ?? null;
+    },
+    release(seq: number): void {
+      if (seq === current) waiting = false;
+    },
+  };
+}
 
 /** Begins the next round with what stands in its way; null when nothing does */
 export function openRound(state: EncounterState, die: number | undefined, entry: Complication | null): PublicEvent[] {

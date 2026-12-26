@@ -119,6 +119,9 @@ export function parseComplicationEntry(value: unknown): Complication | null {
 }
 
 const isRound = (value: unknown): value is number => isInt(value, 1, 10_000);
+/** The number of a die rolled in secret, at a fixed length */
+export const TABLE_DIE_TEXT = /^\d{3}$/;
+
 export const isTableDie = (value: unknown): value is number => isInt(value, 1, DIE_MAX);
 
 export function parseComplication(value: Unknown): ComplicationEvent | null {

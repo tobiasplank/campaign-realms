@@ -76,7 +76,7 @@
   {"name": "a prepared pursuit", "value": {"v": 1, "event": {"t": "planned", "quarry": "opponents", "distance": 90, "surroundings": "forest"}}},
   {"name": "a prepared pursuit without place and distance", "value": {"v": 1, "event": {"t": "planned", "quarry": "players"}}},
   {"name": "a prepared pursuit across a market", "value": {"v": 1, "event": {"t": "planned", "quarry": "players", "surroundings": "market"}}},
-  {"name": "the die of a pursuit rolled in secret", "value": {"v": 1, "event": {"t": "tabledie", "round": 3, "die": 4}}},
+  {"name": "the die of a pursuit rolled in secret", "value": {"v": 1, "event": {"t": "tabledie", "round": 3, "die": "004"}}},
   {"name": "the kind of place a fight happens at", "value": {"v": 1, "event": {"t": "ground", "surroundings": "caves"}}},
   {"name": "stats with ability modifiers and skills for a pursuit", "value": {"v": 1, "event": {"t": "stats", "entries": [{"pid": "a1", "ac": 15, "hpMax": 10, "initMod": 2, "chase": {"run": 2, "stealth": 6, "perception": 9, "speed": 30, "conSave": 1, "mods": {"str": -1, "dex": 2, "con": 0, "int": 0, "wis": -1, "cha": -1}, "skills": {"stealth": 6}}}]}}}
 ]

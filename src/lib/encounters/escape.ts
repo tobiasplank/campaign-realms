@@ -90,8 +90,8 @@ export const comparisons = (state: EncounterState, bodyOf: BodyOf): Comparison[]
     entry.outcome === 'rolled' && entry.slip && slipSettles(state, entry, bodyOf) ? [{ seq: entry.slip.seq, pid: entry.pid, escaped: slipResult(state, entry, bodyOf) === true }] : [],
   );
 
-/** Milliseconds before a comparison that could not be sent goes out again, one for each try; afterwards the DM role does it by hand */
-const COMPARE_RETRIES: readonly number[] = [3000, 6000, 12000];
+/** Milliseconds before something a DM role's browser does by itself goes out again when sending failed, one for each try; afterwards the DM role does it by hand */
+export const SEND_RETRIES: readonly number[] = [3000, 6000, 12000];
 
 /** Keeps a comparison from going out twice while it is on its way, and offers it again when sending failed */
 export function compareQueue() {
@@ -106,7 +106,7 @@ export function compareQueue() {
     },
     /** After sending: the pause before `release`, so a lost connection isn't asked without end; null when there is nothing to repeat */
     settle(stored: boolean): number | null {
-      const wait = stored ? null : (COMPARE_RETRIES[failures] ?? null);
+      const wait = stored ? null : (SEND_RETRIES[failures] ?? null);
       failures = stored ? 0 : failures + 1;
       return wait;
     },

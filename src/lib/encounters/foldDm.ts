@@ -31,7 +31,7 @@ export function applyDm(fold: Fold, event: DmEvent, seq: number) {
   if (event.t === 'tabledie') {
     // Several browsers of DM roles may roll: the first die counts
     const closing = state.track?.closing;
-    if (closing?.hidden && closing.round === event.round && closing.die === undefined) closing.die = event.die;
+    if (closing?.hidden && closing.round === event.round && closing.die === undefined) closing.die = Number(event.die);
     return;
   }
   if (event.t === 'reward') {
