@@ -349,6 +349,8 @@ export const texts: typeof english = {
     done: "Verteilung gespeichert.",
     bookingQuestFailed: "Die Verteilung ist gespeichert, aber die Belohnungsteile konnten nicht als ausgegeben markiert werden. Markiere sie in der Quest.",
     bookingShopFailed: "Die Verteilung ist gespeichert, aber der Laden konnte nicht geleert werden. Plündere oder bearbeite ihn im Laden.",
+    lootDistributed: "Die Beute dieses Encounters wurde inzwischen schon verteilt, hier wurde deshalb nichts gespeichert. Willst du zusätzlich etwas verteilen, öffne die Verteilung am Ende des Encounters noch einmal.",
+    xpMissing: "Münzen und Gegenstände sind gespeichert, nur die Erfahrungspunkte fehlen noch. Bestätige noch einmal, um sie einzutragen. Doppelt verteilt wird dabei nichts.",
     failed: "Die Verteilung konnte nicht gespeichert werden. Prüfe, ob deine Schlüssel entsperrt sind, und versuche es erneut.",
     ownerKeysMissing: "Ein Spieler hat noch keine Schlüssel, daher kann seinem Charakter nichts geschickt werden.",
     loading: "Aktuelle Bestände werden geladen...",

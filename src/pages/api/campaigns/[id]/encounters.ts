@@ -10,7 +10,8 @@
  *       ENDED_SHOWN_HOURS) and its events, for the end screen (plan G7).
  *       Always with the list of paused encounters (`paused`) and the pauses
  *       of the encounter whose events are sent (`pauses`; plan 20261221/02,
- *       phase 4)
+ *       phase 4). For DM roles with the latest distribution of the loot of
+ *       the ended one (`loot`; null while nothing was handed out)
  *       ?encounter=<id>  that ended or paused encounter instead, with the
  *                        events still stored (fight reports written
  *                        afterwards, S1b; hit points of a paused fight)
@@ -49,7 +50,7 @@ import { createSupabaseServiceClient } from '../../../../lib/supabase';
 import { parseEncounterSettings } from '../../../../lib/encounters/settings';
 import { allPages } from '../../../../lib/api/paging';
 import { isInt, isObject, isUuid, objectWith } from '../../../../lib/validate';
-import type { BookingState, EncounterEnvelope, EndedEncounter, PausedEncounter, PauseWire, RunningEncounter, UnbookedEncounter } from '../../../../lib/encounters/client';
+import type { BookingState, EncounterEnvelope, EndedEncounter, LootHandedOut, PausedEncounter, PauseWire, RunningEncounter, UnbookedEncounter } from '../../../../lib/encounters/client';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
@@ -204,6 +205,17 @@ export const GET: APIRoute = async (context) => {
     if (last?.ended_at) ended = { id: last.id, startedAt: last.started_at, startedBy: last.started_by, endedAt: last.ended_at };
   }
 
+  // RLS shows the row to DM roles only
+  let loot: LootHandedOut | null = null;
+  if (ended) {
+    const { data: handed, error: lootError } = await supabase.from('campaign_encounter_loot').select('distribution_id, distributed_at').eq('encounter_id', ended.id).maybeSingle();
+    if (lootError) {
+      console.error('[encounters] Loading the distribution failed:', lootError.code);
+      return contentError('loadFailed', 500, locale);
+    }
+    if (handed) loot = { distributionId: handed.distribution_id, at: handed.distributed_at };
+  }
+
   let events: EncounterEnvelope[] = [];
   let pauses: PauseWire[] = [];
   if (wanted && !ended && !wantedPaused) return contentError('notFound', 404, locale);
@@ -234,6 +246,7 @@ export const GET: APIRoute = async (context) => {
     success: true,
     encounter: running,
     ended,
+    loot,
     paused,
     unbooked,
     pauses,

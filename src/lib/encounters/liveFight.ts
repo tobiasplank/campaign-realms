@@ -13,7 +13,7 @@ import { EncounterError, loadRunningEncounter, type LoadedEncounter } from './cl
 import { runningFightPath } from '../campaign/paths';
 import { isObject } from '../validate';
 
-const TABLES: readonly RealtimeTable[] = ['campaign_encounters', 'campaign_encounter_events', 'campaign_encounter_bookings', 'campaign_keys', 'campaign_members'];
+const TABLES: readonly RealtimeTable[] = ['campaign_encounters', 'campaign_encounter_events', 'campaign_encounter_bookings', 'campaign_encounter_loot', 'campaign_keys', 'campaign_members'];
 /** Several events of one action arrive together */
 const COLLECT_MS = 250;
 

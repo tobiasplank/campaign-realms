@@ -5,8 +5,9 @@
  * ("To distribution"); players only learn that it follows.
  */
 import type { CharacterPicture } from './useCharacterPortraits';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
 import '../../i18n/parts/encounters';
 import type { FightReader } from '../../lib/encounters/reader';
 import { sayTo, type AddressedText } from '../../lib/ui/address';
@@ -17,7 +18,7 @@ import type { Combatant, EncounterState } from '../../lib/encounters/state';
 import { captorsOf, caughtOf, endedCaught, escapedOf, summarize, summaryPainting } from '../../lib/encounters/summary';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
-import ConfirmButton from '../base/ConfirmButton';
+import ConfirmBar from '../base/ConfirmBar';
 import Icon from '../base/Icon';
 import EndPicture from './EndPicture';
 import { later } from '../base/Later';
@@ -43,8 +44,8 @@ interface EncounterSummaryProps {
   onClose: () => void;
   /** DM roles: opens the distribution with the loot of the defeated opponents */
   onDistribute?: () => void;
-  /** This browser opened the distribution for this encounter before */
-  distributed?: boolean;
+  /** DM roles: when the loot was handed out last, on whichever device; null while it wasn't */
+  distributedAt?: string | null;
   busy?: boolean;
   /** DM roles: opens the values nobody has taken over yet; missing when there are none */
   onHandOver?: () => void;
@@ -58,12 +59,13 @@ interface EncounterSummaryProps {
   you: FightReader;
 }
 
-export default function EncounterSummary({ dictionary, lang, state, endedAt, portraits, onClose, onDistribute, distributed = false, busy = false, onHandOver, past = false, note, changed = false, you }: EncounterSummaryProps) {
+export default function EncounterSummary({ dictionary, lang, state, endedAt, portraits, onClose, onDistribute, distributedAt = null, busy = false, onHandOver, past = false, note, changed = false, you }: EncounterSummaryProps) {
   const t = dictionary.encounters.run.summary;
   const summary = useMemo(() => summarize(state), [state]);
   const open = useDelayedFlag(!!onHandOver, TAKEOVER_MS);
   const number = useMemo(() => new Intl.NumberFormat(lang), [lang]);
-  const time = useMemo(() => new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(endedAt)), [lang, endedAt]);
+  const times = useMemo(() => new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }), [lang]);
+  const [asking, setAsking] = useState(false);
   const said = (list: Combatant[], one: AddressedText, two: AddressedText, many: string) =>
     sayTo(you, (pid) => list.find((item) => item.pid === pid)?.name ?? '', lang)(list.length === 1 ? one : list.length === 2 ? two : many, { names: list.map((item) => item.pid) }, { count: number.format(list.length) });
   /** Without a result the pursuit is what the fight ended with */
@@ -108,7 +110,7 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
           {heading}
         </h2>
         <p className="text-sm text-fg-secondary">
-          {summary.title || dictionary.encounters.run.untitled} · {formatMessage(t.endedAt, { time })}
+          {summary.title || dictionary.encounters.run.untitled} · {formatMessage(t.endedAt, { time: times.format(new Date(endedAt)) })}
         </p>
         {changed && <p className="text-xs text-fg-muted">{dictionary.encounters.card.changed}</p>}
       </header>
@@ -162,15 +164,24 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
 
       {!past && (
       <footer className="flex flex-wrap items-center gap-3 border-t border-line-subtle pt-4">
-        <p className="flex min-w-0 flex-1 items-center gap-2 text-xs text-fg-muted">
-          <Icon name="package" />
-          {onDistribute ? t.lootDm : t.lootPlayer}
-        </p>
+        {onDistribute && distributedAt ? (
+          <p className="flex min-w-0 flex-1 items-center gap-2 text-sm text-fg">
+            <Icon name="check" className="text-success" />
+            {formatMessage(t.distributedAt, { time: times.format(new Date(distributedAt)) })}
+          </p>
+        ) : (
+          <p className="flex min-w-0 flex-1 items-center gap-2 text-xs text-fg-muted">
+            <Icon name="package" />
+            {onDistribute ? t.lootDm : t.lootPlayer}
+          </p>
+        )}
         {onDistribute &&
-          (distributed ? (
-            <ConfirmButton variant="secondary" icon="package" confirmLabel={t.confirmAgain} busy={busy} onConfirm={onDistribute}>
+          (distributedAt && asking ? (
+            <ConfirmBar confirm={{ key: 'loot', text: t.confirmAgain, label: t.distributeAgain, run: async () => onDistribute() }} onClose={() => setAsking(false)} cancel={dictionary.ui.cancel} />
+          ) : distributedAt ? (
+            <Button variant="secondary" size="sm" icon="package" busy={busy} onClick={() => setAsking(true)}>
               {t.distributeAgain}
-            </ConfirmButton>
+            </Button>
           ) : (
             <Button variant="primary" icon="package" busy={busy} onClick={onDistribute}>
               {t.distribute}

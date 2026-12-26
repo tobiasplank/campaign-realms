@@ -19,7 +19,7 @@ vi.mock('../../campaign/keys', () => ({
 }));
 
 import { dropAllShared } from '../../api/shared';
-import { loadPausedEncounter, loadRunningEncounter } from '../client';
+import { loadPausedEncounter, loadRunningEncounter, type LootHandedOut } from '../client';
 import { stateOf } from '../openedFights';
 
 const CAMPAIGN = '01a2425b-785b-7000-8000-0000000000c1';
@@ -36,7 +36,7 @@ interface Stored {
 }
 
 /** A server with one fight that answers like the route */
-const server = { fight: FIGHT, status: 'running' as 'running' | 'ended' | 'paused', events: [] as Stored[], dmIds: [] as string[], old: false };
+const server = { fight: FIGHT, status: 'running' as 'running' | 'ended' | 'paused', events: [] as Stored[], dmIds: [] as string[], old: false, loot: null as LootHandedOut | null };
 let queries: string[] = [];
 let sent: number[] = [];
 
@@ -59,6 +59,7 @@ async function respond(input: string): Promise<Response> {
     ended: server.status === 'ended' ? { ...row, endedAt: at } : null,
     paused: server.status === 'paused' ? [{ id: server.fight, startedAt: at, pausedAt: at }] : [],
     unbooked: [],
+    ...(server.loot ? { loot: server.loot } : {}),
     pauses: [],
     ...(server.old ? {} : { after }),
     events,
@@ -75,7 +76,7 @@ const add = (scope: 'all' | 'gm' = 'all') => {
 const seqs = (events: readonly { seq: number }[]) => events.map((item) => item.seq);
 
 beforeEach(() => {
-  Object.assign(server, { fight: FIGHT, status: 'running', events: [], dmIds: [], old: false });
+  Object.assign(server, { fight: FIGHT, status: 'running', events: [], dmIds: [], old: false, loot: null });
   Object.assign(held, { dm: false, asked: 0 });
   queries = [];
   sent = [];
@@ -89,6 +90,13 @@ afterEach(() => {
 });
 
 describe('loading a fight again', () => {
+  it('learns when its loot was handed out, and does without the answer of an older server', async () => {
+    server.status = 'ended';
+    expect((await loadRunningEncounter(CAMPAIGN, identity)).loot).toBeNull();
+    server.loot = { distributionId: NEXT, at };
+    expect((await loadRunningEncounter(CAMPAIGN, identity)).loot).toEqual({ distributionId: NEXT, at });
+  });
+
   it('asks only for events after the last known one and keeps the others', async () => {
     const first = await loadRunningEncounter(CAMPAIGN, identity);
     add();

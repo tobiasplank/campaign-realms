@@ -10,7 +10,7 @@
  * Coins and items go into the inventory ledger (one entry per holder, one
  * distribution id); Experience Points into the advancement ledger.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { withRules } from '../../base/withRules';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
@@ -52,6 +52,8 @@ import {
   openInventory,
   lacksChestKeys,
   partyHolder,
+  isLootDistributed,
+  recordFightLoot,
   recordInventoryChanges,
   recordPartyTransfer,
   sendOnTop,
@@ -88,7 +90,7 @@ import { activeStages, stageName, type ConditionSettings, type ConditionStage } 
 import { loadConditionSettings } from '../../../lib/items/conditionStore';
 import { defaultConditionOf } from '../../../lib/items/carried';
 import { lootCondition, matchGear, mergeLoot } from '../../../lib/items/loot';
-import type { LootPrefill } from '../../../lib/items/lootPrefill';
+import { sendingOf, type LootPrefill, type Sending } from '../../../lib/items/lootPrefill';
 import { takeLootPrefill } from '../../../lib/items/lootPrefillRead';
 import { trinketOf } from '../../../lib/encounters/trinkets';
 import { localize } from '../../../lib/srd/content';
@@ -1192,6 +1194,10 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     return withStorages(context.response, response);
   };
 
+  /** Coins and items on their way, and whether they are stored: a second try then only adds what is missing */
+  const sending = useRef<Sending | null>(null);
+  const stored = useRef(false);
+
   const submit = async () => {
     setSubmitting(true);
     setNotice(null);
@@ -1218,7 +1224,14 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
           const holder = recipient.key.startsWith('party:') ? { partyId: recipient.key.slice('party:'.length) } : { characterId: recipient.key };
           drafts.push({ id: uuidV7(), ...holder, coins, items, reason } as ChangeDraft);
         }
-        if (drafts.length > 0) {
+        // Taking something away is no loot, so the fight stays open for it
+        if (loot?.fight && direction === 'give') {
+          if (!stored.current) {
+            sending.current = sendingOf(sending.current, JSON.stringify([plan.coins, plan.items, plan.xp, reason]), uuidV7);
+            await recordFightLoot(campaignId, keys, identity, context.response, loot.fight, drafts, sending.current.id);
+            stored.current = true;
+          }
+        } else if (drafts.length > 0 && !stored.current) {
           const taken = new Map(direction === 'take' ? drafts.flatMap((draft) => (draft.partyId ? [[draft.partyId, [negateLine(draft)]] as const] : [])) : []);
           const sent = await sendOnTop(
             context.response,
@@ -1226,6 +1239,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
             () => readStorages(keys, taken),
           );
           if (!sent) return;
+          stored.current = true;
         }
         const byAmount = new Map<number, string[]>();
         for (const [id, amount] of Object.entries(plan.xp)) if (amount !== 0) byAmount.set(amount, [...(byAmount.get(amount) ?? []), id]);
@@ -1258,7 +1272,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     } catch (err) {
       console.error('[distribution] Saving failed:', err);
       const locked = lockedChest(err);
-      setNotice({ tone: 'danger', message: err instanceof InventoryError && err.message === 'owner-keys-missing' ? t.ownerKeysMissing : locked ? t[locked] : isTooLarge(err) ? dictionary.trades.tooLarge : t.failed });
+      setNotice({ tone: 'danger', message: stored.current ? t.xpMissing : isLootDistributed(err) ? t.lootDistributed : err instanceof InventoryError && err.message === 'owner-keys-missing' ? t.ownerKeysMissing : locked ? t[locked] : isTooLarge(err) ? dictionary.trades.tooLarge : t.failed });
       setSubmitting(false);
     }
   };

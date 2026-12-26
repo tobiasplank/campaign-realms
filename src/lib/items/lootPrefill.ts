@@ -29,7 +29,27 @@ export interface LootPrefill {
   result?: 'victory' | 'defeat';
   /** What the confirmed distribution books afterwards (audit WP-14): quest parts paid, or the shop emptied */
   booking?: LootBooking;
+  /** The ended fight this is the loot of */
+  fight?: LootFight;
 }
+
+/** Whose loot is handed out, and the latest distribution the DM knew of when they began (null: none yet) */
+export interface LootFight {
+  id: string;
+  known: string | null;
+}
+
+/** A distribution on its way: its id and what it hands out, as text */
+export interface Sending {
+  id: string;
+  plan: string;
+}
+
+/**
+ * The same plan goes out again under its id, so an answer that got lost never
+ * hands the loot out twice; a changed plan is another distribution.
+ */
+export const sendingOf = (last: Sending | null, plan: string, newId: () => string): Sending => (last?.plan === plan ? last : { id: newId(), plan });
 
 /** Booked only when the distribution is confirmed, so a cancelled wizard changes nothing */
 export type LootBooking =

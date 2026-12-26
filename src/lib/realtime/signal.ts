@@ -32,6 +32,7 @@ export const REALTIME_TABLES = [
   'campaign_encounters',
   'campaign_encounter_events',
   'campaign_encounter_bookings',
+  'campaign_encounter_loot',
   'campaign_sessions',
   'campaign_quest_acceptances',
   'campaign_trades',

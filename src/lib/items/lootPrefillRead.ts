@@ -1,8 +1,8 @@
 /** Reads what a page of the same tab handed to the distribution page (lootPrefill.ts; phase L4), strictly */
 import { QUEST_ENDINGS, QUEST_LIMITS } from '../quests/quest';
-import { clip, isObject, isUuid } from '../validate';
+import { clip, isObject, isUuid, objectWith } from '../validate';
 import type { LootItem } from './loot';
-import { lootPrefillKey, type LootBooking, type LootPrefill } from './lootPrefill';
+import { lootPrefillKey, type LootBooking, type LootFight, type LootPrefill } from './lootPrefill';
 
 const BOOKING_STATUSES = [...QUEST_ENDINGS, 'active'] as const;
 
@@ -16,6 +16,11 @@ function parseBooking(value: unknown): LootBooking | undefined {
   const status = BOOKING_STATUSES.find((entry) => entry === booking.status);
   const endNote = typeof booking.endNote === 'string' ? clip(booking.endNote, QUEST_LIMITS.endNote) : '';
   return { kind: 'quest', questId: booking.questId, parts, ...(status ? { status, ...(endNote ? { endNote } : {}) } : {}) };
+}
+
+function parseFight(value: unknown): LootFight | undefined {
+  const fight = objectWith(value, ['id', 'known']);
+  return fight && isUuid(fight.id) && (fight.known === null || isUuid(fight.known)) ? { id: fight.id, known: fight.known } : undefined;
 }
 
 const REF = /^(srd|campaign):[^\s]{1,200}$/;
@@ -60,6 +65,7 @@ export function takeLootPrefill(campaignId: string): LootPrefill | null {
       ...(value.result === 'victory' || value.result === 'defeat' ? { result: value.result } : {}),
       ...(value.share === 'each' ? { share: 'each' as const } : {}),
       ...(parseBooking(value.booking) ? { booking: parseBooking(value.booking) } : {}),
+      ...(parseFight(value.fight) ? { fight: parseFight(value.fight) } : {}),
     };
   } catch {
     return null;
