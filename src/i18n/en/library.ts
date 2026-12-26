@@ -224,7 +224,6 @@ export const texts = {
       signInRequired: "Please sign in to use campaign content.",
       notFound: "This content does not exist or you can't open it.",
       forbidden: "Only DMs can change campaign content.",
-      drawingClosed: "Drawing maps is not enabled for this campaign.",
       mapVisible: "This map can still be seen as a whole. Show it to DMs only first, then you can cover it with fog.",
       mapFog: "This map has fog. Lift the fog first, then you can show the whole map.",
       mapGroupGone: "This group or character is no longer in the campaign. Nothing was uncovered.",

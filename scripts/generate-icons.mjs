@@ -233,6 +233,14 @@ const artSection = ART_ORIGINS.filter((origin) => origin.ids.some((id) => painte
   )
   .join('\n');
 
+/** Textures of drawn maps from elsewhere (scripts/maps/materials.mjs) */
+const materials = JSON.parse(readFileSync(resolve(root, 'scripts/maps/materials.json'), 'utf8')).filter((/** @type {{ drawn?: string }} */ entry) => !entry.drawn);
+/** @param {{ id: string; name: string; page: string; authors: string[]; licence: string }} material */
+const materialLine = ({ id, name, page, authors, licence }) => '- ' + code(id) + ': [' + name + '](' + page + ') by ' + authors.join(', ') + ', ' + licence;
+/** Models our pictures of objects were rendered from (scripts/maps/objects.mjs) */
+const objects = JSON.parse(readFileSync(resolve(root, 'scripts/maps/objects.json'), 'utf8')).filter((/** @type {{ drawn?: string }} */ entry) => !entry.drawn);
+/** @param {{ id: string; models: { name: string; page: string; authors: string[] }[]; licence: string }} object */
+const objectLines = ({ id, models, licence }) => models.map((model) => materialLine({ id, licence, ...model }));
 /** Default pictures of SRD entries by model and day (scripts/art/deliver.ts) */
 const srdPictures = JSON.parse(readFileSync(resolve(root, 'src/data/srd-pictures/pictures.json'), 'utf8'));
 /** @type {Map<string, Record<string, number>>} */
@@ -258,15 +266,6 @@ const srdPictureSection = [...batches].sort(([a], [b]) => a.localeCompare(b)).ma
     '',
   ].join('\n');
 }).join('\n');
-
-/** Textures of drawn maps from elsewhere (scripts/maps/materials.mjs) */
-const materials = JSON.parse(readFileSync(resolve(root, 'scripts/maps/materials.json'), 'utf8')).filter((/** @type {{ drawn?: string }} */ entry) => !entry.drawn);
-/** @param {{ id: string; name: string; page: string; authors: string[]; licence: string }} material */
-const materialLine = ({ id, name, page, authors, licence }) => '- ' + code(id) + ': [' + name + '](' + page + ') by ' + authors.join(', ') + ', ' + licence;
-/** Models our pictures of objects were rendered from (scripts/maps/objects.mjs) */
-const objects = JSON.parse(readFileSync(resolve(root, 'scripts/maps/objects.json'), 'utf8')).filter((/** @type {{ drawn?: string }} */ entry) => !entry.drawn);
-/** @param {{ id: string; models: { name: string; page: string; authors: string[] }[]; licence: string }} object */
-const objectLines = ({ id, models, licence }) => models.map((model) => materialLine({ id, licence, ...model }));
 
 const licenses = [
   '# Third-Party Licenses',
