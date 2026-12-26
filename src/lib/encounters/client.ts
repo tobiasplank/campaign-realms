@@ -143,6 +143,11 @@ export class EncounterError extends Error {
 /** What to tell the member: the server's text (paused, another fight runs, ...) or `fallback` */
 export const encounterErrorText = (err: unknown, fallback: string): string => (err instanceof EncounterError && err.shown ? err.shown : fallback);
 
+/** No right, somebody was faster, storage full, too many requests: the server's text says what to do, nothing is broken */
+const EXPECTED: readonly number[] = [403, 409, 413, 429];
+/** How to show it: only a failure nobody expects is red and offers "Report bug" (Toaster.astro) */
+export const encounterErrorTone = (err: unknown): 'warning' | 'danger' => (err instanceof EncounterError && err.shown && EXPECTED.includes(err.status) ? 'warning' : 'danger');
+
 const url = (campaignId: string, query = '') => `${runningFightPath(campaignId)}${query}`;
 
 const request = <T>(campaignId: string, init: RequestInit | undefined, parser: Parser<T>, query = ''): Promise<T> =>

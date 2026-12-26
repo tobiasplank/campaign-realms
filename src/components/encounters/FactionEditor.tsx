@@ -66,7 +66,8 @@ export default function FactionEditor({ dictionary, campaignId, faction, faction
       latest.current.onFaction({ ...current, image: { path, key, width, height }, own: true });
     } catch (err) {
       console.error('[encounters] Uploading a faction picture failed:', err);
-      showToast(err instanceof WikiImageError && err.status === 413 ? t.pictureTooLarge : t.pictureFailed, 'danger');
+      const full = err instanceof WikiImageError && err.status === 413;
+      showToast(full ? t.pictureTooLarge : t.pictureFailed, full ? 'warning' : 'danger');
     } finally {
       setUploading(false);
       if (input.current) input.current.value = '';

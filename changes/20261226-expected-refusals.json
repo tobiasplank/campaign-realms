@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch", "dashboard": "patch" },
+  "summary": "Offer a bug report in a fight only for failures, no longer for a full storage or when somebody else was faster"
+}

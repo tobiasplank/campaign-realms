@@ -11,7 +11,7 @@ import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { findMonster, StatBlocksError } from '../../lib/companions/creatures';
-import { appendEvents, encounterErrorText, EventCheckError, IncompleteStartError, launchEncounter, type OutgoingEvent } from '../../lib/encounters/client';
+import { appendEvents, encounterErrorText, encounterErrorTone, EventCheckError, IncompleteStartError, launchEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { concealOpponents } from '../../lib/encounters/conceal';
 import { difficultyOf, partyBudget, type Difficulty } from '../../lib/encounters/difficulty';
 import { COMBATANTS_MAX, initChunks, joinChunks, PLACE_MAX, statsChunks, type CombatantImage } from '../../lib/encounters/events';
@@ -129,10 +129,14 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
   const startProblemText = (err: unknown): string =>
     err instanceof EventCheckError ? eventProblemText(err) : err instanceof IncompleteStartError ? formatMessage(t.startIncomplete, { reason: encounterErrorText(err.reason, t.startInterrupted) }) : err instanceof StatBlocksError ? dictionary.srdEntry.errors.statBlocksFailed : encounterErrorText(err, t.startFailed);
 
+  /** Too many participants or too much text is for the DM to change, not to report */
+  const startProblemTone = (err: unknown) =>
+    err instanceof EventCheckError && err.problem !== 'invalid' ? 'warning' : encounterErrorTone(err instanceof IncompleteStartError ? err.reason : err);
+
   /** Trying again can't bring back a file of the page, only loading the page can */
   const showProblem = (err: unknown, text: (err: unknown) => string) => {
     if (err instanceof CodeFileError) showLastingToast(dictionary.ui.partFailed, { label: dictionary.ui.reload, run: reloadPage }, 'danger');
-    else showToast(text(err), 'danger');
+    else showToast(text(err), startProblemTone(err));
   };
 
   /** The difficulty band of an encounter for the lobby header (G7); null when it can't be told */
