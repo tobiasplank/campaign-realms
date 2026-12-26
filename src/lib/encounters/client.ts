@@ -97,6 +97,8 @@ export interface LoadedEncounter {
   unreadable: number;
   /** Those of them that only lack their key; see `readsWhole` */
   locked: number;
+  /** Those of `locked` that everyone in the campaign may read; see `readsCourse` */
+  lockedPublic: number;
 }
 
 /**
@@ -106,6 +108,17 @@ export interface LoadedEncounter {
  * count, nobody can read them. Opens by itself once the key is there.
  */
 export const readsWhole = ({ locked }: Pick<LoadedEncounter, 'locked'>): boolean => locked === 0;
+
+/**
+ * Whether this browser knows the course of the fight: turns, rounds and
+ * initiative are public events. Without some of them a running fight looks as
+ * if it had not begun, and what starts it would set everyone back.
+ */
+export const readsCourse = ({ lockedPublic }: Pick<LoadedEncounter, 'lockedPublic'>): boolean => lockedPublic === 0;
+
+/** What moves the fight on for everyone and is worked out from its course so far */
+const COURSE_EVENTS: ReadonlySet<string> = new Set<PublicEvent['t']>(['turn', 'inits', 'order', 'lobbymode', 'pursuit', 'roundend']);
+export const movesCourse = (events: readonly OutgoingEvent[]): boolean => events.some(({ event }) => COURSE_EVENTS.has(event.t));
 
 export class EncounterError extends Error {
   constructor(
@@ -313,7 +326,7 @@ export async function loadRunningEncounter(campaignId: string, identity: Identit
   const shown = encounterId ?? body.encounter?.id ?? body.ended?.id ?? null;
   const { authority, authorityText } = authorityOf(body, known);
   const around = { encounter: body.encounter, ended: body.encounter ? null : body.ended, paused: body.paused, unbooked: body.unbooked, authority };
-  if (!shown) return { ...around, events: [], unreadable: 0, locked: 0 };
+  if (!shown) return { ...around, events: [], unreadable: 0, locked: 0, lockedPublic: 0 };
 
   const base = known ?? { events: [], lastSeq: 0, locked: [], damaged: 0 };
   const arrived = body.events.filter((item) => item.seq > base.lastSeq);
@@ -325,7 +338,7 @@ export async function loadRunningEncounter(campaignId: string, identity: Identit
   if (!encounterId) rememberShownFight(reader, campaignId, shown);
   // Opening a whole fight and drawing it are two steps for the page
   await freeTurn();
-  return { ...around, events, unreadable: damaged + opened.locked.length, locked: opened.locked.length };
+  return { ...around, events, unreadable: damaged + opened.locked.length, locked: opened.locked.length, lockedPublic: opened.locked.filter((item) => item.scope === 'all').length };
 }
 
 export type OutgoingEvent = { scope: 'all'; event: PublicEvent } | { scope: 'gm'; event: DmEvent };
