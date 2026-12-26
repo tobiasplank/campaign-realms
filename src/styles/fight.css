@@ -722,13 +722,13 @@
 }
 
 /* Can't be taken right now and says why: grey instead of faded, so the reason stays readable */
-.realm-action-card--off:disabled {
+.realm-action-card.realm-action-card--off:disabled {
   opacity: 1;
   border-style: dashed;
   border-color: var(--realm-border-default);
   background: transparent;
 }
-.realm-action-card--off:disabled :is(.text-heading, .realm-action-card__icon) {
+.realm-action-card.realm-action-card--off:disabled :is(.text-heading, .realm-action-card__icon) {
   color: var(--realm-text-muted);
 }
 
