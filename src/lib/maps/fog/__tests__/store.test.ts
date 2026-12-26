@@ -25,6 +25,8 @@ const server = vi.hoisted(() => ({
   lifted: [] as unknown[],
   loads: [] as string[],
   members: [] as string[],
+  maps: [] as unknown[],
+  revisions: 0,
   next: 1000,
   refuse: null as Error | null,
 }));
@@ -54,11 +56,13 @@ vi.mock('../client', async (original) => {
   return {
     ...actual,
     fetchFogs: async () => [...server.fogs].map(([view, fog]) => ({ view, ...fog })),
-    fetchFogGroups: async () => [...server.fogs].map(([view, { group }]) => ({ view, map: 'm', group })),
-    fetchViewList: async () => [...server.views.keys()].map((view) => ({ id: view, revision: 1 })),
+    fetchFogGroups: async () => [...server.fogs].map(([view, { group }]) => ({ view, map: id(70), group })),
+    fetchViewList: async () => [...server.views.keys()].map((view) => ({ id: view, revision: server.revisions })),
+    fetchViews: async (_: string, ids: readonly string[]) => ids.flatMap((view) => { const state = server.views.get(view); return state ? [{ id: view, revision: server.revisions, iv: state.iv, ciphertext: state.ciphertext }] : []; }),
     sendFogs: async (_: string, __: string, groups: readonly SealedFog[]) => {
       if (server.refuse) throw server.refuse;
       if (groups.some(({ view, revision }) => (server.fogs.get(view)?.revision ?? 0) + 1 !== revision)) throw new actual.FogRequestError(409, '');
+      server.revisions += 1;
       for (const { view, group, revision, iv, ciphertext, seen } of groups) {
         server.fogs.set(view, { group: group ?? server.fogs.get(view)?.group ?? '', revision, iv, ciphertext });
         if (seen && 'iv' in seen) server.views.set(view, seen);
@@ -68,6 +72,7 @@ vi.mock('../client', async (original) => {
     sendLift: async (_: string, lift: unknown) => void server.lifted.push(lift),
   };
 });
+vi.mock('../../marksStore', async (original) => ({ ...(await original<object>()), loadMaps: async () => ({ maps: server.maps, locked: [], secretRows: [] }) }));
 vi.mock('../../../wiki/store', async (original) => ({
   ...(await original<object>()),
   fetchWikiRecipients: async () => ({}),
@@ -89,6 +94,7 @@ vi.mock('../../../campaignContent/client', async (original) => {
   };
   return {
     ...(await original<object>()),
+    fetchContentOutline: async () => [...server.heads.keys()].map((view) => ({ id: view, kind: 'map_view' })),
     fetchCampaignContent: async () => [...server.heads].map(([view, head]) => ({ id: view, ...head })),
     openCampaignContent: async (_: unknown, record: Head & { id: string }) => ({ ok: true, value: { payload: record.payload }, handle: handleOf(record.id, record) }),
     saveCampaignContent: save,
@@ -99,6 +105,7 @@ vi.mock('../../../campaignContent/client', async (original) => {
 
 const { FogRequestError } = await import('../client');
 const { changeFog, isFogConflict, isFogged, liftFog, loadGroupFogs, reconcileViewAudiences, storeFogs, switchFogOn } = await import('../store');
+const { refreshViews } = await import('../refresh');
 const { coveredMask, withShape } = await import('../mask');
 const { openView } = await import('../seal');
 const { lockTile, openTile, tileKey } = await import('../../tileKeys');
@@ -114,13 +121,13 @@ const places = [{ id: id(1), nodeId: id(11), x: 100, y: 100 }, { id: id(2), node
 /** The locked tiles of the map, file by file */
 const picture = await Promise.all(packPlan(size).map((tiles) => Promise.all(tiles.map(async (tile) => lockTile(await tileKey(new Uint8Array(32).fill(1), tile), tile, plain(tileOf(10 * (1 + tile.x + 3 * tile.y))))))));
 
-async function foggedMap(more: Partial<MapPayload> = {}) {
+async function foggedMap(more: Partial<MapPayload> = {}, revision = 1) {
   const files = picture.map((locked, index) => {
     server.files.set(path(100 + index), new Uint8Array(Buffer.concat(locked)));
     return { path: path(100 + index), lengths: locked.map(({ length }) => length) };
   });
   const payload = { v: 1, title: 'Smugglers’ cellar', folder: '', placeId: null, picture: { ...size, key: key(1), files }, grid: null, cell: null, north: 0, links: [], places, fog: { key: key(5), shift, look: 'clouds' }, ...more };
-  const open = { id: id(70), map: { payload, handle: { id: id(70), visibility: 'gm' }, rekeyRequired: false } } as unknown as Parameters<typeof liftFog>[1];
+  const open = { id: id(70), map: { payload, handle: { id: id(70), visibility: 'gm', revision }, rekeyRequired: false } } as unknown as Parameters<typeof liftFog>[1];
   if (!isFogged(open)) throw new Error('no fog');
   return open;
 }
@@ -253,6 +260,39 @@ describe('fog in the browser of a DM', () => {
     await storeFogs(access, next, [{ group: 'p:x', before, wanted: before.wanted, told: true }]);
     expect((await asPlayer(before.view))?.payload.title).toBe('Old cellar');
     expect(server.files.size).toBe(files);
+  });
+});
+
+describe('views in line with their map', () => {
+  beforeEach(() => {
+    for (const map of [server.files, server.heads, server.fogs, server.views]) map.clear();
+    Object.assign(server, { takenBack: [], saved: [], loads: [], members: [], refuse: null });
+  });
+  const all = withShape(coveredMask(size), { kind: 'all' }, true);
+
+  it('lose a place that was hidden, and are written only when something differs', async () => {
+    const { view } = await storeAll(await foggedMap(), 'p:x', all);
+    const checked = new Map<string, string>();
+    server.maps = [await foggedMap()];
+    const before = server.revisions;
+    await refreshViews(access, checked);
+    expect(server.revisions).toBe(before);
+    server.maps = [await foggedMap({ places: [places[0]] }, 2)];
+    await refreshViews(access, checked);
+    expect((await asPlayer(view))?.payload.places).toMatchObject([{ id: id(1) }]);
+    expect(server.revisions).toBe(before + 1);
+    await refreshViews(access, checked);
+    expect(server.revisions).toBe(before + 1);
+  });
+
+  it('keep what a DM still wants to uncover', async () => {
+    const map = await foggedMap();
+    const { view } = await storeAll(map, 'p:x', withShape(coveredMask(size), box(0, 0, 400, 400), true));
+    const [fog] = (await loadGroupFogs(access, map)).fogs;
+    server.maps = [await foggedMap({ title: 'Old cellar' }, 2)];
+    await refreshViews(access, new Map());
+    expect((await asPlayer(view))?.payload.title).toBe('Old cellar');
+    expect((await loadGroupFogs(access, map)).fogs[0].wanted).toEqual(fog.wanted);
   });
 });
 

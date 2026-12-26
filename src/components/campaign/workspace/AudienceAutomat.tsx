@@ -21,6 +21,7 @@ import { reconcileUnlocks } from '../../../lib/campaignContent/unlocks';
 import { reconcileWikiAudiences } from '../../../lib/wiki/store';
 import { reconcileQuestAudiences } from '../../../lib/quests';
 import { reconcileShopAudiences } from '../../../lib/shops';
+import { fetchContentOutline } from '../../../lib/campaignContent/client';
 import { reconcileMapAudiences } from '../../../lib/maps/audience';
 import { reconcilePlaces } from '../../../lib/quests/places';
 import { reconcileFragmentAudiences } from '../../../lib/textFragments';
@@ -97,6 +98,17 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
         ['map audiences', modules.battlemaps, () => reconcileMapAudiences(campaignId, keys, identity)],
         // Last: they follow what the runs above did to places
         ['places on maps', true, () => maps.run(keys, identity)],
+        // After the places: a view shows only those that stand on the map for everyone
+        [
+          'maps with fog',
+          true,
+          async () => {
+            // Its own file: most campaigns have no fog
+            if (!(await fetchContentOutline(campaignId)).some((row) => row.kind === 'map_view')) return;
+            const { followFog } = await import('./fogFollower');
+            await followFog(campaignId, keys, identity);
+          },
+        ],
       ];
       for (const [what, on, step] of steps) {
         if (!on) continue;
