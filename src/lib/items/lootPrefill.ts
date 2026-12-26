@@ -44,6 +44,12 @@ export type LootBooking =
   | { kind: 'quest'; questId: string; parts: string[]; status?: QuestEnding | 'active'; endNote?: string }
   | { kind: 'shop'; shopId: string };
 
+/**
+ * What a confirmed distribution books at its source. Taking something away
+ * hands out no loot, so the shop keeps its goods and the quest its rewards.
+ */
+export const sourceToBook = (loot: Pick<LootPrefill, 'booking'> | null, direction: 'give' | 'take'): LootBooking | null => (direction === 'give' ? (loot?.booking ?? null) : null);
+
 /** Where the tab keeps the prefill of a campaign */
 export const lootPrefillKey = (campaignId: string) => `realm-loot:${campaignId}`;
 
