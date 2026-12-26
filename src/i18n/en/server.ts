@@ -440,9 +440,9 @@ export const texts = {
       more: "If this was not you, reset your login password right away.",
     },
     vaultPassword: {
-      heading: "Your vault password has been changed",
-      text: "The vault password of your account was changed on {time}. Your login password is not affected.",
-      more: "If this was not you, reset your login password right away. We can't restore the vault password; your 12-word recovery seed still opens the vault.",
+      heading: "Your vault has been secured again",
+      text: "The vault password of your account was changed on {time}, or your vault was secured with it again. Older vaults are secured again once when you unlock them. Your login password is not affected.",
+      more: "If you neither changed nor unlocked your vault at that time, reset your login password right away. We can't restore the vault password; your 12-word recovery seed still opens the vault.",
     },
     recoverySeed: {
       heading: "Your recovery seed has been renewed",
