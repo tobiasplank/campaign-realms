@@ -24,6 +24,7 @@
  */
 import { isObject, UUID } from '../validate';
 import { isAudienceKey, MAX_AUDIENCE_TOKENS } from '../wiki/doc';
+import { HIDDEN_LINK } from '../world/links';
 import { placeOfCharacter, type Memberships, type WhereaboutsPayload } from '../world/whereabouts';
 
 export const BOARD_VERSION = 1;
@@ -157,11 +158,18 @@ export function hiddenWithoutPlace(board: { id: string; visibility: string; payl
   return board.visibility !== 'party' || board.payload.worldId !== null;
 }
 
+/**
+ * `placeKey` for something stored by place: where this page can't read which
+ * hidden place it is, who is there is unknown, so its readers stay as they are.
+ */
+export const keptPlaceKey = (placeKey: (worldId: string) => string, stored: { show?: ShowRule; audience?: string } | undefined) => (worldId: string): string =>
+  worldId === HIDDEN_LINK ? ((stored?.show === 'place' ? stored.audience : undefined) ?? 'gm') : placeKey(worldId);
+
 /** The audience a quest offered on the board takes over (`QuestPayload.place`) */
-export function boardQuestPlace(board: { id: string; visibility: string; payload: Pick<QuestBoardPayload, 'worldId' | 'show'> }, shops: readonly BoardShop[], placeKey: (worldId: string) => string): string | undefined {
+export function boardQuestPlace(board: { id: string; visibility: string; payload: Pick<QuestBoardPayload, 'worldId' | 'show' | 'audience'> }, shops: readonly BoardShop[], placeKey: (worldId: string) => string): string | undefined {
   if (board.payload.show !== 'place') return undefined;
   const worldId = boardPlaceOf(board, shops);
-  if (worldId !== null) return placeKey(worldId);
+  if (worldId !== null) return keptPlaceKey(placeKey, board.payload)(worldId);
   return hiddenWithoutPlace(board, shops) ? 'gm' : undefined;
 }
 

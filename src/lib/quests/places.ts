@@ -31,7 +31,7 @@ import { loadShops, updateShop, type OpenShop } from '../shops';
 import { SHOP_CONTENT } from '../shops/kinds';
 import { storedShop } from '../shops/links';
 import { SHOP_LIMITS } from '../shops/shop';
-import { boardPlaceOf, boardQuestPlace, namedShopOf, shopOfBoard, showStorage, type QuestBoardPayload, type ShowRule } from './board';
+import { boardPlaceOf, boardQuestPlace, keptPlaceKey, namedShopOf, shopOfBoard, showStorage, type QuestBoardPayload, type ShowRule } from './board';
 import { boardPlaceRowId, isBoardPlace, splitBoardPlace, type BoardPlacePayload } from './boardPlace';
 import { placeKeys } from './placeKeys';
 import { loadQuestBook, questShare, saveQuest, storedFragments } from './index';
@@ -163,7 +163,7 @@ export async function saveBoard(
   newId = uuidV7(),
 ): Promise<string> {
   const id = previous?.id ?? newId;
-  const storage = showStorage(board.show, board.worldId, placeKey);
+  const storage = showStorage(board.show, board.worldId, keptPlaceKey(placeKey, previous?.payload));
   const shopId = namedShopOf(board.show, shop);
   const payload: QuestBoardPayload = { ...board, ...(shopId ? { shopId } : {}), ...(storage.visibility === 'selected' ? { audience: storage.audience } : {}) };
   let visibility: CampaignContentVisibility = storage.visibility;

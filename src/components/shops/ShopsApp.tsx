@@ -18,6 +18,7 @@ import IdentityGate from '../identity/IdentityGate';
 import { WorldLink } from '../world/WorldPicker';
 import { fightHref, rememberFightLabel } from '../world/fightLinks';
 import { loadWhereabouts, loadWorldSecrets, type OpenWorldSecret } from '../../lib/world';
+import { keptPlaceKey } from '../../lib/quests/board';
 import { placeKeys } from '../../lib/quests/placeKeys';
 import { storeLootPrefill } from '../../lib/items/lootPrefill';
 import { useWorldGraph } from '../world/useWorldGraph';
@@ -254,7 +255,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
       if (draft.visibility === 'place') {
         if (!graph || !worldId) throw new Error('the world is not loaded');
         const { whereabouts } = await loadWhereabouts(props.campaignId, context.keys, identity);
-        payload = { ...payload, show: 'place', audience: placeKeys(graph, whereabouts, recipients)(worldId) };
+        payload = { ...payload, show: 'place', audience: keptPlaceKey(placeKeys(graph, whereabouts, recipients), previous?.payload)(worldId) };
       }
       const id = await saveShop(
         { campaignId: props.campaignId, id: previous?.id ?? uuidV7(), payload, visibility: draft.visibility === 'place' ? 'selected' : draft.visibility, cash: draft.cash, notes: draft.notes, baseStock: draft.baseStock, previous },

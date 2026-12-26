@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { boardPlaceLock, boardPlaceOf, boardQuestPlace, hiddenWithoutPlace, isHere, namedShopOf, questBoardOf, parseQuestBoard, placeAudience, showStorage } from '../board';
+import { boardPlaceLock, boardPlaceOf, boardQuestPlace, hiddenWithoutPlace, isHere, keptPlaceKey, namedShopOf, questBoardOf, parseQuestBoard, placeAudience, showStorage } from '../board';
+import { HIDDEN_LINK } from '../../world/links';
 import { type WhereaboutsPayload } from '../../world/whereabouts';
 import { isReleased, parseQuest, parseQuestImage, questPaperOf, type QuestPayload } from '../quest';
 import { emptyShopSecret, parseShop, parseShopSecret } from '../../shops/shop';
@@ -54,6 +55,17 @@ describe('quest boards', () => {
     expect(boardQuestPlace(board(CITY), inShop(HILL), key)).toBe(`c:${HILL}`);
     expect(boardQuestPlace(board(null, 'party'), [], key)).toBeUndefined();
     expect(boardQuestPlace(board(CITY, 'party', 'always'), [], key)).toBeUndefined();
+  });
+
+  it('keeps its readers while the page can not read which hidden place it is', () => {
+    const key = (worldId: string) => `c:${worldId}`;
+    const hidden = (audience?: string) => ({ id: FOREST, visibility: 'selected', payload: { worldId: HIDDEN_LINK, show: 'place' as const, ...(audience ? { audience } : {}) } });
+    expect(boardQuestPlace(hidden(`c:${ANNA}`), [], key)).toBe(`c:${ANNA}`);
+    expect(boardQuestPlace(hidden(), [], key)).toBe('gm');
+    expect(keptPlaceKey(key, { show: 'place', audience: `c:${ANNA}` })(HIDDEN_LINK)).toBe(`c:${ANNA}`);
+    // An audience chosen by hand says nothing about who is at the place
+    expect(keptPlaceKey(key, { audience: `c:${ANNA}` })(HIDDEN_LINK)).toBe('gm');
+    expect(keptPlaceKey(key, undefined)(CITY)).toBe(`c:${CITY}`);
   });
 
   it('names its shop only while all its readers can open that', () => {

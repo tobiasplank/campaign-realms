@@ -62,6 +62,7 @@ vi.mock('../../wiki/store', async (original) => ({ ...(await original<typeof imp
 import type { CampaignKeys } from '../../campaign/keys';
 import type { Identity } from '../../crypto/identity';
 import { HIDDEN_LINK } from '../../world/links';
+import { emptyReward } from '../quest';
 import { reconcileShopLinks } from '../../shops';
 import { emptyShop, emptyShopSecret } from '../../shops/shop';
 import type { WikiRecipients } from '../../wiki/store';
@@ -175,8 +176,13 @@ describe('bringing boards in line', () => {
     const audience = `c:${SHOP}`;
     put(BOARD, 'quest_board', 'selected', { v: 1, name: 'Old oak', worldId: HIDDEN_LINK, show: 'place', audience });
     put(SHOP, 'shop', 'selected', { ...emptyShop('Forge'), worldId: HIDDEN_LINK, show: 'place', audience });
+    put(id(77), 'quest', 'selected', { v: 1, title: 'The mill', summary: '', text: '', status: 'offered', share: 'party', board: BOARD, place: audience, audience, origin: { worldId: null, text: '' }, contractors: { parties: [], characters: [] }, involved: [], objectives: [], reward: emptyReward(), deadline: null });
     await reconcilePlaces('c', keys, me);
     expect(server.writes).toEqual([]);
+    // Nor when a DM role saves the board meanwhile
+    const { audience: _audience, ...board } = (await load()).payload;
+    await saveBoard('c', { ...board, name: 'Old elm' }, undefined, await load(), () => 'gm', nobody, keys, me);
+    expect(row(BOARD).payload).toMatchObject({ name: 'Old elm', worldId: HIDDEN_LINK, audience });
   });
 
   it('tells which board still names something hidden, and never adds a second row', async () => {

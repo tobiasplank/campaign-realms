@@ -312,7 +312,7 @@ export default function QuestDetails(props: DetailsProps) {
           {((props.graph && payload.origin.worldId) || payload.origin.text) && (
             <Section title={t.origin}>
               <p className="text-sm">
-                {payload.origin.worldId ? <WorldLink graph={props.graph} id={payload.origin.worldId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} shared={quest.visibility !== 'gm'} /> : null}
+                {payload.origin.worldId ? <WorldLink graph={props.graph} id={payload.origin.worldId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} shared={quest.visibility !== 'gm'} unknown={t.unknown} /> : null}
                 {payload.origin.text && <span className="block text-fg-secondary">{payload.origin.text}</span>}
               </p>
             </Section>
