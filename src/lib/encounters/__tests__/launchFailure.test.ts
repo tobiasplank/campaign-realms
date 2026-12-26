@@ -28,7 +28,7 @@ function server(appends: number[], discard = 200): string[] {
     if (action === 'start') return answer(200, { success: true, id: FIGHT });
     if (action === 'discard') expect(body?.encounterId).toBe(FIGHT);
     const status = action === 'append' ? (appends.shift() ?? 200) : discard;
-    return status === 200 ? answer(200, { success: true }) : answer(status, { success: false, error: FULL });
+    return status === 200 ? answer(200, { success: true, ...(action === 'append' ? { seq: actions.length } : {}) }) : answer(status, { success: false, error: FULL });
   });
   return actions;
 }
