@@ -22,7 +22,7 @@ export const texts = {
       hint: "{name} only sees “a paper” and what is written outside. {name} can read it after the trade, and you no longer can.",
       limit: "No more than {count} papers fit on one side of the table.",
       loadFailed: "Your documents couldn't be loaded. Papers that already lie on the table stay there.",
-      npcHint: "You can trade documents only with other player characters. To an NPC you give a paper directly: open it and choose “Give”.",
+      npcHint: "You can trade documents only with other player characters. To an NPC you give a paper directly: open it and choose “Give to a character”.",
       confirmHint: "Confirm only what you see: once both sides confirmed, coins, items and papers change hands. You read what is in a paper only afterwards.",
     },
     pageTitle: "Documents",

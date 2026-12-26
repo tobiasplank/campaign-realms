@@ -24,7 +24,7 @@ export const texts: typeof en = {
       hint: "{name} sieht nur „ein Papier“ und was außen steht. Lesen kann {name} es erst nach dem Tausch, du dann nicht mehr.",
       limit: "Mehr als {count} Papiere passen auf keine Seite des Tischs.",
       loadFailed: "Deine Dokumente konnten nicht geladen werden. Papiere, die schon auf dem Tisch liegen, bleiben dort.",
-      npcHint: "Dokumente kannst du nur mit anderen Spielercharakteren tauschen. Einem NPC gibst du ein Papier direkt: Öffne es und wähle „Geben“.",
+      npcHint: "Dokumente kannst du nur mit anderen Spielercharakteren tauschen. Einem NPC gibst du ein Papier direkt: Öffne es und wähle „An einen Charakter geben“.",
       confirmHint: "Bestätige nur, was du siehst: Sobald beide Seiten bestätigt haben, wechseln Münzen, Gegenstände und Papiere den Besitz. Was in einem Papier steht, liest du erst danach.",
     },
     pageTitle: "Dokumente",
