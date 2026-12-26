@@ -67,6 +67,8 @@ interface WizardProps<TData> {
   search?: WizardSearchLabels;
   /** Above every step's content, e.g. a checklist button on narrow screens */
   contentTop?: ReactNode;
+  /** What a step answers when `contentTop` itself says why: brought into view there (`data-open-choice`), not said a second time */
+  contentTopSays?: string | null;
   /** Submitting found an invalid step: the caller may point at the open field (the wizard already opened the step) */
   onIncomplete?: () => void;
 }
@@ -93,6 +95,7 @@ export default function Wizard<TData>({
   saveAnytime = false,
   search,
   contentTop,
+  contentTopSays,
   onIncomplete,
 }: WizardProps<TData>) {
   const wizard = useWizard(steps, data);
@@ -223,7 +226,7 @@ export default function Wizard<TData>({
                 )}
               </Alert>
             )}
-            {wizard.error && (
+            {wizard.error && wizard.error !== contentTopSays && (
               <Alert tone="danger" className="mb-5">
                 {wizard.error}
               </Alert>
@@ -262,7 +265,7 @@ export default function Wizard<TData>({
         </div>
 
         {!step.hideFooterActions && !isFooterStep && (
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="ml-auto flex flex-wrap justify-end gap-2">
             {!wizard.isLast && (
               <Button variant={saveAnytime ? 'secondary' : 'primary'} onClick={wizard.next} disabled={isSubmitting}>
                 <span>{labels.next}</span>

@@ -363,6 +363,7 @@ export const texts = {
       locked: "Taking something has to wait until everything can be read, or until you choose \"Go on anyway\".",
       lockedLeader: "Handing out has to wait until everything can be read, or until you choose \"Go on anyway\".",
       anyway: "Go on anyway",
+      changed: "The storage has just changed. Look at the holdings once more, then save again.",
       held: "In the chest, as far as it can be read",
       none: "Nothing that can be read",
       anywayHint: "Only what can be read is counted. There may really be more or less.",

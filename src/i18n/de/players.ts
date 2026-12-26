@@ -365,6 +365,7 @@ export const texts: typeof english = {
       locked: "Etwas abnehmen geht erst, wenn alles lesbar ist, oder wenn du „Trotzdem weitermachen“ wählst.",
       lockedLeader: "Verteilen geht erst, wenn alles lesbar ist, oder wenn du „Trotzdem weitermachen“ wählst.",
       anyway: "Trotzdem weitermachen",
+      changed: "Die Truhe hat sich gerade geändert. Sieh dir den Bestand noch einmal an und speichere dann erneut.",
       held: "In der Truhe, soweit lesbar",
       none: "Nichts Lesbares",
       anywayHint: "Gerechnet wird nur mit dem, was lesbar ist. In Wirklichkeit kann mehr oder weniger da sein.",

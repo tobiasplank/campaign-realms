@@ -80,6 +80,7 @@ import { createRulesContent, type ContentSource } from '../../../lib/rules/srd52
 import { xpForLevel } from '../../../lib/rules/srd521/advancement';
 import { fetchNpcs, openNpcSection } from '../../../lib/npcs/client';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
+import { focusTarget } from '../../../lib/ui/focusTarget';
 import { formatMessage } from '../../../lib/ui/format';
 import { queueToast } from '../../../lib/ui/toast';
 import { createRulesLabels } from '../../character/labels';
@@ -1180,7 +1181,10 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     props.onStorages(partyIds, response, entries, unreadOf(opened));
     const gap = partyIds.some((id) => response.storageChanges?.[id] === undefined) ? 'waiting' : unreadable > 0 ? 'unreadable' : null;
     if (gap || ![...taken].every(([id, lines]) => storageCovers(entries, id, lines, book, context.conditions))) {
-      setNotice({ tone: 'warning', message: gap ? dictionary.partyStorage.gap[gap] : dictionary.partyStorage.notEnough });
+      // The notice about unread entries says it itself, unless the member already agreed to go on without them
+      const asks = gap === 'unreadable' && needsConsent(unreadOf(opened), partyIds.map(partyHolder), accepted);
+      if (asks) focusTarget('[data-unread-notice]');
+      else setNotice({ tone: 'warning', message: gap === 'waiting' ? dictionary.partyStorage.gap.waiting : gap === 'unreadable' ? t.unread.changed : dictionary.partyStorage.notEnough });
       setSubmitting(false);
       return null;
     }
@@ -1274,6 +1278,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       cancelHref={props.backHref}
       isDirty={data !== INITIAL}
       notice={notice}
+      contentTopSays={uncertain.length > 0 ? lockedText : null}
       contentTop={unread.length > 0 && <UnreadNotice t={t} lang={lang} holders={unread} states={context.unread} lockedText={uncertain.length > 0 ? lockedText : null} accepted={!locked} onAccept={accept} />}
     />
   );
@@ -1294,7 +1299,7 @@ interface UnreadNoticeProps {
 function UnreadNotice({ t, lang, holders, states, lockedText, accepted, onAccept }: UnreadNoticeProps) {
   const list = new Intl.ListFormat(lang, { type: 'conjunction' });
   return (
-    <div className="mb-6">
+    <div className="mb-6" data-unread-notice data-open-choice={lockedText && !accepted ? 'true' : undefined}>
       <Alert tone="warning">
         <div className="space-y-2">
           {(['waiting', 'damaged'] as const).map((state) => {
