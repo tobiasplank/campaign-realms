@@ -6,8 +6,8 @@
  * the codex module.
  *
  * Other modules store references (`world:<content id>`) in their own
- * encrypted data, never copies. A reader who can't open a node sees nothing
- * of it (`namesNode`). The graph is built in the browser from the
+ * encrypted data, never copies. A reader who can't open a node sees
+ * "unknown place" instead. The graph is built in the browser from the
  * nodes the reader can open; links to hidden nodes are left out.
  *
  * What an entry for every member links to but only DM roles read stands in a
@@ -116,9 +116,6 @@ export function worldPath(graph: WorldGraph, id: string): WorldNode[] {
   }
   return path;
 }
-
-/** Whether a reference shows at all: not while the register loads, and to players only what they can open; DM roles see that a node is gone */
-export const namesNode = (graph: WorldGraph | null, id: string | null | undefined, isDm: boolean): id is string => !!id && graph !== null && (isDm || graph.byId.has(id));
 
 /** Nodes below a node, at any depth (to keep a parent from moving into its own subtree) */
 export function descendantIds(graph: WorldGraph, id: string): Set<string> {

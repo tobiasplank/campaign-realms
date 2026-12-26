@@ -593,7 +593,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
                             <span>{dateFormat.format(new Date(entry.record.createdAt))}</span>
                             {sessionLabel(entry.payload.sessionId) && <span>{sessionLabel(entry.payload.sessionId)}</span>}
                             {entry.payload.inGameDate && <span>{formatMessage(t.entry.inGame, { date: entry.payload.inGameDate })}</span>}
-                            {entry.payload.placeId && <WorldLink graph={world.graph} id={entry.payload.placeId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} isDm={props.isDm} shared />}
+                            {entry.payload.placeId && <WorldLink graph={world.graph} id={entry.payload.placeId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} shared />}
                             <AiTag lang={props.lang} marked={entry.payload.ai} onRemove={mayEdit(entry) ? () => removePartyAi(entry) : undefined} />
                           </p>
                           {assignedName(entry) && <Tag variant="gold">{formatMessage(t.entry.assignedTo, { name: assignedName(entry) ?? '' })}</Tag>}

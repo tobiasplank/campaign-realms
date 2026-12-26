@@ -17,7 +17,7 @@ import Tag from '../base/Tag';
 import IdentityGate from '../identity/IdentityGate';
 import { WorldLink } from '../world/WorldPicker';
 import { fightHref, rememberFightLabel } from '../world/fightLinks';
-import { loadWhereabouts, loadWorldSecrets, namesNode, type OpenWorldSecret } from '../../lib/world';
+import { loadWhereabouts, loadWorldSecrets, type OpenWorldSecret } from '../../lib/world';
 import { placeKeys } from '../../lib/quests/placeKeys';
 import { storeLootPrefill } from '../../lib/items/lootPrefill';
 import { useWorldGraph } from '../world/useWorldGraph';
@@ -469,16 +469,16 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
               </div>
               <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-secondary">
                 {current.payload.type && <span className="font-medium text-fg">{t.types[current.payload.type]}</span>}
-                {namesNode(graph, current.payload.worldId, isDm) ? (
-                  <WorldLink graph={graph} id={current.payload.worldId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} isDm={isDm} shared={current.visibility !== 'gm'} />
+                {current.payload.worldId ? (
+                  <WorldLink graph={graph} id={current.payload.worldId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} shared={current.visibility !== 'gm'} />
                 ) : (
-                  graph && <span className="text-fg-muted">{t.noLocation}</span>
+                  <span className="text-fg-muted">{t.noLocation}</span>
                 )}
-                {(namesNode(graph, current.payload.merchant.worldId, isDm) || current.payload.merchant.name) && (
+                {((graph && current.payload.merchant.worldId) || current.payload.merchant.name) && (
                   <span className="inline-flex items-center gap-1">
                     <span className="text-fg-muted">{t.merchant}:</span>
-                    {namesNode(graph, current.payload.merchant.worldId, isDm) ? (
-                      <WorldLink graph={graph} id={current.payload.merchant.worldId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} isDm={isDm} shared={current.visibility !== 'gm'} />
+                    {current.payload.merchant.worldId && (graph?.byId.has(current.payload.merchant.worldId) || !current.payload.merchant.name) ? (
+                      <WorldLink graph={graph} id={current.payload.merchant.worldId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} shared={current.visibility !== 'gm'} unknown={dictionary.world.unknownPerson} />
                     ) : (
                       current.payload.merchant.name
                     )}

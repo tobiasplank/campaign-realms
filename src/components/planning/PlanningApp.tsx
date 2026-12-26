@@ -559,7 +559,7 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
                       <div className="mt-3 space-y-3">
                         {(encounter || entry.payload.placeId) && (
                           <div className="flex flex-wrap items-center gap-3 text-sm">
-                            {entry.payload.placeId && <WorldLink graph={world.graph} id={entry.payload.placeId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} isDm />}
+                            {entry.payload.placeId && <WorldLink graph={world.graph} id={entry.payload.placeId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} />}
                             {encounter && props.encountersHref && (
                               <a className="inline-flex items-center gap-1 text-accent hover:underline" href={`${props.encountersHref}?start=${encounter.id}`}>
                                 <Icon name="swords" />
