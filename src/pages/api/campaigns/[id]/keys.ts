@@ -79,10 +79,14 @@ export const GET: APIRoute = async (context) => {
   if (request instanceof Response) return request;
   const { supabase, userId, locale, campaignId } = request;
 
-  const [{ data: campaign }, { data: member }] = await Promise.all([
+  const [{ data: campaign, error: campaignError }, { data: member, error: memberError }] = await Promise.all([
     supabase.from('campaigns').select('id, campaign_key_version, dm_key_version, campaign_key_check, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem, campaign_key_rotation_required, dm_key_rotation_required').eq('id', campaignId).maybeSingle(),
     supabase.from('campaign_members').select('role').eq('campaign_id', campaignId).eq('user_id', userId).maybeSingle(),
   ]);
+  if (campaignError || memberError) {
+    console.error('[campaign-keys] Campaign failed:', errorCode(campaignError ?? memberError));
+    return fail('loadFailed', 500, locale);
+  }
   if (!campaign || !member) return fail('notFound', 404, locale);
 
   const role = toCampaignRole(member.role);
@@ -116,7 +120,7 @@ export const GET: APIRoute = async (context) => {
     );
     return json({ success: true, older });
   }
-  const [{ data: ownRows }, { data: recipientRows, error: recipientError }, { data: held, error: heldError }] = await Promise.all([
+  const [{ data: ownRows, error: ownError }, { data: recipientRows, error: recipientError }, { data: held, error: heldError }] = await Promise.all([
     supabase
       .from('campaign_keys')
       .select('key_kind, key_version, wrapped_key')
@@ -127,6 +131,11 @@ export const GET: APIRoute = async (context) => {
     supabase.rpc('campaign_key_recipients', { p_campaign_id: campaignId }),
     supabase.rpc('campaign_keys_held_by_others', { p_campaign_id: campaignId }),
   ]);
+  // Without this the member would read that they have no key
+  if (ownError) {
+    console.error('[campaign-keys] Own keys failed:', errorCode(ownError));
+    return fail('loadFailed', 500, locale);
+  }
   if (heldError) console.error('[campaign-keys] Holders failed:', errorCode(heldError));
   if (recipientError) console.error('[campaign-keys] Recipients failed:', errorCode(recipientError));
 
