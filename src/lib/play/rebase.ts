@@ -50,6 +50,9 @@ function added(base: number, mine: number, theirs: number, repeated: boolean): n
 const bookedAlike = (base: CharacterPlayState, mine: CharacterPlayState, theirs: CharacterPlayState) =>
   changedKeys(['encounter', 'fights'], base, mine).length > 0 && changedKeys(['encounter', 'fights'], mine, theirs).length === 0;
 
+/** The fights a state has booked something of */
+const bookedFights = ({ encounter, fights = [] }: CharacterPlayState): string[] => [...(encounter ? [encounter.id] : []), ...fights.map((item) => item.id)];
+
 /**
  * `theirs` with our hit points; null when nobody can tell how they go together. `once`: the same change may stand in
  * both. `forgotten`: the other device may have booked a fight and taken its marker away again (`withoutFights`)
@@ -58,16 +61,17 @@ function withHitPoints(base: CharacterPlayState, mine: CharacterPlayState, their
   const ours = changedKeys(HIT_POINTS, base, mine);
   const other = changedKeys(HIT_POINTS, base, theirs);
   if (ours.length === 0) return theirs;
+  const onlyDamage = (keys: readonly Key[]) => keys.length === 1 && keys[0] === 'damage';
+  // A fight booked here for the first time: without its marker its damage looks like damage by hand there, and healed
+  // again like nothing at all. A fight `base` knows already shows there by its marker, changed or not
+  if (forgotten && (other.length === 0 || onlyDamage(other)) && bookedFights(mine).some((id) => !bookedFights(base).includes(id))) return null;
   if (other.length === 0) return takeKeys(theirs, HIT_POINTS, mine);
   if (once) return changedKeys(HIT_POINTS, mine, theirs).length === 0 ? theirs : null;
   // Healing ends dying, so its order with a Death Saving Throw counts
   if (ours.includes('deathSaves') || other.includes('deathSaves')) return null;
-  const onlyDamage = (keys: readonly Key[]) => keys.length === 1 && keys[0] === 'damage';
   const damage = Math.max(0, theirs.damage + mine.damage - base.damage);
   // What a fight booked on one side stays as it was booked; the other side only healed or took damage by hand
   if (onlyDamage(ours)) return { ...theirs, damage };
-  // Without its marker the damage of the same fight looks like damage by hand
-  if (forgotten && (ours.includes('encounter') || ours.includes('fights'))) return null;
   return onlyDamage(other) ? { ...takeKeys(theirs, HIT_POINTS, mine), damage } : null;
 }
 
