@@ -54,3 +54,33 @@ describe('parseShopRowsBody', () => {
     expect(Object.keys(args.p_rows[0]).sort()).toEqual(['ciphertext', 'grants', 'id', 'iv', 'keyVersion', 'kind', 'revision', 'signature', 'visibility']);
   });
 });
+
+describe('papers that change hands with the rows', () => {
+  const HOLDER = id(5);
+  const grants = [{ recipientKind: 'user', recipientId: HOLDER, wrappedKey: zeros(HYBRID_WRAPPED_BYTES) }];
+  const part = (kind: string, n: number, more = {}) => ({ ...row(kind, n), visibility: 'selected', grants, ...more });
+  const paper = { outside: part('document', 3, { holders: [], textId: id(4) }), inside: part('document_text', 4, { holders: [] }), place: part('document_place', 6), drop: [id(7)] };
+  const body = { rows: [row('shop', 1), row('shop_secret', 2)], order, papers: [paper] };
+
+  it('are taken with both parts, their place and what it replaces', () => {
+    const args = toShopRowsArgs(id(8), parseShopRowsBody(body)!);
+    expect(args.p_papers).toMatchObject([{ outside: { kind: 'document', textId: id(4), holders: [], grants }, inside: { kind: 'document_text', holders: [] }, place: { kind: 'document_place' }, drop: [id(7)] }]);
+    const { place: _place, ...back } = paper;
+    expect(parseShopRowsBody({ ...body, papers: [back] })?.papers).toEqual([back]);
+  });
+
+  it('are refused without the secret row, with a declined order, with parts of two papers or anything unknown', () => {
+    for (const bad of [
+      { rows: [row('shop', 1)] },
+      { order: { ...order, decision: 'declined' } },
+      { papers: [] },
+      { papers: [paper, paper] },
+      { papers: [{ ...paper, inside: part('document_text', 9, { holders: [] }) }] },
+      { papers: [{ ...paper, outside: part('document', 3, { textId: id(4) }) }] },
+      { papers: [{ ...paper, place: part('document_text', 6, { holders: [] }) }] },
+      { papers: [{ ...paper, drop: ['x'] }] },
+      { papers: [{ ...paper, title: 'x' }] },
+    ])
+      expect(parseShopRowsBody({ ...body, ...bad }), JSON.stringify(Object.keys(bad))).toBeNull();
+  });
+});

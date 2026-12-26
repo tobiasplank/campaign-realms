@@ -221,7 +221,7 @@ export interface PaperLine {
 export interface PlunderRecord {
   id: string;
   at: string;
-  /** `to`: who has it now, `c:<character>`, `p:<party>` for its chest or `w:<world entry>` for a person the DM roles play */
+  /** `to`: who got it, `c:<character>` or `p:<party>` for its chest */
   papers: { id: string; documentId: string; to: string }[];
 }
 
@@ -509,7 +509,7 @@ function parsePaperLines(value: unknown): PaperLine[] | null {
   return lines;
 }
 
-const TAKER = /^[cpw]:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const TAKER = /^[cp]:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 function parsePlundered(value: unknown): PlunderRecord[] | null {
   if (!Array.isArray(value) || value.length > SHOP_LIMITS.plundered) return null;
@@ -715,5 +715,9 @@ export function shelve(shop: ShopPayload, secret: ShopSecretPayload, { documentI
   return { shop: { ...shop, papers: [...(shop.papers ?? []), paper] }, secret: { ...secret, papers: { ...secret.papers, [paper.id]: documentId } } };
 }
 
-/** Notes who took papers along; the oldest notes fall out at the limit */
-export const addPlundered = (secret: ShopSecretPayload, record: PlunderRecord): ShopSecretPayload => ({ ...secret, plundered: [record, ...(secret.plundered ?? [])].slice(0, SHOP_LIMITS.plundered) });
+/** Notes who took papers along, further ones of the same plundering in the same note; the oldest notes fall out at the limit */
+export function addPlundered(secret: ShopSecretPayload, record: PlunderRecord): ShopSecretPayload {
+  const before = secret.plundered?.find((entry) => entry.id === record.id);
+  const others = (secret.plundered ?? []).filter((entry) => entry.id !== record.id);
+  return { ...secret, plundered: [{ ...record, papers: [...(before?.papers ?? []), ...record.papers] }, ...others].slice(0, SHOP_LIMITS.plundered) };
+}

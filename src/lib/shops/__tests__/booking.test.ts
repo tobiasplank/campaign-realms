@@ -11,13 +11,18 @@ import { STANDARD_CURRENCY } from '../../campaign/currency';
 import { defaultConditionSettings } from '../../items/conditions';
 import { DEFAULT_SMITH, emptyShop, emptyShopSecret, type ShopPayload, type ShopSecretPayload } from '../shop';
 
-const { SHOP, SECRET, LINE, CHARACTER, ORDER, world } = vi.hoisted(() => ({
+const { SHOP, SECRET, LINE, CHARACTER, ORDER, PAPER, DOCUMENT, TEXT, PLAYER, PARTY, world } = vi.hoisted(() => ({
   SHOP: '01900000-0000-7000-8000-0000000000f1',
   SECRET: '01900000-0000-7000-8000-0000000000f2',
   LINE: '01900000-0000-7000-8000-000000000001',
   CHARACTER: '01900000-0000-7000-8000-0000000000c1',
   ORDER: '01900000-0000-7000-8000-0000000000e1',
-  world: { keyVersion: 1 as number | null, ref: '', status: 'pending', decisions: [] as string[], entries: [] as unknown[], ledger: [] as unknown[], request: null as object | null, stages: null as object | null, rows: new Map<string, { kind: string; payload: unknown; version: number }>(), library: async (): Promise<{ entries: unknown[] }> => ({ entries: [] }) },
+  PAPER: '01900000-0000-7000-8000-0000000000b1',
+  DOCUMENT: '01900000-0000-7000-8000-0000000000b2',
+  TEXT: '01900000-0000-7000-8000-0000000000b3',
+  PLAYER: '01900000-0000-7000-8000-0000000000a1',
+  PARTY: '01900000-0000-7000-8000-0000000000a2',
+  world: { keyVersion: 1 as number | null, ref: '', status: 'pending', decisions: [] as string[], entries: [] as unknown[], ledger: [] as unknown[], request: null as object | null, stages: null as object | null, rows: new Map<string, { kind: string; payload: unknown; version: number }>(), library: async (): Promise<{ entries: unknown[] }> => ({ entries: [] }), paper: { there: true, holder: null as string | null, cover: 'To Reeve', open: true, trusted: true, more: [] as string[], given: [] as string[], size: 0 }, wax: [] as string[] },
 }));
 
 vi.mock('../../campaignContent/client', async (original) => {
@@ -74,6 +79,30 @@ vi.mock('../../campaign/keys', async (original) => ({
     return (before.version ?? 1) === world.keyVersion ? null : { ...before, version: world.keyVersion };
   },
 }));
+// The document behind the paper of the shop, and who holds it; what is read off it is not replaced
+vi.mock('../../documents/shopPapers', async (original) => {
+  const holderOf = (id: string) => (id === DOCUMENT ? world.paper.holder : world.paper.given.includes(id) ? PLAYER : null);
+  const rowOf = (id: string) => ({ visibility: holderOf(id) ? 'selected' : 'gm', grants: holderOf(id) ? [{ recipientKind: 'user', recipientId: holderOf(id) }] : [], envelope: { ct: ' '.repeat(world.paper.size) } });
+  const document = (id: string) => ({
+    id,
+    payload: { kind: 'letter', cover: world.paper.cover, seal: 'red', textId: TEXT },
+    record: rowOf(id),
+    seal: null,
+    place: null,
+    inside: world.paper.open ? { state: 'open', row: { record: rowOf(id) } } : { state: 'unreadable' },
+  });
+  const publicKeys = {};
+  return {
+    ...(await original<object>()),
+    loadPaperStore: async () => ({
+      documents: (world.paper.there ? [DOCUMENT, ...world.paper.more] : []).map(document),
+      known: new Set(world.paper.there ? [DOCUMENT, ...world.paper.more] : []),
+      recipients: { characters: [{ characterId: CHARACTER, ownerId: PLAYER }], memberships: [{ partyId: PARTY, characterId: CHARACTER, status: 'active' }], publicKeys: world.paper.trusted ? [{ userId: PLAYER, publicKeys }] : [] },
+    }),
+    sealPaper: async (_campaign: string, { document: { id }, to, receivers }: { document: { id: string }; to: string | null; receivers: { userId: string }[] }) => ({ rows: { id, to, holder: receivers[0]?.userId ?? null }, saved: [] }),
+    closeWax: async (_campaign: string, targets: { to: string | null }[]) => void world.wax.push(...targets.flatMap(({ to }) => to ?? [])),
+  };
+});
 vi.mock('../../campaign/parties', async (original) => ({ ...(await original<object>()), fetchMemberships: async () => [] }));
 vi.mock('../../items/conditionStore', () => ({ loadConditionSettings: async () => ({ settings: world.stages }) }));
 vi.mock('../../characters/client', () => ({ fetchCampaignRecords: async () => [{ id: CHARACTER }] }));
@@ -81,7 +110,7 @@ vi.mock('../../srd/wizardSources', () => ({ loadWizardSources: async () => [] })
 vi.mock('../../campaign/startingEquipment', () => ({ loadCharacterBases: async () => new Map([[CHARACTER, { equipment: { items: [], coins: { [`${STANDARD_CURRENCY}:gp`]: 50 } }, gifts: [], incomplete: false }]]) }));
 vi.mock('../../campaign/inventory', async (original) => ({ ...(await original<object>()), holdingsCover: () => true, applyInventoryChanges: (base: unknown) => base }));
 
-const { decideShopOrder, missingFrom, processShopRequests, undoShopTrade, updateShop } = await import('../index');
+const { decideShopOrder, loadDecisionRequests, missingFrom, plunderPapers, PaperMovedError, previewUndo, processShopRequests, undoShopTrade, updateShop } = await import('../index');
 
 const keys = { dmKeypair: {}, keys: { campaign: {}, dm: {} } } as unknown as CampaignKeys;
 const identity = {} as Identity;
@@ -90,12 +119,18 @@ const stock = () => (world.rows.get(SHOP)!.payload as ShopPayload).stock[0].quan
 const journal = () => (world.rows.get(SECRET)!.payload as ShopSecretPayload).journal;
 
 /** public.save_shop_rows: the decision first, then the rows; one refusal stores nothing */
-function storeRows({ rows, order, entry }: { rows: { id: string; payload: unknown; version: number }[]; order?: { decision: string }; entry?: unknown }): Response {
+function storeRows({ rows, order, entry, papers = [] }: { rows: { id: string; payload: unknown; version: number }[]; order?: { decision: string }; entry?: unknown; papers?: { id: string; to: string | null; holder: string | null }[] }): Response {
   beforeStore();
   if (order && world.status !== 'pending') return Response.json({ success: false, code: 'request_decided' }, { status: 404 });
   if (rows.some((row) => world.rows.get(row.id)!.version !== row.version)) return Response.json({ success: false }, { status: 409 });
   // Like the database: an entry has to be sealed for the current DM key
   if (entry && (entry as { dmKeyVersion: number }).dmKeyVersion !== (world.keyVersion ?? 2)) return Response.json({ success: false }, { status: 409 });
+  // A paper somebody else got meanwhile keeps everything from being stored
+  if (papers.some(({ id, to }) => !world.paper.there || (id === DOCUMENT && to !== null && world.paper.holder !== null))) return Response.json({ success: false }, { status: 409 });
+  for (const { id, holder } of papers) {
+    if (id === DOCUMENT) world.paper.holder = holder;
+    else world.paper.given.push(id);
+  }
   if (order) {
     world.status = order.decision;
     world.decisions.push(order.decision);
@@ -128,6 +163,8 @@ beforeEach(async () => {
   world.ledger = [];
   world.request = null;
   world.stages = null;
+  world.paper = { there: true, holder: null, cover: 'To Reeve', open: true, trusted: true, more: [], given: [], size: 0 };
+  world.wax = [];
   world.library = async () => ({ entries: [] });
   const sell = (ref: string) => {
     world.ref = ref;
@@ -418,5 +455,169 @@ describe('what an undo misses', () => {
 
   it('counts one piece once when it was bought and another came back repaired', () => {
     expect(missingFrom([{ ...dagger, condition: 'good' }], [dagger, { ...dagger, condition: 'good' }], 'good')).toEqual([{ ...dagger, condition: 'good' }]);
+  });
+});
+
+describe('a paper in a shop', () => {
+  const GP = `${STANDARD_CURRENCY}:gp`;
+  const letter = { id: PAPER, look: { kind: 'letter' as const, cover: 'To Reeve', seal: 'red' as const, sealed: true as const }, price: 1500 };
+  const shop = () => world.rows.get(SHOP)!.payload as ShopPayload;
+  const secret = () => world.rows.get(SECRET)!.payload as ShopSecretPayload;
+  const put = (papers = [letter], documents: Record<string, string> = { [PAPER]: DOCUMENT }) => {
+    world.rows.set(SHOP, { kind: 'shop', version: 1, payload: { ...emptyShop('Smithy'), papers } });
+    world.rows.set(SECRET, { kind: 'shop_secret', version: 1, payload: { ...emptyShopSecret(SHOP), cash: 0, papers: documents } });
+  };
+  beforeEach(() => {
+    world.request = { coins: { [GP]: -15 }, items: [], shop: { id: SHOP, order: { buy: [], sell: [], papers: [PAPER], haggle: {} } } };
+    put();
+  });
+  const undo = async () => undoShopTrade('campaign', SHOP, journal()[0], (await previewUndo('campaign', keys, identity, CHARACTER, journal()[0]))!, false, keys, identity);
+  /** The booked order as the ledger shows it to the undo */
+  const inLedger = () => {
+    world.ledger = [{ id: ORDER, distributionId: ORDER, characterId: CHARACTER, status: 'applied' }];
+  };
+
+  it('goes to its customer in the same step as the coins, with its wax closed', async () => {
+    expect(await run()).toEqual({ booked: 1, declined: 0 });
+    expect([world.paper.holder, world.wax]).toEqual([PLAYER, [`c:${CHARACTER}`]]);
+    expect([shop().papers, secret().papers, secret().cash]).toEqual([undefined, undefined, 1500]);
+    expect(journal()).toMatchObject([{ status: 'booked', total: 1500, papers: [{ id: PAPER, documentId: DOCUMENT, price: 1500, base: 1500 }] }]);
+  });
+
+  it('goes to nobody when the order costs more than its coins', async () => {
+    world.request = { ...world.request, coins: { [GP]: -1 } };
+    expect(await run()).toEqual({ booked: 0, declined: 1 });
+    expect([world.paper.holder, world.wax, shop().papers]).toEqual([null, [], [letter]]);
+  });
+
+  it('is declined and leaves the shelf when somebody else has it or it was deleted', async () => {
+    for (const change of [{ holder: PARTY }, { there: false }]) {
+      world.status = 'pending';
+      world.paper = { ...world.paper, there: true, holder: null, ...change };
+      put();
+      expect(await run()).toEqual({ booked: 0, declined: 1 });
+      expect([shop().papers, secret().papers, secret().cash, journal()[0].reason]).toEqual([undefined, undefined, 0, 'paper-gone']);
+    }
+  });
+
+  it('is declined when it was given away in the very moment of booking', async () => {
+    beforeStore = () => {
+      world.paper.holder = PARTY;
+    };
+    expect(await run()).toEqual({ booked: 0, declined: 1 });
+    expect([world.paper.holder, secret().cash, journal()[0].reason]).toEqual([PARTY, 0, 'paper-gone']);
+  });
+
+  it('that looks different is declined and shown anew under another id', async () => {
+    world.paper.cover = 'To the Baron';
+    expect(await run()).toEqual({ booked: 0, declined: 1 });
+    const [now] = shop().papers!;
+    expect(now).toMatchObject({ look: { cover: 'To the Baron' }, price: 1500 });
+    expect(now.id).not.toBe(PAPER);
+    expect([secret().papers, journal()[0].reason]).toEqual([{ [now.id]: DOCUMENT }, 'paper-changed']);
+  });
+
+  it('without a document behind it is never paid for', async () => {
+    put([letter], {});
+    expect(await run()).toEqual({ booked: 0, declined: 1 });
+    expect([shop().papers, journal()[0].reason]).toEqual([undefined, 'paper-gone']);
+  });
+
+  it('waits while it can not be opened or its customer has no trusted key, and a DM may decline', async () => {
+    for (const change of [{ open: false }, { trusted: false }]) {
+      world.paper = { ...world.paper, open: true, trusted: true, ...change };
+      expect(await run()).toEqual({ booked: 0, declined: 0 });
+      expect(await decideShopOrder('campaign', keys, identity, ORDER, true)).toBeNull();
+      expect(await loadDecisionRequests('campaign', keys, identity)).toMatchObject([{ unchecked: 'papers', priced: { papers: [{ id: PAPER }] } }]);
+    }
+    expect(await decideShopOrder('campaign', keys, identity, ORDER, false)).toBe('declined');
+    expect([world.paper.holder, shop().papers]).toEqual([null, [letter]]);
+  });
+
+  it('comes back to the shelf with the money, under another id', async () => {
+    await run();
+    inLedger();
+    await undo();
+    const [back] = shop().papers!;
+    expect([world.paper.holder, back.price, back.look, secret().papers, secret().cash]).toEqual([null, 1500, letter.look, { [back.id]: DOCUMENT }, 0]);
+    expect(back.id).not.toBe(PAPER);
+    expect(world.entries).toMatchObject([{ coins: { [GP]: 15 }, items: [] }]);
+  });
+
+  it('stays where it went, and only the money comes back', async () => {
+    await run();
+    inLedger();
+    world.paper.holder = PARTY;
+    expect(await previewUndo('campaign', keys, identity, CHARACTER, journal()[0])).toMatchObject({ papersGone: true });
+    await undo();
+    expect([world.paper.holder, shop().papers, journal()[0].status]).toEqual([PARTY, undefined, 'undone']);
+  });
+
+  it('that leaves after the look keeps the undo from booking anything', async () => {
+    await run();
+    inLedger();
+    const preview = (await previewUndo('campaign', keys, identity, CHARACTER, journal()[0]))!;
+    world.paper.holder = PARTY;
+    await expect(undoShopTrade('campaign', SHOP, journal()[0], preview, false, keys, identity)).rejects.toBeInstanceOf(PaperMovedError);
+    expect([journal()[0].status, world.entries]).toEqual(['booked', []]);
+  });
+
+  it('that cost nothing comes back without an entry in the ledger', async () => {
+    world.request = { ...world.request, coins: {} };
+    put([{ ...letter, price: 0 }]);
+    expect(await run()).toEqual({ booked: 1, declined: 0 });
+    inLedger();
+    await undo();
+    expect([world.entries, journal()[0].status, shop().papers?.length]).toEqual([[], 'undone', 1]);
+  });
+
+  describe('that is plundered', () => {
+    const OTHER = '01900000-0000-7000-8000-0000000000b9';
+
+    it('goes to a chest and is noted once; an order for it is declined without taking money', async () => {
+      expect(await plunderPapers('campaign', SHOP, [{ id: PAPER, to: `p:${PARTY}` }], keys, identity)).toEqual({ given: [PAPER], gone: [], left: [] });
+      expect([world.paper.holder, shop().papers, secret().papers]).toEqual([PLAYER, undefined, undefined]);
+      expect(secret().plundered).toMatchObject([{ papers: [{ id: PAPER, documentId: DOCUMENT, to: `p:${PARTY}` }] }]);
+      expect(await run()).toEqual({ booked: 0, declined: 1 });
+      expect([journal()[0].reason, secret().cash]).toEqual(['paper-gone', 0]);
+    });
+
+    it('goes once when it was sold meanwhile or lies on the shelf twice', async () => {
+      put([letter, { ...letter, id: OTHER }], { [PAPER]: DOCUMENT, [OTHER]: DOCUMENT });
+      const targets = [PAPER, OTHER].map((id) => ({ id, to: `c:${CHARACTER}` }));
+      expect(await plunderPapers('campaign', SHOP, targets, keys, identity)).toEqual({ given: [PAPER], gone: [OTHER], left: [] });
+      expect(await plunderPapers('campaign', SHOP, targets, keys, identity)).toEqual({ given: [], gone: [PAPER, OTHER], left: [] });
+      expect(secret().plundered).toHaveLength(1);
+    });
+
+    it('goes in several requests when it is large, each after the wait the server asks for, and is noted as one plundering', async () => {
+      const second = '01900000-0000-7000-8000-0000000000ba';
+      world.paper = { ...world.paper, more: [second], size: 700_000 };
+      put([letter, { ...letter, id: OTHER }], { [PAPER]: DOCUMENT, [OTHER]: second });
+      let requests = 0;
+      const send = globalThis.fetch;
+      vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+        // A row of a shop is stored at most once a second
+        if (url.endsWith('/shop-rows') && ++requests === 2) return Response.json({ success: false }, { status: 429 });
+        return send(url, init);
+      });
+      expect(await plunderPapers('campaign', SHOP, [PAPER, OTHER].map((id) => ({ id, to: `p:${PARTY}` })), keys, identity)).toEqual({ given: [PAPER, OTHER], gone: [], left: [] });
+      expect(requests).toBe(3);
+      expect(secret().plundered).toMatchObject([{ papers: [{ id: PAPER }, { id: OTHER }] }]);
+      expect([shop().papers, world.paper.holder, world.paper.given]).toEqual([undefined, PLAYER, [second]]);
+    });
+
+    it('stays on the shelf when the connection breaks or its receiver has no key', async () => {
+      online = false;
+      beforeStore = () => {
+        throw new TypeError('offline');
+      };
+      expect(await plunderPapers('campaign', SHOP, [{ id: PAPER, to: `p:${PARTY}` }], keys, identity)).toEqual({ given: [], gone: [], left: [PAPER] });
+      online = true;
+      beforeStore = () => undefined;
+      world.paper.trusted = false;
+      expect(await plunderPapers('campaign', SHOP, [{ id: PAPER, to: `p:${PARTY}` }], keys, identity)).toEqual({ given: [], gone: [], left: [PAPER] });
+      expect([shop().papers, secret().plundered, world.paper.holder]).toEqual([[letter], undefined, null]);
+    });
   });
 });
