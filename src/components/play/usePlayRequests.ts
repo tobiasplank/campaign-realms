@@ -52,7 +52,7 @@ export function useOwnerPlayRequests({
   const latest = useRef(state);
   latest.current = state;
   const reload = useCallback(() => setRun((count) => count + 1), []);
-  useRealtime(link?.campaignId ?? null, REQUEST_TABLES, reload, { enabled: active, throttleMs: 300 });
+  useRealtime(link?.campaignId ?? null, REQUEST_TABLES, reload, { enabled: active, throttleMs: 300, catchUp: true });
 
   // One pass at a time; a signal during a pass runs another one afterwards
   const running = useRef(false);
