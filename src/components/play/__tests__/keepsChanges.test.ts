@@ -6,8 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CharacterApiError, type SectionHandle } from '../../../lib/characters/client';
 import type { PlayRequestBody, StoredPlayRequest } from '../../../lib/play/requests';
 import { emptyPlayState, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
+import { rebasePlayState, samePlayState } from '../../../lib/play/rebase';
 import { useOwnerPlayRequests } from '../usePlayRequests';
-import { usePlayState, type PlayStateStore } from '../usePlayState';
+import { usePlayState, type PlayStateRebase, type PlayStateStore } from '../usePlayState';
 
 const page = await vi.hoisted(async () => (await import('./fakeReact')).fakePage());
 const server = vi.hoisted(() => ({ requests: [] as StoredPlayRequest[], bodies: new Map<string, PlayRequestBody>(), signal: () => {}, opening: null as Promise<void> | null }));
@@ -30,9 +31,13 @@ const key = new Uint8Array(32);
 const link = { campaignId: 'c', characterId: 'bram' };
 
 /** The section as the server holds it */
-let stored: { value: CharacterPlayState; revision: number };
+let stored: { value: CharacterPlayState; revision: number; keyVersion?: number };
 /** Why the next saves fail */
 let failing: Error[] = [];
+/** The next save arrives, only its answer is lost */
+let answerLost = false;
+/** How often the page said that it can't store any more */
+let conflicts = 0;
 let view: { play: PlayStateStore };
 let opened: { value: CharacterPlayState; handle: SectionHandle | null };
 
@@ -41,11 +46,29 @@ const store = async (value: CharacterPlayState, handle: SectionHandle): Promise<
   if (failure) throw failure;
   if (handle.revision !== stored.revision) throw new CharacterApiError(409, 'changed');
   stored = { value, revision: handle.revision + 1 };
+  if (answerLost) {
+    answerLost = false;
+    throw new Error('network');
+  }
   return { ...handle, revision: stored.revision };
 };
+const rebase: PlayStateRebase<CharacterPlayState> = {
+  newest: async () => ({ value: stored.value, handle: { key, keyVersion: stored.keyVersion ?? 1, revision: stored.revision } }),
+  load: async () => ({ same: samePlayState, rebase: rebasePlayState }),
+};
+/** Another device of the player stores */
+const elsewhere = (patch: Partial<CharacterPlayState>) => {
+  stored = { ...stored, value: { ...stored.value, ...patch }, revision: stored.revision + 1 };
+};
+const change = (patch: Partial<CharacterPlayState>) => {
+  view.play.update({ ...view.play.state, ...patch });
+  render();
+};
+/** Whether the browser asks before the page is left */
+const warns = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
 const render = () =>
   page.render(() => {
-    const play = usePlayState({ keyVersion: 1, initial: opened.value, handle: opened.handle, limits, enabled: true, store });
+    const play = usePlayState({ keyVersion: 1, initial: opened.value, handle: opened.handle, limits, enabled: true, store, rebase, onConflict: () => void conflicts++ });
     useOwnerPlayRequests({ link, stateKey: play.sectionKey, state: play.state, update: play.update, enabled: true, settled: play.settled, changedText: '' });
     view = { play };
   });
@@ -74,6 +97,8 @@ beforeEach(() => {
   server.bodies.clear();
   server.opening = null;
   failing = [];
+  answerLost = false;
+  conflicts = 0;
   stored = { value: emptyPlayState(), revision: 3 };
   open();
 });
@@ -123,5 +148,85 @@ describe('what a DM role changed on an open sheet', () => {
     dmChanges('a', { damage: 5 });
     await wait(3000);
     expect([stored.value.damage, server.requests.length]).toEqual([5, 0]);
+  });
+});
+
+describe('a sheet another device stored first', () => {
+  it('keeps both changes when they touch different fields', async () => {
+    elsewhere({ inspiration: true });
+    change({ damage: 5 });
+    await wait(6000);
+    expect(stored.value).toMatchObject({ damage: 5, inspiration: true });
+    expect(view.play.state).toMatchObject({ damage: 5, inspiration: true });
+    expect([conflicts, view.play.settled, view.play.failed, warns()]).toEqual([0, true, false, false]);
+  });
+
+  it('adds up damage from both', async () => {
+    elsewhere({ damage: 4 });
+    change({ damage: 5 });
+    await wait(6000);
+    expect([stored.value.damage, view.play.state.damage, conflicts]).toEqual([9, 9, 0]);
+  });
+
+  it('keeps what is changed while the newest state is read', async () => {
+    elsewhere({ inspiration: true });
+    change({ damage: 5 });
+    await wait(1300);
+    change({ damage: 7 });
+    await wait(6000);
+    expect(stored.value).toMatchObject({ damage: 7, inspiration: true });
+  });
+
+  it('does not count a change twice whose save arrived without an answer', async () => {
+    answerLost = true;
+    change({ damage: 5 });
+    await wait(3000);
+    expect(stored.value.damage).toBe(5);
+    change({ damage: 8 });
+    await wait(6000);
+    expect([stored.value.damage, conflicts]).toEqual([8, 0]);
+  });
+
+  it('does not count damage of a DM role twice that both devices applied', async () => {
+    failing = [new CharacterApiError(500, 'down')];
+    dmChanges('a', { damage: 5 });
+    await wait(3000);
+    // The other device applied the request too, then healed
+    elsewhere({ damage: 5 });
+    elsewhere({ damage: 2 });
+    change({ inspiration: true });
+    await wait(6000);
+    expect([stored.value.damage, stored.value.inspiration, conflicts]).toEqual([2, false, 1]);
+  });
+
+  it('stops and says so when both changed the same field differently', async () => {
+    elsewhere({ exhaustion: 2 });
+    change({ exhaustion: 1 });
+    await wait(6000);
+    expect([stored.value.exhaustion, conflicts, view.play.leader]).toEqual([2, 1, false]);
+    // Nothing is shown any more that would not be stored
+    const shown = view.play.state;
+    change({ damage: 3 });
+    await wait(3000);
+    expect([view.play.state, stored.value.damage, conflicts]).toEqual([shown, 0, 2]);
+  });
+
+  it('stops when the section has a new key', async () => {
+    elsewhere({ inspiration: true });
+    stored.keyVersion = 2;
+    change({ damage: 5 });
+    await wait(6000);
+    expect([stored.value.damage, conflicts]).toEqual([0, 1]);
+  });
+
+  it('warns before the page is left with a change that is not stored', async () => {
+    failing = [new CharacterApiError(500, 'down')];
+    expect(warns()).toBe(false);
+    change({ damage: 5 });
+    await wait(3000);
+    expect([view.play.failed, warns()]).toEqual([true, true]);
+    change({ damage: 6 });
+    await wait(3000);
+    expect([stored.value.damage, view.play.failed, warns()]).toEqual([6, false, false]);
   });
 });

@@ -36,7 +36,7 @@ export function useOwnerPlayRequests({
   /** Key of the stored play state; requests need it */
   stateKey: { key: Uint8Array; keyVersion: number } | null;
   state: CharacterPlayState;
-  update: (next: CharacterPlayState) => void;
+  update: (next: CharacterPlayState, repeated?: boolean) => void;
   enabled: boolean;
   /** Every change of the play state is stored (`usePlayState`) */
   settled: boolean;
@@ -93,7 +93,8 @@ export function useOwnerPlayRequests({
         }
       }
       if (changed > 0) {
-        update(next);
+        // Another device of the player may have applied them too
+        update(next, true);
         showToast(changedText, 'info');
       }
       if (changes.length > 0) setTaken((current) => [...current, ...changes]);
