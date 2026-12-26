@@ -415,6 +415,8 @@ function NegotiationTable({
     }
   };
   const theirEmpty = !negotiation.theirs || (isEmptyOffer(negotiation.theirs) && theirPapers.length === 0);
+  // Both sides give something in a trade; giving alone is a gift
+  const ownEmpty = !!negotiation.mine && isEmptyOffer(negotiation.mine) && myPapers.length === 0;
   const paperGone = [...myPapers, ...theirPapers].some((paper) => paper.gone);
 
   return (
@@ -455,6 +457,7 @@ function NegotiationTable({
                 ) : (
                   <PaperLines papers={myPapers} dictionary={dictionary} />
                 ))}
+              {ownEmpty && <p className="text-2xs text-fg-muted">{t.ownFirst}</p>}
               <Button size="sm" variant="ghost" icon="pencil" disabled={busy !== null || !negotiation.mine} onClick={() => edit(negotiation.mine ?? EMPTY_LINE)}>
                 {t.changeOffer}
               </Button>
@@ -489,7 +492,7 @@ function NegotiationTable({
           size="sm"
           icon={negotiation.myConfirmed ? 'undo' : 'check'}
           busy={busy === 'confirm'}
-          disabled={busy !== null || editing !== null || theirEmpty || !negotiation.mine || (paperGone && !negotiation.myConfirmed)}
+          disabled={busy !== null || editing !== null || theirEmpty || !negotiation.mine || ((paperGone || ownEmpty) && !negotiation.myConfirmed)}
           onClick={() =>
             void run('confirm', async () => {
               const status = await ledger.confirmTrade(negotiation.trade.id, !negotiation.myConfirmed);

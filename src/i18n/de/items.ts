@@ -330,6 +330,7 @@ export const texts: typeof english = {
     confirmed: "Bestätigt",
     notConfirmed: "Nicht bestätigt",
     nothingYet: "Noch nichts",
+    ownFirst: "Leg zuerst etwas auf den Tisch.",
     waitingCounter: "Wartet auf ein Gegenangebot.",
     unreadable: "Dieses Angebot ist nicht lesbar.",
     changeOffer: "Angebot ändern",

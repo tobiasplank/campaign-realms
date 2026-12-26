@@ -107,6 +107,9 @@ function complete(transfer: WaitingTransfer): boolean {
   return false;
 }
 
+/** The entry of a deleted character or storage has no holder, so nobody is given it any more */
+const sideGone = ({ entries }: WaitingTransfer): boolean => entries.length === 1 && entries[0].change.kind !== 'gift';
+
 export interface VerdictContext {
   /** Every entry of the givers and the transfer (to check matching sides) */
   all: readonly OpenedEntry[];
@@ -197,6 +200,8 @@ export interface CheckResult {
   declined: number;
   /** How many of the declined ones failed because of a paper on the table */
   papers: number;
+  /** How many of the declined ones lost the character or storage of a side */
+  sides: number;
   /** Transfers left for a DM role's word */
   unchecked: number;
 }
@@ -208,7 +213,7 @@ export interface CheckResult {
  * twice.
  */
 export async function processTransferChecks(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<CheckResult> {
-  const result: CheckResult = { confirmed: 0, declined: 0, papers: 0, unchecked: 0 };
+  const result: CheckResult = { confirmed: 0, declined: 0, papers: 0, sides: 0, unchecked: 0 };
   if (!decidesAlone(keys)) return result;
   const waitingResponse = await fetchWaitingTransfers(campaignId);
   if (waitingResponse.entries.length === 0) return result;
@@ -292,6 +297,7 @@ export async function processTransferChecks(campaignId: string, keys: CampaignKe
     if (outcome === 'waiting') result.unchecked++;
     if (outcome === 'waiting' || outcome === 'gone') continue;
     result[outcome]++;
+    if (outcome === 'declined' && sideGone(transfer)) result.sides++;
     for (const opened of transfer.entries) {
       all.set(opened.entry.id, { ...opened, entry: { ...opened.entry, checkState: outcome, status: outcome === 'confirmed' ? 'applied' : 'declined' } });
     }

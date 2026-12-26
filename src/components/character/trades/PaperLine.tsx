@@ -19,6 +19,8 @@ interface PaperLineProps {
   /** Only for its holder */
   title?: string;
   gone?: boolean;
+  /** Beside the goods of both sides: a text with {paper} that says who gives it */
+  given?: string;
   /** Its holder changed it since it lies there */
   changed?: boolean;
   dictionary: TranslationDictionary;
@@ -26,7 +28,7 @@ interface PaperLineProps {
   children?: ReactNode;
 }
 
-export default function PaperLine({ look, title, gone = false, changed = false, dictionary, children }: PaperLineProps) {
+export default function PaperLine({ look, title, gone = false, changed = false, given, dictionary, children }: PaperLineProps) {
   const t = dictionary.documents.trade;
   const kind = look && dictionary.documents.kinds[look.kind];
   const name = !kind ? t.one : look.sealed ? formatMessage(t.sealedKind, { kind }) : kind;
@@ -38,7 +40,7 @@ export default function PaperLine({ look, title, gone = false, changed = false, 
           {look && !gone ? <OutsidePaper look={look} /> : <Icon name="mail" className="text-gold" />}
         </span>
         <span className="min-w-0">
-          <span className="block break-words text-fg">{name}</span>
+          <span className="block break-words text-fg">{given ? formatMessage(given, { paper: name }) : name}</span>
           <span className={`block break-words text-2xs ${gone || !look ? 'text-warning' : 'text-fg-muted'}`}>{outside}</span>
           {title && <span className="block break-words text-2xs text-fg-muted">{formatMessage(t.ownTitle, { title })}</span>}
           {changed && !gone && <span className="block text-2xs text-warning">{t.changed}</span>}

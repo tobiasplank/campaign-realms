@@ -328,6 +328,7 @@ export const texts = {
     confirmed: "Confirmed",
     notConfirmed: "Not confirmed",
     nothingYet: "Nothing yet",
+    ownFirst: "Put something on the table first.",
     waitingCounter: "Waiting for a counter-offer.",
     unreadable: "This offer cannot be read.",
     changeOffer: "Change offer",
