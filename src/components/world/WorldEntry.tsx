@@ -28,6 +28,9 @@ import { wikiCode } from '../../lib/wiki/graph';
 import { matchesKind, worldIcon, worldPath, type WorldGraph, type WorldNode } from '../../lib/world';
 import { sortedEntries } from '../../lib/world/folders';
 import '../../styles/world.css';
+import styles from '../../styles/world.late.css?url';
+
+export { styles };
 
 type Dictionary = TranslationDictionary;
 

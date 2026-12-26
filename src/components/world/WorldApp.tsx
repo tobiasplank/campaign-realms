@@ -15,7 +15,7 @@ import Tabs, { tabPanelProps } from '../base/Tabs';
 import TextField from '../base/TextField';
 import IdentityGate from '../identity/IdentityGate';
 import WhereaboutsEditor from './WhereaboutsEditor';
-import WorldEntry, { type MentionSource } from './WorldEntry';
+import type { MentionSource } from './WorldEntry';
 import WorldFolders, { useFolders, WorldResults } from './WorldFolders';
 import WorldPicker from './WorldPicker';
 import { useWorldGraph } from './useWorldGraph';
@@ -50,6 +50,7 @@ import KeyEmpty from '../campaign/workspace/KeyEmpty';
 import '../../styles/world.css';
 
 // Loaded when they are shown (fix plan S8)
+const WorldEntry = later(() => import('./WorldEntry'), { spinner: true });
 const CalendarPanel = later(() => import('../calendar/CalendarPanel'), { spinner: true });
 
 const isPersonType = (type: WorldType): boolean => (WORLD_PERSON_TYPES as readonly string[]).includes(type);
