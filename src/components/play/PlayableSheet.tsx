@@ -207,10 +207,9 @@ export function PlaySession({
         : ownRoller,
     [ownRoller, askRoll],
   );
-  const stateKey = useMemo(() => (opened.state ? { key: opened.state.handle.key, keyVersion: opened.state.handle.keyVersion } : null), [opened.state]);
   const requests = useOwnerPlayRequests({
     link: requestLink,
-    stateKey,
+    stateKey: play.sectionKey,
     state,
     update,
     enabled: !opened.stateDamaged && writable && leader,

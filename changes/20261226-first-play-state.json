@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch" },
+  "summary": "Bring changes and rolls of the Dungeon Master to a sheet that was opened for the first time without loading it again"
+}

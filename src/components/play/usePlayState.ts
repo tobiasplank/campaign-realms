@@ -34,7 +34,11 @@ export interface PlayStateStore<T = CharacterPlayState> {
   /** Every change so far is stored: what waits for that (confirming a fight) may go on */
   settled: boolean;
   failed: boolean;
+  /** Key of the stored section, also when this page (or another one of the browser) stored it for the first time; null while there is none */
+  sectionKey: SectionKey | null;
 }
+
+export type SectionKey = Pick<SectionHandle, 'key' | 'keyVersion'>;
 
 /** Seals and stores one revision of the play state; returns the new handle */
 export type PlayStateWriter<T = CharacterPlayState> = (value: T, handle: SectionHandle) => Promise<SectionHandle>;
@@ -111,6 +115,12 @@ export function usePlayState<T = CharacterPlayState>({
   const [failed, setFailed] = useState(false);
   const [settled, setSettled] = useState(true);
   const handle = useRef<SectionHandle>(initialHandle ?? newSectionHandle(keyVersion));
+  const [sectionKey, setSectionKey] = useState<SectionKey | null>(initialHandle && { key: initialHandle.key, keyVersion: initialHandle.keyVersion });
+  /** The section as the server holds it now; requests of DM roles open with its key */
+  const takeHandle = useCallback((next: SectionHandle) => {
+    handle.current = next;
+    setSectionKey((known) => (known && known.keyVersion === next.keyVersion && known.key.every((byte, index) => byte === next.key[index]) ? known : { key: next.key, keyVersion: next.keyVersion }));
+  }, []);
   const writer = useRef(store);
   writer.current = store;
   const pending = useRef<T | null>(null);
@@ -130,7 +140,7 @@ export function usePlayState<T = CharacterPlayState>({
       if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
       const show = window.setTimeout(() => setSaving(true), SHOW_SAVING_AFTER_MS);
       try {
-        handle.current = await writer.current(value, handle.current);
+        takeHandle(await writer.current(value, handle.current));
         lastSave.current = Date.now();
         if (!pending.current) {
           dirty.current = false;
@@ -149,7 +159,7 @@ export function usePlayState<T = CharacterPlayState>({
       }
     }
     running.current = false;
-  }, []);
+  }, [takeHandle]);
 
   const normalized = useCallback((next: T) => (limits ? (normalizePlayState(next as CharacterPlayState, limits) as T) : normalize(next)), [limits, normalize]);
 
@@ -203,7 +213,7 @@ export function usePlayState<T = CharacterPlayState>({
         return;
       }
       if (message.type === 'saved') {
-        if (message.handle.revision > handle.current.revision) handle.current = message.handle;
+        if (message.handle.revision > handle.current.revision) takeHandle(message.handle);
         if (!leading.current) {
           dirty.current = false;
           setSettled(true);
@@ -235,7 +245,7 @@ export function usePlayState<T = CharacterPlayState>({
       channelBus.close();
       bus.current = null;
     };
-  }, [shared, channel]);
+  }, [shared, channel, takeHandle]);
 
   // Warn before leaving with an unsaved change
   useEffect(() => {
@@ -249,5 +259,5 @@ export function usePlayState<T = CharacterPlayState>({
     };
   }, []);
 
-  return { state, update, leader, saving, settled, failed };
+  return { state, update, leader, saving, settled, failed, sectionKey };
 }

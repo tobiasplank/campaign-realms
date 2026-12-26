@@ -10,7 +10,7 @@ import { useOwnerPlayRequests } from '../usePlayRequests';
 import { usePlayState, type PlayStateStore } from '../usePlayState';
 
 const page = await vi.hoisted(async () => (await import('./fakeReact')).fakePage());
-const server = vi.hoisted(() => ({ requests: [] as StoredPlayRequest[], bodies: new Map<string, PlayRequestBody>(), signal: () => {} }));
+const server = vi.hoisted(() => ({ requests: [] as StoredPlayRequest[], bodies: new Map<string, PlayRequestBody>(), signal: () => {}, opening: null as Promise<void> | null }));
 
 vi.mock('react', async (original) => ({ ...(await original<object>()), ...page.hooks }));
 vi.mock('../../../lib/ui/toast', () => ({ showToast: () => undefined }));
@@ -18,7 +18,10 @@ vi.mock('../../../lib/realtime/useRealtime', () => ({ useRealtime: (_campaign: u
 vi.mock('../../../lib/play/requests', async (original) => ({
   ...(await original<object>()),
   fetchPlayRequests: async () => [...server.requests],
-  openPlayRequest: async (_key: unknown, _character: unknown, _version: unknown, stored: StoredPlayRequest) => server.bodies.get(stored.id) ?? null,
+  openPlayRequest: async (_key: unknown, _character: unknown, _version: unknown, stored: StoredPlayRequest) => {
+    await server.opening;
+    return server.bodies.get(stored.id) ?? null;
+  },
   deletePlayRequests: async (_character: string, ids: string[]) => void (server.requests = server.requests.filter((item) => !ids.includes(item.id))),
 }));
 
@@ -31,7 +34,7 @@ let stored: { value: CharacterPlayState; revision: number };
 /** Why the next saves fail */
 let failing: Error[] = [];
 let view: { play: PlayStateStore };
-let opened: { value: CharacterPlayState; handle: SectionHandle };
+let opened: { value: CharacterPlayState; handle: SectionHandle | null };
 
 const store = async (value: CharacterPlayState, handle: SectionHandle): Promise<SectionHandle> => {
   const failure = failing.shift();
@@ -43,12 +46,12 @@ const store = async (value: CharacterPlayState, handle: SectionHandle): Promise<
 const render = () =>
   page.render(() => {
     const play = usePlayState({ keyVersion: 1, initial: opened.value, handle: opened.handle, limits, enabled: true, store });
-    useOwnerPlayRequests({ link, stateKey: opened.handle, state: play.state, update: play.update, enabled: true, settled: play.settled, changedText: '' });
+    useOwnerPlayRequests({ link, stateKey: play.sectionKey, state: play.state, update: play.update, enabled: true, settled: play.settled, changedText: '' });
     view = { play };
   });
 const open = () => {
   page.reset();
-  opened = { value: stored.value, handle: { key, keyVersion: 1, revision: stored.revision } };
+  opened = { value: stored.value, handle: stored.revision > 0 ? { key, keyVersion: 1, revision: stored.revision } : null };
   render();
 };
 const wait = async (ms: number) => {
@@ -62,8 +65,6 @@ const dmChanges = (id: string, patch: Partial<CharacterPlayState>) => {
   server.bodies.set(id, { kind: 'change', patch, at: Date.now() });
   server.signal();
 };
-/** Another device of the player stores */
-const elsewhere = (change: Partial<CharacterPlayState>) => void (stored = { value: { ...stored.value, ...change }, revision: stored.revision + 1 });
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -71,6 +72,7 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   server.requests = [];
   server.bodies.clear();
+  server.opening = null;
   failing = [];
   stored = { value: emptyPlayState(), revision: 3 };
   open();
@@ -96,6 +98,29 @@ describe('what a DM role changed on an open sheet', () => {
     expect(view.play.state.damage).toBe(5);
     // The page is closed before anything else changes
     open();
+    await wait(3000);
+    expect([stored.value.damage, server.requests.length]).toEqual([5, 0]);
+  });
+
+  it('leaves alone what the player changes while it is being opened', async () => {
+    let open = () => {};
+    server.opening = new Promise((resolve) => (open = resolve));
+    dmChanges('a', { damage: 5 });
+    await wait(100);
+    view.play.update({ ...view.play.state, inspiration: true });
+    render();
+    open();
+    await wait(3000);
+    expect(stored.value).toMatchObject({ damage: 5, inspiration: true });
+  });
+
+  it('arrives also on a sheet that was opened for the first time', async () => {
+    stored = { value: emptyPlayState(), revision: 0 };
+    open();
+    // The page stores the first play state itself
+    view.play.update(view.play.state);
+    await wait(3000);
+    dmChanges('a', { damage: 5 });
     await wait(3000);
     expect([stored.value.damage, server.requests.length]).toEqual([5, 0]);
   });
