@@ -9,11 +9,23 @@ import { unwrapContentKey, wrapContentKey, type ContentKeyContext } from '../cry
 import { keyTrust } from '../crypto/keyTrust';
 import { KeyWrapError, unwrapKeyForDm, unwrapKeyWithCampaignKey, wrapKeyForDm, wrapKeyWithCampaignKey, type KeyWrapContext } from '../crypto/keyWrap';
 import { looseObject } from '../api/wire';
-import type { CampaignKeyKind } from '../../types/database.types';
+import { CAMPAIGN_KEY_KINDS, type CampaignKeyKind } from '../../types/database.types';
 import { campaignKeysUrl } from './invites';
-import { request, type CampaignContentGrant, type CampaignGrant, type CampaignKeys, type CampaignKeyState } from './keys';
+import {
+  CampaignKeyError,
+  fetchCampaignKeyState,
+  openDmKeypair,
+  openOwnKeys,
+  request,
+  type CampaignContentGrant,
+  type CampaignGrant,
+  type CampaignKeys,
+  type CampaignKeyState,
+  type LoadedKeyState,
+} from './keys';
 
 const MAX_KEYS_PER_REQUEST = 50;
+const MAX_ROTATE_ATTEMPTS = 3;
 
 interface RewrappedGrant {
   grantId: string;
@@ -133,8 +145,72 @@ export async function rotateKey(
   return true;
 }
 
-/** Hands every key the caller holds to the members still waiting for it */
-export async function deliverKeys(state: CampaignKeyState, keys: CampaignKeys['keys'], identity: Identity): Promise<{ delivered: number; keyChanges: string[] }> {
+/** Creates the keys a new or older campaign lacks (version 0) and returns the state with them */
+export async function createMissingKeys(before: LoadedKeyState, identity: Identity): Promise<LoadedKeyState> {
+  let state = before;
+  for (let attempt = 0; attempt < MAX_ROTATE_ATTEMPTS && state.isDm; attempt += 1) {
+    const missing = CAMPAIGN_KEY_KINDS.filter((keyKind) => state.versions[keyKind] === 0);
+    if (missing.length === 0) break;
+    try {
+      for (const keyKind of missing) await createKey(state, keyKind, identity);
+    } catch (err) {
+      // Another DM created the key at the same moment: use theirs.
+      if (!(err instanceof CampaignKeyError) || err.status !== 409) throw err;
+    }
+    state = await fetchCampaignKeyState(state.campaignId);
+  }
+  return state;
+}
+
+/**
+ * Changes every key that is due and says which, with the state afterwards.
+ * `refused`: one stays due, because the server refused it or no answer came.
+ * The keys of the state then still open the campaign.
+ */
+export async function rotateDueKeys(before: LoadedKeyState, identity: Identity): Promise<{ state: LoadedKeyState; rotated: CampaignKeyKind[]; refused: boolean }> {
+  let state = before;
+  let refused = false;
+  const rotated: CampaignKeyKind[] = [];
+  for (let attempt = 0; attempt < MAX_ROTATE_ATTEMPTS && state.isDm; attempt += 1) {
+    refused = false;
+    const due = CAMPAIGN_KEY_KINDS.filter((keyKind) => state.rotation[keyKind] && state.versions[keyKind] > 0 && !rotated.includes(keyKind));
+    if (due.length === 0) break;
+    const current = await openOwnKeys(state, identity);
+    const currentDm = await openDmKeypair(state, current.keys, current.waiting);
+    let progressed = false;
+    for (const keyKind of due) {
+      try {
+        if (!(await rotateKey(state, keyKind, identity, current.keys, currentDm))) continue;
+        rotated.push(keyKind);
+      } catch (err) {
+        const status = err instanceof CampaignKeyError ? err.status : null;
+        if (status !== 409) {
+          console.error('[campaign-keys] Rotation failed:', status ?? err);
+          refused = true;
+          if (status !== null) continue;
+        }
+        // Another DM rotated, a character joined in between, or no answer came: fetch and retry.
+      }
+      progressed = true;
+    }
+    if (!progressed) break;
+    try {
+      state = await fetchCampaignKeyState(state.campaignId);
+    } catch (err) {
+      // Without a connection the state read before still opens the campaign
+      if (err instanceof CampaignKeyError) throw err;
+      return { state, rotated, refused: true };
+    }
+  }
+  return { state, rotated, refused };
+}
+
+/**
+ * Hands every key the caller holds to the members still waiting for it. A
+ * delivery the server refuses never keeps the caller out: their own keys are
+ * open, the others go on waiting and the next run tries again.
+ */
+export async function deliverKeys(state: CampaignKeyState, keys: CampaignKeys['keys'], identity: Identity): Promise<Pick<CampaignKeys, 'delivered' | 'keyChanges' | 'handoverFailed'>> {
   const deliveries = [];
   // Never hand keys to public keys that changed since this browser pinned them.
   const { trusted, changed } = keyTrust(identity.userId).screen(state.recipients);
@@ -149,11 +225,17 @@ export async function deliverKeys(state: CampaignKeyState, keys: CampaignKeys['k
       wrappedKey: await wrapCampaignKey(held.key, ctx, recipient.userId, recipient.publicKeys),
     });
   }
-  for (let index = 0; index < deliveries.length; index += MAX_KEYS_PER_REQUEST) {
-    await request(campaignKeysUrl(state.campaignId), {
-      method: 'POST',
-      body: JSON.stringify({ action: 'distribute', keys: deliveries.slice(index, index + MAX_KEYS_PER_REQUEST) }),
-    }, looseObject({}));
+  let delivered = 0;
+  try {
+    while (delivered < deliveries.length) {
+      const next = deliveries.slice(delivered, delivered + MAX_KEYS_PER_REQUEST);
+      await request(campaignKeysUrl(state.campaignId), { method: 'POST', body: JSON.stringify({ action: 'distribute', keys: next }) }, looseObject({}));
+      delivered += next.length;
+    }
+  } catch (err) {
+    console.error('[campaign-keys] Handing on keys failed:', err instanceof CampaignKeyError ? err.status : err);
+    // 409: somebody changed the key meanwhile, and its signal starts the next run
+    return { delivered, keyChanges: changed, handoverFailed: !(err instanceof CampaignKeyError && err.status === 409) };
   }
-  return { delivered: deliveries.length, keyChanges: changed };
+  return { delivered, keyChanges: changed, handoverFailed: false };
 }

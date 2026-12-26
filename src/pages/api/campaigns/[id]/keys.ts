@@ -42,7 +42,7 @@ import { errorCode } from '../../../../lib/api/errors';
 
 const MAX_KEYS_PER_REQUEST = 50;
 const KEY_CHECK_BYTES = 32;
-/** Earlier versions sent at once, the latest first */
+/** Earlier versions sent at once per key, the latest first; the database keeps as many (`private.max_campaign_key_copies`) */
 const OLDER_KEYS_MAX = 200;
 
 const fail = (key: string, status: number, locale: Locale): Response =>
@@ -87,17 +87,33 @@ export const GET: APIRoute = async (context) => {
 
   const role = toCampaignRole(member.role);
   if (context.url.searchParams.has('older')) {
-    const { data: rows, error } = await supabase.from('campaign_keys').select('key_kind, key_version, wrapped_key').eq('campaign_id', campaignId).eq('user_id', userId).order('key_version', { ascending: false }).limit(OLDER_KEYS_MAX);
+    const current = { campaign: campaign.campaign_key_version, dm: campaign.dm_key_version };
+    // Each key for itself, so many versions of one never push out those of the other
+    const loaded = await Promise.all(
+      CAMPAIGN_KEY_KINDS.filter((kind) => kind === 'campaign' || isCampaignDm(role)).map(async (kind) => ({
+        kind,
+        ...(await supabase
+          .from('campaign_keys')
+          .select('key_version, wrapped_key')
+          .eq('campaign_id', campaignId)
+          .eq('user_id', userId)
+          .eq('key_kind', kind)
+          .lt('key_version', current[kind])
+          .order('key_version', { ascending: false })
+          .limit(OLDER_KEYS_MAX)),
+      })),
+    );
+    const error = loaded.find((part) => part.error)?.error;
     if (error) {
       console.error('[campaign-keys] Older keys failed:', errorCode(error));
       return fail('loadFailed', 500, locale);
     }
-    const current = { campaign: campaign.campaign_key_version, dm: campaign.dm_key_version };
-    const older = (rows ?? []).flatMap((row) => {
-      const kind = toCampaignKeyKind(row.key_kind);
-      const wrappedKey = byteaToBase64(row.wrapped_key);
-      return kind && wrappedKey && row.key_version < current[kind] && (kind === 'campaign' || isCampaignDm(role)) ? [{ keyKind: kind, keyVersion: row.key_version, wrappedKey }] : [];
-    });
+    const older = loaded.flatMap(({ kind, data }) =>
+      (data ?? []).flatMap((row) => {
+        const wrappedKey = byteaToBase64(row.wrapped_key);
+        return wrappedKey ? [{ keyKind: kind, keyVersion: row.key_version, wrappedKey }] : [];
+      }),
+    );
     return json({ success: true, older });
   }
   const [{ data: ownRows }, { data: recipientRows, error: recipientError }, { data: held, error: heldError }] = await Promise.all([
