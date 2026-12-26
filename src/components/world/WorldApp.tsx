@@ -105,13 +105,14 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
   useEffect(() => {
     if (!props.codexHref || !keys) return;
     let active = true;
-    loadWiki(props.campaignId, keys, identity)
+    // Players need the articles only, for their pictures and first lines; DM roles also take links from the passages over
+    loadWiki(props.campaignId, keys, identity, props.isDm ? undefined : ['wiki'])
       .then((load) => active && setWiki(load.items.map((item) => ({ id: item.id, visibility: item.visibility, payload: item.payload }))))
       .catch((err) => console.error('[world] Loading the codex failed:', err));
     return () => {
       active = false;
     };
-  }, [props.codexHref, props.campaignId, keys, identity]);
+  }, [props.codexHref, props.campaignId, keys, identity, props.isDm]);
   const articles: Articles = useMemo(() => new Map((wiki ?? []).map((item) => [item.id, item.payload])), [wiki]);
 
   // Quests for the quest boards of places

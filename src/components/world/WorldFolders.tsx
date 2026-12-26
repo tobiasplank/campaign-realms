@@ -96,7 +96,7 @@ export default function WorldFolders({ tree, folders, ...list }: ListProps & { t
   const { open, toggle } = folders;
 
   const fold = (id: string, name: string) => (
-    <button type="button" className="realm-folder-fold" aria-expanded={open.has(id)} aria-label={formatMessage(t.folder, { name })} onClick={() => toggle(id)}>
+    <button type="button" className="realm-folder-fold" aria-expanded={open.has(id)} aria-label={id === LOOSE ? t.looseFolder : formatMessage(t.folder, { name })} onClick={() => toggle(id)}>
       <Icon name={open.has(id) ? 'minus' : 'plus'} />
     </button>
   );
