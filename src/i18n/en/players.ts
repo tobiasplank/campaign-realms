@@ -511,6 +511,8 @@ export const texts = {
           lasting: "Some entries in the inventory can't be read, and that won't change by itself: {names}. Make sure everything is there before you confirm.",
         },
       },
+      paperMissing: "A paper of this trade is gone or was changed. Decline the trade, then each side keeps its things.",
+      paperWaiting: "A paper of this trade can't be read right now. The app tries again later by itself.",
       autoDeclined: "{count} transfer(s) declined: the giver doesn't hold what it gives.",
     },
     unreadable: "{count} entries can't be opened with the current Dungeon Master key. They belong to: {holders}. Their holders' browsers wrap them again the next time a holder opens the campaign.",

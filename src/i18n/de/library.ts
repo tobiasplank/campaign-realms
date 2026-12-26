@@ -222,6 +222,7 @@ export const texts: typeof english = {
       encounterNotEnded: "Nur ein beendeter Kampf lässt sich löschen.",
       encounterConfirmed: "Das Ergebnis wurde für diesen Charakter schon übernommen.",
       documentMoved: "Jemand war schneller: Das Papier ist inzwischen woanders. Du siehst jetzt den neuen Stand.",
+      paperOnTable: "Dieses Papier liegt gerade bei einem Tausch auf dem Tisch. Nimm es dort erst wieder weg.",
       documentShared: "Dieses Papier haben gerade mehrere zusammen. Ein DM kann es jemandem allein geben.",
       signInRequired: "Bitte melde dich an, um Kampagneninhalte zu nutzen.",
       notFound: "Diesen Inhalt gibt es nicht oder du kannst ihn nicht öffnen.",

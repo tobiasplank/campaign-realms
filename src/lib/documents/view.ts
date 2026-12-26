@@ -83,3 +83,17 @@ export const carriedDocuments = <T extends Pick<OpenDocument, 'record' | 'place'
 /** The documents in the chest of a party */
 export const chestDocuments = <T extends Pick<OpenDocument, 'record' | 'place'>>(documents: readonly T[], partyId: string, recipients: People | null): T[] =>
   documents.filter((document) => recipients !== null && holdersOf(document, recipients).parties.includes(partyId));
+
+/**
+ * What a character can lay on the table of a trade: papers it carries, both
+ * parts of which its player holds alone. Without the people nothing is named:
+ * a paper in a chest looks the same to a player who is alone in the party.
+ */
+export const tradable = <T extends Pick<OpenDocument, 'record' | 'place' | 'inside'>>(documents: readonly T[], characterId: string, recipients: People, userId: string): T[] =>
+  carriedDocuments(documents, characterId, recipients).filter(({ record, inside }) => {
+    const alone = (row: OpenDocument['record']) => {
+      const readers = new Set(row.visibility === 'selected' ? row.grants.flatMap((grant) => (grant.recipientKind === 'user' && grant.recipientId ? [grant.recipientId] : [])) : []);
+      return readers.size === 1 && readers.has(userId);
+    };
+    return inside.state !== 'unreadable' && alone(record) && (inside.state !== 'open' || alone(inside.row.record));
+  });

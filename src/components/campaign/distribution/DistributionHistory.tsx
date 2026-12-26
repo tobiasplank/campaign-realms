@@ -14,17 +14,20 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/players';
 import type { Locale } from '../../../i18n';
+import { ensureCampaignKeys } from '../../../lib/campaign/keys';
+import type { Identity } from '../../../lib/crypto/identity';
 import { checkTransfer, decideConditionRequest, isAlreadyDecided, entryHolder, entryValid, incompleteHolders, openConditionRequests, type OpenedEntry } from '../../../lib/campaign/inventoryStore';
 import { showToast } from '../../../lib/ui/toast';
 import type { CampaignPlayer } from '../../../lib/characters/server';
 import { formatMessage } from '../../../lib/ui/format';
 import type { PartyData } from '../workspace/usePartyData';
 import { itemsText, signedPurse } from './shared';
-import { checkedHolders, unreadTransfers, waitingTransfers, type WaitingTransfer } from '../../../lib/campaign/transferChecks';
+import { checkedHolders, confirmTransfer, unreadTransfers, waitingTransfers, type WaitingTransfer } from '../../../lib/campaign/transferChecks';
 import { holderNames, type DistributionLedger } from './useDistributionLedger';
 
 interface DistributionHistoryProps {
   campaignId: string;
+  identity: Identity;
   ledger: DistributionLedger;
   reload: () => void;
   members: CampaignPlayer[];
@@ -41,7 +44,7 @@ interface Group {
 
 const PAGE = 15;
 
-export default function DistributionHistory({ campaignId, ledger: loaded, reload, members, parties, dictionary, lang }: DistributionHistoryProps) {
+export default function DistributionHistory({ campaignId, identity, ledger: loaded, reload, members, parties, dictionary, lang }: DistributionHistoryProps) {
   const t = dictionary.distributionHistory;
   const c = dictionary.currencies;
   const [shown, setShown] = useState(PAGE);
@@ -72,11 +75,23 @@ export default function DistributionHistory({ campaignId, ledger: loaded, reload
     if (holders.length === 0) return checkedHolders(transfer).some((holder) => loaded.uncertain === null || loaded.uncertain.has(holder)) ? ch.unread.rules : null;
     return formatMessage(ch.unread.holdings[holders.some((holder) => incomplete.get(holder) === 'lasting') ? 'lasting' : 'waiting'], { names: listed.format(holders.map(nameOf)) });
   };
-  const check = async (distributionId: string, confirmed: boolean) => {
-    setDeciding(`${confirmed ? 'confirm' : 'decline'}:${distributionId}`);
+  const confirm = async (transfer: WaitingTransfer) => {
+    setDeciding(`confirm:${transfer.distributionId}`);
     try {
-      const decided = await checkTransfer(campaignId, distributionId, confirmed);
-      showToast(!decided ? ch.gone : confirmed ? ch.confirmed : ch.declined, decided && confirmed ? 'success' : 'info');
+      const outcome = await confirmTransfer(campaignId, transfer, await ensureCampaignKeys(campaignId, identity), identity);
+      showToast({ confirmed: ch.confirmed, gone: ch.gone, missing: ch.paperMissing, waiting: ch.paperWaiting }[outcome], outcome === 'confirmed' ? 'success' : outcome === 'gone' ? 'info' : 'warning');
+      reload();
+    } catch (err) {
+      console.error('[inventory] Confirming a transfer failed:', err);
+      showToast(ch.failed, 'danger');
+    } finally {
+      setDeciding(null);
+    }
+  };
+  const declineTransfer = async (distributionId: string) => {
+    setDeciding(`decline:${distributionId}`);
+    try {
+      showToast((await checkTransfer(campaignId, distributionId, false)) ? ch.declined : ch.gone, 'info');
       reload();
     } catch (err) {
       console.error('[inventory] Deciding a transfer failed:', err);
@@ -164,16 +179,16 @@ export default function DistributionHistory({ campaignId, ledger: loaded, reload
                           <Icon name={opened.entry.partyId ? 'flag' : 'user'} className="text-fg-faint" />
                           {holderName(opened)}
                         </span>
-                        <span className="text-fg">{[signedPurse(opened.change.coins, loaded.book, c, lang), itemsText(opened.change.items, loaded.labelOf, lang, true)].filter(Boolean).join(' · ')}</span>
+                        <span className="text-fg">{[signedPurse(opened.change.coins, loaded.book, c, lang), itemsText(opened.change.items, loaded.labelOf, lang, true)].filter(Boolean).join(' · ') || dictionary.trades.nothing}</span>
                       </li>
                     ))}
                   </ul>
                   {hint && <p className="text-warning">{hint}</p>}
                   <span className="flex gap-2">
-                    <Button size="sm" variant="primary" icon="check" busy={deciding === `confirm:${id}`} disabled={deciding !== null} onClick={() => void check(id, true)}>
+                    <Button size="sm" variant="primary" icon="check" busy={deciding === `confirm:${id}`} disabled={deciding !== null} onClick={() => void confirm(transfer)}>
                       {ch.confirm}
                     </Button>
-                    <Button size="sm" variant="ghost" icon="close" busy={deciding === `decline:${id}`} disabled={deciding !== null} onClick={() => void check(id, false)}>
+                    <Button size="sm" variant="ghost" icon="close" busy={deciding === `decline:${id}`} disabled={deciding !== null} onClick={() => void declineTransfer(id)}>
                       {ch.decline}
                     </Button>
                   </span>
@@ -188,7 +203,7 @@ export default function DistributionHistory({ campaignId, ledger: loaded, reload
                   <span className="text-fg-faint">{date.format(new Date(transfer.createdAt))}</span>
                 </div>
                 <p className="text-warning">{ch.unread.transfer[transfer.outlook]}</p>
-                <Button size="sm" variant="ghost" icon="close" busy={deciding === `decline:${id}`} disabled={deciding !== null} onClick={() => void check(id, false)}>
+                <Button size="sm" variant="ghost" icon="close" busy={deciding === `decline:${id}`} disabled={deciding !== null} onClick={() => void declineTransfer(id)}>
                   {ch.decline}
                 </Button>
               </li>
@@ -244,7 +259,7 @@ export default function DistributionHistory({ campaignId, ledger: loaded, reload
                           <Icon name={opened.entry.partyId ? 'flag' : 'user'} className="text-fg-faint" />
                           {holderName(opened)}
                         </span>
-                        <span className="text-fg">{[coins, items].filter(Boolean).join(' · ')}</span>
+                        <span className="text-fg">{[coins, items].filter(Boolean).join(' · ') || dictionary.trades.nothing}</span>
                       </li>
                     );
                   })}

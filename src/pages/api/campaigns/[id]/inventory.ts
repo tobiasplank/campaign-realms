@@ -46,6 +46,7 @@ import type { Json } from '../../../../types/database.types';
 import { errorCode } from '../../../../lib/api/errors';
 import { limitErrorResponse } from '../../../../lib/storage/media';
 import { hasOnly, isObject } from '../../../../lib/validate';
+import { parsePaperSteps, toPaperSteps } from '../../../../lib/documents/handover';
 
 const MAX_HOLDERS = 200;
 const MAX_RECIPIENTS = 100;
@@ -253,6 +254,10 @@ export const GET: APIRoute = async (context) => {
 
 /** Refusals whose reason the member should read */
 const REFUSED: Record<string, [key: string, status: number]> = {
+  // Checking a trade with papers (plan 07, phase 3)
+  trade_papers: ['tradePapersChanged', 409],
+  handover_conflict: ['tradePapersChanged', 409],
+  transfer_side_gone: ['transferSideGone', 409],
   passed_on: ['undoPassedOn', 403],
   item_requests_full: ['itemRequestsFull', 409],
   item_requests_off: ['itemRequestsOff', 403],
@@ -449,10 +454,16 @@ export const POST: APIRoute = async (context) => {
 
   if ('checkTransfer' in input) {
     const check = input.checkTransfer;
-    if (Object.keys(input).length !== 1 || !isObject(check) || Object.keys(check).length !== 2 || !isUuid(check.distributionId) || typeof check.confirmed !== 'boolean') {
+    if (Object.keys(input).length !== 1 || !isObject(check) || !hasOnly(check, ['distributionId', 'confirmed', 'papers']) || !isUuid(check.distributionId) || typeof check.confirmed !== 'boolean') {
       return errorResponse('invalidRequest', 400, locale);
     }
-    const { data, error } = await supabase.rpc('check_inventory_transfer', { p_distribution_id: check.distributionId, p_confirmed: check.confirmed });
+    const papers = check.papers === undefined ? null : parsePaperSteps(check.papers);
+    if (check.papers !== undefined && (!papers || !check.confirmed)) return errorResponse('invalidRequest', 400, locale);
+    const { data, error } = await supabase.rpc('check_inventory_transfer', {
+      p_distribution_id: check.distributionId,
+      p_confirmed: check.confirmed,
+      ...(papers ? { p_papers: toPaperSteps(papers) } : {}),
+    });
     if (error) return rpcError(error, locale, 'Checking a transfer');
     return json({ success: true, decided: data === true });
   }

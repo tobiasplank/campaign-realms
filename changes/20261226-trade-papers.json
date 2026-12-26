@@ -1,0 +1,5 @@
+{
+  "parts": { "inventory": "major", "documents": "minor", "players": "patch" },
+  "summary": "Lay documents on the table of a trade: the other side sees that there is a paper and what is written outside, and can read it once the trade is done",
+  "minClient": true
+}

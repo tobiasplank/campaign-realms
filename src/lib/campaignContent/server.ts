@@ -57,6 +57,8 @@ const DETAILS: Record<string, [key: string, status: number]> = {
   // Passing documents on (plan 07, phase 3)
   handover_conflict: ['documentMoved', 409],
   document_shared: ['documentShared', 403],
+  // It lies on the table of a trade; no conflict, trying again changes nothing
+  paper_on_table: ['paperOnTable', 403],
   // Fog on maps (plan 20261225_plan_map_fog.md); no conflicts, trying again changes nothing
   map_visible: ['mapVisible', 400],
   map_fog: ['mapFog', 400],

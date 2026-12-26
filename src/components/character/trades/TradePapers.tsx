@@ -1,0 +1,111 @@
+/**
+ * The own documents beside coins and items of a trade (plan
+ * 20261221_plan_next_stage/07, phase 3): what the character carries and holds
+ * alone can be laid on the table. Loaded with the first trade that may have
+ * papers. Without `onChange` it only names those that lie there.
+ */
+import { useEffect, useMemo, useState } from 'react';
+import Alert from '../../base/Alert';
+import Button from '../../base/Button';
+import Icon from '../../base/Icon';
+import type { SheetPapers } from '../../documents/SheetPapers';
+import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/items';
+import { ensureCampaignKeys } from '../../../lib/campaign/keys';
+import type { PaperDraft, TablePaper } from '../../../lib/campaign/tradePapers';
+import { PAPERS_MAX } from '../../../lib/campaign/tradePaperWire';
+import { loadDocuments, type OpenDocument } from '../../../lib/documents';
+import { tradable } from '../../../lib/documents/view';
+import { isWhole } from '../../../lib/documents/seals';
+import { formatMessage } from '../../../lib/ui/format';
+import { fetchWikiRecipients } from '../../../lib/wiki/store';
+import PaperLine from './PaperLine';
+
+interface TradePapersProps {
+  place: SheetPapers;
+  /** What lies there already */
+  laid: readonly TablePaper[];
+  /** Every paper of this side from now on; never called while nothing changes, so what lies there stays */
+  onChange?: (papers: PaperDraft[]) => void;
+  partner: string;
+  dictionary: TranslationDictionary;
+}
+
+export default function TradePapers({ place, laid, onChange, partner, dictionary }: TradePapersProps) {
+  const t = dictionary.trades.papers;
+  const { campaignId, identity, characterId } = place;
+  const [own, setOwn] = useState<OpenDocument[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [chosen, setChosen] = useState<string[] | null>(null);
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const keys = await ensureCampaignKeys(campaignId, identity);
+      const [documents, recipients] = await Promise.all([loadDocuments(campaignId, keys, identity), fetchWikiRecipients(campaignId, identity)]);
+      return tradable(documents, characterId, recipients, identity.userId);
+    })().then(
+      (documents) => active && setOwn(documents),
+      (err: unknown) => {
+        console.error('[trades] Loading the documents failed:', err instanceof Error ? err.name : 'unknown');
+        if (active) setFailed(true);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [campaignId, identity, characterId]);
+
+  const byId = useMemo(() => new Map((own ?? []).map((document) => [document.id, document])), [own]);
+  const shown = chosen ?? laid.flatMap((paper) => paper.documentId ?? []);
+  const titleOf = (document: OpenDocument | undefined) => (document?.inside.state === 'open' ? document.inside.row.payload.title : undefined);
+  const lines = (chosen ? [] : laid).map((paper) => {
+    const document = byId.get(paper.documentId ?? '');
+    return { key: paper.id, id: paper.documentId, cover: document?.payload.cover ?? paper.cover, gone: paper.gone, document };
+  });
+  const table = chosen ? chosen.flatMap((id) => (byId.has(id) ? [{ key: id, id, cover: byId.get(id)!.payload.cover, gone: false, document: byId.get(id) }] : [])) : lines;
+
+  const choose = (ids: string[]) => {
+    const known = ids.filter((id) => byId.has(id));
+    setChosen(known);
+    onChange?.(known.map((id) => ({ documentId: id, textId: byId.get(id)!.payload.textId, cover: byId.get(id)!.payload.cover })));
+  };
+  const rest = (own ?? []).filter((document) => !shown.includes(document.id));
+
+  if (failed && onChange) return <Alert tone="info">{t.loadFailed}</Alert>;
+  if (table.length === 0 && (!onChange || rest.length === 0)) return null;
+  return (
+    <section className="space-y-2" aria-label={t.heading}>
+      {onChange && <p className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">{t.heading}</p>}
+      {table.length > 0 && (
+        <ul className="space-y-1.5">
+          {table.map(({ key, id, cover, gone, document }) => (
+            <PaperLine key={key} cover={cover} gone={gone} title={titleOf(document)} sealed={isWhole(document?.seal)} dictionary={dictionary}>
+              {onChange && own && (
+                <Button size="sm" variant="ghost" icon="close" onClick={() => choose(shown.filter((entry) => entry !== id))} aria-label={formatMessage(t.removeNamed, { name: titleOf(document) || t.one })}>
+                  {t.remove}
+                </Button>
+              )}
+            </PaperLine>
+          ))}
+        </ul>
+      )}
+      {onChange && rest.length > 0 && (
+        <ul className="space-y-1.5">
+          {rest.map((document) => (
+            <PaperLine key={document.id} cover={document.payload.cover} title={titleOf(document)} sealed={isWhole(document.seal)} dictionary={dictionary}>
+              <Button size="sm" variant="ghost" icon="plus" disabled={shown.length >= PAPERS_MAX} onClick={() => choose([...shown, document.id])} aria-label={formatMessage(t.addNamed, { name: titleOf(document) || t.one })}>
+                {t.add}
+              </Button>
+            </PaperLine>
+          ))}
+        </ul>
+      )}
+      {onChange && (
+        <p className="flex items-start gap-1.5 text-2xs text-fg-muted">
+          <Icon name="info" className="mt-0.5 shrink-0" />
+          {shown.length >= PAPERS_MAX ? formatMessage(t.limit, { count: PAPERS_MAX }) : formatMessage(t.hint, { name: partner })}
+        </p>
+      )}
+    </section>
+  );
+}

@@ -53,7 +53,7 @@ export default function DistributionTab({ campaignId, campaignPublicId, identity
     <div className="space-y-8">
       {requests.length > 0 && <RequestBoard {...shared} identity={identity} requests={requests} />}
       <TextItemBoard {...shared} campaignPublicId={campaignPublicId} identity={identity} />
-      <DistributionHistory {...shared} members={members} />
+      <DistributionHistory {...shared} identity={identity} members={members} />
     </div>
   );
 }

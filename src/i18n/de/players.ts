@@ -513,6 +513,8 @@ export const texts: typeof english = {
           lasting: "Im Inventar lassen sich Einträge nicht lesen, und das ändert sich nicht von selbst: {names}. Stell vor dem Bestätigen sicher, dass alles da ist.",
         },
       },
+      paperMissing: "Ein Papier dieses Tauschs ist nicht mehr da oder wurde geändert. Lehne den Tausch ab, dann behält jede Seite ihre Sachen.",
+      paperWaiting: "Ein Papier dieses Tauschs ist gerade nicht lesbar. Die App versucht es später von selbst noch einmal.",
       autoDeclined: "{count} Übergabe(n) abgelehnt: Die gebende Seite besitzt nicht, was sie abgibt.",
     },
     unreadable: "{count} Einträge lassen sich mit dem aktuellen Schlüssel des DMs nicht öffnen. Sie gehören zu: {holders}. Sie werden neu verschlüsselt, sobald jemand, dem sie gehören, die Kampagne öffnet.",

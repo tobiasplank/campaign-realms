@@ -3,13 +3,15 @@
  * negotiations, a new offer in two steps (who, then what) and the
  * negotiation table where both sides see each other's offer live and
  * confirm. A gift waits for the other side to accept; a trade needs a
- * counter-offer and both confirmations. For an NPC the member it is
+ * counter-offer and both confirmations. Documents may lie beside coins and
+ * items of a trade between player characters (TradePapers). For an NPC the member it is
  * assigned to or a DM role answers.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
 import Button from '../../base/Button';
 import Dialog from '../../base/Dialog';
 import Icon from '../../base/Icon';
+import { later } from '../../base/Later';
 import OptionCard from '../../base/OptionCard';
 import SearchField from '../../base/SearchField';
 import TextField from '../../base/TextField';
@@ -25,8 +27,14 @@ import { EMPTY_LINE } from '../../../lib/campaign/trades';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import type { InventoryLedgerView, Negotiation } from '../useInventoryLedger';
+import { SheetPapersContext } from '../../documents/SheetPapers';
+import type { PaperDraft } from '../../../lib/campaign/tradePapers';
+import { shownMessage } from '../../../lib/ui/serverMessage';
 import OfferPicker from './OfferPicker';
+import PaperLine from './PaperLine';
 import '../../../styles/sheet.css';
+
+const TradePapers = later(() => import('./TradePapers'), { spinner: true });
 
 type View = { kind: 'list' } | { kind: 'target' } | { kind: 'offer'; target: Target } | { kind: 'table'; tradeId: string };
 type Target = { kind: 'pc' | 'npc'; id: string; name: string; giftOnly?: true } | { kind: 'party'; id: string; name: string };
@@ -280,6 +288,8 @@ function OfferStep({
   const [mode, setMode] = useState<Mode>(giftOnly || give ? 'gift' : 'trade');
   const [offer, setOffer] = useState<TransferLine>(() => (give ? withItemCount(EMPTY_LINE, give, 1) : EMPTY_LINE));
   const [reason, setReason] = useState('');
+  const place = useContext(SheetPapersContext);
+  const [papers, setPapers] = useState<PaperDraft[]>([]);
   const [busy, setBusy] = useState(false);
 
   const send = async () => {
@@ -292,13 +302,13 @@ function OfferStep({
         await ledger.offer(target.id, offer.coins, offer.items, reason.trim());
         showToast(t.sent);
       } else {
-        await ledger.negotiate(target.id, offer);
+        await ledger.negotiate(target.id, offer, papers);
         showToast(t.tableOpened);
       }
       onDone();
     } catch (err) {
       console.error('[trades] Sending failed:', err);
-      showToast(isTooLarge(err) ? t.tooLarge : t.failed, 'danger');
+      showToast(isTooLarge(err) ? t.tooLarge : shownMessage(err, t.failed), 'danger');
     } finally {
       setBusy(false);
     }
@@ -314,12 +324,14 @@ function OfferStep({
         </div>
       )}
       <OfferPicker source={available} value={offer} onChange={setOffer} book={book} labelOf={labelOf} categoryOf={categoryOf} dictionary={dictionary} lang={lang} />
+      {place && mode === 'trade' && target.kind === 'pc' && <TradePapers place={place} laid={[]} onChange={setPapers} partner={target.name} dictionary={dictionary} />}
+      {place && mode === 'trade' && target.kind === 'npc' && <p className="text-2xs text-fg-muted">{t.papers.npcHint}</p>}
       {mode === 'gift' && <TextField label={t.reason} value={reason} onChange={setReason} maxLength={200} />}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle pt-3">
         <Button variant="ghost" size="sm" icon="arrow-left" onClick={onBack} disabled={busy}>
           {t.back}
         </Button>
-        <Button variant="primary" size="sm" icon={mode === 'trade' ? 'handshake' : 'gift'} busy={busy} disabled={busy || isEmptyOffer(offer)} onClick={() => void send()}>
+        <Button variant="primary" size="sm" icon={mode === 'trade' ? 'handshake' : 'gift'} busy={busy} disabled={busy || (isEmptyOffer(offer) && (mode === 'gift' || papers.length === 0))} onClick={() => void send()}>
           {target.kind === 'party' ? dictionary.partyStorage.submitDeposit : mode === 'trade' ? t.openTable : t.submit}
         </Button>
       </div>
@@ -352,6 +364,9 @@ function NegotiationTable({
 }) {
   const t = dictionary.trades;
   const [editing, setEditing] = useState<TransferLine | null>(null);
+  const place = useContext(SheetPapersContext);
+  // Undefined while nobody touched them: what lies there stays
+  const [papers, setPapers] = useState<PaperDraft[] | undefined>(undefined);
   const [busy, setBusy] = useState<string | null>(null);
   // The own offer is set aside already: the picker may use it again
   const source = useMemo<Holdings>(() => {
@@ -379,6 +394,13 @@ function NegotiationTable({
     );
   }
   const partner = negotiation.partnerName || t.unknownCharacter;
+  const { myPapers, theirPapers } = negotiation;
+  const withPlayer = ledger.partners.some((entry) => entry.id === negotiation.partnerId && entry.kind === 'pc');
+  const edit = (line: TransferLine | null) => {
+    setPapers(undefined);
+    setEditing(line);
+  };
+  const goods = (line: TransferLine, count: number) => (isEmptyOffer(line) ? count === 0 && <p className="text-sm text-fg">{t.nothingYet}</p> : <p className="text-sm text-fg">{lineText(line)}</p>);
   const run = async (key: string, action: () => Promise<unknown>, done?: string) => {
     setBusy(key);
     try {
@@ -386,12 +408,13 @@ function NegotiationTable({
       if (done) showToast(done);
     } catch (err) {
       console.error('[trades] Negotiation step failed:', err);
-      showToast(isTooLarge(err) ? t.tooLarge : t.failed, 'danger');
+      showToast(isTooLarge(err) ? t.tooLarge : shownMessage(err, t.failed), 'danger');
     } finally {
       setBusy(null);
     }
   };
-  const theirEmpty = !negotiation.theirs || isEmptyOffer(negotiation.theirs);
+  const theirEmpty = !negotiation.theirs || (isEmptyOffer(negotiation.theirs) && theirPapers.length === 0);
+  const paperGone = [...myPapers, ...theirPapers].some((paper) => paper.gone);
 
   return (
     <div className="space-y-5">
@@ -405,6 +428,7 @@ function NegotiationTable({
           {editing ? (
             <>
               <OfferPicker source={source} value={editing} onChange={setEditing} book={book} labelOf={labelOf} categoryOf={categoryOf} dictionary={dictionary} lang={lang} />
+              {place && withPlayer && <TradePapers place={place} laid={myPapers} onChange={setPapers} partner={partner} dictionary={dictionary} />}
               <div className="flex flex-wrap gap-2">
                 <Button
                   size="sm"
@@ -412,19 +436,25 @@ function NegotiationTable({
                   icon="check"
                   busy={busy === 'revise'}
                   disabled={busy !== null}
-                  onClick={() => void run('revise', () => ledger.reviseOffer(negotiation.trade.id, editing).then(() => setEditing(null)), t.offerChanged)}
+                  onClick={() => void run('revise', () => ledger.reviseOffer(negotiation.trade.id, editing, papers).then(() => edit(null)), t.offerChanged)}
                 >
                   {t.putOnTable}
                 </Button>
-                <Button size="sm" variant="ghost" disabled={busy !== null} onClick={() => setEditing(null)}>
+                <Button size="sm" variant="ghost" disabled={busy !== null} onClick={() => edit(null)}>
                   {t.cancelEdit}
                 </Button>
               </div>
             </>
           ) : (
             <>
-              <p className="text-sm text-fg">{negotiation.mine ? lineText(negotiation.mine) : t.unreadable}</p>
-              <Button size="sm" variant="ghost" icon="pencil" disabled={busy !== null || !negotiation.mine} onClick={() => setEditing(negotiation.mine ?? EMPTY_LINE)}>
+              {negotiation.mine ? goods(negotiation.mine, myPapers.length) : <p className="text-sm text-fg">{t.unreadable}</p>}
+              {myPapers.length > 0 &&
+                (place ? (
+                  <TradePapers key={negotiation.trade.distributionId} place={place} laid={myPapers} partner={partner} dictionary={dictionary} />
+                ) : (
+                  <PaperLines papers={myPapers} dictionary={dictionary} />
+                ))}
+              <Button size="sm" variant="ghost" icon="pencil" disabled={busy !== null || !negotiation.mine} onClick={() => edit(negotiation.mine ?? EMPTY_LINE)}>
                 {t.changeOffer}
               </Button>
             </>
@@ -435,13 +465,14 @@ function NegotiationTable({
             <h3 className="font-serif font-bold text-heading">{formatMessage(t.theirOffer, { name: partner })}</h3>
             <ConfirmState confirmed={negotiation.theirConfirmed} dictionary={dictionary} />
           </header>
-          <p className="text-sm text-fg">{negotiation.theirs ? (theirEmpty ? t.nothingYet : lineText(negotiation.theirs)) : t.unreadable}</p>
+          {negotiation.theirs ? goods(negotiation.theirs, theirPapers.length) : <p className="text-sm text-fg">{t.unreadable}</p>}
+          <PaperLines papers={theirPapers} dictionary={dictionary} />
           {theirEmpty && <p className="text-2xs text-fg-muted">{t.waitingCounter}</p>}
         </section>
       </div>
       <p className="flex items-center gap-1.5 text-2xs text-fg-muted">
         <Icon name="info" />
-        {t.confirmHint}
+        {myPapers.length + theirPapers.length > 0 ? t.papers.confirmHint : t.confirmHint}
       </p>
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle pt-3">
         <div className="flex flex-wrap gap-2">
@@ -457,7 +488,7 @@ function NegotiationTable({
           size="sm"
           icon={negotiation.myConfirmed ? 'undo' : 'check'}
           busy={busy === 'confirm'}
-          disabled={busy !== null || editing !== null || theirEmpty || !negotiation.mine}
+          disabled={busy !== null || editing !== null || theirEmpty || !negotiation.mine || (paperGone && !negotiation.myConfirmed)}
           onClick={() =>
             void run('confirm', async () => {
               const status = await ledger.confirmTrade(negotiation.trade.id, !negotiation.myConfirmed);
@@ -472,6 +503,17 @@ function NegotiationTable({
         </Button>
       </div>
     </div>
+  );
+}
+
+function PaperLines({ papers, dictionary }: { papers: Negotiation['myPapers']; dictionary: TranslationDictionary }) {
+  if (papers.length === 0) return null;
+  return (
+    <ul className="space-y-1.5">
+      {papers.map((paper) => (
+        <PaperLine key={paper.id} cover={paper.cover} gone={paper.gone} dictionary={dictionary} />
+      ))}
+    </ul>
   );
 }
 

@@ -3,6 +3,7 @@
  * are base64; the server never sees coins or items.
  */
 import type { SealedInventoryChange } from '../crypto/inventory';
+import type { PaperStep } from '../documents/handover';
 import { FREE_TEXT_ITEM_RULES, type FreeTextItemRule } from './inventory';
 import type { HybridPublicKeys, SigningPublicKeys } from '../crypto/types';
 import { hybridKeysWire, signingKeysWire } from '../crypto/keysWire';
@@ -113,7 +114,8 @@ export type InventoryWrite =
   | { trade: { fromId: string; toId: string; entries: CharacterEntryWrite[] } }
   /** The receiving side accepts or declines an offer; the member who offered may withdraw it */
   | { decideTrade: { distributionId: string; decision: RequestDecision } }
-  | { checkTransfer: { distributionId: string; confirmed: boolean } }
+  /** A confirmed negotiation names a step for each paper that lay on its table */
+  | { checkTransfer: { distributionId: string; confirmed: boolean; papers?: PaperStep[] } }
   /** The owner moves own items to another condition stage (phase L): at once (wear, repair) or as a request */
   | { condition: { mode: ConditionChangeMode; entry: CharacterEntryWrite } }
   /** DM roles decide a repair request; the member who asked may withdraw it */
