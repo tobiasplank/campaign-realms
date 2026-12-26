@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch", "encounters": "patch", "players": "patch" },
+  "summary": "Say that characters or a fight could not be loaded instead of showing them as missing"
+}

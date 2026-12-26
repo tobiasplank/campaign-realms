@@ -66,12 +66,14 @@ export const PUT: APIRoute = async (context) => {
   if (envelope.revision === 1) {
     if (!isWrappedKey(wrappedKey)) return errorResponse('invalidEnvelope', 400, locale);
 
-    const { data: existing } = await supabase
+    const { data: existing, error: existingError } = await supabase
       .from('character_sections')
       .select('revision')
       .eq('character_id', characterId)
       .eq('section', section)
       .maybeSingle();
+    // Without this answer nothing may be replaced below
+    if (existingError) return characterWriteError(existingError, locale);
     if (existing) return errorResponse('revisionConflict', 409, locale);
 
     // A grant left over from a failed first save is replaced.
