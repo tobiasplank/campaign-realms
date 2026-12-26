@@ -30,18 +30,39 @@
     }
   },
   {
-    "name": "values after a fight with what they were read from",
+    "name": "changes of a fight",
+    "value": {
+      "kind": "change",
+      "patch": {},
+      "at": 1797724800000,
+      "fight": "00000000-0000-7000-8000-0000000000e1",
+      "result": {"effects": [{"seq": 3, "born": 3, "rev": 3, "change": "damage", "amount": 12, "critical": false}], "pauses": [], "reported": 0, "seq": 42}
+    }
+  },
+  {
+    "name": "changes of a fight, with values the DM changed",
     "value": {
       "kind": "change",
       "patch": {},
       "at": 1797724800000,
       "fight": "00000000-0000-7000-8000-0000000000e1",
       "result": {
-        "from": {"damage": 15, "tempHp": 0, "tempMax": 0, "deathSaves": {"successes": 0, "failures": 0}, "conditions": [], "exhaustion": 0},
-        "fought": {"damage": 27, "tempHp": 0, "tempMax": 0, "deathSaves": {"successes": 0, "failures": 0}, "conditions": ["poisoned"], "exhaustion": 1, "chased": 1},
-        "to": {"damage": 20, "tempHp": 0, "tempMax": 0, "deathSaves": {"successes": 0, "failures": 0}, "conditions": ["poisoned"], "exhaustion": 1, "chased": 1},
-        "booked": 0,
-        "seq": 42
+        "effects": [
+          {"seq": 3, "born": 3, "rev": 5, "change": "damage", "amount": 12, "critical": false, "attack": true},
+          {"seq": 6, "born": 6, "rev": 8, "change": "heal", "amount": 4, "critical": false, "voided": true},
+          {"seq": 9, "born": 9, "rev": 9, "change": "condition", "condition": "poisoned", "on": true},
+          {"seq": 10, "born": 10, "rev": 10, "change": "exhaustion", "chased": true},
+          {"seq": 14, "born": 14, "rev": 14, "change": "set", "hp": 0, "temp": 0, "deathSaves": {"successes": 0, "failures": 1}, "lower": false},
+          {"seq": 15, "born": 15, "rev": 15, "change": "deathsave", "die": 12},
+          {"seq": 16, "born": 16, "rev": 16, "change": "revive", "amount": 3, "lower": false}
+        ],
+        "pauses": [11],
+        "reported": 0,
+        "seq": 42,
+        "edit": {
+          "fought": {"damage": 27, "tempHp": 0, "tempMax": 0, "deathSaves": {"successes": 0, "failures": 0}, "conditions": ["poisoned"], "exhaustion": 1, "chased": 1},
+          "to": {"damage": 20, "tempHp": 0, "tempMax": 0, "deathSaves": {"successes": 0, "failures": 0}, "conditions": ["poisoned"], "exhaustion": 1, "chased": 1}
+        }
       }
     }
   }

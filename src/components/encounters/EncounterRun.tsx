@@ -26,6 +26,7 @@ import { trayRollEvent } from '../../lib/encounters/actions';
 import type { EncounterResult } from '../../lib/encounters/events';
 import { factionMarkText, factionNews, revealFaction } from '../../lib/encounters/factionState';
 import { logCount } from '../../lib/encounters/fightLog';
+import { everFought } from '../../lib/encounters/reader';
 import { decidedResult } from '../../lib/encounters/state';
 import { attacksPerAction } from '../../lib/play/attacks';
 import { formatMessage } from '../../lib/ui/format';
@@ -313,7 +314,7 @@ export default function EncounterRun(props: EncounterRunProps) {
       {partly && (
         <Alert tone="info">
           <strong className="block">{t.partly.title}</strong>
-          {[...props.loaded.authority.owners.values()].includes(props.userId) ? t.partly.text : t.partly.watching}
+          {everFought(props.loaded, props.userId) ? t.partly.text : t.partly.watching}
         </Alert>
       )}
 

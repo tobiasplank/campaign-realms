@@ -2,16 +2,18 @@
  * The result of an ended fight for one player character (plan
  * 20261221_plan_next_stage/02_interface_polish.md, phase 3): the values now
  * and after the fight, as a DM role sees them before handing them over, and
- * the change of the play state that carries them. Pure; the values come from
+ * the request that carries the fight's changes to the owner's browser. Pure; the values come from
  * the same booking the owner's browser would do, so both agree.
  */
 import type { ToggleCondition } from '../play/conditions';
 import type { TrackFields } from '../play/encounterTrack';
 import type { PlayRequestBody } from '../play/requests';
 import { currentHp, emptyPlayState, setTempHp, type CharacterPlayState, type PlayLimits } from '../play/state';
-import { bookedThrough, bookEncounterChanges } from './pcSync';
+import { bookedThrough, bookEffects, effectsOf } from './pcSync';
 import { sameTrackFields, trackFields } from './pcTrack';
 import type { EncounterEvent } from './events';
+import { markerOf } from './markers';
+import type { FightEffects } from './handedEffects';
 import type { Authority } from './state';
 
 /** The values a fight changes, as people read them */
@@ -32,6 +34,8 @@ export interface FightResult {
   from: TrackFields;
   fought: TrackFields;
   booked: number;
+  /** What the fight changed and the sheet may not have booked yet */
+  open: FightEffects;
 }
 
 const valuesOf = (state: CharacterPlayState, limits: PlayLimits): ResultValues => ({
@@ -45,8 +49,14 @@ const valuesOf = (state: CharacterPlayState, limits: PlayLimits): ResultValues =
 
 /** What the fight still changes for the character */
 export function fightResult(state: CharacterPlayState, limits: PlayLimits, encounterId: string, events: readonly EncounterEvent[], authority: Authority, characterId: string): FightResult {
-  const booked = bookEncounterChanges(state, limits, encounterId, events, authority, characterId).state;
-  return { now: valuesOf(state, limits), after: valuesOf(booked, limits), hpMax: limits.maxHp, from: trackFields(state), fought: trackFields(booked), booked: bookedThrough(state, encounterId) };
+  const all = effectsOf(events, authority, characterId);
+  const { state: after } = bookEffects(state, limits, encounterId, all);
+  const marker = markerOf(state, encounterId);
+  const booked = bookedThrough(state, encounterId);
+  // The owner's browser may have booked more than this sheet says, never less: only what its track can still need goes along
+  const from = marker?.track?.from ?? marker?.seq ?? all.reported;
+  const open = { effects: all.effects.filter((effect) => effect.born > from || effect.rev > from), pauses: all.pauses.filter((seq) => seq > from), reported: Math.max(all.reported, booked) };
+  return { now: valuesOf(state, limits), after: valuesOf(after, limits), hpMax: limits.maxHp, from: trackFields(state), fought: trackFields(after), booked, open };
 }
 
 /** The values that differ, in the order they are shown */
@@ -68,12 +78,14 @@ export function changedFields({ now, after }: Pick<FightResult, 'now' | 'after'>
 export const sameResult = (a: FightResult, b: FightResult): boolean => a.booked === b.booked && a.hpMax === b.hpMax && sameTrackFields(a.from, b.from) && sameTrackFields(a.fought, b.fought);
 
 /**
- * The play request that hands the values over. It names what they were read
- * from and marks the fight as booked to its end (`lastSeq`), so an owner's
- * browser books nothing on top and keeps what changed since (`takeOver`).
+ * The play request that hands the fight over: its changes, which the owner's
+ * browser books on the sheet as it is then (`takeOver`), and the DM role's
+ * own values only when it changed some.
  */
 export function resultRequest(result: FightResult, encounterId: string, lastSeq: number, values: ResultValues, at: number): PlayRequestBody {
-  const { from, fought, booked, hpMax } = result;
+  const { after, fought, hpMax, open } = result;
+  const body = { kind: 'change' as const, patch: {}, at, fight: encounterId };
+  if (changedFields({ now: after, after: values }).length === 0) return { ...body, result: { ...open, seq: lastSeq } };
   const { tempHp, tempMax } = setTempHp({ ...emptyPlayState(), tempHp: fought.tempHp, tempMax: fought.tempMax }, values.temp);
   // Levels a pursuit gave go with a rest; lowered ones can't be more than there are
   const chased = Math.min(fought.chased ?? 0, values.exhaustion);
@@ -87,5 +99,5 @@ export function resultRequest(result: FightResult, encounterId: string, lastSeq:
     exhaustion: values.exhaustion,
     ...(chased > 0 ? { chased } : {}),
   };
-  return { kind: 'change', patch: {}, at, fight: encounterId, result: { from, fought, to, booked, seq: lastSeq } };
+  return { ...body, result: { ...open, seq: lastSeq, edit: { fought, to } } };
 }

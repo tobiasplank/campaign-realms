@@ -2,11 +2,12 @@
  * Play requests in the owner's browser (src/lib/play/requests.ts): changes
  * DM roles made on the sheet are applied to the play state, asked rolls wait
  * as a queue for the roll dialog. Applied and unreadable requests are
- * deleted; nothing is applied twice.
+ * deleted, a fight a DM role handed over only once the play state that holds
+ * it is stored; nothing is applied twice.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { takeOver } from '../../lib/encounters/handedOver';
-import { applyPlayPatch, deletePlayRequests, fetchPlayRequests, openPlayRequest, type RollAsk } from '../../lib/play/requests';
+import { applyPlayPatch, deletePlayRequests, fetchPlayRequests, openPlayRequest, type PlayRequestBody, type RollAsk } from '../../lib/play/requests';
 import type { CharacterPlayState, PlayLimits } from '../../lib/play/state';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { showToast } from '../../lib/ui/toast';
@@ -30,6 +31,7 @@ export function useOwnerPlayRequests({
   limits,
   update,
   enabled,
+  settled,
   changedText,
 }: {
   link: PlayRequestLink | null;
@@ -39,12 +41,16 @@ export function useOwnerPlayRequests({
   limits: PlayLimits;
   update: (next: CharacterPlayState) => void;
   enabled: boolean;
+  /** Every change of the play state is stored (`usePlayState`) */
+  settled: boolean;
   /** Toast after applying changes */
   changedText: string;
 }): { asks: AskedRoll[]; dismiss: (id: string) => void } {
   const active = enabled && link !== null && stateKey !== null;
   const [run, setRun] = useState(0);
   const [asks, setAsks] = useState<AskedRoll[]>([]);
+  /** Taken over, but not yet stored */
+  const [taken, setTaken] = useState<string[]>([]);
   const seen = useRef(new Set<string>());
   const latest = useRef(state);
   latest.current = state;
@@ -64,13 +70,16 @@ export function useOwnerPlayRequests({
     running.current = true;
     try {
       const stored = (await fetchPlayRequests(link.characterId)).filter((item) => !seen.current.has(item.id));
+      // All are opened first: from the state now to the changed one nothing may come between
+      const opened: { id: string; body: PlayRequestBody | null }[] = [];
+      for (const item of stored) opened.push({ id: item.id, body: await openPlayRequest(stateKey.key, link.characterId, stateKey.keyVersion, item) });
       let next = latest.current;
       let changed = 0;
       const done: string[] = [];
+      const handed: string[] = [];
       const rolls: AskedRoll[] = [];
-      for (const item of stored) {
-        seen.current.add(item.id);
-        const body = await openPlayRequest(stateKey.key, link.characterId, stateKey.keyVersion, item);
+      for (const { id, body } of opened) {
+        seen.current.add(id);
         if (body?.kind === 'change') {
           const applied = body.result && body.fight ? takeOver(next, limits, body.fight, body.result) : applyPlayPatch(next, body.patch, body.merge);
           // A change that changes nothing isn't stored (no save back to the DM roles)
@@ -78,18 +87,19 @@ export function useOwnerPlayRequests({
             next = applied;
             changed += 1;
           }
-          done.push(item.id);
+          (body.result ? handed : done).push(id);
         } else if (body?.kind === 'roll') {
           // Rolls stay stored until the player rolled or declined (reloading keeps them)
-          rolls.push({ id: item.id, roll: body.roll });
+          rolls.push({ id, roll: body.roll });
         } else {
-          done.push(item.id);
+          done.push(id);
         }
       }
       if (changed > 0) {
         update(next);
         showToast(changedText, 'info');
       }
+      if (handed.length > 0) setTaken((current) => [...current, ...handed]);
       if (rolls.length > 0) setAsks((current) => [...current, ...rolls]);
       await deletePlayRequests(link.characterId, done);
     } catch (err) {
@@ -106,6 +116,13 @@ export function useOwnerPlayRequests({
   useEffect(() => {
     void pass.current();
   }, [active, run]);
+
+  // What a fight changed exists nowhere else once the fight was deleted, so it goes last
+  useEffect(() => {
+    if (!settled || taken.length === 0 || !link) return;
+    setTaken([]);
+    deletePlayRequests(link.characterId, taken).catch((err) => console.error('[play] Removing a handed over fight failed:', err));
+  }, [settled, taken, link]);
 
   const dismiss = useCallback(
     (id: string) => {

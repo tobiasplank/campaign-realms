@@ -9,7 +9,7 @@
  */
 import { addChased, applyDamage, applyDeathSave, correctDeath, currentHp, heal, isDead, isDying, setCondition, setDeathSaves, setExhaustion, setHitPointsByDm, setTempHp, type CharacterPlayState, type PlayLimits } from '../play/state';
 import type { OwnChange, TrackFields } from '../play/encounterTrack';
-import type { PcEffect } from './state';
+import type { OwnEffect } from './stateTypes';
 
 export function trackFields(state: CharacterPlayState): TrackFields {
   return {
@@ -66,7 +66,7 @@ export function ownChange(after: number, before: TrackFields, now: TrackFields):
   return Object.keys(change).length > 1 ? change : null;
 }
 
-function applyEffect(state: CharacterPlayState, limits: PlayLimits, effect: PcEffect): CharacterPlayState {
+function applyEffect(state: CharacterPlayState, limits: PlayLimits, effect: OwnEffect): CharacterPlayState {
   switch (effect.change) {
     case 'damage':
       return applyDamage(state, limits, effect.amount, effect.critical);
@@ -104,7 +104,6 @@ export function applyOwn(state: CharacterPlayState, limits: PlayLimits, change: 
     const kept = Math.min(Math.max(0, chased), next.exhaustion ?? 0);
     next = kept > 0 ? { ...rest, chased: kept } : rest;
   }
-  if (change.saves && isDying(next, limits) && !isDead(next)) next = setDeathSaves(next, next.deathSaves.successes + change.saves.successes, next.deathSaves.failures + change.saves.failures);
   if (change.temp) next = { ...next, tempHp: change.temp.tempHp, tempMax: change.temp.tempMax };
   if (change.damage && !isDead(next)) {
     const hp = Math.min(limits.maxHp, Math.max(0, currentHp(next, limits) - change.damage));
@@ -112,6 +111,8 @@ export function applyOwn(state: CharacterPlayState, limits: PlayLimits, change: 
     next = { ...next, damage: limits.maxHp - hp };
     if (hp > 0 && wasDying) next = { ...next, deathSaves: { successes: 0, failures: 0 } };
   }
+  // After the damage: who fell to 0 hit points and then failed saves failed them there
+  if (change.saves && isDying(next, limits) && !isDead(next)) next = setDeathSaves(next, next.deathSaves.successes + change.saves.successes, next.deathSaves.failures + change.saves.failures);
   return next;
 }
 
@@ -120,7 +121,7 @@ export function applyOwn(state: CharacterPlayState, limits: PlayLimits, change: 
  * the owner's changes, in order: an own change comes after every effect up
  * to its `after`
  */
-export function pcTrack(base: CharacterPlayState, limits: PlayLimits, start: TrackFields, from: number, effects: readonly PcEffect[], own: readonly OwnChange[]): TrackFields {
+export function pcTrack(base: CharacterPlayState, limits: PlayLimits, start: TrackFields, from: number, effects: readonly OwnEffect[], own: readonly OwnChange[]): TrackFields {
   let state = withTrackFields(base, start);
   const counted = effects.filter((effect) => effect.born > from && !effect.voided).sort((a, b) => a.seq - b.seq);
   let next = 0;

@@ -460,6 +460,9 @@ export type PcEffect = (
   attack?: true;
 };
 
+/** The same for a character alone, however often it joined the fight */
+export type OwnEffect = PcEffect extends infer E ? (E extends unknown ? Omit<E, 'pid'> : never) : never;
+
 /** A change to an NPC's hit points or conditions a DM role's browser books into the NPC's play state */
 export type NpcEffect =
   | HpEffect

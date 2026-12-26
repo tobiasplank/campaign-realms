@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EncounterEvent } from '../events';
-import { fightReader, readerAmong } from '../reader';
+import { everFought, fightReader, readerAmong } from '../reader';
 
 const BRAM = '01a24f67-bae7-77a8-bb61-c224b3b185b8';
 const CORA = '01a24f67-bae7-77a8-bb61-c224b3b185b9';
@@ -20,5 +20,9 @@ describe('whom a fight calls "you"', () => {
   });
   it('leaves creatures without a character out', () => {
     expect([...readerAmong([{ pid: 'g1' }, pc('p1', BRAM)], () => true)]).toEqual(['p1']);
+  });
+  it('knows who has a character in the fight, not only in the campaign', () => {
+    const authority = { dmIds: new Set(['dm']), owners: new Map([[BRAM, 'ann'], [CORA, 'ben']]) };
+    expect(['ann', 'ben'].map((userId) => everFought({ events: [join(pc('p1', BRAM))], authority }, userId))).toEqual([true, false]);
   });
 });

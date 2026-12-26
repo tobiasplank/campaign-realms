@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DmEvent, EncounterEvent, PublicEvent } from '../events';
-import { withoutClosedFights } from '../markers';
+import { closedFights, withoutFights } from '../markers';
 import { bookEncounterChanges } from '../pcSync';
 import { takeOver } from '../handedOver';
 import { changedFields, fightResult, resultRequest, sameResult } from '../result';
@@ -29,6 +29,8 @@ const apply = (state: CharacterPlayState, body: PlayRequestBody): CharacterPlayS
   if (!parsePlayState(JSON.parse(JSON.stringify(next)))) throw new Error('refused');
   return next;
 };
+/** The markers of all but these fights go, as the owner's browser does once nothing handed over waits */
+const cleared = (state: CharacterPlayState, ...open: string[]) => withoutFights(state, closedFights(state, new Set(open)));
 const resultOf = (state: CharacterPlayState, events = fight()) => fightResult(state, limits, FIGHT, events, authority, BRAM);
 
 describe('the result of a fight for a character that has not booked it', () => {
@@ -82,7 +84,7 @@ describe('the result of a fight for a character that has not booked it', () => {
     const state: CharacterPlayState = { ...emptyPlayState(), encounter: { id: OTHER, seq: 9 } };
     const taken = apply(state, resultRequest(resultOf(state), FIGHT, 4, { hp: 20, temp: 0, conditions: [], successes: 0, failures: 0, exhaustion: 0 }, 1));
     expect(taken.encounter).toMatchObject({ id: OTHER, seq: 9 });
-    expect(taken.fights).toEqual([{ id: FIGHT, seq: 4 }]);
+    expect(taken.fights).toEqual([{ id: FIGHT, seq: 5 }]);
   });
 });
 
@@ -110,7 +112,7 @@ describe('a sheet that goes on after its values were read', () => {
     const next: CharacterPlayState = { ...setCondition(emptyPlayState(), 'prone', true), encounter: { id: OTHER, seq: 7 } };
     const taken = apply(next, request);
     expect(taken.encounter).toEqual({ id: OTHER, seq: 7 });
-    expect(taken.fights).toEqual([{ id: FIGHT, seq: 4 }]);
+    expect(taken.fights).toEqual([{ id: FIGHT, seq: 5 }]);
     expect([...(taken.conditions ?? [])].sort()).toEqual(['poisoned', 'prone']);
   });
 
@@ -122,12 +124,95 @@ describe('a sheet that goes on after its values were read', () => {
   });
 });
 
+describe('two sides that take over at once', () => {
+  const pchp = (change: 'damage' | 'heal' | 'temp', amount: number) => ({ t: 'pchp' as const, pid: 'bram', change, amount });
+  const events = (...list: PublicEvent[]) => fight().slice(0, 2).concat(fight(...list).slice(4)).map((item, index) => ({ ...item, seq: index + 1 }));
+  const read = (state: CharacterPlayState, id: string, list: EncounterEvent[], max = limits) => fightResult(state, max, id, list, authority, BRAM);
+  const request = (state: CharacterPlayState, id: string, list: EncounterEvent[]) => {
+    const result = read(state, id, list);
+    return resultRequest(result, id, list.length, result.after, 1);
+  };
+  const book = (state: CharacterPlayState, id: string, list: EncounterEvent[]) => bookEncounterChanges(state, limits, id, list, authority, BRAM).state;
+  const at = (hp: number) => applyDamage(emptyPlayState(), limits, 30 - hp);
+
+  it('counts the damage once when the device booked it while the DM role still read the old sheet', () => {
+    const list = events(pchp('damage', 1));
+    const waiting = request(emptyPlayState(), FIGHT, list);
+    const device = book(emptyPlayState(), FIGHT, list);
+    // The marker stays while the request waits, whatever else is booked meanwhile
+    const later = book(device, OTHER, events(pchp('damage', 2)));
+    const taken = apply(later, waiting);
+    expect(currentHp(taken, limits)).toBe(27);
+    // The page closed before the request was removed: it comes once more
+    expect(apply(taken, waiting)).toBe(taken);
+    expect(currentHp(cleared(taken), limits)).toBe(27);
+  });
+
+  it('books only the rest when the device had a part of the fight', () => {
+    const list = events(pchp('damage', 5), pchp('damage', 7));
+    const waiting = request(emptyPlayState(), FIGHT, list);
+    expect(currentHp(apply(book(emptyPlayState(), FIGHT, list.slice(0, 3)), waiting), limits)).toBe(18);
+  });
+
+  it('takes back what the device had booked before the DM role corrected it', () => {
+    const list = events(pchp('damage', 5), { t: 'pcundo', event: 3 }, pchp('damage', 2));
+    const waiting = request(emptyPlayState(), FIGHT, list);
+    expect(currentHp(apply(book(emptyPlayState(), FIGHT, list.slice(0, 3)), waiting), limits)).toBe(28);
+  });
+
+  it('keeps a death when another fight was taken over first', () => {
+    const first = request(emptyPlayState(), OTHER, events(pchp('damage', 4)));
+    const list = events(pchp('damage', 30), pchp('damage', 3), pchp('damage', 3), pchp('damage', 3));
+    expect(read(emptyPlayState(), FIGHT, list).after).toMatchObject({ hp: 0, failures: 3 });
+    const second = request(emptyPlayState(), FIGHT, list);
+    for (const order of [[first, second], [second, first]]) {
+      const taken = order.reduce(apply, emptyPlayState());
+      expect([currentHp(taken, limits), taken.deathSaves]).toEqual([0, { successes: 0, failures: 3 }]);
+    }
+  });
+
+  it('keeps failed death saves when the sheet took damage meanwhile', () => {
+    const waiting = request(emptyPlayState(), FIGHT, events(pchp('damage', 30), pchp('damage', 3)));
+    expect(apply(at(26), waiting)).toMatchObject({ damage: 30, deathSaves: { successes: 0, failures: 1 } });
+  });
+
+  it('takes the fight from temporary hit points the sheet has now', () => {
+    const before = { ...emptyPlayState(), tempHp: 5, tempMax: 5 };
+    const waiting = request(before, FIGHT, events(pchp('damage', 5)));
+    const taken = apply({ ...emptyPlayState(), tempHp: 8, tempMax: 8 }, waiting);
+    expect([currentHp(taken, limits), taken.tempHp]).toEqual([30, 3]);
+  });
+
+  it('leaves no failed save above 0 hit points after a new level', () => {
+    const waiting = request(emptyPlayState(), FIGHT, events(pchp('damage', 30), pchp('damage', 3)));
+    const grown = { ...limits, maxHp: 38 };
+    const values = (state: CharacterPlayState) => {
+      if (waiting.kind !== 'change' || !waiting.result) throw new Error('not handed over');
+      const taken = takeOver(state, grown, FIGHT, waiting.result);
+      return [currentHp(taken, grown), taken.deathSaves.failures];
+    };
+    expect(values(emptyPlayState())).toEqual([5, 0]);
+    // The device had booked the fight before the level
+    expect(values(book(emptyPlayState(), FIGHT, events(pchp('damage', 30), pchp('damage', 3))))).toEqual([8, 0]);
+  });
+
+  it('adds what the DM role changed to a sheet that went on, a death taken back included', () => {
+    const dead = events(pchp('damage', 30), pchp('damage', 3), pchp('damage', 3), pchp('damage', 3));
+    const result = read(emptyPlayState(), FIGHT, dead);
+    const kinder = resultRequest(result, FIGHT, dead.length, { ...result.after, hp: 6, successes: 0, failures: 0 }, 1);
+    expect(apply(at(26), kinder)).toMatchObject({ damage: 24, deathSaves: { successes: 0, failures: 0 } });
+    const hurt = events(pchp('damage', 12));
+    const seen = read(emptyPlayState(), FIGHT, hurt);
+    expect(currentHp(apply(at(26), resultRequest(seen, FIGHT, hurt.length, { ...seen.after, hp: 20 }, 1)), limits)).toBe(16);
+  });
+});
+
 describe('markers of fights that are gone', () => {
   it('drops the marker of a fight deleted without the owner and keeps the values', () => {
     // Half of the fight was booked before the owner went offline
     const half = bookEncounterChanges(emptyPlayState(), limits, FIGHT, fight().slice(0, 3), authority, BRAM).state;
     expect(half.encounter?.id).toBe(FIGHT);
-    const back = withoutClosedFights(half, new Set());
+    const back = cleared(half);
     expect(back.encounter).toBeUndefined();
     expect(currentHp(back, limits)).toBe(18);
     expect(back.conditions ?? []).toEqual([]);
@@ -135,8 +220,8 @@ describe('markers of fights that are gone', () => {
 
   it('keeps markers of open fights and returns the same state when nothing goes', () => {
     const state: CharacterPlayState = { ...emptyPlayState(), encounter: { id: OTHER, seq: 9 }, fights: [{ id: FIGHT, seq: 4 }] };
-    expect(withoutClosedFights(state, new Set([OTHER, FIGHT]))).toBe(state);
-    const next = withoutClosedFights(state, new Set([OTHER]));
+    expect(cleared(state, OTHER, FIGHT)).toBe(state);
+    const next = cleared(state, OTHER);
     expect(next.encounter?.id).toBe(OTHER);
     expect(next.fights).toBeUndefined();
   });
