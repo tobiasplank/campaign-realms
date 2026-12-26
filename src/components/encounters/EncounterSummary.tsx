@@ -152,9 +152,11 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
         <Alert tone="warning">
           <strong className="block">{dictionary.encounters.manage.handover.waiting}</strong>
           {dictionary.encounters.manage.handover.waitingHint}
-          <Button size="sm" variant="secondary" icon="heart" className="mt-2 flex" onClick={onHandOver}>
-            {dictionary.encounters.manage.handover.open}
-          </Button>
+          <span className="mt-2 block">
+            <Button size="sm" variant="secondary" icon="heart" onClick={onHandOver}>
+              {dictionary.encounters.manage.handover.open}
+            </Button>
+          </span>
         </Alert>
       )}
 
