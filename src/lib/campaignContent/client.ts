@@ -7,6 +7,7 @@
  * never shown in part.
  */
 import type { CampaignKeys } from '../campaign/keys';
+import { noteRow, noteRows } from '../campaign/missingKeys';
 import type { Identity } from '../crypto/identity';
 import type { HybridPublicKeys } from '../crypto/types';
 import {
@@ -75,7 +76,10 @@ export async function fetchCampaignContent(campaignId: string, kinds: readonly C
     else missing.push(kind);
   }
   if (missing.length > 0) {
-    const load = requestContent(campaignId, missing);
+    const load = requestContent(campaignId, missing).then((rows) => {
+      noteRows(campaignId, missing, new Set(rows.map((row) => row.id)));
+      return rows;
+    });
     for (const kind of missing) parts.push(share(keyOf(kind), { campaignId, tables: CONTENT_TABLES }, load.then((rows) => rows.filter((row) => row.kind === kind))));
   }
   return (await Promise.all(parts)).flat().sort(byUpdate);
@@ -168,6 +172,17 @@ const contextOf = (record: ContentRecord): ContentContext => ({
 
 /** Opens a row with the parsers of `kinds`; a row of a kind missing there counts as damaged */
 export async function openCampaignContent<M extends ContentKinds>(kinds: M, record: ContentRecord, keys: CampaignKeys, identity: Identity): Promise<OpenContentResult<M>> {
+  let opened = false;
+  try {
+    const result = await openRow(kinds, record, keys, identity);
+    opened = result.ok;
+    return result;
+  } finally {
+    noteRow(record.campaignId, record.id, record.kind, opened);
+  }
+}
+
+async function openRow<M extends ContentKinds>(kinds: M, record: ContentRecord, keys: CampaignKeys, identity: Identity): Promise<OpenContentResult<M>> {
   const signingKeys = record.author?.signingKeys;
   if (!signingKeys) return { ok: false, reason: 'unsigned' };
   const key = await openContentKey(record, keys, identity);
