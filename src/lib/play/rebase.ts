@@ -1,9 +1,10 @@
 /**
  * Two devices changed the same play state: brings the changes made here onto
- * the state the other device stored. Different fields go together, hit
- * points as a difference; when both changed the same field, nobody can tell
- * what was meant and the member decides (null). Loaded only when the server
- * refused a save (src/components/play/usePlayState.ts).
+ * the state the other device stored. Different fields go together, what is
+ * spent (hit points, slots, uses, Hit Dice) adds up. Where both changed the
+ * same field and nobody can tell what was meant, the member decides (null).
+ * Loaded only when the server refused a save
+ * (src/components/play/usePlayState.ts).
  */
 import type { SectionHandle } from '../characters/client';
 import { applyPlayPatch, playPatch, type PlayMerge, type PlayPatch } from './requests';
@@ -32,13 +33,32 @@ function takeKeys(onto: CharacterPlayState, keys: readonly Key[], from: Characte
   return next as unknown as CharacterPlayState;
 }
 
-/** `theirs` with our hit points; null when both sides changed more than the damage, or the difference may be in both */
-function withHitPoints(base: CharacterPlayState, mine: CharacterPlayState, theirs: CharacterPlayState, repeated: boolean): CharacterPlayState | null {
+/** Amounts spent: every change is one of its own, also when both sides end at the same number */
+const SPENT_BY_ENTRY = ['spentHitDice', 'spentUses'] as const satisfies readonly Key[];
+/** Amounts that don't add up: when both sides end at the same number, it may still have happened twice */
+const AMOUNTS: ReadonlySet<string> = new Set(['companions', 'summons', 'doses', 'liquids', 'stowedFuel', 'sustenance', 'wear'] satisfies Key[]);
+
+/** Both sides' changes of an amount; null when the same change may stand in both */
+function added(base: number, mine: number, theirs: number, repeated: boolean): number | null {
+  if (mine === base) return theirs;
+  if (theirs === base) return mine;
+  if (repeated) return mine === theirs ? theirs : null;
+  return Math.max(0, theirs + mine - base);
+}
+
+/** Both devices booked the same events of a fight: what these changed is the same change */
+const bookedAlike = (base: CharacterPlayState, mine: CharacterPlayState, theirs: CharacterPlayState) =>
+  changedKeys(['encounter', 'fights'], base, mine).length > 0 && changedKeys(['encounter', 'fights'], mine, theirs).length === 0;
+
+/** `theirs` with our hit points; null when nobody can tell how they go together. `once`: the same change may stand in both */
+function withHitPoints(base: CharacterPlayState, mine: CharacterPlayState, theirs: CharacterPlayState, once: boolean): CharacterPlayState | null {
   const ours = changedKeys(HIT_POINTS, base, mine);
   const other = changedKeys(HIT_POINTS, base, theirs);
-  if (ours.length === 0 || changedKeys(HIT_POINTS, mine, theirs).length === 0) return theirs;
+  if (ours.length === 0) return theirs;
   if (other.length === 0) return takeKeys(theirs, HIT_POINTS, mine);
-  if (repeated) return null;
+  if (once) return changedKeys(HIT_POINTS, mine, theirs).length === 0 ? theirs : null;
+  // Healing ends dying, so its order with a Death Saving Throw counts
+  if (ours.includes('deathSaves') || other.includes('deathSaves')) return null;
   const onlyDamage = (keys: readonly Key[]) => keys.length === 1 && keys[0] === 'damage';
   const damage = Math.max(0, theirs.damage + mine.damage - base.damage);
   // What a fight booked on one side stays as it was booked; the other side only healed or took damage by hand
@@ -46,51 +66,60 @@ function withHitPoints(base: CharacterPlayState, mine: CharacterPlayState, their
   return onlyDamage(other) ? { ...takeKeys(theirs, HIT_POINTS, mine), damage } : null;
 }
 
-/** The slots of both sides, level by level; null when both spent or regained some of the same level */
-function mergedSlots(base: readonly number[], mine: readonly number[], theirs: readonly number[]): number[] | null {
-  const slots: number[] = [];
-  for (let index = 0; index < theirs.length; index++) {
-    if (mine[index] === base[index] || mine[index] === theirs[index]) slots.push(theirs[index]);
-    else if (theirs[index] === base[index]) slots.push(mine[index]);
-    else return null;
+/** `onto` with the slots, Hit Dice and uses both sides spent or got back */
+function withSpent(onto: CharacterPlayState, base: CharacterPlayState, mine: CharacterPlayState, theirs: CharacterPlayState, repeated: boolean): CharacterPlayState | null {
+  const slots = theirs.spentSlots.map((spent, index) => added(base.spentSlots[index], mine.spentSlots[index], spent, repeated));
+  const pact = added(base.spentPact, mine.spentPact, theirs.spentPact, repeated);
+  if (pact === null || !slots.every((spent) => spent !== null)) return null;
+  const next = { ...onto, spentSlots: slots, spentPact: pact };
+  for (const key of SPENT_BY_ENTRY) {
+    const entries: Record<string, number> = {};
+    for (const entry of new Set([...Object.keys(theirs[key]), ...Object.keys(mine[key])])) {
+      const spent = added(base[key][entry] ?? 0, mine[key][entry] ?? 0, theirs[key][entry] ?? 0, repeated);
+      if (spent === null) return null;
+      if (spent > 0) entries[entry] = spent;
+    }
+    next[key] = entries;
   }
-  return slots;
+  return next;
 }
 
 /**
- * What `mine` changed since `base`, on top of `theirs`; null when both
- * changed the same field to different values. `repeated`: some of it came
- * from a DM role, whose request the other device may have applied too, so
- * hit points are not added up.
+ * What `mine` changed since `base`, on top of `theirs`; null when nobody can
+ * tell how both go together. `repeated`: some of it came from a DM role,
+ * whose request the other device may have applied too, so nothing is added up
+ * and the same value on both sides is the same change.
  */
 export function rebasePlayState(base: CharacterPlayState, mine: CharacterPlayState, theirs: CharacterPlayState, repeated = false): CharacterPlayState | null {
-  let onto = withHitPoints(base, mine, theirs, repeated);
+  const once = repeated || bookedAlike(base, mine, theirs);
+  const hurt = withHitPoints(base, mine, theirs, once);
+  let onto = hurt && withSpent(hurt, base, mine, theirs, repeated);
   if (!onto) return null;
-  if (changedKeys(EXHAUSTION, base, mine).length > 0 && changedKeys(EXHAUSTION, mine, theirs).length > 0) {
-    if (changedKeys(EXHAUSTION, base, theirs).length > 0) return null;
-    onto = takeKeys(onto, EXHAUSTION, mine);
+  if (changedKeys(EXHAUSTION, base, mine).length > 0) {
+    if (changedKeys(EXHAUSTION, base, theirs).length === 0) onto = takeKeys(onto, EXHAUSTION, mine);
+    else if (!once || changedKeys(EXHAUSTION, mine, theirs).length > 0) return null;
   }
   const ours = playPatch(base, mine);
   const other = playPatch(base, theirs);
-  const grouped: ReadonlySet<string> = new Set([...HIT_POINTS, ...EXHAUSTION]);
+  const done: ReadonlySet<string> = new Set([...HIT_POINTS, ...EXHAUSTION, ...SPENT_BY_ENTRY, 'spentSlots', 'spentPact'] satisfies Key[]);
+  /** Both sides changed it: only the same value goes on, and only where that can't mean twice */
+  const agree = (key: string, a: unknown, b: unknown) => sameValue(a, b) && (once || !AMOUNTS.has(key));
   const patch: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(ours.patch)) {
-    if (grouped.has(key) || sameValue(mine[key as Key], theirs[key as Key])) continue;
-    if (key === 'spentSlots') {
-      const slots = mergedSlots(base.spentSlots, mine.spentSlots, theirs.spentSlots);
-      if (!slots) return null;
-      patch[key] = slots;
-    } else if (key in other.patch || key in other.merge) return null;
-    else patch[key] = value;
+    if (done.has(key)) continue;
+    if ((key in other.patch || key in other.merge) && !agree(key, mine[key as Key], theirs[key as Key])) return null;
+    patch[key] = value;
   }
+  const merge: Record<string, Record<string, unknown>> = {};
   const theirEntries: Record<string, Record<string, unknown> | undefined> = other.merge;
   for (const [key, entries] of Object.entries(ours.merge)) {
-    if (sameValue(mine[key as Key], theirs[key as Key])) continue;
+    if (done.has(key) || !entries) continue;
     if (key in other.patch) return null;
     const changed = theirEntries[key] ?? {};
-    if (Object.entries(entries ?? {}).some(([entry, value]) => entry in changed && !sameValue(changed[entry], value))) return null;
+    if (Object.entries(entries).some(([entry, value]) => entry in changed && !agree(key, changed[entry], value))) return null;
+    merge[key] = entries;
   }
-  return applyPlayPatch(onto, patch as PlayPatch, ours.merge satisfies PlayMerge);
+  return applyPlayPatch(onto, patch as PlayPatch, merge satisfies PlayMerge);
 }
 
 /** What a page changed since the server last confirmed a save */
