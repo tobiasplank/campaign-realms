@@ -14,6 +14,7 @@ import SegmentedControl from '../base/SegmentedControl';
 import type { NamedOption } from './QuestsApp';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/quests';
+import '../../i18n/parts/world';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { OpenShop } from '../../lib/shops';
@@ -155,7 +156,7 @@ export default function PlacesManager(props: PlacesManagerProps) {
                     <td className="py-3 pr-3 text-fg-secondary">
                       <span className="inline-flex items-center gap-1">
                         <Icon name="map-pin" />
-                        {boardPlaceLabel(graph, row.board, props.shops ?? []) ?? b.noPlace}
+                        {boardPlaceLabel(graph, row.board, props.shops ?? [], dictionary.world.unknown) ?? b.noPlace}
                       </span>
                     </td>
                     <td className="py-3 pr-3">

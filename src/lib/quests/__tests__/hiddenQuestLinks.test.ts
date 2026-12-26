@@ -63,6 +63,7 @@ vi.mock('../../textFragments', () => ({ loadFragments: async () => new Map(), sa
 
 import type { CampaignKeys } from '../../campaign/keys';
 import type { Identity } from '../../crypto/identity';
+import { HIDDEN_LINK } from '../../world/links';
 import type { WikiRecipients } from '../../wiki/store';
 import { deleteQuest, loadQuests, reconcileQuestLinks, reconcileQuests, saveQuest, type OpenQuest } from '..';
 import { emptyReward, parseQuestSecret, type QuestInvolved, type QuestPayload } from '../quest';
@@ -103,6 +104,7 @@ describe('saving a quest with hidden links', () => {
     await save(questWith(LAIR, involved), null, 'Pays late');
     for (const secret of [LAIR, SPY, 'Mila the spy']) expect(playersReceive()).not.toContain(secret);
     expect(row(QUEST).payload.involved).toEqual([guild, miller, by(TOWN, 'support')]);
+    expect(row(QUEST).payload.origin).toEqual({ worldId: HIDDEN_LINK, text: '' });
     expect(await linked()).toEqual([LAIR, involved]);
     expect((await load()).secret?.payload.notes).toBe('Pays late');
   });
@@ -110,6 +112,7 @@ describe('saving a quest with hidden links', () => {
   it('lets go of links that were taken out, and keeps the emptied row', async () => {
     await save(questWith(LAIR, [by(SPY, 'rival')]), null);
     await save(questWith(TOWN), await load());
+    expect(row(QUEST).payload.origin).toEqual({ worldId: TOWN, text: '' });
     expect(await linked()).toEqual([TOWN, []]);
     expect(secrets().map((item) => item.payload)).toEqual([{ v: 1, questId: QUEST, notes: '', objectives: [] }]);
     await save(questWith(TOWN), await load());

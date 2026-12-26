@@ -25,13 +25,13 @@ import type { ContentRecord } from '../campaignContent/wire';
 import type { CampaignContentVisibility } from '../../types/database.types';
 import { audiencePlan, fetchWikiRecipients, type WikiRecipients } from '../wiki/store';
 import { buildWorldGraph, contentVisibility, loadWhereabouts, loadWorldNodes } from '../world';
-import type { OnHiding, Split, VisibilityOf } from '../world/links';
+import { knownLink, type OnHiding, type Split, type VisibilityOf } from '../world/links';
 import type { WhereaboutsPayload } from '../world/whereabouts';
 import { loadShops, updateShop, type OpenShop } from '../shops';
 import { SHOP_CONTENT } from '../shops/kinds';
 import { storedShop } from '../shops/links';
 import { SHOP_LIMITS } from '../shops/shop';
-import { boardPlaceOf, boardQuestPlace, namedShopOf, shopOfBoard, showStorage, type QuestBoardPayload, type ShowRule } from './board';
+import { boardPlaceOf, boardQuestPlace, keptPlaceKey, namedShopOf, shopOfBoard, showStorage, type QuestBoardPayload, type ShowRule } from './board';
 import { boardPlaceRowId, isBoardPlace, splitBoardPlace, type BoardPlacePayload } from './boardPlace';
 import { placeKeys } from './placeKeys';
 import { loadQuestBook, questShare, saveQuest, storedFragments } from './index';
@@ -41,7 +41,7 @@ export interface OpenBoard {
   visibility: CampaignContentVisibility;
   /** With the hidden place, for readers who have it (DM roles) */
   payload: QuestBoardPayload;
-  /** The place as the board itself names it */
+  /** The place as the board itself names it; `HIDDEN_LINK` for a hidden one */
   stored: string | null;
   /** DM roles: the row of the hidden place */
   placeRow: { payload: BoardPlacePayload; handle: ContentHandle } | null;
@@ -78,7 +78,7 @@ async function openBoards(campaignId: string, keys: CampaignKeys, identity: Iden
   );
   for (const board of boards) {
     board.placeRow = placeRows.get(board.id) ?? null;
-    board.payload = { ...board.payload, worldId: board.stored ?? board.placeRow?.payload.worldId ?? null };
+    board.payload = { ...board.payload, worldId: knownLink(board.stored) ?? board.placeRow?.payload.worldId ?? board.stored };
   }
   boards.sort((a, b) => a.payload.name.localeCompare(b.payload.name));
   return { boards, unreadable, closedIds, known: new Set(records.map((record) => record.id)) };
@@ -119,7 +119,7 @@ async function storeBoard({ campaignId, id, current, payload, split, row }: Stor
     handle = await saveWithRetry(() => saveCampaignContent(QUEST_CONTENT, { campaignId, kind: 'quest_secret', visibility: 'gm', payload: { v: 1, boardId: id, ...(worldId ? { worldId } : {}) }, ...target }, keys, identity));
   };
   // Also when the row holds it already: another browser that prepared the same and is refused then can't take it back
-  const hiding = split.hidden.worldId !== null && (split.hidden.worldId !== held || Boolean(current?.stored));
+  const hiding = split.hidden.worldId !== null && (split.hidden.worldId !== held || knownLink(current?.stored) !== null);
   if (hiding) await saveRow(split.hidden.worldId);
   // The board is stored first also when it names the place already: another browser that is still hiding it is refused then
   const clearing = split.hidden.worldId === null && held !== null;
@@ -163,7 +163,7 @@ export async function saveBoard(
   newId = uuidV7(),
 ): Promise<string> {
   const id = previous?.id ?? newId;
-  const storage = showStorage(board.show, board.worldId, placeKey);
+  const storage = showStorage(board.show, board.worldId, keptPlaceKey(placeKey, previous?.payload));
   const shopId = namedShopOf(board.show, shop);
   const payload: QuestBoardPayload = { ...board, ...(shopId ? { shopId } : {}), ...(storage.visibility === 'selected' ? { audience: storage.audience } : {}) };
   let visibility: CampaignContentVisibility = storage.visibility;
@@ -310,7 +310,7 @@ export async function reconcileBoardPlaces(campaignId: string, keys: CampaignKey
     const closed = rows.some((row) => row.kind === 'quest_secret' && (closedIds.has(row.id) || !loaded.has(row.id)));
     run.failed = [];
     const wrong = misplaced(boards, (id) => fresh.get(id));
-    onHiding?.(wrong.flatMap(({ board, split }) => (board.visibility !== 'gm' && split.hidden.worldId && board.stored ? [board.payload.name] : [])));
+    onHiding?.(wrong.flatMap(({ board, split }) => (board.visibility !== 'gm' && split.hidden.worldId && knownLink(board.stored) ? [board.payload.name] : [])));
     for (const { board, split } of wrong) {
       try {
         if (closed && !board.placeRow) throw new Error('row-not-readable');
@@ -338,9 +338,10 @@ const shopNameChanged = (board: OpenBoard, shops: readonly OpenShop[]): boolean 
 export async function reconcilePlaces(campaignId: string, keys: CampaignKeys, identity: Identity, lang = 'en'): Promise<number> {
   if (!(await fetchContentOutline(campaignId)).some((row) => row.kind === 'quest_board' || row.kind === 'shop')) return 0;
   const [places, shops] = await Promise.all([loadPlaces(campaignId, keys, identity), loadShops(campaignId, keys, identity)]);
-  const placeBoards = places.boards.filter((board) => board.payload.show === 'place' && board.payload.worldId !== null);
+  // Where only `HIDDEN_LINK` is left (the row for DM roles can't be read), who is there is unknown: readers stay as they are
+  const placeBoards = places.boards.filter((board) => board.payload.show === 'place' && knownLink(board.payload.worldId));
   const movedBoards = places.boards.filter((board) => boardPlaceOf(board, shops) !== board.payload.worldId || shopNameChanged(board, shops));
-  const placeShops = shops.filter((shop) => shop.payload.show === 'place' && shop.payload.worldId !== null);
+  const placeShops = shops.filter((shop) => shop.payload.show === 'place' && knownLink(shop.payload.worldId));
   // Quests only hang on stored boards; without any, no quest can be stored by place
   const book = places.boards.length > 0 ? await loadQuestBook(campaignId, keys, identity) : null;
   if (!places.boards.some((board) => board.payload.show === 'place') && movedBoards.length === 0 && placeShops.length === 0 && !book?.quests.some((quest) => quest.payload.place !== undefined)) return 0;

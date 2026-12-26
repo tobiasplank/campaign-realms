@@ -7,11 +7,12 @@
  * together for DM roles, `storeShop` takes them apart.
  *
  * Hidden is hidden whoever reads the shop, so a shop shown to other
- * characters later needs no second look. The shop itself always wins: a link
- * named there counts, whatever the secret row still says after an
- * interrupted save.
+ * characters later needs no second look. In the shop `HIDDEN_LINK`
+ * stands in their place, so its readers see an unknown place or person. The
+ * shop itself always wins: a link named there counts, whatever the secret row
+ * still says after an interrupted save.
  */
-import { splitByReaders, type Split, type VisibilityOf } from '../world/links';
+import { knownLink, marked, splitByReaders, type Split, type VisibilityOf } from '../world/links';
 import type { ShopPayload, ShopSecretPayload } from './shop';
 
 export interface ShopLinks {
@@ -36,7 +37,8 @@ export const withShopLinks = <P extends Pick<ShopPayload, 'worldId' | 'merchant'
 
 /** The shop as DM roles see it. A merchant with a free name has no person behind it. */
 export function mergeShopLinks(shop: ShopPayload, hidden: ShopLinks): ShopPayload {
-  return withShopLinks(shop, { worldId: shop.worldId ?? hidden.worldId, merchantId: shop.merchant.worldId ?? (shop.merchant.name ? null : hidden.merchantId) });
+  const { worldId, merchantId } = linksOfShop(shop);
+  return withShopLinks(shop, { worldId: knownLink(worldId) ?? hidden.worldId ?? worldId, merchantId: knownLink(merchantId) ?? (shop.merchant.name ? null : hidden.merchantId) ?? merchantId });
 }
 
 export function withHiddenLinks(secret: ShopSecretPayload, hidden: ShopLinks): ShopSecretPayload {
@@ -45,12 +47,12 @@ export function withHiddenLinks(secret: ShopSecretPayload, hidden: ShopLinks): S
   return { ...rest, links: { ...(hidden.worldId ? { worldId: hidden.worldId } : {}), ...(hidden.merchantId ? { merchantId: hidden.merchantId } : {}) } };
 }
 
-export const splitShopLinks = (links: ShopLinks, stored: ShopLinks | null, visibilityOf: VisibilityOf): SplitShopLinks => splitByReaders(SHOP_LINK_FIELDS, links, stored, visibilityOf);
+export const splitShopLinks = (links: ShopLinks, stored: ShopLinks | null, visibilityOf: VisibilityOf): SplitShopLinks => marked(SHOP_LINK_FIELDS, splitByReaders(SHOP_LINK_FIELDS, links, stored, visibilityOf));
 
 /** Links that stay as they are keep standing where they stand; `reconcileShopLinks` moves them */
 export function keptShopLinks(links: ShopLinks, stored: ShopLinks): SplitShopLinks {
   const at = (field: keyof ShopLinks, open: boolean) => ((stored[field] === links[field]) === open ? links[field] : null);
-  return { open: { worldId: at('worldId', true), merchantId: at('merchantId', true) }, hidden: { worldId: at('worldId', false), merchantId: at('merchantId', false) } };
+  return marked(SHOP_LINK_FIELDS, { open: { worldId: at('worldId', true), merchantId: at('merchantId', true) }, hidden: { worldId: at('worldId', false), merchantId: at('merchantId', false) } });
 }
 
 /** The shop row as it stands on the server, for writers that change nothing else of it than its readers */

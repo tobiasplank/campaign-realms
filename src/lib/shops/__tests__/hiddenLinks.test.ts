@@ -77,6 +77,7 @@ vi.mock('../../api/request', () => ({
 import type { CampaignKeys } from '../../campaign/keys';
 import type { Identity } from '../../crypto/identity';
 import { loadShops, reconcileShopLinks, saveShop, updateShop, type OpenShop } from '..';
+import { HIDDEN_LINK } from '../../world/links';
 import { emptyShop, emptyShopSecret, type ShopPayload } from '../shop';
 
 const id = (n: number) => `01900000-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -111,12 +112,20 @@ beforeEach(() => {
   put(SPY, 'world', 'gm');
 });
 
+/** Place and merchant as players read them */
+const shown = () => {
+  const { worldId, merchant } = row(SHOP).payload as unknown as ShopPayload;
+  return [worldId, merchant.worldId];
+};
+
 describe('saving a shop', () => {
   it('names an open place and merchant, and hides those only DM roles read', async () => {
     await save(null, shopWith(TOWN, SPY));
     expect(playersReceive()).toContain(TOWN);
     expect(playersReceive()).not.toContain(SPY);
     expect(await seen()).toEqual([TOWN, SPY]);
+    // Players see an unknown person, the same for every hidden one
+    expect(shown()).toEqual([TOWN, HIDDEN_LINK]);
     expect(secrets()).toHaveLength(1);
   });
 
@@ -135,8 +144,10 @@ describe('saving a shop', () => {
 
   it('forgets a hidden place the DM removes', async () => {
     await save(null, shopWith(LAIR));
+    expect(shown()).toEqual([HIDDEN_LINK, null]);
     await save(await load(), shopWith(null));
     expect(await seen()).toEqual([null, null]);
+    expect(shown()).toEqual([null, null]);
   });
 
   it('gives the hidden links back when somebody else changed the shop', async () => {
@@ -206,6 +217,25 @@ describe('bringing shops in line', () => {
     row(TOWN).visibility = 'party';
     expect((await reconcile()).stored).toBe(1);
     expect([(row(SHOP).payload as unknown as ShopPayload).worldId, await seen()]).toEqual([TOWN, [TOWN, SMITH]]);
+  });
+
+  it('says that there is a hidden place in shops an earlier release left without one', async () => {
+    put(SHOP, 'shop', 'party', shopWith(null));
+    put(SECRET, 'shop_secret', 'gm', { ...emptyShopSecret(SHOP), links: { worldId: LAIR } });
+    expect((await reconcile()).stored).toBe(1);
+    expect([shown(), await seen()]).toEqual([[HIDDEN_LINK, null], [LAIR, null]]);
+    server.writes = [];
+    expect((await reconcile()).stored).toBe(0);
+    expect(server.writes).toEqual([]);
+  });
+
+  it('keeps the unknown place while its row can not be read', async () => {
+    await save(null, shopWith(LAIR));
+    secrets()[0].closed = true;
+    expect(await seen()).toEqual([HIDDEN_LINK, null]);
+    await reconcile();
+    secrets()[0].closed = undefined;
+    expect([shown(), await seen()]).toEqual([[HIDDEN_LINK, null], [LAIR, null]]);
   });
 
   it('leaves a place nobody finds alone', async () => {

@@ -37,6 +37,7 @@ import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/base';
 import '../../i18n/parts/identity';
 import '../../i18n/parts/quests';
+import '../../i18n/parts/world';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
@@ -645,7 +646,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
       return {
         id,
         name,
-        place: boardPlaceLabel(graph, board, shops ?? []),
+        place: boardPlaceLabel(graph, board, shops ?? [], dictionary.world.unknown),
         show,
         here: worldId !== null && here.has(worldId),
         papers: [...quests.map(entry), ...veils.map((veil) => ({ id: veil.id, content: veiledPaperContent(veil, t), label: t.veiledQuest, onOpen: () => select(veil.questId) }))],
