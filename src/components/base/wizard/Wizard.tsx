@@ -159,7 +159,7 @@ export default function Wizard<TData>({
       }),
     );
     return () => cancelAnimationFrame(frame);
-  }, [wizard.error, notice]);
+  }, [wizard.error, wizard.refusals, notice]);
 
   const update = (patch: Partial<TData>) => {
     wizard.clearError();
