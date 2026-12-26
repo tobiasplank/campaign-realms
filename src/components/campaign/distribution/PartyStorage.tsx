@@ -239,6 +239,8 @@ export default function PartyStorage(props: PartyStorageProps) {
   const known = [...holdings.items, ...entries.flatMap(({ change }) => change.items)];
   const shownWith = { texts, book, dictionary, lang };
   const decides = isDm || isLeader;
+  // With entries missing only DMs go on: for everyone else the shown amount decides nothing, not even that it is too little
+  const goesOn = gap === null || (isDm && gap === 'unreadable');
   const handOutHref = `${campaignPlayersPath(props.campaignPublicId)}/distribute${isDm ? '' : `?party=${partyId}`}`;
 
   return (
@@ -254,7 +256,7 @@ export default function PartyStorage(props: PartyStorageProps) {
               {t.withdraw}
             </Button>
           )}
-          {decides && !empty && (gap === null || (isDm && gap === 'unreadable')) && (
+          {decides && !empty && goesOn && (
             <a className="realm-btn realm-btn--secondary realm-btn--sm" href={handOutHref}>
               <Icon name="users" />
               {t.handOut}
@@ -324,7 +326,7 @@ export default function PartyStorage(props: PartyStorageProps) {
                   {Object.keys(line.coins).length > 0 && <CoinStacks noTotal purse={line.coins} book={book} labels={dictionary.currencies} lang={lang} />}
                   <HeldItems items={withKnownDetails(line.items, known)} {...shownWith} />
                   {opened.change.reason && <p className="text-2xs text-fg-muted">{opened.change.reason}</p>}
-                  {gap !== 'waiting' && !covers(loaded, opened) && <p className="text-2xs text-warning">{t.notEnough}</p>}
+                  {goesOn && !covers(loaded, opened) && <p className="text-2xs text-warning">{t.notEnough}</p>}
                   <div className="flex flex-wrap justify-end gap-2">
                     {decides && (
                       <>
