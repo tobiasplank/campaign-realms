@@ -22,6 +22,15 @@ export interface MapFolder<T extends ListedMap> {
   maps: T[];
 }
 
+/** Every reload opens equal pictures as new objects; unchanged ones keep theirs, so previews and an open map don't start anew */
+export function keepScenes<T extends { id: string; version: string; scene: object }>(before: readonly T[], after: readonly T[]): T[] {
+  const known = new Map(before.map((map) => [map.id, map]));
+  return after.map((map) => {
+    const old = known.get(map.id);
+    return old && old.version === map.version ? { ...map, scene: old.scene } : map;
+  });
+}
+
 /** Folders with their maps; every word of the query must stand in the title, the folder or the name of the place it shows */
 export function mapFolders<T extends ListedMap>(maps: readonly T[], query: string, graph: WorldGraph | null, lang: string): MapFolder<T>[] {
   const words = query.toLocaleLowerCase(lang).split(/\s+/).filter(Boolean);

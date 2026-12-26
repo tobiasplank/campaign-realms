@@ -11,6 +11,7 @@ import { changeFog, isFogConflict, isFogged, switchFogOn } from '../../../lib/ma
 import { MAP_LIMITS } from '../../../lib/maps/map';
 import type { OpenMap } from '../../../lib/maps/marksStore';
 import { formatMessage } from '../../../lib/ui/format';
+import { showToast } from '../../../lib/ui/toast';
 import type { MapAccess } from '../OpenMapPage';
 
 interface FogDialogProps {
@@ -36,6 +37,7 @@ export default function FogDialog({ lang, access, open, onClose, onSaved }: FogD
     try {
       const next = { title: title.trim(), look };
       await (isOn ? changeFog(access, open, next) : switchFogOn(access, open, next));
+      if (isOn) showToast(t.saved, 'success');
       await onSaved();
     } catch (err) {
       console.error('[maps] Saving the fog failed:', err instanceof Error ? err.name : 'unknown');

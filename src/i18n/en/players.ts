@@ -137,7 +137,7 @@ export const texts = {
     addSelected: "Add",
     charactersAdded: "{count} character(s) added.",
     noCandidates: "Every active character is already in this party.",
-    dissolveConfirm: "Dissolve {party}? Memberships, votes and unlocks for this party end.",
+    dissolveConfirm: "Dissolve {party}? Memberships, votes and unlocks for this party end, and so does everything uncovered for it on maps with fog.",
     voteHeading: "Your vote for the leader",
     voteAs: "Vote of {character}",
     notVoted: "No vote",

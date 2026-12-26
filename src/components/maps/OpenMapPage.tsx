@@ -15,6 +15,7 @@ import type { CampaignKeys } from '../../lib/campaign/keys';
 import { ContentRequestError, requestContentOutline } from '../../lib/campaignContent/client';
 import type { Identity } from '../../lib/crypto/identity';
 import { audienceOf } from '../../lib/maps/audience';
+import { isFogged } from '../../lib/maps/fog/store';
 import type { Point } from '../../lib/maps/grid';
 import { MAP_LIMITS } from '../../lib/maps/map';
 import type { MapMarks } from '../../lib/maps/marks';
@@ -34,6 +35,8 @@ import PlaceWindow from './PlaceWindow';
 export { styles };
 
 const EditMapDialog = later(() => import('./EditMapDialog'));
+const FogDialog = later(() => import('./fog/FogDialog'));
+const FogPage = later(() => import('./fog/FogPage'), { spinner: true });
 const MapAudienceDialog = later(() => import('./MapAudienceDialog'));
 const PutPlaceDialog = later(() => import('./PutPlaceDialog'));
 
@@ -59,7 +62,7 @@ interface OpenMapPageProps extends MapsAppProps {
 }
 
 const LIVE_TABLES = ['campaign_content'] as const;
-type Dialog = 'edit' | 'audience' | 'place';
+type Dialog = 'edit' | 'audience' | 'fog' | 'place';
 
 export default function OpenMapPage({ access, item, items, graph, reloadGraph, reload, onOpen, onAdd, drawing, isDm, lang, records, codex, quests, shops }: OpenMapPageProps) {
   const { maps: t } = getTranslations(lang);
@@ -71,12 +74,14 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
   const [saving, setSaving] = useState(false);
   const [sources, setSources] = useState<PlaceSources | null>(null);
 
-  // Every reload brings an equal picture as a new object, which would start the view anew; a changed picture has a new key
-  const { picture: stored } = item.open.map.payload;
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the key stands for the picture
-  const picture = useMemo(() => stored, [stored.key]);
+  /** The tools for its fog lie over the page */
+  const [inFog, setInFog] = useState(false);
+  /** The map's row, which players of a map with fog don't have */
+  const { open } = item;
+  const fogged = isDm && open && isFogged(open) ? open : null;
+  const toolsOpen = inFog && fogged !== null;
 
-  useEffect(() => root.current?.querySelector<HTMLElement>('[data-map-back]')?.focus({ preventScroll: true }), []);
+  useEffect(() => root.current?.querySelector<HTMLElement>('[data-map-back]')?.focus({ preventScroll: true }), [toolsOpen]);
 
   const { campaignId, keys, identity } = access;
   const loadSources = useCallback(
@@ -123,9 +128,10 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
 
   /** Stores changed marks; the known places are asked anew, so a place hidden meanwhile stays hidden */
   const change = async (marks: MapMarks, done: string) => {
+    if (!open) return;
     setSaving(true);
     try {
-      await saveMarks(campaignId, item.open, marks, knownFrom(await requestContentOutline(campaignId)), keys, identity);
+      await saveMarks(campaignId, open, marks, knownFrom(await requestContentOutline(campaignId)), keys, identity);
       await reload();
       showToast(done, 'success');
     } catch (err) {
@@ -150,8 +156,10 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
 
   const above = mapsAbove(items, item.id);
   const parent = above.at(-1);
-  const { shownTo } = audienceOf(item.open);
+  const shownTo = isDm && open && !fogged ? audienceOf(open).shownTo : null;
+  const whole = open && { ...item, open };
   const placeMap = openNode === null ? null : mapOfPlace(items.filter((map) => map.id !== item.id), openNode);
+  if (fogged && inFog) return <FogPage lang={lang} access={access} item={item} open={fogged} records={records} graph={graph} places={places} reload={reload} onClose={() => setInFog(false)} />;
   return (
     // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions -- Escape closes what is open; everything in here has its own controls
     <div
@@ -166,8 +174,8 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
       <MapView
         lang={lang}
         title={item.title}
-        picture={picture}
-        north={item.open.map.payload.north}
+        scene={item.scene}
+        north={item.north}
         places={places}
         openPlace={openMark}
         onPlace={(id) => setOpenNode(places.find((place) => place.id === id)?.nodeId ?? null)}
@@ -221,17 +229,30 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
           </nav>
           {isDm && (
             <>
-              <Button variant="ghost" size="sm" className="shrink-0" aria-label={`${t.open.seenBy}: ${t.open[shownTo]}`} title={t.open.seenBy} onClick={() => setDialog('audience')}>
-                <Icon name={shownTo === 'gm' ? 'eye-off' : 'eye'} />
-                <span className="hidden md:inline">{t.open[shownTo]}</span>
-              </Button>
+              {fogged && (
+                <Button variant="ghost" size="sm" className="shrink-0" aria-label={t.open.fogTools} title={t.open.fogTools} onClick={() => setInFog(true)}>
+                  <Icon name="fog" />
+                  <span className="hidden md:inline">{t.open.fogTools}</span>
+                </Button>
+              )}
+              {shownTo && (
+                <Button variant="ghost" size="sm" className="shrink-0" aria-label={`${t.open.seenBy}: ${t.open[shownTo]}`} title={t.open.seenBy} onClick={() => setDialog('audience')}>
+                  <Icon name={shownTo === 'gm' ? 'eye-off' : 'eye'} />
+                  <span className="hidden md:inline">{t.open[shownTo]}</span>
+                </Button>
+              )}
               <ActionMenu
                 label={t.open.menu}
                 busy={saving}
                 items={[
                   ...(drawing ? [{ id: 'draw', label: t.open.draw, icon: 'brush' as const, onSelect: drawing.open }] : []),
                   { id: 'place', label: t.open.placeAdd, icon: 'map-pin', onSelect: () => setDialog('place') },
-                  { id: 'audience', label: t.open.seenBy, icon: 'eye', onSelect: () => setDialog('audience') },
+                  ...(fogged
+                    ? [{ id: 'fog', label: t.open.fogTools, icon: 'fog' as const, onSelect: () => setInFog(true) }]
+                    : [
+                        { id: 'audience', label: t.open.seenBy, icon: 'eye' as const, onSelect: () => setDialog('audience') },
+                        { id: 'fog', label: t.open.fogOn, icon: 'fog' as const, onSelect: () => setDialog('fog') },
+                      ]),
                   { id: 'edit', label: t.open.edit, icon: 'pencil', onSelect: () => setDialog('edit') },
                 ]}
               />
@@ -264,11 +285,11 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
           }}
         />
       )}
-      {dialog === 'edit' && (
+      {dialog === 'edit' && whole && (
         <EditMapDialog
           lang={lang}
           access={access}
-          item={item}
+          item={whole}
           items={items}
           graph={graph}
           reloadGraph={reloadGraph}
@@ -284,12 +305,25 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
           }}
         />
       )}
-      {dialog === 'audience' && (
+      {dialog === 'fog' && open && (
+        <FogDialog
+          lang={lang}
+          access={access}
+          open={open}
+          onClose={() => setDialog(null)}
+          onSaved={async () => {
+            await reload();
+            setDialog(null);
+            setInFog(true);
+          }}
+        />
+      )}
+      {dialog === 'audience' && whole && (
         <MapAudienceDialog
           lang={lang}
           access={access}
           records={records}
-          item={item}
+          item={whole}
           onClose={() => setDialog(null)}
           onSaved={async () => {
             await reload();

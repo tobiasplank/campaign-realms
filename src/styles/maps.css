@@ -22,11 +22,21 @@
 }
 
 .realm-map-card__picture {
+  position: relative;
   display: block;
   width: 100%;
+  overflow: hidden;
   aspect-ratio: 16 / 9;
-  object-fit: cover;
   background: var(--realm-bg-sunken);
+}
+
+/* The map and the fog over it */
+.realm-map-card__picture > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .realm-map-draft {

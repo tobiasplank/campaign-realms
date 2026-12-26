@@ -18,6 +18,8 @@ export interface OpenedView {
   /** Id of the head */
   id: string;
   keys: readonly string[];
+  /** Another one with every storing */
+  version: string;
   payload: MapViewPayload;
 }
 
@@ -30,6 +32,8 @@ export interface SeenMap {
   /** Counted in the scene */
   places: MapPlace[];
   scene: MapScene;
+  /** Changes with what is seen of it */
+  version: string;
 }
 
 export async function openViews(campaignId: string, heads: readonly { id: string; keys: readonly string[] }[]): Promise<{ views: OpenedView[]; locked: number }> {
@@ -41,7 +45,7 @@ export async function openViews(campaignId: string, heads: readonly { id: string
       (await fetchViews(campaignId, [...some.keys()])).map(async (state) => {
         const head = some.get(state.id);
         const payload = head && (await openView(head.keys, campaignId, state.id, state));
-        if (head && payload) views.push({ ...head, payload });
+        if (head && payload) views.push({ ...head, version: state.iv, payload });
         else locked += 1;
       }),
     );
@@ -57,7 +61,7 @@ export function seenMaps(views: readonly OpenedView[]): SeenMap[] {
     const [{ payload }] = parts;
     const scene = sceneOfViews(sheet, parts.map(({ id, keys, payload: { mask, look, files } }) => ({ id, keys, mask, look, files })));
     const places = new Map(parts.flatMap((part) => part.payload.places).map((place) => [place.id, place]));
-    return { id: sheet, title: payload.title, north: payload.north, scene, places: [...places.values()].map((place) => ({ ...place, x: place.x - scene.start.x, y: place.y - scene.start.y })) };
+    return { id: sheet, title: payload.title, north: payload.north, scene, version: parts.map(({ version }) => version).join(' '), places: [...places.values()].map((place) => ({ ...place, x: place.x - scene.start.x, y: place.y - scene.start.y })) };
   });
 }
 
