@@ -3,8 +3,8 @@ import { translate } from '../../../i18n';
 import { en } from '../../../i18n/en';
 import { sayTo } from '../../ui/address';
 import { chaseLogLines } from '../chaseLog';
-import { chaseAttacks, chaseTurn, reachOn, runEvent, saveAfter, strikesTaken, wayOf } from '../chaseTurn';
-import type { DmEvent, EncounterEvent, PublicEvent } from '../events';
+import { aimOf, chaseAttacks, chaseGrabs, chaseTurn, choiceOf, chosenOf, firstAim, reachOn, runEvent, saveAfter, strikesTaken, wayOf } from '../chaseTurn';
+import type { AttackOption, DmEvent, EncounterEvent, PublicEvent } from '../events';
 import { betterAbility, grabEvent, grabMods, grabSave, tearEvent } from '../grabbing';
 import type { ChaseValues } from '../pursuit';
 import { DEFAULT_PURSUIT_RULES as rules, roundRules } from '../pursuitRules';
@@ -115,7 +115,74 @@ describe('attacks over the distance', () => {
     const own = chaseTurn(running, 'g1');
     if (!own) throw new Error('no turn');
     const attacks = chaseAttacks(running, own, [{ name: 'Spear', toHit: 3, damage: '1d6+1', reach: 5, range: [20, 60] }], (name) => `${name}, thrown`);
-    expect(attacks.map(({ option, base, usable }) => [option.name, base, usable])).toEqual([['Spear', 'Spear', false], ['Spear, thrown', 'Spear', true]]);
+    expect(attacks.map(({ option, base, usable }) => [option.name, base, usable])).toEqual([['Spear, thrown', 'Spear', true], ['Spear', 'Spear', false]]);
+    // A bow in its normal range stands before the long throw with Disadvantage
+    const far = chaseAttacks(running, own, [{ name: 'Dart', toHit: 3, damage: '1d4', ranged: true, range: [5, 60] }, { name: 'Bow', toHit: 3, damage: '1d6', ranged: true, range: [80, 320] }], (name) => name);
+    expect(far.map(({ option }) => option.name)).toEqual(['Bow', 'Dart']);
+  });
+});
+
+describe('what was chosen while others move', () => {
+  const weapons: AttackOption[] = [{ name: 'Bow', toHit: 3, damage: '1d6', ranged: true, range: [80, 320] }, { name: 'Spear', toHit: 3, damage: '1d6+1', reach: 5, range: [20, 60] }];
+  /** Mira stands `feet` ahead of the first guard */
+  const at = (feet: number, ...more: PublicEvent[]) => {
+    const now = state(join, inits, { ...pursuit(), runners: [runner('mira', feet), runner('g1', 0), runner('g2', 0), runner('g3', 0)] } as PublicEvent, turn('g1'), ...more);
+    const own = chaseTurn(now, 'g1');
+    if (!own) throw new Error('no turn');
+    return { now, own, attacks: chaseAttacks(now, own, weapons, (name) => `${name}, thrown`) };
+  };
+
+  it('stays the same attack when the order changes', () => {
+    const before = at(40).attacks;
+    const thrown = before.find((entry) => entry.option.name === 'Spear, thrown');
+    const after = at(5).attacks;
+    expect(after.findIndex((entry) => entry.key === thrown?.key)).not.toBe(before.findIndex((entry) => entry.key === thrown?.key));
+    expect(chosenOf(after, thrown?.key ?? null)?.option.name).toBe('Spear, thrown');
+  });
+
+  it('outlasts attacks and grabs of others, and ends with the turn', () => {
+    const keyAfter = (...more: PublicEvent[]) => {
+      const { now, own } = at(5, ...more);
+      return choiceOf(now, own);
+    };
+    const before = keyAfter();
+    const grab: PublicEvent = { t: 'grab', pid: 'mira', target: 'g2', dc: 12, way: 'hold', cost: 'reaction' };
+    expect(at(5, grab).now.grabs).toHaveLength(1);
+    expect(keyAfter(grab)).toBe(before);
+    expect(keyAfter(grab, { t: 'cond', pid: 'g2', condition: 'prone', on: true })).toBe(before);
+    expect(keyAfter(turn('g1', 2))).not.toBe(before);
+  });
+
+  it('keeps attacks of the same name apart', () => {
+    const { now, own } = at(5);
+    const keys = chaseAttacks(now, own, [weapons[0], weapons[0], weapons[1]], (name) => name).map((entry) => entry.key);
+    expect(new Set(keys).size).toBe(4);
+  });
+
+  it('puts nothing in the place of an attack or a target that no longer works', () => {
+    const blow = at(5).attacks.find((entry) => entry.option.name === 'Spear');
+    expect(chosenOf(at(40).attacks, blow?.key ?? null)).toBeNull();
+    const reached = (missing: number) => ({ feet: 5 + missing, missing, far: false, close: false });
+    const targets = [{ pid: 'a', reached: reached(0) }, { pid: 'b', reached: reached(10) }];
+    expect(aimOf(targets, 'b')).toBeNull();
+    expect(aimOf(targets, 'a')?.pid).toBe('a');
+    expect([firstAim(targets), firstAim(targets, 'b'), firstAim([{ ...targets[0], waits: true }])]).toEqual(['a', 'a', null]);
+  });
+
+  it('counts an attack without uses as not possible', () => {
+    const { now, own } = at(5);
+    const tired = { ...own, item: { ...own.item, resources: [{ key: 'spear', name: 'Spear', max: 1, spent: 1 }] } } as typeof own;
+    expect(chaseAttacks(now, tired, [weapons[1]], (name) => name).map(({ spent, usable }) => [spent, usable])).toEqual([[true, false], [true, false]]);
+  });
+
+  it('offers no grab the fight would drop', () => {
+    const { now, own } = at(5);
+    expect(chaseGrabs(now, own)).toMatchObject({ usable: true, barred: null });
+    expect(chaseGrabs(at(40).now, at(40).own).usable).toBe(false);
+    const open = at(5, { t: 'grab', pid: 'g1', target: 'mira', dc: 12, way: 'hold' });
+    expect(chaseGrabs(open.now, open.own)).toMatchObject({ usable: false, barred: null, targets: [{ pid: 'mira', waits: true }] });
+    const dazed = at(5, { t: 'cond', pid: 'g1', condition: 'stunned', on: true });
+    expect(chaseGrabs(dazed.now, dazed.own)).toMatchObject({ usable: false, barred: 'stunned' });
   });
 });
 

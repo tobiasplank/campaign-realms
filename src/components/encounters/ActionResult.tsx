@@ -32,7 +32,7 @@ interface ActionResultProps {
 export default function ActionResult({ record, dictionary, say, onDamage, busy = false, note }: ActionResultProps) {
   const t = dictionary.encounters.attack;
   const play = dictionary.characters.play;
-  const title = say(t.card.title, { actor: record.pid, target: record.target }, { action: record.name });
+  const title = say(record.kind === 'attack' ? t.card.strike : t.card.title, { actor: record.pid, target: record.target }, { action: record.name });
   if (record.kind !== 'attack' || !record.dice || !record.mode) {
     return (
       <li className="realm-action-result">

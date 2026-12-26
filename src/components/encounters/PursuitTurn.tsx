@@ -5,13 +5,13 @@
  * numbers come from chaseTurn.ts; on phones the button that acts stands in
  * the bar at the bottom (`bar`).
  */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/chase';
 import '../../i18n/parts/encounters';
 import type { ActionCost } from '../../lib/encounters/events';
-import { chaseAttacks, chaseTurn, reachOn, runEvent, saveAfter, sprintsOf, strikesTaken, wayOf } from '../../lib/encounters/chaseTurn';
+import { chaseAttacks, chaseGrabs, chaseTurn, choiceOf, firstAim, reachOn, runEvent, saveAfter, sprintsOf, strikesTaken, wayOf } from '../../lib/encounters/chaseTurn';
 import { chaseLogLines } from '../../lib/encounters/chaseLog';
 import type { Hurdle, Way } from '../../lib/encounters/complicationEvents';
 import { helperOf, helpTargets, hurdlesOf, ideaWayOf, type OpenHurdle } from '../../lib/encounters/complications';
@@ -24,7 +24,8 @@ import type { Combatant } from '../../lib/encounters/state';
 import { setSpentUses, spentUses } from '../../lib/play/state';
 import { attacksPerAction } from '../../lib/play/attacks';
 import { formatMessage } from '../../lib/ui/format';
-import { formatMeasure } from '../../lib/ui/units';
+import { scrollBehavior } from '../../lib/ui/motion';
+import { formatMeasure, unbroken } from '../../lib/ui/units';
 import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
 import ConfirmBar from '../base/ConfirmBar';
@@ -73,8 +74,20 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
   const [helped, setHelped] = useState<string | null>(null);
   const [holder, setHolder] = useState<string | null>(null);
   const [skill, setSkill] = useState<'athletics' | 'acrobatics' | null>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
+  /** An attack was just made here: its result comes into view once it is there (on phones it stood above the screen) */
+  const [struck, setStruck] = useState(false);
+  const strokes = state.attacks.length + state.grabs.length;
+  const seenStrokes = useRef(strokes);
+  useEffect(() => {
+    if (struck && strokes > seenStrokes.current) {
+      resultsRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
+      setStruck(false);
+    }
+    if (!struck) seenStrokes.current = strokes;
+  }, [struck, strokes]);
 
-  const feet = (value: number) => formatMeasure(value, 'foot', lang);
+  const feet = (value: number) => unbroken(formatMeasure(value, 'foot', lang));
   const names = (pids: readonly string[]) => new Intl.ListFormat(lang, { type: 'conjunction' }).format(pids.map(nameOf));
   const plural = (forms: { one: string; other: string }, count: number) => (new Intl.PluralRules(lang).select(count) === 'one' ? forms.one : forms.other);
   const bodyOf = (item: Combatant): ChaseValues | null | undefined => (item.characterId ? pcChase.get(item.characterId) : item.chase);
@@ -148,7 +161,7 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
     .filter((entry) => entry.seq > state.turnSeq)
     .sort((a, b) => a.seq - b.seq);
   const results = (lines.length > 0 || recent.length > 0) && (
-    <div className="space-y-2" aria-live="polite">
+    <div ref={resultsRef} className="space-y-2" aria-live="polite">
       <h4 className="font-serif text-xs text-fg-secondary">{t.thisTurn}</h4>
       {lines.map((entry) => (
         <p key={entry.seq} className="rounded-lg border border-line-subtle bg-surface-sunken px-3 py-2 text-sm text-fg">
@@ -261,9 +274,13 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
     if (!mayStrike) return t.noAction;
     const attacks = chaseAttacks(state, turn, options, (weapon) => formatMessage(attackTexts.thrown, { weapon }));
     const ready = attacks.find((entry) => entry.usable);
-    if (ready) return formatMessage(t.attackReach, { attack: ready.option.name, name: nameOf(ready.targets[0].pid) });
-    const closest = attacks.filter((entry) => entry.targets.length > 0).sort((a, b) => a.targets[0].reached.missing - b.targets[0].reached.missing)[0];
-    return closest ? formatMessage(t.attackShort, { attack: closest.option.name, distance: feet(closest.targets[0].reached.missing) }) : t.attackNone;
+    if (ready) return formatMessage(t.attackReach, { attack: ready.option.name, name: nameOf(firstAim(ready.targets) ?? '') });
+    const grabs = grabDc === undefined ? null : chaseGrabs(state, turn);
+    const near = grabs?.usable ? firstAim(grabs.targets) : null;
+    if (near) return formatMessage(t.attackReach, { attack: grabTexts.hold, name: nameOf(near) });
+    const closest = attacks.filter((entry) => !entry.spent && entry.targets.length > 0).sort((a, b) => a.targets[0].reached.missing - b.targets[0].reached.missing)[0];
+    if (closest) return formatMessage(t.attackShort, { attack: closest.option.name, distance: feet(closest.targets[0].reached.missing) });
+    return attacks.length > 0 ? attackTexts.noneNow : t.attackNone;
   };
   const side = quarry ? ('quarry' as const) : ('pursuer' as const);
   const leaveDetail = you ? (quarry ? (held ? t.giveUpHeld : t.giveUpQuarry) : t.giveUpPursuer) : formatMessage(t.giveUpOther[side], { name: current.name });
@@ -302,7 +319,7 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
         {head}
         {results}
         <PursuitAttack
-          key={state.attacks.length + state.grabs.length}
+          key={choiceOf(state, turn)}
           dictionary={dictionary}
           lang={lang}
           state={state}
@@ -313,8 +330,10 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
           isDm={isDm}
           busy={working}
           onSend={async (events) => {
+            setStruck(true);
             const stored = await send('attack', events);
             if (stored) setAttacking(false);
+            else setStruck(false);
             return stored;
           }}
           onBack={() => setAttacking(false)}

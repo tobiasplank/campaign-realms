@@ -721,6 +721,17 @@
   box-shadow: 0 0 0 2px var(--realm-border-accent-strong);
 }
 
+/* Can't be taken right now and says why: grey instead of faded, so the reason stays readable */
+.realm-action-card.realm-action-card--off:disabled {
+  opacity: 1;
+  border-style: dashed;
+  border-color: var(--realm-border-default);
+  background: transparent;
+}
+.realm-action-card.realm-action-card--off:disabled :is(.text-heading, .realm-action-card__icon) {
+  color: var(--realm-text-muted);
+}
+
 .realm-action-card:disabled {
   cursor: not-allowed;
   opacity: 0.55;
