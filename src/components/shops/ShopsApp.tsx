@@ -34,7 +34,8 @@ import '../../i18n/parts/shops';
 import '../../i18n/parts/world';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
-import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
+import type { CampaignKeys } from '../../lib/campaign/keys';
+import { useCampaignKeys } from '../campaign/workspace/useCampaignKeys';
 import { characterNames } from '../../lib/campaign/characterCards';
 import { fetchMemberships, loadParties, type PartyMembership } from '../../lib/campaign/parties';
 import { loadCurrencyBook } from '../../lib/campaign/currencyStore';
@@ -56,7 +57,7 @@ import { showToast } from '../../lib/ui/toast';
 import { itemInfoOf, plunderShop, recordedStages, type ItemInfo } from '../../lib/shops/order';
 import type { RepairRecord, ShopCategory, ShopEvent } from '../../lib/shops/shop';
 import { deleteShop, fetchShopRecipients, loadShops, previewUndo, restockFromBase, saveShop, undoShopTrade, updateShop, type OpenShop, type ShopRecipients, type UndoPreview } from '../../lib/shops';
-import EmptyArt from '../base/EmptyArt';
+import KeyEmpty from '../campaign/workspace/KeyEmpty';
 
 // Loaded when they are shown (fix plan S8)
 const ShopEditor = later(() => import('./ShopEditor'), { spinner: true });
@@ -126,11 +127,14 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
   const [context, setContext] = useState<ShopContext | null>(null);
   const [shops, setShops] = useState<OpenShop[] | null>(null);
   const [recipients, setRecipients] = useState<ShopRecipients | null>(null);
-  const [failed, setFailed] = useState(false);
+  const { keys: campaignKeys, failed: keysFailed } = useCampaignKeys(props.campaignId, identity);
+  const [loadFailed, setFailed] = useState(false);
+  const failed = loadFailed || keysFailed;
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string | null>(() => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('shop')));
   const [editing, setEditing] = useState<{ shop: OpenShop | null } | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Those the names were opened with, so names and rows change together */
   const keys = context?.keys ?? null;
   const { graph, reload: reloadGraph } = useWorldGraph(props.campaignId, keys, identity, props.lang);
   // DM roles: which merchants can fight (links of their world person)
@@ -151,11 +155,11 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
     if (isDm) ShopDecisions.preload();
   }, [isDm]);
 
-  // Names, items, stages and coins: loaded once
+  // Names, items, stages and coins: loaded once, and again with new keys
   useEffect(() => {
+    if (!campaignKeys) return;
     let active = true;
     (async () => {
-      const campaignKeys = await ensureCampaignKeys(props.campaignId, identity);
       const byName = (a: NamedOption, b: NamedOption) => a.name.localeCompare(b.name, props.lang);
       const [parties, names, campaign, conditions, currencies, memberships] = await Promise.all([
         loadParties(props.campaignId, campaignKeys, identity, (text) => localize(text, props.lang, ['en'])).catch(() => []),
@@ -206,7 +210,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
     return () => {
       active = false;
     };
-  }, [props.campaignId, props.records, props.sources, props.lang, identity, dictionary]);
+  }, [props.campaignId, props.records, props.sources, props.lang, campaignKeys, identity, dictionary]);
 
   const reload = useCallback(async () => {
     if (!keys) return;
@@ -358,7 +362,8 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
 
   if (shops.length === 0) {
     return (
-      <EmptyArt
+      <KeyEmpty
+        rows={['shop']}
         size="stage"
         art="empty-shops"
         title={isDm ? t.emptyPage.title : t.emptyPage.playerTitle}
@@ -371,7 +376,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
         }
       >
         {isDm ? t.emptyPage.text : t.emptyPage.playerText}
-      </EmptyArt>
+      </KeyEmpty>
     );
   }
 

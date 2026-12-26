@@ -78,11 +78,25 @@ export function describeEncounter(
       concealed.delete(event.pid);
       names.set(event.pid, event.name);
     }
-    const text = 'pid' in event && event.pid !== undefined && concealed.has(event.pid) ? null : line(event, entry.seq);
-    if (text) lines.push({ seq: entry.seq, createdAt: entry.createdAt, text, ...meta(event, entry.seq) });
+    for (const [index, part] of partsOf(event, entry.seq).entries()) {
+      const text = 'pid' in part && part.pid !== undefined && concealed.has(part.pid) ? null : line(part, entry.seq);
+      if (text) lines.push({ seq: entry.seq + index / 10, createdAt: entry.createdAt, text, ...meta(part, entry.seq) });
+    }
   }
   addPauses(Infinity);
   return lines;
+
+  /** One event may say several things: the end of a pursuit also brings new initiative and the next turn */
+  function partsOf(event: PublicEvent, seq: number): PublicEvent[] {
+    if (event.t === 'away' && event.init) return [{ t: 'init', pid: event.pid, ...event.init }];
+    if (event.t !== 'chaseoff') return [event];
+    const turn = derived.turns.find((mark) => mark.seq === seq);
+    return [
+      event,
+      ...(event.rolls ? [{ t: 'inits' as const, rolls: event.rolls.map(([pid, die, mod]) => ({ pid, value: die + mod, dice: [die], mod })) }] : []),
+      ...(turn ? [{ t: 'turn' as const, pid: turn.pid, round: turn.round }] : []),
+    ];
+  }
 
   /** Symbol, people and number of a line, beside its text */
   function meta(event: PublicEvent, seq: number): Omit<EventLine, 'seq' | 'createdAt' | 'text'> {

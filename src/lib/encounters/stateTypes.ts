@@ -80,6 +80,8 @@ export interface Combatant {
   gaveUp: boolean;
   /** Escaped from a pursuit: no longer in the fight, without being defeated */
   away: boolean;
+  /** The round it had its turn in although its place in the order is still to come: it ran with others, or came back with a new roll; 0 without one */
+  acted: number;
   /** What a player's character wants before the first turn (lobby); null without a wish */
   wish: 'fight' | 'flee' | null;
   /** DCs of Constitution saves the combatant still owes after damage */
@@ -226,7 +228,10 @@ export type ChaseMark = { seq: number } & (
   | { kind: 'fate'; pid: string; fate: RunnerFate }
   | { kind: 'slip'; pid: string; mode: AttackMode; total: number }
   | { kind: 'seen'; pid: string }
-  | { kind: 'end'; rounds: number; runners: ChaseEnd[] }
+  /** `fights`: quarries that fought on, so nothing is said about their flight */
+  | { kind: 'end'; rounds: number; runners: ChaseEnd[]; fights?: string[] }
+  /** Came back into the fight later: its end no longer says how it came out of the fight */
+  | { kind: 'back'; pid: string }
 );
 
 /** A Grapple or a Shove (plan 20261221/05, phase 4) */
