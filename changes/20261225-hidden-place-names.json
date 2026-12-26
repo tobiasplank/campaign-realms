@@ -1,0 +1,4 @@
+{
+  "parts": { "world": "patch", "journal": "patch", "planning": "patch", "quests": "patch", "shops": "patch" },
+  "summary": "Tell Dungeon Masters which places players only read as unknown, and call a merchant they can't open an unknown person"
+}

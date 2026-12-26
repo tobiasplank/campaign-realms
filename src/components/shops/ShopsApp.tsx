@@ -470,15 +470,15 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
               <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-secondary">
                 {current.payload.type && <span className="font-medium text-fg">{t.types[current.payload.type]}</span>}
                 {current.payload.worldId ? (
-                  <WorldLink graph={graph} id={current.payload.worldId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} />
+                  <WorldLink graph={graph} id={current.payload.worldId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} shared={current.visibility !== 'gm'} />
                 ) : (
                   <span className="text-fg-muted">{t.noLocation}</span>
                 )}
-                {(current.payload.merchant.worldId || current.payload.merchant.name) && (
+                {((graph && current.payload.merchant.worldId) || current.payload.merchant.name) && (
                   <span className="inline-flex items-center gap-1">
                     <span className="text-fg-muted">{t.merchant}:</span>
-                    {current.payload.merchant.worldId ? (
-                      <WorldLink graph={graph} id={current.payload.merchant.worldId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} />
+                    {current.payload.merchant.worldId && (graph?.byId.has(current.payload.merchant.worldId) || !current.payload.merchant.name) ? (
+                      <WorldLink graph={graph} id={current.payload.merchant.worldId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} shared={current.visibility !== 'gm'} unknown={dictionary.world.unknownPerson} />
                     ) : (
                       current.payload.merchant.name
                     )}

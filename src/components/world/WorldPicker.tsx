@@ -24,9 +24,9 @@ type Labels = TranslationDictionary['world'];
 type TypeLabels = TranslationDictionary['codex']['types'];
 
 /** "Continent > Kingdom > City", or "unknown" for nodes the reader can't open */
-export function WorldBreadcrumb({ graph, id, labels, className }: { graph: WorldGraph | null; id: string; labels: Labels; className?: string }) {
+export function WorldBreadcrumb({ graph, id, labels, className, unknown = labels.unknown }: { graph: WorldGraph | null; id: string; labels: Labels; className?: string; unknown?: string }) {
   const path = graph ? worldPath(graph, id) : [];
-  if (path.length === 0) return <span className={className}>{labels.unknown}</span>;
+  if (path.length === 0) return <span className={className}>{unknown}</span>;
   return (
     <span className={className}>
       {path.map((item, index) => (
@@ -42,11 +42,29 @@ export function WorldBreadcrumb({ graph, id, labels, className }: { graph: World
 /**
  * A chosen node in a list: links to its wiki article when it has one and
  * the codex is on, otherwise opens a small card with type, place and summary.
+ * Who can't open the node reads `unknown` ("unknown place"), never its id;
+ * nothing shows while the register loads. `shared`: others than DM roles read
+ * what names it, so DM roles see which nodes stay hidden from them.
  */
-export function WorldLink(props: { graph: WorldGraph | null; id: string; labels: Labels; types: TypeLabels; codexHref: string | null }) {
+export function WorldLink({ shared = false, ...props }: { graph: WorldGraph | null; id: string; labels: Labels; types: TypeLabels; codexHref: string | null; shared?: boolean; unknown?: string }) {
+  if (!props.graph) return null;
+  const link = <OpenLink {...props} />;
+  if (!shared || props.graph.byId.get(props.id)?.visibility !== 'gm') return link;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-2">
+      {link}
+      <span className="inline-flex items-center gap-1 text-2xs text-fg-muted">
+        <Icon name="eye-off" />
+        {props.labels.hidden}
+      </span>
+    </span>
+  );
+}
+
+function OpenLink(props: { graph: WorldGraph | null; id: string; labels: Labels; types: TypeLabels; codexHref: string | null; unknown?: string }) {
   const [open, setOpen] = useState(false);
   const item = props.graph?.byId.get(props.id);
-  const crumb = <WorldBreadcrumb graph={props.graph} id={props.id} labels={props.labels} />;
+  const crumb = <WorldBreadcrumb graph={props.graph} id={props.id} labels={props.labels} unknown={props.unknown} />;
   if (!item) return <span className="inline-flex items-center gap-1 text-fg-muted"><Icon name="map-pin" />{crumb}</span>;
   if (props.codexHref && item.payload.wikiId) {
     return (
