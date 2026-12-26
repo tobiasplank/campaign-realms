@@ -1,4 +1,4 @@
-/** A due rotation the server refuses must not lock the Dungeon Master out (finding A2-P-12) */
+/** A due rotation the server refuses must not lock the Dungeon Master out (finding A2-P-12), and no copy of a key is ever deleted */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { campaignKeyCheck, deriveDmKeypair, generateCampaignKey, wrapCampaignKey } from '../../crypto/campaignKeys';
 import { generateHybridKeypair, serializePrivateKeys, serializePublicKeys } from '../../crypto/hybridKem';
@@ -52,5 +52,30 @@ describe('a due key rotation', () => {
     expect(keys.keys.dm?.version).toBe(1);
     expect(keys.rotated).toEqual([]);
     expect(log).toHaveBeenCalledWith('[campaign-keys] Rotation failed:', 400);
+  });
+});
+
+describe('a copy that does not open', () => {
+  it('stays on the server, also when the keys of the page are the wrong ones, and is told', async () => {
+    // The only Dungeon Master: a lost copy would lose the campaign
+    const state = { ...(await keyState()), rotation: { campaign: false, dm: true }, contentGrants: [{ id: USER, contentId: CAMPAIGN, keyVersion: 1, recipientKind: 'campaign_gm', wrappedKey: 'x' }] };
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const methods: string[] = [];
+    vi.stubGlobal('fetch', async (_input: unknown, init?: RequestInit) => {
+      methods.push(init?.method ?? 'GET');
+      return Response.json({ success: true, state });
+    });
+    const other = generateHybridKeypair();
+    const wrong = [
+      { ...identity, userId: '0193a1b2-0000-7000-8000-0000000000bb' },
+      { ...identity, publicKeys: serializePublicKeys(other), privateKeys: serializePrivateKeys(other) },
+    ] as unknown as Identity[];
+    for (const mine of wrong) {
+      const keys = await ensureCampaignKeys(CAMPAIGN, mine);
+      expect([keys.keys, keys.broken, keys.waiting]).toEqual([{}, ['campaign', 'dm'], ['campaign', 'dm']]);
+      forgetCampaignKeys();
+    }
+    expect(new Set(methods)).toEqual(new Set(['GET']));
+    expect((await ensureCampaignKeys(CAMPAIGN, identity)).keys.dm?.version).toBe(1);
   });
 });

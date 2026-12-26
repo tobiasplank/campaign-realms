@@ -4,12 +4,12 @@
  * their own characters, otherwise paused fights, the end screen and the last
  * reports.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import Alert from '../base/Alert';
 import Icon from '../base/Icon';
 import { whenIdle } from '../../lib/ui/whenIdle';
 import '../../i18n/parts/encounters';
-import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
+import { useCampaignKeys } from '../campaign/workspace/useCampaignKeys';
 import { useRunningFight } from '../../lib/encounters/useRunningFight';
 import { fightHref, historyHref, type OpenEncountersProps } from './encounterPages';
 import { EncounterRun, EncounterSummary } from './laterViews';
@@ -30,12 +30,7 @@ export default function PlayerEncounters(allProps: OpenEncountersProps) {
   const t = dictionary.encounters;
   const running = useRunningFight(props.campaignId, identity);
   const [hiddenRolls] = useHiddenRolls(props.campaignId, props.hiddenRolls, t.settings.failed);
-  const [keys, setKeys] = useState<CampaignKeys | null>(null);
-  useEffect(() => {
-    void ensureCampaignKeys(props.campaignId, identity)
-      .then(setKeys)
-      .catch((err) => console.error('[encounters] Opening the keys failed:', err));
-  }, [props.campaignId, identity]);
+  const { keys } = useCampaignKeys(props.campaignId, identity);
   const { sheets } = useCharacterSheets(props, identity, keys, true);
   const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
   const [ownPlay, reportPlay, blockedPlay] = useOwnPlay();

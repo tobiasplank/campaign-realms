@@ -22,6 +22,11 @@ class CryptoMemoryStore {
     return this.hybridPrivateKeys !== null && this.userId !== null;
   }
 
+  /** The account whose keys are unlocked */
+  public getUserId(): string | null {
+    return this.userId;
+  }
+
   /**
    * Sets the unlocked identity keypair for the active user
    */

@@ -33,7 +33,7 @@ import '../../i18n/parts/shops';
 import '../../i18n/parts/world';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
-import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
+import { useCampaignKeys } from '../campaign/workspace/useCampaignKeys';
 import { ContentRequestError } from '../../lib/campaignContent/client';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
@@ -47,7 +47,7 @@ import { wikiCode } from '../../lib/wiki/graph';
 import { deleteWorldNode, descendantIds, importWorldNodes, planWikiImport, saveWorldNode, saveWorldSecret, searchWorld, worldIcon, worldTree, type WorldGraph, type WorldKind, type WorldNode, type WorldTreeNode, type WikiSource } from '../../lib/world';
 import { WORLD_LIMITS, WORLD_PERSON_TYPES, WORLD_TYPES, type WorldType } from '../../lib/world/node';
 import { NO_PERSON_LINKS, personLinksToSave, type PersonLinkValue } from '../../lib/world/secret';
-import EmptyArt from '../base/EmptyArt';
+import KeyEmpty from '../campaign/workspace/KeyEmpty';
 
 // Loaded when they are shown (fix plan S8)
 const CalendarPanel = later(() => import('../calendar/CalendarPanel'), { spinner: true });
@@ -95,8 +95,7 @@ export default function WorldApp(props: WorldAppProps) {
 function World(props: WorldAppProps & { identity: Identity; dictionary: Dictionary }) {
   const { dictionary, identity } = props;
   const t = dictionary.world.page;
-  const [keys, setKeys] = useState<CampaignKeys | null>(null);
-  const [failed, setFailed] = useState(false);
+  const { keys, failed } = useCampaignKeys(props.campaignId, identity);
   const [kind, setKind] = useState<WorldKind>('any');
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
@@ -107,19 +106,6 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
   const world = useWorldGraph(props.campaignId, keys, identity, props.lang);
   const graph = world.graph;
   const links = usePersonLinks(props.campaignId, keys, identity, props.lang, props.isDm);
-
-  useEffect(() => {
-    let active = true;
-    ensureCampaignKeys(props.campaignId, identity)
-      .then((campaignKeys) => active && setKeys(campaignKeys))
-      .catch((err) => {
-        console.error('[world] Opening the campaign keys failed:', err);
-        if (active) setFailed(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [props.campaignId, identity]);
 
   // DM roles link nodes to codex articles and take the codex over
   useEffect(() => {
@@ -273,7 +259,8 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
       )}
       <section {...tabPanelProps('world', 'register', tab === 'register')} className="space-y-4">
       {emptyWorld && (
-        <EmptyArt
+        <KeyEmpty
+          rows={['world']}
           size="stage"
           art="empty-world"
           title={props.isDm ? t.emptyPage.title : t.emptyPage.playerTitle}
@@ -293,7 +280,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
           }
         >
           {props.isDm ? t.emptyPage.text : t.emptyPage.playerText}
-        </EmptyArt>
+        </KeyEmpty>
       )}
       {!emptyWorld && (
       <>

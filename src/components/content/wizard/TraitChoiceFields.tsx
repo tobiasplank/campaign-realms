@@ -12,7 +12,8 @@ import Toggle from '../../base/Toggle';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/content';
 import { blankSpeciesOption, MIN_TRAIT_OPTIONS, type SpeciesOptionForm, type TraitChoiceForm } from '../../../lib/campaignContent/optionDrafts';
-import GrantEditor, { type GiftChoices } from './GrantEditor';
+import type { GiftChoices } from './GrantEditor';
+import GrantEditor from './LateGrantEditor';
 
 /** Most options a trait offers */
 const MAX_TRAIT_OPTIONS = 12;

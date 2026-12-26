@@ -39,7 +39,8 @@ import { gearProblemText, ToolProficiencyFields, type GearChoices } from './Gear
 import { compareLabels } from '../../../lib/ui/collate';
 import CheckboxGroup from './CheckboxGroup';
 import type { CounterChoice } from './AmountField';
-import GrantEditor, { type GiftChoices } from './GrantEditor';
+import type { GiftChoices } from './GrantEditor';
+import GrantEditor from './LateGrantEditor';
 import { grantProblem, traitChoiceProblem } from '../../../lib/campaignContent/grantDrafts';
 import TraitChoiceFields from './TraitChoiceFields';
 

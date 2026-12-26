@@ -3,21 +3,25 @@
  * Bar for outdated pages (plan 20261221_plan_next_stage/01_versioning.md,
  * section 6), rendered once by BaseDocument: the page can be read, but the
  * server refuses what it saves. It can't be closed; "Copy text" shows only
- * while typed text would get lost with the reload.
+ * while typed text would get lost with the reload. It also stands for pages
+ * of an account that is no longer the one signed in (accountChange.ts); those
+ * load again by themselves unless something is typed on them.
  */
 import Button from './Button.astro';
 import Icon from './Icon.astro';
 import { messagesAttribute } from '../../lib/ui/pageMessages';
 const { t } = Astro.locals;
-const messages = messagesAttribute({ copied: t('outdated.copied'), copyFailed: t('outdated.copyFailed') });
+const messages = messagesAttribute({ copied: t('outdated.copied'), copyFailed: t('outdated.copyFailed'), accountReloaded: t('outdated.accountReloaded') });
 ---
 
 <div id="realm-outdated" class="realm-outdated" data-messages={messages} aria-live="polite">
   <div class="realm-outdated__bar" data-outdated-bar hidden>
     <span class="realm-outdated__icon"><Icon name="warning" /></span>
     <p class="realm-outdated__text">
-      <strong>{t('outdated.title')}</strong>{' '}
+      <strong data-outdated-title>{t('outdated.title')}</strong>
+      <strong data-outdated-account-title hidden>{t('outdated.accountTitle')}</strong>{' '}
       <span data-outdated-read>{t('outdated.read')}</span>
+      <span data-outdated-account-read hidden>{t('outdated.accountRead')}</span>
       <span data-outdated-unsaved hidden>{t('outdated.unsaved')}</span>
     </p>
     <span class="realm-outdated__actions">
@@ -29,8 +33,10 @@ const messages = messagesAttribute({ copied: t('outdated.copied'), copyFailed: t
 
 <script>
   import { pageMessages } from '../../lib/ui/pageMessages';
-  import { showToast } from '../../lib/ui/toast';
+  import { queueToast, showToast } from '../../lib/ui/toast';
+  import { unlockHref } from '../../lib/ui/unlockStep';
   import { watchUnsavedText } from '../../lib/ui/unsavedText';
+  import { ACCOUNT_CHANGED_EVENT, hasAccountChanged, newAccountUnlocked } from '../../lib/crypto/accountChange';
   import { isPageOutdated, OUTDATED_EVENT } from '../../lib/versions/outdated';
 
   const root = document.getElementById('realm-outdated');
@@ -42,7 +48,14 @@ const messages = messagesAttribute({ copied: t('outdated.copied'), copyFailed: t
     const update = () => {
       if (bar.hidden) return;
       const some = unsaved.collect() !== '';
-      for (const [name, shown] of [['read', !some], ['unsaved', some], ['copy', some]] as const) {
+      for (const [name, shown] of [
+        ['title', !hasAccountChanged()],
+        ['account-title', hasAccountChanged()],
+        ['read', !some && !hasAccountChanged()],
+        ['account-read', !some && hasAccountChanged()],
+        ['unsaved', some],
+        ['copy', some],
+      ] as const) {
         const element = part(name);
         if (element) element.hidden = !shown;
       }
@@ -58,6 +71,16 @@ const messages = messagesAttribute({ copied: t('outdated.copied'), copyFailed: t
     };
     if (isPageOutdated()) show();
     else window.addEventListener(OUTDATED_EVENT, show, { once: true });
+
+    const change = () => {
+      if (unsaved.collect() !== '') return show();
+      queueToast(messages.accountReloaded, 'info', 12_000);
+      // A page that went on to the unlock step by itself would take the message with it
+      if (newAccountUnlocked()) window.location.reload();
+      else window.location.replace(unlockHref(window.location));
+    };
+    if (hasAccountChanged()) change();
+    else window.addEventListener(ACCOUNT_CHANGED_EVENT, change, { once: true });
 
     part('reload')?.addEventListener('click', () => window.location.reload());
     part('copy')?.addEventListener('click', async () => {
