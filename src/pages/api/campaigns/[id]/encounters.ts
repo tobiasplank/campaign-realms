@@ -164,15 +164,16 @@ export const GET: APIRoute = async (context) => {
   if ((known === null) !== (knownAfter === null)) return contentError('invalidRequest', 400, locale);
   if (known !== null && knownAfter !== null && (!UUID.test(known) || !/^\d{1,7}$/.test(knownAfter) || !isInt(Number(knownAfter), 0, SEQ_MAX))) return contentError('invalidRequest', 400, locale);
 
-  const [{ data: encounter, error }, { data: pausedRows, error: pausedError }, { data: members }, { data: characters }, { data: unbookedRows, error: unbookedError }] = await Promise.all([
+  const [{ data: encounter, error }, { data: pausedRows, error: pausedError }, { data: members, error: membersError }, { data: characters, error: charactersError }, { data: unbookedRows, error: unbookedError }] = await Promise.all([
     supabase.from('campaign_encounters').select('id, started_at, started_by').eq('campaign_id', campaignId).eq('status', 'running').maybeSingle(),
     supabase.from('campaign_encounters').select('id, started_at, paused_at').eq('campaign_id', campaignId).eq('status', 'paused').order('paused_at', { ascending: false }),
     supabase.from('campaign_members').select('user_id, role').eq('campaign_id', campaignId),
     supabase.from('characters').select('id, owner_id').eq('campaign_id', campaignId).eq('kind', 'pc'),
     supabase.rpc('unbooked_encounters', { p_campaign_id: campaignId }),
   ]);
-  if (error || pausedError || unbookedError) {
-    console.error('[encounters] Loading failed:', (error ?? pausedError ?? unbookedError)?.code);
+  const failed = error ?? pausedError ?? membersError ?? charactersError ?? unbookedError;
+  if (failed) {
+    console.error('[encounters] Loading failed:', failed.code);
     return contentError('loadFailed', 500, locale);
   }
   if (!members || members.length === 0) return contentError('notFound', 404, locale);

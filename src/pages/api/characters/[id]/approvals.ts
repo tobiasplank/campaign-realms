@@ -4,7 +4,7 @@
  */
 import type { APIRoute } from 'astro';
 import { json } from '../../../../lib/http';
-import { characterRequest, errorResponse, loadApprovals, UUID } from '../../../../lib/characters/server';
+import { answerLoad, characterRequest, errorResponse, loadApprovals, UUID } from '../../../../lib/characters/server';
 
 /**
  * GET: the DM approvals of a character, for live updates of the character
@@ -18,6 +18,8 @@ export const GET: APIRoute = async (context) => {
   const characterId = context.params.id ?? '';
   if (!UUID.test(characterId)) return errorResponse('notFound', 404, locale);
 
-  const approvals = await loadApprovals(supabase, [characterId]);
-  return json({ success: true, approvals: approvals.get(characterId) ?? [] });
+  return answerLoad(locale, async () => {
+    const approvals = await loadApprovals(supabase, [characterId], true);
+    return json({ success: true, approvals: approvals.get(characterId) ?? [] });
+  });
 };
