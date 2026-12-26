@@ -100,7 +100,7 @@ export default function PlacesManager(props: PlacesManagerProps) {
     const { audience: _old, shopId: _shop, ...rest } = board.payload;
     const worldId = boardPlaceOf(board, props.shops ?? []);
     if (show === 'place' && !worldId) {
-      showToast(shopOfBoard(board.id, props.shops ?? []) ? b.shopPlaceRequired : b.placeRequired, 'danger');
+      showToast(shopOfBoard(board.id, props.shops ?? []) ? b.shopPlaceRequired : b.placeRequired, 'warning');
       return;
     }
     void run(async () => {

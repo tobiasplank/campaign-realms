@@ -14,6 +14,7 @@ import { onForgetShared } from '../api/shared';
 import { COMBATANTS_MAX, EVENT_VERSION, eventProblem, parseEventBody, type DmEvent, type EncounterEvent, type EncounterResult, type EventScope, type PublicEvent } from './events';
 import { lastShownFight, openedFight, rememberFight, rememberShownFight, type OpenedFight } from './openedFights';
 import type { Authority } from './state';
+import { statusTone } from '../ui/serverMessage';
 import { fetchWire } from '../api/client';
 import { arr, bool, int, looseObject, nullable, obj, oneOf, record, str, type Parser } from '../api/wire';
 import type { PlayRequestEnvelope } from '../play/requests';
@@ -143,10 +144,8 @@ export class EncounterError extends Error {
 /** What to tell the member: the server's text (paused, another fight runs, ...) or `fallback` */
 export const encounterErrorText = (err: unknown, fallback: string): string => (err instanceof EncounterError && err.shown ? err.shown : fallback);
 
-/** No right, somebody was faster, storage full, too many requests: the server's text says what to do, nothing is broken */
-const EXPECTED: readonly number[] = [403, 409, 413, 429];
 /** How to show it: only a failure nobody expects is red and offers "Report bug" (Toaster.astro) */
-export const encounterErrorTone = (err: unknown): 'warning' | 'danger' => (err instanceof EncounterError && err.shown && EXPECTED.includes(err.status) ? 'warning' : 'danger');
+export const encounterErrorTone = (err: unknown): 'warning' | 'danger' => (err instanceof EncounterError && err.shown ? statusTone(err.status) : 'danger');
 
 const url = (campaignId: string, query = '') => `${runningFightPath(campaignId)}${query}`;
 

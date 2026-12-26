@@ -41,7 +41,8 @@ export default function GalleryEditor({ campaignId, slots, onChange, options, ne
         added.push({ kind: 'image', image: await uploadWikiImage(campaignId, file) });
       } catch (err) {
         console.error('[codex] Uploading an image failed:', err);
-        showToast(err instanceof WikiImageError && err.status === 413 ? g.quota : g.failed, 'danger');
+        const full = err instanceof WikiImageError && err.status === 413;
+        showToast(full ? g.quota : g.failed, full ? 'warning' : 'danger');
       }
     }
     setUploading(false);

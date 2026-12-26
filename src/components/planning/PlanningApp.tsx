@@ -37,7 +37,7 @@ import { uuidV7 } from '../../lib/crypto/campaignContent';
 import { loadPreparedEncounters } from '../../lib/encounters/sources';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
-import { showToast } from '../../lib/ui/toast';
+import { showFailure, showToast } from '../../lib/ui/toast';
 import { emptyPlanDoc, planDocText, planHeadings, sectionAnchor, type PlanDoc } from '../../lib/planning/doc';
 import {
   PLAN_ENTRY_TYPES,
@@ -57,7 +57,6 @@ import {
   type PlanFolderPayload,
 } from '../../lib/planning/entry';
 import { deletePlanItem, loadPlanning, savePlanEntry, savePlanFolder, type OpenPlanEntry, type OpenPlanFolder, type PlanningLoad } from '../../lib/planning/store';
-import { shownMessage } from '../../lib/ui/serverMessage';
 import { scrollBehavior } from '../../lib/ui/motion';
 import { fetchSessionFolders, postSessionAction, type LinkedSession } from '../../lib/campaign/sessionsClient';
 import KeyEmpty from '../campaign/workspace/KeyEmpty';
@@ -258,7 +257,7 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
       setSessions(await fetchSessionFolders(props.campaignId));
       showToast(message, 'success');
     } catch (err) {
-      showToast(shownMessage(err, t.sessionFailed), 'danger');
+      showFailure(err, t.sessionFailed);
     } finally {
       setBusy(false);
     }

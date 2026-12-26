@@ -71,7 +71,7 @@ const statusWire = looseObject({
   }),
 });
 
-const toError = (_status: number, message: string | undefined) => new ServerMessageError(message ?? '');
+const toError = (status: number, message: string | undefined) => new ServerMessageError(message ?? '', status);
 
 export async function fetchAssistantStatus(campaignId: string): Promise<AssistantStatus> {
   return (await fetchWire(`/api/campaigns/${campaignId}/assistant`, undefined, statusWire, toError, { requireSuccess: true })).status;

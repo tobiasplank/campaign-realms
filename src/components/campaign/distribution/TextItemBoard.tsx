@@ -122,6 +122,7 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
     const locked = lockedChest(err);
     return locked ? dictionary.distribution[locked] : t.actionFailed;
   };
+  const failureTone = (err: unknown) => (lockedChest(err) ? 'warning' : 'danger');
   /** Runs one change at a time; resolves with whether it was stored */
   const run = async (key: string, what: string, work: () => Promise<void>): Promise<boolean> => {
     if (working) return false;
@@ -133,7 +134,7 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
     } catch (err) {
       const text = failureText(what, err);
       if (windowOpen.current) setFailure(text);
-      else showToast(text, 'danger');
+      else showToast(text, failureTone(err));
       return false;
     } finally {
       setWorking(null);
@@ -156,7 +157,7 @@ export default function TextItemBoard({ campaignId, campaignPublicId, identity, 
       tellMissed(missed, t.undoMissed, '');
       if (missed.length === 0) showToast(t.undone);
     } catch (err) {
-      showToast(failureText('Taking an exchange back', err), 'danger');
+      showToast(failureText('Taking an exchange back', err), failureTone(err));
     }
     reload();
   };

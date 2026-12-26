@@ -20,7 +20,7 @@ import { stateOf } from '../../../lib/encounters/openedFights';
 import { decidedResult, type EncounterState } from '../../../lib/encounters/state';
 import { formatMessage } from '../../../lib/ui/format';
 import { shownMessage } from '../../../lib/ui/serverMessage';
-import { showToast } from '../../../lib/ui/toast';
+import { showFailure } from '../../../lib/ui/toast';
 import { OPEN_SESSION_END_EVENT } from '../../../lib/ui/campaignEvents';
 
 interface Props {
@@ -75,7 +75,7 @@ export default function SessionEndDialog({ lang, userId, campaignId, encounters 
         else await endSession();
       } catch (err) {
         console.error('[sessions] Ending the session failed:', err);
-        showToast(shownMessage(err, t.networkError), 'danger');
+        showFailure(err, t.networkError);
       } finally {
         working.current = false;
       }

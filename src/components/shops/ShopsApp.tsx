@@ -54,7 +54,7 @@ import { createRulesContent, type ContentSource, type RulesContent } from '../..
 import { localize } from '../../lib/srd/content';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
-import { showToast } from '../../lib/ui/toast';
+import { showFailure, showToast } from '../../lib/ui/toast';
 import { itemInfoOf, plunderShop, recordedStages, type ItemInfo } from '../../lib/shops/order';
 import type { RepairRecord, ShopCategory, ShopEvent } from '../../lib/shops/shop';
 import { deleteShop, fetchShopRecipients, loadShops, previewUndo, restockFromBase, saveShop, undoShopTrade, updateShop, type OpenShop, type ShopRecipients, type UndoPreview } from '../../lib/shops';
@@ -273,7 +273,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
       select(id);
     } catch (err) {
       console.error('[shops] Saving the shop failed:', err);
-      showToast(err instanceof ContentRequestError && err.message ? err.message : t.saveFailed, 'danger');
+      showFailure(err, t.saveFailed, err instanceof ContentRequestError);
     } finally {
       setBusy(false);
     }

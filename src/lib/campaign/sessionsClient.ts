@@ -17,7 +17,7 @@ export interface LinkedSession {
 }
 
 const sessionsUrl = (campaignId: string) => `/api/campaigns/${campaignId}/sessions`;
-const sessionError: ErrorFactory = (_status, message) => new ServerMessageError(message ?? '');
+const sessionError: ErrorFactory = (status, message) => new ServerMessageError(message ?? '', status);
 
 const runningWire: Parser<RunningSession> = obj({ id: str, startedAt: str, plannedEndAt: nullable(str), planFolderId: nullable(str) });
 const linkedWire: Parser<LinkedSession> = obj({ id: str, startedAt: str, endedAt: nullable(str), planFolderId: nullable(str) });

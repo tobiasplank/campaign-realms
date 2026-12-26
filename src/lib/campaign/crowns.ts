@@ -76,7 +76,7 @@ export interface OwnerCrownRequest {
 
 const done = looseObject({});
 const send = <T>(url: string, method: string, body: unknown, parser: Parser<T>): Promise<T> =>
-  fetchWire(url, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }, parser, (_status, message) => new ServerMessageError(message ?? ''), { requireSuccess: true });
+  fetchWire(url, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }, parser, (status, message) => new ServerMessageError(message ?? '', status), { requireSuccess: true });
 
 export const fetchCrowns = async (campaignId: string): Promise<Crowns> => (await send(`/api/campaigns/${campaignId}/crowns`, 'GET', undefined, looseObject({ crowns: crownsWire }))).crowns;
 

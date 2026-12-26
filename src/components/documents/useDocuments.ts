@@ -24,7 +24,7 @@ import { useRealtime } from '../../lib/realtime/useRealtime';
 import { localize } from '../../lib/srd/content';
 import { compareLabels } from '../../lib/ui/collate';
 import { formatMessage } from '../../lib/ui/format';
-import { showToast } from '../../lib/ui/toast';
+import { showFailure, showToast } from '../../lib/ui/toast';
 import type { WikiRecipients } from '../../lib/wiki/store';
 
 const LIVE_TABLES = ['campaign_content', 'campaign_document_seals', 'campaign_document_steps', 'campaign_party_members'] as const;
@@ -134,7 +134,7 @@ export function useDocuments({ lang, campaignId, identity, dictionary, isDm, rec
       return true;
     } catch (err) {
       console.error('[documents] Changing a document failed:', err);
-      showToast(err instanceof ContentRequestError && err.message ? err.message : failure, 'danger');
+      showFailure(err, failure, err instanceof ContentRequestError);
       return false;
     } finally {
       // Also after a failure: some of it may be stored

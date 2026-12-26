@@ -24,8 +24,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import { changeAssistant, fetchAssistantStatus, type AssistantAction, type AssistantStatus } from '../../../lib/campaign/assistant';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { formatMessage } from '../../../lib/ui/format';
-import { ServerMessageError } from '../../../lib/ui/serverMessage';
-import { showToast } from '../../../lib/ui/toast';
+import { showFailure, showToast } from '../../../lib/ui/toast';
 import { useDelayedFlag } from '../../../lib/ui/useDelayedFlag';
 
 interface Member {
@@ -75,7 +74,7 @@ function useAssistant(campaignId: string, labels: Labels) {
       return true;
     } catch (err) {
       console.error('[assistant] Changing the assistant failed:', err);
-      showToast(err instanceof ServerMessageError && err.message ? err.message : labels.failed, 'danger');
+      showFailure(err, labels.failed);
       return false;
     } finally {
       setBusy(false);

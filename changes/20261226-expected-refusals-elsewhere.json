@@ -1,0 +1,23 @@
+{
+  "parts": {
+    "accounts": "patch",
+    "srd-content": "patch",
+    "assistant": "patch",
+    "journal": "patch",
+    "players": "patch",
+    "inventory": "patch",
+    "dashboard": "patch",
+    "character-sheet": "patch",
+    "character-wizard": "patch",
+    "codex": "patch",
+    "documents": "patch",
+    "maps": "patch",
+    "planning": "patch",
+    "quests": "patch",
+    "shops": "patch",
+    "content": "patch",
+    "encounters": "patch",
+    "design-system": "patch"
+  },
+  "summary": "Offer a bug report only for failures, no longer for a full storage, a missing right or when somebody else was faster, and log writes the database refuses"
+}

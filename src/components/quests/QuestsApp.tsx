@@ -66,7 +66,7 @@ import { deleteBoard, loadPlaces, type OpenBoard, type Places } from '../../lib/
 import { loadShops, type OpenShop } from '../../lib/shops';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
-import { showToast } from '../../lib/ui/toast';
+import { showFailure, showToast } from '../../lib/ui/toast';
 import '../../styles/writing.css';
 import {
   MAIN_CATEGORY,
@@ -424,7 +424,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
       select(id);
     } catch (err) {
       console.error('[quests] Saving the quest failed:', err);
-      showToast(err instanceof ContentRequestError && err.message ? err.message : t.saveFailed, 'danger');
+      showFailure(err, t.saveFailed, err instanceof ContentRequestError);
     } finally {
       setBusy(false);
     }
@@ -512,7 +512,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     } catch (err) {
       console.error('[quests] Accepting the quest failed:', err);
       const code = err instanceof QuestRequestError ? err.code : undefined;
-      showToast(code === 'quest_accepted' ? t.acceptance.taken : code === 'not_party_leader' ? t.acceptance.notLeader : t.acceptance.failed, 'danger');
+      showToast(code === 'quest_accepted' ? t.acceptance.taken : code === 'not_party_leader' ? t.acceptance.notLeader : t.acceptance.failed, code === 'quest_accepted' || code === 'not_party_leader' ? 'warning' : 'danger');
     } finally {
       setBusy(false);
     }

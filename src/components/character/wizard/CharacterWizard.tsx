@@ -41,7 +41,7 @@ import type { Identity } from '../../../lib/crypto/identity';
 import type { CharacterRecord, WizardCampaign } from '../../../lib/characters/wire';
 import { toConformRules, toRulesOptions, wizardRulesOptions, type CampaignCharacterRules } from '../../../lib/campaign/rules';
 import { reportSheetSave } from '../logReport';
-import { showToast } from '../../../lib/ui/toast';
+import { showFailure, showToast } from '../../../lib/ui/toast';
 import { localize, parseContentRef } from '../../../lib/srd/content';
 import type { CharacterBuild } from '../../../lib/rules/srd521/types';
 import { premadeDraftValues, type PremadeCharacter } from '../../../lib/premade/premade';
@@ -231,7 +231,7 @@ function Editor({
     setCharacterReserve(target.id, next ? campaign.id : null).catch((err) => {
       console.error('[characters] Changing the reserve failed:', err);
       setReserve(!next);
-      showToast(err instanceof CharacterApiError && err.status !== 500 ? err.message : dictionary.characters.handover.reserveFailed, 'danger');
+      showFailure(err, dictionary.characters.handover.reserveFailed, err instanceof CharacterApiError && err.status !== 500);
     });
   };
 

@@ -10,7 +10,7 @@
  */
 import { isPageOutdated } from '../versions/outdated';
 import type { AlertTone } from './alert';
-import { shownMessage } from './serverMessage';
+import { failureOf } from './serverMessage';
 
 export interface ToastDetail {
   message: string;
@@ -53,6 +53,12 @@ function detailFor(message: string, tone: AlertTone, durationMs?: number): Toast
 export function showToast(message: string, tone: AlertTone = 'success', durationMs?: number): void {
   if (typeof window === 'undefined' || !message) return;
   window.dispatchEvent(new CustomEvent<ToastDetail>(TOAST_EVENT, { detail: detailFor(message, tone, durationMs) }));
+}
+
+/** A caught error: the server's text or the dictionary `fallback`, in the tone that fits it (`failureOf`) */
+export function showFailure(err: unknown, fallback: string, shown?: boolean): void {
+  const { text, tone } = failureOf(err, fallback, shown);
+  showToast(text, tone);
 }
 
 /** Dice results: the same stack at the bottom right (the dice tray sits at the bottom left) */
@@ -215,7 +221,7 @@ export function initToaster(root: HTMLElement, template: HTMLTemplateElement): v
         } catch (err) {
           console.warn('[toast] Undo failed:', err);
           remove(toast);
-          showToast(shownMessage(err, root.dataset.undoFailedLabel ?? ''), 'danger');
+          showFailure(err, root.dataset.undoFailedLabel ?? '');
         }
       });
     }
