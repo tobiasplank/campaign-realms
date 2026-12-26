@@ -238,6 +238,8 @@ const LEDGER_TABLES = ['campaign_inventory_entries', 'campaign_keys'] as const;
 interface WizardContext {
   /** Leader mode: keys of older entries are still on their way, so the storage isn't known */
   waiting: boolean;
+  /** Leader mode: keys went missing after the steps opened; they stay, with what was typed, and wait */
+  lacking?: boolean;
   keys: CampaignKeys;
   book: CurrencyBook;
   roster: Roster;
@@ -290,6 +292,7 @@ function Loader(props: Inner) {
   const [failed, setFailed] = useState(false);
   const [chestRun, setChestRun] = useState(0);
   useChestGap(campaignId, leaderPartyId, identity.userId, context?.waiting === true, () => setChestRun((count) => count + 1));
+  const lacks = (response: InventoryResponse) => leaderPartyId !== null && response.storageChanges?.[leaderPartyId] === undefined;
 
   useEffect(() => {
     let active = true;
@@ -413,6 +416,7 @@ function Loader(props: Inner) {
         current && {
           ...current,
           response: withStorages(current.response, response),
+          lacking: lacks(response),
           entries: [...current.entries.filter(({ entry }) => !entry.partyId || !partyIds.includes(entry.partyId)), ...entries],
           unread: rereadUnread(current.unread, (holder) => partyIds.some((id) => partyHolder(id) === holder), unread),
         },
@@ -420,7 +424,9 @@ function Loader(props: Inner) {
 
   // While entries don't open, the ledger is read again as soon as somebody wrapped them; what was typed stays
   const [run, setRun] = useState(0);
-  useRealtime(campaignId, LEDGER_TABLES, () => setRun((count) => count + 1), { enabled: !!context && context.unread.size > 0, throttleMs: 1500 });
+  const readAgain = () => setRun((count) => count + 1);
+  useChestGap(campaignId, leaderPartyId, identity.userId, context?.lacking === true, readAgain);
+  useRealtime(campaignId, LEDGER_TABLES, readAgain, { enabled: !!context && context.unread.size > 0, throttleMs: 1500 });
   useEffect(() => {
     if (run === 0 || !context) return;
     let active = true;
@@ -430,7 +436,7 @@ function Loader(props: Inner) {
         ? fetchInventory(campaignId, [...props.records.map((record) => record.id), ...context.npcs.map((npc) => npc.id)], parties.parties.map((party) => party.id))
         : fetchInventory(campaignId, [], leaderPartyId ? [leaderPartyId] : []));
       const opened = await openInventory(campaignId, response, isDm ? { kind: 'dm', keys } : { kind: 'owner', identity });
-      if (active) setContext((current) => current && { ...current, response: withStorages(current.response, response), entries: opened.entries, unread: unreadOf(opened) });
+      if (active) setContext((current) => current && { ...current, response: withStorages(current.response, response), lacking: lacks(response), entries: opened.entries, unread: unreadOf(opened) });
     })().catch((err) => console.error('[distribution] Reading the ledger again failed:', err));
     return () => {
       active = false;
@@ -512,6 +518,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   });
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'danger' | 'warning'; message: string } | null>(null);
+  const lackingText = context.lacking ? dictionary.partyStorage.gap.waitingLeader : null;
+  const lackingNotice = useMemo(() => (lackingText ? { tone: 'warning' as const, message: lackingText } : null), [lackingText]);
   /** Entries that don't open and the member goes on without; one that turns up later asks again */
   const [accepted, setAccepted] = useState<readonly string[]>([]);
   const [search, setSearch] = useState('');
@@ -1185,7 +1193,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       // The notice about unread entries says it itself, unless the member already agreed to go on without them
       const asks = gap === 'unreadable' && needsConsent(closed, partyIds.map(partyHolder), accepted);
       if (asks) focusTarget('[data-unread-notice]');
-      else setNotice({ tone: 'warning', message: gap === 'waiting' ? dictionary.partyStorage.gap[isDm ? 'waiting' : 'waitingLeader'] : gap === 'unreadable' ? t.unread.changed : dictionary.partyStorage.notEnough });
+      // A leader's page says so itself as long as keys are missing (`lacking`)
+      else if (gap !== 'waiting' || isDm) setNotice({ tone: 'warning', message: gap === 'waiting' ? dictionary.partyStorage.gap.waiting : gap === 'unreadable' ? t.unread.changed : dictionary.partyStorage.notEnough });
       setSubmitting(false);
       return null;
     }
@@ -1278,9 +1287,9 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       onSubmit={() => void submit()}
       cancelHref={props.backHref}
       isDirty={data !== INITIAL}
-      notice={notice}
+      notice={lackingNotice ?? notice}
       contentTopSays={uncertain.length > 0 ? lockedText : null}
-      stopped={!isDm && locked}
+      stopped={!isDm && (locked || context.lacking === true)}
       contentTop={unread.length > 0 && <UnreadNotice t={t} lang={lang} holders={leftToDm ? [] : unread} states={context.unread} lockedText={uncertain.length > 0 ? lockedText : null} accepted={!locked} onAccept={isDm ? accept : null} />}
     />
   );
