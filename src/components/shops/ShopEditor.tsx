@@ -351,8 +351,8 @@ export default function ShopEditor(props: ShopEditorProps) {
         {stock.map((row) => {
           const update = (change: Partial<StockRow>) => setStock((list) => list.map((entry) => (entry.id === row.id ? { ...entry, ...change } : entry)));
           return (
-            <div key={row.id} className="grid gap-2 rounded-md border border-line-subtle bg-surface-sunken p-3 sm:grid-cols-[minmax(0,1fr)_9rem_auto_6rem_6rem_7rem_auto] sm:items-end">
-              {itemPick(f.item, row.ref, (ref) => update({ ref }))}
+            <div key={row.id} className="grid gap-2 rounded-md border border-line-subtle bg-surface-sunken p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem] sm:items-end xl:grid-cols-[minmax(0,1fr)_9rem_auto_6rem_7rem_7rem_auto]">
+              <div className="min-w-0 sm:max-xl:col-span-full">{itemPick(f.item, row.ref, (ref) => update({ ref }))}</div>
               {context.stages.length > 0 ? <SelectField label={f.condition} value={row.condition} onChange={(condition) => update({ condition })} options={stageOptions} /> : <span />}
               <Checkbox label={t.unlimited} checked={row.unlimited} onChange={(unlimited) => update({ unlimited })} className="sm:pb-2" />
               <NumberField label={f.quantity} value={row.unlimited ? null : row.quantity} onChange={(quantity) => update({ quantity })} min={0} max={SHOP_LIMITS.quantity} disabled={row.unlimited} optional />

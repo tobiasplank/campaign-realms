@@ -603,7 +603,7 @@ function ShopJournal(props: JournalProps) {
           {t.journal}
         </h3>
         <p className="text-xs text-fg-secondary">
-          {t.cash}: {secret?.cash === null || !secret ? t.cashUnlimited : price(secret.cash)}
+          {t.cash}: {secret?.cash === null || !secret ? t.cashUnlimited : secret.cash === 0 ? t.cashEmpty : price(secret.cash)}
         </p>
       </div>
       {secret?.notes && <p className="whitespace-pre-line rounded-md border border-line-subtle bg-surface-sunken p-3 text-xs text-fg-secondary">{secret.notes}</p>}
