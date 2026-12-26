@@ -10,7 +10,7 @@ import Button from '../../base/Button';
 import Icon from '../../base/Icon';
 import type { SheetPapers } from '../../documents/SheetPapers';
 import type { TranslationDictionary } from '../../../i18n/en';
-import '../../../i18n/parts/items';
+import '../../../i18n/parts/documents';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import type { PaperDraft, TablePaper } from '../../../lib/campaign/tradePapers';
 import { PAPERS_MAX } from '../../../lib/campaign/tradePaperWire';
@@ -32,7 +32,7 @@ interface TradePapersProps {
 }
 
 export default function TradePapers({ place, laid, onChange, partner, dictionary }: TradePapersProps) {
-  const t = dictionary.trades.papers;
+  const t = dictionary.documents.trade;
   const { campaignId, identity, characterId } = place;
   const [own, setOwn] = useState<OpenDocument[] | null>(null);
   const [failed, setFailed] = useState(false);

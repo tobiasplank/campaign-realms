@@ -32,7 +32,7 @@ import { hasOnly, isObject } from '../../../../lib/validate';
 const MAX_BODY_BYTES = 300_000;
 
 /** What a member should hear about a paper; the page shows these texts */
-const PAPER_ERRORS: Record<string, string> = { paper_on_table: 'paperOnTable', handover_conflict: 'paperMoved' };
+const PAPER_ERRORS: Record<string, string> = { paper_on_table: 'onTable', handover_conflict: 'moved' };
 
 const isUuid = (value: unknown): value is string => typeof value === 'string' && UUID.test(value);
 const isPair = (value: unknown): value is CharacterEntryWrite[] => Array.isArray(value) && value.length === 2 && value.every(isCharacterEntry);
@@ -42,7 +42,7 @@ function rpcError(error: { code?: string; message: string; details?: string }, l
   const limit = limitErrorResponse(error, locale);
   if (limit) return limit;
   const paper = PAPER_ERRORS[error.details ?? ''];
-  if (paper) return json({ success: false, error: translate(locale, `characters.errors.${paper}`), code: error.details }, 409);
+  if (paper) return json({ success: false, error: translate(locale, `documents.trade.errors.${paper}`), code: error.details }, 409);
   if (error.code === '42501') return errorResponse('forbidden', 403, locale);
   if (error.code === '40001') return errorResponse('revisionConflict', 409, locale);
   if (error.code === '23514' || error.code === '22023') return errorResponse('invalidRequest', 400, locale);

@@ -6,7 +6,7 @@
 import type { ReactNode } from 'react';
 import Icon from '../../base/Icon';
 import type { TranslationDictionary } from '../../../i18n/en';
-import '../../../i18n/parts/items';
+import '../../../i18n/parts/documents';
 import { formatMessage } from '../../../lib/ui/format';
 
 interface PaperLineProps {
@@ -21,7 +21,7 @@ interface PaperLineProps {
 }
 
 export default function PaperLine({ cover, title, sealed = false, gone = false, dictionary, children }: PaperLineProps) {
-  const t = dictionary.trades.papers;
+  const t = dictionary.documents.trade;
   const outside = gone ? t.gone : cover === null ? t.unreadable : cover.trim() ? formatMessage(t.outside, { text: cover }) : t.outsideEmpty;
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface-sunken px-2.5 py-2 text-xs">

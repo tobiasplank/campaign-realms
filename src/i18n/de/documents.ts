@@ -3,6 +3,30 @@ import type { texts as en } from '../en/documents';
 
 export const texts: typeof en = {
   documents: {
+    trade: {
+      errors: {
+        onTable: "Dieses Papier liegt schon bei einem anderen Tausch auf dem Tisch. Nimm es dort erst wieder weg.",
+        moved: "Eines der Papiere hast du nicht mehr, oder ihr habt es gerade zu mehreren. Lade die Seite neu und wähle noch einmal.",
+        changed: "Ein Papier dieses Tauschs liegt nicht mehr so auf dem Tisch wie zugesagt. Lade die Seite neu und prüfe den Tausch noch einmal.",
+        sideGone: "Einen der beiden Charaktere gibt es nicht mehr. Lehne die Übergabe ab, dann behält die andere Seite ihre Sachen.",
+      },
+      heading: "Dokumente",
+      one: "Ein Papier",
+      outside: "Außen steht: „{text}“",
+      outsideEmpty: "Außen steht nichts",
+      unreadable: "Was außen steht, ist gerade nicht lesbar",
+      gone: "Dieses Papier gibt es nicht mehr",
+      sealed: "versiegelt",
+      add: "Dazulegen",
+      addNamed: "{name} dazulegen",
+      remove: "Wegnehmen",
+      removeNamed: "{name} wegnehmen",
+      hint: "{name} sieht nur „ein Papier“ und was außen steht. Lesen kann {name} es erst nach dem Tausch, du dann nicht mehr.",
+      limit: "Mehr als {count} Papiere passen auf keine Seite des Tischs.",
+      loadFailed: "Deine Dokumente konnten nicht geladen werden. Papiere, die schon auf dem Tisch liegen, bleiben dort.",
+      npcHint: "Dokumente kannst du nur mit anderen Spielercharakteren tauschen. Einem NPC gibst du ein Papier direkt: Öffne es und wähle „Geben“.",
+      confirmHint: "Bestätige nur, was du siehst: Sobald beide Seiten bestätigt haben, wechseln Münzen, Gegenstände und Papiere den Besitz. Was in einem Papier steht, liest du erst danach.",
+    },
     pageTitle: "Dokumente",
     title: "Dokumente",
     intro: "Briefe, Urkunden, Bilder und andere Papiere. Wer ein Papier hält, kann es lesen.",

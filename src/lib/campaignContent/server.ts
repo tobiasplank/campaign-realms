@@ -57,8 +57,6 @@ const DETAILS: Record<string, [key: string, status: number]> = {
   // Passing documents on (plan 07, phase 3)
   handover_conflict: ['documentMoved', 409],
   document_shared: ['documentShared', 403],
-  // It lies on the table of a trade; no conflict, trying again changes nothing
-  paper_on_table: ['paperOnTable', 403],
   // Fog on maps (plan 20261225_plan_map_fog.md); no conflicts, trying again changes nothing
   map_visible: ['mapVisible', 400],
   map_fog: ['mapFog', 400],
@@ -70,6 +68,8 @@ export function contentWriteError(error: { code?: string | null; message?: strin
   if (limit) return limit;
   const known = error.details ? DETAILS[error.details] : undefined;
   if (known) return contentError(known[0], known[1], locale);
+  // A document on the table of a trade (plan 07); no conflict, trying again changes nothing
+  if (error.details === 'paper_on_table') return json({ success: false, error: translate(locale, 'documents.trade.errors.onTable') }, 403);
   // The code tells a taken id from the other conflicts (fight reports, src/lib/encounters/reports.ts)
   if (error.code === '23505') return json({ success: false, error: translate(locale, 'campaignContent.errors.revisionConflict'), code: CONTENT_TAKEN }, 409);
   if (error.code === '40001') return contentError('revisionConflict', 409, locale);

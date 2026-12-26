@@ -17,6 +17,7 @@ import SearchField from '../../base/SearchField';
 import TextField from '../../base/TextField';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
+import '../../../i18n/parts/documents';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/players';
 import type { CurrencyBook } from '../../../lib/campaign/currency';
@@ -325,7 +326,7 @@ function OfferStep({
       )}
       <OfferPicker source={available} value={offer} onChange={setOffer} book={book} labelOf={labelOf} categoryOf={categoryOf} dictionary={dictionary} lang={lang} />
       {place && mode === 'trade' && target.kind === 'pc' && <TradePapers place={place} laid={[]} onChange={setPapers} partner={target.name} dictionary={dictionary} />}
-      {place && mode === 'trade' && target.kind === 'npc' && <p className="text-2xs text-fg-muted">{t.papers.npcHint}</p>}
+      {place && mode === 'trade' && target.kind === 'npc' && <p className="text-2xs text-fg-muted">{dictionary.documents.trade.npcHint}</p>}
       {mode === 'gift' && <TextField label={t.reason} value={reason} onChange={setReason} maxLength={200} />}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle pt-3">
         <Button variant="ghost" size="sm" icon="arrow-left" onClick={onBack} disabled={busy}>
@@ -472,7 +473,7 @@ function NegotiationTable({
       </div>
       <p className="flex items-center gap-1.5 text-2xs text-fg-muted">
         <Icon name="info" />
-        {myPapers.length + theirPapers.length > 0 ? t.papers.confirmHint : t.confirmHint}
+        {myPapers.length + theirPapers.length > 0 ? dictionary.documents.trade.confirmHint : t.confirmHint}
       </p>
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle pt-3">
         <div className="flex flex-wrap gap-2">

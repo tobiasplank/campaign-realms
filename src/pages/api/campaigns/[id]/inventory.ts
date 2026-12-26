@@ -254,20 +254,21 @@ export const GET: APIRoute = async (context) => {
 
 /** Refusals whose reason the member should read */
 const REFUSED: Record<string, [key: string, status: number]> = {
-  // Checking a trade with papers (plan 07, phase 3)
-  trade_papers: ['tradePapersChanged', 409],
-  handover_conflict: ['tradePapersChanged', 409],
-  transfer_side_gone: ['transferSideGone', 409],
   passed_on: ['undoPassedOn', 403],
   item_requests_full: ['itemRequestsFull', 409],
   item_requests_off: ['itemRequestsOff', 403],
 };
+
+/** Checking a trade with papers (plan 07, phase 3) */
+const TRADE_REFUSED: Record<string, string> = { trade_papers: 'changed', handover_conflict: 'changed', transfer_side_gone: 'sideGone' };
 
 function rpcError(error: { code?: string; message: string; details?: string }, locale: Parameters<typeof errorResponse>[2], what: string): Response {
   const limit = limitErrorResponse(error, locale);
   if (limit) return limit;
   const refused = REFUSED[error.details ?? ''];
   if (refused) return errorResponse(...refused, locale);
+  const trade = TRADE_REFUSED[error.details ?? ''];
+  if (trade) return json({ success: false, error: translate(locale, `documents.trade.errors.${trade}`) }, 409);
   if (error.details === STORAGE_CHANGED) return json({ success: false, error: translate(locale, 'characters.errors.storageChanged'), code: STORAGE_CHANGED }, 409);
   if (error.code === '42501') return errorResponse('forbidden', 403, locale);
   if (error.code === '40001' || error.code === '23505') return errorResponse('revisionConflict', 409, locale);
