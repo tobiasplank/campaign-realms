@@ -52,8 +52,6 @@ import {
   openInventory,
   lacksChestKeys,
   partyHolder,
-  isLootDistributed,
-  recordFightLoot,
   recordInventoryChanges,
   recordPartyTransfer,
   sendOnTop,
@@ -65,6 +63,7 @@ import {
   type OpenedEntry,
 } from '../../../lib/campaign/inventoryStore';
 import type { InventoryResponse } from '../../../lib/campaign/inventoryWire';
+import { isLootDistributed, recordFightLoot, sendingOf, type Sending } from '../../../lib/campaign/distributionLoot';
 import { needsConsent, rereadUnread, unreadIds, unreadOf, type UnreadHolders } from '../../../lib/campaign/distributionUnread';
 import { CURRENCY_LIMITS, STANDARD_CURRENCY, activeCoins, coinKey, currencyOf, largestCoins, splitCoinKey, takeFromPurse, type CurrencyBook, type Purse } from '../../../lib/campaign/currency';
 import { loadCurrencyBook } from '../../../lib/campaign/currencyStore';
@@ -90,7 +89,7 @@ import { activeStages, stageName, type ConditionSettings, type ConditionStage } 
 import { loadConditionSettings } from '../../../lib/items/conditionStore';
 import { defaultConditionOf } from '../../../lib/items/carried';
 import { lootCondition, matchGear, mergeLoot } from '../../../lib/items/loot';
-import { sendingOf, type LootPrefill, type Sending } from '../../../lib/items/lootPrefill';
+import type { LootPrefill } from '../../../lib/items/lootPrefill';
 import { takeLootPrefill } from '../../../lib/items/lootPrefillRead';
 import { trinketOf } from '../../../lib/encounters/trinkets';
 import { localize } from '../../../lib/srd/content';

@@ -11,7 +11,8 @@ import { deriveDmKeypair } from '../../crypto/campaignKeys';
 import { generateHybridKeypair, serializePublicKeys } from '../../crypto/hybridKem';
 import { generateSigningKeypair, HYBRID_SIGNATURE_BYTES, serializeSigningPrivateKeys } from '../../crypto/signing';
 import { GET, POST } from '../../../pages/api/campaigns/[id]/inventory';
-import { InventoryError, approvePartyRequest, isLootDistributed, isStorageChanged, recordFightLoot, recordInventoryChanges, recordPartyTransfer, sendOnTop, storageCovers, type ChangeDraft, type OpenedEntry } from '../inventoryStore';
+import { isLootDistributed, recordFightLoot } from '../distributionLoot';
+import { InventoryError, approvePartyRequest, isStorageChanged, recordInventoryChanges, recordPartyTransfer, sendOnTop, storageCovers, type ChangeDraft, type OpenedEntry } from '../inventoryStore';
 import { defaultCurrencyBook } from '../currency';
 
 const database = vi.hoisted(() => ({ calls: [] as string[], rpc: vi.fn(), table: vi.fn() }));

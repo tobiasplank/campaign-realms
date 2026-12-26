@@ -33,7 +33,6 @@ import {
 import type { CurrencyBook } from './currency';
 import type { CharacterSheet } from '../rules/srd521/types';
 import { activeStages, defaultStage, type ConditionSettings } from '../items/conditions';
-import type { LootFight } from '../items/lootPrefill';
 import { inventoryResponseWire, LOOT_DISTRIBUTED, MAX_FLAGGED_WRAPS, missingChestWrapsWire, missingWrapsWire, staleEntriesWire, STORAGE_CHANGED } from './inventoryWire';
 import type { OpenProblem, OpenResult, OpenTask } from './inventoryOpen';
 import { openTasks } from './inventoryWorkers';
@@ -112,6 +111,9 @@ const request = <T>(target: string, init: RequestInit, parser: Parser<T>): Promi
   fetchWire(target, init, parser, (status, message, body) => new InventoryError(status, message ?? String(status), isObject(body) ? (CODES.find((code) => code === body.code) ?? null) : null));
 
 const done = looseObject({});
+
+/** For what only one page sends (`distributionLoot.ts`) */
+export const postInventory = (campaignId: string, body: InventoryWrite): Promise<unknown> => request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, done);
 
 /** Refusals carry a localized reason (`REFUSED` in the route), which the member reads */
 function withReason(err: unknown): never {
@@ -450,7 +452,7 @@ export function holdingsOf(
 }
 
 export type ChangeDraft = Omit<InventoryChange, 'v'>;
-type Recipients = Pick<InventoryResponse, 'owners' | 'members' | 'storageChanges'>;
+export type Recipients = Pick<InventoryResponse, 'owners' | 'members' | 'storageChanges'>;
 
 /** Public DM key to wrap for: the keypair (DM roles) or the key state (members) */
 function dmWrapTarget(keys: CampaignKeys): { version: number; publicKeys: HybridPublicKeys } {
@@ -462,7 +464,7 @@ function dmWrapTarget(keys: CampaignKeys): { version: number; publicKeys: Hybrid
 }
 
 /** Seals a draft for its holder: the DM key plus the owner, or every member of the party */
-async function sealDraft(campaignId: string, keys: CampaignKeys, identity: Identity, recipients: Recipients, draft: ChangeDraft): Promise<InventoryEntryWrite> {
+export async function sealDraft(campaignId: string, keys: CampaignKeys, identity: Identity, recipients: Recipients, draft: ChangeDraft): Promise<InventoryEntryWrite> {
   const change = toStoredChange({ v: INVENTORY_VERSION, ...draft } as InventoryChange);
   if (!parseInventoryChange(change)) throw new InventoryError(400, 'invalid-change');
   const dm = dmWrapTarget(keys);
@@ -538,30 +540,6 @@ export async function recordInventoryChanges(
   const body: InventoryWrite = { distributionId, entries, ...(Object.keys(seen).length > 0 ? { seen } : {}) };
   const result = await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, looseObject({ ids: arr(str) }));
   return result.ids;
-}
-
-/** The loot of the fight was handed out after the page that names `known` had read it */
-export const isLootDistributed = (err: unknown): boolean => err instanceof InventoryError && err.code === LOOT_DISTRIBUTED;
-
-/**
- * DM roles: hands out the loot of an ended fight, which counts once: refused
- * when someone else handed it out since `known` (`isLootDistributed`), and
- * the same distribution sent again changes nothing. Without drafts it only
- * notes that the fight's Experience Points were given.
- */
-export async function recordFightLoot(
-  campaignId: string,
-  keys: CampaignKeys,
-  identity: Identity,
-  recipients: Recipients,
-  fight: LootFight,
-  drafts: readonly ChangeDraft[],
-  distributionId: string,
-): Promise<void> {
-  if (!keys.dmKeypair) throw new InventoryError(409, 'dm-key-missing');
-  const entries = await Promise.all(drafts.map((draft) => sealDraft(campaignId, keys, identity, recipients, draft)));
-  const body: InventoryWrite = { loot: { encounterId: fight.id, known: fight.known, distributionId, entries } };
-  await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, done);
 }
 
 /** The owner exchanges coins of their own character within one currency */

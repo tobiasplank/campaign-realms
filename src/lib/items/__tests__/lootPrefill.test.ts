@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { sendingOf, storeLootPrefill } from '../lootPrefill';
+import { sendingOf } from '../../campaign/distributionLoot';
+import { storeLootPrefill } from '../lootPrefill';
 import { takeLootPrefill } from '../lootPrefillRead';
 
 const C = 'campaign-1';

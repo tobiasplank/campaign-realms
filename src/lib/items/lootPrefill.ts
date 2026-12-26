@@ -39,18 +39,6 @@ export interface LootFight {
   known: string | null;
 }
 
-/** A distribution on its way: its id and what it hands out, as text */
-export interface Sending {
-  id: string;
-  plan: string;
-}
-
-/**
- * The same plan goes out again under its id, so an answer that got lost never
- * hands the loot out twice; a changed plan is another distribution.
- */
-export const sendingOf = (last: Sending | null, plan: string, newId: () => string): Sending => (last?.plan === plan ? last : { id: newId(), plan });
-
 /** Booked only when the distribution is confirmed, so a cancelled wizard changes nothing */
 export type LootBooking =
   | { kind: 'quest'; questId: string; parts: string[]; status?: QuestEnding | 'active'; endNote?: string }
