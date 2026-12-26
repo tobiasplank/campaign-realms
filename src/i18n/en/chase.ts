@@ -375,6 +375,7 @@ export const texts = {
       roles: { quarry: { other: "Flees from now on.", name: "You flee from now on." }, pursuer: { other: "Pursues from now on.", name: "You pursue from now on." } },
       fates: { breathless: { other: "Is out of breath and stops.", name: "You are out of breath and stop." }, escaped: { other: "Has escaped.", name: "You have escaped." }, caught: { other: "Is caught.", name: "You are caught." }, stopped: { other: "Turns back.", name: "You turn back." } },
       end: { one: "The pursuit is over after 1 round.", other: "The pursuit is over after {count} rounds." },
+      endRound: "The pursuit ends in round {round}.",
       endFates: { escaped: { other: "Escaped: {names}.", names: "You have escaped.", namesAlso: "You have escaped. Also escaped: {names}." }, caught: { other: "Caught: {names}.", names: "You were caught.", namesAlso: "You were caught. Also caught: {names}." }, open: { other: "Outcome open: {names}.", names: "Your outcome is open.", namesAlso: "Your outcome is open. Also open: {names}." } },
       endFights: { other: "Fight on: {names}.", names: "You fight on.", namesAlso: "You fight on. Also fighting on: {names}." },
       grab: { hold: { other: "Grabs {target}.", name: "You grab {target}.", target: "Grabs you." }, push: { other: "Shoves {target}.", name: "You shove {target}.", target: "Shoves you." }, prone: { other: "Shoves {target}.", name: "You shove {target}.", target: "Shoves you." } },

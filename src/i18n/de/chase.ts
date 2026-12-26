@@ -377,6 +377,7 @@ export const texts: typeof english = {
       roles: { quarry: { other: "Flieht ab jetzt.", name: "Du fliehst ab jetzt." }, pursuer: { other: "Verfolgt ab jetzt.", name: "Du verfolgst ab jetzt." } },
       fates: { breathless: { other: "Ist außer Atem und bleibt stehen.", name: "Du bist außer Atem und bleibst stehen." }, escaped: { other: "Ist entkommen.", name: "Du bist entkommen." }, caught: { other: "Ist gefasst.", name: "Du bist gefasst." }, stopped: { other: "Kehrt um.", name: "Du kehrst um." } },
       end: { one: "Die Verfolgung ist nach 1 Runde vorbei.", other: "Die Verfolgung ist nach {count} Runden vorbei." },
+      endRound: "Die Verfolgung endet in Runde {round}.",
       endFates: { escaped: { other: "Entkommen: {names}.", names: "Du bist entkommen.", namesAlso: "Du bist entkommen. Ebenfalls entkommen: {names}." }, caught: { other: "Gefangen: {names}.", names: "Du wurdest gefasst.", namesAlso: "Du wurdest gefasst. Ebenfalls gefasst: {names}." }, open: { other: "Ausgang offen: {names}.", names: "Bei dir ist der Ausgang offen.", namesAlso: "Bei dir ist der Ausgang offen, ebenso bei {names}." } },
       endFights: { other: "Kämpfen weiter: {names}.", names: "Du kämpfst weiter.", namesAlso: "Du kämpfst weiter, ebenso {names}." },
       grab: { hold: { other: "Packt {target}.", name: "Du packst {target}.", target: "Packt dich." }, push: { other: "Schubst {target}.", name: "Du schubst {target}.", target: "Schubst dich." }, prone: { other: "Schubst {target}.", name: "Du schubst {target}.", target: "Schubst dich." } },

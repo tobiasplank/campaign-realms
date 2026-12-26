@@ -272,7 +272,8 @@ export type ChaseMark = { seq: number } & (
   | { kind: 'slip'; pid: string; mode: AttackMode; total: number }
   | { kind: 'seen'; pid: string }
   /** `fights`: quarries that fought on, so nothing is said about their flight */
-  | { kind: 'end'; rounds: number; runners: ChaseEnd[]; fights?: string[] }
+  /** `rounds`: how long it took; `round`: the round of the encounter it ended in, missing in reports stored before 2026-12-26 */
+  | { kind: 'end'; rounds: number; round?: number; runners: ChaseEnd[]; fights?: string[] }
   /** Came back into the fight later: its end no longer says how it came out of the fight */
   | { kind: 'back'; pid: string }
   | { kind: 'complication'; round: number; entry: Complication }

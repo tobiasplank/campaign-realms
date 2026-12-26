@@ -5,6 +5,9 @@
 import { describe, expect, it } from 'vitest';
 import { playerView } from '../conceal';
 import { endTurn } from '../complications';
+import { de } from '../../../i18n/de';
+import { sayTo } from '../../ui/address';
+import { chaseLogLines } from '../chaseLog';
 import { compareQueue, slipDeviates, slipMod, slipResult, slipRolls, slipSettles, suggestSight, watchersOf, type BodyOf } from '../escape';
 import { parsePublicEvent, type DmEvent, type EncounterEvent, type PublicEvent, type PursuitEvent, type SlipEntry } from '../events';
 import { logActions } from '../fightLog';
@@ -285,7 +288,7 @@ describe('end of a pursuit', () => {
     expect(trackEnds(running).find((end) => end.pid === 'mira')?.round).toBe(5);
     const over = derive([...events, ev({ t: 'chaseoff' })]).chaseMarks.at(-1);
     // How long the pursuit took stays a length of its own
-    expect(over).toMatchObject({ kind: 'end', rounds: 2 });
+    expect(over).toMatchObject({ kind: 'end', rounds: 2, round: 5 });
     expect(over?.kind === 'end' && over.runners.find((end) => end.pid === 'mira')?.round).toBe(5);
   });
 
@@ -296,7 +299,15 @@ describe('end of a pursuit', () => {
     expect(summary.characters.map(({ combatant, outcome }) => [combatant.name, outcome])).toEqual([['Mira', 'escaped']]);
     expect(summaryPainting(summary, true)).toBe('event-escape');
     const report = buildReport(playerView(state));
-    expect(report.chase).toMatchObject({ rounds: 2 });
+    expect(report.chase).toMatchObject({ rounds: 2, round: 2 });
+    const { round: _round, ...before } = report.chase!;
+    const texts = { t: de.chase.log, abilities: de.rules.abilities, skills: de.rules.skills, lang: 'de' as const, say: sayTo(null, (pid) => pid, 'de') };
+    const endLine = (chase: typeof before) => chaseLogLines({ chase: reportState({ ...report, chase }).chaseMarks[0] }, texts)[0];
+    // Reports stored before name how long the pursuit took, as they did
+    expect(parseEncounterReport({ ...report, chase: before })).not.toBeNull();
+    expect(parseEncounterReport({ ...report, chase: { ...before, round: 0 } })).toBeNull();
+    expect(endLine(before)).toBe('Die Verfolgung ist nach 2 Runden vorbei.');
+    expect(endLine(report.chase!)).toBe('Die Verfolgung endet in Runde 2.');
     expect(parseEncounterReport(JSON.parse(JSON.stringify(report)))).toEqual(report);
     expect(buildReport(reportState(report))).toEqual(report);
     // The end of the pursuit is the last line of the log

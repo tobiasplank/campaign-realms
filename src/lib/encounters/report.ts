@@ -84,7 +84,7 @@ export interface EncounterReport {
   /** The opponents got away in a pursuit */
   escaped?: true;
   /** How a pursuit on the distance track ended for whoever was on it (plan 20261221_plan_next_stage/05, phase 5) */
-  chase?: { rounds: number; runners: ChaseEnd[] };
+  chase?: { rounds: number; round?: number; runners: ChaseEnd[] };
   fighters: ReportFighter[];
   lines: ReportLine[];
   /** Standard actions (S2); reports written before have none */
@@ -169,9 +169,9 @@ function parseChaseEnd(value: unknown): ChaseEnd | null {
 }
 
 function parseChase(value: unknown): NonNullable<EncounterReport['chase']> | null {
-  if (!isObject(value) || !only(value, ['rounds', 'runners']) || !isInt(value.rounds, 1, ROUNDS_MAX) || !Array.isArray(value.runners) || value.runners.length === 0 || value.runners.length > REPORT_FIGHTERS_MAX) return null;
+  if (!isObject(value) || !only(value, ['rounds', 'round', 'runners']) || !isInt(value.rounds, 1, ROUNDS_MAX) || (value.round !== undefined && !isInt(value.round, 1, ROUNDS_MAX)) || !Array.isArray(value.runners) || value.runners.length === 0 || value.runners.length > REPORT_FIGHTERS_MAX) return null;
   const runners = value.runners.flatMap((item) => parseChaseEnd(item) ?? []);
-  return runners.length === value.runners.length ? { rounds: value.rounds, runners } : null;
+  return runners.length === value.runners.length ? { rounds: value.rounds, ...(value.round !== undefined ? { round: value.round } : {}), runners } : null;
 }
 
 function parseEdited(value: unknown): NonNullable<EncounterReport['edited']> | null {
