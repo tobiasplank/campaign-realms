@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DmEvent, EncounterEvent, PublicEvent } from '../events';
 import { bookNpcBuild, bookNpcStatBlock } from '../npcSync';
+import { closedFights, withoutFights } from '../markers';
 import { bookedThrough, bookEncounterChanges, pcHitPoints } from '../pcSync';
 import { deriveState, type Authority, type EncounterPause } from '../state';
 import { parseNpcStatBlockPlay, emptyStatBlockPlay } from '../../npcs/statBlock';
@@ -43,7 +44,7 @@ function fight(title = 'Ambush') {
   return { events, add, hurt: (amount: number) => add({ t: 'pchp', pid: 'bram', change: 'damage', amount }) };
 }
 
-const book = (state: CharacterPlayState, id: string, events: readonly EncounterEvent[], auth: Authority, open?: ReadonlySet<string>) => bookEncounterChanges(state, limits, id, events, auth, BRAM, open).state;
+const book = (state: CharacterPlayState, id: string, events: readonly EncounterEvent[], auth: Authority) => bookEncounterChanges(state, limits, id, events, auth, BRAM).state;
 const hp = (state: CharacterPlayState) => currentHp(state, limits);
 
 describe('damage after a pause (4.3)', () => {
@@ -170,7 +171,8 @@ describe('damage after a pause (4.3)', () => {
     expect(parsePlayState(state)).toEqual(state);
     const b = fight();
     b.hurt(1);
-    state = book(state, FIGHT_B, b.events, authority(), new Set([ids[0], ids[4], FIGHT_B]));
+    state = book(state, FIGHT_B, b.events, authority());
+    state = withoutFights(state, closedFights(state, new Set([ids[0], ids[4], FIGHT_B])));
     expect(state.fights?.map((item) => item.id)).toEqual([ids[0], ids[4]]);
     expect(hp(state)).toBe(19);
     expect(parsePlayState({ ...state, fights: [{ id: ids[0], seq: 3, extra: 1 }] })).toBeNull();

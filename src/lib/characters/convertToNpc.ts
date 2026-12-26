@@ -13,7 +13,7 @@ import { generateRawAesKey } from '../crypto/aes';
 import { CHARACTER_SECTIONS, sealSection, type CharacterSectionName } from '../crypto/characterSections';
 import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
-import { withoutClosedFights } from '../encounters/markers';
+import { closedFights, withoutFights } from '../encounters/markers';
 import { emptyPlayState } from '../play/state';
 import { SECTION_VERSION, STORY_FIELDS, type CharacterCardSection, type CharacterStorySection } from '../rules/srd521/parse';
 import { CharacterApiError, copyPortrait, deletePortrait, openOwnSection, recordRevision, request, wrapForCampaign, type SectionValues } from './client';
@@ -48,7 +48,7 @@ async function npcSections(record: CharacterRecord, identity: Identity): Promise
     sheet: { value: sheet.value, revision: sheet.handle.revision },
     story: story.ok ? { value: story.value, revision: story.handle.revision } : { value: emptyStory(), revision: 0 },
     // No fight of the player character counts again for the NPC (every one is taken over by now)
-    state: state.ok ? { value: withoutClosedFights(state.value, new Set()), revision: state.handle.revision } : { value: emptyPlayState(), revision: 0 },
+    state: state.ok ? { value: withoutFights(state.value, closedFights(state.value, new Set())), revision: state.handle.revision } : { value: emptyPlayState(), revision: 0 },
   };
 }
 

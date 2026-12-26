@@ -11,8 +11,9 @@
  * 20261221_plan_next_stage/02_interface_polish.md, phase 4) are booked before
  * the running one, in the order they were paused, and never reported to.
  * Ended fights the character hasn't taken over yet (phase 3) are booked too;
- * once the play state is stored, the browser confirms them, and only then
- * their marker goes. A fight this browser lacks a key of is neither booked nor
+ * once the play state is stored, the browser confirms them. Their marker goes
+ * after that, and only while nothing a DM role handed over waits: it says what
+ * is booked already, so no damage counts twice. A fight this browser lacks a key of is neither booked nor
  * reported nor confirmed: DM roles keep seeing its damage as open.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -21,7 +22,7 @@ import type { Identity } from '../../lib/crypto/identity';
 import { appendEvents, confirmBooking, loadPausedEncounters, loadUnbookedEncounters, openFights, readsWhole, type LoadedEncounter, type PausedFight, type UnbookedFight } from '../../lib/encounters/client';
 import { fightsToBook } from '../../lib/encounters/fightsToBook';
 import { bookEncounterChanges, bookedThrough, pcHitPoints, sameHitPoints } from '../../lib/encounters/pcSync';
-import { withoutClosedFights } from '../../lib/encounters/markers';
+import { closedFights, withoutFights } from '../../lib/encounters/markers';
 import { stateOf } from '../../lib/encounters/openedFights';
 import { useRunningFight } from '../../lib/encounters/useRunningFight';
 import type { CharacterPlayState, PlayLimits } from '../../lib/play/state';
@@ -86,18 +87,36 @@ export function useEncounterLink({ link, state, update, limits, enabled: writabl
   // Book what DM roles changed
   useEffect(() => {
     if (!enabled || !fights) return;
-    const open = openFights(fights.loaded);
     let next = latest.current;
     let booked = 0;
     for (const fight of fightsToBook(fights)) {
-      const result = bookEncounterChanges(next, limits, fight.id, fight.loaded.events, fight.loaded.authority, characterId, open);
+      const result = bookEncounterChanges(next, limits, fight.id, fight.loaded.events, fight.loaded.authority, characterId);
       next = result.state;
       booked += result.booked;
     }
-    next = withoutClosedFights(next, open);
     if (next !== latest.current) update(next);
     if (booked > 0) showToast(bookedText);
   }, [fights, limits, characterId, enabled, update, bookedText]);
+
+  // Markers of fights that are over go. A fight handed over is no longer among the open ones, so its request is
+  // on the server by now: asked after the fights were loaded, the answer has it, unless this browser took it over
+  useEffect(() => {
+    if (!enabled || !settled || !fights) return;
+    const closed = closedFights(latest.current, openFights(fights.loaded));
+    if (closed.length === 0) return;
+    let active = true;
+    import('../../lib/play/requests')
+      .then(({ fetchPlayRequests }) => fetchPlayRequests(characterId))
+      .then((requests) => {
+        if (!active || requests.some((item) => item.kind === 'change')) return;
+        const next = withoutFights(latest.current, closed);
+        if (next !== latest.current) update(next);
+      })
+      .catch((err) => console.error('[encounters] Checking for handed over fights failed:', err));
+    return () => {
+      active = false;
+    };
+  }, [fights, settled, enabled, characterId, update]);
 
   // Ended fights in the stored play state are confirmed, so DM roles may delete them
   const confirmed = useRef(new Set<string>());

@@ -12,6 +12,7 @@
 import { currentHp, isDead, isDying, isStable, type CharacterPlayState, type PlayLimits } from '../play/state';
 import { OWN_CHANGES_MAX, type EncounterTrack } from '../play/encounterTrack';
 import type { EncounterEvent, PcHitPoints } from './events';
+import type { FightEffects } from './handedEffects';
 import { markerOf, withMarker } from './markers';
 import { ownChange, pcTrack, trackFields, withTrackFields } from './pcTrack';
 import { stateOf } from './openedFights';
@@ -23,28 +24,30 @@ export interface BookedChanges {
   booked: number;
 }
 
-/**
- * `open`: the running and paused fights, so markers of ended ones go. Every
- * pause starts the track again: what came before it is booked with the old
- * track first, then the values now (a rest, a potion or another fight since)
- * are the start for everything after it.
- */
-export function bookEncounterChanges(
-  state: CharacterPlayState,
-  limits: PlayLimits,
-  encounterId: string,
-  events: readonly EncounterEvent[],
-  authority: Authority,
-  characterId: string,
-  open?: ReadonlySet<string>,
-): BookedChanges {
+/** What a fight changed for the character: the one source for its owner's browser and for a DM role that hands the fight over */
+export function effectsOf(events: readonly EncounterEvent[], authority: Authority, characterId: string): FightEffects {
   const derived = stateOf({ events, authority });
   const own = derived.combatants.filter((item) => item.characterId === characterId);
   const pids = new Set(own.map((item) => item.pid));
-  const effects = derived.pcEffects.filter((effect) => pids.has(effect.pid));
+  return {
+    effects: derived.pcEffects.filter((effect) => pids.has(effect.pid)).map(({ pid: _pid, ...effect }) => effect),
+    pauses: derived.pauses.map((item) => item.seq),
+    reported: Math.max(0, ...own.map((item) => item.reported)),
+  };
+}
+
+export const bookEncounterChanges = (state: CharacterPlayState, limits: PlayLimits, encounterId: string, events: readonly EncounterEvent[], authority: Authority, characterId: string): BookedChanges =>
+  bookEffects(state, limits, encounterId, effectsOf(events, authority, characterId));
+
+/**
+ * Every pause starts the track again: what came before it is booked with the
+ * old track first, then the values now (a rest, a potion or another fight
+ * since) are the start for everything after it.
+ */
+export function bookEffects(state: CharacterPlayState, limits: PlayLimits, encounterId: string, { effects, pauses, reported }: FightEffects): BookedChanges {
   const marker = markerOf(state, encounterId);
   // A play state that lost its marker (left the campaign and came back) goes on after what its owner last reported as booked
-  const booked = marker?.seq ?? Math.max(0, ...own.map((item) => item.reported));
+  const booked = marker?.seq ?? reported;
   const fresh = effects.filter((effect) => effect.rev > booked);
   if (fresh.length === 0) return { state, booked: 0 };
 
@@ -52,7 +55,7 @@ export function bookEncounterChanges(
   let after = booked;
   // Play states from before S4 kept no track: effects booked until then stay as they are
   let track: EncounterTrack | null = marker?.track ?? null;
-  for (const end of [...derived.pauses.map((item) => item.seq), Infinity]) {
+  for (const end of [...pauses, Infinity]) {
     const part = effects.filter((effect) => effect.born <= end);
     const due = part.filter((effect) => effect.rev > after);
     if (due.length > 0) {
@@ -73,7 +76,7 @@ export function bookEncounterChanges(
       after = Math.max(after, end);
     }
   }
-  return { state: withMarker(next, { id: encounterId, seq: after, ...(track ? { track } : {}) }, open), booked: fresh.length };
+  return { state: withMarker(next, { id: encounterId, seq: after, ...(track ? { track } : {}) }), booked: fresh.length };
 }
 
 /** The last encounter event booked into the play state, for the owner's report (`applied`) */

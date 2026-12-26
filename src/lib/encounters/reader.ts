@@ -18,6 +18,10 @@ export function readerAmong(combatants: Iterable<{ pid: string; characterId?: st
   return new Set(mine.map((item) => item.characterId)).size === 1 ? new Set(mine.map((item) => item.pid)) : NOBODY;
 }
 
+/** Whether a character of the reader ever joined the fight, as far as this browser reads it */
+export const everFought = ({ events, authority }: { events: readonly EncounterEvent[]; authority: Authority }, userId: string): boolean =>
+  events.some(({ scope, event }) => scope === 'all' && event.t === 'join' && event.combatants.some((item) => item.characterId !== undefined && authority.owners.get(item.characterId) === userId));
+
 /** Among everyone who ever joined, so the wording stays when a character leaves */
 export function fightReader({ events, authority }: { events: readonly EncounterEvent[]; authority: Authority }, userId: string): FightReader {
   if (authority.dmIds.has(userId)) return NOBODY;
