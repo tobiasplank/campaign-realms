@@ -243,13 +243,16 @@ export interface SlipTry extends SightEntry {
 
 /** After everyone's turn: who could be out of sight? */
 export interface ClosingState {
+  /** Event that began it; a second pursuit may end the same round again */
+  seq: number;
   round: number;
-  /** The die for what gets in the way of the next round */
+  /** The die for what gets in the way of the next round; when it is `hidden` only DM roles have it, once one of their browsers has rolled */
   die?: number;
+  hidden?: true;
   tries: SlipTry[];
 }
 
-/** How a pursuit ended for someone; `round` of the pursuit when its run ended, null as fate while it still ran */
+/** How a pursuit ended for someone; `round` of the encounter when its run ended (reports stored before 2026-12-26 count from the start of the pursuit), null as fate while it still ran */
 export interface ChaseEnd {
   pid: string;
   side: 'quarry' | 'pursuer';

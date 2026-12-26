@@ -39,7 +39,9 @@ export default function PursuitComplication({ fight, die: rolled }: { fight: Fig
   const words = (item: Complication) => entryText(item, dictionary.complications.entries);
   const logTexts = { t: dictionary.chase.log, abilities: dictionary.rules.abilities, skills: dictionary.rules.skills };
   const waysText = (item: Complication) => new Intl.ListFormat(lang, { type: 'disjunction' }).format(item.ways.map((way) => formatMessage(t.way, { check: wayName(way, logTexts), dc: way.dc })));
-  const begin = (chosen: Complication | null) => void send('turn', openRound(full, die, chosen).map((event) => ({ scope: 'all', event })));
+  /** A die rolled in secret stays with the DM roles, whatever they make of it */
+  const hidden = track.closing?.hidden === true;
+  const begin = (chosen: Complication | null) => void send('turn', openRound(full, hidden ? undefined : die, chosen).map((event) => ({ scope: 'all', event })));
   const take = (item: Complication) => {
     setEntry(item);
     setStep('card');
@@ -82,15 +84,15 @@ export default function PursuitComplication({ fight, die: rolled }: { fight: Fig
       </section>
     );
 
-  const round = state.round + 1 - track.since + 1;
+  const round = state.round + 1;
   const fails = entry && [entry.loss > 0 ? formatMessage(t.lost, { distance: formatMeasure(entry.loss, 'foot', lang) }) : null, entry.damage ? damageText(entry.damage, dictionary) : null].filter((part): part is string => part !== null);
   const working = busy !== null;
   return (
     <section className="rounded-xl border border-line-gold bg-surface space-y-4 p-4" aria-labelledby="complication-card">
       <SceneHead id="complication-card" icon="dices" title={t.title} note={formatMessage(t.onlyYou, { round })}>
         <p className="inline-flex items-center gap-2 rounded-lg border border-line-gold bg-surface-sunken px-3 py-1.5 text-sm font-semibold text-gold" aria-live="polite">
-          <Icon name="dices" />
-          {formatMessage(t.die, { die: localDice(`d${TABLE_DIE}`, dictionary.characters.rolls), result: die })}
+          <Icon name={hidden ? 'eye-off' : 'dices'} />
+          {formatMessage(hidden ? t.dieHidden : t.die, { die: localDice(`d${TABLE_DIE}`, dictionary.characters.rolls), result: die })}
         </p>
       </SceneHead>
       <div className="rounded-lg border border-line-subtle bg-surface-sunken space-y-3 p-4" aria-live="polite">

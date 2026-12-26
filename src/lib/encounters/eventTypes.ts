@@ -5,7 +5,7 @@
  * eventRules.ts, the parsers in eventParts.ts and eventParse.ts.
  */
 import type { ChaseValues, PursuitMove, PursuitQuarry } from './pursuit';
-import type { BreakEvent, ChaseOffEvent, GrabEvent, PlaceEvent, PlannedPursuit, PursuitEvent, RoundEndEvent, RunEvent, SightEvent, SlipEvent, SlippedEvent, Surroundings } from './pursuitEvents';
+import type { BreakEvent, ChaseOffEvent, GrabEvent, PlaceEvent, PlannedPursuit, PursuitEvent, RoundEndEvent, RunEvent, SightEvent, SlipEvent, SlippedEvent, Surroundings, TableDieEvent } from './pursuitEvents';
 import type { ComplicationEvents } from './complicationEvents';
 import type { EncounterSide, LootLine, LootMode, Slide } from './prepared';
 import type { Faction, FactionRelation, RelationEntry } from './factions';
@@ -504,6 +504,8 @@ export type DmEvent =
   | ({ t: 'planned' } & PlannedPursuit)
   /** The kind of place the fight happens at, for a pursuit that begins in it; players learn it only from the pursuit, since the place may be hidden from them */
   | { t: 'ground'; surroundings: Surroundings }
+  /** The die of a pursuit rolled in secret */
+  | TableDieEvent
   /** Planned loot and XP of the encounter (phase E2), read when it ends */
   | ({ t: 'reward' } & RewardPlan)
   /** 'temp' sets temporary hit points (they don't stack), 'max' sets the maximum (NPCs without values) */

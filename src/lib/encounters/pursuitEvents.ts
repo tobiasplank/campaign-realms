@@ -158,6 +158,17 @@ export interface RoundEndEvent {
   round: number;
   /** The die for what gets in the way of the next round */
   die?: number;
+  /** Instead of `die`: a DM role's browser rolls it in secret (`tabledie`) */
+  hidden?: true;
+}
+
+/** The die a DM role's browser rolled in secret for the next round; `gm` scope only, the first one counts */
+export interface TableDieEvent {
+  t: 'tabledie';
+  /** The round that ends */
+  round: number;
+  /** Always three digits (`005`): the campaign's storage use is visible to members, so the length must not tell the number */
+  die: string;
 }
 
 /** Why DM roles suggest Advantage or Disadvantage on an escape attempt */

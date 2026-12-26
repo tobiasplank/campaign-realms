@@ -30,7 +30,7 @@ vi.mock('../../campaignContent/client', async (original) => ({
 import { finishEncounter, loadPausedEncounter, loadRunningEncounter, movesCourse, readsCourse, readsWhole, type LoadedEncounter, type PausedFight, type UnbookedFight } from '../client';
 import { fightsToBook } from '../fightsToBook';
 import { storeReport } from '../reports';
-import { endTurn } from '../complications';
+import { endTurn, secretRoll } from '../complications';
 import type { EncounterEvent, PublicEvent } from '../events';
 import { deriveState } from '../state';
 
@@ -175,6 +175,8 @@ describe('moving a fight on without its course', () => {
     expect(after.combatants.map((item) => [item.pid, item.initiative])).toEqual([['a', 19], ['b', 2]]);
     expect(movesCourse([{ scope: 'all', event: rolls }])).toBe(true);
     expect(movesCourse([{ scope: 'all', event: begin }])).toBe(true);
+    // Nor a die rolled in secret by hand, for a round that may be long over
+    expect(movesCourse([{ scope: 'gm', event: secretRoll(1) }])).toBe(true);
     expect(movesCourse([{ scope: 'all', event: { t: 'end' } }])).toBe(false);
     expect(movesCourse([{ scope: 'all', event: { t: 'pchp', pid: 'a', change: 'damage', amount: 3 } }])).toBe(false);
   });

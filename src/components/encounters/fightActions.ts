@@ -28,7 +28,7 @@ export function fightActions(fight: FightState) {
   };
   /** The next turn; a pursuit's round closes first when someone could slip away or something gets in the way (plan 20261221/05, phases 4 and 5) */
   const advance = () => {
-    const events = endTurn(full);
+    const events = endTurn(full, undefined, fight.hiddenRolls);
     if (events.length > 0) void send('turn', events.map((event) => ({ scope: 'all', event })));
   };
   const rollMissing = () =>

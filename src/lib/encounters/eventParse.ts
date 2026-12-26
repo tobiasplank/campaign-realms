@@ -6,7 +6,7 @@
  */
 import { parseComplication, parseIdea, parseIdeaAnswer, parseObstruct } from './complicationEvents';
 import { isLead, isStrainFrom, LEAD_MAX, PURSUIT_QUARRIES, type PursuitQuarry } from './pursuit';
-import { parseBreak, parseChaseOff, parseGrab, parseMove, parsePlace, parsePlanned, parsePursuit, parseRoundEnd, parseRun, parseSight, parseSlip, parseSlipped } from './pursuitParse';
+import { parseBreak, parseChaseOff, parseGrab, parseMove, parsePlace, parsePlanned, parsePursuit, parseRoundEnd, parseRun, parseSight, parseSlip, parseSlipped, parseTableDie } from './pursuitParse';
 import { ENCOUNTER_DESCRIPTION_MAX, parseSlides, XP_MAX } from './prepared';
 import { DIFFICULTIES, type Difficulty } from './difficulty';
 import { SURROUNDINGS } from './pursuitEvents';
@@ -381,6 +381,7 @@ export function parseDmEvent(value: unknown): DmEvent | null {
     return entries.every((item) => item !== null) ? { t: 'stats', entries: entries as StatsEntry[] } : null;
   }
   if (value.t === 'planned') return parsePlanned(value);
+  if (value.t === 'tabledie') return parseTableDie(value);
   if (value.t === 'ground') {
     const surroundings = SURROUNDINGS.find((item) => item === value.surroundings);
     return only(value, ['t', 'surroundings']) && surroundings ? { t: 'ground', surroundings } : null;

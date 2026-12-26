@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch" },
+  "summary": "Count the rounds through the whole encounter, also in a pursuit that begins in it"
+}

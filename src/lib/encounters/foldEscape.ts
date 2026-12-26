@@ -23,7 +23,7 @@ export function mayClose(fold: Fold, event: ClosingEvent): boolean {
   const { state } = fold;
   const closing = state.track?.closing ?? null;
   if (event.round !== state.round || state.turn === null) return false;
-  if (event.t === 'roundend') return !closing && (nextTurn(state)?.round ?? 0) > state.round && (event.die !== undefined || escapeCandidates(state).length > 0);
+  if (event.t === 'roundend') return !closing && (nextTurn(state)?.round ?? 0) > state.round && (event.die !== undefined || (event.hidden === true && !!state.track?.surroundings) || escapeCandidates(state).length > 0);
   if (!closing) return false;
   switch (event.t) {
     case 'sight': {
@@ -49,7 +49,7 @@ export function applyClosing(fold: Fold, event: ClosingEvent, seq: number): void
   const { track } = state;
   if (!track) return;
   if (event.t === 'roundend') {
-    track.closing = { round: event.round, tries: [], ...(event.die !== undefined ? { die: event.die } : {}) };
+    track.closing = { seq, round: event.round, tries: [], ...(event.die !== undefined ? { die: event.die } : {}), ...(event.hidden ? { hidden: true } : {}) };
     return;
   }
   const { closing } = track;

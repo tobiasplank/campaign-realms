@@ -117,7 +117,7 @@ export const readsWhole = ({ locked }: Pick<LoadedEncounter, 'locked'>): boolean
 export const readsCourse = ({ lockedPublic }: Pick<LoadedEncounter, 'lockedPublic'>): boolean => lockedPublic === 0;
 
 /** What moves the fight on for everyone and is worked out from its course so far */
-const COURSE_EVENTS: ReadonlySet<string> = new Set<PublicEvent['t']>(['turn', 'inits', 'order', 'lobbymode', 'pursuit', 'roundend']);
+const COURSE_EVENTS: ReadonlySet<string> = new Set<PublicEvent['t'] | DmEvent['t']>(['turn', 'inits', 'order', 'lobbymode', 'pursuit', 'roundend', 'tabledie']);
 export const movesCourse = (events: readonly OutgoingEvent[]): boolean => events.some(({ event }) => COURSE_EVENTS.has(event.t));
 
 export class EncounterError extends Error {
@@ -340,6 +340,9 @@ export async function loadRunningEncounter(campaignId: string, identity: Identit
   await freeTurn();
   return { ...around, events, unreadable: damaged + opened.locked.length, locked: opened.locked.length, lockedPublic: opened.locked.filter((item) => item.scope === 'all').length };
 }
+
+/** This browser can read and seal what only DM roles see; a key that hasn't arrived is missing from the record */
+export const holdsDmKey = ({ keys }: Pick<CampaignKeys, 'keys'>): boolean => keys.dm !== undefined;
 
 export type OutgoingEvent = { scope: 'all'; event: PublicEvent } | { scope: 'gm'; event: DmEvent };
 

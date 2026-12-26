@@ -97,7 +97,7 @@ describe('end of a round', () => {
     expect(escapeCandidates(state)).toEqual(['mira']);
     expect(endTurn(state)).toEqual([{ t: 'roundend', round: 2 }]);
     const closing = derive([...lastTurn(), roundend(PLAYER)]);
-    expect(closing.track?.closing).toEqual({ round: 2, tries: [] });
+    expect(closing.track?.closing).toEqual({ seq, round: 2, tries: [] });
     expect(endTurn(closing)).toEqual([{ t: 'turn', pid: 'a', round: 3, ends: closing.turnSeq }]);
     // Round 1, too close, or held
     const early = derive([...lastTurn().slice(0, -1), ev({ t: 'turn', pid: 'mira', round: 1 })]);
@@ -275,6 +275,18 @@ describe('end of a pursuit', () => {
     // Tam is an NPC; nobody else was caught
     expect(pids([{ pid: 'tam', fate: 'caught' }])).toEqual([]);
     expect(caughtCharacters(derive(lastTurn()))).toEqual([]);
+  });
+
+  it('names rounds of the encounter, also when the pursuit began in a later one', () => {
+    const [start, join, inits, begun] = lastTurn();
+    const events = [start, join, inits, ev({ t: 'turn', pid: 'a', round: 4 }), { ...begun, seq: ++seq }, ev({ t: 'turn', pid: 'b', round: 4 }), ev({ t: 'turn', pid: 'a', round: 5 }), ev({ t: 'place', places: [{ pid: 'mira', fate: 'caught' }] })];
+    const running = derive(events);
+    expect(running.track?.since).toBe(4);
+    expect(trackEnds(running).find((end) => end.pid === 'mira')?.round).toBe(5);
+    const over = derive([...events, ev({ t: 'chaseoff' })]).chaseMarks.at(-1);
+    // How long the pursuit took stays a length of its own
+    expect(over).toMatchObject({ kind: 'end', rounds: 2 });
+    expect(over?.kind === 'end' && over.runners.find((end) => end.pid === 'mira')?.round).toBe(5);
   });
 
   it('stands on the end screen and in the report', () => {

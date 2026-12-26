@@ -10,6 +10,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import '../../i18n/parts/encounters';
+import { secretQueue, secretRoll } from '../../lib/encounters/complications';
 import { attackOutcome, rollD6, saveOutcome } from '../../lib/encounters/events';
 import { compareQueue } from '../../lib/encounters/escape';
 import { betterAbility, grabMods, grabSave } from '../../lib/encounters/grabbing';
@@ -21,7 +22,7 @@ import { resourceName } from './CombatantResources';
 import type { Fight } from './fightActions';
 import { combatantOf } from './useFight';
 
-export function useFightAutomation({ dictionary, isDm: dmRole, whole, busy, state, loaded, pcArmor, pcChase, bodyOf, send, resolve, followHp, concentrationSave, exhaustionNow }: Fight): void {
+export function useFightAutomation({ dictionary, isDm: dmRole, whole, busy, state, loaded, pcArmor, pcChase, bodyOf, send, resolve, followHp, concentrationSave, exhaustionNow, hasDmKey }: Fight): void {
   const isDm = dmRole && whole;
   // DM roles resolve attacks against a known armor class right away
   const resolving = useRef(new Set<string>());
@@ -116,6 +117,28 @@ export function useFightAutomation({ dictionary, isDm: dmRole, whole, busy, stat
     void send(`grabsave:${grab.seq}`, [{ scope: 'all', event: grabSave(grab, betterAbility(mods), mods) }]);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when grabs change; the grabbed set stops repeats
   }, [isDm, busy, state.grabs]);
+
+  // The die for what gets in the way, rolled in secret where the campaign has hidden rolls on
+  const [secret] = useState(secretQueue);
+  const rollAgain = useRef<number | undefined>(undefined);
+  const [rolledAgain, setRolledAgain] = useState(0);
+  useEffect(() => () => window.clearTimeout(rollAgain.current), []);
+  useEffect(() => {
+    const closing = state.track?.closing;
+    // Without the DM key the die could not be sealed; another DM role's browser rolls
+    if (!isDm || !hasDmKey || busy !== null || !secret.take(closing)) return;
+    const { seq, round } = closing;
+    void send('tabledie', [{ scope: 'gm', event: secretRoll(round) }]).then((stored) => {
+      const wait = secret.settle(seq, stored);
+      if (wait === null) return;
+      window.clearTimeout(rollAgain.current);
+      rollAgain.current = window.setTimeout(() => {
+        secret.release(seq);
+        setRolledAgain((count) => count + 1);
+      }, wait);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the closing step changes or a failed roll is due again; the queue stops repeats
+  }, [isDm, hasDmKey, busy, state.track, rolledAgain]);
 
   // DM roles compare a Stealth roll with the passive Perception of the pursuers (phase 5); a roll other than suggested waits for them
   const [compared] = useState(compareQueue);
