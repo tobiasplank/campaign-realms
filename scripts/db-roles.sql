@@ -1153,6 +1153,16 @@ begin
     delete from public.campaign_trades where id = v_trade;
     perform pg_temp.expect('no goods without the paper', pg_temp.try_as('dm', format('select public.check_inventory_transfer(%L,true,%L)', v_dist, v_step)), '40001 trade_papers');
     perform pg_temp.expect('they go back too', pg_temp.try_as('dm', format('select public.check_inventory_transfer(%L,false)', v_dist)), 'ok');
+    -- The giver's character is deleted between both words and the check: a page that found no paper gives nothing away
+    v_paper := gen_random_uuid();
+    perform pg_temp.expect('a fifth time', pg_temp.try_as('player', format('select public.open_character_trade(%L,%L,%L,%L,%L)', v_camp, v_a, v_b, v_entries, pg_temp.lab(v_paper, v_doc, v_text))), 'ok');
+    select t.id, t.distribution_id into v_trade, v_dist from public.campaign_trades t join private.trade_papers p on p.trade_id = t.id where p.id = v_paper;
+    perform pg_temp.expect('the giver agrees', pg_temp.try_as('player', format('select public.confirm_character_trade(%L,%L,true)', v_trade, v_dist)), 'ok');
+    perform pg_temp.expect('the receiver agrees', pg_temp.try_as('player2', format('select public.confirm_character_trade(%L,%L,true)', v_trade, v_dist)), 'ok');
+    delete from public.characters where id = v_a;
+    perform pg_temp.expect('goods of a side that is gone', pg_temp.try_as('dm', format('select public.check_inventory_transfer(%L,true)', v_dist)), '40001 transfer_side_gone');
+    perform pg_temp.expect('declining still works', pg_temp.try_as('dm', format('select public.check_inventory_transfer(%L,false)', v_dist)), 'ok');
+    perform pg_temp.expect('the paper stays with its giver', pg_temp.holders(v_doc), 'player');
     -- What nobody else could read afterwards, and what an NPC would carry, is not laid down
     v_doc := gen_random_uuid(); v_text := gen_random_uuid();
     perform pg_temp.expect('a DM inside', pg_temp.try_as('dm', pg_temp.save_paper(v_camp, v_text, 'document_text', 'gm', 1, 1, null, array[]::uuid[])), 'ok');

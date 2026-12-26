@@ -14,7 +14,9 @@
 
 -- Never readable by members: they ask campaign_trade_papers(), which names the
 -- document only to the side that laid it down and to DM roles. The words on
--- the envelope are sealed for both sides and the DM roles.
+-- the envelope are sealed for both sides and the DM roles. Charged to nobody's
+-- storage ([DB-2]): every row has a fixed size, there are at most five a side,
+-- and they go with the trade.
 create table private.trade_papers (
   id uuid primary key,
   trade_id uuid not null references public.campaign_trades (id) on delete cascade,
@@ -209,6 +211,8 @@ begin
   if v_document.id is null or v_text.id is null
      or v_document.key_version is distinct from p_document_key_version
      or v_text.key_version is distinct from p_text_key_version
+     -- Otherwise the receivers could never read the rows
+     or v_document.visibility <> 'selected' or v_text.visibility <> 'selected'
      or v_holders <> private.content_holders(p_text_id)
      or p_by is null or p_by <> all (v_holders) then
     raise exception 'handover_conflict' using errcode = '40001', detail = 'handover_conflict';
@@ -328,7 +332,8 @@ $$;
 
 -- What lies on a table stays as it is: whoever wrote the paper can't change its
 -- words once the other side has agreed. A trigger, so that it holds for every
--- way a row is saved. DM roles may, and handing over changes no words.
+-- way a row is saved. DM roles may, and handing over changes no words. The same
+-- once somebody else has received it, for a save that waited for the step.
 create function private.keep_paper_on_table()
 returns trigger
 language plpgsql
@@ -336,9 +341,14 @@ security definer
 set search_path = ''
 as $$
 begin
-  if exists (select 1 from private.trade_papers p where p.document_id = new.id or p.text_id = new.id)
-     and not private.has_campaign_role(new.campaign_id, array['owner', 'co_owner', 'dm']) then
+  if (select auth.uid()) is null or private.has_campaign_role(new.campaign_id, array['owner', 'co_owner', 'dm']) then
+    return new;
+  end if;
+  if exists (select 1 from private.trade_papers p where p.document_id = new.id or p.text_id = new.id) then
     raise exception 'paper_on_table' using errcode = '23505', detail = 'paper_on_table';
+  end if;
+  if exists (select 1 from private.received_documents r where r.content_id = new.id) then
+    raise exception 'handover_conflict' using errcode = '40001', detail = 'handover_conflict';
   end if;
   return new;
 end;
@@ -368,7 +378,8 @@ begin
   return old;
 end;
 $$;
-create trigger keep_received_document
+-- Named to run before announce_document_removal: nobody hears of a removal that doesn't happen
+create trigger a_keep_received_document
   before delete on public.campaign_content
   for each row
   when (old.kind in ('document', 'document_text'))
@@ -580,6 +591,16 @@ begin
 
   -- A trade of another campaign with the same id is none of this one's
   select t.* into v_trade from public.campaign_trades t where t.distribution_id = p_distribution_id and t.campaign_id = v_campaign;
+  -- A character deleted meanwhile takes its trade, its papers and its side of
+  -- the goods along: the entry stays without a holder. A page that loaded the
+  -- entries before and the papers after can't see that, so it is refused here.
+  if p_confirmed and exists (
+    select 1 from public.campaign_inventory_entries e
+     where e.distribution_id = p_distribution_id and e.campaign_id = v_campaign and e.party_id is null
+       and not exists (select 1 from public.campaign_inventory_parties p where p.entry_id = e.id)
+  ) then
+    raise exception 'A side of the transfer is gone' using errcode = '40001', detail = 'transfer_side_gone';
+  end if;
   -- Every paper the page names still lies there, and none else: a trade that
   -- vanished with one of its characters never books its goods without them
   if p_confirmed and coalesce(jsonb_array_length(p_papers), 0) <> (select count(*) from private.trade_papers p where p.trade_id = v_trade.id) then
@@ -604,9 +625,6 @@ begin
         end if;
         if array(select r::uuid from jsonb_array_elements_text(v_step -> 'receivers') r)
            <> array[v_receiver] then
-          raise exception 'handover_conflict' using errcode = '40001', detail = 'trade_papers';
-        end if;
-        if (select count(*) from public.campaign_content c where c.id in (v_paper.document_id, v_paper.text_id) and c.visibility = 'selected') <> 2 then
           raise exception 'handover_conflict' using errcode = '40001', detail = 'trade_papers';
         end if;
         perform private.move_document_step(v_campaign, v_giver, v_step);
