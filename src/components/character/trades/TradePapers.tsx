@@ -58,6 +58,8 @@ export default function TradePapers({ place, laid, onChange, partner, dictionary
   const byId = useMemo(() => new Map((own ?? []).map((document) => [document.id, document])), [own]);
   const shown = chosen ?? laid.flatMap((paper) => paper.documentId ?? []);
   const titleOf = (document: OpenDocument | undefined) => (document?.inside.state === 'open' ? document.inside.row.payload.title : undefined);
+  // An unbroken seal hides the title from its holder, too: what stands outside tells the papers apart
+  const nameOf = (document: OpenDocument | undefined, cover: string | null) => titleOf(document) || cover?.trim() || t.one;
   const lines = (chosen ? [] : laid).map((paper) => {
     const document = byId.get(paper.documentId ?? '');
     return { key: paper.id, id: paper.documentId, cover: document?.payload.cover ?? paper.cover, gone: paper.gone, document };
@@ -81,7 +83,7 @@ export default function TradePapers({ place, laid, onChange, partner, dictionary
           {table.map(({ key, id, cover, gone, document }) => (
             <PaperLine key={key} cover={cover} gone={gone} title={titleOf(document)} sealed={isWhole(document?.seal)} dictionary={dictionary}>
               {onChange && own && (
-                <Button size="sm" variant="ghost" icon="close" onClick={() => choose(shown.filter((entry) => entry !== id))} aria-label={formatMessage(t.removeNamed, { name: titleOf(document) || t.one })}>
+                <Button size="sm" variant="ghost" icon="close" onClick={() => choose(shown.filter((entry) => entry !== id))} aria-label={formatMessage(t.removeNamed, { name: nameOf(document, cover) })}>
                   {t.remove}
                 </Button>
               )}
@@ -93,7 +95,7 @@ export default function TradePapers({ place, laid, onChange, partner, dictionary
         <ul className="space-y-1.5">
           {rest.map((document) => (
             <PaperLine key={document.id} cover={document.payload.cover} title={titleOf(document)} sealed={isWhole(document.seal)} dictionary={dictionary}>
-              <Button size="sm" variant="ghost" icon="plus" disabled={shown.length >= PAPERS_MAX} onClick={() => choose([...shown, document.id])} aria-label={formatMessage(t.addNamed, { name: titleOf(document) || t.one })}>
+              <Button size="sm" variant="ghost" icon="plus" disabled={shown.length >= PAPERS_MAX} onClick={() => choose([...shown, document.id])} aria-label={formatMessage(t.addNamed, { name: nameOf(document, document.payload.cover) })}>
                 {t.add}
               </Button>
             </PaperLine>

@@ -4,9 +4,9 @@
  * characters with their players, the accepted party memberships and the
  * players' public encryption keys.
  *
- * Players get the same for the parties one of their characters is an active
- * member of, so they can address comments to a party (phase P4c). They see
- * no other characters or memberships.
+ * Players get the same for their own characters and the parties one of them is
+ * an active member of, so they can address comments to a party (phase P4c).
+ * They see no other characters or memberships.
  *
  * Public keys are public; the response only saves the client from asking
  * for each player separately.
@@ -14,6 +14,7 @@
 import type { APIRoute } from 'astro';
 import { json } from '../../../../lib/http';
 import { contentError, contentRequest } from '../../../../lib/campaignContent/server';
+import { recipientsForPlayer } from '../../../../lib/campaignContent/recipientsShown';
 import { campaignRoleOf } from '../../../../lib/campaign/roles';
 import { hasCampaignRight, isCampaignDm } from '../../../../lib/rbac';
 import type { UnlockRecipientsResponse } from '../../../../lib/campaignContent/unlocks';
@@ -37,15 +38,9 @@ export const GET: APIRoute = async (context) => {
   ]);
   if (characterError || membershipError) return contentError('loadFailed', 500, locale);
 
-  let shownCharacters = characters ?? [];
-  let shownMemberships = memberships ?? [];
-  if (!dm) {
-    const own = new Set(shownCharacters.filter((row) => row.owner_id === userId).map((row) => row.id));
-    const parties = new Set(shownMemberships.filter((row) => row.status === 'active' && own.has(row.character_id)).map((row) => row.party_id));
-    shownMemberships = shownMemberships.filter((row) => row.status === 'active' && parties.has(row.party_id));
-    const inParties = new Set(shownMemberships.map((row) => row.character_id));
-    shownCharacters = shownCharacters.filter((row) => inParties.has(row.id));
-  }
+  const { characters: shownCharacters, memberships: shownMemberships } = dm
+    ? { characters: characters ?? [], memberships: memberships ?? [] }
+    : recipientsForPlayer(characters ?? [], memberships ?? [], userId);
 
   const owners = new Set(shownCharacters.map((row) => row.owner_id));
   if (dm) {

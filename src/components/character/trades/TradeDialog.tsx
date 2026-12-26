@@ -420,7 +420,7 @@ function NegotiationTable({
   return (
     <div className="space-y-5">
       <p className="text-xs text-fg-muted">{formatMessage(t.tableIntro, { name: partner })}</p>
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <section className="realm-trade-side" data-confirmed={negotiation.myConfirmed || undefined}>
           <header className="flex items-center justify-between gap-2">
             <h3 className="font-serif font-bold text-heading">{t.yourOffer}</h3>
