@@ -201,10 +201,13 @@
   mask-image: linear-gradient(90deg, transparent, #000 18%);
 }
 
-.realm-fight-card[data-wide="true"] .realm-fight-card__picture img {
-  left: auto;
-  right: 0;
-  width: 62%;
+/* Painted for the card: the creature stands in the right half, its landscape runs on under the text */
+.realm-fight-card__picture img[data-side="right"] {
+  left: 0;
+  width: 100%;
+  object-position: 100% var(--fight-focus, 25%);
+  -webkit-mask-image: none;
+  mask-image: none;
 }
 
 .realm-fight-card__picture::after {
@@ -220,14 +223,41 @@
   );
 }
 
-.realm-fight-card[data-wide="true"] .realm-fight-card__picture::after {
+/* The text ends at 58%: up to there it keeps 4.5:1 on every monster, theme and mode ([THEME-4]) */
+.realm-fight-card__picture:has(> img[data-side="right"])::after {
   background: linear-gradient(
     90deg,
-    var(--realm-fight-base) 39%,
-    color-mix(in srgb, var(--realm-fight-base) 86%, transparent) 54%,
-    color-mix(in srgb, var(--realm-fight-base) 15%, transparent) 74%,
-    transparent
+    color-mix(in srgb, var(--realm-fight-base) 94%, transparent),
+    color-mix(in srgb, var(--realm-fight-base) 90%, transparent) 25%,
+    color-mix(in srgb, var(--realm-fight-base) 84%, transparent) 44%,
+    color-mix(in srgb, var(--realm-fight-base) 75%, transparent) 56%,
+    color-mix(in srgb, var(--realm-fight-base) 60%, transparent) 64%,
+    color-mix(in srgb, var(--realm-fight-base) 40%, transparent) 72%,
+    color-mix(in srgb, var(--realm-fight-base) 21%, transparent) 80%,
+    color-mix(in srgb, var(--realm-fight-base) 8%, transparent) 88%,
+    transparent 96%
   );
+}
+
+/* The running fight across the page; on phones it looks like the others */
+@media (min-width: 40rem) {
+  .realm-fight-card[data-wide="true"] .realm-fight-card__picture img {
+    left: auto;
+    right: 0;
+    width: 62%;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%);
+    mask-image: linear-gradient(90deg, transparent, #000 18%);
+  }
+
+  .realm-fight-card[data-wide="true"] .realm-fight-card__picture::after {
+    background: linear-gradient(
+      90deg,
+      var(--realm-fight-base) 39%,
+      color-mix(in srgb, var(--realm-fight-base) 86%, transparent) 54%,
+      color-mix(in srgb, var(--realm-fight-base) 15%, transparent) 74%,
+      transparent
+    );
+  }
 }
 
 .realm-fight-card__unknown {
@@ -304,20 +334,6 @@
     flex-direction: column;
     align-items: flex-start;
   }
-
-  .realm-fight-card[data-wide="true"] .realm-fight-card__picture img {
-    width: 80%;
-  }
-
-  .realm-fight-card[data-wide="true"] .realm-fight-card__picture::after {
-    background: linear-gradient(
-      90deg,
-      var(--realm-fight-base) 22%,
-      color-mix(in srgb, var(--realm-fight-base) 88%, transparent) 54%,
-      color-mix(in srgb, var(--realm-fight-base) 20%, transparent) 76%,
-      transparent
-    );
-  }
 }
 
 /* A fight's state or result; the symbol and the word say it too */
@@ -363,112 +379,6 @@
   border-color: var(--realm-status-danger-border);
   background-image: linear-gradient(var(--realm-status-danger-bg), var(--realm-status-danger-bg));
   color: var(--realm-status-danger-text);
-}
-
-/* End screen of an encounter (G7): a seal for the result beside the heading */
-.realm-encounter-summary {
-  position: relative;
-  overflow: hidden;
-}
-
-.realm-encounter-summary__close {
-  position: absolute;
-  z-index: 2;
-  top: 0.9rem;
-  right: 0.9rem;
-}
-
-/* The painting takes the card's whole width and fades out at the bottom,
-   where the result stands (plan 20261221_plan_next_stage/02, phase 3) */
-.realm-encounter-summary__picture {
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(#000 48%, transparent 97%);
-  mask-image: linear-gradient(#000 48%, transparent 97%);
-}
-
-.realm-encounter-summary__picture > .realm-art {
-  width: 100%;
-  height: 100%;
-}
-
-.realm-encounter-summary__picture img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 60%;
-  /* The paintings have uneven painted edges of their own */
-  transform: scale(1.16);
-}
-
-.realm-encounter-summary__picture[data-art="event-defeat"] img {
-  object-position: 50% 45%;
-}
-
-.realm-encounter-summary__picture[data-art="event-escape"] img {
-  object-position: 50% 70%;
-}
-
-.realm-encounter-summary__picture[data-art="event-ended"] img {
-  object-position: 50% 68%;
-}
-
-.realm-encounter-summary__head {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  justify-items: center;
-  gap: 0.15rem;
-  margin-top: -2.4rem;
-  padding: 0 1.25rem 1rem;
-  text-align: center;
-}
-
-/* Keeps the text readable on the painting's lower edge */
-.realm-encounter-summary__head::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0.5rem 0 0;
-  background: linear-gradient(transparent, var(--realm-bg-card) 3.4rem, var(--realm-bg-card) calc(100% - 2.5rem), transparent);
-}
-
-.realm-encounter-summary__title {
-  font-family: var(--font-serif);
-  font-size: clamp(1.9rem, 6vw, 2.9rem);
-  font-weight: 700;
-  line-height: 1.15;
-  color: var(--realm-text-heading);
-}
-
-@media (min-width: 48rem) {
-  .realm-encounter-summary__picture {
-    aspect-ratio: 21 / 9;
-  }
-
-  .realm-encounter-summary__head {
-    margin-top: -4.5rem;
-  }
-}
-
-.realm-encounter-summary__seal {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 3rem;
-  height: 3rem;
-  flex-shrink: 0;
-  font-size: 1.5rem;
-  border-radius: 9999px;
-  border: 2px solid var(--realm-border-gold);
-  background: var(--realm-bg-sunken);
-  color: var(--realm-text-gold);
-}
-
-.realm-encounter-summary[data-result='defeat'] .realm-encounter-summary__seal {
-  border-color: var(--realm-status-warning-border);
-  color: var(--realm-status-warning-text);
 }
 
 /* The side's name over its column: a line in the side's colour, no card */
@@ -537,6 +447,19 @@
 @media (min-width: 40rem) {
   .realm-start-row__distance {
     width: 9.5rem;
+  }
+}
+
+/* Three choices of equal width in one line on phones */
+@media (max-width: 39.99rem) {
+  .realm-start-row__choice {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .realm-start-row__choice > * {
+    padding-inline: 0.25rem;
   }
 }
 
@@ -987,12 +910,4 @@
   display: grid;
   gap: 1rem;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-}
-
-/* A caught character's painting stands beside the words from tablets on and fades towards them; otherwise it is the end screen's */
-@media (min-width: 48rem) {
-  .realm-chase-caught .realm-encounter-summary__picture {
-    -webkit-mask-image: linear-gradient(90deg, #000 65%, transparent);
-    mask-image: linear-gradient(90deg, #000 65%, transparent);
-  }
 }

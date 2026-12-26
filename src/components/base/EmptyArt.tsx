@@ -40,7 +40,7 @@ export default function EmptyArt(props: CompactProps | StageProps) {
         <Artwork id={art} sizes="(min-width: 48rem) 46rem, 100vw" className="realm-empty-stage__art" eager={props.eager ?? true} brush />
         <div className="realm-empty-stage__text">
           <Title>{props.title}</Title>
-          <p>{children}</p>
+          {children && <p>{children}</p>}
           {props.action && <div className="realm-empty-stage__action">{props.action}</div>}
         </div>
       </div>
