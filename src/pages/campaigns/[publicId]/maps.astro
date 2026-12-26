@@ -10,7 +10,6 @@ import MapsApp from '../../../components/maps/MapsApp';
 import { memberPage } from '../../../lib/campaignContent/pages';
 import { campaignPath } from '../../../lib/campaign/invites';
 import { DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
-import { mapDrawingOpen } from '../../../lib/maps/drawing/open';
 import { isCampaignDm } from '../../../lib/rbac';
 import { loadCampaignPlayers } from '../../../lib/characters/server';
 const { t } = Astro.locals;
@@ -28,6 +27,6 @@ const records = isDm ? (await loadCampaignPlayers(page.supabase, campaign.id)).r
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('maps.page.pageTitle')} current="maps" width="wide">
   <div class="space-y-6">
     <ModuleHeader area="maps" title={t('maps.page.title')} intro={t('maps.page.intro')} />
-    <MapsApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} isDm={isDm} canDraw={isDm && mapDrawingOpen(publicId)} records={records} codex={modules.codex} quests={modules.quests} shops={modules.shops} />
+    <MapsApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} isDm={isDm} records={records} codex={modules.codex} quests={modules.quests} shops={modules.shops} />
   </div>
 </CampaignAreaLayout>

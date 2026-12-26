@@ -226,7 +226,6 @@ export const texts: typeof english = {
       signInRequired: "Bitte melde dich an, um Kampagneninhalte zu nutzen.",
       notFound: "Diesen Inhalt gibt es nicht oder du kannst ihn nicht öffnen.",
       forbidden: "Nur DMs können Kampagneninhalte ändern.",
-      drawingClosed: "Das Zeichnen von Karten ist für diese Kampagne nicht freigeschaltet.",
       mapVisible: "Diese Karte ist noch ganz zu sehen. Zeig sie zuerst nur DMs, dann kannst du Nebel darüberlegen.",
       mapFog: "Auf dieser Karte liegt Nebel. Heb ihn zuerst auf, dann kannst du die ganze Karte zeigen.",
       mapGroupGone: "Diese Gruppe oder diesen Charakter gibt es in der Kampagne nicht mehr. Es wurde nichts aufgedeckt.",

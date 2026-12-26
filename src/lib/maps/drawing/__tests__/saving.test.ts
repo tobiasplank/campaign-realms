@@ -182,7 +182,7 @@ describe('saving a drawing', () => {
     await saver.flush();
     expect(mark()).toBe('saved');
     // Another DM's change tells that this one may not save any more; nothing is open here
-    store.load = () => Promise.reject(new DrawingRequestError(403, 'not enabled'));
+    store.load = () => Promise.reject(new DrawingRequestError(403, 'forbidden'));
     await saver.refresh();
     expect(saver.state().unsaved).toBe(false);
     expect([mark(), mark(true)]).toEqual(['stopped', 'stopped']);
