@@ -8,6 +8,7 @@
  * every device. The language goes to /api/user/language and reloads the page
  * (plan 20261215_plan_system_preferences.md).
  */
+import Alert from '../base/Alert.astro';
 import Card from '../base/Card.astro';
 import Heading from '../base/Heading.astro';
 import Toggle from '../base/Toggle.astro';
@@ -73,6 +74,11 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
   data-theme-changed-template={tr('themeChanged')}
   data-messages={messagesAttribute({ syncFailed: tr('syncErrorNotice'), languageFailed: tr('languageFailed') })}
 >
+  <!-- Stays in sight while scrolling: without its script no control below works -->
+  <div class="sticky top-0 z-10 rounded-lg bg-surface" data-appearance-failed hidden>
+    <Alert tone="danger">{tr('loadFailed')}</Alert>
+  </div>
+
   <!-- Section Header -->
   <div class="space-y-1">
     <div class="flex items-center gap-2">
@@ -363,20 +369,40 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
 </div>
 
 <script>
+  import type { ChoiceChangeDetail } from '../../lib/ui/choice-group';
   import { whenIdle } from '../../lib/ui/whenIdle';
+  import type { EarlyChange } from './appearanceTab';
 
+  const tab = document.querySelector<HTMLElement>('[data-appearance-settings-tab]');
+  // What the member changes before the script behind the settings is there; it applies them in this order
+  const early: EarlyChange[] = [];
   let started = false;
+
+  const onChoice = (event: Event) => {
+    early.push((event as CustomEvent<ChoiceChangeDetail>).detail);
+  };
+  const onToggle = ({ target }: Event) => {
+    if (target instanceof HTMLInputElement && target.type === 'checkbox') early.push({ toggle: target.id, checked: target.checked });
+  };
+
   const start = () => {
     if (started) return;
     started = true;
     import('./appearanceTab')
-      .then(({ setupAppearanceSettings }) => setupAppearanceSettings())
+      .then(({ setupAppearanceSettings }) => {
+        tab?.removeEventListener('choice-change', onChoice);
+        tab?.removeEventListener('change', onToggle);
+        setupAppearanceSettings(early);
+      })
       .catch((err: unknown) => {
-        // The next opening of the settings tries again
-        started = false;
+        // Browsers may remember a failed import until the page loads again, so only a reload helps
         console.error('[Appearance Settings] Loading failed:', err);
+        tab?.querySelector('[data-appearance-failed]')?.removeAttribute('hidden');
       });
   };
+
+  tab?.addEventListener('choice-change', onChoice);
+  tab?.addEventListener('change', onToggle);
   whenIdle(start);
   window.addEventListener('open-settings-modal', start);
 </script>

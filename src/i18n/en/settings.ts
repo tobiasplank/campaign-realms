@@ -259,6 +259,7 @@ export const texts = {
       menuOrderLabel: "Often used areas first",
       menuOrderDesc: "The bar on your phone starts with what you often open in a campaign. The counts stay in this browser and are deleted when you sign out or switch this off.",
       syncSuccessNotice: "Appearance updated successfully.",
+      loadFailed: "The settings could not be loaded. Reload the page to change them.",
       syncErrorNotice: "Failed to update appearance.",
       savingNotice: "Applying appearance...",
       themeChanged: "Theme changed: {theme}",
