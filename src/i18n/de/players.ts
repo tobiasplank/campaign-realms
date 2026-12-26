@@ -348,7 +348,7 @@ export const texts: typeof english = {
     storageShort: "Die Truhe enthält nicht genug: {what}",
     done: "Verteilung gespeichert.",
     bookingQuestFailed: "Die Verteilung ist gespeichert, aber die Belohnungsteile konnten nicht als ausgegeben markiert werden. Markiere sie in der Quest.",
-    bookingShopFailed: "Die Verteilung ist gespeichert, aber der Laden konnte nicht geleert werden. Plündere oder bearbeite ihn im Laden.",
+    bookingShopFailed: "Die Verteilung ist gespeichert, aber der Laden konnte nicht geleert werden. Setze Bestand und Kasse dort von Hand auf 0, sonst werden die Waren beim nächsten Plündern noch einmal verteilt.",
     lootDistributed: "Die Beute wurde inzwischen schon verteilt. Hier wurde nichts gespeichert.",
     xpMissing: "Nur die Erfahrungspunkte fehlen noch. Bestätige noch einmal, um sie einzutragen.",
     failed: "Die Verteilung konnte nicht gespeichert werden. Prüfe, ob deine Schlüssel entsperrt sind, und versuche es erneut.",

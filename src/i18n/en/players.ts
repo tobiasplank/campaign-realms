@@ -346,7 +346,7 @@ export const texts = {
     storageShort: "The chest doesn't hold enough: {what}",
     done: "Distribution saved.",
     bookingQuestFailed: "The distribution is saved, but the reward parts could not be marked as handed out. Mark them in the quest.",
-    bookingShopFailed: "The distribution is saved, but the shop could not be emptied. Plunder or edit it in the shop.",
+    bookingShopFailed: "The distribution is saved, but the shop could not be emptied. Set its stock and cash to 0 by hand, or the goods will be handed out again the next time you plunder it.",
     lootDistributed: "The loot has already been handed out in the meantime. Nothing was saved here.",
     xpMissing: "Only the Experience Points are still missing. Confirm once more to add them.",
     failed: "The distribution could not be saved. Check that your keys are unlocked and try again.",
