@@ -214,6 +214,7 @@ export function PlaySession({
     state,
     update,
     enabled: !opened.stateDamaged && writable && leader,
+    settled: play.settled,
     changedText: dictionary.characters.play.requests.changed,
   });
   // In a campaign the play state is stored right away, so DM roles can see the sheet at the table

@@ -309,7 +309,13 @@ function Review({
       if (!before || !stateKey) return handle;
       const { patch, merge } = playPatch(before, value);
       if (Object.keys(patch).length === 0 && Object.keys(merge).length === 0) return handle;
-      await sendPlayRequest(stateKey.key, record.id, stateKey.keyVersion, { kind: 'change', patch, ...(Object.keys(merge).length > 0 ? { merge } : {}), at: Date.now() });
+      try {
+        await sendPlayRequest(stateKey.key, record.id, stateKey.keyVersion, { kind: 'change', patch, ...(Object.keys(merge).length > 0 ? { merge } : {}), at: Date.now() });
+      } catch (err) {
+        // Not sent: the next change takes it along
+        if (baseline.current === value) baseline.current = before;
+        throw err;
+      }
       setWaiting(true);
       return handle;
     },
