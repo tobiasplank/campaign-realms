@@ -257,6 +257,7 @@ export const texts: typeof english = {
     },
     errors: {
       signInRequired: "Bitte melde dich an, um Charaktere zu verwalten.",
+      loadFailed: "Die Charaktere konnten nicht geladen werden. Bitte versuche es noch einmal.",
       adminsCannotPlay: "Administratoren können keine Charaktere erstellen oder spielen.",
       invalidRequest: "Die Anfrage ist ungültig.",
       bodyTooLarge: "Dieser Abschnitt ist zu groß, um gespeichert zu werden.",

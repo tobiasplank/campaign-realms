@@ -90,6 +90,30 @@ export function characterWriteError(
   return errorResponse('saveFailed', 500, locale);
 }
 
+/** Runs a live load; a read that failed is answered as an error, never as an empty list */
+export async function answerLoad(locale: Locale, load: () => Promise<Response>): Promise<Response> {
+  try {
+    return await load();
+  } catch (error) {
+    if (error instanceof CharactersUnreadError) return errorResponse('loadFailed', 500, locale);
+    throw error;
+  }
+}
+
+/** Characters could not be read in full; an answer without the missing part would say that there is none */
+export class CharactersUnreadError extends Error {}
+
+/**
+ * Logs what could not be read. `strict` (live updates, whose answer replaces
+ * what a page shows) refuses the whole load then; a page shows what is there.
+ */
+function noteUnread(strict: boolean | undefined, ...errors: ({ code?: string | null } | null | undefined)[]): void {
+  const failed = errors.find(Boolean);
+  if (!failed) return;
+  logApiError('characters', 'Loading failed', failed);
+  if (strict) throw new CharactersUnreadError();
+}
+
 const CHARACTER_COLUMNS = 'id, public_id, status, key_version, campaign_id, rekey_required, ruleset, updated_at, reserve_campaign_id, handover_from';
 
 /**
@@ -100,15 +124,16 @@ const CHARACTER_COLUMNS = 'id, public_id, status, key_version, campaign_id, reke
 export async function loadOwnCharacters(
   supabase: ServerClient,
   userId: string,
-  options: { sections: readonly CharacterSectionName[]; publicId?: string },
+  options: { sections: readonly CharacterSectionName[]; publicId?: string; strict?: boolean },
 ): Promise<CharacterRecord[]> {
   let query = supabase.from('characters').select(CHARACTER_COLUMNS).eq('owner_id', userId).eq('kind', 'pc').order('updated_at', { ascending: false });
   if (options.publicId) query = query.eq('public_id', options.publicId);
   const { data: characters, error } = await query;
-  if (error || !characters?.length) return [];
+  noteUnread(options.strict, error);
+  if (!characters?.length) return [];
 
   const ids = characters.map((character) => character.id);
-  const [{ data: sections }, { data: grants }, givers] = await Promise.all([
+  const [{ data: sections, error: sectionError }, { data: grants, error: grantError }, givers] = await Promise.all([
     supabase
       .from('character_sections')
       .select('character_id, section, key_version, revision, iv, ciphertext, owner_signature')
@@ -119,8 +144,9 @@ export async function loadOwnCharacters(
       .select('character_id, section, key_version, recipient_kind, recipient_id, wrapped_key')
       .in('character_id', ids)
       .eq('owner_id', userId),
-    loadPeople(supabase, characters.flatMap((character) => (character.handover_from ? [character.handover_from] : []))),
+    loadPeople(supabase, characters.flatMap((character) => (character.handover_from ? [character.handover_from] : [])), options.strict),
   ]);
+  noteUnread(options.strict, sectionError, grantError);
 
   return characters.flatMap((character) => {
     const status = toCharacterStatus(character.status);
@@ -166,14 +192,15 @@ export async function loadOwnCharacters(
 }
 
 /** Display names and public signing keys of the given users */
-export async function loadPeople(supabase: ServerClient, ids: string[]): Promise<Map<string, CharacterPerson>> {
+export async function loadPeople(supabase: ServerClient, ids: string[], strict = false): Promise<Map<string, CharacterPerson>> {
   const people = new Map<string, CharacterPerson>();
   const unique = [...new Set(ids)];
   if (unique.length === 0) return people;
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('profiles')
     .select('id, display_name, username, public_key_ed25519, public_key_mldsa')
     .in('id', unique);
+  noteUnread(strict, error);
   for (const row of data ?? []) {
     people.set(row.id, {
       id: row.id,
@@ -194,16 +221,17 @@ export const unknownPerson = (id: string): CharacterPerson => ({ id, name: '', s
  * owner and to DM roles of the campaign; rows with malformed bytes are left
  * out.
  */
-export async function loadApprovals(supabase: ServerClient, characterIds: string[]): Promise<Map<string, ApprovalRecord[]>> {
+export async function loadApprovals(supabase: ServerClient, characterIds: string[], strict = false): Promise<Map<string, ApprovalRecord[]>> {
   const result = new Map<string, ApprovalRecord[]>();
   if (characterIds.length === 0) return result;
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('character_approvals')
     .select('id, character_id, approver_id, revision, key_version, sheet_hash, signature, snapshot_iv, snapshot, approved_at')
     .in('character_id', characterIds)
     .order('approved_at', { ascending: false })
     .order('id', { ascending: false });
-  const people = await loadPeople(supabase, (data ?? []).map((row) => row.approver_id));
+  noteUnread(strict, error);
+  const people = await loadPeople(supabase, (data ?? []).map((row) => row.approver_id), strict);
   for (const row of data ?? []) {
     const sheetHash = byteaToBase64(row.sheet_hash);
     const signature = byteaToBase64(row.signature);
@@ -233,7 +261,7 @@ export async function loadApprovals(supabase: ServerClient, characterIds: string
 export async function loadCampaignCharacters(
   supabase: ServerClient,
   campaignId: string,
-  options: { publicId?: string; kind?: 'pc' | 'npc' } = {},
+  options: { publicId?: string; kind?: 'pc' | 'npc'; strict?: boolean } = {},
 ): Promise<CampaignCharacterRecord[]> {
   let query = supabase
     .from('characters')
@@ -243,10 +271,11 @@ export async function loadCampaignCharacters(
     .order('created_at', { ascending: true });
   if (options.publicId) query = query.eq('public_id', options.publicId);
   const { data: characters, error } = await query;
-  if (error || !characters?.length) return [];
+  noteUnread(options.strict, error);
+  if (!characters?.length) return [];
 
   const ids = characters.map((character) => character.id);
-  const [{ data: sections }, { data: grants }, approvals, people] = await Promise.all([
+  const [{ data: sections, error: sectionError }, { data: grants, error: grantError }, approvals, people] = await Promise.all([
     supabase
       .from('character_sections')
       .select('character_id, section, key_version, revision, iv, ciphertext, owner_signature')
@@ -257,9 +286,10 @@ export async function loadCampaignCharacters(
       .in('character_id', ids)
       .eq('recipient_id', campaignId)
       .in('recipient_kind', ['campaign', 'campaign_gm']),
-    loadApprovals(supabase, ids),
-    loadPeople(supabase, characters.flatMap((character) => [character.owner_id, ...(character.handover_from ? [character.handover_from] : [])])),
+    loadApprovals(supabase, ids, options.strict),
+    loadPeople(supabase, characters.flatMap((character) => [character.owner_id, ...(character.handover_from ? [character.handover_from] : [])]), options.strict),
   ]);
+  noteUnread(options.strict, sectionError, grantError);
 
   return characters.flatMap((character) => {
     const status = toCharacterStatus(character.status);
@@ -311,15 +341,16 @@ export interface CampaignPlayer {
 }
 
 /** Members (with names and roles) and every character of the campaign (sections as RLS allows) */
-export async function loadCampaignPlayers(supabase: ServerClient, campaignId: string): Promise<{ members: CampaignPlayer[]; records: CampaignCharacterRecord[] }> {
-  const [{ data: rows }, { data: campaign }, records] = await Promise.all([
+export async function loadCampaignPlayers(supabase: ServerClient, campaignId: string, strict = false): Promise<{ members: CampaignPlayer[]; records: CampaignCharacterRecord[] }> {
+  const [{ data: rows, error: memberError }, { data: campaign, error: campaignError }, records] = await Promise.all([
     supabase.from('campaign_members').select('user_id, role').eq('campaign_id', campaignId),
     supabase.from('campaigns').select('owner_id, deputy_owner_id').eq('id', campaignId).maybeSingle(),
-    loadCampaignCharacters(supabase, campaignId),
+    loadCampaignCharacters(supabase, campaignId, { strict }),
   ]);
+  noteUnread(strict, memberError, campaignError);
   const ids = (rows ?? []).map((row) => row.user_id);
   const [people, { data: pictures }] = await Promise.all([
-    loadPeople(supabase, ids),
+    loadPeople(supabase, ids, strict),
     ids.length ? supabase.from('profiles').select('id, avatar_url').in('id', ids) : Promise.resolve({ data: [] as { id: string; avatar_url: string | null }[] }),
   ]);
   const avatarOf = new Map((pictures ?? []).map((row) => [row.id, toAssetProxyUrl(row.avatar_url)]));
@@ -347,15 +378,16 @@ export async function loadCampaignCharacterLists(
   supabase: ServerClient,
   userId: string,
   campaignId: string,
-  canBring: boolean
+  canBring: boolean,
+  strict = false,
 ): Promise<CampaignCharacterLists> {
   const [own, campaignCharacters] = await Promise.all([
     canBring
-      ? loadOwnCharacters(supabase, userId, { sections: ['card', 'sheet'] }).then((records) => records.filter((record) => record.campaignId === campaignId))
+      ? loadOwnCharacters(supabase, userId, { sections: ['card', 'sheet'], strict }).then((records) => records.filter((record) => record.campaignId === campaignId))
       : Promise.resolve([]),
-    loadCampaignCharacters(supabase, campaignId),
+    loadCampaignCharacters(supabase, campaignId, { strict }),
   ]);
-  const ownApprovals = Object.fromEntries(await loadApprovals(supabase, own.map((record) => record.id)));
+  const ownApprovals = Object.fromEntries(await loadApprovals(supabase, own.map((record) => record.id), strict));
   return { own, ownApprovals, others: campaignCharacters.filter((record) => record.owner.id !== userId) };
 }
 

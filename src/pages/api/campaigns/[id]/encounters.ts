@@ -177,13 +177,14 @@ export const GET: APIRoute = async (context) => {
     const open = await supabase.from('campaign_encounters').select('id, status, started_at, started_by, paused_at').eq('campaign_id', campaignId).in('status', ['running', 'paused']).order('paused_at', { ascending: false });
     return [open, await supabase.rpc('unbooked_encounters', { p_campaign_id: campaignId })] as const;
   };
-  const [[{ data: open, error }, { data: unbookedRows, error: unbookedError }], { data: members }, { data: characters }] = await Promise.all([
+  const [[{ data: open, error }, { data: unbookedRows, error: unbookedError }], { data: members, error: membersError }, { data: characters, error: charactersError }] = await Promise.all([
     fights(),
     supabase.from('campaign_members').select('user_id, role').eq('campaign_id', campaignId),
     supabase.from('characters').select('id, owner_id').eq('campaign_id', campaignId).eq('kind', 'pc'),
   ]);
-  if (error || unbookedError) {
-    console.error('[encounters] Loading failed:', (error ?? unbookedError)?.code);
+  const failed = error ?? membersError ?? charactersError ?? unbookedError;
+  if (failed) {
+    console.error('[encounters] Loading failed:', failed.code);
     return contentError('loadFailed', 500, locale);
   }
   if (!members || members.length === 0) return contentError('notFound', 404, locale);

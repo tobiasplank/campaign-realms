@@ -4,7 +4,7 @@
  */
 import type { APIRoute } from 'astro';
 import { json, readJsonObject } from '../../../lib/http';
-import { characterRequest, characterWriteError, errorResponse, loadOwnCharacters, UUID } from '../../../lib/characters/server';
+import { answerLoad, characterRequest, characterWriteError, errorResponse, loadOwnCharacters, UUID } from '../../../lib/characters/server';
 import { CHARACTER_SECTIONS } from '../../../lib/crypto/characterSections';
 
 /**
@@ -49,6 +49,8 @@ export const POST: APIRoute = async (context) => {
 export const GET: APIRoute = async (context) => {
   const request = await characterRequest(context);
   if (request instanceof Response) return request;
-  const records = await loadOwnCharacters(request.supabase, request.userId, { sections: CHARACTER_SECTIONS });
-  return json({ success: true, records });
+  return answerLoad(request.locale, async () => {
+    const records = await loadOwnCharacters(request.supabase, request.userId, { sections: CHARACTER_SECTIONS, strict: true });
+    return json({ success: true, records });
+  });
 };
