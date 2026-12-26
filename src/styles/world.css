@@ -1,0 +1,285 @@
+/* The world register (plan 20261224_plan_world_tree.md, phase 2): the folders
+   with their lines, the entry with its picture and the cards of what lies in it */
+.realm-folders,
+.realm-folders ul {
+  --line: color-mix(in oklab, var(--realm-border-control) 70%, transparent);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.realm-folders ul {
+  margin-left: 0.8rem;
+  padding-left: 1.05rem;
+}
+
+.realm-folders ul > li {
+  position: relative;
+}
+
+/* The branch to an entry, and the trunk past it to the next one */
+.realm-folders ul > li::before,
+.realm-folders ul > li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: -1.05rem;
+  border-left: 1.5px solid var(--line);
+}
+
+.realm-folders ul > li::before {
+  top: -0.35rem;
+  width: 0.95rem;
+  height: 1.95rem;
+  border-bottom: 1.5px solid var(--line);
+  border-bottom-left-radius: 0.45rem;
+}
+
+.realm-folders ul > li:not(:last-child)::after {
+  top: 1rem;
+  bottom: 0;
+}
+
+.realm-folder-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 3.1rem;
+}
+
+.realm-folder-fold,
+.realm-folder-dot {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+}
+
+.realm-folder-fold {
+  border: 1px solid var(--realm-border-control);
+  border-radius: 50%;
+  background: var(--realm-bg-canvas);
+  color: var(--realm-text-primary);
+  font-size: 0.8125rem;
+}
+
+.realm-folder-fold:hover {
+  border-color: var(--realm-border-accent-strong);
+}
+
+.realm-folder-dot::after {
+  content: '';
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--realm-border-control);
+}
+
+.realm-folder-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.6rem;
+  text-align: left;
+  color: var(--realm-text-primary);
+}
+
+.realm-folder-name:hover,
+.realm-folder-name[aria-current] {
+  background: var(--realm-bg-card-hover);
+}
+
+.realm-folder-name[aria-current] .realm-folder-title {
+  color: var(--realm-text-gold);
+  font-weight: 600;
+}
+
+.realm-folder-title,
+.realm-folder-type,
+.realm-world-cards b,
+.realm-world-cards small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.3;
+}
+
+.realm-folder-type {
+  font-size: 0.875rem;
+  color: var(--realm-text-muted);
+}
+
+.realm-folder-symbol {
+  margin: 0 0.35rem;
+}
+
+.realm-world-count {
+  margin-left: 0.15rem;
+  color: var(--realm-text-muted);
+}
+
+.realm-world-pic,
+.realm-world-side {
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--realm-bg-card-hover);
+  color: var(--realm-text-gold);
+}
+
+.realm-world-pic {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.5rem;
+}
+
+.realm-world-pic--large {
+  width: 3.25rem;
+  height: 3.25rem;
+  font-size: 1.25rem;
+}
+
+.realm-world-pic img,
+.realm-world-side img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The entry: a place or organization under its wide picture, a person beside theirs */
+.realm-world-list,
+.realm-world-entry {
+  scroll-margin-top: 5.5rem;
+}
+
+.realm-world-head {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+}
+
+.realm-world-head > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.realm-world-head--wide {
+  display: block;
+  margin: -1.25rem -1.25rem 0;
+}
+
+.realm-world-head--wide > img {
+  width: 100%;
+  height: clamp(9rem, 24dvh, 15rem);
+  object-fit: cover;
+  border-radius: 0.7rem 0.7rem 0 0;
+  mask-image: linear-gradient(black 60%, transparent);
+}
+
+.realm-world-head--wide > div {
+  position: relative;
+  margin-top: -1.6rem;
+  padding: 0 1.25rem;
+}
+
+.realm-world-side {
+  width: 7.5rem;
+  aspect-ratio: 1;
+  border-radius: 0.8rem;
+  font-size: 2rem;
+}
+
+.realm-world-way,
+.realm-world-way > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.realm-world-way {
+  font-size: 0.9375rem;
+  color: var(--realm-text-secondary);
+}
+
+.realm-world-way button {
+  min-height: 1.5rem;
+}
+
+.realm-world-way button:hover {
+  color: var(--realm-text-accent);
+}
+
+.realm-world-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 0.5rem;
+}
+
+.realm-world-cards button {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.35rem;
+  border: 1px solid var(--realm-border-subtle);
+  border-radius: 0.65rem;
+  text-align: left;
+}
+
+.realm-world-cards button:hover {
+  background: var(--realm-bg-card-hover);
+}
+
+.realm-world-cards b {
+  color: var(--realm-text-heading);
+}
+
+.realm-world-cards small {
+  font-size: 0.875rem;
+  color: var(--realm-text-secondary);
+}
+
+/* Narrow: the list or the entry, never one under the other */
+.realm-world-back {
+  display: none;
+}
+
+@media (max-width: 63.99rem) {
+  .realm-world-split[data-entry-open='true'] > .realm-world-list,
+  .realm-world-split[data-entry-open='false'] > .realm-world-entry {
+    display: none;
+  }
+
+  .realm-world-back {
+    display: flex;
+    margin: -0.6rem 0 0.6rem -0.6rem;
+  }
+
+  .realm-world-back + article > .realm-world-head--wide {
+    margin-top: 0;
+  }
+
+  .realm-world-back + article > .realm-world-head--wide > img {
+    height: 11rem;
+    border-radius: 0;
+  }
+}
+
+@media (min-width: 64rem) {
+  .realm-world-scroll {
+    max-height: 70dvh;
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 39.99rem) {
+  .realm-world-side {
+    width: 6rem;
+  }
+}
