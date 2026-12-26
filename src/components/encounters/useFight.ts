@@ -11,7 +11,7 @@ import type { Locale } from '../../i18n';
 import '../../i18n/parts/campaign';
 import '../../i18n/parts/encounters';
 import type { CampaignKeys } from '../../lib/campaign/keys';
-import { appendEvents, encounterErrorText, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
+import { appendEvents, encounterErrorText, holdsDmKey, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { playerView } from '../../lib/encounters/conceal';
 import type { AttackOption, CombatantImage, EncounterResult } from '../../lib/encounters/events';
 import type { BodyOf } from '../../lib/encounters/escape';
@@ -186,7 +186,7 @@ export function useFightState(props: EncounterRunProps) {
   const bodyOf: BodyOf = (item) => (item.characterId ? props.pcChase.get(item.characterId) : item.chase);
 
   /** This browser can read and seal what only DM roles see */
-  const hasDmKey = keys.keys.dm !== null;
+  const hasDmKey = holdsDmKey(keys);
 
   return { ...props, hasDmKey, pcSpells, tracking, exhaustionNow, bodyOf, t, full, state, next, busy, setBusy, mods, setMods, mine, current, missing, sheetMod, mayAct, send, lobby, chasing, ownInFight, nameOf, you, say, myTurn };
 }

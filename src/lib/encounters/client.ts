@@ -316,6 +316,9 @@ export async function loadRunningEncounter(campaignId: string, identity: Identit
   return { ...around, events, unreadable: damaged + opened.locked.length };
 }
 
+/** This browser can read and seal what only DM roles see; a key that hasn't arrived is missing from the record */
+export const holdsDmKey = ({ keys }: Pick<CampaignKeys, 'keys'>): boolean => keys.dm !== undefined;
+
 export type OutgoingEvent = { scope: 'all'; event: PublicEvent } | { scope: 'gm'; event: DmEvent };
 
 /** An outgoing event that readers would reject, found before anything was sent (audit WP-16) */
