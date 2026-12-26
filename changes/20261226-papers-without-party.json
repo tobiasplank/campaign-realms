@@ -1,0 +1,4 @@
+{
+  "parts": { "documents": "patch" },
+  "summary": "Show the documents of a character without a party on its own sheet"
+}
