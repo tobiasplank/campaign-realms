@@ -1,0 +1,5 @@
+{
+  "parts": { "inventory": "patch", "encryption": "none" },
+  "summary": "Keep the lookups of inventory requests within their campaign",
+  "reason": "The code that makes and hands on campaign keys only loads when it is needed, so every page stays within its size limit"
+}
