@@ -568,6 +568,22 @@ begin
   perform once.hold();
   return once.save_outside(p_name, 4096);
 end $$;
+-- The paper has been handed over before: a row says where it is
+create function once.placed(p_name text) returns void language plpgsql as $$
+begin
+  insert into once.ids (name) values (p_name || '-before');
+  insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+  values (once.id(p_name || '-before'), once.id('camp'), once.id('player'), 'document_place', 'selected', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), decode(repeat('00', 64), 'hex'));
+  insert into public.campaign_document_steps (document_id, campaign_id, step_by, place_id) values (once.id(p_name || '-outside'), once.id('camp'), once.id('player'), once.id(p_name || '-before'));
+end $$;
+-- A key written for that row holds it, and only then charges the storage
+create function once.key_of_place(p_name text) returns text language plpgsql security definer as $$
+begin
+  perform 1 from public.campaign_content where id = once.id(p_name || '-before') for update;
+  perform once.hold();
+  update public.storage_usage set updated_at = now() where subject_type = 'campaign' and subject_id = once.id('camp');
+  return '';
+end $$;
 -- Whose the paper is, whether its seal is whole and what became of the goods
 create function once.paper(p_name text) returns text language sql stable security definer as $$
   select (select string_agg(i.name, ',') from unnest(private.content_holders(once.id(p_name || '-outside'))) h join once.ids i on i.id = h)
@@ -586,7 +602,7 @@ meets() { # <what> <first member> <first statement> <second member> <second stat
   expect "$1" "$(cat "$out") / $second" "$6"
   rm -f "$out"
 }
-for n in 1 2 3 4 5; do sql -c "select once.table_paper('look-$n')" > /dev/null; done
+for n in 1 2 3 4 5 6; do sql -c "select once.table_paper('look-$n')" > /dev/null; done
 meets "The giver breaks the seal, then the trade is confirmed" player "once.break_seal('look-1')" dm "$(hand look-1)" "done / 40001 trade_papers"
 expect "First the seal, nothing is booked" "$(paper look-1)" "player broken waiting"
 meets "The trade is confirmed, then the giver breaks the seal" dm "$(hand look-2)" player "once.break_seal('look-2')" "true / 42501"
@@ -597,6 +613,9 @@ meets "The trade is confirmed, then the outside changes" dm "$(hand look-4)" dm2
 expect "First the trade, the paper as compared" "$(paper look-4)" "player2 sealed confirmed"
 meets "The trade is confirmed amid a save of the outside" dm2 "once.save_outside_slowly('look-5')" dm "$(hand look-5)" "done / 40001 trade_papers"
 expect "Amid a save, nothing is booked" "$(paper look-5)" "player sealed waiting"
+sql -c "select once.placed('look-6')" > /dev/null
+meets "The trade is confirmed amid a key for the paper's old place" dm2 "once.key_of_place('look-6')" dm "$(hand look-6)" "done / true"
+expect "After the key, everything is booked" "$(paper look-6)" "player2 sealed confirmed"
 
 # Last, because the party is gone afterwards
 sql -c "select once.withdrawal('gone-1'), once.withdrawal('gone-2')" > /dev/null

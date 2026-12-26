@@ -43,7 +43,9 @@ alter table private.trade_papers enable row level security;
 revoke all on private.trade_papers from public, anon, authenticated;
 
 -- Holds the rows of documents until the transaction ends. A statement of its
--- own: what the caller reads next is what the one before left.
+-- own: what the caller reads next is what the one before left. The rows of
+-- their places follow: a step deletes them after it has charged the storage,
+-- and whoever writes a key for one holds them the other way round.
 create function private.hold_documents(p_campaign_id uuid, p_ids uuid[])
 returns void
 language plpgsql
@@ -53,6 +55,11 @@ as $$
 begin
   perform 1 from public.campaign_content c
     where c.campaign_id = p_campaign_id and c.id = any (p_ids) and c.kind in ('document', 'document_text')
+    order by c.id
+      for update;
+  perform 1 from public.campaign_content c
+    where c.campaign_id = p_campaign_id and c.kind = 'document_place'
+      and c.id in (select s.place_id from public.campaign_document_steps s where s.document_id = any (p_ids))
     order by c.id
       for update;
 end;
