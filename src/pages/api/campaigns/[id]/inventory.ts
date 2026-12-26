@@ -268,7 +268,7 @@ function rpcError(error: { code?: string; message: string; details?: string }, l
   const refused = REFUSED[error.details ?? ''];
   if (refused) return errorResponse(...refused, locale);
   const trade = TRADE_REFUSED[error.details ?? ''];
-  if (trade) return json({ success: false, error: translate(locale, `documents.trade.errors.${trade}`) }, 409);
+  if (trade) return json({ success: false, error: translate(locale, `documents.trade.errors.${trade}`), code: error.details }, 409);
   if (error.details === STORAGE_CHANGED) return json({ success: false, error: translate(locale, 'characters.errors.storageChanged'), code: STORAGE_CHANGED }, 409);
   if (error.code === '42501') return errorResponse('forbidden', 403, locale);
   if (error.code === '40001' || error.code === '23505') return errorResponse('revisionConflict', 409, locale);

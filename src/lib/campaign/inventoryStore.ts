@@ -106,7 +106,7 @@ export const isAlreadyDecided = (err: unknown): boolean => err instanceof Invent
 const url = (campaignId: string) => `/api/campaigns/${campaignId}/inventory`;
 
 const request = <T>(target: string, init: RequestInit, parser: Parser<T>): Promise<T> =>
-  fetchWire(target, init, parser, (status, message, body) => new InventoryError(status, message ?? String(status), isObject(body) && body.code === STORAGE_CHANGED ? STORAGE_CHANGED : null));
+  fetchWire(target, init, parser, (status, message, body) => new InventoryError(status, message ?? String(status), isObject(body) && typeof body.code === 'string' ? body.code : null));
 
 const done = looseObject({});
 

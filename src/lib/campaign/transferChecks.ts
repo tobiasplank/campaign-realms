@@ -23,6 +23,7 @@
  * level and no earlier booking of it counts.
  */
 import type { Identity } from '../crypto/identity';
+import { campaignChanged } from '../api/shared';
 import { fetchCampaignRecords } from '../characters/client';
 import { loadWizardSources } from '../srd/wizardSources';
 import { activeStages, defaultStage, type ConditionSettings } from '../items/conditions';
@@ -178,18 +179,24 @@ export async function confirmTransfer(campaignId: string, transfer: WaitingTrans
     const result = await tradeSteps(campaignId, papers, characters, keys, identity);
     return result.state === 'ready' ? book(result.steps) : result.state;
   };
-  try {
-    return await attempt();
-  } catch (err) {
-    // A new key of the document, or a step at the same moment: once more with what is there now
-    if (!(err instanceof InventoryError) || err.status !== 409) throw err;
-    return attempt();
+  for (let last = false; ; last = true) {
+    try {
+      const outcome = await attempt();
+      if (last || outcome !== 'missing') return outcome;
+      // Declining can't be taken back, so never on documents this page loaded earlier
+      campaignChanged(campaignId);
+    } catch (err) {
+      // A new key of the document, or a step at the same moment: once more with what is there now
+      if (last || !(err instanceof InventoryError) || err.status !== 409) throw err;
+    }
   }
 }
 
 export interface CheckResult {
   confirmed: number;
   declined: number;
+  /** How many of the declined ones failed because of a paper on the table */
+  papers: number;
   /** Transfers left for a DM role's word */
   unchecked: number;
 }
@@ -201,7 +208,7 @@ export interface CheckResult {
  * twice.
  */
 export async function processTransferChecks(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<CheckResult> {
-  const result: CheckResult = { confirmed: 0, declined: 0, unchecked: 0 };
+  const result: CheckResult = { confirmed: 0, declined: 0, papers: 0, unchecked: 0 };
   if (!decidesAlone(keys)) return result;
   const waitingResponse = await fetchWaitingTransfers(campaignId);
   if (waitingResponse.entries.length === 0) return result;
@@ -251,7 +258,10 @@ export async function processTransferChecks(campaignId: string, keys: CampaignKe
   const decide = async (transfer: WaitingTransfer, verdict: Exclude<TransferVerdict, 'unchecked'>) => {
     if (verdict === 'decline') return decline(transfer);
     const outcome = await confirmTransfer(campaignId, transfer, keys, identity);
-    return outcome === 'missing' ? decline(transfer) : outcome;
+    if (outcome !== 'missing') return outcome;
+    const declined = await decline(transfer);
+    if (declined === 'declined') result.papers++;
+    return declined;
   };
 
   for (const transfer of transfers) {

@@ -1,7 +1,7 @@
 /** Papers on the table of a trade: what each side can read, and what a DM page makes of them */
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { server } = vi.hoisted(() => ({ server: { laid: { papers: [] as unknown[], authors: {} }, sent: [] as unknown[][], refuse: [] as number[], steps: { state: 'ready', steps: [{ paperId: 'p' }] } as unknown } }));
+const { server } = vi.hoisted(() => ({ server: { laid: { papers: [] as unknown[], authors: {} }, sent: [] as unknown[][], refuse: [] as number[], steps: { state: 'ready', steps: [{ paperId: 'p' }] } as unknown, look: (): unknown => null } }));
 vi.mock('../trades', async (load) => ({ ...(await load<typeof import('../trades')>()), fetchTrades: async () => ({ trades: [], laid: server.laid }) }));
 vi.mock('../inventoryStore', async (load) => {
   const store = await load<typeof import('../inventoryStore')>();
@@ -10,16 +10,17 @@ vi.mock('../inventoryStore', async (load) => {
     checkTransfer: async (_campaign: string, ...rest: unknown[]) => {
       server.sent.push(rest);
       const status = server.refuse.shift();
-      if (status) throw new store.InventoryError(status, 'refused');
+      if (status) throw new store.InventoryError(status, 'refused', status === 409 ? 'trade_papers' : null);
       return true;
     },
   };
 });
-vi.mock('../../documents/tradeSteps', () => ({ tradeSteps: async () => server.steps }));
+vi.mock('../../documents/tradeSteps', () => ({ tradeSteps: async () => server.look() ?? server.steps }));
 
 import { generateHybridKeypair, serializePrivateKeys, serializePublicKeys } from '../../crypto/hybridKem';
 import { generateSigningKeypair, serializeSigningPrivateKeys, serializeSigningPublicKeys } from '../../crypto/signing';
 import type { Identity } from '../../crypto/identity';
+import { peekShared, setCampaignLive, share } from '../../api/shared';
 import { DOCUMENT_LIMITS } from '../../documents/document';
 import { parseInventoryChange } from '../inventory';
 import type { OpenedEntry } from '../inventoryStore';
@@ -109,6 +110,7 @@ describe('booking a trade', () => {
     server.laid = { papers: [stored(laid[0].dmWrappedKey, { dmKeyVersion: 3 })], authors: { mira: mira.signingPublic } };
     server.sent = [];
     server.refuse = [];
+    server.look = () => null;
     server.steps = { state: 'ready', steps: [{ paperId: 'p' }] };
   });
 
@@ -134,13 +136,22 @@ describe('booking a trade', () => {
     expect(server.sent).toEqual([]);
   });
 
+  it('never calls a paper missing by documents this page loaded earlier', async () => {
+    setCampaignLive(CAMPAIGN, true);
+    void share('documents', { campaignId: CAMPAIGN, tables: [] }, Promise.resolve('earlier'));
+    server.look = () => (peekShared('documents') ? { state: 'missing' } : null);
+    expect(await confirm(5)).toBe('confirmed');
+    setCampaignLive(CAMPAIGN, false);
+  });
+
   it('looks once more after a conflict, not more often', async () => {
     server.refuse = [409];
     expect(await confirm(5)).toBe('confirmed');
     server.refuse = [409, 409];
-    await expect(confirm(5)).rejects.toThrow('refused');
+    // The code tells the log that the server's text is for the member to read
+    await expect(confirm(5)).rejects.toMatchObject({ code: 'trade_papers', message: 'refused' });
     server.refuse = [500];
-    await expect(confirm(5)).rejects.toThrow('refused');
+    await expect(confirm(5)).rejects.toMatchObject({ code: null });
     expect(server.sent).toHaveLength(5);
   });
 });

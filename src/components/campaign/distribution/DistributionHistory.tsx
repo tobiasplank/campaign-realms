@@ -9,6 +9,7 @@ import { useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Icon from '../../base/Icon';
+import { later } from '../../base/Later';
 import Tag from '../../base/Tag';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/items';
@@ -16,7 +17,7 @@ import '../../../i18n/parts/players';
 import type { Locale } from '../../../i18n';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import type { Identity } from '../../../lib/crypto/identity';
-import { checkTransfer, decideConditionRequest, isAlreadyDecided, entryHolder, entryValid, incompleteHolders, openConditionRequests, type OpenedEntry } from '../../../lib/campaign/inventoryStore';
+import { checkTransfer, decideConditionRequest, InventoryError, isAlreadyDecided, entryHolder, entryValid, incompleteHolders, openConditionRequests, type OpenedEntry } from '../../../lib/campaign/inventoryStore';
 import { showToast } from '../../../lib/ui/toast';
 import type { CampaignPlayer } from '../../../lib/characters/server';
 import { formatMessage } from '../../../lib/ui/format';
@@ -24,6 +25,9 @@ import type { PartyData } from '../workspace/usePartyData';
 import { itemsText, signedPurse } from './shared';
 import { checkedHolders, confirmTransfer, unreadTransfers, waitingTransfers, type WaitingTransfer } from '../../../lib/campaign/transferChecks';
 import { holderNames, type DistributionLedger } from './useDistributionLedger';
+import { isNegotiated, useWaitingPapers } from './useWaitingPapers';
+
+const PaperLine = later(() => import('../../character/trades/PaperLine'));
 
 interface DistributionHistoryProps {
   campaignId: string;
@@ -68,6 +72,7 @@ export default function DistributionHistory({ campaignId, identity, ledger: load
   const closed = unreadTransfers(loaded.entries, loaded.unread);
   const waiting = waitingTransfers(loaded.entries).filter((transfer) => !closed.some((item) => item.distributionId === transfer.distributionId));
   const incomplete = incompleteHolders(loaded.unread);
+  const papers = useWaitingPapers(campaignId, waiting, loaded.keys, identity);
   const ch = t.checks;
   const listed = new Intl.ListFormat(lang, { type: 'conjunction' });
   const holdingsHint = (transfer: WaitingTransfer): string | null => {
@@ -83,7 +88,9 @@ export default function DistributionHistory({ campaignId, identity, ledger: load
       reload();
     } catch (err) {
       console.error('[inventory] Confirming a transfer failed:', err);
-      showToast(ch.failed, 'danger');
+      // A trade with papers names its reason with a code, in a text the member can read
+      showToast(err instanceof InventoryError && err.code ? err.message : ch.failed, 'danger');
+      reload();
     } finally {
       setDeciding(null);
     }
@@ -165,6 +172,7 @@ export default function DistributionHistory({ campaignId, identity, ledger: load
               const id = transfer.distributionId;
               const first = transfer.entries[0];
               const hint = holdingsHint(transfer);
+              const laid = papers.get(id);
               return (
                 <li key={id} className="space-y-2 rounded-md bg-surface p-3 text-xs">
                   <div className="flex flex-wrap items-center gap-2">
@@ -173,16 +181,32 @@ export default function DistributionHistory({ campaignId, identity, ledger: load
                     <span className="text-fg-faint">{date.format(new Date(transfer.createdAt))}</span>
                   </div>
                   <ul className="space-y-1">
-                    {transfer.entries.map((opened) => (
-                      <li key={opened.entry.id} className="flex flex-wrap justify-between gap-3">
-                        <span className="flex items-center gap-1.5 text-fg-secondary">
-                          <Icon name={opened.entry.partyId ? 'flag' : 'user'} className="text-fg-faint" />
-                          {holderName(opened)}
-                        </span>
-                        <span className="text-fg">{[signedPurse(opened.change.coins, loaded.book, c, lang), itemsText(opened.change.items, loaded.labelOf, lang, true)].filter(Boolean).join(' · ') || dictionary.trades.nothing}</span>
-                      </li>
-                    ))}
+                    {transfer.entries.map((opened) => {
+                      const goods = [signedPurse(opened.change.coins, loaded.book, c, lang), itemsText(opened.change.items, loaded.labelOf, lang, true)].filter(Boolean).join(' · ');
+                      const given = Array.isArray(laid) ? laid.filter((paper) => paper.giverId === opened.entry.characterId) : [];
+                      // "Nothing" only once it is certain that no paper lies there
+                      const nothing = given.length === 0 && (Array.isArray(laid) || !isNegotiated(transfer));
+                      return (
+                        <li key={opened.entry.id} className="space-y-1">
+                          <span className="flex flex-wrap justify-between gap-3">
+                            <span className="flex items-center gap-1.5 text-fg-secondary">
+                              <Icon name={opened.entry.partyId ? 'flag' : 'user'} className="text-fg-faint" />
+                              {holderName(opened)}
+                            </span>
+                            <span className="text-fg">{goods || (nothing && dictionary.trades.nothing)}</span>
+                          </span>
+                          {given.length > 0 && (
+                            <ul className="space-y-1">
+                              {given.map((paper) => (
+                                <PaperLine key={paper.id} cover={paper.cover} gone={paper.gone} dictionary={dictionary} />
+                              ))}
+                            </ul>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
+                  {laid === 'failed' && <p className="text-warning">{ch.papersUnknown}</p>}
                   {hint && <p className="text-warning">{hint}</p>}
                   <span className="flex gap-2">
                     <Button size="sm" variant="primary" icon="check" busy={deciding === `confirm:${id}`} disabled={deciding !== null} onClick={() => void confirm(transfer)}>
@@ -259,7 +283,8 @@ export default function DistributionHistory({ campaignId, identity, ledger: load
                           <Icon name={opened.entry.partyId ? 'flag' : 'user'} className="text-fg-faint" />
                           {holderName(opened)}
                         </span>
-                        <span className="text-fg">{[coins, items].filter(Boolean).join(' · ') || dictionary.trades.nothing}</span>
+                        {/* A side of a negotiated trade may have given papers, which the ledger doesn't name */}
+                        <span className="text-fg">{[coins, items].filter(Boolean).join(' · ') || (opened.change.offers ? t.noGoods : dictionary.trades.nothing)}</span>
                       </li>
                     );
                   })}
