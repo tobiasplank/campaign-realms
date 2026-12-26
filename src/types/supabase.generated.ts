@@ -3532,6 +3532,19 @@ export type Database = {
         Args: { p_character_id: string; p_reason: string }
         Returns: string
       }
+      create_character_section: {
+        Args: {
+          p_campaign_key_version?: number
+          p_character_id: string
+          p_ciphertext: string
+          p_iv: string
+          p_key_version: number
+          p_section: string
+          p_signature: string
+          p_wrapped_key: string
+        }
+        Returns: undefined
+      }
       create_npc: {
         Args: { p_campaign_id: string }
         Returns: {
@@ -3841,6 +3854,10 @@ export type Database = {
         Args: { p_bucket_id: string; p_object_path: string }
         Returns: undefined
       }
+      replace_npc_grants: {
+        Args: { p_character_id: string; p_grants: Json }
+        Returns: undefined
+      }
       request_campaign_crown: {
         Args: { p_campaign_id: string }
         Returns: {
@@ -3868,6 +3885,19 @@ export type Database = {
           p_user_id: string
         }
         Returns: string
+      }
+      reseal_npc_section: {
+        Args: {
+          p_character_id: string
+          p_ciphertext: string
+          p_grants: Json
+          p_iv: string
+          p_key_version: number
+          p_revision: number
+          p_section: string
+          p_signature: string
+        }
+        Returns: undefined
       }
       reshare_character: {
         Args: { p_character_id: string; p_grants: Json; p_sections: Json }

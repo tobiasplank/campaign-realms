@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch", "encounters": "patch", "players": "patch" },
+  "summary": "Keep a character section and its key together when two devices store it for the first time at once"
+}

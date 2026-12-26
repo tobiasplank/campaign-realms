@@ -222,43 +222,33 @@ export async function setNpcRevealed(record: NpcRecord, revealed: boolean, list:
   await revealWithKey(record.campaignId, record.id, record.keyVersion, key, keys);
 }
 
-/**
- * Seals the card's next revision with a new key at the same key version and
- * replaces the DM and controller grants. The grants go first; when the
- * section can't be stored, the old grants are put back.
- */
+/** Seals the card's next revision with a new key at the same key version; its grants are replaced in the same step */
 async function rekeyCard(record: NpcRecord, list: NpcListResponse, keys: CampaignKeys, identity: Identity): Promise<void> {
   const opened = await openNpcSection(record, 'card', list, keys, identity);
   if (!opened.ok) throw new CharacterApiError(422, 'locked');
   const dm = dmTarget(keys);
   const controllerId = record.settings.controllerId;
   const controllerKeys = controllerId ? list.memberKeys[controllerId] : null;
-  const grantsFor = async (key: Uint8Array): Promise<NpcGrantWrite[]> => {
-    const grants: NpcGrantWrite[] = [
-      {
-        section: 'card',
-        recipientKind: 'campaign_gm',
-        campaignKeyVersion: dm.version,
-        wrappedKey: await wrapKeyForDm(key, wrapContext(record.id, 'card', record.keyVersion, 'campaign_gm', record.campaignId), dm.publicKeys),
-      },
-    ];
-    if (controllerId && controllerKeys) {
-      grants.push({
-        section: 'card',
-        recipientKind: 'controller',
-        wrappedKey: await wrapKeyForController(key, wrapContext(record.id, 'card', record.keyVersion, 'controller', controllerId), controllerKeys),
-      });
-    }
-    return grants;
-  };
-  const fresh = newSectionHandle(record.keyVersion);
-  await post(record.campaignId, record.id, { action: 'grants', grants: await grantsFor(fresh.key) });
-  try {
-    await saveNpcSection(record.campaignId, record.id, 'card', opened.value, { ...fresh, revision: opened.handle.revision }, keys, identity);
-  } catch (err) {
-    await post(record.campaignId, record.id, { action: 'grants', grants: await grantsFor(opened.handle.key) });
-    throw err;
+  const { key } = newSectionHandle(record.keyVersion);
+  const revision = opened.handle.revision + 1;
+  const envelope = await sealSection(key, { characterId: record.id, section: 'card', keyVersion: record.keyVersion, revision }, opened.value, identity.signingKeys);
+  const grants: NpcGrantWrite[] = [
+    {
+      section: 'card',
+      recipientKind: 'campaign_gm',
+      campaignKeyVersion: dm.version,
+      wrappedKey: await wrapKeyForDm(key, wrapContext(record.id, 'card', record.keyVersion, 'campaign_gm', record.campaignId), dm.publicKeys),
+    },
+  ];
+  if (controllerId && controllerKeys) {
+    grants.push({
+      section: 'card',
+      recipientKind: 'controller',
+      wrappedKey: await wrapKeyForController(key, wrapContext(record.id, 'card', record.keyVersion, 'controller', controllerId), controllerKeys),
+    });
   }
+  await post(record.campaignId, record.id, { action: 'reseal', section: 'card', envelope, grants });
+  recordRevision(record.id, 'card', revision);
 }
 
 /**
