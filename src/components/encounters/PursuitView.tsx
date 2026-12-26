@@ -24,6 +24,7 @@ import Button from '../base/Button';
 import Icon from '../base/Icon';
 import { later } from '../base/Later';
 import Tag from '../base/Tag';
+import Toggle from '../base/Toggle';
 import CombatantAvatar from './CombatantAvatar';
 import type { Fight } from './fightActions';
 import PursuitTrack from './PursuitTrack';
@@ -80,7 +81,8 @@ export default function PursuitView({ fight, panel, asked, log, prompts, adding,
   if (!track) return null;
 
   const feet = (value: number) => formatMeasure(value, 'foot', lang);
-  const round = Math.max(1, state.round - track.since + 1);
+  /** Rounds count through the whole encounter, also in a pursuit */
+  const round = Math.max(1, state.round);
   const surroundings = track.surroundings ? dictionary.fightStart.setup.places[track.surroundings] : null;
   const runner = current && track.runners.find((entry) => entry.pid === current.pid && entry.out === null && roleOn(state, entry.pid) !== null);
   const acts = !!current && (isDm || mine(current));
@@ -146,6 +148,7 @@ export default function PursuitView({ fight, panel, asked, log, prompts, adding,
             <Tag variant="gold">{dictionary.ui.houseRule}</Tag>
           </h2>
           <p className="text-sm text-fg-secondary">{surroundings ? formatMessage(t.subtitle, { round, place: surroundings }) : formatMessage(t.subtitlePlain, { round })}</p>
+          {isDm && fight.onHiddenRolls && !state.ended && <Toggle size="sm" checked={hiddenRolls} onChange={fight.onHiddenRolls} label={run.hiddenRolls} description={t.scene.hiddenHint} className="mt-1 max-w-md" />}
           {hiddenRolls && !isDm && (
             <p className="flex items-center gap-1 text-2xs text-fg-muted">
               <Icon name="eye-off" />

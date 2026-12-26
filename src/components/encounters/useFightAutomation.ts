@@ -9,6 +9,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import '../../i18n/parts/encounters';
+import { rollTable } from '../../lib/encounters/complications';
 import { attackOutcome, rollD6, saveOutcome } from '../../lib/encounters/events';
 import { compareQueue } from '../../lib/encounters/escape';
 import { betterAbility, grabMods, grabSave } from '../../lib/encounters/grabbing';
@@ -114,6 +115,18 @@ export function useFightAutomation({ dictionary, isDm, busy, state, loaded, pcAr
     void send(`grabsave:${grab.seq}`, [{ scope: 'all', event: grabSave(grab, betterAbility(mods), mods) }]);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when grabs change; the grabbed set stops repeats
   }, [isDm, busy, state.grabs]);
+
+  // The die for what gets in the way, rolled in secret where the campaign has hidden rolls on
+  const tabled = useRef<number | null>(null);
+  useEffect(() => {
+    const closing = state.track?.closing;
+    if (!isDm || busy !== null || !closing?.hidden || closing.die !== undefined || tabled.current === closing.round) return;
+    tabled.current = closing.round;
+    void send('tabledie', [{ scope: 'gm', event: { t: 'tabledie', round: closing.round, die: rollTable() } }]).then((stored) => {
+      if (!stored) tabled.current = null;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the closing step changes; the round it rolled for stops repeats
+  }, [isDm, busy, state.track]);
 
   // DM roles compare a Stealth roll with the passive Perception of the pursuers (phase 5); a roll other than suggested waits for them
   const [compared] = useState(compareQueue);

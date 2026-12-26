@@ -212,7 +212,7 @@ export function endTrack(fold: Fold, event: ChaseOffEvent, seq: number): void {
     const choice = chosen.get(runner.pid);
     const fate = choice === undefined || choice === 'open' ? runner.fate : choice;
     // Someone already out keeps its round, the others end now
-    const round = fate === null ? undefined : Math.max(1, (fate === runner.fate && runner.out !== null ? runner.out : state.round) - track.since + 1);
+    const round = fate === null ? undefined : Math.max(1, fate === runner.fate && runner.out !== null ? runner.out : state.round);
     // Fights on: no end of a flight
     return side && choice !== 'open' ? [{ pid: runner.pid, side, fate, ...(round !== undefined ? { round } : {}), ...(side === 'quarry' && fate === 'caught' ? { by: huntersOf(track, runner.pid) } : {}) }] : [];
   });

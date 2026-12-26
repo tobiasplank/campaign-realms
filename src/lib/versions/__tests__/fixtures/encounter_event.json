@@ -468,6 +468,7 @@
   {"name": "slipped", "value": {"v": 1, "event": {"t": "slipped", "round": 3, "results": [{"pid": "a1", "roll": 41, "escaped": false}, {"pid": "a2", "roll": 42, "escaped": true}]}}},
   {"name": "pursuit with the numbers for complications", "value": {"v": 1, "event": {"t": "pursuit", "id": "h2", "quarry": ["a1"], "pursuers": ["b1"], "runners": [{"pid": "a1", "at": 0, "speed": 30, "breath": 3}, {"pid": "b1", "at": -50, "speed": 30, "breath": 2}], "rules": {"pushDc": 15, "pushFeet": 10, "strainDc": 10, "breathless": 10, "sprintGrab": true, "escapeRound": 2, "escapeFeet": 30, "complicationDc": 12, "complicationLoss": 15}, "surroundings": "town"}}},
   {"name": "roundend with the die for complications", "value": {"v": 1, "event": {"t": "roundend", "round": 3, "die": 17}}},
+  {"name": "roundend with a die rolled in secret", "value": {"v": 1, "event": {"t": "roundend", "round": 3, "hidden": true}}},
   {"name": "complication, the way is free", "value": {"v": 1, "event": {"t": "complication", "round": 4, "die": 17}}},
   {"name": "complication, own words of the DM", "value": {"v": 1, "event": {"t": "complication", "round": 4, "entry": {"text": "A herd of goats blocks the lane", "affects": "all", "ways": [], "loss": 0}}}},
   {"name": "complication from a table", "value": {"v": 1, "event": {"t": "complication", "round": 5, "die": 3, "entry": {"id": "forest-3", "affects": "pursuers", "ways": [{"skill": "athletics", "dc": 12}, {"save": "dex", "dc": 12}], "loss": 15, "damage": "1d4", "veil": true}}}},

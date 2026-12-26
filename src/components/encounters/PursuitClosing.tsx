@@ -50,7 +50,9 @@ export default function PursuitClosing({ fight }: { fight: Fight }) {
   if (!closing) return null;
   const { round, tries, die } = closing;
   /** Something could get in the way of the next round: the last question of the closing step */
-  const draws = die !== undefined && drawnFor(state, die) !== null;
+  const draws = die !== undefined && (closing.hidden === true || drawnFor(state, die) !== null);
+  /** The die is being rolled in secret */
+  const rolling = closing.hidden === true && die === undefined;
   const noSight = tries.length === 0 && escapeCandidates(state).length === 0;
 
   if (!isDm)
@@ -65,6 +67,20 @@ export default function PursuitClosing({ fight }: { fight: Fight }) {
       </section>
     );
 
+  if (rolling && (settled || noSight))
+    return (
+      <section className="rounded-xl border border-line-subtle bg-surface space-y-3 p-4" aria-labelledby="pursuit-closing">
+        <h3 id="pursuit-closing" className="font-serif text-lg font-semibold text-heading">
+          {dictionary.chase.scene.step}
+        </h3>
+        <p className="text-sm text-fg-secondary" role="status">
+          {dictionary.chase.scene.rolling}
+        </p>
+        <Button variant="ghost" disabled={busy !== null} onClick={advance}>
+          {dictionary.chase.scene.none}
+        </Button>
+      </section>
+    );
   if (draws && (settled || noSight)) return <PursuitComplication fight={fight} die={die} />;
 
   const names = (list: readonly string[]) => new Intl.ListFormat(lang, { type: 'conjunction' }).format(list);
@@ -163,8 +179,8 @@ export default function PursuitClosing({ fight }: { fight: Fight }) {
 
   const soleName = trying.length === 1 ? trying[0].members[0].name : null;
   const next = (primary: boolean) => (
-    <Button variant={primary ? 'primary' : 'ghost'} icon={primary ? 'chevron-right' : undefined} busy={busy === 'turn'} disabled={busy !== null || comparing} onClick={draws ? () => setSettled(true) : advance}>
-      {tries.length === 0 && !primary ? t.noTry : draws ? dictionary.chase.scene.next : t.nextRound}
+    <Button variant={primary ? 'primary' : 'ghost'} icon={primary ? 'chevron-right' : undefined} busy={busy === 'turn'} disabled={busy !== null || comparing} onClick={draws || rolling ? () => setSettled(true) : advance}>
+      {tries.length === 0 && !primary ? t.noTry : draws || rolling ? dictionary.chase.scene.next : t.nextRound}
     </Button>
   );
   return (

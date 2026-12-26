@@ -109,12 +109,15 @@ export function openRound(state: EncounterState, die: number | undefined, entry:
  * What "End turn" sends; a turn event names the turn it ends, so it counts only while that turn runs. At the end of a round of a pursuit the die for the
  * next one is rolled: with something in the way, or a quarry that could slip
  * away, a closing step asks the DM roles first; otherwise it goes on at once.
+ * With `hidden` rolls whoever ends the round doesn't roll: the closing step
+ * always comes, and a DM role's browser rolls the die in secret.
  */
-export function endTurn(state: EncounterState, rng: Rng = cryptoRng): PublicEvent[] {
+export function endTurn(state: EncounterState, rng: Rng = cryptoRng, hidden = false): PublicEvent[] {
   const { track } = state;
   const next = nextTurn(state);
   if (!track || !next || state.turn === null || next.round <= state.round) return openRound(state, undefined, null);
-  if (track.closing) return openRound(state, track.closing.die, null);
+  if (track.closing) return openRound(state, track.closing.hidden ? undefined : track.closing.die, null);
+  if (hidden && track.surroundings) return [{ t: 'roundend', round: state.round, hidden: true }];
   const die = track.surroundings ? rollTable(rng) : undefined;
   if (escapeCandidates(state).length === 0 && !drawnFor(state, die)) return openRound(state, die, null);
   return [{ t: 'roundend', round: state.round, ...(die !== undefined ? { die } : {}) }];

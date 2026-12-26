@@ -277,6 +277,18 @@ describe('end of a pursuit', () => {
     expect(caughtCharacters(derive(lastTurn()))).toEqual([]);
   });
 
+  it('names rounds of the encounter, also when the pursuit began in a later one', () => {
+    const [start, join, inits, begun] = lastTurn();
+    const events = [start, join, inits, ev({ t: 'turn', pid: 'a', round: 4 }), { ...begun, seq: ++seq }, ev({ t: 'turn', pid: 'b', round: 4 }), ev({ t: 'turn', pid: 'a', round: 5 }), ev({ t: 'place', places: [{ pid: 'mira', fate: 'caught' }] })];
+    const running = derive(events);
+    expect(running.track?.since).toBe(4);
+    expect(trackEnds(running).find((end) => end.pid === 'mira')?.round).toBe(5);
+    const over = derive([...events, ev({ t: 'chaseoff' })]).chaseMarks.at(-1);
+    // How long the pursuit took stays a length of its own
+    expect(over).toMatchObject({ kind: 'end', rounds: 2 });
+    expect(over?.kind === 'end' && over.runners.find((end) => end.pid === 'mira')?.round).toBe(5);
+  });
+
   it('stands on the end screen and in the report', () => {
     const state = derive([...allGone(), ev({ t: 'chaseoff' }), ev({ t: 'end' })]);
     const summary = summarize(state);

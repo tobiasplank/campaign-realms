@@ -11,7 +11,7 @@ import { chaseLogLines } from '../chaseLog';
 import { runEvent } from '../chaseTurn';
 import type { Complication, PastEntry } from '../complicationEvents';
 import { bystanders, drawEntry, endTurn, entryText, helperOf, helpTargets, hurdlesOf, ideaWayOf, lostFeet, openRound, passedBy, passingStrikes, tableOf } from '../complications';
-import { parsePublicEvent, SURROUNDINGS, type EncounterEvent, type PublicEvent, type PursuitEvent, type RunEntry } from '../events';
+import { parseDmEvent, parsePublicEvent, SURROUNDINGS, type EncounterEvent, type PublicEvent, type PursuitEvent, type RunEntry } from '../events';
 import { fightLog } from '../fightLog';
 import { DEFAULT_PURSUIT_RULES as rules, parseRoundRules, roundRules, type RoundRules } from '../pursuitRules';
 import { sidesAfter } from '../pursuitSetup';
@@ -144,6 +144,33 @@ describe('the start of a round', () => {
     expect(forged).toMatchObject({ round: 1, track: { complication: null } });
     const shown = derive([...waiting, ...openRound(derive(waiting), 3, cart).map((event) => ev(event))]);
     expect(shown).toMatchObject({ round: 2, track: { complication: { entry: { id: 'town-3' } }, used: ['town-3'], closing: null } });
+  });
+
+  it('leaves the die to a DM role when rolls are hidden, and tells players nothing of it', () => {
+    const events = lastTurn();
+    // Whoever ends the round doesn't roll, whatever the die would say
+    const sent = endTurn(derive(events), () => { throw new Error('rolled'); }, true);
+    expect(sent).toEqual([{ t: 'roundend', round: 1, hidden: true }]);
+    const waiting = [...events, ev(sent[0], PLAYER)];
+    expect(derive(waiting).track?.closing).toEqual({ round: 1, tries: [], hidden: true });
+    const gm = (die: number, authorId = DM, round = 1): EncounterEvent => ({ ...ev({ t: 'end' }, authorId), scope: 'gm', event: { t: 'tabledie', round, die } });
+    // Only a DM role's die for this round counts, and only the first one
+    expect(derive([...waiting, gm(5, PLAYER), gm(6, DM, 2), gm(3), gm(4)]).track?.closing?.die).toBe(3);
+    // A die sent in the open stays as it is
+    expect(derive([...events, ev({ t: 'roundend', round: 1, die: 8 }), gm(3)]).track?.closing?.die).toBe(8);
+    const rolled = derive([...waiting, gm(3)]);
+    for (const next of [endTurn(rolled), openRound(rolled, undefined, cart)]) expect(JSON.stringify(next)).not.toContain('"die"');
+    expect(derive([...waiting, gm(3), ...endTurn(rolled).map((event) => ev(event))])).toMatchObject({ round: 2, turn: 'a', track: { closing: null } });
+    expect(derive([...waiting, ...openRound(derive(waiting), undefined, cart).map((event) => ev(event))]).track?.complication).toMatchObject({ round: 2, die: null, entry: { id: 'town-3' } });
+  });
+
+  it('rolls nothing in secret without a table, and reads only one of die and hidden', () => {
+    const state = derive(lastTurn({ surroundings: undefined }));
+    expect(endTurn(state, () => 3, true)).toEqual([{ t: 'turn', pid: 'a', round: 2, ends: state.turnSeq }]);
+    expect(derive([...lastTurn({ surroundings: undefined }), ev({ t: 'roundend', round: 1, hidden: true })]).track?.closing).toBeNull();
+    for (const wrong of [{ hidden: false }, { hidden: true, die: 3 }, { hidden: 1 }]) expect(parsePublicEvent({ t: 'roundend', round: 1, ...wrong })).toBeNull();
+    expect(parsePublicEvent({ t: 'tabledie', round: 1, die: 3 })).toBeNull();
+    for (const wrong of [{ die: 0 }, { die: 101 }, { round: 0 }, { pid: 'a' }]) expect(parseDmEvent({ t: 'tabledie', round: 1, die: 3, ...wrong })).toBeNull();
   });
 
   it('takes nothing from players but a free way, and nothing for a round that runs', () => {
