@@ -18,6 +18,8 @@ export type LedgerScope =
 
 const ROW_COLUMNS =
   'character_id, party_id, recipient_id, wrapped_key, entry:campaign_inventory_entries!inner(id, author_id, author_role, status, distribution_id, dm_key_version, reader_key_version, dm_wrapped_key, iv, ciphertext, signature, created_at, decided_by, shop_id, check_state)';
+const LEFT_COLUMNS =
+  'id, party_id, author_id, author_role, status, distribution_id, dm_key_version, reader_key_version, dm_wrapped_key, iv, ciphertext, signature, created_at, decided_by, shop_id, check_state, readers:campaign_inventory_parties(entry_id)';
 
 /** One query per part: everything at once, or the holders in groups that fit into an address */
 function partsOf(scope: LedgerScope): { column: 'character_id' | 'party_id'; ids: string[] }[] | null {
@@ -41,14 +43,32 @@ function loadRows(supabase: ServerClient, campaignId: string, scope: LedgerScope
 }
 
 /**
+ * Entries of party storages nobody but the DM roles has a key of any more:
+ * the rows of its readers go with their accounts, the entry stays and counts.
+ * RLS: only DM roles see them, and share them with the party's members again.
+ */
+function loadLeft(supabase: ServerClient, campaignId: string, scope: LedgerScope, partyIds: string[] | null) {
+  return allPages('inventory', (from, to) => {
+    let query = supabase.from('campaign_inventory_entries').select(LEFT_COLUMNS).eq('campaign_id', campaignId).is('readers', null);
+    if ('all' in scope && scope.only === 'pending') query = query.eq('status', 'pending');
+    if ('all' in scope && scope.only === 'checks') query = query.eq('check_state', 'waiting');
+    query = partyIds ? query.in('party_id', partyIds) : query.not('party_id', 'is', null);
+    return query.order('id').range(from, to);
+  });
+}
+
+/**
  * The complete ledger of a scope, oldest entry first, one entry per id: a
  * party entry has a row per member, and the caller's own row wins. Null when
  * any page fails.
  */
 export async function loadLedger(supabase: ServerClient, campaignId: string, userId: string, scope: LedgerScope): Promise<StoredInventoryEntry[] | null> {
+  // First: an entry shared in between then stands in both lists, never in none
+  const left = await Promise.all(('all' in scope ? [null] : idChunks(scope.partyIds)).map((ids) => loadLeft(supabase, campaignId, scope, ids)));
   const loaded = await Promise.all((partsOf(scope) ?? [null]).map((part) => loadRows(supabase, campaignId, scope, part)));
   const byId = new Map<string, StoredInventoryEntry>();
-  for (const rows of loaded) {
+  const alone = left.map((entries) => entries?.map((entry) => ({ character_id: null, party_id: entry.party_id, recipient_id: null, wrapped_key: null, entry })) ?? null);
+  for (const rows of [...alone, ...loaded]) {
     if (!rows) return null;
     for (const row of rows) {
       const entry = row.entry;

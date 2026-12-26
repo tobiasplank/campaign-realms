@@ -15,6 +15,12 @@ describe('entries that do not open', () => {
     expect(unread.get('mira')).toEqual({ state: 'waiting', entryIds: ['c'] });
   });
 
+  it('count only while they may change what the holder has', () => {
+    const request = (id: string, status: string) => ({ entry: { ...closed(id).entry, status } as StoredInventoryEntry });
+    expect(read([request('a', 'declined'), request('b', 'withdrawn')]).size).toBe(0);
+    expect(read([request('a', 'declined'), request('c', 'pending'), request('d', 'applied')]).get(CHEST)?.entryIds).toEqual(['c', 'd']);
+  });
+
   it('are replaced for the holders read again and stay for the others', () => {
     const before = read([closed('a'), closed('c', { characterId: 'mira' })]);
     const after = rereadUnread(before, (holder) => holder === CHEST, read([]));

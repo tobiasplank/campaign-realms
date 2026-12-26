@@ -555,7 +555,7 @@ export const texts: typeof english = {
     withdrawRequest: "Anfrage zurückziehen",
     gap: {
       waiting: "Du siehst noch nicht alles in dieser Truhe. Der Rest kommt dazu, sobald ein DM oder jemand aus der Gruppe die Kampagne öffnet.",
-      waitingLeader: "Du siehst noch nicht alles in dieser Truhe. Verteilen kannst du, sobald ein DM oder jemand aus der Gruppe die Kampagne öffnet.",
+      waitingLeader: "Du siehst noch nicht alles in dieser Truhe. Verteilen und freigeben kannst du, sobald ein DM oder jemand aus der Gruppe die Kampagne öffnet.",
       unreadable: "Einige Einträge dieser Truhe lassen sich hier nicht öffnen. Es kann mehr oder weniger darin sein, als hier steht.",
       unreadableLeader: "Einige Einträge dieser Truhe lassen sich hier nicht öffnen. Freigeben und verteilen kann deshalb nur ein DM.",
     },

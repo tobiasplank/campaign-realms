@@ -38,6 +38,7 @@ import {
   type InventoryReader,
   type OpenedEntry,
 } from '../../../lib/campaign/inventoryStore';
+import { mayCount } from '../../../lib/campaign/distributionUnread';
 import { campaignPlayersPath } from '../../../lib/campaign/paths';
 import type { ContentSource } from '../../../lib/rules/srd521/content';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
@@ -115,7 +116,7 @@ export default function PartyStorage(props: PartyStorageProps) {
         .then((loaded) => loaded.settings)
         .catch(() => null),
     ]);
-    const { entries, unreadable } = await openInventory(campaignId, response, reader);
+    const { entries, unread } = await openInventory(campaignId, response, reader);
     const changes = response.storageChanges?.[partyId];
     return {
       entries,
@@ -123,7 +124,7 @@ export default function PartyStorage(props: PartyStorageProps) {
       book,
       texts,
       stage: defaultStage(activeStages(conditions))?.id ?? null,
-      gap: lacks || changes === undefined ? 'waiting' : unreadable > 0 ? 'unreadable' : null,
+      gap: lacks || changes === undefined ? 'waiting' : unread.some(({ entry }) => mayCount(entry)) ? 'unreadable' : null,
       changes,
     };
   };

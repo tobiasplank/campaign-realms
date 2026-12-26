@@ -553,7 +553,7 @@ export const texts = {
     withdrawRequest: "Withdraw request",
     gap: {
       waiting: "You don't see everything in this chest yet. The rest follows as soon as a DM or someone from the party opens the campaign.",
-      waitingLeader: "You don't see everything in this chest yet. You can hand out as soon as a DM or someone from the party opens the campaign.",
+      waitingLeader: "You don't see everything in this chest yet. You can hand out and approve as soon as a DM or someone from the party opens the campaign.",
       unreadable: "Some entries of this storage can't be opened here. There may be more or less in it than shown here.",
       unreadableLeader: "Some entries of this chest can't be opened here, so only a DM can approve or hand out.",
     },

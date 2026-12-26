@@ -19,10 +19,14 @@ interface Opened {
   damagedHolders: readonly string[];
 }
 
-/** The closed entries of one reading, by holder */
+/** Whether an entry can change what its holder has; a declined or withdrawn request never does (the server asks the same, `private.lacks_storage_key`) */
+export const mayCount = (entry: Pick<StoredInventoryEntry, 'status'>): boolean => entry.status !== 'declined' && entry.status !== 'withdrawn';
+
+/** The closed entries of one reading that may count, by holder */
 export function unreadOf(opened: Opened): UnreadHolders {
   const holders = new Map<string, UnreadHolder>();
   for (const { entry } of opened.unread) {
+    if (!mayCount(entry)) continue;
     const holder = entryHolder(entry);
     holders.set(holder, { state: opened.damagedHolders.includes(holder) ? 'damaged' : 'waiting', entryIds: [...(holders.get(holder)?.entryIds ?? []), entry.id] });
   }

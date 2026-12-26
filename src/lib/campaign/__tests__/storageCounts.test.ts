@@ -33,7 +33,7 @@ vi.mock('../../characters/server', async (original) => ({
             return Promise.resolve({ data: [], error: null }).then(done);
           },
         };
-        for (const name of ['select', 'eq', 'in', 'order', 'range']) query[name] = () => query;
+        for (const name of ['select', 'eq', 'in', 'is', 'not', 'order', 'range']) query[name] = () => query;
         return query;
       },
     },

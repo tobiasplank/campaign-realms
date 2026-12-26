@@ -1734,6 +1734,7 @@ declare
   v_give text := 'select * from public.record_inventory_changes(%L, %L, gen_random_uuid(), %L)';
   v_move text := 'select public.record_party_transfer(%L, %L, %L, %L, %s)';
   v_decide text := 'select public.decide_party_request(%L, %L, %s)';
+  v_share text := 'select public.share_party_inventory(%L, %L, %L)';
 begin
   insert into t_users (name) values ('chest-dm'), ('chest-lead'), ('chest-other');
   insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, last_sign_in_at)
@@ -1824,7 +1825,7 @@ begin
 
   -- The number of the answer: none while a member lacks a key, DM roles always get it
   perform pg_temp.expect('a member with every key gets the number', pg_temp.try_as('chest-lead', format('select 1 from public.party_storage_counts(%L, array[%L]::uuid[]) where changes = %s', v_camp, v_one, pg_temp.chest(v_one))), 'ok');
-  select id into v_entry from public.campaign_inventory_entries where party_id = v_one limit 1;
+  select id into v_entry from public.campaign_inventory_entries where party_id = v_one and status = 'applied' limit 1;
   update public.campaign_inventory_parties set recipient_id = pg_temp.uid('chest-other') where entry_id = v_entry;
   perform pg_temp.expect('one without a key gets none', pg_temp.try_as('chest-lead', format('select 1 from public.party_storage_counts(%L, array[%L]::uuid[]) where changes is null', v_camp, v_one)), 'ok');
   -- Nor does the leader get around it with a number read elsewhere, or none at all
@@ -1839,6 +1840,20 @@ begin
   perform pg_temp.expect('a DM approves all the same', pg_temp.try_as('chest-dm', format(v_decide, pg_temp.asked(), 'applied', pg_temp.chest(v_one))), 'ok');
   perform pg_temp.expect('a DM gets it', pg_temp.try_as('chest-dm', format('select 1 from public.party_storage_counts(%L, array[%L]::uuid[]) where changes = %s', v_camp, v_one, pg_temp.chest(v_one))), 'ok');
   perform pg_temp.expect('someone outside the party gets no answer', pg_temp.try_as('chest-other', format('select 1 from public.party_storage_counts(%L, array[%L]::uuid[])', v_camp, v_one)), 'nothing');
+
+  -- An entry all of whose readers are gone still counts: the leader waits, a DM hands out the key
+  delete from public.campaign_inventory_parties where entry_id = v_entry;
+  perform pg_temp.expect('one without a key nobody has gets none', pg_temp.try_as('chest-lead', format('select 1 from public.party_storage_counts(%L, array[%L]::uuid[]) where changes is null', v_camp, v_one)), 'ok');
+  perform pg_temp.expect('and hands out nothing', pg_temp.try_as('chest-lead', format(v_move, v_camp, v_one, 'leader', jsonb_build_array(v_chest, v_side), pg_temp.chest(v_one))), '40001 storage_changed');
+  perform pg_temp.expect('a DM hears of it', pg_temp.try_as('chest-dm', format('select 1 from public.party_inventory_missing(%L) where entry_id = %L and user_id = %L', v_one, v_entry, pg_temp.uid('chest-lead'))), 'ok');
+  perform pg_temp.expect('the leader shares a key nobody gave them', pg_temp.try_as('chest-lead', format(v_share, v_camp, v_one, jsonb_build_array(jsonb_build_object('entryId', v_entry, 'userId', pg_temp.uid('chest-lead'), 'wrappedKey', v_key)))), '42501');
+  perform pg_temp.expect('a DM shares it in another chest', pg_temp.try_as('chest-dm', format(v_share, v_camp, v_two, jsonb_build_array(jsonb_build_object('entryId', v_entry, 'userId', pg_temp.uid('chest-lead'), 'wrappedKey', v_key)))), '42501');
+  perform pg_temp.expect('a DM shares it', pg_temp.try_as('chest-dm', format(v_share, v_camp, v_one, jsonb_build_array(jsonb_build_object('entryId', v_entry, 'userId', pg_temp.uid('chest-lead'), 'wrappedKey', v_key)))), 'ok');
+  perform pg_temp.expect('then the number is back', pg_temp.try_as('chest-lead', format('select 1 from public.party_storage_counts(%L, array[%L]::uuid[]) where changes = %s', v_camp, v_one, pg_temp.chest(v_one))), 'ok');
+  -- What was declined holds nobody up
+  delete from public.campaign_inventory_parties p using public.campaign_inventory_entries e where e.id = p.entry_id and e.party_id = v_one and e.status in ('declined', 'withdrawn');
+  perform pg_temp.expect('without the key of a declined request', pg_temp.try_as('chest-lead', format('select 1 from public.party_storage_counts(%L, array[%L]::uuid[]) where changes = %s', v_camp, v_one, pg_temp.chest(v_one))), 'ok');
+  perform pg_temp.expect('nobody waits for it', pg_temp.try_as('chest-dm', format('select 1 from public.party_inventory_missing(%L)', v_one)), 'nothing');
 
   delete from public.campaign_content where id = v_one;
   perform pg_temp.expect('it goes with its party', (select count(*)::text from public.campaign_storage_counts where party_id = v_one), '0');

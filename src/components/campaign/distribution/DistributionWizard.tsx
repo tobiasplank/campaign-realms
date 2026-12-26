@@ -1176,12 +1176,13 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     const partyIds = [...taken.keys()];
     const response = await fetchInventory(campaignId, [], partyIds);
     const opened = await openInventory(campaignId, response, isDm ? { kind: 'dm', keys } : { kind: 'owner', identity });
-    const { entries, unreadable } = opened;
-    props.onStorages(partyIds, response, entries, unreadOf(opened));
-    const gap = partyIds.some((id) => response.storageChanges?.[id] === undefined) ? 'waiting' : unreadable > 0 ? 'unreadable' : null;
+    const { entries } = opened;
+    const closed = unreadOf(opened);
+    props.onStorages(partyIds, response, entries, closed);
+    const gap = partyIds.some((id) => response.storageChanges?.[id] === undefined) ? 'waiting' : closed.size > 0 ? 'unreadable' : null;
     if (gap || ![...taken].every(([id, lines]) => storageCovers(entries, id, lines, book, context.conditions))) {
       // The notice about unread entries says it itself, unless the member already agreed to go on without them
-      const asks = gap === 'unreadable' && needsConsent(unreadOf(opened), partyIds.map(partyHolder), accepted);
+      const asks = gap === 'unreadable' && needsConsent(closed, partyIds.map(partyHolder), accepted);
       if (asks) focusTarget('[data-unread-notice]');
       else setNotice({ tone: 'warning', message: gap === 'waiting' ? dictionary.partyStorage.gap[isDm ? 'waiting' : 'waitingLeader'] : gap === 'unreadable' ? t.unread.changed : dictionary.partyStorage.notEnough });
       setSubmitting(false);

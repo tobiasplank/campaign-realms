@@ -4,8 +4,16 @@
 -- nor hands out; the refusal is the one of a changed chest, so the browser
 -- reads again and says what it waits for. Entries that are damaged are known to
 -- browsers only, which stop there themselves.
+--
+-- An entry stays in its chest when the accounts of all who had a key of it are
+-- gone: their rows in campaign_inventory_parties go with them. Such an entry is
+-- found by its own party_id now, held against the leader like any other, and a
+-- DM role's browser hands out its key again. Entries that lost their last row
+-- before 20261225110000 have no party_id; nothing on the server says which
+-- chest they were in, so they stay out as before.
 
--- Whether some entry of the chest was never wrapped for this member
+-- Whether this member has no key for some entry that counts in the chest, or may
+-- come to count; declined and withdrawn requests never do
 create function private.lacks_storage_key(p_party_id uuid, p_user_id uuid)
 returns boolean
 language sql
@@ -16,7 +24,7 @@ as $$
   select exists (
     select 1 from public.campaign_inventory_entries e
      where e.party_id = p_party_id
-       and exists (select 1 from public.campaign_inventory_parties p where p.entry_id = e.id)
+       and e.status in ('applied', 'pending')
        and not exists (select 1 from public.campaign_inventory_parties p where p.entry_id = e.id and p.recipient_id = p_user_id)
   );
 $$;
@@ -200,5 +208,72 @@ begin
   if p_decision <> 'withdrawn' then
     perform private.write_campaign_log(v_campaign, 'inventory', 'inventory.withdrawal_decided', v_character);
   end if;
+end;
+$$;
+
+-- As in 20261211170000_npc_inventory.sql, now by the chest on the entry, and
+-- without requests that came to nothing: nobody waits for their keys
+create or replace function public.party_inventory_missing(p_party_id uuid)
+returns table(entry_id uuid, user_id uuid)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select distinct e.id, private.character_reader(m.character_id)
+    from public.campaign_inventory_entries e
+    join public.campaign_party_members m on m.party_id = p_party_id and m.status = 'active'
+   where e.party_id = p_party_id
+     and e.status in ('applied', 'pending')
+     and (private.has_campaign_role(e.campaign_id, array['owner', 'co_owner', 'dm']) or private.is_party_member(p_party_id, (select auth.uid())))
+     and not exists (
+       select 1 from public.campaign_inventory_parties q
+        where q.entry_id = e.id and q.recipient_id = private.character_reader(m.character_id)
+     )
+   limit 500;
+$$;
+
+-- As in 20261211120000_party_storage.sql, now by the chest on the entry: DM
+-- roles also share what no member has a key of any more
+create or replace function public.share_party_inventory(p_campaign_id uuid, p_party_id uuid, p_rows jsonb)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := (select auth.uid());
+  v_dm boolean := private.has_campaign_role(p_campaign_id, array['owner', 'co_owner', 'dm']);
+  v_row jsonb;
+  v_entry uuid;
+  v_user uuid;
+  v_count integer := 0;
+begin
+  if not v_dm and not private.is_party_member(p_party_id, v_uid) then
+    raise exception 'Only DM roles and members share the party storage' using errcode = '42501';
+  end if;
+  if jsonb_typeof(p_rows) <> 'array' or jsonb_array_length(p_rows) > 500 then
+    raise exception 'At most 500 rows' using errcode = '22023', detail = 'rows';
+  end if;
+
+  for v_row in select r from jsonb_array_elements(p_rows) r loop
+    v_entry := (v_row ->> 'entryId')::uuid;
+    v_user := (v_row ->> 'userId')::uuid;
+    if not exists (
+      select 1 from public.campaign_inventory_entries e
+       where e.id = v_entry and e.party_id = p_party_id and e.campaign_id = p_campaign_id
+         and (v_dm or exists (select 1 from public.campaign_inventory_parties p where p.entry_id = e.id and p.recipient_id = v_uid))
+    ) then
+      raise exception 'Not an entry of this party' using errcode = '42501';
+    end if;
+    if not private.is_party_member(p_party_id, v_user) then
+      raise exception 'Party storage is shared with members only' using errcode = '23514', detail = 'recipient_not_member';
+    end if;
+    insert into public.campaign_inventory_parties (entry_id, campaign_id, party_id, recipient_id, wrapped_key)
+    values (v_entry, p_campaign_id, p_party_id, v_user, decode(v_row ->> 'wrappedKey', 'base64'))
+    on conflict do nothing;
+    if found then v_count := v_count + 1; end if;
+  end loop;
+  return v_count;
 end;
 $$;
