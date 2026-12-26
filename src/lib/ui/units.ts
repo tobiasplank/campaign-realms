@@ -50,6 +50,9 @@ export function formatUnits(value: number, unit: Unit, locale?: string, digits =
 
 const asLocale = (lang: string): Locale => (lang.toLowerCase().startsWith('de') ? 'de' : 'en');
 
+/** Keeps number and unit on one line */
+export const unbroken = (measure: string): string => measure.replaceAll(' ', '\u00a0');
+
 /** The converted value with its unit word ("9 m", "30 ft."), in `locale` and the page's unit system */
 export function formatMeasure(value: number, unit: Unit, locale?: string, digits = 2): string {
   const lang = pageLocale(locale);

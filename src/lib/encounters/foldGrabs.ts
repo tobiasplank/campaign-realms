@@ -36,11 +36,17 @@ export function mayGrabFromRun(state: EncounterState, pid: string, target: strin
   return mayGrabRunning(track.rules, run?.round === state.round && run.sprint !== null, runner, quarry);
 }
 
+/** Whether it can grab at all, whoever the target is */
+export const canGrab = (item: Combatant): boolean => able(item);
+
+/** A grab or shove of these two still waits for its save: no second one until then */
+export const grabWaits = (state: Pick<EncounterState, 'grabs'>, pid: string, target: string): boolean => state.grabs.some((grab) => grab.pid === pid && grab.target === target && grab.outcome === 'pending');
+
 export function mayGrab(fold: Fold, event: GrabEvent): boolean {
   const { state } = fold;
   const target = find(fold, event.target);
   if (!able(find(fold, event.pid)) || !target || target.away) return false;
-  if (state.grabs.some((grab) => grab.pid === event.pid && grab.target === event.target && grab.outcome === 'pending')) return false;
+  if (grabWaits(state, event.pid, event.target)) return false;
   return event.run ? mayGrabFromRun(state, event.pid, event.target) : beside(state, event.pid, event.target);
 }
 
