@@ -41,6 +41,7 @@ import type { Identity } from '../../../lib/crypto/identity';
 import type { CharacterRecord, WizardCampaign } from '../../../lib/characters/wire';
 import { toConformRules, toRulesOptions, wizardRulesOptions, type CampaignCharacterRules } from '../../../lib/campaign/rules';
 import { reportSheetSave } from '../logReport';
+import { errorTone } from '../../../lib/ui/serverMessage';
 import { showToast } from '../../../lib/ui/toast';
 import { localize, parseContentRef } from '../../../lib/srd/content';
 import type { CharacterBuild } from '../../../lib/rules/srd521/types';
@@ -231,7 +232,7 @@ function Editor({
     setCharacterReserve(target.id, next ? campaign.id : null).catch((err) => {
       console.error('[characters] Changing the reserve failed:', err);
       setReserve(!next);
-      showToast(err instanceof CharacterApiError && err.status !== 500 ? err.message : dictionary.characters.handover.reserveFailed, 'danger');
+      showToast(err instanceof CharacterApiError && err.status !== 500 ? err.message : dictionary.characters.handover.reserveFailed, errorTone(err));
     });
   };
 

@@ -274,7 +274,11 @@ function rpcError(error: { code?: string; message: string; details?: string }, l
   if (trade) return json({ success: false, error: translate(locale, `documents.trade.errors.${trade}`), code: error.details }, 409);
   if (error.details === STORAGE_CHANGED) return json({ success: false, error: translate(locale, 'characters.errors.storageChanged'), code: STORAGE_CHANGED }, 409);
   if (error.details === LOOT_DISTRIBUTED) return json({ success: false, error: translate(locale, 'characters.errors.revisionConflict'), code: LOOT_DISTRIBUTED }, 409);
-  if (error.code === '42501') return errorResponse('forbidden', 403, locale);
+  if (error.code === '42501') {
+    // Read as a plain refusal, but it may also be a grant the database lacks
+    console.error(`[inventory] ${what} refused by the database:`, errorCode(error));
+    return errorResponse('forbidden', 403, locale);
+  }
   if (error.code === '40001' || error.code === '23505') return errorResponse('revisionConflict', 409, locale);
   if (error.code === '23503') return errorResponse('notFound', 404, locale);
   if (error.code === '23514' || error.code === '22023') return errorResponse('invalidRequest', 400, locale);

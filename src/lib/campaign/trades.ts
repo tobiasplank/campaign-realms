@@ -31,7 +31,7 @@ const url = (campaignId: string) => `/api/campaigns/${campaignId}/trades`;
 const request = <T>(campaignId: string, init: RequestInit, parser: Parser<T>, query = ''): Promise<T> =>
   fetchWire(`${url(campaignId)}${query}`, init, parser, (status, message, body) =>
     // Only what became of a paper is worded for this place
-    message && isObject(body) && typeof body.code === 'string' ? new ServerMessageError(message) : new TradeError(status, message ?? `Request failed (${status})`),
+    message && isObject(body) && typeof body.code === 'string' ? new ServerMessageError(message, status) : new TradeError(status, message ?? `Request failed (${status})`),
   );
 
 const tradeWire: Parser<StoredTrade> = obj({

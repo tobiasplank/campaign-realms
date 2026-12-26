@@ -83,7 +83,11 @@ export function characterWriteError(
   const known = error.details ? CAMPAIGN_ERROR_DETAILS[error.details] : undefined;
   if (known) return errorResponse(known[0], known[1], locale);
   if (error.code === '40001') return errorResponse('revisionConflict', 409, locale);
-  if (error.code === '42501') return errorResponse('forbidden', 403, locale);
+  if (error.code === '42501') {
+    // Read as a plain refusal, but it may also be a grant the database lacks
+    logApiError('characters', 'Refused by the database', error);
+    return errorResponse('forbidden', 403, locale);
+  }
   if (error.code === '23505') return errorResponse('revisionConflict', 409, locale);
   if (error.code === '23514' || error.code === '23503' || error.code === '22P02') return errorResponse('invalidRequest', 400, locale);
   logApiError('characters', 'Write failed', error);

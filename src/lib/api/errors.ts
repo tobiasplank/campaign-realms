@@ -50,7 +50,11 @@ export function dbErrorResponse(error: DbError, locale: Locale, area: string, fa
   const limit = limitErrorResponse(error, locale);
   if (limit) return limit;
   const code = error.code ?? '';
-  if (code === '42501') return apiError(locale, 'api.forbidden', 403);
+  if (code === '42501') {
+    // Read as a plain refusal, but it may also be a grant the database lacks
+    logApiError(area, 'Refused by the database', error);
+    return apiError(locale, 'api.forbidden', 403);
+  }
   if (code === '23505' || code === '40001') return apiError(locale, 'api.conflict', 409);
   if (INVALID_CODES.has(code)) return apiError(locale, 'api.invalidRequest', 400);
   logApiError(area, 'Database error', error);

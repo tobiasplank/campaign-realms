@@ -31,7 +31,7 @@ import { showToast } from '../../../lib/ui/toast';
 import type { InventoryLedgerView, Negotiation } from '../useInventoryLedger';
 import { SheetPapersContext } from '../../documents/SheetPapers';
 import type { PaperDraft } from '../../../lib/campaign/tradePapers';
-import { shownMessage } from '../../../lib/ui/serverMessage';
+import { errorTone, shownMessage } from '../../../lib/ui/serverMessage';
 import OfferPicker from './OfferPicker';
 import PaperLine from './PaperLine';
 import '../../../styles/sheet.css';
@@ -310,7 +310,7 @@ function OfferStep({
       onDone();
     } catch (err) {
       console.error('[trades] Sending failed:', err);
-      showToast(isTooLarge(err) ? t.tooLarge : shownMessage(err, t.failed), 'danger');
+      showToast(isTooLarge(err) ? t.tooLarge : shownMessage(err, t.failed), isTooLarge(err) ? 'warning' : errorTone(err));
     } finally {
       setBusy(false);
     }
@@ -410,7 +410,7 @@ function NegotiationTable({
       if (done) showToast(done);
     } catch (err) {
       console.error('[trades] Negotiation step failed:', err);
-      showToast(isTooLarge(err) ? t.tooLarge : shownMessage(err, t.failed), 'danger');
+      showToast(isTooLarge(err) ? t.tooLarge : shownMessage(err, t.failed), isTooLarge(err) ? 'warning' : errorTone(err));
     } finally {
       setBusy(null);
     }

@@ -35,7 +35,7 @@ import { useRealtime } from '../../../lib/realtime/useRealtime';
 import type { CampaignKeyKind } from '../../../types/database.types';
 import { compareLabels } from '../../../lib/ui/collate';
 import { formatMessage } from '../../../lib/ui/format';
-import { shownMessage } from '../../../lib/ui/serverMessage';
+import { errorTone, shownMessage } from '../../../lib/ui/serverMessage';
 import { queueToast, showToast } from '../../../lib/ui/toast';
 
 interface Props {
@@ -168,7 +168,7 @@ export default function MembersPanel({ campaignId, campaignTitle, userId, member
       setPending(null);
       refresh();
     } catch (err) {
-      showToast(shownMessage(err, t.errors.failed), 'danger');
+      showToast(shownMessage(err, t.errors.failed), errorTone(err));
     } finally {
       setBusy(false);
     }
@@ -180,7 +180,7 @@ export default function MembersPanel({ campaignId, campaignTitle, userId, member
       queueToast(t.left);
       window.location.assign('/dashboard');
     } catch (err) {
-      showToast(shownMessage(err, t.errors.failed), 'danger');
+      showToast(shownMessage(err, t.errors.failed), errorTone(err));
       setBusy(false);
     }
   };

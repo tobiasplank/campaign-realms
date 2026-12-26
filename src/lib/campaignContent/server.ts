@@ -75,7 +75,11 @@ export function contentWriteError(error: { code?: string | null; message?: strin
   if (error.code === '40001') return contentError('revisionConflict', 409, locale);
   // Two writes that waited for each other: nothing was stored, the same request works a moment later
   if (error.code === '40P01') return contentError('busy', 409, locale);
-  if (error.code === '42501') return contentError('forbidden', 403, locale);
+  if (error.code === '42501') {
+    // Read as a plain refusal, but it may also be a grant the database lacks
+    logApiError('campaign-content', 'Refused by the database', error);
+    return contentError('forbidden', 403, locale);
+  }
   if (['23514', '23503', '22023', '22P02'].includes(error.code ?? '')) return contentError('invalidRequest', 400, locale);
   logApiError('campaign-content', 'Write failed', error);
   return contentError('saveFailed', 500, locale);

@@ -78,7 +78,7 @@ const strings = {
           body: JSON.stringify({ email: input.value, redirect: root.dataset.redirect }),
         });
         if (response.ok) showToast(strings.sent);
-        else showToast(response.status === 429 ? strings.rateLimited : strings.failed, 'danger');
+        else showToast(response.status === 429 ? strings.rateLimited : strings.failed, response.status === 429 ? 'warning' : 'danger');
       } catch {
         showToast(strings.failed, 'danger');
       } finally {

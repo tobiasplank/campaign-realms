@@ -5,6 +5,7 @@
  */
 import type { TranslationDictionary } from '../../i18n/en';
 import { CharacterApiError, setCharacterReserve } from '../../lib/characters/client';
+import { errorTone } from '../../lib/ui/serverMessage';
 import { showToast, showUndoToast } from '../../lib/ui/toast';
 
 type Labels = TranslationDictionary['characters']['handover'];
@@ -26,11 +27,11 @@ export async function changeReserve(characterId: string, campaignId: string, res
         onDone();
       } catch (err) {
         console.error('[characters] Taking back the reserve change failed:', err);
-        showToast(handoverError(err, labels.reserveFailed), 'danger');
+        showToast(handoverError(err, labels.reserveFailed), errorTone(err));
       }
     });
   } catch (err) {
     console.error('[characters] Changing the reserve failed:', err);
-    showToast(handoverError(err, labels.reserveFailed), 'danger');
+    showToast(handoverError(err, labels.reserveFailed), errorTone(err));
   }
 }

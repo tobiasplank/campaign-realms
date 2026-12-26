@@ -14,7 +14,7 @@ import ConfirmButton from '../base/ConfirmButton';
 import { useConfirmation } from '../base/ConfirmBar';
 import { deleteSession } from '../../lib/campaign/sessionsClient';
 import { isDayOnly } from '../../lib/campaign/sessionTimer';
-import { ServerMessageError } from '../../lib/ui/serverMessage';
+import { errorTone, shownMessage } from '../../lib/ui/serverMessage';
 import Icon from '../base/Icon';
 import SearchField from '../base/SearchField';
 import SelectField from '../base/SelectField';
@@ -324,7 +324,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
       await reload();
     } catch (err) {
       console.error('[journal] Deleting a session failed:', err);
-      showToast(err instanceof ServerMessageError ? err.message : t.deleteFailed, 'danger');
+      showToast(shownMessage(err, t.deleteFailed), errorTone(err));
     }
   };
 

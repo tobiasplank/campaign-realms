@@ -19,6 +19,7 @@ import type { Locale } from '../../../i18n';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import type { Identity } from '../../../lib/crypto/identity';
 import { checkTransfer, decideConditionRequest, InventoryError, isAlreadyDecided, entryHolder, entryValid, incompleteHolders, openConditionRequests, type OpenedEntry } from '../../../lib/campaign/inventoryStore';
+import { errorTone } from '../../../lib/ui/serverMessage';
 import { showToast } from '../../../lib/ui/toast';
 import type { CampaignPlayer } from '../../../lib/characters/server';
 import { formatMessage } from '../../../lib/ui/format';
@@ -90,7 +91,8 @@ export default function DistributionHistory({ campaignId, identity, ledger: load
     } catch (err) {
       console.error('[inventory] Confirming a transfer failed:', err);
       // A trade with papers names its reason with a code, in a text the member can read
-      showToast(err instanceof InventoryError && err.code ? err.message : ch.failed, 'danger');
+      const named = err instanceof InventoryError && err.code !== null;
+      showToast(named ? err.message : ch.failed, named ? errorTone(err) : 'danger');
       reload();
     } finally {
       setDeciding(null);

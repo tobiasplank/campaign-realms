@@ -183,7 +183,8 @@ export default function ShopCart(props: ShopCartProps) {
       setRun((count) => count + 1);
     } catch (err) {
       console.error('[shops] Sending the request failed:', err);
-      showToast(err instanceof InventoryError && err.status === 409 ? t.requestWaiting : t.sendFailed, 'danger');
+      const waiting = err instanceof InventoryError && err.status === 409;
+      showToast(waiting ? t.requestWaiting : t.sendFailed, waiting ? 'warning' : 'danger');
     } finally {
       setBusy(false);
     }

@@ -114,7 +114,7 @@ export default function FinishDialog({ lang, access, source, drawing, graph, set
     const { shownIn, ...rest } = part;
     const others = (shownIn ?? []).filter((id) => !rooms.includes(id));
     const next = on ? [...rooms, ...others].slice(0, DRAWING_LIMITS.shownIn) : others;
-    if (!drawing.change([next.length > 0 ? { ...rest, shownIn: next } : rest])) showToast(page.full, 'danger');
+    if (!drawing.change([next.length > 0 ? { ...rest, shownIn: next } : rest])) showToast(page.full, 'warning');
   };
 
   const problemText = (err: unknown): string => {

@@ -12,7 +12,7 @@ import '../../i18n/parts/base';
 import { fetchWire } from '../../lib/api/client';
 import { looseObject } from '../../lib/api/wire';
 import { WHATS_NEW_OPEN_EVENT, WHATS_NEW_SEEN_EVENT, releaseDialogWire } from '../../lib/releases/wire';
-import { ServerMessageError, shownMessage } from '../../lib/ui/serverMessage';
+import { errorTone, ServerMessageError, shownMessage } from '../../lib/ui/serverMessage';
 import { showToast } from '../../lib/ui/toast';
 
 const WhatsNewDialog = later(() => import('./WhatsNewDialog'), {
@@ -22,7 +22,7 @@ const WhatsNewDialog = later(() => import('./WhatsNewDialog'), {
 
 export type DialogData = Awaited<ReturnType<typeof load>>;
 
-const toError = (_status: number, message: string | undefined) => (message ? new ServerMessageError(message) : new Error('releases'));
+const toError = (status: number, message: string | undefined) => (message ? new ServerMessageError(message, status) : new Error('releases'));
 
 const load = (view: 'unseen' | 'recent') => fetchWire(`/api/user/releases?view=${view}`, undefined, releaseDialogWire, toError, { requireSuccess: true });
 
@@ -51,7 +51,7 @@ export default function WhatsNew({ lang, autoOpen, pending }: Props) {
         window.dispatchEvent(new CustomEvent(WHATS_NEW_SEEN_EVENT));
       } catch (err) {
         console.error('[releases] Storing seen notes failed:', err);
-        showToast(shownMessage(err, t.saveFailed), 'danger');
+        showToast(shownMessage(err, t.saveFailed), errorTone(err));
       }
     },
     [t],
@@ -70,7 +70,7 @@ export default function WhatsNew({ lang, autoOpen, pending }: Props) {
         setOpened((count) => count + 1);
       } catch (err) {
         console.error('[releases] Loading notes failed:', err);
-        if (view === 'recent') showToast(shownMessage(err, t.loadFailed), 'danger');
+        if (view === 'recent') showToast(shownMessage(err, t.loadFailed), errorTone(err));
       }
     },
     [storeSeen, t],

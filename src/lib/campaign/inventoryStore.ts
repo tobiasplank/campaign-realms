@@ -118,7 +118,7 @@ export const postInventory = (campaignId: string, body: InventoryWrite): Promise
 
 /** Refusals carry a localized reason (`REFUSED` in the route), which the member reads */
 function withReason(err: unknown): never {
-  if (err instanceof InventoryError && (err.status === 403 || err.status === 409)) throw new ServerMessageError(err.message);
+  if (err instanceof InventoryError && (err.status === 403 || err.status === 409)) throw new ServerMessageError(err.message, err.status);
   throw err;
 }
 

@@ -177,7 +177,8 @@ export default function CockpitNotes({ userId, campaignId, lang, journalHref, la
       setFailed(false);
     } catch (err) {
       console.error('[cockpit-notes] Saving the note failed:', err);
-      showToast(err instanceof JournalError && err.status === 413 ? labels.full : labels.failed, 'danger');
+      const full = err instanceof JournalError && err.status === 413;
+      showToast(full ? labels.full : labels.failed, full ? 'warning' : 'danger');
     } finally {
       setSending(false);
     }

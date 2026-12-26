@@ -57,7 +57,7 @@ import {
   type PlanFolderPayload,
 } from '../../lib/planning/entry';
 import { deletePlanItem, loadPlanning, savePlanEntry, savePlanFolder, type OpenPlanEntry, type OpenPlanFolder, type PlanningLoad } from '../../lib/planning/store';
-import { shownMessage } from '../../lib/ui/serverMessage';
+import { errorTone, shownMessage } from '../../lib/ui/serverMessage';
 import { scrollBehavior } from '../../lib/ui/motion';
 import { fetchSessionFolders, postSessionAction, type LinkedSession } from '../../lib/campaign/sessionsClient';
 import KeyEmpty from '../campaign/workspace/KeyEmpty';
@@ -258,7 +258,7 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
       setSessions(await fetchSessionFolders(props.campaignId));
       showToast(message, 'success');
     } catch (err) {
-      showToast(shownMessage(err, t.sessionFailed), 'danger');
+      showToast(shownMessage(err, t.sessionFailed), errorTone(err));
     } finally {
       setBusy(false);
     }

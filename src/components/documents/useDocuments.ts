@@ -24,6 +24,7 @@ import { useRealtime } from '../../lib/realtime/useRealtime';
 import { localize } from '../../lib/srd/content';
 import { compareLabels } from '../../lib/ui/collate';
 import { formatMessage } from '../../lib/ui/format';
+import { errorTone } from '../../lib/ui/serverMessage';
 import { showToast } from '../../lib/ui/toast';
 import type { WikiRecipients } from '../../lib/wiki/store';
 
@@ -134,7 +135,7 @@ export function useDocuments({ lang, campaignId, identity, dictionary, isDm, rec
       return true;
     } catch (err) {
       console.error('[documents] Changing a document failed:', err);
-      showToast(err instanceof ContentRequestError && err.message ? err.message : failure, 'danger');
+      showToast(err instanceof ContentRequestError && err.message ? err.message : failure, errorTone(err));
       return false;
     } finally {
       // Also after a failure: some of it may be stored

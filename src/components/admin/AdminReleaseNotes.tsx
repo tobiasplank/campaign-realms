@@ -43,7 +43,7 @@ import {
 } from '../../lib/releases/notes';
 import { compareLabels } from '../../lib/ui/collate';
 import { formatMessage } from '../../lib/ui/format';
-import { ServerMessageError, shownMessage } from '../../lib/ui/serverMessage';
+import { errorTone, ServerMessageError, shownMessage } from '../../lib/ui/serverMessage';
 import { showToast } from '../../lib/ui/toast';
 import { versionLabel } from '../../lib/versions/display';
 
@@ -60,7 +60,7 @@ const contentWire = (draft: boolean) => nullable(narrowed((value) => parseNoteCo
 const noteWire: Parser<AdminNote> = obj({ id: str, revision: int, proposal: contentWire(false), draft: contentWire(true), published: contentWire(false), online: bool });
 const listWire = looseObject({ notes: arr(noteWire), versions: arr(str) });
 
-const toError = (_status: number, message: string | undefined) => (message ? new ServerMessageError(message) : new Error('release notes'));
+const toError = (status: number, message: string | undefined) => (message ? new ServerMessageError(message, status) : new Error('release notes'));
 const send = <T,>(url: string, init: RequestInit | undefined, wire: Parser<T>) => fetchWire(url, init, wire, toError, { requireSuccess: true });
 
 const EMPTY_TEXT: LocalizedText = { en: '', de: '' };
@@ -223,7 +223,7 @@ function NoteEditor({ t, lang, note, versions, taken, onBack, onStored, onRemove
       onStored(answer.note);
     } catch (err) {
       console.error('[admin-releases] Saving a note failed:', err);
-      showToast(shownMessage(err, t.errors.saveFailed), 'danger');
+      showToast(shownMessage(err, t.errors.saveFailed), errorTone(err));
     } finally {
       setBusy(null);
     }
@@ -294,7 +294,7 @@ function NoteEditor({ t, lang, note, versions, taken, onBack, onStored, onRemove
       setCut(null);
     } catch (err) {
       console.error('[admin-releases] Uploading a screenshot failed:', err);
-      showToast(shownMessage(err, t.errors.uploadFailed), 'danger');
+      showToast(shownMessage(err, t.errors.uploadFailed), errorTone(err));
     } finally {
       setBusy(null);
     }
@@ -309,7 +309,7 @@ function NoteEditor({ t, lang, note, versions, taken, onBack, onStored, onRemove
       onRemoved(note.id, answer.note);
     } catch (err) {
       console.error('[admin-releases] Removing a note failed:', err);
-      showToast(shownMessage(err, t.errors.saveFailed), 'danger');
+      showToast(shownMessage(err, t.errors.saveFailed), errorTone(err));
       setBusy(null);
     }
   };
