@@ -509,6 +509,95 @@ rested
 rows() { sql -c "select once.rows((select revision + 1 from public.campaign_content where id = once.id('shop')), (select revision + 1 from public.campaign_content where id = once.id('secret')))"; }
 both "A customer goes, then an undo gives their items back" "once.leave_slowly('undo')" "public.save_shop_rows(once.id('camp'), '$(rows)', null, null, once.entry('undo-character'))" "done" "23514 character_not_in_campaign"
 
+# --- A paper on the table of a trade ---
+# The page of a DM role compares how the paper looks before it books. Whatever
+# changes its seal or its outside at that moment comes before, and nothing is
+# booked, or after, and the giver has no say any more. None of them breaks off.
+sql > /dev/null <<'SQL'
+insert into once.ids (name) values ('player2'), ('taker');
+insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, last_sign_in_at)
+select id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'once-' || id || '@example.test',
+       jsonb_build_object('username', 'once' || left(replace(id::text, '-', ''), 12)), now(), now()
+  from once.ids where name = 'player2';
+insert into public.campaign_members (campaign_id, user_id, role) values (once.id('camp'), once.id('player2'), 'player') on conflict do nothing;
+insert into public.characters (id, owner_id, campaign_id) values (once.id('taker'), once.id('player2'), once.id('camp'));
+create function once.b64(p_bytes integer) returns text language sql immutable as $$ select translate(encode(decode(repeat('00', p_bytes), 'hex'), 'base64'), E'\n', '') $$;
+create function once.act(p_name text) returns void language sql as $$ select set_config('request.jwt.claims', jsonb_build_object('sub', once.id(p_name), 'role', 'authenticated')::text, true) $$;
+-- A sealed paper of the player on the table, confirmed by both sides
+create function once.table_paper(p_name text) returns void language plpgsql as $$
+declare v_trade uuid; v_distribution uuid;
+begin
+  insert into once.ids (name) values (p_name || '-outside'), (p_name || '-inside'), (p_name || '-paper'), (p_name || '-place');
+  insert into public.campaign_content (id, campaign_id, author_id, creator_id, kind, visibility, key_version, revision, iv, ciphertext, signature, updated_at)
+  select once.id(p_name || part), once.id('camp'), once.id('player'), once.id('player'), kind, 'selected', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), decode(repeat('00', 64), 'hex'), now() - interval '1 minute'
+    from (values ('-outside', 'document'), ('-inside', 'document_text')) v (part, kind);
+  insert into private.document_pairs (document_id, text_id) values (once.id(p_name || '-outside'), once.id(p_name || '-inside'));
+  insert into public.campaign_content_key_grants (content_id, campaign_id, key_version, recipient_kind, recipient_id, campaign_key_version, wrapped_key)
+  select once.id(p_name || part), once.id('camp'), 1, kind, recipient, version, '\x00'
+    from (values ('-outside'), ('-inside')) v (part), (values ('user', once.id('player'), null), ('campaign_gm', once.id('camp'), 1)) g (kind, recipient, version);
+  insert into public.campaign_document_seals (text_id, campaign_id) values (once.id(p_name || '-inside'), once.id('camp'));
+  perform once.act('player');
+  perform public.open_character_trade(once.id('camp'), once.id('character'), once.id('taker'), jsonb_build_array(once.entry('character'), once.entry('taker')),
+    jsonb_build_array(jsonb_build_object('id', once.id(p_name || '-paper'), 'documentId', once.id(p_name || '-outside'), 'textId', once.id(p_name || '-inside'), 'iv', once.b64(12), 'ciphertext', once.b64(1024),
+      'signature', 'AAAA', 'fromWrappedKey', 'AAAA', 'toWrappedKey', 'AAAA', 'dmWrappedKey', 'AAAA', 'dmKeyVersion', 1)));
+  select t.id, t.distribution_id into strict v_trade, v_distribution from public.campaign_trades t join private.trade_papers p on p.trade_id = t.id where p.id = once.id(p_name || '-paper');
+  insert into once.ids (name, id) values (p_name, v_distribution);
+  perform public.confirm_character_trade(v_trade, v_distribution, true);
+  perform once.act('player2');
+  perform public.confirm_character_trade(v_trade, v_distribution, true);
+end $$;
+-- What the page of a DM role sends after it has compared
+create function once.paper_steps(p_name text) returns jsonb language sql stable as $$
+  select jsonb_build_array(jsonb_build_object('paperId', once.id(p_name || '-paper'), 'documentRevision', 1, 'sealed', true, 'step', jsonb_build_object(
+    'documentId', once.id(p_name || '-outside'), 'documentKeyVersion', 1, 'textId', once.id(p_name || '-inside'), 'textKeyVersion', 1, 'placeId', once.id(p_name || '-place'),
+    'iv', once.b64(12), 'ciphertext', once.b64(1024), 'signature', 'AAAA', 'receivers', jsonb_build_array(once.id('player2')),
+    'grants', jsonb_build_array(jsonb_build_object('contentId', once.id(p_name || '-place'), 'recipientKind', 'campaign_gm', 'recipientId', once.id('camp'), 'campaignKeyVersion', 1, 'wrappedKey', 'AAAA'))
+      || (select jsonb_agg(jsonb_build_object('contentId', once.id(p_name || part), 'recipientKind', 'user', 'recipientId', once.id('player2'), 'wrappedKey', 'AAAA')) from (values ('-outside'), ('-inside'), ('-place')) v (part)))))
+$$;
+create function once.break_seal(p_name text) returns text language plpgsql as $$
+begin perform public.break_campaign_document_seal(once.id('camp'), once.id(p_name || '-inside')); return ''; end $$;
+create function once.save_outside(p_name text, p_bytes integer) returns text language plpgsql as $$
+begin
+  perform public.save_campaign_document(once.id('camp'), once.id(p_name || '-outside'), 'document', 'selected', 1, 2, decode(repeat('00', 12), 'hex'), decode(repeat('00', p_bytes), 'hex'), decode(repeat('00', 64), 'hex'), array[once.id('player')]);
+  return '';
+end $$;
+-- The save holds the row, and only then charges the storage
+create function once.save_outside_slowly(p_name text) returns text language plpgsql as $$
+begin
+  perform 1 from public.campaign_content where id = once.id(p_name || '-outside') for update;
+  perform once.hold();
+  return once.save_outside(p_name, 4096);
+end $$;
+-- Whose the paper is, whether its seal is whole and what became of the goods
+create function once.paper(p_name text) returns text language sql stable security definer as $$
+  select (select string_agg(i.name, ',') from unnest(private.content_holders(once.id(p_name || '-outside'))) h join once.ids i on i.id = h)
+      || ' ' || (select case when s.broken_at is null then 'sealed' else 'broken' end from public.campaign_document_seals s where s.text_id = once.id(p_name || '-inside'))
+      || ' ' || (select string_agg(distinct e.check_state, ',') from public.campaign_inventory_entries e where e.distribution_id = once.id(p_name))
+$$;
+SQL
+paper() { sql -c "select once.paper('$1')"; }
+hand() { echo "public.check_inventory_transfer(once.id('$1'), true, once.paper_steps('$1'))"; }
+meets() { # <what> <first member> <first statement> <second member> <second statement> <both answers>
+  local out second
+  out="$(mktemp)"
+  as "$2" "$3" first > "$out" &
+  second="$(as "$4" "$5" second)"
+  wait
+  expect "$1" "$(cat "$out") / $second" "$6"
+  rm -f "$out"
+}
+for n in 1 2 3 4 5; do sql -c "select once.table_paper('look-$n')" > /dev/null; done
+meets "The giver breaks the seal, then the trade is confirmed" player "once.break_seal('look-1')" dm "$(hand look-1)" "done / 40001 trade_papers"
+expect "First the seal, nothing is booked" "$(paper look-1)" "player broken waiting"
+meets "The trade is confirmed, then the giver breaks the seal" dm "$(hand look-2)" player "once.break_seal('look-2')" "true / 42501"
+expect "First the trade, the seal stays whole" "$(paper look-2)" "player2 sealed confirmed"
+meets "The outside changes, then the trade is confirmed" dm2 "once.save_outside('look-3', 1024)" dm "$(hand look-3)" "done / 40001 trade_papers"
+expect "First the outside, nothing is booked" "$(paper look-3)" "player sealed waiting"
+meets "The trade is confirmed, then the outside changes" dm "$(hand look-4)" dm2 "once.save_outside('look-4', 1024)" "true / 40001 handover_conflict"
+expect "First the trade, the paper as compared" "$(paper look-4)" "player2 sealed confirmed"
+meets "The trade is confirmed amid a save of the outside" dm2 "once.save_outside_slowly('look-5')" dm "$(hand look-5)" "done / 40001 trade_papers"
+expect "Amid a save, nothing is booked" "$(paper look-5)" "player sealed waiting"
+
 # Last, because the party is gone afterwards
 sql -c "select once.withdrawal('gone-1'), once.withdrawal('gone-2')" > /dev/null
 both "An approval, then its party is deleted" "$(approve_seen gone-1 "$(seen party)")" "once.delete_party('party')" "done" "done"

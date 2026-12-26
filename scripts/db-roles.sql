@@ -1044,7 +1044,7 @@ begin
     create function pg_temp.steps(p_camp uuid, p uuid, d uuid, t uuid, r uuid[]) returns jsonb language plpgsql as $f$
     declare pl uuid := gen_random_uuid(); k integer; begin
       select key_version into k from public.campaign_content where id = d;
-      return jsonb_build_array(jsonb_build_object('paperId', p, 'step', jsonb_build_object('documentId', d, 'documentKeyVersion', k, 'textId', t, 'textKeyVersion', k, 'placeId', pl, 'iv', encode(decode(repeat('00',12),'hex'),'base64'), 'ciphertext', encode(decode(repeat('00',1024),'hex'),'base64'), 'signature', 'AAAA', 'receivers', to_jsonb(r), 'grants',
+      return jsonb_build_array(jsonb_build_object('paperId', p, 'documentRevision', (select revision from public.campaign_content where id = d), 'sealed', exists (select 1 from public.campaign_document_seals where text_id = t and broken_at is null), 'step', jsonb_build_object('documentId', d, 'documentKeyVersion', k, 'textId', t, 'textKeyVersion', k, 'placeId', pl, 'iv', encode(decode(repeat('00',12),'hex'),'base64'), 'ciphertext', encode(decode(repeat('00',1024),'hex'),'base64'), 'signature', 'AAAA', 'receivers', to_jsonb(r), 'grants',
         jsonb_build_array(jsonb_build_object('contentId', pl, 'recipientKind', 'campaign_gm', 'recipientId', p_camp, 'campaignKeyVersion', 1, 'wrappedKey', 'AAAA'))
         || coalesce((select jsonb_agg(jsonb_build_object('contentId', c, 'recipientKind', 'user', 'recipientId', u, 'wrappedKey', 'AAAA')) from unnest(r) u cross join unnest(array[d, t, pl]) c), '[]')))); end $f$;
     v_entries := pg_temp.pair(v_a, v_b);
@@ -1079,10 +1079,26 @@ begin
     perform pg_temp.expect('a DM page without the paper', pg_temp.try_as('dm', format('select public.check_inventory_transfer(%L,true)', v_dist)), '40001 trade_papers');
     perform pg_temp.expect('to somebody else', pg_temp.try_as('dm', format('select public.check_inventory_transfer(%L,true,%L)', v_dist, pg_temp.steps(v_camp, v_paper, v_doc, v_text, array[v_owner]))), '40001 trade_papers');
     perform pg_temp.expect('nothing was booked', (select string_agg(distinct check_state, ',') from public.campaign_inventory_entries where distribution_id = v_dist), 'waiting');
+    -- What the page compared has to be true still: the outside and the seal
+    v_step := pg_temp.steps(v_camp, v_paper, v_doc, v_text, array[v_other]);
+    v_sql := 'select public.check_inventory_transfer(%L,true,%L)';
+    perform pg_temp.expect('without the outside it compared', pg_temp.try_as('dm', format(v_sql, v_dist, v_step #- '{0,documentRevision}')), '40001 trade_papers');
+    perform pg_temp.expect('without the seal it compared', pg_temp.try_as('dm', format(v_sql, v_dist, v_step #- '{0,sealed}')), '40001 trade_papers');
+    perform pg_temp.later(v_camp);
+    perform pg_temp.expect('a DM role changes the outside', pg_temp.try_as('dm', pg_temp.save_paper(v_camp, v_doc, 'document', 'selected', 1, 2, array[v_player], null, v_text)), 'ok');
+    perform pg_temp.expect('another outside than compared', pg_temp.try_as('dm', format(v_sql, v_dist, v_step)), '40001 trade_papers');
+    v_step := pg_temp.steps(v_camp, v_paper, v_doc, v_text, array[v_other]);
+    perform pg_temp.expect('a DM role seals it', pg_temp.try_as('dm', format('select public.seal_campaign_document(%L, %L)', v_camp, v_text)), 'ok');
+    perform pg_temp.expect('a seal nobody compared', pg_temp.try_as('dm', format(v_sql, v_dist, v_step)), '40001 trade_papers');
+    v_step := pg_temp.steps(v_camp, v_paper, v_doc, v_text, array[v_other]);
+    perform pg_temp.expect('the giver breaks the seal', pg_temp.try_as('player', format('select * from public.break_campaign_document_seal(%L, %L)', v_camp, v_text)), 'ok');
+    perform pg_temp.expect('a seal that is broken by now', pg_temp.try_as('dm', format(v_sql, v_dist, v_step)), '40001 trade_papers');
+    perform pg_temp.expect('nothing was booked by any of them', (select string_agg(distinct check_state, ',') from public.campaign_inventory_entries where distribution_id = v_dist), 'waiting');
     delete from realtime.messages;
     perform pg_temp.expect('the DM page hands it over', pg_temp.try_as('dm', format('select public.check_inventory_transfer(%L,true,%L)', v_dist, pg_temp.steps(v_camp, v_paper, v_doc, v_text, array[v_other]))), 'ok');
     perform pg_temp.expect('player2 reads both rows', pg_temp.try_as('player2', format('select 1 from public.campaign_content having count(*) filter (where id in (%L, %L)) = 2', v_doc, v_text)), 'ok');
     perform pg_temp.expect('player no longer', pg_temp.try_as('player', format('select 1 from public.campaign_content where id in (%L, %L)', v_doc, v_text)), 'nothing');
+    perform pg_temp.expect('the giver has no say about its seal any more', pg_temp.try_as('player', format('select * from public.break_campaign_document_seal(%L, %L)', v_camp, v_text)), '42501');
     perform pg_temp.expect('player2 has it', pg_temp.holders(v_doc) || pg_temp.holders(v_text), 'player2player2');
     perform pg_temp.expect('given by', (select u.name from public.campaign_document_steps s join t_users u on u.id = s.step_by where s.document_id = v_doc), 'player');
     perform pg_temp.expect('confirmed', (select string_agg(distinct check_state, ',') from public.campaign_inventory_entries where distribution_id = v_dist), 'confirmed');

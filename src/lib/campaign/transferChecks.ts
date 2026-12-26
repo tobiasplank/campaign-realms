@@ -186,12 +186,12 @@ export async function confirmTransfer(campaignId: string, transfer: WaitingTrans
     try {
       const outcome = await attempt();
       if (last || outcome !== 'missing') return outcome;
-      // Declining can't be taken back, so never on documents this page loaded earlier
-      campaignChanged(campaignId);
     } catch (err) {
       // A new key of the document, or a step at the same moment: once more with what is there now
       if (last || !(err instanceof InventoryError) || err.status !== 409) throw err;
     }
+    // Declining can't be taken back, so never on documents this page loaded earlier
+    campaignChanged(campaignId);
   }
 }
 
