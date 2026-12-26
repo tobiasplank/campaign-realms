@@ -21,7 +21,7 @@ import type { CampaignKeys } from '../../lib/campaign/keys';
 import { fetchCampaignRecords } from '../../lib/characters/client';
 import { openGrantedSection } from '../../lib/characters/sharing';
 import type { Identity } from '../../lib/crypto/identity';
-import { deleteEncounter, encounterErrorText, handOverResult, loadBookings, loadEndedEncounter, readsWhole, type BookingState, type FightBookings, type PastFight } from '../../lib/encounters/client';
+import { deleteEncounter, encounterErrorText, encounterErrorTone, handOverResult, loadBookings, loadEndedEncounter, readsWhole, type BookingState, type FightBookings, type PastFight } from '../../lib/encounters/client';
 import { loadCharacterSheets } from '../../lib/encounters/initiative';
 import { EMPTY_FORM, handedOver, readAgain, stillSeen, type HandOverForm } from '../../lib/encounters/handOverForm';
 import { FightTooLongError } from '../../lib/encounters/handedPacking';
@@ -168,7 +168,7 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
           continue;
         }
         console.error('[encounters] Handing over the values failed:', err);
-        showToast(encounterErrorText(err, formatMessage(t.takeFailed, { name: nameOf(id) })), 'danger');
+        showToast(encounterErrorText(err, formatMessage(t.takeFailed, { name: nameOf(id) })), encounterErrorTone(err));
       }
     }
     setEditing(null);
@@ -190,7 +190,7 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
       load();
     } catch (err) {
       console.error('[encounters] Deleting the fight failed:', err);
-      showToast(encounterErrorText(err, t.deleteFailed), 'danger');
+      showToast(encounterErrorText(err, t.deleteFailed), encounterErrorTone(err));
     } finally {
       setBusy(false);
     }

@@ -39,7 +39,8 @@ export default function SlidesEditor({ dictionary, campaignId, slides, onChange 
         added.push({ image: await uploadWikiImage(campaignId, file).then(({ path, key, width, height }) => ({ path, key, width, height })) });
       } catch (err) {
         console.error('[encounters] Uploading a slide failed:', err);
-        showToast(err instanceof WikiImageError && err.status === 413 ? t.tooLarge : t.uploadFailed, 'danger');
+        const full = err instanceof WikiImageError && err.status === 413;
+        showToast(full ? t.tooLarge : t.uploadFailed, full ? 'warning' : 'danger');
       }
     }
     setUploading(false);

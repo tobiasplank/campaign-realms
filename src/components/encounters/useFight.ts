@@ -11,7 +11,7 @@ import type { Locale } from '../../i18n';
 import '../../i18n/parts/campaign';
 import '../../i18n/parts/encounters';
 import type { CampaignKeys } from '../../lib/campaign/keys';
-import { appendEvents, encounterErrorText, holdsDmKey, movesCourse, readsCourse, readsWhole, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
+import { appendEvents, encounterErrorText, encounterErrorTone, holdsDmKey, movesCourse, readsCourse, readsWhole, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { playerView } from '../../lib/encounters/conceal';
 import type { AttackOption, CombatantImage, EncounterResult } from '../../lib/encounters/events';
 import type { BodyOf } from '../../lib/encounters/escape';
@@ -153,7 +153,7 @@ export function useFightState(props: EncounterRunProps) {
       return true;
     } catch (err) {
       console.error('[encounters] Sending failed:', err);
-      showToast(encounterErrorText(err, t.sendFailed), 'danger');
+      showToast(encounterErrorText(err, t.sendFailed), encounterErrorTone(err));
       onChanged();
       return false;
     } finally {

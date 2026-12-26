@@ -10,7 +10,7 @@
  */
 import { useEffect, useState } from 'react';
 import '../../i18n/parts/encounters';
-import { appendEvents, encounterErrorText } from '../../lib/encounters/client';
+import { appendEvents, encounterErrorText, encounterErrorTone } from '../../lib/encounters/client';
 import type { ChaseOffEvent } from '../../lib/encounters/events';
 import { sentEndResult, type AfterPursuit, type SentEnd } from '../../lib/encounters/pursuitSent';
 import { showToast } from '../../lib/ui/toast';
@@ -44,7 +44,7 @@ export function usePursuitEnd({ dictionary, campaignId, userId, keys, loaded, fu
     } catch (err) {
       console.error('[encounters] Ending the pursuit failed:', err);
       remember(null);
-      showToast(encounterErrorText(err, t.sendFailed), 'danger');
+      showToast(encounterErrorText(err, t.sendFailed), encounterErrorTone(err));
       return false;
     } finally {
       setBusy(null);

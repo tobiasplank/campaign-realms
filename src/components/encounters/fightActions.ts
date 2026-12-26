@@ -7,7 +7,7 @@
  */
 import '../../i18n/parts/encounters';
 import { damageRoll } from '../../lib/encounters/actions';
-import { encounterErrorText, finishEncounter, hasEnded, pauseEncounter, type OutgoingEvent } from '../../lib/encounters/client';
+import { encounterErrorText, encounterErrorTone, finishEncounter, hasEnded, pauseEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { unveilEvent } from '../../lib/encounters/conceal';
 import { applyHpChange, healthOf, manualInitiative, outcomeAmount, rollInitiative, type AttackOutcome, type EncounterResult, type HpChange } from '../../lib/encounters/events';
 import { endTurn } from '../../lib/encounters/complications';
@@ -175,7 +175,7 @@ export function fightActions(fight: FightState) {
       onPaused();
     } catch (err) {
       console.error('[encounters] Pausing failed:', err);
-      showToast(encounterErrorText(err, dictionary.encounters.pause.failed), 'danger');
+      showToast(encounterErrorText(err, dictionary.encounters.pause.failed), encounterErrorTone(err));
     } finally {
       setBusy(null);
       onChanged();

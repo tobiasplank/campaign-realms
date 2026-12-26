@@ -28,7 +28,7 @@ import { formatMessage } from '../../../lib/ui/format';
 import { postSessionAction } from '../../../lib/campaign/sessionsClient';
 import { shownMessage } from '../../../lib/ui/serverMessage';
 import { loadIdentityState } from '../../../lib/crypto/identity';
-import { encounterErrorText, loadRunningEncounter, resumeEncounter } from '../../../lib/encounters/client';
+import { encounterErrorText, encounterErrorTone, loadRunningEncounter, resumeEncounter } from '../../../lib/encounters/client';
 import { loadEncounterTitles } from '../../../lib/encounters/titles';
 import { queueToast } from '../../../lib/ui/toast';
 import { OPEN_SESSION_START_EVENT } from '../../../lib/ui/campaignEvents';
@@ -263,7 +263,7 @@ export default function SessionStartDialog({ campaignId, lang, userId, fightHref
           (err: unknown) => {
             // The session runs: the reloaded page says why the fight doesn't
             console.error('[sessions] Resuming the fight failed:', err);
-            queueToast(encounterErrorText(err, t.resumeFailed), 'danger');
+            queueToast(encounterErrorText(err, t.resumeFailed), encounterErrorTone(err));
             return false;
           },
         );
