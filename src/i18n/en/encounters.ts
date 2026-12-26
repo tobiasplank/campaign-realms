@@ -355,6 +355,8 @@ export const texts = {
     startNow: "Start encounter",
     started: "Encounter started.",
     startFailed: "The encounter could not be started. Please try again.",
+    startIncomplete: "{reason} The encounter is running incomplete: please end it before you start it again.",
+    startInterrupted: "Not everything could be sent.",
     eventProblems: {
       tooLarge: "The encounter holds more than it can send at once. Shorten the lobby texts or slides, or split the opponents and their loot.",
       tooMany: "An encounter holds at most {max} combatants.",
