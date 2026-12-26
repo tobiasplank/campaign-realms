@@ -92,7 +92,7 @@ function applyEffect(state: CharacterPlayState, limits: PlayLimits, effect: PcEf
  * potion drunk after a hit that is later taken back still heals what it
  * healed. Death saves count only while the character is still dying.
  */
-function applyOwn(state: CharacterPlayState, limits: PlayLimits, change: OwnChange): CharacterPlayState {
+export function applyOwn(state: CharacterPlayState, limits: PlayLimits, change: OwnChange): CharacterPlayState {
   let next = state;
   for (const condition of change.on ?? []) next = setCondition(next, condition, true);
   for (const condition of change.off ?? []) next = setCondition(next, condition, false);

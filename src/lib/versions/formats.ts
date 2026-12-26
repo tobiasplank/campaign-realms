@@ -289,7 +289,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   character_proposal: { ...v1('rules-engine', 'src/lib/rules/srd521/proposals.ts', '0.9.0-alpha'), changed: { entry: '20261222-assistant-gaps' }, optional: { 'items[].key': true, 'items[].change.reset': true } },
   proposal_answers: { ...v1('rules-engine', 'src/lib/rules/srd521/proposals.ts', '0.5.0-alpha'), optional: {} },
   advancement_request: { ...v1('character-sheet', 'src/lib/campaign/advancements.ts', '0.8.0-alpha'), optional: {} },
-  play_request: { part: 'character-sheet', file: 'src/lib/play/requests.ts', writes: null, reads: [], changed: { entry: '20261222-fight-overview' }, optional: { merge: true, fight: true, 'roll.critical': true, 'roll.percent': true, 'roll.ability': true, 'roll.then': true } },
+  play_request: { part: 'character-sheet', file: 'src/lib/play/requests.ts', writes: null, reads: [], changed: { entry: '20261226-fight-handover' }, optional: { merge: true, fight: true, result: true, 'roll.critical': true, 'roll.percent': true, 'roll.ability': true, 'roll.then': true } },
   repair_offer: { ...v1('inventory', 'src/lib/items/repairOffers.ts', '0.20.0-alpha'), optional: { cast: true, 'cast.ref': true } },
   repair_answer: { ...v1('inventory', 'src/lib/items/repairOffers.ts', '0.19.0-alpha'), optional: { item: true, line: true } },
 

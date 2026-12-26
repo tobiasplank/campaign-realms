@@ -23,11 +23,11 @@ import { openGrantedSection } from '../../lib/characters/sharing';
 import type { Identity } from '../../lib/crypto/identity';
 import { deleteEncounter, encounterErrorText, handOverResult, loadBookings, loadEndedEncounter, readsWhole, type BookingState, type FightBookings, type PastFight } from '../../lib/encounters/client';
 import { loadCharacterSheets } from '../../lib/encounters/initiative';
-import { changedFields, fightResult, resultRequest, type FightResult, type ResultField, type ResultValues } from '../../lib/encounters/result';
+import { changedFields, fightResult, resultRequest, sameResult, type FightResult, type ResultField, type ResultValues } from '../../lib/encounters/result';
 import { stateOf } from '../../lib/encounters/openedFights';
 import { EXHAUSTION_MAX, TOGGLE_CONDITIONS } from '../../lib/play/conditions';
 import { envelopeFor } from '../../lib/play/requests';
-import { PLAY_LIMITS, playLimits, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
+import { PLAY_LIMITS, playLimits } from '../../lib/play/state';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import type { ContentSource } from '../../lib/rules/srd521/content';
 import { formatMessage } from '../../lib/ui/format';
@@ -41,7 +41,7 @@ const BOOKING_TABLES = ['campaign_encounter_bookings'] as const;
 /** A character's values, or only its name when they can't be read here */
 interface Person {
   name: string;
-  values: { state: CharacterPlayState; limits: PlayLimits; key: { key: Uint8Array; keyVersion: number }; result: FightResult } | null;
+  values: { key: { key: Uint8Array; keyVersion: number }; result: FightResult } | null;
 }
 
 interface DeleteFightDialogProps {
@@ -81,7 +81,7 @@ async function loadPeople({ campaignId, keys, identity, sources, fight }: Pick<D
       continue;
     }
     const limits = playLimits(derived.sheet, derived.content);
-    people.set(record.id, { name, values: { state: play.value, limits, key: play.handle, result: fightResult(play.value, limits, fight.id, ended.events, ended.authority, record.id) } });
+    people.set(record.id, { name, values: { key: play.handle, result: fightResult(play.value, limits, fight.id, ended.events, ended.authority, record.id) } });
   }
   return people;
 }
@@ -93,6 +93,8 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
   const [people, setPeople] = useState<ReadonlyMap<string, Person> | null>(null);
   const [failed, setFailed] = useState(false);
   const [changed, setChanged] = useState<ReadonlyMap<string, ResultValues>>(new Map());
+  /** Sheets that changed between reading and handing over: shown anew and asked again */
+  const [renewed, setRenewed] = useState<ReadonlySet<string>>(new Set());
   const [editing, setEditing] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -140,11 +142,28 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
   const take = async (ids: readonly string[]) => {
     if (!bookings) return;
     setBusy(true);
+    // The sheet goes on while the dialog is open (a trap, a rest, the next fight): what the DM role saw has to be what is there
+    const fresh = await loadPeople(props, listed).catch((err: unknown) => {
+      console.error('[encounters] Reading the values again failed:', err);
+      return null;
+    });
+    if (!fresh) {
+      showToast(t.readFailed, 'danger');
+      setBusy(false);
+      return;
+    }
+    const other = ids.filter((id) => {
+      const [before, now] = [people?.get(id)?.values, fresh.get(id)?.values];
+      return !before || !now || !sameResult(before.result, now.result);
+    });
+    setPeople(fresh);
+    setRenewed(new Set(other));
+    if (other.length > 0) setChanged((before) => new Map([...before].filter(([id]) => !other.includes(id))));
     for (const id of ids) {
-      const values = people?.get(id)?.values;
-      if (!values) continue;
+      const values = fresh.get(id)?.values;
+      if (!values || other.includes(id)) continue;
       try {
-        const body = resultRequest(values.state, values.limits, fight.id, bookings.lastSeq, changed.get(id) ?? values.result.after, Date.now());
+        const body = resultRequest(values.result, fight.id, bookings.lastSeq, changed.get(id) ?? values.result.after, Date.now());
         await handOverResult(campaignId, fight.id, id, await envelopeFor(values.key.key, id, values.key.keyVersion, body));
       } catch (err) {
         console.error('[encounters] Handing over the values failed:', err);
@@ -263,6 +282,7 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
                     status={stateOf(id)}
                     portraits={portraits}
                     values={changed.get(id)}
+                    renewed={renewed.has(id)}
                     editing={editing === id}
                     busy={busy}
                     onEdit={() => setEditing(editing === id ? null : id)}
@@ -289,6 +309,8 @@ interface PersonRowProps {
   portraits: ReadonlyMap<string, CharacterPicture>;
   /** Values the DM role changed before handing them over */
   values: ResultValues | undefined;
+  /** The sheet changed since the DM role read it */
+  renewed: boolean;
   editing: boolean;
   busy: boolean;
   onEdit: () => void;
@@ -296,7 +318,7 @@ interface PersonRowProps {
   onTake: () => void;
 }
 
-function PersonRow({ dictionary, id, name, person, status, portraits, values, editing, busy, onEdit, onChange, onTake }: PersonRowProps) {
+function PersonRow({ dictionary, id, name, person, status, portraits, values, renewed, editing, busy, onEdit, onChange, onTake }: PersonRowProps) {
   const t = dictionary.encounters.manage;
   const conditionNames = dictionary.vocabulary.conditions;
   const result = person?.values?.result;
@@ -325,6 +347,7 @@ function PersonRow({ dictionary, id, name, person, status, portraits, values, ed
           <p className="text-xs text-fg-secondary">{formatMessage(t.unreadable, { name })}</p>
         ) : (
           <>
+            {renewed && <Alert tone="warning">{formatMessage(t.renewed, { name })}</Alert>}
             {fields.length === 0 ? (
               <p className="text-xs text-fg-secondary">{formatMessage(t.sameValues, { name })}</p>
             ) : (

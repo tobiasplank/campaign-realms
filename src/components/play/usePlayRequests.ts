@@ -5,8 +5,9 @@
  * deleted; nothing is applied twice.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { takeOver } from '../../lib/encounters/handedOver';
 import { applyPlayPatch, deletePlayRequests, fetchPlayRequests, openPlayRequest, type RollAsk } from '../../lib/play/requests';
-import type { CharacterPlayState } from '../../lib/play/state';
+import type { CharacterPlayState, PlayLimits } from '../../lib/play/state';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { showToast } from '../../lib/ui/toast';
 
@@ -26,6 +27,7 @@ export function useOwnerPlayRequests({
   link,
   stateKey,
   state,
+  limits,
   update,
   enabled,
   changedText,
@@ -34,6 +36,7 @@ export function useOwnerPlayRequests({
   /** Key of the stored play state; requests need it */
   stateKey: { key: Uint8Array; keyVersion: number } | null;
   state: CharacterPlayState;
+  limits: PlayLimits;
   update: (next: CharacterPlayState) => void;
   enabled: boolean;
   /** Toast after applying changes */
@@ -69,7 +72,7 @@ export function useOwnerPlayRequests({
         seen.current.add(item.id);
         const body = await openPlayRequest(stateKey.key, link.characterId, stateKey.keyVersion, item);
         if (body?.kind === 'change') {
-          const applied = applyPlayPatch(next, body.patch, body.merge);
+          const applied = body.result && body.fight ? takeOver(next, limits, body.fight, body.result) : applyPlayPatch(next, body.patch, body.merge);
           // A change that changes nothing isn't stored (no save back to the DM roles)
           if (applied && JSON.stringify(applied) !== JSON.stringify(next)) {
             next = applied;

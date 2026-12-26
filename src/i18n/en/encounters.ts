@@ -196,6 +196,8 @@ export const texts = {
       takeAll: "Take over all",
       waiting: "Handed over, waiting for {name}'s device",
       applied: "Handed over and applied",
+      readFailed: "The sheets couldn't be read again. Nothing was handed over. Try again.",
+      renewed: "The sheet of {name} has changed meanwhile. Check the new values, then hand them over.",
       takeFailed: "The values of {name} could not be handed over.",
       force: "Delete anyway",
       forceTitle: "Really delete without {names}?",
@@ -219,7 +221,7 @@ export const texts = {
       skippedUntracked: "Will be left out: it is from before the update. Delete it on its own.",
       left: "Left out: {titles}",
       deletedCount: { one: "1 fight deleted.", many: "{count} fights deleted." },
-      handover: { open: "Hand over values", mark: "Values still open", title: "Hand over the values after “{title}”", hint: "Usually the player's device does this. You can hand the values over yourself as well.", waiting: "Not all values are handed over yet", waitingHint: "At least one character hasn't taken over the hit points and spell slots of this fight. If that stays open, it starts the next fight with the old values." },
+      handover: { open: "Hand over values", mark: "Values still open", title: "Hand over the values after “{title}”", hint: "Usually the player's device does this. You can hand the values over yourself as well.", waiting: "Not all values are handed over yet", waitingHint: "At least one character hasn't taken over hit points and conditions of this fight. If that stays open, it starts the next fight with the old values." },
       waitingMark: "Somebody hasn't taken over the result yet",
     },
     pill: {
@@ -701,6 +703,7 @@ export const texts = {
       partly: {
         head: "Already running",
         title: "You see only part of this fight",
+        watching: "It began before your device could read all of it. From the next fight on you see everything again.",
         text: "It began before your device could read all of it. That is why the buttons for your turn are locked here: the Dungeon Master runs your character, ends your turn and hands you its values afterwards. From the next fight on everything works as usual.",
       },
       unreadable: "{count} events can't be read with your keys.",

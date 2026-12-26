@@ -212,6 +212,7 @@ export function PlaySession({
     link: requestLink,
     stateKey,
     state,
+    limits,
     update,
     enabled: !opened.stateDamaged && writable && leader,
     changedText: dictionary.characters.play.requests.changed,

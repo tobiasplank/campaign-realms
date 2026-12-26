@@ -15,6 +15,7 @@ import { fetchWire } from '../api/client';
 import { arr, int, looseObject, obj, oneOf, str, type Parser } from '../api/wire';
 import { utf8ToBytes } from '../crypto/encoding';
 import { ABILITIES, type Ability } from '../srd/vocabulary';
+import { parseTrackFields, type TrackFields } from './encounterTrack';
 import { ROLL_KINDS, type RollKind } from './rollLog';
 import { parsePlayState, type CharacterPlayState } from './state';
 
@@ -45,7 +46,25 @@ const KEEP_EMPTY: readonly PlayMapKey[] = ['spentHitDice', 'spentUses', 'equippe
 /** Changed entries of map keys; null removes an entry */
 export type PlayMerge = Partial<Record<PlayMapKey, Record<string, unknown>>>;
 
-export type PlayRequestBody = { kind: 'change'; patch: PlayPatch; merge?: PlayMerge; at: number; fight?: string } | { kind: 'roll'; roll: RollAsk; at: number };
+/**
+ * The values a DM role hands over after a fight (`src/lib/encounters/handedOver.ts`):
+ * not only where they end but also what they were read from, so the owner's
+ * browser can tell what changed on the sheet since and keeps it.
+ */
+export interface HandedOver {
+  /** The sheet's values the DM role saw */
+  from: TrackFields;
+  /** What the fight made of them */
+  fought: TrackFields;
+  /** What the DM role hands over: the same, or what it changed */
+  to: TrackFields;
+  /** Last event of the fight that was booked in `from` */
+  booked: number;
+  /** Last event of the fight */
+  seq: number;
+}
+
+export type PlayRequestBody = { kind: 'change'; patch: PlayPatch; merge?: PlayMerge; at: number; fight?: string; result?: HandedOver } | { kind: 'roll'; roll: RollAsk; at: number };
 
 /** A sealed request before it is sent */
 export interface PlayRequestEnvelope {
@@ -162,10 +181,18 @@ export function parseRollAsk(value: unknown): RollAsk | null {
   return null;
 }
 
+const SEQ_MAX = 1_000_000;
+
+function parseHandedOver(value: unknown): HandedOver | null {
+  if (!isObject(value) || !hasOnly(value, ['from', 'fought', 'to', 'booked', 'seq']) || !isInt(value.booked, 0, SEQ_MAX) || !isInt(value.seq, 0, SEQ_MAX)) return null;
+  const [from, fought, to] = [parseTrackFields(value.from), parseTrackFields(value.fought), parseTrackFields(value.to)];
+  return from && fought && to ? { from, fought, to, booked: value.booked, seq: value.seq } : null;
+}
+
 function parseBody(kind: PlayRequestKind, value: unknown): PlayRequestBody | null {
   if (!isObject(value)) return null;
   const v = value;
-  if (!hasOnly(v, kind === 'roll' ? ['kind', 'roll', 'at'] : ['kind', 'patch', 'merge', 'at', 'fight'])) return null;
+  if (!hasOnly(v, kind === 'roll' ? ['kind', 'roll', 'at'] : ['kind', 'patch', 'merge', 'at', 'fight', 'result'])) return null;
   if (v.kind !== kind || typeof v.at !== 'number' || !Number.isFinite(v.at)) return null;
   if (kind === 'roll') {
     const roll = parseRollAsk(v.roll);
@@ -174,7 +201,9 @@ function parseBody(kind: PlayRequestKind, value: unknown): PlayRequestBody | nul
   // Values are checked when the patch is applied (`parsePlayState`); here only the shape
   if (!isMap(v.patch) || (v.merge !== undefined && (!isMap(v.merge) || !Object.entries(v.merge).every(([key, entries]) => isMapKey(key) && isMap(entries))))) return null;
   if (v.fight !== undefined && !isUuid(v.fight)) return null;
-  return { kind, patch: v.patch, ...(v.merge !== undefined ? { merge: v.merge } : {}), at: v.at, ...(v.fight !== undefined ? { fight: v.fight } : {}) };
+  const result = v.result === undefined ? undefined : parseHandedOver(v.result);
+  if (result === null || (result && v.fight === undefined)) return null;
+  return { kind, patch: v.patch, ...(v.merge !== undefined ? { merge: v.merge } : {}), at: v.at, ...(v.fight !== undefined ? { fight: v.fight } : {}), ...(result ? { result } : {}) };
 }
 
 export async function sealPlayRequest(

@@ -90,3 +90,21 @@ describe('sealed requests', () => {
     expect(await openPlayRequest(key, CHARACTER, 1, await stored(key, { ...change, fight: 'x' }))).toBeNull();
   });
 });
+
+describe('values handed over after a fight', () => {
+  const values = { damage: 3, tempHp: 0, tempMax: 0, deathSaves: { successes: 0, failures: 0 }, conditions: [], exhaustion: 0 };
+  const result = { from: values, fought: { ...values, damage: 9 }, to: { ...values, damage: 7 }, booked: 0, seq: 12 };
+  const read = async (body: object) => {
+    const key = generateRawAesKey();
+    return openPlayRequest(key, CHARACTER, 1, await stored(key, { kind: 'change', patch: {}, at: 1000, ...body } as Parameters<typeof sealPlayRequest>[4]), 1000);
+  };
+
+  it('arrive with what they were read from, and only whole', async () => {
+    expect(await read({ fight: ID, result })).toMatchObject({ fight: ID, result });
+    expect(await read({ result })).toBeNull();
+    expect(await read({ fight: ID, result: { ...result, extra: 1 } })).toBeNull();
+    expect(await read({ fight: ID, result: { ...result, seq: -1 } })).toBeNull();
+    expect(await read({ fight: ID, result: { ...result, to: { ...values, exhaustion: 9 } } })).toBeNull();
+    expect(await read({ fight: ID, result: { from: values, fought: values, booked: 0, seq: 1 } })).toBeNull();
+  });
+});

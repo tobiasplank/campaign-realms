@@ -28,5 +28,21 @@
       "at": 1797724800000,
       "fight": "00000000-0000-7000-8000-0000000000e1"
     }
+  },
+  {
+    "name": "values after a fight with what they were read from",
+    "value": {
+      "kind": "change",
+      "patch": {},
+      "at": 1797724800000,
+      "fight": "00000000-0000-7000-8000-0000000000e1",
+      "result": {
+        "from": {"damage": 15, "tempHp": 0, "tempMax": 0, "deathSaves": {"successes": 0, "failures": 0}, "conditions": [], "exhaustion": 0},
+        "fought": {"damage": 27, "tempHp": 0, "tempMax": 0, "deathSaves": {"successes": 0, "failures": 0}, "conditions": ["poisoned"], "exhaustion": 1, "chased": 1},
+        "to": {"damage": 20, "tempHp": 0, "tempMax": 0, "deathSaves": {"successes": 0, "failures": 0}, "conditions": ["poisoned"], "exhaustion": 1, "chased": 1},
+        "booked": 0,
+        "seq": 42
+      }
+    }
   }
 ]

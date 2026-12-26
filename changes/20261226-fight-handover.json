@@ -1,6 +1,10 @@
 {
   "parts": {
-    "encounters": "minor"
+    "encounters": "major",
+    "character-sheet": "major"
   },
-  "summary": "Tell players who joined during a fight why they see only part of it, and let the DM hand over open values from the fight's card, the history and the end screen"
+  "summary": "Tell players who joined during a fight why they see only part of it, and let the DM hand over open values without overwriting what changed on the sheet since",
+  "minClient": true,
+  "rollback": false,
+  "rollbackReason": "Older releases can't read the values a DM handed over after a fight and would drop them"
 }

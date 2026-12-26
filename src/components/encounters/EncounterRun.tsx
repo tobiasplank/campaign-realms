@@ -313,7 +313,7 @@ export default function EncounterRun(props: EncounterRunProps) {
       {partly && (
         <Alert tone="info">
           <strong className="block">{t.partly.title}</strong>
-          {t.partly.text}
+          {[...props.loaded.authority.owners.values()].includes(props.userId) ? t.partly.text : t.partly.watching}
         </Alert>
       )}
 
