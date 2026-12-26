@@ -30,7 +30,8 @@
  *       { action: 'pause', encounterId }           DM roles: pause it
  *       { action: 'resume', encounterId }          DM roles: go on with a paused one
  *       { action: 'end', encounterId }             DM roles: end a running or paused one
- *       { action: 'discard', encounterId }         DM roles: removes the encounter they just started, when its first events failed
+ *       { action: 'discard', encounterId }         DM roles: removes the encounter they just started, when its first events failed;
+ *                                                  refused once another member has sent something to it
  *       { action: 'append', encounterId, scope, keyVersion, iv, ciphertext }
  *       { action: 'confirm', encounterId, characterId, seq }  the owner: the stored play state contains the ended fight
  *       { action: 'handover', encounterId, characterId, requestId, keyVersion, iv, ciphertext }
@@ -274,6 +275,16 @@ export const POST: APIRoute = async (context) => {
     // Users have no right to delete running encounters; the checks here decide
     const admin = createSupabaseServiceClient();
     if (!admin) return contentError('saveFailed', 500, locale);
+    // Whatever someone else has played stays, also when a browser asks by mistake
+    const [{ data: others, error: othersError }, { data: entries, error: entriesError }] = await Promise.all([
+      admin.from('campaign_encounter_events').select('id').eq('encounter_id', encounterId).or(`author_id.is.null,author_id.neq.${userId}`).limit(1),
+      // Read before the encounter goes: afterwards its log entries no longer name it
+      admin.from('campaign_logs').select('id').eq('campaign_id', campaignId).eq('encounter_id', encounterId).eq('event', 'encounter.started'),
+    ]);
+    const checkError = othersError ?? entriesError;
+    if (checkError) return contentWriteError(checkError, locale);
+    if (!others || !entries) return contentError('saveFailed', 500, locale);
+    if (others.length > 0) return contentError('revisionConflict', 409, locale);
     const { data: removed, error } = await admin
       .from('campaign_encounters')
       .delete()
@@ -285,6 +296,11 @@ export const POST: APIRoute = async (context) => {
       .select('id');
     if (error) return contentWriteError(error, locale);
     if (removed.length === 0) return contentError('encounterNotRunning', 409, locale);
+    // A start that failed is no event of the campaign; the encounter is gone even if this entry stays
+    if (entries.length > 0) {
+      const { error: logError } = await admin.from('campaign_logs').delete().in('id', entries.map((entry) => entry.id));
+      if (logError) console.error('[encounters] Removing the log entry of a failed start failed:', logError.code);
+    }
     return json({ success: true });
   }
 
