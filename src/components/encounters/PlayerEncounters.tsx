@@ -4,12 +4,12 @@
  * their own characters, otherwise paused fights, the end screen and the last
  * reports.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import Alert from '../base/Alert';
 import Icon from '../base/Icon';
 import { whenIdle } from '../../lib/ui/whenIdle';
 import '../../i18n/parts/encounters';
-import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
+import { useCampaignKeys } from '../campaign/workspace/useCampaignKeys';
 import { useRunningFight } from '../../lib/encounters/useRunningFight';
 import { fightHref, historyHref, type OpenEncountersProps } from './encounterPages';
 import { EncounterRun, EncounterSummary } from './laterViews';
@@ -30,12 +30,7 @@ export default function PlayerEncounters(allProps: OpenEncountersProps) {
   const t = dictionary.encounters;
   const running = useRunningFight(props.campaignId, identity);
   const [hiddenRolls] = useHiddenRolls(props.campaignId, props.hiddenRolls, t.settings.failed);
-  const [keys, setKeys] = useState<CampaignKeys | null>(null);
-  useEffect(() => {
-    void ensureCampaignKeys(props.campaignId, identity)
-      .then(setKeys)
-      .catch((err) => console.error('[encounters] Opening the keys failed:', err));
-  }, [props.campaignId, identity]);
+  const { keys } = useCampaignKeys(props.campaignId, identity);
   const { sheets } = useCharacterSheets(props, identity, keys, true);
   const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
   const [ownPlay, reportPlay, blockedPlay] = useOwnPlay();
@@ -62,6 +57,9 @@ export default function PlayerEncounters(allProps: OpenEncountersProps) {
     if (!running.loaded.encounter)
       return (
         <div className="space-y-4">
+          {shown && (
+            <EncounterSummary dictionary={dictionary} lang={props.lang} state={shown.state} endedAt={shown.endedAt} portraits={portraits} onClose={() => endMarks.add('closed')} note={shown.note} changed={shown.changed} />
+          )}
           <PausedFights
             dictionary={dictionary}
             lang={props.lang}
@@ -78,9 +76,6 @@ export default function PlayerEncounters(allProps: OpenEncountersProps) {
             onResumed={running.reload}
             onChanged={running.reload}
           />
-          {shown && (
-            <EncounterSummary dictionary={dictionary} lang={props.lang} state={shown.state} endedAt={shown.endedAt} portraits={portraits} onClose={() => endMarks.add('closed')} note={shown.note} changed={shown.changed} />
-          )}
           {running.loaded.paused.length > 0 ? null : props.view === 'fight' ? <NoFight t={t} href={null} /> : <p className="text-sm text-fg-muted">{t.playerWaiting}</p>}
           {props.view === 'list' && <RecentFights dictionary={dictionary} lang={props.lang} campaignId={props.campaignId} keys={keys} identity={identity} sources={props.sources} portraits={portraits} isDm={props.isDm} history={past.history} onChanged={past.reload} historyHref={historyHref(props.campaignBase)} />}
         </div>

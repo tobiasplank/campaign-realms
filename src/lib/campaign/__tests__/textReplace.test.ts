@@ -35,7 +35,7 @@ describe('exchanging a text item', () => {
 
   it('counts once when two DM roles exchange it at the same time', () => {
     const result = held(written, entry(replaceDraft(id(2), holder, key, REAL)), entry(replaceDraft(id(3), holder, key, 'srd:item:torch')));
-    expect(result).toEqual({ items: [{ ref: REAL, quantity: 2 }], skipped: [id(3)] });
+    expect(result).toEqual({ items: [{ ref: REAL, quantity: 2 }], skipped: [`replace:${id(3)}`] });
   });
 
   it('does nothing once the item was given away', () => {
@@ -63,8 +63,24 @@ describe('exchanging a text item', () => {
     const back = undoDraft(exchange, key);
     const used = entry({ id: id(3), ...holder, coins: {}, items: [{ ref: REAL, quantity: -1 }], reason: '' });
     const again = entry({ id: id(4), ...holder, coins: {}, items: [{ ref: REAL, quantity: 1 }], reason: '' });
-    expect(held(written, entry(exchange), used, entry(back))).toEqual({ items: [{ ref: REAL, quantity: 1 }], skipped: [back.id] });
+    expect(held(written, entry(exchange), used, entry(back))).toEqual({ items: [{ ref: REAL, quantity: 1 }], skipped: [`replace:${back.id}`] });
     expect(held(written, entry(exchange), used, entry(back), again, entry(back))).toEqual({ items: [key], skipped: [] });
+  });
+
+  it('is taken back although a member took the id before', () => {
+    const exchange = replaceDraft(id(2), holder, key, REAL);
+    const back = undoDraft(exchange, key);
+    const squats: ChangeDraft[] = [
+      { id: back.id, ...holder, coins: {}, items: [{ name: 'Pebble', quantity: 1 }], reason: '', kind: 'text' },
+      // Never counts, because nothing of it is held
+      { id: back.id, ...holder, coins: {}, items: [{ ref: 'srd:item:torch', quantity: -1 }], reason: '', kind: 'use' },
+      { ...back },
+    ];
+    for (const squat of squats) {
+      const taken = entry(squat, 'owner');
+      expect(held(written, entry(exchange), taken, entry(back)).items).toContainEqual(key);
+      expect(held(written, entry(exchange), taken, entry(back)).items).not.toContainEqual({ ref: REAL, quantity: 2 });
+    }
   });
 
   it('is refused from members and in any other shape', () => {

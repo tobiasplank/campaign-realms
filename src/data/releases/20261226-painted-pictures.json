@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "design",
+  "title": {
+    "en": "Painted pictures for items, monsters and the first spells",
+    "de": "Gemalte Bilder für Gegenstände, Monster und erste Zauber"
+  },
+  "points": [
+    {
+      "en": "Items from the core rules now show a painted picture instead of a symbol, for example in the inventory on your character sheet.",
+      "de": "Gegenstände aus den Grundregeln zeigen jetzt ein gemaltes Bild statt eines Symbols, zum Beispiel im Inventar auf deinem Charakterbogen."
+    },
+    {
+      "en": "67 monsters now have a picture of their own in a fight. On the “Encounters” page, the cards show them in their landscape.",
+      "de": "67 Monster haben im Kampf jetzt ein eigenes Bild. Auf der Seite „Encounters“ zeigen die Karten sie in ihrer Landschaft."
+    },
+    {
+      "en": "The first 8 spells show a picture in their details, among them Fireball and Invisibility. More spells and monsters follow.",
+      "de": "Die ersten 8 Zauber zeigen in ihren Details ein Bild, darunter Feuerball und Unsichtbarkeit. Weitere Zauber und Monster folgen."
+    },
+    {
+      "en": "In the settings under “Appearance & language” you choose whether you see pictures always, never or as your device says.",
+      "de": "In den Einstellungen unter „Erscheinungsbild & Sprache“ wählst du, ob du Bilder immer, nie oder wie das Gerät siehst."
+    }
+  ],
+  "details": {
+    "en": "Entries without a painted picture keep their symbol. “As the device says” leaves pictures out while your device saves mobile data; not every browser reports that. Your browser fetches the pictures in whole packs, so the server can't tell from them which items you own or which monsters are in a fight.",
+    "de": "Einträge ohne gemaltes Bild behalten ihr Symbol. „Wie das Gerät“ lässt Bilder weg, solange dein Gerät mobile Daten spart. Nicht jeder Browser meldet das. Dein Browser lädt die Bilder in ganzen Paketen. So kann der Server daran nicht erkennen, welche Gegenstände du besitzt oder welche Monster im Kampf stehen."
+  },
+  "image": {
+    "en": "/releases/20261226-painted-pictures/fight-en.webp",
+    "de": "/releases/20261226-painted-pictures/fight-de.webp"
+  },
+  "alt": {
+    "en": "Four encounter cards with painted monsters in their landscapes: owlbear, hell hound, troll and skeleton",
+    "de": "Vier Karten von Encounters mit gemalten Monstern in ihrer Landschaft: Eulenbär, Höllenhund, Troll und Skelett"
+  }
+}

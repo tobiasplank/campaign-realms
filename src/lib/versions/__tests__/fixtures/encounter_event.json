@@ -454,6 +454,8 @@
   {"name": "letgo", "value": {"v": 1, "event": {"t": "letgo", "by": "b1", "target": "a1"}}},
   {"name": "place", "value": {"v": 1, "event": {"t": "place", "places": [{"pid": "a1", "at": -30}, {"pid": "b1", "fate": "escaped"}, {"pid": "b2", "role": "quarry"}]}}},
   {"name": "chaseoff with what became of the quarry", "value": {"v": 1, "event": {"t": "chaseoff", "fates": [{"pid": "a1", "fate": "escaped"}, {"pid": "a2", "fate": "open"}]}}},
+  {"name": "chaseoff back into the fight with new initiative", "value": {"v": 1, "event": {"t": "chaseoff", "fates": [{"pid": "a1", "fate": "escaped"}, {"pid": "a2", "fate": "open"}], "fight": true, "rolls": [["a2", 14, 3], ["b1", 8, -1]]}}},
+  {"name": "away, back with a new roll", "value": {"v": 1, "event": {"t": "away", "pid": "a1", "on": false, "init": {"value": 17, "dice": [15], "mod": 2}}}},
   {"name": "away", "value": {"v": 1, "event": {"t": "away", "pid": "a1", "on": false}}},
   {"name": "roundend", "value": {"v": 1, "event": {"t": "roundend", "round": 3}}},
   {"name": "sight", "value": {"v": 1, "event": {"t": "sight", "round": 3, "quarry": [{"pid": "a1", "mode": "normal"}, {"pid": "a2", "mode": "advantage", "reason": "crowd"}]}}},

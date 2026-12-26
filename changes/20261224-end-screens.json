@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch" },
+  "summary": "Show the end of a fight at the top with its result in view, and keep who ran out of breath or turned back when a pursuit is ended"
+}

@@ -16,7 +16,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react';
 import { getTranslations, type Locale } from '../../../i18n';
-import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
+import { useCampaignKeys } from '../workspace/useCampaignKeys';
 import { loadIdentityState, type Identity } from '../../../lib/crypto/identity';
 import { mentionedRefs } from '../../../lib/mentions';
 import { formatMessage } from '../../../lib/ui/format';
@@ -71,17 +71,7 @@ const NO_NAMES: ReadonlyMap<string, string> = new Map();
 function NoteBullets({ bullets, campaignId, identity, lang }: { bullets: readonly string[]; campaignId: string; identity: Identity; lang: Locale }) {
   const dictionary = getTranslations(lang);
   const mentions = useMemo(() => bullets.some((bullet) => mentionedRefs(bullet).size > 0), [bullets]);
-  const [keys, setKeys] = useState<CampaignKeys | null>(null);
-  useEffect(() => {
-    if (!mentions || keys) return;
-    let active = true;
-    ensureCampaignKeys(campaignId, identity)
-      .then((loaded) => active && setKeys(loaded))
-      .catch((err) => console.error('[cockpit-notes] Opening the campaign keys for names failed:', err));
-    return () => {
-      active = false;
-    };
-  }, [mentions, keys, campaignId, identity]);
+  const { keys } = useCampaignKeys(campaignId, mentions ? identity : null);
   const world = useWorldGraph(campaignId, keys, identity, lang);
   const directory = useMentionDirectory({
     campaignId,

@@ -37,7 +37,7 @@ import {
   type LogSeverity,
 } from '../../../lib/campaign/logs';
 import { characterNames } from '../../../lib/campaign/characterCards';
-import { ensureCampaignKeys } from '../../../lib/campaign/keys';
+import { useCampaignKeys } from '../workspace/useCampaignKeys';
 import { npcNames } from '../../../lib/npcs/client';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CampaignPlayer } from '../../../lib/characters/server';
@@ -87,6 +87,7 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
   const [notifyLevel, setNotifyLevel] = useState<LogNotifyLevel>('error');
   const [failed, setFailed] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const { keys } = useCampaignKeys(props.campaignId, identity);
   const [names, setNames] = useState<Map<string, string>>(new Map());
   const [titles, setTitles] = useState<Map<string, string> | null>(null);
   // Answers of an older filter are dropped
@@ -96,11 +97,11 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
     // Player characters and the NPCs the caller knows; hidden NPCs stay unnamed
     void Promise.all([
       characterNames(props.campaignId, props.records, identity),
-      ensureCampaignKeys(props.campaignId, identity).then((keys) => npcNames(props.campaignId, keys, identity)).catch(() => new Map<string, string>()),
+      keys ? npcNames(props.campaignId, keys, identity).catch(() => new Map<string, string>()) : new Map<string, string>(),
     ])
       .then(([characters, npcs]) => setNames(new Map([...npcs, ...characters])))
       .catch((err) => console.warn('[logs] Opening character cards failed:', err));
-  }, [props.campaignId, props.records, identity]);
+  }, [props.campaignId, props.records, keys, identity]);
 
   // Wiki titles are opened once the log shows a wiki entry
   const needsTitles = props.codex && titles === null && (entries ?? []).some((entry) => entry.contentId !== null && entry.category === 'wiki');
@@ -139,6 +140,13 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
         setShopNames(new Map());
       });
   }, [needsShopNames, props.campaignId, identity]);
+
+  // Names that stayed closed for lack of a key open with the new one
+  useEffect(() => {
+    setTitles(null);
+    setQuestTitles(null);
+    setShopNames(null);
+  }, [keys]);
 
   const encounterTitles = useEncounterTitles(props.campaignId, identity, (entries ?? []).some((entry) => entry.encounterId !== null));
 

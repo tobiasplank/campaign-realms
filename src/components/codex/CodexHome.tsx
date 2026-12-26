@@ -2,7 +2,7 @@
  * Codex overview: search, the list with filters, and the geography,
  * organization and relations views built from the entries' connections.
  */
-import EmptyArt from '../base/EmptyArt';
+import KeyEmpty from '../campaign/workspace/KeyEmpty';
 import { useMemo, useState } from 'react';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
@@ -202,7 +202,8 @@ export default function CodexHome({ t, dictionary, graph, isDm, view, navigate, 
   // An empty wiki is one stage: nothing to search, filter or sort yet
   if (graph.items.length === 0) {
     return (
-      <EmptyArt
+      <KeyEmpty
+        rows={['wiki']}
         size="stage"
         art="empty-wiki"
         title={isDm ? t.emptyPage.title : t.emptyPage.playerTitle}
@@ -215,7 +216,7 @@ export default function CodexHome({ t, dictionary, graph, isDm, view, navigate, 
         }
       >
         {isDm ? t.emptyPage.text : t.emptyPage.playerText}
-      </EmptyArt>
+      </KeyEmpty>
     );
   }
 
