@@ -222,7 +222,7 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
     );
   }
 
-  const readable = missing.filter((id) => people?.get(id)?.values);
+  const readable = missing.filter((id) => people?.get(id)?.values && !tooLong.has(id));
   return (
     <Dialog
       open
