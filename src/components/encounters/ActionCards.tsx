@@ -19,15 +19,17 @@ interface ActionCardProps {
   detail: string | null;
   pressed: boolean;
   disabled: boolean;
+  /** Why it can't be taken right now: the card stays readable, in grey */
+  reason?: string;
   onClick: () => void;
   /** An "i" beside the card that opens its details without choosing it, also while it can't be taken */
   info?: { label: string; onOpen: () => void };
 }
 
 /** Symbol, name and values of an action */
-export function ActionCard({ icon, picture, label, detail, pressed, disabled, onClick, info }: ActionCardProps) {
+export function ActionCard({ icon, picture, label, detail, pressed, disabled, reason, onClick, info }: ActionCardProps) {
   const card = (
-    <button type="button" className="realm-action-card" aria-pressed={pressed} disabled={disabled} onClick={onClick}>
+    <button type="button" className={`realm-action-card ${reason ? 'realm-action-card--off' : ''}`} aria-pressed={pressed} disabled={disabled} onClick={onClick}>
       {picture ? (
         <SrdAvatar kind="spell" image={picture} size="md" shape="square" fallback={icon} className="realm-action-card__icon" />
       ) : (
@@ -37,6 +39,7 @@ export function ActionCard({ icon, picture, label, detail, pressed, disabled, on
       )}
       <span className="flex min-w-0 flex-col">
         <span className="break-words font-serif text-base font-semibold text-heading">{label}</span>
+        {reason && <span className="text-xs font-semibold text-fg-secondary">{reason}</span>}
         {detail && <span className="text-xs text-fg-secondary">{detail}</span>}
       </span>
     </button>

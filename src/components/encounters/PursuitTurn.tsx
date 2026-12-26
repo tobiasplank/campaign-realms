@@ -5,7 +5,7 @@
  * numbers come from chaseTurn.ts; on phones the button that acts stands in
  * the bar at the bottom (`bar`).
  */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/chase';
@@ -24,6 +24,7 @@ import type { Combatant } from '../../lib/encounters/state';
 import { setSpentUses, spentUses } from '../../lib/play/state';
 import { attacksPerAction } from '../../lib/play/attacks';
 import { formatMessage } from '../../lib/ui/format';
+import { scrollBehavior } from '../../lib/ui/motion';
 import { formatMeasure } from '../../lib/ui/units';
 import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
@@ -73,6 +74,18 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
   const [helped, setHelped] = useState<string | null>(null);
   const [holder, setHolder] = useState<string | null>(null);
   const [skill, setSkill] = useState<'athletics' | 'acrobatics' | null>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
+  /** An attack was just made here: its result comes into view once it is there (on phones it stood above the screen) */
+  const [struck, setStruck] = useState(false);
+  const strokes = state.attacks.length + state.grabs.length;
+  const seenStrokes = useRef(strokes);
+  useEffect(() => {
+    if (struck && strokes > seenStrokes.current) {
+      resultsRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
+      setStruck(false);
+    }
+    if (!struck) seenStrokes.current = strokes;
+  }, [struck, strokes]);
 
   const feet = (value: number) => formatMeasure(value, 'foot', lang);
   const names = (pids: readonly string[]) => new Intl.ListFormat(lang, { type: 'conjunction' }).format(pids.map(nameOf));
@@ -148,7 +161,7 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
     .filter((entry) => entry.seq > state.turnSeq)
     .sort((a, b) => a.seq - b.seq);
   const results = (lines.length > 0 || recent.length > 0) && (
-    <div className="space-y-2" aria-live="polite">
+    <div ref={resultsRef} className="space-y-2" aria-live="polite">
       <h4 className="font-serif text-xs text-fg-secondary">{t.thisTurn}</h4>
       {lines.map((entry) => (
         <p key={entry.seq} className="rounded-lg border border-line-subtle bg-surface-sunken px-3 py-2 text-sm text-fg">
@@ -313,8 +326,10 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
           isDm={isDm}
           busy={working}
           onSend={async (events) => {
+            setStruck(true);
             const stored = await send('attack', events);
             if (stored) setAttacking(false);
+            else setStruck(false);
             return stored;
           }}
           onBack={() => setAttacking(false)}

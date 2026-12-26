@@ -86,9 +86,9 @@ export default function PursuitAttack({ dictionary, lang, state, turn, options, 
     setWanted(null);
   };
 
-  const distanceText = ({ option, usable }: ChaseAttack): string | null => {
+  const distanceText = ({ option }: ChaseAttack): string | null => {
     if (option.range && option.ranged) return option.range[1] > option.range[0] ? formatMessage(t.range, { near: feet(option.range[0]), far: feet(option.range[1]) }) : formatMessage(t.rangePlain, { near: feet(option.range[0]) });
-    if (option.reach !== undefined) return formatMessage(usable ? t.reach : t.reachNone, { distance: feet(option.reach) });
+    if (option.reach !== undefined) return formatMessage(t.reach, { distance: feet(option.reach) });
     return null;
   };
   const noteOf = ({ missing, far, close }: Reached) => (missing > 0 ? formatMessage(t.missing, { distance: feet(missing) }) : far ? t.far : close ? t.close : t.inReach);
@@ -106,6 +106,31 @@ export default function PursuitAttack({ dictionary, lang, state, turn, options, 
   };
   const walk = turn.ran ? 0 : wayOf(turn, null);
 
+  /** Feet missing to the closest of them, in words; null when one is in reach */
+  const shortOf = (entries: readonly { reached: Reached }[]): string | null => {
+    if (entries.length === 0) return t.nobody;
+    const missing = Math.min(...entries.map(({ reached }) => reached.missing));
+    return missing > 0 ? formatMessage(t.tooFar, { distance: feet(missing) }) : null;
+  };
+  const attackCard = (entry: ChaseAttack, index: number) => {
+    const reason = spentUse(item, entry.base) ? dictionary.encounters.attack.spentUse : shortOf(entry.targets);
+    const detail = [summary(entry.option, false), distanceText(entry)].filter(Boolean).join(', ');
+    return { off: reason !== null, card: <ActionCard key={index} icon={iconOf(entry.option)} label={entry.option.name} detail={detail} pressed={choice === index} disabled={reason !== null} reason={reason ?? undefined} onClick={() => choose(index)} /> };
+  };
+  const grabReason = shortOf(beside);
+  const grabCards =
+    grab === undefined
+      ? []
+      : [
+          { off: !grabs, card: <ActionCard key="hold" icon="handshake" label={g.hold} detail={formatMessage(g.holdDetail, { dc: grab })} pressed={choice === 'hold'} disabled={!grabs} reason={grabReason ?? undefined} onClick={() => choose('hold')} /> },
+          { off: !grabs, card: <ActionCard key="shove" icon="swap" label={g.shove} detail={formatMessage(g.shoveDetail, { distance: feet(BESIDE_FEET), dc: grab })} pressed={choice === 'shove'} disabled={!grabs} reason={grabReason ?? undefined} onClick={() => choose('shove')} /> },
+        ];
+  // What can be chosen stands first; the rest stays visible below in grey, each with its reason
+  const all = [...attacks.map(attackCard), ...grabCards];
+  const possible = all.filter(({ off }) => !off).map(({ card }) => card);
+  const impossible = all.filter(({ off }) => off).map(({ card }) => card);
+  const cards = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2';
+
   return (
     <>
       <div className="space-y-2">
@@ -116,28 +141,17 @@ export default function PursuitAttack({ dictionary, lang, state, turn, options, 
         {attacks.length === 0 && grab === undefined ? (
           <p className="text-sm text-fg-secondary">{t.none}</p>
         ) : (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2">
-            {attacks.map((entry, index) => {
-              const spent = spentUse(item, entry.base);
-              return (
-                <ActionCard
-                  key={index}
-                  icon={iconOf(entry.option)}
-                  label={entry.option.name}
-                  detail={spent ? dictionary.encounters.attack.spentUse : [entry.usable ? summary(entry.option, false) : null, distanceText(entry)].filter(Boolean).join(', ')}
-                  pressed={choice === index}
-                  disabled={!entry.usable || spent}
-                  onClick={() => choose(index)}
-                />
-              );
-            })}
-            {grab !== undefined && (
-              <>
-                <ActionCard icon="handshake" label={g.hold} detail={formatMessage(g.holdDetail, { dc: grab })} pressed={choice === 'hold'} disabled={!grabs} onClick={() => choose('hold')} />
-                <ActionCard icon="swap" label={g.shove} detail={formatMessage(g.shoveDetail, { distance: feet(BESIDE_FEET), dc: grab })} pressed={choice === 'shove'} disabled={!grabs} onClick={() => choose('shove')} />
-              </>
+          <>
+            {possible.length > 0 ? <div className={cards}>{possible}</div> : <p className="text-sm text-fg-secondary">{t.nobodyNear}</p>}
+            {impossible.length > 0 && (
+              <section className="space-y-2 pt-2" aria-labelledby="pursuit-attack-off">
+                <h5 id="pursuit-attack-off" className="font-serif text-xs text-fg-secondary">
+                  {t.notNow}
+                </h5>
+                <div className={cards}>{impossible}</div>
+              </section>
             )}
-          </div>
+          </>
         )}
       </div>
       {targets.length > 0 && (

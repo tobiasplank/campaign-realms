@@ -115,7 +115,10 @@ describe('attacks over the distance', () => {
     const own = chaseTurn(running, 'g1');
     if (!own) throw new Error('no turn');
     const attacks = chaseAttacks(running, own, [{ name: 'Spear', toHit: 3, damage: '1d6+1', reach: 5, range: [20, 60] }], (name) => `${name}, thrown`);
-    expect(attacks.map(({ option, base, usable }) => [option.name, base, usable])).toEqual([['Spear', 'Spear', false], ['Spear, thrown', 'Spear', true]]);
+    expect(attacks.map(({ option, base, usable }) => [option.name, base, usable])).toEqual([['Spear, thrown', 'Spear', true], ['Spear', 'Spear', false]]);
+    // A bow in its normal range stands before the long throw with Disadvantage
+    const far = chaseAttacks(running, own, [{ name: 'Dart', toHit: 3, damage: '1d4', ranged: true, range: [5, 60] }, { name: 'Bow', toHit: 3, damage: '1d6', ranged: true, range: [80, 320] }], (name) => name);
+    expect(far.map(({ option }) => option.name)).toEqual(['Bow', 'Dart']);
   });
 });
 
