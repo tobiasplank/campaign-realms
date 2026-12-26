@@ -3875,17 +3875,6 @@ export type Database = {
         Args: { p_campaign_id: string; p_entry: Json; p_shop_id: string }
         Returns: string
       }
-      reserve_media: {
-        Args: {
-          p_bucket_id: string
-          p_byte_size: number
-          p_campaign_id?: string
-          p_content_id?: string
-          p_object_path: string
-          p_user_id: string
-        }
-        Returns: string
-      }
       reseal_npc_section: {
         Args: {
           p_character_id: string
@@ -3898,6 +3887,17 @@ export type Database = {
           p_signature: string
         }
         Returns: undefined
+      }
+      reserve_media: {
+        Args: {
+          p_bucket_id: string
+          p_byte_size: number
+          p_campaign_id?: string
+          p_content_id?: string
+          p_object_path: string
+          p_user_id: string
+        }
+        Returns: string
       }
       reshare_character: {
         Args: { p_character_id: string; p_grants: Json; p_sections: Json }

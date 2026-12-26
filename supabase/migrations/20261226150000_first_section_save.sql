@@ -1,6 +1,6 @@
 -- The first revision of a character section and its key grant are one step, and so
 -- are replacing the grants of an NPC and sealing one of its sections with a new
--- key. All of them lock the character, so saves of two
+-- key. Two saves of one section wait for each other, so those of two
 -- devices come one after the other and the later one gets a conflict instead of
 -- leaving a section and a key that don't belong together.
 
@@ -141,7 +141,10 @@ grant execute on function public.replace_npc_grants(uuid, jsonb) to authenticate
 -- 3. An NPC's section under a new key of the same version (hiding the card)
 -- ------------------------------------------------------------------------------
 
-/* The next revision and all grants of its new key; grants of the old key go */
+/*
+ * The next revision and all grants of its new key; grants of the old key go.
+ * Holds the section before the character, as every save of a section does.
+ */
 create function public.reseal_npc_section(
   p_character_id uuid,
   p_section text,
@@ -161,8 +164,7 @@ begin
   if (select auth.uid()) is null then
     raise exception 'Not signed in' using errcode = '42501';
   end if;
-  perform 1 from public.characters c where c.id = p_character_id and c.kind = 'npc' for update;
-  if not found or not private.is_npc_dm(p_character_id) then
+  if not private.is_npc_dm(p_character_id) then
     raise exception 'Only DM roles seal an NPC anew' using errcode = '42501';
   end if;
   if exists (select 1 from jsonb_array_elements(p_grants) g where g->>'section' is distinct from p_section)

@@ -23,13 +23,13 @@ fi
 sql() { "${CONTAINER_CLI:-docker}" exec -i "$CONTAINER" psql -U postgres -d postgres -X -q -A -t -v ON_ERROR_STOP=1 -v VERBOSITY=verbose "$@"; }
 
 sql > /dev/null <<'SQL'
-drop schema if exists first_save cascade;
 create schema first_save;
 grant usage on schema first_save to authenticated;
 create table first_save.ids (name text primary key, id uuid not null default gen_random_uuid());
 grant select on first_save.ids to authenticated;
 create function first_save.id(p_name text) returns uuid language sql stable as $$ select id from first_save.ids where name = p_name $$;
 create function first_save.bytes(p_device text, p_length integer) returns bytea language sql immutable as $$ select decode(repeat(p_device, p_length), 'hex') $$;
+create function first_save.key(p_device text, p_length integer) returns text language sql immutable as $$ select translate(encode(first_save.bytes(p_device, p_length), 'base64'), E'\n', '') $$;
 -- What a device sends for the first revision: everything of it carries the device's mark
 create function first_save.save(p_name text, p_device text, p_dm_key integer default null) returns text language plpgsql as $$
 begin
@@ -39,19 +39,28 @@ begin
 end $$;
 -- The grants of the NPC's card for the DM key and the campaign key
 create function first_save.grants(p_device text, p_campaign_key integer default 1) returns text language plpgsql as $$
-declare v_key text := translate(encode(first_save.bytes(p_device, 1181), 'base64'), E'\n', '');
 begin
   perform public.replace_npc_grants(first_save.id('npc'), jsonb_build_array(
-    jsonb_build_object('section', 'card', 'recipientKind', 'campaign_gm', 'campaignKeyVersion', 1, 'wrappedKey', v_key),
-    jsonb_build_object('section', 'card', 'recipientKind', 'campaign', 'campaignKeyVersion', p_campaign_key, 'wrappedKey', v_key)));
+    jsonb_build_object('section', 'card', 'recipientKind', 'campaign_gm', 'campaignKeyVersion', 1, 'wrappedKey', first_save.key(p_device, 1181)),
+    jsonb_build_object('section', 'card', 'recipientKind', 'campaign', 'campaignKeyVersion', p_campaign_key, 'wrappedKey', first_save.key(p_device, 61))));
   return 'done';
 end $$;
 -- The NPC's sheet under a new key
 create function first_save.reseal(p_device text, p_revision integer) returns text language plpgsql as $$
 begin
   perform public.reseal_npc_section(first_save.id('npc'), 'sheet', 1, p_revision, first_save.bytes(p_device, 12), first_save.bytes(p_device, 1024), first_save.bytes(p_device, 64),
-    jsonb_build_array(jsonb_build_object('section', 'sheet', 'recipientKind', 'campaign_gm', 'campaignKeyVersion', 1, 'wrappedKey', translate(encode(first_save.bytes(p_device, 1181), 'base64'), E'\n', ''))));
+    jsonb_build_array(jsonb_build_object('section', 'sheet', 'recipientKind', 'campaign_gm', 'campaignKeyVersion', 1, 'wrappedKey', first_save.key(p_device, 1181))));
   return 'done';
+end $$;
+-- An ordinary save of the NPC's sheet that stops halfway: it holds the section, not yet the character
+create function first_save.slow_save(p_device text, p_revision integer) returns text language plpgsql as $$
+begin
+  perform 1 from public.character_sections s where s.character_id = first_save.id('npc') and s.section = 'sheet' for update;
+  perform first_save.hold();
+  update public.character_sections s
+     set revision = p_revision, iv = first_save.bytes(p_device, 12), ciphertext = first_save.bytes(p_device, 1024), owner_signature = first_save.bytes(p_device, 64)
+   where s.character_id = first_save.id('npc') and s.section = 'sheet' and s.revision = p_revision - 1;
+  return case when found then 'done' else 'nothing' end;
 end $$;
 insert into first_save.ids (name) values ('dm'), ('dm2'), ('player'), ('camp'), ('character'), ('npc');
 update public.system_settings set registration_open = true;
@@ -135,9 +144,14 @@ both "First save of an NPC" dm "first_save.save('npc', '11', 1)" dm2 "first_save
 expect "The NPC's section has its own key" "$(stored npc sheet)" "11 campaign_gm 11"
 
 # Sections take one save per second
-sql -c "alter table public.character_sections disable trigger user" -c "update public.character_sections set updated_at = now() - interval '1 minute' where character_id = first_save.id('npc')" -c "alter table public.character_sections enable trigger user" > /dev/null
+rested() { sql -c "alter table public.character_sections disable trigger user" -c "update public.character_sections set updated_at = now() - interval '1 minute' where character_id = first_save.id('npc')" -c "alter table public.character_sections enable trigger user" > /dev/null; }
+rested
 both "A new key for a section" dm "first_save.reseal('33', 2)" dm2 "first_save.reseal('44', 2)" "done" "40001 revision_conflict"
 expect "The section and its key are of the same device" "$(stored npc sheet)" "33 campaign_gm 33"
+
+rested
+both "A save and a new key" dm "first_save.slow_save('55', 3)" dm2 "first_save.reseal('66', 3)" "done" "40001 revision_conflict"
+expect "The section keeps its key" "$(stored npc sheet)" "55 campaign_gm 33"
 
 both "Grants of an NPC" dm "first_save.grants('11')" dm2 "first_save.grants('22')" "done" "done"
 expect "All of them come from the later one" "$(stored npc card)" "campaign 22 campaign_gm 22"

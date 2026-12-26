@@ -1330,7 +1330,7 @@ begin
   perform pg_temp.expect('once more', pg_temp.try_as('player', format(v_save, v_char, 'sheet', null)), '40001 revision_conflict');
   perform pg_temp.expect('a DM and an NPC', pg_temp.try_as('dm', format(v_save, v_npc, 'card', 1)), 'ok');
 
-  v_grants := format('select public.replace_npc_grants(%L, %L)', v_npc, jsonb_build_array(jsonb_build_object('section', 'card', 'recipientKind', 'campaign', 'campaignKeyVersion', 1, 'wrappedKey', 'IiIi')));
+  v_grants := format('select public.replace_npc_grants(%L, %L)', v_npc, jsonb_build_array(jsonb_build_object('section', 'card', 'recipientKind', 'campaign', 'campaignKeyVersion', 1, 'wrappedKey', encode(decode(repeat('22', 61), 'hex'), 'base64'))));
   perform pg_temp.expect('a player replaces grants', pg_temp.try_as('player', v_grants), '42501');
   perform pg_temp.expect('grants of a player character', pg_temp.try_as('player', replace(v_grants, v_npc::text, v_char::text)), '42501');
   perform pg_temp.expect('a DM', pg_temp.try_as('dm', v_grants), 'ok');
